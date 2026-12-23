@@ -20,7 +20,7 @@ import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 import { backFromStack, copyItemDetails } from './fakeDb/inventory.ts';
-import { downtimeSince, eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
+import { eventReadable, hiddenTrap, inGroupThen, noteReadable, openedByDowntime } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 
@@ -749,26 +749,23 @@ export function createFakeDb(): FakeWorld {
     }
     return { data: packId, error: null };
   };
-  /** The log line of a check result's recording. */
-  const recordedBy = (result: Row) => tables.events.find((e) => e.target_table === 'check_results' && e.target_id === result.id && !e.before);
   // Like private.reveal_check_results (#1589): going into Downtime opens the campaign's check results so far, undone ones
   // left out; an Undo that goes back into it opens only what a Start downtime that stands had opened.
   // mirrors: private.reveal_check_results from 20261225030000_fix_1589_downtime_undo_checks.sql
   const openCheckResults = (campaignId: unknown, byUndo = false) => {
     for (const r of tables.check_results) {
       if (r.campaign_id !== campaignId || r.revealed || r.undone) continue;
-      const made = byUndo ? recordedBy(r) : undefined;
-      if (!byUndo || (made && downtimeSince(tables.events, made))) r.revealed = true;
+      if (!byUndo || openedByDowntime(tables.events, r)) r.revealed = true;
     }
   };
   // Like private.unreveal_check_results (#1589): an Undo that leaves Downtime closes each secret result which was recorded
-  // closed, not shown by hand, and has no Downtime since that stands; an undone one too.
+  // closed, not shown by hand, and opened by no Downtime that stands; an undone one too.
   // mirrors: private.unreveal_check_results from 20261225030000_fix_1589_downtime_undo_checks.sql
   const closeCheckResults = (campaignId: unknown) => {
     for (const r of tables.check_results) {
       if (r.campaign_id !== campaignId || !r.revealed || r.secret === false || r.revealed_by_hand) continue;
-      const made = recordedBy(r);
-      if (made && (made.after as Row).revealed === false && !downtimeSince(tables.events, made)) r.revealed = false;
+      const made = tables.events.find((e) => e.target_table === 'check_results' && e.target_id === r.id && !e.before);
+      if (made && (made.after as Row).revealed === false && !openedByDowntime(tables.events, r)) r.revealed = false;
     }
   };
   const undo = (eventId: string, tag: { type: string; level: string; requestId: string } | null): Result => {

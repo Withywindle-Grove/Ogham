@@ -17,6 +17,8 @@
 //   - Undo of End downtime opens no secret check recorded since, and leaves open what that Downtime had opened.
 //   - A secret check undone before Start downtime stays closed at that Downtime, with its log lines and a note on them.
 //   - A secret check undone before Start downtime and put back after it stays closed until the next Downtime.
+//   - Such a check stays closed at an Undo that goes back into that same Downtime, with its log lines and the note on them.
+//   - Such a check, opened by the next Downtime, closes again when that next one is undone, though the first one stands.
 //   - A result opened by a Downtime, undone, and put back after that Downtime was undone comes back closed.
 //   - A result that was open and then undone keeps its log lines for the players, as before.
 //   - The two functions the log's read rule asks for each line kept for Downtime are planned once (plpgsql).
@@ -261,6 +263,47 @@ describe('a secret check the GM undid (row 47)', () => {
     await downtime(campaignId);
     // Its recording, the Undo and the Undo of that.
     expect(await playerReads(campaignId)).toEqual({ ...NOTHING, results: ['Listen at the bell'], resultLines: 3 });
+  });
+
+  it('undone before Start downtime and put back after it, no Undo back into that Downtime opens it', async () => {
+    const campaignId = await freshTable();
+    const listen = await check(campaignId, 'Listen at the bell');
+    await noteOn(campaignId, await newestLine(campaignId, 'check_results', listen.id), 'The bell wardens heard them.');
+    await undoCheck(campaignId, listen);
+    await check(campaignId, 'Before Downtime');
+    await downtime(campaignId);
+    await undoCheck(campaignId, listen);
+    const before = { ...NOTHING, results: ['Before Downtime'], resultLines: 1 };
+    expect(await playerReads(campaignId)).toEqual(before);
+
+    // The Undo of Start downtime, and the Undo of that.
+    await undoMode(campaignId);
+    await undoMode(campaignId);
+    expect(await modeOf(campaignId)).toBe('downtime');
+    expect(await playerReads(campaignId)).toEqual(before);
+
+    // The Undo of End downtime.
+    await backToAdventure(campaignId);
+    await undoMode(campaignId);
+    expect(await modeOf(campaignId)).toBe('downtime');
+    expect(await playerReads(campaignId)).toEqual(before);
+  });
+
+  it('put back after one Downtime and opened by the next, it closes again when that next one is undone', async () => {
+    const campaignId = await freshTable();
+    const listen = await check(campaignId, 'Listen at the bell');
+    await undoCheck(campaignId, listen);
+    await downtime(campaignId);
+    await undoCheck(campaignId, listen);
+    await backToAdventure(campaignId);
+    await downtime(campaignId);
+    expect((await playerReads(campaignId)).results).toEqual(['Listen at the bell']);
+
+    await undoMode(campaignId);
+    expect(await modeOf(campaignId)).toBe('adventure');
+    expect(await playerReads(campaignId)).toEqual(NOTHING);
+    await undoMode(campaignId);
+    expect((await playerReads(campaignId)).results).toEqual(['Listen at the bell']);
   });
 
   it('opened by a Downtime and undone, it comes back closed once that Downtime was undone', async () => {

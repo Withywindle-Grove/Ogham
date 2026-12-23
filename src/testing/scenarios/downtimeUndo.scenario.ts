@@ -9,7 +9,7 @@ import { loadCheckResults, recordCheck, revealCheck } from '../../modules/expedi
 import { logRead, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
-  rule: 'private.revealed_by_downtime, private.unreveal_check_results, private.refuse_downtime_under_way and private.expedition_rules (supabase/migrations/20261225030000_fix_1589_downtime_undo_checks.sql)',
+  rule: 'private.revealed_by_downtime, private.opened_by_downtime, private.reveal_check_results, private.unreveal_check_results,private.refuse_downtime_under_way and private.expedition_rules (supabase/migrations/20261225030000_fix_1589_downtime_undo_checks.sql)',
   test: 'supabase/tests/fix-1589-downtime-undo-checks.test.ts',
 };
 
@@ -99,6 +99,30 @@ export const scenarios: Scenario[] = [
       await undoNewest(ctx, other, 'campaigns');
       await undoNewest(ctx, other, 'check_results');
       expect(await reads(ctx, 'playerA', other), `put back after Downtime was undone (${ctx.side})`).toEqual(NOTHING);
+    },
+  },
+  {
+    says: 'a secret check undone at a Start downtime and put back after it is not opened by an Undo that goes back into that Downtime, and closes again when the next Downtime, which opened it, is undone',
+    mirrors,
+    async run(ctx) {
+      const campaignId = await adventure(ctx);
+      await check(ctx, campaignId);
+      await undoNewest(ctx, campaignId, 'check_results');
+      await toDowntime(ctx, campaignId);
+      await undoNewest(ctx, campaignId, 'check_results');
+      await undoNewest(ctx, campaignId, 'campaigns');
+      await undoNewest(ctx, campaignId, 'campaigns');
+      expect(await reads(ctx, 'playerA', campaignId), `once the Undo of Start downtime is undone (${ctx.side})`).toEqual(NOTHING);
+
+      await ctx.as('gm', endDowntime, { campaignId });
+      await undoNewest(ctx, campaignId, 'campaigns');
+      expect(await reads(ctx, 'playerA', campaignId), `once End downtime is undone (${ctx.side})`).toEqual(NOTHING);
+
+      await ctx.as('gm', endDowntime, { campaignId });
+      await toDowntime(ctx, campaignId);
+      expect((await reads(ctx, 'playerA', campaignId)).results, `at the next Start downtime (${ctx.side})`).toEqual([LISTEN]);
+      await undoNewest(ctx, campaignId, 'campaigns');
+      expect(await reads(ctx, 'playerA', campaignId), `once that next one is undone (${ctx.side})`).toEqual(NOTHING);
     },
   },
   {

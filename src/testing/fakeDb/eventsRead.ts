@@ -8,6 +8,7 @@
 // mirrors: private.event_readable from 20261223040000_fix_1726_log_read_cost.sql
 // Its Downtime lines (#1589), caught by src/testing/scenarios/downtimeUndo.scenario.ts:
 // mirrors: private.downtime_since from 20261225030000_fix_1589_downtime_undo_checks.sql
+// mirrors: private.opened_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
 // mirrors: private.revealed_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
 // mirrors: private.is_join_event from 20261121120000_q2_stacks_join.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
@@ -70,14 +71,28 @@ const changeStands = (events: Row[], id: unknown): boolean => {
 
 /**
  * Like private.downtime_since (#1589): the GM has started Downtime after the line, by a change that stands. An Undo that
- * goes back into Downtime is no new Downtime.
+ * goes back into Downtime is no new Downtime. With `beforeSeq`: started before that line too.
  */
-export const downtimeSince = (events: Row[], line: Row): boolean =>
+const downtimeSince = (events: Row[], line: Row, beforeSeq = Infinity): boolean =>
   events.some(
     (d) =>
-      d.campaign_id === line.campaign_id && Number(d.seq) > Number(line.seq) && d.target_table === 'campaigns' &&
+      d.campaign_id === line.campaign_id && Number(d.seq) > Number(line.seq) && Number(d.seq) < beforeSeq && d.target_table === 'campaigns' &&
       (d.after as Row | null)?.mode === 'downtime' && d.reverts_event_id == null && changeStands(events, d.id),
   );
+
+/**
+ * Like private.opened_by_downtime (#1589): a Start downtime that stands opened this check result, which stood when that
+ * Downtime started: from its recording, or the line that put it back, to the next line that undid it.
+ */
+export const openedByDowntime = (events: Row[], result: Row): boolean => {
+  const lines = events.filter((e) => e.target_table === 'check_results' && e.target_id === result.id);
+  const says = (line: Row, undone: boolean) => (line.after as Row | null)?.undone === undone;
+  return lines.some((line) => {
+    if (!says(line, false)) return false;
+    const undoneAt = lines.filter((u) => Number(u.seq) > Number(line.seq) && says(u, true)).map((u) => Number(u.seq));
+    return downtimeSince(events, line, Math.min(...undoneAt));
+  });
+};
 
 /** Like private.revealed_by_downtime (#1589): Downtime since the line; a check result's own line waits while the result is closed. */
 const revealedByDowntime = (tables: Pick<EventReadTables, 'events' | 'check_results'>, event: Row): boolean =>

@@ -35,7 +35,8 @@ begin
   end if;
   -- #1510: a line a move merged into a stack comes back as that stack stands now: what the GM took back on the stack
   -- since (the Undo of its tell) stays taken back, whether or not the setting rules still hold the item. Only the stack
-  -- of the same item: another line the same request changed says nothing about this one.
+  -- of the same item: another line the same request changed says nothing about this one. A removal that only calls
+  -- itself a move comes back the same way; it tells nothing new, since its player already reads that item on the stack.
   if undoing and new.library_entry_id is not null then
     select l.* into stack
     from public.events gone
