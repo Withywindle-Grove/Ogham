@@ -12,7 +12,9 @@
 //      Scene has none;
 //   8. a level put away while it waited is a new tile once it is ready;
 //   9. a rest that waits for the player's answer is under "!", not under the notices, and leaves it once answered;
-//  10. a move of the clock reads nothing more for the notices.
+//  10. a move of the clock reads nothing more for the notices;
+//  11. a hook says who gave it, then where and on which day (#1906); a hook with no giver reads as it did; a name the
+//      pack keeps for the GM, and the giver of another player's hook, never reach the player's device.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +26,7 @@ import { markCallSeen, type CallSendRef } from '../modules/library/callCards.ts'
 import { sendHook } from '../modules/library/callsToAdventure.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { addP1Character, P1_CAMPAIGN, P1_CHARACTER } from '../testing/layoutP1Character.ts';
+import { addPlayersNotices } from '../testing/layoutPlayersNotices.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -387,6 +390,141 @@ describe('what waits now is under "!" (9)', () => {
   });
 });
 
+describe('who gave a hook (11; #1906; 97-P1, 97-P23)', () => {
+  /** The pack says who gives this hook, as the importer keeps it: the giver's place has its map key. */
+  const givenBy = (hookId: 'bounty' | 'lantern', giver: { name: string; role: string }, giverNpcId?: string) => {
+    const entry = world.tables.library_entries.find((e) => e.id === `hook-${hookId}`)!;
+    entry.data = { ...(entry.data as Record<string, unknown>), giver: { ...giver, place: '2 The Reed Market' }, giverNpcId: giverNpcId ?? null };
+  };
+  const origins = (within_: Element) => [...within_.querySelectorAll('.notice-origin')].map((line) => line.textContent);
+  /** Everything the player's device was answered, by any read, as one text. */
+  function heardByTheDevice(): () => string {
+    const heard: string[] = [];
+    const from = world.db.from.bind(world.db) as (table: string) => object;
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => object;
+    // Every answer passes `then`; each step of a query answers a query again.
+    const listen = (query: object): object =>
+      new Proxy(query, {
+        get(on, key) {
+          const value = Reflect.get(on, key, on) as unknown;
+          if (typeof value !== 'function') return value;
+          if (key === 'then') {
+            return (done?: (answer: unknown) => unknown, failed?: (why: unknown) => unknown) =>
+              (value as (a: (answer: unknown) => unknown, b?: (why: unknown) => unknown) => unknown).call(on, (answer) => (heard.push(JSON.stringify(answer)), done ? done(answer) : answer), failed);
+          }
+          return (...args: unknown[]) => {
+            const next = (value as (...a: unknown[]) => unknown).apply(on, args);
+            return typeof next === 'object' && next !== null ? listen(next) : next;
+          };
+        },
+      });
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => listen(from(table))) as never);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => listen(rpc(name, args))) as never);
+    return () => heard.join('\n');
+  }
+
+  // Purpose: the giver, the place and the day, on the tile, in the menu's row and in the words read again.
+  it('names the giver, the place and the day, on the tile, in the menu and read again', async () => {
+    await addPlayersNotices(world, { gm, campaign, flag: '1' });
+    const user = await openScene();
+    const told = ['Mother Tallow, harbour clerk', 'The harbour office, Day 1'];
+    expect(origins(await tile(PARTY_HOOK))).toEqual(told);
+    await user.click(await gotIt(PARTY_HOOK));
+    const row = (await openMenu(user)).getByRole('button', { name: new RegExp(PARTY_HOOK) });
+    for (const line of told) expect(within(row).getByText(line)).toBeTruthy();
+    // Heard with commas between, as every row of a list.
+    expect(row.getAttribute('aria-label')).toBe([PARTY_HOOK, ...told].join(', '));
+    await user.click(row);
+    expect(origins(await screen.findByRole('dialog', { name: PARTY_HOOK }))).toEqual(told);
+  });
+
+  // Purpose: a giver with no role is the name alone, with no comma left over.
+  it('names a giver with no role by the name alone', async () => {
+    givenBy('bounty', { name: 'Old Marrow', role: '' });
+    await send('bounty', 'A bounty on the Bog lurker.');
+    await openScene();
+    expect(origins(await tile(PARTY_HOOK))).toEqual(['Old Marrow', 'Day 1']);
+  });
+
+  // Purpose: a hook sent before givers were kept, and one with no giver, read as they did: no empty line, no gap.
+  it('reads a hook with no giver as before', async () => {
+    await send('bounty', 'A bounty on the Bog lurker.');
+    expect(world.tables.hook_send_givers).toEqual([]);
+    await openScene();
+    expect(origins(await tile(PARTY_HOOK))).toEqual(['Day 1']);
+  });
+
+  // Purpose (hard rule 5): neither the name the pack keeps for the GM nor the giver of a hook sent to another player's
+  // character is in any answer to this player's device; so it is not only the screen that leaves them out. The party's
+  // own giver is in those answers, which shows that the test hears them.
+  it('never sends the player a name the pack hides, or the giver of another player’s hook', async () => {
+    world.tables.library_entries.push({ id: 'npc-nameless', pack_id: 'weirs', kind: 'npc', pack_entry_id: 'nameless', name: 'The nameless one', data: { role: 'ferry hand' } });
+    world.tables.library_entry_secrets.push({ id: 'npc-nameless', pack_id: 'weirs', data: { name: 'Lamplighter Quill' } });
+    givenBy('lantern', { name: 'Lamplighter Quill', role: 'ferry hand' }, 'nameless');
+    await send('lantern', 'A Lantern Warden never came back.', brannoch);
+    givenBy('lantern', { name: 'Sedge the warden', role: 'weir warden' });
+    await send('lantern', 'Only for Moss: the lantern was seen at the weir.', moss);
+    givenBy('bounty', { name: 'Mother Tallow', role: 'harbour clerk' });
+    await send('bounty', 'A bounty on the Bog lurker.');
+    // Moss's giver is stored, and there to leak; the hidden name never was.
+    expect(world.tables.hook_send_givers.map((g) => g.name)).toEqual(['Sedge the warden', 'Mother Tallow']);
+    const heard = heardByTheDevice();
+    await openScene();
+    expect(origins(await tile(PARTY_HOOK))).toEqual(['Mother Tallow, harbour clerk', 'Day 1']);
+    expect(origins(await tile(`A call to adventure, for ${P1_CHARACTER}`))).toEqual(['Day 1']);
+    await settle();
+    expect(heard()).toContain('Mother Tallow');
+    for (const hidden of ['Lamplighter Quill', 'ferry hand', 'Sedge the warden', 'weir warden', 'The Reed Market']) {
+      expect(heard(), hidden).not.toContain(hidden);
+      expect(document.body.textContent, hidden).not.toContain(hidden);
+    }
+  });
+
+  // Purpose: a place not shown to the player stays unnamed beside a giver who is named: the two are apart.
+  it('leaves a place not yet shown unnamed beside the giver', async () => {
+    await addPlayersNotices(world, { gm, campaign, flag: '1' });
+    // The GM's one show of the place is taken back.
+    expect(world.tables.piece_shows).toHaveLength(1);
+    world.tables.piece_shows[0]!.undone = true;
+    await openScene();
+    expect(origins(await tile(PARTY_HOOK))).toEqual(['Mother Tallow, harbour clerk', 'Day 1']);
+  });
+
+  // Purpose: the GM's device reads every giver, but its view of Sam's Scene draws Sam's alone.
+  it('draws no other player’s giver in the GM’s view of a player', async () => {
+    givenBy('lantern', { name: 'Sedge the warden', role: 'weir warden' });
+    await send('lantern', 'Only for Moss: the lantern was seen at the weir.', moss, gm);
+    givenBy('bounty', { name: 'Mother Tallow', role: 'harbour clerk' });
+    await send('bounty', 'A bounty on the Bog lurker.', null, gm);
+    await openScene('gmView');
+    expect(origins(await tile(PARTY_HOOK))).toEqual(['Mother Tallow, harbour clerk', 'Day 1']);
+    expect(titles()).toEqual([PARTY_HOOK]);
+    expect(document.querySelector('.players-notices')!.textContent).not.toContain('Sedge');
+  });
+
+  // Purpose: a giver that couldn't be read keeps no hook from the player.
+  it('shows the hook without its giver when the giver can’t be read', async () => {
+    givenBy('bounty', { name: 'Mother Tallow', role: 'harbour clerk' });
+    await send('bounty', 'A bounty on the Bog lurker.');
+    world.failTable('hook_send_givers', 'Failed to fetch');
+    await openScene();
+    expect(origins(await tile(PARTY_HOOK))).toEqual(['Day 1']);
+  });
+
+  // Purpose: a later read that fails takes no giver off the screen that an earlier one put there.
+  it('keeps a giver already shown when a later read fails', async () => {
+    givenBy('bounty', { name: 'Mother Tallow', role: 'harbour clerk' });
+    await send('bounty', 'A bounty on the Bog lurker.');
+    await openScene();
+    expect(origins(await tile(PARTY_HOOK))).toEqual(['Mother Tallow, harbour clerk', 'Day 1']);
+    world.failTable('hook_send_givers', 'Failed to fetch');
+    await send('lantern', 'A Lantern Warden never came back.', brannoch);
+    await tile(`A call to adventure, for ${P1_CHARACTER}`);
+    await settle();
+    expect(origins(await tile(PARTY_HOOK))).toEqual(['Mother Tallow, harbour clerk', 'Day 1']);
+  });
+});
+
 describe('what a move of the clock reads (10)', () => {
   // Purpose (perf P3a: Next turn stays one read for a player): with a hook and a level on screen, the clock moving on
   // reads neither the marks, the places nor the level's facts again; a new hook reads the marks once more.
@@ -403,7 +541,7 @@ describe('what a move of the clock reads (10)', () => {
     const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (names.push(table), from(table))) as never);
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => (names.push(name), rpc(name, args))) as never);
-    const ours = () => names.filter((n) => ['player_marks', 'send_places', 'given_levels', 'trainings', 'mentors'].includes(n));
+    const ours = () => names.filter((n) => ['player_marks', 'send_places', 'hook_send_givers', 'given_levels', 'trainings', 'mentors'].includes(n));
     const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
     await act(async () => {
       await meanwhile(gm, sam, async () => world.db.rpc('advance_clock', { campaign, by_seconds: TURN, seen_version: clock.version as number }));

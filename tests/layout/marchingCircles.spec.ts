@@ -117,14 +117,16 @@ for (const size of [
       });
 
       // Purpose (circles only, #1128; messy data): a long status is not written under a circle; the circle's label says
-      // it, and the pop-up a player's tap on another's character opens lists it.
+      // it, and the summary a player's tap on another's character opens has its ring.
       test('a long status: in the label and the pop-up, not on the card', async ({ page }) => {
         await openPlayerScene(page);
         await expect(page.locator('section.marching').getByText(/Bog-sickness/)).toHaveCount(0);
         const ash = page.locator('section.marching').getByRole('button', { name: /^Ash, .*Bog-sickness/ });
         await expect(ash).toHaveCount(1);
         await ash.click();
-        await expect(page.getByRole('dialog', { name: 'Ash' }).getByText(/Bog-sickness/).first()).toBeVisible();
+        // Its ring stands alone in the summary (97-P18, #1692): the name is the ring's label, and its own sheet's title.
+        await page.getByRole('dialog', { name: 'Ash' }).getByRole('button', { name: /^Bog-sickness/ }).click();
+        await expect(page.getByRole('dialog', { name: /^Bog-sickness/ })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
       });
     });

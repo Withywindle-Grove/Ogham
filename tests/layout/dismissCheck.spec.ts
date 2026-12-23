@@ -1,7 +1,7 @@
 // Dismiss on a due encounter check, logged (EN6, #644; G-225, enc-10; page 65, frame 65-9, approved 2026-12-05), in a
 // real browser on the layout page's invented harbour, whose check is a roll on its table (`&check=roll`). What it
 // checks, in plain words:
-//   * the Encounter tile (#1669) puts a due roll on the card with Dismiss beside Roll; Dismiss takes the line away and
+//   * a move puts a due roll behind the "!" with Dismiss beside Roll; Dismiss takes the line away and
 //     the toast "Encounter check dismissed." offers Undo (65-9 B, as built);
 //   * the GM's log has the line "You dismissed an encounter check (…)" with the "Only you" mark after it: the closed eye
 //     and its words on one line, in the ink, never past the log's edge (65-9 C; 65-14);
@@ -11,10 +11,11 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { moveToWreck } from './gmTiles.ts';
 import { openTab } from './playerTabs.ts';
 
 async function openScene(page: Page) {
-  await page.goto('/layout.html?as=gm&placePage=spot&session=running&check=roll');
+  await page.goto('/layout.html?as=gm&placePage=spot&session=running&check=roll&ways=1');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await expect(page.locator('.place-page__name')).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
@@ -34,7 +35,8 @@ for (const size of [
       // mark on one line inside the log; the toast's Undo brings the line back.
       test('Dismiss: the toast, the GM’s line marked Only you, and Undo', async ({ page }) => {
         await openScene(page);
-        await page.getByRole('button', { name: 'Encounter', exact: true }).click();
+        await moveToWreck(page);
+        await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
         const dismiss = page.getByRole('button', { name: /^Dismiss, Encounter check/ });
         await expect(dismiss).toBeVisible();
         await dismiss.click();

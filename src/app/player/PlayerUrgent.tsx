@@ -112,7 +112,7 @@ function LightAgainButton({ view, close }: { view: CharacterLightView; close: ()
       wide
       onClick={() => {
         close();
-        if (view.ring) view.ring.show(true);
+        if (view.ring) view.ring.show('urgent');
         else void view.lightAnother();
       }}
     />
