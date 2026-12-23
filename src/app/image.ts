@@ -125,7 +125,14 @@ export async function shrinkArt(file: Blob): Promise<Blob> {
 /** A printed sheet's page kept with its pack (PRS2 of spec print-sheets): 300 dots an inch on A4. */
 export const SHEET_SIZE = 3508;
 
-/** A printed sheet's page, always a JPEG, up to 3508 px: the PDF holds JPEGs. One that is a JPEG and fits goes as it came. */
+/** The most the `pack-files` bucket takes for one picture (20261122160000_b14_pack_files.sql). */
+const PACK_FILE_BYTES = 10 * 1024 * 1024;
+
+/** A printed sheet's page, always a JPEG, up to 3508 px: the PDF holds JPEGs. One that is a JPEG by its first bytes (its
+ *  type is only its file name's), fits and is not too large for the store goes as it came; any other is drawn again. */
 export async function shrinkSheet(file: Blob): Promise<Blob> {
-  return shrinkImage(file, SHEET_SIZE, { as: 'image/jpeg', keepWhenFits: file.type === 'image/jpeg', onWhite: true });
+  const [first, second] = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+  const jpeg = first === 0xff && second === 0xd8;
+  const page = jpeg && file.type !== 'image/jpeg' ? file.slice(0, file.size, 'image/jpeg') : file;
+  return shrinkImage(page, SHEET_SIZE, { as: 'image/jpeg', keepWhenFits: jpeg && file.size <= PACK_FILE_BYTES, onWhite: true });
 }

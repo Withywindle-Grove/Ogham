@@ -23,7 +23,17 @@ const NAME = 'Low Marsh (test pack)';
 /** The invented pack with JPEG pages, which a test's browser can keep as they came (it draws no canvas). */
 const TEXT = FIXTURE.replaceAll('.png', '.jpg');
 const plain = (version = '1.0') => new File([TEXT.replace('"version": "1.0"', `"version": "${version}"`)], 'low-marsh.pack.json', { type: 'application/json' });
-const zipOf = async (pages: readonly string[]) => new File([(await makeZip({ 'low-marsh.pack.json': TEXT, ...Object.fromEntries(pages.map((page) => [`sheet/${page}.jpg`, page])) })) as BlobPart], 'low-marsh.zip');
+/** A JPEG's first two bytes, then words: what the app knows a JPEG by. */
+const jpegBytes = (words: string) => new Uint8Array([0xff, 0xd8, ...new TextEncoder().encode(words)]);
+const zipOf = async (pages: readonly string[], text = TEXT, more: Record<string, string> = {}) =>
+  new File([(await makeZip({ 'low-marsh.pack.json': text, ...Object.fromEntries(pages.map((page) => [`sheet/${page}.jpg`, jpegBytes(page)])), ...more })) as BlobPart], 'low-marsh.zip');
+/** The invented pack with a map beside its sheet. */
+const withMap = () => {
+  const file = JSON.parse(TEXT) as { images: object[]; locations?: object[] };
+  file.locations = [{ id: 'lm-weir', name: 'The weir' }];
+  file.images.push({ id: 'lm-map-weir', file: 'maps/weir.jpg', type: 'map', title: 'The weir', alt: 'A weir and two locks.', locationIds: ['lm-weir'] });
+  return JSON.stringify(file);
+};
 
 let world: FakeWorld;
 let gm: string;
@@ -39,7 +49,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const kept = () => [...world.files.keys()].filter((key) => key.startsWith('pack-files/')).map((key) => key.split('/').pop()).sort();
+/** Every picture is small, so a map (up to 2400 px) is kept as it came too. */
+const smallPictures = () => vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 1200, height: 800, close: () => undefined })));
+const kept = () =>[...world.files.keys()].filter((key) => key.startsWith('pack-files/')).map((key) => key.split('/').pop()).sort();
 const left = (count: string) => `${count} did not come with this file.`;
 
 describe('the pictures step', () => {
@@ -67,27 +79,42 @@ describe('the pictures step', () => {
 
 describe('a page is made ready to print', () => {
   const page = (type: string) => new Blob(['a page'], { type });
+  const jpeg = (type: string, size = 0) => new Blob([jpegBytes('a page'), new Uint8Array(size)], { type });
+  /** The steps of one drawing on the stood-in canvas, and what came of it. */
+  async function drawn(file: Blob) {
+    const steps: string[] = [];
+    const context = { fillStyle: '', fillRect: (...at: number[]) => steps.push(`${context.fillStyle} ${at.join(' ')}`), drawImage: () => steps.push('page') };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as GPUCanvasContext);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(page(type ?? '')));
+    try {
+      return { type: (await shrinkSheet(file)).type, steps };
+    } finally {
+      vi.restoreAllMocks();
+    }
+  }
 
   // Purpose: 3508 px on the long edge is A4 at 300 dots an inch; a larger page is brought down to it.
   it('fits a large page within 3508 px', () => {
     expect(fitWithin(4960, 7016, SHEET_SIZE)).toEqual({ width: 2480, height: 3508 });
   });
 
-  // Purpose: a JPEG that fits goes exactly as it came; any other type is drawn again as a JPEG, on white, so a see-through
-  // page doesn't print black.
-  it('keeps a JPEG that fits, and draws any other type as a JPEG on white', async () => {
-    const jpeg = page('image/jpeg');
-    expect(await shrinkSheet(jpeg)).toBe(jpeg);
-    const steps: string[] = [];
-    const context = { fillStyle: '', fillRect: (...at: number[]) => steps.push(`${context.fillStyle} ${at.join(' ')}`), drawImage: () => steps.push('page') };
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as GPUCanvasContext);
-    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) => done(page(type ?? '')));
-    try {
-      expect((await shrinkSheet(page('image/png'))).type).toBe('image/jpeg');
-      expect(steps).toEqual([`white 0 0 2480 ${SHEET_SIZE}`, 'page']);
-    } finally {
-      vi.restoreAllMocks();
-    }
+  // Purpose: a JPEG that fits goes exactly as it came, known by its first bytes: one under another type's name goes as a
+  // JPEG all the same.
+  it('keeps a JPEG that fits as it came', async () => {
+    const file = jpeg('image/jpeg');
+    expect(await shrinkSheet(file)).toBe(file);
+    const misnamed = await shrinkSheet(jpeg('image/png'));
+    expect([misnamed.type, new Uint8Array(await misnamed.arrayBuffer())]).toEqual(['image/jpeg', new Uint8Array(await file.arrayBuffer())]);
+  });
+
+  // Purpose: anything else is drawn again as a JPEG, on white, so a see-through page doesn't print black: a PNG, a picture
+  // only named .jpg, and a JPEG over the 10 MB the store takes.
+  it.each<[string, () => Blob]>([
+    ['a PNG', () => page('image/png')],
+    ['a picture only named as a JPEG', () => page('image/jpeg')],
+    ['a JPEG over 10 MB', () => jpeg('image/jpeg', 10 * 1024 * 1024)],
+  ])('draws %s as a JPEG on white', async (_what, file) => {
+    expect(await drawn(file())).toEqual({ type: 'image/jpeg', steps: [`white 0 0 2480 ${SHEET_SIZE}`, 'page'] });
   });
 });
 
@@ -118,18 +145,53 @@ describe('the Rules library', () => {
     expect(kept()).toEqual(['sheet!lm-sheet-back', 'sheet!lm-sheet-front']);
   });
 
-  // Purpose: a .zip that lacks a page says so with the same row, so the owner is not told that all is well; a .zip that
-  // still lacks it keeps the row, and one that holds it takes the row away.
+  // Purpose: after a .pack.json, a .zip that lacks a page keeps the row, with the pages still to come, and no toast says
+  // that all is in; the .zip that holds the page takes the row away.
   it('a .zip that lacks a page keeps the row until a .zip brings it', async () => {
-    const user = await importFile(await zipOf(['front']));
+    const user = await importFile(plain());
     const card = await doneCard();
-    expect(within(card).getByText(left('1 picture'))).toBeTruthy();
     await user.upload(within(card).getByLabelText(chooseZip), await zipOf(['front']));
     expect(await within(card).findByText(left('1 picture'))).toBeTruthy();
     expect(screen.queryByText(`${NAME} imported.`)).toBeNull();
     await user.upload(within(card).getByLabelText(chooseZip), await zipOf(['back']));
     await screen.findByText(`${NAME} imported.`);
     expect(kept()).toEqual(['sheet!lm-sheet-back', 'sheet!lm-sheet-front']);
+  });
+
+  // Purpose: a .zip that lacks a map and a page opens the built panel for the map and keeps the row for the page; the
+  // next .zip, which holds both, brings both, and the toast counts the map.
+  it('a .zip that lacks a map and a page is made good by one that holds both', async () => {
+    smallPictures();
+    const user = await importFile(new File([withMap()], 'low-marsh.pack.json', { type: 'application/json' }));
+    const card = await doneCard();
+    expect(within(card).getByText(left('3 pictures'))).toBeTruthy();
+    await user.upload(within(card).getByLabelText(chooseZip), await zipOf(['front'], withMap()));
+    expect(await screen.findByText('1 picture missing: maps/weir.jpg')).toBeTruthy();
+    await user.upload(within(card).getByLabelText(chooseZip), await zipOf(['front', 'back'], withMap(), { 'maps/weir.jpg': 'a weir' }));
+    await screen.findByText(`${NAME} imported, with 1 map.`);
+    expect(within(card).queryByText(/did not come with this file/)).toBeNull();
+    expect(screen.queryByText('1 picture missing: maps/weir.jpg')).toBeNull();
+    expect(kept()).toEqual(['lm-map-weir', 'sheet!lm-sheet-back', 'sheet!lm-sheet-front']);
+  });
+
+  // Purpose: the same map added by hand in the panel closes it, and says nothing is all in while a page is still to come.
+  it('the map added by hand leaves the row for the page, with no toast', async () => {
+    smallPictures();
+    const user = await importFile(new File([withMap()], 'low-marsh.pack.json', { type: 'application/json' }));
+    const card = await doneCard();
+    await user.upload(within(card).getByLabelText(chooseZip), await zipOf(['front'], withMap()));
+    await user.upload(await screen.findByLabelText('Choose the missing picture: maps/weir.jpg'), new File(['a weir'], 'weir.jpg', { type: 'image/jpeg' }));
+    await vi.waitFor(() => expect(screen.queryByText('1 picture missing: maps/weir.jpg')).toBeNull());
+    expect(within(card).getByText(left('1 picture'))).toBeTruthy();
+    expect(screen.queryByText(/imported, with/)).toBeNull();
+  });
+
+  // Purpose: a pack imported first from a .zip that lacks a page shows no row: no picture of that state is approved, and
+  // the row's words are about a .pack.json. The pack comes in with the page it has.
+  it('a .zip imported first shows no row, though it lacks a page', async () => {
+    await importFile(await zipOf(['front']));
+    expect(within(await doneCard()).queryByText(/did not come with this file/)).toBeNull();
+    expect(kept()).toEqual(['sheet!lm-sheet-front']);
   });
 
   // Purpose: an Update from a .pack.json keeps the pages already with the pack and says nothing of them.

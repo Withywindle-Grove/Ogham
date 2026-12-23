@@ -82,6 +82,17 @@ describe('the checker on a printed sheet', () => {
     expect(notesAfter(withClass('saves.fire'))).toHaveLength(1);
   });
 
+  // Purpose: a pack that needs another names only some of the keys its sheet may show, so none is called missing; a word
+  // the app doesn't have is still named.
+  it('does not call a key missing in a pack that needs another', () => {
+    const overlay = (show) => (file, _p, boxes) => {
+      file.meta.requires = [{ packId: 'low-marsh-rules' }];
+      boxes[0].show = show;
+    };
+    for (const show of ['scores.WIT', 'coin.shells', 'skills.whistle']) expect(notesAfter(overlay(show)), show).toEqual([]);
+    expect(notesAfter(overlay('purse'))).toHaveLength(1);
+  });
+
   // Purpose: a page nothing is written on is named.
   it('names a page with no boxes', () => {
     expect(notesAfter((_f, printed) => (printed.boxes = printed.boxes.filter((box) => box.page === 1)))).toEqual([`${AT} page 2 ("lm-sheet-back") has no boxes, so it prints empty.`]);

@@ -153,7 +153,7 @@ Interprets a setting's hooks (fill, warn, factor, remind) through the shared for
 
 ## Storage
 
-**Built.** Pictures are in three private buckets of Supabase Storage: `campaign-files` (portraits, sigils, places' pictures and maps; up to 25 MB), `pack-files` (a pack's own pictures; up to 10 MB) and `message-files` (pictures in messages; up to 10 MB). They take JPEG, PNG, WebP and GIF. Storage access rules follow each picture's visibility.
+**Built.** Pictures are in three private buckets of Supabase Storage: `campaign-files` (portraits, sigils, places' pictures and maps; up to 25 MB), `pack-files` (a pack's own pictures; up to 10 MB) and `message-files` (pictures in messages; up to 10 MB). They take JPEG, PNG, WebP and GIF. Storage access rules follow each picture's visibility. A player reads one kind of file in `pack-files`: a page of the setting's printed sheet, kept as `sheet!<image id>` and named by a character layout of the pack (prs-7; `private.can_read_pack_file`).
 
 **Planned, not built (M8b).** Images in packs (2026-10-24): maps, handouts, art and page crops live in the GM's Google Drive. Only the GM's device opens them, with a Google sign-in made on that device (Drive file-access permission). No Google sign-in is ever stored on the server. Revealing an image (whole, or a GM-cropped rectangle) copies it into the app's private storage, with storage access rules matching its visibility. App storage holds revealed copies plus the GM's direct uploads (resized images, PDFs up to 10 MB), all under access rules matching their visibility (2026-10-24). A step-by-step guide runs on first use, then sits behind 'How this works'.
 

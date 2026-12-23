@@ -83,7 +83,8 @@ export function printedSheetNotes(file, { picture = null } = {}) {
   const layouts = listOf(file.fieldTemplates).map((data) => ({ kind: 'fieldTemplate', packEntryId: words(data.id), name: '', data }));
   // The importer says what it leaves out; these are the sheets it keeps.
   const kept = withPrintedSheets(layouts, file).entries.filter((layout) => layout.data.printed !== undefined);
-  const keys = keysOf(file);
+  // An overlay's keys may be its base's, which one file can't show.
+  const keys = isOverlay(file) ? {} : keysOf(file);
   const notes = kept.flatMap((layout) => layoutNotes(layout, `fieldTemplates: "${layout.packEntryId}": printed:`, keys));
   // The first sheet whose option is on is the one used, so one after a sheet that is always on is never seen.
   for (const [i, layout] of kept.entries()) {

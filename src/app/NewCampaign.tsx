@@ -262,13 +262,12 @@ export function NewCampaign({
     setBusy(true);
     const made = await runCommand(registry, db, user, importPack, { pack: importing });
     // A bundle's pictures are kept with the pack (B14); one that is missing is asked for at its place, as before.
-    const saved = made.ok && bundle.current ? await savePackPictures(db, user, { id: made.value, ownerUserId: user.id }, importing, bundle.current) : null;
+    if (made.ok && bundle.current) await savePackPictures(db, user, { id: made.value, ownerUserId: user.id }, importing, bundle.current);
     setBusy(false);
     if (!made.ok) return failed(made.message, button);
     const packId = made.value;
-    // A file that was not a .zip keeps no picture yet: those it names are left behind (SB-1). A .zip leaves behind the
-    // printed sheet's pages it lacks (PRS2).
-    const pictures = saved ? leftPages(saved.missingSheet) : picturesLeftBehind(importing, new Set(), false);
+    // A file that was not a .zip keeps no picture yet: those it names are left behind (SB-1).
+    const pictures = picturesLeftBehind(importing, new Set(), !!bundle.current);
     if (pictures.length > 0) setLeftBehind((all) => ({ ...all, [packId]: { pack: importing, pictures } }));
     const fresh = await loadLibrary(db, user.id);
     if (fresh) setLibrary(fresh);
@@ -280,8 +279,8 @@ export function NewCampaign({
 
   /**
    * "Import the .zip…" under a pack imported without its pictures (fxl-9, SB-3): the .zip's pictures are kept with that
-   * pack, its words not read in again, and the row goes. A picture the .zip lacks is asked for at its place, as a
-   * bundle's is on this screen. A file that is not the pack's .zip is said in plain words, and the row stays.
+   * pack, its words not read in again, and the row goes. A map the .zip lacks is asked for at its place, as a bundle's
+   * is on this screen; a page of the printed sheet it lacks has no such place, so the row stays for it (PRS2). A file that is not the pack's .zip is said in plain words, and the row stays.
    */
   async function importZip(packId: string, event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];

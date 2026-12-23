@@ -1,11 +1,11 @@
 // A pack's pictures, kept with the pack (plan scene-point-to-point B14; p2p-27; Francis's storage ruling, 2026-11-22;
 // supabase/migrations/20261122160000_b14_pack_files.sql). A bundle's map pictures are stored once, with the pack in
 // its owner's library, at <pack id>/<map id> in the private bucket `pack-files`: written by the pack's owner only;
-// read by the owner and by the GM of a campaign that uses the pack; never by a player (hard rule 5). A map reaches a
+// read by the owner and by the GM of a campaign that uses the pack; no map by a player (hard rule 5). A map reaches a
 // place as the campaign's own GM-only copy (place.addMap), so it stays the GM's until its eye.
 //
-// A printed sheet's page (PRS2 of spec print-sheets) has a name of its own there, `sheet!<image id>`, since players are
-// to read it and nothing else (PRS3). So the command alone builds every name: it hears what the picture is and its id,
+// A printed sheet's page (PRS2 of spec print-sheets) has a name of its own there, `sheet!<image id>`, since players read
+// it and nothing else (PRS3; prs-7; private.can_read_pack_file). So the command alone builds every name: it hears what the picture is and its id,
 // and refuses an id no pack can hold, which could spell that name.
 import { defineCommand, failed, notAllowed, ok, type CommandResult } from '../../core/commands.ts';
 import { PACK_FILES_BUCKET, packPicturePath, sheetPictureName, storageRefused, typeRefused, typeRefusedWords } from '../../core/files.ts';
@@ -22,8 +22,9 @@ export interface PackPicture {
 export const packPictureName = ({ kind, id }: PackPicture): string => (kind === 'sheet' ? sheetPictureName(id) : id);
 
 /**
- * The names of the pictures kept with a pack in the library: a map's id, a sheet's page as `packPictureName` gives it (fxl-9: an Update from a .pack.json counts only the
- * others, SB-2): the owner's own read of their pack's pictures, in one list. Null when it can't be read.
+ * The names of the pictures kept with a pack in the library, in one list, each as `packPictureName` gives it (fxl-9: an
+ * Update from a .pack.json counts only the others, SB-2): as many as the reader may read, so all of them for the pack's
+ * owner. Null when it can't be read.
  */
 export async function loadKeptPictures(db: Db, packId: string): Promise<Set<string> | null> {
   const listed = await db.storage.from(PACK_FILES_BUCKET).list(packId, { limit: 1000 });
