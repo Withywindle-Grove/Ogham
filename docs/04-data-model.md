@@ -44,8 +44,9 @@ All IDs are UUIDs. Every row has `createdAt`, `createdBy`, `updatedAt` (library 
 - settings:
   - `encumbrance.mode`: `none` | `armour` | `coin` | `slot` (chosen at creation, or preset by a pack option; only the chosen one is shown; from M4b the optional-rules row "Encumbrance" decides it, ruled 2026-10-24). `none` is always offered; the others only when an attached pack or the homebrew supplies their data (07, Encumbrance)
   - `encumbrance.armour`: maxLoadCoin, movement rows [{armour: none | light | heavy, withoutTreasure, withTreasure}]; only treasure weight is tracked
-  - `encumbrance.coin`: coinsPerUnit, maxLoadCoin, tiers [{label, max, effect, movement?}], overMax (optional text), miscGearCoin and miscGearCategories (optional flat weight, added once for weightless gear of those categories)
-  - `encumbrance.slot`: baseSlots, coinsPerSlot (optional), tiers [{label, maxSlots, effect, movement?}], overMax (optional)
+  - `encumbrance.coin`: coinsPerUnit, maxLoadCoin, unit {one, many} (optional), tiers [{label, max, effect, movement?}], overMax (optional text), miscGearCoin and miscGearCategories (optional flat weight, added once for weightless gear of those categories)
+  - `encumbrance.scoreLimit` (optional): {ability, table [{min, add}]}, how a score changes the limit (07, Encumbrance)
+  - `encumbrance.slot`: baseSlots, coinsPerSlot (optional), unit {one, many} (optional), tiers [{label, maxSlots, effect, movement?}], overMax (optional)
   - `encumbrance.treasureWeights`: {itemCategory: weight or null}; an item is treasure when its category is a key
   - `encumbrance.containers`: `add` (the fallback when no pack says: containers add capacity) | `hold-only` (containers only hold; max load fixed)
   - `packOptions`: not stored; worked out when read from each attached pack's `CampaignPack.optionChoices` and its `byOption` rules, after the `ruleGroups` picks below. The GM can change a choice later where the pack allows it (`changeLater`: allow, warn or never; `lock` is read as never).

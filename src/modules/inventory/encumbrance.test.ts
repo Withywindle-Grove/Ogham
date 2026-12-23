@@ -211,6 +211,30 @@ describe('which modes a campaign can use', () => {
     expect(combined).toMatchObject({ mode: 'coin', coin: { maxLoadCoin: 1500, tiers: [] } });
   });
 
+  // Purpose (PKT3): the word after the limit is read with both its forms or not at all, and coinsPerSlot only from 1 up.
+  it('reads the unit of the load and how many coins take one slot', () => {
+    const read = combineEncumbrance([{ coin: { tiers: [], unit: { one: 'stone', many: 'stones' } }, slot: { tiers: [], unit: { one: 'peg', many: 'pegs' }, coinsPerSlot: 100 } }]);
+    expect(read.coin?.unit).toEqual({ one: 'stone', many: 'stones' });
+    expect(read.slot).toMatchObject({ unit: { one: 'peg', many: 'pegs' }, coinsPerSlot: 100 });
+    const odd = combineEncumbrance([{ coin: { tiers: [], unit: 'stones' }, slot: { tiers: [], unit: { one: 'peg' }, coinsPerSlot: 0 } }]);
+    expect(odd.coin).not.toHaveProperty('unit');
+    expect(odd.slot).not.toHaveProperty('unit');
+    expect(odd.slot).not.toHaveProperty('coinsPerSlot');
+  });
+
+  // Purpose (PKT3): a score's changes to the limit are read lowest first, below 0 too; a bad row is left out, and of two
+  // rows with one min the first the pack lists counts.
+  it('reads how a score changes the limit', () => {
+    const table = [{ min: 16, add: 50 }, { min: 3, add: -50 }, { min: 16, add: 999 }, { min: 18, add: 1.5 }, 'x'];
+    expect(combineEncumbrance([{ scoreLimit: { ability: 'MUS', table } }]).scoreLimit).toEqual({ ability: 'MUS', table: [{ min: 3, add: -50 }, { min: 16, add: 50 }] });
+    for (const scoreLimit of [undefined, null, { table }, { ability: 'MUS' }, { ability: 'MUS', table: [] }]) expect(combineEncumbrance([{ scoreLimit }])).not.toHaveProperty('scoreLimit');
+  });
+
+  // Purpose (PKT3): an option in a higher pack can switch a lower pack's scoreLimit off with null.
+  it('a null scoreLimit higher in the stack takes it away', () => {
+    expect(combineEncumbrance([{ scoreLimit: { ability: 'MUS', table: [{ min: 16, add: 50 }] } }, { scoreLimit: null }])).not.toHaveProperty('scoreLimit');
+  });
+
   it('not tracked carries no load', () => {
     expect(carriedLoad([line('Anvil', { weightCoin: 900 })], coinRules, 'none')).toEqual({ mode: 'none' });
   });

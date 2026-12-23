@@ -22,6 +22,21 @@ export interface Tier {
   movement?: string;
 }
 
+/** The word after the limit (`coin.unit`, `slot.unit`; PKT3), for one and for many. */
+export interface LoadUnit {
+  one: string;
+  many: string;
+}
+
+/**
+ * How a score changes the limit (`scoreLimit`, PKT3): the row with the highest `min` that the score reaches counts, and its
+ * `add`, in the mode's unit, moves every tier and the most. Rows lowest first, each `min` once (the first the pack lists).
+ */
+export interface ScoreLimit {
+  ability: string;
+  table: { min: number; add: number }[];
+}
+
 /** The setting rules' encumbrance, combined across the campaign's packs and read into plain shapes. */
 export interface EncumbranceRules {
   mode: EncumbranceMode | null;
@@ -31,9 +46,12 @@ export interface EncumbranceRules {
     /** Item armour types to movement rows (`leather` → `light`), from the pack (ruled 2026-10-23). */
     armourTypes: Record<string, string>;
   } | null;
-  coin: { maxLoadCoin: number | null; tiers: Tier[]; overMax: string; miscGearCoin: number; miscGearCategories: string[]; namesFrom?: string | null } | null;
+  coin: { maxLoadCoin: number | null; tiers: Tier[]; overMax: string; miscGearCoin: number; miscGearCategories: string[]; namesFrom?: string | null; unit?: LoadUnit } | null;
   /** `namesFrom` (coin and slot): the pack whose `levelNames` named the levels, when not the levels' own (fx2-17; `nameLevels`). */
-  slot: { baseSlots: number | null; tiers: Tier[]; overMax: string; bands?: SlotBands | null; namesFrom?: string | null } | null;
+  /** `unit` (coin and slot): absent, the app says "coins" and "slots". `coinsPerSlot`: how many coins take one slot; absent, coin takes none. */
+  slot: { baseSlots: number | null; tiers: Tier[]; overMax: string; bands?: SlotBands | null; namesFrom?: string | null; unit?: LoadUnit; coinsPerSlot?: number } | null;
+  /** Read, and applied to no load yet: #1872 does that, here and in the database's copy. */
+  scoreLimit?: ScoreLimit;
   /** The burden's heading: the highest pack's `heading`, else "Encumbrance" (fx2-15; `nameLevels`, burdenWords.ts). Absent reads as "Encumbrance". */
   heading?: string;
   treasureWeights: Record<string, number | null>;
@@ -146,6 +164,7 @@ export interface CarryBonus {
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const wholeOrNull = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null);
+const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value);
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 /** A movement: text ("120 ft"), or a whole number some packs write (30, read as "30"; pack review area 2, 2026-11-03). */
 const movementText = (value: unknown) => (wholeOrNull(value) !== null ? String(value) : text(value));
@@ -169,6 +188,25 @@ function readTiers(value: unknown, maxKey: 'max' | 'maxSlots'): Tier[] {
       return max === null ? [] : [{ label, max, effect: text(tier.effect), ...(movementText(tier.movement) ? { movement: movementText(tier.movement) } : {}) }];
     })
     .sort((a, b) => a.max - b.max);
+}
+
+/** A `unit` with both words, else nothing: the app never makes one from the other. */
+function readUnit(value: unknown): { unit?: LoadUnit } {
+  if (!isObject(value)) return {};
+  const [one, many] = [text(value.one).trim(), text(value.many).trim()];
+  return one && many ? { unit: { one, many } } : {};
+}
+
+function readScoreLimit(value: unknown): { scoreLimit?: ScoreLimit } {
+  if (!isObject(value) || !Array.isArray(value.table)) return {};
+  const ability = text(value.ability).trim();
+  const table: ScoreLimit['table'] = [];
+  for (const row of value.table) {
+    if (!isObject(row) || !isWhole(row.min) || !isWhole(row.add)) continue;
+    const { min, add } = row;
+    if (!table.some((known) => known.min === min)) table.push({ min, add });
+  }
+  return ability && table.length > 0 ? { scoreLimit: { ability, table: table.sort((a, b) => a.min - b.min) } } : {};
 }
 
 // twin: private.campaign_encumbrance (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
@@ -207,9 +245,20 @@ export function combineEncumbrance(sections: unknown[]): EncumbranceRules {
           overMax: text(coinRaw.overMax),
           miscGearCoin: wholeOrNull(coinRaw.miscGearCoin) ?? 0,
           miscGearCategories: Array.isArray(coinRaw.miscGearCategories) ? coinRaw.miscGearCategories.map(String) : [],
+          ...readUnit(coinRaw.unit),
         }
       : null,
-    slot: slotRaw ? { baseSlots: wholeOrNull(slotRaw.baseSlots), tiers: readTiers(slotRaw.tiers, 'maxSlots'), overMax: text(slotRaw.overMax), bands: readBands(slotRaw, raw.labels) } : null,
+    slot: slotRaw
+      ? {
+          baseSlots: wholeOrNull(slotRaw.baseSlots),
+          tiers: readTiers(slotRaw.tiers, 'maxSlots'),
+          overMax: text(slotRaw.overMax),
+          bands: readBands(slotRaw, raw.labels),
+          ...readUnit(slotRaw.unit),
+          ...(wholeOrNull(slotRaw.coinsPerSlot) ? { coinsPerSlot: wholeOrNull(slotRaw.coinsPerSlot)! } : {}),
+        }
+      : null,
+    ...readScoreLimit(raw.scoreLimit),
     treasureWeights,
     containers: raw.containers === 'add' ? 'add' : 'hold-only',
     separateCategories: Array.isArray(raw.separateCategories) ? raw.separateCategories.filter((c): c is string => typeof c === 'string') : [],

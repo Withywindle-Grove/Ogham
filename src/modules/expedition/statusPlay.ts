@@ -11,6 +11,7 @@
 import { defineCommand, fromError, isGm, isMember, ok, requestIdOf, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
+import { isForThings } from '../inventory/thingConditions.ts';
 import { inUnit, toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Mode } from './modes.ts';
 import { durationFigures, readDuration, type DurationFigure } from './effects.ts';
@@ -343,9 +344,12 @@ export function conditionsOf(entries: readonly ConditionEntry[]): Condition[] {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 }
 
-/** What is OFFERED (pp-4): + Status, the camp's list and At hand's "inflicts" read this one, so they agree. */
+/**
+ * What is OFFERED for a character (pp-4): + Status, the camp's list and At hand's "inflicts" read this one, so they agree.
+ * A condition for things (`appliesTo: "item"`, PKT3) is not among them; `conditionsOf` still finds one already on.
+ */
 export function offeredConditions(entries: readonly ConditionEntry[]): Condition[] {
-  return conditionsOf(entries).filter((c) => !c.off);
+  return conditionsOf(entries.filter((e) => !isForThings(e.data))).filter((c) => !c.off);
 }
 
 /** Conditions whose name (or family) holds the words typed (any order, any case); all of them for an empty search. */
