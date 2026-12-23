@@ -39,11 +39,12 @@ const shownText = (shown: StatBlockShown) => [
 ];
 
 describe('the pack reader keeps both as written', () => {
-  // Purpose: a pack file in, the stat block's situational field and the rules set's pursuit parts come out as written.
+  // Purpose: a pack file in, the stat block's situational field and the rules set's pursuit parts come out as written, a
+  // part's own table (`tableId`, #1943) among them.
   it('reads the field and pursuit.parts unchanged', () => {
     const parts = [
       { heading: 'In the reeds', text: 'Pursuers lose the trail on a 1 in 6.' },
-      { heading: 'On open water', text: 'The faster boat closes each round.' },
+      { heading: 'On open water', text: 'The faster boat closes each round.', tableId: 'fen-boat-chance' },
     ];
     const file = {
       format: 'tabletop-pack',
