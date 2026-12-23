@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-23 by /to-spec, which Francis typed; no ticket filed, nothing built
+status: tickets filed, nothing built (written 2026-12-23 by /to-spec, which Francis typed)
 loop: the pack creator, stage 1 of 6
 rulings: Francis's card answer "Measure first" (2026-12-23), in the intent. No ruling file: stage 1 has no screen and no design sitting
 intent: docs/intents/robust-pack-creator-2026-12-23.md
@@ -9,6 +9,7 @@ mockups: none: data and logic only
 migrations: none
 order: free of the Scene, the Player tab and the Pack tab. Only TB6 edits a file of the pack-creation skill
 parent: #1919
+tickets: #1929 to #1941, sub-issues of #1919 (approved by Francis on a card, 2026-12-23 12:02 UTC). By row: TB1 #1929, #1930; TB2 #1931, #1932, #1933, #1937; TB3 #1934; TB4 #1935, #1936; TB5 #1938; TB6 #1939, #1940, #1941; TB7 #1941
 ---
 
 # Spec: the pack creator's test book and its score
