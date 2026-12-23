@@ -1407,11 +1407,11 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The players' side: the shown place's card in the page with its description, on a phone too (#1683).
+    // The players' side: the card of a place the GM typed, with no book text, is its name alone, on a phone too (#1688).
     name: 'player-location-card',
     open: async (page) => {
       await openFenTrek(page, 'player', /The Long Fen Road/);
-      await expect(page.getByRole('region', { name: 'Where you are: Heron Rise' }).getByText(/grey herons/)).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Where you are: Heron Rise' })).toHaveText('Heron Rise');
     },
   },
   {

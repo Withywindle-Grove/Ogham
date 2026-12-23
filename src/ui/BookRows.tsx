@@ -101,7 +101,7 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, onTap, 
     const tap = onTable && block.kind === 'tableRef' ? (button: Element) => onTable(block.tableId, button) : undefined;
     return (
       <div key={key} className={rowClass ? `book-rows__row${own(key)}` : 'book-rows__box'}>
-        <Table table={drawn} eye={eye} onTap={tap} />
+        <Table table={drawn} eye={eye} onTap={tap} stop={!!rowClass} />
       </div>
     );
   };
@@ -283,7 +283,8 @@ function StatLine({ block, onCreature }: { block: Extract<RuleBlock, { kind: 'st
 }
 
 /** A table: its name and die, then its rows, each with its eye where the GM may show it; `onTap` opens its rows. */
-function Table({ table, eye, onTap }: { table: BookCardTable; eye?: (at: number, name: string) => ReactNode; onTap?: (button: Element) => void }) {
+/** `stop`: a keyboard reaches the table to scroll it, for one that holds no button (the players' look). */
+function Table({ table, eye, onTap, stop = false }: { table: BookCardTable; eye?: (at: number, name: string) => ReactNode; onTap?: (button: Element) => void; stop?: boolean }) {
   const { title, die, columns, rows, byRoll } = table;
   const heads = columns.slice(byRoll ? 1 : 0).some((c) => c.trim() !== '');
   const drawn = (
@@ -327,7 +328,7 @@ function Table({ table, eye, onTap }: { table: BookCardTable; eye?: (at: number,
     </table>
   );
   return (
-    <div className="book-rows__table-wrap">
+    <div className="book-rows__table-wrap" {...(stop ? { role: 'region', 'aria-label': title || 'Table', tabIndex: 0 } : {})}>
       {onTap ? (
         <div className="book-rows__table-tap">
           <button type="button" className="book-rows__tap" aria-label={`Open the table: ${title}`} onClick={(event) => onTap(event.currentTarget)} />

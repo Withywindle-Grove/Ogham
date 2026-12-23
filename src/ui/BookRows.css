@@ -234,6 +234,11 @@ ul.book-rows__list > li::before {
   overflow-wrap: anywhere;
 }
 
+/* A player's narrow card never breaks a word in two for another column's long one: the table scrolls (97-Q10). */
+.book-rows--players :is(.book-rows__table th, .book-rows__table td) {
+  overflow-wrap: break-word;
+}
+
 .book-rows__table td {
   border-block-start: var(--line-hair) dotted var(--control);
 }

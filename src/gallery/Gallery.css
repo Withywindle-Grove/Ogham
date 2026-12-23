@@ -67,6 +67,7 @@
 .gallery__stage > .note,
 .gallery__stage > .stat-row,
 .gallery__stage > .dialog--preview,
+.gallery__stage > .players-place__tile,
 .gallery__stage > .waiting-encounter {
   align-self: stretch;
 }

@@ -129,9 +129,9 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // A player's Scene with Move on's sheet open (SC2, #914): the page's headings and the sheet's rows.
+    // A player's Scene with Move on's sheet open (SC2, #914): the sheet's rows. The card's headings are in the accent, not
+    // the sub-heading's look (Headed piece, #1688).
     id: 'where-to',
-    heads: 1,
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&placePage=spot&session=running&ways=1', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
