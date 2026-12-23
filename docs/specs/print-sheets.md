@@ -1,10 +1,10 @@
 ---
 status: written 2026-12-23; reviewed the same day (PR 1973); tickets filed; nothing built
 loop: print a character on the setting's own sheet, a loop of its own
-rulings: docs/design/rulings/print-sheets-2026-12-23.md (prs-1 to prs-5). Read with them: sr-10 (`sheetFields`), ptb-26 (the ⋯ menu)
+rulings: docs/design/rulings/print-sheets-2026-12-23.md (prs-1 to prs-6). Read with them: sr-10 (`sheetFields`), ptb-26 (the ⋯ menu)
 intent: docs/intents/2026-12-23-print-sheets.md
 gaps: G-321 (docs/11-modelling-gaps.md)
-mockups: december/101-print-sheets.html. 101-1, 101-2, 101-3 and 101-5 approved 2026-12-23 (Francis, with the real sheets); 101-4 shown to him 2026-12-23, asked for in his words (prs-4); 101-6 and 101-7 not seen by Francis yet; 101-P1 to 101-P4 approved 2026-12-23 (Claude, phone)
+mockups: december/101-print-sheets.html. 101-1, 101-2, 101-3 and 101-5 approved 2026-12-23 (Francis, with the real sheets); 101-4 shown to him 2026-12-23, asked for in his words (prs-4); 101-6 and 101-7 approved 2026-12-23 (Francis, 16:00 UTC); 101-P1 to 101-P4 approved 2026-12-23 (Claude, phone)
 migrations: one, PRS3
 order: PRS1 first. PRS2 to PRS5 before the Player tab. PRS6 after #1833 and #1844
 parent: #1974
@@ -228,7 +228,7 @@ The checker's notes are tested as today, from an invented pack file.
 ### Questions for sitting B
 
 1. Finding 1 of the critique: one line in the GM's pop-up, "The sheet shows what Sam knows." Claude's advice: yes.
-2. The two pictures 101-6 (waiting) and 101-7 (not loaded), and the words of the two states that have the form of 101-7 (PRS5).
+2. The words of the two states that have the form of 101-7 (PRS5): a pack without its pages, and pages that cannot be made. (101-6 and 101-7 themselves are approved: prs-6.)
 3. May players read the sheet's empty pages from the pack? Without it only the GM can print. Claude's advice: yes, with every other picture closed (PRS3). It is an exception to his ruling of 2026-11-22.
 
 ### Order

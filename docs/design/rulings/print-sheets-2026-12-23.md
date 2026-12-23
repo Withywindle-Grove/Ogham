@@ -7,7 +7,7 @@ supersedes: (none)
 
 # Print a character on the setting's own sheet (2026-12-23)
 
-Francis ruled this on pictures and cards, 15:17 to 15:30 UTC. He saw the pictures with the two real printed sheets. Those sheets are the publishers' work, so the committed page shows an invented sheet of the app's own drawing: `docs/design/mockups/december/101-print-sheets.html`.
+Francis ruled this on pictures and cards, 15:17 to 16:00 UTC. He saw the pictures with the two real printed sheets. Those sheets are the publishers' work, so the committed page shows an invented sheet of the app's own drawing: `docs/design/mockups/december/101-print-sheets.html`.
 
 ## Rulings
 
@@ -16,6 +16,7 @@ Francis ruled this on pictures and cards, 15:17 to 15:30 UTC. He saw the picture
 - **prs-3** (15:28, card "Yes, in the ⋯ menu") Print is a row of the Player tab's ⋯ menu, under Edit and Your characters (101-3). It opens a pop-up that shows the pages first, with one button, "Print or save" (101-5).
 - **prs-4** (15:28) "gm should be able to print it too can they access that menu". The GM prints any character: the same row stands in ⋯ on the character's page in the GM's view (101-4).
 - **prs-5** (15:30, card "Yes, an extra page") Long text gets smaller, down to 8 points. What still does not fit goes to a plain extra page, and the box says so (101-2).
+- **prs-6** (16:00) "Yes to print pop up", on the pictures of the two states: the pages are being made (101-6), and the sheet did not load (101-7).
 
 ## Readings (Claude's, Francis can overrule each)
 
