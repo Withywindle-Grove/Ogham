@@ -535,7 +535,8 @@ export function SceneTime({
   // On the store (perf P3a) it reads again with each answer, not with the log.
   // The GM's own Scene (ST3c, #1203): from his Scene's slice, with the secret timers; null until its first answer.
   const statusStored = onStore ? storeTime : gmOnStore ? (gmTime && gmPlace ? { ...gmTime, secrets: gmPlace.statusSecrets } : null) : undefined;
-  // On it, a command of the Scene's own reads the slice again (`version`, below), and the book reads with its answer.
+  // On it, a command of the Scene's own reads the slice again (`version`, below), and the book reads with its answer;
+  // the campaign's settings it reads with the log (#1692).
   const { book: statusBook } = useStatusBook(db, user, campaign.id, onStore ? version : gmOnStore ? 0 : logVersion + version, statusStored);
   const [ownMarchers, setMarchers] = useState<Marcher[]>([]);
   const marchers = sliceTime ? sliceTime.marchers : ownMarchers;

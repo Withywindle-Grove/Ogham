@@ -1,0 +1,72 @@
+/* Another character's summary (scene-build SB17; #1692; 97-P18, 97-Q9). Tokens only. */
+.summary__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-block-start: var(--space-2);
+}
+
+.summary__who {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.summary__name {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-name);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.summary__class {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.summary__caller {
+  display: flex;
+  flex: none;
+  color: var(--accent);
+}
+
+.summary {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Hit points and Movement share the row; one alone takes it all. */
+.summary__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.summary__figures > .summary__box {
+  flex: 1 1 0;
+}
+
+.summary__box {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.summary__label,
+.summary__value,
+.summary__more {
+  color: var(--muted);
+}
+
+.summary__figure {
+  color: var(--ink);
+  font-family: var(--font-heading);
+  font-size: var(--text-name);
+  line-height: var(--line-heading);
+}
