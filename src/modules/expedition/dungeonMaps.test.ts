@@ -1,7 +1,7 @@
 // The dungeon maps' commands and reads (DM-C, #955; docs/specs/dungeon-maps.md, DM3 to DM6 and DM8), on the stand-in
 // database and as pure reads. Every name is invented (hard rule 2). The real database's rules are in
 // supabase/tests/dm-c-955-dungeon-maps.test.ts.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
@@ -58,6 +58,37 @@ describe('the GM keeps a grid and moves the party on it (stand-in database)', ()
     expect((await as(gm, stepParty, { campaignId: campaign, group: 1, gridId: made.value.id, path: [[1, 1], [3, 1]] as const })).ok).toBe(false);
     expect((await as(gm, stepParty, { campaignId: campaign, group: 1, gridId: made.value.id, path: [[10, 1]] as const })).ok).toBe(false);
     expect(world.tables.grid_moves).toEqual([]);
+  });
+
+  it('a copy never shown goes at a send once it is an hour old, and is not shown from 50 minutes on', async () => {
+    // Purpose (#1925, Francis's ruling of 2026-12-23) on the stand-in, as the database: a refused send's copy goes, a
+    // younger one stays, asked for by name too; and none is shown while another device may be deleting it.
+    const made = await as(gm, addLevelGrid, { campaignId: campaign, ...grid });
+    if (!made.ok) throw new Error(made.message);
+    const gridId = made.value.id;
+    const image = new Blob(['a copy'], { type: 'image/png' });
+    const send = (viewAssetId: string | null, started?: string) => as(gm, sendLevelView, { campaignId: campaign, gridId, viewAssetId, asOf: 0, name: 'x', image, started });
+    const first = await send(null);
+    if (!first.ok) throw new Error(first.message);
+    expect((await as(gm, setLevelView, { campaignId: campaign, gridId, group: 1, assetId: first.value, asOf: 0 })).ok).toBe(true);
+    const start = async () => String((await world.db.rpc('start_level_copy', { grid: gridId, copy_name: 'x' })).data);
+    const [old, late] = [await start(), await start()];
+    const real = Date.now;
+    let minutes = 55;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + minutes * 60_000);
+    try {
+      expect(await send(first.value, late)).toMatchObject({ ok: false, reason: 'stale' });
+      minutes = 61;
+      const young = await start();
+      const second = await send(first.value);
+      if (!second.ok) throw new Error(second.message);
+      expect((await world.db.rpc('delete_spare_copies', { campaign, copies: [young, second.value] })).data).toBe(0);
+      const left = world.tables.assets.filter((a) => a.kind === 'mapView').map((a) => a.id);
+      expect(left.sort()).toEqual([young, second.value].sort());
+      expect([old, late].filter((id) => world.files.has(`${campaign}/${id}`))).toEqual([]);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("an Undo of a move holds the players' copy back; one painted before it is refused, a new one is shown", async () => {

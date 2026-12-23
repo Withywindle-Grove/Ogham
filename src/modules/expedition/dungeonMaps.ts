@@ -125,14 +125,15 @@ export const setLevelView = defineCommand({
 });
 
 /**
- * The copies a newer one took the place of, deleted (Francis, 2026-12-23): each file through Storage, then the rows. The
- * database deletes only a replaced copy, tied to nothing, whose file is gone. Best effort: what is left is given back by
+ * The copies a newer one took the place of, and those made for players and never shown to them, deleted (Francis,
+ * 2026-12-23, both): each file through Storage, then the rows. The database names them at a send, and deletes only
+ * such a copy, tied to nothing, whose file is gone. Best effort: what is left is given back by
  * the next send.
  */
-async function deleteReplacedCopies(db: Db, campaignId: string, copies: readonly string[]): Promise<void> {
+async function deleteSpareCopies(db: Db, campaignId: string, copies: readonly string[]): Promise<void> {
   if (copies.length === 0) return;
   const files = await db.storage.from(FILES_BUCKET).remove(copies.map((id) => assetPath(campaignId, id)));
-  if (!files.error) await db.rpc('delete_replaced_copies', { campaign: campaignId, copies: [...copies] });
+  if (!files.error) await db.rpc('delete_spare_copies', { campaign: campaignId, copies: [...copies] });
 }
 
 /**
@@ -179,7 +180,7 @@ export const sendLevelView = defineCommand({
     if (input.viewAssetId) {
       const { data, error } = await db.rpc('send_level_view', { grid: input.gridId, replaces: input.viewAssetId, asset: assetId, as_of: input.asOf });
       if (error) return startedCopyGone(error, !!input.started) ? stale() : refused(error);
-      await deleteReplacedCopies(db, input.campaignId, data ?? []);
+      await deleteSpareCopies(db, input.campaignId, data ?? []);
     }
     return ok(assetId);
   },
