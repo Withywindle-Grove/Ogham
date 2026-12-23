@@ -5,6 +5,8 @@
 //  - an entry the app can't read (a room with no squares, a corridor, a door off the grid's lines, a stair, a feature, a shape), and one outside
 //    the level's grid;
 //  - a hidden way's door the app can't place; a door that touches no floor, a feature outside every room and corridor, a stair no way off the level uses;
+//  - a feature that players should see and never will;
+//  - steps outside every room and corridor that stand between a room and another part, or against none, with no door or opening on them;
 //  - a room or a corridor that nothing reaches, and two parts that lie on each other.
 // A level that writes none of these fields and has a `file` earns none of them. Notes only: nothing blocks an import.
 // The fields are read with the app's own reader (levelMap.ts, levelSquares.ts).
@@ -12,7 +14,7 @@
 // Used by scripts/pack-dungeon-maps.mjs; tested in scripts/pack-drawn-maps.test.mjs with invented packs.
 
 import { doorOfRoute, readFeature, readLevelDoor, readRect, readStair, readVttBlock } from '../src/modules/expedition/levelMap.ts';
-import { doorSides, lackingToDraw, levelParts, overlap, partHolds, unreachedParts } from '../src/modules/expedition/levelSquares.ts';
+import { doorSides, featureSquares, lackingToDraw, levelParts, levelSteps, overlap, partHolds, stepsOpenTo, unreachedParts } from '../src/modules/expedition/levelSquares.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -57,6 +59,9 @@ const unreadNotes = (where, vtt) => LISTS.flatMap(([field, one, read, shape]) =>
   return list(vtt[field]).flatMap((raw, i) => (read(raw) ? [] : [`${where}, ${one} #${i + 1}: ${shown(raw)} isn't ${shape}; it is left out.`]));
 });
 
+/** The whole squares of a rectangle inside the grid (each is checked against that first). */
+const squaresOf = ({ x0, y0, x1, y1 }) => Array.from({ length: (x1 - x0) * (y1 - y0) }, (_, i) => ({ x: x0 + (i % (x1 - x0)), y: y0 + Math.floor(i / (x1 - x0)) }));
+
 /** What reads, but stands in the wrong place. */
 function placeNotes(where, map, { waySquares }) {
   const notes = [];
@@ -76,12 +81,23 @@ function placeNotes(where, map, { waySquares }) {
     if (leaves(squares.x1, squares.y1)) outside(at);
     else if (!waySquares.some((square) => partHolds({ squares: [squares] }, square))) notes.push(`${where}, ${at}: no way off the level has its square on it (fromSquare, toSquare).`);
   }
-  for (const { kind, at: point, squares } of map.features) {
+  // With no list of doors the level isn't drawn.
+  for (const { squares } of map.doors ? levelSteps(map.stairs, waySquares) : []) {
+    if (leaves(squares.x1, squares.y1)) continue;
+    const holds = (square) => partHolds({ squares: [squares] }, square);
+    const past = squaresOf(squares).some((square) => !parts.some((part) => partHolds(part, square)));
+    const door = map.doors.some((at) => doorSides(at).filter(holds).length === 1);
+    if (past && !door && !stepsOpenTo(parts, squares).length) notes.push(`${where}, steps ${rectWords(squares)}: they stand between a room and another part, or against none, so nobody can walk onto them; write the door or the opening that leads onto them in doors.`);
+  }
+  for (const feature of map.features) {
+    const { kind, at: point, squares, seen } = feature;
     const at = `${kind} ${squares ? rectWords(squares) : `[${point.x}, ${point.y}]`}`;
     // A point may stand on a room's very edge; a rectangle must share some floor.
     const inside = (r) => (squares ? overlap(r, squares) : point.x >= r.x0 && point.x <= r.x1 && point.y >= r.y0 && point.y <= r.y1);
     if (squares ? leaves(squares.x1, squares.y1) : leaves(point.x, point.y)) outside(at);
     else if (!floor.some((part) => part.squares.some(inside))) notes.push(`${where}, ${at}: outside every room and corridor.`);
+    // Players see a feature once every square it touches is known, and rock never is.
+    else if (seen && squaresOf(featureSquares(feature)).some((square) => !floor.some((part) => partHolds(part, square)))) notes.push(`${where}, ${at}: seen is true, but it touches a square with no floor (the wall's own line counts), so players never see it; move it by half a square.`);
   }
   parts.forEach((part, i) => {
     for (const other of parts.slice(i + 1)) {
