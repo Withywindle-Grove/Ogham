@@ -818,7 +818,7 @@ export function PartyGroups({
                 campaignId: campaign.id,
                 read: ways,
                 group: n,
-                here: here?.name ?? null,
+                here: here && placeLineShows(at) ? here.name : null,
                 caller: moveOnCaller,
                 viewing: readAs !== undefined,
                 lineAbove: errorLine,
