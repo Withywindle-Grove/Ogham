@@ -54,11 +54,23 @@ fi
 #    A merge whose tree already passed the full check (the known tree above) repeats only the test files it changes,
 #    5 times, or none: the related run took 28 minutes on a one-word merge (dungeon turn retro, finding 3). Any merge
 #    that brings a new tree still repeats its related tests (the race guard).
+#    On the Scene, scripts/github-repeats.mjs may leave these runs to GitHub, five side by side (#1913; docs/testing.md,
+#    The five runs on GitHub): a cloud ticket branch leaves them out, and scene-build takes that branch without them only
+#    when they are green on that exact commit. No answer from the script means the related tests run here.
 if [ -n "$MERGED" ] && [ "$(git symbolic-ref -q --short HEAD)" != "main" ] &&
   ! git merge-base --is-ancestor "$MERGED" origin/main 2>/dev/null; then
-  if [ -n "$KNOWN_TREE" ]; then REPEAT="--staged"; else REPEAT="--related --staged"; fi
+  case "$(node scripts/github-repeats.mjs plan "$MERGED" ${KNOWN_TREE:+known})" in
+    github)
+      REPEAT=
+      echo "The five repeat runs of this merge are owed: push this branch, then start them on GitHub (docs/testing.md, The five runs on GitHub)." ;;
+    proved)
+      REPEAT=
+      echo "Repeat runs skipped: the merged commit's five test runs passed on GitHub, on this same tree." ;;
+    staged) REPEAT="--staged" ;;
+    *) REPEAT="--related --staged" ;;
+  esac
   # shellcheck disable=SC2086 # two words on purpose
-  node scripts/test-repeat.mjs $REPEAT ||
+  [ -z "$REPEAT" ] || node scripts/test-repeat.mjs $REPEAT ||
     { echo "Nothing was committed: a test failed in a repeated run (a race). Fix it, then merge again."; exit 1; }
 fi
 # 4. The checked tree, for commit-msg to write as a trailer (scripts/checked-tree.mjs).

@@ -1,0 +1,68 @@
+# The merge guard's five repeat test runs, side by side (Francis, 23 Dec 2026: "Yes, build it for the Scene"; #1913).
+# One test run cannot see a race that fails now and then; five can. The commit hook runs them in a row on one machine;
+# here each has a machine of its own. How to start it and read it: docs/testing.md, The five runs on GitHub.
+#
+# Started by hand on a pushed branch. scripts/github-repeats.mjs reads the five jobs on that exact commit, by their
+# names. Nothing else waits for this workflow, and it runs the unit tests only: the full check stays in the commit hook.
+# A pull request that changes this file runs it too, so the change is tried; such a run never counts as proof (it tests
+# the commit merged with its base).
+name: Repeats
+
+run-name: Five test runs on ${{ github.head_ref || github.ref_name }}
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/repeats.yml]
+
+# A run by hand is never cancelled by another; a newer push to a pull request cancels the older run.
+concurrency:
+  group: repeats-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Names the machines, as in every workflow (scripts/ci-pick-runner.mjs).
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      runs_on: ${{ steps.pick.outputs.runs_on }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .pick
+          sparse-checkout: scripts/ci-pick-runner.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - id: pick
+        run: |
+          set -o pipefail
+          node .pick/scripts/ci-pick-runner.mjs | tee -a "$GITHUB_OUTPUT"
+
+  # The whole unit suite, once in each job. It holds every test related to any change, so no list of changed files is
+  # needed (nine changed files reached 1,209 of about 1,270 test files).
+  repeat:
+    needs: pick
+    name: repeat ${{ matrix.run }}/5
+    runs-on: ${{ fromJSON(needs.pick.outputs.runs_on) }}
+    timeout-minutes: 45
+    strategy:
+      # All five finish even when one fails: how many fail tells a race from a plain fault.
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test

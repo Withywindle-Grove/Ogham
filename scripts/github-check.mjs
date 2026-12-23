@@ -60,7 +60,8 @@ export function judgeJobs(jobs) {
   return { state: 'green', words: 'every part of the full check passed' };
 }
 
-function gh(path) {
+/** One GitHub read, as an object; throws when GitHub gives no answer. */
+export function gh(path) {
   const out = spawnSync('gh', ['api', `repos/${REPO}/${path}`], { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
   if (out.error) throw new Error(`gh did not run (${out.error.code})`);
   if (out.status !== 0) throw new Error((out.stderr || out.stdout).trim().split('\n')[0]);
@@ -83,16 +84,18 @@ export function verdictOn(sha, read = gh) {
   }
 }
 
-const line = (sha, { state, words, url }) => `github-check: ${sha.slice(0, 8)}: ${state} (${words})${url ? ` ${url}` : ''}`;
+/** A verdict in one line, headed by the script's name. */
+export const line = (name, sha, { state, words, url }) => `${name}: ${sha.slice(0, 8)}: ${state} (${words})${url ? ` ${url}` : ''}`;
 
-const git = (...args) => {
+/** What git prints, or null when it fails. */
+export const git = (...args) => {
   try {
     return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     return null;
   }
 };
-const branchNow = () => git('symbolic-ref', '-q', '--short', 'HEAD');
+export const branchNow = () => git('symbolic-ref', '-q', '--short', 'HEAD');
 const role = () => trialRole(branchNow());
 
 function known() {
@@ -100,7 +103,7 @@ function known() {
   const sha = mergedTip();
   if (!sha) return 1;
   const verdict = verdictOn(sha);
-  console.log(line(sha, verdict));
+  console.log(line('github-check', sha, verdict));
   return verdict.state === 'green' ? 0 : 1;
 }
 
@@ -111,7 +114,7 @@ function verdict(ref = 'HEAD') {
     return 3;
   }
   const result = verdictOn(sha);
-  console.log(line(sha, result));
+  console.log(line('github-check', sha, result));
   return { green: 0, red: 1, none: 1, running: 2, unread: 3 }[result.state];
 }
 
