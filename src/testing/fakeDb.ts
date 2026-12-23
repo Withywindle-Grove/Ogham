@@ -6545,9 +6545,8 @@ export function createFakeDb(): FakeWorld {
           const opened = waits && doorsOfLevels.wayStateKept(campaign, here.pack_id, r.pack_entry_id, 'opened');
           // DT3 (…_dt_a_944_dungeon_turn.sql, way.reveal): a hidden route the GM has shown in this campaign is sent too.
           const revealed = doorsOfLevels.wayShown(campaign, here.pack_id, r.pack_entry_id);
-          // Hidden as the doors of a level read it, or a `hidden` that is no yes or no (…_ways_2025_one_hidden_rule.sql).
-          const hides = !plainFalse(whole.hidden) || doorsOfLevels.wayHidden(here.pack_id, r.pack_entry_id);
-          if (hides && !opened && !revealed) continue;
+          // Hidden as the doors of a level read it (…_ways_2025_one_hidden_rule.sql, …_doors_1955_updates_and_own_states.sql).
+          if (doorsOfLevels.wayHidden(here.pack_id, r.pack_entry_id) && !opened && !revealed) continue;
           const end = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
           const isHere = (named: unknown) => end(named) === here.pack_entry_id || end(named) === entryNow(here.pack_id, here.pack_entry_id);
           const leaves = isHere(whole.from);

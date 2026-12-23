@@ -2143,6 +2143,7 @@ export type Database = {
           campaign_id: string
           grid_id: string
           pack_id: string | null
+          shape: string | null
           ties: Json
           updated_at: string
           ways: Json
@@ -2151,6 +2152,7 @@ export type Database = {
           campaign_id: string
           grid_id: string
           pack_id?: string | null
+          shape?: string | null
           ties?: Json
           updated_at?: string
           ways?: Json
@@ -2159,6 +2161,7 @@ export type Database = {
           campaign_id?: string
           grid_id?: string
           pack_id?: string | null
+          shape?: string | null
           ties?: Json
           updated_at?: string
           ways?: Json
@@ -8285,7 +8288,7 @@ export type Database = {
         }
       }
       send_door_ties: {
-        Args: { grid: string; sights?: Json; ties: Json; ways: Json }
+        Args: { grid: string; shape?: string; sights?: Json; ties: Json; ways: Json }
         Returns: undefined
       }
       send_level_view: {
@@ -9830,6 +9833,7 @@ export type Database = {
           word: string
         }[]
       }
+      door_shape: { Args: { campaign: string; pack: string }; Returns: string }
       edit_item_look: {
         Args: {
           appears_as: string

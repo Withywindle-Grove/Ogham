@@ -23,6 +23,7 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { assetPath, FILES_BUCKET } from '../../src/core/files.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
+import { loadDoorShape } from '../../src/modules/expedition/bigMap.ts';
 import { addLevelGrid, hideGridReveal, loadLevelForPlayers, placeParty, revealGrid, sendLevelView, setLevelView, stepParty } from '../../src/modules/expedition/dungeonMaps.ts';
 import { revealWay } from '../../src/modules/expedition/dungeonTurn.ts';
 import { sendDoors } from '../../src/modules/expedition/levelDoors.ts';
@@ -61,8 +62,12 @@ async function adventure(campaignId: string, priority: number): Promise<string> 
 }
 
 /** The GM's device says which doors of the level are the hidden way (#1791): players get no copy of it before that. */
-const tieDoors = (campaignId: string, gridId: string, doors: readonly number[]) =>
-  ok(as(world.gm, sendDoors, { campaignId, gridId, ties: doors.map((door) => ({ door, route: WAY, hidden: true })), ways: { [WAY]: { x: 5, y: 3.5 } } }));
+async function tieDoors(campaignId: string, gridId: string, doors: readonly number[]) {
+  const place = must(await world.admin.from('level_grids').select('place_id').eq('id', gridId).single()).place_id as string;
+  const pack = must(await world.admin.from('places').select('pack_id').eq('id', place).single()).pack_id as string;
+  const shape = await loadDoorShape(asDb(world.gm), campaignId, pack);
+  return ok(as(world.gm, sendDoors, { campaignId, gridId, ties: doors.map((door) => ({ door, route: WAY, hidden: true })), ways: { [WAY]: { x: 5, y: 3.5 } }, shape }));
+}
 
 type Door = typeof SECRET_DOOR | typeof PLAIN_DOOR;
 /** A fresh campaign: the GM and Player A with Wenna Rook, at the Reed Stair, a level of an adventure with a secret door

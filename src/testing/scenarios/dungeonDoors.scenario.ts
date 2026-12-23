@@ -11,7 +11,7 @@ import { sendDoors } from '../../modules/expedition/levelDoors.ts';
 import { levelFileGrid, loadLevelFile } from '../../modules/expedition/levelFile.ts';
 import { openSquares } from '../../modules/expedition/levelReach.ts';
 import { advanceTime, loadScene } from '../../modules/expedition/play.ts';
-import { CISTERN_DOOR, CISTERN_WAY, keepMap, PLACES, ROAD, sendCopy, sendTies, SIZE, STAIR, STORE_DOOR, STORE_WAY, tower, TUNNEL, upright, walkIn, WALLS, type Entry, type Tower } from './gullTower.ts';
+import { CISTERN_DOOR, CISTERN_WAY, keepMap, level, linesOf, PLACES, ROAD, sendCopy, sendTies, SIZE, STAIR, STORE_DOOR, STORE_WAY, tower, TUNNEL, upright, walkIn, WALLS, type Entry, type Tower } from './gullTower.ts';
 import { logRead, newestLine, readText, type Scenario, type ScenarioContext } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261223200000_m11_1791_dungeon_doors.sql';
@@ -33,8 +33,6 @@ async function sent(ctx: ScenarioContext, gridId: string): Promise<Record<string
   if (error || !data) throw new Error(`Player A reads no level: ${error?.message ?? 'nothing sent'}`);
   return { ...(data as Record<string, unknown>), grid: null, place: null, fresh: typeof (data as Record<string, unknown>).fresh };
 }
-const level = async (ctx: ScenarioContext, gridId: string) => (await ctx.read('playerA', (db) => loadLevelForPlayers(db, gridId)))!;
-const linesOf = (pieces: readonly { line: unknown }[]) => pieces.map((p) => JSON.stringify(p.line));
 
 /** The file's own words for the ground floor, as the VTT reader gives them. */
 const FILE: Parameters<typeof levelFileGrid>[0] = {

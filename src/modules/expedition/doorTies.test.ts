@@ -61,6 +61,8 @@ describe('which door is which way', () => {
       expect(ground(doors, lostDoor, named).filter((t) => t.hidden).map((t) => t.door)).toEqual([0, 2]);
     }
     expect(ground(doors, way('a', { type: 'stairs', hidden: true }))).toEqual([]);
+    // The type in words of its own is the same type (#1955).
+    for (const type of [' Secret ', 'DOOR']) expect(ground(doors, way('a', { type, hidden: true })).map((t) => t.door), type).toEqual([0, 1, 2]);
     // Another hidden way names a door: it may be this way's too.
     expect(ground(doors, way('b', { ...at(4), hidden: true }), way('a', { type: 'secret' })).map((t) => [t.door, t.route])).toEqual([[0, 'a'], [1, 'b'], [1, 'a'], [2, 'a']]);
   });
