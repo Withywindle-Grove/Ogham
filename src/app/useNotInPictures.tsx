@@ -1,0 +1,68 @@
+import { useRef, useState, type ReactNode } from 'react';
+import type { CurrentUser } from '../core/commands.ts';
+import type { Db } from '../core/supabase.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { sayFailed } from '../ui/onScreen.ts';
+import { useToast } from '../ui/ToastHost.tsx';
+import { ImportedPictures } from './ImportedPictures.tsx';
+import { addPicked, importedWords, stillLostWords, tryLostAgain, type ImportedPack, type PackPictures } from './importPictures.ts';
+
+/** A tap while the sheet's pictures are being saved (never a disabled button). */
+const STILL_SAVING = 'One moment: the pictures are still being saved.';
+
+type Kept = ImportedPack & { bundle: NonNullable<ImportedPack['bundle']> };
+
+/**
+ * New campaign's packs whose pictures did not all go in (#2015; page 103, 103-2, approved 2026-12-23): how many, by pack
+ * id, for the row under the pack; and the Rules library's own sheet behind the row's "See them". The .zip is held until
+ * its pictures are in, so Try again needs no file.
+ */
+export function useNotInPictures(db: Db, user: CurrentUser): { counts: Record<string, number>; keep: (imported: Kept) => void; see: (packId: string) => void; sheet: ReactNode } {
+  const [packs, setPacks] = useState<Record<string, Kept>>({});
+  const [seen, setSeen] = useState<string | null>(null);
+  const saving = useRef(false);
+  const refusal = useBlockedSheet();
+  const toast = useToast();
+  const now = seen === null ? undefined : packs[seen];
+
+  const keep = (imported: Kept) => setPacks((all) => ({ ...Object.fromEntries(Object.entries(all).filter(([id]) => id !== imported.saved.id)), ...(imported.out.length > 0 ? { [imported.saved.id]: imported } : {}) }));
+
+  /** A second go at the sheet's pictures, one at a time: what came in leaves it, and with none left the row goes too. */
+  async function again(button: Element | null, go: (imported: Kept) => Promise<PackPictures & { message: string | null }>) {
+    if (!now) return;
+    if (saving.current) return refusal.explain(STILL_SAVING, '', button);
+    saving.current = true;
+    const { message, ...pictures } = await go(now);
+    saving.current = false;
+    keep({ ...now, ...pictures });
+    if (message) sayFailed(refusal.explain, toast, message, button);
+    if (pictures.out.length > 0) return;
+    setSeen(null);
+    toast({ text: importedWords(now.pack.meta.name, pictures.found.length) });
+  }
+
+  return {
+    counts: Object.fromEntries(Object.entries(packs).map(([id, { out }]) => [id, out.length])),
+    keep,
+    see: setSeen,
+    sheet: (
+      <>
+        {now && (
+          <ImportedPictures
+            imported={{ ...now, name: now.pack.meta.name, updated: false, file: now.bundle.name }}
+            onTryAgain={(button) =>
+              again(button, async (imported) => {
+                const pictures = await tryLostAgain(db, user, imported);
+                const lost = pictures.out.filter((picture) => picture.why === 'lost').length;
+                return { ...pictures, message: lost > 0 ? stillLostWords(lost) : null };
+              })
+            }
+            onAdd={(files) => void (files.length > 0 && again(null, (imported) => addPicked(db, user, imported, files)))}
+            onClose={() => setSeen(null)}
+          />
+        )}
+        {refusal.sheet}
+      </>
+    ),
+  };
+}

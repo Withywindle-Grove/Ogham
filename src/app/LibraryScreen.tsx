@@ -10,28 +10,13 @@ import { loadPackFile } from '../modules/library/exportPack.ts';
 import { FIND_FROM, findPacks, groupByKind, holdsLine, KIND_GROUPS, needsLine, sortPacks, usedBy as usedByLine, type PackSort } from '../modules/library/libraryList.ts';
 import type { PackKind } from '../modules/library/packFile.ts';
 import { downloadJson } from './download.ts';
-import {
-  importedWords,
-  matchPicked,
-  missingWords,
-  oneAtATimeWords,
-  onlyMaps,
-  picturesLeftBehind,
-  readChosenPack,
-  readPackZip,
-  withReplacedNotes,
-  savePackPictures,
-  savePicture,
-  updatePreview,
-  type ChosenBundle,
-  type ImportStep,
-  type PackPictures,
-  type SavedPack,
-} from './packImport.ts';
+import { oneAtATimeWords, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, updatePreview, type ChosenBundle, type ImportStep } from './packImport.ts';
+import { addPicked, importedWords, onlyPictures, savePackPictures, stillLostWords, tryLostAgain, type ImportedPack, type PackPictures, type SavedPack } from './importPictures.ts';
+import { ImportedPictures } from './ImportedPictures.tsx';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { loadKeptPictures } from '../modules/library/packPictures.ts';
 import { ImportCard } from './ImportCard.tsx';
-import { countsLine, PackPreview, type Preview } from './PackPreview.tsx';
+import { PackPreview, type Preview } from './PackPreview.tsx';
 import { RulesBrowser, type BrowsedEntry } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
 import { TopRow } from './TopRow.tsx';
@@ -39,28 +24,26 @@ import { searchDone } from '../ui/searchDone.ts';
 import './LibraryScreen.css';
 import { ErrorToast, NoticeToast, useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { sayFailed } from '../ui/onScreen.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { KindChips, KindGroup, PackRow } from '../ui/packList.tsx';
-import { ActionBar, ListRow, RowList, StackedButton, WarningLine } from '../ui/parts.tsx';
+import { ActionBar } from '../ui/parts.tsx';
 import { readStoredMap } from '../modules/library/packMaps.ts';
-import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { readStatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 
-/** A pack just saved: what the import's card shows until it is closed (FX2-15), and IM1b's panel when a picture is missing. */
-interface Imported extends PackPictures {
-  saved: SavedPack;
+/** A pack just saved: what the import's card shows until it is closed (FX2-15), and the sheet when a picture did not go in. */
+interface Imported extends ImportedPack {
   name: string;
   /** Saved over a pack already in the library ("Updated" over its name, not "Imported"). */
   updated: boolean;
   /** The bundle's own file name (or the pack file's, when its pictures were left behind). */
   file: string;
-  pack: ReadPack;
   /**
    * The Pictures left behind variant (fxl-9; page 67, frame 67-9): a file that was not a .zip, and the maps whose picture
-   * is not kept with the pack. Empty for IM1b.
+   * is not kept with the pack. Empty for a .zip.
    */
   leftBehind: PackMap[];
   /**
@@ -68,7 +51,7 @@ interface Imported extends PackPictures {
    * ⚑ C-3; page 67, 67-18, 67-19 B and C). Null after a first import, whose toast has no Undo either.
    */
   undo: UpdateUndo | null;
-  /** IM1b's panel is open over the card (B14; page 24): a .zip's picture missing, until ✕ or its last picture. */
+  /** The sheet is open over the card (IM1b; page 103, 103-1A): a .zip's picture not in, until ✕ or its last picture. */
   sheet: boolean;
 }
 
@@ -90,7 +73,7 @@ type Card =
 //
 // A file may be a bundle, a .zip of the pack and its pictures (B14, p2p-27; mockup december/24, IM1 and IM1b, approved
 // 2026-11-18 with fixes): once saved, each map's picture is kept with the pack. A picture missing: the pack is imported
-// all the same and IM1b's panel names it, with what it costs and "Add it…" to pick the file.
+// all the same and the sheet names it with the reason (ImportedPictures.tsx; #2015): Try again, or a file picked for it.
 //
 // The import's card (fx2-11, fx2-25; spec fixes-loop-2, FX2-15; page 72, frames 72-H1 to H3 and P7, approved
 // 2026-12-07): after Save to your library the screen is at its top and the card stands where the preview stood, in
@@ -181,28 +164,36 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     return read.ok ? withReplacedNotes(db, Array.isArray(packs) ? packs : [], read.pack) : null;
   }
 
-  /** "Add it…" (IM1b): the picked files become the missing maps' pictures; with none left, the panel gives way to the toast. */
+  /**
+   * The sheet's pictures after a second go: the card, as it stands by then, takes those that came in. With none left the
+   * sheet gives way to the built toast (its Undo stays on the card).
+   */
+  function cameIn(before: Imported, { found, out }: PackPictures) {
+    setCard((now) => (now?.state === 'done' && now.saved.id === before.saved.id ? { ...now, found, out, sheet: now.sheet && out.length > 0 } : now));
+    if (out.length === 0) setNotice(importedWords(before.name, found.length, before.updated));
+  }
+
+  /** "Add from a file", or IM1b's "Add it": the picked files become the pictures no second try can bring. */
   async function addMissing(files: File[]) {
     if (!done || files.length === 0 || stillSaving(null)) return;
-    const picked = matchPicked(done.missing, files);
-    if (picked.length === 0) return setProblem(`None of those is a missing picture. Pick ${done.missing.map((map) => map.file).join(', ')}.`);
+    setProblem(null);
     setBusy(true);
-    let { found, missing } = done;
-    let failed: string | null = null;
-    for (const { map, file } of picked) {
-      const why = await savePicture(db, user, done.saved, map, file);
-      if (why) failed = why;
-      else {
-        found = [...found, map];
-        missing = missing.filter((m) => m.id !== map.id);
-      }
-    }
+    const { message, ...pictures } = await addPicked(db, user, done, files);
     setBusy(false);
-    setProblem(failed);
-    if (missing.length > 0) return setCard({ ...done, found, missing });
-    // With none left the panel closes; the card stays, and the built toast says so (its Undo stays on the card).
-    setCard({ ...done, found, missing: [], sheet: false });
-    setNotice(importedWords(done.name, found.length, done.updated));
+    setProblem(message);
+    cameIn(done, pictures);
+  }
+
+  /** "Try again" (103-1A): the lost pictures sent again from the .zip still held; those lost again are said from the button (92-T). */
+  async function tryAgain(button: Element) {
+    if (!done || stillSaving(button)) return;
+    setProblem(null);
+    setBusy(true);
+    const pictures = await tryLostAgain(db, user, done);
+    setBusy(false);
+    const lost = pictures.out.filter((picture) => picture.why === 'lost').length;
+    if (lost > 0) sayFailed(refusal.explain, toast, stillLostWords(lost), button);
+    cameIn(done, pictures);
   }
 
   /**
@@ -215,7 +206,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   }
 
   /**
-   * The Update's Undo, on the import's card (B3) and on IM1b's panel (fxl-12, ⚑ C-3; page 67, 67-18 B and C): the Update
+   * The Update's Undo, on the import's card (B3) and on the sheet (fxl-12, ⚑ C-3; page 67, 67-18 B and C): the Update
    * undone by its own Undo, no new way to write. Made: the card closes and the list lands on the pack, with no toast
    * (page 92 part 2: a confirmation). Not made: the built error toast (`undone`), and the card stays.
    */
@@ -238,7 +229,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   /**
    * "Import the .zip…" (fxl-9, SB-3), on the import's card (B3): the picked .zip's pictures are kept with the pack already
    * imported, its words not read in again. Every picture in it: the row leaves the card and the built toast says so; one
-   * missing: IM1b's panel opens; a file that is not this pack's .zip: said in plain words, the card stays as it is.
+   * that isn't: the sheet names it; a file that is not this pack's .zip: said in plain words, the card stays as it is.
    */
   async function addZip(file: File | undefined) {
     if (!done || !file || stillSaving(null)) return;
@@ -248,10 +239,10 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       setBusy(false);
       return setProblem(read.message);
     }
-    const pictures = await savePackPictures(db, user, done.saved, onlyMaps(done.pack, done.leftBehind), read.bundle);
+    const pictures = await savePackPictures(db, user, done.saved, onlyPictures(done.pack, [...done.leftBehind, ...(done.pack.art ?? [])]), read.bundle);
     setBusy(false);
     setProblem(null);
-    if (pictures.missing.length > 0) return setCard({ ...done, file: read.bundle.name, ...pictures, leftBehind: [], sheet: true });
+    if (pictures.out.length > 0) return setCard({ ...done, file: read.bundle.name, bundle: read.bundle, ...pictures, leftBehind: [], sheet: true });
     setCard({ ...done, ...pictures, leftBehind: [] });
     setNotice(importedWords(done.name, pictures.found.length, done.updated));
   }
@@ -383,10 +374,10 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       if (!result.ok) return refused(result.message);
       saved = { id: result.value, ownerUserId: user.id };
     }
-    let pictures: PackPictures = { found: [], missing: [] };
+    let pictures: PackPictures = { found: [], out: [] };
     let leftBehind: PackMap[] = [];
     if (bundle) {
-      // The bundle's pictures are kept with the pack, the card counting them; any missing, IM1b's panel names it.
+      // The bundle's pictures are kept with the pack, the card counting its maps; any not in, the sheet names it.
       const maps = saving.pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap).length;
       if (maps > 0) setCard({ state: 'running', name, updated, step: { kind: 'maps', done: 0, of: maps } });
       pictures = await savePackPictures(db, user, saved, saving.pack, bundle, undefined, (count, of) =>
@@ -402,7 +393,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       leftBehind = kept ? picturesLeftBehind(saving.pack, kept, false) : [];
     }
     setBusy(false);
-    setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, leftBehind, undo, sheet: pictures.missing.length > 0 });
+    setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle, leftBehind, undo, sheet: pictures.out.length > 0 });
     setBundle(null);
     setVersion((v) => v + 1);
 
@@ -561,8 +552,14 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
           zipPicker={done && <ZipPicker name={done.name} onZip={(file) => void addZip(file)} />}
         />
       )}
-      {done?.sheet && done.missing.length > 0 && (
-        <ImportedPanel imported={done} onAdd={(files) => void addMissing(files)} onUndo={(button) => undoFromCard(done, button)} onClose={() => setCard({ ...done, sheet: false })} />
+      {done?.sheet && (
+        <ImportedPictures
+          imported={done}
+          onTryAgain={tryAgain}
+          onAdd={(files) => void addMissing(files)}
+          onUndo={done.undo ? (button) => undoFromCard(done, button) : undefined}
+          onClose={() => setCard({ ...done, sheet: false })}
+        />
       )}
 
       {packs === null && <p role="status">Opening…</p>}
@@ -631,61 +628,6 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
         </>
       )}
     </section>
-  );
-}
-
-/**
- * The import's result when a picture is missing from a .zip (B14; page 24, IM1b): a Sheet over the import's card (the
- * centred card from 700 px, from the foot on a phone; fx3-7, #813),
- * "Imported" over the pack's name; a ticked row for the bundle and what the pack holds, one for the maps whose pictures
- * were found, then each missing picture by its path in the bundle with what it costs. Its one accent, "Add it…", picks
- * the file; the ✕ closes it, and the card stays.
- *
- * After an Update it carries the Update's Undo at its foot's start (fxl-12, ⚑ C-3; page 67, 67-18 B, 67-19 B): the small
- * secondary Button with the turned-back arrow, never underlined; the accent keeps the foot's end. On a phone the sheet
- * asks for a toast above its top edge (`data-toast-above`, as K22d's pop-ups do; 67-19 A), so an error toast never covers
- * its foot. (fxl-9's Pictures left behind row moved to the import's card's top, B3.)
- */
-function ImportedPanel({ imported, onAdd, onUndo, onClose }: { imported: Imported; onAdd: (files: File[]) => void; onUndo: (button: Element) => void; onClose: () => void }) {
-  const picker = useRef<HTMLInputElement>(null);
-  const { found, missing } = imported;
-  const tick = <Icon name="tick" size={20} />;
-  const foot = `sheet-foot sheet-foot--end${imported.undo ? ' sheet-foot--split' : ''}`;
-  return (
-    <SheetScope.Provider value>
-      <Dialog label={imported.name} over={imported.updated ? 'Updated' : 'Imported'} onClose={onClose}>
-        <RowList dotted>
-          <ListRow icon={tick} title={imported.file} sub={`The pack: ${countsLine(imported.pack.counts)}.`} />
-          {found.length > 0 && <ListRow icon={tick} title={`${found.length === 1 ? '1 map' : `${found.length} maps`}: ${found.map((map) => map.title).join(', ')}.`} />}
-          {missing.map((map) => (
-            // The icon column is kept, empty: the words line up under the ticked rows'.
-            <ListRow key={map.id} icon={<span />} title={`${missing.length === 1 ? '1 picture missing' : 'Picture missing'}: ${map.file}`} sub={<WarningLine>{missingWords(map, imported.pack)}</WarningLine>} />
-          ))}
-        </RowList>
-        <div className={foot} data-toast-above="">
-          {imported.undo && (
-            <button type="button" className="button-secondary button-secondary--small" onClick={(event) => onUndo(event.currentTarget)}>
-              <Icon name="anticlockwise-rotation" size={20} />
-              Undo
-            </button>
-          )}
-          <StackedButton icon="easel" label={missing.length === 1 ? 'Add it' : 'Add them'} variant="primary" onClick={() => picker.current?.click()} />
-          <input
-            ref={picker}
-            type="file"
-            accept="image/*"
-            multiple={missing.length > 1}
-            hidden
-            aria-label={`Choose the missing ${missing.length === 1 ? 'picture' : 'pictures'}: ${missing.map((map) => map.file).join(', ')}`}
-            onChange={(event) => {
-              const files = [...(event.target.files ?? [])];
-              event.target.value = '';
-              onAdd(files);
-            }}
-          />
-        </div>
-      </Dialog>
-    </SheetScope.Provider>
   );
 }
 

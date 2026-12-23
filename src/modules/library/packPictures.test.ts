@@ -4,12 +4,17 @@
 //     your connection" (the database test of every command checks a refusal comes from the access rules);
 //   * when the bucket refuses the picture's type, the command says to try another type;
 //   * a picture lost on the way is sent again after a pause; one refused is sent once (#2015).
+import { createClient } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../../core/commands.ts';
+import type { Db } from '../../core/supabase.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { addPackPicture, PICTURE_LOST } from './packPictures.ts';
 
 const chart = () => new Blob(['a chart'], { type: 'image/png' });
+/** The next turn on real time, also while the timers are fake (reading a picture's bytes runs on real time). */
+const realTimeout = globalThis.setTimeout;
+const nextTurn = (run: () => void) => realTimeout(run, 0);
 
 describe("a map's picture kept with its pack", () => {
   let world: FakeWorld;
@@ -90,5 +95,32 @@ describe("a map's picture kept with its pack", () => {
     const { done, sends } = await saveWhile([{ message: 'The object exceeded the maximum allowed size', status: 400, statusCode: '413' }]);
     expect(done).toMatchObject({ ok: false, message: 'That picture is too large to save. Choose one under 10 MB.' });
     expect(sends).toBe(1);
+  });
+
+  // Purpose (#2015, the cause found): the browser lost the connection part way through a picture and could not wind its
+  // body back to send it again. The second try is a whole new request: a new body, with every byte of the picture, sent
+  // through the real Storage library.
+  it('the second try is a fresh request with the whole picture', async () => {
+    const requests: { request: unknown; body: FormData; bytes: string }[] = [];
+    const fetch = vi.fn(async (_at: unknown, init: RequestInit = {}) => {
+      const body = init.body as FormData;
+      const bytes = await ([...body.values()].find((part) => part instanceof Blob) as Blob).text();
+      requests.push({ request: init, body, bytes });
+      if (requests.length === 1) throw new TypeError('Send failed since rewinding of the data stream failed');
+      return new Response(JSON.stringify({ Id: '1', Key: 'pack-files/pack-marsh/harbour-chart' }), { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    const real = createClient('https://storage.example', 'an-invented-key', { global: { fetch }, auth: { persistSession: false, autoRefreshToken: false } }) as unknown as Db;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const saving = addPackPicture.run(real, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', image: chart() });
+    let over = false;
+    void saving.finally(() => (over = true));
+    while (!over) {
+      await vi.advanceTimersByTimeAsync(1000);
+      await new Promise<void>((done) => nextTurn(done));
+    }
+    expect((await saving).ok).toBe(true);
+    expect(requests.map((one) => one.bytes)).toEqual(['a chart', 'a chart']);
+    expect(requests[1]!.body).not.toBe(requests[0]!.body);
+    expect(requests[1]!.request).not.toBe(requests[0]!.request);
   });
 });

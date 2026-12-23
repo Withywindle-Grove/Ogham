@@ -95,13 +95,14 @@ describe("the record of an import's pictures", () => {
     expect(lines[2]).toBe('never sent: art-heron: it is not in the .zip');
   });
 
-  // Purpose: a picture that failed and then went in on another try counts as in, and its first failure is still told.
+  // Purpose: a picture that failed and then went in on another try counts as in, the first line says it needed one, and
+  // its first failure is still told.
   it('tells a failure that a second try put right', async () => {
     const { uploads, send, answer } = browser();
     answer(send('map-reeds'), 503, 'SlowDown');
     answer(send('map-reeds'), 200);
     const lines = await uploads.lines([map('map-reeds')]);
-    expect(lines[0]).toContain('1 went in, with 2 sent');
+    expect(lines[0]).toContain('1 went in (1 only on another try), with 2 sent');
     expect(lines[1]).toMatch(/^failed: map-reeds, number 1 sent \(it went in on another try\): status 503/);
   });
 

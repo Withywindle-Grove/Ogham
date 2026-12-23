@@ -79,7 +79,9 @@ export function watchUploads(context, now = Date.now) {
       const tried = new Set(sent.map((one) => one.id));
       const maps = named.filter((picture) => picture.map).length;
       const wentIn = named.filter((picture) => kept.has(picture.id)).length;
-      const out = [`pictures: the pack names ${named.length} (${maps} of maps, ${named.length - maps} of creatures and people); ${wentIn} went in, with ${sent.length} sent`];
+      // One the app had to send again is in, but the bench is a fair test only when it says so (#2015).
+      const again = named.filter((picture) => kept.has(picture.id) && sent.some((one) => one.id === picture.id && !went(one))).length;
+      const out = [`pictures: the pack names ${named.length} (${maps} of maps, ${named.length - maps} of creatures and people); ${wentIn} went in${again > 0 ? ` (${again} only on another try)` : ''}, with ${sent.length} sent`];
       for (const one of sent.filter((each) => !went(each))) {
         out.push(`failed: ${one.id}, number ${one.nth} sent${kept.has(one.id) ? ' (it went in on another try)' : ''}: ${became(one)}`);
       }

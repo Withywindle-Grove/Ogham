@@ -1,7 +1,9 @@
-// A picture sent to Storage is tried again when it was lost on the way (ticket #2015): on 23 Dec 2026 three maps of
-// twenty were lost in two imports, a different one each time. Only for a send that is safe to repeat (`upsert`, the
-// same file at the same place). A refusal (not yours, wrong type, too large) is never sent again: it would be refused
-// again. The waits grow, since a busy server or a rate limit needs a pause, and a try at once only adds to the load.
+// A picture sent to Storage is tried again when it was lost on the way (ticket #2015): on 23 Dec 2026 a few pictures of
+// an import were lost, different ones each time. The one loss measured (TEST, WebKit on Windows): the browser sent on a
+// connection it already had open, had to send the picture again, and could not wind its body back to do so. Each try
+// here is a whole new request with a new body. Only for a send that is safe to repeat (`upsert`, the same file at the
+// same place). A refusal (not yours, wrong type, too large) is never sent again: it would be refused again. The waits
+// grow, since a busy server or a rate limit needs a pause, and a try at once only adds to the load.
 //
 // The storage client can't cancel an upload, so one past its limit is left to itself while the next is sent. Should
 // both land, they hold the same picture at the same place.

@@ -5,14 +5,11 @@ import type { LibraryPack } from '../modules/library/library.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
 import { readPackFile } from '../modules/library/packMarkdown.ts';
+import { importedWords, matchPicked, savePackPictures } from './importPictures.ts';
 import {
   cameInLine,
-  importedWords,
-  matchPicked,
-  missingWords,
   oneAtATimeWords,
   readChosenPack,
-  savePackPictures,
   stepWords,
   unclearHead,
   unclearNotes,
@@ -191,14 +188,14 @@ describe('a pack that arrives with its pictures in one bundled file (B14)', () =
     expect(empty).toEqual({ ok: false, message: 'That .zip holds no pack file (a .json or .md file). Nothing was read.' });
   });
 
-  // Purpose: once the pack is saved, each picture found is kept with the pack; a missing one is named and nothing is
-  // refused for it.
+  // Purpose: once the pack is saved, each picture found is kept with the pack; one the .zip lacks is named with that
+  // reason and nothing is refused for it.
   it('keeps each picture found with the pack and names the missing one', async () => {
     const read = await readChosenPack(chosen([await bundleOf({ 'saltwick-island.pack.json': saltwick, 'images/map-harbour.png': 'harbour' })]).event);
     if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
     const pictures = await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-salt', ownerUserId: gm }, read.pack, read.bundle, asItCame);
     expect(pictures.found.map((m) => m.title)).toEqual(['The Drowned Harbour']);
-    expect(pictures.missing.map((m) => m.file)).toEqual(['images/map-beach.png']);
+    expect(pictures.out).toEqual([{ id: 'map-beach', file: 'images/map-beach.png', name: 'The Shingle Beach', kind: 'map', why: 'absent' }]);
     const kept = world.files.get('pack-files/pack-salt/map-harbour');
     expect(kept?.type).toBe('image/png');
     expect(await kept?.text()).toBe('harbour');
@@ -215,8 +212,8 @@ describe('a pack that arrives with its pictures in one bundled file (B14)', () =
     expect(world.files.size).toBe(0);
   });
 
-  // Purpose: a picture the device can't read as a picture is named as missing, and the others are still kept.
-  it('a picture that cannot be read is named as missing', async () => {
+  // Purpose: a picture the device can't read as a picture is named with that reason, and the others are still kept.
+  it('a picture that cannot be read is named as unreadable', async () => {
     const read = await readChosenPack(chosen([await bundleOf({ 'saltwick-island.pack.json': saltwick, 'images/map-harbour.png': 'harbour', 'images/map-beach.png': 'not a picture' })]).event);
     if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
     const shrink = async (file: Blob) => {
@@ -225,7 +222,7 @@ describe('a pack that arrives with its pictures in one bundled file (B14)', () =
     };
     const pictures = await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-salt', ownerUserId: gm }, read.pack, read.bundle, shrink);
     expect(pictures.found.map((m) => m.id)).toEqual(['map-harbour']);
-    expect(pictures.missing.map((m) => m.id)).toEqual(['map-beach']);
+    expect(pictures.out).toMatchObject([{ id: 'map-beach', why: 'unreadable' }]);
   });
 
   /** Imports both maps while Storage loses the sends `isLost` names (by count, from 1); the pauses pass at once. */
@@ -256,18 +253,18 @@ describe('a pack that arrives with its pictures in one bundled file (B14)', () =
     return { pictures: await saving, sent };
   }
 
-  // Purpose (#2015): a map lost once on the way is sent again by itself and counts as in; nothing is missing.
+  // Purpose (#2015): a map lost once on the way is sent again by itself and counts as in; nothing is listed.
   it('a map lost once on the way still goes in', async () => {
     const { pictures, sent } = await importWhile((nth) => nth === 1);
     expect(sent).toEqual(['map-harbour', 'map-harbour', 'map-beach']);
     expect(pictures.found.map((m) => m.id)).toEqual(['map-harbour', 'map-beach']);
-    expect(pictures.missing).toEqual([]);
+    expect(pictures.out).toEqual([]);
   });
 
-  // Purpose (#2015): a map lost at every try is missing, and the next one is still sent.
-  it('a map lost at every try is missing, and the next still goes in', async () => {
+  // Purpose (#2015): a map lost at every try is listed as lost, and the next one is still sent.
+  it('a map lost at every try is listed, and the next still goes in', async () => {
     const { pictures } = await importWhile((nth) => nth <= 4);
-    expect(pictures.missing.map((m) => m.id)).toEqual(['map-harbour']);
+    expect(pictures.out).toMatchObject([{ id: 'map-harbour', why: 'lost' }]);
     expect(pictures.found.map((m) => m.id)).toEqual(['map-beach']);
   });
 
@@ -275,17 +272,18 @@ describe('a pack that arrives with its pictures in one bundled file (B14)', () =
   it('a map absent from the .zip is never sent', async () => {
     const { pictures, sent } = await importWhile(() => false, { 'images/map-beach.png': 'beach' });
     expect(sent).toEqual(['map-beach']);
-    expect(pictures.missing.map((m) => m.id)).toEqual(['map-harbour']);
+    expect(pictures.out).toMatchObject([{ id: 'map-harbour', why: 'absent' }]);
   });
 
-  // Purpose (#2015): with the line down, two maps lost in a row end the sending: the third is missing without a wait.
+  // Purpose (#2015): with the line down, two maps lost in a row end the sending: the third is lost without a wait, and
+  // one the .zip lacks still says so.
   it('after two maps lost in a row the rest are not sent', async () => {
     const three = JSON.parse(saltwick) as { images: { id: string; file: string }[] };
-    three.images.push({ ...three.images[0]!, id: 'map-cove', file: 'images/map-cove.png' });
+    three.images.push({ ...three.images[0]!, id: 'map-cove', file: 'images/map-cove.png' }, { ...three.images[0]!, id: 'map-reef', file: 'images/map-reef.png' });
     const { pictures, sent } = await importWhile(() => true, { 'images/map-harbour.png': 'harbour', 'images/map-beach.png': 'beach', 'images/map-cove.png': 'cove' }, JSON.stringify(three));
     expect(sent).toHaveLength(8);
     expect(sent).not.toContain('map-cove');
-    expect(pictures.missing.map((m) => m.id)).toEqual(['map-harbour', 'map-beach', 'map-cove']);
+    expect(pictures.out.map(({ id, why }) => `${id} ${why}`)).toEqual(['map-harbour lost', 'map-beach lost', 'map-cove lost', 'map-reef absent']);
   });
 
   // Purpose (B11; FX2-15): the picture save reports after each picture how many are done, of how many, a missing one
@@ -344,27 +342,12 @@ describe("the import's card's words (FX2-15; 72-H1 to H3)", () => {
     expect(unclearNotes(pack('setting', { items: [{ id: 'rope', name: 'Rope' }] }))).toEqual([]);
   });
 
-  // Purpose: the words are the approved ones (IM1's toast; IM1b's one consequence), for one and for several.
-  it('says what was imported and what a missing picture costs, in the approved words', async () => {
+  // Purpose: the toast's words are the approved ones (IM1), for one map and for several; a pack with no map names none.
+  it('says what was imported, in the approved words', () => {
     expect(importedWords('Saltwick Island', 2)).toBe('Saltwick Island imported, with 2 maps.');
     expect(importedWords('Saltwick Island', 1)).toBe('Saltwick Island imported, with 1 map.');
     expect(importedWords('Saltwick Island', 2, true)).toBe('Saltwick Island updated, with 2 maps.');
-    const read = await readChosenPack(chosen([new File([saltwick], 'saltwick-island.pack.json')]).event);
-    if (!read?.ok) throw new Error('the file should read');
-    const map = (locationIds: string[]) => ({ id: 'map-beach', file: 'images/map-beach.png', title: 'The beach chart', alt: '', locationIds, source: '' });
-    expect(missingWords(map(['shingle-beach']), read.pack)).toBe('The Shingle Beach has no map until this picture is added.');
-    expect(missingWords(map(['shingle-beach', 'the-cove']), read.pack)).toBe('The Shingle Beach and The Cove have no map until this picture is added.');
-    expect(missingWords(map([]), read.pack)).toBe('The beach chart has no picture until this one is added.');
-    // A map of many places names the first three and counts the rest.
-    const many = { entries: Array.from({ length: 12 }, (_, i) => ({ kind: 'location' as const, packEntryId: `room-${i + 1}`, name: `Room ${i + 1}`, data: {} })) };
-    expect(missingWords(map(many.entries.map((e) => e.packEntryId)), many)).toBe('Room 1, Room 2, Room 3 and 9 more have no map until this picture is added.');
-  });
-
-  // Purpose (KG-8, #967): a map naming a place by an id the place's `replaces` lists names the place, not the map.
-  it('names a place a map lists by its old id', () => {
-    const map = { id: 'map-beach', file: 'images/map-beach.png', title: 'The beach chart', alt: '', locationIds: ['old-beach'], source: '' };
-    const pack = { entries: [{ kind: 'location' as const, packEntryId: 'shingle-beach', name: 'The Shingle Beach', data: { replaces: ['old-beach'] } }] };
-    expect(missingWords(map, pack)).toBe('The Shingle Beach has no map until this picture is added.');
+    expect(importedWords('Saltwick Island', 0)).toBe('Saltwick Island imported.');
   });
 
   // Purpose: "Add it…" with one picture missing takes the file picked whatever its name; with several, each file goes
@@ -372,8 +355,8 @@ describe("the import's card's words (FX2-15; 72-H1 to H3)", () => {
   it('matches the files picked to the missing pictures', () => {
     const beach = { id: 'map-beach', file: 'images/map-beach.png', title: 'The Shingle Beach', alt: '', locationIds: [], source: '' };
     const cove = { id: 'map-cove', file: 'images/Map-Cove.png', title: 'The Cove', alt: '', locationIds: [], source: '' };
-    expect(matchPicked([beach], [{ name: 'IMG_0042.jpeg' }])).toEqual([{ map: beach, file: { name: 'IMG_0042.jpeg' } }]);
-    expect(matchPicked([beach, cove], [{ name: 'map-cove.PNG' }, { name: 'holiday.png' }])).toEqual([{ map: cove, file: { name: 'map-cove.PNG' } }]);
+    expect(matchPicked([beach], [{ name: 'IMG_0042.jpeg' }])).toEqual([{ picture: beach, file: { name: 'IMG_0042.jpeg' } }]);
+    expect(matchPicked([beach, cove], [{ name: 'map-cove.PNG' }, { name: 'holiday.png' }])).toEqual([{ picture: cove, file: { name: 'map-cove.PNG' } }]);
     expect(matchPicked([beach, cove], [{ name: 'holiday.png' }])).toEqual([]);
   });
 });
