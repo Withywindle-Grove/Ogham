@@ -87,6 +87,7 @@ import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.js
 import { BuildContext, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { keepAppUpdated } from '../app/appUpdates.ts';
 import { EVENT_HEADER } from '../core/eventTags.ts';
+import { settingStripProcedure, stripProcedure } from './harnessStrip.ts';
 
 const world = createFakeDb();
 const gm = world.addPerson('priya@lantern.example', 'Priya');
@@ -1493,6 +1494,7 @@ if (townFlag === 'town' || townFlag === 'downtime') {
     data: {
       id: 'quay-rules',
       name: 'Quay rules',
+      ...settingStripProcedure(),
       exploration: {
         modes: [
           { id: 'quay', name: 'Market town', step: { value: 1, unit: 'partOfDay' }, procedure: [], checks: [] },
@@ -2644,7 +2646,8 @@ if (p1Page && p1Head) {
 //   &strip=long  the harbour's own procedure of seven long-named steps (S7; see the harbour).
 //   &strip=words  the harbour's own procedure of seven steps, one named in two words and one in a single 14-letter word
 //                (scene-test-small-fixes: a label wraps between words only; see the harbour).
-//   &stripAt=setting  with &strip: the same steps as the setting's procedure too, for the players' strip (#1385).
+//   &stripAt=setting  with &strip: the same steps as the setting's procedure too, the quay's (?town=…) as well: the
+//                strip stands between expeditions only (#1670).
 //   &name=long|word  the harbour's name at length, or with one over-long word (the place card's head, 5b's round).
 //   &kinds=p2p  the places typed as p2p-1 names them (an Area holding Locations), for the trail's panel (B2; see below).
 //   &dropped=1  with spots or spot (#969): the reads of the places' lines, the pack's tables and the watch's stat block
@@ -2756,37 +2759,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
           : { encounterCheck: { name: 'Encounter check', when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, note: 'Roll d6 for an encounter each time the party rows to a new Location.' } }),
     rules: [{ id: 'falling-in', name: 'Falling into the harbour', button: { icon: 'water-splash', words: 'Someone fell in' }, text: 'A character in the harbour’s water is cold at once.' }],
     tableIds: ['tide-left', 'on-the-water'],
-    // &strip=long (plan dec-9-the-whole-scene S7; page 02, S5): the harbour's own procedure, seven steps with long
-    // names, two with text (taps), one with no icon the app knows (its number). Without it the strip shows the
-    // procedure the setting gives, else the app's own five.
-    // &strip=words (scene-test-small-fixes): seven steps, one named in two words ("Wandering monsters", a tap) and one
-    // in a single 14-letter word, so the checks can tell a label wrapped between words from one broken inside a word.
-    ...(new URLSearchParams(window.location.search).get('strip') === 'words'
-      ? {
-          procedure: [
-            { id: 'describe', name: 'Describe', icon: 'trumpet-flag' },
-            { id: 'wander', name: 'Wandering monsters', icon: 'monster', text: 'Something is abroad in the dark: roll where the tide table says.' },
-            { id: 'lantern', name: 'Lanternkeeping', icon: 'hourglass' },
-            { id: 'question', name: 'Question', icon: 'crystal-ball' },
-            { id: 'act', name: 'Act', icon: 'listen' },
-            { id: 'tide', name: 'Reckon the tide', icon: 'water-splash' },
-            { id: 'resolve', name: 'Resolve', icon: 'locked-chest' },
-          ],
-        }
-      : {}),
-    ...(new URLSearchParams(window.location.search).get('strip') === 'long'
-      ? {
-          procedure: [
-            { id: 'look', name: 'Look across the water', icon: 'crystal-ball' },
-            { id: 'moor', name: 'Moor or cast off', icon: 'water-splash', text: { blocks: [{ p: 'Tie off at the posts; a boat left loose drifts to the bar by the next turn.' }] } },
-            { id: 'listen', name: 'Listen for the bell buoy', icon: 'listen' },
-            { id: 'wade', name: 'Wade the shallows', icon: 'not-an-icon' },
-            { id: 'tide', name: 'Reckon the tide', icon: 'hourglass', text: 'The water rises at dusk and falls at dawn.' },
-            { id: 'call', name: 'Call to the ferryman', icon: 'trumpet-flag' },
-            { id: 'count', name: 'Count heads', icon: 'locked-chest' },
-          ],
-        }
-      : {}),
+    // &strip=long|words: the harbour's own procedure of seven steps (harnessStrip.ts).
+    ...stripProcedure(),
   };
   const island = { id: 'saltwick-island', name: 'Saltwick Island', type: 'region' };
   const spots = [
@@ -3393,9 +3367,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         },
       ],
     };
-  // &stripAt=setting with &strip=long or words (#1385): the same seven steps as the setting's own procedure too, so the
-  // players' strip, which never reads the GM's place (S7), draws them; the GM's band has no strip during an expedition
-  // since gpp-5, so the strip's checks are made on the players' Scene.
+  // &stripAt=setting with &strip=long or words (#1385): the same seven steps as the setting's own procedure too, as a
+  // player's device never reads the GM's place (S7).
   if (new URLSearchParams(window.location.search).get('stripAt') === 'setting' && 'procedure' in harbour)
     world.tables.library_entries.push({ id: 'entry-fen-strip', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-strip', name: 'Fen strip', data: { id: 'fen-strip', name: 'Fen strip', procedure: harbour.procedure } });
   // &weather=due (B12, p2p-20; the review of #1048): outdoors, the setting has a weather rule and today's weather is not
