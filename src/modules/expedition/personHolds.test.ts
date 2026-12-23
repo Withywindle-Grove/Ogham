@@ -522,6 +522,19 @@ describe('her held bundles (KG-6, P-7)', () => {
     expect(heldThingWords(holds.things[0]!)).toBe('Reed arrows');
   });
 
+  // Purpose (#2075): a magic item she holds is sent under the line's own words where it has some; with none, or on a line
+  // that is no magic item, by its item alone, whose name the database puts on. Her row says the name it is sent under.
+  it('sends a held magic item under the book’s plain name', () => {
+    const rope: HoldsEntry = { packId: ADV, kind: 'item', packEntryId: 'rope', name: 'Rope', data: {}, entryId: 'lib-rope' };
+    const heldOf = (line: Record<string, unknown>) => personHolds(sedge([{ itemId: 'rope', ...line }]), [rope], ORDER)!.things;
+    const sent = (line: Record<string, unknown>) => heldSendOf(heldOf(line)).things;
+    const magicItem = { name: 'Leash of the Low Tide', text: 'It never frays.' };
+    expect([{ text: 'A wet cord', magicItem }, { magicItem }, { text: 'A wet cord' }].map((line) => heldThingWords(heldOf(line)[0]!))).toEqual(['A wet cord', 'Rope', 'Rope']);
+    expect(sent({ text: 'A wet cord', magicItem })).toEqual([{ libraryEntryId: 'lib-rope', name: 'A wet cord', qty: 1 }]);
+    expect(sent({ magicItem })).toEqual([{ libraryEntryId: 'lib-rope', qty: 1 }]);
+    expect(sent({ text: 'A wet cord' })).toEqual([{ libraryEntryId: 'lib-rope', qty: 1 }]);
+  });
+
   // Purpose (messy data): beside her coin in a key the setting doesn't list ("7 zz"), her bundle still sends ten and no
   // coin goes; a holding with nothing to carry (no lines, or only an item no pack has) sends nothing.
   it('reads her messy holdings: a coin the setting lacks, nothing to carry', () => {
