@@ -71,7 +71,7 @@ afterAll(async () => {
 
 describe('a group split from another', () => {
   // Purpose: the new group's player reads what the party was shown at the place they left, and nothing it was not shown.
-  it.fails('still reads the rows its old group was shown at the place before', async () => {
+  it('still reads the rows its old group was shown at the place before', async () => {
     const mill = await place('The Eel Mill', 'mill');
     await visit(mill);
     expect(await show(mill, 'wheel')).toBe('shown');
@@ -81,7 +81,7 @@ describe('a group split from another', () => {
   });
 
   // Purpose: the GM's eye works for the new group at the old place, and for that group alone.
-  it.fails('can be shown another row there, which the party does not read', async () => {
+  it('can be shown another row there, which the party does not read', async () => {
     const mill = await place('The Eel Mill', 'mill');
     await visit(mill);
     await show(mill, 'wheel');
@@ -92,7 +92,7 @@ describe('a group split from another', () => {
   });
 
   // Purpose: the record goes on through a second split, holds for a place in a town, and closes with the visit that opened it.
-  it.fails('keeps them through a second split and in a town, until the visit behind them is undone', async () => {
+  it('keeps them through a second split and in a town, until the visit behind them is undone', async () => {
     const town = await place('Fenwick', 'fenwick', { safety: 'safe', town: { 'place:chapel': { name: 'The Lantern Chapel', kind: 'other', shown: true, open: true } } });
     const chapel = await place('The Lantern Chapel', 'chapel', { pack_parent_id: 'fenwick' });
     const inTown = await visit(town);

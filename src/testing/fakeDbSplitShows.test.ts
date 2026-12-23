@@ -49,13 +49,13 @@ async function splitAtTheWeir() {
 
 describe('the fake: a group split from another (#1956)', () => {
   // Purpose: the new group's player reads what the party was shown at the place they left.
-  it.fails('still reads the rows its old group was shown at the place before', async () => {
+  it('still reads the rows its old group was shown at the place before', async () => {
     const { reads, second } = await splitAtTheWeir();
     expect(await reads(second)).toContain(WHEEL);
   });
 
   // Purpose: the GM's eye works for the new group at the old place, and for that group alone.
-  it.fails('can be shown another row there, which the party does not read', async () => {
+  it('can be shown another row there, which the party does not read', async () => {
     const { show, reads, first, second, two } = await splitAtTheWeir();
     expect(await show('bell', two)).toBe('shown');
     expect(await reads(second)).toContain(BELL);

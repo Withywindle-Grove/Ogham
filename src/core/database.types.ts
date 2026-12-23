@@ -5255,6 +5255,7 @@ export type Database = {
           row_id: string
           shown: boolean
           shown_at: string
+          stands_on: string[]
           table_row: number | null
           undone: boolean
           updated_at: string
@@ -5274,6 +5275,7 @@ export type Database = {
           row_id: string
           shown?: boolean
           shown_at?: string
+          stands_on?: string[]
           table_row?: number | null
           undone?: boolean
           updated_at?: string
@@ -5293,6 +5295,7 @@ export type Database = {
           row_id?: string
           shown?: boolean
           shown_at?: string
+          stands_on?: string[]
           table_row?: number | null
           undone?: boolean
           updated_at?: string
