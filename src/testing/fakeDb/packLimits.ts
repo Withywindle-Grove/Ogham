@@ -1,6 +1,6 @@
 // The stand-in's copy of a pack's limits (#1609): what public.import_pack asks before it writes anything. Only that part
 // of the function is copied here; the rest of the stand-in's import is `importPack` in fakeDb.ts.
-// mirrors: public.import_pack from 20261225100000_db_1609_pack_size_limit.sql
+// mirrors: public.import_pack from 20261225150000_db_1966_update_speed.sql
 
 type Row = Record<string, unknown>;
 
