@@ -73,8 +73,9 @@ function meet(p1x: number, p1y: number, p2x: number, p2y: number, q1x: number, q
 }
 
 /**
- * The grid the party walks (review of PR 972, finding 5; hard rule 5): the walls, and each secret door not found yet
- * (`unfound`, its index in `doors`) as a wall too, so a walked path never gives one away. Other doors never block.
+ * The grid the party walks (review of PR 972, finding 5; hard rule 5): the walls, and each door of `unfound` (its index
+ * in `doors`) as a wall too, so a walked path never goes through one. Other doors never block. For the GM's own marker
+ * these are the doors known to be secret (`walled`), for what players are sent every door kept from them.
  */
 export function walkGrid(level: GridShape & { doors: readonly Pick<GridDoor, 'line'>[] }, unfound: ReadonlySet<number>): OpenGrid {
   return openGrid({ width: level.width, height: level.height, walls: [...level.walls, ...level.doors.filter((_, i) => unfound.has(i))] });

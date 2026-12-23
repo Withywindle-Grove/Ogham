@@ -332,7 +332,7 @@ export function DungeonMap({
         ...(copies.failed ? [COPY_FAILED_WORDS] : []),
         ...(doors.failed ? [DOORS_FAILED_WORDS] : []),
       ];
-  const { unfound } = level;
+  const { unfound, walled } = level;
   return (
     <>
       <GmDungeonMap
@@ -359,7 +359,7 @@ export function DungeonMap({
                   dim: picture?.src ? [] : dimRuns(grid.width, grid.height, picture?.cleared ?? seen.squares),
                   fog: 'dark',
                 }
-              : { width: grid.width, height: grid.height, pixels: grid.pixels, doors: now.grid.doors, unfound, rooms: level.rooms, dim: dimRuns(grid.width, grid.height, [...explored, ...shownNow]), fog: 'dim' }
+              : { width: grid.width, height: grid.height, pixels: grid.pixels, doors: now.grid.doors, unfound: walled, rooms: level.rooms, dim: dimRuns(grid.width, grid.height, [...explored, ...shownNow]), fog: 'dim' }
         }
         level={seen ? null : now}
         markers={seen ? seen.markers : markers}

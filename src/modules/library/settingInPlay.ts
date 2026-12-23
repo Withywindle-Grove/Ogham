@@ -20,7 +20,7 @@ import { resolveRules } from './options.ts';
 import { applyPatches, patchesInPlay, readPatches, type Patch } from './patches.ts';
 import { ruleGroupsOf, type RuleGroup, type RuleSource } from './ruleGroups.ts';
 import { withClassReach } from './raceReach.ts';
-import { withRaceOptions } from './raceOptions.ts';
+import { raceByOption, withOptionalAbilities, withRaceOptions } from './raceOptions.ts';
 import { choicesWithPackKeys, choiceWords } from './settingChoices.ts';
 import { entryKey, resolveStack, stackOrder, type ResolvedEntry } from './stack.ts';
 import { partOff } from './supplementParts.ts';
@@ -174,9 +174,10 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
   const stacked = resolveStack(stackable, packs.map((p) => ({ id: p.id, packId: p.packId, name: p.name, priority: p.priority, kind: p.kind, overrides: p.overrides })));
   // Each pack's own option also under its pack's key, for a cross-pack key (cl-1).
   const choices = choicesWithPackKeys({ all: stacked, packs });
-  // The race as it is in play: its `byOption` for the campaign's choices (cs-5, bq2-1), then its optional abilities when
-  // their option is on (07 Races). Then every class's raceMaxLevels merged into the races' classMaxLevels (pg-2), so
-  // a choice that lifts a race's limits stays lifted: the one place race limits are read from (classLimits.ts).
+  // The race as it is in play: its `byOption` for the campaign's choices (cs-5, bq2-1), then the patches (below), then
+  // its optional abilities when their option is on (07 Races). Then every class's raceMaxLevels merged into the races'
+  // classMaxLevels (pg-2), so a choice that lifts a race's limits stays lifted: the one place race limits are read from
+  // (classLimits.ts).
   // Every other entry: the shared option reader (of-3): its fields now, and a mark when an option switches it off.
   // Then the attached packs' patches in play (of-13, bq3-17): after the entry's own byOption, on every pack's
   // entries (the winning copy included), each figure changed named for the breakdown; a patch that removes the
@@ -186,7 +187,9 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
   const patches = patchesInPlay(readPatches(stacked.filter((e) => e.kind !== 'patch' || !keptOut(e)), order), choices);
   const label = (spec: string) => choiceWords(stacked, spec);
   const inPlayOf = <T extends ResolvedEntry>(entry: T): T => {
-    const { inPlay, offBy, data } = optionGate(entry, choices);
+    const { inPlay, offBy, data: gatedData } = optionGate(entry, choices);
+    // A race's own byOption has its own reader (raceOptions.ts): read here, before the patches, as every entry's is.
+    const data = entry.kind === 'race' ? raceByOption(gatedData, choices) : gatedData;
     // Kept out by its part or its pick-many group: marked off, with no "Off: …" words (a carried line reads them; the
     // screens that say "Not in this campaign" are spec C's C05 and C07).
     const notAllowed = keptOut(entry);
@@ -210,7 +213,7 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
     const data = titledData(entry.data, titlesOf.get(entry.packId) ?? {});
     return data === entry.data ? entry : { ...entry, data };
   };
-  const inFull = withClassReach(withRaceOptions(gated, choices));
+  const inFull = withClassReach(withRaceOptions(gated, choices, withOptionalAbilities));
   const resolved = withAbilitiesInPlay(inFull, choices).map(titled);
   // Each pack's own copy (#560): the stack's winner where it is this pack's, else this pack's copy read on its own.
   const won = new Map(resolved.map((e) => [ownKey(e), e]));

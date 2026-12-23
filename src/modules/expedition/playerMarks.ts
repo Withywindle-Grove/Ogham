@@ -19,12 +19,12 @@ export const playersOwnLine = (did: (whose: 'your' | 'their') => string): LogSen
   main.actorUserId === null ? `A former player ${did('their')}.` : by(did(who === 'You' ? 'your' : 'their'));
 
 /** What a notice is of. A vote, the GM's ask and a rest due wait for the player now; the others can wait. */
-export type NoticeKind = 'level' | 'hook' | 'rumour' | 'vote' | 'ask' | 'rest';
+export type NoticeKind = 'level' | 'hook' | 'rumour' | 'vote' | 'ask' | 'rest' | 'trap';
 
 /** One notice: what it is of, and which one. */
 export interface NoticeRef {
   kind: NoticeKind;
-  /** The send's id for a hook or a rumour; for the others the notice's own key (letters, digits, `:`, `_`, `-`). */
+  /** The send's id for a hook or a rumour; the alert's for a trap (the same kind for every trap, #1796); for the others the notice's own key (letters, digits, `:`, `_`, `-`). */
   about: string;
 }
 

@@ -5,13 +5,14 @@
 //   * each tile is a tap of 44 px or more over its whole face, and its − and + stand beside the tap, never in it;
 //   * with ten people only the people scroll: the title and the button stay in view; no name is cut;
 //   * the open book stands beside the ✕, and the rule's words open over the sheet;
-//   * a failed read of the party says so, with Try again.
+//   * a failed read of the party says so, with Try again;
+//   * the toast names an animal that a rest won't help (`rest`, a condition that lasts until a rest), whole on a phone.
 // Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-async function openSheet(page: Page, caught: '1' | 'ten') {
+async function openSheet(page: Page, caught: '1' | 'ten' | 'rest') {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?as=gm&session=running&placePage=spot&map=added&party=six&caller=1&check=none&bookRows=1&caught=${caught}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -127,6 +128,21 @@ for (const width of [1180, 375] as const) {
     await expect(page.locator('.toast', { hasText: 'Mutt is in the water.' }).getByRole('button', { name: 'Undo' })).toBeVisible();
     await expect(sheet).toHaveCount(0);
     await shot(page, `toast-${width}-light`);
+  });
+
+  // Purpose (#1954): the toast's longest words, an animal caught beside a character by a condition that lasts until a rest:
+  // all of them in view, with Undo.
+  test(`the toast names an animal that a rest won't help (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 });
+    const sheet = await openSheet(page, 'rest');
+    await sheet.getByRole('button', { name: 'Ash', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Mutt' }).click();
+    await sheet.getByRole('button', { name: 'Ash and Mutt are in the water' }).click();
+    const toast = page.locator('.toast', { hasText: 'Drenched won’t end on Mutt at a rest. Take it off then.' });
+    await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect(sheet).toHaveCount(0);
+    await shot(page, `rest-${width}-light`);
+    expect(await layoutProblems(page)).toEqual([]);
   });
 
   // Purpose: when who is in the party can't be read, the sheet says so in place of the people, and Try again reads them.

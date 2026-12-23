@@ -4,7 +4,7 @@ loop: print a character on the setting's own sheet, a loop of its own
 rulings: docs/design/rulings/print-sheets-2026-12-23.md (prs-1 to prs-8). Read with them: sr-10 (`sheetFields`), ptb-26 (the ⋯ menu)
 intent: docs/intents/2026-12-23-print-sheets.md
 gaps: G-321 (docs/11-modelling-gaps.md)
-mockups: december/101-print-sheets.html. 101-1, 101-2, 101-3 and 101-5 approved 2026-12-23 (Francis, with the real sheets); 101-4 asked for in his words (prs-4), redrawn 2026-12-23 with Print alone, approved 2026-12-23 (Francis, 17:06 UTC, prs-8); 101-6 and 101-7 approved 2026-12-23 (Francis, 16:00 UTC); 101-P1 to 101-P4 approved 2026-12-23 (Claude, phone)
+mockups: december/101-print-sheets.html. 101-1, 101-2, 101-3 and 101-5 approved 2026-12-23 (Francis, with the real sheets); 101-4 asked for in his words (prs-4), redrawn 2026-12-23 with Print alone, approved 2026-12-23 (Francis, 17:06 UTC, prs-8); 101-6 and 101-7 approved 2026-12-23 (Francis, 16:00 UTC); 101-8 to 101-11 approved 2026-12-23 (Francis, 20:41 UTC, prs-9); 101-P1 to 101-P8 approved 2026-12-23 (Claude, phone)
 migrations: one, PRS3
 order: PRS1 first. PRS2 to PRS5 before the Player tab. PRS6 after #1833 and #1844
 parent: #1974
@@ -171,12 +171,14 @@ One pure module in characters, with one entry: **a character's values and the la
 
 ### PRS5: the pop-up
 
-- The pop-up of 101-5 to 101-7 and 101-P2 to 101-P4, built from the app's own pop-up and buttons. It is a component that takes a character and stands on no tab, so it can be built before the Player tab. `06` (Components) gets a row.
+- The pop-up of 101-5 to 101-10 and 101-P2 to 101-P7, built from the app's own pop-up and buttons. It is a component that takes a character and stands on no tab, so it can be built before the Player tab. `06` (Components) gets a row.
 - **It opens at once** and shows empty pages of the sheet's shape, with "Making the pages". Then the pages appear, and the button with them.
 - **More pages than fit** slide sideways, and the next page is cut at the edge, so that a person sees there is more (101-P2).
 - **Not loaded:** "The sheet did not load. Check your connection, then try again." and Try again (101-7).
-- **Pages that are not there.** A pack that was imported without its pictures names a sheet and has no pages. Then "Try again" cannot help, and the pop-up says: "This setting's sheet has no pages. Its owner can import the pack again." with no button. Importing its .zip brings the pages (PRS2).
-- **Pages that cannot be made,** for example when the device has no memory left: "The pages could not be made. Try again." with Try again. Both use the form of 101-7. Their words wait for Francis (Questions for sitting B, 2).
+- **Pages that are not there.** A pack that was imported without its pictures names a sheet and has no pages. Then "Try again" cannot help, and the pop-up says: "The sheet's pages are missing. The GM can import the setting's .zip again." with no button (101-9). Importing its .zip brings the pages (PRS2).
+- **Pages that cannot be made,** for example when the device has no memory left: "The pages could not be made. Try again." with Try again (101-10).
+- **The GM's pop-up** has one line at the left of the button, over it on a phone: "The sheet shows what Sam knows.", with the player's name (101-8). The player's own pop-up does not have it.
+- **A .zip that lacks a page of the sheet.** The import card shows the built row for pictures left behind with other words: "1 page of the printed sheet is not in this .zip." ("2 pages of the printed sheet are not in this .zip."), under it "Characters can be printed when it is there. Add the page to the .zip, then import it again." (for more: "when they are there", "Add the pages"), and "Import the .zip" (101-11). A .pack.json keeps the row's words of today.
 - **Kept on the device.** After the first time, the empty pages stay on the device with the pack's copy and follow all its rules (`src/app/packCache.ts`): they go at sign-out, when another person signs in, when the pack is taken off, and when the campaign is no longer listed or kept. An Update of the pack replaces them. With no connection, the character's values and portrait are those of the device's copy; a portrait that is not there leaves its frame empty.
 - **A change** to the character while the pop-up is open changes nothing in it. The next opening makes new pages.
 - **Nothing is written:** no event, no log line, no Undo. Printing changes nothing in the game.
@@ -219,7 +221,7 @@ The checker's notes are tested as today, from an invented pack file.
 - **An option off** empties its box. **No value** prints `usual`, or nothing.
 - **The PDF** opens in Chromium, has the right number of pages, and each has the paper's size.
 - **States:** waiting, not loaded, Try again, no pages in the pack, pages that cannot be made, no connection with and without the pages on the device, a share that the person closes, a device that cannot share a file, and a PC that can.
-- **Layout checks,** with pictures, in light and dark: 101-3 to 101-7 and 101-P1 to 101-P4 at their sizes, and at 1024 px, on an upright tablet and on a PC. Also with three pages.
+- **Layout checks,** with pictures, in light and dark: 101-3 to 101-11 and 101-P1 to 101-P8 at their sizes, and at 1024 px, on an upright tablet and on a PC. Also with three pages.
 - **By hand, on Francis's iPad:** PRS1's proof, and one real print of each sheet at sitting C.
 
 ## Out of Scope
@@ -235,8 +237,8 @@ The checker's notes are tested as today, from an invented pack file.
 
 ### Questions for sitting B
 
-1. Finding 1 of the critique: one line in the GM's pop-up, "The sheet shows what Sam knows." Claude's advice: yes.
-2. The words of the two states that have the form of 101-7 (PRS5): a pack without its pages, and pages that cannot be made. (101-6 and 101-7 themselves are approved: prs-6.)
+1. Answered 2026-12-23: the GM's pop-up says "The sheet shows what Sam knows." (101-8, prs-9).
+2. Answered 2026-12-23: the words for missing pages, for pages that cannot be made and for a .zip that lacks a page (101-9 to 101-11, prs-9).
 3. Answered 2026-12-23: players may read the sheet's empty pages from the pack, and no other picture of it (prs-7).
 4. Answered 2026-12-23: the GM's menu holds Print alone (101-4, prs-8).
 
@@ -250,6 +252,6 @@ The checker's notes are tested as today, from an invented pack file.
 
 ### Risks
 
-- **The iPad.** No source says plainly that an installed app can share a PDF to a printer. PRS1 is there for this.
+- **The iPad.** PRS1 settled it: Francis tried the trial page on his iPad on 2026-12-23, and Print is there. A print on real paper stays for sitting C.
 - **A printed value drifts from the Player tab** when a later ticket changes a figure. The test "same number, two places" guards it.
 - **A new printing of a sheet** moves its boxes. The pack then needs new pictures and a new box list.

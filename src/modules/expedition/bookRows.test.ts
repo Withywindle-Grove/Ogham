@@ -56,6 +56,44 @@ describe('the rows of a place whose marks are right', () => {
   });
 });
 
+describe('the count of a danger box whose creature is of a pack the adventure requires', () => {
+  const counts = (contents: unknown[]) => {
+    const place = { contents, gm: { text: { blocks: [{ box: [{ p: 'Something shifts under the straw.' }], tap: { fight: ['bog-lurker'] } }] } } };
+    const tap = bookRowsOf(place, [])[0]!.tap;
+    return tap?.kind === 'fight' ? tap.foes.map((f) => f.count) : null;
+  };
+
+  // Purpose: a contents line that names the creature by `statBlockRef` ("<meta.id>:<id>", 07 ZS-T9) gives the danger box
+  // its count, a whole number or dice, as a line with `statBlockId` does; another creature's line gives none, so 1.
+  it('takes the count of the contents line that names it by statBlockRef', () => {
+    expect(counts([{ statBlockRef: 'fen-rules:eel-mother', count: 7 }, { statBlockRef: 'fen-rules:bog-lurker', count: 4 }])).toEqual(['4']);
+    expect(counts([{ statBlockRef: 'fen-rules:bog-lurker', count: '1d4' }])).toEqual(['1d4']);
+    expect(counts([{ statBlockRef: 'fen-rules:eel-mother', count: 7 }])).toEqual(['1']);
+  });
+
+  // Purpose: where the adventure's own creature and a required pack's have the same id, the tap's plain id is the
+  // adventure's own, so its line gives the count, whichever line comes first.
+  it("reads the adventure's own line before a required pack's with the same id", () => {
+    const own = { statBlockId: 'bog-lurker', count: 2 };
+    const linked = { statBlockRef: 'fen-rules:bog-lurker', count: 4 };
+    expect(counts([linked, own])).toEqual(['2']);
+    expect(counts([own, linked])).toEqual(['2']);
+  });
+
+  // Purpose: a line that gives both names is read by its `statBlockRef`, as everywhere a contents line is read, so its
+  // count is that creature's and not the other's.
+  it('reads a line that gives both names by its statBlockRef', () => {
+    expect(counts([{ statBlockId: 'bog-lurker', statBlockRef: 'fen-rules:eel-mother', count: 4 }])).toEqual(['1']);
+    expect(counts([{ statBlockId: 'eel-mother', statBlockRef: 'fen-rules:bog-lurker', count: 4 }])).toEqual(['4']);
+  });
+
+  // Purpose: spaces around either half of a ref do not lose the count, and a count of 0 stays 0, not 1.
+  it('reads a ref written with spaces, and a count of 0', () => {
+    expect(counts([{ statBlockRef: ' fen-rules : bog-lurker ', count: 4 }])).toEqual(['4']);
+    expect(counts([{ statBlockRef: 'fen-rules:bog-lurker', count: 0 }])).toEqual(['0']);
+  });
+});
+
 describe('the rows of a place whose marks are wrong', () => {
   // Purpose: a mark where it is not read gives nothing: a repeated id, an id not in lower case, an id on a source or on
   // a danger box, aloud or tap on a heading, aloud on a lead, a tap with no key, two keys or an unknown one. A tap that
