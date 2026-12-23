@@ -11,9 +11,11 @@
 // mirrors: private.starts_unidentified from 20261122100000_k22_unidentified_face.sql
 // mirrors: private.is_masked from 20261202150000_af_375_starts_unidentified.sql
 // mirrors: private.face_name from 20261122100000_k22_unidentified_face.sql
-// mirrors: private.category_singular from 20261122100000_k22_unidentified_face.sql
+// mirrors: private.category_singular from 20261226000000_fix_1994_rules_set_option_off.sql
 import { factFields, hiddenLabels, isMagicItem } from '../../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../../modules/inventory/playerFace.ts';
+import type { PackEntry } from '../../modules/library/packFile.ts';
+import { rulesSetsInForce } from '../../modules/library/options.ts';
 import { oneHiddenLabels } from './library.ts';
 
 type Row = Record<string, unknown>;
@@ -58,6 +60,20 @@ function campaignCategories(tables: ItemCopyTables, campaign: unknown): Row[] {
     .flatMap((r) => (isObject(r.data) && Array.isArray(r.data.itemCategories) ? (r.data.itemCategories as unknown[]).filter(isObject) : []));
 }
 
+/** The same without a rules set an option switches off (#1994): what a category's word is read from. */
+function categoriesInForce(tables: ItemCopyTables, campaign: unknown): Row[] {
+  const packs = tables.campaign_packs
+    .filter((cp) => cp.campaign_id === campaign)
+    .sort((a, b) => Number(b.priority ?? 0) - Number(a.priority ?? 0))
+    .map((cp) => ({
+      choices: (cp.option_choices ?? {}) as Record<string, string>,
+      entries: tables.library_entries
+        .filter((e) => e.pack_id === cp.pack_id)
+        .map((e) => ({ kind: e.kind, packEntryId: String(e.pack_entry_id), name: String(e.name ?? ''), data: isObject(e.data) ? e.data : {} }) as PackEntry),
+    }));
+  return rulesSetsInForce(packs).flatMap(({ entry }) => (Array.isArray(entry.data.itemCategories) ? (entry.data.itemCategories as unknown[]).filter(isObject) : []));
+}
+
 /** private.starts_unidentified (private.is_masked over private.unidentified_categories). */
 function startsUnidentified(whole: Row, categories: Row[]): boolean {
   if (whole.cursed === true) return true;
@@ -70,10 +86,10 @@ function startsUnidentified(whole: Row, categories: Row[]): boolean {
 /** private.face_name with private.category_singular: the look, else the category's word, else the category tidied, else "Item". */
 function faceName(appears: string, category: string, categories: Row[]): string {
   if (btrim(appears)) return btrim(appears).slice(0, 200);
-  const said = (c: Row, key: string) => (typeof c[key] === 'string' ? btrim(c[key] as string) : '');
+  const said = (c: Row, key: string) => (typeof c[key] === 'string' ? (c[key] as string).trim() : '');
   const named = categories.find((c) => c.id === category && (said(c, 'singular') || said(c, 'name')));
   if (named) return (said(named, 'singular') || said(named, 'name')).slice(0, 200);
-  const tidy = btrim(category.replace(/[-_]/g, ' '));
+  const tidy = category.replace(/[-_]/g, ' ').trim();
   return (tidy ? `${tidy.charAt(0).toUpperCase()}${tidy.slice(1)}` : 'Item').slice(0, 200);
 }
 
@@ -118,6 +134,6 @@ export function copyItemDetails(line: Row, tables: ItemCopyTables): Row | null {
     noticed: btrim(typeof whole.noticed === 'string' ? whole.noticed : '').slice(0, 2000),
     item_data: itemFaceData(whole),
     category,
-    name: faceName(appears, category, categories),
+    name: faceName(appears, category, categoriesInForce(tables, line.campaign_id)),
   };
 }
