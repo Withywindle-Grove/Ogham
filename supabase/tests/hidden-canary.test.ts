@@ -657,18 +657,9 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
  * Leaks this test found on `main` when it was written, listed and not fixed here (#1496, point 6), each with its ticket:
  * the sequence (as the failure names it), the kinds of canary it excuses (never one that is never told) and the places
  * (a pattern over "table <name>, column <name>" or "function <name>"). The list only shrinks: S1 fails once one no
- * longer leaks, so the fix takes its line off.
+ * longer leaks, so the fix takes its line off. Empty since #1510 (told, removed, the removal undone).
  */
-const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: string }[] = [
-  // Told, removed, then the removal undone: the line comes back with its true name off its face (not identified, the
-  // name not among its told facts), while the log's lines of the removal and of the Undo still hold the truth for both
-  // players. Found 20 Dec 2026, CI run 3 of PR 1501.
-  // The GM's note on the tell's line follows its line (#1585), so it leaks with it, here and below (22 Dec 2026, #1631).
-  { sequence: 'item: tell > remove > undo', kinds: ['N', 'C'], places: /^(table events, column (before|after)|table notes, column text|function log_names)$/, ticket: '#1510' },
-  // The same path after "tell everything": the line comes back with no fact told, so its power and its copy leak too.
-  // Only the full set runs it. Found 21 Dec 2026, the full set's first run (76726f0e).
-  { sequence: 'item: all > remove > undo', kinds: ['N', 'C', 'P', 'D'], places: /^(table events, column (before|after)|table notes, column text|function log_names)$/, ticket: '#1510' },
-];
+const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: string }[] = [];
 
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
 const NOT_SWEPT: Record<string, string> = {

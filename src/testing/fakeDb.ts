@@ -19,7 +19,7 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
-import { copyItemDetails } from './fakeDb/inventory.ts';
+import { backFromStack, copyItemDetails } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
@@ -1086,7 +1086,7 @@ export function createFakeDb(): FakeWorld {
       log('inventory_lines', was, structuredClone(row), tag, change);
     }
     for (const change of mergedChanges) {
-      const row: Row = { ...structuredClone(change.before as Row), qty: unjoins.at(-1)?.left ?? (change.before as Row).qty, version: 1 };
+      const row: Row = { ...backFromStack(structuredClone(change.before as Row), unjoins.at(-1)?.row), qty: unjoins.at(-1)?.left ?? (change.before as Row).qty, version: 1 };
       tables.inventory_lines.push(row);
       countedBack(change, Number(row.qty));
       log('inventory_lines', null, structuredClone(row), tag, change);
