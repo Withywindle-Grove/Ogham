@@ -151,6 +151,20 @@ export function bookView<T extends CampaignEntry>(packs: CampaignPack[], entries
   return current.filter((e) => !off.has(ownKey(e)));
 }
 
+/** The kinds that say whether a rules set counts: itself, the optional rules, and the patches that may take it away. */
+const SAYS_IF_IN_FORCE: ReadonlySet<string> = new Set(['rulesSet', 'option', 'patch']);
+
+/**
+ * A campaign's entries as read, less the rules sets that give it nothing (one an option switches off, a part not allowed,
+ * one a pack no longer has; #2048): for a screen that reads the raw entries for something else and a rules set beside
+ * them (a coin's word, a category's), and has no setting in play. The setting in play's own answer (`bookView`), asked of
+ * the few kinds that decide it: of a rules set two packs hold, every copy in force stays, as in `bookView`.
+ */
+export function withRulesSetsInForce<T extends CampaignEntry>(packs: CampaignPack[], entries: readonly T[]): T[] {
+  const inForce = new Set(bookView(packs, entries.filter((e) => SAYS_IF_IN_FORCE.has(e.kind))));
+  return entries.filter((e) => e.kind !== 'rulesSet' || inForce.has(e));
+}
+
 /**
  * The setting in play: a campaign's setting rules from its packs and entries (the calendars already added) and its
  * settings, all held in memory (the app's loadCampaignSetting hands them in), so every screen, test and the options

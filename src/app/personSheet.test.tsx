@@ -18,7 +18,7 @@
 //      she can give, coin included, in one send with one Undo; one thing at a time still works; her piece keeps its arrow.
 //      A row she can give ends with the give icon; every other row keeps the arrow. (Part 2's preview has no Send all:
 //      it is drawn without one.)
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
@@ -27,13 +27,16 @@ import { giveFind } from '../modules/expedition/findSend.ts';
 import { carriesUnreadWords, type HeldState } from '../modules/expedition/personHolds.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
+import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage } from './GmPlacePage.tsx';
 import { FoundThingSheet } from './HoardSheet.tsx';
+import { useLinkDetails } from './LinkedNote.tsx';
 import { CarriesLine, PersonSheetView } from './PersonSheet.tsx';
 import { PieceRow } from './PlaceCard.tsx';
+import { useCardLines } from './placeLinesAtHand.ts';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -394,6 +397,9 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Iron key. Warden’s lantern sent to Wren.');
   });
 
+  /** No piece on the card: one list, so the card's reader isn't handed a new one each draw. */
+  const NO_PIECES: Piece[] = [];
+
   /** EB4 (#801): the setting's herons, and Mother Sedge's holds as given (her coin, a priced lump, a thing). */
   function carrying(holds: unknown[]) {
     entry('rulesSet', 'reed-rules', 'Reed rules', { currency: [{ key: 'heron', label: 'herons', valueInBase: 1 }] });
@@ -522,7 +528,56 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     expect(within(left).queryByText(/To a character|To the party stash|Take it back/)).toBeNull();
   });
 
-  // Purpose (the same ruling): a purse of nothing but a coin the setting doesn't list offers no send from the start.
+  // Purpose (#2048): a coin only a rules set an optional rule switches off lists is no coin of the setting's: no send is
+  // offered for it; with the rule on, it is sent as any other.
+  it('offers no send for a coin that only a rules set switched off lists, and one when it is on', async () => {
+    const onOff = { default: 'off', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] };
+    carrying([{ text: 'A pouch of rings', coins: { ring: 7 } }]);
+    entry('option', 'ring-money', 'Ring money', onOff);
+    entry('rulesSet', 'ring-rules', 'Ring rules', { option: 'ring-money=on', currency: [{ key: 'ring', label: 'rings', valueInBase: 1 }] });
+    const { trip, row } = await atShed();
+    const openPouch = async (words: string) => {
+      const user = userEvent.setup();
+      const view = page(trip, row);
+      await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe(`Carries: ${words}.`));
+      await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+      await user.click(within(await shedSheet()).getByText(words));
+      return within(await screen.findByRole('dialog', { name: `Mother Sedge: ${words}` }));
+    };
+    const off = await openPouch('7 ring');
+    expect(off.getByText('The setting has no such coin, so it can’t be sent.')).toBeTruthy();
+    expect(off.queryByText('To a character')).toBeNull();
+    cleanup();
+    Object.assign(world.tables.campaign_packs[0]!, { option_choices: { 'ring-money': 'on' } });
+    const on = await openPouch('7 rings');
+    expect(on.queryByText('The setting has no such coin, so it can’t be sent.')).toBeNull();
+    expect(on.getByText('To a character')).toBeTruthy();
+  });
+
+  // Purpose (#2048): the two readers of a linked item's pop-up, the place page's and a note's, word its category by the
+  // rules sets in force: by no rules set an optional rule switches off, and by that one again when the rule is on.
+  it.each([
+    ['the place page', () => useCardLines(world.db, campaign, NO_PIECES, null)?.linkDetail ?? null],
+    ['a note', () => useLinkDetails(world.db, campaign)],
+  ])('words an item’s category in %s by a rules set that is on, and not by one switched off', async (_, reader) => {
+    entry('item', 'reed-knife', 'Reed knife', { category: 'edge' });
+    entry('option', 'fine-cuts', 'Fine cuts', { default: 'off', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] });
+    entry('rulesSet', 'cut-rules', 'Cut rules', { option: 'fine-cuts=on', itemCategories: [{ id: 'edge', name: 'Cutting things' }] });
+    const shown = async () => {
+      const { result, unmount } = renderHook(reader);
+      await waitFor(() => expect(result.current).not.toBeNull());
+      const detail = result.current!({ kind: 'item', id: 'reed-knife', packId: '', label: 'knife' } as LinkMark, 'pack-reed');
+      unmount();
+      expect(detail).not.toBeNull();
+      return JSON.stringify(detail!.shown);
+    };
+    expect(await shown()).not.toContain('Cutting things');
+    Object.assign(world.tables.campaign_packs[0]!, { option_choices: { 'fine-cuts': 'on' } });
+    expect(await shown()).toContain('Cutting things');
+  });
+
+  // Purpose (#805, as the coin with no word above): a purse of nothing but a coin the setting doesn't list offers no send
+  // from the start.
   it('offers no send for a purse of coin the setting has no word for alone', async () => {
     const user = userEvent.setup();
     carrying([{ text: 'A pouch of rings', coins: { zz: 7 } }]);

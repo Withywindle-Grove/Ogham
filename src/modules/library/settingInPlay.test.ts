@@ -17,7 +17,7 @@ import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { entriesInPlay } from './optionGate.ts';
 import { changesWith, ruleClashes, type RuleSource } from './ruleGroups.ts';
 import { choicesIfStored, packChoiceOf } from './settingChoices.ts';
-import { attachedPacksOf, bookView, ownEntriesOf, ruleSourcesOf, settingInPlay, type RuleSourcePack } from './settingInPlay.ts';
+import { attachedPacksOf, bookView, ownEntriesOf, ruleSourcesOf, settingInPlay, withRulesSetsInForce, type RuleSourcePack } from './settingInPlay.ts';
 
 // As the app loads them: a link's and an entry's packId is the library row's id; other packs name a pack by its link's
 // metaId and refId.
@@ -338,6 +338,27 @@ describe('the setting in play: the rules sets (#936)', () => {
     expect(setting('off', [lower(), upper]).rulesSetsByPack?.map((s) => [s.packId, !!s.optionOff])).toEqual([['row-fen-rules', false], ['row-moss-notes', true]]);
     expect(answers(setting('on', [lower(), upper]))).toMatchObject({ charges: false, categories: ['charm'] });
     expect(setting('off', [lower({ option: 'moss-steps=on' }), upper]).rulesSets).toEqual([]);
+  });
+
+  // Purpose: a screen that reads the raw entries leaves out the same rules sets as the setting in play does (#2048): one an
+  // option switches off, one a patch removes and one its pack no longer has; every other entry stays as it was read, in
+  // its order.
+  it('leaves out of the raw entries only the rules sets that give nothing', () => {
+    const packs = (choice: string) => [link('fen-rules', 'Fen Rules', 1, { kind: 'setting' }), link('moss-notes', 'Moss Notes', 1, { optionChoices: { 'moss-steps': choice } })];
+    const entries: CampaignEntry[] = [
+      entry('fen-rules', 'rulesSet', 'fen-core', 'Fen core'),
+      entry('fen-rules', 'rulesSet', 'fen-old', 'Fen old'),
+      { ...entry('fen-rules', 'rulesSet', 'fen-gone', 'Fen gone'), removed: true },
+      entry('fen-rules', 'item', 'reed-knife', 'Reed knife', { option: 'moss-steps=on' }),
+      entry('moss-notes', 'option', 'moss-steps', 'Moss steps', onOff('off')),
+      entry('moss-notes', 'rulesSet', 'moss-core', 'Moss core', { option: 'moss-steps=on' }),
+      entry('moss-notes', 'patch', 'no-old', 'No old rules', { byOption: 'moss-steps=off', match: { kind: 'rulesSet', ids: ['fen-old'] }, option: null }),
+    ];
+    const kept = (choice: string) => withRulesSetsInForce(packs(choice), entries);
+    expect(kept('off').map((e) => e.packEntryId)).toEqual(['fen-core', 'reed-knife', 'moss-steps', 'no-old']);
+    expect(kept('on').map((e) => e.packEntryId)).toEqual(['fen-core', 'fen-old', 'reed-knife', 'moss-steps', 'moss-core', 'no-old']);
+    for (const e of kept('off')) expect(entries).toContain(e);
+    for (const choice of ['off', 'on']) expect(kept(choice).filter((e) => e.kind === 'rulesSet').map((e) => e.packEntryId)).toEqual(settingInPlay(packs(choice), entries.filter((e) => !('removed' in e)), null).rulesSets.map((r) => r.id));
   });
 });
 
