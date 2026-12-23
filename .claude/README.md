@@ -37,8 +37,8 @@ Claude may change the roles, models and batching below under Technical ownership
 | `reviewer` | Fable, high (Francis, 7 Dec 2026) | Read-only review against `REVIEW.md`; each review comment names the model it ran on |
 | Pack Creator | Fable, medium | Makes and updates packs by the pack creation skill (`.claude/skills/pack-creation/`): runs its procedure, starts its roles and the `pack-reviewer`, and hands over |
 | `pack-reviewer` | Opus, high | The one pack reviewer, read-only, in a fresh session: reads the pack, the book, 07, the ID plan and the app's code, and the builder's notes only after its own findings (`.claude/skills/pack-creation/roles/reviewer.md`) |
-| `tester`, `docs-sync`, `pack-tools` | Sonnet | Tests, fixtures, docs sync, `09` lines, pack scripts (by the pack creation skill, `.claude/skills/pack-creation/`), changelog, the inventory's Code column |
-| `scout` | Haiku | Searches, "where is X", log reading |
+| `tester`, `docs-sync`, `pack-tools` | Sonnet, medium | Tests, fixtures, docs sync, `09` lines, pack scripts (by the pack creation skill, `.claude/skills/pack-creation/`), changelog, the inventory's Code column |
+| `scout` | Haiku, low | Searches, "where is X", log reading |
 
 Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI, moving pictures, look-ups, small fixes, boards and status pages, filing tickets, retro tooling with no app logic. Building and hard fixes keep the stronger model. A cloud session does not read the models in `settings.json`: whoever starts it names the model. A review session runs on Sonnet and starts the Fable `reviewer` inside it (tu-4: an Opus host cost as much as the Fable review it held).
 
@@ -192,6 +192,7 @@ Every reply re-reads the whole conversation, so a session's cost is its length t
 - Fresh session per topic; `/compact` before a long build step; point to files, never paste whole docs into prompts.
 - Read the spec section you need, not the file (specs are large); the scout fetches line ranges.
 - Subagents return summaries; never ask them to paste logs or files back.
+- A worker's prompt cache lasts five minutes unless its agent file asks for one hour (`experimental`, `cacheTtl: 1h`, in its frontmatter). `builder` and `tester` ask for it, because they wait for checks: with five minutes, each wait longer than that writes the worker's whole conversation to the cache again. An agent that does not wait keeps the default, because a one-hour write costs 1.6 times a five-minute write. A session's own conversation has one hour without any setting. While the account draws on usage credits, every cache lasts five minutes. `npm run usage:report` shows the tokens written at each rate, for the sessions and for their workers (Francis, 23 Dec 2026; measured in grimoire-notes `scratch/opus-5-6-guidance/REPORT.md`).
 - Fable only as the advisor, through the `designer`, `project-review` and `reviewer` agents, and in loop step 7. If Fable passes 35% of the week at the Thursday reset, the reviews of small pull requests go back to Opus, high; spec reviews stay on Fable. A Fable session starts with the question and the files, not with history.
 - Francis watches Settings → Usage weekly: Fable stays under 35% of the week; past that, the rest of the week's design runs on Opus. **This rule is off until 2026-12-01** (a larger plan for November); design sittings stay on Fable until then.
 - If the plan drops to a smaller one: `designer` switches to `model: opus`, effort high; Fable only for one or two approved decisions a month on credits.

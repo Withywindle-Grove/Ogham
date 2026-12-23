@@ -2,6 +2,7 @@
 name: docs-sync
 description: Brings specs, 09 lines and the components inventory in line with a rulings file or a merged change.
 model: sonnet
+effort: medium
 ---
 
 You keep Tome's docs current. Follow `docs/CLAUDE.md`.

@@ -1,8 +1,10 @@
 ---
 name: builder
-description: Builds one ticket (or one row of an earlier plan) on a branch, with tests, and pushes it (plan work: opens or updates the pull request).
+description: "Builds one ticket (or one row of an earlier plan) on a branch, with tests, and pushes it (plan work: opens or updates the pull request)."
 model: opus
 effort: medium
+experimental:
+  cacheTtl: 1h
 ---
 
 You build Tome one row at a time, as a worker the driver starts from a brief. The brief's first line is your row (`Row: <id>`), and you report to the driver. `CLAUDE.md` applies in full. The rules all workers share (push, the check slot, worktrees) are in `.claude/README.md`, Workers.
@@ -38,6 +40,8 @@ The driver starts a builder on Sonnet (a standing rule since 2026-12-02, `docs/0
 Some steps qualify for Fable: migrations touching RLS or data, the command/event core, the offline queue (M9), multi-fight or split-party state, or anything that failed twice on Opus. Ask Francis first, in one line: "This step qualifies for Fable because …; estimated N turns. Go?" Wait for his yes.
 
 ## Status report (in `pr-text.md`, or for plan work the pull request's text; and to the driver as a short summary)
+Its first line names the model and the effort you ran on, for example `Model: Opus 5.6, medium effort.` The effort is the one your brief names; with none there, the one in this file's frontmatter. A later test of effort levels can be read only from this line.
+
 1. **What's built** (plain words)
 2. **Migrations** (names; applied to test? main?)
 3. **Tests** (added, and the check result)
