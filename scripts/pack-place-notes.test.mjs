@@ -157,7 +157,7 @@ describe('one being written twice', () => {
   // Purpose: a person and a contents entry that name a required pack's stat block by `statBlockRef` (07, ZS-T9) are noted
   // as two with `statBlockId` are, the note giving the ref as written; a ref that names the file's own pack is the same
   // stat block as its plain id, on either side.
-  it.fails('notes a pair that names the stat block by statBlockRef', () => {
+  it('notes a pair that names the stat block by statBlockRef', () => {
     const look = 'A hunched figure in a reed cloak';
     const { statBlockId, ...bare } = OSWY;
     const at = (npc, entry) => beingTwiceNotes(pack([{ ...HALL, contents: [{ appearance: look, ...entry }] }], { npcs: [{ ...bare, ...npc }] }));
@@ -168,7 +168,7 @@ describe('one being written twice', () => {
 
   // Purpose: one id in two packs is two stat blocks: of three entries with the person's look, only the one of the
   // person's own pack is noted, not another pack's nor the adventure's own of the same id.
-  it.fails("tells two packs' stat blocks with one id apart", () => {
+  it("tells two packs' stat blocks with one id apart", () => {
     const appearance = 'A hunched figure in a reed cloak';
     const { statBlockId, ...bare } = OSWY;
     const contents = [{ statBlockRef: 'fen-rules:reed-cutter', appearance }, { statBlockId, appearance }, { statBlockRef: 'mill-rules:reed-cutter', appearance }];
