@@ -44,6 +44,14 @@ describe('the end by this device’s clock (1)', () => {
     expect(heldVote(vote({ secondsLeft: 3 }), 181_000, first).clock.overAt).toBe(184_000);
   });
 
+  // Purpose: in the last second a read is only the rounding late: a vote over on this screen stays over, and the tile does
+  // not burn its last rune twice. One second more is a clock that ran ahead (above), and the read counts.
+  it('keeps an end just passed when the read says that its last second runs', () => {
+    const first = heldVote(vote(), 0, undefined);
+    expect(heldVote(vote({ secondsLeft: 1 }), 180_300, first).clock.overAt).toBe(180_000);
+    expect(heldVote(vote({ secondsLeft: 2 }), 180_300, first).clock.overAt).toBe(182_300);
+  });
+
   // Purpose: the result came with this device's own ballot; a read that began before it must not open the vote again.
   it('never takes a result back', () => {
     const ended = held({ result: 'yays' });

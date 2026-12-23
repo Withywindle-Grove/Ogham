@@ -69,9 +69,9 @@ export function usePartyRead(db: Db, campaignId: string, setting: CampaignSettin
 }
 
 /** An action's symbol, by the names a pack may use: a step's, one of the set, or a status's (07 "A rule's actions"). */
-const actionIcon = (name: string | null) => packIconOf(name, 'step') ?? packIconOf(name, 'condition');
+export const actionIcon = (name: string | null) => packIconOf(name, 'step') ?? packIconOf(name, 'condition');
 
-function ActionIcon({ name }: { name: string | null }) {
+export function ActionIcon({ name }: { name: string | null }) {
   const icon = actionIcon(name);
   if (icon?.from === 'set') return <Icon name={icon.name} size={24} />;
   if (icon?.from === 'status') return <StatusIcon name={icon.name} size={24} />;
@@ -80,7 +80,8 @@ function ActionIcon({ name }: { name: string | null }) {
 
 const dieWords = (sides: number) => `d${sides}`;
 
-function Figure({ figure, sides }: { figure: ActionFigure | null; sides: number | null }) {
+/** A figure and its die where that is not `sides`, the die its rows stand under (null: none, so it names its own). */
+export function Figure({ figure, sides }: { figure: ActionFigure | null; sides: number | null }) {
   if (!figure) {
     return (
       <>

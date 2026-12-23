@@ -70,7 +70,7 @@ import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeR
 import { useLastGoodRules } from './PlaceRules.tsx';
 import { PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, SomewhereNew } from './PlayersScenePage.tsx';
 import { PlayersBottomTiles, PlayersTopTiles } from './PlayersSceneTiles.tsx';
-import { activitiesWithRules, readPlayerActions } from '../modules/expedition/playerActions.ts';
+import { readPlayerActions } from '../modules/expedition/playerActions.ts';
 import { PlayerTurnActions, turnPartyOf } from './PlayerTurnActions.tsx';
 import { usePlayersWaysOn } from './PlayersWhereTo.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
@@ -832,7 +832,10 @@ export function PartyGroups({
         }
         bottom={
           <PlayersBottomTiles
-            common={activitiesWithRules(setting?.rulesSets ?? [])}
+            db={db}
+            userId={user.id}
+            campaignId={campaign.id}
+            initials={callerInitials}
             moveOn={
               expedition && {
                 db,

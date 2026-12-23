@@ -31,8 +31,8 @@ export function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   );
 }
 
-/** The words told and what it pays, in the tile and in the pop-up alike. */
-function Told({ told }: { told: ToldWords }) {
+/** The words told and what it pays, in the tile, the pop-up and the Quest sheet alike. */
+export function Told({ told }: { told: ToldWords }) {
   return (
     <>
       <p className="notice-words">{told.words}</p>
@@ -47,7 +47,7 @@ function Told({ told }: { told: ToldWords }) {
 }
 
 /** Who gave it, then where and when, a line each; nothing where neither is known. */
-const Origin = ({ told }: { told: ToldWords }) =>
+export const Origin = ({ told }: { told: ToldWords }) =>
   told.origin.length > 0 ? (
     <div className="notice-origins">
       {told.origin.map((line, n) => (

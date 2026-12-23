@@ -126,8 +126,7 @@ export interface PlayersMoveOnProps {
 
 /**
  * Move on for players (SC2, 81-2; scene-build SB14, 97-P1): the accent tile with the footprints, the last of the
- * page's bottom row, two tiles wide where the row has room. A tap opens "From <here>, where to?" over "Move on": a row a destination,
- * its place as players read it ("4. Unexplored", its way under it; its name once explored), its ways as way buttons
+ * page's bottom row. A tap opens "From <here>, where to?" over "Move on": a row a destination, its place as players read it ("4. Unexplored", its way under it; its name once explored), its ways as way buttons
  * with their times, headed by Area where the ways lead into more than one; no "End
  * expedition" (the GM's row). While the first read is out, still bars; a failed read says so with Try again, keeping
  * the last list. A tap on a way moves nothing: the caller's sends the ask, with "Asked the GM: <place>" and Undo,
@@ -179,7 +178,7 @@ export function PlayersMoveOn({
   const failed = read.failed && !lineAbove;
   return (
     <>
-      <RaisedTile look={accent ? 'accent' : 'quiet'} icon={<StepIcon name="travel" size={56} />} word="Move on" wide onClick={() => setOpen(true)} />
+      <RaisedTile look={accent ? 'accent' : 'quiet'} icon={<StepIcon name="travel" size={56} />} word="Move on" onClick={() => setOpen(true)} />
       {open && (
         <Dialog label={here ? `From ${here}, where to?` : 'Where to?'} over="Move on" onClose={() => setOpen(false)} wide>
           {read.ways === null ? (

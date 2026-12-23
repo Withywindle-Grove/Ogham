@@ -10,16 +10,15 @@
 // so nothing of an unshown place can reach the screen through it (hard rule 5).
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { blocksOfRead, type RuleBlock } from '../modules/expedition/placeRules.ts';
-import { groupActions, type PlayerAction } from '../modules/expedition/playerActions.ts';
+import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { DiceWords } from '../ui/dice.tsx';
-import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import '../ui/TileGrid.css';
-import { ListRow, RowList, SkeletonRows, WarningSign } from '../ui/parts.tsx';
+import { SkeletonRows, WarningSign } from '../ui/parts.tsx';
 import { RuleSheet } from './PlaceRules.tsx';
 import { PlayersNotices } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
@@ -207,7 +206,8 @@ export function activityBlocks(action: PlayerAction): RuleBlock[] {
 
 /**
  * The place's own activities, then its Area's (SC5 of docs/specs/scene-loop.md; sb-2; `PlayersPlaceCard.activities`), a
- * button each that opens its words; none, no card. The setting's common activities are behind the Adventure tile.
+ * button each that opens its words; none, no card. The setting's rules for
+ * adventuring are behind the Adventure tile.
  * Nothing on the card or its sheets proposes, rolls or sends anything.
  */
 export function PlayersActivities({ own }: { own: readonly PlayerAction[] }) {
@@ -226,36 +226,6 @@ export function PlayersActivities({ own }: { own: readonly PlayerAction[] }) {
       </ButtonGroup>
       {open && <RuleSheet placeName="" line="Activities" name={open.name} blocks={activityBlocks(open)} onClose={() => setOpen(null)} />}
     </PlayersSceneCard>
-  );
-}
-
-/**
- * The common activities' pop-up (81-5; sl-6, sl-7): "What anyone can do anywhere" under "Activities", the setting's
- * actions grouped as the pack groups them (`groupActions`), a row each that opens its words. The rule's sheet opened
- * from it keeps its own form over this one (a card, never a second sheet from the foot; CLAUDE.md).
- */
-export function CommonActivities({ actions, onClose }: { actions: readonly PlayerAction[]; onClose: () => void }) {
-  const [open, setOpen] = useState<PlayerAction | null>(null);
-  return (
-    <>
-      <Dialog wide over="Activities" label="What anyone can do anywhere" onClose={onClose}>
-        {groupActions(actions).map((group) => (
-          <section key={group.name} className="players-common__group" aria-label={group.name}>
-            <h4 className="players-common__group-name">{group.name}</h4>
-            <RowList>
-              {group.actions.map((action) => (
-                <ListRow key={action.id} title={action.name} onOpen={() => setOpen(action)} />
-              ))}
-            </RowList>
-          </section>
-        ))}
-      </Dialog>
-      {open && (
-        <SheetScope.Provider value={false}>
-          <RuleSheet placeName="" line="Activities" name={open.name} blocks={activityBlocks(open)} onClose={() => setOpen(null)} />
-        </SheetScope.Provider>
-      )}
-    </>
   );
 }
 
