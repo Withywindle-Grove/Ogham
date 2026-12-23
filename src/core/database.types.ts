@@ -5011,6 +5011,7 @@ export type Database = {
           id: string
           lead: string
           magic_item_id: string
+          others: Json
           row_id: string
           shown: boolean
           shown_at: string
@@ -5026,6 +5027,7 @@ export type Database = {
           id?: string
           lead?: string
           magic_item_id: string
+          others?: Json
           row_id: string
           shown?: boolean
           shown_at?: string
@@ -5041,6 +5043,7 @@ export type Database = {
           id?: string
           lead?: string
           magic_item_id?: string
+          others?: Json
           row_id?: string
           shown?: boolean
           shown_at?: string

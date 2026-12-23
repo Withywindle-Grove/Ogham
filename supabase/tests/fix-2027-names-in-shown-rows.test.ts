@@ -78,7 +78,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe("a magic item's real name stays covered in every shown row, in the database", () => {
-  it.fails("gives players another item's plain name in a shown property, until that item's name is shown", async () => {
+  it("gives players another item's plain name in a shown property, until that item's name is shown", async () => {
     const lamp = await placeOf('stair-lamp', [magic('A cracked lamp', 'Lamp of the Drowned Bell', [BEND])]);
     await entry('npc', 'nr-ivo', { name: 'Ivo', holds: [magic('A tin cup', 'Cup of Nine Mornings', [BEND])] });
     await entry('table', 'nr-heap', { name: 'The heap', rows: [{ treasure: [magic('A grey cord', 'Cord of the Long Pull', [BEND])] }] });
@@ -94,7 +94,7 @@ describe("a magic item's real name stays covered in every shown row, in the data
     expect(await sentOf(line), 'all named').toEqual([{ lead: said.lead, text: said.text }]);
   });
 
-  it.fails("gives players the plain name of an item that is somewhere else in a place's book text, and puts nothing on record", async () => {
+  it("gives players the plain name of an item that is somewhere else in a place's book text, and puts nothing on record", async () => {
     const far = await placeOf('stair-loft', [magic('A bone flute', 'Flute of the Ebbing Stair', [BEND])]);
     const { place } = await placeOf('stair-hall', [], [{ id: 'song', p: 'She hums the tune of the Flute of the Ebbing Stair.' }]);
     await ok(world.gm, showBookRow, { campaignId: world.campaignId, placeId: place, group: 1, rowId: 'song' });
@@ -104,7 +104,7 @@ describe("a magic item's real name stays covered in every shown row, in the data
     expect(await bookOf(place), 'the flute named').toEqual([{ blocks: [{ p: 'She hums the tune of the Flute of the Ebbing Stair.' }] }]);
   });
 
-  it.fails("covers the whole of another item's name that holds the item's own", async () => {
+  it("covers the whole of another item's name that holds the item's own", async () => {
     await placeOf('stair-vault', [magic('A heavy box', 'Ember Crown of the Low King', [BEND])]);
     const said = { id: 'nr-lost', text: 'The Ember Crown is a copy of the Ember Crown of the Low King.' };
     const { place } = await placeOf('stair-shelf', [magic('A copper ring', 'Ember Crown', [said])]);
@@ -113,7 +113,7 @@ describe("a magic item's real name stays covered in every shown row, in the data
     expect(await sentOf(line)).toEqual([{ lead: '', text: 'The A copper ring is a copy of the A heavy box.' }]);
   });
 
-  it.fails('keeps the names found beside a property for the GM alone, and through an Undo after an update', async () => {
+  it('keeps the names found beside a property for the GM alone, and through an Undo after an update', async () => {
     const other = await placeOf('stair-well', [magic('A wet rope', 'Rope of the Patient Well', [BEND])]);
     const said = { id: 'nr-tied', text: 'It was tied with the Rope of the Patient Well.' };
     const door = await placeOf('stair-door', [magic('A cold nail', 'Nail of the Shut Door', [said])]);
@@ -142,7 +142,7 @@ describe("a magic item's real name stays covered in every shown row, in the data
     expect(await sentOf(line), 'both undone').toEqual([{ lead: '', text: 'It was tied with the A wet rope.' }]);
   });
 
-  it.fails("gives players a name an item had before an update, once the item's name is shown", async () => {
+  it("gives players a name an item had before an update, once the item's name is shown", async () => {
     const other = await placeOf('stair-pond', [magic('A green bowl', 'Bowl of the Still Pond', [BEND])]);
     const said = { id: 'nr-pair', text: 'It is one of a pair with the bowl of the still pond.' };
     const { place } = await placeOf('stair-nook', [magic('A green cup', 'Cup of the Low Nook', [said])]);
@@ -159,7 +159,7 @@ describe("a magic item's real name stays covered in every shown row, in the data
     expect(await sentOf(line), 'named since').toEqual([{ lead: '', text: said.text }]);
   });
 
-  it.fails("gives a line with an itemRef alone the item's name in the pack it names", async () => {
+  it("gives a line with an itemRef alone the item's name in the pack it names", async () => {
     const setting = await newPack('The Fen Rules', { id: 'nr-fen-rules' });
     // Two more packs with one meta.id: the second, by its id, keeps the bell's name for the GM.
     for (const [at, id] of ['00000000-0000-4000-8000-000000002027', '00000000-0000-4000-8000-000000002028'].entries()) {
@@ -187,7 +187,7 @@ describe("a magic item's real name stays covered in every shown row, in the data
     expect(read).toEqual(['The Tin horn wakes at dusk.', 'The A plain band wakes at dusk.', 'The an item wakes at dusk.', 'The A dull bell wakes at dusk.']);
   });
 
-  it.fails('covers a row that a new group started with, and covers it again when the GM shows it to that group again', async () => {
+  it('covers a row that a new group started with, and covers it again when the GM shows it to that group again', async () => {
     await placeOf('stair-attic', [magic('A torn banner', 'Banner of the Last Stair', [BEND])]);
     const { place } = await placeOf('stair-court', [], [{ id: 'moth', p: 'Moths ate the Banner of the Last Stair.' }]);
     const row = { campaignId: world.campaignId, placeId: place, rowId: 'moth' };
