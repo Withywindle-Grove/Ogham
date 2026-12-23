@@ -143,14 +143,18 @@ export const revokeInvite = defineCommand({
     fromWrite(await db.from('invites').update({ status: 'revoked' }).eq('id', input.inviteId).select('id')),
 });
 
-/** Anyone signed in may try a code; the database decides whether it's valid. Returns the campaign id. */
+/**
+ * Anyone signed in may try a code; the database decides whether it's valid. Returns the campaign id. The database
+ * answers a code that isn't valid with null, not a refusal, so that it can count the failed try (#1608).
+ */
 export const redeemInvite = defineCommand({
   name: 'invite.redeem',
   target: () => ({}),
   allowed: () => true,
   run: async (db, _user, input: { code: string }) => {
     const { data, error } = await db.rpc('redeem_invite', { invite_code: input.code });
-    return error ? failed<string>(error.message) : ok(data);
+    if (error) return failed<string>(error.message);
+    return data === null ? failed<string>("This invite code isn't valid or has expired. Ask your GM for a new one.") : ok(data);
   },
 });
 

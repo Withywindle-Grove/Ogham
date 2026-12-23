@@ -61,7 +61,7 @@ afterAll(async () => {
 describe('1. the database makes a new invitation', () => {
   // Purpose (#1608): a GM writing the table directly can't choose a weak code, a far expiry or a status: the row holds
   // the database's own code, 14 days, waiting, made by them, whatever they sent.
-  it.fails("replaces a GM's own code, expiry, status and marks", async () => {
+  it("replaces a GM's own code, expiry, status and marks", async () => {
     const { data, error } = await world.gm.db
       .from('invites')
       .insert({
@@ -89,7 +89,7 @@ describe('1. the database makes a new invitation', () => {
 describe('2. what never changes', () => {
   // Purpose (#1608): the code, the expiry and the campaign stay as made, for the GM and with the secret key; who made it
   // and who used it are not the GM's to write.
-  it.fails('refuses a change of the code, the expiry, the campaign, or who made or used it', async () => {
+  it('refuses a change of the code, the expiry, the campaign, or who made or used it', async () => {
     const made = await invite();
     const before = await stored(made.id);
     const said: Record<string, string> = {};
@@ -121,7 +121,7 @@ describe('2. what never changes', () => {
 describe('3. the status moves one way', () => {
   // Purpose (#1608): a used invitation never opens again, for the GM or with the secret key; a revoked one is not opened
   // by a direct write; and a GM can't mark one used or expired by hand.
-  it.fails('refuses to open a used or revoked invitation, and to mark one used by hand', async () => {
+  it('refuses to open a used or revoked invitation, and to mark one used by hand', async () => {
     const used = await invite({ status: 'accepted' });
     const revoked = await invite({ status: 'revoked' });
     const waiting = await invite();
@@ -151,7 +151,7 @@ describe('3. the status moves one way', () => {
 describe('4. failed tries', () => {
   // Purpose (#1608): the tenth code that matches nothing locks that person out: a good code then reads as unknown, by
   // looking up and by joining, in the same empty answer; another person still joins with it.
-  it.fails('answers "not found" to a good code after ten wrong ones, for that person alone', async () => {
+  it('answers "not found" to a good code after ten wrong ones, for that person alone', async () => {
     const good = await invite();
     for (let i = 0; i < 9; i += 1) expect(await looksUp(world.latecomer, `NOPE000${i}`)).toBe(0);
     expect(await looksUp(world.latecomer, good.code)).toBe(1);
@@ -167,7 +167,7 @@ describe('4. failed tries', () => {
 
   // Purpose (#1608): tries by joining count too (the refusal must not undo its own count), and ten minutes after the
   // tenth the person joins with the good code.
-  it.fails('counts wrong codes tried by joining, and lets the person in again after ten minutes', async () => {
+  it('counts wrong codes tried by joining, and lets the person in again after ten minutes', async () => {
     const good = await invite();
     for (let i = 0; i < 10; i += 1) expect(await redeems(world.outsider, `NOPE000${i}`)).toBeNull();
     expect(await redeems(world.outsider, good.code)).toBeNull();
@@ -180,13 +180,13 @@ describe('4. failed tries', () => {
   });
 
   // Purpose (#1608): tries sent all at once are counted one after another, so a burst gets no more than ten.
-  it.fails('counts a burst of tries one by one', async () => {
+  it('counts a burst of tries one by one', async () => {
     await Promise.all(Array.from({ length: 16 }, (_, i) => looksUp(world.playerA, `NOPE00${i + 10}`)));
     expect(query<{ failed: number }>(`select failed from private.invite_tries where user_id = '${world.playerA.id}'`)).toEqual([{ failed: 10 }]);
   });
 
   // Purpose (#1608): a wrong count from an earlier stretch is forgotten: nine old failures and one new are not ten.
-  it.fails('forgets failures older than ten minutes', async () => {
+  it('forgets failures older than ten minutes', async () => {
     const good = await invite();
     for (let i = 0; i < 9; i += 1) await looksUp(world.gm, `NOPE000${i}`);
     runSql(sqlTarget(), `update private.invite_tries set since = now() - interval '11 minutes' where user_id = '${world.gm.id}'`);
@@ -209,7 +209,7 @@ describe('5. a code that was real once', () => {
 
 describe('6. the counts', () => {
   // Purpose (#1608, hard rule 5): nobody signed in or out reads or writes the counts, and row-level security is on.
-  it.fails('are readable and writable by no app role', async () => {
+  it('are readable and writable by no app role', async () => {
     expect(
       query(
         `select c.relrowsecurity as rls, r.role, has_table_privilege(r.role, c.oid, 'select, insert, update, delete') as may

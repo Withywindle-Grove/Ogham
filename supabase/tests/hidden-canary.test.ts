@@ -676,7 +676,6 @@ const NOT_SWEPT: Record<string, string> = {
   town_parts_shown: "reads one town visit's shown parts by the visit's id; this world has no town",
   shop_stock_in: "reads a shop's stock by its service or day; this world has no shop, and stock holds no line or status",
   weather_die: "reads a weather table's die by the table's id; holds no item or status",
-  peek_invite: "reads an invitation by its code, before joining; holds no campaign's items or statuses",
 };
 
 /** Swept reads that may answer a player with an error, each with why. Any other error fails S2. */

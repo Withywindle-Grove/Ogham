@@ -1256,8 +1256,23 @@ export function createFakeDb(): FakeWorld {
     };
   }
 
-  const validInvite = (code: string) =>
-    tables.invites.find((i) => i.code === code.toUpperCase().replace(/[^A-Z0-9]/g, '') && i.status === 'pending');
+  // The waiting invite a code opens for this person, or undefined; ten codes that match nothing lock them out (#1608).
+  // mirrors: private.find_invite from 20261225090000_hardening_1608_invites.sql
+  const inviteTries = new Map<string, { failed: number; since: number }>();
+  const findInvite = (code: string, user: string): Row | undefined => {
+    const mostFailures = 10;
+    const now = Date.now();
+    const kept = inviteTries.get(user);
+    const tried = kept && now - kept.since < 10 * 60_000 ? kept : { failed: 0, since: now };
+    if (tried.failed >= mostFailures) return undefined;
+    const invite = tables.invites.find((i) => i.code === code.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+    if (!invite) {
+      const failed = tried.failed + 1;
+      inviteTries.set(user, { failed, since: failed >= mostFailures ? now : tried.since });
+      return undefined;
+    }
+    return invite.status === 'pending' && Date.parse(String(invite.expires_at)) > now ? invite : undefined;
+  };
 
   // Companies run by the players (ruled 2026-10-24), like the database's functions: who may, one company each.
   const companiesOnIn = (campaignId: unknown) => (tables.campaigns.find((c) => c.id === campaignId)?.settings as { companies?: unknown } | undefined)?.companies !== false;
@@ -6420,7 +6435,7 @@ export function createFakeDb(): FakeWorld {
     peek_invite: ({ invite_code }) => {
       const user = me();
       if (!user) return { data: null, error: { message: 'Sign in first.', code: '42501' } };
-      const invite = validInvite(String(invite_code));
+      const invite = findInvite(String(invite_code), user);
       if (!invite) return { data: [], error: null };
       const campaign = tables.campaigns.find((c) => c.id === invite.campaign_id);
       const gm = tables.members.find((m) => m.campaign_id === invite.campaign_id && m.base_role === 'gm');
@@ -6441,10 +6456,9 @@ export function createFakeDb(): FakeWorld {
     redeem_invite: ({ invite_code }) => {
       const user = me();
       if (!user) return { data: null, error: { message: 'Sign in first.', code: '42501' } };
-      const invite = validInvite(String(invite_code));
-      if (!invite) {
-        return { data: null, error: { message: "This invite code isn't valid or has expired. Ask your GM for a new one." } };
-      }
+      const invite = findInvite(String(invite_code), user);
+      // Like the database: null, not a refusal, so the failed try stays counted.
+      if (!invite) return { data: null, error: null };
       const campaignId = String(invite.campaign_id);
       // Like the database: nobody joins a retired campaign.
       if (tables.campaigns.some((c) => c.id === campaignId && c.retired_at)) return { data: null, error: { message: RETIRED } };
