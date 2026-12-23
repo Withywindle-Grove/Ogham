@@ -10,6 +10,7 @@
 //     none. Undo puts the one before back.
 import { defineCommand, failed, fromError, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { assetPath, FILES_BUCKET, forgetFileLinks } from '../../core/files.ts';
+import { loadPlaceNames, nameForPlayers } from './placeMap.ts';
 import type { Place } from './placePlay.ts';
 
 /** A place's picture is shrunk on the device to this many pixels on its longest side (sharp on a tablet, quick to send). */
@@ -20,11 +21,14 @@ const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user,
 export const addPlacePicture = defineCommand({
   name: 'place.addPicture',
   log: 'verbose',
-  target: (input: { campaignId: string; place: Place; image: Blob }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; place: Pick<Place, 'id'>; image: Blob }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: async (db, _user, input): Promise<CommandResult<string>> => {
+    // Named as players read the place: once shown, the picture's row is theirs to read too (pn-1, rp-11).
+    const place = await loadPlaceNames(db, input.place.id);
+    if (!place) return failed("Couldn't save the picture. Try again.");
     // A refusal (not the GM) says so; anything else is a plain "try again".
-    const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'place', name: input.place.name || 'A place', visibility: 'gm' }).select('id'));
+    const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'place', name: nameForPlayers(place) || 'A place', visibility: 'gm' }).select('id'));
     if (!made.ok) return made.reason === 'not-allowed' ? made : failed("Couldn't save the picture. Try again.");
     const assetId = String(made.value.id);
     const upload = await db.storage

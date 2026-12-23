@@ -5,7 +5,8 @@
 //   * a place made by hand has no map until one is tied to it, and then shows it under the copy's own name;
 //   * + Map's two commands: the GM uploads the copy (an asset of kind map, the GM's alone) and ties it to the place, in
 //     the log; Undo unties it and the place asks for the map again; a player reads nothing of the copy;
-//   * the tie takes only a map of the place's own campaign.
+//   * the tie takes only a map of the place's own campaign;
+//   * a map or a picture with no title is named as players read the place, as the place stands when it is added.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, STALE, STALE_CODE, type CurrentUser } from '../../core/commands.ts';
@@ -14,7 +15,9 @@ import type { Db } from '../../core/supabase.ts';
 import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { PackMap } from '../library/packMaps.ts';
-import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, resolvePlaceMap, setPlaceMap, shareEventOf, shareMap, type PlaceMapRow } from './placeMap.ts';
+import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, mapCopyName, resolvePlaceMap, setPlaceMap, shareEventOf, shareMap, type PlaceMapRow } from './placeMap.ts';
+import { addPlacePicture } from './placePicture.ts';
+import type { Place } from './placePlay.ts';
 
 const chart: PackMap = { id: 'harbour-chart', file: 'maps/harbour-chart.png', title: 'The harbour chart', alt: 'A silted harbour, its bar and five spots', locationIds: ['harbour', 'jetty'], source: 'p. 12' };
 const cave: PackMap = { id: 'cave-plan', file: 'maps/cave-plan.png', title: 'The sea cave', alt: 'A cave behind the breakwater', locationIds: ['sea-cave'], source: '' };
@@ -318,6 +321,70 @@ describe('+ Map: the copy uploaded and tied (fake database)', () => {
     if (!added.ok) throw new Error(added.message);
     await runCommand(registry, world.db, gm, setPlaceMap, { campaignId: campaign, place: bog, assetId: added.value });
     expect(await loadPlaceMap(world.db, campaign, bog)).toEqual({ kind: 'added', assetId: added.value, title: 'The bog camp', alt: 'The bog camp, the map' });
+  });
+});
+
+describe('a map or a picture with no title of its own is named as players read the place (pn-1, rp-11)', () => {
+  const vault = { name: "Lantern Warden's vault", playersName: 'An old cellar' };
+
+  // Purpose: the name a copy is given, in the order it is taken: the title, the players' name, the place's own name,
+  // then the plain words. A link's words stay and its code goes, wherever the name came from.
+  it.each([
+    ['its title, whatever the place is called', 'The harbour chart', vault, 'The harbour chart'],
+    ["the players' name before the place's own", '', vault, 'An old cellar'],
+    ["the place's own name where players have no other", ' ', { name: 'The bog camp', playersName: '' }, 'The bog camp'],
+    ["a link's words, not its code", '', { name: 'Below [[location:sunken-vault|the mill]]', playersName: '' }, 'Below the mill'],
+    ["a link's words in the players' name too", '', { name: 'Vault', playersName: '[[location:sunken-vault|Old mill]]' }, 'Old mill'],
+    ['plain words with no name at all', '', { name: ' ', playersName: '' }, 'A map'],
+  ])('%s', (_what, title, place, expected) => {
+    expect(mapCopyName(title, place)).toBe(expected);
+  });
+
+  let world: FakeWorld;
+  let gm: CurrentUser;
+  let campaign: string;
+  const registry = createAppRegistry();
+  const image = new Blob(['a sketch'], { type: 'image/jpeg' });
+  const placed = (names: { name: string; players_name: string }) => {
+    world.tables.places.push({ id: 'p-vault', campaign_id: campaign, description: '', pack_id: null, pack_entry_id: null, map_asset_id: null, version: 1, undone: false, ...names });
+  };
+  const nameOf = (id: string) => world.tables.assets.find((a) => a.id === id)?.name;
+
+  beforeEach(() => {
+    world = createFakeDb();
+    const gmId = world.addPerson('priya@lantern.example', 'Priya');
+    campaign = world.addCampaign('The Reed Marches', gmId);
+    world.signInAs(gmId);
+    gm = { id: gmId, roles: { [campaign]: 'gm' } };
+  });
+
+  // Purpose: the stored rows, which players may read once shown, carry the players' name as it stands at that moment,
+  // though the screen holds the place from before the GM gave it one.
+  it("the map's and the picture's stored names are the players' name as it is now", async () => {
+    placed({ name: vault.name, players_name: vault.playersName });
+    const held = { id: 'p-vault', name: vault.name, version: 1 } as Place;
+    const map = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: held, title: '', image });
+    const picture = await runCommand(registry, world.db, gm, addPlacePicture, { campaignId: campaign, place: held, image });
+    if (!map.ok || !picture.ok) throw new Error('not added');
+    expect(nameOf(map.value)).toBe('An old cellar');
+    expect(nameOf(picture.value)).toBe('An old cellar');
+  });
+
+  // Purpose: a place with no name gives its picture the plain words.
+  it('a picture of a place with no name is "A place"', async () => {
+    placed({ name: '', players_name: '' });
+    const picture = await runCommand(registry, world.db, gm, addPlacePicture, { campaignId: campaign, place: { id: 'p-vault', name: '' } as Place, image });
+    expect(picture.ok && nameOf(picture.value)).toBe('A place');
+  });
+
+  // Purpose: when the place's names can't be read, nothing is stored under a name that wasn't checked.
+  it('adds nothing when the names cannot be read', async () => {
+    placed({ name: vault.name, players_name: vault.playersName });
+    world.failTable('places', 'The connection dropped.');
+    const place = { id: 'p-vault', name: vault.name } as Place;
+    expect(await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place, title: '', image })).toMatchObject({ ok: false });
+    expect(await runCommand(registry, world.db, gm, addPlacePicture, { campaignId: campaign, place, image })).toMatchObject({ ok: false });
+    expect(world.tables.assets).toHaveLength(0);
   });
 });
 

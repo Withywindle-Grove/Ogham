@@ -194,6 +194,21 @@ describe("a pack's map tied to its places with no tap", () => {
     expect(maps()).toHaveLength(1);
   });
 
+  // Purpose (pn-1): a map with no title of its own is made, and a copy left part-way is found, under the place's
+  // players' name; a copy stored under the place's own name, which players may not read, is not taken.
+  it("a map with no title goes by the place's players' name, when it is made and when it is found again", async () => {
+    world.tables.places.find((p) => p.id === harbour.id)!.players_name = 'The quiet bay';
+    world.tables.assets.push({ id: 'asset-old', campaign_id: campaign, kind: 'map', name: harbour.name, visibility: 'gm' });
+    world.tables.events.push({ id: 'ev-old', campaign_id: campaign, type: addPlaceMap.name, target_table: 'assets', target_id: 'asset-old', seq: 1 });
+    failTies({ n: 2 });
+    const untitled = () => tiePackMap(registry, world.db, gm, campaign, harbour, '', PACKED);
+    expect((await untitled()).ok).toBe(false);
+    const made = maps().filter((a) => a.id !== 'asset-old');
+    expect(made.map((a) => a.name)).toEqual(['The quiet bay']);
+    expect(await untitled()).toEqual({ ok: true, value: made[0]!.id });
+    expect(maps()).toHaveLength(2);
+  });
+
   // Purpose (review, finding 1): a copy the GM untied with Undo is not taken back by the tie (the Undo holds): an untied
   // copy is reused only if no place was ever tied to it.
   it('a copy once tied and then untied is not reused', async () => {

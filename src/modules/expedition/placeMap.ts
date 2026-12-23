@@ -13,23 +13,43 @@ import { defineCommand, failed, fromWrite, isGm, ok, type CommandResult, type Cu
 import { assetPath, FILES_BUCKET, forgetFileLinks, PACK_FILES_BUCKET, packPicturePath, splitPackPicturePath } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 import { mapsForPlace, readStoredMap, type PackMap } from '../library/packMaps.ts';
 import type { Place } from './placePlay.ts';
 import { setMapSentence, shareMapSentence } from './placeLog.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
-/** The name the campaign's copy of a map is given (the pack map's title, else the place's name). */
-export const mapCopyName = (title: string, placeName: string): string => (title.trim() || placeName.trim() || 'A map').slice(0, 200);
+/**
+ * A place's name as players read it: its players' name, else its own (pn-1), as plain words (a link's words, never its
+ * code: rp-11). '' with no name. For what a player may come to read under a name taken from the place.
+ */
+export const nameForPlayers = (place: { name: string; playersName?: string }): string => plainLinks(place.playersName?.trim() || place.name).trim();
+
+/** The name the campaign's copy of a map is given: the pack map's title, else the place's name as players read it. */
+export const mapCopyName = (title: string, place: { name: string; playersName?: string }): string => (plainLinks(title).trim() || nameForPlayers(place) || 'A map').slice(0, 200);
+
+/** A map with a title of its own needs no name from its place, so none is read. */
+export const NO_NAMES = { name: '', playersName: '' };
+
+/** The place's names as they stand now, for a name players may read; null when they can't be read. */
+export async function loadPlaceNames(db: Db, placeId: string): Promise<{ name: string; playersName: string } | null> {
+  const { data, error } = await db.from('places').select('name, players_name').eq('id', placeId).maybeSingle();
+  if (error || !data) return null;
+  return { name: String(data.name ?? ''), playersName: String(data.players_name ?? '') };
+}
 
 /** The map's copy: uploaded as the campaign's map asset, the GM's alone. Gives back the asset's id. */
 export const addPlaceMap = defineCommand({
   name: 'place.addMap',
   log: 'verbose',
-  target: (input: { campaignId: string; place: Pick<Place, 'id' | 'name'>; title: string; image: Blob }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; place: Pick<Place, 'id'>; title: string; image: Blob }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: async (db, _user, input): Promise<CommandResult<string>> => {
-    const name = mapCopyName(input.title, input.place.name);
+    // The place's names are read here, not taken from the caller's copy: a players' name given since would be missed.
+    const place = input.title.trim() ? NO_NAMES : await loadPlaceNames(db, input.place.id);
+    if (!place) return failed("Couldn't save the map. Try again.");
+    const name = mapCopyName(input.title, place);
     // A refusal (not the GM) says so; anything else is a plain "try again".
     const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'map', name, visibility: 'gm' }).select('id'));
     if (!made.ok) return made.reason === 'not-allowed' ? made : failed("Couldn't save the map. Try again.");
