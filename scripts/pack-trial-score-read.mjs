@@ -41,9 +41,15 @@ export function readKey(folder) {
     .map(({ path, file }) => readPack(path, file));
   if (packs.length === 0) throw new NoScore(`The folder ${folder} holds no right pack.`);
   const file = readJson(join(folder, ANSWER_SHEET));
-  const read = readSheet(isObject(file) ? file : {}, new Set(packs.flatMap((pack) => pack.entries.map((entry) => `${entry.part}/${entry.id}`))));
+  const read = readSheet(isObject(file) ? file : {}, packs);
   if (!read.ok) throw new NoScore(`The answer sheet has faults:\n${read.faults.map((fault) => `- ${fault}`).join('\n')}`);
   return { packs, sheet: read.sheet };
+}
+
+/** The facts of a run (`run.json`, written by the `prepare` step and the run), or null for a folder without one. */
+export function readRun(folder) {
+  const run = join(folder, 'run.json');
+  return existsSync(run) ? readJson(run) : null;
 }
 
 /**
@@ -51,10 +57,9 @@ export function readKey(folder) {
  * with no run.json, made by hand, is read by the pack files in its `packs` folder.
  */
 function builtFiles(folder) {
-  const run = join(folder, 'run.json');
-  if (existsSync(run)) {
-    const named = readJson(run)?.packs;
-    if (!Array.isArray(named) || named.length === 0) throw new NoScore(`${run} names no finished pack under "packs", so there is nothing to score.`);
+  if (existsSync(join(folder, 'run.json'))) {
+    const named = readRun(folder)?.packs;
+    if (!Array.isArray(named) || named.length === 0) throw new NoScore(`${join(folder, 'run.json')} names no finished pack under "packs", so there is nothing to score.`);
     return named.map((name) => join(folder, String(name)));
   }
   const packs = join(folder, 'packs');

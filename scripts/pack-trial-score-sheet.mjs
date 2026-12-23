@@ -1,5 +1,6 @@
 // The answer sheet of the trial's score (spec pack-creator-test-book, TB2; #1935): `answer-sheet.json` in the key's
-// folder. This file reads its two parts for the build score:
+// folder. This file reads its two parts for the build score; the other four (what players read, the secrets, the traps
+// and the questions) are in pack-trial-score-plants.mjs:
 //
 //   "fields": [ { "field": "<which field>", "judge": "<how>", "values"?: […], "value"?: …, "why": "<the reason>" } ]
 //   "roles":  { "<role>": ["<which field>", …], "<role>": "others" }
@@ -20,6 +21,8 @@
 //   "left out means" a pack that leaves the field out says `value`
 //   "equal"          the plain comparison, for one entry or member where a line for all of them says something else;
 //                    and for an `id` that the format fixes, which is otherwise judged as there or not there
+import { readPlants } from './pack-trial-score-plants.mjs';
+import { entriesById } from './pack-trial-score-select.mjs';
 import { isObject } from './pack-trial-score-shapes.mjs';
 
 const JUDGES = new Set(['one of', 'own words', 'not judged', 'any order', 'left out means', 'equal']);
@@ -40,7 +43,8 @@ function readSelector(text) {
   return part ? { part, entry: entry ?? null, path } : null;
 }
 
-const covers = (selector, part, entry, path) =>
+/** Whether a selector names a field, or a thing that the field is in. */
+export const covers = (selector, part, entry, path) =>
   (selector.part === '*' || selector.part === part) &&
   (selector.entry === null || selector.entry === entry) &&
   selector.path.length <= path.length &&
@@ -58,11 +62,12 @@ function narrowest(lines, part, entry, path) {
 }
 
 /**
- * The answer sheet's two parts, ready to ask, or its faults: { ok, sheet } or { ok: false, faults }. `entryIds` holds
- * "<part>/<id>" for each entry of the right packs: a line that names another entry would judge nothing, unseen.
+ * The answer sheet, ready to ask, or its faults: { ok, sheet } or { ok: false, faults }. A line that names an entry which
+ * the right packs do not have would judge nothing, unseen, so it is a fault.
  */
-export function readSheet(file, entryIds) {
+export function readSheet(file, keyPacks) {
   const faults = [];
+  const entryIds = entriesById(keyPacks);
   const select = (text, where) => {
     const selector = typeof text === 'string' ? readSelector(text) : null;
     if (!selector) faults.push(`${where}: ${JSON.stringify(text)} names no field`);
@@ -88,10 +93,13 @@ export function readSheet(file, entryIds) {
     else for (const field of [fields].flat()) roles.push({ role, selector: select(field, `roles, ${role}`) });
   }
   if (others === null) faults.push(`roles: one role must have "${OTHERS}", for each kind that no role names`);
+  const read = readPlants(file, keyPacks, readSelector);
+  faults.push(...(read.faults ?? []));
   if (faults.length > 0) return { ok: false, faults };
   return {
     ok: true,
     sheet: {
+      plants: read.plants,
       /**
        * The line that judges a field of the key's entry (`entry`: its id, null for an entry only the build has).
        * `member`: the path ends at a member of a list, not at the list.

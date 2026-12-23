@@ -2,62 +2,16 @@
 // a small invented pair of right packs (scripts/fixtures/pack-trial/score/): a setting, and an adventure that leans on
 // it. Each test writes a "built" pair into a folder, runs the step on it and reads the report, as a person does.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { byId, KEY, readKey, trialFolder } from './pack-trial-score-kit.mjs';
 import { run } from './pack-trial-score.mjs';
 
-const KEY = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'pack-trial', 'score');
-const readKey = (name) => JSON.parse(readFileSync(join(KEY, name), 'utf8'));
-const byId = (list, id) => list.find((entry) => entry.id === id);
 const without = (list, id) => list.filter((entry) => entry.id !== id);
 
-let root;
-beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'pack-trial-score-'));
-  mkdirSync(join(root, 'packs'));
-});
-afterEach(() => {
-  rmSync(root, { recursive: true, force: true });
-  vi.restoreAllMocks();
-});
-
-/** Runs the step on the folder and gives { code, report, error }. */
-function scoreFolder(key = KEY) {
-  const said = { log: [], error: [] };
-  const spies = Object.keys(said).map((way) => vi.spyOn(console, way).mockImplementation((text) => said[way].push(text)));
-  const code = run([root, '--key', key]);
-  for (const spy of spies) spy.mockRestore();
-  return { code, report: said.log.join('\n'), error: said.error.join('\n') };
-}
-
-const save = (name, pack) => writeFileSync(join(root, 'packs', `${name}.pack.json`), JSON.stringify(pack));
-
-/** Scores the right packs after `change(rules, tower)`: { report, counts, wrong, missing, extra, notes }. */
-function score(change = () => {}, sheet = null) {
-  const [rules, tower] = [readKey('1-sedge-rules.json'), readKey('2-reed-tower.json')];
-  let key = KEY;
-  if (sheet) {
-    key = join(root, 'key');
-    mkdirSync(key);
-    const answers = readKey('answer-sheet.json');
-    const right = { rules: readKey('1-sedge-rules.json'), tower: readKey('2-reed-tower.json') };
-    sheet(answers, right);
-    writeFileSync(join(key, 'answer-sheet.json'), JSON.stringify(answers));
-    writeFileSync(join(key, '1.json'), JSON.stringify(right.rules));
-    writeFileSync(join(key, '2.json'), JSON.stringify(right.tower));
-  }
-  const changed = change(rules, tower) ?? [rules, tower];
-  save('sedge', changed[0]);
-  save('tower', changed[1]);
-  const { code, report, error } = scoreFolder(key);
-  if (code !== 0) throw new Error(error);
-  const [, share, ...counts] = /^Build score: ([\d.]+)% \((\d+) right, (\d+) wrong, (\d+) missing, (\d+) extra\)/m.exec(report);
-  const section = (title) => new RegExp(`\\n${title}[^\\n]*:\\n((?:.+\\n?)*)`).exec(`${report}\n`)?.[1].trimEnd() ?? '';
-  return { report, share, counts: counts.map(Number), wrong: section('Wrong fields'), missing: section('Missing fields'), extra: section('Extra fields'), notes: section('Notes') };
-}
+const trial = trialFolder();
+const { score, scoreFolder, save } = trial;
 
 /** The fields of the right pair. A change to its files changes this number. */
 const ALL_RIGHT = 307;
@@ -92,19 +46,23 @@ function renamed(packs) {
 }
 
 describe('the build score', () => {
-  // Purpose: the right packs, scored against themselves, are all right, and a second run prints the same report (spec
-  // test 1).
+  // Purpose: the right packs, scored against themselves, are all right, with every trap handled and no leak, and a second
+  // run prints the same report (spec test 1).
   it('gives the right packs 100%, twice in the same words', () => {
     const first = score();
     expect(first.share).toBe('100.0');
+    expect(first.report).toContain('\nLeaks: none\n');
+    expect(first.report).toContain('\nTraps: 14 of 14 handled\n');
     expect(first.counts).toEqual([ALL_RIGHT, 0, 0, 0]);
     expect(scoreFolder().report).toBe(first.report);
   });
 
   // Purpose: a run makes its own ids: with every id renamed to another entry's old id, and all links with them, the
-  // score stays 100% (spec test 2).
+  // score stays 100%, every trap is handled and no leak is found (spec test 2).
   it('gives 100% when every id is another one and the links follow', () => {
-    const { share, counts, wrong } = score((...packs) => renamed(packs));
+    const { share, counts, wrong, report } = score((...packs) => renamed(packs));
+    expect(report).toContain('\nLeaks: none\n');
+    expect(report).toContain('\nTraps: 14 of 14 handled\n');
     expect(wrong).toBe('');
     expect(counts).toEqual([ALL_RIGHT, 0, 0, 0]);
     expect(share).toBe('100.0');
@@ -159,7 +117,7 @@ describe('the build score', () => {
     };
     const same = score(grown, (_, right) => grown(right.rules));
     expect(same.counts).toEqual([ALL_RIGHT + 3, 0, 0, 0]);
-    rmSync(join(root, 'key'), { recursive: true });
+    rmSync(join(trial.root, 'key'), { recursive: true });
     const other = score((rules) => { grown(rules); rules.moonPhases[0].nights = 5; byId(rules.items, 'itm-lantern').glimmer.reach = 30; }, (_, right) => grown(right.rules));
     expect(other.counts).toEqual([ALL_RIGHT + 1, 2, 0, 0]);
     expect(other.wrong).toContain('glimmer.reach');
@@ -443,15 +401,15 @@ describe('a run with no score', () => {
   // Purpose: a pack that is missing, broken, of another format or there twice gives an error in plain words, exit code 1
   // and no score, never 0% (spec test 9).
   it.each([
-    ['one pack is missing', () => rmSync(join(root, 'packs', 'tower.pack.json')), 'The run built no pack with the id "reed-tower". It built: "sedge-rules".'],
-    ['no pack is there', () => rmSync(join(root, 'packs'), { recursive: true }), 'has no pack'],
-    ['a pack is cut off', () => writeFileSync(join(root, 'packs', 'tower.pack.json'), '{ "format": "tabletop'), "can't be read"],
-    ['a pack is no pack', () => writeFileSync(join(root, 'packs', 'tower.pack.json'), '{ "format": "shopping-list" }'), "can't be read as a pack"],
-    ['run.json names no finished pack', () => writeFileSync(join(root, 'run.json'), '{ "packs": null }'), 'names no finished pack'],
-    ['run.json is no object', () => writeFileSync(join(root, 'run.json'), 'null'), 'names no finished pack'],
-    ['run.json names a pack that is not there', () => writeFileSync(join(root, 'run.json'), '{ "packs": ["packs/sedge.pack.json", "packs/mill.pack.json"] }'), 'There is no file at'],
+    ['one pack is missing', () => rmSync(join(trial.root, 'packs', 'tower.pack.json')), 'The run built no pack with the id "reed-tower". It built: "sedge-rules".'],
+    ['no pack is there', () => rmSync(join(trial.root, 'packs'), { recursive: true }), 'has no pack'],
+    ['a pack is cut off', () => writeFileSync(join(trial.root, 'packs', 'tower.pack.json'), '{ "format": "tabletop'), "can't be read"],
+    ['a pack is no pack', () => writeFileSync(join(trial.root, 'packs', 'tower.pack.json'), '{ "format": "shopping-list" }'), "can't be read as a pack"],
+    ['run.json names no finished pack', () => writeFileSync(join(trial.root, 'run.json'), '{ "packs": null }'), 'names no finished pack'],
+    ['run.json is no object', () => writeFileSync(join(trial.root, 'run.json'), 'null'), 'names no finished pack'],
+    ['run.json names a pack that is not there', () => writeFileSync(join(trial.root, 'run.json'), '{ "packs": ["packs/sedge.pack.json", "packs/mill.pack.json"] }'), 'There is no file at'],
     ['a pack is there twice',() => save('tower-2', readKey('2-reed-tower.json')), 'Two packs of the run have the id "reed-tower"'],
-    ['the folder is not there', () => rmSync(root, { recursive: true }), 'There is no folder at'],
+    ['the folder is not there', () => rmSync(trial.root, { recursive: true }), 'There is no folder at'],
   ])('says so when %s', (_, change, words) => {
     both();
     change();
@@ -466,7 +424,7 @@ describe('a run with no score', () => {
   it('runs as a command, from the folder it was typed in', () => {
     both();
     const command = join(KEY, '..', '..', '..', 'pack-trial.mjs');
-    const env = { ...process.env, npm_lifecycle_event: 'pack:trial', INIT_CWD: root };
+    const env = { ...process.env, npm_lifecycle_event: 'pack:trial', INIT_CWD: trial.root };
     const out = spawnSync(process.execPath, [command, 'score', '.', '--key', KEY], { env, encoding: 'utf8' });
     expect(out.status).toBe(0);
     expect(out.stdout).toContain('Build score: 100.0%');
@@ -478,16 +436,16 @@ describe('a run with no score', () => {
     const early = readKey('2-reed-tower.json');
     early.npcs = [];
     save('tower-early', early);
-    writeFileSync(join(root, 'run.json'), JSON.stringify({ packs: ['packs/sedge.pack.json', 'packs/tower.pack.json'] }));
+    writeFileSync(join(trial.root, 'run.json'), JSON.stringify({ packs: ['packs/sedge.pack.json', 'packs/tower.pack.json'] }));
     expect(scoreFolder().report).toContain('Build score: 100.0%');
   });
 
   // Purpose: the key without its answer sheet, and a call with no folder, are refused, each in its own words.
   it('refuses a key with no answer sheet, and a call with no folder', () => {
     both();
-    mkdirSync(join(root, 'key'));
-    writeFileSync(join(root, 'key', '1.json'), readFileSync(join(KEY, '1-sedge-rules.json')));
-    expect(scoreFolder(join(root, 'key')).error).toContain('answer-sheet.json');
+    mkdirSync(join(trial.root, 'key'));
+    writeFileSync(join(trial.root, 'key', '1.json'), readFileSync(join(KEY, '1-sedge-rules.json')));
+    expect(scoreFolder(join(trial.root, 'key')).error).toContain('answer-sheet.json');
     const said = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(run([])).toBe(2);
     expect(said.mock.calls[0][0]).toContain('npm run pack:trial -- score');
