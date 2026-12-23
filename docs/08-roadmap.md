@@ -82,7 +82,7 @@ There's no scope freeze. Any new feature or change to an approved design gets a 
 
 Rules of thumb: touches foundations (data model, permissions, event log, pack format) → usually cheaper now · screen or layout only → usually fine later · changes what live play can show → lean before the next session · pushes back the next loop by more than a week → flag it and offer a smaller version · rare at the table → lean later.
 
-**Silent choices (standing rule, 2026-10-31).** Where the rulings are silent and an agent had to choose, a choice that is already built and harmless counts as ruled unless Francis objects at the gate. The agent lists each such choice in its status report (and the plan's ⚑ list says "chosen: …"), so they are reviewed in one place, not one by one.
+**Silent choices (standing rule, 2026-10-31).** Where the rulings are silent and an agent had to choose, a choice that is already built and harmless counts as ruled unless Francis objects at the loop's sitting C (until 2026-12-22: at the milestone's gate). The agent lists each such choice in its status report (and the plan's ⚑ list says "chosen: …"), so they are reviewed in one place, not one by one.
 
 Technical checks (no change to behaviour or screens) are ruled in Claude Code. Anything that would change 05, 06 or 08 goes to a `designer` session. Every ruling is logged in 09 with a "Scope:" prefix.
 
