@@ -11,7 +11,15 @@ export interface TestProject {
   secretKey: string;
 }
 
-export function readTestProject(env: Record<string, string | undefined> = import.meta.env): TestProject {
+/** Whether the tests run in a cloud thread (vitest.db.config.ts passes the variable on). */
+export const IN_CLOUD = import.meta.env.CLAUDE_CODE_REMOTE === 'true';
+
+/** A cloud thread tests only on a throwaway database on its own machine (docs/testing.md, A database in a cloud thread). */
+export function refuseHostedInCloud(cloud: boolean): void {
+  if (cloud) throw new Error('A cloud thread never tests on a hosted database. Start one here: npm run db:local -- start --slot 1.');
+}
+
+export function readTestProject(env: Record<string, string | undefined> = import.meta.env, cloud = IN_CLOUD): TestProject {
   const url = env.VITE_SUPABASE_URL?.trim() ?? '';
   const publishableKey = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
   const secretKey = env.SUPABASE_SECRET_KEY?.trim() ?? '';
@@ -33,6 +41,7 @@ export function readTestProject(env: Record<string, string | undefined> = import
   if (url.includes(MAIN_PROJECT_REF)) {
     throw new Error('VITE_SUPABASE_URL in .env.test points at the main project. Use the test project.');
   }
+  if (hosted) refuseHostedInCloud(cloud);
   return { url, publishableKey, secretKey };
 }
 
