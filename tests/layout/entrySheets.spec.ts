@@ -65,6 +65,18 @@ async function closeIsClear(sheet: Locator) {
   expect(under).toEqual([]);
 }
 
+// Purpose: a tap on the person's own stat line, in their box, opens the person with what they carry, not their stat block
+// as a creature (which has the same name here).
+test('a person, from their own stat line', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await openJetty(page, '1');
+  const line = page.locator('.book-rows__stat:not(.book-rows__stat--tap)', { hasText: 'Armour 7, 1 hit die (4 hp)' });
+  await line.scrollIntoViewIfNeeded();
+  const { x, y, height } = await at(line);
+  await page.mouse.click(x + 20, y + height / 2);
+  await expect(page.getByRole('dialog', { name: 'Odo Marsh' }).getByRole('heading', { name: 'Carries' })).toBeVisible();
+});
+
 for (const width of [1180, 1024, 820, 1440, 375] as const) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`the Scene's creature and person (${width} px, ${scheme})`, () => {
@@ -103,16 +115,6 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await closeIsClear(sheet);
         await expect(sheet.locator('.button-primary')).toHaveText(['Send all']);
         await expect(sheet.getByRole('button', { name: /Hire/ })).toHaveCount(0);
-      });
-
-      // Purpose: a tap on the person's own stat line, in their box, opens the person and not a creature with no name.
-      test('a person, from their own stat line', async ({ page }) => {
-        await openJetty(page, '1');
-        const line = page.locator('.book-rows__stat', { hasText: 'Armour 7, 1 hit die (4 hp)' });
-        await line.scrollIntoViewIfNeeded();
-        const { x, y, height } = await at(line);
-        await page.mouse.click(x + 20, y + height / 2);
-        await expect(page.getByRole('dialog', { name: 'Odo Marsh' })).toBeVisible();
       });
 
       // Purpose: the longest words, 0 and 999 stay inside; the ✕ stays in view at the sheet's end.

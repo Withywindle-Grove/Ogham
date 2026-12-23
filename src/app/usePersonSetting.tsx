@@ -34,10 +34,10 @@ export function usePersonSetting({ db, userId, campaignId, here, opened, placePa
   const openedId = extra?.entryId ?? null;
   const openedPack = extra?.packId ?? null;
   // Another pack's person may have the id of one named here, so the pack is in their key.
-  const openedKey = extra ? `${extra.packId}|${extra.entryId}` : (opened?.entryId ?? null);
+  const extraKey = extra ? `${extra.packId}|${extra.entryId}` : null;
   const named = [...new Set(here)].sort().join(' ');
-  const wanted = named !== '' || extra !== null;
-  const asked = `${named}|${extra ? openedKey : ''}`;
+  const wanted = named !== '' || extraKey !== null;
+  const asked = `${named}|${extraKey ?? ''}`;
 
   // Her entry and the items, read on this device as the pieces' names are (the kept copy, so offline too), and who can
   // take a thing. Only where a piece names a person, or her sheet is open.
@@ -54,7 +54,7 @@ export function usePersonSetting({ db, userId, campaignId, here, opened, placePa
       const order = rows.packs.map((p) => p.packId);
       const holds = new Map<string, { name: string; holds: PersonHolds }>();
       const those = named.split(' ').filter(Boolean).map((id) => ({ key: id, id, pack: placePack }));
-      if (openedId && openedKey) those.push({ key: openedKey, id: openedId, pack: openedPack });
+      if (openedId && extraKey) those.push({ key: extraKey, id: openedId, pack: openedPack });
       for (const { key, id, pack } of those) {
         const person = personOf(entries, id, order, pack);
         const found = person ? personHolds(person, entries, order) : null;
@@ -75,8 +75,8 @@ export function usePersonSetting({ db, userId, campaignId, here, opened, placePa
     return () => {
       live = false;
     };
-  }, [db, userId, campaignId, wanted, named, asked, placePack, openedId, openedPack, openedKey, version, tries]);
+  }, [db, userId, campaignId, wanted, named, asked, placePack, openedId, openedPack, extraKey, version, tries]);
 
   // With no one to read for, what an earlier sheet read is not used, so nothing goes on being read for it.
-  return { setting: wanted ? setting : null, openedKey, known: setting?.asked === asked, failed: failed === asked, retry: () => setTries((n) => n + 1) };
+  return { setting: wanted ? setting : null, openedKey: extraKey ?? opened?.entryId ?? null, known: setting?.asked === asked, failed: failed === asked, retry: () => setTries((n) => n + 1) };
 }

@@ -11,7 +11,7 @@
 //   5. a person's box opens their sheet, with a piece or without one, whether they carry anything or not; Fight meets them;
 //   6. between expeditions Fight and the eye say why they do nothing, and the sheet stays; a picture players still see can
 //      be hidden; at a place read ahead the eye, Fight, Give and Send all each say that the party isn't here.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -29,6 +29,7 @@ import { entryWordsOf } from './entryWords.ts';
 import { GmPlacePage, NOT_HERE, NOT_SHOWN_YET, NOT_UNDER_WAY } from './GmPlacePage.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
+import { usePersonSetting } from './usePersonSetting.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry: registryOf } = await import('./commandRegistry.ts');
@@ -387,13 +388,31 @@ describe('5. a person’s sheet', () => {
   });
 
   // Purpose: her own stat line in her box is words of the box and no button of its own, so it never opens her numbers
-  // without her name (its tap is in `tests/layout/entrySheets.spec.ts`); another creature's line opens that creature.
+  // without her name (its tap is in `tests/layout/entrySheets.spec.ts`), also when the pack writes her stat block's id with
+  // spaces round it, as SEDGE's here; another creature's line opens that creature.
   it('her own stat line is no button of its own, and another creature’s line opens that one', async () => {
     const user = page(await atShed());
     expect(await screen.findByText('Sedge: armour 7.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sedge: armour 7.' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Her hound: armour 8.' }));
     expect(await screen.findByRole('dialog', { name: 'Reed hag' })).toBeTruthy();
+  });
+
+  // Purpose: a person opened from another pack, with the same id as one named here, has things of their own: neither's
+  // things stand in for the other's, so nothing of the wrong person can be given.
+  it('keeps two packs’ people of one id apart', async () => {
+    await atShed();
+    world.tables.packs.push({ ...world.tables.packs.find((p) => p.id === 'pack-reed')!, id: 'pack-marsh', name: 'The Low Marsh' });
+    world.tables.campaign_packs.push({ id: 'cp-marsh', campaign_id: campaign, pack_id: 'pack-marsh', pack_name: 'The Low Marsh', option_choices: {}, overrides: {}, priority: 2 });
+    const add = (kind: string, id: string, name: string, more: Record<string, unknown>) => world.tables.library_entries.push({ id: `marsh-${id}`, pack_id: 'pack-marsh', kind, pack_entry_id: id, name, data: { id, name, ...more } });
+    add('npc', 'mother-sedge', 'Mother Sedge of the Marsh', { holds: [{ itemId: 'marsh-bell' }] });
+    add('item', 'marsh-bell', 'Marsh bell', {});
+    const opened = { packId: 'pack-marsh', entryId: 'mother-sedge' };
+    const { result } = renderHook(() => usePersonSetting({ db: world.db, userId: gmId, campaignId: campaign, here: ['mother-sedge'], opened, placePack: 'pack-reed', version: 0 }));
+    await waitFor(() => expect(result.current.known).toBe(true));
+    const thingsOf = (key: string) => result.current.setting!.holds.get(key)!.holds.things.map((t) => t.name);
+    expect(thingsOf('mother-sedge')).toEqual(['Iron key', 'Reed lamp']);
+    expect(thingsOf(result.current.openedKey!)).toEqual(['Marsh bell']);
   });
 
   // Purpose: things that can't be read say so, and Try again reads them; they never read as "carries nothing".

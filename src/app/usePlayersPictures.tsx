@@ -68,6 +68,8 @@ export function usePlayersPictures({
     if (tapped.get(key) === true) return;
     let row: ChangeTarget | null = null;
     const stood = [...(byGroup ?? [])].map(([group, pictures]) => ({ group, at: pictures.findIndex((p) => p.copyId === key), picture })).find(({ at }) => at >= 0);
+    // An earlier put away's copy goes: only this one's own, once it is done, may stand again.
+    setPutBack((was) => new Map([...was].filter(([copy]) => copy !== key)));
     void tap(key, true, async () => {
       const result = await runCommand(registry, db, user, putPictureAway, { campaignId, copyId: key });
       row = answeredRow(result);

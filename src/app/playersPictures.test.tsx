@@ -207,10 +207,14 @@ describe('put away', () => {
   });
 
   // Purpose (hard rule 5): the GM hides the picture while a put away is under way, and it is refused for that: the picture
-  // never stands again from this device's own copy, also when the next read fails.
+  // never stands again from this device's own copy, not from an earlier put away and its Undo, nor when the next read fails.
   it('stays away when it is refused because the GM has hidden it', async () => {
     await show('lurker');
     const user = await openScene();
+    await user.click(await tile(LURKER_ALT));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(world.tables.picture_put_aways).toMatchObject([{ undone: true }]));
+    await settle();
     const button = await tile(LURKER_ALT);
     const rpc = world.db.rpc.bind(world.db);
     let refuse = () => {};
