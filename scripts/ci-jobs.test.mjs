@@ -113,6 +113,8 @@ describe('by day, database only; the night run does everything (cq-3)', () => {
     const leftOut = { check: 'run', database: 'left-out', layout: 'left-out' };
     expect(planJobs({ event: 'workflow_dispatch', ...screenChange, checkOnly: true })).toEqual(leftOut);
     expect(planJobs({ event: 'workflow_dispatch', ...screenChange, checkOnly: true, pictures: 'run' })).toEqual(leftOut);
+    // Left out wins over skip, which reads as passed.
+    expect(planJobs({ event: 'workflow_dispatch', kind: 'docs', screens: false, database: false, checkOnly: true })).toEqual(leftOut);
     for (const event of ['schedule', 'push', 'pull_request']) expect(planJobs({ event, ...screenChange, checkOnly: true }).database, event).toBe('run');
     expect(inputFromEnv({ CHECK_ONLY: 'true' }).checkOnly).toBe(true);
     for (const value of [undefined, '', 'false']) expect(inputFromEnv({ CHECK_ONLY: value }).checkOnly).toBe(false);

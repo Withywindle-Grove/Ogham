@@ -8,6 +8,10 @@
 //   node scripts/github-check.mjs known   exit 0 when this is a merge into the loop's branch or one of its ticket
 //                                         branches, in a cloud session, whose tree is the merged commit's own, and that
 //                                         exact commit has a green GitHub check; else 1, and the full check runs
+// scripts/check-slot.sh calls:
+//   node scripts/github-check.mjs trial   exit 0 on the loop's branch or one of its ticket branches, in a cloud session:
+//                                         a merge there needs --no-ff, since a fast-forward runs no hook and would
+//                                         land commits that had the quick check only
 // A builder and the driver call:
 //   node scripts/github-check.mjs verdict [<commit>]   the GitHub check of a commit (default HEAD), in one line. Exit 0
 //                                         green, 1 red or no run, 2 not finished, 3 GitHub or the commit not read
@@ -107,9 +111,9 @@ function verdict(ref = 'HEAD') {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [step, arg] = process.argv.slice(2);
-  const steps = { quick: () => (role() === 'ticket' ? 0 : 1), known, verdict: () => verdict(arg) };
+  const steps = { quick: () => (role() === 'ticket' ? 0 : 1), known, trial: () => (role() === null ? 1 : 0), verdict: () => verdict(arg) };
   if (!steps[step]) {
-    console.error('Usage: node scripts/github-check.mjs quick | known | verdict [<commit>]');
+    console.error('Usage: node scripts/github-check.mjs quick | known | trial | verdict [<commit>]');
     process.exit(3);
   }
   process.exit(steps[step]());

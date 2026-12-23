@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
+import { TRIAL_LOOP } from './github-check.mjs';
 
 const slot = fileURLToPath(new URL('./check-slot.sh', import.meta.url));
 const hasFlock = spawnSync('flock', ['--version']).status === 0;
@@ -111,6 +112,28 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(passing.run('git', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side').status).toBe(0);
     expect(passing.git('rev-parse', 'HEAD^1')).toBe(before);
     expect(existsSync(join(passing.repo, 'check-ran'))).toBe(true);
+  });
+
+  // Purpose: in the GitHub check trial (#1899) a ticket's commits had the quick check only, and a fast-forward runs no
+  // hook, so the slot refuses a merge there without --no-ff. Outside the trial a fast-forward goes through, as before.
+  it.skipIf(TRIAL_LOOP === null)('refuses a merge without --no-ff in the GitHub check trial, and only there', () => {
+    const { git, run, log } = withMergeHook('#!/bin/sh\n', { CLAUDE_CODE_REMOTE: 'true' });
+    const start = git('rev-parse', 'HEAD');
+    for (const branch of [TRIAL_LOOP, `${TRIAL_LOOP}-7-lamp`]) {
+      git('checkout', '-q', '-b', branch, 'main');
+      for (const flags of [[], ['--no-ff', '--ff-only']]) {
+        const refused = run('git', 'merge', ...flags, 'side');
+        expect(refused.status, `${branch} ${flags}`).toBe(1);
+        expect(refused.stdout).toContain(`a merge into ${branch} needs --no-ff`);
+        expect(git('rev-parse', 'HEAD')).toBe(start);
+      }
+      expect(run('git', 'merge', '--no-ff', '-m', 'merge side', 'side').status).toBe(0);
+      expect(git('rev-parse', 'HEAD^1')).toBe(start);
+    }
+    expect(log()).toMatch(/ end args rc=1 secs=0 /);
+    git('checkout', '-q', '-b', 'mist-loop', 'main');
+    expect(run('git', 'merge', 'side').status).toBe(0);
+    expect(git('rev-parse', 'HEAD')).toBe(git('rev-parse', 'side'));
   });
 
   // A merge through the slot with no pre-merge-commit on the hooks path is refused: it would run no check.

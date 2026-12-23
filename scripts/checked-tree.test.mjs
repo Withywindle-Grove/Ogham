@@ -322,6 +322,27 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
     expect(trailer('HEAD')).toBe(git('rev-parse', 'HEAD^{tree}'));
   });
 
+  // Purpose: the hook's order on a ticket branch: docs only, then a known tree, then the quick check. A docs-only commit
+  // runs the docs check alone; a merge of a green ticket is known, so it runs no quick check; a red one runs it.
+  it("asks for docs only, then a known tree, then the quick check, on the trial's ticket branches", () => {
+    const { git, run, write, checks, count, onGitHub } = repo({ loop: "'bog-loop'" });
+    git('checkout', '-qb', 'bog-loop-7-lamp');
+    write('notes.md', 'n');
+    git('add', 'notes.md');
+    run({ DOCS_ONLY: '1' }, 'commit', '-qm', 'notes');
+    expect([count('docs'), count('quick'), checks()]).toEqual([1, 0, 0]);
+    write('a.txt', 'a');
+    git('add', 'a.txt');
+    git('commit', '-qm', 'a');
+    const tip = git('rev-parse', 'HEAD');
+    for (const [result, branch, quick] of [['success', 'bog-loop-8-rope', 1], ['failure', 'bog-loop-9-bell', 2]]) {
+      onGitHub([tip, result]);
+      git('checkout', '-q', '-b', branch, 'int');
+      run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp');
+      expect([count('quick'), checks()], result).toEqual([quick, 0]);
+    }
+  });
+
   // Purpose: a green ticket does not vouch for a merge that makes a new tree, nor for a merge into a branch outside the trial.
   it('runs the full check on a new tree, and on a merge outside the trial, whatever GitHub says', () => {
     const { git, run, write, checks, count, onGitHub } = repo({ loop: "'bog-loop'" });

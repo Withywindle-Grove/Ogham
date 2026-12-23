@@ -29,7 +29,7 @@
 // (names of the checks that already succeeded for this commit, one per line; looked up only on a "labeled" event).
 // Anything unexpected falls on the safe side: the work runs.
 // A run started by hand (workflow_dispatch: the full regression run, ruled 2026-11-09) is not a pull request and its
-// changes job reports everything as changed, so all three plans come out as run. The night run (schedule, cq-3) is
+// changes job reports everything as changed, so all three plans come out as run (but for PICTURES and CHECK_ONLY, above). The night run (schedule, cq-3) is
 // read the same way: no pull request, no action, no labels, everything changed, so it runs everything too.
 import { pathToFileURL } from 'node:url';
 
