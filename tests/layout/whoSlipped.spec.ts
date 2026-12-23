@@ -4,7 +4,8 @@
 //   * a card in the middle, two columns of people; on a phone a sheet from the foot, one column;
 //   * each tile is a tap of 44 px or more over its whole face, and its − and + stand beside the tap, never in it;
 //   * with ten people only the people scroll: the title and the button stay in view; no name is cut;
-//   * the open book stands beside the ✕, and the rule's words open over the sheet.
+//   * the open book stands beside the ✕, and the rule's words open over the sheet;
+//   * a failed read of the party says so, with Try again.
 // Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -126,5 +127,22 @@ for (const width of [1180, 375] as const) {
     await expect(page.locator('.toast', { hasText: 'Mutt is in the water.' }).getByRole('button', { name: 'Undo' })).toBeVisible();
     await expect(sheet).toHaveCount(0);
     await shot(page, `toast-${width}-light`);
+  });
+
+  // Purpose: when who is in the party can't be read, the sheet says so in place of the people, and Try again reads them.
+  test(`a failed read, and Try again (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 820 });
+    const sheet = await openSheet(page, '1');
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    const unread = (on: boolean) => page.evaluate((fails) => (window as unknown as { __partyUnread: (on: boolean) => void }).__partyUnread(fails), on);
+    await unread(true);
+    await page.getByRole('button', { name: 'Open the rule: Slick planks' }).click();
+    await expect(sheet.getByText('The party couldn’t load.')).toBeVisible();
+    await shot(page, `unread-${width}-light`);
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+    await unread(false);
+    await sheet.getByRole('button', { name: 'Try again' }).click();
+    await expect(sheet.locator('.who-slipped__pick')).toHaveCount(8);
   });
 }

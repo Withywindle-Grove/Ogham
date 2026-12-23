@@ -3087,6 +3087,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       const id = world.addCharacter(campaign, name!, { ownerId: jo, approval: 'approved' });
       Object.assign(world.tables.actors.find((a) => a.id === id)!, { kind, hp_current: 4, hp_max: 4 });
     }
+    // The sheet's failed read: from now on who is in which group can't be read, or can again.
+    if (caught) (window as unknown as { __partyUnread: (on: boolean) => void }).__partyUnread = (on) => world.failTable('party_group_members', on ? 'Failed to fetch' : null);
     for (const { kind, id, name, data } of entries) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
   }
   const nameOf = (kind: string, id: string) => world.tables.library_entries.find((e) => e.kind === kind && e.pack_entry_id === id)?.name as string | undefined;
