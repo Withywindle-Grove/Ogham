@@ -447,7 +447,10 @@ describe('a run with no score', () => {
     ['no pack is there', () => rmSync(join(root, 'packs'), { recursive: true }), 'has no pack'],
     ['a pack is cut off', () => writeFileSync(join(root, 'packs', 'tower.pack.json'), '{ "format": "tabletop'), "can't be read"],
     ['a pack is no pack', () => writeFileSync(join(root, 'packs', 'tower.pack.json'), '{ "format": "shopping-list" }'), "can't be read as a pack"],
-    ['a pack is there twice', () => save('tower-2', readKey('2-reed-tower.json')), 'Two packs of the run have the id "reed-tower"'],
+    ['run.json names no finished pack', () => writeFileSync(join(root, 'run.json'), '{ "packs": null }'), 'names no finished pack'],
+    ['run.json is no object', () => writeFileSync(join(root, 'run.json'), 'null'), 'names no finished pack'],
+    ['run.json names a pack that is not there', () => writeFileSync(join(root, 'run.json'), '{ "packs": ["packs/sedge.pack.json", "packs/mill.pack.json"] }'), 'There is no file at'],
+    ['a pack is there twice',() => save('tower-2', readKey('2-reed-tower.json')), 'Two packs of the run have the id "reed-tower"'],
     ['the folder is not there', () => rmSync(root, { recursive: true }), 'There is no folder at'],
   ])('says so when %s', (_, change, words) => {
     both();

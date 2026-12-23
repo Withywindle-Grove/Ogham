@@ -46,14 +46,20 @@ export function readKey(folder) {
   return { packs, sheet: read.sheet };
 }
 
-/** The finished pack files of a run: those that its run.json names, else the pack files in its `packs` folder. */
+/**
+ * The finished pack files of a run: those that its run.json names under "packs" (null until the run fills it). A folder
+ * with no run.json, made by hand, is read by the pack files in its `packs` folder.
+ */
 function builtFiles(folder) {
   const run = join(folder, 'run.json');
-  const named = existsSync(run) ? readJson(run)?.packs : null;
-  if (Array.isArray(named)) return named.map((name) => join(folder, String(name)));
+  if (existsSync(run)) {
+    const named = readJson(run)?.packs;
+    if (!Array.isArray(named) || named.length === 0) throw new NoScore(`${run} names no finished pack under "packs", so there is nothing to score.`);
+    return named.map((name) => join(folder, String(name)));
+  }
   const packs = join(folder, 'packs');
   const inside = existsSync(packs) ? readdirSync(packs).filter((name) => name.endsWith('.pack.json')).sort() : [];
-  if (inside.length === 0) throw new NoScore(`The run in ${folder} has no pack: run.json names none in "packs", and ${packs} holds no <name>.pack.json.`);
+  if (inside.length === 0) throw new NoScore(`The run in ${folder} has no pack: there is no run.json, and ${packs} holds no <name>.pack.json.`);
   return inside.map((name) => join(packs, name));
 }
 
