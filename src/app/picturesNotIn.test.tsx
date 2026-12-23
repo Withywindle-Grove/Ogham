@@ -17,10 +17,10 @@ import { outTitle, outWords, stillLostWords } from './importPictures.ts';
 import { LibraryScreen } from './LibraryScreen.tsx';
 import { NewCampaign } from './NewCampaign.tsx';
 
-const isle = JSON.stringify({
+const isleNamed = (id: string, name: string) => JSON.stringify({
   format: 'tabletop-pack',
   formatVersion: 4,
-  meta: { id: 'heron-isle', name: 'Heron Isle', kind: 'adventure', version: '1' },
+  meta: { id, name, kind: 'adventure', version: '1' },
   locations: [
     { id: 'jetty', name: 'The Jetty' },
     { id: 'tower', name: 'The Tower' },
@@ -32,7 +32,8 @@ const isle = JSON.stringify({
     { id: 'art-heron', file: 'images/heron.png', type: 'art', visibility: 'revealable', alt: 'A tall grey bird.' },
   ],
 });
-const zipOf = async (...names: string[]) => new File([(await makeZip({ 'heron-isle.pack.json': isle, ...Object.fromEntries(names.map((name) => [`images/${name}.png`, name])) })) as BlobPart], 'heron-isle.zip');
+const zipFor = async (id: string, name: string, names: string[]) => new File([(await makeZip({ [`${id}.pack.json`]: isleNamed(id, name), ...Object.fromEntries(names.map((file) => [`images/${file}.png`, file])) })) as BlobPart], `${id}.zip`);
+const zipOf = (...names: string[]) => zipFor('heron-isle', 'Heron Isle', names);
 const ALL = ['jetty', 'tower', 'heron'];
 
 let world: FakeWorld;
@@ -41,8 +42,11 @@ let gm: string;
 let sent: string[];
 /** The pictures Storage loses now: by id, how many more times. */
 let losing: Map<string, number>;
+/** While set, no picture is answered until it ends: the line is slow. */
+let held: Promise<void> | null;
 
 beforeEach(() => {
+  held = null;
   world = createFakeDb();
   gm = world.addPerson('priya@lantern.example', 'Priya');
   world.signInAs(gm);
@@ -54,12 +58,13 @@ beforeEach(() => {
     const real = from(bucket);
     const upload = real.upload.bind(real);
     return Object.assign(real, {
-      upload: (...args: Parameters<typeof upload>) => {
+      upload: async (...args: Parameters<typeof upload>) => {
         const id = args[0].split('/')[1]!;
         sent.push(id);
+        await held;
         const left = losing.get(id) ?? 0;
         if (left > 0) losing.set(id, left - 1);
-        return left > 0 ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : upload(...args);
+        return left > 0 ? { data: null, error: { message: 'Failed to fetch' } } : upload(...args);
       },
     });
   });
@@ -161,16 +166,22 @@ describe('the Rules library: the pictures that did not go in', () => {
     expect(within(sheet()).getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
-  // Purpose: while Try again runs its rows say so, and a second tap says one moment and sends nothing twice.
-  it('a second tap while it runs sends nothing twice', async () => {
+  // Purpose: while Try again runs its rows say so, also after a second tap, which says one moment and sends nothing twice.
+  it('a second tap while it runs sends nothing twice, and the rows still say so', async () => {
     lost('art-heron');
     await importFile(await zipOf(...ALL));
     sent = [];
+    let answer = () => {};
+    held = new Promise((done) => (answer = done));
     const again = within(sheet()).getByRole('button', { name: 'Try again' });
     fireEvent.click(again);
     expect(within(sheet()).getByText('Saving it now.')).toBeTruthy();
     fireEvent.click(again);
-    expect(screen.getByText('One moment: the last change is still being saved.')).toBeTruthy();
+    expect(await screen.findByText('One moment: the last change is still being saved.')).toBeTruthy();
+    // A turn later, with the picture still on its way.
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(within(sheet()).getByText('Saving it now.')).toBeTruthy();
+    answer();
     await screen.findByText('Heron Isle imported, with 2 maps.');
     expect(sent).toEqual(['art-heron']);
   });
@@ -214,6 +225,34 @@ describe('New campaign: the pictures that did not go in', () => {
     await waitFor(() => expect(screen.queryByText(/did not go in/)).toBeNull());
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(kept()).toEqual(['art-heron', 'map-jetty', 'map-tower']);
+  });
+
+  // Purpose: the first pack's picture is still on its way when its sheet is closed: opened again it says so, a second
+  // pack's sheet does not, and the first one's end leaves that second sheet open.
+  it('two packs: the sending is said on its own sheet only, and its end closes no other', async () => {
+    lost('art-heron');
+    const user = await importThere(await zipOf(...ALL));
+    lost('art-heron');
+    await user.upload(screen.getByLabelText('Import a file'), await zipFor('gull-rock', 'Gull Rock', ALL));
+    await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
+    const other = (await screen.findByRole('checkbox', { name: 'Pick Gull Rock' })).closest('li')!;
+    const see = (at: HTMLElement) => user.click(within(at).getByRole('button', { name: /^See it/ }));
+    const close = () => user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    let answer = () => {};
+    held = new Promise((done) => (answer = done));
+    await see(row());
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Try again' }));
+    await close();
+    await see(row());
+    expect(within(screen.getByRole('dialog', { name: 'Imported: Heron Isle' })).getByText('Saving it now.')).toBeTruthy();
+    await close();
+    await see(other);
+    const gull = () => screen.getByRole('dialog', { name: 'Imported: Gull Rock' });
+    expect(within(gull()).getByText("Couldn't be saved.")).toBeTruthy();
+    answer();
+    await screen.findByText('Heron Isle imported, with 2 maps.');
+    expect(within(gull()).getByText('Marsh heron: picture')).toBeTruthy();
+    expect(within(row()).queryByText(/did not go in/)).toBeNull();
   });
 
   // Purpose: the sheet closed keeps the row, with one picture in the singular; "Add it" there brings it.

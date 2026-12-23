@@ -126,7 +126,7 @@ async function importFile(page, ctx, shots) {
     await shoot(page, ctx, 'not-saved');
     throw new Error(`The app didn't save ${ctx.packName}: ${await saying(page)}`);
   }
-  // A bundle with a picture missing: the app names it in a Side sheet ("Imported" or "Updated" over the pack's name).
+  // A picture of the bundle that did not go in: the app names it in a Side sheet ("Imported" or "Updated" over the pack's name).
   const missing = page.getByRole('dialog', { name: new RegExp(`^(Imported|Updated): `) });
   // The import's card once the import is over (FX2-15): its heading is the app's word on it.
   const over = page.locator('.import-card[data-state="done"], .import-card[data-state="failed"]');
@@ -137,7 +137,7 @@ async function importFile(page, ctx, shots) {
     .waitFor({ timeout: IMPORT_OVER_MS })
     .catch(() => ctx.notes.push(`the import was not over after ${IMPORT_OVER_MS / 60_000} minutes; pictures not yet sent are lost`));
   const said = (await over.count()) > 0 ? (await over.getByRole('heading').innerText()).trim() : await saying(page);
-  ctx.notes.push((await missing.count()) > 0 ? `a picture is missing from the bundle: ${(await missing.innerText()).replace(/\s+/g, ' ')}` : `the app said: ${said}`);
+  ctx.notes.push((await missing.count()) > 0 ? `a picture did not go in: ${(await missing.innerText()).replace(/\s+/g, ' ')}` : `the app said: ${said}`);
   ctx.updated = updating;
   if (shots.includes('library')) await shoot(page, ctx, 'library');
   if (shots.includes('browse')) {

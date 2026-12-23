@@ -71,6 +71,7 @@ describe('which failures are worth another try', () => {
     ['a rate limit', { status: 429 }, true],
     ['a rate limit inside a 400', { status: 400, statusCode: '429' }, true],
     ['a lock', { status: 423, statusCode: 'ResourceLocked' }, true],
+    ['a clash inside a 400', { status: 400, statusCode: '409' }, true],
     ["the database's timeout", { status: 544, statusCode: '544' }, true],
     ['a throttled server, named by a word', { status: 503, statusCode: 'SlowDown' }, true],
     ['not the owner', { status: 403 }, false],

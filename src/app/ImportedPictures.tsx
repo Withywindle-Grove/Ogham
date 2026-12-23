@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
+import { tappedButton } from '../ui/onScreen.ts';
 import { ListRow, RowList, StackedButton, StackedGroup, WarningLine, WarningSign } from '../ui/parts.tsx';
 import { notInWords, outTitle, outWords, type ImportedPack } from './importPictures.ts';
 import { countsLine } from './PackPreview.tsx';
@@ -28,33 +29,27 @@ export interface ImportedSheet extends Pick<ImportedPack, 'pack' | 'found' | 'ou
  */
 export function ImportedPictures({
   imported,
+  sending,
   onTryAgain,
   onAdd,
   onUndo,
   onClose,
 }: {
   imported: ImportedSheet;
-  /** Sends the lost pictures again; done when each has gone in or is lost again. */
-  onTryAgain: (button: Element) => Promise<void>;
+  /** The lost pictures are on their way again: said by the owner, so a second tap or a sheet opened again keeps it. */
+  sending: boolean;
+  /** Sends the lost pictures again. */
+  onTryAgain: (button: Element | null) => void;
   onAdd: (files: File[]) => void;
   /** After an Update only. */
   onUndo?: (button: Element) => void;
   onClose: () => void;
 }) {
   const picker = useRef<HTMLInputElement>(null);
-  const [trying, setTrying] = useState(false);
   const { found, out } = imported;
   const lost = out.some((picture) => picture.why === 'lost');
   const wanted = out.filter((picture) => picture.why !== 'lost');
   const tick = <Icon name="tick" size={20} />;
-  const tryAgain = async (button: Element) => {
-    setTrying(true);
-    try {
-      await onTryAgain(button);
-    } finally {
-      setTrying(false);
-    }
-  };
   const add = (label: string, variant: 'primary' | 'secondary') => <StackedButton icon="easel" label={label} variant={variant} onClick={() => picker.current?.click()} />;
   return (
     <SheetScope.Provider value>
@@ -68,7 +63,7 @@ export function ImportedPictures({
               key={picture.id}
               icon={<span />}
               title={outTitle(picture)}
-              sub={trying && picture.why === 'lost' ? <span role="status">Saving it now.</span> : <WarningLine>{outWords(picture)}</WarningLine>}
+              sub={sending && picture.why === 'lost' ? <span role="status">Saving it now.</span> : <WarningLine>{outWords(picture)}</WarningLine>}
             />
           ))}
         </RowList>
@@ -82,9 +77,7 @@ export function ImportedPictures({
           {lost ? (
             <StackedGroup>
               {wanted.length > 0 && add('Add from a file', 'secondary')}
-              <button type="button" className="button-primary stacked-button" onClick={(event) => void tryAgain(event.currentTarget)}>
-                Try again
-              </button>
+              <StackedButton icon="none" label="Try again" variant="primary" onClick={() => onTryAgain(tappedButton())} />
             </StackedGroup>
           ) : (
             add(wanted.length === 1 ? 'Add it' : 'Add them', 'primary')

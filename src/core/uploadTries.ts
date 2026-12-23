@@ -38,14 +38,15 @@ export const uploadLimit = (bytes: number): number => 30_000 + Math.ceil(bytes /
 
 /**
  * Whether the same send could work a moment later: no answer came, or the server was busy, slow or limiting. Storage
- * often answers 400 and gives the real status in `statusCode`, so that is read first when it is a number.
+ * often answers 400 and gives the real status in `statusCode`, so that is read first when it is a number. A 409 or a
+ * 423 is a clash with another send at the same place, such as one of ours that ran out of time and still landed.
  */
 export function worthAnotherTry(error: SendError): boolean {
   if (storageRefused(error) || typeRefused(error) || sizeRefused(error)) return false;
   const told = Number(error.statusCode);
   const status = error.statusCode !== undefined && Number.isFinite(told) ? told : error.status;
   if (status === undefined) return true;
-  return status >= 500 || [408, 423, 429].includes(status);
+  return status >= 500 || [408, 409, 423, 429].includes(status);
 }
 
 /** Sends until it is in, is refused, or has had its tries. Gives back the last error, or null when it is in. */

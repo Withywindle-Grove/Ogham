@@ -108,6 +108,8 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     busyNow.current = on;
     showBusy(on);
   };
+  // The lost pictures are on their way again (103-1A): their rows say so.
+  const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ pack: LibraryPack; uses: string[] } | null>(null);
@@ -169,7 +171,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
    * sheet gives way to the built toast (its Undo stays on the card).
    */
   function cameIn(before: Imported, { found, out }: PackPictures) {
-    setCard((now) => (now?.state === 'done' && now.saved.id === before.saved.id ? { ...now, found, out, sheet: now.sheet && out.length > 0 } : now));
+    setCard((now) => (now?.state === 'done' && now.saved.id === before.saved.id ? { ...now, found, out, bundle: out.length > 0 ? now.bundle : null, sheet: now.sheet && out.length > 0 } : now));
     if (out.length === 0) setNotice(importedWords(before.name, found.length, before.updated));
   }
 
@@ -185,11 +187,13 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
   }
 
   /** "Try again" (103-1A): the lost pictures sent again from the .zip still held; those lost again are said from the button (92-T). */
-  async function tryAgain(button: Element) {
+  async function tryAgain(button: Element | null) {
     if (!done || stillSaving(button)) return;
     setProblem(null);
     setBusy(true);
+    setSending(true);
     const pictures = await tryLostAgain(db, user, done);
+    setSending(false);
     setBusy(false);
     const lost = pictures.out.filter((picture) => picture.why === 'lost').length;
     if (lost > 0) sayFailed(refusal.explain, toast, stillLostWords(lost), button);
@@ -393,7 +397,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       leftBehind = kept ? picturesLeftBehind(saving.pack, kept, false) : [];
     }
     setBusy(false);
-    setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle, leftBehind, undo, sheet: pictures.out.length > 0 });
+    setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle: pictures.out.length > 0 ? bundle : null, leftBehind, undo, sheet: pictures.out.length > 0 });
     setBundle(null);
     setVersion((v) => v + 1);
 
@@ -555,7 +559,8 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       {done?.sheet && (
         <ImportedPictures
           imported={done}
-          onTryAgain={tryAgain}
+          sending={sending}
+          onTryAgain={(button) => void tryAgain(button)}
           onAdd={(files) => void addMissing(files)}
           onUndo={done.undo ? (button) => undoFromCard(done, button) : undefined}
           onClose={() => setCard({ ...done, sheet: false })}

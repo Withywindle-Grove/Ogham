@@ -4,7 +4,7 @@
 //     again", 44 px high, one width, 8 px apart, at the sheet's end; nothing scrolls sideways, axe finds no fault;
 //   * after an Update the foot carries Undo too, and on a phone the pair goes under it, inside the sheet;
 //   * while they are sent, the lost rows say so;
-//   * New campaign: the row under the pack, and "See them" opens the same sheet, whose Try again takes the row away;
+//   * New campaign: the row under the pack, and "See them" opens the same sheet, whose last picture takes the row away;
 //   * in light and dark, on a phone and a tablet. Saves `test-results/layout-screens/pictures-not-in-*.png`.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -111,6 +111,7 @@ for (const size of [
         expect(await accessibilityProblems(page, '.dialog')).toEqual([]);
         await sheet.getByRole('button', { name: 'Try again' }).click();
         await expect(page.getByText('One moment: the last change is still being saved.')).toBeVisible();
+        await expect(sheet.getByText('Saving it now.')).toHaveCount(2);
       });
 
       // Purpose (fxl-12, ⚑ C-3): after an Update the foot carries Undo as well, with a long map name in the list: the three
@@ -136,8 +137,9 @@ for (const size of [
       });
 
       // Purpose (103-2): on New campaign the row counts them under the pack with a small "See them"; the sheet it opens
-      // is the library's own, and with every picture in but the absent one the row counts one.
-      test('New campaign: the row, and See them opens the sheet', async ({ page }) => {
+      // is the library's own; with every picture in but the absent one the row counts one, and that one added there takes
+      // the sheet and the row away, with a toast that says so.
+      test('New campaign: the row, See them opens the sheet, and the last picture takes both away', async ({ page }) => {
         await page.goto(`/layout.html?as=gm&library=1&lost=${LOST}`);
         await page.getByRole('button', { name: '+ Start a new campaign (as GM)' }).click();
         await page.getByLabel('Campaign name').fill('The Mill Road');
@@ -162,6 +164,13 @@ for (const size of [
         await expect(sheet.getByRole('button', { name: 'Add it' })).toBeVisible();
         await sheet.getByRole('button', { name: 'Close' }).click();
         await expect(row.getByText('1 picture did not go in.')).toBeVisible();
+        await row.getByRole('button', { name: /^See it/ }).click();
+        await sheet.getByLabel('Choose the missing picture: images/map-sunken-stair.png').setInputFiles({ name: 'stair.png', mimeType: 'image/png', buffer: Buffer.from(PIXEL) });
+        await expect(page.getByText('Heron Isle imported, with 5 maps.')).toBeVisible();
+        await expect(sheet).toHaveCount(0);
+        await expect(row).toHaveCount(0);
+        await page.screenshot({ path: picture('campaign-done') });
+        expect(await layoutProblems(page)).toEqual([]);
       });
     });
   }

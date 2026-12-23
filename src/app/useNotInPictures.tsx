@@ -21,6 +21,8 @@ export function useNotInPictures(db: Db, user: CurrentUser): { counts: Record<st
   const [packs, setPacks] = useState<Record<string, Kept>>({});
   const [seen, setSeen] = useState<string | null>(null);
   const saving = useRef(false);
+  // The pack whose lost pictures are on their way again: kept here, so a sheet opened again still says so.
+  const [sending, setSending] = useState<string | null>(null);
   const refusal = useBlockedSheet();
   const toast = useToast();
   const now = seen === null ? undefined : packs[seen];
@@ -32,12 +34,15 @@ export function useNotInPictures(db: Db, user: CurrentUser): { counts: Record<st
     if (!now) return;
     if (saving.current) return refusal.explain(STILL_SAVING, '', button);
     saving.current = true;
-    const { message, ...pictures } = await go(now);
-    saving.current = false;
+    const { message, ...pictures } = await go(now).finally(() => {
+      saving.current = false;
+      setSending(null);
+    });
     keep({ ...now, ...pictures });
     if (message) sayFailed(refusal.explain, toast, message, button);
     if (pictures.out.length > 0) return;
-    setSeen(null);
+    // Another pack's sheet may be open by now: it stays.
+    setSeen((id) => (id === now.saved.id ? null : id));
     toast({ text: importedWords(now.pack.meta.name, pictures.found.length) });
   }
 
@@ -50,8 +55,10 @@ export function useNotInPictures(db: Db, user: CurrentUser): { counts: Record<st
         {now && (
           <ImportedPictures
             imported={{ ...now, name: now.pack.meta.name, updated: false, file: now.bundle.name }}
+            sending={sending === now.saved.id}
             onTryAgain={(button) =>
-              again(button, async (imported) => {
+              void again(button, async (imported) => {
+                setSending(imported.saved.id);
                 const pictures = await tryLostAgain(db, user, imported);
                 const lost = pictures.out.filter((picture) => picture.why === 'lost').length;
                 return { ...pictures, message: lost > 0 ? stillLostWords(lost) : null };
