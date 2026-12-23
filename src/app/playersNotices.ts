@@ -73,9 +73,9 @@ export interface PlayersCalls {
 }
 
 /**
- * The player's notices, open and put away, each list the vote's result, the newest hook or rumour, the level last.
- * `marks` null: * they couldn't be read, and nothing is taken for put away. `tapped`: this device's own taps not yet read back, by
- * notice, over the marks.
+ * The player's notices, open and put away, each list the vote's result, the newest hook or rumour, the level last. `marks`:
+ * read, always: without them an old notice can't be told from an open one, so nothing is drawn (usePlayersNotices.tsx).
+ * `tapped`: this device's own taps not yet read back, by notice, over the marks.
  */
 export function noticesOf({
   calls,
@@ -90,7 +90,7 @@ export function noticesOf({
 }: {
   calls: PlayersCalls | null;
   playerId: string;
-  marks: PlayerMarks | null;
+  marks: PlayerMarks;
   places: ReadonlyMap<string, SendPlace> | null;
   vote?: VoteTold | null;
   givers: ReadonlyMap<string, SendGiver> | null;
@@ -99,7 +99,7 @@ export function noticesOf({
   tapped: ReadonlyMap<string, boolean>;
 }): { open: PlayersNotice[]; closed: PlayersNotice[] } {
   const told = theirs(calls, playerId)
-    .filter((s) => !marks?.archived.has(s.id))
+    .filter((s) => !marks.archived.has(s.id))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
     .map(
       (s): PlayersNotice => ({
@@ -117,7 +117,7 @@ export function noticesOf({
   ];
   const isAway = ({ ref }: PlayersNotice): boolean => {
     const key = noticeKey(ref);
-    return tapped.get(key) ?? (marks?.putAway.has(key) || (ref.kind !== 'level' && calls?.seen.has(ref.about)) || false);
+    return tapped.get(key) ?? (marks.putAway.has(key) || (ref.kind !== 'level' && calls?.seen.has(ref.about)) || false);
   };
   return { open: all.filter((n) => !isAway(n)), closed: all.filter(isAway) };
 }
