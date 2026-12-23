@@ -45,8 +45,6 @@ export interface Scenario {
   says: string;
   /** The database rule the stand-in copies (a `private.*` function, a policy or a migration file), and the database test that proves it. */
   mirrors: { rule: string; test: string };
-  /** A leak written before its fix: both runners expect it to fail until the fix, which takes this mark off. */
-  unmet?: true;
   run(ctx: ScenarioContext): Promise<void>;
 }
 
