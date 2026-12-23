@@ -143,35 +143,6 @@
   margin-inline-end: var(--space-1);
 }
 
-.destination-row__sub {
-  color: var(--muted);
-  font-size: var(--text-14);
-}
-
-.destination-row__sub--hidden,
-.destination-row__sub--unshown,
-.destination-row__sub--lock {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-/* A shut lock or a way not open (EB8; 69-11 D, 69-12 B): the lock mark keeps its size beside words that wrap. */
-.destination-row__sub--lock > svg {
-  flex: none;
-}
-
-/* Open the way (EB8; 69-12 B): plain, as tall as a way's button, in the ways' place at the right (a phone: under). */
-.destination-row__open {
-  min-height: calc(var(--tap-step) + var(--space-1));
-}
-
-/* The closed eye before what the players read (sf-9; WT1 A): the eye-shut of ds-2, "hidden from the players". */
-.destination-row__eye {
-  display: inline-flex;
-  flex: none;
-}
-
 /* The buttons at the right of the row, side by side, 8 apart, every one the size of the row's widest (equal grid
    columns, 96 to 128 px wide); where the name can't keep 10em beside them, they take the line under it, at the right. */
 .destination-row__ways {
@@ -346,10 +317,6 @@
   color: var(--muted);
   font-size: var(--text-14);
   white-space: nowrap;
-}
-
-.move-sheet__none {
-  margin: 0;
 }
 
 /* ---- The players' Where to? (mc-36a) ---- */

@@ -32,6 +32,8 @@ const possessive = (name: string) => `${inSentence(name)}’${/s$/i.test(name) ?
 export function takesWords(way: Pick<RouteWay, 'value' | 'unit'>, barrier: Pick<Barrier, 'extraTurns'> | null): string {
   const base = wayTimeWords(way);
   const extra = barrier?.extraTurns ?? 0;
+  // A way with no time (SB10): the obstacle's turns alone, or none.
+  if (way.value === 0) return extra === 0 ? 'No time given.' : `${timeWords(extra, 'turn')} for the obstacle.`;
   if (extra === 0) return `${base}.`;
   if (way.unit === 'turn') return `${base}, and ${extra} more for the obstacle: ${timeWords(way.value + extra, 'turn')}.`;
   return `${base}, and ${timeWords(extra, 'turn')} more for the obstacle.`;
@@ -53,16 +55,6 @@ export function placeNameOf(entries: readonly ChainEntry[], packId: string, id: 
 /** The obstacle block's first line, before the book's note: "2 turns more." (empty when it takes no more time). */
 export function obstacleExtraWords(barrier: Pick<Barrier, 'extraTurns'>): string {
   return barrier.extraTurns > 0 ? `${timeWords(barrier.extraTurns, 'turn')} more.` : '';
-}
-
-/**
- * The warning on the GM's destination row for a way with an obstacle (frame 11): "An obstacle: 2 turns more; you
- * decide." The GM's words only: a player's row says nothing of an obstacle before it is met (F1).
- */
-export function obstacleRowWords(barrier: Pick<Barrier, 'extraTurns' | 'needsApproval'>, name?: string | null): string {
-  const what = name ? `An obstacle, ${inSentence(name)}` : 'An obstacle';
-  const parts = [barrier.extraTurns > 0 ? `${timeWords(barrier.extraTurns, 'turn')} more` : '', barrier.needsApproval ? 'you decide' : ''].filter(Boolean);
-  return parts.length ? `${what}: ${parts.join('; ')}.` : `${what}.`;
 }
 
 /** A check a move asks for, as the sheet names it. */

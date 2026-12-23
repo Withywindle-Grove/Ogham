@@ -16,7 +16,7 @@ import { loadPartyLights } from '../modules/expedition/lightPlay.ts';
 import { loadMarchers } from '../modules/expedition/marchingPlay.ts';
 import { modeById, readExploration } from '../modules/expedition/modes.ts';
 import type { NightAsked } from '../modules/expedition/nightCheck.ts';
-import { advanceLabel, campaignUnits, expeditionLine, loadScene, stepOfLine } from '../modules/expedition/play.ts';
+import { advanceLabel, campaignUnits, loadScene } from '../modules/expedition/play.ts';
 import { advanceBy, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
 import { loadReminders } from '../modules/expedition/reminderPlay.ts';
 import { reminderSchedules } from '../modules/expedition/reminders.ts';
@@ -39,18 +39,16 @@ export interface Asked {
   over?: Partial<StepAdvance>;
 }
 
-/** What one step gave back, and what it did in order: "say …" (the words at the tap), "send …", "saved …", "refused …". */
+/** What one step gave back, and what it did in order: "sending" (just before the command), "send …", "saved …", "refused …". */
 export interface Stepped {
   got: StepAdvanced;
   did: string[];
-  /** The Undo given with the words at the tap; null: nothing was sent. */
-  early: StepUndoChain | null;
 }
 
 export interface StepAsker {
   ask: (asked?: Asked) => Promise<Stepped>;
   /** The state a step asks with, unrun (a test runs it itself). */
-  asking: (asked?: Asked) => Promise<{ advance: StepAdvance; did: string[]; early: () => StepUndoChain | null }>;
+  asking: (asked?: Asked) => Promise<{ advance: StepAdvance; did: string[] }>;
   /** Runs a step's Undo of the clock as the app's own command. */
   undo: (chain: StepUndoChain) => Promise<ClockUndone>;
   /** The card's lines, by name. */
@@ -106,7 +104,6 @@ export function stepAsker(world: FakeWorld, table: StepTable): StepAsker {
       situation: { choices: {}, season: season?.id ?? null },
     };
     const did: string[] = [];
-    let early: StepUndoChain | null = null;
     const advance: StepAdvance = {
       registry,
       db,
@@ -150,33 +147,31 @@ export function stepAsker(world: FakeWorld, table: StepTable): StepAsker {
       lights,
       compact: false,
       popUps: true,
-      heading: (at) => `${mode!.name}, ${stepOfLine(expeditionLine(mode!, expedition!, at, units), mode!.name)}`,
       season: season?.words ?? null,
       handedIn: {
         travelMorning: (at) => loadTravelMorning(db, campaignId, { ...scene, clock: { ...clock!, seconds: at } }, setting, settings, members, marchers, { userId: user.id, gm: true }),
           count: countTreasureOnArrival,
         stepUnread: 'The step is not read yet.',
       },
-      sending: (words, undo) => {
-        early = undo;
-        did.push(words === null ? 'say nothing' : `say ${words}`);
+      sending: () => {
+        did.push('sending');
       },
       ...over,
     };
-    return { advance, did, early: () => early };
+    return { advance, did };
   }
 
   return {
     asking,
     ask: async (asked) => {
-      const { advance, did, early } = await asking(asked);
+      const { advance, did } = await asking(asked);
       const got = await advanceStep(advance);
       if (got.result === 'stopped') {
         nightAsked = got.asked;
         card = addCheckNow(card, got.lines).card;
       }
       if (got.result === 'moved') card = mergeCard(card, got.lines);
-      return { got, did, early: early() };
+      return { got, did };
     },
     undo: (chain) => {
       world.signInAs(user.id);
