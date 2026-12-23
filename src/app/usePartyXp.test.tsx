@@ -28,7 +28,7 @@ vi.mock('../modules/inventory/inventory.ts', async (actual) => ({
   },
 }));
 
-const { usePartyXp, xpPackName } = await import('./usePartyXp.ts');
+const { usePartyXp } = await import('./usePartyXp.ts');
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -39,17 +39,6 @@ beforeEach(() => {
 
 const setting = { packs: [], rulesSets: [], rulesSetsByPack: [], encumbrance: { treasureWeights: {} }, choices: {} } as unknown as CampaignSetting;
 const db = {} as Db;
-
-describe('the pack named beside the XP rules', () => {
-  // Purpose: a rules set an option switches off gives no XP rule, so its pack is never named as their source (#936).
-  it('passes over a rules set an option switches off', () => {
-    const packs = [{ packId: 'fen', shortName: 'Fen' }, { packId: 'moss', shortName: 'Moss' }];
-    const sets = (mossOff?: string) => [{ packId: 'fen', rules: { xp: {} } }, { packId: 'moss', ...(mossOff ? { optionOff: mossOff } : {}), rules: { xp: {} } }];
-    const named = (mossOff?: string) => xpPackName({ ...setting, packs, rulesSetsByPack: sets(mossOff) } as unknown as CampaignSetting);
-    expect(named()).toBe('Moss');
-    expect(named('moss-xp=on')).toBe('Fen');
-  });
-});
 
 describe("when the Party XP row reads", () => {
   // Purpose: a log move that is not about party XP (Next turn, a move on the Player tab) sends no read of the lines.

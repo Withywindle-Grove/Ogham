@@ -136,6 +136,12 @@ describe('a price as the pack writes it', () => {
     expect(priceText({ crowns: 1000, bits: 2500 })).toBe('1,000 crowns 2,500 bits');
   });
 
+  // Purpose: an amount a pack writes that isn't whole is printed as written, never rounded to another price.
+  it('prints an amount that is not whole as written', () => {
+    expect(priceText({ gp: 0.0625 })).toBe('0.0625 gp');
+    expect(priceText({ gp: 1250.0625, sp: 1000 })).toBe('1250.0625 gp 1,000 sp');
+  });
+
   // Purpose: a price under 1,000 reads as it did, a part that is no number is left out, and no price reads as nothing.
   it('leaves a smaller price as it is, and says nothing for no price', () => {
     expect(priceText({ gp: 999, sp: 5 })).toBe('999 gp 5 sp');

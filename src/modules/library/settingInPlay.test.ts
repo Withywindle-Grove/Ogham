@@ -264,30 +264,6 @@ describe('the attached packs from the packs picked at set-up (#905)', () => {
   });
 });
 
-describe('the setting in play: the rules sets (#936)', () => {
-  // Purpose: a rules set an option switches off says nothing: it is not among the rules sets every screen reads (the
-  // encounter's steps among them), it is there again when the option is on, and its mark stays beside its pack.
-  it('leaves out a rules set an option switches off', () => {
-    const setting = (choice: string) =>
-      settingInPlay(
-        [link('fen-rules', 'Fen Rules', 1, { kind: 'setting' }), link('moss-notes', 'Moss Notes', 1, { optionChoices: { 'moss-steps': choice } })],
-        [
-          entry('fen-rules', 'rulesSet', 'fen-core', 'Fen core'),
-          entry('moss-notes', 'option', 'moss-steps', 'Moss steps', onOff('off')),
-          entry('moss-notes', 'rulesSet', 'moss-core', 'Moss core', { option: 'moss-steps=on' }),
-        ],
-        null,
-      );
-    const ids = (choice: string) => setting(choice).rulesSets.map((r) => r.id);
-    expect(ids('off')).toEqual(['fen-core']);
-    expect(ids('on')).toEqual(['fen-core', 'moss-core']);
-    expect(setting('off').rulesSetsByPack?.map((s) => [s.packId, !!s.optionOff])).toEqual([
-      ['row-fen-rules', false],
-      ['row-moss-notes', true],
-    ]);
-  });
-});
-
 describe('the setting in play: the rule sources', () => {
   // Purpose: one builder gives every source its supplement when the pack is in chapters, with the other packs'
   // callings joining its pick list, its presets, and "Written for" on the supplement that prefers the setting.

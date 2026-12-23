@@ -104,13 +104,13 @@ export function priceWords(denominations: readonly Denomination[], value: unknow
 
 /**
  * An entry's price as a pack writes it: { "gp": 12500 } → "12,500 gp". The database's private.price_words says the same
- * price, still with no comma in the thousands (#571).
+ * price, still with no comma in the thousands (#571). An amount that isn't whole is printed as written, never rounded.
  */
 export function priceText(value: unknown): string {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
   return Object.entries(value as Record<string, unknown>)
     .filter((part): part is [string, number] => typeof part[1] === 'number')
-    .map(([coin, amount]) => `${count(amount)} ${coin}`)
+    .map(([coin, amount]) => `${whole(amount) ? count(amount) : amount} ${coin}`)
     .join(' ');
 }
 

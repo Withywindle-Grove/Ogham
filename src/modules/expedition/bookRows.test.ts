@@ -79,6 +79,19 @@ describe('the count of a danger box whose creature is of a pack the adventure re
     expect(counts([linked, own])).toEqual(['2']);
     expect(counts([own, linked])).toEqual(['2']);
   });
+
+  // Purpose: a line that gives both names is read by its `statBlockRef`, as everywhere a contents line is read, so its
+  // count is that creature's and not the other's.
+  it('reads a line that gives both names by its statBlockRef', () => {
+    expect(counts([{ statBlockId: 'bog-lurker', statBlockRef: 'fen-rules:eel-mother', count: 4 }])).toEqual(['1']);
+    expect(counts([{ statBlockId: 'eel-mother', statBlockRef: 'fen-rules:bog-lurker', count: 4 }])).toEqual(['4']);
+  });
+
+  // Purpose: spaces around either half of a ref do not lose the count, and a count of 0 stays 0, not 1.
+  it('reads a ref written with spaces, and a count of 0', () => {
+    expect(counts([{ statBlockRef: ' fen-rules : bog-lurker ', count: 4 }])).toEqual(['4']);
+    expect(counts([{ statBlockRef: 'fen-rules:bog-lurker', count: 0 }])).toEqual(['0']);
+  });
 });
 
 describe('the rows of a place whose marks are wrong', () => {

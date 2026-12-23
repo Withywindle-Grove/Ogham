@@ -40,10 +40,12 @@ for (const size of [
 
       // Purpose (TW3): a short shop: every thing in the book's table under "In stock today"; on a tablet the rows are
       // 52 px high with the heads in one row; at 375 px each row stacks, the name above, the toggle on the line under it.
+      // A price of 1,000 or more has its comma (#571).
       test('a short shop', async ({ page }) => {
         await openMarket(page, '3');
         const dialog = page.getByRole('dialog');
         await expect(dialog.getByRole('heading', { name: 'In stock today' })).toBeVisible();
+        await expect(rowOf(page, LONG)).toContainText('12,500 crown');
         await expect(dialog.getByRole('searchbox')).toHaveCount(0);
         const name = await rowOf(page, 'A coil of rope').getByRole('button', { name: 'A coil of rope' }).boundingBox();
         const toggle = await rowOf(page, 'A coil of rope').getByRole('radiogroup').boundingBox();
