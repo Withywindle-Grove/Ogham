@@ -62,6 +62,8 @@ export function useEncounterTreasure({
   const [went, setWent] = useState<Went | null>(null);
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
+  /** The encounter whose last change was a Destroy. */
+  const [destroyedIn, setDestroyedIn] = useState<string | null>(null);
   const [open, setOpen] = useState<{ card: string; item?: string; give?: string } | null>(null);
   const read = useMemo(() => setting && { ...hoardSettingOf(setting.all, [], setting.packs), order: setting.packs.map((p) => p.packId) }, [setting]);
   const found = useMemo(() => {
@@ -124,6 +126,7 @@ export function useEncounterTreasure({
       return false;
     }
     setOpen(null);
+    setDestroyedIn(null);
     again();
     void toasts.sent(result.value.eventId, to, `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${giving.map((g) => stackWords(g.stack, g.qty)).join(', ')}.`);
     return true;
@@ -140,6 +143,7 @@ export function useEncounterTreasure({
     setBusy(false);
     if (!result.ok) return show({ text: result.message, error: true });
     setOpen(null);
+    setDestroyedIn(null);
     again();
     toasts.gaveAway(result.target ?? null, to, words);
   }
@@ -154,6 +158,7 @@ export function useEncounterTreasure({
     setBusy(false);
     if (!result.ok) return show({ text: result.message, error: true });
     setOpen(null);
+    setDestroyedIn(card.encounter.id);
     again();
     toasts.destroyed(result.target ?? null, theStack(stack));
   }
@@ -171,6 +176,7 @@ export function useEncounterTreasure({
       stacks,
       ready: went !== null,
       busy,
+      destroyed: destroyedIn === card.encounter.id,
       infoOf: (stack) => treasureInfoOf(stack, entryOf(treasure, stack), magicOf(treasure, stack), read?.coins ?? []),
       onOpen: (stack) => setOpen({ card: card.encounter.id, item: stack.id }),
       onGive: (stack, button) => openGive(card, stack, button),

@@ -71,14 +71,15 @@ export function ResolveEncounter({ ask, added, treasure, onAddXp, onEnd, onClose
   const tab = picked ?? (xpDone ? 'treasure' : 'xp');
 
   // The last treasure given, from here or from its own sheet: that is the Treasure tab's commit. Set while rendering, as
-  // React's docs adjust state when a prop changes; the end itself waits for the effect.
+  // React's docs adjust state when a prop changes; the end itself waits for the effect. A last one destroyed ends nothing:
+  // an encounter that is over shows no treasure, so Undo would bring the thing back out of sight. Skip ends it.
   const [had, setHad] = useState(left > 0);
   const [allGiven, setAllGiven] = useState(false);
   if (left > 0 && !had) setHad(true);
   if (left === 0 && had && treasure?.ready) {
     setHad(false);
-    if (xpDone) setAllGiven(true);
-    else setPicked('xp');
+    if (!xpDone) setPicked('xp');
+    else if (!treasure.destroyed) setAllGiven(true);
   }
   useEffect(() => {
     if (allGiven) onEnd({ said: true });

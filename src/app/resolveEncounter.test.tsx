@@ -198,6 +198,23 @@ describe('the two tabs (97-G20, 97-G21)', () => {
     expect(tab()).toBe('XP');
   });
 
+  // Purpose: the last thing destroyed ends nothing, though the XP is done: Undo then shows it here again, and Skip ends
+  // the encounter. The same thing given after that Undo ends it as ever.
+  it('stays open when the last treasure is destroyed, and Skip ends it', async () => {
+    const calls = open({ treasure: treasureOf([comb]), added: 70 });
+    const after = { ...treasureOf([]), destroyed: true };
+    calls.again({ treasure: after, added: 70 });
+    expect(calls.onEnd).not.toHaveBeenCalled();
+    expect(tab()).toBe('Treasure');
+    expect(dialog().getByText('No treasure left to give.')).toBeTruthy();
+    await userEvent.setup().click(dialog().getByRole('button', { name: 'Skip' }));
+    expect(calls.onEnd).toHaveBeenCalledWith({});
+    calls.onEnd.mockClear();
+    calls.again({ treasure: { ...treasureOf([comb]), destroyed: true }, added: 70 });
+    calls.again({ treasure: treasureOf([]), added: 70 });
+    expect(calls.onEnd).toHaveBeenCalledWith({ said: true });
+  });
+
   // Purpose: treasure not yet read never counts as nothing left, so an Add before the read does not end the encounter.
   it('does not end while the treasure is still being read', async () => {
     const calls = open({ treasure: treasureOf([], false) });
@@ -461,5 +478,20 @@ describe("Resolve encounter on the GM's Scene", () => {
     expect(world.tables.inventory_lines.filter((l) => l.how_got === 'found')).toEqual([]);
     await user.click(undo);
     expect(await dialog().findByText(/pearl button/i)).toBeTruthy();
+  });
+
+  // Purpose: with the XP in and one thing left, Destroy leaves the encounter waiting, and Undo shows the thing again.
+  it('keeps the encounter waiting when its last thing is destroyed', async () => {
+    const { user, resolve } = await answered([{ text: 'A shell comb' }]);
+    await resolve();
+    await user.click(await dialog().findByRole('button', { name: 'Add 70 XP' }));
+    await waitFor(() => expect(tab()).toBe('Treasure'));
+    await user.click(await dialog().findByRole('button', { name: /^(?!Give).*shell comb/i }));
+    await user.click(within(await screen.findByRole('dialog', { name: /shell comb/i })).getByRole('button', { name: 'Destroy' }));
+    const undo = await undoOf('Destroyed a shell comb.')();
+    expect(await dialog().findByText('No treasure left to give.')).toBeTruthy();
+    expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
+    await user.click(undo);
+    expect(await dialog().findByText(/shell comb/i)).toBeTruthy();
   });
 });

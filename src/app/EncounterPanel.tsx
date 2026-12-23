@@ -31,6 +31,8 @@ export interface TreasureToGive {
   /** Sends all that is left to the party stash; whether it went. */
   onStash: (button: Element | null) => Promise<boolean>;
   busy: boolean;
+  /** The last change was a Destroy: with nothing left, Resolve then stays open, so that Undo shows the thing again. */
+  destroyed?: boolean;
 }
 
 /** The run on a panel: what it said, and its buttons. The caller gives it only where the party can meet someone. */
