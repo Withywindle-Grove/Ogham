@@ -18,7 +18,7 @@
 //   the Caller tile, #1677). A box's tap opens what stands behind it today, until #1673 to #1675 and #1678. Under the
 //   words, until their own tickets: the calls line where a call of the place's adventure comes from a person there (B19;
 //   p2p-15, ⚑ 8), Start encounter (#1678), a town's Overview and watch. No rule icon (pp93-1); Move on and Rules are the
-//   page's tiles (#1669, #1742), and a rule's box opens Region on its Rules tab. No "Waiting for you"
+//   page's tiles (#1669, #1742), and a rule's box asks who it caught (WhoSlippedSheet.tsx, #1912). No "Waiting for you"
 //   (notices-for-the-gm, 92-1): what waits is behind Notices and the "!" in the Menu bar.
 // Round the card, the Scene page (GmScenePage.tsx, #1669; page 97): the two rows of tiles, the map, the marching order;
 // under the card, until their own tickets, what no tile opens yet: the place's picture, a day's travel, a town's parts, the dungeon's turn,
@@ -42,14 +42,14 @@ import { readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
 import { couldNotRead, isSettlement, loadPackPlaceEntry, loadPackPlaces, loadPackTables, loadPlaceLines, loadStatBlockName, type CouldNotRead, type GroupPlace, type Piece, type Place } from '../modules/expedition/placePlay.ts';
 import { townOverview, type TownRules } from '../modules/expedition/town.ts';
-import { loadPlaceChain, type ChainEntry } from '../modules/expedition/placeRules.ts';
+import { loadPlaceChain, type ChainEntry, type PlaceRule } from '../modules/expedition/placeRules.ts';
 import { ancestorsOf, keyedName, placeOf, placesInside, type PackPlace } from '../modules/expedition/placeTree.ts';
 import type { BookTap } from '../modules/expedition/bookRows.ts';
 import { mapKeyOf } from '../modules/expedition/mapKey.ts';
 import { loadReadAhead, type ReadAhead } from '../modules/expedition/readAhead.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { RegionSheet, type RegionTab } from './RegionSheet.tsx';
+import { RegionSheet } from './RegionSheet.tsx';
 import { useRegionEyes } from './regionEyes.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
@@ -73,6 +73,7 @@ import { PlaceBook, type BookEntry } from './PlaceBook.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { LeadText, PlaceWatchBox } from './PlaceFacts.tsx';
 import { openedTable, PlaceTableSheet, type OpenedTable, type RowFoes } from './PlaceTableSheet.tsx';
+import { WhoSlippedSheet } from './WhoSlippedSheet.tsx';
 import { bookReader, useCardLines } from './placeLinesAtHand.ts';
 import { foesToMeet, meetablesAt } from './placeMeet.ts';
 import { useMeetAtPlace } from './MeetAtPlace.tsx';
@@ -202,6 +203,8 @@ export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party
 const NO_CHECKS_BETWEEN = 'Encounter checks run during an expedition: tap Depart to set out.';
 /** Relocate's tap between expeditions. */
 const NO_RELOCATE_BETWEEN = 'The party can be relocated during an expedition: tap Depart to set out.';
+/** A rule's box's tap between expeditions. */
+const NO_HITS_BETWEEN = 'A place’s rules catch people during an expedition: tap Depart to set out.';
 /** A Danger box's tap between expeditions. */
 const NO_ENCOUNTERS_BETWEEN = 'Encounters start during an expedition: tap Depart to set out.';
 /** A box that names what no attached pack has, and a hoard with nothing to hand out. */
@@ -344,6 +347,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack, the stat block and the try
   }, [db, watchKey]);
+  /** The rule whose box asks who it caught, at the place it was opened at. */
+  const [hitting, setHitting] = useState<{ placeId: string; entryId: string; rule: PlaceRule } | null>(null);
   const [openTable, setOpenTable] = useState<(OpenedTable & { ahead: boolean }) | null>(null);
 
   // Each spot's one line ("Spots here").
@@ -428,7 +433,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     now.current = { busy: editing !== null || hoards.isOpen || person.isOpen, pieces };
   });
 
-  const [regionOpen, setRegionOpen] = useState<RegionTab | null>(null);
+  const [regionOpen, setRegionOpen] = useState(false);
   // The Region sheet's eyes (rgs-2). Reading ahead, an eye works on a place the party is in (ppf-2: the Area both places
   // sit in) and explains on any other; between expeditions a section can't be shared (the database refuses it).
   const partyIsIn = (owner: ChainEntry) => samePlace(owner, current) || (!!current && !!packPlaces && ancestorsOf(packPlaces, current).some((p) => samePlace(p, owner)));
@@ -439,7 +444,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     group,
     groupLabel,
     chain: placeChain,
-    open: regionOpen !== null,
+    open: regionOpen,
     refused: (owner, what) => (between && what === 'section' ? NOT_SHOWN_YET : reading && !partyIsIn(owner) ? NOT_HERE : null),
   });
   // The creature, person or thing a box of the book's text opened.
@@ -562,10 +567,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     if (!moved) relocating.current = false;
   };
   // Region, under the Rules tile (#1742; 97-G67, 97-G68): of the card's own place, at a place from a pack or one read
-  // ahead. On Knowledge from the tile; on Rules from a rule's box in the book's words (#1671), until "Who slipped?" (#1912).
-  const openRegion = (tile: Element, tab: RegionTab = 'Knowledge') => {
+  // ahead.
+  const openRegion = (tile: Element) => {
     if (!reading && !place?.pack) return blocked.explain(NO_REGION.title, NO_REGION.why, tile);
-    if (placeChain.length > 0) return setRegionOpen(tab);
+    if (placeChain.length > 0) return setRegionOpen(true);
     blocked.explain(!chains[chainKey] ? 'Still reading the pack…' : cardEntry ? 'Couldn’t load this region.' : "This place isn't in an attached pack any more.", '', tile);
   };
   // Start encounter at the card's foot until the Encounter tile's own sheet holds it (#1678).
@@ -587,7 +592,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       case 'item':
         return lineOf('item', tap.id);
       case 'rule':
-        return tap.rule ? openRegion(button, 'Rules') : blocked.explain(NOT_IN_PACKS, '', button);
+        return openHits(tap.rule, button);
       case 'hoard': {
         if (reading) return notHere();
         const find = hoards.findNamed(tap.name);
@@ -595,6 +600,13 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       }
     }
   };
+  /** Asks who a rule's box caught (97-G33); for a rule of the party's own place, as `rule.hit` takes it. */
+  function openHits(rule: PlaceRule | null, button: Element) {
+    if (!rule) return blocked.explain(NOT_IN_PACKS, '', button);
+    if (reading) return notHere();
+    if (between) return blocked.explain(NOT_UNDER_WAY.title, NO_HITS_BETWEEN, button);
+    if (place?.pack) setHitting({ placeId: place.id, entryId: placeChain[0]?.entryId ?? place.pack.entryId, rule });
+  }
   /** Starts the encounter with who a Danger box or a table's row names; false when it says why not. */
   function meetFoes(named: RowFoes, button: Element | null): boolean {
     const foes = foesToMeet(named);
@@ -855,8 +867,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
       {hoards.sheets}
       {person.sheets}
-      {regionOpen && <RegionSheet opensOn={regionOpen} levels={levelsAt(placeChain)} eyes={regionEyes} links={factLinks} onClose={() => setRegionOpen(null)} />}
+      {regionOpen && <RegionSheet levels={levelsAt(placeChain)} eyes={regionEyes} links={factLinks} onClose={() => setRegionOpen(false)} />}
       {openTable && <PlaceTableSheet db={db} user={user} campaignId={campaign.id} opened={openTable} held={openTable.ahead ? notHere : null} onFoes={meetFoes} explain={blocked.explain} onClose={() => setOpenTable(null)} />}
+      {hitting && hitting.placeId === place?.id && !reading && !between && (
+        <WhoSlippedSheet db={db} user={user} campaignId={campaign.id} group={group} {...hitting} explain={blocked.explain} onDone={onChanged} onClose={() => setHitting(null)} />
+      )}
       {moveOpen &&
         (place?.pack && expeditionId ? (
           <MoveOnWiring
