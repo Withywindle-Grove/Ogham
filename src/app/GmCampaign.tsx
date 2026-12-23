@@ -84,6 +84,7 @@ import { PartyGroups } from './PartyGroups.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { SceneLightProvider } from './sceneLight.tsx';
+import { Exploration } from './Exploration.tsx';
 import { GmScenePageProvider } from './gmScenePageNow.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
@@ -698,6 +699,7 @@ export function GmCampaign({
                     return marcher.kind === 'pc' && listed ? () => setViewing({ id: marcher.id, name: marcher.name, tab: 'player', from: 'Scene' }) : null;
                   }}
                 />
+                <Exploration db={db} user={user} campaignId={campaign.id} />
                 </GmScenePageProvider>
                 </SceneLightProvider>
               </SceneMoveProvider>

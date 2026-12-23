@@ -44,7 +44,7 @@ import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage, NO_REGION, numberedName } from './GmPlacePage.tsx';
 import { NO_BOOK_TEXT } from './PlaceBook.tsx';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
-import { EYES_UNREAD } from './RegionSheet.tsx';
+import { EYES_UNREAD, RULES_UNREAD } from './RegionSheet.tsx';
 import { WaitingForYou, WaitingPanel } from './WaitingForYou.tsx';
 import { accentOwner, SceneWaitingProvider, useStripPaused, useWaitingPanel, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
 
@@ -393,7 +393,7 @@ describe('the GM’s place page', () => {
     page(trip, row);
     world.failTable('place_rule_switches', 'The connection dropped.');
     const sheet = within(await openRegion('Rules'));
-    expect(await sheet.findByText(EYES_UNREAD)).toBeTruthy();
+    expect(await sheet.findByText(RULES_UNREAD)).toBeTruthy();
     expect(sheet.queryAllByRole('switch')).toHaveLength(0);
     expect(sheet.getByText('A boat drifts one spot a turn.')).toBeTruthy();
   });

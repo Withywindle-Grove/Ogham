@@ -123,6 +123,38 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
       });
 
+      // Purpose (97-G46, 97-G47; #1680): the ⋯ menu's last row is Exploration; its pop-up is one joined row of three ways of
+      // one size, each word whole, the one now chosen; the ✕ stands inside the card, clear of them.
+      test('⋯: the Exploration row and its three ways', async ({ page }) => {
+        await openScene(page);
+        await page.getByRole('button', { name: 'Time options' }).click();
+        const row = page.getByRole('button', { name: /^Exploration(?! method)/ });
+        await expect(row).toHaveText(/^Exploration (Dungeon|Wilderness|Waterborne)$/);
+        expect(await row.evaluate((el) => el.parentElement!.lastElementChild === el), 'the last row').toBe(true);
+        await row.scrollIntoViewIfNeeded();
+        await settled(page);
+        await page.screenshot({ path: `test-results/layout-screens/97-G46-exploration-row-${width}-${scheme}.png` });
+        await clean(page);
+        await row.click();
+        const sheet = page.getByRole('dialog', { name: 'Exploration', exact: true });
+        const ways = sheet.getByRole('group', { name: 'Way of exploring' }).getByRole('button');
+        await expect(ways).toHaveText(['Dungeon', 'Wilderness', 'Waterborne']);
+        await expect(sheet.getByRole('button', { pressed: true })).toHaveCount(1);
+        await settled(page);
+        const boxes = [await box(ways.nth(0)), await box(ways.nth(1)), await box(ways.nth(2))];
+        for (const b of boxes) {
+          expect(Math.abs(b.width - boxes[0]!.width)).toBeLessThanOrEqual(1);
+          expect([Math.round(b.y), Math.round(b.height)]).toEqual([Math.round(boxes[0]!.y), Math.round(boxes[0]!.height)]);
+        }
+        expect(await ways.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))).toEqual([]);
+        const close = await box(sheet.getByRole('button', { name: /^Close/ }));
+        expect(close.x).toBeGreaterThanOrEqual(boxes[2]!.x + boxes[2]!.width);
+        await page.screenshot({ path: `test-results/layout-screens/97-G47-exploration-${width}-${scheme}.png` });
+        await clean(page);
+        await ways.nth(2).click();
+        await expect(sheet).toHaveCount(0);
+      });
+
       // Purpose (rgs-1, rgs-2): the short facts stand under the place's name, before the first heading, at the reading size;
       // each heading has its eye on its own line, all at one right edge inside the sheet; a tap opens the eye there and
       // then, and moves nothing.

@@ -25,6 +25,7 @@ import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.
 import { lightNow } from '../modules/expedition/light.ts';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
+import { WAY_NAMES } from '../modules/expedition/wayOfExploring.ts';
 import { checkDueFor, GmSceneNowOffer, useGmScenePage, useOpenDueCheck, type EncounterNow } from './gmScenePageNow.tsx';
 import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
 import { SceneLightOffer } from './sceneLight.tsx';
@@ -2425,7 +2426,8 @@ export function SceneTime({
     // Timers (SB19).
     // Split party.
     // Hooks and rumours.
-    // The way of exploring (SB1), the last.
+    // The way of exploring (SB1), the last: always there (scn-12; 97-G46, #1680).
+    { id: 'exploration', icon: 'leather-boot', words: 'Exploration', ...(page?.exploring?.way ? { now: WAY_NAMES[page.exploring.way] } : {}), onTap: () => page?.setExploringOpen(true) },
   ];
   const menu = gm && (
     <MoreMenu label="Time options">

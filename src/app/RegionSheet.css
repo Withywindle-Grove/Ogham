@@ -87,3 +87,8 @@
 .region-sheet :is(.rule-text__table th, .rule-text__table td) {
   overflow-wrap: break-word;
 }
+
+/* Their place while they are read. */
+.region-sheet__switches--coming {
+  visibility: hidden;
+}

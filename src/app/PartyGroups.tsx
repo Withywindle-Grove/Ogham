@@ -13,6 +13,7 @@ import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
+import { firstWay } from '../modules/expedition/exploration.ts';
 import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
@@ -41,11 +42,11 @@ import { isPartOfDay, type TimeUnits } from '../modules/expedition/clock.ts';
 import { TravelCard } from './TravelCard.tsx';
 import { ActivityButtons, offeredActivities, yieldItemOf } from './ActivityButtons.tsx';
 import type { ActorFacts } from '../modules/expedition/activities.ts';
-import { loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from './travelView.ts';
+import { loadTravelView, loadTurnTravellers, terrainOf, travelAsExplored, type TravelView } from './travelView.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import type { DungeonTurnParts, SearchParts } from './GmPlacePage.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles } from './GmScenePage.tsx';
-import { useGmScenePage, useGmScenePageStands } from './gmScenePageNow.tsx';
+import { ExploringOffer, useGmScenePage, useGmScenePageStands } from './gmScenePageNow.tsx';
 import { useSceneMover } from './sceneMove.tsx';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
@@ -75,7 +76,7 @@ import { PlayerTurnActions, turnPartyOf } from './PlayerTurnActions.tsx';
 import { usePlayersWaysOn } from './PlayersWhereTo.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
 import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
-import { usePlayersScene } from './useCampaignStore.ts';
+import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
@@ -324,6 +325,10 @@ export function PartyGroups({
   // The GM's own Scene shows every group; in his view as the player, the player's (C15f).
   const gm = isGm(user, campaign.id) && player === undefined;
   const me = player ?? user.id;
+  // Each group's way of exploring, the GM's choices in it (#1680), from the GM's Scene that the strip reads too; undefined
+  // while it isn't read.
+  const gmScene = useGmScene(db, gm ? user.id : null, campaign.id);
+  const gmWays = gmScene.value?.place.time?.exploring;
   // The players' reads are made as the player only when that is someone else (the GM's own character reads as him).
   const readAs = player !== undefined && player !== user.id ? player : undefined;
   const ways = usePlayersWaysOn(db, campaign.id, !gm, storeUser);
@@ -444,7 +449,11 @@ export function PartyGroups({
     );
   }
 
-  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, settings, turnTravellers } = loaded;
+  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel: travelRead, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, settings, turnTravellers } = loaded;
+  // The weather is one for the whole party: the first group's way. The GM's day waits for the first read of the ways, as
+  // his travel card keeps the day's budget in step with what it is drawn from.
+  const waysComing = gm && gmScene.status === 'unread' && !gmScene.failed;
+  const travel = !travelRead || waysComing ? null : gm ? travelAsExplored(travelRead, firstWay(gmWays)) : travelRead;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
   const groups = groupsOf(members, marchers.map((m) => m.id));
   const split = isSplit(groups);
@@ -688,6 +697,7 @@ export function PartyGroups({
         dungeon={dungeon}
         searching={searching}
         mode={expedition ? tripMode : null}
+        way={gmWays && (gmWays.get(n) ?? null)}
         units={units}
         callerNow={callerNow}
         onChanged={() => setVersion((v) => v + 1)}
@@ -699,6 +709,7 @@ export function PartyGroups({
     const notNow = (tile: Element) => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN, tile);
     return (
       <BookFaces>
+        <ExploringOffer now={{ placeId: null, way: null, groupLabel: split ? groupName(n) : null }} />
         <GmScenePage
           top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
           bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} party={callerPeople} onRegion={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}

@@ -2487,6 +2487,44 @@ details[open] > summary > .disclosure::before {
   font-weight: 700;
 }
 
+/* Variant even (#1680; page 97, 97-G11, 97-G47): the sides equal parts of the row's whole width, a line between them. */
+.button-row--even {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  overflow: hidden;
+}
+
+.button-row--even > button {
+  min-inline-size: 0;
+  padding-inline: var(--space-1);
+  border-radius: 0;
+  box-shadow: none;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.button-row--even > button + button {
+  border-inline-start: var(--line-hair) solid var(--control);
+}
+
+.button-row--even > button:focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
+/* The narrow phone: three words, with their icons, on one line beside the ✕. */
+@media (max-width: 479px) {
+  .button-row--even > button {
+    gap: var(--space-1);
+    font-size: var(--text-16);
+  }
+}
+
+/* On a pop-up's first row the ✕ stands at its middle. */
+.dialog__head:has(.button-row--even) {
+  align-items: center;
+}
+
 /* A row of things for sale (cs-21, picture creation/final 21-F5): the name in the link style, what it is and its weight
    with the price at the right of that line, and the two-coins Buy at the row's end; the rows ruled between. */
 .stock-row {

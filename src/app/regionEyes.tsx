@@ -46,6 +46,8 @@ export interface RegionEyes {
   rule: (owner: ChainEntry, rule: PlaceRule) => PieceEye | null;
   /** Encounters or Resting where the party is; null while the switches are not read. */
   region: (which: RegionSwitch) => RegionToggle | null;
+  /** The switches are being read: the sheet keeps their place. */
+  switchesComing: boolean;
   /** The last read failed: the sheet says so in place of the eyes. */
   sectionsUnread: boolean;
   rulesUnread: boolean;
@@ -148,6 +150,7 @@ export function useRegionEyes({
         onTap: () => tap(id, refused(place, 'switch'), () => runCommand(registry, db, user, setRegionSwitch, { campaignId, packId: place.packId, entryId: place.entryId, which, on: !on }))(null),
       };
     },
+    switchesComing: switches === undefined && chain.length > 0,
     sectionsUnread: shares === null,
     rulesUnread: switches === null,
     sheet: blocked.sheet,

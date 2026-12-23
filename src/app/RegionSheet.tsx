@@ -23,8 +23,9 @@ import './RegionSheet.css';
 const TABS = ['Knowledge', 'Rules'] as const;
 export type RegionTab = (typeof TABS)[number];
 
-/** The line over a tab whose eyes could not be read. */
+/** The line over a tab whose eyes, on Rules the two switches too, could not be read. */
 export const EYES_UNREAD = 'Couldn’t read what the players see. Close this and try again.';
+export const RULES_UNREAD = 'Couldn’t read the switches or what the players see. Close this and try again.';
 
 export function RegionSheet({ opensOn = 'Knowledge', levels, eyes, links, onClose }: { opensOn?: RegionTab; levels: readonly Level[]; eyes: RegionEyes; links?: FactLinks | undefined; onClose: () => void }) {
   const [tab, setTab] = useState(opensOn);
@@ -52,7 +53,7 @@ export function RegionSheet({ opensOn = 'Knowledge', levels, eyes, links, onClos
         <SheetScope.Provider value>
           <Dialog label="Region" wide firstRow={tabs} onClose={onClose}>
             <div ref={body} className="region-sheet">
-              {(tab === 'Knowledge' ? eyes.sectionsUnread : eyes.rulesUnread) && <p className="auth__meta region-sheet__none">{EYES_UNREAD}</p>}
+              {(tab === 'Knowledge' ? eyes.sectionsUnread : eyes.rulesUnread) && <p className="auth__meta region-sheet__none">{tab === 'Knowledge' ? EYES_UNREAD : RULES_UNREAD}</p>}
               {tab === 'Knowledge' ? <Knowledge levels={knowledgeLevels(levels)} eyes={eyes} links={links} /> : <Rules levels={ruleLevels(levels)} eyes={eyes} />}
             </div>
           </Dialog>
@@ -92,12 +93,25 @@ const SWITCHES = [
   { which: 'resting', name: 'Resting' },
 ] as const;
 
-/** The two switches side by side (97-G24), each spoken with the place it is kept for; not drawn while they are not read. */
+/**
+ * The two switches side by side (97-G24), each spoken with the place it is kept for. While they are read their place is
+ * kept, empty, so nothing under them moves; a failed read draws none.
+ */
 function RegionSwitches({ eyes }: { eyes: RegionEyes }) {
   const drawn = SWITCHES.flatMap(({ which, name }) => {
     const toggle = eyes.region(which);
     return toggle ? [{ which, name, toggle }] : [];
   });
+  if (eyes.switchesComing)
+    return (
+      <div className="region-sheet__switches region-sheet__switches--coming" aria-hidden="true">
+        {SWITCHES.map(({ which, name }) => (
+          <div key={which} className="region-sheet__switch">
+            <Switch boxed label={name} on={false} onChange={() => undefined} />
+          </div>
+        ))}
+      </div>
+    );
   if (drawn.length === 0) return null;
   return (
     <div className="region-sheet__switches">

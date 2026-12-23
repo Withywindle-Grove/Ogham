@@ -12,39 +12,6 @@
   font-size: var(--text-20);
 }
 
-/* The switch on the ✕'s line: three equal parts, a line between them. */
-.dialog__head:has(+ .encounter-sheet) {
-  align-items: center;
-  padding-block-start: var(--pad);
-}
-
-.dialog__head:has(+ .encounter-sheet) .button-row--switch {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  overflow: hidden;
-}
-
-.dialog__head:has(+ .encounter-sheet) .button-row--switch > button {
-  min-inline-size: 0;
-  padding-inline: var(--space-1);
-  border-radius: 0;
-  box-shadow: none;
-  font-family: inherit;
-  white-space: nowrap;
-}
-
-.dialog__head:has(+ .encounter-sheet) .button-row--switch > button + button {
-  border-inline-start: var(--line-hair) solid var(--control);
-}
-
-.dialog__head:has(+ .encounter-sheet) .button-row--switch > button[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
-}
-
-.dialog__head:has(+ .encounter-sheet) .button-row--switch > button:focus-visible {
-  outline-offset: calc(0px - var(--space-1));
-}
-
 /* Who is here: a box each, the picked ones edged and glowing; no tick (97-G12). */
 .encounter-sheet__people {
   display: flex;
@@ -96,14 +63,6 @@
 
 .encounter-sheet__not-built strong {
   color: var(--ink);
-}
-
-/* The narrow phone: the three words and their icons on one line beside the ✕. */
-@media (max-width: 479px) {
-  .dialog__head:has(+ .encounter-sheet) .button-row--switch > button {
-    gap: var(--space-1);
-    font-size: var(--text-16);
-  }
 }
 
 /* One width whichever tab is open, off the phone (97-G11). */

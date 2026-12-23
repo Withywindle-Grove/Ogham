@@ -143,7 +143,7 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
     const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
     // The weather is one for the whole party: the first group's way.
-    const ways = stored ? stored.exploring : gm ? null : await loadGroupWays(db, campaignId);
+    const ways = stored ? stored.exploring : await loadGroupWays(db, campaignId);
     const way = wayOfExploring({ chain: [], known: firstWay(ways), method: mode });
     const now = weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices, season: date?.season ?? null } });
     if (!now) return { kind: 'none' };
