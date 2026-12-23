@@ -116,6 +116,15 @@
   align-self: center;
 }
 
+/* Who suggests it (97-P17): the party's circle, its letters in ink. */
+.notice-tile--line .portrait {
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  border: var(--line-control) solid var(--control);
+  color: var(--ink);
+  font-size: var(--text-20);
+}
+
 /* The GM's (97-G39): the raised tile's own fill, as the card under it, and the mark in line with the card's words. A
    source's own parts stand beside the words (a timer's time) and under the line (a night's buttons). */
 .notice-tile--gm {
