@@ -185,7 +185,7 @@ describe("a shop's stock lines (#2063)", () => {
   // itemRef to another pack (one file can't show it), nor a shop with no stock (it may sell services only).
   // A line naming an item this pack hasn't, and one naming none, are each noted with the shop and the line; the check
   // still passes.
-  it.fails('notes a line whose own item is not in the pack, and a line that names none', () => {
+  it('notes a line whose own item is not in the pack, and a line that names none', () => {
     const pack = { ...shopTown(), items: [{ id: 'eel-pie', name: 'Eel pie', replaces: ['eel-tart'] }] };
     // "eel-tart" is the pie's old id, which the app follows (`replaces`), so it is no fault.
     const good = [{ itemId: 'eel-tart' }, { itemRef: 'reed-port:eel-pie' }, { itemRef: 'river-rules:rope' }];
@@ -203,7 +203,7 @@ describe("a shop's stock lines (#2063)", () => {
   });
 
   // Purpose: a stock that is no list sells nothing in the app, so it is noted.
-  it.fails('notes a stock that is not a list', () => {
+  it('notes a stock that is not a list', () => {
     const pack = shopTown();
     pack.shops[0].stock = { itemId: 'eel-pie' };
     expect(townNotes(pack)).toEqual(['shops: "reed-market-stalls": stock should be a list of lines ({ "itemId": … }); the app reads none.']);

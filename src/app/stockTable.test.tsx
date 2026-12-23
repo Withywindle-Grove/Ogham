@@ -277,7 +277,7 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
   });
 
   // Purpose (#2063): a pack's shop lists a thing its line names by `itemId`, beside one named by `itemRef`, in its order.
-  it.fails('lists a thing a pack’s shop names by its itemId', async () => {
+  it('lists a thing a pack’s shop names by its itemId', async () => {
     seed(SHORT, [{ itemId: 'bandages', price: { bit: 3 } }, { itemRef: 'reed:rope' }]);
     show(MARKET);
     const rows = within(await screen.findByRole('table', { name: 'Market goods' })).getAllByRole('row');

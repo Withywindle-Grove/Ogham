@@ -71,7 +71,7 @@ describe('references across a stack (T5)', () => {
 
   // Purpose: a shop's stock line that names an item of another pack of the stack is counted, and one that no pack holds is
   // named (#2063), whether it is written as an itemRef or an itemId.
-  it.fails("names a shop's stock line whose item no pack holds", () => {
+  it("names a shop's stock line whose item no pack holds", () => {
     const adventure = zine();
     adventure.file = { ...adventure.file, shops: [{ id: 'mz-stall', name: 'The reed stall', stock: [{ itemRef: 'stack-fen-setting:reed-lamp' }, { itemRef: 'stack-fen-setting:moon-key' }, { itemId: 'moon-bell' }] }] };
     const { missing } = stackReferences([setting(), adventure]);
@@ -83,7 +83,7 @@ describe('references across a stack (T5)', () => {
 
   // Purpose: a pack's reference to its own entry by that entry's old id (`replaces`) resolves, as in the app, so it isn't
   // named as found in no pack (#2063's review); an id its entry gives up in no `replaces` still is.
-  it.fails("resolves a pack's own old id", () => {
+  it("resolves a pack's own old id", () => {
     const adventure = zine();
     adventure.file = { ...adventure.file, shops: [{ id: 'mz-stall', stock: [{ itemId: 'old-pie' }, { itemId: 'older-pie' }] }] };
     adventure.entries = [...adventure.entries, { kind: 'item', packEntryId: 'new-pie', name: 'Eel pie', data: { id: 'new-pie', name: 'Eel pie', replaces: ['old-pie'] } }];
