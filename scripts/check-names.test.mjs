@@ -393,16 +393,35 @@ describe("the real-names scan of a pull request (--pr), the GitHub check's scan"
     }
   });
 
-  // Purpose: in a merge's diff only a line that is new against every side is the merge's own, and the line numbers stay
-  // the new file's; a merge of three sides has one more column.
-  it("reads a merge's diff: only the lines that no side had, with their line numbers", () => {
-    const merged = ['diff --cc docs/a.md', 'index 1,2..3', '--- a/docs/a.md', '+++ b/docs/a.md', '@@@ -4,2 -4,2 +4,4 @@@ head', '- gone', ' -gone too', '++both', '+ ours', ' +theirs', '++@@ again', ''].join('\n');
-    expect(addedLines(merged)).toEqual([
-      { file: 'docs/a.md', line: 4, text: 'both' },
-      { file: 'docs/a.md', line: 7, text: '@@ again' },
-    ]);
-    const three = ['diff --cc docs/b.md', '--- a/docs/b.md', '+++ b/docs/b.md', '@@@@ -1,1 -1,1 -1,1 +1,2 @@@@', '++ two of three', '+++all three', ''].join('\n');
-    expect(addedLines(three)).toEqual([{ file: 'docs/b.md', line: 2, text: 'all three' }]);
+  // Purpose: git's own diff of a merge says only "Binary files differ" of a file with a NUL byte or one marked as not for
+  // diffing, whatever it is asked, so a name typed there in a merge must be found another way; so must a picture's words.
+  it('reads a merge whole: a file git calls binary, a picture, and a merge of three sides', () => {
+    const png = (words) => {
+      const body = Buffer.concat([Buffer.from('tEXt'), Buffer.from(`Comment\0${words}`, 'latin1')]);
+      const [length, crc] = [Buffer.alloc(4), Buffer.alloc(4)];
+      length.writeUInt32BE(body.length - 4);
+      return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), length, body, crc]);
+    };
+    const dir = repoWith({ '.gitattributes': '*.txt -diff\n', 'docs/new.md': 'one\n' });
+    const run = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', env: withoutGitVariables() });
+    try {
+      for (const side of ['side-a', 'side-b']) {
+        run('checkout', '-q', '-b', side, 'main');
+        commitMore(dir, { [`docs/${side}.md`]: `${side}\n` });
+      }
+      run('checkout', '-q', 'b6-table');
+      run('merge', '-q', '--no-commit', '--no-ff', 'side-a', 'side-b');
+      commitMore(dir, { 'docs/marked.txt': 'x\nthe Gloomwater Codex\n', 'docs/nul.md': 'a\0b\nx\nthe GWC pack\n', 'docs/map.png': png('the Gloomwater Codex') });
+      commitMore(dir, { 'docs/marked.txt': null, 'docs/nul.md': null, 'docs/map.png': null });
+      expect(run('rev-list', '--parents', '-n', '1', 'HEAD~1').trim().split(' ')).toHaveLength(4);
+      const result = scan(dir, { GRIMOIRE_NAMES: list });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/found in commit [0-9a-f]{7}: docs\/marked\.txt, line 2\./);
+      expect(result.stderr).toMatch(/found in commit [0-9a-f]{7}: docs\/nul\.md, line 3\./);
+      expect(result.stderr).toMatch(/found in commit [0-9a-f]{7}: docs\/map\.png \(the text it carries\)/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('fails on a name in a file the pull request itself marks as not for diffing, and in a file with a NUL byte', () => {

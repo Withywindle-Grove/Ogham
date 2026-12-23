@@ -138,30 +138,25 @@ export function pictureText(file, buffer) {
 /**
  * The lines a diff adds. Reads the text of `git diff --unified=0 --no-renames` and returns one entry per added line:
  * { file, line, text } (line numbers are the new file's, starting at 1). A binary file has no lines and is skipped.
- * A merge commit's diff has a column for each side ("@@@"): a line is the merge's own when it is new against every side.
  */
 export function addedLines(diffText) {
   const added = [];
   let file = null;
   let line = 0;
   let inHunk = false;
-  let sides = 1;
   for (const raw of diffText.split('\n')) {
-    if (/^diff --(git|cc|combined) /.test(raw)) {
+    if (raw.startsWith('diff --git ')) {
       file = null;
       inHunk = false;
     } else if (!inHunk && raw.startsWith('+++ ')) {
       // Git puts a tab after a name that holds a space; /dev/null is a deleted file, which adds nothing.
       const name = raw.slice(4).replace(/\t$/, '');
       file = name === '/dev/null' ? null : name.replace(/^b\//, '');
-    } else if (/^(@@+)(?: -\d+(?:,\d+)?)+ \+\d+(?:,\d+)? \1/.test(raw)) {
+    } else if (/^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/.test(raw)) {
       inHunk = true;
-      sides = /^@+/.exec(raw)[0].length - 1;
       line = Number(/ \+(\d+)/.exec(raw)[1]);
-    } else if (inHunk) {
-      const columns = raw.slice(0, sides);
-      if (columns.includes('-') || raw.startsWith('\\')) continue;
-      if (file && columns === '+'.repeat(sides)) added.push({ file, line, text: raw.slice(sides) });
+    } else if (inHunk && raw.startsWith('+')) {
+      if (file) added.push({ file, line, text: raw.slice(1) });
       line += 1;
     }
   }
@@ -170,8 +165,8 @@ export function addedLines(diffText) {
 
 /**
  * Where the listed names sit in what a pull request adds. `diffText` is the end result's diff (see addedLines),
- * `commits` each of its commits' own diff ({ sha, diffText }: a name added in one commit and taken out in a later one
- * is still public), `newFiles` the paths it creates, and `texts` its other words: { label, text } for each of the
+ * `commits` each of its commits' own diff ({ sha, diffText }, or { sha, added } with the lines themselves: a name added
+ * in one commit and taken out in a later one is still public), `newFiles` the paths it creates, and `texts` its other words: { label, text } for each of the
  * title, the text, the branch's name and the commit messages, and `pictures` the words each picture it adds or changes
 carries ({ file, text, sha }: see pictureText; sha for a commit's copy, none for the end result's). Returns one entry per place: { where, name }. The
  * caller decides whether to show the name; `where` itself never holds one (a path that does is not spelled out).
@@ -184,11 +179,11 @@ export function findInPullRequest({ diffText = '', commits = [], newFiles = [], 
   });
   // One search per file, over its added lines only: the hit's line is then looked up in that file's own numbering.
   // NUL bytes are dropped first, so a name in a UTF-16 file (a NUL after every letter) is still read.
-  const scanDiff = (text, prefix) => {
+  const scanLines = (added, prefix) => {
     const byFile = new Map();
-    for (const { file, line, text: added } of addedLines(text)) {
+    for (const { file, line, text } of added) {
       if (!byFile.has(file)) byFile.set(file, []);
-      byFile.get(file).push({ line, text: added.replaceAll('\0', '') });
+      byFile.get(file).push({ line, text: text.replaceAll('\0', '') });
     }
     for (const [file, lines] of byFile) {
       for (const hit of findNames(lines.map((entry) => entry.text).join('\n'), names)) {
@@ -196,8 +191,8 @@ export function findInPullRequest({ diffText = '', commits = [], newFiles = [], 
       }
     }
   };
-  scanDiff(diffText, '');
-  for (const commit of commits) scanDiff(commit.diffText, `commit ${commit.sha.slice(0, 7)}: `);
+  scanLines(addedLines(diffText), '');
+  for (const commit of commits) scanLines(commit.added ?? addedLines(commit.diffText), `commit ${commit.sha.slice(0, 7)}: `);
   for (const { file, text, sha } of pictures) {
     for (const hit of findNames(text, names)) found.push({ where: `${sha ? `commit ${sha.slice(0, 7)}: ` : ''}${shown(file)} (the text it carries)`, name: hit.name });
   }
@@ -369,13 +364,15 @@ function runPullRequest(argv) {
   // .gitattributes line the pull request adds) can't hide what it adds. Pictures are the exception: their pixel bytes
   // can spell a short name by chance (PR #64), so only the words they carry are read (pictureText). A file named like
   // a picture that isn't one is diffed as text like the rest.
-  const asText = ['--text', '--no-textconv', '--unified=0', '--no-renames', '--no-color', '--no-ext-diff'];
+  const asText = ['--text', '--no-textconv', '--unified=0', '--inter-hunk-context=0', '--no-renames', '--no-color', '--no-ext-diff'];
   const pictures = [];
-  /** The diff of `range` (git diff or git show arguments), each picture's words collected from `rev` instead. */
-  const diffOf = (command, range, rev, sha) => {
-    const changed = git(['-c', 'core.quotepath=off', command, '--format=', '--name-only', '--no-renames', '--diff-filter=AMT', '-z', ...range])
+  /** The files `range` (git diff or git show arguments) changes that are named like a picture. */
+  const picturesIn = (command, range) =>
+    git(['-c', 'core.quotepath=off', command, '--format=', '--name-only', '--no-renames', '--diff-filter=AMT', '-z', ...range])
       .split('\0')
       .filter((file) => PICTURE.test(file));
+  /** The diff of `range`, each picture's words (`changed`, the files named like one) collected from `rev` instead. */
+  const diffOf = (command, range, rev, sha, changed = picturesIn(command, range)) => {
     const notPictures = [];
     for (const file of changed) {
       const text = pictureText(file, execFileSync('git', ['show', `${rev}:${file}`], { maxBuffer: 64 * 1024 * 1024 }));
@@ -388,8 +385,9 @@ function runPullRequest(argv) {
     return text;
   };
   const diffText = diffOf('diff', [from, head], head);
-  // Each commit's own diff too: a name added in one commit and removed in a later one is still public. A merge commit
-  // shows only the lines it has that no side had (what was typed while its conflicts were solved).
+  // Each commit's own diff too: a name added in one commit and removed in a later one is still public. Of a
+  // merge commit, the lines and pictures that are new against every side (what was typed while its conflicts were
+  // solved). It is compared with each side in turn: git's own diff of a merge leaves out a file it calls binary.
   const shas = (commitsFile ? readFileSync(commitsFile, 'utf8') : git(['rev-list', `${from}..${head}`]))
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -398,7 +396,18 @@ function runPullRequest(argv) {
     console.error('The private-names scan was given a commit list it cannot read. Nothing was scanned, so this fails.');
     return 1;
   }
-  const commits = shas.map((sha) => ({ sha, diffText: diffOf('show', ['-c', sha], sha, sha) }));
+  /** The entries of the first list that every other list has too, by `key`. */
+  const inEvery = ([first, ...others], key) => {
+    const sets = others.map((list) => new Set(list.map(key)));
+    return first.filter((entry) => sets.every((set) => set.has(key(entry))));
+  };
+  const commits = shas.map((sha) => {
+    const sides = git(['rev-list', '--parents', '-n', '1', sha]).trim().split(' ').slice(1);
+    if (sides.length < 2) return { sha, diffText: diffOf('show', [sha], sha, sha) };
+    const changed = inEvery(sides.map((side) => picturesIn('diff', [side, sha])), (file) => file);
+    const added = sides.map((side) => addedLines(diffOf('diff', [side, sha], sha, sha, changed)));
+    return { sha, added: inEvery(added, ({ file, line }) => `${line} ${file}`) };
+  });
   const newFiles = git(['-c', 'core.quotepath=off', 'diff', '--name-only', '--no-renames', '--diff-filter=A', '-z', from, head])
     .split('\0')
     .filter(Boolean);
