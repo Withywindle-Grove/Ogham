@@ -128,14 +128,14 @@ export function WhoSlippedSheet({ db, user, campaignId, group, placeId, entryId,
       entryId,
       ruleId: rule.id,
       people: chosen.map((p) => ({ characterId: p.id, damage: picked.get(p.id) ?? 0 })),
-      condition: condition ? { id: condition.id, timer, hidden: condition.durationHidden === true && timer !== null } : null,
+      condition: condition ? { id: condition.id, timer, untilRest, hidden: condition.durationHidden === true && timer !== null } : null,
     });
     busy.current = false;
     setSaving(false);
     if (!result.ok) return sayFailed(explain, show, result.message, button);
     const on = answeredRow(result);
     // What the rule names and this tap could not do.
-    const warning = conditionId && !condition ? 'Its condition isn’t in your packs, so none was put on.' : untilRest ? `${condition?.name} won’t end at a rest by itself. Take it off then.` : null;
+    const warning = conditionId && !condition ? 'Its condition isn’t in your packs, so none was put on.' : null;
     onClose();
     changed();
     onDone();

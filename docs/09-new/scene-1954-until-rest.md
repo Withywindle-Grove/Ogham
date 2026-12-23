@@ -1,0 +1,3 @@
+- 2026-12-23 — [expedition] A condition that lasts until a rest ends at that rest when a place's rule or a trap puts it on, as with + Status, and "Who slipped?" no longer tells the GM to take it off by hand — technical (Claude, #1954): it replaces #1912's first answer, a condition with no end, which had no migration
+- 2026-12-23 — [data] One length for a condition that a rule or a trap puts on: a timer beside "until a rest" is refused by the database, not read as one of the two — technical (Claude, #1954): no screen of the app sends both
+- 2026-12-23 — [perm] A secret length "until a rest" is not hidden when a rule or a trap puts the condition on: players read "until you rest", as with + Status today — technical (Claude, #1954): #1274 hides it for every way at once

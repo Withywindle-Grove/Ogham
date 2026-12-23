@@ -16,10 +16,12 @@ export interface RuleHitPerson {
   damage: number;
 }
 
-/** A condition of the campaign's setting rules for everyone caught, with its time if it has one. */
+/** A condition of the campaign's setting rules for everyone caught, with its length if it has one: a time, or until a rest. */
 export interface RuleHitCondition {
   id: string;
   timer?: { seconds: number; unit: string } | null;
+  /** It ends when they rest (#1954). Never beside a timer: the database refuses both. */
+  untilRest?: boolean;
   /** Its time is the GM's alone. */
   hidden?: boolean;
 }
@@ -90,8 +92,10 @@ const undoneLine: LogSentence = (entry, words) => {
   return words.by(`undid what a place's rule did${people ? ` to ${people}` : ''}`);
 };
 
-/** A condition as the database takes it (private.condition_to_put_on): its id, its time, and whether the time is hidden. */
-export const conditionSent = ({ id, timer, hidden }: RuleHitCondition) => ({ id, ...(timer ? { seconds: timer.seconds, unit: timer.unit } : {}), ...(hidden ? { hidden: true } : {}) });
+/** A condition as the database takes it (private.condition_to_put_on): its id, its length, and whether the time is hidden. */
+export const conditionSent = ({ id, timer, untilRest, hidden }: RuleHitCondition) => ({
+  id, ...(timer ? { seconds: timer.seconds, unit: timer.unit } : {}), ...(untilRest ? { untilRest: true } : {}), ...(hidden ? { hidden: true } : {}),
+});
 
 /** rule.hit: a place's rule caught these people. A repeat of the request changes nothing and answers the same record. */
 export const hitByRule = defineCommand({

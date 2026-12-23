@@ -98,6 +98,10 @@ export const scenarios: Scenario[] = [
         expect(said((await alertsOf(ctx, 'playerA', c))[0]!), ctx.side).toEqual(alert);
       }
       expect(await alertsOf(ctx, 'playerA', c), ctx.side).toHaveLength(wrens.length);
+      // One that lasts until a rest (#1954): its row says so, as a rule's does, and the alert names no time.
+      await round([[c.teasel, 0, { conditions: [{ id: SOAKED.id, untilRest: true }] }]]);
+      expect(said((await alertsOf(ctx, 'playerA', c))[0]!), ctx.side).toEqual({ characterId: c.teasel.id, damage: 0, effects: [plainEffect('Soaked')] });
+      expect((await ctx.stored('character_statuses', { actor_id: c.teasel.id })).map((s) => [s.name, s.until_rest, s.ends_at]), ctx.side).toEqual([['Soaked', true, null]]);
 
       await round([[c.wren, 1], [c.teasel, 2], [c.ash, 1]]);
       const both = (await alertsOf(ctx, 'playerA', c)).slice(0, 2).map(said);

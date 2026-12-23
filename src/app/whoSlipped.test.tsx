@@ -191,14 +191,16 @@ describe('a tap on a rule’s box', () => {
     expect(world.tables.character_statuses[0]).toMatchObject({ total_seconds: 1200 });
   });
 
-  // Purpose: a condition that lasts until a rest goes on, and the toast tells the GM that no rest will end it.
-  it('says that a rest won’t end the condition', async () => {
+  // Purpose (#1954): a condition that lasts until a rest goes on with that end, and the toast has no warning, only what happened.
+  it('puts on a condition that a rest will end, with no warning', async () => {
     const user = await atTheJetty({ ...HITS, damage: false }, { condition: { duration: { value: 1, unit: 'rest' } } });
     const at = await opened(user);
     await user.click(at.getByRole('button', { name: 'Ash' }));
     await user.click(at.getByRole('button', { name: 'Ash is in the water' }));
-    expect(await screen.findByText(/Soaked won’t end at a rest by itself/)).toBeTruthy();
+    expect(await screen.findByText('Ash is in the water.')).toBeTruthy();
+    expect(screen.queryByText(/rest/)).toBeNull();
     expect(statuses()).toEqual([['Ash', 'Soaked']]);
+    expect(world.tables.character_statuses[0]).toMatchObject({ until_rest: true, ends_at: null });
   });
 });
 
