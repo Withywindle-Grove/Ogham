@@ -15,6 +15,7 @@ import { everySkill, skillOdds, skillsOf } from './play.ts';
 export interface ActionCharacter {
   level: number;
   classRef: string | null;
+  /** The race whose chances count: null when the class replaces its traits (`chanceRaceRef`, cs-4). */
   raceRef: string | null;
   klass: Record<string, unknown> | null;
   race: Record<string, unknown> | null;
