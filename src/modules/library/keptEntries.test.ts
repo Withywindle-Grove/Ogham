@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { CampaignEntry } from './campaignPacks.ts';
 import type { UsesCampaign, UsesCharacter } from './entryUses.ts';
+import type { CurrentUser } from '../../core/commands.ts';
 import { entriesToKeep, keepOnSave } from './keptEntries.ts';
 import { entriesInPlay } from './optionGate.ts';
 import { entryByRef, REMOVED_OFF, resolveStack, type StackPack } from './stack.ts';
@@ -111,12 +112,16 @@ describe('what no character carries, and what a kept class names (#1985)', () =>
 describe("what the campaigns hold, as the owner's app reads it (#1985)", () => {
   let db: FakeWorld;
   let campaignId: string;
+  let owner: CurrentUser;
+  /** What a save that drops every entry keeps, in order of kind and id; null when it couldn't be read. */
+  const keptOf = async (user = owner) => (await keepOnSave(db.db, user, PACK, []))?.map((e) => `${e.kind}/${e.pack_entry_id}`).sort() ?? null;
 
   beforeEach(() => {
     db = createFakeDb();
     const gm = db.addPerson('priya@lantern.example', 'Priya');
     db.signInAs(gm);
     campaignId = db.addCampaign('The Reed Road', gm);
+    owner = { id: gm, roles: { [campaignId]: 'gm' } };
     db.tables.packs.push({ id: PACK, owner_user_id: gm, campaign_id: null, name: 'The Reed Zine', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', extra_meta: {} });
     db.tables.campaign_packs.push({ id: 'l-zine', campaign_id: campaignId, pack_id: PACK, pack_name: 'The Reed Zine', option_choices: {}, priority: 1 });
     for (const [kind, id] of [['item', 'reed-lantern'], ['condition', 'marsh-cough'], ['condition', 'lamp-blind'], ['condition', 'mud-sick']] as const)
@@ -132,13 +137,59 @@ describe("what the campaigns hold, as the owner's app reads it (#1985)", () => {
   // Purpose: with no character in the campaign, an Update that drops everything keeps the stash's item and the condition
   // still on someone; a condition that ended, or was taken back with Undo, goes.
   it("keeps the stash's item and the open condition, not an ended or an undone one", async () => {
-    expect((await keepOnSave(db.db, PACK, []))?.map((e) => `${e.kind}/${e.pack_entry_id}`).sort()).toEqual(['condition/marsh-cough', 'item/reed-lantern']);
+    expect(await keptOf()).toEqual(['condition/marsh-cough', 'item/reed-lantern']);
+  });
+
+  // Purpose (#2035): in a campaign this person is not the GM of, the database shows only part of what is held, and says
+  // so nowhere: every entry left out stays.
+  it('keeps every entry when a campaign using the pack is not this person’s to read', async () => {
+    expect(await keptOf({ ...owner, roles: { [campaignId]: 'player' } })).toEqual(['condition/lamp-blind', 'condition/marsh-cough', 'condition/mud-sick', 'item/reed-lantern']);
+  });
+
+  // Purpose (#2035): each entry a campaign's own rows still name stays: an item it knows, the newest stock of a shop, a light
+  // still burning (its spell too) and the newest camp's fire with their fuel, the armour a magic one is made on, a reminder's and a pinned table, this pack's mentor, and the
+  // spell list and weapon skills picked at creation. What is over goes: older stock, a light burnt out, an older camp,
+  // a pin taken off, a mentor taken back, one of another pack, and a weapon typed in.
+  it("keeps what the campaign's own rows still name, and lets go what is over", async () => {
+    const t = db.tables;
+    t.inventory_lines.length = 0;
+    t.character_statuses.length = 0;
+    const row = { campaign_id: campaignId, undone: false };
+    t.known_items.push({ campaign_id: campaignId, item_id: 'known-ring' });
+    t.shop_stock.push({ ...row, id: 'k-1', service_id: 'smith', item_id: 'old-stock', day: 3 }, { ...row, id: 'k-2', service_id: 'smith', item_id: 'new-stock', day: 4 });
+    t.inventory_lines.push({ id: 'line-2', campaign_id: campaignId, actor_id: null, name: 'Coat of the Fen', qty: 1, source_pack_id: 'p-other', source_entry_id: 'fen-coat', base_armour_id: 'waxed-coat' });
+    t.character_lights.push({ ...row, id: 'g-1', actor_id: 'a-pell', type_id: 'reed-glow', fuel_item: 'eel-oil', spell_id: 'fen-light', out_at: null }, { ...row, id: 'g-2', actor_id: 'a-tam', type_id: 'spent-glow', fuel_item: null, out_at: 600 });
+    t.camps.push(
+      { ...row, id: 'm-1', group_number: 1, fire_type_id: 'old-fire', fuel_item: null, created_at: '2026-12-01T10:00:00Z' },
+      { ...row, id: 'm-2', group_number: 1, fire_type_id: 'peat-fire', fuel_item: 'peat', created_at: '2026-12-02T10:00:00Z' },
+    );
+    t.reminders.push({ ...row, id: 'r-1', table_id: 'fen-sounds' });
+    t.table_pins.push({ ...row, id: 'n-1', table_id: 'fen-weather', unpinned_at: null }, { ...row, id: 'n-2', table_id: 'loose-pin', unpinned_at: '2026-12-02T10:00:00Z' });
+    t.mentors.push(
+      { ...row, id: 'o-1', pack_id: PACK, entry_id: 'old-ferryman' },
+      { ...row, id: 'o-2', pack_id: PACK, entry_id: 'gone-mentor', undone: true },
+      { ...row, id: 'o-3', pack_id: 'p-other', entry_id: 'other-mentor' },
+    );
+    t.actors.push({ id: 'a-pell', campaign_id: campaignId, name: 'Pell', classes: [], race_ref: null, spell_book: [], fields: {}, creation: { spellList: 'reed-list' }, weapon_skills: [{ itemId: 'eel-spear' }, { itemId: 'typed-club', other: true }] });
+    const stays = ['item/known-ring', 'item/new-stock', 'item/eel-oil', 'item/peat', 'item/eel-spear', 'item/waxed-coat', 'spell/fen-light', 'lightType/reed-glow', 'lightType/peat-fire', 'table/fen-sounds', 'table/fen-weather', 'npc/old-ferryman', 'spellList/reed-list'];
+    const goes = ['item/old-stock', 'item/typed-club', 'lightType/spent-glow', 'lightType/old-fire', 'table/loose-pin', 'npc/gone-mentor', 'npc/other-mentor'];
+    for (const key of [...stays, ...goes]) {
+      const [kind, id] = key.split('/');
+      t.library_entries.push({ id: `e-${key}`, pack_id: PACK, kind, pack_entry_id: id, name: id, data: { id } });
+    }
+    expect(await keptOf()).toEqual([...stays].sort());
+  });
+
+  // Purpose: a row that can't be read may name anything, so nothing is answered and the save stops.
+  it.each(['known_items', 'shop_stock', 'character_lights', 'camps', 'reminders', 'table_pins', 'mentors'] as const)("answers nothing when %s can't be read", async (table) => {
+    db.failTable(table, 'The connection dropped.');
+    expect(await keptOf()).toBeNull();
   });
 
   // Purpose: when the statuses can't be read, what is in use isn't known, so nothing is answered and the save stops.
   it("answers nothing when the conditions can't be read", async () => {
     db.failTable('character_statuses', 'The connection dropped.');
-    expect(await keepOnSave(db.db, PACK, [])).toBeNull();
+    expect(await keptOf()).toBeNull();
   });
 });
 

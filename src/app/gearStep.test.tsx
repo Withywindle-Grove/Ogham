@@ -290,6 +290,8 @@ describe('Gear (cr-14)', () => {
     }) as never);
     await user.click(screen.getByRole('button', { name: 'Buy 1' }));
     await waitFor(() => expect(shopLeft()).toBe('77 gp to spend'));
+    // The purchase is saved first (#1715), so its own toast has had its turn before the words are looked for.
+    await waitFor(() => expect((tam().creation as { bought?: { label: string }[] }).bought?.map((p) => p.label)).toContain('Eel dart'));
     expect(await screen.findByText('The connection dropped.')).toBeTruthy();
     expect(screen.queryByText(/^Bought Eel dart/)).toBeNull();
     const held = (name: string) => world.tables.inventory_lines.find((l) => l.actor_id === tam().id && l.name === name)!.equipped;
@@ -630,6 +632,161 @@ describe('Gear (cr-14)', () => {
     const names = world.tables.inventory_lines.filter((l) => l.actor_id === tam().id).map((l) => l.name);
     expect(names).toEqual(['Reed rope', 'Storm lantern']);
     expect((tam().creation as { givenGear?: unknown[] }).givenGear).toHaveLength(2);
+  });
+
+  type Failing = { failing: (error: { message: string }) => unknown };
+  /**
+   * From now on the writes `refuse` names fail with "The connection dropped.", changing nothing: a thing put in the pack
+   * (`add`, with its name and how many were put in before it), one taken out (`out`), or the character's record (`save`).
+   */
+  function failWrites(refuse: (write: 'add' | 'out' | 'save', name: string, before: number) => boolean) {
+    type Query = { insert: (v: Record<string, unknown>) => Failing; update: (v: Record<string, unknown>) => Failing; delete: () => Failing };
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    let before = 0;
+    const said = { message: 'The connection dropped.' };
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as Query;
+      const { insert, update } = { insert: query.insert.bind(query), update: query.update.bind(query) };
+      const take = query.delete?.bind(query);
+      if (table === 'inventory_lines') {
+        query.insert = (v) => (refuse('add', String(v.name), before) ? insert(v).failing(said) : (before++, insert(v))) as Failing;
+        query.delete = () => (refuse('out', '', before) ? take().failing(said) : take()) as Failing;
+      }
+      if (table === 'actors') query.update = (v) => ('creation' in v && refuse('save', '', before) ? update(v).failing(said) : update(v)) as Failing;
+      return query;
+    }) as never);
+  }
+
+  /** Taps until `done`: a tap while the step still puts things back does nothing. */
+  const tapUntil = (tap: () => Promise<void>, done: () => boolean) =>
+    waitFor(async () => {
+      if (!done()) await tap();
+      expect(done()).toBe(true);
+    });
+
+  // Purpose (#1986): a kit whose fifth thing doesn't go in leaves none of it in the pack and costs nothing, and the same
+  // kit picked again gives each thing once.
+  it('a kit goes in whole or not at all: after a failed add the pack holds none of it, and picking it again gives it once', async () => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    let broken = true;
+    failWrites((write, _name, before) => broken && write === 'add' && before === 4);
+    await pick(user, "Warden's kit");
+    expect(await screen.findByText('The connection dropped.')).toBeTruthy();
+    await waitFor(() => expect(mineNames()).toEqual([]));
+    expect(coin()).toBe('100 rolled');
+    broken = false;
+    await tapUntil(() => pick(user, "Warden's kit"), () => coin() === '100 rolled, 22 gp spent: 78 gp left');
+    expect(mineNames()).toEqual(['Reed basket', 'Reed spear', 'Waxed coat', 'Storm lantern', 'Dry rations']);
+  });
+
+  // Purpose (#1986): with the connection gone the things can't come back out at once either: they do before the kit goes
+  // in again, so it is still given once.
+  it('a kit that could be neither finished nor taken back is taken back before the next try', async () => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    let broken = false;
+    failWrites((write, name) => (broken ||= name === 'Storm lantern' && !mineNames().includes('Dry rations') && write === 'add' && mineNames().length === 3));
+    await pick(user, "Warden's kit");
+    expect((await screen.findAllByText('The connection dropped.')).length).toBeGreaterThan(0);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: "Pick Warden's kit" })).toBeTruthy());
+    expect(mineNames()).toEqual(['Reed basket', 'Reed spear', 'Waxed coat']);
+    vi.mocked(world.db.from).mockRestore();
+    await tapUntil(() => pick(user, "Warden's kit"), () => coin() === '100 rolled, 22 gp spent: 78 gp left');
+    expect(mineNames()).toEqual(['Reed basket', 'Reed spear', 'Waxed coat', 'Storm lantern', 'Dry rations']);
+  });
+
+  // Purpose (#1986): what a failed kit left in the pack comes out as the step is left too, not only before the next kit.
+  it.each(['Next', 'Decide later', 'Back to the step before'])('%s takes out what a failed kit left in the pack', async (button) => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    let broken = false;
+    failWrites((write, name) => (broken ||= write === 'add' && name === 'Waxed coat'));
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(mineNames()).toEqual(['Reed basket', 'Reed spear']));
+    vi.mocked(world.db.from).mockRestore();
+    await tapUntil(() => user.click(screen.getByRole('button', { name: button })), () => heading() !== 'Gear');
+    expect(mineNames()).toEqual([]);
+  });
+
+  // Purpose (#1986): a kit whose purchase isn't saved is not said to be taken: its things come back out, unspent.
+  it('a kit whose purchase is not saved is put back and not said to be taken', async () => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    failWrites((write) => write === 'save');
+    await pick(user, "Warden's kit");
+    expect(await screen.findByText('The connection dropped.')).toBeTruthy();
+    await waitFor(() => expect(mineNames()).toEqual([]));
+    expect(coin()).toBe('100 rolled');
+    expect(screen.queryByText(/^Took Warden's kit/)).toBeNull();
+    expect(screen.getByRole('checkbox', { name: "Pick Warden's kit" }).getAttribute('aria-checked')).not.toBe('true');
+  });
+
+  // Purpose (#1986): given gear counts as given only when all of it is in the pack: a failed add, or a save that didn't
+  // go, leaves none of it and no mark, and Next gives it, once, before the step is left.
+  it.each([
+    ['an add fails', (write: string, name: string) => write === 'add' && name === 'Storm lantern'],
+    ['the save fails', (write: string) => write === 'save'],
+  ] as const)('given gear when %s is not marked given, leaves nothing in the pack, and Next gives it', async (_when, refuse) => {
+    fenWorld({ options: { 'fen-market': 'off' } });
+    let broken = true;
+    failWrites((write, name) => broken && !!tam() && refuse(write, name));
+    const user = openApp();
+    await toGear(user);
+    expect((await screen.findAllByText('The connection dropped.')).length).toBeGreaterThan(0);
+    await waitFor(() => expect(mineNames()).toEqual([]));
+    expect((tam().creation as { givenGear?: unknown[] }).givenGear).toBeUndefined();
+    broken = false;
+    await waitFor(async () => {
+      if (heading() === 'Gear') await next(user);
+      expect(heading()).not.toBe('Gear');
+    });
+    expect(mineNames()).toEqual(['Reed rope', 'Storm lantern']);
+    expect((tam().creation as { givenGear?: unknown[] }).givenGear).toHaveLength(2);
+  });
+
+  // Purpose (#1715): the pack's second read, after the put-on is undone, fails: the put-back says so and stops, as the
+  // first read does, instead of sending the version it read before.
+  it('a put-back whose second read fails says it could not be put back, and the next one goes through', async () => {
+    fenWorld();
+    for (const [id, name] of [['bog-dart', 'Bog dart'], ['eel-dart', 'Eel dart']] as const)
+      world.tables.library_entries.push({ id: `entry-item-${id}`, pack_id: 'pack-fen', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'weapon', slot: 'hand', hands: 2, stack: 5, value: { gp: 1 }, weightCoin: 5, slots: 1, weapon: { damage: '1d4' } } });
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(coin()).toBe('100 rolled, 22 gp spent: 78 gp left'));
+    await user.click(screen.getByRole('button', { name: 'Open The shop' }));
+    await user.type(screen.getByLabelText('Search items'), 'eel dart');
+    await user.click(await screen.findByRole('button', { name: 'Buy Eel dart, 1 gp' }));
+    await user.click(await screen.findByRole('radio', { name: 'In hand' }));
+    await user.click(screen.getByRole('button', { name: 'Buy 1' }));
+    await waitFor(() => expect(shopLeft()).toBe('77 gp to spend'));
+    await user.click(screen.getByRole('button', { name: 'Done shopping' }));
+    // Only the reads of the pack made once the dart is out of the hand fail.
+    const dart = () => world.tables.inventory_lines.find((l) => l.name === 'Eel dart');
+    await waitFor(() => expect(dart()!.equipped).toBe(true));
+    const from = world.db.from.bind(world.db) as (table: string) => unknown as (table: string) => { select: (columns: string) => Failing };
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table);
+      const select = query.select.bind(query);
+      if (table === 'inventory_lines' && dart()?.equipped === false) query.select = (columns) => select(columns).failing({ message: 'The connection dropped.' }) as Failing;
+      return query;
+    }) as never);
+    await user.click(await screen.findByRole('button', { name: 'Undo last' }));
+    expect(await screen.findByText("Couldn't put it back. Check your connection and try again.")).toBeTruthy();
+    expect(dart()).toBeTruthy();
+    vi.mocked(world.db.from).mockRestore();
+    await tapUntil(() => user.click(screen.getByRole('button', { name: 'Undo last' })), () => !dart());
+    expect(mineNames()).toEqual(['Reed basket', 'Reed spear', 'Waxed coat', 'Storm lantern', 'Dry rations']);
   });
 
   /** A test-only kit for the warden with two rolls (the second rolled twice, two different ones) and a choice. */

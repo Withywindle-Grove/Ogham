@@ -208,9 +208,13 @@ type GmSceneRpc = { rpc: (name: 'scene_for_gm', args: { campaign: string }) => P
  * The store's read function for the GM's Scene (a StoreReader of src/core/campaignStore.ts, which a module may not
  * import, hard rule 6). Its refusal (anyone but the campaign's GM) is 'refused'; an error is no answer (null).
  */
-export async function readSceneForGm(db: Db, campaignId: string): Promise<{ value: GmScene; tick: number } | 'refused' | null> {
+export async function readSceneForGm(db: Db, campaignId: string): Promise<{ value: GmScene; tick: number; kept: unknown } | 'refused' | null> {
   const { data, error } = await (db as unknown as GmSceneRpc).rpc('scene_for_gm', { campaign: campaignId });
   if (error || !isObject(data)) return null;
   if (data.refused === true) return 'refused';
-  return { value: gmSceneOf(data), tick: Number(data.tick ?? 0) };
+  // The device copy keeps the answer as sent, as the players' Scene does: a part this code reads in a new way is made
+  // again from it, never shown as an older app finished it (#1987).
+  return { value: gmSceneOf(data), tick: Number(data.tick ?? 0), kept: data };
 }
+/** The GM's Scene again from the device copy's answer (#1987). */
+readSceneForGm.fromKept = (kept: unknown): GmScene | null => (isObject(kept) ? gmSceneOf(kept) : null);

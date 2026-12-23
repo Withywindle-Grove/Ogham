@@ -343,6 +343,22 @@ describe('a map or a picture with no title of its own is named as players read t
     expect(mapCopyName(title, place)).toBe(expected);
   });
 
+  // Purpose (#2016's second review): no title carries a place's own name where players have another for it: not among
+  // other words, not in other case or marks, not another place's (the longest name first). A name that is only part of
+  // a word stays, and so does one players know.
+  it.each([
+    ['among other words', "Lantern Warden's vault, the upper level", [], 'An old cellar, the upper level'],
+    ['in other case and marks', 'The LANTERN WARDEN’S  VAULT (upper)', [], 'The An old cellar (upper)'],
+    ["another place's", 'Ways to the Sunken Mill', [{ name: 'Sunken Mill', playersName: 'A ruin' }], 'Ways to the A ruin'],
+    ['the longest first', 'Mill cellar', [{ name: 'Mill', playersName: 'A ruin' }, { name: 'Mill cellar', playersName: 'A cold room' }], 'A cold room'],
+    ['once, though the name put in holds one too', 'Mill, by night', [{ name: 'Mill', playersName: 'The old mill' }, { name: 'Old mill', playersName: 'A ruin' }], 'The old mill, by night'],
+    ['after a line break, with its accent written apart', 'Ways\nto the Me\u0301re', [{ name: 'M\u00e9re', playersName: 'A pool' }], 'Ways\nto the A pool'],
+    ['part of a word', 'Windmills of the fen', [{ name: 'Mill', playersName: 'A ruin' }], 'Windmills of the fen'],
+    ['one players know', 'The bog camp, by night', [{ name: 'The bog camp', playersName: '' }], 'The bog camp, by night'],
+  ])('a title that holds a name: %s', (_what, title, others, expected) => {
+    expect(mapCopyName(title, vault, others)).toBe(expected);
+  });
+
   let world: FakeWorld;
   let gm: CurrentUser;
   let campaign: string;
@@ -371,6 +387,23 @@ describe('a map or a picture with no title of its own is named as players read t
     if (!map.ok || !picture.ok) throw new Error('not added');
     expect(nameOf(map.value)).toBe('An old cellar');
     expect(nameOf(picture.value)).toBe('An old cellar');
+  });
+
+  // Purpose (#2016's second review): a map its pack gives no title comes with its id for one, whoever adds it. Its copy is
+  // called after the one place it is the map of, wherever it was opened, and plainly when it is the map of several.
+  it.each([
+    ['the one place it is the map of, though it is added at another', ['vault'], 'An old cellar'],
+    ['nothing, when it is the map of several', ['vault', 'well'], 'A map'],
+  ])('a map with no title is called after %s', async (_what, locationIds, expected) => {
+    const place = { campaign_id: campaign, description: '', pack_id: 'pack-marsh', map_asset_id: null, version: 1, undone: false };
+    world.tables.places.push(
+      { ...place, id: 'p-vault', pack_entry_id: 'vault', name: vault.name, players_name: vault.playersName },
+      { ...place, id: 'p-well', pack_entry_id: 'well', name: 'The well', players_name: '' },
+    );
+    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: gm.id, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+    world.tables.library_entries.push({ id: 'e-plan', pack_id: 'pack-marsh', kind: 'map', pack_entry_id: 'plan-b', name: 'plan-b', data: { file: 'b.png', title: 'plan-b', alt: 'A plan', locationIds } });
+    const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: { id: 'p-well' } as Place, title: 'plan-b', image });
+    expect(added.ok && nameOf(added.value)).toBe(expected);
   });
 
   // Purpose: a place with no name gives its picture the plain words.

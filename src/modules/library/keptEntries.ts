@@ -4,10 +4,12 @@
 // (hard rule 4); one no one uses goes, as before. Which entries are still used is found here, by the one stored-id
 // reader (`entryUses`, #314) and the one rename lookup (`replacedBy`, `idsOfEntry`, #315): the database is told which
 // to keep (`meta.keep`), never asked to read characters a second way.
+import { isGm, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from './allRows.ts';
 import { readEntries, rowsOf } from './entryRead.ts';
 import { entryUses, type UsesCampaign, type UsesCharacter } from './entryUses.ts';
+import { namedByCampaigns } from './namedByCampaigns.ts';
 import type { Choices } from './optionGate.ts';
 import { replacedBy } from './replaces.ts';
 import { idsOfEntry } from './stack.ts';
@@ -25,9 +27,10 @@ export interface UsesWorld {
  * entries leave out (not by its kind and id, nor as an old id one of them `replaces`: that is a rename) and that is
  * still used by any id it goes by (its own, or an old one its `replaces` lists that no new entry has or claims). A class
  * kept so keeps the XP table and the spell lists it names too, where the new entries leave them out (#1985): without
- * them its character hears of no new level, and the list is gone for good. Pure.
+ * them its character hears of no new level, and the list is gone for good. `alsoNamed`: the entries the campaigns' own
+ * rows name (`namedByCampaigns`), in use as much. Pure.
  */
-export function entriesToKeep(stored: readonly Entry[], incoming: readonly Entry[], world: UsesWorld, packId: string): { kind: string; packEntryId: string }[] {
+export function entriesToKeep(stored: readonly Entry[], incoming: readonly Entry[], world: UsesWorld, packId: string, alsoNamed: ReadonlySet<string> = new Set()): { kind: string; packEntryId: string }[] {
   const kept = new Set(incoming.map((e) => `${e.kind}/${e.packEntryId}`));
   const renamed = replacedBy(incoming);
   // An id the new version answers (its own entry, or a rename) is read there, not on the dropped entry.
@@ -35,7 +38,7 @@ export function entriesToKeep(stored: readonly Entry[], incoming: readonly Entry
   const dropped = stored.filter((e) => !answered(`${e.kind}/${e.packEntryId}`));
   const keysOf = new Map(dropped.map((e) => [e, idsOfEntry(e).map((id) => `${e.kind}/${id}`).filter((key, i) => i === 0 || !answered(key))]));
   const uses = entryUses([...new Set([...keysOf.values()].flat())], world, packId);
-  const inUse = new Set(dropped.filter((e) => keysOf.get(e)!.some((key) => (uses.get(key) ?? []).length > 0)));
+  const inUse = new Set(dropped.filter((e) => keysOf.get(e)!.some((key) => alsoNamed.has(key) || (uses.get(key) ?? []).length > 0)));
   const named = new Set([...inUse].filter((e) => e.kind === 'class').flatMap((e) => namedByClass(e.data)));
   return dropped.filter((e) => inUse.has(e) || keysOf.get(e)!.some((key) => named.has(key))).map((e) => ({ kind: e.kind, packEntryId: e.packEntryId }));
 }
@@ -104,14 +107,18 @@ export async function loadUsesWorld(db: Db, packId: string): Promise<UsesWorld |
 
 /**
  * The entries a save of this pack keeps, marked removed (what `import_pack` takes as `meta.keep`): its stored entries,
- * those already kept included, against the new ones and what the campaigns using it hold. Null if they couldn't be read.
+ * those already kept included, against the new ones and what the campaigns using it hold. A campaign that this person is not the GM of shows only
+ * part of what it holds, and no error: then every entry left out is kept (#2035). Null if they couldn't be read.
  */
-export async function keepOnSave(db: Db, packId: string, incoming: readonly Entry[]): Promise<{ kind: string; pack_entry_id: string }[] | null> {
+export async function keepOnSave(db: Db, user: CurrentUser, packId: string, incoming: readonly Entry[]): Promise<{ kind: string; pack_entry_id: string }[] | null> {
   const [stored, world] = await Promise.all([
     readEntries(db, { packIds: [packId], order: 'id', hidden: true }).then(rowsOf),
     loadUsesWorld(db, packId),
   ]);
   if (!stored || !world) return null;
+  const ids = world.campaigns.map((c) => c.id);
+  const named = ids.every((id) => isGm(user, id)) ? await namedByCampaigns(db, ids, packId) : new Set(stored.map((row) => `${row.kind}/${row.packEntryId}`));
+  if (!named) return null;
   const entries = stored.map((row) => ({ kind: row.kind, packEntryId: row.packEntryId, data: row.data }));
-  return entriesToKeep(entries, incoming, world, packId).map((e) => ({ kind: e.kind, pack_entry_id: e.packEntryId }));
+  return entriesToKeep(entries, incoming, world, packId, named).map((e) => ({ kind: e.kind, pack_entry_id: e.packEntryId }));
 }

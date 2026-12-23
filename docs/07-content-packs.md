@@ -1237,7 +1237,7 @@ Players in a campaign see the player-facing kinds of its attached setting rules:
 
 ## Deleting
 
-The GM can delete setting rules from their library. If no campaign uses them, a plain confirm. If any does, a warning lists each campaign and what it loses (the pack's optional rules; the rules behind characters' classes and races, which keep their names; its items, monsters and tables), and **Delete for good** or **Cancel** follow. Each affected campaign's log records the removal.
+The GM can delete setting rules from their library. If no campaign uses them, a plain confirm. If any does, a warning lists each campaign and what it loses (the pack's optional rules; the rules behind characters' classes and races, which keep their names; its items, monsters and tables; for a pack with places, what the party was told of its places, the GM's place rule switches, and its mentors), and **Delete for good** or **Cancel** follow. Each affected campaign's log records the removal.
 
 ## Versions
 

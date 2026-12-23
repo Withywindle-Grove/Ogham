@@ -141,6 +141,7 @@ export function RulesForCampaign({
   // The clock, for the first day's start time (B13): whether it has moved decides if the start time can still move it.
   const [startClock, setStartClock] = useState<{ clock: Clock; moved: boolean } | 'unread' | null>(null);
   const here = useRef<HTMLDivElement>(null);
+  const [unread, setUnread] = useState(false);
   // The packs' choices saves, one after another (C3): each reads the links' choices as the last one left them.
   const saving = useRef<Promise<unknown>>(Promise.resolve());
   const toast = useToast();
@@ -153,9 +154,13 @@ export function RulesForCampaign({
 
   useEffect(() => {
     let current = true;
-    // A read that fails leaves the settings as last read (none yet: nothing is drawn, as while they load). Never as
-    // "no settings": every switch would stand at its default (#1984).
-    void loadCampaignSettings(db, campaign.id).then((found) => current && found && setSettings(found));
+    // A read that fails leaves the settings as last read (none yet: the screen says so, #2033). Never as "no
+    // settings": every switch would stand at its default (#1984).
+    void loadCampaignSettings(db, campaign.id).then((found) => {
+      if (!current) return;
+      setUnread(!found);
+      if (found) setSettings(found);
+    });
     void loadCampaignSetting(db, user.id, campaign.id).then((found) => current && setSetting(found));
     return () => {
       current = false;
@@ -252,7 +257,7 @@ export function RulesForCampaign({
     return kindredChangeWords(kindredChanges(allowedKindreds, read(setting.packs), read(after))).join(' ');
   };
 
-  if (!settings) return null;
+  if (!settings) return unread ? <p className="reading">Couldn't read the campaign's settings. Check your connection and try again.</p> : null;
   const retired = !!campaign.retiredAt;
 
   // One of the app's own settings, changed on the settings as they stand now (#1984).

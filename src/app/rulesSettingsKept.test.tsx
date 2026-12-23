@@ -112,13 +112,19 @@ describe('Rules for this campaign: one change keeps the other settings', () => {
     expect(stored()).toEqual({ ...KEPT, rechargeDefault: true });
   });
 
-  // Purpose: the first read fails: no switch stands at a default the campaign never chose.
-  it('a failed first read shows no settings, not the defaults', async () => {
-    const reads = breakSettingsReads(() => true);
+  // Purpose: the first read fails: no switch stands at a default the campaign never chose, and the screen says the
+  // settings couldn't be read instead of staying blank (#2033); a later read that goes through draws them.
+  it('a failed first read says so and shows no settings, not the defaults; the next read draws them', async () => {
+    let down = true;
+    breakSettingsReads(() => down);
     show('rules');
-    await waitFor(() => expect(reads.failed).toBeGreaterThan(0));
-    await new Promise((done) => setTimeout(done, 50));
+    const words = "Couldn't read the campaign's settings. Check your connection and try again.";
+    expect(await screen.findByText(words)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Items and treasure/ })).toBeNull();
+    down = false;
+    await runCommand(registry, world.db, gm, setPackOptions, { campaignId, campaignPackId: 'link-mire', optionChoices: { 'pack-mire-load': 'count' } });
+    expect(await screen.findByRole('button', { name: /^Items and treasure/ })).toBeTruthy();
+    expect(screen.queryByText(words)).toBeNull();
   });
 
   // Purpose: the settings can't be read when the GM taps: nothing is saved, and the app says so.
