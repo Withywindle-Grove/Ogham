@@ -26,6 +26,15 @@ export async function travelOn(page: Page) {
   if ((await moveOn.getAttribute('aria-expanded')) !== null) await button(page, 'Travel').click();
 }
 
+/** Moves the party from the jetty to the wreck (the page needs `&ways=1`), so the harbour's check on every move comes due. */
+export async function moveToWreck(page: Page) {
+  await travelOn(page);
+  const list = page.getByRole('dialog', { name: /where to\?$/ });
+  await list.getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck' }).click();
+  await expect(list).toHaveCount(0);
+  await expect(button(page, 'Encounter: a check is due')).toBeVisible();
+}
+
 /** A small tile under Rules (97-G67): Region or Adventure. */
 export async function rulesTile(page: Page, name: 'Region' | 'Adventure') {
   // Inside the row of tiles: a phone's tab bar has a Rules button too.

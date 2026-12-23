@@ -132,28 +132,30 @@ describe('marching order', () => {
     await waitFor(() => expect(fileShown()).toEqual(['Pell', 'Wren', 'Ash']));
   });
 
-  it('the overview: HP per the setting (always your own), no Keep lit, and no marching moves', async () => {
+  // Purpose (hard rule 5; #1692): a player's tap opens the summary: hit points per "Show each other's HP", always their
+  // own, and no marching moves.
+  it('the summary: hit points per the setting (always your own), and no marching moves', async () => {
     const t = table();
     world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { playersSeeHp: false };
     show(t, 'sam');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Ash. Details' }));
     let card = await screen.findByRole('dialog', { name: 'Ash' });
-    expect(within(card).queryByText('HP')).toBeNull();
-    expect(within(card).queryByRole('switch', { name: 'Keep lit' })).toBeNull();
+    expect(within(card).queryByText('Hit points')).toBeNull();
+    expect(card.textContent).not.toMatch(/\b9\b|\b12\b/);
     await user.click(within(card).getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: 'Wren, 7 of 12 hit points. Details' }));
     card = await screen.findByRole('dialog', { name: 'Wren' });
-    expect(within(card).getByText('7 / 12')).toBeTruthy();
+    expect(within(card).getByText('Hit points').parentElement!.textContent).toBe('Hit points7 of 12');
     // Nobody walks beside another any more (SB12).
     expect(within(card).queryByRole('button', { name: /Walk beside|A row of their own/ })).toBeNull();
   });
 
-  // Purpose (#1132): Keep lit went from the overview too; the owner sees the lit light and its time, no switch.
-  it("the overview shows the light's owner the lit light and its time, with no Keep lit", async () => {
+  // Purpose (#1132): Keep lit went from the overview too; the GM sees the lit light and its time, no switch.
+  it('the overview shows the GM the lit light and its time, with no Keep lit', async () => {
     const t = table();
     await lightWren(t);
-    show(t, 'sam');
+    show(t, 'gm');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: /^Wren, Rushlight lit/ }));
     const card = await screen.findByRole('dialog', { name: 'Wren' });
@@ -345,9 +347,9 @@ describe('"Edit marching order" (97-P4)', () => {
 });
 
 describe('a tap on a circle', () => {
-  // Purpose (SB12): where this viewer has a Player tab to open for a marcher the tap opens it, with no overview, and the
-  // label says so; anyone else's opens the overview.
-  it('opens the Player tab where there is one to open, else the overview', async () => {
+  // Purpose (SB12, SB17): where this viewer has a Player tab to open for a marcher the tap opens it, with no pop-up, and
+  // the label says so; anyone else's opens their summary.
+  it('opens the Player tab where there is one to open, else the summary', async () => {
     const t = table();
     const opened = vi.fn();
     show(t, 'sam', { openTab: (m) => (m.id === t.wren ? () => opened(m.id) : null) });
@@ -425,25 +427,26 @@ describe('the circles', () => {
     show(t, 'gm');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Ash, not set of 12 hit points. Details' }));
-    const card = await screen.findByRole('dialog', { name: 'Ash' });
+    let card = await screen.findByRole('dialog', { name: 'Ash' });
     expect(within(card).getByText('— / 12')).toBeTruthy();
     expect(within(card).queryByText('0 / 12')).toBeNull();
+    cleanup();
+    // The summary, a player's, the same way.
+    show(t, 'sam');
+    await user.click(await screen.findByRole('button', { name: 'Ash, not set of 12 hit points. Details' }));
+    card = await screen.findByRole('dialog', { name: 'Ash' });
+    expect(within(card).getByText('Hit points').parentElement!.textContent).toBe('Hit points— of 12');
   });
 
-  // Purpose (#1128, points 2 and 3, and hard rule 5): the overview has the hit points and their bar; with "Show each
-  // other's HP" off, a player's tap on another's circle shows neither, and a tap on their own shows both.
-  it('a tap opens the overview with the bar, only where the viewer sees the hit points', async () => {
+  // Purpose (#1128, points 2 and 3): the GM's overview has the hit points and their bar, whatever "Show each other's HP"
+  // says to the players.
+  it("the GM's tap opens the overview with the bar, whatever the players may see", async () => {
     const t = table();
     world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { playersSeeHp: false };
-    show(t, 'sam');
+    show(t, 'gm');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Ash. Details' }));
-    let card = await screen.findByRole('dialog', { name: 'Ash' });
-    expect(within(card).queryByText(/\/ 12/)).toBeNull();
-    expect(card.querySelector('.hp-bar')).toBeNull();
-    await user.click(within(card).getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: 'Wren, 7 of 12 hit points. Details' }));
-    card = await screen.findByRole('dialog', { name: 'Wren' });
+    await user.click(await screen.findByRole('button', { name: 'Wren, 7 of 12 hit points. Details' }));
+    const card = await screen.findByRole('dialog', { name: 'Wren' });
     expect(within(card).getByText('7 / 12')).toBeTruthy();
     expect(card.querySelectorAll('.hp-bar__segment')).toHaveLength(12);
   });

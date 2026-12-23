@@ -55,7 +55,7 @@ for (const size of SIZES) {
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await page.getByRole('button', { name: 'Start the encounter: Ferryman' }).click();
-        await expect(page.getByRole('dialog', { name: /Encounter, stage 1 of / })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Surprise' })).toBeVisible();
       });
     });
   }

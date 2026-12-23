@@ -43,8 +43,8 @@ async function loadPartyCharacters(db: Db, campaignId: string, setting: Campaign
     const level = typeof row.level === 'number' ? row.level : 1;
     const classRef = typeof first?.classRef === 'string' ? first.classRef : null;
     const raceRef = typeof row.race_ref === 'string' ? row.race_ref : null;
-    const { klass, race, filled, bests } = characterFigures(setting, { level, fields: row.fields, creation: row.creation, classRef, raceRef, expertise: row.expertise }, []);
-    return [{ level, classRef, raceRef, klass, race, filled, bests }];
+    const { klass, race, chanceRaceRef, filled, bests } = characterFigures(setting, { level, fields: row.fields, creation: row.creation, classRef, raceRef, expertise: row.expertise }, []);
+    return [{ level, classRef, raceRef: chanceRaceRef, klass, race, filled, bests }];
   });
   return found.length === people.length ? found : null;
 }

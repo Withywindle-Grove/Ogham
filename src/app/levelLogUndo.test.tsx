@@ -110,8 +110,8 @@ describe("the level's Undo in the log (lu-32)", () => {
   });
 });
 
-describe("a player's own mark in the log (#1658, #1689)", () => {
-  /** The log after the player put a notice away and archived a hook, as `who` reads it, every line in it. */
+describe("a player's own marks and Notes in the log (#1658, #1689, #1692)", () => {
+  /** The log after the player put a notice away, archived a hook and wrote in their Notes, as `who` reads it, every line in it. */
   async function marksLog(who: 'gm' | 'player') {
     const w = world();
     const mark = (id: string, kind: string) => ({ id, campaign_id: w.camp, player_user_id: w.playerId, mark: kind, kind: 'hook', about: 'send-1', undone: false });
@@ -120,19 +120,25 @@ describe("a player's own mark in the log (#1658, #1689)", () => {
       reason: null, reverts_event_id: null, request_id: `r-${id}`, created_at: '2026-12-22T10:00:00Z', group_number: null, audience: 'all',
     });
     w.fake.tables.player_marks.push(mark('mark-1', 'putAway'), mark('mark-2', 'archived'));
-    w.fake.tables.events.push(line('ev-c', 803, 'notice.putAway', 'mark-1', 'putAway'), line('ev-d', 804, 'hook.archive', 'mark-2', 'archived'));
+    const page = { id: 'page-1', campaign_id: w.camp, player_user_id: w.playerId, body: 'The ferryman lied.', version: 1, undone: false };
+    w.fake.tables.player_notes.push(page);
+    w.fake.tables.events.push(
+      line('ev-c', 803, 'notice.putAway', 'mark-1', 'putAway'),
+      line('ev-d', 804, 'hook.archive', 'mark-2', 'archived'),
+      { ...line('ev-e', 805, 'playerNotes.write', 'page-1', ''), target_table: 'player_notes', after: page },
+    );
     const id = who === 'gm' ? w.gmId : w.playerId;
     w.fake.signInAs(id);
     const user = userEvent.setup();
     render(<LogView db={w.db} user={{ id, roles: { [w.camp]: who } }} campaignId={w.camp} />);
-    // Both are verbose lines, shown once the log is asked for them.
+    // All three are verbose lines, shown once the log is asked for them.
     await user.click(await screen.findByRole('checkbox'));
     return user;
   }
-  const LINES = [/put away a notice/, /archived a call to adventure/];
+  const LINES = [/put away a notice/, /archived a call to adventure/, /wrote in (your|their) Notes/];
 
-  // Purpose (scn-17; the log offers no Undo the database refuses): the GM reads both lines and is offered no Undo.
-  it('offers the GM no Undo on a notice put away or a hook archived', async () => {
+  // Purpose (scn-17; the log offers no Undo the database refuses): the GM reads the three lines and is offered no Undo.
+  it('offers the GM no Undo on a notice put away, a hook archived or a page of Notes', async () => {
     const user = await marksLog('gm');
     for (const words of LINES) {
       await user.click(await screen.findByRole('button', { name: words }));
@@ -142,7 +148,8 @@ describe("a player's own mark in the log (#1658, #1689)", () => {
     }
   });
 
-  // Purpose: the player whose marks they are keeps the Undo on both, so a notice comes back from the log too.
+  // Purpose: the player whose lines they are keeps the Undo on all three, so a notice, a hook or a page as it was comes
+  // back from the log too.
   it('offers the player Undo on their own', async () => {
     const user = await marksLog('player');
     for (const words of LINES) {

@@ -7,6 +7,7 @@ import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { loadPlayerMarks, loadSendPlaces, noticeKey, putNoticeAway, type PlayerMarks, type SendPlace } from '../modules/expedition/playerMarks.ts';
 import { loadPlayerCalls } from '../modules/library/callCards.ts';
+import { loadSendGivers, type SendGiver } from '../modules/library/sentHooks.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useNoticesVersion } from './campaignLog.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
@@ -17,7 +18,7 @@ import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 /**
  * The player's notices, read while `active` (the Scene shows). `stored`: the calls from the campaign store on a
  * player's own screen, null until its first answer; undefined in the GM's view, which reads that player's here. The
- * marks and the places are read again only after a log line about them (`useNoticesVersion`), so a move of the clock
+ * marks, the places and the givers are read again only after a log line about them (`useNoticesVersion`), so a move of the clock
  * reads nothing.
  */
 export function usePlayersNotices({
@@ -59,33 +60,42 @@ export function usePlayersNotices({
   const calls = onStore ? stored : ownCalls?.whose === whose ? ownCalls.calls : null;
   const sendIds = useMemo(() => theirs(calls, playerId).map((s) => s.id).join(' '), [calls, playerId]);
 
-  const [read, setRead] = useState<{ whose: string; marks: PlayerMarks | null; places: ReadonlyMap<string, SendPlace> | null } | null>(null);
+  const [read, setRead] = useState<{ whose: string; marks: PlayerMarks | null; places: ReadonlyMap<string, SendPlace> | null; givers: ReadonlyMap<string, SendGiver> | null } | null>(null);
   // This device's own taps, until a read begun after the last of them answers: a tile goes at once, and a read already
   // on its way never brings it back.
   const [tapped, setTapped] = useState<ReadonlyMap<string, boolean>>(new Map());
   const taps = useRef({ begun: 0, waiting: 0 });
   const [again, setAgain] = useState(0);
+  const hasHook = useMemo(() => theirs(calls, playerId).some((s) => s.kind === 'hook'), [calls, playerId]);
   const wanted = active && (sendIds !== '' || level !== null);
   useEffect(() => {
     if (!wanted) return;
     let current = true;
     const begun = taps.current.begun;
     const settled = taps.current.waiting === 0;
-    void Promise.all([loadPlayerMarks(db, campaignId, playerId), sendIds === '' ? null : loadSendPlaces(db, campaignId, inView ? playerId : undefined)]).then(([marks, places]) => {
+    void Promise.all([
+      loadPlayerMarks(db, campaignId, playerId),
+      sendIds === '' ? null : loadSendPlaces(db, campaignId, inView ? playerId : undefined),
+      // A rumour has no giver. In the GM's view this answers every send's: only this player's are drawn (`theirs`).
+      hasHook ? loadSendGivers(db, campaignId) : null,
+    ]).then(([marks, places, givers]) => {
       if (!current) return;
       // A read that failed keeps the last good one.
-      setRead((last) => ({ whose, marks: marks ?? (last?.whose === whose ? last.marks : null), places: places ?? (last?.whose === whose ? last.places : null) }));
+      setRead((last) => {
+        const kept = last?.whose === whose ? last : null;
+        return { whose, marks: marks ?? kept?.marks ?? null, places: places ?? kept?.places ?? null, givers: givers ?? kept?.givers ?? null };
+      });
       if (marks && settled && begun === taps.current.begun) setTapped(new Map());
     });
     return () => {
       current = false;
     };
-  }, [db, campaignId, playerId, whose, inView, wanted, sendIds, version, again]);
+  }, [db, campaignId, playerId, whose, inView, wanted, sendIds, hasHook, version, again]);
 
   const own = read?.whose === whose ? read : null;
   // Before the first read is in, nothing is drawn: a notice put away on another device never shows for a moment.
   const { open, closed } = useMemo(
-    () => (own ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, level, units, tapped }) : { open: [], closed: [] }),
+    () => (own ? noticesOf({ calls, playerId, marks: own.marks, places: own.places, givers: own.givers, level, units, tapped }) : { open: [], closed: [] }),
     [own, calls, playerId, level, units, tapped],
   );
 
