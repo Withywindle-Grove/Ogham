@@ -27,6 +27,8 @@ export interface PlaceReadTables {
 export interface PlaceReadParts {
   /** private.visit_shown: an old piece is shown on that visit. */
   visitShown(visit: unknown): boolean;
+  /** private.current_group_place. */
+  currentVisit(campaign: unknown, group: number): Row | undefined;
   /** private.place_chain: the entry and the places it sits in, nearest first. */
   chain(pack: unknown, entryId: unknown): Row[];
   /** private.location_now: a stored id's entry now. */
@@ -43,11 +45,11 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
   /** The visits that stand, of expeditions that stand. */
   const visits = (campaign: unknown) => tables.group_places.filter((v) => v.campaign_id === campaign && !v.undone && tables.expeditions.some((x) => x.id === v.expedition_id && !x.undone));
 
-  /** private.place_shown. */
-  const placeShown = (campaign: unknown, group: number, placeId: unknown): boolean => {
+  /** private.place_shown, asked of one visit: an old piece counts on that visit alone. With no visit named, of any. */
+  const placeShown = (campaign: unknown, group: number, placeId: unknown, visit?: unknown): boolean => {
     const mine = visits(campaign).filter((v) => v.place_id === placeId && Number(v.group_number) === group);
     return (
-      mine.some((v) => parts.visitShown(v.id)) ||
+      mine.some((v) => (visit === undefined || v.id === visit) && parts.visitShown(v.id)) ||
       (mine.length > 0 && tables.place_row_shows.some((s) => s.campaign_id === campaign && s.place_id === placeId && Number(s.group_number) === group && s.shown === true && !s.undone && !s.replaced))
     );
   };
@@ -78,6 +80,9 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
         const places = ids.flatMap((id) => tables.places.filter((p) => p.id === id && !p.undone));
         const attached = (p: Row) => tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === p.pack_id);
         const chains = places.map((p) => (attached(p) ? parts.chain(p.pack_id, p.pack_entry_id) : []));
+        // Named above a place: only what holds a place shown to the group (an old piece: on the visit it is on now).
+        const now = parts.currentVisit(campaign, group)?.id ?? null;
+        const open = new Set(places.flatMap((p, i) => (placeShown(campaign, group, p.id, now) ? chains[i]! : [])));
         // The answer's own numbers: the places visited, then those that only hold others, as they are met.
         const numbers = new Map<Row, number>();
         chains.forEach(([own], i) => own && !numbers.has(own) && numbers.set(own, i + 1));
@@ -101,7 +106,7 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
             place_number: attached(place) ? placeNumber(place) : null,
             kind: kindOf(own),
             above: [...above].reverse().flatMap((entry) => {
-              const name = parts.knownName(campaign, group, place.pack_id, entry);
+              const name = open.has(entry) && parts.knownName(campaign, group, place.pack_id, entry);
               return name ? [{ at: numberOf(entry), name, kind: kindOf(entry) }] : [];
             }),
           };

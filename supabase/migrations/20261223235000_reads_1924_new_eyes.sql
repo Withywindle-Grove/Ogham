@@ -2,8 +2,8 @@
 -- reads of a place follow the GM's new eyes.
 --
 -- What it changes, plainly:
---   * a place counts as shown to a group when an old piece of it is shown on a visit, or a row of its book text is shown
---     to that group (private.place_shown); before, only an old piece counted;
+--   * a place counts as shown to a group when an old piece of it is shown on the visit asked about, or a row of its book
+--     text is shown to that group (private.place_shown); before, only an old piece counted;
 --   * public.place_card_for_players gives the name and number of the place the group is at from the moment it arrives;
 --     the trail, the Area, the known places beside it and its activities wait until something of it is shown. A number
 --     the pack keeps for the GM is not sent (private.place_number);
@@ -18,15 +18,17 @@
 -- settings and grants; drops public.visited_place_names and makes it again, with the same grants, because it answers
 -- more columns. No table, column or policy changes; deletes no data and writes no row.
 
--- Whether something of this place is shown to this group: a visit that stands, of an expedition that stands, on which an
--- old piece is shown, or at whose place a row of the book's text is shown to the group.
-create function private.place_shown(campaign uuid, group_no integer, place uuid) returns boolean
+-- Whether something of this place is shown to this group, asked of one visit: an old piece is shown on that visit, or a
+-- row of the book's text is shown to the group and a visit of its own there stands, of an expedition that stands. An old
+-- piece counts on its own visit alone, as before: another visit may be an earlier group's of the same number. The rows an
+-- earlier group was shown are set aside (private.carry_place_rows).
+create function private.place_shown(campaign uuid, group_no integer, place uuid, visit uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.group_places v
     join public.expeditions x on x.id = v.expedition_id and not x.undone
     where v.place_id = place_shown.place and v.campaign_id = place_shown.campaign and v.group_number = place_shown.group_no and not v.undone
-      and (private.visit_shown(v.id)
+      and ((v.id = place_shown.visit and private.visit_shown(v.id))
         or exists (
           select 1 from public.place_row_shows s
           where s.place_id = v.place_id and s.campaign_id = v.campaign_id and s.group_number = v.group_number
@@ -34,7 +36,7 @@ language sql stable security definer set search_path = '' as $$
         ))
   );
 $$;
-revoke execute on function private.place_shown(uuid, integer, uuid) from public, anon, authenticated;
+revoke execute on function private.place_shown(uuid, integer, uuid, uuid) from public, anon, authenticated;
 
 -- The ids of a place's rules the pack marks `encounter: true`, from the whole entry (as encounterRuleIds, placeLevels.ts).
 create function private.encounter_marks(entry_data jsonb) returns text[]
@@ -69,7 +71,7 @@ language sql stable security definer set search_path = '' as $$
          or ((select e.data -> 'replaces' from public.library_entries e
               where e.pack_id = pack and e.kind = 'location' and e.pack_entry_id = shown_place_name.entry_id) ? p.pack_entry_id
            and entry_id = (select n.pack_entry_id from private.location_now(pack, p.pack_entry_id) n)))
-       and private.place_shown(campaign, group_no, p.id)
+       and private.place_shown(campaign, group_no, p.id, gp.id)
      order by gp.created_at desc limit 1),
     shown_name, ''));
 $$;
@@ -88,7 +90,7 @@ language sql stable security definer set search_path = '' as $$
          select 1 from public.places q
          join public.group_places v on v.place_id = q.id and v.campaign_id = campaign and v.group_number = group_no and not v.undone
          where q.campaign_id = campaign and q.pack_id = pack and not q.undone and q.pack_entry_id is distinct from known_entry_name.entry_id
-           and private.place_shown(campaign, group_no, q.id)
+           and private.place_shown(campaign, group_no, q.id, v.id)
            and exists (select 1 from private.place_chain(pack, q.pack_entry_id) c where c.depth > 0 and (c.entry).pack_entry_id = known_entry_name.entry_id)
        )
      limit 1)));
@@ -105,7 +107,7 @@ language sql stable security definer set search_path = '' as $$
       coalesce(private.place_number(p.pack_id, p.pack_entry_id, p.pack_key), '') as key,
       private.plain_link_text(coalesce(nullif(p.players_name, ''), p.name)) as name,
       -- Something of it is shown to the group: only then does anything but its name and number come (#1924).
-      private.place_shown(campaign, g.number, p.id) as shown
+      private.place_shown(campaign, g.number, p.id, gp.id) as shown
     from public.party_groups g
     cross join lateral private.current_group_place(g.campaign_id, g.number) gp
     join public.places p on p.id = gp.place_id and not p.undone
@@ -150,7 +152,11 @@ language sql stable security definer set search_path = '' as $$
       and q.id <> h.place_id and q.pack_entry_id is distinct from h.pack_entry_id
     join parents qp on qp.pack_id = q.pack_id and qp.stored = q.pack_parent_id and qp.now = hp.now
     where h.shown and h.pack_id is not null and h.parent <> ''
-      and private.place_shown(campaign, h.group_number, q.id)
+      and exists (
+        select 1 from public.group_places v
+        where v.place_id = q.id and v.campaign_id = campaign and v.group_number = h.group_number
+          and private.place_shown(campaign, h.group_number, q.id, v.id)
+      )
   ),
   -- The shown place's entry and the entries it sits in (#915), each with its type in the new words (lb-18) and its
   -- `playerActions` when that is a list with something in it.
@@ -269,7 +275,7 @@ language sql stable security definer set search_path = '' as $$
     cross join lateral (select (c.entry).data || coalesce(h.data, '{}'::jsonb) as whole) d
     cross join lateral (select private.encounter_marks(d.whole) as marks, coalesce(jsonb_typeof(d.whole -> 'encounterCheck') = 'object', false) as has_check) w
     where g.campaign_id = campaign and private.group_read_as(campaign, g.number, as_player)
-      and private.place_shown(campaign, g.number, p.id)
+      and private.place_shown(campaign, g.number, p.id, gp.id)
   )
   select l.group_number,
     case when l.depth = 0 then private.plain_link_text(l.own_name)
@@ -325,7 +331,7 @@ language sql stable security definer set search_path = '' as $$
     join mine on mine.number = gp.group_number
     join public.expeditions x on x.id = gp.expedition_id and x.ended_at is null and not x.undone
     join public.places p on p.id = gp.place_id and not p.undone
-    where gp.campaign_id = campaign and not gp.undone and private.place_shown(campaign, gp.group_number, p.id)
+    where gp.campaign_id = campaign and not gp.undone and private.place_shown(campaign, gp.group_number, p.id, gp.id)
     order by gp.group_number, gp.created_at desc, gp.id desc
   ),
   -- The nearest place in its chain with an encounter check decides (07: a child's own check wins).
@@ -388,7 +394,7 @@ language sql stable security definer set search_path = '' as $$
     join mine on mine.number = gp.group_number
     join public.expeditions x on x.id = gp.expedition_id and x.ended_at is null and not x.undone
     join public.places p on p.id = gp.place_id and not p.undone
-    where gp.campaign_id = campaign and not gp.undone and private.place_shown(campaign, gp.group_number, p.id)
+    where gp.campaign_id = campaign and not gp.undone and private.place_shown(campaign, gp.group_number, p.id, gp.id)
     order by gp.group_number, gp.created_at desc, gp.id desc
   ),
   -- Its copy: the one tied to it, else the copy another place of the campaign holds for the same pack map.
@@ -450,7 +456,9 @@ language sql stable security definer set search_path = '' as $$
   -- once each, however many places sit in them.
   shown as materialized (
     select v.group_number, v.at from visited v
-    where v.format_version is not null and private.place_shown(visited_place_names.campaign, v.group_number, v.place_id)
+    join (select g.group_number, (private.current_group_place(visited_place_names.campaign, g.group_number)).id as visit
+      from (select distinct o.group_number from visited o) g) n on n.group_number = v.group_number
+    where v.format_version is not null and private.place_shown(visited_place_names.campaign, v.group_number, v.place_id, n.visit)
   ),
   known as materialized (
     select d.group_number, d.pack_id, d.entry_id, private.known_entry_name(visited_place_names.campaign, d.group_number, d.pack_id, d.entry_id) as name

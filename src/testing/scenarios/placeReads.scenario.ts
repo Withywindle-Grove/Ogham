@@ -8,7 +8,7 @@ import { expect } from 'vitest';
 import { hideBookRow, showBookRow } from '../../modules/expedition/bookRowShows.ts';
 import { chooseGroup } from '../../modules/expedition/groupPlay.ts';
 import { setKnowledgeShare } from '../../modules/expedition/placeKnowledge.ts';
-import { setPlace } from '../../modules/expedition/placePlay.ts';
+import { addPiece, setPlace, showPiece } from '../../modules/expedition/placePlay.ts';
 import { setRuleEye } from '../../modules/expedition/placeRules.ts';
 import { attachPack, detachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../modules/library/library.ts';
@@ -199,6 +199,39 @@ export const scenarios: Scenario[] = [
       expect((await ctx.stored('place_row_shows', { campaign_id: back.campaign.id })).map((s) => s.shown), `the record stands (${ctx.side})`).toEqual([true]);
       const none = await everything(ctx, 'playerA', back);
       expect(leaksIn(none.all, ['Reed Gate', taken.id, ...GATE_ROWS, ...RULES, ...SHRINE]), `the arrival undone (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    says: 'what an earlier group of the same number was shown at a place, a row or an old piece, opens nothing of it for the group that has the number now',
+    mirrors: mirrors('private.place_shown, public.place_card_for_players, public.place_rules_for_players, public.visited_place_names'),
+    async run(ctx) {
+      const h = await atTheHeron(ctx);
+      const other = await apart(ctx, h);
+      const gate = await h.place('gate');
+      const hut = await h.place('hut');
+      const joins = (group: number | null) => ctx.as('playerB', chooseGroup, { character: { id: h.ash.id, campaignId: h.ash.campaignId, ownerUserId: h.ash.ownerId }, group });
+      const now = async () => {
+        const b = await everything(ctx, 'playerB', h);
+        return [cardKinds(b).map(([kind]) => kind), ruleNames(b).length, b.encounter_check_for_players.length, b.visited_place_names.find((r) => r.place_id === gate.id)?.above];
+      };
+
+      // Ash's group sees a row and an old piece of the gate, leaves for the hut, and is gone: Ash is back in the party.
+      const first = await arrive(ctx, gate, { group_number: other });
+      const lamp = await ctx.as('gm', addPiece, { campaignId: h.campaign.id, placeId: gate.id, kind: 'description', text: 'A lamp swings on a nail.' });
+      expect(await now(), `nothing shown yet (${ctx.side})`).toEqual([['here'], 0, 0, []]);
+      await ctx.as('gm', showPiece, { campaignId: h.campaign.id, row: { id: first.id }, piece: { id: lamp } });
+      expect((await now()).slice(1, 3), `the old piece alone (${ctx.side})`).toEqual([5, 1]);
+      await show(ctx, h, gate, 'posts', other);
+      expect((await now()).slice(1, 3), `both shown (${ctx.side})`).toEqual([5, 1]);
+      await arrive(ctx, hut, { group_number: other });
+      await joins(1);
+
+      // A new group takes the number, and comes to the gate for the first time. (The encounter check of the last place
+      // shown still goes by the number's older visits, as before #1924: not asked here.)
+      expect(await joins(null), `the same number (${ctx.side})`).toBe(other);
+      await arrive(ctx, gate, { group_number: other });
+      const [kinds, rules, , above] = await now();
+      expect([kinds, rules, above], `the new group at the gate (${ctx.side})`).toEqual([['here'], 0, []]);
     },
   },
   {

@@ -1970,17 +1970,17 @@ export function createFakeDb(): FakeWorld {
     withGroupRows();
     return activeIn(campaign).some((a) => a.owner_user_id === readerAs(campaign, asPlayer) && groupNumberOf(a.id) === group);
   };
-  // What decides the players' reads of a place (#1924, …_reads_1924_new_eyes.sql).
-  const { placeShown, placeNumber, replacedRule, visitedPlaceNames } = placeReads(tables, { visitShown, chain: fakeChain, entryNow: fakeLocationNow, knownName: fakeKnownEntryName, readsGroup, plain: plainText });
   // private.current_group_place: where a group is now, on the expedition under way.
   const currentVisit = (campaign: unknown, group: number): Row | undefined =>
     tables.group_places
       .filter((g) => g.campaign_id === campaign && Number(g.group_number) === group && !g.undone && !g.moved_on && tables.expeditions.some((x) => x.id === g.expedition_id && !x.undone && (x.ended_at ?? null) === null))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+  // What decides the players' reads of a place (#1924, …_reads_1924_new_eyes.sql).
+  const { placeShown, placeNumber, replacedRule, visitedPlaceNames } = placeReads(tables, { visitShown, currentVisit, chain: fakeChain, entryNow: fakeLocationNow, knownName: fakeKnownEntryName, readsGroup, plain: plainText });
   // The last place shown to a group, on the expedition under way (mc-39b).
   const lastShownVisit = (campaign: unknown, group: number): Row | undefined =>
     tables.group_places
-      .filter((g) => g.campaign_id === campaign && Number(g.group_number) === group && !g.undone && placeShown(campaign, group, g.place_id) && tables.expeditions.some((x) => x.id === g.expedition_id && !x.undone && (x.ended_at ?? null) === null))
+      .filter((g) => g.campaign_id === campaign && Number(g.group_number) === group && !g.undone && placeShown(campaign, group, g.place_id, g.id) && tables.expeditions.some((x) => x.id === g.expedition_id && !x.undone && (x.ended_at ?? null) === null))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   // The campaign's shares of Knowledge, one for each section: the newest, where one was made under an old id of the place
   // and one under its new id (…_renamed_place_reads_465.sql).
@@ -2777,7 +2777,7 @@ export function createFakeDb(): FakeWorld {
       const rows = groups.flatMap((group) => {
         const visit = currentVisit(campaign, group);
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
-        if (!visit || !place || !place.pack_id || !placeShown(campaign, group, place.id)) return [];
+        if (!visit || !place || !place.pack_id || !placeShown(campaign, group, place.id, visit.id)) return [];
         if (!tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return [];
         const chain = fakeChain(place.pack_id, place.pack_entry_id);
         const replaced = replacedRule(chain);
@@ -2853,7 +2853,7 @@ export function createFakeDb(): FakeWorld {
         if (!visit || !place || (place.pack_id && !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id))) return [];
         const out: Row[] = [{ group_number: group, kind: 'here', at: 0, place_id: place.id, key: placeNumber(place) ?? '', name: plainText(String(place.players_name || place.name)) }];
         // On arrival the name and number alone (pts-15); the rest once something of the place is shown.
-        if (!place.pack_id || !placeShown(campaign, group, place.id)) return out;
+        if (!place.pack_id || !placeShown(campaign, group, place.id, visit.id)) return out;
         const above = fakeChain(place.pack_id, place.pack_entry_id).slice(1);
         const names = above.map((entry) => fakeKnownEntryName(campaign, group, place.pack_id, entry));
         const trail = names.filter((n): n is string => !!n).reverse();

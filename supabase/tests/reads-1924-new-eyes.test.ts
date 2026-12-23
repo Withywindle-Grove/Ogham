@@ -33,6 +33,7 @@ beforeAll(async () => {
   const entry = (id: string, name: string, data: Row) => ({ pack_id: pack, kind: 'location', pack_entry_id: id, name, data: { id, name, ...data } });
   const many = Array.from({ length: 300 }, (_, i) => entry(`pool-${i}`, `Pool ${i}`, { type: 'location', parentId: 'marsh' }));
   must(await world.admin.from('library_entries').insert([entry('marsh', 'The Black Marsh', { type: 'region' }), entry('sluice', 'The Low Sluice', { type: 'location', parentId: 'marsh' }), entry('weir', 'The High Weir', { type: 'location', parentId: 'marsh' }), ...many]).select('id'));
+  must(await world.admin.from('party_groups').upsert({ campaign_id: world.campaignId, number: 2 }, { onConflict: 'campaign_id,number' }).select('number'));
   region = await place('sluice', 'The Low Sluice');
 }, 120_000);
 
