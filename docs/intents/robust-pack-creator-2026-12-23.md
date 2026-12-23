@@ -31,4 +31,4 @@ Sharing packs between accounts. Making a pack by hand without an AI (parked in `
 - ⚑ The spend for one run of the test book, once its first run has measured it.
 
 ## Links (filled in later)
-Plan: grimoire-notes `scratch/pack-creator/PLAN.md` (stages 1 to 6, the faults met and the check for each) · Ruling: — · Mockup: none for stages 1 to 4 (data and logic only) · Spec: — · Pull request: —
+Plan: grimoire-notes `scratch/pack-creator/PLAN.md` (stages 1 to 6, the faults met and the check for each) · Ruling: — · Mockup: none for stages 1 to 4 (data and logic only) · Spec: `docs/specs/pack-creator-test-book.md` (stage 1) · Pull request: —
