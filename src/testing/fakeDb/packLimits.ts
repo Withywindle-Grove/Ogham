@@ -1,0 +1,32 @@
+// The stand-in's copy of a pack's limits (#1609): what public.import_pack asks before it writes anything. Only that part
+// of the function is copied here; the rest of the stand-in's import is `importPack` in fakeDb.ts.
+// mirrors: public.import_pack from 20261225100000_db_1609_pack_size_limit.sql
+
+type Row = Record<string, unknown>;
+
+export const MAX_PACK_BYTES = 25 * 1024 * 1024;
+export const MAX_PACK_ENTRIES = 20_000;
+export const MAX_ENTRY_BYTES = 256 * 1024;
+/** What the app adds to `meta` for a save over a stored pack: no part of the file. */
+const SAVE_KEYS = ['keep', 'restore_kept', 'places', 'undo_places_of'];
+
+/**
+ * A size as the text sent, in bytes. The database measures its own form of the same data (pg_column_size), which differs
+ * a little, so only the database's tests land on a limit exactly (supabase/tests/db-1609-pack-size-limit.test.ts).
+ */
+const bytesOf = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
+const total = (sizes: number[]): number => sizes.reduce((sum, size) => sum + size, 0);
+
+/** The database's refusal of a save over a limit, or null. The entries `restore_kept` names count apart from the file's. */
+export function packTooLarge(meta: Row, entries: Row[], replacing: boolean): { message: string; code: string } | null {
+  const refused = (message: string) => ({ message, code: 'GR413' });
+  const keyOf = (entry: Row) => `${String(entry.kind)}/${String(entry.pack_entry_id)}`;
+  const restored = new Set((replacing && Array.isArray(meta.restore_kept) ? (meta.restore_kept as Row[]) : []).map(keyOf));
+  const file = entries.filter((entry) => !restored.has(keyOf(entry))).map(bytesOf);
+  const kept = entries.filter((entry) => restored.has(keyOf(entry))).map(bytesOf);
+  if (file.length > MAX_PACK_ENTRIES || kept.length > MAX_PACK_ENTRIES) return refused('A pack can hold at most 20,000 entries.');
+  if ([...file, ...kept].some((size) => size > MAX_ENTRY_BYTES)) return refused('One entry of a pack can be at most 256 KB.');
+  const fileMeta = bytesOf(Object.fromEntries(Object.entries(meta).filter(([key]) => !SAVE_KEYS.includes(key))));
+  if (total(file) + fileMeta > MAX_PACK_BYTES || total(kept) + bytesOf(meta) - fileMeta > MAX_PACK_BYTES) return refused('A pack can be at most 25 MB.');
+  return null;
+}

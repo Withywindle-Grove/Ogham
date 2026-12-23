@@ -22,6 +22,7 @@ import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
+import { packTooLarge } from './fakeDb/packLimits.ts';
 
 type Row = Record<string, unknown>;
 
@@ -689,6 +690,8 @@ export function createFakeDb(): FakeWorld {
     const entries = args.entries as Row[];
     if (!user) return { data: null, error: { message: 'Sign in first.', code: '42501' } };
     if (!Array.isArray(entries) || entries.length === 0) return { data: null, error: { message: 'A pack needs at least one entry.' } };
+    const tooLarge = packTooLarge(meta, entries, Boolean(args.replace_pack_id));
+    if (tooLarge) return { data: null, error: tooLarge };
     const kinds = ['fieldTemplate', 'item', 'class', 'xpTable', 'rulesSet', 'condition', 'lightType', 'statBlock', 'table', 'calendar', 'option', 'race', 'spell', 'spellList', 'treasureType', 'startingKit', 'hook', 'traitList', 'gmReferencePanel', 'location', 'patch', 'patron', 'route', 'adventureHook', 'map', 'npc', 'shop'];
     if (entries.some((e) => !kinds.includes(String(e.kind)))) return { data: null, error: { message: 'invalid kind' } };
     const now = new Date().toISOString();
