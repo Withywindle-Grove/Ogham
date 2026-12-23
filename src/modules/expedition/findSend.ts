@@ -12,7 +12,7 @@ import type { Db } from '../../core/supabase.ts';
 import { secondsAt } from '../inventory/stashHistory.ts';
 import { thingPieces, type Coins, type HoardRow } from './hoard.ts';
 import { giveFindSentence, undoFindSentence } from './findLog.ts';
-import { ALL, destroyTreasure, giveOutside, taken, unitKey, type DestroyedUnits, type GoneUnits, type RowUnits, type SentRow, type Take } from './hoardUnits.ts';
+import { ALL, destroyTreasure, giveOutside, storedName, taken, unitKey, type DestroyedUnits, type GoneUnits, type RowUnits, type SentRow, type Take } from './hoardUnits.ts';
 
 /** One thing to send: an item of the setting rules by its library entry, or a one-off by its words. */
 export type FindThing = { libraryEntryId: string; qty: number } | { name: string; qty: number };
@@ -132,7 +132,7 @@ export const giveFind = defineCommand({
       campaign: input.campaignId,
       to_actor: input.to as string,
       place: input.placeId,
-      things: input.things as unknown as Json,
+      things: input.things.map((thing) => ('name' in thing ? { ...thing, name: storedName(thing.name) } : thing)) as unknown as Json,
       coins: input.coins as unknown as Json,
       rows: input.rows as unknown as Json,
     });

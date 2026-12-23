@@ -244,6 +244,17 @@ describe('Start encounter from who is at the place', () => {
     expect(within(card()).getByText('Bog lurker, 1d4')).toBeTruthy();
   });
 
+  // Purpose (#2074): a multiplied count from a pack reaches the card whole, for the GM to roll, and is never cut to "1d4".
+  it('keeps a multiplied dice count on the card', async () => {
+    const t = await table({ playerView: { text: SHED_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: '1d4 × 10', appearance: 'Grey shapes under the duckweed.' }] });
+    await meet(scene(t), /^Bog lurker, 1d4 × 10/);
+    await firstSheet();
+    expect(world.tables.waiting_encounters[0]!.pieces).toEqual([expect.objectContaining({ statBlockId: 'bog-lurker', count: '1d4 × 10' })]);
+    // The database refuses one that can roll more than 999, whatever a device sends.
+    const refused = await world.db.rpc('meet_encounter', { place: t.row.placeId!, pieces: [{ statBlockId: 'bog-lurker', count: '1d10 × 100' }] });
+    expect(refused.error?.message).toBe("That isn't someone at this place.");
+  });
+
   // Purpose (review of #647, finding 2): a card made at a place before the party split names no group; in the split
   // party it is group 1's, as the database sends its open lines, so the Reaction sheet's caller box names group 1's
   // caller, not "No caller".

@@ -23,6 +23,9 @@ export type SentRow = string | RowUnits;
 /** What one count is known by: the row, and for coin which coin. */
 export const unitKey = (units: Pick<RowUnits, 'key' | 'coin'>): string => (units.coin === undefined ? units.key : `${units.key}:${units.coin}`);
 
+/** A thing's words as the database stores a name: 200 characters at most, trimmed, so a long line never stops a send. */
+export const storedName = (words: string): string => [...words.trim()].slice(0, 200).join('').trimEnd();
+
 /** How many of a row's units to send. `leftOf` is one: all that is left. */
 export type Take = (units: RowUnits) => number;
 export const ALL: Take = (units) => units.of;
@@ -82,7 +85,7 @@ export const destroyTreasure = defineCommand({
       the_key: units.key,
       how_many: units.qty,
       of_all: units.of,
-      thing_name: name,
+      thing_name: storedName(name),
     });
     return error ? fromError(error) : ok({ id: data.id });
   },
@@ -114,7 +117,7 @@ export const giveOutside = defineCommand({
       the_place: placeId,
       to_whom: to,
       units: units as unknown as Json,
-      thing_name: name,
+      thing_name: storedName(name),
     });
     return error ? fromError(error) : ok({ id: data.id });
   },
