@@ -8,11 +8,13 @@ The rulings of the foundations still in force (superseded ones left out; the dat
 
 **Working and safety**
 - [process] A choice a build agent made where the rulings were silent, already built and harmless, counts as ruled unless Francis objects at the gate — 2026-10-31
+- [process] When he objects, since the loops replaced the milestone gates: at sitting C of each loop (Francis, card) — 2026-12-23
 - [process] The app is Tome (`01`, Name; earlier Nemeton, and Grimoire as the working title; renameable until M10); pack format id "tabletop-pack" is frozen — 2026-10-17, 2026-11-07
 - [process] Every change on a branch with a pull request; merge only when check, database and layout are green and Francis says yes; GitHub deploys to Vercel (previews on the test project, production after check and database pass on `main`; the pictures there wait for the night run) — 2026-10-20, 2026-10-21, 2026-11-19
 - [testing] Automated tests run against a separate test Supabase project and use invented content only; packs are private and never committed — 2026-10-19, 2026-10-21
 - [process] A backup before every migration to the main project; the script for a daily backup is built (`scripts/daily-backup.mjs`) and makes no copy until its first run on Francis's PC (#1782); its practice restore is not built (#1783) — 2026-10-21, 2026-10-22, 2026-12-23
 - [process] Scope checks replace a scope freeze (format in 08); a fresh-agent code health check after every milestone; Claude Code checks for drift from parallel work — 2026-10-22
+- [process] When the code health check runs, since the loops replaced the milestone gates: every third loop, with the architecture pass; it reports only, and a fix waits for Francis's yes (Francis, card) — 2026-12-23
 
 **Foundations**
 - [core] Screens never write to the database: every change is a command that checks `can()` — 2026-10-19

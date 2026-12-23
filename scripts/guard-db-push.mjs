@@ -7,11 +7,13 @@
 // check, the dry-run match and the report. scripts/db-push-main.mjs starts it from node, where this hook can't see it.
 // `npm run db:push:test` and `npm run db:dry-run` start the CLI from node too, so they go through. It reads words, not text:
 // a search or a commit message with "db push" inside quotes is one word, and is no push. It stops a mistake; it is not a lock.
+// In a cloud thread it also blocks the database commands it knows, all but `npm run db:local` and `npm run test:db` (`cloudBlocks`).
 // Claude Code passes the tool call as JSON on stdin (its `permission_mode` and `cwd` included); exit code 2 blocks it and
 // shows the message on stderr.
 import { pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { existsSync, readdirSync } from 'node:fs';
+import { inCloud } from './github-check.mjs';
 
 /** The block message when the call carries no permission mode Claude Code names. */
 export const MESSAGE =
@@ -173,13 +175,43 @@ function scriptPushAlone(text) {
   return args.some((a) => MIGRATION_ARG.test(a)) && args.every((a) => a === '--include-all' || MIGRATION_ARG.test(a) || ACCEPT_ARG.test(a));
 }
 
+/** The block message in a cloud thread (Francis, 23 Dec 2026). */
+export const CLOUD =
+  'Blocked: in a cloud thread the only database commands are `npm run db:local -- start|reset|stop|status --slot <n>` and ' +
+  '`npm run test:db`, on a throwaway database on this machine. The TEST and MAIN databases, and every Supabase login, ' +
+  "link and key, stay on Francis's PC (docs/testing.md, A database in a cloud thread). Stop and report to the driver.";
+
+/** The npm scripts that can reach a shared database, and their files. */
+const SHARED_SCRIPT = /^(?:db:push(?::test|:main)?|db:backup|db:dry-run|db:types|seed:test|bench:setup|bench:run|perf:count|perf:feel)$/;
+const SHARED_FILE = /^(?:db-push-test|db-push-main|db-backup|daily-backup|db-dry-run|seed-test-campaigns|bench-setup|bench-run|perf-run|perf-feel|sandbox-copy)$/;
+
+/** What may stand before a command's own program: a setting, a wrapper, an option, a shell word, a shell script (`check-slot.sh`). */
+const BEFORE = /^(?:\w+=.*|-.*|\d+[smh]?|xargs|do|then|else|if|while|until|!|.*\.sh)$/;
+
+/** True when the line runs a database command this guard knows, other than `db:local` and `test:db`. */
+export function cloudBlocks(text) {
+  return commands(text).some((words) => {
+    let at = 0;
+    const runsScript = (i) => SHELL.test(program(words[i])) && /\.sh$/.test(words[i + 1] ?? '');
+    while (at < words.length && (BEFORE.test(words[at]) || WRAPPER.test(program(words[at])) || runsScript(at))) at++;
+    const head = program(words[at] ?? '');
+    const rest = words.slice(at + 1);
+    if (/^(?:supabase|psql|pg_dump|pg_dumpall|pg_restore)$/.test(head)) return true;
+    if (/^(?:npm|pnpm|yarn|bun|bunx)$/.test(head) && rest.some((word) => SHARED_SCRIPT.test(word) || program(word) === 'supabase')) return true;
+    if (/^(?:node|bun|deno|tsx)$/.test(head) && rest.some((word) => SHARED_FILE.test(program(word)) || (program(word) === 'supabase' && /[\\/]/.test(word)))) return true;
+    return SHELL.test(head) && rest.some((word) => /\s/.test(word) && cloudBlocks(word));
+  });
+}
+
 /**
  * The block message, or null to let the call through. `env` is for the tests: `listBackups(cwd)` gives the file names
- * in backups/, `now` the time.
+ * in backups/, `now` the time, `cloud` whether this is a cloud thread.
  */
 export function decide(input, env = {}) {
   const command = input?.tool_input?.command;
-  if (typeof command !== 'string' || !pushes(command)) return null;
+  if (typeof command !== 'string') return null;
+  if ((env.cloud ?? inCloud()) && cloudBlocks(command)) return CLOUD;
+  if (!pushes(command)) return null;
   const mode = input?.permission_mode;
   if (typeof mode !== 'string' || mode === '') return MESSAGE;
   if (mode !== 'default') return wrongMode(mode);

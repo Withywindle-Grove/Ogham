@@ -4,12 +4,12 @@
 // (float-columns.test.ts) and the place words' check (place-words-357-stored-types.test.ts).
 // A local Supabase in a slot other than 0 (`npm run db:local`, its ports moved up) names its own database in
 // SUPABASE_TEST_DB_URL (.env.test.local): `--local` would reach slot 0's ports, so that address is used instead.
-import { MAIN_PROJECT_REF } from './testProject.ts';
+import { IN_CLOUD, MAIN_PROJECT_REF, refuseHostedInCloud } from './testProject.ts';
 
 const LOCAL_DB = /^postgres(ql)?:\/\/[^@/]+@(127\.0\.0\.1|localhost):\d+\//;
 
 /** The CLI's arguments naming the database the other database tests use; throws when it is not the test project's. */
-export function sqlTarget(env: Record<string, string | undefined> = import.meta.env): string[] {
+export function sqlTarget(env: Record<string, string | undefined> = import.meta.env, cloud = IN_CLOUD): string[] {
   const apiUrl = env.VITE_SUPABASE_URL?.trim() ?? '';
   if (/^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(apiUrl)) {
     const localDb = env.SUPABASE_TEST_DB_URL?.trim() ?? '';
@@ -24,5 +24,6 @@ export function sqlTarget(env: Record<string, string | undefined> = import.meta.
   if (!dbUrl) throw new Error('A check that runs SQL needs SUPABASE_TEST_DB_URL in .env.test, the test project\'s database address (see docs/testing.md).');
   if (dbUrl.includes(MAIN_PROJECT_REF)) throw new Error('SUPABASE_TEST_DB_URL points at the main project. Use the test project.');
   if (!dbUrl.includes(ref)) throw new Error('SUPABASE_TEST_DB_URL is not the database of the project in VITE_SUPABASE_URL: give the same project\'s.');
+  refuseHostedInCloud(cloud);
   return ['--db-url', dbUrl];
 }
