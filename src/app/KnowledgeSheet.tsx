@@ -163,7 +163,6 @@ export function useKnowledgeSharing({
   user,
   campaignId,
   group,
-  groupLabel,
   place,
   area = null,
   reach = null,
@@ -175,9 +174,8 @@ export function useKnowledgeSharing({
   db: Db;
   user: CurrentUser;
   campaignId: string;
+  /** The group whose page the GM is on; a share reaches everyone in the campaign. */
   group: number;
-  /** "Group 2" when the party is split, else null ("the party"). */
-  groupLabel: string | null;
   /** The pack's location the sheet reads, with the ids it had before an Update renamed it (#465). */
   place: { packId: string; entryId: string; oldIds?: readonly string[] } | null;
   /** The place's nearest Area (sf-13, fxl-3), whose sections the sheet shows under the place's own; null for none. Its
@@ -211,21 +209,21 @@ export function useKnowledgeSharing({
   const holderOf = (from: KnowledgeFrom) => (from === 'area' && area ? area : place);
   // An Area's section names the Area as its reach (sf-21), however deep the place sits in it (fxl-3).
   const reachOf = (from: KnowledgeFrom) => (from === 'area' && area ? area.name : reach);
-  const at = (section: PlaceSection, from: KnowledgeFrom) => ({ group, packId: place.packId, entryId: holderOf(from).entryId, sectionAt: section.at ?? -1 });
+  const at = (section: PlaceSection, from: KnowledgeFrom) => ({ packId: place.packId, entryId: holderOf(from).entryId, sectionAt: section.at ?? -1 });
   return {
     sharedLine: (section, from) => {
       const found = shares ? shareOf(shares, { ...at(section, from), oldIds: holderOf(from).oldIds ?? [] }) : null;
-      return found ? sharedWithLine(found.sharedClock, turns, groupLabel, reachOf(from)) : null;
+      return found ? sharedWithLine(found.sharedClock, turns, reachOf(from)) : null;
     },
-    notShared: notSharedLine(reach, groupLabel),
-    notSharedArea: notSharedLine(reachOf('area'), groupLabel),
+    notShared: notSharedLine(reach),
+    notSharedArea: notSharedLine(reachOf('area')),
     onEye: (section, share, from) => {
       if (blocked?.(from)) return explain?.();
       // A tap while the last change is still being saved, or before the shares are read, says so (never does nothing).
       // A refusal known at once (page 92 part 2, 92-8): the pop-up; the switch gives no element, so centred.
       if (busy || shares === null) return tip.explain(shares === null ? 'Still reading what is shared…' : 'Still saving…', '');
       setBusy(true);
-      void runCommand(registry, db, user, setKnowledgeShare, { campaignId, ...at(section, from), share }).then((result) => {
+      void runCommand(registry, db, user, setKnowledgeShare, { campaignId, group, ...at(section, from), share }).then((result) => {
         setBusy(false);
         setVersion((v) => v + 1);
         if (!result.ok) return show({ text: result.message, error: true });

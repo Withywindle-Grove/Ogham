@@ -199,7 +199,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.showItemTruth` | simple | GM: the GM can show a magic item's truth | Player A: a player can't show a magic item's truth<br>Outsider: an outsider can't show a magic item's truth |
 | `place.showPiece` | verbose | GM: the GM can show players one piece | Player B: a player can't show a piece |
 | `place.showRow` | verbose | GM: the GM can show players a row of a place's book text | Player A: a player can't show a row of a place's book text |
-| `placeKnowledge.eye` | simple | GM: the GM can share a section of a place's knowledge with a group | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
+| `placeKnowledge.eye` | simple | GM: the GM can share a section of a place's knowledge | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
 | `placeRule.eye` | simple | GM: the GM can open or close a place's rule to players | Player A: a player can't open a place's rule<br>Outsider: an outsider can't open a place's rule |
 | `placeRule.inForce` | simple | GM: the GM can switch a place's own check off | Player B: a player can't switch a place's own check |
 | `plan.clear` | verbose | GM: the GM can clear a group's plan | Player A: a player can't clear their group's plan<br>Outsider: an outsider can't clear a group's plan |

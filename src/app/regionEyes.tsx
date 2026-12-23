@@ -45,7 +45,6 @@ export function useRegionEyes({
   user,
   campaignId,
   group,
-  groupLabel,
   chain,
   open,
   refused,
@@ -54,8 +53,6 @@ export function useRegionEyes({
   user: CurrentUser;
   campaignId: string;
   group: number;
-  /** "Group 2" when the party is split, else null ("the party"). */
-  groupLabel: string | null;
   /** The levels' places, for the ids a place had before an Update renamed it (#465). */
   chain: readonly ChainEntry[];
   /** The sheet is open: nothing is read before. */
@@ -98,15 +95,15 @@ export function useRegionEyes({
   return {
     section: (owner, section) => {
       if (!shares || section.at === undefined) return null;
-      const at = { group, packId: owner.packId, entryId: owner.entryId, sectionAt: section.at };
+      const at = { packId: owner.packId, entryId: owner.entryId, sectionAt: section.at };
       const shown = shareOf(shares, { ...at, oldIds: oldIdsOf(chain, owner) }) !== null;
       const id = `section/${owner.entryId}/${section.at}`;
       return {
-        label: `Shown to ${groupLabel ?? 'the party'}: ${section.heading || 'this section'}`,
+        label: `Shown to the party: ${section.heading || 'this section'}`,
         shown,
         gmOnly: false,
         glowClass: (className) => glowClass(className, id),
-        onTap: tap(id, refused(owner, 'section'), () => runCommand(registry, db, user, setKnowledgeShare, { campaignId, ...at, share: !shown })),
+        onTap: tap(id, refused(owner, 'section'), () => runCommand(registry, db, user, setKnowledgeShare, { campaignId, group, ...at, share: !shown })),
       };
     },
     rule: (owner, rule) => {
