@@ -9,10 +9,10 @@ import type { Db } from '../core/supabase.ts';
 import type { WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import { encounterTreasure, type EncounterTreasure } from '../modules/expedition/encounterTreasure.ts';
 import { giveFind, goneUnits, sendOf } from '../modules/expedition/findSend.ts';
-import { giveOutside, leftOf, loadDestroyed, taken, type GoneUnits } from '../modules/expedition/hoardUnits.ts';
+import { destroyTreasure, giveOutside, leftOf, loadDestroyed, taken, type GoneUnits } from '../modules/expedition/hoardUnits.ts';
 import { CANNOT_SEND_COIN_WORDS } from '../modules/expedition/personGive.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
-import { canGive, giveTitle, stacksLeft, stackWords, stackWorth, takeOf, type GivableStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
+import { canGive, giveTitle, stacksLeft, stackWords, stackWorth, takeOf, theStack, type GivableStack, type ThingStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import type { CampaignEntry } from '../modules/library/campaignPacks.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
@@ -144,6 +144,20 @@ export function useEncounterTreasure({
     toasts.gaveAway(result.target ?? null, to, words);
   }
 
+  /** A thing of the encounter destroyed, as one found at a place (#1674): all that is left of it, with Undo in the toast. */
+  async function destroy(card: WaitingCard, stack: ThingStack) {
+    const units = taken(stack.units, () => stack.left);
+    const placeId = busy || !units ? null : placeFor(card, null);
+    if (!units || placeId === null) return;
+    setBusy(true);
+    const result = await runCommand(registry, db, user, destroyTreasure, { campaignId, placeId, units, name: stack.row.text.replace(/\.$/, '') });
+    setBusy(false);
+    if (!result.ok) return show({ text: result.message, error: true });
+    setOpen(null);
+    again();
+    toasts.destroyed(result.target ?? null, theStack(stack));
+  }
+
   const openGive = (card: WaitingCard, stack: TreasureStack, button: Element) => {
     if (!canGive(stack)) return blocked.explain(CANNOT_SEND_COIN_WORDS, '', button);
     if (placeFor(card, button) !== null) setOpen((was) => ({ card: card.encounter.id, ...(was?.item ? { item: was.item } : {}), give: stack.id }));
@@ -184,6 +198,7 @@ export function useEncounterTreasure({
           fields={fields}
           worth={stackWorth(item, read?.coins ?? [])}
           onGive={(button) => openGive(card, item, button)}
+          onDestroy={item.kind === 'thing' ? () => void destroy(card, item) : null}
           onClose={() => setOpen(null)}
         />
       )}

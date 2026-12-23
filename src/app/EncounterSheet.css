@@ -15,7 +15,11 @@
 /* The switch on the ✕'s line: three equal parts, a line between them. */
 .dialog__head:has(+ .encounter-sheet) {
   align-items: center;
-  padding-block-start: var(--pad);
+}
+
+/* The switch is taller than a title, so it keeps the pop-up's whole space over it (as Dialog.css's Head row does). */
+.dialog:not(.dialog--preview) > .dialog__head:has(+ .encounter-sheet) {
+  padding-block-start: var(--dialog-pad);
 }
 
 .dialog__head:has(+ .encounter-sheet) .button-row--switch {

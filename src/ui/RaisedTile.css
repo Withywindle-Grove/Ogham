@@ -1,6 +1,9 @@
 /* The raised tile (scene-build, "Rules for the whole Scene"; #1654; page 97, 97-G1, 97-G5, 97-G9, 97-H1). Tokens only.
-   `--tile-fit` is the row's one share of the full size, 1 down to two thirds, set by RaisedTiles. */
+   `--tile-fit` is the row's one share of the full size, 1 down to the share that gives 16 px, set by RaisedTiles. */
 .raised-tiles {
+  /* A word's full size; the row's own size is the least a word shrinks to (RaisedTile.tsx reads both). */
+  --tile-word: var(--text-24);
+  font-size: var(--text-16);
   display: grid;
   gap: var(--space-3);
   min-inline-size: 0;
@@ -66,20 +69,24 @@
   color: var(--info);
 }
 
+.raised-tile--accent-icon .raised-tile__icon {
+  color: var(--accent);
+}
+
 /* The whole tile's width, so what the word needs is measured against what it has. A line breaks between words; one word
    wider than the tile at the smallest size breaks, rather than run over the next tile. */
 .raised-tile__word {
   align-self: stretch;
   font-family: var(--font-book-text);
   font-weight: var(--weight-book-name);
-  font-size: calc(var(--text-24) * var(--tile-fit, 1));
+  font-size: calc(var(--tile-word) * var(--tile-fit, 1));
   line-height: var(--line-heading);
   overflow-wrap: break-word;
 }
 
 /* While measured: each word on one line at its full size. */
 .raised-tiles[data-measuring] .raised-tile__word {
-  font-size: var(--text-24);
+  font-size: var(--tile-word);
   white-space: nowrap;
 }
 
@@ -133,6 +140,7 @@
 
 @media (max-width: 599px) {
   .raised-tiles {
+    --tile-word: var(--text-tile-phone);
     gap: var(--space-2);
   }
 

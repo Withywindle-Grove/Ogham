@@ -1,6 +1,7 @@
 // The GM's Scene page (scene-build SB2, "Layouts"; #1669; page 97, 97-G1 and 97-U1, approved 2026-12-21; the phone's
 // 97-H1, 97-H2 and 97-H10 by Claude): the place's card at the left; at the right the top row of tiles, the map, the
 // marching order and the bottom row. On a phone one column. Each tile opens what exists today, until its own ticket:
+//   The GM's notices, above the card (97-G39; gmNotices.tsx).
 //   GmTopTiles: Caller (Elect caller, Notes; #1677), Weather or in a Dungeon Light, Encounter (the check due, else a
 //   check now).
 //   GmBottomTiles: Rules (a place kept for later, Region, Adventure; pts-4, #1742), Move on (Next turn, Travel).
@@ -20,6 +21,7 @@ import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { encountersWaiting } from './EncounterStage.tsx';
 import { PlaceNotesSheet } from './GmNotes.tsx';
 import { useGmScenePage } from './gmScenePageNow.tsx';
+import { GmNoticeTiles, useGmNoticeShows } from './gmNotices.tsx';
 import { LightTile } from './LightTile.tsx';
 import type { PartyMemberShown } from './PartyFigures.tsx';
 import { usePartRefusal } from './refusal.tsx';
@@ -27,14 +29,22 @@ import { CampaignRuleReader } from './RuleReader.tsx';
 import { factName } from './SceneBand.tsx';
 import { useSceneLight } from './sceneLight.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
+import { usePhone } from './useWide.ts';
 import './GmScenePage.css';
 
 const TILE_ICON = 56;
 
 /** The page's areas, in the phone's order; the stylesheet places them on a wider screen. An empty area takes no room. */
 export function GmScenePage({ top, bottom, marching, card, map }: { top: ReactNode; bottom?: ReactNode; marching: ReactNode; card?: ReactNode; map?: ReactNode }) {
+  // First of all on a phone, above the card elsewhere.
+  const phone = usePhone();
   return (
     <div className="scene-page">
+      {phone && (
+        <div className="scene-page__area" data-area="notices">
+          <GmNoticeTiles />
+        </div>
+      )}
       <div className="scene-page__area" data-area="top">
         {top}
       </div>
@@ -45,6 +55,7 @@ export function GmScenePage({ top, bottom, marching, card, map }: { top: ReactNo
         {marching}
       </div>
       <div className="scene-page__area" data-area="card">
+        {!phone && <GmNoticeTiles />}
         {card}
       </div>
       <div className="scene-page__area" data-area="map">
@@ -97,6 +108,8 @@ export function GmTopTiles({ db, user, campaignId, group, callerNow, notesOn, on
   // Read, never claimed: `EncounterStage` is the one that holds the panels.
   const waiting = useWaitingPopUps();
   const encounterStands = !!waiting && encountersWaiting(waiting.all).length > 0;
+  // One glow at a time: the notice's (97-G39).
+  const noticeShows = useGmNoticeShows();
   const { people, caller, onChanged } = callerNow;
   const name = people.find((p) => p.id === caller)?.name ?? 'No caller';
   // In a Dungeon never the weather, whether or not the light is read yet (97-U1).
@@ -120,13 +133,13 @@ export function GmTopTiles({ db, user, campaignId, group, callerNow, notesOn, on
       <RaisedTiles columns={light || sky ? 3 : 2} label="The party now">
         <RaisedTile icon={<Icon name="knight-banner" size={TILE_ICON} />} word={name} name={`Caller: ${name}`} open={open} onClick={() => setOpen((on) => !on)} />
         {rollDue ? (
-          <RaisedTile look="glowing" icon={<DieGlyph die={6} size={TILE_ICON} />} word="Roll for weather" onClick={onWeather} />
+          <RaisedTile look={noticeShows ? 'quiet' : 'glowing'} icon={<DieGlyph die={6} size={TILE_ICON} />} word="Roll for weather" onClick={onWeather} />
         ) : sky ? (
           <RaisedTile icon={sky.icon ? <WeatherSymbol name={sky.icon} size={TILE_ICON} /> : <StepIcon name="weather" size={TILE_ICON} />} tone="info" word={sky.value} name={factName(sky)} onClick={onWeather} />
         ) : (
           light && <LightTile group={group} />
         )}
-        <RaisedTile look={checkDue && !encounterStands ? 'glowing' : 'quiet'} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onEncounter(event.currentTarget)} />
+        <RaisedTile look={checkDue && !encounterStands && !noticeShows ? 'glowing' : 'quiet'} icon={<Icon name={ENCOUNTER_MARK} size={TILE_ICON} />} word="Encounter" name={checkDue ? 'Encounter: a check is due' : undefined} onClick={(event) => onEncounter(event.currentTarget)} />
       </RaisedTiles>
       {open && (
         <RaisedTiles columns={2} label="Caller">

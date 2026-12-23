@@ -1,7 +1,7 @@
 // Treasure here (srp-8; docs/specs/scene-build.md, SB9; page 97, 97-G28, approved 2026-12-21; #1672): every item and coin
 // at the place as one list, each with what is left of it. A row's words open the item; its hand gives it (the one Give
 // sheet, GiveSheet.tsx); "Send all to party stash" sends the lot. And the item's own sheet (97-G30, with no title of its
-// own: Francis, 2026-12-22, #1745). The GM's alone: a worth or a magic item's truth here never reaches a player.
+// own: Francis, 2026-12-22, #1745), with Destroy, and a magic item's rows, each with its eye (97-G31; #1674). The GM's alone: a worth or a magic item's truth here never reaches a player.
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import type { ItemFields } from '../modules/library/itemFields.ts';
@@ -9,9 +9,12 @@ import { stackWords, type SendHere, type TreasureStack } from '../modules/expedi
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
-import { ActionBar, ListRow, RowList } from '../ui/parts.tsx';
+import { ActionBar, ListRow, RowList, Spark } from '../ui/parts.tsx';
 import { ItemFieldLines } from './ItemFields.tsx';
 import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
+import { MagicRows, type MagicEyes, type MagicRowWords } from './magicEyes.tsx';
+import { EYES_UNREAD } from './PlaceBook.tsx';
+import { PictureFailed } from './PlaceCard.tsx';
 import './TreasureHere.css';
 
 /** What a row shows beside the stack's own words. */
@@ -134,7 +137,20 @@ export function TreasureHere({
   );
 }
 
-/** A treasure's own sheet (97-G30): its name and what it does beside the ✕, then the item's fields, its worth, and Give. */
+/** A magic item on its sheet (97-G31): its real name, and its rows from the pack until their eyes are read. */
+export interface TreasureMagic {
+  name: string;
+  face: string;
+  rows: readonly MagicRowWords[];
+  eyes: MagicEyes | null;
+  /** The eyes couldn't be read: reads them again. */
+  retry: (() => void) | null;
+}
+
+/**
+ * A treasure's own sheet: its name and what it does beside the ✕ (97-G30), a magic item's rows with them in the one box,
+ * the spark before its name once a row is shown (97-G31); then the item's fields, its worth, Destroy and Give.
+ */
 export function TreasureItemSheet({
   db,
   campaignId,
@@ -143,7 +159,9 @@ export function TreasureItemSheet({
   home,
   fields,
   worth,
+  magic = null,
   onGive,
+  onDestroy,
   onClose,
 }: {
   db: Db;
@@ -155,36 +173,58 @@ export function TreasureItemSheet({
   home: string | null;
   fields: ItemFields | null;
   worth: string | null;
+  /** Null: no magic item, or an older pack's with no rows. */
+  magic?: TreasureMagic | null;
   onGive: (button: Element) => void;
+  /** Null for coin, which is given or left. */
+  onDestroy: (() => void) | null;
   onClose: () => void;
 }) {
   const links = useLinkDetails(db, campaignId);
-  const name = capital(stackWords(stack));
+  const name = magic ? `${magic.name}${stack.left > 1 ? ` ×${stack.left}` : ''}` : capital(stackWords(stack));
   const [first, ...rest] = paragraphs;
+  const more = (
+    <div className="treasure-item__more" data-toast-above>
+      {magic?.retry && <PictureFailed words={EYES_UNREAD} onRetry={magic.retry} />}
+      {rest.map((paragraph, n) => (
+        <p key={n}>
+          <LinkedNote text={paragraph} home={home} links={links} />
+        </p>
+      ))}
+      {fields && <ItemFieldLines fields={fields} />}
+      {worth && (
+        <p className="book-line item-fields__line">
+          <span className="book-label">Worth</span> {worth}
+        </p>
+      )}
+    </div>
+  );
   return (
     <Dialog
       label={name}
       firstRow={
-        <p className="treasure-item">
-          <TreasureWords name={name} about={first ? <LinkedNote text={first} home={home} links={links} /> : ''} />
-        </p>
+        <>
+          <div className="treasure-item">
+            <p>
+              {magic?.eyes?.anyShown && <Spark />}
+              <TreasureWords name={name} about={first ? <LinkedNote text={first} home={home} links={links} /> : ''} />
+            </p>
+            {magic && <MagicRows face={magic.eyes?.face ?? magic.face} rows={magic.eyes?.rows ?? magic.rows} eyes={magic.eyes} />}
+          </div>
+          {/* All of a magic item's sheet scrolls beside the ✕, which stays (TreasureHere.css). */}
+          {magic && more}
+        </>
       }
       onClose={onClose}
     >
-      <div className="treasure-item__more" data-toast-above>
-        {rest.map((paragraph, n) => (
-          <p key={n}>
-            <LinkedNote text={paragraph} home={home} links={links} />
-          </p>
-        ))}
-        {fields && <ItemFieldLines fields={fields} />}
-        {worth && (
-          <p className="book-line item-fields__line">
-            <span className="book-label">Worth</span> {worth}
-          </p>
-        )}
-      </div>
+      {!magic && more}
       <ActionBar pair>
+        {onDestroy && (
+          <button type="button" className="button-secondary" onClick={onDestroy}>
+            <Icon name="delete" size={24} />
+            Destroy
+          </button>
+        )}
         <button type="button" className="button-primary" onClick={(event) => onGive(event.currentTarget)}>
           <Icon name="open-palm" size={24} />
           Give

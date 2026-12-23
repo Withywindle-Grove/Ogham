@@ -445,4 +445,21 @@ describe("Resolve encounter on the GM's Scene", () => {
     expect(world.tables.party_xp_lines).toHaveLength(1);
     expect(screen.queryByRole('dialog', { name: 'Resolve encounter' })).toBeNull();
   });
+
+  // Purpose (#1674's Destroy on an encounter's treasure): the item's own sheet destroys all that is left of it: it
+  // leaves the list, no one gets it, the other item stays, and Undo puts it back.
+  it('destroys a thing of the encounter, with Undo', async () => {
+    const { user, resolve } = await answered([{ text: 'Pearl buttons', qty: 3 }, { text: 'A shell comb' }]);
+    await resolve();
+    await user.click(dialog().getByRole('button', { name: 'Treasure' }));
+    await user.click(await dialog().findByRole('button', { name: /^(?!Give).*pearl button/i }));
+    await user.click(within(await screen.findByRole('dialog', { name: /pearl button/i })).getByRole('button', { name: 'Destroy' }));
+    const undo = await undoOf('Destroyed 3 pearl buttons.')();
+    await waitFor(() => expect(dialog().queryByText(/pearl button/i)).toBeNull());
+    expect(dialog().getByText(/shell comb/i)).toBeTruthy();
+    expect(world.tables.place_units_gone).toHaveLength(1);
+    expect(world.tables.inventory_lines.filter((l) => l.how_got === 'found')).toEqual([]);
+    await user.click(undo);
+    expect(await dialog().findByText(/pearl button/i)).toBeTruthy();
+  });
 });

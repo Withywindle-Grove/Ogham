@@ -1,0 +1,54 @@
+/* The open vote's tile (scene-build SB15; #1686; 97-P24, 97-P28, 97-Q11). Tokens only. The tile, its head and its glow
+   are the notice tile's and the raised tile's own; the clock and the runes, RuneTimer.css's. */
+.notice-tile.vote-tile {
+  gap: var(--space-4);
+}
+
+.vote-tile .vote-tile__title {
+  flex: 1;
+  font-size: var(--text-30);
+}
+
+.vote-tile__choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* The three stay one size, chosen or not. */
+.vote-tile .vote-tile__choice {
+  min-inline-size: 0;
+  min-block-size: calc(var(--tap-hp) + var(--space-2));
+  padding: 0 var(--space-2);
+  align-self: stretch;
+  gap: var(--space-2);
+  font-family: var(--font-book-text);
+  font-size: var(--text-24);
+  font-weight: var(--weight-book-name);
+}
+
+/* The caller's Nay and Abstain: they look unavailable (97-P28) and say why on a tap. */
+.vote-tile__choice--closed {
+  opacity: 0.4;
+}
+
+@media (max-width: 599px) {
+  .notice-tile.vote-tile {
+    gap: var(--space-3);
+  }
+
+  .vote-tile .vote-tile__title {
+    font-size: var(--text-20);
+  }
+
+  .vote-tile__choices {
+    gap: var(--space-2);
+  }
+
+  .vote-tile .vote-tile__choice {
+    min-block-size: var(--tap-step);
+    padding: 0 var(--space-1);
+    gap: var(--space-1);
+    font-size: var(--text-16);
+  }
+}

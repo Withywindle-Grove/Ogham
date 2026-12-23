@@ -69,6 +69,12 @@
   overflow-wrap: break-word;
 }
 
+@media (max-width: 599px) {
+  .place-page__name {
+    font-size: var(--text-place-phone); /* 97-H1 */
+  }
+}
+
 .place-page__around {
   margin: 0;
   color: var(--muted);

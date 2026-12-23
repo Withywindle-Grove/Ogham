@@ -240,6 +240,12 @@
   cursor: pointer;
 }
 
+@media (max-width: 599px) {
+  .map-tile__open {
+    block-size: var(--map-tile-height-phone);
+  }
+}
+
 .map-tile__picture {
   display: block;
   inline-size: 100%;
@@ -285,39 +291,11 @@
   inline-size: min(var(--sheet-side-column), 40%);
 }
 
-/* The big map's key keeps 77-C1's look: 16 px with hair rules. */
 .map-key {
   flex: none;
   inline-size: var(--fact-tile);
   overflow-y: auto;
   overflow-wrap: break-word;
-}
-
-.map-key__heading {
-  margin: 0 0 var(--space-2);
-  color: var(--accent);
-  font-family: var(--font-heading);
-  font-size: var(--text-20);
-  font-weight: var(--weight-book-name);
-  line-height: var(--line-heading);
-}
-
-.map-key__rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.map-key__row {
-  padding-block: var(--space-1);
-  border-block-end: var(--line-hair) solid var(--rule);
-  font-size: var(--text-16);
-  line-height: var(--line-body);
-}
-
-.map-key__number {
-  font-weight: var(--weight-bold);
-  font-variant-numeric: tabular-nums;
 }
 
 /* A phone (97-H8): a sheet from the foot, the map at its fitted size, no taller than about half the screen, and the
@@ -329,7 +307,7 @@
 
   .dialog--picture:not(.dialog--preview):has(> .map-popup__body--whole) {
     height: 90dvh;
-    padding-top: var(--pad);
+    padding-top: var(--dialog-pad);
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
 

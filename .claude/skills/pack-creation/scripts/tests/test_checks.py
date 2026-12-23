@@ -176,6 +176,21 @@ class AdventureCheck(unittest.TestCase):
         self.assertIn("should look like <pack id>:<id>",
                       " ".join(check(adventure(locations=[checked], tables=tables))["errors"]))
 
+    def test_a_places_pictures_name_images_of_the_pack(self):
+        # A picture in a place's text and a level's two pictures name the pack's own images (07 §2); one that names
+        # none is an error at its spot.
+        place = room(gm={"text": {"blocks": [{"picture": "mf-art-weir"}]}},
+                     vtt={"gmPicture": {"image": "mf-map-labels", "grid": [0, 0, 100, 100]}})
+        images = [{"id": i, "file": f"{i}.webp", "type": t, "alt": "A weir.", "visibility": "revealable", "source": "p. 2"}
+                  for i, t in (("mf-art-weir", "art"), ("mf-map-labels", "map"))]
+        self.assertEqual(check(adventure(locations=[place], images=images))["errors"], [])
+        errors = " ".join(check(adventure(locations=[place]))["errors"])
+        self.assertIn("mf-art-weir isn't in this pack (images)", errors)
+        self.assertIn("mf-map-labels isn't in this pack (images)", errors)
+        # The same words elsewhere in a pack name no picture.
+        other = room(gm={"image": "A weir.", "picture": {"look": "A weir."}})
+        self.assertEqual(check(adventure(locations=[other]))["errors"], [])
+
 
 ONOFF = [{"id": "on", "name": "On"}, {"id": "off", "name": "Off"}]
 

@@ -330,7 +330,8 @@ describe('whose notices they are (6, 7)', () => {
     await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
     await openTab(user, 'Scene');
     await settle();
-    expect(document.querySelector('.players-notices')).toBeNull();
+    // The page's own place for the GM's notices stands there, empty (#1670).
+    expect(document.querySelector('.notice-tile')).toBeNull();
   });
 });
 

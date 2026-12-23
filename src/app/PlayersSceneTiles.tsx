@@ -1,25 +1,32 @@
 // The players' Scene's two rows of tiles (scene-build SB14, "The same frame"; #1683; page 97, 97-P1, 97-P3, 97-Q1, 97-Q2,
 // approved 2026-12-21; phone frames by Claude). Each tile opens what exists today; one with nothing behind it is not drawn:
-//   PlayersTopTiles: Caller, Weather, Light; under them, Caller open, Notes (97-P5; Vote stands beside it from #1686).
+//   PlayersTopTiles: Caller, Weather, Light; under them, Caller open, Vote and Notes (97-P5; #1686, #1692).
 //   PlayersBottomTiles: Adventure, Move on. Quest has nothing behind it until its own ticket (#1691), so it isn't here.
 // The tiles left in a row share its width: with one missing the last takes its place.
-import { useLayoutEffect, useRef, useState } from 'react';
-import type { CurrentUser } from '../core/commands.ts';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { undoLatest } from '../core/undo.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
+import { callSceneVote, ONLY_THE_CALLER } from '../modules/expedition/sceneVotes.ts';
 import { Icon, StatusIcon, StepIcon, WeatherSymbol } from '../ui/icons.tsx';
 import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { CallerPicker, type CallerChoice } from './CallerBanner.tsx';
 import { changeCaller } from './callerChange.ts';
 import { CommonActivities, type PlayersSceneFactsView } from './PlayersScenePage.tsx';
-import { PlayersMoveOn, type PlayersMoveOnProps } from './PlayersWhereTo.tsx';
+import { PLAYERS_MOVE_ON_WORDS, PlayersMoveOn, type MoveOnCaller, type PlayersMoveOnProps } from './PlayersWhereTo.tsx';
+import { usePlayerOnly } from './playerOnly.tsx';
+import { PLAYERS_VOTE_WORDS, PlayersVoteContext } from './playersVote.ts';
 import { usePartRefusal } from './refusal.tsx';
 import { factName } from './SceneBand.tsx';
 import type { CharacterLightView } from './LightSection.tsx';
 import { lightState, type CharacterLight } from '../modules/expedition/lightPlay.ts';
 import { PlayerNotesSheet } from './player/PlayerNotesSheet.tsx';
+import { registry } from './services.ts';
 import { useCampaignRules } from './shellMenu.tsx';
+import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
+import { useToast } from '../ui/ToastHost.tsx';
 import './PlayersSceneTiles.css';
 
 const TILE_ICON = 56;
@@ -40,7 +47,7 @@ function burning(own: CharacterLightView | null): CharacterLight | null {
 }
 
 /**
- * Caller, Weather, Light. Caller opens its own small tiles under the row: Notes (97-P5); in the GM's view of a player
+ * Caller, Weather, Light. Caller opens its own small tiles under the row: Vote and Notes (97-P5); in the GM's view of a player
  * the party's circles stand over them, because the GM chooses the caller. Light acts on the player's own light (SB17):
  * lit, it goes out, with Undo in the toast; not lit, "Light which?". Weather and Light come with the Scene's facts
  * (`view`), and a fact the Scene doesn't have has no tile.
@@ -51,6 +58,7 @@ export function PlayersTopTiles({
   campaignId,
   people,
   caller,
+  callerRow,
   gm,
   view,
   ownLight = null,
@@ -62,6 +70,8 @@ export function PlayersTopTiles({
   campaignId: string;
   people: readonly CallerChoice[];
   caller: string | null;
+  /** The caller with their player, who alone calls a vote; null for no caller. */
+  callerRow: MoveOnCaller | null;
   /** The campaign's GM looks (his view as a player): he may choose the caller here. */
   gm: boolean;
   view: PlayersSceneFactsView | null;
@@ -75,6 +85,10 @@ export function PlayersTopTiles({
   const [open, setOpen] = useState(false);
   const [writing, setWriting] = useState(false);
   const refusal = usePartRefusal();
+  const playerOnly = usePlayerOnly();
+  const votes = useContext(PlayersVoteContext);
+  const calling = useRef(false);
+  const show = useToast();
   const factOf = (id: Fact['id']) => view?.facts.find((f) => f.id === id);
   const weather = factOf('weather');
   const light = factOf('light');
@@ -95,6 +109,32 @@ export function PlayersTopTiles({
     if (!ownLight?.ring) return view?.onOpen('light');
     if (lit) void ownLight.douse(true);
     else ownLight.ring.show('scene');
+  }
+
+  // The tap on Vote (SB15): the caller's player calls one of their group; anyone else hears why not.
+  async function callVote() {
+    if (playerOnly.blocked('callVote')) return;
+    if (!callerRow) return refusal.refuse(ONLY_THE_CALLER, `${PLAYERS_MOVE_ON_WORDS.noCaller}.`);
+    if (callerRow.ownerUserId !== user.id) return refusal.refuse(ONLY_THE_CALLER);
+    if (votes?.vote) return refusal.refuse(PLAYERS_VOTE_WORDS.openAlready);
+    if (calling.current) return;
+    calling.current = true;
+    // The party's row of the caller: marching with it, so approved and not archived. The database decides.
+    const result = await runCommand(registry, db, user, callSceneVote, { campaignId, caller: { id: callerRow.id, campaignId, ownerType: 'user', ownerUserId: callerRow.ownerUserId, approval: 'approved', archived: false } });
+    calling.current = false;
+    if (!result.ok) return refusal.failed(result.message);
+    votes?.refresh();
+    setOpen(false);
+    const row = answeredRow(result);
+    show({
+      text: PLAYERS_VOTE_WORDS.called,
+      onUndo: () =>
+        void undoAnswered((on) => undoLatest(registry, db, user, campaignId, callSceneVote.name, on), row).then((undone) => {
+          const why = whyNotUndone(undone);
+          if (why) show({ text: why, error: true });
+          votes?.refresh();
+        }),
+    });
   }
 
   async function choose(id: string | null) {
@@ -123,11 +163,13 @@ export function PlayersTopTiles({
       {open && gm && <CallerPicker db={db} campaignId={campaignId} people={people} caller={caller} onClose={() => setOpen(false)} onChoose={(id) => void choose(id)} />}
       {open && notesOf && (
         <RaisedTiles columns={2} label="Caller">
-          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} tone="info" word="Notes" wide onClick={() => setWriting(true)} />
+          <RaisedTile icon={<Icon name="vote" size={TILE_ICON} />} tone="accent" word="Vote" onClick={() => void callVote()} />
+          <RaisedTile icon={<Icon name="quill-ink" size={TILE_ICON} />} tone="info" word="Notes" onClick={() => setWriting(true)} />
         </RaisedTiles>
       )}
       {writing && notesOf && <PlayerNotesSheet db={db} user={user} campaignId={campaignId} reads={notesOf === 'own' ? null : notesOf.player} onClose={() => setWriting(false)} />}
       {refusal.sheet}
+      {playerOnly.sheet}
     </div>
   );
 }

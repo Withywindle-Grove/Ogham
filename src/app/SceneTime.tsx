@@ -142,6 +142,7 @@ import { SceneBandTopLine, SendSceneTop, type BarDate, type BarSession, type Sce
 import { applyNightRest, loadRestCharacters, NightRestSheet, REST_READ_FAILED, restListed, type Rester } from './NightRest.tsx';
 import { endCardFor, endCardRows, healingWithSource, restLeftOut, restLine } from '../modules/expedition/endCard.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
+import { GmSceneMenu, type GmSceneMenuRows } from './GmSceneMenu.tsx';
 import { GiveXp } from './GiveXp.tsx';
 import { campInfo } from './campView.ts';
 import { loadOpenCamps, openCamp, openCamps as openCampsIn, whyNoCamp } from '../modules/expedition/campPlay.ts';
@@ -2437,6 +2438,17 @@ export function SceneTime({
   // The band's menu (S3, st-4; page 16, T6b and T5): what the band's icon buttons don't hold, each with its icon. Make
   // camp, Quick camp and Encounter check went to the band (S2). The town's two switches and Start downtime stay until
   // their own rows (S6's tile; the town's top) give them a home.
+  // One list that takes a row (#1670), in the spec's order (scene-build SB2): a ticket puts its entry under its own line.
+  const menuRows: GmSceneMenuRows = [
+    // Start or End expedition, Start or End session, Rest: the rows above, until the header's own part.
+    // Grant XP: the GM's exception (lu-28, LU6; page 75, 75-G1).
+    { id: 'xp', icon: 'crown', words: 'Give XP or a level', onTap: () => setAsking('giveXp') },
+    // Advance time.
+    // Timers (SB19).
+    // Split party.
+    // Hooks and rumours.
+    // The way of exploring (SB1), the last.
+  ];
   const menu = gm && (
     <MoreMenu label="Time options">
       <MenuItems>
@@ -2546,10 +2558,7 @@ export function SceneTime({
             End session
           </MenuItem>
         )}
-        {/* The GM's exception (lu-28, LU6; page 75, 75-G1): rare, so last and out of the way. */}
-        <MenuItem icon="crown" onClick={() => setAsking('giveXp')}>
-          Give XP or a level
-        </MenuItem>
+        <GmSceneMenu rows={menuRows} />
       </MenuItems>
     </MoreMenu>
   );

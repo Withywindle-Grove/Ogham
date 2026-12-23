@@ -2,7 +2,9 @@
 // `&region=1` beside `&placePage=spot`: the harbour and the island each with Knowledge, rules and an encounter rule (the
 // harbour's holds, the island's is superseded), the harbour with three short facts, and a chapter of adventuring rules in
 // the setting, one part the GM's, with one more in the add-on. `&region=messy` adds the spec's messy data: 45-letter
-// names, a fact and a section of 999, a rule the book keeps for the GM, a long list of headings and a wide table. Every name and number is invented (hard rule 2).
+// names, a fact and a section of 999, a rule the book keeps for the GM, a long list of headings and a wide table.
+// `&region=run` is `1` with a class whose chance at a lock is a run of high faces, "5-6" on a d6 (#1958). Every name and
+// number is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
 const blocks = (...list: unknown[]) => ({ blocks: list });
@@ -65,13 +67,13 @@ const MESSY_ACTIONS = [
 ];
 
 /** The party's sheets behind the figures: a Strength each, and three classes, one that listens well, one with locks. */
-function addFigures(world: FakeWorld, rules: Record<string, unknown>): void {
+function addFigures(world: FakeWorld, rules: Record<string, unknown>, run: boolean): void {
   rules.abilityModifiers = { STR: [{ range: '3-6', doors: -1 }, { range: '7-12', doors: 0 }, { range: '13-15', doors: 1 }, { range: '16-18', doors: 2 }] };
   const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) => world.tables.library_entries.push({ id: `entry-region-${id}`, pack_id: 'pack-river', kind, pack_entry_id: id, name, data: { id, name, ...data } });
   entry('hook', 'fill-scores', 'fill-scores', { kind: 'fill', when: 'abilityScoreChanged', from: 'abilityModifiers' });
   entry('hook', 'fill-skills', 'fill-skills', { kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['skills'] });
   entry('class', 'marsh-listener', 'Marsh Listener', { skills: { names: { tides: 'Tides' }, die: 'd8', byLevel: [{ level: 1, tides: 'by the moon' }] } });
-  entry('class', 'latch-warden', 'Latch Warden', { skills: { names: { locks: 'Locks' }, die: 'd8', byLevel: [{ level: 1, locks: 5 }] } });
+  entry('class', 'latch-warden', 'Latch Warden', { skills: { names: { locks: 'Locks' }, die: run ? 'd6' : 'd8', byLevel: [{ level: 1, locks: run ? '5-6' : 5 }] } });
   entry('class', 'reed-hand', 'Reed Hand', {});
   const sheets: Record<string, [string, number]> = { Wren: ['marsh-listener', 13], Tam: ['reed-hand', 16], Ash: ['latch-warden', 10], Pell: ['reed-hand', 9], Orrin: ['reed-hand', 14], Briar: ['reed-hand', 5] };
   for (const actor of world.tables.actors) {
@@ -102,7 +104,8 @@ export function addPursuit(world: FakeWorld): void {
 }
 
 /** Adds it all to the places the page has, and to its two setting packs. */
-export function addRegion(world: FakeWorld, messy: boolean): void {
+export function addRegion(world: FakeWorld, flag: '1' | 'messy' | 'run'): void {
+  const messy = flag === 'messy';
   const place = (id: string) => world.tables.library_entries.find((e) => e.pack_id === 'pack-reed' && e.kind === 'location' && e.pack_entry_id === id);
   const put = (id: string, extra: Record<string, unknown>) => {
     const entry = place(id);
@@ -156,7 +159,7 @@ export function addRegion(world: FakeWorld, messy: boolean): void {
   const panel = (id: string, title: string, entries: Record<string, unknown>[]) =>
     world.tables.library_entries.push({ id: `entry-region-${id}`, pack_id: 'pack-fen', kind: 'gmReferencePanel', pack_entry_id: id, name: title, data: { id, title, rulesFor: 'adventuring', entries } });
   panel('swimming', 'Swimming and climbing', [{ text: said('Swimming and climbing'), source: 'p. 3' }]);
-  addFigures(world, rules);
+  addFigures(world, rules, flag === 'run');
   if (messy) {
     const steps = Array.from({ length: 12 }, (_, i) => ({ heading: `Step ${i + 988}`, text: 'Down, in the dark, one hand on the rope. The rope is older than the stair, and wetter.' }));
     panel('long', LONG, [{ ...steps[0], actions: MESSY_ACTIONS }, ...steps.slice(1)]);

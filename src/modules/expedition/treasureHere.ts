@@ -63,7 +63,7 @@ export const takeOf = (stack: GivableStack, qty: number): Take => (units) => (un
 
 const lowerFirst = (text: string): string => (text ? text[0]!.toLowerCase() + text.slice(1) : text);
 /** A thing's own words inside a sentence: "A rag doll." reads "a rag doll". */
-const inSentence = (text: string): string => lowerFirst(text.replace(/\.$/, ''));
+export const inSentence = (text: string): string => lowerFirst(text.replace(/\.$/, ''));
 
 /**
  * Some of a stack in words, as the find toasts say it: "silver ring", "5 storm flasks", "34 herons". A bundle counts its
@@ -85,8 +85,13 @@ export function stackWords(stack: TreasureStack, n: number = stack.left): string
  */
 export function giveTitle(stack: GivableStack, n: number): string {
   if (stack.kind === 'thing' && stack.row.pieces !== undefined && stack.left > 1) return `Give ${n} from ${inSentence(stack.row.text)}`;
+  return `Give ${theStack(stack, n)}`;
+}
+
+/** Some of a stack as a sentence takes it: "the silver ring", "5 storm flasks", "a rag doll". */
+export function theStack(stack: GivableStack, n: number = stack.left): string {
   const said = stackWords(stack, n);
-  return /^(\d|an? |the |some )/i.test(said) ? `Give ${said}` : `Give the ${said}`;
+  return /^(\d|an? |the |some )/i.test(said) ? said : `the ${said}`;
 }
 
 /**
