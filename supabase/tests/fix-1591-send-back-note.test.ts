@@ -15,6 +15,8 @@
 //     in the row, and the Undo of it works and puts the "Allowed: ..." words back.
 //   An archived character that still holds an old note, deleted for good, leaves no note in the line for everyone.
 //   A GM's note that itself begins with "Allowed: " is no approval's words: approving takes it out of the row.
+//   The parts the GM ticked at a send-back follow the note: another player reads them in no row and no log line, after an
+//     approval, its Undo, a send-back of an approved character, that Undo, or the deletion of an old row that holds them.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -197,5 +199,35 @@ describe('a send-back note is for its player and the GM (#1591)', () => {
     await ok(world.gm, reviewCharacter, { character: made, decision: 'rejected' as const, note: 'Allowed: one ring, if you drop the other.' });
     await approve(made.id);
     expect((await readBy(world.playerB, made.id)).row).toMatchObject({ approval: 'approved', review_note: '' });
+  });
+
+  it('the parts ticked at a send-back reach no other player, in a row or a log line, whatever is approved, undone or deleted', async () => {
+    const TICK = 'tick-of-the-reeve';
+    const sendBack = async (id: string) => ok(world.gm, reviewCharacter, { character: await refOf(id), decision: 'rejected' as const, note: NOTE, sections: [TICK] });
+    const made = await ok(world.playerA, createCharacter, { campaignId: world.campaignId, kind: 'pc' as const, name: 'Wickstead' });
+    const otherReads = async () => (await readBy(world.playerB, made.id)).text.includes(TICK);
+    await sendBack(made.id);
+    expect((await readBy(world.playerA, made.id)).row).toMatchObject({ review_sections: [TICK] });
+
+    await approve(made.id);
+    expect(await otherReads(), 'after the approval').toBe(false);
+    await undoNewest(made.id);
+    expect((await readBy(world.playerA, made.id)).row).toMatchObject({ approval: 'rejected', review_sections: [] });
+    expect(await otherReads(), "after the approval's Undo").toBe(false);
+
+    await approve(made.id);
+    await sendBack(made.id);
+    expect((await readBy(world.playerA, made.id)).row).toMatchObject({ approval: 'rejected', review_sections: [TICK] });
+    expect(await otherReads(), 'after an approved character is sent back').toBe(false);
+    await undoNewest(made.id);
+    expect((await readBy(world.playerB, made.id)).row).toMatchObject({ approval: 'approved', review_sections: [] });
+    expect(await otherReads(), "after that send-back's Undo").toBe(false);
+
+    // A row from before this rule: approved, archived, with the ticks still on it.
+    must(await world.gm.db.from('actors').update({ status: 'archived' }).eq('id', made.id).select('id').single());
+    must(await world.admin.from('actors').update({ review_sections: [TICK] }).eq('id', made.id).select('id'));
+    await ok(world.gm, deleteCharacter, { character: await refOf(made.id) });
+    expect(await newestLine(made.id)).toMatchObject({ type: 'character.delete', before: { review_sections: [] }, after: null });
+    expect(await otherReads(), 'after the deletion').toBe(false);
   });
 });

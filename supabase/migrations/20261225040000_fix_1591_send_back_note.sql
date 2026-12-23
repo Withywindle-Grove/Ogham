@@ -6,7 +6,8 @@
 --   1. A character that becomes approved loses the note in the same write, whoever approves it: the GM, or a send that
 --      joins at once because approval is switched off. The words "Allowed: ..." that the approval itself writes stay.
 --   2. A character's log line for everyone holds no send-back note, before or after. Its player's own lines keep it.
---   Undo of an approval works as before, but the note does not come back: the line no longer holds it.
+--   3. The parts the GM ticked at the send-back (actors.review_sections) follow the note, in the row and in the log.
+--   Undo of an approval works as before, but the note and the ticks do not come back: the line no longer holds them.
 -- What it changes, plainly. Adds one trigger on public.actors with its function; replaces one function (same signature).
 -- Changes no read rule. Drops, renames and deletes no data; changes no stored row (notes already on approved characters
 -- and in old lines are #1594's).
@@ -18,9 +19,11 @@ language plpgsql set search_path = '' as $$
 begin
   -- The words this approval writes begin with "Allowed: " (ALLOWED_PREFIX, src/modules/characters/characterLog.ts) and
   -- are new in this write; a text that was already there is the note, whatever it begins with.
-  if new.approval = 'approved' and old.approval <> 'approved'
-    and (new.review_note = old.review_note or new.review_note not like 'Allowed: %') then
-    new.review_note := '';
+  if new.approval = 'approved' and old.approval <> 'approved' then
+    if new.review_note = old.review_note or new.review_note not like 'Allowed: %' then
+      new.review_note := '';
+    end if;
+    new.review_sections := '{}';
   end if;
   return new;
 end;
@@ -104,8 +107,9 @@ begin
   end if;
   reveal := private.log_reveal(tg_table_name, old_row, new_row);
 
-  -- #1591 (hard rule 5): a character's line that is everyone's never holds the GM's send-back note. On either side, only
-  -- the "Allowed: ..." words of an approved character are everyone's; any other text there is the note.
+  -- #1591 (hard rule 5): a character's line that is everyone's never holds the GM's send-back: its note, or the parts
+  -- ticked with it. On either side, only the "Allowed: ..." words of an approved character are everyone's; any other text
+  -- there is the note.
   if tg_table_name = 'actors' and who_sees = 'all' then
     if before_values ->> 'review_note' <> ''
       and not (old_row ->> 'approval' = 'approved' and old_row ->> 'review_note' like 'Allowed: %') then
@@ -116,13 +120,21 @@ begin
       -- A change leaves the key out: Undo compares what the line says it wrote with the row, which does hold the note.
       after_values := case when tg_op = 'UPDATE' then after_values - 'review_note' else after_values || '{"review_note": ""}'::jsonb end;
     end if;
-    if tg_op = 'UPDATE' and before_values ->> 'review_note' = '' and coalesce(after_values ->> 'review_note', '') = '' then
-      before_values := before_values - 'review_note';
-      after_values := after_values - 'review_note';
-      -- Only the note changed (no command does that on an approved character): nothing is left to say to everyone.
+    if tg_op = 'UPDATE' then
+      if before_values ->> 'review_note' = '' and coalesce(after_values ->> 'review_note', '') = '' then
+        before_values := before_values - 'review_note';
+        after_values := after_values - 'review_note';
+      end if;
+      -- The ticks are out on both sides; an Undo that approves again empties them (private.clear_send_back_note).
+      before_values := before_values - 'review_sections';
+      after_values := after_values - 'review_sections';
+      -- Only the send-back changed (no command does that on an approved character): nothing is left to say to everyone.
       if before_values = '{}'::jsonb then
         return null;
       end if;
+    else
+      before_values := before_values || '{"review_sections": []}'::jsonb;
+      after_values := after_values || '{"review_sections": []}'::jsonb;
     end if;
   end if;
 

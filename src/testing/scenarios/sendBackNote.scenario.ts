@@ -1,6 +1,7 @@
 // #1591 (hard rule 5; whole-app audit, row 50): the GM's note on a sent-back character is for its player and the GM, before
 // and after approval, in the character's row and in the log. Both directions: another player's reads hold none of its
-// words, its player and the GM read them while it waits, and everyone reads the "Allowed: ..." words of an approval.
+// words, its player and the GM read them while it waits, and everyone reads the "Allowed: ..." words of an approval. The
+// parts the GM ticked at the send-back follow the note.
 import { expect } from 'vitest';
 import { resubmitCharacter, reviewCharacter, toCharacterRef, type CharacterRef } from '../../modules/characters/commands.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
@@ -12,6 +13,8 @@ const mirrors = {
 
 const NOTE = 'Your brother betrays you later, so give him a name.';
 const ALLOWED = 'Allowed: Croak and Starting coin 190';
+/** A part the GM ticks at the send-back: it follows the note. */
+const TICK = 'tick-of-the-reeve';
 
 interface Wren {
   id: string;
@@ -30,7 +33,7 @@ async function sentBack(ctx: ScenarioContext): Promise<Wren> {
   const campaign = await ctx.build.campaign();
   const made = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens', approval: 'pending' });
   const wren = { id: made.id, campaignId: campaign.id };
-  await ctx.as('gm', reviewCharacter, { character: await refOf(ctx, wren), decision: 'rejected', note: NOTE });
+  await ctx.as('gm', reviewCharacter, { character: await refOf(ctx, wren), decision: 'rejected', note: NOTE, sections: [TICK] });
   return wren;
 }
 
@@ -38,7 +41,8 @@ async function sentBack(ctx: ScenarioContext): Promise<Wren> {
 async function wordsRead(ctx: ScenarioContext, who: Who, wren: Wren) {
   const row = await ctx.read(who, async (db) => (await db.from('actors').select('*').eq('id', wren.id)).data);
   const { events } = await logRead(ctx, who, wren.campaignId);
-  return { inRow: leaksIn(readText(row), [NOTE, ALLOWED]), inLog: leaksIn(readText(events), [NOTE, ALLOWED]) };
+  const words = [NOTE, TICK, ALLOWED];
+  return { inRow: leaksIn(readText(row), words), inLog: leaksIn(readText(events), words) };
 }
 
 const undoReview = async (ctx: ScenarioContext, wren: Wren) =>
@@ -51,7 +55,7 @@ export const scenarios: Scenario[] = [
     async run(ctx) {
       const wren = await sentBack(ctx);
       await ctx.as('playerA', resubmitCharacter, { character: await refOf(ctx, wren) });
-      for (const who of ['playerA', 'gm'] as Who[]) expect(await wordsRead(ctx, who, wren), `${who}, while it waits (${ctx.side})`).toEqual({ inRow: [NOTE], inLog: [NOTE] });
+      for (const who of ['playerA', 'gm'] as Who[]) expect(await wordsRead(ctx, who, wren), `${who}, while it waits (${ctx.side})`).toEqual({ inRow: [NOTE, TICK], inLog: [NOTE, TICK] });
       expect(await wordsRead(ctx, 'playerB', wren), `playerB, while it waits (${ctx.side})`).toEqual({ inRow: [], inLog: [] });
 
       await ctx.as('gm', reviewCharacter, { character: await refOf(ctx, wren), decision: 'approved' });
@@ -70,8 +74,8 @@ export const scenarios: Scenario[] = [
       await ctx.as('gm', reviewCharacter, { character: await refOf(ctx, wren), decision: 'approved', allowed: ['Croak', 'Starting coin 190'] });
       expect(await wordsRead(ctx, 'playerB', wren), `playerB, once approved (${ctx.side})`).toEqual({ inRow: [ALLOWED], inLog: [ALLOWED] });
 
-      await ctx.as('gm', reviewCharacter, { character: await refOf(ctx, wren), decision: 'rejected', note: NOTE });
-      expect((await wordsRead(ctx, 'playerA', wren)).inRow, `its player, sent back again (${ctx.side})`).toEqual([NOTE]);
+      await ctx.as('gm', reviewCharacter, { character: await refOf(ctx, wren), decision: 'rejected', note: NOTE, sections: [TICK] });
+      expect((await wordsRead(ctx, 'playerA', wren)).inRow, `its player, sent back again (${ctx.side})`).toEqual([NOTE, TICK]);
       expect((await wordsRead(ctx, 'playerB', wren)).inLog, `playerB, sent back again (${ctx.side})`).toEqual([ALLOWED]);
 
       await undoReview(ctx, wren);

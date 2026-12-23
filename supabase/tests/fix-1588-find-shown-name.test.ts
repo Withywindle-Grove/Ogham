@@ -15,12 +15,16 @@
 //      no player reads the truth in the Undo's log lines either.
 //   F6 A find whose setting entry is gone is refused for the GM too, and nothing is written: its true name would come
 //      from the device alone.
+//   F7 A find whose name is told, then removed and the removal undone (#1510), comes back told, and its run keeps the
+//      face's name it was made with.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { taggedDb } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
+import { undoChange } from '../../src/core/undo.ts';
+import { removeItem, tellItem } from '../../src/modules/inventory/inventory.ts';
 import { applyActivity, undoActivity, type ApplyActivityInput } from '../../src/modules/expedition/activityPlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { loadTravelGroups, startTravelDay } from '../../src/modules/expedition/travelPlay.ts';
@@ -201,5 +205,20 @@ describe("an activity's find is named as the pack shows it (#1588)", () => {
     expect(await runsOf(world.admin, t)).toEqual([]);
     expect(await linesOf(t)).toEqual([]);
     expect(await spentOf(t)).toBe(0);
+  });
+
+  // Purpose (F7): the find's line goes through the same rule at its making (#1588) and at the Undo of its removal (#1510).
+  it('a find told, removed and brought back by Undo comes back told, and its run keeps the name it was made with', async () => {
+    const t = await freshTrail();
+    const run = await ok(as(world.gm, applyActivity, search(t, RING)));
+    const [found] = await linesOf(t);
+    const line = { id: found!.id as string, carrier: { campaignId: t.campaignId, actorId: t.reed, locationId: null, ownerUserId: world.playerA.id, archived: false } };
+    await ok(as(world.gm, tellItem, { line, fact: 'name' as const }));
+    await ok(as(world.playerA, removeItem, { line, qty: 1, of: 1 }));
+    expect(await linesOf(t)).toEqual([]);
+    const removal = (await eventsOf(world.playerA, t)).filter((e) => e.type === 'inventory.remove').at(-1)!;
+    await ok(as(world.playerA, undoChange, { campaignId: t.campaignId, eventId: String(removal.id), authorUserId: world.playerA.id }));
+    expect(await linesOf(t)).toEqual([{ ...found, name: RING.name, identified: true }]);
+    expect((await runsOf(world.playerA, t)).map((r) => [r.id, r.yield_name])).toEqual([[run.id, RING.appearsAs]]);
   });
 });

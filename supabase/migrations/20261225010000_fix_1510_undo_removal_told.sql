@@ -9,8 +9,9 @@
 -- What it changes, plainly.
 --   private.copy_item_details: on an insert an Undo makes (grimoire.reverting is set), the line keeps the row the log
 --   holds. The check before it stays: the entry must be an item of setting rules this campaign uses. A line that a move
---   merged into a stack comes back as that stack stands now, where the two differ: a tell the GM undid on the stack
---   since is not brought back. Everything else is unchanged, word for word.
+--   merged into a stack of the same item comes back as that stack stands now, where the two differ: a tell the GM undid
+--   on the stack since is not brought back, also when the setting rules no longer hold the item.
+--   Everything else is unchanged, word for word.
 -- Read rules that change: none.
 -- Drops, renames or deletes no table, column, row or log line. Lines already in play are not touched.
 --
@@ -24,12 +25,36 @@ declare
   stack public.inventory_lines;
   whole jsonb;
   whole_number constant text := '^[0-9]+$';
+  undoing constant boolean := tg_op = 'INSERT' and nullif(current_setting('grimoire.reverting', true), '') is not null;
 begin
   -- Once made, only the GM changes what a line says about its item (revealing a hidden field to its holder).
   if tg_op = 'UPDATE' and new.item_data is distinct from old.item_data
     and new.library_entry_id is not distinct from old.library_entry_id
     and (select auth.uid()) is not null and not private.is_gm(new.campaign_id) then
     raise exception 'Only the GM can change what an item says about itself.' using errcode = '42501';
+  end if;
+  -- #1510: a line a move merged into a stack comes back as that stack stands now: what the GM took back on the stack
+  -- since (the Undo of its tell) stays taken back, whether or not the setting rules still hold the item. Only the stack
+  -- of the same item: another line the same request changed says nothing about this one.
+  if undoing and new.library_entry_id is not null then
+    select l.* into stack
+    from public.events gone
+    join public.events j on j.campaign_id = gone.campaign_id and j.request_id = gone.request_id
+      and j.actor_user_id is not distinct from gone.actor_user_id and private.is_join_event(j)
+    join public.inventory_lines l on l.id = j.target_id
+      and l.source_entry_id = new.source_entry_id and l.source_pack_id is not distinct from new.source_pack_id
+    where gone.id = current_setting('grimoire.reverting', true)::uuid and gone.type = 'inventory.move'
+      and gone.target_id = new.id and gone.after is null
+    limit 1;
+    if stack.id is not null and not private.same_face(new, stack) then
+      new.name := stack.name;
+      new.category := stack.category;
+      new.item_data := stack.item_data;
+      new.identified := stack.identified;
+      new.appears_as := stack.appears_as;
+      new.noticed := stack.noticed;
+      new.revealed_fields := stack.revealed_fields;
+    end if;
   end if;
   if new.library_entry_id is not null
     and (tg_op = 'INSERT' or new.library_entry_id is distinct from old.library_entry_id) then
@@ -41,27 +66,9 @@ begin
       ) then
         raise exception 'That item isn''t in this campaign''s setting rules.';
       end if;
-      -- #1510: an Undo makes a removed line again. It keeps the row the log holds, what was told included, so the line
-      -- and the log's lines about it say the same.
-      if tg_op = 'INSERT' and nullif(current_setting('grimoire.reverting', true), '') is not null then
-        -- A line a move merged into a stack comes back as that stack stands now: what the GM took back on the stack
-        -- since (the Undo of its tell) stays taken back.
-        select l.* into stack
-        from public.events gone
-        join public.events j on j.campaign_id = gone.campaign_id and j.request_id = gone.request_id
-          and j.actor_user_id is not distinct from gone.actor_user_id and private.is_join_event(j)
-        join public.inventory_lines l on l.id = j.target_id
-        where gone.id = current_setting('grimoire.reverting', true)::uuid and gone.target_id = new.id and gone.after is null
-        limit 1;
-        if stack.id is not null and not private.same_face(new, stack) then
-          new.name := stack.name;
-          new.category := stack.category;
-          new.item_data := stack.item_data;
-          new.identified := stack.identified;
-          new.appears_as := stack.appears_as;
-          new.noticed := stack.noticed;
-          new.revealed_fields := stack.revealed_fields;
-        end if;
+      -- #1510: an Undo makes a removed line again. It keeps the row it was given (the log's, or the stack's look above),
+      -- what was told included, so the line and the log's lines about it say the same.
+      if undoing then
         return new;
       end if;
       new.item_data := entry.data;

@@ -19,10 +19,16 @@
 //   M2 The same, the stack's truth hidden again before the Undo: the Undo is refused, and no player reads the truth.
 //   M3 The same, the stack's tell undone before the GM undoes the move: the line comes back as the stack now stands, with
 //      nothing told, and no player reads the truth on either line.
+//   M4 The same as M3 with the item gone from the setting rules by then: the line still comes back with nothing told.
+//   M5 The GM tells more of the stack after the merge: the Undo is refused, so no line comes back told less than the stack.
+//   M6 A removal that shares its request with an add to another stack, of the same item with nothing told: the Undo brings
+//      the removed line back as it was, not as that stack stands.
+//   M7 The same filed as a move, with a stack of another item: the line comes back as it was, never as the other item.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import { taggedDb } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import { setCharges, useCharge } from '../../src/modules/inventory/charges.ts';
@@ -123,7 +129,7 @@ beforeAll(async () => {
         { id: 'rod-09', name: NAME, category: 'magic-rod', appearsAs: 'Dull rod', noticed: 'Damp to the touch.', description: `${COPY}.`, properties: [{ name: POWER }] },
         { id: 'rod-10', name: NAME, category: 'magic-rod', appearsAs: 'Dull rod', charges: { initial: '2d10' } },
         // One entry for each merge test, so no test's arrows join another's stack.
-        ...['m1', 'm2', 'm3'].map((key) => ({ id: `arrows-${key}`, name: `Reedfall arrows ${key}`, category: 'magic-arrows', stack: 20, appearsAs: 'Grey-fletched arrows' })),
+        ...['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'].map((key) => ({ id: `arrows-${key}`, name: `Reedfall arrows ${key}`, category: 'magic-arrows', stack: 20, appearsAs: 'Grey-fletched arrows', properties: [{ name: POWER }] })),
       ],
     }),
   );
@@ -259,5 +265,57 @@ describe('M. a line merged into a stack comes back as the stack stands (#1510)',
     expect(await stored(part)).toMatchObject({ qty: 2, actor_id: world.ashId, name: 'Grey-fletched arrows', identified: false, category: 'arrows', revealed_fields: [] });
     await noPlayerReads(stack, ARROW_TRUTH);
     await noPlayerReads(part, ARROW_TRUTH);
+  });
+
+  it("M4: the stack's tell undone and the item gone from the setting rules: the line still comes back with nothing told", async () => {
+    const { stack, part, moveId } = await merged('m4');
+    await ok(undoAs(world.gm, (await lastOfType(stack, 'inventory.tell')).id));
+    must(await world.admin.from('library_entries').delete().eq('id', entries['arrows-m4']!).select('id').single());
+    await ok(undoAs(world.gm, moveId, world.playerB));
+    expect(await stored(part)).toMatchObject({ qty: 2, actor_id: world.ashId, name: 'Grey-fletched arrows', identified: false, category: 'arrows', revealed_fields: [] });
+    await noPlayerReads(part, ARROW_TRUTH);
+  });
+
+  it('M5: more told of the stack since: the Undo is refused and no line is made', async () => {
+    const { stack, part, was, moveId } = await merged('m5');
+    await tell(stack, 'everything');
+    expect([was, await stored(stack)].map((line) => leaksIn(JSON.stringify(line), [POWER]))).toEqual([[], [POWER]]);
+    expect(await undoAs(world.gm, moveId, world.playerB)).toMatchObject({ ok: false });
+    expect(await lineRow(world.gm, part)).toBeUndefined();
+    expect(await lineRow(world.gm, stack)).toMatchObject({ qty: 8 });
+  });
+
+  /** Player A removes a line and adds one arrow to a stack under one request id, both filed under the types named. */
+  const removeAndAdd = async (line: string, arrows: string, removedAs: string) => {
+    const user = await userOf(world.playerA);
+    const requestId = crypto.randomUUID();
+    const tagged = (type: string, part: number) => taggedDb(asDb(world.playerA), { type, level: 'simple', requestId, part });
+    // The add first: once a request has written a line, a later add in it joins no stack (private.request_join_done).
+    const item = { libraryEntryId: entries[arrows]!, name: 'Grey-fletched arrows', category: 'arrows', weightCoin: null, slots: null, stack: 1 };
+    await ok(addItem.run(tagged('inventory.add', 0), user, { carrier: wren(), item, qty: 1, howGot: 'found' }));
+    await ok(removeItem.run(tagged(removedAs, 10), user, { line: refOf(line), qty: 1, of: 1 }));
+    expect(await lineRow(world.gm, line)).toBeUndefined();
+    return (await lastOfType(line, removedAs)).id;
+  };
+
+  it('M6: a removal sharing its request with an add to a stack of the same item: the line comes back as it was', async () => {
+    const line = await give('arrows-m6');
+    await tell(line, 'name');
+    const stack = await give('arrows-m6', 6);
+    const was = await stored(line);
+    const removal = await removeAndAdd(line, 'arrows-m6', 'inventory.remove');
+    expect(await lineRow(world.gm, stack)).toMatchObject({ qty: 7, identified: false });
+    await ok(undoAs(world.playerA, removal));
+    expect(await stored(line)).toEqual(was);
+  });
+
+  it('M7: a removal filed as a move, with an add to a stack of another item: the line comes back as it was', async () => {
+    const rod = await give('rod-09');
+    const stack = await give('arrows-m7', 6);
+    const was = await stored(rod);
+    const removal = await removeAndAdd(rod, 'arrows-m7', 'inventory.move');
+    expect(await lineRow(world.gm, stack)).toMatchObject({ qty: 7 });
+    await ok(undoAs(world.playerA, removal));
+    expect(await stored(rod)).toEqual(was);
   });
 });

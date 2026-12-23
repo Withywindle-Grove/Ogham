@@ -97,7 +97,9 @@ function sameFace(a: Row, b: Row): boolean {
  * now where what is told of the stack has changed since.
  */
 export function backFromStack(line: Row, stack: Row | undefined): Row {
-  if (!line.library_entry_id || !stack || sameFace(line, stack)) return line;
+  // Only the stack of the same item: another line the same request changed says nothing about this one.
+  const sameItem = !!line.source_entry_id && line.source_entry_id === stack?.source_entry_id && line.source_pack_id === stack?.source_pack_id;
+  if (!line.library_entry_id || !stack || !sameItem || sameFace(line, stack)) return line;
   const { name, category, item_data, identified, appears_as, noticed, revealed_fields } = structuredClone(stack);
   return { ...line, name, category, item_data, identified, appears_as, noticed, revealed_fields };
 }
