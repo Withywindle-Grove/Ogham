@@ -21,6 +21,7 @@ const hazard = (over: Partial<PackHazard> = {}): PackHazard => ({
   chance: { die: 'd8', on: [1, 2, 3] },
   on: 'first',
   kind: null,
+  row: null,
   source: null,
   ...over,
 });

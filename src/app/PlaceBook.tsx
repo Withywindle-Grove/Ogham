@@ -4,21 +4,26 @@
 // toast: the eye glows once and a second tap undoes it (92-6); the log keeps the change's Undo. The eyes are read again
 // when a row's show, its Undo or a group's members change, never on a Next turn (`useBookRowVersion`). Until one read has
 // succeeded no eye is drawn: a shut eye would say that players don't read a row they may be reading (#1962).
+// A row that a hazard of the place names is a trap (#1697; SB24): its name opens the trap's pop-up, which holds the row's
+// own eye, so an eye tapped in either is the same one. Nothing opens by itself when the party comes in.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { bookCardOf } from '../modules/expedition/bookCard.ts';
+import { bookCardOf, type BookCard, type BookCardPart } from '../modules/expedition/bookCard.ts';
 import { hideBookRow, loadBookRowEyes, showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { bookRowsOf, type BookTap } from '../modules/expedition/bookRows.ts';
 import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
-import { BookRows, type BookRowEyes } from '../ui/BookRows.tsx';
+import { trapRowsOf } from '../modules/expedition/trapRows.ts';
+import { BookPartWords, BookRows, type BookRowEyes } from '../ui/BookRows.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBookRowVersion } from './campaignLog.tsx';
+import type { PartyMemberShown } from './PartyFigures.tsx';
 import { PictureFailed } from './PlaceCard.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
+import { TrapPopUp } from './TrapPopUp.tsx';
 
 /** A setting's entry, as a box's tap names it. */
 export type BookEntry = AtHandRead['entries'][number];
@@ -43,25 +48,63 @@ export interface PlaceBookProps {
   onTap: (tap: BookTap<BookEntry>, button: Element) => void;
   onCreature: (statBlockId: string, button: Element) => void;
   onTable: (tableId: string, button: Element) => void;
+  traps: PlaceTraps;
+}
+
+/** What the place's traps need: whose figures stand over the trap rules, and what a change of one does to the page. */
+export interface PlaceTraps {
+  group: number;
+  /** The campaign's place, by which a trap's state is known; null for a place read ahead: its traps' states are not known. */
+  placeId: string | null;
+  party: readonly PartyMemberShown[];
+  /** Why no trap changes here now (read ahead, between expeditions); null where the GM may change one. */
+  held: { title: string; why: string } | null;
+  /** Hit points and statuses may have changed. */
+  onDone: () => void;
 }
 
 const NO_ENTRIES: readonly BookEntry[] = [];
 
-export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, explain, onTap, onCreature, onTable }: PlaceBookProps) {
+export function PlaceBook({ db, user, campaignId, data, packId, read, eyes, explain, onTap, onCreature, onTable, traps }: PlaceBookProps) {
   const entries = read?.entries ?? NO_ENTRIES;
   const card = useMemo(() => bookCardOf(bookRowsOf(data, entries)), [data, entries]);
   const tableEntry = useMemo(() => tableEntriesOf(entries, packId), [entries, packId]);
+  const trapRows = useMemo(() => trapRowsOf(data), [data]);
+  /** The row whose trap is open. */
+  const [open, setOpen] = useState<string | null>(null);
   const hasRows = card.parts.some(({ row, under }) => row.id !== null || under.some((list) => list.row.id !== null));
   const at = 'placeId' in eyes ? eyes : null;
   const live = useEyes({ db, user, campaignId, at: hasRows ? at : null, explain });
 
   if (card.parts.length === 0) return <p className="place-page__hint">{NO_BOOK_TEXT}</p>;
+  const shownEyes = 'blocked' in eyes ? shutEyes(eyes.blocked) : live.eyes;
+  const trap = open === null ? undefined : trapRows.get(open);
+  const trapPart = trap && partOf(card, trap.rowId);
   return (
     <>
       {live.failed && <PictureFailed words={EYES_UNREAD} onRetry={live.retry} />}
-      <BookRows card={card} tableEntry={tableEntry} eyes={'blocked' in eyes ? shutEyes(eyes.blocked) : live.eyes} onTap={onTap} onCreature={onCreature} onTable={onTable} />
+      <BookRows card={card} tableEntry={tableEntry} eyes={shownEyes} onTap={onTap} onCreature={onCreature} onTable={onTable} traps={{ has: (rowId) => trapRows.has(rowId), onOpen: setOpen }} />
+      {trap && trapPart && (
+        <TrapPopUp
+          db={db}
+          user={user}
+          campaignId={campaignId}
+          {...traps}
+          trap={trap}
+          words={<BookPartWords part={trapPart} tableEntry={tableEntry} />}
+          eye={shownEyes && { shown: shownEyes.shown(trap.rowId, null), onToggle: () => shownEyes.onToggle(trap.rowId, null), glowClass: (className) => shownEyes.glowClass(className, trap.rowId, null) }}
+          explain={explain}
+          // A late answer closes its own trap only, never one opened since.
+          onClose={() => setOpen((now) => (now === trap.rowId ? null : now))}
+        />
+      )}
     </>
   );
+}
+
+/** The row with its lists under it, or the list itself where it is the row asked for. */
+function partOf(card: BookCard<BookEntry>, rowId: string): Pick<BookCardPart<BookEntry>, 'row' | 'under'> | undefined {
+  return card.parts.flatMap((part) => [part, ...part.under.map(({ row }) => ({ row, under: [] }))]).find(({ row }) => row.id === rowId);
 }
 
 /** Eyes that show nothing here: each shut, its tap says why. */

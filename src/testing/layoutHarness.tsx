@@ -79,7 +79,7 @@ import '../ui/buttons.css';
 import { Root } from '../app/App.tsx';
 import { applyTextSize, getTextSize } from '../ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';
-import { BOOK_PLACES, LONG_HITS, markPlace } from './bookPlaces.ts';
+import { BOOK_PLACES, LONG_HITS, markPlace, withTraps } from './bookPlaces.ts';
 import { createFakeDb } from './fakeDb.ts';
 import { addSetting } from './layoutSetting.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -2382,6 +2382,10 @@ if (p1Page && p1Head) {
     await (await import('./layoutPlayersNotices.ts')).addPlayersNotices(world, { gm, campaign: p1Campaign, flag: noticesFlag === 'many' ? 'many' : '1' });
     if (noticesFlag === 'unread') world.failTable('player_marks', 'Failed to fetch');
   }
+  // &trapped=1|two|bare (#1697; 97-P36; layoutTrapAlert.ts): a trap caught him; `two`, and his player's other character;
+  // `bare`, with no damage and no effect.
+  const trapped = new URLSearchParams(window.location.search).get('trapped');
+  if (trapped) await (await import('./layoutTrapAlert.ts')).addTrapAlert(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), caught: p1Id, flag: trapped === 'two' || trapped === 'bare' ? trapped : '1' });
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
@@ -3078,7 +3082,8 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   // &bookRows=1|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `long` its messy one.
   const bookRowsFlag = new URLSearchParams(window.location.search).get('bookRows');
   if (bookRowsFlag === '1' || bookRowsFlag === 'long') {
-    const { place, entries } = BOOK_PLACES[bookRowsFlag];
+    // &traps=1 (#1697; 97-G70 to 97-G75): the jetty's traps too, or the messy one's; with &caught=1, whom they catch.
+    const { place, entries } = new URLSearchParams(window.location.search).has('traps') ? withTraps(bookRowsFlag) : BOOK_PLACES[bookRowsFlag];
     Object.assign(spots[0]!, place);
     // &caught=1|ten with bookRows=1 (#1912; 97-G33): Slick planks asks "Who slipped?" of the party and of a hireling and
     // an animal with it; `ten`, ten of them with long names, a rule that takes hit points, its words long.

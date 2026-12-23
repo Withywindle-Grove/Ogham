@@ -39,6 +39,22 @@
   overflow-wrap: anywhere;
 }
 
+/* A trap's name (97-G70): bold and underlined as the book's own names, in the ink; its tap lies over the row's own. */
+.book-rows__trap {
+  color: inherit;
+  text-decoration: underline solid currentcolor;
+  text-decoration-thickness: var(--line-control);
+  text-underline-offset: 0.15em;
+  /* A long name breaks with its line; the tap box then widens its first words only. */
+  white-space: normal;
+}
+
+.book-rows__trap::after {
+  inset-inline-start: 0;
+  transform: translateY(-50%);
+  width: var(--tap);
+}
+
 /* A tap covers the words it stands for, at least the tap size; a stat line's own button lies over it. */
 .book-rows__tap {
   position: absolute;

@@ -49,6 +49,7 @@ import { toCharacterRest, toCharacterStatus, type CharacterRest, type CharacterS
 import { readSceneTownPieces, type SceneTownPiece } from './townParts.ts';
 import { readSceneTowns, type SceneTown } from './townPlaces.ts';
 import type { TownSwitches } from './townSwitches.ts';
+import { trapAlertsOf, type TrapAlert } from './trapState.ts';
 import { toGroupLost, toTravelGroup, type GroupLost, type TravelGroup } from './travelPlay.ts';
 import { toWeatherRoll, type WeatherRoll } from './weatherPlay.ts';
 
@@ -171,6 +172,8 @@ export interface PlayersTime {
   revealed: RevealedWords[];
   /** loadPlayerCalls. */
   calls: { sends: CallSend[]; seen: Map<string, string> };
+  /** The reader's own trap alerts, the newest first (#1697). */
+  trapAlerts: TrapAlert[];
   /** loadParty, as the status book's casters read it (perf P3d): the approved, active characters, oldest first. */
   party: WentCharacter[];
   /** loadActorNames, as the status book's casters read it (perf P3d): every actor the reader sees, by id. */
@@ -210,6 +213,7 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
     lastShown: readLastShownPlaces(rows('known_places_campaign')),
     revealed: rows('revealed_words').map((row) => ({ id: String(row.id), words: String(row.words ?? ''), shownAt: String(row.shown_at ?? '') })),
     calls: readPlayerCalls(rows('hook_sends') as unknown as Parameters<typeof readPlayerCalls>[0], rows('calls_seen') as { send_id: string; seen_at: string }[], rows('actor_names') as { id: string; name: string }[]),
+    trapAlerts: trapAlertsOf(rows('trap_alerts')),
     party: rows('party').map(wentCharacterOf),
     names: new Map(rows('actor_names').map((r) => [String(r.id), String(r.name ?? '')])),
   };

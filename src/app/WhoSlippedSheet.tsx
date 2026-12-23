@@ -20,23 +20,18 @@ import { defaultRoundsTimer, lengthPlan, offeredConditions, type Condition } fro
 import { entryByRef } from '../modules/library/stack.ts';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon, packIconOf, StatusIcon, StepIcon } from '../ui/icons.tsx';
-import { LimitStepper } from '../ui/LimitStepper.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { RuleBook } from '../ui/RuleBook.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
-import { circleInitials } from './partyCircles.ts';
+import { DamageStepper, PickedPeople } from './PickedPeople.tsx';
 import { PictureFailed } from './PlaceCard.tsx';
-import { Portrait } from './Portrait.tsx';
 import { registry } from './services.ts';
 import { LengthAsk } from './Statuses.tsx';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import './WhoSlippedSheet.css';
-
-/** The most hit points one rule takes from one person (the database's own limit). */
-const DAMAGE_MAX = 9999;
 
 /** Who can be picked, and the rule's condition as the campaign has it. */
 interface Read {
@@ -107,7 +102,6 @@ export function WhoSlippedSheet({ db, user, campaignId, group, placeId, entryId,
   const chosen = people.filter((p) => picked.has(p.id));
   const names = chosen.map((p) => p.name);
   const effect = { done: hits?.done ?? '', condition: condition?.name ?? null, damage: hits?.damage ?? false };
-  const letters = circleInitials(people);
 
   async function undo(on: ChangeTarget | null) {
     const notUndone = whyNotUndone(await undoAnswered((row) => undoLatest(registry, db, user, campaignId, 'rule.hit', row), on));
@@ -171,29 +165,14 @@ export function WhoSlippedSheet({ db, user, campaignId, group, placeId, entryId,
             <LengthAsk condition={condition} last={null} units={units} busy={saving} onBack={() => setAsking(false)} onAdd={(timer) => void hit(timer)} />
           ) : (
             <div className="who-slipped">
-              <ul className="who-slipped__people" aria-label="Who was here">
-                {people.map((p) => (
-                  <li key={p.id} className={`who-slipped__person${picked.has(p.id) ? ' who-slipped__person--picked' : ''}${p.kind === 'pc' ? '' : ' who-slipped__person--with'}`}>
-                    <button type="button" className="who-slipped__pick" aria-pressed={picked.has(p.id)} onClick={() => pick(p.id)}>
-                      <span aria-hidden="true">
-                        <Portrait db={db} campaignId={campaignId} assetId={p.portraitAssetId} name={p.name} size="small" initials={letters.get(p.id) ?? ''} />
-                      </span>
-                      <span className="who-slipped__name">{p.name}</span>
-                    </button>
-                    {effect.damage && picked.has(p.id) && (
-                      <LimitStepper
-                        label={`hit points ${p.name} loses`}
-                        value={picked.get(p.id) ?? 0}
-                        min={0}
-                        max={DAMAGE_MAX}
-                        onChange={(value) => setPicked(new Map(picked).set(p.id, value))}
-                        atLeast={{ title: 'It stops at 0.' }}
-                        atMost={{ title: `It stops at ${DAMAGE_MAX}.` }}
-                      />
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <PickedPeople
+                db={db}
+                campaignId={campaignId}
+                people={people}
+                isPicked={(id) => picked.has(id)}
+                onPick={pick}
+                {...(effect.damage ? { beside: (p) => <DamageStepper name={p.name} value={picked.get(p.id) ?? 0} onChange={(value) => setPicked(new Map(picked).set(p.id, value))} /> } : {})}
+              />
               <div className="dialog__actions who-slipped__foot">
                 <button type="button" className="button-primary" onClick={tapButton}>
                   <HitIcon rule={rule} condition={condition} />

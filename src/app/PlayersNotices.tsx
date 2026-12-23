@@ -14,13 +14,13 @@ import { PlayersNoticesContext, type PlayersNotice, type PlayersNoticesView, typ
 import '../ui/RaisedTile.css';
 import './PlayersNotices.css';
 
-const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown', vote: 'vote' } as const;
+const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown', vote: 'vote', trap: 'pit-trap' } as const;
 
-/** A notice's mark, in its colour: a call's, a rumour's or a vote's in the accent, a level's crown in the light's gold. */
+/** A notice's mark, in its colour: a call's, a rumour's or a vote's in the accent, a level's crown in the light's gold, a trap's pit in red. */
 export function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   return (
-    <span className={`notice-mark${kind === 'level' ? ' notice-mark--level' : ''}`} aria-hidden="true">
-      <Icon name={MARK[kind]} size={kind === 'vote' ? 36 : 32} />
+    <span className={`notice-mark${kind === 'level' || kind === 'trap' ? ` notice-mark--${kind}` : ''}`} aria-hidden="true">
+      <Icon name={MARK[kind]} size={kind === 'vote' || kind === 'trap' ? 36 : 32} />
     </span>
   );
 }
@@ -55,11 +55,25 @@ const Origin = ({ told }: { told: ToldWords }) =>
 /**
  * One tile (97-P1). A hook or a rumour: its heading, its words, who gave it, where and when, "Got it". A level: its one
  * line, whose tap opens its pop-up, and ✕. A vote's result (97-P8): its one line, which opens nothing, and ✕. Got it and ✕
- * do the same: they put the tile away.
+ * do the same: they put the tile away. What a trap did (97-P36): the whole tile is one tap that puts it away, its ✕ drawn.
  */
 export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPutAway: () => void }) {
   // The accent's edge and the glow are the raised tile's own.
   const look = 'notice-tile raised-tile--glowing';
+  if (notice.kind === 'trap') {
+    return (
+      <button type="button" className={`${look} notice-tile--line notice-tile--trap notice-tile__away`} aria-label={`Put away: ${[notice.title, notice.did].join(' ').trim()}`} onClick={onPutAway}>
+        <Mark kind="trap" />
+        <span className="notice-tile__lines">
+          <span className="notice-tile__title">{notice.title}</span>
+          {notice.did && <span className="notice-tile__did">{notice.did}</span>}
+        </span>
+        <span className="close-button" aria-hidden="true">
+          ✕
+        </span>
+      </button>
+    );
+  }
   if (notice.kind === 'level' || notice.kind === 'vote') {
     const line = (
       <>
@@ -181,9 +195,10 @@ export function NotificationsPopUps({ view, at, setAt, others, onOthers }: { vie
                     openLabel: [notice.title, ...notice.told.origin].join(', '),
                   }
                 : {})}
+              {...(notice.kind === 'trap' && notice.did ? { sub: notice.did } : {})}
               chevron={false}
-              // A vote's result is all in its row: it opens nothing.
-              {...(notice.kind !== 'vote' && {
+              // A vote's result and what a trap did are all in the row: it opens nothing.
+              {...(notice.kind !== 'vote' && notice.kind !== 'trap' && {
                 onOpen: () => {
                   if (notice.kind === 'level') {
                     close();
