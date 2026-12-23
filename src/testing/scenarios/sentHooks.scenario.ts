@@ -238,6 +238,43 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    // Purpose (#1906; hard rule 5): the same, but with the hooks as the importer itself makes them from a pack file: a
+    // person marked whole as the GM's, a hidden name, and a hidden role of a person the importer refuses reach no player
+    // with a send, while an open person does. The GM reads every giver on the hook.
+    says: "from a pack's own file, a giver who is the GM's alone reaches no player with a sent hook, and an open one does",
+    mirrors: mirrors('private.keep_send_giver'),
+    async run(ctx) {
+      const people = [
+        { id: 'open-one', name: 'Mother Tallow', role: 'harbour clerk' },
+        { id: 'whole-one', name: 'Quill of the dark ferry', role: 'ferry hand', gmOnly: true },
+        { id: 'unnamed-one', name: 'Rook the unsaid', role: 'bell founder', gmOnly: ['name'] },
+        { id: 'Refused One', name: 'Pike the refused', role: 'eel spy', gmOnly: ['role'] },
+      ];
+      const hookOf = (id: string) => `from-${id.toLowerCase().replace(' ', '-')}`;
+      const read = readPackJson(
+        JSON.stringify({
+          format: 'tabletop-pack',
+          formatVersion: 2,
+          meta: { id: 'dark-ferry', name: 'The Dark Ferry', version: '1.0.0', kind: 'adventure' },
+          npcs: people,
+          adventureHooks: people.map(({ id }) => ({ id: hookOf(id), name: `The hook ${id}`, text: BODY, pays: '', giverNpcId: id })),
+        }),
+      );
+      if (!read.ok) throw new Error(read.message);
+      const w = await byTheWeir(ctx, {});
+      const packId = await ctx.as('gm', importPack, { pack: read.pack });
+      await ctx.as('gm', attachPack, { campaignId: w.campaign.id, packId });
+      const ferry = { ...w, packId };
+      const open = await send(ctx, ferry, hookOf('open-one'));
+      for (const { id } of people.slice(1)) await send(ctx, ferry, hookOf(id));
+
+      expect((await beside(ctx, 'playerA', ferry)).givers, `Player A (${ctx.side})`).toEqual({ [open.id]: TALLOW });
+      const secrets = people.slice(1).flatMap(({ name, role }) => [name, role]);
+      expect(leaksIn(await everything(ctx, 'playerA', ferry), secrets), `Player A, everything (${ctx.side})`).toEqual([]);
+      expect(leaksIn(await everything(ctx, 'gm', ferry), secrets), `the GM reads them all (${ctx.side})`).toEqual(secrets);
+    },
+  },
+  {
     // Purpose: one end for each send, read by whoever has the hook and by nobody else, with the send, the marks and the
     // Notes as they were; each refusal in its own words; and the line in the log goes to the send's own readers.
     says: 'the GM ends a hook for those it was sent to, once; the send, its marks and the Notes stay, and a rumour, an undone send or an ended one is refused',

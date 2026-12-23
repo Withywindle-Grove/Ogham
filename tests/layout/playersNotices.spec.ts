@@ -183,9 +183,14 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await page.getByRole('button', { name: `Got it: ${HOOK}` }).click();
         await page.locator('.top-row').getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
         const menu = page.getByRole('dialog', { name: 'Notifications' });
-        const line = (await menu.getByText(/^Brannoch Underhill-Vane/).boundingBox())!;
+        // Where its words end, read from the text itself: the line's box is as wide as the row.
+        const wordsEnd = await menu.getByText(/^Brannoch Underhill-Vane/).evaluate((line) => {
+          const range = document.createRange();
+          range.selectNodeContents(line.firstChild!);
+          return Math.max(...[...range.getClientRects()].map((r) => r.right));
+        });
         const card = (await menu.boundingBox())!;
-        expect(line.x + line.width).toBeLessThanOrEqual(card.x + card.width);
+        expect(wordsEnd).toBeLessThanOrEqual(card.x + card.width);
         await settled(page);
         await checked(page, `97-P23-menu-long-giver-${width}-${scheme}`, '[role="dialog"]');
       });
