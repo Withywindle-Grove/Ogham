@@ -67,6 +67,7 @@ const MESSY: PlayersPlaceCardProps = {
       placeName: LONG_NAME,
       rows: [
         row('long', { kind: 'lead', lead: LONG_NAME, text: `${LONG_NAME}, and the water stair under it, by the tarred door` }),
+        { ...row('person', { kind: 'box', title: LONG_NAME, blocks: [{ kind: 'p', text: 'Nobody has seen the whole of it.' }] }), named: true },
         row('sums', { kind: 'table', title: 'What the stair holds', columns: ['Thing', 'How many', 'Worth'], rows: [['Oars', '999', '0'], ['Saltwaterloggedmooringropes', '0', '999999']], rowIndex: 0 } as unknown as ShownBookRow['block']),
       ],
     },

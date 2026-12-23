@@ -48,7 +48,8 @@ for (const [width, height, scheme] of [
     test.use({ viewport: { width, height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
     // Purpose (97-P2; hard rule 5): in each state the card has no eye, no shaded box and nothing to tap but the trail's
-    // places, each a 44 px target; with nothing shown it is the trail and the name, with no empty box.
+    // places, each a 44 px target; with nothing shown it is the trail and the name, with no empty box. An item's, a person's
+    // and a creature's name stand in the label face, its words after it in italics, a creature's name alone without any.
     test('each state', async ({ page }) => {
       for (const state of ['1', 'bare', 'nameless', 'messy']) {
         await page.goto(`/layout.html?placeCard=${state}`);
@@ -59,6 +60,12 @@ for (const [width, height, scheme] of [
         await expect(taps).toHaveCount(2);
         for (const tap of await allOf(taps, { atLeast: 2 })) expect((await tap.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await expect(card.locator('.book-rows, .headed-piece')).toHaveCount(state === 'bare' ? 0 : state === '1' ? 5 : 3);
+        if (state === '1') {
+          const names = card.locator('.book-rows__entry');
+          await expect(names).toHaveText(['Eel-silver boathook', 'Odo Marsh', 'Tide crab']);
+          for (const name of await allOf(names, { atLeast: 3 })) expect(await name.evaluate((el) => getComputedStyle(el).textTransform)).toBe('uppercase');
+          await expect(card.locator('.book-rows__descriptor').first()).toHaveCSS('font-style', 'italic');
+        }
         expect(await layoutProblems(page), state).toEqual([]);
         expect(await accessibilityProblems(page), state).toEqual([]);
       }

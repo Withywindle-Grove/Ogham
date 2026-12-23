@@ -81,6 +81,16 @@ describe('the shown rows as the card sets them out', () => {
     expect(drawn([heading, says])).toEqual([heading.block, says.block]);
   });
 
+  // Purpose: a list right after a name left alone goes with it below the rules, as after a whole box on the GM's card.
+  it('keeps a list with the name left alone before it', () => {
+    const { card, showIds } = playersBookOf([
+      { ...row('crab', { kind: 'h', text: 'Tide crab' }), named: true },
+      row('list', { kind: 'list', items: ['Clicks when it is hungry.'], numbered: false }),
+      row('rule', { kind: 'box', title: 'Slick planks', blocks: [p('Anyone who runs here slides.')] }),
+    ]);
+    expect(card.parts.map((part) => showIds[part.at]![0])).toEqual(['rule', 'crab', 'list']);
+  });
+
   // Purpose (SB4): the spark stands before a box's title, or the title left alone of a box, only where the read says the
   // group knows its item is magic; a paragraph that only mentions the item gets none.
   it('marks the boxes of an item known to be magic', () => {
