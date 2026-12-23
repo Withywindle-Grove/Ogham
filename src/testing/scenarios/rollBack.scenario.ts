@@ -14,6 +14,7 @@ import { advanceTimeBy, latestClockMove, loadScene, nextPartOfDay } from '../../
 import { answerRest, restArg, type RestApply } from '../../modules/expedition/restFlow.ts';
 import { loadClockMoves, rollBack, rollBackPlan } from '../../modules/expedition/rollBack.ts';
 import { addStatus } from '../../modules/expedition/statusPlay.ts';
+import { answerRequest, sendRequest, toRequest } from '../../modules/requests/requests.ts';
 import { atTheTable, HOUR, later, lieDown, morning, NIGHT, readClock, registry, SORE, split } from './groupNights.scenario.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { CharacterHandle } from './sceneBuilder.ts';
@@ -201,6 +202,22 @@ export const scenarios: Scenario[] = [
       await ctx.undo('playerA', { campaignId: t.campaign.id, eventId: await newestLine(ctx, { campaignId: t.campaign.id, table: 'character_play', id: t.wren.id }, 'character.castSpell') });
       expect(await back(ctx, t, dawn / TURN), ctx.side).toEqual({ seconds: dawn, stopped: null });
       expect((await readClock(ctx, t)).seconds, ctx.side).toBe(0);
+    },
+  },
+  {
+    says: "an answer that took time is a move of the clock: roll back puts it back with the answer, and the player's ask waits again",
+    mirrors: mirrors('private.undo_put_back'),
+    async run(ctx) {
+      const t = await atTheTable(ctx);
+      await by(ctx, t, 1);
+      const ask = await ctx.as('playerA', sendRequest, { character: targetOf(t.wren), kind: 'describe', text: 'Wren pries the sluice open.' });
+      const request = toRequest((await ctx.stored('requests', { id: ask.id }))[0]!);
+      await ctx.as('gm', answerRequest, { request, answer: { kind: 'yesNo', yes: true, turns: 2, note: '' }, costSeconds: 2 * TURN });
+      expect(await turnsNow(ctx, t), ctx.side).toBe(3);
+      expect(await back(ctx, t, 1), ctx.side).toBe('The last move was 2 turns. Roll back 2 turns or more.');
+      expect(await back(ctx, t, 3), ctx.side).toEqual({ seconds: 3 * TURN, stopped: null });
+      expect(await turnsNow(ctx, t), ctx.side).toBe(0);
+      expect((await ctx.stored('requests', { id: ask.id })).map((r) => [r.status, r.answer, r.undone]), ctx.side).toEqual([['waiting', null, false]]);
     },
   },
   {

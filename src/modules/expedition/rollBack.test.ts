@@ -53,6 +53,9 @@ describe('which moves go back', () => {
     ['past the only move', moves(6), 1, 'day', 'The clock can go back 6 turns and no more.'],
     ['none', [], 1, 'turn', 'There is no move of the clock to roll back.'],
     ['none that moved the clock', moves(0), 1, 'turn', 'There is no move of the clock to roll back.'],
+    // An old Set time that set the clock back 5 turns, after a move of 12: the clock stands at 7, and no amount is below zero.
+    ['a clock once set back', moves(-5, 12), 3, 'turn', 'The last move was 12 turns. Roll back 7 turns or more.'],
+    ['only a clock set back', moves(-5), 1, 'turn', 'There is no move of the clock to roll back.'],
   ])('refuses %s, and says what can be asked', (_says, of, value, unit, words) => {
     expect(plan(of, value, unit)).toBe(words);
   });
@@ -95,6 +98,16 @@ describe('which moves stand', () => {
     const again = undone('again', back);
     expect(ids([again, back, b, a])).toEqual(['again 3600', 'a 600']);
     expect(ids([undone('once more', again), again, back, b, a])).toEqual(['a 600']);
+  });
+
+  it('whatever moved the clock, an answer that took time too; a line that moved nothing is no move', () => {
+    const lines = [
+      moved('a', 0, 600),
+      moved('answer', 600, 1800, { type: 'request.answer' }),
+      moved('still', 1800, 1800),
+      line('broken', { type: 'night.break', target_table: 'group_nights', after: { broken: true } }),
+    ];
+    expect(ids(lines)).toEqual(['answer 1200', 'a 600']);
   });
 
   it('one a request, by its clock; a morning that moved no clock counts by its night; the start time is no move', () => {

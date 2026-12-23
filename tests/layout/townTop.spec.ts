@@ -46,7 +46,8 @@ for (const width of [375, 680, 834, 1024] as const) {
       test('in town', async ({ page }) => {
         await openQuay(page, 'town');
         const band = page.getByRole('region', { name: 'Time' });
-        await expect(townTime(page).getByRole('button', { name: 'Advance time' })).toHaveClass(/button-secondary/);
+        // Exact: the part of the day's tile ends with "Advance time" too, what its tap opens (#1682).
+        await expect(townTime(page).getByRole('button', { name: 'Advance time', exact: true })).toHaveClass(/button-secondary/);
         await expect(band.getByRole('button', { name: 'Depart' })).toHaveClass(/button-primary/);
         await expect(bandButtons(page)).toHaveCount(2);
         await expect(accents(page)).toHaveCount(1);
@@ -90,7 +91,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await page.getByRole('button', { name: 'End session' }).click();
         await expect(band.getByRole('button', { name: 'Resume session' })).toHaveClass(/button-primary/);
         await expect(page.getByRole('button', { name: 'Depart' })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Advance time' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Advance time', exact: true })).toHaveCount(0);
         await expect(bandButtons(page)).toHaveCount(2);
         await expect(accents(page)).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/town-paused-${width}-${scheme}.png` });

@@ -7,7 +7,6 @@ import { timeWords as minutesWords } from './activities.ts';
 import type { TimeUnits } from './clock.ts';
 import { undoClockMove, type ClockUndo } from './clockUndo.ts';
 import { timeWords } from './moveOn.ts';
-import { CLOCK_MOVES } from './play.ts';
 
 /** One move of the clock that still stands: its log line, who made it, and how far it moved the clock. */
 export interface ClockMove {
@@ -32,30 +31,35 @@ export interface ClockLine {
 
 const CLOCK = 'campaign_clocks';
 const START_TIME = 'time.start';
+const MORNING = 'night.end';
 const LINE_COLUMNS = 'id, seq, type, target_table, request_id, actor_user_id, before, after, reverts_event_id';
 const LINES_A_READ = 500;
 
 const secondsIn = (row: unknown) => Number((row as { seconds?: unknown } | null)?.seconds ?? 0);
 
+/** How far a line moved the clock; 0 for one of anything else. */
+const movedBy = (line: ClockLine) => (line.target_table === CLOCK ? secondsIn(line.after) - secondsIn(line.before) : 0);
+
 /**
- * The moves that stand, newest first. The log may undo an Undo, and the clock then moves on again: that line stands as
+ * The moves that stand, newest first: every line that moved the clock, whatever made it (a step, Move on, a night, an
+ * answer that took time), and a morning. The campaign's start time is no move. The log may undo an Undo, and the clock then moves on again: that line stands as
  * a move of its own, and the move it brought back can't be undone twice.
  */
 export function standingMoves(lines: readonly ClockLine[]): ClockMove[] {
   const requestOf = (line: ClockLine) => (line.request_id ? `${line.request_id}:${line.actor_user_id}` : line.id);
-  const withClock = new Set(lines.filter((l) => l.target_table === CLOCK).map(requestOf));
+  const withClock = new Set(lines.filter((l) => movedBy(l) !== 0).map(requestOf));
   const standing = new Map<string, ClockMove>();
   const takenBack = new Map<string, boolean>();
   for (const line of [...lines].sort((a, b) => a.seq - b.seq)) {
     // One move a request: its clock's line, and the night's only where the clock stood still.
     if (line.target_table !== CLOCK && withClock.has(requestOf(line))) continue;
     const undone = line.reverts_event_id;
-    const moves = undone === null ? line.type !== START_TIME : (takenBack.get(undone) ?? false);
+    const moves = undone === null ? (movedBy(line) !== 0 && line.type !== START_TIME) || line.type === MORNING : (takenBack.get(undone) ?? false);
     if (undone !== null) {
       // Whether an Undo of this line would move the clock again: only where it takes a move back.
       takenBack.set(line.id, standing.delete(undone));
     }
-    if (moves) standing.set(line.id, { eventId: line.id, authorUserId: line.actor_user_id, seconds: line.target_table === CLOCK ? secondsIn(line.after) - secondsIn(line.before) : 0 });
+    if (moves) standing.set(line.id, { eventId: line.id, authorUserId: line.actor_user_id, seconds: movedBy(line) });
   }
   return [...standing.values()].reverse();
 }
@@ -67,7 +71,7 @@ export function standingMoves(lines: readonly ClockLine[]): ClockMove[] {
 export async function loadClockMoves(db: Db, campaignId: string, seconds: number): Promise<ClockMove[] | null> {
   const lines: ClockLine[] = [];
   for (;;) {
-    let query = db.from('events').select(LINE_COLUMNS).eq('campaign_id', campaignId).in('target_table', [CLOCK, 'group_nights']).in('type', [...CLOCK_MOVES, START_TIME, 'event.undo']);
+    let query = db.from('events').select(LINE_COLUMNS).eq('campaign_id', campaignId).in('target_table', [CLOCK, 'group_nights']);
     const oldest = lines.at(-1);
     if (oldest) query = query.lt('seq', oldest.seq);
     const { data, error } = await query.order('seq', { ascending: false }).limit(LINES_A_READ);
@@ -118,12 +122,13 @@ export function rollBackPlan(moves: readonly ClockMove[], { value, unit, units }
   /** The amount to ask for it. */
   const askFor = (seconds: number) => words(Math.ceil(seconds / turn) * turn);
 
-  // Where a roll back can end: after each move that moved the clock, with how far back that is.
+  // Where a roll back can end: after each move that moved the clock on, with how far back that is. An old line may have
+  // set the clock back (Set time, before #1682): nothing ends there.
   const ends: { count: number; last: number; seconds: number }[] = [];
   let sum = 0;
   moves.forEach((move, i) => {
     sum += move.seconds;
-    if (move.seconds !== 0) ends.push({ count: i + 1, last: move.seconds, seconds: sum });
+    if (sum > (ends.at(-1)?.seconds ?? 0)) ends.push({ count: i + 1, last: move.seconds, seconds: sum });
   });
   const end = ends.find((e) => e.seconds === asked) ?? ends.find((e) => e.seconds % turn !== 0 && e.seconds < asked && asked - e.seconds < turn);
   if (end) return { moves: moves.slice(0, end.count), seconds: end.seconds };

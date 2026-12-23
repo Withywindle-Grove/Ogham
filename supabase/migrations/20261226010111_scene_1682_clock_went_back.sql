@@ -13,7 +13,7 @@
 -- 1. The clock went back ------------------------------------------------------------------------------------------------
 
 -- Lights lit and timed statuses given later than the clock's time start at it, whole. What ended stays ended. Security
--- invoker, as the two that call it: the GM's alone, by the tables' own policies.
+-- invoker, as the two that call it: it may write what its caller may.
 create function private.clock_went_back(campaign uuid) returns void
 language plpgsql security invoker set search_path = '' as $$
 declare

@@ -256,7 +256,8 @@ for (const size of [
           const names = ['Depart', 'Time options'];
           const rows = await expectOneHeight(page, names, size.name === 'tablet' ? [names] : []);
           expect(rows.flatMap((r) => r.names)).not.toContain(quay.step);
-          await expect(page.locator('.scene-page__time').getByRole('button', { name: quay.step })).toBeVisible();
+          // Its whole name: the part of the day's tile ends with "Advance time" too, what its tap opens (#1682).
+          await expect(page.locator('.scene-page__time').getByRole('button', { name: quay.step, exact: true })).toBeVisible();
         });
       }
     });

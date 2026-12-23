@@ -47,9 +47,11 @@ export function AdvanceTimeSheet({
     if (amount === 0) return setSaid(ADVANCE_TIME_WORDS.zero);
     sent.current = true;
     if (amount > 0) return onForward(amount, time.unit);
-    const refused = await onBack(-amount, time.unit);
-    sent.current = false;
-    setSaid(refused);
+    try {
+      setSaid(await onBack(-amount, time.unit));
+    } finally {
+      sent.current = false;
+    }
   };
   return (
     // From the foot on a phone, as tall as its rows (scene-build, the sheets' rule).
