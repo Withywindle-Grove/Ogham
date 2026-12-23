@@ -240,6 +240,12 @@
   cursor: pointer;
 }
 
+@media (max-width: 599px) {
+  .map-tile__open {
+    block-size: var(--map-tile-height-phone);
+  }
+}
+
 .map-tile__picture {
   display: block;
   inline-size: 100%;
@@ -329,7 +335,7 @@
 
   .dialog--picture:not(.dialog--preview):has(> .map-popup__body--whole) {
     height: 90dvh;
-    padding-top: var(--pad);
+    padding-top: var(--dialog-pad);
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   }
 

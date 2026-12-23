@@ -60,6 +60,12 @@ export const BookFacesScope = createContext(false);
  */
 export const BookPopUpScope = createContext(false);
 
+/**
+ * The Scene's own pop-ups (#1952; page 97): inside a scope that asks for it (the Scene, the GM's and a player's), a
+ * pop-up has the space inside that page 97 draws (`.dialog--scene`). Elsewhere the same pop-up keeps the app's.
+ */
+export const ScenePopUpScope = createContext(false);
+
 /** How far a drag down on a pop-up's head must go before it leaves (px; `onLeave`), as far as the log sheet's. */
 const SWIPE_DOWN = 80;
 
@@ -419,7 +425,8 @@ export function Dialog({
   // "Got it" at the foot of one to read (tfb-2).
   const bookPopUp = (useContext(BookPopUpScope) || reading) && !full && !drawer;
   const titled = (bookHeading || bookPopUp) && !plainTitle && !largeTitle;
-  const bookCard = bookPopUp ? ' dialog--book' : '';
+  const onScene = useContext(ScenePopUpScope) && !full && !drawer && !menu;
+  const bookCard = `${bookPopUp ? ' dialog--book' : ''}${onScene ? ' dialog--scene' : ''}`;
   // Who opened it, read once as it opens (before focus moves into it), for focus to go back to as it closes.
   const [openers] = useState(() => (preview || typeof document === 'undefined' ? [] : openersNow()));
   // The latest onClose, so a re-render doesn't run the opening effect again.

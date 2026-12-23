@@ -28,6 +28,16 @@
   min-inline-size: var(--tap);
 }
 
+/* The quiet eye of the card (97-G1, 97-H1): smaller than the app's own, in the muted ink. */
+.book-rows__eye .eye-toggle {
+  color: var(--muted);
+}
+
+.book-rows__eye .eye-toggle > svg {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+
 .book-rows__glow {
   display: inline-flex;
   border-radius: var(--radius);

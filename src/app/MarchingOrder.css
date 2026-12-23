@@ -91,10 +91,7 @@
 
 .marching .party-circle {
   --circle: inherit;
-}
-
-.marching .party-circle__disc {
-  inset: 0;
+  --disc-inset: 0px;
 }
 
 /* A player's own circle with a light lit: the accent's ring inside the light's, so both show. */

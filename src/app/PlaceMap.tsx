@@ -21,7 +21,7 @@ import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PlaceMapState, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
-import { LevelFileFound, LevelFileTile, MapCard, MapPopup, MapTile, MapWanted, type MapSource } from '../ui/MapParts.tsx';
+import { LevelFileFound, LevelFileTile, MapPopup, MapTile, MapWanted, type MapSource } from '../ui/MapParts.tsx';
 import { EyeToggle } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -405,9 +405,9 @@ function useMapsRead(db: Db, campaignId: string, player: boolean): PlayersMapsRe
 
 /**
  * The players' map (plan dec-9-the-players-scene P5; mc-37, mc-44, mc-44a, dp-1, dp-3; set 1's `01-08`, `01-08c`,
- * `01-08d`, approved 2026-11-12; page 18 PL1, PL5b): the map card with its title at the left and the magnifiers, on a
- * phone too (PL5b); a tap opens the pop-up, a drag moves it. Fitted whole (01-08c): a map carries no positions yet (07
- * §9, pins are R2), so there is no locate tool and nothing to open it on.
+ * `01-08d`, approved 2026-11-12; page 18 PL1, PL5b) as the map tile (97-P1, 97-Q2; #1952): the
+ * picture alone, cropped to fill it, and a tap opens the pop-up, which holds the title and the magnifiers. A map carries
+ * no positions yet (07 §9, pins are R2), so there is no locate tool and nothing to open it on.
  */
 export function PlayersMapCard({ db, campaignId, map, label }: { db: Db; campaignId: string; map: PlayersMap; label?: string }) {
   const [link, setLink] = useState<{ key: string; src: string | null } | null>(null);
@@ -431,7 +431,7 @@ export function PlayersMapCard({ db, campaignId, map, label }: { db: Db; campaig
   };
   return (
     <>
-      <MapCard source={source} title={map.title || undefined} label={label} onOpen={() => setOpen(true)} onRetry={retry} />
+      <MapTile source={source} label={label} onOpen={() => setOpen(true)} onRetry={retry} />
       {open && <MapPopup source={source} place={map.title} onClose={() => setOpen(false)} onRetry={retry} />}
     </>
   );

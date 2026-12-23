@@ -3,7 +3,8 @@
 // measured in the component gallery; the tickets that build the pages check the frames in the app's own screens.
 // The gallery gives them the drawn column's width (460 px; on a phone the page's 343), on the page's own ground.
 // What it checks, in plain words:
-//   1. A row's words are one size and each icon is one size; words that fit are 24 px (16 px at the least).
+//   1. A row's words are one size and each icon is one size; words that fit are 24 px, on a phone 19 px
+//      (16 px at the least).
 //   2. "Roll for weather" shrinks and stays on one line at the drawn width.
 //   3. A name too long at 16 px wraps between its words, and no word is broken or cut.
 //   4. The glow stands still under reduced motion and breathes otherwise; the accent tile's words are the on-accent colour.
@@ -14,8 +15,8 @@ import { test } from '../fails.ts';
 import { accessibilityProblems, allOf } from './checks.ts';
 
 const SIZES = [
-  { name: 'tablet', width: 1180, height: 820, row: 460 },
-  { name: 'phone', width: 375, height: 812, row: 343 },
+  { name: 'tablet', width: 1180, height: 820, row: 460, full: 24 },
+  { name: 'phone', width: 375, height: 812, row: 343, full: 19 },
 ] as const;
 const SCHEMES = ['light', 'dark'] as const;
 
@@ -69,9 +70,9 @@ for (const size of SIZES) {
           expect(words.filter((w) => w.broken || w.spills)).toEqual([]);
         }
         const accentRow = await wordsOf(rows[1]!);
-        expect(accentRow.map((w) => w.size)).toEqual([24, 24]);
+        expect(accentRow.map((w) => w.size)).toEqual([size.full, size.full]);
         const weather = (await wordsOf(rows[5]!)).find((w) => w.text === 'Roll for weather')!;
-        expect(weather.size).toBeLessThan(24);
+        expect(weather.size).toBeLessThan(size.full);
         if (size.name === 'tablet') expect(weather.lines).toBe(1);
         const long = (await wordsOf(rows[6]!)).find((w) => w.text === 'Bartholomew Underhill')!;
         expect(long).toMatchObject({ size: 16, lines: 2 });

@@ -795,15 +795,11 @@ export function PartyGroups({
     const dungeon = dungeons?.get(n);
     const mapCard =
       mapsUnread || !expedition ? null : dungeon ? (
-        <PlayersSceneCard rows={2} className="players-page__map">
-          <PlayersDungeonCard db={db} campaignId={campaign.id} dungeon={dungeon} label="The map" who={split ? groupName(n) : 'The party'} where={here && shownHere ? here.name : null} />
-        </PlayersSceneCard>
+        <PlayersDungeonCard db={db} campaignId={campaign.id} dungeon={dungeon} label="The map" who={split ? groupName(n) : 'The party'} where={here && shownHere ? here.name : null} />
       ) : map ? (
-        <PlayersSceneCard rows={2} className="players-page__map">
-          <PlayersMapCard db={db} campaignId={campaign.id} map={map} label="The map" />
-        </PlayersSceneCard>
+        <PlayersMapCard db={db} campaignId={campaign.id} map={map} label="The map" />
       ) : playersMaps.maps || (playersMaps.failed && errorLine) ? null : (
-        <PlayersSceneCard label="The map" rows={2} className="players-page__map">
+        <PlayersSceneCard label="The map" rows={2}>
           {playersMaps.failed ? <RefreshFailedRow words={MAP_UNREAD_WORDS} onRetry={playersMaps.retry} /> : <SkeletonRows rows={3} label="Loading the map" />}
         </PlayersSceneCard>
       );

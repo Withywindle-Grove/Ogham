@@ -164,6 +164,11 @@
      class tile ("11 vs venom", "16 in the dark"), used by one rule only (`.stat-tile__at-times`, parts.css; a guard
      test holds it there). A role token, not a step of the scale: there is no --text-12. */
   --text-save-line: calc(12px * var(--text-scale, 1));
+  /* The Scene's drawn sizes between the steps (#1952; page 97): a phone's tile words (97-H1) and place's name (97-H1), and
+     the Weather sheet's lines (97-G8). Role tokens, each for the one thing it names. */
+  --text-tile-phone: calc(19px * var(--text-scale, 1));
+  --text-place-phone: calc(26px * var(--text-scale, 1));
+  --text-weather-line: calc(18px * var(--text-scale, 1));
   --line-body: 1.5;
   --line-heading: 1.2;
   --tracking-label: 0.04em; /* a small-capitals label's letter spacing: the Pack's group heads (PK1, ⚑ 20) */
@@ -259,6 +264,8 @@
   --tile-ring: 0 0 0 3px var(--page), 0 0 0 5px var(--ink);
   --tile-height: calc(120px * var(--text-scale, 1));
   --tile-height-phone: calc(92px * var(--text-scale, 1));
+  --map-tile-height: calc(256px * var(--text-scale, 1)); /* the players' map in two columns (97-P1; #1952) */
+  --map-tile-height-phone: calc(180px * var(--text-scale, 1)); /* a map tile on a phone (97-H2, 97-Q2) */
   --tile-icon: calc(56px * var(--text-scale, 1));
   --tile-icon-phone: calc(40px * var(--text-scale, 1));
   --time-diagram-height: 54px;
