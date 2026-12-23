@@ -39,6 +39,6 @@ Fixed at once, on Claude's phone frames: the words of the phone's wide button st
 
 - **Printing from the installed app on an iPad is not proven.** The first ticket proves it before anything else is built on it.
 - Not drawn: 1024 px, an upright tablet, the PC, the GM's menu on a phone, a pop-up with three pages.
-- The Edit row on 101-4 is a stand-in: what else ⋯ holds in the GM's view is the Player tab's to say.
+- 101-4 was first drawn with an Edit row, which nothing decides. It was redrawn on 2026-12-23 with Print alone, and waits for Francis's yes. What else ⋯ holds in the GM's view is the Player tab's to say.
 - Two more states have the form of 101-7 and words that Francis has not seen: a pack without its pages, and pages that cannot be made.
 - The real sheets were filled in Chromium only.
