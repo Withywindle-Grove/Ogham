@@ -1,5 +1,7 @@
 // Reading exploration modes in the G-07 shapes (docs/07 "Exploration"). Invented fixtures only.
 import { describe, expect, it } from 'vitest';
+import sceneFixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
+import { readPackJson } from '../library/packFile.ts';
 import { fenRules, plainRules } from './fixtures.ts';
 import { usableHere } from './activities.ts';
 import { readDungeonExit } from './dungeonExit.ts';
@@ -84,6 +86,21 @@ describe('reading modes (G-07)', () => {
     expect(camp.note).toBe('Camp as in the open, quietly.');
     const sleep = campOf(roam, fen.modes)!.procedure[3]!;
     expect(sleep).toMatchObject({ checkAbility: 'CON', onGoodRest: [{ heal: 1 }], onBadRest: [{ condition: 'weary' }] });
+  });
+
+  // Purpose (#1795; SB26 of spec scene-build, G-317): a sleep step says that a bad night still gives new spells only
+  // with a plain true, read from the test pack through the import; a step without it, or with any other value, gives none.
+  it('newSpellsOnBadRest: read from a sleep step as a plain true alone', () => {
+    const read = readPackJson(sceneFixture);
+    if (!read.ok) throw new Error(read.message);
+    const sleepOf = (rules: Record<string, unknown>) => campOf(readExploration([rules]).modes[0]!, [])!.procedure[0]!;
+    const kept = read.pack.entries.find((e) => e.kind === 'rulesSet')!.data;
+    expect(sleepOf(kept)).toMatchObject({ id: 'sl-sleep', newSpellsOnBadRest: true });
+    for (const value of [undefined, false, 'yes', 1]) {
+      const step = { id: 'sleep', kind: 'roll', ...(value === undefined ? {} : { newSpellsOnBadRest: value }) };
+      const rules = { exploration: { modes: [{ id: 'fen', name: 'Fen', step: { value: 1, unit: 'day' }, camp: { procedure: [step] } }] } };
+      expect(sleepOf(rules)).not.toHaveProperty('newSpellsOnBadRest');
+    }
   });
 
   it('a camp naming itself, or a missing mode, gives just the note (no loop)', () => {

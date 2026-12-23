@@ -93,7 +93,8 @@ describe('a link the Pack Creator added', () => {
   });
 
   // Purpose (G-314, #1791): a `stuck` that isn't true, one on a route that is no door, and one beside `locked` are each
-  // named; a stuck door, a stuck secret door and a door without the mark earn no note.
+  // named; a stuck door, a stuck secret door and a door without the mark earn no note. Beside a `locked` the app can't
+  // read the door is stuck, so the lock's own note is the only one (#1795).
   it('notes a stuck mark written wrong', () => {
     const way = { from: 'sm-wheel', to: 'sm-sluice', travel: turn };
     const routes = [
@@ -103,11 +104,15 @@ describe('a link the Pack Creator added', () => {
       { id: 'sm-word', ...way, type: 'door', stuck: 'yes' },
       { id: 'sm-stairs', ...way, type: 'stairs', stuck: true },
       { id: 'sm-both', ...way, type: 'door', stuck: true, locked: {} },
+      { id: 'sm-false', ...way, type: 'door', stuck: false },
+      { id: 'sm-badlock', ...way, type: 'door', stuck: true, locked: 'barred' },
     ];
     expect(adventureMarkNotes(pack({ routes }))).toEqual([
       'routes: "sm-word": stuck should be true (a door the book calls stuck) or left out; "yes" is read as not stuck.',
       'routes: "sm-stairs": stuck is only for a route of type "door" or "secret"; it is not read here.',
       'routes: "sm-both": has both locked and stuck; the door is read as locked.',
+      'routes: "sm-false": stuck should be true (a door the book calls stuck) or left out; false is read as not stuck.',
+      'routes: "sm-badlock": locked should be { "keyItemId", "note" } (either may be left out); it is read as not locked.',
     ]);
   });
 

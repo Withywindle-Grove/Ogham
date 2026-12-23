@@ -93,6 +93,7 @@ import { PlacesSpecimens } from './PlacesSpecimens.tsx';
 import { SourceListSpecimens, StatBlockSpecimens } from './StatBlockSpecimens.tsx';
 import { StackedButtonSpecimens } from './StackedButtonSpecimens.tsx';
 import { NoticeTileSpecimens } from './NoticeTileSpecimens.tsx';
+import { PlayersVoteSpecimens } from './PlayersVoteSpecimens.tsx';
 import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
@@ -1073,6 +1074,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (crosshatch-maps CM2, #1861; page 98); new pictures. */}
       <Section id="crosshatch-map" title="A level the app draws: the crosshatch map">
         <CrosshatchSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB15, #1686; 97-P24, 97-P28, 97-Q11); new pictures. */}
+      <Section id="players-vote" title="The Scene's vote: the clock, the runes, and its result">
+        <PlayersVoteSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
