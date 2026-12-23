@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ruleFills, type Filled } from '../library/fills.ts';
 import { readRuleActions, type RuleAction } from '../library/ruleActions.ts';
 import { actionFigure, figureTable, type ActionCharacter } from './actionFigures.ts';
+import { skillRollOf, succeedsOn } from './explain.ts';
 import { skillsOf } from './play.ts';
 
 const RULES = [{ skills: [{ id: 'hark', name: 'Hark', die: 'd6', default: 1, fill: { races: { 'marsh-born': 2 } } }, { id: 'wade', name: 'Wade', die: 'd6', rollMode: 'equal-or-over', default: 5 }] }];
@@ -26,6 +27,18 @@ describe('an action that names a skill', () => {
     expect(listed.chance).toEqual({ hits: 2, sides: 6 });
     expect(actionFigure(action({ skill: 'hark' }), born, RULES)).toEqual({ shown: '1–2', said: '1 to 2', sides: 6 });
     expect(shown({ skill: 'hark' })).toBe('1');
+  });
+
+  // Purpose (#1891): the GM's table and the skill's own pop-up name the same faces for the same skill, whatever its die
+  // and its style, so a roll never passes on one screen and fails on another.
+  it('names the faces the skill’s pop-up names', () => {
+    for (const [die, value, rollMode, faces] of [['d6', 1, undefined, '1'], ['d6', 2, undefined, '1–2'], ['d6', 6, undefined, '1–6'], ['d8', 3, undefined, '1–3'], ['d6', 5, 'equal-or-over', '5+']] as const) {
+      const rules = [{ skills: [{ id: 'hark', name: 'Hark', die, default: value, ...(rollMode ? { rollMode } : {}) }] }];
+      const who = character({ filled: { 'skills.hark': value } });
+      const roll = skillRollOf('hark', { level: 1, filled: who.filled, klass: who.klass, klassName: null, race: null, raceName: null, xpTable: null }, rules)!;
+      expect(actionFigure(action({ skill: 'hark' }), who, rules)?.shown).toBe(faces);
+      expect(succeedsOn(roll).replace(/^a /, '')).toBe(faces);
+    }
   });
 
   // Purpose: each way a pack writes a chance keeps its own words: a target, a percentage, words the app can't read.

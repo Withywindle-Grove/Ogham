@@ -7,7 +7,7 @@
 //   - With the score's row not known there is no figure, rather than a guess.
 import { skillFigure, type BestFill, type Filled } from '../library/fills.ts';
 import { abilityColumnOf, actionScale, type RuleAction } from '../library/ruleActions.ts';
-import { onScale, successChance, type SkillChance } from '../library/skillChance.ts';
+import { lowFaces, onScale, successChance, type SkillChance } from '../library/skillChance.ts';
 import { columnKinds } from './modifierColumns.ts';
 import { everySkill, skillOdds, skillsOf } from './play.ts';
 
@@ -41,7 +41,7 @@ function figureOf(chance: SkillChance | null, packed: string): ActionFigure | nu
   if (sides === 100) return { shown: packed, said: packed, sides };
   const target = /^(\d+)\+$/.exec(packed);
   if (target) return { shown: packed, said: `${target[1]} or more`, sides };
-  return hits === 1 ? { shown: '1', said: '1', sides } : { shown: `1–${hits}`, said: `1 to ${hits}`, sides };
+  return { shown: lowFaces(hits), said: hits === 1 ? '1' : `1 to ${hits}`, sides };
 }
 
 /** An action's own chance for a character, on its own scale; null where nothing can be read. */

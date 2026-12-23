@@ -200,8 +200,8 @@ describe('the sheet (ex-6, X6)', () => {
     const skills = await screen.findByRole('region', { name: 'Skills' });
     await user.click(within(skills).getByRole('button', { name: /^Keen ear/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Keen ear' });
-    // One point on a 1-in-6 skill: 2-in-6, which the pop-up's top line reads as a 5+ on a d6 (tfs-1).
-    expect(dialog.querySelector('.breakdown-sheet__figure')?.textContent).toBe('Succeeds on a 5+, roll 1d6');
+    // One point on a 1-in-6 skill: 2-in-6, which the pop-up's top line reads as 1–2 on a d6 (tfs-1, #1891).
+    expect(dialog.querySelector('.breakdown-sheet__figure')?.textContent).toBe('Succeeds on 1–2, roll 1d6');
     const line = dialog.querySelector('.skill-sheet__expertise');
     expect(line?.querySelector('.book-label')?.textContent).toBe('Expertise');
     expect(line?.textContent).toBe('Expertise 1 point. Every skill starts at 1-in-6; at best 4-in-6.');
