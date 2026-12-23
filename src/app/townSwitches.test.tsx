@@ -21,6 +21,7 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
 import { departModes, startExpedition } from '../testing/depart.ts';
+import { undoClockInLog } from '../testing/stepScene.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -194,7 +195,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
   });
 
   // Purpose (#1070, CS2): the step's one Undo in its toast puts back the town switch the morning turned off, with the clock.
-  it("Next day's Undo puts the switch back on", async () => {
+  it("Next day's Undo in the Log puts the switch back on", async () => {
     const { gm, row } = table();
     const user = await openGm(gm);
     await startIn(user, 'In the quay');
@@ -204,8 +205,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     await waitFor(() => expect(strip().getByText('Out and about today')).toBeTruthy());
     await user.click(await nextStep('Next day'));
     await waitFor(() => expect(row().out_day).toBe(false));
-    const undos = [...document.querySelectorAll('.toast')].flatMap((toast) => within(toast as HTMLElement).queryAllByRole('button', { name: 'Undo' }));
-    await user.click(undos[undos.length - 1]!);
+    await undoClockInLog(user);
     await waitFor(() => expect(row().out_day).toBe(true));
     await screen.findByRole('heading', { name: /In the quay, day 1/ });
   });

@@ -183,7 +183,7 @@ describe('The phone sheet (bq-4, S7)', () => {
     expect(card.queryByText(/of \d+ shown/)).toBeNull();
   });
 
-  // Purpose: Escape in Where now? (Move on's Somewhere else…) closes Where now? only; the place's page stays.
+  // Purpose: Escape in Where now? (Move on, at a place with no ways of its own) closes Where now? only; the place's page stays.
   it('Escape in Where now? from Move on closes only Where now?', async () => {
     windowOf(375);
     const { gm } = table();
@@ -191,7 +191,6 @@ describe('The phone sheet (bq-4, S7)', () => {
     await move(user, /Bog, 3/, 'Moss Landing');
     await screen.findByRole('region', { name: 'Where the party is' });
     await travelOn();
-    await user.click(within(await screen.findByRole('dialog', { name: /where to\?/ })).getByRole('button', { name: /Somewhere else/ }));
     await screen.findByRole('dialog', { name: 'Where now?' });
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Where now?' })).toBeNull());

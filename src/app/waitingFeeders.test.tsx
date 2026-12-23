@@ -4,7 +4,7 @@
 // place page. Invented mode, check, light and characters. In plain words:
 //   * a line of the reminder card that comes due is an item of the panel ("Due" inside it), and no card stands
 //     outside it;
-//   * a light that simply burns out with the move is not an item: the step's toast says so, and the log keeps its line;
+//   * a light that burns out with the move is an item with Got it: no toast says it, and the log keeps its line;
 //   * the rest due is an item "Rest is due" whose Answer carries the scroll and quill (ic-4) and opens the rest panel
 //     as a sheet; no rest panel stands in the page;
 //   * an encounter check's hit is one item, the encounter's one card (sf-4), its Done the page's one accent;
@@ -18,6 +18,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { notWaiting, openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
@@ -157,15 +158,14 @@ describe('the feeders of Waiting for you (S8b)', () => {
 
   // Purpose (notices-for-the-gm, "The light's item"; 92-5): a light that burns out with the move is an urgent item,
   // "Rushlight: Wren’s burnt out", with one answer, Got it (the tick), which clears it as the reminder card's Done
-  // does; the step's toast no longer names the light, and the log keeps its one line.
-  it('makes a burnt-out light an item with Got it, and the step’s toast leaves it out', async () => {
+  // does; no toast names the light, and the log keeps its one line.
+  it('makes a burnt-out light an item with Got it, and shows no toast', async () => {
     const t = await table();
     scene(t);
     const user = userEvent.setup();
     await nextTurn(user, 2);
-    // The step's words are the heading's new time (review ⚑ 3, Francis, 9 Dec), and nothing about the light.
-    expect(await screen.findByText(/^[^.]+, turn 2\.$/, { selector: '.toast__text' })).toBeTruthy();
-    expect(screen.queryByText(/rushlight burnt out/i, { selector: '.toast__text' })).toBeNull();
+    await waitFor(() => expect(waitingTitles()).toContain('Rushlight: Wren’s burnt out'));
+    expect(document.querySelector('.toast')).toBeNull();
     await openWaiting(user, 'Rushlight: Wren’s burnt out');
     const item = document.querySelector<HTMLElement>('.waiting-open')!;
     expect(item.dataset.kind).toBe('light');
@@ -408,16 +408,13 @@ describe('the feeders of Waiting for you (S8b)', () => {
   // straight onto the table (the line's key is the same each period).
   it('a roll on its table left unanswered: its next card opens on Roll again', async () => {
     const t = await table({ rollOnTable: true });
-    scene(t);
+    sceneWithLog(t);
     const user = userEvent.setup();
     await nextTurn(user, 2);
-    // From the keyboard: a tap elsewhere would close the move's toast (page 92 part 2, ⚑ 9), and its Undo is the way
-    // the move is undone with the table open.
-    (await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' })).focus();
-    await user.keyboard('{Enter}');
+    await user.click(await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' }));
     expect(await screen.findByText('Roll d20, then tap the row.')).toBeTruthy();
-    (await screen.findAllByRole('button', { name: 'Undo', hidden: true })).at(-1)!.focus();
-    await user.keyboard('{Enter}');
+    // The move is undone with the table open, from the Log on the GM's other device (Next turn has no toast: pts-14).
+    expect((await undoNewestFromLog(world, t.user, t.campaign, 'time.advance')).ok).toBe(true);
     await screen.findByRole('heading', { name: /turn 1$/ });
     await waitFor(() => expect(screen.queryByText('Roll d20, then tap the row.')).toBeNull());
     await nextTurn(user, 2);

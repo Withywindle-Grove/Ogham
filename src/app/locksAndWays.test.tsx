@@ -3,18 +3,18 @@
 // event"; elb-6 A, elb-7 A; frames 69-10, 69-11 B to D and F, 69-12 B, C and F), clicked through against the stand-in
 // database: Move on's sheet beside the time strip, as the place page puts it. Invented places, keys and people.
 // The tests, purpose first:
-//   - A locked way's row says "Locked: the strongroom door."; its step names the key and who carries it, then the
+//   - A locked way's row says "through the strongroom door, locked"; its step names the key and who carries it, then the
 //     pack's note, and asks "Do they get through?".
 //   - With no one carrying the key the step says "No one in the party carries it."; a lock that names no key shows the
 //     lock and its note only.
 //   - Yes moves the party and leaves the way open, in one request; the toast says "The strongroom door is open."; once
 //     open, the way has no lock line and asks nothing.
+//   - A locked way with no time given: Yes leaves the way open before the place goes to the caller; no time passes.
 //   - One Undo puts the party back and locks the way again; the toast's Undo and the log's leave the same state.
-//   - A way not open says "Not open: when three lamps are lit." (or "Not open.") and offers Open the way in place of its
-//     ways; Open the way opens it for the campaign with no toast (page 92 part 2, 92-7), the row becomes a way as any
+//   - A way not open says "not open: when three lamps are lit" (or "not open"), is no button, and offers Open the way; Open the way opens it for the campaign with no toast (page 92 part 2, 92-7), the row becomes a way as any
 //     other, and the players' ways on gain it, never before; its Undo, the log's, closes it again.
-//   - Opening a way the pack also marks `hidden` reveals it to players (#805's ⚑ 1, ruled A) and its row loses "Hidden
-//     from players"; its Undo, the log's, unsends it; a `hidden` way that waits for nothing stays unsent.
+//   - Opening a way the pack also marks `hidden` reveals it to players (#805's ⚑ 1, ruled A) and its row doesn't say
+//     "hidden from players"; its Undo, the log's, unsends it; a `hidden` way that waits for nothing stays unsent.
 //   - The log: the GM's lines say the door is open and the way opened; a player's line says nothing of the door.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { travelLine, travelList, travelProps, travelRow } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { LogView } from './LogView.tsx';
@@ -107,7 +108,7 @@ async function table({ keyless = false, secret = false }: { keyless?: boolean; s
 type Table = Awaited<ReturnType<typeof table>>;
 
 /** The Move on sheet beside the time strip, as the place page puts it; it opens again on "Open Move on". */
-function Page({ t }: { t: Table }) {
+function Page({ t, onNoTime = () => undefined }: { t: Table; onNoTime?: () => void }) {
   const [open, setOpen] = useState(true);
   return (
     <ToastHost>
@@ -116,7 +117,7 @@ function Page({ t }: { t: Table }) {
         <button type="button" onClick={() => setOpen(true)}>
           Open Move on
         </button>
-        {open && <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} onClose={() => setOpen(false)} onElsewhere={() => undefined} onBlocked={() => undefined} onMoved={() => setOpen(false)} />}
+        {open && <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} {...travelProps} onNoTime={(_to, openLock) => void openLock().then((through) => through && (setOpen(false), onNoTime()))} onClose={() => setOpen(false)} onBlocked={() => undefined} onMoved={() => setOpen(false)} />}
       </SceneMoveProvider>
     </ToastHost>
   );
@@ -128,12 +129,15 @@ const standing = (t: Table, state: 'open' | 'opened') => world.tables.way_states
 const clock = (t: Table) => Number(world.tables.campaign_clocks.find((c) => c.campaign_id === t.campaign)!.seconds);
 /** What a lock's Yes changes, and its Undo puts back. */
 const lockState = (t: Table) => ({ clock: clock(t), place: hereNow(t), open: standing(t, 'open') });
-const rowOf = async (name: string) => within(await screen.findByRole('group', { name }));
-const listSheet = () => screen.findByRole('dialog', { name: /where to\?/ });
+/** What a place's row says after its name. */
+const wordsOf = async (place: string) => (await travelLine(place)).querySelector('.travel-row__words')?.textContent;
+const LOCKED = '– walk, 10 minutes, through the strongroom door, locked';
+const NOT_OPEN = '– not open: when three lamps are lit';
+const openTheWay = async (user: ReturnType<typeof userEvent.setup>) => user.click(await screen.findByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
 
 async function throughTheDoor(t: Table, user: ReturnType<typeof userEvent.setup>) {
-  await user.click(within(await listSheet()).getByRole('button', { name: 'Walk, 1 turn, to 7. The Strongroom' }));
-  const step = await screen.findByRole('dialog', { name: 'Move on: Walk to 7. The Strongroom' });
+  await user.click(within(await travelList()).getByRole('button', { name: travelRow('7. The Strongroom') }));
+  const step = await screen.findByRole('dialog', { name: 'Travel: Walk to 7. The Strongroom' });
   await user.click(within(step).getByRole('button', { name: 'Yes' }));
   await waitFor(() => expect(hereNow(t)).toBe(placeOf(t, 'strongroom')));
 }
@@ -143,11 +147,9 @@ describe('A locked way (EB8, elb-6 A)', () => {
     const t = await table();
     render(<Page t={t} />);
     const user = userEvent.setup();
-    await waitFor(async () => expect((await rowOf('7. The Strongroom')).getByText('Locked: the strongroom door.')).toBeTruthy());
-    // The lock's row carries no obstacle warning of its own: the lock line says it (69-11 D).
-    expect((await rowOf('7. The Strongroom')).queryByText(/An obstacle/)).toBeNull();
-    await user.click((await rowOf('7. The Strongroom')).getByRole('button', { name: 'Walk, 1 turn, to 7. The Strongroom' }));
-    const step = within(await screen.findByRole('dialog', { name: 'Move on: Walk to 7. The Strongroom' }));
+    expect(await wordsOf('7. The Strongroom')).toBe(LOCKED);
+    await user.click(await travelLine('7. The Strongroom'));
+    const step = within(await screen.findByRole('dialog', { name: 'Travel: Walk to 7. The Strongroom' }));
     const block = within(step.getByRole('group', { name: 'Locked: the strongroom door' }));
     expect(block.getByText(/^Opens with the/).textContent).toBe('Opens with the Iron key. Wren carries it.');
     expect(block.getByText('Iron key').tagName).toBe('STRONG');
@@ -163,15 +165,15 @@ describe('A locked way (EB8, elb-6 A)', () => {
     const t = await table({ keyless: true });
     render(<Page t={t} />);
     const user = userEvent.setup();
-    await user.click(within(await listSheet()).getByRole('button', { name: 'Walk, 1 turn, to 7. The Strongroom' }));
-    const step = within(await screen.findByRole('dialog', { name: 'Move on: Walk to 7. The Strongroom' }));
+    await user.click(await travelLine('7. The Strongroom'));
+    const step = within(await screen.findByRole('dialog', { name: 'Travel: Walk to 7. The Strongroom' }));
     expect(step.getByText(/^Opens with the/).textContent).toBe('Opens with the Iron key. No one in the party carries it.');
     expect(step.getByText('Do they get through?')).toBeTruthy();
     await user.click(step.getByRole('button', { name: 'Back' }));
     // The cellar's lock names no key and the way no obstacle: "Locked", its note, and the question.
-    expect((await rowOf('8. The Cellar')).getByText('Locked.')).toBeTruthy();
-    await user.click((await rowOf('8. The Cellar')).getByRole('button', { name: 'Walk, 1 turn, to 8. The Cellar' }));
-    const cellar = within(await screen.findByRole('dialog', { name: 'Move on: Walk to 8. The Cellar' }));
+    expect(await wordsOf('8. The Cellar')).toBe('– walk, 10 minutes, locked');
+    await user.click(await travelLine('8. The Cellar'));
+    const cellar = within(await screen.findByRole('dialog', { name: 'Travel: Walk to 8. The Cellar' }));
     const block = within(cellar.getByRole('group', { name: 'Locked' }));
     expect(block.queryByText(/Opens with/)).toBeNull();
     expect(block.getByText('Opens from the far side only.')).toBeTruthy();
@@ -191,13 +193,40 @@ describe('A locked way (EB8, elb-6 A)', () => {
     expect(await screen.findByText(/^Moved to The Strongroom.*The strongroom door is open\.$/)).toBeTruthy();
     // The way back to the Counting Room is the same route: open now, no lock line and no question.
     await user.click(screen.getByRole('button', { name: 'Open Move on' }));
-    const back = await rowOf('6. The Counting Room');
-    expect(back.queryByText(/Locked/)).toBeNull();
+    expect(await wordsOf('6. The Counting Room')).not.toContain('locked');
     // Open now, the way moves in one tap (sl-9): no step, no question.
-    await user.click(back.getByRole('button', { name: 'Walk, 1 turn, to 6. The Counting Room' }));
+    await user.click(await travelLine('6. The Counting Room'));
     await waitFor(() => expect(hereNow(t)).toBe('place-counting'));
-    expect(screen.queryByRole('dialog', { name: 'Move on: Walk to 6. The Counting Room' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Travel: Walk to 6. The Counting Room' })).toBeNull();
     expect(screen.queryByText('Do they get through?')).toBeNull();
+  }, 30000);
+
+  it('a locked way with no time given: Yes leaves the way open, then the place goes to the caller and the clock stands; No does neither', async () => {
+    const t = await table();
+    const cellar = world.tables.library_entries.find((e) => e.pack_entry_id === 'to-cellar')!;
+    cellar.data = { ...(cellar.data as Record<string, unknown>), travel: undefined };
+    const before = clock(t);
+    const opened = () => world.tables.door_states.filter((d) => d.campaign_id === t.campaign && !d.undone).map((d) => [d.route_entry_id, d.state]);
+    const onNoTime = vi.fn(opened);
+    render(<Page t={t} onNoTime={onNoTime} />);
+    const user = userEvent.setup();
+    const answer = async (name: 'Yes' | 'No') => {
+      await user.click(await travelLine('8. The Cellar'));
+      await screen.findByText('Do they get through?');
+      await user.click(screen.getByRole('button', { name }));
+    };
+    await answer('No');
+    expect([onNoTime.mock.calls.length, opened()]).toEqual([0, []]);
+    expect(screen.queryByRole('dialog', { name: /^Travel/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Open Move on' }));
+    await answer('Yes');
+    await waitFor(() => expect(onNoTime).toHaveBeenCalledTimes(1));
+    // The lock was open already when the place was handed on.
+    expect(onNoTime.mock.results[0]!.value).toEqual([['to-cellar', 'open']]);
+    expect(clock(t)).toBe(before);
+    // Travel reads it so: no lock on its row any more.
+    await user.click(screen.getByRole('button', { name: 'Open Move on' }));
+    await waitFor(async () => expect(await wordsOf('8. The Cellar')).toBe('– no time given'));
   }, 30000);
 
   it('one Undo puts the party back and locks the way again; the toast and the log leave the same state', async () => {
@@ -212,7 +241,7 @@ describe('A locked way (EB8, elb-6 A)', () => {
     expect(byToast).toEqual(start);
     // Locked again: the row says so.
     await user.click(screen.getByRole('button', { name: 'Open Move on' }));
-    await waitFor(async () => expect((await rowOf('7. The Strongroom')).getByText('Locked: the strongroom door.')).toBeTruthy());
+    await waitFor(async () => expect(await wordsOf('7. The Strongroom')).toBe(LOCKED));
     // Again, undone this time from the log's line.
     await throughTheDoor(t, user);
     cleanup();
@@ -233,16 +262,14 @@ describe('A way that opens after an event (EB8, elb-7 A)', () => {
     return ((read.data ?? []) as { route_id: string }[]).map((r) => r.route_id);
   };
 
-  it('says what opens it and offers Open the way in place of its ways; with no words, “Not open.”', async () => {
+  it('says what opens it and offers Open the way, and is no button itself; with no words, “not open”', async () => {
     const t = await table();
     render(<Page t={t} />);
-    const gate = await rowOf('5. The Reed Gate');
-    expect(gate.getByText('Not open: when three lamps are lit.')).toBeTruthy();
-    expect(gate.getByRole('button', { name: 'Open the way to 5. The Reed Gate' })).toBeTruthy();
-    expect(gate.queryByRole('button', { name: /^Walk/ })).toBeNull();
-    // Its players read no row yet, so the GM's row says nothing of what they read (69-12 B).
-    expect(gate.queryByText(/Unexplored/)).toBeNull();
-    expect((await rowOf('9. The Bell Loft')).getByText('Not open.')).toBeTruthy();
+    expect(await wordsOf('5. The Reed Gate')).toBe(NOT_OPEN);
+    const gate = await travelLine('5. The Reed Gate');
+    expect(within(gate).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Open the way to 5. The Reed Gate']);
+    expect(gate.closest('button')).toBeNull();
+    expect(await wordsOf('9. The Bell Loft')).toBe('– not open');
     // Never sent to a player before it is opened (hidden means hidden).
     expect(await playersWays(t)).not.toContain('entry-route-to-gate');
   }, 30000);
@@ -252,12 +279,11 @@ describe('A way that opens after an event (EB8, elb-7 A)', () => {
     const t = await table();
     render(<Page t={t} />);
     const user = userEvent.setup();
-    await user.click((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
+    await openTheWay(user);
     await waitFor(() => expect(standing(t, 'opened')).toEqual(['to-gate']));
-    await waitFor(async () => expect((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Walk, 1 turn, to 5. The Reed Gate' })).toBeTruthy());
+    expect(await screen.findByRole('button', { name: travelRow('5. The Reed Gate', 'walk, 10 minutes') })).toBeTruthy();
     expect(screen.queryByText('Opened the way to 5. The Reed Gate.')).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
-    expect((await rowOf('5. The Reed Gate')).queryByText(/Not open/)).toBeNull();
     expect(await playersWays(t)).toContain('entry-route-to-gate');
     expect(world.tables.events.filter((e) => e.type === 'way.open')).toHaveLength(1);
   }, 30000);
@@ -268,7 +294,7 @@ describe('A way that opens after an event (EB8, elb-7 A)', () => {
     const t = await table();
     render(<Page t={t} />);
     const user = userEvent.setup();
-    await user.click((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
+    await openTheWay(user);
     await waitFor(() => expect(standing(t, 'opened')).toEqual(['to-gate']));
     expect(await playersWays(t)).toContain('entry-route-to-gate');
     cleanup();
@@ -280,24 +306,24 @@ describe('A way that opens after an event (EB8, elb-7 A)', () => {
     expect(await playersWays(t)).not.toContain('entry-route-to-gate');
     cleanup();
     render(<Page t={t} />);
-    await waitFor(async () => expect((await rowOf('5. The Reed Gate')).getByText('Not open: when three lamps are lit.')).toBeTruthy());
+    expect(await wordsOf('5. The Reed Gate')).toBe(NOT_OPEN);
   }, 30000);
 
   it("opening a way the pack also marks hidden reveals it; its Undo, the log's, unsends it; a hidden way that waits for nothing stays unsent", async () => {
     // Purpose: #805's ⚑ 1, ruled A (9 Dec 2026): Open the way sends the way to players even when the pack marks it
-    // `hidden`, and the GM's row stops saying "Hidden from players"; the log's Undo (no toast since page 92 part 2)
-    // leaves it unsent and hidden again; a `hidden` way with no `onlyAfter` is never sent, and its row stays "Hidden
+    // `hidden`, and the GM's row never says "hidden from players" of it; the log's Undo (no toast since page 92 part 2)
+    // leaves it unsent and not open again; a `hidden` way with no `onlyAfter` is never sent, and its row stays "hidden
     // from players".
     const t = await table({ secret: true });
     render(<Page t={t} />);
     const user = userEvent.setup();
-    expect((await rowOf('5. The Reed Gate')).getByText('Hidden from players')).toBeTruthy();
-    expect((await rowOf('11. The Bolt Hole')).getByText('Hidden from players')).toBeTruthy();
+    const hiddenWords = '– walk, 10 minutes, hidden from players';
+    expect([await wordsOf('5. The Reed Gate'), await wordsOf('11. The Bolt Hole')]).toEqual([NOT_OPEN, hiddenWords]);
     expect(await playersWays(t)).not.toContain('entry-route-to-gate');
-    await user.click((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
+    await openTheWay(user);
     await waitFor(() => expect(standing(t, 'opened')).toEqual(['to-gate']));
-    await waitFor(async () => expect((await rowOf('5. The Reed Gate')).queryByText('Hidden from players')).toBeNull());
-    expect((await rowOf('11. The Bolt Hole')).getByText('Hidden from players')).toBeTruthy();
+    await waitFor(async () => expect(await wordsOf('5. The Reed Gate')).toBe('– walk, 10 minutes'));
+    expect(await wordsOf('11. The Bolt Hole')).toBe(hiddenWords);
     expect(await playersWays(t)).toContain('entry-route-to-gate');
     expect(await playersWays(t)).not.toContain('entry-route-to-bolt');
     // Undone from the log's line.
@@ -310,7 +336,7 @@ describe('A way that opens after an event (EB8, elb-7 A)', () => {
     expect(await playersWays(t)).not.toContain('entry-route-to-gate');
     cleanup();
     render(<Page t={t} />);
-    await waitFor(async () => expect((await rowOf('5. The Reed Gate')).getByText('Hidden from players')).toBeTruthy());
+    expect(await wordsOf('5. The Reed Gate')).toBe(NOT_OPEN);
   }, 30000);
 });
 
@@ -319,7 +345,7 @@ describe('The log (EB8)', () => {
     const t = await table();
     render(<Page t={t} />);
     const user = userEvent.setup();
-    await user.click((await rowOf('5. The Reed Gate')).getByRole('button', { name: 'Open the way to 5. The Reed Gate' }));
+    await openTheWay(user);
     await waitFor(() => expect(standing(t, 'opened')).toEqual(['to-gate']));
     await throughTheDoor(t, user);
     cleanup();

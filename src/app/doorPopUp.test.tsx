@@ -19,6 +19,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { readPlayerActions } from '../modules/expedition/playerActions.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { travelProps, travelRow } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { DoorWiring } from './DoorPopUp.tsx';
@@ -110,7 +111,7 @@ function Page({ t, route = 'to-chapel', there = '3. Chapel', moveOn = false }: {
         {door && (
           <DoorWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} packId="pack-gull" route={route} here="the landing" there={there} characters={['Orrin', 'Wenna']} actions={ACTIONS} onClose={() => setDoor(false)} />
         )}
-        {ways && <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} onClose={() => setWays(false)} onElsewhere={() => undefined} onBlocked={() => undefined} onMoved={() => setWays(false)} />}
+        {ways && <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} {...travelProps} onClose={() => setWays(false)} onBlocked={() => undefined} onMoved={() => setWays(false)} />}
       </SceneMoveProvider>
     </ToastHost>
   );
@@ -262,19 +263,17 @@ describe('a lock is never only a key (elb-6)', () => {
     await waitFor(() => expect(doorRows(t)).toEqual([['to-chapel', 'open']]));
     // Move on, opened now, reads the door open: no lock line, no question (before it, "Locked." as encounter B built).
     await user.click(screen.getByRole('button', { name: 'Open Move on' }));
-    const chapel = within(await screen.findByRole('group', { name: '3. Chapel' }));
-    expect(chapel.queryByText(/Locked/)).toBeNull();
     // A plain way moves the party at once (sl-9, scene loop #910): no step opens, so no question either.
-    await user.click(chapel.getByRole('button', { name: 'Walk, 1 turn, to 3. Chapel' }));
-    expect(screen.queryByRole('dialog', { name: 'Move on: Walk to 3. Chapel' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: travelRow('3. Chapel', 'walk, 10 minutes') }));
+    expect(screen.queryByRole('dialog', { name: 'Travel: Walk to 3. Chapel' })).toBeNull();
     expect(screen.queryByText('Do they get through?')).toBeNull();
   }, 30000);
 
   it('a locked door still asks Move on while the pop-up has not opened it', async () => {
     const t = await table();
     render(<Page t={t} moveOn />);
-    const chapel = within(await screen.findByRole('group', { name: '3. Chapel' }));
-    expect(chapel.getByText('Locked.')).toBeTruthy();
+    await userEvent.click(await screen.findByRole('button', { name: travelRow('3. Chapel', 'walk, 10 minutes, locked') }));
+    expect(within(await screen.findByRole('dialog', { name: 'Travel: Walk to 3. Chapel' })).getByText('Do they get through?')).toBeTruthy();
   }, 30000);
 
   it('a lock Move on let the party through reads as an open door', async () => {

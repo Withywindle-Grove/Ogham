@@ -11,7 +11,7 @@
 // Seams: `tools` after Key, `footSlot` in the foot. #959 fills them from DungeonMapReveal.tsx: Reveal (82-4) and the
 // Players' view switch (82-2 P), and sends the players' copy of each level whose explored or revealed squares changed
 // (sb-1). #960: Take the stairs? (82-5) and putting a group anywhere (82-9) are DungeonMapWays.tsx's; Move on in the
-// head (`onWays`) opens the ways list (Somewhere else, the ways on, Leave).
+// head (`onWays`) opens the ways list (Travel, #1681).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
@@ -93,7 +93,7 @@ export function DungeonMap({
   onClose: () => void;
   /** A move was made or undone: the page reads its place again. */
   onChanged?: () => void;
-  /** Move on's ways list (Somewhere else, the ways on, Leave): the big map's Move on button opens it. */
+  /** The ways list (Travel, #1681): the big map's Move on button opens it. */
   onWays?: () => void;
   /** How the players' copy is made (#959, sb-1): the device's canvas, unless a test gives its own. */
   makeCopy?: CopyMaker;
