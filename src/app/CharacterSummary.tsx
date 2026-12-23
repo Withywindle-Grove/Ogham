@@ -106,7 +106,7 @@ export function CharacterSummary({
             <div className="summary__box">
               {/* A ring's sheet opens over this one and keeps its own form, the card, on a phone too. */}
               <SheetScope.Provider value={false}>
-                <CharacterStatuses db={db} user={user} book={book} character={character} onChanged={onChanged} head all />
+                <CharacterStatuses db={db} user={user} book={book} character={character} onChanged={onChanged} head everyRing />
               </SheetScope.Provider>
             </div>
           )}
