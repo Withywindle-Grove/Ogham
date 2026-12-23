@@ -4,7 +4,7 @@
 //    what is missing;
 //  - an entry the app can't read (a room with no squares, a corridor, a door off the grid's lines, a stair, a feature, a shape), and one outside
 //    the level's grid;
-//  - a hidden way's door the app can't place; a door that touches no floor, a feature outside every room and corridor, a stair no way between levels uses;
+//  - a hidden way's door the app can't place; a door that touches no floor, a feature outside every room and corridor, a stair no way off the level uses;
 //  - a room or a corridor that nothing reaches, and two parts that lie on each other.
 // A level that writes none of these fields and has a `file` earns none of them. Notes only: nothing blocks an import.
 // The fields are read with the app's own reader (levelMap.ts, levelSquares.ts).
@@ -74,7 +74,7 @@ function placeNotes(where, map, { waySquares }) {
   for (const { squares } of map.stairs) {
     const at = `stair ${rectWords(squares)}`;
     if (leaves(squares.x1, squares.y1)) outside(at);
-    else if (!waySquares.some((square) => partHolds({ squares: [squares] }, square))) notes.push(`${where}, ${at}: no way between levels has its square on it (fromSquare, toSquare).`);
+    else if (!waySquares.some((square) => partHolds({ squares: [squares] }, square))) notes.push(`${where}, ${at}: no way off the level has its square on it (fromSquare, toSquare).`);
   }
   for (const { kind, at: point, squares } of map.features) {
     const at = `${kind} ${squares ? rectWords(squares) : `[${point.x}, ${point.y}]`}`;
@@ -111,8 +111,9 @@ export function drawnMapNotes(vtt, where, routes) {
     ...list(vtt.doors).flatMap((door, i) => flagNotes(`${where}, door #${i + 1}`, door, 'opening')),
     ...list(vtt.features).flatMap((feature, i) => flagNotes(`${where}, feature #${i + 1}`, feature, 'seen')),
     ...placeNotes(where, map, routes),
-    ...routes.hiddenDoors
-      .filter((door) => !readLevelDoor(door) && doorOfRoute(door, (map.doors ?? []).map((at) => ({ at }))) === null)
+    // With no list of doors the level isn't drawn, and the route's door is tied to the map file's.
+    ...(map.doors ? routes.hiddenDoors : [])
+      .filter((door) => !readLevelDoor(door) && doorOfRoute(door, map.doors.map((at) => ({ at }))) === null)
       .map((door) => `${where}: a hidden way's door (${door.x}, ${door.y}) is near no door of the list and isn't the middle of a square's edge, so the app can't place it; write it as { "x": 6, "y": 10.5 }.`),
   );
   if (vtt.corridors !== undefined || vtt.doors !== undefined) {

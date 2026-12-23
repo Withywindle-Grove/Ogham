@@ -98,9 +98,9 @@ describe('what a level lacks', () => {
     expect(notesOf(unlisted, [{ ...way, type: 'secret', to: 'gt-c1' }])).toContainEqual(unreached);
   });
 
-  // Purpose: a room reached only from another level is reached: by a way whose square is in it, or on steps that stand
+  // Purpose: a room reached only from off the level is reached: by a way whose square is in it, or on steps that stand
   // against it. Steps that touch only its corner lead nowhere.
-  it('counts a way from another level as a way in', () => {
+  it('counts a way from off the level as a way in', () => {
     const cut = { ...squares, doors: squares.doors.slice(0, 2) };
     const up = (x, y) => [{ id: 'gt-r-up', from: 'gt-c1', to: 'gt-3', type: 'stairs', fromSquare: { x: 0, y: 0 }, toSquare: { x, y } }];
     expect(notesOf({ ...cut, stairs: [] }, up(8, 13))).toEqual([]);
@@ -120,7 +120,8 @@ describe('what a level lacks', () => {
   });
 
   // Purpose: a hidden way's door that is near no listed door and is no edge's middle is named, because the app can't put
-  // a hidden door there; near a listed door it is that door, and an old pack is told nothing.
+  // a hidden door there; near a listed door it is that door, and a level that writes no list of doors,
+  // with some of the new fields or none, is told nothing.
   it('names a hidden door it cannot place', () => {
     const way = (door) => [{ id: 'gt-r-secret', from: 'gt-1', to: 'gt-3', type: 'secret', door }];
     const level = { ...squares, stairs: [] };
@@ -128,7 +129,9 @@ describe('what a level lacks', () => {
       `${AT}: a hidden way's door (9, 14) is near no door of the list and isn't the middle of a square's edge, so the app can't place it; write it as { "x": 6, "y": 10.5 }.`,
     ]);
     expect(notesOf(level, way({ x: 8, y: 12 }))).toEqual([]);
-    expect(notesOf({ file: 'maps/gull-ground.uvtt', columns: 24, rows: 16 }, way({ x: 9, y: 14 }))).toEqual([]);
+    const old = { file: 'maps/gull-ground.uvtt', columns: 24, rows: 16 };
+    expect(notesOf(old, way({ x: 9, y: 14 }))).toEqual([]);
+    expect(notesOf({ ...old, rooms: [{ key: '2', squares: [[17, 9, 23, 12]], shape: 'cave' }] }, way({ x: 9, y: 14 }))).toEqual([]);
   });
 
   // Purpose: a door that leads from a room to the outside, where the level has no floor, is no way in from another part.
@@ -204,7 +207,7 @@ describe('what stands in the wrong place', () => {
       stairs: [{ squares: [3, 8, 4, 10], down: 'south' }],
     })).toEqual([
       `${AT}, door (20, 2.5): it touches no room and no corridor.`,
-      `${AT}, stair [3, 8, 4, 10]: no way between levels has its square on it (fromSquare, toSquare).`,
+      `${AT}, stair [3, 8, 4, 10]: no way off the level has its square on it (fromSquare, toSquare).`,
       `${AT}, water [18, 1, 20, 3.5]: outside every room and corridor.`,
       `${AT}, pillar [15, 3]: outside every room and corridor.`,
     ]);
@@ -222,7 +225,7 @@ describe('what stands in the wrong place', () => {
   it('finds the way of a stair from either end, on its own level only', () => {
     expect(notesOf(squares, [{ id: 'gt-r-up', from: 'gt-c1', to: 'gt-1', type: 'stairs', fromSquare: { x: 0, y: 0 }, toSquare: { x: 1, y: 8 } }])).toEqual([]);
     expect(notesOf(squares, [{ id: 'gt-r-up', from: 'gt-c1', to: 'gt-1', type: 'stairs', fromSquare: { x: 1, y: 8 }, toSquare: { x: 5, y: 12 } }])).toEqual([
-      `${AT}, stair [1, 8, 2, 10]: no way between levels has its square on it (fromSquare, toSquare).`,
+      `${AT}, stair [1, 8, 2, 10]: no way off the level has its square on it (fromSquare, toSquare).`,
     ]);
   });
 
