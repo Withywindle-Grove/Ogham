@@ -24,13 +24,13 @@ import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { findLatestChange, undoChange } from '../core/undo.ts';
 import { loadBigMapLevels } from '../modules/expedition/bigMap.ts';
-import { asOfGrid, hideGridReveal, sendLevelView, type Square } from '../modules/expedition/dungeonMaps.ts';
+import { asOfGrid, hideGridReveal, loadTakeBacks, sendLevelView, type Square, type TakeBacks } from '../modules/expedition/dungeonMaps.ts';
 import { revealWay } from '../modules/expedition/dungeonTurn.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { DungeonMap } from './DungeonMap.tsx';
-import { COPY_WAIT_MS, type CopyMaker } from './DungeonMapReveal.tsx';
+import { COPY_FAILED_WORDS, COPY_WAIT_MS, type CopyMaker } from './DungeonMapReveal.tsx';
 import { loadMapRead } from './dungeonMapRead.ts';
 import { registry } from './services.ts';
 
@@ -391,9 +391,11 @@ describe("the map's read and its count of take-backs (#1925)", () => {
   it('counts the take-backs before any other read begins, so one that lands during the reads refuses the picture', async () => {
     // Purpose (hard rule 5): the read shows a room, and Hide again lands before it is all in. Were the count read beside
     // or after the rest, it would hold the take-back while the picture painted from the read still shows the room, and the
-    // database would let it through. Here Hide again lands as soon as the count is asked for once another read has begun,
-    // else right after the read.
+    // database would let it through. Here the count waits a moment before it is taken; if any other read has begun by
+    // then, Hide again lands first, else right after the read. Players have a copy, so only the count can refuse the send.
     world.tables.grid_reveals.push({ id: 'reveal-room', campaign_id: campaign, grid_id: 'grid-ground', label: '9. Well', squares: [[9, 5]], hidden: false, undone: false, version: 1 });
+    world.tables.assets.push({ id: 'asset-view', campaign_id: campaign, kind: 'mapView', name: 'Level 1', visibility: 'users' });
+    world.tables.level_grid_views.push({ id: 'view-ground-1', campaign_id: campaign, grid_id: 'grid-ground', group_number: 1, asset_id: 'asset-view', undone: false, version: 1 });
     let begun = false;
     let hidden = false;
     const hide = async () => {
@@ -408,7 +410,7 @@ describe("the map's read and its count of take-backs (#1925)", () => {
         if (key !== 'rpc') return value;
         return (name: string, args: unknown) => {
           const call = () => (value as (n: string, a: unknown) => PromiseLike<unknown>).call(target, name, args);
-          if (name === 'level_take_backs') return (async () => (begun && (await hide()), await call()))();
+          if (name === 'level_take_backs') return (async () => (await new Promise((done) => setTimeout(done)), begun && (await hide()), await call()))();
           begun = true;
           return call();
         };
@@ -418,8 +420,11 @@ describe("the map's read and its count of take-backs (#1925)", () => {
     await hide();
     if (!found || found === 'none') throw new Error('The map was not read.');
     expect(found.reveals?.map((r) => r.id)).toEqual(['reveal-room']);
-    const sent = await runCommand(registry, db(), gm(), sendLevelView, { campaignId: campaign, gridId: 'grid-ground', viewAssetId: 'any', asOf: asOfGrid(found.asOf, 'grid-ground'), name: 'x', image: new Blob(['the room'], { type: 'image/png' }) });
-    expect(sent).toMatchObject({ ok: false, reason: 'stale' });
+    const send = (counted: TakeBacks | null) => runCommand(registry, db(), gm(), sendLevelView, { campaignId: campaign, gridId: 'grid-ground', viewAssetId: 'asset-view', asOf: asOfGrid(counted, 'grid-ground'), name: 'x', image: new Blob(['the room'], { type: 'image/png' }) });
+    expect(await send(found.asOf)).toMatchObject({ ok: false, reason: 'stale' });
+    expect(tiedCopy('grid-ground')).toBe('asset-view');
+    // The same send with a fresh count goes: the count alone refused it.
+    expect((await send(await loadTakeBacks(db(), campaign))).ok).toBe(true);
   });
 
   it('fails as a whole when the count cannot be read, and nothing is sent from it', async () => {
@@ -587,7 +592,43 @@ describe("the players' copy (sb-1, story 31)", () => {
     }
   }, 15_000);
 
-  it('leaves a refused copy when the map was closed: players get no picture, and a map opened later sends a right one', async () => {
+  it('stops when a tie went but its answer was lost, and the map was read again before the next try', async () => {
+    // Purpose (second review of #1925, finding 2): the read finds the copy this device started tied already. It was sent
+    // in its own place, refused as a fault, and tried every 2 seconds without end. Now the map is read again and a new
+    // copy takes its place: players have one picture, and the GM's note goes.
+    // Room 1 is shown already, so revealing it below makes the map read again with the same squares.
+    world.tables.grid_reveals.push({ id: 'reveal-hall', campaign_id: campaign, grid_id: 'grid-ground', label: 'The hall and its step', squares: [...ROOM_1, [0, 4], [1, 4]], hidden: false, undone: false, version: 1 });
+    const real = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => PromiseLike<{ data: unknown; error: unknown }>;
+    let lost = 0;
+    const spy = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args?: unknown) => {
+      if (name !== 'set_level_group_view' || lost > 0) return real(name, args);
+      lost += 1;
+      return Promise.resolve(real(name, args)).then(() => ({ data: null, error: { message: 'Failed to fetch' } }));
+    }) as unknown as typeof world.db.rpc);
+    let made = 0;
+    const make: CopyMaker = async (grid) => (grid.id === 'grid-ground' && (made += 1), new Blob(['a copy'], { type: 'image/png' }));
+    try {
+      open(make);
+      await loaded();
+      const popup = await openReveal();
+      await userEvent.click(within(popup).getByRole('checkbox', { name: /Gate hall/ }));
+      await waitFor(() => expect(lost).toBe(1), { timeout: 4000 });
+      const first = tiedCopy('grid-ground');
+      expect(first).toBeTruthy();
+      await userEvent.click(within(popup).getByRole('button', { name: /^Reveal/ }));
+      await waitFor(() => expect(tiedCopy('grid-ground')).not.toBe(first), { timeout: 4000 });
+      await waitFor(() => expect(world.tables.assets.filter((a) => a.kind === 'mapView').map((a) => [a.id, a.visibility])).toEqual([[tiedCopy('grid-ground'), 'users']]));
+      const tries = made;
+      // Longer than the wait before a failed copy is tried again.
+      await act(() => new Promise((done) => setTimeout(done, 2500)));
+      expect(made).toBe(tries);
+      expect(screen.queryByText(COPY_FAILED_WORDS)).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  }, 20_000);
+
+  it('leaves a refused copy when the map was closed:players get no picture, and a map opened later sends a right one', async () => {
     // Purpose (review of #1925, finding 5; hard rule 5): the map closes while its copy is being made, and the room in it
     // is hidden again. The send is refused and not tried again; the level stays held back until a map is opened.
     world.tables.grid_reveals.push({ id: 'reveal-room', campaign_id: campaign, grid_id: 'grid-ground', label: '9. Well', squares: [[9, 5]], hidden: false, undone: false, version: 1 });

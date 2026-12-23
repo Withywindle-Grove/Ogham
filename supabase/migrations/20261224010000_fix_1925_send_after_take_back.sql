@@ -13,7 +13,7 @@
 --   3. public.start_level_copy(grid, name): a new copy for each send, the GM's own (visibility `gm`) until it is shown,
 --      unlogged. Its file is written before it is tied, never after; private.can_write_file refuses any write to the file of a
 --      copy that is shown or tied. So a late upload lands on a file no player reads. A copy made by an app of
---      before, shown from its making, is refused by a new policy, and another refuses to show one by hand: only 4 and 5
+--      before, shown from its making, is refused by a new policy, and another refuses any change of one by hand: only 4 and 5
 --      show a copy, and never one whose file is not there.
 --   4. public.send_level_view(grid, replaces, asset, as_of) puts the new copy in the place of the group's copy the device
 --      knew, shows it and holds the old one back, unlogged. Refused (GR409, "stale") when a take-back came since `as_of`,
@@ -148,8 +148,9 @@ grant execute on function public.start_level_copy(uuid, text) to authenticated, 
 
 create policy "assets: a players' copy starts the GM's" on public.assets
   as restrictive for insert to authenticated with check (kind <> 'mapView' or visibility = 'gm');
-create policy "assets: a players' copy is shown by a send alone" on public.assets
-  as restrictive for update to authenticated using (true) with check (kind <> 'mapView' or visibility = 'gm');
+-- No app changes such a row itself: the functions below do. Both halves, so a copy can't be made something else either.
+create policy "assets: a players' copy is changed by the database alone" on public.assets
+  as restrictive for update to authenticated using (kind <> 'mapView') with check (kind <> 'mapView');
 
 -- Whether a copy may be shown: a players' copy of the campaign, the GM's still, whose file is there (its upload has
 -- ended, so no late one can land on it: the file of a copy that is shown is not written).

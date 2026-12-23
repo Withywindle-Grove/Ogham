@@ -300,6 +300,7 @@ export function usePlayersCopies({
           flying.current.delete(at);
           continue;
         }
+        const again = job.started !== null;
         const image = await now.make(job.grid, job.cleared, now.campaignId, now.db, job.unfound);
         if (overtaken()) {
           flying.current.delete(at);
@@ -310,7 +311,7 @@ export function usePlayersCopies({
         let stale = out?.ok === false && out.reason === 'stale';
         if (ok) went.current.add(at);
         if (out?.ok && !viewAssetId) {
-          const set = await runCommand(registry, now.db, now.user, setLevelView, { campaignId: now.campaignId, gridId: job.grid.id, group: job.group, assetId: out.value, asOf: job.asOf });
+          const set = await runCommand(registry, now.db, now.user, setLevelView, { campaignId: now.campaignId, gridId: job.grid.id, group: job.group, assetId: out.value, asOf: job.asOf, again });
           ok = set.ok;
           stale = !set.ok && set.reason === 'stale';
           readAgain = readAgain || set.ok;

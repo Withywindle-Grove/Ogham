@@ -77,6 +77,9 @@ describe('the GM keeps a grid and moves the party on it (stand-in database)', ()
     await as(gm, setLevelView, { campaignId: campaign, gridId, group: 1, assetId: sent.value, asOf: before });
     const copyRow = () => world.tables.assets.find((a) => a.id === sent.value)!;
     expect(copyRow().visibility).toBe('users');
+    // No app changes a copy's row itself, the GM's neither (#1925).
+    expect(await world.db.from('assets').update({ visibility: 'all' }).eq('id', sent.value).select('id')).toMatchObject({ data: [], error: null });
+    expect(copyRow().visibility).toBe('users');
     const event = world.tables.events.find((e) => e.target_table === 'grid_moves' && e.target_id === step.value.id)!;
     expect((await as(gm, undoChange, { campaignId: campaign, eventId: String(event.id), authorUserId: gm.id })).ok).toBe(true);
     expect(copyRow().visibility).toBe('gm');

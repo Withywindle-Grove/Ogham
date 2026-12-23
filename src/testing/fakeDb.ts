@@ -7490,7 +7490,7 @@ export function createFakeDb(): FakeWorld {
             files.set(`message-files/${path}`, blob);
             return { data: { path }, error: null };
           }
-          if (!mayWrite(path)) return { data: null, error: { message: 'new row violates row-level security policy' } };
+          if (!mayWrite(path)) return { data: null, error: { message: 'new row violates row-level security policy', statusCode: '403' } };
           files.set(path, blob);
           return { data: { path }, error: null };
         },
@@ -8088,6 +8088,12 @@ class Query implements PromiseLike<Result> {
       const bringingBack = this.table === 'campaigns' && Object.keys(this.patch ?? {}).join() === 'retired_at' && this.patch?.retired_at === null;
       if (!bringingBack && touched.some((row) => retired(campaignOf(row)))) {
         return { data: null, error: { message: RETIRED } };
+      }
+      // Like the policy "assets: a players' copy is changed by the database alone" (#1925): such a row is not found, and
+      // no row becomes one.
+      if (this.table === 'assets' && this.patch) {
+        this.filters.push((row) => row.kind !== 'mapView');
+        if (this.patch.kind === 'mapView' && touched.some((row) => row.kind !== 'mapView')) return { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } };
       }
       // Like the database: an entry stays in its pack and kind; the GM's exceptions never go where players read
       // (ruled 2026-10-29, A4: all of them live in campaign_pack_secrets).

@@ -9,7 +9,7 @@
 // Each is logged with Undo; nothing is erased (hard rule 4). Players read a level only through levelForPlayers.
 import { defineCommand, failed, fromError, isGm, ok, stale, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
-import { FILES_BUCKET, assetPath } from '../../core/files.ts';
+import { FILES_BUCKET, assetPath, storageRefused } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { LogEntry } from '../../core/events.ts';
 import { groupName } from '../../core/partyGroups.ts';
@@ -111,9 +111,16 @@ export const takeBacksOf = (read: TakeBacks, gridId: string): number => read.get
 export const asOfGrid = (read: TakeBacks | null, gridId: string): number | null => (read ? takeBacksOf(read, gridId) : null);
 
 /**
+ * The database's refusal of a copy an earlier try started: it was shown, replaced or deleted since (that try's answer was
+ * lost), so it can never be sent, and only a fresh read says what players have now: stale, never "try again" (#1925).
+ */
+const startedCopyGone = (error: { code?: string }, started: boolean) => started && error.code === 'P0001';
+
+/**
  * map.setView: the GM ties a group's first players' copy of the level's picture to its grid and shows it (HO-2: one copy
  * a group, read only by that group's players; null takes it off). It makes a row (Undo marks it undone). A picture
- * painted before a take-back, or for a group that has a copy by now, is refused as stale (#1925).
+ * painted before a take-back, or for a group that has a copy by now, is refused as stale (#1925). `again`: an earlier try
+ * started this copy (`sendLevelView`, `started`).
  */
 export const setLevelView = defineCommand({
   name: 'map.setView',
@@ -125,13 +132,14 @@ export const setLevelView = defineCommand({
     return by((after.asset_id ?? after.view_asset_id) ? 'sent players a new view of a level’s map' : 'took the players’ view off a level’s map');
   },
   log: 'verbose',
-  target: (input: { campaignId: string; gridId: string; group: number; assetId: string | null; asOf: number | null }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; gridId: string; group: number; assetId: string | null; asOf: number | null; again?: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, row: { id: string }) => ({ table: 'level_grid_views', id: row.id }),
   run: async (db, _user, input): Promise<CommandResult<{ id: string }>> => {
     // `asset` null takes the copy off; the generated types name it a string, as every nullable argument.
     const { data, error } = await db.rpc('set_level_group_view', { grid: input.gridId, party_group: input.group, asset: input.assetId as string, as_of: input.asOf ?? undefined });
-    return error ? fromError(error) : rowId(data);
+    if (error) return startedCopyGone(error, !!input.again) ? stale() : fromError(error);
+    return rowId(data);
   },
 });
 
@@ -150,14 +158,15 @@ async function deleteReplacedCopies(db: Db, campaignId: string, copies: readonly
  * map.sendView (sb-1, #959): the GM's device sends a players' copy of a level's picture (every square neither explored
  * nor revealed painted dark). Each send makes a copy of its own (kind `mapView`, the GM's until it is shown, neutrally
  * named) and writes its file before it is shown, never after, so a late upload never lands on a file players read
- * (#1925). `viewAssetId` is the group's copy as this device knew it: the new one takes its place and is shown (public.send_level_view), unless
- * something was taken back since `asOf` or another device has sent since: then it is refused as stale, and the picture
- * is painted again from a fresh read. With none, the caller ties the copy with map.setView (logged, Undo). Gives back the
+ * (#1925). `viewAssetId` is the group's copy as this device knew it: the new one takes its place and is shown
+ * (public.send_level_view), unless something was taken back since `asOf` or another device has sent since: then it is
+ * refused as stale, and the picture is painted again from a fresh read. With none, the caller ties the copy with map.setView (logged, Undo). Gives back the
  * new copy's asset id. Not logged itself: the file is a picture of what the log already holds (the moves and the
  * reveals), sent again after each of them.
  *
  * `started`: the copy an earlier try of this very picture (the same squares and doors) started and could not send; it is
- * used again, so a try that fails again and again leaves one copy behind, not one a try. `onStarted` tells the id of a
+ * used again, so a try that fails again and again leaves one copy behind, not one a try. When that try did reach the
+ * database and only its answer was lost, the copy may be shown, replaced or gone by now: stale too. `onStarted` tells the id of a
  * copy just started. Never the copy of another picture: a late upload of that one could land on it.
  */
 export const sendLevelView = defineCommand({
@@ -181,12 +190,12 @@ export const sendLevelView = defineCommand({
       input.onStarted?.(assetId);
     }
     const upload = await db.storage.from(FILES_BUCKET).upload(assetPath(input.campaignId, assetId), input.image, { contentType: 'image/png', upsert: !!input.started });
-    // A copy started before may have its file, or be shown already, only the answer lost: the database knows, and it
-    // shows no copy whose file is not there.
-    if (upload.error && !input.started) return failed("Couldn't send the players' map. Check your connection and try again.");
+    // Storage refuses the file of a copy that is shown, tied or gone: for one started before, the database is asked, since
+    // only that try's answer may be lost. Any other failure means the file did not land.
+    if (upload.error && !(input.started && storageRefused(upload.error))) return failed("Couldn't send the players' map. Check your connection and try again.");
     if (input.viewAssetId) {
       const { data, error } = await db.rpc('send_level_view', { grid: input.gridId, replaces: input.viewAssetId, asset: assetId, as_of: input.asOf });
-      if (error) return refused(error);
+      if (error) return startedCopyGone(error, !!input.started) ? stale() : refused(error);
       await deleteReplacedCopies(db, input.campaignId, data ?? []);
     }
     return ok(assetId);

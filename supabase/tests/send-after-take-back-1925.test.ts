@@ -11,6 +11,7 @@
 //   * a send that says nothing of what it was painted from (an app of before) is refused;
 //   * a late upload never lands on the file players read, and an older picture never takes a newer one's place;
 //   * a copy whose file is not there is never shown; sent again with the copy it started, the file goes up and it is;
+//   * a started copy that is shown already, or replaced since, is refused as stale, so the device reads again;
 //   * a replaced copy is deleted, row and file; the newest copy, a tied one, a loose one and the GM's map never are;
 //   * the count of take-backs is the GM's alone.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -284,8 +285,11 @@ describe('a picture painted before a take-back (#1925, hard rule 5)', () => {
     expect((await world.gm.db.rpc('send_level_view', { grid: t.grid, replaces: view, asset: loose, as_of: null as unknown as number })).error?.code).toBe('GR409');
     expect((await world.gm.db.rpc('set_level_group_view', { grid: t.grid, party_group: 1, asset: loose })).error?.code).toBe('GR409');
     expect((await world.gm.db.from('assets').insert({ campaign_id: t.campaignId, kind: 'mapView', name: 'Shown at once', visibility: 'users' }).select('id')).error).not.toBeNull();
-    // Nor shown by hand after it.
-    expect((await world.gm.db.from('assets').update({ visibility: 'users' }).eq('id', loose).select('id')).error?.code).toBe('42501');
+    // Nor shown by hand after it, nor made something else; and nothing else is made a copy.
+    expect(must(await world.gm.db.from('assets').update({ visibility: 'users' }).eq('id', loose).select('id'))).toEqual([]);
+    expect(must(await world.gm.db.from('assets').update({ kind: 'map', visibility: 'all' }).eq('id', loose).select('id'))).toEqual([]);
+    expect((await world.gm.db.from('assets').update({ kind: 'mapView' }).eq('id', t.map).select('id')).error?.code).toBe('42501');
+    expect(must(await world.admin.from('assets').select('kind, visibility').in('id', [loose, t.map]).order('kind'))).toEqual([{ kind: 'map', visibility: 'gm' }, { kind: 'mapView', visibility: 'gm' }]);
     expect((await playerGets(t)).files).toEqual(['one square']);
   });
 
@@ -313,6 +317,25 @@ describe('a picture painted before a take-back (#1925, hard rule 5)', () => {
     expect(await ok(again(first, next, await asOf(t), 'two squares'))).toBe(next);
     expect(await playerGets(t)).toEqual({ rows: [next], files: ['two squares'] });
     expect(must(await world.admin.from('assets').select('id').eq('campaign_id', t.campaignId).eq('kind', 'mapView'))).toHaveLength(1);
+  });
+
+  it('a started copy that players have already, or that was replaced since, is answered as stale, never as a fault to try again', async () => {
+    // Purpose (second review of #1925, finding 2): the answer of a send or tie was lost, and the map was read again
+    // before the next try. Tried as a fault, it went on every 2 seconds without end.
+    const t = await freshTable();
+    const first = await firstCopy(t, 'one square');
+    const now = await asOf(t);
+    const again = (viewAssetId: string, started: string) =>
+      as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: t.grid, viewAssetId, asOf: now, name: 'The players’ map', image: picture('again'), started });
+    // In its own place: storage refuses its file, and the database the copy.
+    expect(await again(first, first)).toMatchObject({ ok: false, reason: 'stale' });
+    expect(await playerGets(t)).toEqual({ rows: [first], files: ['one square'] });
+    // Replaced by another device's, and gone, row and file.
+    const next = await ok(send(t, first, now, 'two squares'));
+    expect(await rowsOf([first])).toEqual([]);
+    expect(await again(next, first)).toMatchObject({ ok: false, reason: 'stale' });
+    expect(await as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 1, assetId: first, asOf: now, again: true })).toMatchObject({ ok: false, reason: 'stale' });
+    expect(await playerGets(t)).toEqual({ rows: [next], files: ['two squares'] });
   });
 
   it('a late upload never replaces the file of a copy players see, nor of one held back', async () => {
