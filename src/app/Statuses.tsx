@@ -87,6 +87,7 @@ import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { Icon } from '../ui/icons.tsx';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+import { useLogVersion } from './campaignLog.tsx';
 import { forgetCampaignSetting, loadCampaignSetting } from './campaignSetting.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useSeesAsGm } from './playerView.ts';
@@ -180,6 +181,9 @@ export function readOnceThisMoment<T>(db: Db, key: string, load: () => Promise<T
   return read;
 }
 
+/** A player's reads hold no truths (KG-5). */
+const NO_TRUTHS: { truths: Map<string, StatusTruth> | null } = { truths: new Map() };
+
 /**
  * The campaign's statuses as this person may see them (a player's device never gets secret timers). `stored`: a
  * player's own Scene on the campaign store (perf P3a) gives the statuses and the clock read there (null: its first
@@ -209,24 +213,43 @@ export function useStatusBook(
   const storedSecrets = stored?.secrets;
   const onStore = stored !== undefined;
   // On the store (review S2 of the device copy loop): the settings and setting rules, which stay outside it (pa-9), are
-  // read beside the book, again with each value of the store as before, and the book is drawn from the last read of
-  // them, so a change of the store's value (a tap shown at once) draws at once, not one round trip later. The GM's
-  // truths (KG-5) are read here too, once per value of the store: the GM's Scene draws two status books on his Scene's
-  // slice (ST3c, #1203), and both read them in this same moment (readOnceThisMoment), so one request serves both; read
-  // in the book's own effect, which runs again when this read lands, each book's went out on its own.
-  const [aside, setAside] = useState<{ settings: Awaited<ReturnType<typeof loadCampaignSettings>>; setting: CampaignSetting | null; truths: Map<string, StatusTruth> | null } | null>(null);
+  // read beside the book, and the book is drawn from the last read of them, so a change of the store's value (a tap
+  // shown at once) draws at once, not one round trip later. A player's are read again with each value of the store. The
+  // GM's are read again with the log, as the rest of his Scene reads them, so one request serves them all: read with his
+  // slice's answer, they went out on their own whenever that answer came after the log's wait (one more request on
+  // another device's tap, #1692). The slice's next answer then brings no second try, so a GM's read that fails keeps
+  // the last good one (this campaign's: each campaign's screens mount afresh, SignedIn.tsx).
+  const logVersion = useLogVersion();
+  const gmOnStore = gm && onStore;
+  const settingsWait = !onStore || (storeUnread && !gmOnStore);
+  const settingsStatuses = gmOnStore ? null : storedStatuses;
+  const settingsNow = gmOnStore ? logVersion : storedNow;
+  const [rules, setRules] = useState<{ settings: Awaited<ReturnType<typeof loadCampaignSettings>>; setting: CampaignSetting | null } | null>(null);
   useEffect(() => {
-    if (!onStore || storeUnread) return;
+    if (settingsWait) return;
     let current = true;
-    void Promise.all([
-      loadCampaignSettings(db, campaignId),
-      loadCampaignSetting(db, user.id, campaignId),
-      gm ? readOnceThisMoment(db, `truths:${campaignId}`, () => loadStatusTruths(db, campaignId)) : Promise.resolve(new Map<string, StatusTruth>()),
-    ]).then(([settings, setting, truths]) => current && setAside({ settings, setting, truths }));
+    void Promise.all([loadCampaignSettings(db, campaignId), loadCampaignSetting(db, user.id, campaignId)]).then(([settings, setting]) => {
+      if (current) setRules((last) => ({ settings: settings ?? (gmOnStore && last ? last.settings : null), setting: setting ?? (gmOnStore && last ? last.setting : null) }));
+    });
     return () => {
       current = false;
     };
-  }, [db, user.id, campaignId, gm, refresh, version, onStore, storeUnread, storedStatuses, storedNow]);
+  }, [db, user.id, campaignId, refresh, version, gmOnStore, settingsWait, settingsStatuses, settingsNow]);
+  // The GM's truths (KG-5) are read beside the book too, once per value of the store: the GM's Scene draws two status
+  // books on his Scene's slice (ST3c, #1203), and both read them in this same moment (readOnceThisMoment), so one
+  // request serves both; read in the book's own effect, which runs again when this read lands, each book's went out on
+  // its own.
+  const [gmTruths, setGmTruths] = useState<{ truths: Map<string, StatusTruth> | null } | null>(null);
+  useEffect(() => {
+    if (!gmOnStore || storeUnread) return;
+    let current = true;
+    void readOnceThisMoment(db, `truths:${campaignId}`, () => loadStatusTruths(db, campaignId)).then((truths) => current && setGmTruths({ truths }));
+    return () => {
+      current = false;
+    };
+  }, [db, campaignId, gmOnStore, refresh, version, storeUnread, storedStatuses, storedNow]);
+  const storeTruths = gm ? gmTruths : NO_TRUTHS;
+  const aside = useMemo(() => (rules && storeTruths ? { ...rules, ...storeTruths } : null), [rules, storeTruths]);
   useEffect(() => {
     if (storeUnread || (onStore && !aside)) return;
     let current = true;

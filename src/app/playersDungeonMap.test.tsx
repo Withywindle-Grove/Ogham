@@ -4,7 +4,7 @@
 //   * the card shows the players' copy of the level the party stands on, never the original;
 //   * opened, the map shows the level buttons for the levels the party visited or was shown, the copy, the fog dark,
 //     the party's marker (nothing to drag), no room number, no secret door, no legend, and where the party is.
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -71,7 +71,12 @@ describe("the players' map (82-6, stories 28-32)", () => {
     const { db, campaign, dungeon, copyOf } = await world();
     render(<PlayersDungeonCard db={db} campaignId={campaign} dungeon={dungeon} label="The map" who="The party" where="Corridor east of the gate hall" />);
     const card = await screen.findByRole('button', { name: 'Level 1, the map: show the map whole' });
-    const cardImg = card.querySelector('img')!;
+    // The card stands with its frame waiting before the copy's link has come, so the picture is waited for on its own.
+    const cardImg = await waitFor(() => {
+      const img = card.querySelector('img');
+      if (!img) throw new Error('The card has no picture yet.');
+      return img;
+    });
     expect(cardImg.getAttribute('src')).toContain(copyOf('ground'));
     expect(cardImg.getAttribute('src')).not.toContain('asset-ground');
     act(() => {
@@ -79,7 +84,8 @@ describe("the players' map (82-6, stories 28-32)", () => {
     });
     await userEvent.click(card);
     const map = await screen.findByRole('dialog', { name: /Level 1/ });
-    const img = within(map).getByAltText('Level 1, the map');
+    // The big map asks for a link of its own, which can come after the card's.
+    const img = await within(map).findByAltText('Level 1, the map');
     expect(img.getAttribute('src')).toContain(copyOf('ground'));
     act(() => {
       fireEvent.load(img);
