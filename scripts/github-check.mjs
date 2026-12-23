@@ -9,9 +9,9 @@
 //                                         branches, in a cloud session, whose tree is the merged commit's own, and that
 //                                         exact commit has a green GitHub check; else 1, and the full check runs
 // scripts/check-slot.sh calls:
-//   node scripts/github-check.mjs trial   exit 0 on the loop's branch or one of its ticket branches, in a cloud session:
-//                                         a merge there needs --no-ff, since a fast-forward runs no hook and would
-//                                         land commits that had the quick check only
+//   node scripts/github-check.mjs trial   exit 0 on the loop's branch or one of its ticket branches, on any machine: a
+//                                         merge there needs --no-ff, since a fast-forward runs no hook and would land
+//                                         a cloud ticket's commits, which had the quick check only
 // A builder and the driver call:
 //   node scripts/github-check.mjs verdict [<commit>]   the GitHub check of a commit (default HEAD), in one line. Exit 0
 //                                         green, 1 red or no run, 2 not finished, 3 GitHub or the commit not read
@@ -33,7 +33,12 @@ export const FULL_CHECK_JOBS = ['check', 'check part static', 'check part tests 
 
 /** What the trial says of a branch: 'ticket', 'loop' (the integration branch), or null when it does not apply. */
 export function trialRole(branch, { loop = TRIAL_LOOP, env = process.env, platform = process.platform } = {}) {
-  if (!loop || !branch || env.CLAUDE_CODE_REMOTE !== 'true' || platform === 'win32') return null;
+  return env.CLAUDE_CODE_REMOTE === 'true' && platform !== 'win32' ? branchRole(branch, loop) : null;
+}
+
+/** The same from the branch's name alone, on any machine. */
+export function branchRole(branch, loop = TRIAL_LOOP) {
+  if (!loop || !branch) return null;
   if (branch === loop) return 'loop';
   return branch.startsWith(`${loop}-`) && /^\d+(-|$)/.test(branch.slice(loop.length + 1)) ? 'ticket' : null;
 }
@@ -87,7 +92,8 @@ const git = (...args) => {
     return null;
   }
 };
-const role = () => trialRole(git('symbolic-ref', '-q', '--short', 'HEAD'));
+const branchNow = () => git('symbolic-ref', '-q', '--short', 'HEAD');
+const role = () => trialRole(branchNow());
 
 function known() {
   if (role() === null) return 1;
@@ -111,7 +117,7 @@ function verdict(ref = 'HEAD') {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [step, arg] = process.argv.slice(2);
-  const steps = { quick: () => (role() === 'ticket' ? 0 : 1), known, trial: () => (role() === null ? 1 : 0), verdict: () => verdict(arg) };
+  const steps = { quick: () => (role() === 'ticket' ? 0 : 1), known, trial: () => (branchRole(branchNow()) === null ? 1 : 0), verdict: () => verdict(arg) };
   if (!steps[step]) {
     console.error('Usage: node scripts/github-check.mjs quick | known | trial | verdict [<commit>]');
     process.exit(3);

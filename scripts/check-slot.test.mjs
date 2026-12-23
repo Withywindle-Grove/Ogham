@@ -115,13 +115,14 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
   });
 
   // Purpose: in the GitHub check trial (#1899) a ticket's commits had the quick check only, and a fast-forward runs no
-  // hook, so the slot refuses a merge there without --no-ff. Outside the trial a fast-forward goes through, as before.
-  it.skipIf(TRIAL_LOOP === null)('refuses a merge without --no-ff in the GitHub check trial, and only there', () => {
-    const { git, run, log } = withMergeHook('#!/bin/sh\n', { CLAUDE_CODE_REMOTE: 'true' });
+  // hook, so the slot refuses a merge there without --no-ff, on any machine (this one is not a cloud session). Outside
+  // the trial a fast-forward goes through, as before.
+  it.skipIf(TRIAL_LOOP === null)('refuses a merge without --no-ff in the GitHub check trial, and only there', { timeout: 60_000 }, () => {
+    const { git, run, log } = withMergeHook('#!/bin/sh\n', { CLAUDE_CODE_REMOTE: '' });
     const start = git('rev-parse', 'HEAD');
     for (const branch of [TRIAL_LOOP, `${TRIAL_LOOP}-7-lamp`]) {
       git('checkout', '-q', '-b', branch, 'main');
-      for (const flags of [[], ['--no-ff', '--ff-only']]) {
+      for (const flags of [[], ['--no-ff', '--ff-o']]) {
         const refused = run('git', 'merge', ...flags, 'side');
         expect(refused.status, `${branch} ${flags}`).toBe(1);
         expect(refused.stdout).toContain(`a merge into ${branch} needs --no-ff`);

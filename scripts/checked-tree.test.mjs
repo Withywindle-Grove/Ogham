@@ -341,6 +341,11 @@ describe.skipIf(process.platform === 'win32')('the checked tree', { timeout: 60_
       run({}, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp');
       expect([count('quick'), checks()], result).toEqual([quick, 0]);
     }
+    // The green merge again, now read as docs only: the docs check answers before the known tree does.
+    onGitHub([tip, 'success']);
+    git('checkout', '-q', '-b', 'bog-loop-10-door', 'int');
+    expect(run({ DOCS_ONLY: '1' }, 'merge', '--no-ff', '-m', 'merge ticket', 'bog-loop-7-lamp')).not.toMatch(/Full check skipped/);
+    expect([count('docs'), count('quick'), checks()]).toEqual([2, 2, 0]);
   });
 
   // Purpose: a green ticket does not vouch for a merge that makes a new tree, nor for a merge into a branch outside the trial.

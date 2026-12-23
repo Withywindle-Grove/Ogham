@@ -125,7 +125,7 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
     if [ -z "$saw_fix" ] && plain_main_merge "$@"; then merging_main=(--merging-main); fi
     # The GitHub check trial (#1899): its ticket commits had the quick check only, and a fast-forward runs no hook.
     no_ff=
-    for a in "$@"; do case $a in --no-ff) no_ff=1 ;; --ff | --ff-only) no_ff= ;; esac; done
+    for a in "$@"; do case $a in --no-ff) no_ff=1 ;; --ff*) no_ff= ;; esac; done
     if [ -z "$no_ff" ] && node "$(dirname "$0")/github-check.mjs" trial; then
       mkdir -p "$OUTD"
       out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log

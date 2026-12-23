@@ -2,7 +2,7 @@
 // git, is in scripts/checked-tree.test.mjs.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FULL_CHECK_JOBS, judgeJobs, newestRun, trialRole, TRIAL_LOOP, verdictOn } from './github-check.mjs';
+import { branchRole, FULL_CHECK_JOBS, judgeJobs, newestRun, trialRole, TRIAL_LOOP, verdictOn } from './github-check.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -32,7 +32,10 @@ describe('where the trial applies', () => {
 
   // Purpose: the switch set to null ends the trial everywhere.
   it('applies nowhere when the switch is off', () => {
-    for (const branch of ['bog-loop', 'bog-loop-1833', 'null', 'null-1833']) expect(trialRole(branch, { ...cloud, loop: null })).toBeNull();
+    for (const branch of ['bog-loop', 'bog-loop-1833', 'null', 'null-1833']) {
+      expect(trialRole(branch, { ...cloud, loop: null })).toBeNull();
+      expect(branchRole(branch, null)).toBeNull();
+    }
   });
 
   // Purpose: the trial covers one loop, the Player tab. Another loop needs Francis's word, and an edit here.
