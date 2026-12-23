@@ -1,5 +1,6 @@
-// The pack checker's spread fields (fx2-19, fx2-23; spec fixes-loop-2, FX2-10, #751): a class's or a kindred's `spread`,
-// `{ "blocks": [ … ] }`, its spread as the book prints it, and its `afterLevel`, `[{ "level": 8, "text": … }]`, the text
+// The pack checker's spread fields (fx2-19, fx2-23; spec fixes-loop-2, FX2-10, #751): the `spread` of a class, a kindred
+// and, from PLT6 of spec player-tab (#1830), a patron and a trait-list entry (a background, a trade),
+// `{ "blocks": [ … ] }`, its spread as the book prints it, and a class's or a kindred's `afterLevel`, `[{ "level": 8, "text": … }]`, the text
 // that holds from that level, which the app shows at the end of the pages under "After reaching level 8"
 // (src/modules/library/spread.ts). So:
 // - `spread` and each `afterLevel` `text` go through the rule text checks, there (scripts/pack-rule-text.mjs,
@@ -8,6 +9,7 @@
 //   number of 1 or more, an entry with no text, and two entries of one level;
 // - a note for a `spread` that holds a heading "After reaching level N" while `afterLevel` is also given (the app adds
 //   that heading itself, so the text would show twice).
+// Whether a spread agrees with the fields beside it, and keeps out what is the GM's: scripts/pack-printed-entry.mjs.
 // Used by scripts/pack-format.mjs (notes); tested in scripts/pack-spread.test.mjs.
 // Every name in the tests is made up (hard rule 2).
 
@@ -15,9 +17,21 @@ const isObject = (value) => typeof value === 'object' && value !== null && !Arra
 const list = (value) => (Array.isArray(value) ? value : []);
 const AFTER_HEADING = /^after reaching level \d+\b/i;
 
-/** Every class and kindred, as [path, entry]. */
-const entriesWithSpread = (file) =>
-  ['classes', 'races'].flatMap((part) => list(isObject(file) ? file[part] : undefined).flatMap((entry, i) => (isObject(entry) ? [[`${part}[${i}]`, entry]] : [])));
+/**
+ * Every entry that may carry a `spread`, as `{ part, path, entry, stored }`: a class, a kindred, a patron, a trait list's
+ * entry. `stored` is what the database stores and hides fields of: the entry itself, or the trait list it stands in.
+ */
+export function entriesWithSpread(file) {
+  const rows = (part, value, at) => list(value).flatMap((entry, i) => (isObject(entry) ? [{ part, path: `${at}[${i}]`, entry, stored: entry }] : []));
+  if (!isObject(file)) return [];
+  return [
+    ...['classes', 'races', 'patrons'].flatMap((part) => rows(part, file[part], part)),
+    ...rows('lists', file.traitLists, 'traitLists').flatMap(({ path, entry }) => rows('traitLists', entry.entries, `${path}.entries`).map((row) => ({ ...row, stored: entry }))),
+  ];
+}
+
+/** Whether entries of this part take `afterLevel`: a class and a kindred alone. */
+export const takesAfterLevel = (part) => part === 'classes' || part === 'races';
 
 /** The headings a spread holds, a box's too. */
 const headingsIn = (blocks) => list(blocks).flatMap((b) => (!isObject(b) ? [] : typeof b.h === 'string' ? [b.h.trim()] : Array.isArray(b.box) ? headingsIn(b.box) : []));
@@ -25,7 +39,8 @@ const headingsIn = (blocks) => list(blocks).flatMap((b) => (!isObject(b) ? [] : 
 /** The notes on the fields' shape, for scripts/pack-format.mjs: the after-level list and its levels, and a heading written twice. */
 export function spreadNotes(file) {
   const notes = [];
-  for (const [path, entry] of entriesWithSpread(file)) {
+  for (const { part, path, entry } of entriesWithSpread(file)) {
+    if (!takesAfterLevel(part)) continue;
     if (entry.afterLevel !== undefined && !Array.isArray(entry.afterLevel)) {
       notes.push(`${path}.afterLevel should be a list of { "level", "text" }; the app reads none of it.`);
       continue;

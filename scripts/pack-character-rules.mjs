@@ -9,6 +9,7 @@
 //
 // Used by scripts/pack-scene-format.mjs; tested in scripts/pack-character-rules.test.mjs with an invented pack.
 import { characterChapters } from '../src/modules/library/characterChapters.ts';
+import { requiredIds } from '../src/modules/library/libraryList.ts';
 import { readRulesMark } from '../src/modules/library/rulesFor.ts';
 import { readGroups } from '../src/modules/library/supplementGroups.ts';
 import { writtenForNone } from '../src/modules/library/supplementParts.ts';
@@ -37,8 +38,10 @@ export function characterRuleNotes(file) {
   if (!isObject(file)) return [];
   const { groups } = readGroups(file.groups ?? []);
   const chapters = characterChapters({ groups, pieces: piecesOf(file) });
-  const { kind, requires, prefers } = isObject(file.meta) ? file.meta : {};
-  const setting = writtenForNone({ kind, supplement: { requires, writtenFor: prefers } });
+  const meta = isObject(file.meta) ? file.meta : {};
+  // As the import reads it (packFile.ts): a pack that names no other kind is a setting.
+  const kind = meta.kind === 'adventure' || meta.kind === 'homebrew' ? meta.kind : 'setting';
+  const setting = writtenForNone({ kind, supplement: { requires: requiredIds(meta.requires), writtenFor: isText(meta.prefers) ? meta.prefers : undefined } });
   const lacks = setting ? chapters.filter((c) => !groups.some((g) => g.name === c.name)) : [];
   const unknown = lacks.map(({ name, packs }) => `rules on characters: the chapter "${name}" isn't one of this setting's groups, so it stands last; named by ${packs[0].pieces.map((p) => p.piece).join(' and ')}.`);
   const twice = chapters.flatMap(({ name, packs }) => {
