@@ -122,21 +122,21 @@ describe("a hook's text reaches no player before it is sent (hard rule 5)", () =
   });
 
   // Purpose (#1906; hard rule 5): a giver who is the GM's alone is hidden on the hook's own entry, and still read by the
-  // GM: a person marked whole, a hidden name, and, where the importer keeps no entry of the person (a refused id, a name
-  // too long), a hidden role. A role alone, of a person with an entry, is the database's to leave out. An export writes
-  // no such mark on the hook, since the pack never had it.
+  // GM: the hook's own mark on its giver, a person marked whole (or with a mark that can't be read), a hidden name, and,
+  // where the importer keeps no entry of the person (a refused id, a name too long), a hidden role. A role alone, of a
+  // person with an entry, is the database's to leave out. An export keeps the mark, so the pack read again hides them too.
   it('hides a giver who is the GM’s alone from the players, and keeps them for the GM', () => {
     // Too long for the importer as the pack writes it, but not for a send, which copies the words without the link mark.
     const LONG = `[[npc:ew-quill|Lamplighter ${'x'.repeat(180)}]]`;
-    const readWith = (person: Record<string, unknown>) => {
+    const readWith = (person: Record<string, unknown>, ofHook: Record<string, unknown> = {}) => {
       const read = readPackJson(
-        JSON.stringify({ ...adventure(), npcs: [{ id: 'ew-quill', name: 'Lamplighter Quill', role: 'ferry hand', ...person }], adventureHooks: [{ id: 'ew-hook', name: 'The dark ferry', text: 't', pays: 'p', giverNpcId: person.id ?? 'ew-quill' }] }),
+        JSON.stringify({ ...adventure(), npcs: [{ id: 'ew-quill', name: 'Lamplighter Quill', role: 'ferry hand', ...person }], adventureHooks: [{ id: 'ew-hook', name: 'The dark ferry', text: 't', pays: 'p', giverNpcId: person.id ?? 'ew-quill', ...ofHook }] }),
       );
       if (!read.ok) throw new Error(read.message);
       const hook = read.pack.entries.find((e) => e.kind === 'adventureHook')!;
       expect(readStoredHook(hook).giver?.role, 'the GM reads the giver').toBe('ferry hand');
       const { file } = packFile({ name: 'The Eel Weirs', version: '1', kind: 'adventure' }, read.pack.entries);
-      expect((file.adventureHooks as Record<string, unknown>[])[0], 'the export').not.toHaveProperty('gmOnly');
+      expect((file.adventureHooks as Record<string, unknown>[])[0]!.gmOnly, 'the export').toEqual(hook.data.gmOnly);
       return { hides: hook.data.gmOnly, person: read.pack.entries.some((e) => e.kind === 'npc') };
     };
     expect(readWith({ gmOnly: true })).toEqual({ hides: ['giver'], person: true });
@@ -147,6 +147,12 @@ describe("a hook's text reaches no player before it is sent (hard rule 5)", () =
     expect(readWith({ gmOnly: ['role'] })).toEqual({ hides: undefined, person: true });
     expect(readWith({ gmOnly: ['secret'] })).toEqual({ hides: undefined, person: true });
     expect(readWith({})).toEqual({ hides: undefined, person: true });
+    // The hook's own mark, for a person and for a giver in the book's own words.
+    const inWords = { giverNpcId: undefined, giver: { name: 'A drowned bell-ringer', role: 'ferry hand' } };
+    for (const ofHook of [{}, inWords]) {
+      for (const gmOnly of [['giver'], ['giverNpcId'], true, 'giver']) expect(readWith({}, { ...ofHook, gmOnly })).toEqual({ hides: ['giver'], person: true });
+      for (const gmOnly of [['pays'], [], false, null]) expect(readWith({}, { ...ofHook, gmOnly })).toEqual({ hides: undefined, person: true });
+    }
     for (const refused of [{ id: 'Ew Quill' }, { name: LONG }]) {
       expect(readWith({ ...refused, gmOnly: ['role'] })).toEqual({ hides: ['giver'], person: false });
       expect(readWith({ ...refused, gmOnly: ['name'] })).toEqual({ hides: ['giver'], person: false });

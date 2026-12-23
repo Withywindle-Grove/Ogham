@@ -844,14 +844,16 @@ async function planOnTheMap() {
 }
 
 /**
- * Two hooks sent to the party (#1906): one from a person the pack marks whole as the GM's, one from a person the importer
- * refuses, whose role it hides. A third, from an open person, is the proof that a giver does come with a send.
+ * Hooks sent to the party from givers the pack keeps for the GM (#1906): a person it marks whole, one with a mark that
+ * can't be read, and one the importer refuses, whose role it hides. One more, from an open person, is the proof that a
+ * giver does come with a send.
  */
 async function hooksFromHiddenGivers() {
   const givers = [
     { id: 'open-one', name: 'Mother Tallow', role: 'harbour clerk' },
     { id: 'whole-one', name: 'The ferryman Q7V0001', role: 'Q7V0001 of the dark ferry', gmOnly: true },
     { id: 'Refused One', name: 'The eel seller', role: 'Q7V0001 for the reeve', gmOnly: ['role'] },
+    { id: 'odd-one', name: 'The bell founder Q7V0001', role: 'Q7V0001 of the sluice', gmOnly: 'true' },
   ];
   const hookId = (id: string) => `from-${id.toLowerCase().replace(' ', '-')}`;
   const pack = await attachOwn(
@@ -1029,8 +1031,8 @@ describe('the hidden-values canary (#1496)', () => {
     for (const where of ['table group_nights, column ends_at', 'function group_nights_now', 'table events, column after']) {
       expect(gm.hits.some((h) => h.kind === 'L' && h.where === where), `the GM reads ${CANARIES.L.what} in ${where}`).toBe(true);
     }
-    // Of the three hooks sent, the players read all three, and one giver: the open one.
-    expect(must(await world.playerA.db.from('hook_sends').select('id').eq('campaign_id', world.campaignId))).toHaveLength(3);
+    // Of the four hooks sent, the players read all four, and one giver: the open one.
+    expect(must(await world.playerA.db.from('hook_sends').select('id').eq('campaign_id', world.campaignId))).toHaveLength(4);
     expect(must(await world.playerA.db.from('hook_send_givers').select('name, role').eq('campaign_id', world.campaignId))).toEqual([{ name: 'Mother Tallow', role: 'harbour clerk' }]);
     const level = await loadLevelForPlayers(asDb(world.playerA), gridId);
     expect(level?.squares).toEqual([[470, 306], ...PLAN.slice(0, 2)]);

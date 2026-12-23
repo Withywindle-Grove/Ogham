@@ -32,7 +32,7 @@ export function idFromName(name: string, fallback = 'pack'): string {
 }
 
 /**
- * An entry's data without what the importer added to it (a hook's `giver`, `gmOnly` and `order`; a person's or a level's `order`; a
+ * An entry's data without what the importer added to it (a hook's `giver` and `order`; a person's or a level's `order`; a
  * stat block's or a person's `imageAlt` and `imageTitle`, which are the image's own, PF6).
  * A hook's giver the pack named in words (PF7, no `giverNpcId`) goes back as the pack wrote it: `{ name, role?, placeId? }`.
  */
@@ -44,7 +44,6 @@ function withoutImported(kind: string, data: Record<string, unknown>): Record<st
   if (kind === 'adventureHook') {
     const giver = rest.giver;
     delete rest.giver;
-    delete rest.gmOnly;
     const text = (value: unknown) => (typeof value === 'string' && value.trim() !== '' ? value.trim() : '');
     if (!rest.giverNpcId && typeof giver === 'object' && giver !== null) {
       const { name, role, placeId } = giver as Record<string, unknown>;
@@ -82,7 +81,7 @@ export function packFile(meta: ExportMeta, given: readonly Pick<PackEntry, 'kind
   const parts: Record<string, Record<string, unknown>[]> = {};
   for (const [part, kind] of Object.entries(PACK_PARTS)) {
     // A GM reference panel and a map are named by their `title` and a route by its places (07), so none gets a `name` added.
-    // A hook's `giver`, `gmOnly` and `order` are the importer's, never the file's: they aren't written back.
+    // A hook's `giver` and `order` are the importer's, never the file's: they aren't written back.
     const inPart = entries.filter((e) => e.kind === kind);
     const ofKind = (kind === 'location' ? levelsInOrder(inPart) : inPart)
       .sort((a, b) => (kind === 'npc' ? orderOf(a) - orderOf(b) : 0))

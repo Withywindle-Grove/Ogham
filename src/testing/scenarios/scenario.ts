@@ -115,7 +115,7 @@ export function scenarioContext(database: ScenarioDatabase): ScenarioContext {
  * whole number: the same digits inside a random id, or in a time's fraction of a second, are no leak.
  */
 export const leaksIn = (read: string, secrets: readonly string[]) =>
-  secrets.filter((word) => (/^\d+$/.test(word) ? new RegExp(`(?<![0-9a-z.-])${word}(?![0-9a-z-])`, 'i').test(read) : read.includes(word)));
+  secrets.filter((word) => (/^\d+$/.test(word) ? new RegExp(`(?<![0-9a-f]|[0-9a-f]-|\\d\\.)${word}(?![0-9a-f]|-[0-9a-f])`, 'i').test(read) : read.includes(word)));
 
 /** A read as one text, its Maps and Sets spelled out (JSON.stringify would write them as `{}`). */
 export const readText = (read: unknown): string =>

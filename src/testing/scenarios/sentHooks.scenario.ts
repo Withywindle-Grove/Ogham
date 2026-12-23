@@ -239,8 +239,8 @@ export const scenarios: Scenario[] = [
   },
   {
     // Purpose (#1906; hard rule 5): the same, but with the hooks as the importer itself makes them from a pack file: a
-    // person marked whole as the GM's, a hidden name, and a hidden role of a person the importer refuses reach no player
-    // with a send, while an open person does. The GM reads every giver on the hook.
+    // person marked whole as the GM's, a hidden name, a hidden role of a person the importer refuses, and a giver the hook
+    // itself marks reach no player with a send, while an open person does. The GM reads every giver on the hook.
     says: "from a pack's own file, a giver who is the GM's alone reaches no player with a sent hook, and an open one does",
     mirrors: mirrors('private.keep_send_giver'),
     async run(ctx) {
@@ -252,6 +252,8 @@ export const scenarios: Scenario[] = [
         // Too long with its link mark for the importer, and short enough without it for a send.
         { id: 'long-one', name: `[[npc:open-one|Tench ${long(185)}]]`, role: 'weir breaker', gmOnly: ['role'] },
       ];
+      // A giver in the book's own words, whom the hook itself marks as the GM's.
+      const UNSAID = { name: 'Heron of the sluice', role: 'keeper of nothing' };
       const hookOf = (id: string) => `from-${id.toLowerCase().replace(' ', '-')}`;
       const read = readPackJson(
         JSON.stringify({
@@ -259,7 +261,10 @@ export const scenarios: Scenario[] = [
           formatVersion: 2,
           meta: { id: 'dark-ferry', name: 'The Dark Ferry', version: '1.0.0', kind: 'adventure' },
           npcs: people,
-          adventureHooks: people.map(({ id }) => ({ id: hookOf(id), name: `The hook ${id}`, text: BODY, pays: '', giverNpcId: id })),
+          adventureHooks: [
+            ...people.map(({ id }) => ({ id: hookOf(id), name: `The hook ${id}`, text: BODY, pays: '', giverNpcId: id })),
+            { id: 'marked-itself', name: 'The hook marked itself', text: BODY, pays: '', giver: UNSAID, gmOnly: ['giver'] },
+          ],
         }),
       );
       if (!read.ok) throw new Error(read.message);
@@ -269,9 +274,10 @@ export const scenarios: Scenario[] = [
       const ferry = { ...w, packId };
       const open = await send(ctx, ferry, hookOf('open-one'));
       for (const { id } of people.slice(1)) await send(ctx, ferry, hookOf(id));
+      await send(ctx, ferry, 'marked-itself');
 
       expect((await beside(ctx, 'playerA', ferry)).givers, `Player A (${ctx.side})`).toEqual({ [open.id]: TALLOW });
-      const secrets = people.slice(1).flatMap(({ name, role }) => [name, role]);
+      const secrets = [...people.slice(1), UNSAID].flatMap(({ name, role }) => [name, role]);
       expect(leaksIn(await everything(ctx, 'playerA', ferry), secrets), `Player A, everything (${ctx.side})`).toEqual([]);
       expect(leaksIn(await everything(ctx, 'gm', ferry), secrets), `the GM reads them all (${ctx.side})`).toEqual(secrets);
     },

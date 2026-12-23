@@ -78,7 +78,7 @@ describe("the scenarios' builder and fixture, on the stand-in", () => {
   // Purpose: a secret number is found wherever it stands as a number, and never in a random id or a time that happens to
   // hold its digits: that turned a green scenario red by chance (#1906).
   it('finds a secret number as a whole number only', () => {
-    for (const read of ['{"ends_at":32417}', '{"was":[1,32417]}', '{"text":"until 32417."}']) expect(leaksIn(read, ['32417']), read).toEqual(['32417']);
+    for (const read of ['{"ends_at":32417}', '{"was":[1,32417]}', '{"text":"until 32417."}', '{"text":"ends:\\n32417"}', '{"by":-32417}', 'eq.32417', '32417s']) expect(leaksIn(read, ['32417']), read).toEqual(['32417']);
     for (const read of ['"9f32417a-1b2c-4d3e-8f90-0a1b2c3d4e5f"', '"32417abc-1b2c-4d3e-8f90-0a1b2c3d4e5f"', '"0a1b2c3d-1b2c-4d3e-8f90-0a1b2c332417"', '"2026-12-23T13:05:59.32417+00:00"', '132417'])
       expect(leaksIn(read, ['32417']), read).toEqual([]);
   });

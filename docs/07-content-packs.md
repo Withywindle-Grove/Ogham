@@ -1465,7 +1465,7 @@ It sits on a location and covers everything inside it unless a child location ha
 - Not `hooks`: that name is the format's rule hooks (Rule hooks). "Call to adventure" is a word for the screen, never for the format.
 - A link may name a hook: `[[adventureHook:id|label]]` (Links, in the December additions).
 
-*What the app does with it* (`adventureHooks`): the importer reads each hook (`id`, `name`, `text`, `pays`, `giverNpcId`, `givenAt`; a giver the pack doesn't have reads as none) as the GM's entry; a send is its own record.
+*What the app does with it* (`adventureHooks`): the importer reads each hook (`id`, `name`, `text`, `pays`, `giverNpcId`, `givenAt`; a giver the pack doesn't have reads as none) as the GM's entry; a send is its own record. A send tells its players the giver's name and role, but not of a giver the pack keeps for the GM: the hook's own `gmOnly: ["giver"]`, or the person's `gmOnly` (`true`, or a list with `name`); any mark that is no list and not `false` hides too (#1906).
 
 ### 8. `tracks` (ruling 8, ruling 10)
 
