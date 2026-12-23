@@ -55,6 +55,7 @@ const HIDDEN = [
   'The lure is what calls Wren.',
   'The mill is the one by the ford.',
   'The toll was never paid.',
+  'They never looked down.',
 ];
 
 beforeAll(async () => {
@@ -76,6 +77,16 @@ beforeAll(async () => {
   const later = await lineOf();
   await noteOn(gm, later, 'The toll was never paid.');
   must(await world.admin.from('events').update({ audience: 'gm' }).eq('id', later).select('id'));
+
+  // Not revealed yet, though recorded open: the answer of a trap that was never shown (private.event_revealed, #1193).
+  const answer = must(
+    await world.admin
+      .from('check_results')
+      .insert({ campaign_id: world.campaignId, check_key: `trap:${crypto.randomUUID()}:hazard-1`, name: 'A falling grate', source: 'location', outcome: 'miss' })
+      .select('id')
+      .single(),
+  ).id as string;
+  await noteOn(gm, await lineOf({ type: 'check.record', target_table: 'check_results', target_id: answer, after: { name: 'A falling grate' } }), 'They never looked down.');
 
   // Hidden when read: a line that holds a status's hidden name (private.status_line_hidden).
   const read = readPackJson(

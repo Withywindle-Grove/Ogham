@@ -1,16 +1,16 @@
 // The stand-in's copy of who reads a log line (spec docs/specs/shared-scenarios.md, SC-F; arch3-1's split of
 // fakeDb.ts, one file per module): the policy "events: read what you may see", newest in
-// supabase/migrations/20261212050000_kpg_review_secret_fixes.sql (as in …_k22_tell.sql, plus private.status_line_hidden
-// for a line on a status: ./statuses.ts). The same rule answers a select of `events` and a live channel's new line, as
-// Realtime reads the policy. private.event_readable is copied by its audience and its Downtime lines (fm-1, M5 step 6);
+// supabase/migrations/20261222122000_fix_1585_note_follows_line.sql (as in …_kpg_review_secret_fixes.sql, with
+// private.status_line_hidden for a line on a status: ./statuses.ts; plus the rule for a note's own lines). The same
+// rule answers a select of `events` and a live channel's new line, as Realtime reads the policy. private.event_readable is copied by its audience and its Downtime lines (fm-1, M5 step 6);
 // private.gm_only_event is copied below (SC-5, #1532: gmOnlyEvent). Caught by src/testing/scenarios/secretStatus.scenario.ts
 // and src/testing/scenarios/hiddenLines.scenario.ts. The function copies, checked by the function-lineage check (#1546):
 // mirrors: private.event_readable from 20261223040000_fix_1726_log_read_cost.sql
 // mirrors: private.is_join_event from 20261121120000_q2_stacks_join.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
 // mirrors: private.gm_only_event from 20261223040000_fix_1726_log_read_cost.sql
-// A note follows the line it is on when it is read (#1585): the policies "notes: read what you may see" and "events: read
-// what you may see" of 20261222122000_fix_1585_note_follows_line.sql, caught by src/testing/scenarios/notes.scenario.ts.
+// A note follows the line it is on when it is read (#1585): that policy and "notes: read what you may see", newest in the
+// same migration, caught by src/testing/scenarios/notes.scenario.ts.
 // mirrors: private.note_ground from 20261222122000_fix_1585_note_follows_line.sql
 // mirrors: private.note_line_readable from 20261222122000_fix_1585_note_follows_line.sql
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
