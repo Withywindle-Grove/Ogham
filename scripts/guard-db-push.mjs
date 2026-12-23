@@ -1,11 +1,11 @@
 // Claude Code hook (.claude/settings.json, PreToolUse on Bash and PowerShell): blocks a typed `supabase db push`, to any
 // target, and `npm run db:push`, with one exception (Francis, 4 Dec 2026): in manual mode (Claude Code's `default`
-// permission mode, where Francis approves each command at a prompt), `npm run db:push` typed on its own goes through
-// when a full backup of the main project (`npm run db:backup`) started in the last 30 minutes is in `backups/`.
-// `npm run db:push:test` and `npm run db:dry-run` start the CLI from node, so they go through. `npm run db:push:main`
-// (scripts/db-push-main.mjs) also starts the push from node, where this hook can't see it, so it counts as a push: the
-// same mode and backup rules, typed on its own with migration file names, `--include-all` and `--accept-overlap=<file>:<file>` only (dungeon
-// turn retro, finding 4; Pack 10a's push 4, 16 Dec 2026). It reads words, not text:
+// permission mode, where Francis approves each command at a prompt), `npm run db:push:main` typed on its own goes
+// through when a full backup of the main project (`npm run db:backup`) started in the last 30 minutes is in `backups/`.
+// It takes migration file names, `--include-all` and `--accept-overlap=<file>:<file>` only (dungeon turn retro, finding
+// 4; Pack 10a's push 4, 16 Dec 2026). The bare `npm run db:push` is blocked in every mode (#1617): it skips the overlap
+// check, the dry-run match and the report. scripts/db-push-main.mjs starts it from node, where this hook can't see it.
+// `npm run db:push:test` and `npm run db:dry-run` start the CLI from node too, so they go through. It reads words, not text:
 // a search or a commit message with "db push" inside quotes is one word, and is no push. It stops a mistake; it is not a lock.
 // Claude Code passes the tool call as JSON on stdin (its `permission_mode` and `cwd` included); exit code 2 blocks it and
 // shows the message on stderr.
@@ -24,11 +24,11 @@ export const wrongMode = (mode) =>
   `Blocked: Claude pushes to the main database only in manual mode, where Francis approves the command; this session is ` +
   `in "${mode}" mode. Ask Francis to switch to manual mode (shift+tab) and try again (CLAUDE.md, Database changes).`;
 
-/** The block message for a push in manual mode that is not `npm run db:push` on its own. */
+/** The block message for a push in manual mode that is not `npm run db:push:main` with its files, on its own. */
 export const NOT_ALONE =
   'Blocked: the push to main is typed on its own as `npm run db:push:main -- <migration file> ... [--include-all] [--accept-overlap=<file>:<later file> ...]` ' +
-  '(or `npm run db:push`, `npm run db:push -- --include-all`), so Francis sees exactly what he approves: no raw ' +
-  '`supabase db push`, no other arguments, nothing before or after it.';
+  'so Francis sees exactly what he approves: no raw `supabase db push`, no other push script (it skips the overlap ' +
+  'check, the dry-run match and the report), no other arguments, nothing before or after it.';
 
 /** The block message for a push in manual mode without a recent backup. */
 export const NO_BACKUP =
@@ -160,15 +160,14 @@ export const MIGRATION_ARG = /^(?:supabase[\\/]migrations[\\/])?\d+_[\w-]+\.sql$
 export const ACCEPT_ARG = /^--accept-overlap=\d+_[\w-]+\.sql:\d+_[\w-]+\.sql$/;
 
 /**
- * True when the line is `npm run db:push` alone, with no arguments but `-- --include-all`, or `npm run db:push:main`
- * alone with `--`, one migration file or more, `--include-all` and `--accept-overlap=<file>:<file>` only.
+ * True when the line is `npm run db:push:main` alone with `--`, one migration file or more, `--include-all` and
+ * `--accept-overlap=<file>:<file>` only.
  */
 function scriptPushAlone(text) {
   const found = commands(text);
   if (found.length !== 1) return false;
   const [npm, run, script, ...rest] = found[0];
   if (!/^npm(?:\.cmd)?$/i.test(npm ?? '') || run !== 'run') return false;
-  if (script === 'db:push') return rest.length === 0 || (rest.length === 2 && rest[0] === '--' && rest[1] === '--include-all');
   if (script !== 'db:push:main' || rest[0] !== '--') return false;
   const args = rest.slice(1);
   return args.some((a) => MIGRATION_ARG.test(a)) && args.every((a) => a === '--include-all' || MIGRATION_ARG.test(a) || ACCEPT_ARG.test(a));

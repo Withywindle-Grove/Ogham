@@ -222,8 +222,8 @@ describe("what is the GM's stays out of a patron's spread", () => {
     expect(texts(file, 'error')).toEqual([expect.stringContaining('classes[0].afterLevel holds words of its spread')]);
   });
 
-  // Purpose: a hidden label inside `fields`, and a spread kept for the GM, never make a patron's own fields a warning; a
-  // cult also listed in gmOnly is named once.
+  // Purpose: a hidden label inside `fields`, and a hidden spread that prints the patron's open fields, are no warning on
+  // those fields; a cult also listed in gmOnly is named once.
   it('reads the hidden keys once, and only where they are hidden', () => {
     const secret = 'The guild pays the smugglers.';
     const hiddenLabel = (fields) => texts({ patrons: [patron(PATRON_BLOCKS, { gmOnly: ['fields.Secret'], fields })] }, 'warning');
@@ -233,6 +233,48 @@ describe("what is the GM's stays out of a patron's spread", () => {
     const listed = errors([{ p: CULT }], { gmOnly: ['cult', 'statBlockId'] });
     expect(listed).toHaveLength(1);
     expect(listed[0].match(/its cult \(/g)).toHaveLength(1);
+  });
+
+  // Purpose: a source line may cite the publication a provenance names, and no other secret: players read source lines.
+  it('looks for a short hidden field in a source line', () => {
+    const hidden = { gmOnly: ['trueName'], trueName: 'Varn the Drowned' };
+    const source = 'Varn the Drowned, p. 3';
+    const words = expect.stringContaining('holds words of its trueName ("varn the drowned")');
+    expect(texts({ races: [{ id: 'reed-folk', ...hidden, spread: { blocks: [{ p: 'They serve.' }, { source }] } }] }, 'warning')).toEqual([words]);
+    expect(texts({ patrons: [patron(PATRON_BLOCKS, { ...hidden, source })] }, 'warning')).toEqual([words]);
+  });
+
+  // Purpose: a full stop after one letter may end a sentence or an initial, so a provenance is looked for both ways, and
+  // joined initials are found as spaced ones are.
+  it('reads a single letter in a provenance both ways', () => {
+    const found = (provenance, p) => texts({ classes: [{ id: 'warden', provenance, spread: { blocks: [{ p }] } }] }, 'warning');
+    expect(found('Taken from appendix B. The author betrayed the guild.', 'The author betrayed the guild.')).toHaveLength(1);
+    for (const name of ['J.R. Marsh', 'J. R. Marsh']) expect(found(name, `By ${name}.`)).toHaveLength(1);
+  });
+
+  // Purpose: words of a spread kept for the GM are still a warning in a patron's field, unless the book gives players the
+  // same words in the patron's own fields.
+  it("looks for a hidden spread's words in a patron's other fields", () => {
+    const text = 'The wardens answer to the drowned king alone.';
+    const found = printedEntryFindings({ patrons: [patron([...PATRON_BLOCKS, { p: text }], { gmOnly: ['spread'], notes: text })] });
+    expect(found).toEqual([{ level: 'warning', text: expect.stringContaining('patrons[0].notes holds words of its spread') }]);
+  });
+
+  // Purpose: an entry's provenance that says nothing, or stands in a list whose entries are all hidden, reaches nobody.
+  it('says nothing of a provenance that reaches no player', () => {
+    const lists = (provenance, more) => printedEntryFindings({ traitLists: [{ id: 'trades', ...more, entries: [{ id: 'eeler', provenance }] }] });
+    for (const empty of [null, '', ' ']) expect(lists(empty)).toEqual([]);
+    expect(lists('A letter.', { gmOnly: ['entries'] })).toEqual([]);
+    expect(lists('A letter.')).toHaveLength(1);
+  });
+
+  // Purpose: the softer findings never fail a pack that was valid before: the checker prints them and exits 0.
+  it('passes a pack with only warnings', () => {
+    const warden = { id: 'warden', name: 'Warden', gmOnly: ['trueName'], trueName: 'Varn the Drowned', provenance: 'The Fen Zine, issue 3', spread: { blocks: [{ p: 'Varn the Drowned came from The Fen Zine, issue 3.' }] } };
+    const run = check({ classes: [warden] });
+    expect(run.stdout).toContain('classes[0].spread holds words of its provenance');
+    expect(run.stdout).toContain('holds words of its trueName');
+    expect(run.status).toBe(0);
   });
 
   // Purpose: a page reference inside the cult's words, and a phrase of three words, are no error.

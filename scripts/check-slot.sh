@@ -51,6 +51,38 @@ if [ -n "$free_kb" ] && [ "$free_kb" -eq "$free_kb" ] 2>/dev/null; then
   fi
 fi
 
+# A commit or a merge is typed `git commit` or `git merge`, with none of git's own options before it (#1713): the checks
+# below read the word after `git`, `-c` can turn the hooks off, and `-C` points at another repository. Refused before
+# the lock, with an end line.
+git_subcommand() { # "$@" = the words after `git`; prints the first that is no option or option's value
+  while [ $# -gt 0 ]; do
+    case $1 in
+    -C | -c | --git-dir | --work-tree | --namespace | --config-env | --attr-source) shift ;;
+    -*) ;;
+    *)
+      echo "$1"
+      return
+      ;;
+    esac
+    [ $# -gt 0 ] && shift
+  done
+}
+if [ "$1" = "git" ] && [ "${2#-}" != "$2" ]; then
+  sub=$(git_subcommand "${@:2}")
+  if [ "$sub" = "commit" ] || [ "$sub" = "merge" ]; then
+    mkdir -p "$OUTD"
+    out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log
+    {
+      echo "check-slot: git's own options before $sub ($2) skip the slot's checks, so this $sub is refused."
+      echo "Type it as scripts/check-slot.sh git $sub …, from the folder it is for."
+    } >"$out" 2>/dev/null
+    cat "$out"
+    now=$(date -u +%T)
+    printf '%s\n%s\n' "$now end args rc=1 secs=0 $PWD" "$now out args $out" >>"$LOG"
+    exit 1
+  fi
+fi
+
 # A commit runs the check only through the pre-commit hook, and a merge through pre-merge-commit (retro of the kindred
 # abilities line, finding 1): with the hooks off either would run none, so refuse it.
 if [ "$1" = "git" ] && { [ "$2" = "commit" ] || [ "$2" = "merge" ]; }; then
@@ -117,12 +149,25 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
     printf '%s\n%s\n' "$now end args rc=1 secs=0 $PWD" "$now out args $out" >>"$LOG"
     exit 1
   fi
-  case " $* " in
-  *" --abort "* | *" --continue "* | *" --quit "*) ;;
+  # Only the bare command ends or continues a merge; the same word in a message does not (#1713).
+  case "$#:$3" in
+  3:--abort | 3:--continue | 3:--quit) ;;
   *)
     into=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
     merging_main=()
     if [ -z "$saw_fix" ] && plain_main_merge "$@"; then merging_main=(--merging-main); fi
+    # The GitHub check trial (#1899): its ticket commits had the quick check only, and a fast-forward runs no hook.
+    no_ff=
+    for a in "$@"; do case $a in --no-ff) no_ff=1 ;; --ff*) no_ff= ;; esac; done
+    if [ -z "$no_ff" ] && node "$(dirname "$0")/github-check.mjs" trial; then
+      mkdir -p "$OUTD"
+      out=$OUTD/$(basename "$PWD")-$(date -u +%H%M%S).log
+      echo "check-slot: a merge into $into needs --no-ff: a fast-forward runs no check (docs/testing.md, The GitHub check trial)." >"$out"
+      cat "$out"
+      now=$(date -u +%T)
+      printf '%s\n%s\n' "$now end args rc=1 secs=0 $PWD" "$now out args $out" >>"$LOG"
+      exit 1
+    fi
     tip_out=$(node "$(dirname "$0")/tip-green.mjs" "$into" "${merging_main[@]}" 2>&1)
     tip_rc=$?
     echo "$tip_out"
