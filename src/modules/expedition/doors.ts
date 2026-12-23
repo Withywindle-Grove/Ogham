@@ -108,8 +108,13 @@ export async function loadDoorStates(db: Db, campaignId: string, packId: string,
     routes,
   ]);
   if (error || !known) return null;
+  return doorStatesOf(data ?? [], known);
+}
+
+/** One pack's door states from their rows (`loadDoorStates`' turn), by the routes' ids now. Pure. */
+export function doorStatesOf(rows: readonly Record<string, unknown>[], routes: PackRoutes): Map<string, DoorState> {
   const out = new Map<string, DoorState>();
-  const marks = marksNow(data ?? [], known, (a, b) => String(a.route_entry_id).localeCompare(String(b.route_entry_id)));
+  const marks = marksNow(rows, routes, (a, b) => String(a.route_entry_id).localeCompare(String(b.route_entry_id)));
   for (const [id, row] of marks) if (isDoorState(row.state)) out.set(id, row.state);
   return out;
 }

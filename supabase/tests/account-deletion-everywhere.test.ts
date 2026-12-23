@@ -7,8 +7,8 @@
 //      and the question the GM asked them), so the deletions below have something to empty.
 //   2. A link to an account that still stands can't be emptied by hand, by the GM or with the secret key.
 //   3. Deleting a player who made a character, a note and a sheet change, was asked a question, and has a put-away mark
-//      and Notes of their own (#1658) and a picture put away (#1664), succeeds; each row stays, with its link to them
-//      emptied.
+//      and Notes of their own (#1658), a picture put away (#1664) and a trap's alert (#1796), succeeds; each row stays,
+//      with its link to them emptied.
 //   4. After that player's deletion, the GM's Undo of an earlier change to the player's character still works (the
 //      database's own lines for the emptied links are not later changes).
 //   5. After that player's deletion, another player can't read or change the GM's question to them: a question with
@@ -97,7 +97,13 @@ beforeAll(async () => {
     }),
     link: 'created_by',
   };
-  question = await make('requests', 'created_by', { kind: 'askGm', direction: 'gmAsks', actor_id: world.wrenId, requester_id: world.playerA.id });
+  // A trap sprung on Player A's character (#1796), and the alert, which is Player A's.
+  gmRows.trap_changes = {
+    id: await insert('trap_changes', { place_id: place, row_id: 'low-step', state: 'sprung', trap_name: 'The low step', caught: [{ actor: world.wrenId, name: 'Wren', damage: 1, words: [] }], created_by: world.gm.id }),
+    link: 'created_by',
+  };
+  await insert('trap_alerts', { change_id: gmRows.trap_changes.id, actor_id: world.wrenId, player_user_id: world.playerA.id, damage: 1, effects: [] });
+  question = await make('requests', 'created_by',{ kind: 'askGm', direction: 'gmAsks', actor_id: world.wrenId, requester_id: world.playerA.id });
   // The party's request: the GM asks everyone, no player and no character.
   partyAsk = (must(await gm.from('requests').insert({ campaign_id: c, kind: 'escapeRoll', direction: 'gmAsks', text: 'Everyone: swim for it.' }).select('id').single()) as { id: string }).id;
   // A change to Player A's character, made by the GM before the player's account goes.
@@ -167,6 +173,7 @@ describe('deleting an account keeps every row it is linked to', () => {
     const own = async (table: string, columns: string) => must(await world.admin.from(table).select(columns).eq('campaign_id', world.campaignId)) as unknown as Record<string, unknown>[];
     expect(await own('player_marks', 'about, player_user_id')).toEqual([{ about: 'level-4', player_user_id: null }]);
     expect(await own('player_notes', 'body, player_user_id')).toEqual([{ body: 'The eels know the stair.', player_user_id: null }]);
+    expect(await own('trap_alerts', 'damage, player_user_id')).toEqual([{ damage: 1, player_user_id: null }]);
     expect(await own('scene_votes', 'called_by, state')).toEqual([{ called_by: null, state: 'open' }]);
     expect(await own('scene_ballots', 'choice, player_user_id')).toEqual([{ choice: 'nay', player_user_id: null }]);
     expect(await own('campaign_timers', 'minutes, paused_seconds')).toEqual([{ minutes: 7, paused_seconds: 90 }]);

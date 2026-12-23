@@ -19,6 +19,7 @@
 //   place names (a note);
 // - a hazard's `row` that is no row of its place, or that two hazards of one place share (PF10, #1653;
 //   scripts/pack-pf10-hazard-row.mjs): errors;
+// - a picture in a place's text and a level's two pictures (#2046; scripts/pack-level-pictures.mjs): errors, a warning, notes;
 // - a patron's `spread` with words of its `cult` (an error), a `spread` that differs from the fields beside it (a note), a
 //   class's `restrictions` that isn't a list of lines (a warning) (#1830; scripts/pack-printed-entry.mjs).
 // Each finding has a level, error, warning or note; the checker prints them among its format notes, each starting "Error:",
@@ -31,6 +32,7 @@ import { startsUnidentified } from '../src/modules/characters/play.ts';
 import { packReferences } from '../src/modules/library/packReferences.ts';
 import { magicItemNotes } from './pack-additions.mjs';
 import { hiddenScanFindings } from './pack-hidden-scan.mjs';
+import { pictureFindings } from './pack-level-pictures.mjs';
 import { magicRowFindings } from './pack-magic-rows.mjs';
 import { hazardRowFindings } from './pack-pf10-hazard-row.mjs';
 import { printedEntryFindings } from './pack-printed-entry.mjs';
@@ -285,7 +287,7 @@ export function holdsRefNotes(packs) {
 /** Every finding on the ruled fields, `{ level: 'error' | 'warning' | 'note', text }`, in file order. Never throws. */
 export function ruledFieldFindings(file) {
   if (!isObject(file)) return [];
-  return [...placeFindings(file), ...coinFindings(file), ...unidentifiedFindings(file), ...chargeUnitFindings(file), ...holdsFindings(file), ...magicRowFindings(file), ...hazardRowFindings(file), ...printedEntryFindings(file)];
+  return [...placeFindings(file), ...coinFindings(file), ...unidentifiedFindings(file), ...chargeUnitFindings(file), ...holdsFindings(file), ...magicRowFindings(file), ...hazardRowFindings(file), ...pictureFindings(file), ...printedEntryFindings(file)];
 }
 
 /** The findings as the checker's format notes, each starting with its level ("Error: …", "Warning: …"). */

@@ -18,7 +18,7 @@ import type { Db } from '../core/supabase.ts';
 import { dimRuns } from '../modules/expedition/bigMap.ts';
 import { playersReadKey, readPlayersDungeons, REVEAL_WORDS, type PlayersDungeon } from '../modules/expedition/playersMap.ts';
 import { BigMap } from '../ui/DungeonMapParts.tsx';
-import { MapCard, type MapSource } from '../ui/MapParts.tsx';
+import { MapTile, type MapSource } from '../ui/MapParts.tsx';
 import { useTabShown } from '../ui/tabShown.ts';
 import { COPY_WAIT_MS } from './DungeonMapReveal.tsx';
 
@@ -111,10 +111,9 @@ export function PlayersDungeonCard({ db, campaignId, dungeon, label, who, where 
   const level = shown.level;
   return (
     <>
-      <MapCard source={cardSource} title={here.name} label={label} onOpen={() => setOpen(true)} onRetry={card.retry} />
+      <MapTile source={cardSource} label={label} onOpen={() => setOpen(true)} onRetry={card.retry} />
       {open && (
         <BigMap
-          dungeon=""
           level={shown.name}
           levels={dungeon.levels.map((l) => ({ name: l.name, current: l === shown }))}
           onLevel={setPicked}
@@ -125,15 +124,13 @@ export function PlayersDungeonCard({ db, campaignId, dungeon, label, who, where 
             pixels: level.pixels,
             doors: level.doors,
             unfound: new Set<number>(),
-            rooms: [],
             // A found map (#1816): the copy itself holds what players see, and nothing says what it leaves out.
             dim: level.found ? [] : dimRuns(level.width, level.height, level.squares),
             fog: 'dark',
           }}
           markers={level.markers}
           group={level.markers[0]?.group ?? 1}
-          foot={where && shown === here ? { words: REVEAL_WORDS.where(who, where), past: false } : null}
-          legend={false}
+          foot={where && shown === here ? REVEAL_WORDS.where(who, where) : null}
           onClose={() => {
             setOpen(false);
             setPicked(null);

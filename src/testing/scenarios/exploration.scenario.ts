@@ -93,7 +93,7 @@ export const scenarios: Scenario[] = [
 
       const a = await everything('playerA');
       expect(a.ways, `the group and its way, nothing more (${ctx.side})`).toEqual([{ group_number: 1, way: 'dungeon' }]);
-      expect(a.visited, `the place and its name for players, nothing more (${ctx.side})`).toEqual([{ group_number: 1, place_id: gate.id, place_name: 'A gate of reeds' }]);
+      expect(a.visited, `the place and its name for players, nothing more (${ctx.side})`).toEqual([{ group_number: 1, at: 1, place_id: gate.id, place_name: 'A gate of reeds', place_number: null, kind: 'location', above: [] }]);
       expect([parts(a.scene).group_exploration, parts(a.scene).visited_place_names], `the same in the one read of the Scene (${ctx.side})`).toEqual([a.ways, a.visited]);
       expect([a.choices, a.switches], `no row of the GM's (${ctx.side})`).toEqual([[], []]);
       expect(leaksIn(a.all, ['Reed Gate', 'Bell Cellar', 'Drowned Shrine', 'Grey Fen', 'over_mark', 'waterborne', '"gate"', '"cellar"', '"shrine"', cellar.id, shrine.id]), `Player A holds nothing else (${ctx.side})`).toEqual([]);
@@ -101,7 +101,7 @@ export const scenarios: Scenario[] = [
       // The other group stands at a place shown to nobody: its name, as it was there (SB14), and the choice made for the
       // Area around it, whose own mark there is none.
       const b = await everything('playerB');
-      expect([b.ways, b.visited], `Player B's own group's (${ctx.side})`).toEqual([[{ group_number: other, way: 'wilderness' }], [{ group_number: other, place_id: cellar.id, place_name: 'The Bell Cellar' }]]);
+      expect([b.ways, b.visited], `Player B's own group's (${ctx.side})`).toEqual([[{ group_number: other, way: 'wilderness' }], [{ group_number: other, at: 1, place_id: cellar.id, place_name: 'The Bell Cellar', place_number: null, kind: 'location', above: [] }]]);
       expect(leaksIn(b.all, ['gate of reeds', 'Drowned Shrine', 'Grey Fen', 'over_mark', gate.id, shrine.id]), `Player B holds nothing else (${ctx.side})`).toEqual([]);
       for (const { log } of [a, b]) expect(log.events.filter((e) => ['exploration.choose', 'region.switch'].includes(e.type)), `no log line (${ctx.side})`).toEqual([]);
 
@@ -125,11 +125,13 @@ export const scenarios: Scenario[] = [
         id: id(c, i),
         name: `Place ${c} ${i}`,
         type: p.type ?? 'location',
-        ...(i + 1 < chain.length ? { parentId: id(c, i + 1) } : {}),
+        ...(i + 1 < chain.length ? (p.parentKept ? { gmOnly: ['parentId'], parentId: ` ${id(c, i + 1)} ` } : { parentId: id(c, i + 1) }) : {}),
         ...(p.mark ? { exploration: p.mark } : {}),
         ...(p.mode ? { mode: p.mode } : {}),
       });
-      const f = await atTheFen(ctx, WAY_CASES.flatMap(({ chain }, c) => chain.map(entry(c, chain))));
+      // A place whose list of old ids holds an empty one is nobody's parent: a place that sits in none stays so (#1957).
+      const stray: Row = { id: 'stray', name: 'The Stray Stone', type: 'location', exploration: 'waterborne', replaces: [''] };
+      const f = await atTheFen(ctx, [stray, ...WAY_CASES.flatMap(({ chain }, c) => chain.map(entry(c, chain)))]);
       for (const [c, { what, chain, way }] of WAY_CASES.entries()) {
         for (const [i, { choice }] of chain.entries()) {
           const place = i === 0 || choice ? await f.place(id(c, i)) : null;
@@ -138,6 +140,9 @@ export const scenarios: Scenario[] = [
           if (place && i === 0) await ctx.build.visit(place, { created_at: new Date(Date.UTC(2026, 0, 1, 0, c)).toISOString() });
         }
         expect(await wayNow(ctx, f), `${what} (${ctx.side})`).toBe(way);
+        // The GM's device, which works the way out itself, walks up through the same places.
+        const walked = await ctx.read('gm', (db) => loadPlaceChain(db, f.packId, id(c, 0)));
+        expect(walked?.map((e) => e.entryId), `${what}: the GM's device (${ctx.side})`).toEqual(chain.map((_, i) => id(c, i)));
       }
     },
   },

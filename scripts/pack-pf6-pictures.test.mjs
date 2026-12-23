@@ -44,7 +44,9 @@ describe('the checker on the test pack', () => {
       writeFileSync(path, await makeZip({ 'slate-hut.pack.json': readFileSync(FIXTURE, 'utf8'), 'art/osk.webp': 'osk' }));
       const result = run(path);
       expect(result.status).toBe(0);
-      expect(result.stdout).toContain('images: "sl-art-wight": the bundle has no picture at art/heron-wight.webp, so the creature\'s or person\'s picture is not kept.');
+      expect(result.stdout).toContain('images: "sl-art-wight": the bundle has no picture at art/heron-wight.webp, so this picture is not kept.');
+      // #2046: a picture that a place's text names is looked for too.
+      expect(result.stdout).toContain('images: "sl-crop-bolt": the bundle has no picture at crops/bolt.webp, so this picture is not kept.');
       expect(result.stdout).not.toContain('"sl-art-osk": the bundle has no picture');
       for (const note of WRONG) expect(result.stdout).toContain(note);
     } finally {

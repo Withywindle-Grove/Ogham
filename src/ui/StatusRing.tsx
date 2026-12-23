@@ -214,7 +214,7 @@ export type RingLayout = 'tile' | 'head';
 export function StatusRingAdd({ label, onOpen }: { label: string; onOpen: () => void }) {
   return (
     <button type="button" className="status-ring-add" aria-label={label} aria-haspopup="dialog" onClick={onOpen}>
-      <Icon name="plus" size={32} />
+      <Icon name="plus" size={40} />
     </button>
   );
 }

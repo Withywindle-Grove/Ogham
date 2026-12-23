@@ -6,7 +6,7 @@
 //   * long words and a big count are never cut (they make the list);
 //   * K1 Rose, the leaving fill (pt-39; 85-K): Give, Use and Drop take its fill and edge; a plain button keeps the
 //     button fill;
-//   * every other group keeps la-4's look (the button fill on each button, no track).
+//   * every other group but a sheet's tabs keeps la-4's look (the button fill on each button, no track).
 // The whole gallery's pictures and accessibility checks are gallery.spec.ts's.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -112,12 +112,13 @@ for (const size of [
         expect((await style(page, LEAVING, 'Party stash')).background).toBe(await token(page, '--button-fill'));
       });
 
-      // Purpose: every other group keeps la-4's look: no track, and each button on the button fill.
+      // Purpose: every other group keeps la-4's look: no track, and each button on the button fill. A sheet's tabs (#1742)
+      // stand in the same part of the gallery and take the track on purpose, so they are not la-4's.
       test("la-4's groups keep their look", async ({ page }) => {
         const fill = await token(page, '--button-fill');
-        const groups = page.locator('#button-group .button-group');
+        const groups = page.locator('#button-group .button-group:not(.button-group--tabs)');
         expect(await groups.evaluateAll((all) => all.filter((g) => g.classList.contains('button-group--track')).length)).toBe(0);
-        const backs = await page.locator('#button-group .button-group button').evaluateAll((all) => all.map((b) => getComputedStyle(b).backgroundColor));
+        const backs = await groups.locator('button').evaluateAll((all) => all.map((b) => getComputedStyle(b).backgroundColor));
         expect(backs.length).toBeGreaterThan(0);
         for (const back of backs) expect(back).toBe(fill);
       });
