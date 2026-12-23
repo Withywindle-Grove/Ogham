@@ -825,16 +825,12 @@ async function planOnTheMap() {
   await did(setGroupPlan, { campaignId, group: 1, gridId, path: PLAN, way: STAIR });
   const clock = (await loadScene(asDb(world.gm), campaignId))!.clock!;
   await did(advanceTime, { campaignId, clock, seconds: 600, plans: [{ group: 1, walked: PLAN.slice(0, 2) }] });
-  // The party's night (#1804): put away and given back, broken, and left open.
+  // The party's night (#1804): put away and given back, broken, and left open for the sweep. A night stands only while its
+  // expedition does, so it is made here, on the one that runs to the end.
   const night = await did(startNight, { campaignId, group: 1, endsAt: NIGHT_END });
   await did(putNightAway, { campaignId, nightId: night.id });
   await did(undoChange, { campaignId, eventId: String(await latestChange(asDb(world.gm), campaignId, 'night.putAway', world.gm.id, { table: 'group_nights', id: night.id })), authorUserId: world.gm.id });
   await did(breakNight, { campaignId, nightId: night.id });
-  // Read while it is open, as the sweep reads: a night stands only while its expedition does, and the trap's sequence
-  // (#1631) ends that one before the sweep. Its row and its lines stay, and the sweep reads those.
-  for (const [person, reader, into] of [[world.playerA, "player A (Wren's)", players], [world.playerB, "player B (Ash's)", players], [world.gm, 'the GM', gm]] as const) {
-    hitsIn(must(await person.db.rpc('group_nights_now', { campaign: campaignId })), reader, 'function group_nights_now', into.hits);
-  }
 }
 
 beforeAll(async () => {
@@ -850,7 +846,6 @@ beforeAll(async () => {
   seconds.own = Date.now() - beforeGarb;
   const started = await as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon' }, crypto.randomUUID());
   if (!started.ok) throw new Error(started.message);
-  await planOnTheMap();
   for (const row of must(await world.admin.from('library_entries').select('id, pack_entry_id').eq('pack_id', packId)) as { id: string; pack_entry_id: string }[]) {
     itemEntries.set(Number(row.pack_entry_id.replace('rod-', '')), row.id);
   }
@@ -865,6 +860,11 @@ beforeAll(async () => {
   const ownBegun = Date.now();
   outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runTrap(started.value));
   seconds.own = (seconds.own + Date.now() - ownBegun) / 1000;
+  // The trap's sequence ends the expedition, and the players' read of plans answers for the running one alone, so the
+  // plan is drawn last, on an expedition of its own.
+  const planned = await as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon' }, crypto.randomUUID());
+  if (!planned.ok) throw new Error(planned.message);
+  await planOnTheMap();
 
   // Every table and view `authenticated` may select in `public`, with the columns it may select (a column grant
   // narrows it), and every stable or immutable function in `public` it may run that no extension owns.
@@ -997,7 +997,7 @@ describe('the hidden-values canary (#1496)', () => {
         expect(gm.hits.some((h) => h.kind === kind && h.where === where), `the GM reads ${CANARIES[kind].what} in ${where}`).toBe(true);
       }
     }
-    // So is the open night's; the function was read while it was open.
+    // So is the open night's, and it is still open.
     for (const where of ['table group_nights, column ends_at', 'function group_nights_now', 'table events, column after']) {
       expect(gm.hits.some((h) => h.kind === 'L' && h.where === where), `the GM reads ${CANARIES.L.what} in ${where}`).toBe(true);
     }
