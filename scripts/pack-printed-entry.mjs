@@ -4,9 +4,12 @@
 // - an error for a `spread` that holds words of a field the entry keeps for the GM, or, on a patron, that names or quotes
 //   its stat block or has a `statLine`; an `afterLevel` on a patron counts with it, as players' devices get it too;
 // - a warning for such words in another field of a patron that players read;
+// - a warning in either place for words that an honest pack may share: an entry's `provenance`, which the importer hides
+//   (its text may name the same publication), and a hidden field, a `cult` apart, that says two or three words in all;
 // and, on the entry itself:
 // - a note for a `spread` that lacks the words of a field beside it (FIELDS): one of the two differs from the book;
 // - a note for an `afterLevel` on a patron or a trait-list entry, which the app does not read there;
+// - a warning for a `provenance` on a trait-list entry, which the importer doesn't hide there;
 // - a warning for a class's `restrictions` that isn't a list of the book's lines (#554).
 // One entry at a time: GM words copied into another entry, or set by a patch, are not found; docs/pack-checker.md says what else isn't.
 // The shape of a `spread` is scripts/pack-rule-text.mjs's, its after-level text scripts/pack-spread.mjs's.
@@ -39,35 +42,50 @@ const bare = (words) => ` ${plainLinks(words).toLowerCase().normalize('NFKC').re
 /** All the words of a value: as the app reads them in order, then each string by itself (a table's cells, what the reader leaves out). */
 const allWords = (value) => bare([ruleTextWords(readRuleText(value).value), ...stringsIn(value)].join('\n'));
 
-/** The runs of words to look for in what the GM keeps: its sentences of `short` words or more, or its only one. */
-function runsOf(secret, short, leave = ['source']) {
+/** The runs of words to look for in what the GM keeps: its sentences of `short` words or more, or its `only` one, when asked. */
+function runsOf(secret, short, { leave = ['source'], only = false } = {}) {
   const sentences = stringsIn(secret, leave)
     .flatMap((s) => plainLinks(s).split(/[.!?\n]+/))
     .map((s) => bare(s).trim().split(' ').filter(Boolean))
     .filter((s) => s.some((word) => !PAGE_WORDS.has(word) && !/^\p{N}+$/u.test(word)));
   return sentences
-    .filter((s) => s.length >= short || (short === SHORT && sentences.length === 1 && s.length > 1))
+    .filter((s) => s.length >= short || (only && sentences.length === 1 && s.length > 1))
     .flatMap((s) => (s.length <= RUN ? [s] : s.slice(RUN - 1).map((_, i) => s.slice(i, i + RUN))))
     .map((s) => ` ${s.join(' ')} `);
 }
 
 /** The keys the database keeps from players: the stored entry's `gmOnly` when it is a list (`true` hides nothing on these kinds). */
-const gmKeys = (part, stored) => [...list(stored.gmOnly).filter(isText), ...(part === 'patrons' ? ['cult', 'statBlockId'] : [])];
+const gmKeys = (part, stored) => [...new Set([...list(stored.gmOnly).filter(isText), ...(part === 'patrons' ? ['cult', 'statBlockId'] : [])])];
 /** The value of a hidden key: a field, or one labelled field, written `fields.<label>`. */
 const hiddenValue = (stored, key) => (key.startsWith('fields.') && isObject(stored.fields) ? stored.fields[key.slice('fields.'.length)] : stored[key]);
+
+/** The hidden keys whose own words are looked for. A `provenance` is looked for by itself (sharedSecretsOf). */
+const secretKeys = (part, stored) => gmKeys(part, stored).filter((key) => !['source', 'statBlockId', 'entries', 'provenance'].includes(key));
 
 /** What an entry keeps for the GM, as `[what, runs]`: its hidden fields, and the running words of a patron's stat block. */
 function secretsOf({ part, entry, stored }, file) {
   // The entry's own name is no secret.
   const name = isText(entry.name) ? bare(entry.name) : '';
-  const fields = gmKeys(part, stored)
-    .filter((key) => !['source', 'statBlockId', 'entries'].includes(key))
-    .map((key) => [`its ${key}`, runsOf(hiddenValue(stored, key), SHORT).filter((run) => !name.includes(run))]);
+  const fields = secretKeys(part, stored)
+    .map((key) => [`its ${key}`, runsOf(hiddenValue(stored, key), SHORT, { only: key === 'cult' }).filter((run) => !name.includes(run))]);
   if (part !== 'patrons' || !isText(entry.statBlockId)) return fields;
   const block = list(file.statBlocks).find((b) => isObject(b) && isText(b.id) && b.id.trim() === entry.statBlockId.trim());
   // Words the pack also gives players in the patron's own fields are the book's for both.
   const open = bare([...plain(entry, 'title', 'alignment'), ...FIELDS.patrons(entry)].filter(([key]) => !isHidden(key, gmKeys(part, stored))).flatMap(([, value]) => stringsIn(value)).join('\n'));
-  return [...fields, ['its stat block', runsOf(block ?? null, BLOCK_SHORT, ['source', 'id', 'name']).filter((run) => !open.includes(run))]];
+  return [...fields, ['its stat block', runsOf(block ?? null, BLOCK_SHORT, { leave: ['source', 'id', 'name'] }).filter((run) => !open.includes(run))]];
+}
+
+/** What an entry keeps for the GM in words an honest pack may share: who wrote it, and a hidden field of two or three words. */
+function sharedSecretsOf({ part, entry, stored }) {
+  const name = isText(entry.name) ? bare(entry.name) : '';
+  // An initial's full stop ("A. Reed") ends no sentence.
+  const wrote = stringsIn(stored.provenance).map((s) => s.replace(/(^|[^\p{L}\p{N}])(\p{L})\./gu, '$1$2 '));
+  return [
+    ['its provenance', runsOf(wrote, SHORT, { only: true })],
+    ...secretKeys(part, stored)
+      .filter((key) => key !== 'cult' && runsOf(hiddenValue(stored, key), SHORT).length === 0)
+      .map((key) => [`its ${key}`, runsOf(hiddenValue(stored, key), SHORT, { only: true })]),
+  ].map(([what, runs]) => [what, runs.filter((run) => !name.includes(run))]);
 }
 
 /** Whether a value names a stat block: in a link (read as the app reads one) or as a mark's id, alone or in a list. */
@@ -76,13 +94,18 @@ function namesBlock(value, id) {
   return linked || stringsIn(objectsIn(value).map((o) => [o.statBlockId, o.statBlockIds, o.fight])).some((v) => v.trim() === id);
 }
 
-/** What a text players read holds of the GM's, each in words. */
-function secretsIn(value, secrets, { part, entry }) {
+/** The secrets a text quotes, each in words, with the first run found. */
+function quotedIn(value, secrets) {
   const words = allWords(value);
-  const quoted = secrets.flatMap(([what, runs]) => {
+  return secrets.flatMap(([what, runs]) => {
     const run = runs.find((r) => words.includes(r));
     return run ? [`holds words of ${what} ("${run.trim()}")`] : [];
   });
+}
+
+/** What a text players read holds of the GM's, each in words. */
+function secretsIn(value, secrets, { part, entry }) {
+  const quoted = quotedIn(value, secrets);
   if (part !== 'patrons') return quoted;
   return [
     ...quoted,
@@ -91,18 +114,33 @@ function secretsIn(value, secrets, { part, entry }) {
   ];
 }
 
+/** A value without its `source` lines, at any depth. */
+const withoutSource = (value) =>
+  Array.isArray(value) ? value.map(withoutSource) : isObject(value) ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'source').map(([key, v]) => [key, withoutSource(v)])) : value;
+
 /** The GM's words an entry gives to players: an error in its printed text, a warning in a patron's other fields. */
 function secretFindings(row, file) {
   const { part, path, entry, stored } = row;
   const hidden = gmKeys(part, stored);
   const printed = hidden.includes('entries') && part === 'traitLists' ? [] : ['spread', 'afterLevel'].filter((key) => entry[key] !== undefined && !(entry === stored && hidden.includes(key)));
-  const others = part === 'patrons' ? Object.keys(entry).filter((key) => !['id', 'name', 'gmOnly', 'spread', 'afterLevel', ...hidden].includes(key)) : [];
+  const others = part === 'patrons' ? Object.keys(entry).filter((key) => !['id', 'name', 'gmOnly', 'provenance', 'spread', 'afterLevel', ...hidden].includes(key)) : [];
   if (printed.length + others.length === 0) return [];
   const secrets = secretsOf(row, file);
+  const shared = sharedSecretsOf(row);
+  // One labelled field may be hidden while the others are open.
+  const labels = hidden.filter((key) => key.startsWith('fields.')).map((key) => key.slice('fields.'.length));
+  const shown = (key) => (key === 'fields' && isObject(entry.fields) ? Object.fromEntries(Object.entries(entry.fields).filter(([label]) => !labels.includes(label))) : entry[key]);
   const advice = `Players read it; ${part === 'patrons' ? 'cult and statBlockId stay apart, each in its own field' : "what is the GM's stays in its own field"}.`;
   const finding = (level) => (key) => {
-    const found = secretsIn(entry[key], secrets, row);
-    return found.length > 0 ? [{ level, text: `${path}.${key} ${found.join(' and ')}. ${advice}` }] : [];
+    // A spread kept for the GM prints the patron's open fields too, so its words are no secret there.
+    const notSpread = ([what]) => level === 'error' || what !== 'its spread';
+    const found = secretsIn(shown(key), secrets.filter(notSpread), row);
+    // A `source` may cite the publication the provenance names.
+    const maybe = key === 'source' ? [] : quotedIn(withoutSource(shown(key)), shared.filter(notSpread));
+    return [
+      ...(found.length > 0 ? [{ level, text: `${path}.${key} ${found.join(' and ')}. ${advice}` }] : []),
+      ...(maybe.length > 0 ? [{ level: 'warning', text: `${path}.${key} ${maybe.join(' and ')}. Players read it; look whether it tells what only the GM may know.` }] : []),
+    ];
   };
   return [...printed.flatMap(finding('error')), ...others.flatMap(finding('warning'))];
 }
@@ -140,7 +178,7 @@ function fieldsThatDiffer({ part, entry, stored }) {
 
 function restrictionFindings(file) {
   return list(file.classes).flatMap((entry, i) => {
-    if (!isObject(entry) || entry.restrictions === undefined) return [];
+    if (!isObject(entry) || entry.restrictions === undefined || entry.restrictions === null) return [];
     if (Array.isArray(entry.restrictions) && entry.restrictions.every(isText)) return [];
     return [{ level: 'warning', text: `classes[${i}].restrictions should be a list of the book's lines, each in words: ["No shields. …", "…"].` }];
   });
@@ -162,6 +200,9 @@ export function printedEntryFindings(file) {
     ...entries
       .filter(({ entry, stored }) => entry !== stored && entry.gmOnly !== undefined)
       .map(({ path }) => ({ level: 'note', text: `${path}.gmOnly hides nothing: only the trait list's own gmOnly does.` })),
+    ...entries
+      .filter(({ entry, stored }) => entry !== stored && entry.provenance !== undefined)
+      .map(({ path }) => ({ level: 'warning', text: `${path}.provenance reaches players: only the trait list's own provenance is hidden. Put it there.` })),
     ...restrictionFindings(file),
   ];
 }

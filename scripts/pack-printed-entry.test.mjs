@@ -174,6 +174,67 @@ describe("what is the GM's stays out of a patron's spread", () => {
     expect(texts(file, 'error')).toEqual([expect.stringContaining('classes[0].spread holds words of its afterLevel')]);
   });
 
+  // Purpose: the importer hides who wrote an entry, so its provenance's words in the printed text or in a patron's other
+  // field are a warning, a trait list's in its entries too; an older pack that cites its publication still passes, and a
+  // source block may name the same one.
+  it('warns of the provenance in what players read', () => {
+    const provenance = 'Written by Old Tam of the Weir.';
+    const found = (file) => printedEntryFindings(file).map((f) => `${f.level} ${f.text}`);
+    const spread = { blocks: [{ p: provenance }] };
+    const warning = (path) => `warning ${path} holds words of its provenance ("written by old tam of the weir"). Players read it; look whether it tells what only the GM may know.`;
+    expect(found({ patrons: [patron(spread.blocks, { provenance, description: provenance, holySymbol: undefined, holyGarb: undefined })] })).toEqual([warning('patrons[0].spread'), warning('patrons[0].description')]);
+    expect(found({ classes: [{ id: 'warden', gmOnly: ['provenance'], provenance, spread }] })).toEqual([warning('classes[0].spread')]);
+    expect(found({ traitLists: [{ id: 'trades', provenance, entries: [{ id: 'eeler', spread }] }] })).toEqual([warning('traitLists[0].entries[0].spread')]);
+    const cited = { id: 'warden', provenance: 'The Fen Zine, issue 3', spread: { blocks: [{ p: 'Tends lamps.' }, { source: 'The Fen Zine, issue 3, p. 12' }] } };
+    expect(found({ classes: [cited] })).toEqual([]);
+    expect(found({ patrons: [patron(PATRON_BLOCKS, { provenance: cited.provenance, source: 'The Fen Zine, issue 3, p. 12' })] })).toEqual([]);
+  });
+
+  // Purpose: a name with an initial is found, the entry's own name is no secret, and the provenance itself is no field
+  // players read.
+  it('finds an initial in the provenance, and never warns of the provenance itself', () => {
+    const warden = (provenance, p) => texts({ classes: [{ id: 'warden', name: 'Lamp Warden', provenance, spread: { blocks: [{ p }] } }] }, 'warning');
+    expect(warden('Written by A. Marsh', 'Written by A. Marsh for the zine.')).toHaveLength(1);
+    expect(warden('Lamp Warden', 'A lamp warden tends lamps.')).toEqual([]);
+    expect(texts({ patrons: [patron(PATRON_BLOCKS, { provenance: CULT })] }, 'warning')).toEqual([]);
+  });
+
+  // Purpose: only a trait list's own provenance is hidden, so one on an entry is a warning.
+  it("warns of a provenance on a trait list's entry", () => {
+    const entries = [{ id: 'eeler', provenance: 'A letter.' }];
+    expect(printedEntryFindings({ traitLists: [{ id: 'trades', provenance: 'A letter.', entries }] })).toEqual([
+      { level: 'warning', text: "traitLists[0].entries[0].provenance reaches players: only the trait list's own provenance is hidden. Put it there." },
+    ]);
+  });
+
+  // Purpose: two or three words of a hidden field may be shared by chance or be a secret name, so they are a warning and
+  // never an error, where the same words of a cult are an error.
+  it('warns of a short hidden field that is no cult', () => {
+    const race = { id: 'reed-folk', gmOnly: ['trueName'], trueName: 'Varn the Drowned', spread: { blocks: [{ p: 'They serve Varn the Drowned.' }] } };
+    expect(printedEntryFindings({ races: [race] })).toEqual([{ level: 'warning', text: 'races[0].spread holds words of its trueName ("varn the drowned"). Players read it; look whether it tells what only the GM may know.' }]);
+    expect(errors([{ p: 'They serve Varn the Drowned.' }], { cult: 'Varn the Drowned' })).toHaveLength(1);
+  });
+
+  // Purpose: after-level text players read is refused when it quotes a spread kept for the GM.
+  it("keeps a hidden spread's words out of the after-level text", () => {
+    const text = 'The wardens answer to the drowned king alone.';
+    const file = { classes: [{ id: 'warden', gmOnly: ['spread'], spread: { blocks: [{ p: text }] }, afterLevel: [{ level: 3, text }] }] };
+    expect(texts(file, 'error')).toEqual([expect.stringContaining('classes[0].afterLevel holds words of its spread')]);
+  });
+
+  // Purpose: a hidden label inside `fields`, and a spread kept for the GM, never make a patron's own fields a warning; a
+  // cult also listed in gmOnly is named once.
+  it('reads the hidden keys once, and only where they are hidden', () => {
+    const secret = 'The guild pays the smugglers.';
+    const hiddenLabel = (fields) => texts({ patrons: [patron(PATRON_BLOCKS, { gmOnly: ['fields.Secret'], fields })] }, 'warning');
+    expect(hiddenLabel({ Secret: secret, Home: 'The weir.' })).toEqual([]);
+    for (const Home of [secret, { Secret: secret }]) expect(hiddenLabel({ Secret: secret, Home })).toEqual([expect.stringContaining('patrons[0].fields holds words of its fields.Secret')]);
+    expect(printedEntryFindings({ patrons: [patron(PATRON_BLOCKS, { gmOnly: ['spread'] })] })).toEqual([]);
+    const listed = errors([{ p: CULT }], { gmOnly: ['cult', 'statBlockId'] });
+    expect(listed).toHaveLength(1);
+    expect(listed[0].match(/its cult \(/g)).toHaveLength(1);
+  });
+
   // Purpose: a page reference inside the cult's words, and a phrase of three words, are no error.
   it('does not refuse a page reference or a short phrase', () => {
     expect(errors([{ p: 'A god of light.' }, { source: 'pp. 40 to 41' }], { cult: 'Its keepers wear no shoes. (See pp. 40 to 41.)' })).toEqual([]);
@@ -231,7 +292,7 @@ describe("a class's restrictions (#554)", () => {
   it('are a list of lines', () => {
     const warnings = (restrictions) => texts({ classes: [{ id: 'warden', restrictions }] }, 'warning');
     expect(warnings(['Shields: none.', 'Oaths: none.'])).toEqual([]);
-    expect(warnings(undefined)).toEqual([]);
+    for (const absent of [undefined, null]) expect(warnings(absent)).toEqual([]);
     for (const wrong of ['No shields.', [''], [{ text: 'No shields.' }], {}]) expect(warnings(wrong)).toHaveLength(1);
     const run = check({ classes: [{ id: 'warden', name: 'Warden', restrictions: 'No shields.' }] });
     expect(run.status).toBe(0);
