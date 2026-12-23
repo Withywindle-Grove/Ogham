@@ -141,7 +141,7 @@ const key = (s: readonly number[]) => `${s[0]},${s[1]}`;
 describe('what opens the big map (DM4, stories 8 and 9)', () => {
   /** Whether the big map opens at a place, as the place page asks. */
   function Here({ entryId }: { entryId: string }) {
-    const here = useBigMapHere(db(), gm(), campaign, { pack: { packId: 'pack-gull', entryId } }, true);
+    const { opens: here } = useBigMapHere(db(), gm(), campaign, { pack: { packId: 'pack-gull', entryId } }, true);
     return <p>{here ? 'big map' : 'as built'}</p>;
   }
 
