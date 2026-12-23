@@ -5,6 +5,8 @@
 //     person, the thing, the table;
 //   * the danger's box has the accent at its left edge;
 //   * every eye stands in one column at the right, 44 px, and covers no words;
+//   * each heading folds its section (sfm-1, #2038; page 102, 102-G1, 102-G2 and 102-H1; `folds`, the long store): shut at
+//     first, at least 56 px high, a hair rule between two, its words in the frame's colour, "1 shown" at its right;
 //   * a box's tap covers the box, and the stat line in it is a button of its own that lies over it and takes its own tap;
 //   * nothing is cut or runs out of the card, nothing scrolls sideways, and axe finds no serious problem.
 // Each test saves its picture.
@@ -12,7 +14,7 @@ import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-async function openCard(page: Page, words: '1' | 'long') {
+async function openCard(page: Page, words: '1' | 'folds' | 'long') {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
   await page.goto(`/layout.html?as=gm&session=running&placePage=spot&map=added&party=six&caller=1&check=none&bookRows=${words}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -96,10 +98,92 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
+      // Purpose (102-G1): a long room is met as its headings, all shut, each a tap of at least 56 px across the card,
+      // and the words before them and the page after them are in sight.
+      test('the headings, all shut', async ({ page }) => {
+        await openCard(page, 'folds');
+        const folds = page.locator('.book-rows__fold');
+        await expect(folds).toHaveText(['2 Drifting Lamps', 'Crack in the Floor', 'Salt Bins', 'Chalk Marks', 'Under the Bins']);
+        await expect(page.getByText('Low beams (hung with old nets).', { exact: false })).toBeVisible();
+        await expect(page.getByText('pp. 6-7')).toBeVisible();
+        await expect(page.getByText('Two lit lamps drift', { exact: false })).toHaveCount(0);
+        const drawn = await page.locator('.book-rows').evaluate((rows) => {
+          const probe = document.createElement('div');
+          probe.style.color = 'var(--book-subhead)';
+          rows.appendChild(probe);
+          const wanted = getComputedStyle(probe).color;
+          probe.remove();
+          const { left, right } = rows.getBoundingClientRect();
+          return [...rows.querySelectorAll<HTMLElement>('.book-rows__fold')].map((fold) => {
+            const at = fold.getBoundingClientRect();
+            const section = getComputedStyle(fold.closest('.book-rows__section')!);
+            return { high: at.height >= 56, wide: at.left <= left + 1 && at.right >= right - 1, rule: section.borderTopWidth, colour: getComputedStyle(fold).color === wanted };
+          });
+        });
+        for (const fold of drawn) expect(fold).toEqual({ high: true, wide: true, rule: '1px', colour: true });
+        await expect(page.locator('.book-rows__section').last()).toHaveCSS('border-bottom-width', '1px');
+        // The words of every heading start 24 px from the card's edge, after the chevron.
+        const starts = await page.locator('.book-rows__fold-name').evaluateAll((names) => names.map((name) => Math.round(name.getBoundingClientRect().left - name.closest('.book-rows')!.getBoundingClientRect().left)));
+        expect(starts).toEqual([24, 24, 24, 24, 24]);
+        expect(await cut(page)).toEqual([]);
+        await shot(page, `folds-shut-${width}-${scheme}`);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (102-G2, 102-H1; reading 2): two sections open, one under the other, their rows and eyes in the card's own
+      // columns; the heading of a section shut again says that players see one of its rows, on the heading's line.
+      test('two sections open, and one shut with a row shown', async ({ page }) => {
+        await openCard(page, 'folds');
+        const fold = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) });
+        await fold('Chalk Marks').click();
+        await page.getByRole('switch', { name: /^Show players: Nine tallies/ }).click();
+        await fold('Chalk Marks').click();
+        await expect(fold('Chalk Marks')).toHaveAccessibleName('Chalk Marks 1 shown');
+        await fold('2 Drifting Lamps').click();
+        await fold('Salt Bins').click();
+        await expect(page.getByText('Four long bins of black oak', { exact: false })).toBeVisible();
+        await eyesStand(page);
+        const said = await fold('Chalk Marks').evaluate((el) => {
+          const [name, shown] = ['.book-rows__fold-name', '.book-rows__shown'].map((part) => el.querySelector(part)!.getBoundingClientRect());
+          return { sameLine: Math.abs(name!.top + name!.height / 2 - (shown!.top + shown!.height / 2)) < 4, atRight: Math.abs(shown!.right - el.getBoundingClientRect().right) < 1 };
+        });
+        expect(said).toEqual({ sameLine: true, atRight: true });
+        expect(await cut(page)).toEqual([]);
+        await shot(page, `folds-open-${width}-${scheme}`);
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose (reading 2; messy data): a heading of several lines with an eye of its own keeps "1 shown" whole beside
+      // its words; a heading with nothing under it is no button, and its words stand in line with the others'.
+      test('the longest heading, shut with a row shown', async ({ page }) => {
+        await openCard(page, 'long');
+        const fold = page.getByRole('button', { name: /^Under the seaward half/ });
+        await fold.click();
+        await page.getByRole('switch', { name: /^Show players: Saltmarshwatchtower\S+ is cut/ }).click();
+        await fold.click();
+        await expect(fold).toHaveAccessibleName(/not pegged 1 shown$/);
+        await expect(page.getByRole('button', { name: /^The landward half/ })).toHaveCount(0);
+        const names = await page.locator('.book-rows__fold-name').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().left)));
+        expect(names).toHaveLength(2);
+        expect(names[1]).toBe(names[0]);
+        const shown = (await fold.locator('.book-rows__shown').boundingBox())!;
+        expect(shown.height).toBeLessThan(32);
+        await eyesStand(page);
+        expect(await cut(page)).toEqual([]);
+        await fold.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await page.screenshot({ path: `test-results/layout-screens/gm-place-book-heading-long-${width}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
       // Purpose (ticket #1671: "the longest invented text reads well"): the longest words, names and numbers stay whole
-      // inside the card, and the eyes keep their column.
+      // inside the card, its one section open, and the eyes keep their column.
       test('the longest invented text', async ({ page }) => {
         await openCard(page, 'long');
+        await page.getByRole('button', { name: /^Under the seaward half/ }).click();
+        await expect(page.getByText('999 eels').first()).toBeVisible();
         await expect(page.getByText('The last line says who paid.', { exact: false })).toBeVisible();
         await eyesStand(page);
         expect(await cut(page)).toEqual([]);
@@ -117,7 +201,7 @@ test('no row moves when the eyes come', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/gallery.html?theme=light');
   const rows = page.locator('#book-rows .book-rows');
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(4);
   await page.evaluate(() => document.fonts.ready);
   await expect(rows.nth(0).getByRole('switch').first()).toBeVisible();
   await expect(rows.nth(2).getByRole('switch')).toHaveCount(0);

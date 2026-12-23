@@ -34,7 +34,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `company_invitations` | campaign members read | — | — | — |
 | `door_states` | the GM reads | — | an undo by the GM | — |
 | `encounter_answers` | the GM reads | — | an undo by the GM | — |
-| `events` | read what you may see | — | — | — |
+| `events` | only if: a sprung trap waits for its row; read what you may see | — | — | — |
 | `expedition_places` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `expeditions` | members read | the GM starts one | the GM changes one | — |
 | `exploration_choices` | the GM reads | — | an undo by the GM | — |
@@ -113,7 +113,10 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `town_piece_resets` | the GM reads | — | — | — |
 | `town_piece_shows` | the GM reads | the GM keeps them | the GM keeps them, again | — |
 | `trainings` | the GM and the character's owner read | — | an undo by the GM or the owner | — |
+| `trap_alerts` | the GM reads | — | — | — |
 | `trap_answer_rows` | the GM reads | — | — | — |
+| `trap_changes` | the GM reads | — | an undo by the GM | — |
+| `trap_spring_lines` | the GM reads | — | an undo by the GM | — |
 | `travel_group_secrets` | the GM reads | — | the GM keeps them | — |
 | `travel_groups` | the GM, and players for their own group | the GM starts the day | the GM moves the group | — |
 | `turn_actions` | members read | — | an undo by the GM or the player | — |

@@ -31,6 +31,14 @@ export function typeRefused(error: { message?: string; statusCode?: string | num
 /** What happened and what to do, when a bucket refused a picture for its type (#454): `sent` for a message's, `saved`
  *  for one kept (a pack's map). */
 export const typeRefusedWords = (done: 'sent' | 'saved') => `That type of picture can't be ${done}. Try a JPEG or PNG.`;
+/** Whether a storage write was refused because the file is over its bucket's limit (Storage answers 413, or a 400 with
+ *  these words). Trying the same file again never helps (#2015). */
+export function sizeRefused(error: { message?: string; statusCode?: string | number; status?: number } | null): boolean {
+  if (!error) return false;
+  return String(error.statusCode ?? '') === '413' || error.status === 413 || /maximum allowed size/i.test(error.message ?? '');
+}
+/** What happened and what to do, for a pack's picture over the `pack-files` bucket's 10 MB. */
+export const PACK_PICTURE_TOO_LARGE = "That picture is too large to save. Choose one under 10 MB.";
 /** A picture this device can't open, so it can't be made ready. */
 export const UNREADABLE_PICTURE = "Couldn't read that picture. Try a JPEG or PNG.";
 

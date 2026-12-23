@@ -4988,6 +4988,7 @@ export type Database = {
           id: string
           line_ids: string[]
           name: string
+          names: string[]
           pack_id: string
           place_id: string | null
           property_ids: string[]
@@ -5002,6 +5003,7 @@ export type Database = {
           id?: string
           line_ids?: string[]
           name: string
+          names?: string[]
           pack_id: string
           place_id?: string | null
           property_ids?: string[]
@@ -5016,6 +5018,7 @@ export type Database = {
           id?: string
           line_ids?: string[]
           name?: string
+          names?: string[]
           pack_id?: string
           place_id?: string | null
           property_ids?: string[]
@@ -6959,6 +6962,68 @@ export type Database = {
           },
         ]
       }
+      trap_alerts: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          change_id: string
+          created_at: string
+          damage: number
+          effects: Json
+          id: string
+          player_user_id: string | null
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          change_id: string
+          created_at?: string
+          damage: number
+          effects: Json
+          id?: string
+          player_user_id?: string | null
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          change_id?: string
+          created_at?: string
+          damage?: number
+          effects?: Json
+          id?: string
+          player_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trap_alerts_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trap_alerts_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trap_alerts_change_id_fkey"
+            columns: ["change_id"]
+            isOneToOne: false
+            referencedRelation: "trap_changes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trap_alerts_player_user_id_fkey"
+            columns: ["player_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trap_answer_rows: {
         Row: {
           campaign_id: string
@@ -6991,6 +7056,118 @@ export type Database = {
             columns: ["check_result_id"]
             isOneToOne: true
             referencedRelation: "check_results"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trap_changes: {
+        Row: {
+          campaign_id: string
+          caught: Json | null
+          created_at: string
+          created_by: string | null
+          id: string
+          place_id: string
+          row_id: string
+          state: string
+          trap_name: string
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          caught?: Json | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          place_id: string
+          row_id: string
+          state: string
+          trap_name: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          caught?: Json | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          place_id?: string
+          row_id?: string
+          state?: string
+          trap_name?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trap_changes_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trap_changes_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trap_changes_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trap_spring_lines: {
+        Row: {
+          campaign_id: string
+          caught: Json
+          change_id: string
+          created_at: string
+          id: string
+          trap_name: string | null
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          caught: Json
+          change_id: string
+          created_at?: string
+          id?: string
+          trap_name?: string | null
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          caught?: Json
+          change_id?: string
+          created_at?: string
+          id?: string
+          trap_name?: string | null
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trap_spring_lines_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trap_spring_lines_change_id_fkey"
+            columns: ["change_id"]
+            isOneToOne: true
+            referencedRelation: "trap_changes"
             referencedColumns: ["id"]
           },
         ]
@@ -8246,6 +8423,7 @@ export type Database = {
       send_places: {
         Args: { as_player?: string; campaign: string }
         Returns: {
+          area_name: string
           clock_seconds: number
           place_name: string
           send_id: string
@@ -9447,6 +9625,33 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "expeditions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      change_trap: {
+        Args: {
+          book_row: string
+          campaign: string
+          place: string
+          to_state: string
+        }
+        Returns: {
+          campaign_id: string
+          caught: Json | null
+          created_at: string
+          created_by: string | null
+          id: string
+          place_id: string
+          row_id: string
+          state: string
+          trap_name: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "trap_changes"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -12532,6 +12737,33 @@ export type Database = {
         Args: { how_many: number; line: string; seen_version?: number }
         Returns: string
       }
+      spring_trap: {
+        Args: {
+          book_row: string
+          campaign: string
+          people?: Json
+          place: string
+        }
+        Returns: {
+          campaign_id: string
+          caught: Json | null
+          created_at: string
+          created_by: string | null
+          id: string
+          place_id: string
+          row_id: string
+          state: string
+          trap_name: string
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "trap_changes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       start_downtime: {
         Args: { campaign: string; refills?: Json }
         Returns: string
@@ -12840,6 +13072,15 @@ export type Database = {
         Args: { visit: string }
         Returns: {
           piece_id: string
+        }[]
+      }
+      trap_alerts_for_me: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          alert_id: string
+          character_id: string
+          damage: number
+          effects: Json
         }[]
       }
       travel_move: {

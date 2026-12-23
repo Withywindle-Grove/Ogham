@@ -86,11 +86,9 @@ async function shownWhole(page: Page, base64: string): Promise<string> {
   await serve(page, base64);
   await page.goto('/layout.html?as=gm&bigMap=rock');
   const map = page.getByRole('dialog').first();
-  await map.getByRole('button', { name: 'Reveal' }).click();
-  const popup = page.getByRole('dialog', { name: /Reveal to the players/ });
-  await popup.getByRole('checkbox', { name: /The whole Ground floor/ }).check();
-  await popup.getByRole('button', { name: 'Reveal', exact: true }).click();
-  await expect(page.getByText('Shown to the players: Ground floor')).toBeVisible();
+  const eye = map.getByRole('switch', { name: 'This level shown to the players' });
+  await eye.click();
+  await expect(eye).toHaveAttribute('aria-checked', 'true');
   await map.getByRole('switch', { name: 'Players’ view' }).click();
   const picture = map.locator('img[alt$=", the map"]');
   await expect(picture).toHaveAttribute('src', /^blob:/);

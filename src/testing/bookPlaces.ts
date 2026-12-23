@@ -1,6 +1,8 @@
-// The jetty as a pack marks it for the Scene (PF1), for the layout page (`&bookRows=1|long`) and the gallery's specimen
-// (#1671): `1` the words of page 97 (97-G1, 97-H2), `long` the messy one, with the longest text, names and numbers.
+// The jetty as a pack marks it for the Scene (PF1), for the layout page (`&bookRows=1|folds|long`) and the gallery's specimen
+// (#1671): `1` the words of page 97 (97-G1, 97-H2), `folds` the long store of page 102 (102-G1, 102-G2, 102-H1) with its
+// headings, `long` the messy one, with the longest text, names and numbers.
 // Invented (hard rule 2).
+import { CRAB_ALT } from './shownPictures.ts';
 
 interface BookPlace {
   /** What the place's pack entry gets on top of its own. */
@@ -18,9 +20,33 @@ const RISES = {
     rows: ['Nothing. The bell stills.', 'A shoal of silver eels.', 'A drowned sailor’s boot.', 'Two tide crabs, hungry.', 'A sealed bottle with a map inside.', 'The bog lurker, rising.'].map((result, at) => ({ min: at + 1, max: at + 1, result, ...(at === 3 ? { statBlockIds: [{ statBlockId: 'tide-crab', count: '2' }] } : {}) })),
   },
 };
-const CRAB = { kind: 'statBlock', id: 'tide-crab', name: 'Tide crab', data: { description: 'A clicking shore scavenger.' } };
-const LANTERN = { kind: 'item', id: 'drowned-lantern', name: 'Drowned lantern', data: { description: 'Burns under water for one hour a day.' } };
-const ODO = { kind: 'npc', id: 'odo-marsh', name: 'Odo Marsh', data: { role: 'a tired smuggler' } };
+/** The creature of 97-G32, with its picture (the layout page keeps the file with the pack: shownPictures.ts). */
+const CRAB = {
+  kind: 'statBlock',
+  id: 'tide-crab',
+  name: 'Tide crab',
+  data: {
+    description: 'A clicking shore scavenger.',
+    fields: { AC: '4', HD: '1 (5 hp)', Att: '1 × pincer (1d4)', MV: '60′ (20′)', ML: '6', XP: '10', 'No.': '2d4' },
+    abilities: [
+      { name: 'Grip', note: 'A pincer that hits holds fast. The victim cannot move until it breaks free.' },
+      { name: 'Shell', note: 'Blunt weapons do half damage.' },
+      { name: 'Tide-bound', note: 'Flees back to the water when the tide turns.' },
+    ],
+    imageId: 'art-crab',
+    imageAlt: CRAB_ALT,
+  },
+};
+const LANTERN = { kind: 'item', id: 'drowned-lantern', name: 'Drowned lantern', data: { description: 'Burns under water for one hour a day. While lit, no one within 10′ can drown.' } };
+/** The person of 97-G29, with what he carries. */
+const ODO = { kind: 'npc', id: 'odo-marsh', name: 'Odo Marsh', data: { role: 'A tired smuggler.', statBlockId: 'odo-stats', holds: [{ itemId: 'drowned-lantern' }, { itemId: 'odo-club' }, { text: '12 herons', coins: { heron: 12 } }] } };
+const ODO_STATS = {
+  kind: 'statBlock',
+  id: 'odo-stats',
+  name: 'Odo Marsh',
+  data: { fields: { AC: '7', HD: '1 (4 hp)', Att: '1 × club (1d4)', MV: '90′ (30′)', ML: '7', XP: '10' }, abilities: [{ name: 'Boatman', note: 'never capsizes in calm water.' }] },
+};
+const CLUB = { kind: 'item', id: 'odo-club', name: 'Club', data: { category: 'weapon' } };
 
 const PLAIN: BookPlace = {
   place: {
@@ -54,7 +80,34 @@ const PLAIN: BookPlace = {
       },
     },
   },
-  entries: [RISES, CRAB, LANTERN, ODO, { kind: 'condition', id: 'drenched', name: 'Drenched', data: { notes: 'Wet to the skin.' } }, { kind: 'condition', id: 'numbed', name: 'Numbed', data: { notes: 'Drops what they hold.', duration: { formula: '1d4', unit: 'turn' } } }, { kind: 'statBlock', id: 'odo-stats', name: 'Odo Marsh', data: { description: 'A tired smuggler.' } }],
+  entries: [RISES, CRAB, LANTERN, ODO, ODO_STATS, CLUB, { kind: 'condition', id: 'drenched', name: 'Drenched', data: { notes: 'Wet to the skin.' } }, { kind: 'condition', id: 'numbed', name: 'Numbed', data: { notes: 'Drops what they hold.', duration: { formula: '1d4', unit: 'turn' } } }],
+};
+
+const FOLDS: BookPlace = {
+  place: {
+    gm: {
+      text: {
+        blocks: [
+          { id: 'beams', aloud: true, p: 'Low beams (hung with old nets). Split barrels (salt crusts their hoops).' },
+          { h: '2 Drifting Lamps' },
+          { id: 'lamps', aloud: true, p: 'Two lit lamps drift under the beams (slowly, side by side). Wet brass (cold to the touch).' },
+          { id: 'touching', lead: 'Touching a lamp', text: 'It goes out, and lights again a minute later at the far wall.' },
+          { id: 'leaving', lead: 'Leaving the room', text: 'The lamps follow as far as the door.' },
+          { h: 'Crack in the Floor' },
+          { id: 'crack', aloud: true, p: 'A crack as wide as a hand (cold air rises from it).' },
+          { h: 'Salt Bins' },
+          { id: 'bins', aloud: true, p: 'Four long bins of black oak (lids nailed down). A letter burnt into each lid.' },
+          { id: 'prising', lead: 'Prising a lid', text: 'Takes one person a turn, and can be heard next door.' },
+          { h: 'Chalk Marks' },
+          { id: 'chalk', p: 'Nine tallies on the north wall, the last one fresh.' },
+          { h: 'Under the Bins' },
+          { id: 'hollow', p: 'A hollow under the third bin holds 12 herons in a wet sock.' },
+          { source: 'pp. 6-7' },
+        ],
+      },
+    },
+  },
+  entries: [],
 };
 
 const LONG_NAME = 'Bartholomew Underhill of the Nine Drowned Tides and the Long Sedge Causeway';
@@ -87,7 +140,7 @@ const LONG: BookPlace = {
           { id: 'aloud', aloud: true, p: `${TIDES.repeat(5)}Out past the last pile, a [[rule:bell|bell buoy of the Outer Bar and the Lantern Coast]] knocks.` },
           { id: 'long', lead: `The ledger of ${LONG_NAME}`, text: `${TIDES.repeat(14)}The last line says who paid.` },
           { id: 'steps', numbered: true, list: ['Lift the third plank from the landward end, which gives a hand’s breadth under a loaded cart.', 'Count to 999.', 'Take 0 herons, or all of them.'] },
-          { h: 'Under the seaward half, where the planks are nailed and not pegged' },
+          { id: 'seaward', h: 'Under the seaward half, where the planks are nailed and not pegged' },
           { id: 'word', p: 'Saltmarshwatchtowerstairsofthedrownedwardensoffenwickandtheouterbar is cut into the pile.' },
           {
             title: 'Danger',
@@ -101,20 +154,32 @@ const LONG: BookPlace = {
           { id: 'chest', title: 'The strongbox of the Drowned Wardens of Saltwick', box: [{ p: 'Rusted to one lump under the sailcloth, with a ledger nobody can read.' }], tap: { hoard: 'The strongbox of the Drowned Wardens of Saltwick' } },
           { title: LONG_NAME, box: [{ p: TIDES }, { table: { title: 'What he pays', die: 'd4', columns: ['', 'Herons'], rows: [['1', '0'], ['2–4', '999']] } }], tap: { npc: 'long-odo' } },
           { id: 'drift', table: { title: `What drifts past the jetty of ${LONG_NAME}`, die: 'd100', columns: ['', 'By day, at low water', 'By night, at the turn of the tide'], rows: [['01–99', 'Nothing', TIDES], ['100', '999 eels', 'Saltmarshwatchtowerstairsofthedrownedwardens']] } },
+          { h: `The landward half, which ${LONG_NAME} keeps for the wardens and for nobody else` },
           { source: 'From your adventure: The Reed Marches and the Drowned Harbour of the Lantern Coast, p. 999.' },
         ],
       },
     },
   },
   entries: [
-    { ...CRAB, id: 'long-crab', name: LONG_NAME },
-    { ...ODO, id: 'long-odo', name: LONG_NAME },
+    { ...CRAB, id: 'long-crab', name: LONG_NAME, data: { ...CRAB.data, notes: TIDES.repeat(3), fields: { ...CRAB.data.fields, AC: '0', HD: '999 (999 hp)', XP: '0', Att: '1 × pincer (1d4) or 1 × claw (1d6) or 999 × sting (1d8 and a save against poison)' } } },
+    {
+      ...ODO,
+      id: 'long-odo',
+      name: LONG_NAME,
+      data: {
+        role: 'keeper of the weir, the ledger and the seaward gate',
+        playerView: { description: TIDES },
+        gm: { wants: `${LONG_NAME} back, alive, with the ledger.`, secrets: ['The key is false.', 'Saltmarshwatchtowerstairsofthedrownedwardensoffenwickandtheouterbar is the word at the gate.'] },
+        holds: [{ itemId: 'long-lantern', qty: 999, note: 'In a crate under the desk, each wrapped in sailcloth' }, { itemId: 'no-such-thing' }, { text: '0 herons', coins: { heron: 0 }, note: 'An empty purse' }],
+      },
+    },
+    { ...LANTERN, id: 'long-lantern', name: 'The Hooded Lantern of the Nine Drowned Wardens of Saltwick Quay' },
     LONG_RISES,
     LONG_DEEP,
   ],
 };
 
-export const BOOK_PLACES = { '1': PLAIN, long: LONG } as const;
+export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG } as const;
 
 /** Slick planks at its messiest, for "Who slipped?" (#1912; `&caught=ten`): a long question and ending, and hit points. */
 export const LONG_HITS = { ask: `Who slipped off the jetty of ${LONG_NAME}?`, done: 'in the water under the seaward half, with the eels', condition: 'numbed', damage: true };

@@ -3,11 +3,14 @@
 // once over an empty page, on the layout page's stand-in database: the GM's place page opens it from Move on or the
 // small map (tests/layout/dungeonPlacePage.spec.ts and src/app/dungeonMap.test.tsx check that wiring). Every map,
 // place and name is invented: "The Gull Tower". The picture is served by the spec (a drawn grid of the same size).
-//   plain  82-2: a 24 by 16 ground floor, five rooms, the party in the corridor after a 40 ft move (60 of 100 ft left),
-//          an unfound secret door between rooms 1 and 5, closed and open doors
-//   past   82-2 W: 120 ft moved this turn, 20 ft past it
+//   plain  97-G60, 97-H21 (#1792): a 24 by 16 ground floor, five rooms, the party in the corridor, a plan of 80 ft where a
+//          turn takes 60, an unfound secret door between rooms 1 and 5, stuck doors and an open one
+//   guide  97-G61, 97-H23: a plan of 60 ft, and the caller's line into room 2
+//   wall, noplan  97-G62, 97-H22 (the spec drags), 97-G100, 97-H50: no plan
+//   stair  97-G64, 97-H25: a plan that ends on the stairs, the way down chosen
+//   levels 97-G103, 97-H52: more levels than fit
 //   split  82-12: two groups on the level, the second's marker numbered
-//   long   a long dungeon name, a long level name and six levels, so the head's buttons wrap
+//   long   a long dungeon name, a long level name and six levels
 //   large  a 40 by 30 grid
 //   nogrid a level with no map file yet
 //   rock   #1816: every room walled, a door from room 1 out onto the open rock, and the players' copy really painted
@@ -23,7 +26,7 @@ import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import type { FakeWorld } from './fakeDb.ts';
 
-export const BIG_MAP_STATES = ['plain', 'past', 'split', 'long', 'large', 'nogrid', 'ways', 'secrets', 'rock'] as const;
+export const BIG_MAP_STATES = ['plain', 'guide', 'wall', 'noplan', 'stair', 'levels', 'split', 'long', 'large', 'nogrid', 'ways', 'secrets', 'rock'] as const;
 export type BigMapState = (typeof BIG_MAP_STATES)[number];
 
 /** Squares a picture's side, in pixels (the spec draws the picture at this size). */
@@ -34,16 +37,17 @@ export const bigMapSize = (state: string) => (state === 'large' ? { width: 40, h
 
 const wall = (x1: number, y1: number, x2: number, y2: number, inside: [number, number], outside: [number, number]) => ({ line: [[x1, y1], [x2, y2]], squares: [inside, outside] });
 
-/** `rock`: the tower's rooms and its corridor walled all round, but for its doors: the secret one, and one onto the rock. */
-function walledTower(rooms: readonly { squares: number[][] }[], width: number, height: number) {
-  const parts = [...rooms.map((r) => r.squares[0]!), [8, 8, 17, 10]];
+/** The tower's rooms and its corridor (as far as column `end`) walled all round, but for its doors: the secret one, those
+ *  to rooms 1 to 4 in their order, and one onto the rock. */
+function walledTower(rooms: readonly { squares: number[][] }[], width: number, height: number, end = 17) {
+  const parts = [...rooms.map((r) => r.squares[0]!), [8, 8, end, 10]];
   const part = (x: number, y: number) => parts.findIndex(([x0, y0, x1, y1]) => x >= x0! && x < x1! && y >= y0! && y < y1!);
   const doors = [
     { line: [[4, 6], [5, 6]], squares: [[4, 6], [4, 5]], closed: true, secret: true },
     { line: [[8, 8], [8, 9]], squares: [[7, 8], [8, 8]], closed: false },
     { line: [[15, 8], [16, 8]], squares: [[15, 8], [15, 7]], closed: true },
     { line: [[16, 10], [17, 10]], squares: [[16, 10], [16, 9]], closed: true },
-    { line: [[20, 7], [20, 8]], squares: [[19, 7], [20, 7]], closed: true },
+    end === 17 ? { line: [[20, 7], [20, 8]], squares: [[19, 7], [20, 7]], closed: true } : { line: [[20, 8], [20, 9]], squares: [[19, 8], [20, 8]], closed: true },
     { line: [[2, 9], [2, 10]], squares: [[1, 9], [2, 9]], closed: true },
   ];
   const shut = new Set(doors.map((d) => JSON.stringify(d.line)));
@@ -77,20 +81,25 @@ async function seedGullTower(world: FakeWorld, gm: string, campaign: string, sta
   entry('location', 'gt-cellar', 'Cellar', { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-cellar.uvtt' } });
   entry('location', 'gt-ground', ground, { type: 'floor', parentId: 'gt', vtt: { file: 'maps/gull-ground.uvtt', squareFeet: 5, rooms: rooms.map(({ key, squares }) => ({ key, squares })) } });
   for (const room of rooms) entry('location', `gt-${room.key}`, `${room.key}. ${room.name}`, { type: 'room', parentId: 'gt-ground', key: room.key });
-  for (const [id, name] of long ? [['gt-upper', 'Upper hall'], ['gt-gallery', 'The Gallery of the Drowned Wardens'], ['gt-belfry', 'Belfry'], ['gt-roof', 'Roof']] : [['gt-upper', 'Upper hall'], ['gt-roof', 'Roof']])
+  const above = long
+    ? [['gt-upper', 'Upper hall'], ['gt-gallery', 'The Gallery of the Drowned Wardens'], ['gt-belfry', 'Belfry'], ['gt-roof', 'Roof']]
+    : state === 'levels'
+      ? [['gt-upper', 'Flooded undercroft'], ['gt-chapel', 'Chapel of the tide'], ['gt-gallery', 'Lantern gallery'], ['gt-loft', 'Keeper’s loft'], ['gt-belfry', 'Belfry'], ['gt-roof', 'Roof walk']]
+      : [['gt-upper', 'Upper hall'], ...(['split', 'large', 'nogrid', 'rock'].includes(state) ? [['gt-roof', 'Roof']] : [])];
+  for (const [id, name] of above)
     entry('location', id!, name!, { type: 'floor', parentId: 'gt', vtt: { file: `maps/${id}.uvtt` } }); // words: names
   entry('route', 'gt-cistern-door', 'gt-cistern-door', { type: 'secret', hidden: true, from: 'gt-1', to: 'gt-5', door: { x: 4, y: 6 } });
   // The stairs in room 4 (#960; 82-5): up and down, each with its square on both maps.
   const turn = { value: 1, unit: 'turn' };
-  entry('route', 'gt-stairs-up', 'gt-stairs-up', { type: 'stairs', from: 'gt-4', to: long ? 'gt-gallery' : 'gt-upper', fromSquare: { x: 21, y: 8 }, toSquare: { x: 3, y: 3 }, travel: turn });
-  if (state !== 'secrets') entry('route', 'gt-stairs-down', 'gt-stairs-down', { type: 'stairs', from: 'gt-cellar', to: 'gt-4', fromSquare: { x: 3, y: 3 }, toSquare: { x: 21, y: 8 }, travel: turn });
+  entry('route', 'gt-stairs-up', 'gt-stairs-up', { type: 'stairs', from: 'gt-4', to: long ? 'gt-gallery' : 'gt-upper', fromSquare: { x: 21, y: 10 }, toSquare: { x: 3, y: 3 }, travel: turn });
+  if (state !== 'secrets') entry('route', 'gt-stairs-down', 'gt-stairs-down', { type: 'stairs', from: 'gt-cellar', to: 'gt-4', fromSquare: { x: 3, y: 3 }, toSquare: { x: 21, y: 10 }, travel: turn });
   // `secrets` (#1785): the ground floor shown before the cistern's door was found, and a cellar with a hidden way in only.
   if (state === 'secrets') {
     world.tables.way_reveals.push({ id: 'gull-cistern-found', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-cistern-door', shown: true, undone: false, version: 1 });
     entry('route', 'gt-tunnel', 'gt-tunnel', { type: 'secret', from: 'gull-moor', to: 'gt-cellar', toSquare: { x: 3, y: 3 } });
     world.tables.grid_reveals.push({ id: 'gull-ground-shown', campaign_id: campaign, grid_id: 'grid-gull-ground', label: `The whole ${ground}`, squares: [[8, 8], [9, 8], [10, 8]], hidden: false, undone: false, version: 1 });
   }
-  if (state === 'ways' || state === 'secrets')
+  if (['ways', 'secrets', 'stair'].includes(state))
     for (const [level, name] of [['cellar', 'Cellar'], ['upper', 'Upper hall']] as const) {
       world.tables.places.push({ id: `p-gull-${level}`, campaign_id: campaign, name, description: '', pack_id: 'pack-gull', pack_entry_id: `gt-${level}`, map_asset_id: `asset-gull-${level}`, version: 1, undone: false });
       world.tables.assets.push({ id: `asset-gull-${level}`, campaign_id: campaign, kind: 'map', name, visibility: 'gm' });
@@ -117,27 +126,58 @@ async function seedGullTower(world: FakeWorld, gm: string, campaign: string, sta
   world.tables.expeditions.push({ id: 'expedition-gull', campaign_id: campaign, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: gm, undone: false, version: 1 });
   world.signInAs(gm);
   await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-gull-ground`, new Blob(['the ground floor']));
-  // The party came in by room 1 and stands in the corridor: a 40 ft move (or 120 ft for `past`) this turn.
+  // The party came in by room 1 and stands in the corridor: a 40 ft move this turn.
   const move = (id: string, group: number, kind: 'place' | 'step', path: [number, number][], feet: number, at: string) =>
     world.tables.grid_moves.push({ id, campaign_id: campaign, group_number: group, grid_id: 'grid-gull-ground', kind, path, at_col: path.at(-1)![0], at_row: path.at(-1)![1], feet, clock_seconds: 0, explored: path, undone: false, version: 1, created_at: at });
   const room1: [number, number][] = [];
   for (let x = 2; x < 8; x++) for (let y = 6; y < 12; y++) room1.push([x, y]);
   move('gull-in', 1, 'place', [[5, 9]], 0, '2026-12-17T10:00:00.000Z');
   world.tables.grid_moves.at(-1)!.explored = room1;
-  const walked: [number, number][] = state === 'past'
-    ? [[6, 8], [7, 8], [8, 8], [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [14, 9], [14, 10], [15, 11], [16, 12], [17, 12], [18, 12], [18, 13], [18, 14], [17, 14], [16, 14], [15, 14], [15, 13], [15, 12], [15, 11], [14, 11]]
-    : [[6, 8], [7, 8], [8, 8], [9, 8], [10, 8], [11, 8], [12, 8], [12, 9]];
+  const walked: [number, number][] = [[6, 8], [7, 8], [8, 8], [9, 8], [10, 8], [11, 8], [12, 8], [12, 9]];
   move('gull-walk', 1, 'step', walked, walked.length * 5, '2026-12-17T10:01:00.000Z');
   if (state === 'split') move('gull-second', 2, 'place', [[17, 4]], 0, '2026-12-17T10:02:00.000Z');
   return { ground, keyOf: (id: string) => (id === 'gt-ground' ? rooms.map((r) => ({ number: r.key, name: r.name })) : []) };
 }
 
-/** Seeds the Gull Tower into the layout page's world and opens the big map on it. */
+/** The frames' ground floor (97-G60): the tower walled as `rock` has it, its corridor running on to the stair's room. */
+async function drawTheFrames(world: FakeWorld, gm: string, campaign: string, state: string, db: Db) {
+  const grid = world.tables.level_grids.find((g) => g.id === 'grid-gull-ground')!;
+  const rooms = [[2, 6, 8, 12], [14, 2, 20, 8], [14, 10, 20, 16], [20, 6, 23, 12], [2, 2, 7, 6]].map((r) => ({ squares: [r] }));
+  const { walls, doors } = walledTower(rooms, 24, 16, 20);
+  Object.assign(grid, { walls, doors, feet: 10 });
+  // The doors to rooms 2 and 3 are stuck; the stair's too, but where the plan goes to the stair.
+  for (const [number, from] of [[2, ''], [3, ''], [4, state === 'stair' ? 'open' : '']] as const)
+    world.tables.door_states.push({ id: `gull-door-${number}`, campaign_id: campaign, pack_id: null, route_entry_id: null, grid_id: 'grid-gull-ground', door_number: number, state: from || 'stuck', undone: false, version: 1 });
+  // The party stands in the corridor, came in by the gate hall, and carries a light.
+  world.tables.grid_moves.splice(1);
+  const seen: [number, number][] = [8, 9, 10, 11, 12].flatMap((x): [number, number][] => [[x, 8], [x, 9]]);
+  world.tables.grid_moves.push({ id: 'gull-stands', campaign_id: campaign, group_number: 1, grid_id: 'grid-gull-ground', kind: 'place', path: [[11, 8]], at_col: 11, at_row: 8, feet: 0, clock_seconds: 0, explored: seen, undone: false, version: 1, created_at: '2026-12-17T10:01:00.000Z' });
+  world.tables.members.push({ campaign_id: campaign, user_id: 'gull-player', base_role: 'player' });
+  world.tables.actors.push({ id: 'gull-bryn', campaign_id: campaign, name: 'Bryn', kind: 'pc', owner_type: 'user', owner_user_id: 'gull-player', approval: 'approved', status: 'active' });
+  world.tables.library_entries.push({ id: 'entry-gull-lantern', pack_id: 'pack-gull', kind: 'lightType', pack_entry_id: 'gull-lantern', name: 'Lantern', removed: false, data: { id: 'gull-lantern', name: 'Lantern', radius: '30 ft' } });
+  world.tables.character_lights.push({ id: 'gull-light', campaign_id: campaign, actor_id: 'gull-bryn', name: 'Lantern', type_id: 'gull-lantern', lit_at: 0, burn_seconds: 3600, warn_seconds: 600, version: 1 });
+  world.tables.group_places.push({ id: 'gull-visit', campaign_id: campaign, expedition_id: 'expedition-gull', group_number: 1, place_id: 'p-gull-ground', shown: true, moved_on: false, undone: false, version: 1, created_at: '2026-12-17T09:59:00.000Z' });
+  const { setGroupPlan } = await import('../modules/expedition/groupPlans.ts');
+  const { registry } = await import('../app/services.ts');
+  const { runCommand } = await import('../core/commands.ts');
+  const user = { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser;
+  const along = (from: number, to: number): [number, number][] => Array.from({ length: to - from + 1 }, (_, i) => [from + i, 8]);
+  const path = state === 'noplan' || state === 'wall' ? null : state === 'guide' ? along(12, 17) : state === 'stair' ? [...along(12, 21), [21, 9] as [number, number], [21, 10] as [number, number]] : along(12, 19);
+  if (path) {
+    const kept = await runCommand(registry, db, user, setGroupPlan, { campaignId: campaign, group: 1, gridId: 'grid-gull-ground', path, way: state === 'stair' ? 'gt-stairs-down' : null });
+    if (!kept.ok) throw new Error(kept.message);
+  }
+  if (state === 'guide' || state === 'wall')
+    world.tables.scene_suggestions.push({ id: 'gull-line', campaign_id: campaign, player_user_id: 'gull-player', actor_id: 'gull-bryn', group_number: 1, kind: 'travel', rest_length: null, wait_for: null, route_id: null, way_by: null, grid_id: 'grid-gull-ground', path: [...along(11, 14), ...[7, 6, 5, 4].map((y) => [14, y])], doors: [], feet: 70, to_gm: true, passed_by: null, passed_at: null, ended_at: null, ended_by: null, undone: false, version: 1, created_at: '2026-12-17T10:02:00.000Z' });
+}
+
+/** Seeds the Gull Tower into the layout page's world and opens the GM's map on it. */
 export async function openBigMap(world: FakeWorld, gm: string, campaign: string, state: string, db: Db) {
   const { createElement } = await import('react');
   const { DungeonMap } = await import('../app/DungeonMap.tsx');
   const { ToastHost } = await import('../ui/ToastHost.tsx');
   const { keyOf } = await seedGullTower(world, gm, campaign, state);
+  if (!['rock', 'secrets', 'nogrid', 'large', 'split'].includes(state)) await drawTheFrames(world, gm, campaign, state, db);
   const user = { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser;
   return createElement(
     ToastHost,
@@ -148,16 +188,15 @@ export async function openBigMap(world: FakeWorld, gm: string, campaign: string,
       campaignId: campaign,
       place: { pack: { packId: 'pack-gull', entryId: state === 'nogrid' ? 'gt-cellar' : 'gt-ground' } },
       group: 1,
-      perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' },
+      perStep: { formula: 'speed', familiarFormula: 'speed * 2', unit: 'ft' },
       members: [
-        { id: 'gull-wenna', name: 'Wenna', speed: 100 },
-        { id: 'gull-tam', name: 'Tam', speed: 100 },
+        { id: 'gull-bryn', name: 'Bryn', speed: 60 },
+        { id: 'gull-tam', name: 'Tam', speed: 60 },
       ],
       turnAt: 0,
       keyOf,
+      onNextTurn: () => true,
       onClose: () => undefined,
-      // Move on's ways list (#960): the place page opens it; here the button only stands in the head.
-      onWays: () => undefined,
       // The layout page sends no players' copy (its canvas would need the served picture's file).
       // `rock` paints it: that spec serves a real picture.
       makeCopy: state === 'rock' ? undefined : async () => null,

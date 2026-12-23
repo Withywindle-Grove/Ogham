@@ -46,8 +46,8 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
   return done.value;
 }
 const undoLatest = async () => {
-  const eventId = await latestChange(asDb(world.gm), campaignId, 'placeKnowledge.eye', world.gm.id, null);
-  if (!eventId) throw new Error('no placeKnowledge.eye line');
+  const eventId = await latestChange(asDb(world.gm), campaignId, 'placeKnowledge.share', world.gm.id, null);
+  if (!eventId) throw new Error('no placeKnowledge.share line');
   await ok(as(world.gm, undoChange, { campaignId, eventId, authorUserId: world.gm.id }));
 };
 
@@ -234,7 +234,7 @@ describe("the players' place card, as the database sends it (p4s-1, p4s-2)", () 
     expect(everything).not.toContain('"3"');
     expect(must(await world.playerB.db.rpc('place_card_for_players', { campaign: campaignId }))).toEqual([]);
     const elsewhere = await readAll(world.playerB);
-    for (const never of ['Wreck', 'Jetty', 'Harbour', WRECK_SAYS]) expect(elsewhere, never).not.toContain(never);
+    for (const never of ['Wreck', 'Jetty', 'Harbour', WRECK_SAYS, WRECK_HIDDEN, 'Breakwater']) expect(elsewhere, never).not.toContain(never);
   });
 
   // Purpose (local review of the P4 fixes, 2; ppf-1, ppf-4): each group's names and lines are its own. Group 2, shown
@@ -291,12 +291,12 @@ describe("the players' place card, as the database sends it (p4s-1, p4s-2)", () 
     // A section the pack doesn't have is refused.
     const missing = await as(world.gm, setKnowledgeShare, { campaignId, group: 1, packId, entryId: 'the-jetty', sectionAt: 7, share: true });
     expect(missing.ok).toBe(false);
-    const lines = must(await world.admin.from('events').select('type, audience').eq('campaign_id', campaignId).eq('type', 'placeKnowledge.eye'));
+    const lines = must(await world.admin.from('events').select('type, audience').eq('campaign_id', campaignId).eq('type', 'placeKnowledge.share'));
     // Six shares were set (the jetty's first, the salt flats', the harbour's, the taking back, the other group's; and the
     // first share again by Undo is logged under the undo's own type): five lines of this type.
     expect(lines.length).toBe(5);
     expect(new Set(lines.map((l) => l.audience))).toEqual(new Set(['gm']));
-    expect(must(await world.playerA.db.from('events').select('id').eq('campaign_id', campaignId).eq('type', 'placeKnowledge.eye'))).toEqual([]);
+    expect(must(await world.playerA.db.from('events').select('id').eq('campaign_id', campaignId).eq('type', 'placeKnowledge.share'))).toEqual([]);
   });
 
   // Purpose: a pack taken off the campaign sends its shared Knowledge and its card (the number, the trail's names, the

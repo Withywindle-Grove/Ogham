@@ -46,7 +46,7 @@ export const scenarios: Scenario[] = [
       await share(ctx, h, 'shrine', false, other);
       expect(await eye(), `the GM's eye, shut again (${ctx.side})`).toBe(false);
       for (const who of ['playerA', 'playerB'] as const) expect(leaksIn((await everything(ctx, who, h)).all, KNOWLEDGE), `taken back, ${who} (${ctx.side})`).toEqual([]);
-      await ctx.undo('gm', { campaignId: h.campaign.id, eventId: await newestLine(ctx, { campaignId: h.campaign.id, table: 'knowledge_shares', id: shareId }, 'placeKnowledge.eye') });
+      await ctx.undo('gm', { campaignId: h.campaign.id, eventId: await newestLine(ctx, { campaignId: h.campaign.id, table: 'knowledge_shares', id: shareId }, 'placeKnowledge.share') });
       expect([await told(ctx, h, 'playerA'), await told(ctx, h, 'playerB')], `Undo (${ctx.side})`).toEqual([[['The Reed Gate', ...BELL]], [['', ...BELL]]]);
 
       // Once Ash's group knows the shrine by what players call it, the section comes under that name, at the hut too.

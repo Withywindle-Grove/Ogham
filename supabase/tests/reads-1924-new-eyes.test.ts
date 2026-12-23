@@ -11,8 +11,14 @@
 //   5. The number of a place whose entry its pack no longer has is not told: nothing says then whether the pack keeps it
 //      for the GM.
 //   6. Shares made before a section was everyone's may stand twice, one with each group: the section is read once, stays
-//      open while either is, and one tap of the GM shuts both.
+//      open while either is, one tap of the GM shuts both, and its Undo opens both.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createAppRegistry } from '../../src/app/commandRegistry.ts';
+import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
+import { loadCurrentUser } from '../../src/core/currentUser.ts';
+import type { Db } from '../../src/core/supabase.ts';
+import { latestChange, undoChange } from '../../src/core/undo.ts';
+import { setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { visitorClient } from './testProject.ts';
@@ -133,6 +139,17 @@ describe("the players' reads of a place, in the database", () => {
     expect(await read()).toEqual([]);
     expect((must(await world.admin.from('knowledge_shares').select('shared').eq('campaign_id', world.campaignId)) as Row[]).map((r) => r.shared)).toEqual([false, false]);
     await tap(true);
+    expect(await read()).toEqual(['The sluice keeper']);
+    // Undo of a tap that shut two rows opens both again.
+    must(await world.admin.from('knowledge_shares').update({ shared: true }).in('id', [first, second]).select('id'));
+    const db = world.gm.db as unknown as Db;
+    const gm = (await loadCurrentUser(db)) as CurrentUser;
+    const registry = createAppRegistry();
+    expect(await runCommand(registry, db, gm, setKnowledgeShare, { campaignId: world.campaignId, group: 1, packId: pack, entryId: 'sluice', sectionAt: 0, share: false })).toMatchObject({ ok: true });
+    expect(await read()).toEqual([]);
+    const eventId = String(await latestChange(db, world.campaignId, 'placeKnowledge.share', world.gm.id, null));
+    expect(await runCommand(registry, db, gm, undoChange, { campaignId: world.campaignId, eventId, authorUserId: world.gm.id })).toMatchObject({ ok: true });
+    expect((must(await world.admin.from('knowledge_shares').select('shared').eq('campaign_id', world.campaignId)) as Row[]).map((r) => r.shared)).toEqual([true, true]);
     expect(await read()).toEqual(['The sluice keeper']);
   });
 
