@@ -201,9 +201,27 @@ describe('where the pop-up stands', () => {
     expect(at.point).toBe(1100 + 32 - at.left);
   });
 
-  // Purpose (#1671): on a button wider than itself (a place's box of words) its point stands at the pop-up's own middle;
-  // aimed at the button's middle it stood outside the pop-up.
-  it('keeps its point on its own edge over a wide button', () => {
+  // Purpose (#2080): a button narrower than the pop-up is always aimed at, even close to the pop-up's edge; only a
+  // wider one may be pointed at from the pop-up's own middle.
+  it('aims at a small button at the right edge of the screen', () => {
+    const at = tipPlace({ button: box(700, 1150, 24, 44), tip: { width: 280, height: 80 }, view: { width: 1180, height: 820 }, margin: 16, gap: 12 });
+    expect(at.left).toBe(884);
+    expect(at.point).toBe(278);
+  });
+
+  // Purpose (#2080; docs/06, Pop-up from the button): on a button a little wider than itself the button's middle is still under the pop-up, so its
+  // point aims there, not at the pop-up's own middle.
+  it("aims at the button's middle while that is under the pop-up", () => {
+    const at = tipPlace({ button: box(700, 48, 358, 44), tip: { width: 280, height: 80 }, view: { width: 1180, height: 820 }, margin: 16, gap: 12 });
+    expect(at.left).toBe(48);
+    expect(at.point).toBe(179);
+  });
+
+  // Purpose (#1671): on a button whose middle is past the pop-up (a place's box of words) its point stands at the
+  // pop-up's own middle; aimed at the button's middle it stood outside the pop-up, or on its round corner.
+  it("points from its own middle when the button's middle is past it, or under its round corner", () => {
+    const corner = tipPlace({ button: box(700, 48, 524, 84), tip: { width: 280, height: 80 }, view: { width: 1180, height: 820 }, margin: 16, gap: 12 });
+    expect(corner.point).toBe(140);
     const at = tipPlace({ button: box(700, 48, 612, 84), tip: { width: 280, height: 80 }, view: { width: 1180, height: 820 }, margin: 16, gap: 12 });
     expect(at.left).toBe(48);
     expect(at.point).toBe(140);
