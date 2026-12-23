@@ -38,8 +38,9 @@ th:last-child, td:last-child { padding-right: 0; }
 .contents li.chapter { font-weight: 700; font-size: 11pt; line-height: 12.5pt; }
 .contents li.under { padding-left: 14pt; }
 
-/* The adventure: the boxes, and the maps that maps.js draws. The walls are lighter than near-black, because the
-   skill's map reader does not read black walls. */
+/* The adventure: the boxes, and the maps that maps.js draws. The skill's map reader sorts a map by brightness, so the
+   colours keep to what it reads: rock and walls much darker than the floor but not near black (over 130 of 255), one
+   fill between the two for every door, and water and the pit almost as light as the floor. */
 .aloud { background: #e6ebe2; padding: 5pt 7pt; margin: 2pt 0 6pt; font-style: italic; color: #2f4a3c; break-inside: avoid; }
 .danger, .person { border: 1pt solid #8a3b2a; padding: 5pt 7pt; margin: 2pt 0 6pt; break-inside: avoid; }
 .person { border-color: #34453a; }
@@ -49,22 +50,23 @@ th:last-child, td:last-child { padding-right: 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 4pt 14pt; margin-bottom: 8pt; }
 .legend li { display: flex; align-items: center; gap: 5pt; }
 .sign { width: 24pt; height: 13pt; }
-.rock { fill: #cfc8ba; }
+.rock { fill: #a39988; }
 .floor { fill: #ffffff; }
-.grid { stroke: #c9c3b6; stroke-width: 0.03; }
-.wall { stroke: #6b6154; stroke-width: 0.2; stroke-linecap: square; }
+.grid { stroke: #b0a797; stroke-width: 0.03; }
+.wall { stroke: #8f8572; stroke-width: 0.2; stroke-linecap: square; }
 .outline { fill: none; }
-.door { fill: #ffffff; stroke: #6b6154; stroke-width: 0.09; }
-.secret { fill: #ffffff; stroke: #6b6154; stroke-width: 0.06; }
+.door { fill: #dcc49c; stroke: #6b6154; stroke-width: 0.09; }
+.secret { fill: #dcc49c; stroke: #6b6154; stroke-width: 0.06; }
 .pillar { fill: #6b6154; }
-.water { fill: #d5e3e8; }
+.water { fill: #e2eff4; }
 .wave { fill: none; stroke: #7d9caa; stroke-width: 0.05; }
-.pit { fill: #e4dfd4; stroke: #6b6154; stroke-width: 0.07; }
+.pit { fill: #f3efe6; stroke: #6b6154; stroke-width: 0.07; }
 .edge { stroke: #6b6154; stroke-width: 0.05; }
 .tread { stroke: #6b6154; stroke-width: 0.07; }
 .north { fill: #34453a; }
 .number, .mark { font-family: 'Heading'; font-weight: 700; text-anchor: middle; fill: #34453a; }
 .number { font-size: 1.15px; }
+.disc { fill: #ffffff; }
 .mark { font-size: 0.75px; }
 .land { display: block; width: 360pt; height: 150pt; }
 .portrait { display: block; width: 104pt; height: 122pt; }

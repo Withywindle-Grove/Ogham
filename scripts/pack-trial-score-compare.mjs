@@ -1,13 +1,17 @@
 // The right packs against the built ones, field by field (spec pack-creator-test-book, TB4 steps 1 to 4; #1935).
-// `compareBuilds` gives { fields, unjudged, matches, notes }:
-//   fields     one line a field: { verdict, part, role, label, path, page, right, built, whole }. One field is one value:
-//              a number, a word, a link, a mark, or one block of text. `verdict` is right, wrong, missing or extra.
+// `compareBuilds` gives { fields, unjudged, matches, members, notes }:
+//   fields     one line a field: { verdict, part, role, label, entry, steps, path, page, right, built, whole }. One
+//              field is one value: a number, a word, a link, a mark, or one block of text. `verdict` is right,
+//              wrong, missing or extra.
+//              `entry` is the right packs' entry (null: only the build has it), and `steps` the way to the field in it.
 //              `whole` is set on each field of a thing that only one side has: { label }, one object for the whole thing
 //   unjudged   the answer sheet's line for each field that it does not judge
 //   matches    Map: each entry of the right packs that was matched, and its entry in the built packs
+//   members    Map: the same for each thing in a list inside an entry (a trap, a block of book text)
 // A field this file does not know is compared as any other ("equal"), so a new field of the format always counts.
 import { isIdField, isLinkField, labelOf, linksBetween } from './pack-trial-score-entries.mjs';
 import { ALIKE, bestPairs, matchEntries } from './pack-trial-score-match.mjs';
+import { picksOf } from './pack-trial-score-select.mjs';
 import { isBlock, isEmpty, isObject, nameOf, own, sameShape, squaresOf } from './pack-trial-score-shapes.mjs';
 import { evenedOut, pagesOf, readText } from './pack-trial-score-text.mjs';
 
@@ -70,6 +74,7 @@ export function compareBuilds(keyPacks, builtPacks, sheet) {
   const links = linksBetween(keyPacks, builtPacks);
   let fields = [];
   let unjudged = [];
+  const members = new Map();
 
   /** What a thing says, as words: its ids left out, a link as the thing it names. */
   const wordsOf = (value, field, at, side) => {
@@ -113,6 +118,8 @@ export function compareBuilds(keyPacks, builtPacks, sheet) {
       part: owner.part,
       role: sheet.roleOf(owner.part, at.key?.id ?? null, at.path),
       label: labelOf(owner),
+      entry: at.key,
+      steps: at.path,
       path: at.path.map(({ name }) => name).join('.'),
       page: at.page,
       right,
@@ -144,7 +151,10 @@ export function compareBuilds(keyPacks, builtPacks, sheet) {
 
   const walkThings = (keys, builts, field, at, anyOrder) => {
     const { pairs, missing, extra } = pairThings(keys, builts, at);
-    for (const [key, built] of pairs) links.match(key, built);
+    for (const [key, built] of pairs) {
+      links.match(key, built);
+      members.set(key, built);
+    }
     const partOf = new Map(pairs);
     for (const key of keys) walk(key, partOf.get(key), field, at, true);
     for (const built of extra) walk(undefined, built, field, at, true);
@@ -178,7 +188,7 @@ export function compareBuilds(keyPacks, builtPacks, sheet) {
   /** Compares two values of one field; either may be left out. `member`: they are members of the list `before` stands at. */
   function walk(key, built, field, before, member = false) {
     // A member goes by the right pack's id and name, which the answer sheet may pick it by.
-    const step = { name: field, members: [own(key, 'id'), nameOf(key)].filter((name) => typeof name === 'string') };
+    const step = { name: field, members: picksOf(key) };
     const at = { ...before, path: [...(member ? before.path.slice(0, -1) : before.path), step] };
     const line = sheet.ruleFor((at.key ?? at.built).part, at.key?.id ?? null, at.path, member);
     const [noKey, noBuilt] = [isEmpty(key), isEmpty(built)];
@@ -279,5 +289,5 @@ export function compareBuilds(keyPacks, builtPacks, sheet) {
   compareAll();
   [fields, unjudged] = [[], []];
   compareAll();
-  return { fields, unjudged, matches: new Map(matched.flatMap(({ pairs }) => pairs.map(({ key, built }) => [key, built]))), notes: matched.flatMap(({ notes }) => notes) };
+  return { fields, unjudged, matches: new Map(matched.flatMap(({ pairs }) => pairs.map(({ key, built }) => [key, built]))), members, notes: matched.flatMap(({ notes }) => notes) };
 }

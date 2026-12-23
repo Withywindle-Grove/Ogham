@@ -1,0 +1,2887 @@
+{
+ "format": "tabletop-pack",
+ "formatVersion": 4,
+ "meta": {
+  "id": "sunken-mill",
+  "name": "The Sunken Mill",
+  "shortName": "Mill",
+  "version": "1.0",
+  "kind": "adventure",
+  "code": "mill",
+  "requires": [
+   {
+    "packId": "mire-rules",
+    "minVersion": "1.0"
+   }
+  ],
+  "source": "An invented book, made to test the pack creator",
+  "pageOffset": 2
+ },
+ "locations": [
+  {
+   "id": "mill-land",
+   "name": "The land round the mill",
+   "type": "region",
+   "mapId": "mill-map-land",
+   "playerView": {
+    "name": "The land round the mill"
+   },
+   "gm": {
+    "sections": [
+     {
+      "heading": "The land round the mill",
+      "text": {
+       "blocks": [
+        {
+         "p": "Reedwick stands on the last dry ground. The mill lies west of it. All that is between them is reeds, black water and mud that looks like a path."
+        }
+       ]
+      }
+     },
+     {
+      "heading": "Ways to the mill",
+      "text": {
+       "blocks": [
+        {
+         "p": "Two ways lead from Reedwick to the mill. By day a party roams along either of them. After dark the mist lies as thick as a roof, and a party creeps instead. The times below are for these two ways, whatever the party carries. They take the place of the paces on page 1."
+        },
+        {
+         "lead": "The causeway:",
+         "text": "6 miles of old stone, a cart wide. It takes 2 hours of roaming by day, or 14 turns of creeping after dark. Anyone on it can be seen from a mile away."
+        },
+        {
+         "lead": "The eel run:",
+         "text": "4 miles of planks and tussocks, known to the eel catchers. It takes 3 hours of roaming by day, or 18 turns of creeping after dark. It comes to the mill from the south, and nobody in the mill can see it."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "rules": [
+    {
+     "id": "mill-land-meetings",
+     "name": "Meetings on the way",
+     "encounter": true,
+     "gmOnly": true,
+     "text": {
+      "blocks": [
+       {
+        "p": "By day, roll 1d12 after every second hour on either way. This takes the place of the roll on page 3. On a 1, 2 or 3, roll on the table. After dark, use the roll for creeping on page 3, and roll on the same table when something comes."
+       },
+       {
+        "tableRef": "mill-met-on-the-way"
+       }
+      ]
+     },
+     "source": "p. 7"
+    }
+   ],
+   "encounterCheck": {
+    "name": "Meetings on the way",
+    "every": {
+     "value": 2,
+     "unit": "hour"
+    },
+    "chance": {
+     "die": "d12",
+     "on": [
+      1,
+      2,
+      3
+     ]
+    },
+    "tableId": "mill-met-on-the-way",
+    "onlyAt": "day",
+    "note": "By day, roll 1d12 after every second hour on either way. This takes the place of the roll on page 3. On a 1, 2 or 3, roll on the table. After dark, use the roll for creeping on page 3, and roll on the same table when something comes."
+   },
+   "source": "p. 7"
+  },
+  {
+   "id": "mill-reedwick",
+   "name": "Reedwick",
+   "type": "location",
+   "parentId": "mill-land",
+   "playerView": {
+    "name": "Reedwick"
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-reedwick-where",
+       "p": "Reedwick stands on the last dry ground. The mill lies west of it."
+      },
+      {
+       "source": "p. 7"
+      }
+     ]
+    }
+   },
+   "source": "p. 7"
+  },
+  {
+   "id": "mill-mill",
+   "name": "The Sunken Mill",
+   "type": "area",
+   "mode": "dungeon",
+   "arrivalId": "mill-arrival",
+   "parentId": "mill-land",
+   "playerView": {
+    "name": "The Sunken Mill"
+   },
+   "gm": {
+    "sections": [
+     {
+      "heading": "Background",
+      "text": {
+       "blocks": [
+        {
+         "p": "This adventure is for three to five people who have never been in the mire. Pages 6 and 7 bring them to the mill. Pages 8 to 15 are the mill itself."
+        },
+        {
+         "p": "Twenty-two years ago the mill at the end of the causeway sank by half its height in one night. The village of Reedwick believes that the miller, Odrin Mulley, drowned. No body was found."
+        },
+        {
+         "p": "The miller did not drown. Mulley had sold short flour for years, and let the village mourn sooner than answer for it. Mulley now lives in the cellar under the name of Corrin Ashe, a tinker, and keeps visitors away with stories and traps."
+        },
+        {
+         "p": "Nine days ago the ferryman, Hesper Dray, came to look at the old sluice. Hesper knew the miller’s face. Mulley chained Hesper up in the cellar, and has not yet decided what to do next."
+        }
+       ]
+      }
+     },
+     {
+      "heading": "Hooks",
+      "text": {
+       "blocks": [
+        {
+         "p": "Use one of these, or both."
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "source": "p. 6"
+  },
+  {
+   "id": "mill-arrival",
+   "name": "Arrival",
+   "key": "0",
+   "type": "location",
+   "parentId": "mill-mill",
+   "playerView": {
+    "name": "Arrival",
+    "exits": [
+     {
+      "text": "The mill’s south door",
+      "to": "mill-1"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "h": "Arriving"
+      },
+      {
+       "id": "mill-arrival-door",
+       "p": "Both ways end at the mill’s south door, which leads into room 1. The mill’s upper floor has fallen in. Only the ground floor and the cellar can be entered."
+      },
+      {
+       "source": "p. 7"
+      }
+     ]
+    }
+   },
+   "source": "p. 7"
+  },
+  {
+   "id": "mill-cellar",
+   "name": "The cellar",
+   "type": "floor",
+   "parentId": "mill-mill",
+   "mapId": "mill-map-cellar",
+   "playerView": {
+    "name": "The cellar"
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "p": "The cellar is cut from grey clay and lined with brick. Ceilings are 7 feet high, so a pole cannot be held upright. Water runs down every wall. The doors are not locked."
+      },
+      {
+       "source": "p. 12"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "id": "mill-cellar-comes",
+     "name": "Something comes",
+     "encounter": true,
+     "gmOnly": true,
+     "text": {
+      "blocks": [
+       {
+        "p": "When the roll on page 3 says that something comes, it is Corrin Ashe (page 15), who listens at the nearest door and then goes away."
+       }
+      ]
+     },
+     "source": "p. 12"
+    }
+   ],
+   "encounterCheck": {
+    "name": "Something comes",
+    "every": {
+     "value": 3,
+     "unit": "turn"
+    },
+    "chance": {
+     "die": "d10",
+     "on": [
+      1
+     ]
+    },
+    "note": "When the roll on page 3 says that something comes, it is Corrin Ashe (page 15), who listens at the nearest door and then goes away."
+   },
+   "vtt": {
+    "columns": 24,
+    "rows": 22,
+    "squareFeet": 8,
+    "draw": true,
+    "rooms": [
+     {
+      "key": "9",
+      "squares": [
+       [
+        5,
+        16,
+        11,
+        20
+       ]
+      ]
+     },
+     {
+      "key": "10",
+      "squares": [
+       [
+        13,
+        15,
+        19,
+        20
+       ]
+      ]
+     },
+     {
+      "key": "11",
+      "squares": [
+       [
+        6,
+        8,
+        10,
+        14
+       ]
+      ]
+     },
+     {
+      "key": "12",
+      "squares": [
+       [
+        1,
+        5,
+        4,
+        12
+       ],
+       [
+        4,
+        7,
+        6,
+        11
+       ]
+      ],
+      "shape": "cave"
+     },
+     {
+      "key": "13",
+      "squares": [
+       [
+        12,
+        6,
+        18,
+        12
+       ]
+      ]
+     },
+     {
+      "key": "14",
+      "squares": [
+       [
+        19,
+        14,
+        23,
+        20
+       ]
+      ]
+     },
+     {
+      "key": "15",
+      "squares": [
+       [
+        12,
+        1,
+        20,
+        4
+       ]
+      ]
+     }
+    ],
+    "corridors": [
+     [
+      11,
+      17,
+      13,
+      18
+     ],
+     [
+      7,
+      14,
+      8,
+      16
+     ],
+     [
+      10,
+      10,
+      12,
+      11
+     ],
+     [
+      15,
+      12,
+      16,
+      15
+     ],
+     [
+      15,
+      4,
+      16,
+      6
+     ]
+    ],
+    "doors": [
+     {
+      "x": 11,
+      "y": 17.5
+     },
+     {
+      "x": 13,
+      "y": 17.5
+     },
+     {
+      "x": 7.5,
+      "y": 16
+     },
+     {
+      "x": 7.5,
+      "y": 14,
+      "opening": true
+     },
+     {
+      "x": 6,
+      "y": 9.5,
+      "opening": true
+     },
+     {
+      "x": 10,
+      "y": 10.5
+     },
+     {
+      "x": 12,
+      "y": 10.5,
+      "opening": true
+     },
+     {
+      "x": 15.5,
+      "y": 12
+     },
+     {
+      "x": 15.5,
+      "y": 15
+     },
+     {
+      "x": 15.5,
+      "y": 6,
+      "opening": true
+     },
+     {
+      "x": 15.5,
+      "y": 4
+     },
+     {
+      "x": 19,
+      "y": 17.5
+     }
+    ],
+    "stairs": [
+     {
+      "squares": [
+       6,
+       16,
+       7,
+       18
+      ],
+      "down": "south"
+     },
+     {
+      "squares": [
+       22,
+       17,
+       23,
+       19
+      ],
+      "down": "south"
+     }
+    ],
+    "features": [
+     {
+      "kind": "water",
+      "squares": [
+       13.5,
+       18.5,
+       15.5,
+       19.5
+      ],
+      "seen": true
+     },
+     {
+      "kind": "water",
+      "squares": [
+       16.5,
+       18.5,
+       18.5,
+       19.5
+      ],
+      "seen": true
+     },
+     {
+      "kind": "water",
+      "squares": [
+       1,
+       10,
+       3,
+       12
+      ],
+      "seen": true
+     },
+     {
+      "kind": "pit",
+      "squares": [
+       7,
+       11,
+       9,
+       13
+      ]
+     },
+     {
+      "kind": "pillar",
+      "at": [
+       14,
+       8
+      ],
+      "seen": true
+     },
+     {
+      "kind": "pillar",
+      "at": [
+       16,
+       8
+      ],
+      "seen": true
+     }
+    ]
+   },
+   "source": "p. 12"
+  },
+  {
+   "id": "mill-ground",
+   "name": "The ground floor",
+   "type": "floor",
+   "parentId": "mill-mill",
+   "mapId": "mill-map-ground",
+   "playerView": {
+    "name": "The ground floor"
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "p": "The whole floor leans a little to the west, and a ball set down in any room rolls that way. Ceilings are 10 feet high. No room has a light in it unless its text says so. The doors are not locked, except the door of room 8."
+      },
+      {
+       "source": "p. 8"
+      }
+     ]
+    }
+   },
+   "rules": [
+    {
+     "id": "mill-ground-comes",
+     "name": "Something comes",
+     "encounter": true,
+     "gmOnly": true,
+     "text": {
+      "blocks": [
+       {
+        "p": "When the roll on page 3 says that something comes, it is 1 silt crab, up from the wheel race in room 3."
+       }
+      ]
+     },
+     "source": "p. 8"
+    }
+   ],
+   "encounterCheck": {
+    "name": "Something comes",
+    "every": {
+     "value": 3,
+     "unit": "turn"
+    },
+    "chance": {
+     "die": "d10",
+     "on": [
+      1
+     ]
+    },
+    "note": "When the roll on page 3 says that something comes, it is 1 silt crab, up from the wheel race in room 3."
+   },
+   "vtt": {
+    "columns": 24,
+    "rows": 22,
+    "squareFeet": 8,
+    "draw": true,
+    "rooms": [
+     {
+      "key": "1",
+      "squares": [
+       [
+        9,
+        18,
+        14,
+        21
+       ]
+      ]
+     },
+     {
+      "key": "2",
+      "squares": [
+       [
+        7,
+        10,
+        16,
+        18
+       ]
+      ]
+     },
+     {
+      "key": "3",
+      "squares": [
+       [
+        2,
+        10,
+        7,
+        18
+       ]
+      ]
+     },
+     {
+      "key": "4",
+      "squares": [
+       [
+        16,
+        11,
+        21,
+        15
+       ]
+      ]
+     },
+     {
+      "key": "5",
+      "squares": [
+       [
+        16,
+        15,
+        21,
+        20
+       ]
+      ]
+     },
+     {
+      "key": "6",
+      "squares": [
+       [
+        2,
+        2,
+        7,
+        7
+       ]
+      ],
+      "shape": "round"
+     },
+     {
+      "key": "7",
+      "squares": [
+       [
+        9,
+        2,
+        15,
+        7
+       ]
+      ]
+     },
+     {
+      "key": "8",
+      "squares": [
+       [
+        17,
+        2,
+        22,
+        7
+       ]
+      ]
+     }
+    ],
+    "corridors": [
+     [
+      4,
+      7,
+      20,
+      8
+     ],
+     [
+      11,
+      8,
+      12,
+      10
+     ],
+     [
+      21,
+      12,
+      23,
+      13
+     ],
+     [
+      22,
+      13,
+      23,
+      19
+     ]
+    ],
+    "doors": [
+     {
+      "x": 11.5,
+      "y": 21
+     },
+     {
+      "x": 11.5,
+      "y": 18
+     },
+     {
+      "x": 7,
+      "y": 14.5
+     },
+     {
+      "x": 16,
+      "y": 12.5
+     },
+     {
+      "x": 16,
+      "y": 16.5
+     },
+     {
+      "x": 11.5,
+      "y": 10,
+      "opening": true
+     },
+     {
+      "x": 4.5,
+      "y": 7
+     },
+     {
+      "x": 11.5,
+      "y": 7
+     },
+     {
+      "x": 18.5,
+      "y": 7
+     },
+     {
+      "x": 21,
+      "y": 12.5
+     }
+    ],
+    "stairs": [
+     {
+      "squares": [
+       6,
+       16,
+       7,
+       18
+      ],
+      "down": "south"
+     },
+     {
+      "squares": [
+       22,
+       17,
+       23,
+       19
+      ],
+      "down": "south"
+     }
+    ],
+    "features": [
+     {
+      "kind": "pillar",
+      "at": [
+       9,
+       12
+      ],
+      "seen": true
+     },
+     {
+      "kind": "pillar",
+      "at": [
+       14,
+       12
+      ],
+      "seen": true
+     },
+     {
+      "kind": "pillar",
+      "at": [
+       9,
+       16
+      ],
+      "seen": true
+     },
+     {
+      "kind": "pillar",
+      "at": [
+       14,
+       16
+      ],
+      "seen": true
+     },
+     {
+      "kind": "water",
+      "squares": [
+       2,
+       10,
+       4,
+       18
+      ],
+      "seen": true
+     }
+    ]
+   },
+   "source": "p. 8"
+  },
+  {
+   "id": "mill-1",
+   "name": "The Wet Porch",
+   "key": "1",
+   "type": "room",
+   "parentId": "mill-ground",
+   "playerView": {
+    "name": "The Wet Porch",
+    "text": "Cold water stands ankle deep on the tiles. Six coat hooks run along one wall, and one coat still hangs there, green with moss. Ahead, a wide door hangs half off its hinge.",
+    "exits": [
+     {
+      "text": "South, the front door",
+      "to": "mill-arrival"
+     },
+     {
+      "text": "North, the hanging door",
+      "to": "mill-2"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-1-first-look",
+       "aloud": true,
+       "p": "Cold water stands ankle deep on the tiles. Six coat hooks run along one wall, and one coat still hangs there, green with moss. Ahead, a wide door hangs half off its hinge."
+      },
+      {
+       "id": "mill-1-coat",
+       "p": "The porch is 40 by 24 feet. The coat’s pockets hold a stick of chalk and 7 eels.",
+       "tap": {
+        "hoard": "The coat’s pockets"
+       }
+      },
+      {
+       "id": "mill-1-tiles",
+       "lead": "The tiles:",
+       "text": "Under the water, the tiles show an eel swallowing its own tail. The miller’s family used this sign on every sack."
+      },
+      {
+       "lead": "Ways out:",
+       "text": "South, the front door leads outside. North, the hanging door leads to room 2."
+      },
+      {
+       "source": "p. 9"
+      }
+     ]
+    }
+   },
+   "clues": [
+    {
+     "text": "Under the water, the tiles show an eel swallowing its own tail. The miller’s family used this sign on every sack.",
+     "source": "p. 9"
+    }
+   ],
+   "treasure": [
+    {
+     "text": "a stick of chalk",
+     "itemRef": "mire-rules:chalk",
+     "qty": 1,
+     "hoard": "The coat’s pockets"
+    },
+    {
+     "text": "7 eels",
+     "coins": {
+      "el": 7
+     },
+     "hoard": "The coat’s pockets"
+    }
+   ],
+   "hoards": [
+    {
+     "name": "The coat’s pockets",
+     "text": "The coat’s pockets hold a stick of chalk and 7 eels."
+    }
+   ],
+   "source": "p. 9",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-1",
+     "source": "p. 9"
+    }
+   ]
+  },
+  {
+   "id": "mill-2",
+   "name": "The Grinding Floor",
+   "key": "2",
+   "type": "room",
+   "parentId": "mill-ground",
+   "playerView": {
+    "name": "The Grinding Floor",
+    "text": "Two millstones as wide as carts lie one on the other in the middle of a great floor. Four posts hold up the roof. Everything is grey with old flour, and something has drawn long lines through it.",
+    "exits": [
+     {
+      "text": "South, the hanging door",
+      "to": "mill-1"
+     },
+     {
+      "text": "West, a door",
+      "to": "mill-3"
+     },
+     {
+      "text": "East, one door",
+      "to": "mill-4"
+     },
+     {
+      "text": "East, another door, nearer the corner",
+      "to": "mill-5"
+     },
+     {
+      "text": "North, an open arch"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-2-first-look",
+       "aloud": true,
+       "p": "Two millstones as wide as carts lie one on the other in the middle of a great floor. Four posts hold up the roof. Everything is grey with old flour, and something has drawn long lines through it."
+      },
+      {
+       "id": "mill-2-lines",
+       "p": "The floor is 72 by 64 feet. The lines in the flour are the tracks of reed hounds. They run between the south door and the door in the south-east corner."
+      },
+      {
+       "id": "mill-2-stones",
+       "lead": "The millstones:",
+       "text": "A boot sticks out from between the stones. It is only a boot. The miller put it there to frighten visitors."
+      },
+      {
+       "id": "mill-2-by-the-door",
+       "lead": "By the door to room 4:",
+       "text": "The boards in front of this door are sawn through from below, and the first person to step on them falls in to the hip on a 5-in-8 chance and takes 1d4 harm."
+      },
+      {
+       "id": "mill-2-over-the-door",
+       "p": "A sack of stones also hangs over the same door from a cord, and it drops on whoever opens the door without cutting the cord first, for 1d8 harm."
+      },
+      {
+       "lead": "Ways out:",
+       "text": "South, the hanging door leads to room 1. West, a door leads to room 3. East, one door leads to room 4, and another door, nearer the corner, leads to room 5. North, an open arch leads to a passage, with doors to rooms 6, 7 and 8."
+      },
+      {
+       "source": "p. 9"
+      }
+     ]
+    }
+   },
+   "clues": [
+    {
+     "text": "The lines in the flour are the tracks of reed hounds. They run between the south door and the door in the south-east corner.",
+     "pointsTo": "mill-5",
+     "source": "p. 9"
+    }
+   ],
+   "hazards": [
+    {
+     "name": "Sawn boards",
+     "trigger": "the first person to step on them",
+     "effect": "falls in to the hip on a 5-in-8 chance and takes 1d4 harm",
+     "chance": {
+      "die": "d8",
+      "on": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ]
+     },
+     "on": "first",
+     "kind": "room",
+     "row": "mill-2-by-the-door",
+     "source": "p. 9"
+    },
+    {
+     "name": "Sack of stones",
+     "trigger": "whoever opens the door without cutting the cord first",
+     "effect": "it drops on whoever opens the door without cutting the cord first, for 1d8 harm",
+     "kind": "room",
+     "row": "mill-2-over-the-door",
+     "source": "p. 9"
+    }
+   ],
+   "source": "p. 9",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-2",
+     "source": "p. 9"
+    }
+   ]
+  },
+  {
+   "id": "mill-3",
+   "name": "The Wheel House",
+   "key": "3",
+   "type": "room",
+   "parentId": "mill-ground",
+   "playerView": {
+    "name": "The Wheel House",
+    "text": "A black wheel, twice the height of a person, stands in a channel of moving water. It creaks, and shifts by a hand’s width, and stops again.",
+    "exits": [
+     {
+      "text": "East, a door",
+      "to": "mill-2"
+     },
+     {
+      "text": "In the south-east corner, steps go down",
+      "to": "mill-9"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-3-first-look",
+       "aloud": true,
+       "p": "A black wheel, twice the height of a person, stands in a channel of moving water. It creaks, and shifts by a hand’s width, and stops again."
+      },
+      {
+       "id": "mill-3-size",
+       "p": "The room is 40 by 64 feet. The water of the wheel race fills the west side, 16 feet wide and 9 feet deep."
+      },
+      {
+       "id": "mill-3-wheel",
+       "lead": "The wheel:",
+       "text": "On nights of heavy rain it turns by itself. Two people who push together can turn it by hand. The noise is heard in every room of the ground floor."
+      },
+      {
+       "id": "mill-3-race",
+       "lead": "The race:",
+       "text": "A person who falls in is pulled under the wheel in 2 rounds, unless somebody holds out a pole or a rope."
+      },
+      {
+       "lead": "Ways out:",
+       "text": "East, a door leads to room 2. In the south-east corner, steps go down to room 9 in the cellar."
+      },
+      {
+       "source": "p. 9"
+      }
+     ]
+    }
+   },
+   "hazards": [
+    {
+     "name": "The race",
+     "appearance": "a channel of moving water",
+     "trigger": "A person who falls in",
+     "effect": "is pulled under the wheel in 2 rounds, unless somebody holds out a pole or a rope",
+     "source": "p. 9"
+    }
+   ],
+   "playerActions": [
+    {
+     "id": "mill-3-turn-the-wheel",
+     "name": "Turn the wheel",
+     "text": "Two people who push together can turn it by hand.",
+     "source": "p. 9"
+    }
+   ],
+   "source": "p. 9",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-3",
+     "source": "p. 9"
+    }
+   ]
+  },
+  {
+   "id": "mill-4",
+   "name": "The Miller’s Office",
+   "key": "4",
+   "type": "room",
+   "parentId": "mill-ground",
+   "playerView": {
+    "name": "The Miller’s Office",
+    "text": "A desk has slid down the leaning floor and come to rest against the door frame. Paper has turned to pulp on every shelf. A tall cupboard stands very straight against the far wall.",
+    "exits": [
+     {
+      "text": "West, a door",
+      "to": "mill-2"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-4-first-look",
+       "aloud": true,
+       "p": "A desk has slid down the leaning floor and come to rest against the door frame. Paper has turned to pulp on every shelf. A tall cupboard stands very straight against the far wall."
+      },
+      {
+       "id": "mill-4-size",
+       "p": "The office is 40 by 32 feet."
+      },
+      {
+       "id": "mill-4-desk",
+       "lead": "The desk:",
+       "text": "The top drawer is locked. In it is the mill’s account book, tied with red string. The book shows that the miller sold sacks of flour that were one part in five chalk."
+      },
+      {
+       "id": "mill-4-cupboard",
+       "lead": "The cupboard:",
+       "text": "It stands straight because it is fixed to the wall. Its back is a secret door, which a search finds on a 2-in-10 chance. Behind it a passage goes 16 feet east, turns south, and ends in steep steps that go down to room 14."
+      },
+      {
+       "lead": "Ways out:",
+       "text": "West, a door leads to room 2, past the traps described there. East, the secret door in the cupboard leads to room 14."
+      },
+      {
+       "source": "p. 10"
+      }
+     ]
+    }
+   },
+   "clues": [
+    {
+     "text": "The book shows that the miller sold sacks of flour that were one part in five chalk.",
+     "pointsTo": "mill-npc-tinker",
+     "source": "p. 10"
+    }
+   ],
+   "treasure": [
+    {
+     "text": "the mill’s account book, tied with red string",
+     "qty": 1
+    }
+   ],
+   "source": "p. 10",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-4",
+     "source": "p. 10"
+    }
+   ]
+  },
+  {
+   "id": "mill-5",
+   "name": "The Sack Store",
+   "key": "5",
+   "type": "room",
+   "parentId": "mill-ground",
+   "playerView": {
+    "name": "The Sack Store",
+    "text": "Rotten sacks are heaped to the height of your chest, with a hollow trodden in the middle of them. The air smells of wet dog.",
+    "exits": [
+     {
+      "text": "West, a door",
+      "to": "mill-2"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-5-first-look",
+       "aloud": true,
+       "p": "Rotten sacks are heaped to the height of your chest, with a hollow trodden in the middle of them. The air smells of wet dog."
+      },
+      {
+       "id": "mill-5-size",
+       "p": "The store is 40 by 40 feet."
+      },
+      {
+       "box": [
+        {
+         "p": "Four reed hounds sleep in the hollow. They wake when anyone comes in without a light. When a light comes in, they run for the door."
+        },
+        {
+         "statLine": "Reed hound: AC 13, HD 2, HP 9, ATT 1 × bite (1d6), MV 85 feet, ML 7, XP 30"
+        }
+       ],
+       "title": "Danger",
+       "tap": {
+        "fight": [
+         "reed-hound"
+        ]
+       }
+      },
+      {
+       "id": "mill-5-bins",
+       "lead": "The bins:",
+       "text": "Five flour bins stand along the east wall, and the fourth has a false bottom with a purse of 35 herons under it.",
+       "tap": {
+        "hoard": "The bins"
+       }
+      },
+      {
+       "id": "mill-5-hollow",
+       "lead": "The hollow:",
+       "text": "Among the bones lies a good pair of waxed boots.",
+       "tap": {
+        "hoard": "The hollow"
+       }
+      },
+      {
+       "lead": "Ways out:",
+       "text": "West, a door leads to room 2."
+      },
+      {
+       "source": "p. 10"
+      }
+     ]
+    }
+   },
+   "contents": [
+    {
+     "statBlockRef": "mire-rules:reed-hound",
+     "count": "4",
+     "appearance": "Rotten sacks are heaped to the height of your chest, with a hollow trodden in the middle of them."
+    }
+   ],
+   "treasure": [
+    {
+     "text": "a purse of 35 herons",
+     "coins": {
+      "hn": 35
+     },
+     "hoard": "The bins"
+    },
+    {
+     "text": "a good pair of waxed boots",
+     "itemRef": "mire-rules:boots-waxed",
+     "qty": 1,
+     "hoard": "The hollow"
+    }
+   ],
+   "hoards": [
+    {
+     "name": "The bins",
+     "text": "Five flour bins stand along the east wall, and the fourth has a false bottom with a purse of 35 herons under it."
+    },
+    {
+     "name": "The hollow",
+     "text": "Among the bones lies a good pair of waxed boots."
+    }
+   ],
+   "source": "p. 10",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-5",
+     "source": "p. 10"
+    }
+   ]
+  },
+  {
+   "id": "mill-6",
+   "name": "The Drying Kiln",
+   "key": "6",
+   "type": "room",
+   "parentId": "mill-ground",
+   "playerView": {
+    "name": "The Drying Kiln",
+    "exits": [
+     {
+      "text": "South, a door"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-6-floor",
+       "p": "This round room is 40 feet across. Its brick floor is full of small holes, through which hot air once rose to dry the grain. The bricks are sound, and still a little warm."
+      },
+      {
+       "id": "mill-6-warmth",
+       "lead": "The warmth:",
+       "text": "Somebody lights a small fire under the floor each morning, to dry eels. The ashes are one day old at most. Three smoked eels hang from a wire, and are good to eat."
+      },
+      {
+       "id": "mill-6-wall",
+       "lead": "The wall:",
+       "text": "Many short lines are scratched in the brick, in groups of seven. There are more than a thousand groups."
+      },
+      {
+       "lead": "Ways out:",
+       "text": "South, a door leads to the passage, and so to rooms 2, 7 and 8."
+      },
+      {
+       "source": "p. 10"
+      }
+     ]
+    }
+   },
+   "clues": [
+    {
+     "text": "Somebody lights a small fire under the floor each morning, to dry eels. The ashes are one day old at most.",
+     "source": "p. 10"
+    },
+    {
+     "text": "Many short lines are scratched in the brick, in groups of seven. There are more than a thousand groups.",
+     "source": "p. 10"
+    }
+   ],
+   "treasure": [
+    {
+     "text": "smoked eels",
+     "qty": 3
+    }
+   ],
+   "source": "p. 10"
+  },
+  {
+   "id": "mill-7",
+   "name": "The Kitchen",
+   "key": "7",
+   "type": "room",
+   "parentId": "mill-ground",
+   "playerView": {
+    "name": "The Kitchen",
+    "text": "A long table is set for one. The plate is clean. Iron pans hang in order of size over a wide oven, and its door is shut.",
+    "exits": [
+     {
+      "text": "South, a door"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-7-first-look",
+       "aloud": true,
+       "p": "A long table is set for one. The plate is clean. Iron pans hang in order of size over a wide oven, and its door is shut."
+      },
+      {
+       "id": "mill-7-table",
+       "p": "The kitchen is 48 by 40 feet. Somebody has used it this week: the bread in the crock is fresh, and the water in the jug is clear."
+      },
+      {
+       "id": "mill-7-oven",
+       "lead": "The oven door:",
+       "text": "A wire runs from the inside of the oven door to a jar of lamp oil and a flint. Whoever opens the door sets it off on a 6-in-8 chance. Everyone within 8 feet takes 2d4 harm from the burst of flame. A person who looks along the edge of the door sees the wire, and can cut it with a knife."
+      },
+      {
+       "id": "mill-7-shelf",
+       "lead": "The shelf:",
+       "text": "Two flasks of lamp oil, a day’s rations and an empty sack.",
+       "tap": {
+        "hoard": "The shelf"
+       }
+      },
+      {
+       "lead": "Ways out:",
+       "text": "South, a door leads to the passage, and so to rooms 2, 6 and 8."
+      },
+      {
+       "source": "p. 11"
+      }
+     ]
+    }
+   },
+   "clues": [
+    {
+     "text": "Somebody has used it this week: the bread in the crock is fresh, and the water in the jug is clear.",
+     "source": "p. 11"
+    }
+   ],
+   "treasure": [
+    {
+     "text": "flasks of lamp oil",
+     "itemRef": "mire-rules:lamp-oil",
+     "qty": 2,
+     "hoard": "The shelf"
+    },
+    {
+     "text": "a day’s rations",
+     "itemRef": "mire-rules:rations",
+     "qty": 1,
+     "hoard": "The shelf"
+    },
+    {
+     "text": "an empty sack",
+     "itemRef": "mire-rules:sack",
+     "qty": 1,
+     "hoard": "The shelf"
+    }
+   ],
+   "hoards": [
+    {
+     "name": "The shelf",
+     "text": "Two flasks of lamp oil, a day’s rations and an empty sack."
+    }
+   ],
+   "hazards": [
+    {
+     "name": "The oven door",
+     "trigger": "Whoever opens the door",
+     "effect": "sets it off on a 6-in-8 chance. Everyone within 8 feet takes 2d4 harm from the burst of flame.",
+     "chance": {
+      "die": "d8",
+      "on": [
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ]
+     },
+     "kind": "treasure",
+     "row": "mill-7-oven",
+     "source": "p. 11"
+    }
+   ],
+   "source": "p. 11",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-7",
+     "source": "p. 11"
+    }
+   ]
+  },
+  {
+   "id": "mill-8",
+   "name": "The Bedchamber",
+   "key": "8",
+   "type": "room",
+   "parentId": "mill-ground",
+   "playerView": {
+    "name": "The Bedchamber",
+    "text": "A bed with a carved headboard fills half the room. The blankets are folded. A painted eel, as long as the bed, swims across the wall above it.",
+    "exits": [
+     {
+      "text": "South, a door"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-8-first-look",
+       "aloud": true,
+       "p": "A bed with a carved headboard fills half the room. The blankets are folded. A painted eel, as long as the bed, swims across the wall above it."
+      },
+      {
+       "id": "mill-8-size",
+       "p": "The bedchamber is 40 by 40 feet. Its door is locked. Nobody has slept here for years, but somebody still keeps it tidy."
+      },
+      {
+       "id": "mill-8-headboard",
+       "lead": "The headboard:",
+       "text": "The letters O and M are carved in it, with an eel wound round them."
+      },
+      {
+       "id": "mill-8-under-the-bed",
+       "lead": "Under the bed:",
+       "text": "One floorboard is not nailed down. The miller’s savings lie beneath it:",
+       "tap": {
+        "hoard": "The miller’s savings"
+       }
+      },
+      {
+       "id": "mill-8-floorboard",
+       "list": [
+        "5 crowns, 64 herons and 150 eels, in a stocking",
+        "a garnet worth 3 crowns",
+        "a pewter jug worth 9 herons",
+        "a grapnel, never used",
+        "a long blade with an eel on its grip"
+       ]
+      },
+      {
+       "id": "mill-8-coins",
+       "p": "The coins are all more than twenty years old. A trader in Reedwick will notice this."
+      },
+      {
+       "lead": "Ways out:",
+       "text": "South, the locked door leads to the passage, and so to rooms 2, 6 and 7."
+      },
+      {
+       "source": "p. 11"
+      }
+     ]
+    }
+   },
+   "clues": [
+    {
+     "text": "The letters O and M are carved in it, with an eel wound round them.",
+     "pointsTo": "mill-npc-tinker",
+     "source": "p. 11"
+    },
+    {
+     "text": "The coins are all more than twenty years old. A trader in Reedwick will notice this.",
+     "source": "p. 11"
+    }
+   ],
+   "treasure": [
+    {
+     "text": "5 crowns, 64 herons and 150 eels, in a stocking",
+     "coins": {
+      "cr": 5,
+      "hn": 64,
+      "el": 150
+     },
+     "hoard": "The miller’s savings"
+    },
+    {
+     "text": "a garnet",
+     "qty": 1,
+     "value": {
+      "cr": 3
+     },
+     "hoard": "The miller’s savings"
+    },
+    {
+     "text": "a pewter jug",
+     "qty": 1,
+     "value": {
+      "hn": 9
+     },
+     "hoard": "The miller’s savings"
+    },
+    {
+     "text": "a grapnel, never used",
+     "itemRef": "mire-rules:grapnel",
+     "qty": 1,
+     "hoard": "The miller’s savings"
+    },
+    {
+     "text": "a long blade with an eel on its grip",
+     "itemRef": "mire-rules:long-blade",
+     "qty": 1,
+     "hoard": "The miller’s savings"
+    }
+   ],
+   "hoards": [
+    {
+     "name": "The miller’s savings",
+     "text": "One floorboard is not nailed down. The miller’s savings lie beneath it:"
+    }
+   ],
+   "source": "p. 11",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-8",
+     "source": "p. 11"
+    }
+   ]
+  },
+  {
+   "id": "mill-9",
+   "name": "The Foot of the Steps",
+   "key": "9",
+   "type": "room",
+   "parentId": "mill-cellar",
+   "playerView": {
+    "name": "The Foot of the Steps",
+    "text": "The steps end in a low brick room. Water drips from the roof into a row of buckets. One of the buckets is almost full, and the others are empty.",
+    "exits": [
+     {
+      "text": "In the north-west corner, steps go up",
+      "to": "mill-3"
+     },
+     {
+      "text": "North, a door",
+      "to": "mill-11"
+     },
+     {
+      "text": "East, a door",
+      "to": "mill-10"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-9-first-look",
+       "aloud": true,
+       "p": "The steps end in a low brick room. Water drips from the roof into a row of buckets. One of the buckets is almost full, and the others are empty."
+      },
+      {
+       "id": "mill-9-size",
+       "p": "The room is 48 by 32 feet. Somebody empties the buckets twice a day."
+      },
+      {
+       "id": "mill-9-buckets",
+       "lead": "The buckets:",
+       "text": "A person who watches for one turn can tell that the buckets were emptied less than an hour ago."
+      },
+      {
+       "lead": "Ways out:",
+       "text": "In the north-west corner, steps go up to room 3. North, a door leads by a short passage to room 11. East, a door leads by a short passage to room 10."
+      },
+      {
+       "source": "p. 13"
+      }
+     ]
+    }
+   },
+   "clues": [
+    {
+     "text": "A person who watches for one turn can tell that the buckets were emptied less than an hour ago.",
+     "source": "p. 13"
+    }
+   ],
+   "source": "p. 13",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-9",
+     "source": "p. 13"
+    }
+   ]
+  },
+  {
+   "id": "mill-10",
+   "name": "The Eel Tanks",
+   "key": "10",
+   "type": "room",
+   "parentId": "mill-cellar",
+   "playerView": {
+    "name": "The Eel Tanks",
+    "text": "Two stone tanks are sunk in the floor, brim full. Slate panels line the walls. The water in one tank moves all the time. The water in the other does not move at all.",
+    "exits": [
+     {
+      "text": "West, a door",
+      "to": "mill-9"
+     },
+     {
+      "text": "North, a door",
+      "to": "mill-13"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-10-first-look",
+       "aloud": true,
+       "p": "Two stone tanks are sunk in the floor, brim full. Slate panels line the walls. The water in one tank moves all the time. The water in the other does not move at all."
+      },
+      {
+       "id": "mill-10-west-tank",
+       "p": "The room is 48 by 40 feet. The west tank is full of live eels, about ninety of them."
+      },
+      {
+       "box": [
+        {
+         "p": "One bog lurker lies in the east tank, the still one. It takes hold of the first person who comes within 8 feet with a light."
+        },
+        {
+         "statLine": "Bog lurker: AC 12, HD 3, HP 16, ATT 1 × grasp (1d8+1), MV 45 feet, ML 8, XP 55"
+        }
+       ],
+       "title": "Danger",
+       "tap": {
+        "fight": [
+         "bog-lurker"
+        ]
+       }
+      },
+      {
+       "id": "mill-10-slates",
+       "lead": "The slates:",
+       "text": "One panel in the east wall is a secret door. A search finds it on a 2-in-10 chance. It turns on a pin when it is pushed at the top. Behind it is room 14."
+      },
+      {
+       "lead": "Ways out:",
+       "text": "West, a door leads by a short passage to room 9. North, a door leads by a passage to room 13. East, the secret door leads to room 14."
+      },
+      {
+       "source": "p. 13"
+      }
+     ]
+    }
+   },
+   "contents": [
+    {
+     "statBlockRef": "mire-rules:bog-lurker",
+     "count": "1",
+     "appearance": "The water in the other does not move at all."
+    }
+   ],
+   "source": "p. 13",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-10",
+     "source": "p. 13"
+    }
+   ]
+  },
+  {
+   "id": "mill-11",
+   "name": "The Drain Walk",
+   "key": "11",
+   "type": "room",
+   "parentId": "mill-cellar",
+   "playerView": {
+    "name": "The Drain Walk",
+    "text": "A brick walk runs beside a dry drain. Old boards cover the middle of the floor. Cold air comes from the west, with a smell of river mud.",
+    "exits": [
+     {
+      "text": "South, an open arch",
+      "to": "mill-9"
+     },
+     {
+      "text": "West, a gap in the bricks",
+      "to": "mill-12"
+     },
+     {
+      "text": "East, a door",
+      "to": "mill-13"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-11-first-look",
+       "aloud": true,
+       "p": "A brick walk runs beside a dry drain. Old boards cover the middle of the floor. Cold air comes from the west, with a smell of river mud."
+      },
+      {
+       "id": "mill-11-size",
+       "p": "The walk is 32 by 48 feet."
+      },
+      {
+       "id": "mill-11-boards",
+       "lead": "The boards:",
+       "text": "They hide a pit, 16 by 16 feet and 13 feet deep. The boards break under the first person who walks on them on a 5-in-8 chance. The fall does 1d10 harm. There is room to pass along the walls."
+      },
+      {
+       "lead": "Ways out:",
+       "text": "South, an open arch leads by a short passage to room 9. West, a gap in the bricks leads to room 12. East, a door leads by a short passage to room 13."
+      },
+      {
+       "source": "p. 13"
+      }
+     ]
+    }
+   },
+   "hazards": [
+    {
+     "name": "The boards",
+     "appearance": "Old boards cover the middle of the floor",
+     "trigger": "the first person who walks on them",
+     "effect": "The boards break under the first person who walks on them on a 5-in-8 chance. The fall does 1d10 harm.",
+     "chance": {
+      "die": "d8",
+      "on": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ]
+     },
+     "on": "first",
+     "kind": "room",
+     "row": "mill-11-boards",
+     "source": "p. 13"
+    }
+   ],
+   "source": "p. 13",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-11",
+     "source": "p. 13"
+    }
+   ]
+  },
+  {
+   "id": "mill-12",
+   "name": "The Clay Cave",
+   "key": "12",
+   "type": "room",
+   "parentId": "mill-cellar",
+   "playerView": {
+    "name": "The Clay Cave",
+    "text": "The bricks end, and the clay begins. The walls of this cave are wet and marked by fingers. A pool fills its lower end.",
+    "exits": [
+     {
+      "text": "East, a gap in the bricks",
+      "to": "mill-11"
+     }
+    ]
+   },
+   "gm": {
+    "notes": "Read as 60 herons in the two jars together. The words can also mean 60 in each jar. The owner decides.",
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-12-first-look",
+       "aloud": true,
+       "p": "The bricks end, and the clay begins. The walls of this cave are wet and marked by fingers. A pool fills its lower end."
+      },
+      {
+       "id": "mill-12-pool",
+       "p": "The river broke in here on the night when the mill sank. At its widest, the cave is 40 by 56 feet. The pool is 4 feet deep."
+      },
+      {
+       "box": [
+        {
+         "p": "Two silt crabs (page 5) sit under the mud at the edge of the pool. They attack anyone who wades in, and nobody else."
+        }
+       ],
+       "title": "Danger",
+       "tap": {
+        "fight": [
+         "silt-crab"
+        ]
+       }
+      },
+      {
+       "id": "mill-12-niche",
+       "lead": "The niche:",
+       "text": "Two clay jars stand in a niche above the pool, sealed with wax. The jars hold 60 herons. A person must wade through the pool to reach them."
+      },
+      {
+       "lead": "Ways out:",
+       "text": "East, a gap in the bricks leads to room 11."
+      },
+      {
+       "source": "p. 14"
+      }
+     ]
+    }
+   },
+   "contents": [
+    {
+     "statBlockRef": "mire-rules:silt-crab",
+     "count": "2",
+     "appearance": "A pool fills its lower end."
+    }
+   ],
+   "treasure": [
+    {
+     "text": "60 herons",
+     "coins": {
+      "hn": 60
+     }
+    }
+   ],
+   "source": "p. 14",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-12",
+     "source": "p. 14"
+    }
+   ]
+  },
+  {
+   "id": "mill-13",
+   "name": "The Barrel Room",
+   "key": "13",
+   "type": "room",
+   "parentId": "mill-cellar",
+   "playerView": {
+    "name": "The Barrel Room",
+    "text": "Barrels stand along the walls, and one lies on its side with a mattress in it. A lantern burns on a box. A thin person in a patched coat looks up from a pan of eels, and does not seem surprised.",
+    "people": [
+     {
+      "description": "A thin person in a patched coat",
+      "npcId": "mill-npc-tinker"
+     }
+    ],
+    "exits": [
+     {
+      "text": "West, an open arch",
+      "to": "mill-11"
+     },
+     {
+      "text": "South, a door",
+      "to": "mill-10"
+     },
+     {
+      "text": "North, an open arch",
+      "to": "mill-15"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-13-first-look",
+       "aloud": true,
+       "p": "Barrels stand along the walls, and one lies on its side with a mattress in it. A lantern burns on a box. A thin person in a patched coat looks up from a pan of eels, and does not seem surprised."
+      },
+      {
+       "id": "mill-13-size",
+       "p": "The room is 48 by 48 feet. Two posts hold up the roof. This is where Corrin Ashe lives (page 15).",
+       "tap": {
+        "npc": "mill-npc-tinker"
+       }
+      },
+      {
+       "id": "mill-13-box",
+       "lead": "The box:",
+       "text": "A plate, a spoon, a razor and a hand mirror. In the box are 3 flasks of lamp oil.",
+       "tap": {
+        "hoard": "The box"
+       }
+      },
+      {
+       "id": "mill-13-hook",
+       "lead": "The hook:",
+       "text": "An iron key hangs from a hook behind the barrel with the mattress. It opens the chain in room 15. Corrin will not speak about it.",
+       "tap": {
+        "hoard": "The hook"
+       }
+      },
+      {
+       "lead": "Ways out:",
+       "text": "West, an open arch leads by a short passage to room 11. South, a door leads by a passage to room 10. North, an open arch leads by a short passage to room 15."
+      },
+      {
+       "source": "p. 14"
+      }
+     ]
+    }
+   },
+   "treasure": [
+    {
+     "text": "a plate",
+     "qty": 1,
+     "hoard": "The box"
+    },
+    {
+     "text": "a spoon",
+     "qty": 1,
+     "hoard": "The box"
+    },
+    {
+     "text": "a razor",
+     "qty": 1,
+     "hoard": "The box"
+    },
+    {
+     "text": "a hand mirror",
+     "itemRef": "mire-rules:mirror",
+     "qty": 1,
+     "hoard": "The box"
+    },
+    {
+     "text": "flasks of lamp oil",
+     "itemRef": "mire-rules:lamp-oil",
+     "qty": 3,
+     "hoard": "The box"
+    },
+    {
+     "text": "an iron key",
+     "qty": 1,
+     "hoard": "The hook"
+    }
+   ],
+   "hoards": [
+    {
+     "name": "The box",
+     "text": "A plate, a spoon, a razor and a hand mirror. In the box are 3 flasks of lamp oil."
+    },
+    {
+     "name": "The hook",
+     "text": "An iron key hangs from a hook behind the barrel with the mattress."
+    }
+   ],
+   "source": "p. 14",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-13",
+     "source": "p. 14"
+    }
+   ]
+  },
+  {
+   "id": "mill-14",
+   "name": "The Dry Room",
+   "key": "14",
+   "type": "room",
+   "parentId": "mill-cellar",
+   "playerView": {
+    "name": "The Dry Room",
+    "text": "The air here is dry. Shelves reach from the floor to the roof, and every shelf is packed with small sacks, each one tied with red string.",
+    "exits": [
+     {
+      "text": "West, a door",
+      "to": "mill-10"
+     }
+    ]
+   },
+   "gm": {
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-14-first-look",
+       "aloud": true,
+       "p": "The air here is dry. Shelves reach from the floor to the roof, and every shelf is packed with small sacks, each one tied with red string."
+      },
+      {
+       "id": "mill-14-sacks",
+       "p": "The room is 32 by 48 feet. The miller kept the good flour here and sold the bad. The sacks nearest the door are still fit to eat, and there are 28 of them.",
+       "tap": {
+        "hoard": "The sacks nearest the door"
+       }
+      },
+      {
+       "id": "mill-14-top-shelf",
+       "lead": "The top shelf:",
+       "text": "A tin hand bell with no clapper, wrapped in oilcloth. It is the Still Bell (page 15).",
+       "tap": {
+        "hoard": "The top shelf"
+       }
+      },
+      {
+       "id": "mill-14-ledger",
+       "lead": "The ledger:",
+       "text": "A second account book, with the true weights in it. The writing is the same as in the letter that Hesper Dray carries.",
+       "tap": {
+        "hoard": "The ledger"
+       }
+      },
+      {
+       "lead": "Ways out:",
+       "text": "West, a secret door leads to room 10. From this side anyone can see it."
+      },
+      {
+       "source": "p. 14"
+      }
+     ]
+    },
+    "notes": "The book’s ways out leave out the steps that go up to room 4. Room 4’s text (page 10) and the map have them."
+   },
+   "clues": [
+    {
+     "text": "The writing is the same as in the letter that Hesper Dray carries.",
+     "pointsTo": "mill-npc-ferryman",
+     "source": "p. 14"
+    }
+   ],
+   "treasure": [
+    {
+     "text": "small sacks, each one tied with red string",
+     "qty": 28,
+     "hoard": "The sacks nearest the door"
+    },
+    {
+     "text": "a tin hand bell",
+     "qty": 1,
+     "value": {
+      "cr": 30
+     },
+     "magicItem": {
+      "name": "The Still Bell",
+      "noticed": "a tin hand bell, dented, with no clapper. It looks worth 2 eels.",
+      "properties": [
+       {
+        "id": "mill-14-when-swung",
+        "lead": "What it does:",
+        "text": "When it is swung, it makes no sound, and all water within 45 feet lies flat for 3 turns. Nothing that lives in the water can leave it in that time. The bell works once from one dawn to the next."
+       },
+       {
+        "id": "mill-14-its-worth",
+        "lead": "Worth:",
+        "text": "30 crowns to a person who knows what it is."
+       }
+      ],
+      "source": "p. 15"
+     },
+     "hoard": "The top shelf"
+    },
+    {
+     "text": "a second account book",
+     "qty": 1,
+     "hoard": "The ledger"
+    }
+   ],
+   "hoards": [
+    {
+     "name": "The sacks nearest the door",
+     "text": "The sacks nearest the door are still fit to eat, and there are 28 of them."
+    },
+    {
+     "name": "The top shelf",
+     "text": "A tin hand bell with no clapper, wrapped in oilcloth."
+    },
+    {
+     "name": "The ledger",
+     "text": "A second account book, with the true weights in it."
+    }
+   ],
+   "source": "p. 14",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-14",
+     "source": "p. 14"
+    }
+   ]
+  },
+  {
+   "id": "mill-15",
+   "name": "The Chained Room",
+   "key": "15",
+   "type": "room",
+   "parentId": "mill-cellar",
+   "playerView": {
+    "name": "The Chained Room",
+    "text": "A long, low room. A person sits against the far wall with a chain round one ankle. In front of the chain stands a tall shape in a drowned coat, with its back to you. Its light is the only light here.",
+    "people": [
+     {
+      "description": "A person with a chain round one ankle",
+      "npcId": "mill-npc-ferryman"
+     }
+    ],
+    "exits": [
+     {
+      "text": "South, a door",
+      "to": "mill-13"
+     }
+    ]
+   },
+   "gm": {
+    "notes": "Misprint, kept as printed: the chain’s text says that the key hangs in room 12. It hangs in room 13, as room 13’s own text says.",
+    "text": {
+     "blocks": [
+      {
+       "id": "mill-15-first-look",
+       "aloud": true,
+       "p": "A long, low room. A person sits against the far wall with a chain round one ankle. In front of the chain stands a tall shape in a drowned coat, with its back to you. Its light is the only light here."
+      },
+      {
+       "id": "mill-15-size",
+       "p": "The room is 64 by 24 feet. The person is Hesper Dray.",
+       "tap": {
+        "npc": "mill-npc-ferryman"
+       }
+      },
+      {
+       "box": [
+        {
+         "p": "One Lantern Warden stands guard. It believes that Hesper left the path. It lets anyone pass who carries no light."
+        },
+        {
+         "statLine": "Lantern Warden: AC 15, HD 5, HP 27, ATT 1 × hook (1d10), MV 55 feet, ML 11, XP 140"
+        }
+       ],
+       "title": "Danger",
+       "tap": {
+        "fight": [
+         "lantern-warden"
+        ]
+       }
+      },
+      {
+       "id": "mill-15-chain",
+       "lead": "The chain:",
+       "text": "The key hangs from a hook in room 12. Without the key, a person can break the chain with a crowbar on a 1-in-8 chance for each turn of work."
+      },
+      {
+       "lead": "Ways out:",
+       "text": "South, a door leads by a short passage to room 13."
+      },
+      {
+       "source": "p. 15"
+      }
+     ]
+    }
+   },
+   "contents": [
+    {
+     "statBlockRef": "mire-rules:lantern-warden",
+     "count": "1",
+     "appearance": "In front of the chain stands a tall shape in a drowned coat, with its back to you."
+    }
+   ],
+   "playerActions": [
+    {
+     "id": "mill-15-break-the-chain",
+     "name": "Break the chain",
+     "chance": {
+      "die": "d8",
+      "on": [
+       1
+      ]
+     },
+     "text": "Without the key, a person can break the chain with a crowbar on a 1-in-8 chance for each turn of work.",
+     "source": "p. 15"
+    }
+   ],
+   "source": "p. 15",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-15",
+     "source": "p. 15"
+    }
+   ]
+  }
+ ],
+ "routes": [
+  {
+   "id": "mill-way-causeway",
+   "from": "mill-reedwick",
+   "to": "mill-arrival",
+   "type": "road",
+   "travel": [
+    {
+     "mode": "wilderness",
+     "by": "roam",
+     "name": "Roaming",
+     "value": 2,
+     "unit": "hour"
+    },
+    {
+     "mode": "dungeon",
+     "by": "creep",
+     "name": "Creeping",
+     "value": 14,
+     "unit": "turn"
+    }
+   ],
+   "hidden": false,
+   "notes": "The causeway: 6 miles of old stone, a cart wide. It takes 2 hours of roaming by day, or 14 turns of creeping after dark. Anyone on it can be seen from a mile away.",
+   "source": "p. 7"
+  },
+  {
+   "id": "mill-way-eel-run",
+   "from": "mill-reedwick",
+   "to": "mill-arrival",
+   "type": "path",
+   "travel": [
+    {
+     "mode": "wilderness",
+     "by": "roam",
+     "name": "Roaming",
+     "value": 3,
+     "unit": "hour"
+    },
+    {
+     "mode": "dungeon",
+     "by": "creep",
+     "name": "Creeping",
+     "value": 18,
+     "unit": "turn"
+    }
+   ],
+   "hidden": false,
+   "notes": "The eel run: 4 miles of planks and tussocks, known to the eel catchers. It takes 3 hours of roaming by day, or 18 turns of creeping after dark. It comes to the mill from the south, and nobody in the mill can see it.",
+   "source": "p. 7"
+  },
+  {
+   "id": "mill-way-arrival-1",
+   "from": "mill-arrival",
+   "to": "mill-1",
+   "type": "door",
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-way-1-2",
+   "from": "mill-1",
+   "to": "mill-2",
+   "type": "door",
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-way-2-3",
+   "from": "mill-2",
+   "to": "mill-3",
+   "type": "door",
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-way-2-4",
+   "from": "mill-2",
+   "to": "mill-4",
+   "type": "door",
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-way-2-5",
+   "from": "mill-2",
+   "to": "mill-5",
+   "type": "door",
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-way-2-6",
+   "from": "mill-2",
+   "to": "mill-6",
+   "type": "door",
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-way-2-7",
+   "from": "mill-2",
+   "to": "mill-7",
+   "type": "door",
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-way-2-8",
+   "from": "mill-2",
+   "to": "mill-8",
+   "type": "door",
+   "locked": {
+    "note": "Its door is locked."
+   },
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-way-6-7",
+   "from": "mill-6",
+   "to": "mill-7",
+   "type": "door",
+   "source": "p. 10"
+  },
+  {
+   "id": "mill-way-6-8",
+   "from": "mill-6",
+   "to": "mill-8",
+   "type": "door",
+   "locked": {
+    "note": "Its door is locked."
+   },
+   "source": "p. 10"
+  },
+  {
+   "id": "mill-way-7-8",
+   "from": "mill-7",
+   "to": "mill-8",
+   "type": "door",
+   "locked": {
+    "note": "Its door is locked."
+   },
+   "source": "p. 11"
+  },
+  {
+   "id": "mill-way-3-9",
+   "from": "mill-3",
+   "to": "mill-9",
+   "type": "stairs",
+   "fromSquare": {
+    "x": 6,
+    "y": 16
+   },
+   "toSquare": {
+    "x": 6,
+    "y": 16
+   },
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-way-4-14",
+   "from": "mill-4",
+   "to": "mill-14",
+   "type": "secret",
+   "hidden": true,
+   "door": {
+    "x": 21,
+    "y": 12.5
+   },
+   "fromSquare": {
+    "x": 22,
+    "y": 17
+   },
+   "toSquare": {
+    "x": 22,
+    "y": 17
+   },
+   "notes": "Its back is a secret door, which a search finds on a 2-in-10 chance. Behind it a passage goes 16 feet east, turns south, and ends in steep steps that go down to room 14.",
+   "source": "p. 10"
+  },
+  {
+   "id": "mill-way-9-10",
+   "from": "mill-9",
+   "to": "mill-10",
+   "type": "door",
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-way-9-11",
+   "from": "mill-9",
+   "to": "mill-11",
+   "type": "door",
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-way-10-13",
+   "from": "mill-10",
+   "to": "mill-13",
+   "type": "door",
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-way-10-14",
+   "from": "mill-10",
+   "to": "mill-14",
+   "type": "secret",
+   "hidden": true,
+   "oneWay": true,
+   "door": {
+    "x": 19,
+    "y": 17.5
+   },
+   "notes": "One panel in the east wall is a secret door. A search finds it on a 2-in-10 chance. It turns on a pin when it is pushed at the top.",
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-way-14-10",
+   "from": "mill-14",
+   "to": "mill-10",
+   "type": "door",
+   "oneWay": true,
+   "notes": "From this side anyone can see it.",
+   "source": "p. 14"
+  },
+  {
+   "id": "mill-way-11-12",
+   "from": "mill-11",
+   "to": "mill-12",
+   "type": "other",
+   "notes": "a gap in the bricks",
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-way-11-13",
+   "from": "mill-11",
+   "to": "mill-13",
+   "type": "door",
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-way-13-15",
+   "from": "mill-13",
+   "to": "mill-15",
+   "type": "door",
+   "source": "p. 14"
+  }
+ ],
+ "npcs": [
+  {
+   "id": "mill-npc-tinker",
+   "name": "Corrin Ashe",
+   "role": "Tinker",
+   "locationId": "mill-13",
+   "imageId": "mill-art-tinker",
+   "playerView": {
+    "description": "A thin tinker of about sixty, polite and quick to laugh."
+   },
+   "gm": {
+    "wants": "Mulley will do almost anything to stay dead, but has never killed anyone.",
+    "secrets": [
+     "Corrin is Odrin Mulley, the miller.",
+     "Corrin Ashe, the tinker, who is really Odrin Mulley, the miller that Reedwick thinks drowned."
+    ],
+    "notes": "Corrin tells every visitor that the mill is cursed, and offers to show them the way out."
+   },
+   "holds": [
+    {
+     "itemRef": "mire-rules:knife",
+     "qty": 1
+    },
+    {
+     "itemRef": "mire-rules:lock-picks",
+     "qty": 1
+    },
+    {
+     "itemRef": "mire-rules:lantern",
+     "qty": 1
+    }
+   ],
+   "source": "p. 15"
+  },
+  {
+   "id": "mill-npc-ferryman",
+   "name": "Hesper Dray",
+   "role": "Ferryman of Reedwick",
+   "locationId": "mill-15",
+   "playerView": {
+    "description": "Broad, hungry and very angry."
+   },
+   "gm": {
+    "wants": "Hesper wants to go home, and wants the village to hear the truth.",
+    "secrets": [
+     "the miller is alive. Hesper also knows both ways through the mire."
+    ],
+    "notes": "The ferryman of Reedwick, broad, hungry and very angry."
+   },
+   "holds": [
+    {
+     "itemRef": "mire-rules:waterskin",
+     "qty": 1
+    },
+    {
+     "text": "an old letter signed by the miller",
+     "qty": 1
+    }
+   ],
+   "source": "p. 15"
+  }
+ ],
+ "adventureHooks": [
+  {
+   "id": "mill-hook-ferry",
+   "name": "The empty ferry",
+   "text": {
+    "blocks": [
+     {
+      "p": "The ferry of Reedwick has been tied up for nine days. Marn Dray wants to know what became of Hesper, who rowed it. Marn offers 6 crowns for Hesper alive, or 2 crowns for sure news."
+     }
+    ]
+   },
+   "suits": "a party that needs a boat, or anyone who cannot pass by a person in trouble.",
+   "pays": "6 crowns for Hesper alive, or 2 crowns for sure news",
+   "giver": {
+    "name": "Marn Dray"
+   },
+   "source": "p. 6"
+  },
+  {
+   "id": "mill-hook-book",
+   "name": "The miller’s book",
+   "text": {
+    "blocks": [
+     {
+      "p": "The reeve of Reedwick wants the mill’s account book. It shows who still owed money when the mill sank."
+     },
+     {
+      "lead": "The reeve asks the party to bring the book back unread.",
+      "text": "The pay is 4 crowns, and 1 crown more if the string round the book is still tied."
+     }
+    ]
+   },
+   "pays": "4 crowns, and 1 crown more if the string round the book is still tied",
+   "giver": {
+    "name": "The reeve of Reedwick",
+    "role": "reeve",
+    "placeId": "mill-reedwick"
+   },
+   "source": "p. 6"
+  }
+ ],
+ "tables": [
+  {
+   "id": "mill-rumours",
+   "name": "Heard in Reedwick",
+   "group": "Rumours",
+   "die": "d8",
+   "uses": [
+    "world.rumours"
+   ],
+   "description": "In Reedwick, each person who spends an evening in the tavern rolls 1d8 on the table. Add 1 for a person who buys a round of drinks. If the party has heard the rumour before, roll again.",
+   "rows": [
+    {
+     "min": 1,
+     "max": 1,
+     "result": "The mill sank because the miller cursed the eels.",
+     "truth": "false",
+     "givenAt": "mill-reedwick"
+    },
+    {
+     "min": 2,
+     "max": 2,
+     "result": "Hounds sleep where the flour was kept.",
+     "truth": "true",
+     "givenAt": "mill-reedwick"
+    },
+    {
+     "min": 3,
+     "max": 3,
+     "result": "A light on the causeway is never a friend.",
+     "truth": "partial",
+     "givenAt": "mill-reedwick"
+    },
+    {
+     "min": 4,
+     "max": 4,
+     "result": "The miller was rich and died rich.",
+     "truth": "false",
+     "givenAt": "mill-reedwick"
+    },
+    {
+     "min": 5,
+     "max": 5,
+     "result": "The big wheel still turns on some nights.",
+     "truth": "true",
+     "givenAt": "mill-reedwick"
+    },
+    {
+     "min": 6,
+     "max": 6,
+     "result": "A tinker buys bread here, and pays in old coin.",
+     "truth": "true",
+     "givenAt": "mill-reedwick"
+    },
+    {
+     "min": 7,
+     "max": 7,
+     "result": "The eel tanks were never emptied.",
+     "truth": "true",
+     "givenAt": "mill-reedwick"
+    },
+    {
+     "min": 8,
+     "max": 9,
+     "result": "The ferryman talked of the sluice before going.",
+     "truth": "true",
+     "givenAt": "mill-reedwick"
+    }
+   ],
+   "source": "p. 6"
+  },
+  {
+   "id": "mill-met-on-the-way",
+   "name": "Met between Reedwick and the mill",
+   "group": "Meetings on the way",
+   "die": "d6",
+   "uses": [
+    "encounters"
+   ],
+   "description": "What the party meets on either way to the mill.",
+   "rows": [
+    {
+     "min": 1,
+     "max": 1,
+     "result": "1d4+2 reed hounds, following a scent",
+     "statBlockRef": "mire-rules:reed-hound",
+     "count": "1d4+2"
+    },
+    {
+     "min": 2,
+     "max": 2,
+     "result": "1 bog lurker, beside the way",
+     "statBlockRef": "mire-rules:bog-lurker",
+     "count": "1"
+    },
+    {
+     "min": 3,
+     "max": 3,
+     "result": "2 silt crabs, on the way itself",
+     "statBlockRef": "mire-rules:silt-crab",
+     "count": "2"
+    },
+    {
+     "min": 4,
+     "max": 4,
+     "result": "1 Lantern Warden, going the other way",
+     "statBlockRef": "mire-rules:lantern-warden",
+     "count": "1"
+    },
+    {
+     "min": 5,
+     "max": 5,
+     "result": "1d6 eel catchers from Reedwick, tired and civil"
+    },
+    {
+     "min": 6,
+     "max": 6,
+     "result": "An empty boat with one oar"
+    }
+   ],
+   "source": "p. 7"
+  }
+ ],
+ "images": [
+  {
+   "id": "mill-map-land",
+   "file": "maps/land.webp",
+   "type": "map",
+   "title": "The land round the mill",
+   "alt": "Map of the mire between Reedwick and the mill, with two ways: the causeway, 6 miles, and the eel run, 4 miles.",
+   "visibility": "revealable",
+   "locationIds": [
+    "mill-land"
+   ],
+   "source": "p. 7"
+  },
+  {
+   "id": "mill-map-ground",
+   "file": "maps/ground-floor.webp",
+   "type": "map",
+   "title": "The ground floor",
+   "alt": "The referee’s plan of the ground floor of the mill, rooms 1 to 8.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-ground"
+   ],
+   "notes": "Rooms 1 to 8. This map is for the referee. One square is 8 feet.",
+   "source": "p. 8"
+  },
+  {
+   "id": "mill-map-cellar",
+   "file": "maps/cellar.webp",
+   "type": "map",
+   "title": "The cellar",
+   "alt": "The referee’s plan of the cellar of the mill, rooms 9 to 15.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-cellar"
+   ],
+   "notes": "Rooms 9 to 15. This map is for the referee. One square is 8 feet.",
+   "source": "p. 12"
+  },
+  {
+   "id": "mill-map-players",
+   "file": "maps/players-map.webp",
+   "type": "map",
+   "title": "The players’ map",
+   "alt": "Plan of the ground floor of the mill, without its numbers.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-ground"
+   ],
+   "notes": "The ground floor of the mill, without its numbers. One square is 8 feet. Copy it for the players when they find the plan of the mill in Reedwick. Kept from the players: it draws the secret passage behind room 4.",
+   "source": "p. 16"
+  },
+  {
+   "id": "mill-art-tinker",
+   "file": "art/tinker.webp",
+   "type": "art",
+   "title": "Corrin Ashe, the tinker",
+   "alt": "A thin older person in a wide hat and a patched coat.",
+   "visibility": "revealable",
+   "source": "p. 16"
+  },
+  {
+   "id": "mill-crop-1",
+   "file": "crops/room-01.webp",
+   "type": "crop",
+   "title": "Room 1, read aloud",
+   "alt": "The read-aloud box of room 1.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-1"
+   ],
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-crop-2",
+   "file": "crops/room-02.webp",
+   "type": "crop",
+   "title": "Room 2, read aloud",
+   "alt": "The read-aloud box of room 2.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-2"
+   ],
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-crop-3",
+   "file": "crops/room-03.webp",
+   "type": "crop",
+   "title": "Room 3, read aloud",
+   "alt": "The read-aloud box of room 3.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-3"
+   ],
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-crop-4",
+   "file": "crops/room-04.webp",
+   "type": "crop",
+   "title": "Room 4, read aloud",
+   "alt": "The read-aloud box of room 4.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-4"
+   ],
+   "source": "p. 10"
+  },
+  {
+   "id": "mill-crop-5",
+   "file": "crops/room-05.webp",
+   "type": "crop",
+   "title": "Room 5, read aloud",
+   "alt": "The read-aloud box of room 5.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-5"
+   ],
+   "source": "p. 10"
+  },
+  {
+   "id": "mill-crop-7",
+   "file": "crops/room-07.webp",
+   "type": "crop",
+   "title": "Room 7, read aloud",
+   "alt": "The read-aloud box of room 7.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-7"
+   ],
+   "source": "p. 11"
+  },
+  {
+   "id": "mill-crop-8",
+   "file": "crops/room-08.webp",
+   "type": "crop",
+   "title": "Room 8, read aloud",
+   "alt": "The read-aloud box of room 8.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-8"
+   ],
+   "source": "p. 11"
+  },
+  {
+   "id": "mill-crop-9",
+   "file": "crops/room-09.webp",
+   "type": "crop",
+   "title": "Room 9, read aloud",
+   "alt": "The read-aloud box of room 9.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-9"
+   ],
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-crop-10",
+   "file": "crops/room-10.webp",
+   "type": "crop",
+   "title": "Room 10, read aloud",
+   "alt": "The read-aloud box of room 10.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-10"
+   ],
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-crop-11",
+   "file": "crops/room-11.webp",
+   "type": "crop",
+   "title": "Room 11, read aloud",
+   "alt": "The read-aloud box of room 11.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-11"
+   ],
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-crop-12",
+   "file": "crops/room-12.webp",
+   "type": "crop",
+   "title": "Room 12, read aloud",
+   "alt": "The read-aloud box of room 12.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-12"
+   ],
+   "source": "p. 14"
+  },
+  {
+   "id": "mill-crop-13",
+   "file": "crops/room-13.webp",
+   "type": "crop",
+   "title": "Room 13, read aloud",
+   "alt": "The read-aloud box of room 13.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-13"
+   ],
+   "source": "p. 14"
+  },
+  {
+   "id": "mill-crop-14",
+   "file": "crops/room-14.webp",
+   "type": "crop",
+   "title": "Room 14, read aloud",
+   "alt": "The read-aloud box of room 14.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-14"
+   ],
+   "source": "p. 14"
+  },
+  {
+   "id": "mill-crop-15",
+   "file": "crops/room-15.webp",
+   "type": "crop",
+   "title": "Room 15, read aloud",
+   "alt": "The read-aloud box of room 15.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-15"
+   ],
+   "source": "p. 15"
+  }
+ ]
+}
