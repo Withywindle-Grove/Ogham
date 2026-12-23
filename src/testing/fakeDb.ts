@@ -4536,16 +4536,6 @@ export function createFakeDb(): FakeWorld {
       log('level_grids', null, structuredClone(row), tag);
       return copy(row);
     },
-    // Like public.set_level_view (DM-C): the players' copy (kind `mapView`, shown to all) tied to the grid.
-    set_level_view: ({ grid, asset }, tag) => {
-      const level = tables.level_grids.find((g) => g.id === grid);
-      if (!level || !isGmOf(level.campaign_id)) return refused("You don't have permission to do that.");
-      if (level.replaced || level.undone) return raised('That map has changed since.');
-      if (asset !== null && asset !== undefined && !tables.assets.some((a) => a.id === asset && a.campaign_id === level.campaign_id && a.kind === 'mapView' && a.visibility === 'all')) return raised("That isn't the players' copy of this map.");
-      if ((level.view_asset_id ?? null) === (asset ?? null)) return copy(level);
-      changeRow('level_grids', level, { view_asset_id: asset ?? null }, tag);
-      return copy(level);
-    },
     // Like public.level_take_backs (#1925): each level's take-backs, for the GM alone.
     level_take_backs: ({ campaign }) => ({
       data: isGmOf(campaign) ? tables.level_grids.filter((g) => g.campaign_id === campaign && levelTakeBacks.has(String(g.id))).map((g) => ({ grid_id: g.id, take_backs: levelTakeBacks.get(String(g.id)) })) : [],

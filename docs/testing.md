@@ -508,7 +508,6 @@ Three jobs ask Claude, paid from the repository secret `ANTHROPIC_API_KEY` (a [a
   - `campaign_calendars`: only a member of the campaign; gives the campaign's calendars as players may see them (`private.visible_of`), and which the GM prefers.
   - `campaign_exceptions`: only a member; the GM gets every override, a player only the player-facing kinds (and only readable items).
   - `choose_party_group`: only for a character the caller may play (their own approved one or hireling, or any for the GM); a non-GM moves into a group someone is in only while it's in the same place as theirs (`private.groups_together`).
-  - `close_message`: only a recipient of that message who is a member; closes their own copy alone.
   - `groups_meeting`: only a member; says which groups share a place, never which place (ruled 2026-11-01: players may learn that groups are in the same place even while both places are hidden, since Join up appearing or going says as much).
   - `join_party_groups`: only a member; a non-GM joins up only groups in the same place; the GM any two.
   - `weather_die`: only a member; gives only the die of one of the setting's weather tables (null for any other table), never a row.

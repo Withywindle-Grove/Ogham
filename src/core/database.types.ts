@@ -6464,34 +6464,6 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      set_level_view: {
-        Args: { asset: string; grid: string }
-        Returns: {
-          asset_id: string
-          campaign_id: string
-          created_at: string
-          created_by: string | null
-          doors: Json
-          feet: number
-          height: number
-          id: string
-          pixels: number
-          place_id: string
-          replaced: boolean
-          undone: boolean
-          updated_at: string
-          version: number
-          view_asset_id: string | null
-          walls: Json
-          width: number
-        }
-        SetofOptions: {
-          from: "*"
-          to: "level_grids"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
       step_party: {
         Args: { campaign: string; explored?: Json; grid: string; party_group: number; path: Json }
         Returns: {
@@ -7410,7 +7382,6 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      close_message: { Args: { message: string }; Returns: number }
       clear_turn_action: {
         Args: { actor: string }
         Returns: {
@@ -9449,35 +9420,6 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "hook_sends"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
-      send_message: {
-        Args: {
-          body: string
-          burn?: boolean
-          campaign: string
-          keep?: boolean
-          kind?: string
-          to_characters?: string[]
-        }
-        Returns: {
-          body: string
-          burn: boolean
-          campaign_id: string
-          created_at: string
-          created_by: string | null
-          everyone: boolean
-          id: string
-          keep: boolean
-          kind: string
-          undone: boolean
-          updated_at: string
-        }
-        SetofOptions: {
-          from: "*"
-          to: "gm_messages"
           isOneToOne: true
           isSetofReturn: false
         }
