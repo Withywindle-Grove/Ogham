@@ -47,9 +47,6 @@
   },
   "items[7].notes": {
    "keep": "The pack's own line on misprint 1 (\"no night shows\")."
-  },
-  "rulesSets[0].gmReference[1].entries[3].text.blocks[9].table.rows[4][0]": {
-   "keep": "\"12 or more\", as printed. The tool reads the wrapped cell as two rows."
   }
  },
  "duplicates": [

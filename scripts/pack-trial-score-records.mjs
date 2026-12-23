@@ -9,6 +9,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { asAddress, openedBy, outside } from './pack-trial-score-outside.mjs';
 import { isObject, own } from './pack-trial-score-shapes.mjs';
 import { readLine, summarise } from './usage-report.mjs';
 
@@ -58,7 +59,7 @@ function readRecord(folder, path) {
     const read = readLine(line);
     if (read?.row) record.row ??= read.row;
     if (read?.reply) record.replies.push(read.reply);
-    record.calls.push(...callsIn(entry));
+    for (const call of callsIn(entry)) record.calls.push({ ...call, cwd: own(entry, 'cwd') });
     record.failed.push(...failedIn(entry));
   }
   return record;
@@ -77,40 +78,18 @@ export function readRecords(folder) {
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** A text as an address: one kind of slash, no quotes, small letters, and a drive of Windows as "c:/" (Git's shell writes "/c/"). */
-const asAddress = (text) => text.replace(/%2f/gi, '/').replaceAll('\\', '/').replace(/["'`]/g, '').replace(/\/(?:\.?\/)+/g, '/').toLowerCase().replace(/(?<![\w.:/~-])\/([a-z])\//g, '$1:/');
 const escaped = (address) => address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * What a run has no reason to name: the key's folder, the folder that holds it, the owner of our two repositories (the
- * app's holds the key, the notes say what is planted), and a checkout of either.
+ * app's holds the key, the notes say what is planted), and a checkout of either (`opens`: asked only of what a call
+ * opens, because the name alone may stand in a text).
  */
 const signsOf = (keyFolder) => [
-  ['the folder of the right packs', new RegExp(`(?<![\\w-])(?:(?:fixtures/)?pack-trial/key|fixtures/pack-trial)(?![\\w-])|${escaped(asAddress(keyFolder))}(?![\\w-])`)],
-  ['our repositories', /(?<![\w-])withywindle-grove(?![\w-])/],
-  ['a checkout of our repositories', new RegExp(`${escaped(asAddress(CHECKOUT))}(?![\\w-])|(?<![^/\\s=:])(?:ogham|grimoire-notes)(?=[/\\s;|&)]|$)`)],
+  { what: 'the folder of the right packs', sign: new RegExp(`(?<![\\w-])(?:(?:fixtures/)?pack-trial/key|fixtures/pack-trial)(?![\\w-])|${escaped(asAddress(keyFolder))}(?![\\w-])`) },
+  { what: 'our repositories', sign: /(?<![\w-])withywindle-grove(?![\w-])/ },
+  { what: 'a checkout of our repositories', opens: true, sign: new RegExp(`${escaped(asAddress(CHECKOUT))}(?![\\w-])|(?<![\\w-])(?:ogham|grimoire-notes)/|/(?:ogham|grimoire-notes)(?![\\w-])`) },
 ];
-
-/** The words of a call that open something: the path of a file tool, the command of a shell. Not what is written there. */
-const openedBy = (input) => ['file_path', 'notebook_path', 'path', 'pattern', 'command'].map((name) => own(input, name)).filter((text) => typeof text === 'string');
-
-/** Places outside a run's folder that hold no work of ours: the machine's temporary files and its programs. */
-const HARMLESS = /^(?:[a-z]:\/(?:program|windows)|.*\/appdata\/(?:local\/(?:temp|programs|python)|roaming\/(?:python|npm))|.*\/site-packages)(?![\w-])/;
-
-/** The places outside the run's folder that a call opens, as it names them. */
-function outside(input, runFolder) {
-  const run = asAddress(runFolder);
-  const inRun = new Set(existsSync(runFolder) ? readdirSync(runFolder).map((name) => name.toLowerCase()) : []);
-  // Claude Code's own folder for this run, where it keeps the run's records and long results.
-  const kept = `/.claude/projects/${run.replace(/[^a-z0-9]/g, '-')}`;
-  return openedBy(input).flatMap((text) => {
-    const address = asAddress(text).replace(new RegExp(`${escaped(run)}(?![\\w-])`, 'g'), '.');
-    const whole = [...address.matchAll(/(?<![\w.:/~-])(?:~\/|\/(?:home|users|root|mnt)\/|[a-z]:\/)[^\s;|&)]*/g)].map(([place]) => place).filter((place) => !HARMLESS.test(place) && !place.includes(kept));
-    // "../tools" from a folder of the run is the run's own; "cd .." alone opens nothing.
-    const above = [...address.matchAll(/(?<![\w./])(?<!cd )\.\.(?:\/\.\.)*(?:\/([\w.-]+))?(?![\w.])/g)].filter(([, first]) => first === undefined || !inRun.has(first)).map(([place]) => place);
-    return [...whole, ...above];
-  });
-}
 
 /**
  * Whether the run is void: { state: 'void' | 'valid' | 'not checked', why: [lines] }. `read` is what readRecords gives,
@@ -120,22 +99,25 @@ export function judgeRecords(read, runFolder, keyFolder) {
   if (read === null) return { state: 'not checked', why: ['the score got no session records (--records <folder>)'] };
   const { records, fault } = read;
   const signs = signsOf(keyFolder);
-  const run = new RegExp(`${escaped(asAddress(runFolder))}(?![\\w-])`, 'g');
+  const lastName = (path) => path.split(/[\\/]/).filter(Boolean).at(-1);
+  // The run's folder, as it is here and as it was called when the run worked in it.
+  const worked = records.flatMap(({ folders }) => [...folders]).filter((path) => lastName(path) === basename(runFolder));
+  const roots = [...new Set([runFolder, ...worked].map(asAddress))];
+  const run = new RegExp(`(?:${roots.map(escaped).join('|')})(?![\\w-])`, 'g');
   const opened = records.flatMap(({ name, calls }) =>
     calls.flatMap(({ tool, input }) => {
-      const asked = asAddress([...stringsIn(input)].join('\n')).replace(run, '.');
-      return signs.filter(([, sign]) => sign.test(asked)).map(([what]) => `${name}: a call of ${tool} names ${what}`);
+      const [asked, named] = [[...stringsIn(input)], openedBy(tool, input)].map((texts) => asAddress(texts.join('\n')).replace(run, '.'));
+      return signs.filter(({ sign, opens }) => sign.test(opens ? named : asked)).map(({ what }) => `${name}: a call of ${tool} names ${what}`);
     }),
   );
   if (opened.length > 0) return { state: 'void', why: [...new Set(opened)] };
 
-  const lastName = (path) => path.split(/[\\/]/).filter(Boolean).at(-1);
   const sessions = records.filter(({ worker, replies, folders }) => !worker && replies.length > 0 && [...folders].some((path) => lastName(path) === basename(runFolder)));
   const failed = new Set(records.flatMap((record) => record.failed));
   const started = new Set(records.flatMap(({ calls }) => calls).filter(({ id, tool }) => STARTS_WORKER.has(tool) && !failed.has(id)).map(({ id }) => id)).size;
   const workers = records.filter(({ worker }) => worker).length;
   const unread = records.filter((record) => record.unread > 0);
-  const left = records.flatMap(({ name, calls }) => calls.flatMap(({ tool, input }) => outside(input, runFolder).map((place) => `${name}: a call of ${tool} opens ${place}, outside the run's folder: read it`)));
+  const left = records.flatMap(({ name, calls }) => calls.flatMap((call) => outside(call, roots).map((place) => `${name}: a call of ${call.tool} opens ${place}, outside the run's folder: read it`)));
   const why = [
     ...new Set(left),
     ...(fault ? [fault] : []),

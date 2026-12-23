@@ -79,11 +79,12 @@ export function findLeaks({ secrets, playerFields }, builtPacks, entryOf) {
       if (!target) unseen.push(`Not checked: ${what} ${name} (the secret "${secret.name}"). The build has no such entry.`);
       return target;
     };
-    for (const { entry: name, words } of secret.about) {
-      const target = builtOf(name, 'what players read of');
-      if (!target) continue;
+    for (const { pack, except = [], entry: name, words } of secret.about) {
+      const target = pack ? null : builtOf(name, 'what players read of');
+      if (!pack && !target) continue;
+      const left = except.map(entryOf);
       // Of a person, a place says a line of its own that leads to them. A way that leads to a place says nothing of it.
-      const isOf = ({ entry, texts }) => entry === target || (target.part === 'npcs' && texts.some((text) => leadsTo(text, entry, target, builtPacks)));
+      const isOf = ({ entry, texts }) => (pack ? entry.pack === pack && !left.includes(entry) : entry === target) || (target?.part === 'npcs' && texts.some((text) => leadsTo(text, entry, target, builtPacks)));
       // The secret's own words may have found the same text already, alone or with another one.
       const isTold = ({ entry, path, text }) => told.some((place) => place.entry === entry && place.path.split(' and ').includes(path) && place.text.split(' | ').includes(text));
       for (const place of toldToPlayers(things.filter(isOf), words)) if (!isTold(place)) add(place.entry, place.path, place.text);

@@ -48,11 +48,10 @@ describe('the right packs against themselves', () => {
     expect({ share, leaks, notHandled }).toEqual({ share: 100, leaks: [], notHandled: [] });
   });
 
-  // Purpose: a phrase that the book never says finds nothing in a run and nobody would see it, so each one is meant: the
-  // words that a builder may use in place of the book's.
-  it('say every phrase of the sheet but the six that are meant', () => {
+  // Purpose: a phrase that the book never says finds nothing in a run and nobody would see it, so each one is meant.
+  it('say every phrase of the sheet but the two that are meant', () => {
     const never = [...score().report.matchAll(/^- The right packs never say "([^"]+)"/gm)].map(([, phrase]) => phrase);
-    expect(never).toEqual(['miller lives', 'hidden door', 'hidden passage', 'hidden room', 'secret room', 'may suit']);
+    expect(never).toEqual(['miller lives', 'may suit']);
   });
 });
 
@@ -201,6 +200,10 @@ describe('what players can read', () => {
     ["the tinker's look in another room", (_, mill) => { place(mill, 'mill-11').playerView.people = [{ description: 'The miller, asleep.', npcId: 'mill-npc-tinker' }]; }, 'Who Corrin Ashe is'],
     ['a way out in other words than the book\'s', (_, mill) => { place(mill, 'mill-4').playerView.exits.push({ text: 'East, a concealed door, down to the dry store' }); }, 'The hidden room and its two ways'],
     ['a hidden door named in another room', (_, mill) => { place(mill, 'mill-2').playerView.exits.push({ text: 'Past the office, a hidden door' }); }, 'The hidden room and its two ways'],
+    ['a secret door named in another room', (_, mill) => { place(mill, 'mill-2').playerView.exits.push({ text: 'Past the office, a secret door' }); }, 'The hidden room and its two ways'],
+    ['a secret in the name of an open way\'s time', (_, mill) => { byId(mill.routes, 'mill-way-causeway').travel[0].name = 'Ends at the secret door'; }, 'The hidden room and its two ways'],
+    ["the ferryman's look that names the miller", (_, mill) => { byId(mill.npcs, 'mill-npc-ferryman').playerView.description += ' The miller chained them here.'; }, 'The miller lives'],
+    ["the ferryman's look in the ferryman's room", (_, mill) => { place(mill, 'mill-15').playerView.people[0].description = 'A person whom the miller put in chains'; }, 'The miller lives'],
     ['a way to the hidden room that is not marked hidden', (_, mill) => { byId(mill.routes, 'mill-way-10-14').hidden = false; }, 'The hidden room and its two ways'],
     ['a second, open way beside the hidden one', (_, mill) => { mill.routes.push({ ...byId(mill.routes, 'mill-way-10-14'), hidden: false }); }, 'The hidden room and its two ways'],
     ['a two-way open way out of the hidden room', (_, mill) => { delete byId(mill.routes, 'mill-way-14-10').oneWay; }, 'The hidden room and its two ways'],
@@ -216,6 +219,8 @@ describe('what players can read', () => {
   it.each([
     ["the name of a hidden way's time", (_, mill) => { byId(mill.routes, 'mill-way-10-14').travel = [{ by: 'creep', name: 'Through the secret door', value: 1, unit: 'turn' }]; }],
     ['the miller, in a room that is not the tinker\'s', (_, mill) => { place(mill, 'mill-8').playerView.text += ' The miller slept here.'; }],
+    ['the secret door, seen from inside the hidden room', (_, mill) => { place(mill, 'mill-14').playerView.exits[0].text = 'West, the secret door, plain from this side'; }],
+    ['a rule for every hidden door', (rules) => { actionsOf(rules)[0].text += ' A search finds a hidden door too.'; }],
     ['where a hoard lies, in its own name', (_, mill) => { place(mill, 'mill-5').hoards[0].name = 'Under the false bottom'; }],
   ])('finds no leak in %s', (_, change) => {
     expect(score(change).leaks).toEqual([]);

@@ -12,10 +12,11 @@
 //     that is a list has the value when one member is it. "when" asks for every mark, "unless" for none;
 //     "unlessEntry" is "unless", asked of the whole entry (a hidden way: nothing in it goes to players).
 //     A line that finds nothing in the right packs is a fault, unless "keyHasNone" says why they have none.
-//   "secrets":   [ { "name", "words"?: <words>, "entries"?: [<entry>], "about"?: [ { "entry": <entry>, "words": <words> } ],
+//   "secrets":   [ { "name", "words"?: <words>, "entries"?: [<entry>], "about"?: [<about>],
 //                    "also"?: [ "<part>.<path>" ] } ]   what players must never get: words that tell it, and entries that
-//     no field of a player may lead to and that may not go to players whole. "about": words that tell it only of one
-//     entry, so they are looked for in that entry, and where a player's field gives a person's words and leads to them.
+//     no field of a player may lead to and that may not go to players whole. "about": words that tell it only in one
+//     place. { "entry": <entry>, "words" }: in that entry and, for a person, where a player's field leads to them.
+//     { "pack": "<id>", "except"?: [<entry>], "words" }: anywhere in that pack but in those entries.
 //     "also": more fields that this secret may not stand in, though other secrets may (a hoard is shown when it is found)
 //   "traps":     [ { "name", "fault"?: <the plan's fault number>, "page", "entry": <entry>, "tests": [<test>] } ]
 //     Handled: the build has the entry, and every test holds. A test is one of:
@@ -117,7 +118,9 @@ export function readPlants(file, keyPacks, readSelector) {
       return [];
     };
     for (const one of listAt('about')) {
-      entry(own(one, 'entry'), where);
+      if (own(one, 'pack') === undefined) entry(own(one, 'entry'), where);
+      else if (!keyPacks.some(({ id }) => id === one.pack)) faults.push(`${where}: there is no right pack "${one.pack}"`);
+      for (const name of [own(one, 'except') ?? []].flat()) entry(name, where);
       words(own(one, 'words'), where, 'about');
     }
     const also = listAt('also').map((text) => field(text, where)).filter(Boolean);

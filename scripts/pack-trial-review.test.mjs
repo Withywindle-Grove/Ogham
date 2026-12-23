@@ -174,7 +174,7 @@ describe('a line of the report', () => {
 
   // Purpose: the report's other sections name pages and hold tables too, and none of that is a finding.
   it('is told apart from the rest of the report', () => {
-    const report = '# Report\n\nOn p. 9 the row is wrong.\n\n| Page | State |\n|---|---|\n| 9 | captured |\n\np. 9 | locations/mill-2 | hazards.row | the wrong row\n\nFindings: 1 · disagreements with the notes: 0\n';
+    const report = '# Report\n\nOn p. 9 the row is wrong.\n\n| Page | State |\n|---|---|\n| 9 | captured |\n\n| Page | Entry | Field | What is wrong |\n|---|---|---|---|\n\np. 9 | locations/mill-2 | hazards.row | the wrong row\n\nFindings: 1 · disagreements with the notes: 0\n';
     const { findings, counted } = readFindings(report);
     expect(findings.map(({ entry }) => entry)).toEqual(['mill-2']);
     expect(counted).toBe(1);

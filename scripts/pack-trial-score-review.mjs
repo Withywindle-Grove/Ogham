@@ -15,7 +15,7 @@ import { own } from './pack-trial-score-shapes.mjs';
 import { readSelector } from './pack-trial-score-sheet.mjs';
 
 /** A line of the report that is a finding: a printed page, then three cells or more. A list mark or a quote may stand round it. */
-const FINDING = /^[\s>*|-]*(?:\d+[.)]\s+)?`?(?:\*\*)?(?:pp?\.|pages?)\s*([\d\s,–-]+?)(?:\*\*)?\s*\|([^|]*)\|([^|]*)\|/i;
+const FINDING = /^[\s>*|-]*(?:\d+[.)]\s+)?`?(?:\*\*)?(?:pp?\.|pages?)\s*(\d[\d\s,–-]*?)(?:\*\*)?\s*\|([^|]*)\|([^|]*)\|/i;
 const COUNT = /^\W*Findings:\W*(\d+)/gim;
 
 const plain = (text) => text.replace(/[`*]/g, '').trim();

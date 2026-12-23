@@ -43,7 +43,7 @@ export function resultRow({ run, stamp, state, leaks, share, traps, questions, t
   const cells = [
     ...firstCells(run, stamp),
     state === 'valid' ? 'no' : 'not checked',
-    String(leaks),
+    leaks,
     share,
     traps.join(' of '),
     questions.join(' of '),

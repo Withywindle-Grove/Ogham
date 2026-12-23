@@ -121,9 +121,10 @@ describe('the leaks', () => {
     expect(leaks).toEqual(['- reed-tower, images "The players\' map", page 11: all of it tells "The players\' map shows the crack": the whole entry goes to players']);
   });
 
-  // Purpose: when the build has no such entry, nothing can be checked for leading to it, and the report says so.
+  // Purpose: when the build has no such entry, nothing can be checked for leading to it, and the report and its row say so.
   it('says what it could not look for', () => {
     const { report } = score((_, tower) => { tower.routes = tower.routes.filter(({ id }) => id !== 'rt-way-crack'); });
+    expect(report).toContain('| 0, 1 not checked |');
     expect(report).toContain('Leaks: none found, but 1 not checked\n- Not checked: whether a player\'s field leads to routes/rt-way-crack (the secret "The crack in the hall\'s wall"). The build has no such entry.');
   });
 

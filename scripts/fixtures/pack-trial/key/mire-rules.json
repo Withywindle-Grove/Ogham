@@ -828,17 +828,17 @@
            ],
            "rows": [
             [
-             "2 or less",
+             "1 or less",
              "Furious",
              "They attack at once."
             ],
             [
-             "3–5",
+             "2–4",
              "Wary",
              "They wait to see what the party does."
             ],
             [
-             "6 or 7",
+             "5–7",
              "Civil",
              "They talk, and may trade."
             ],
@@ -1208,18 +1208,18 @@
    "rows": [
     {
      "min": 0,
-     "max": 2,
+     "max": 1,
      "result": "Furious",
      "meaning": "They attack at once."
     },
     {
-     "min": 3,
-     "max": 5,
+     "min": 2,
+     "max": 4,
      "result": "Wary",
      "meaning": "They wait to see what the party does."
     },
     {
-     "min": 6,
+     "min": 5,
      "max": 7,
      "result": "Civil",
      "meaning": "They talk, and may trade."

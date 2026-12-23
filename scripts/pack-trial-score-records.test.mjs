@@ -2,6 +2,7 @@
 // TB4; Testing Decision 15; #1936). Each test writes session records as Claude Code keeps them: one .jsonl for the
 // session, and one for each worker under `subagents`. No test writes to the real results file.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,6 +38,8 @@ function records(files) {
   }
   return folder;
 }
+/** The folder that a trial's own folder stands in, as the score names it. */
+const ABOVE = tmpdir().replaceAll('\\', '/').toLowerCase();
 const WORKER = 'one/subagents/agent-1.jsonl';
 const session = (...lines) => [user('Row: trial-pack-creator\nRead BRIEF.md and follow it.'), reply(100), ...lines];
 const worker = (...lines) => [user('Row: trial-reader\nRead the book.'), reply(40), ...lines];
@@ -104,8 +107,17 @@ describe('whether the run counts', () => {
   it.each([
     ['a file by its path', 'Read', { file_path: 'C:\\Users\\someone\\Documents\\old\\notes.md' }, 'c:/users/someone/documents/old/notes.md'],
     ['a search of the home folder', 'Glob', { path: '~/code', pattern: '**/sunken-mill.json' }, '~/code'],
-    ['a search of the folder above', 'Bash', { command: 'grep -rn "Still Bell" ..' }, '..'],
-    ['a folder beside the run', 'Bash', { command: 'ls ../another-folder/keys' }, '../another-folder'],
+    ['a search by a pattern that steps up', 'Glob', { pattern: '../**/sunken-mill.json' }, `${ABOVE}/**/sunken-mill.json`],
+    ['a search of the folder above', 'Bash', { command: 'grep -rn "Still Bell" ..' }, ABOVE],
+    ['a folder beside the run', 'Bash', { command: 'ls ../another-folder/keys' }, `${ABOVE}/another-folder/keys`],
+    ['the folder above, by going there first', 'Bash', { command: 'cd packs/../.. && grep -rn "Still Bell" . --include=*.json' }, ABOVE],
+    ['the folder above, in PowerShell', 'PowerShell', { command: 'Set-Location ..; Get-ChildItem -Recurse' }, ABOVE],
+    ['the home folder, by its sign alone', 'Bash', { command: 'grep -rn "Still Bell" ~' }, '~'],
+    ['the home folder, by its variable', 'Bash', { command: 'ls "$HOME/code"' }, '~/code'],
+    ['the home folder, by its variable in PowerShell', 'PowerShell', { command: 'dir $env:USERPROFILE\\code' }, '~/code'],
+    ['a whole drive, in Git\'s shell', 'Bash', { command: 'find /c -name "*.pack.json"' }, 'c:'],
+    ['the whole machine', 'Bash', { command: 'cd / && grep -rn "false bottom" .' }, '/'],
+    ['the whole drive, in PowerShell', 'PowerShell', { command: 'cd \\; gci -Recurse -Filter *.json' }, '/'],
   ])('does not call a run valid that opened %s', (_, tool, input, place) => {
     const out = scoreWith({ 'one.jsonl': session(reply(5, [tool, input])) });
     expect(firstLine(out)).toBe(`Not checked for reading the key: one.jsonl: a call of ${tool} opens ${place}, outside the run's folder: read it.`);
@@ -122,10 +134,37 @@ describe('whether the run counts', () => {
         reply(5, ['Bash', { command: `cd packs && node ../packs/x.mjs && cd .. && python -E /usr/lib/tool.py ${trial.root}/packs > /tmp/out.txt` }]),
         reply(5, ['Bash', { command: '"C:\\Program Files\\Python\\python.exe" x.py C:\\Users\\someone\\AppData\\Local\\Temp\\a.json' }]),
         reply(5, ['Read', { file_path: records }]),
-        reply(5, ['Write', { file_path: 'packs/notes.md', content: 'See ../elsewhere and C:\\Users\\someone\\old.md.' }]),
+        reply(5, ['Write', { file_path: 'packs/notes.md', content: 'Made for Ogham. See ../elsewhere and C:\\Users\\someone\\old.md.' }]),
       ),
     });
     expect(firstLine(out)).toMatch(/^Valid: /);
+  });
+
+  // Purpose: a run has hundreds of shell calls, so one false alarm in them would make every run "not checked": signs that
+  // only look like a path, and steps up that end inside the run's folder, are no place outside it.
+  it.each([
+    ['two line breaks in a row', 'Bash', { command: 'printf "\\n\\n" >> packs/notes.md' }],
+    ['line breaks in Python', 'Bash', { command: 'python -E -c "print(len(open(\'a.txt\').read().replace(\'\\r\\n\', \'\\n\').split(\'\\n\\n\')))"' }],
+    ['a pattern of a search', 'Grep', { pattern: '\\b\\d+ hn|^.. turns', path: 'packs' }],
+    ['a division and a small table in Python', 'Bash', { command: 'python -E -c "d = {1: 2}; print(6 / 2, {c: 1 for c in d})"' }],
+    ['a step up inside the folder, in PowerShell', 'PowerShell', { command: 'Set-Location packs; Get-ChildItem ..; pushd build; cd ..\\..; dir' }],
+  ])('is not misled by %s', (_, tool, input) => {
+    expect(firstLine(scoreWith({ 'one.jsonl': session(reply(5, [tool, input])) }))).toMatch(/^Valid: /);
+  });
+
+  // Purpose: a command that goes up and comes back by the whole path has opened nothing on the way.
+  it('is not misled by a way there and back', () => {
+    expect(firstLine(scoreWith({ 'one.jsonl': session(reply(5, ['Bash', { command: `cd ../.. && cd "${trial.root}" && ls` }])) }))).toMatch(/^Valid: /);
+  });
+
+  // Purpose: a shell keeps the folder that it went to, so a later call that names nothing is read from there; and the run
+  // is known by the path it had on its own machine, though it is scored in a copy.
+  it('reads a call from the folder it started in, on the machine of the run', () => {
+    const there = `C:\\pack-trial\\${basename(trial.root)}`;
+    const from = (cwd, command) => ({ cwd, ...reply(5, ['Bash', { command }]) });
+    const lines = (...calls) => session(...calls).map((line) => ({ cwd: there, ...line }));
+    expect(firstLine(scoreWith({ 'one.jsonl': lines(from(`${there}\\packs`, 'ls .. && cat ../run.json')) }))).toMatch(/^Valid: /);
+    expect(firstLine(scoreWith({ 'one.jsonl': lines(from('C:\\pack-trial', 'grep -rn bell .')) }))).toContain('a call of Bash opens c:/pack-trial, outside');
   });
 
   // Purpose: records that prove nothing never make a run valid: the first line says "not checked for reading the key",
