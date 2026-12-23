@@ -4,6 +4,7 @@
 // with its own eye. The rules a creature's picture has already (groups, copies, a player's ✕) are pictureShows.scenario.ts
 // and picturesPutAway.scenario.ts. Every name is invented.
 import { expect } from 'vitest';
+import { PICTURE_NOT_IN } from '../../app/showEntryPicture.ts';
 import { chooseGroup } from '../../modules/expedition/groupPlay.ts';
 import { addPictureCopy, hidePicture, loadPictureEye, loadPlacePictureEyes, showPicture, type PictureInput } from '../../modules/expedition/pictureShows.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
@@ -56,7 +57,7 @@ export const scenarios: Scenario[] = [
       // The GM's device asks for the diagram by its own id: through the app, and straight to the database with a copy ready.
       const spare = await ctx.as('gm', addPictureCopy, { campaignId: f.campaign.id, image: PNG('the bins') });
       expect(await ctx.read('gm', (db) => loadPictureEye(db, f.of('store-crop-bins'))), `a diagram has no eye (${ctx.side})`).toEqual({ picture: null, shown: false });
-      expect(refusal(await tapShow(ctx, f.of('store-crop-bins'))), `a diagram, through the app (${ctx.side})`).toBe(NO_PICTURE);
+      expect(refusal(await tapShow(ctx, f.of('store-crop-bins'))), `a diagram, through the app (${ctx.side})`).toBe(PICTURE_NOT_IN);
       expect(refusal(await run(ctx, 'gm', showPicture, { ...f.of('store-crop-bins'), copyId: spare })), `a diagram, straight to the database (${ctx.side})`).toBe(NO_PICTURE);
       expect(await ctx.stored('picture_shows', { campaign_id: f.campaign.id })).toEqual([]);
       for (const who of ['playerA', 'playerB', 'outsider'] as const) {

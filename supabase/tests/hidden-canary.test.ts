@@ -899,7 +899,7 @@ async function planOnTheMap() {
   await did(showBookRow, { campaignId, placeId: place, group: 1, rowId: 'step' });
   fen.cellar = place;
   // One picture of a place's text is shown; the diagram beside it is refused (#2043).
-  for (const mapId of ['fen-art-lamps', 'fen-art-door', 'fen-crop-bins']) await did(addPackPicture, { packId: stairPackId, ownerUserId: world.gm.id, mapId, image: new Blob([mapId], { type: 'image/png' }) });
+  for (const mapId of ['fen-art-lamps', 'fen-art-door', 'fen-crop-bins']) await did(addPackPicture, { packId: stairPackId, ownerUserId: world.gm.id, mapId, type: mapId.includes('crop') ? 'crop' : 'art', image: new Blob([mapId], { type: 'image/png' }) });
   const eye = async (entryId: string) => showEntryPicture(registry, asDb(world.gm), await userOf(world.gm), { campaignId, group: 1, entry: { packId: stairPackId, kind: 'image', entryId } });
   const [lamps, bins] = [await eye('fen-art-lamps'), await eye('fen-crop-bins')];
   if (!lamps.ok || bins.ok) throw new Error(`the pictures of a place's text: ${lamps.ok ? 'the diagram was shown' : lamps.message}`);

@@ -10,7 +10,7 @@ import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { readEntries } from '../../modules/library/entryRead.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
-import { addPackPicture } from '../../modules/library/packPictures.ts';
+import { addPackPicture, type PackPictureType } from '../../modules/library/packPictures.ts';
 import type { CampaignHandle, CharacterHandle, Row } from './sceneBuilder.ts';
 import { logRead, newestLine, readText, type ScenarioContext, type Who } from './scenario.ts';
 
@@ -61,8 +61,9 @@ export interface Fen {
 }
 
 export const PNG = (bytes: string) => new Blob([bytes], { type: 'image/png' });
-export const keepPicture = (ctx: ScenarioContext, packId: string, imageId: string, bytes: string) =>
-  ctx.as('gm', addPackPicture, { packId, ownerUserId: ctx.who('gm').userId, mapId: imageId, image: PNG(bytes) });
+/** A file kept with the pack as the import does it; sent as art unless said, so what refuses a map or a diagram is its entry. */
+export const keepPicture = (ctx: ScenarioContext, packId: string, imageId: string, bytes: string, type: PackPictureType = 'art') =>
+  ctx.as('gm', addPackPicture, { packId, ownerUserId: ctx.who('gm').userId, mapId: imageId, type, image: PNG(bytes) });
 
 /** A campaign with the pack, its two pictures kept, Wren (Player A's) and Ash (Player B's), both in the party. */
 export async function inTheFen(ctx: ScenarioContext, pack: ReadPack = fenPack()): Promise<Fen> {

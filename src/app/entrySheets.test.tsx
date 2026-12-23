@@ -113,7 +113,7 @@ async function atShed({ picture = true } = {}) {
   entry('item', 'iron-key', 'Iron key', { description: 'Cold, and too large for the door.' });
   entry('item', 'reed-lamp', 'Reed lamp', {});
   if (picture) {
-    const kept = await runCommand(registry, world.db, gm(), addPackPicture, { packId: 'pack-reed', ownerUserId: gmId, mapId: 'art-lurker', image: new Blob(['lurker'], { type: 'image/png' }) });
+    const kept = await runCommand(registry, world.db, gm(), addPackPicture, { packId: 'pack-reed', ownerUserId: gmId, mapId: 'art-lurker', type: 'art', image: new Blob(['lurker'], { type: 'image/png' }) });
     if (!kept.ok) throw new Error(kept.message);
   }
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
@@ -367,7 +367,7 @@ describe('4. a picture that can’t be loaded', () => {
     const sheet = await openLurker(user);
     expect(await within(sheet).findByText('The picture couldn’t load.')).toBeTruthy();
     expect(box(sheet)).toContain('A grey shape under the duckweed.');
-    await runCommand(registry, world.db, gm(), addPackPicture, { packId: 'pack-reed', ownerUserId: gmId, mapId: 'art-lurker', image: new Blob(['lurker'], { type: 'image/png' }) });
+    await runCommand(registry, world.db, gm(), addPackPicture, { packId: 'pack-reed', ownerUserId: gmId, mapId: 'art-lurker', type: 'art', image: new Blob(['lurker'], { type: 'image/png' }) });
     await user.click(within(sheet).getByRole('button', { name: 'Try again' }));
     expect(await within(sheet).findByRole('img', { name: ALT })).toBeTruthy();
   });

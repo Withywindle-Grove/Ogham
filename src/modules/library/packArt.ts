@@ -20,6 +20,8 @@ import { BLOCK_MARKERS, isRuleTextBlocks, PICTURE_MARKER } from './ruleText.ts';
 export interface PackArt {
   /** The image's id: its name in `pack-files`, under the pack's id. */
   id: string;
+  /** What it is: art the GM may show, or a crop, which stays the GM's. */
+  type: (typeof BOOK_PICTURE_TYPES)[number];
   /** The file's path in the bundle, from the pack file's folder ("art/bog-lurker.webp"). */
   file: string;
   alt: string;
@@ -53,7 +55,7 @@ function whyNotKept(image: Record<string, unknown>, types: readonly string[]): s
   return ID.test(words(image.id)) ? '' : "which isn't a valid id (lowercase letters, digits and dashes)";
 }
 
-const asArt = (image: Record<string, unknown>): PackArt => ({ id: words(image.id), file: words(image.file), alt: words(image.alt), title: words(image.title) });
+const asArt = (image: Record<string, unknown>): PackArt => ({ id: words(image.id), type: words(image.type) as PackArt['type'], file: words(image.file), alt: words(image.alt), title: words(image.title) });
 
 /**
  * The pictures the pack's stat blocks and people name, each once, in the images' order; and what was off, one line each

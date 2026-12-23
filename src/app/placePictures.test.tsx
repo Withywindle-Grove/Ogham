@@ -62,7 +62,7 @@ async function kept({ place = STORE as Record<string, unknown>, without = [] as 
   world.tables.library_entries.push({ id: 'entry-store', pack_id: 'pack-reed', kind: 'location', pack_entry_id: 'long-store', name: 'Long store', data: place });
   for (const { id } of [LAMPS, DOOR, BINS]) {
     if (without.includes(id)) continue;
-    const done = await runCommand(registry, world.db, gm(), addPackPicture, { packId: 'pack-reed', ownerUserId: gmId, mapId: id, image: new Blob([id], { type: 'image/png' }) });
+    const done = await runCommand(registry, world.db, gm(), addPackPicture, { packId: 'pack-reed', ownerUserId: gmId, mapId: id, type: 'art', image: new Blob([id], { type: 'image/png' }) });
     if (!done.ok) throw new Error(done.message);
   }
 }

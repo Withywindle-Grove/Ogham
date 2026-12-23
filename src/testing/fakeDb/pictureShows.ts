@@ -2,7 +2,8 @@
 // build, #1664; …_m3_1664_shown_picture.sql), and of a picture in a place's text (#2043). Held to the database by
 // pictureShows.scenario.ts and placePictures.scenario.ts (src/testing/scenarios). The copies, checked by the
 // function-lineage check:
-// mirrors: private.entry_picture from 20261226010507_scene_2043_place_pictures.sql
+// mirrors: private.entry_picture from 20261226020407_scene_2082_new_pictures_only.sql
+// mirrors: private.keep_pack_gm_images from 20261226020407_scene_2082_new_pictures_only.sql
 // mirrors: private.put_picture_shows_aside from 20261223145000_m3_1664_shown_picture.sql
 // mirrors: private.carry_picture_shows from 20261223145000_m3_1664_shown_picture.sql
 // mirrors: private.can_read_shown_picture from 20261223145000_m3_1664_shown_picture.sql
@@ -55,17 +56,27 @@ function namedPicture(entries: readonly Row[], asked: PictureAsked, plain: (text
   return { id: typeof data.imageId === 'string' ? data.imageId.trim() : '', alt: words(data.imageAlt, plain), name: String(entry.name) };
 }
 
-/** private.entry_picture: the picture kept as art, from the entry as stored, never a map or a crop; `kept`: a file of pack-files. */
+/** private.entry_picture: the picture kept as art, from the entry as stored, never a map or a crop; `kept`: a file of pack-files that is a picture for players. */
 export function entryPicture(tables: PictureTables, asked: PictureAsked, kept: (path: string) => boolean, plain: (text: string) => string): { path: string; alt: string; name: string } | null {
   const entries = tables.library_entries.filter((e) => e.pack_id === asked.pack);
   const named = namedPicture(entries, asked, plain);
   if (!named?.alt || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(named.id)) return null;
   if (!tables.campaign_packs.some((cp) => cp.campaign_id === asked.campaign && cp.pack_id === asked.pack)) return null;
   const path = `${String(asked.pack)}/${named.id}`;
-  const isMap = entries.some((m) => m.kind === 'map' && String(m.pack_entry_id).trim() === named.id);
-  const isCrop = entries.some((e) => e.kind === 'location' && bookPicturesOf(e).some((p) => p.id === named.id && p.type === 'crop'));
+  const isMap = entries.some((m) => m.kind === 'map' && !m.removed && String(m.pack_entry_id).trim() === named.id);
+  const isCrop = entries.some((e) => e.kind === 'location' && !e.removed && bookPicturesOf(e).some((p) => p.id === named.id && p.type === 'crop'));
   return !isMap && !isCrop && kept(path) ? { path, alt: named.alt, name: named.name } : null;
 }
+
+/**
+ * private.gm_images_of: the images of these entries that are the GM's, by id: each map, and each crop of a place's text.
+ * The stand-in keeps them at a pack's save alone: no part of the app changes or deletes such an entry another way.
+ */
+export const gmImagesOf = (entries: readonly Row[]): string[] =>
+  entries.flatMap((e) => {
+    if (e.kind === 'map') return [String(e.pack_entry_id).trim()];
+    return e.kind === 'location' ? bookPicturesOf(e).flatMap((p) => (p.type === 'crop' && typeof p.id === 'string' ? [p.id.trim()] : [])) : [];
+  });
 
 /** The one live record of an entry's picture for a group. */
 export const livePicture = (tables: PictureTables, asked: PictureAsked): Row | undefined =>
