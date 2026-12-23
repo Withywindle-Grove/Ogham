@@ -1,0 +1,3 @@
+- 2026-12-23 — [perm] The log's line of a suggestion whose writer has no character in play is its writer's and the GM's: with no group there is no caller. It was given to the caller of group 1, whichever group it came from — fix (Claude, #2018), of #1661
+- 2026-12-23 — [data] A sent suggestion has the time it is written, once the campaign's lock is held, as a passing on and a putting away have (#1957). The GM then reads the caller's last word — fix (Claude, #2018), of #1661
+- 2026-12-23 — [data] The players' reads of a place walk up through a `parentId` with blanks around it, as the GM's device does (`private.place_chain`). A link the pack keeps for the GM is still never followed for them — fix (Claude, #2018)

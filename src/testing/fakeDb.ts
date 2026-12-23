@@ -1944,14 +1944,15 @@ export function createFakeDb(): FakeWorld {
       .sort((a, b) => String(b.s.updated_at ?? '').localeCompare(String(a.s.updated_at ?? '')) || b.at - a.at)[0]?.s;
   };
   // private.place_chain; with `whole`, private.place_chain_whole (#1957): each parent read from the whole entry, the part
-  // the pack keeps for the GM too, and trimmed. Never `whole` for what a player is sent of the places themselves.
+  // the pack keeps for the GM too. Never `whole` for what a player is sent of the places themselves. Blanks around a
+  // parent's id are dropped by both (#2018).
   const fakeChain = (pack: unknown, entryId: unknown, whole = false): Row[] => {
     const chain: Row[] = [];
     let at = fakeLocationNow(pack, entryId);
     while (at && chain.length < 12 && !chain.includes(at)) {
       chain.push(at);
       const parent = (whole ? wholeEntry(at) : (at.data as Row | undefined))?.parentId;
-      at = typeof parent === 'string' ? fakeLocationNow(pack, whole ? parent.trim() : parent) : undefined;
+      at = typeof parent === 'string' ? fakeLocationNow(pack, parent.trim()) : undefined;
     }
     return chain;
   };
