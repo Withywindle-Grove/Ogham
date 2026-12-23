@@ -38,6 +38,8 @@ packs/
 
 # Source books and PDFs — never commit
 *.pdf
+# The one exception: the pack creator's invented test book (docs/specs/pack-creator-test-book.md)
+!/scripts/fixtures/pack-trial/book/mire-rules.pdf
 
 # OS and editor clutter
 .DS_Store

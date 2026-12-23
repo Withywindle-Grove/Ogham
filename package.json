@@ -48,6 +48,7 @@
     "db:local": "node scripts/db-local.mjs",
     "pack:check": "node scripts/check-pack.mjs",
     "pack:diff": "node scripts/diff-pack.mjs",
+    "pack:trial": "node scripts/pack-trial.mjs",
     "names:check": "node scripts/check-names.mjs --all",
     "pr-text:scan": "node scripts/pr-text-scan.mjs",
     "pr-text:post": "node scripts/pr-text-post.mjs",
