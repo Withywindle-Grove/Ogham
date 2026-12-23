@@ -37,7 +37,7 @@ const JETTY: ShownBookPlace = {
     row('ladder', { kind: 'lead', lead: 'Ladder', text: 'Iron rungs down to the water, the lowest three green.' }),
     row('planks', { kind: 'box', title: 'Slick planks', blocks: [{ kind: 'p', text: 'Anyone who runs on the deck may slide off it.' }] }),
     { ...row('hook', { kind: 'box', title: 'Eel-silver boathook', blocks: [{ kind: 'p', text: 'It hums while the tide turns.' }] }), spark: true, named: true },
-    { ...row('odo', { kind: 'box', title: 'Odo Marsh', blocks: [{ kind: 'p', text: 'A tired smuggler.' }] }), named: true },
+    { ...row('odo', { kind: 'box', title: 'Odo Marsh', blocks: [{ kind: 'p', text: 'A tired smuggler.' }] }), named: true }, // words: names
     { ...row('crab', { kind: 'h', text: 'Tide crab' }), named: true },
   ],
 };
