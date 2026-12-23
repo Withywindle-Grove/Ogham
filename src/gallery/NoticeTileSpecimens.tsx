@@ -45,8 +45,23 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
       <Specimen name="The GM’s">
         <BookFaces>
           <div className="players-notices">
-            <GmNoticeTile notice={{ id: 'rest', icon: 'night-sleep', words: 'Party rests.', onClose: nothing }} onClose={nothing} />
-            <GmNoticeTile notice={{ id: 'long', icon: 'leather-boot', words: 'Party will travel to the Long Causeway below the Old Lantern at Saltwick Stair.', onClose: nothing }} onClose={nothing} />
+            <GmNoticeTile icon="night-sleep" words="Party rests." tap="close" onTap={nothing} onClose={nothing} />
+            <GmNoticeTile icon="leather-boot" words="Party will travel to the Long Causeway below the Old Lantern at Saltwick Stair." tap="close" onTap={nothing} onClose={nothing} />
+            <GmNoticeTile icon="hourglass" words="Vote" tap={null} onTap={nothing} side={<div className="notice-tile__side">2:41</div>} />
+            <GmNoticeTile
+              icon="night-sleep"
+              words="Party rests until morning"
+              tap={null}
+              onTap={nothing}
+              onClose={nothing}
+              below={
+                <div className="notice-tile__below">
+                  <button type="button" className="button-secondary">
+                    Encounter
+                  </button>
+                </div>
+              }
+            />
           </div>
         </BookFaces>
       </Specimen>
