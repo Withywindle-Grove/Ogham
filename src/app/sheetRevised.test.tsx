@@ -1331,6 +1331,16 @@ describe("the GM answers a sheet change", () => {
 });
 
 describe("the Notes sheet", () => {
+  // The clock is fixed, so "today" and "yesterday" don't depend on when the tests run. Only Date is faked: the
+  // timers stay real for userEvent and waitFor.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 5, 15, 12, 0, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   /** Notes about Wren: the GM's, yesterday; Sam's, this morning; one about someone else, which must not show. */
   function seedNotes(ids: Ids) {
     const now = new Date();
