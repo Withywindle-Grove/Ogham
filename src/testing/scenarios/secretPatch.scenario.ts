@@ -9,8 +9,9 @@ import { expect } from 'vitest';
 import { loadLog } from '../../core/events.ts';
 import { attachPack, loadCampaignEntries } from '../../modules/library/campaignPacks.ts';
 import { readEntries, rowsOf } from '../../modules/library/entryRead.ts';
+import { deleteHomebrewEntry, saveHomebrewEntry } from '../../modules/library/homebrew.ts';
 import { importPack, updatePack } from '../../modules/library/library.ts';
-import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
+import { readPackJson, type EntryKind, type ReadPack } from '../../modules/library/packFile.ts';
 import { INVENTED_PACK } from './inventedPack.ts';
 import { leaksIn, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
@@ -39,6 +40,12 @@ const PATCHES = {
   // An old id Marsh chill and Fen shade both claim.
   ague: { id: 'ague-mark', match: { kind: 'condition', ids: ['fen-ague'] }, change: { icon: '✦' } },
 };
+
+/** Two homebrew entries with a hidden part, each with a patch on it: what is deleted, and the patch left behind. */
+const LEFT_BEHIND: { kind: EntryKind; entry: Record<string, unknown> & { id: string }; patch: Record<string, unknown> }[] = [
+  { kind: 'spell', entry: { id: 'pike-call', name: 'Pike call', notes: 'It calls pike', gmOnly: ['notes'] }, patch: { id: 'pike-call-mark', name: 'A mark', match: { kind: 'spell', ids: ['pike-call'] }, change: { notes: 'gillward-secret' } } },
+  { kind: 'condition', entry: { id: 'fen-keening', name: 'Fen keening', appearsAs: 'Restless', gmOnly: ['name'] }, patch: { id: 'fen-keening-mark', name: 'A mark', match: { kind: 'condition', ids: ['fen-keening'] }, change: { icon: '☽' } } },
+];
 
 /** The invented pack with the three conditions above, at `version`, with `patches`. */
 function packWith(version: string, patches: object[]): ReadPack {
@@ -135,6 +142,35 @@ export const scenarios: Scenario[] = [
         expect(leaksIn(await readAfter(ctx, who, put), ['fen-ague', 'ague-mark']), `${who} reads no patch naming the old id both claim (${ctx.side})`).toEqual([]);
       }
       expect((await patchesRead(ctx, 'gm', put)).some((p) => p.includes('"fen-ague"')), `the GM reads the patch (${ctx.side})`).toBe(true);
+    },
+  },
+  {
+    says: "a homebrew patch whose target entry was deleted is the GM's: no player reads its row in the table or through the campaign's library",
+    mirrors: {
+      rule: 'private.patch_open_to_me, private.patch_open_in and private.patch_names_unknown_target (supabase/migrations/20261222121000_fix_1584_log_follows_mask.sql)',
+      test: 'supabase/tests/fix-1584-log-follows-mask.test.ts: "#1629-E1:a patch whose target entry is gone, read from the library table", "… read through the campaign’s library"',
+    },
+    async run(ctx) {
+      const campaign = await ctx.build.campaign();
+      await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
+      const save = (kind: EntryKind, data: Record<string, unknown>) => ctx.as('gm', saveHomebrewEntry, { campaignId: campaign.id, campaignName: 'The Reedmouth Delve', kind, data });
+      for (const { kind, entry, patch } of LEFT_BEHIND) {
+        await save(kind, entry);
+        await save('patch', patch);
+      }
+      for (const { kind, entry } of LEFT_BEHIND) await ctx.as('gm', deleteHomebrewEntry, { campaignId: campaign.id, kind, packEntryId: entry.id });
+      const [home] = await ctx.stored('packs', { campaign_id: campaign.id });
+      const read = async (who: Who) => {
+        const { entries, library } = await packRead(ctx, who, { campaignId: campaign.id, packId: String(home!.id) });
+        return { table: JSON.stringify(entries), library: JSON.stringify(library) };
+      };
+      const secrets = ['pike-call', 'gillward-secret', 'fen-keening'];
+      for (const who of PLAYERS) {
+        const seen = await read(who);
+        expect({ table: leaksIn(seen.table, secrets), library: leaksIn(seen.library, secrets) }, `${who} reads no patch left behind (${ctx.side})`).toEqual({ table: [], library: [] });
+      }
+      const gm = await read('gm');
+      expect({ table: leaksIn(gm.table, secrets), library: leaksIn(gm.library, secrets) }, `the GM reads both patches (${ctx.side})`).toEqual({ table: secrets, library: secrets });
     },
   },
 ];

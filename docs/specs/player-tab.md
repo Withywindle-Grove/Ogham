@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-22 by `/to-spec`, typed by Francis (20:56 UTC). Sitting B, 2026-12-22 21:03 to 21:15 UTC: Francis answered questions 1 to 4; the test seams (question 5) are Claude's reading. Ready for `/to-tickets`
+status: written 2026-12-22 by `/to-spec`, typed by Francis (20:56 UTC). Sitting B, 2026-12-22 21:03 to 21:15 UTC: Francis answered questions 1 to 4; the test seams (question 5) are Claude's reading. Tickets filed 2026-12-22
 loop: the Player tab
 rulings: `docs/design/rulings/player-tab-2026-12-22.md` (ptb-1 to ptb-27). Read with it: gms-1 to gms-5 (`scene-gm-status-2026-12-22.md`), ps-2a and ps-5, lu-1, lu-13 to lu-15 and lu-20, #1737 ("Yes, the GM approves", 2026-12-22)
 intent: none of its own; the sitting opened on Francis's words of 2026-12-22 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/player-tab-design/`)
@@ -7,7 +7,7 @@ mockups: `docs/design/mockups/december/99-player-tab-sitting-a.html` (page 99). 
 migrations: five, PM1 to PM5 below. Each is built and tested on the PC (Home One)
 order: starts after the new Scene (`docs/specs/scene-build.md`, PR 1718) is on `main`
 go-live: after the pack work in "Order and go-live"
-tickets: (from /to-tickets)
+tickets: #1824 to #1851 (filed 2026-12-22, after Francis approved the breakdown at 22:29 UTC; native blocked-by links; each a sub-issue of #1819), with #750 from an earlier loop. By row: PLT1 #1824; PLT2 #1833, #1834; PLT3 #1835, #1836; PLT4 #1837; PLT5 #1838, #750; PLT6 #1829, #1830; PLT7 #1839, #1840; PLT8 #1828, #1841; PLT9 #1842; PLT10 #1825, #1843; PLT11 #1826, #1844, #1845, #1846; PLT12 #1827, #1847; PLT13 #1848 to #1851; pack work #1831, #1832. Home One: #1824 to #1828
 ---
 
 # Spec: the Player tab
@@ -231,7 +231,7 @@ A player who casts spells must scroll to find them, because the six scores take 
 
 ### PLT8: Down
 - The ring is built (`PlayerHead`, pss-7) with no tap. It gets one: the setting's own rule (`death`, 07), whole, with its source. With no rule in the pack, the pop-up says only that hit points are at or under the mark.
-- **Dies** shows to the GM only. **Migration PM5:** a new command, `character.die`, because none exists today. It sets the status `dead`, is the GM's alone, writes a log line everyone reads ("Brannoch has died."), and has Undo. It does nothing else: the character stays readable, and the pack and purse follow the built rule for the dead.
+- **Dies** shows to the GM only. **Migration PM5:** a new command, `character.die`, because none exists today. It sets the status `dead`, is the GM's alone, writes a log line everyone reads ("Brannoch has died."), and has Undo. The character stays readable. When a character dies, its whole inventory moves to the Party Stash (pkb-27, Francis, 2026-12-22, after this spec was written; `docs/design/rulings/pack-tab-2026-12-22.md`). That the coin moves too is Claude's reading. The Pack tab's spec holds the move. Dies and the move are one act with one Undo: the ticket that is built second joins them.
 - Nothing dies by itself. A hit point gained, or Undo, takes Down away.
 - The dying rules, "Not yet" and Helped stay with fights.
 
@@ -359,6 +359,6 @@ All are settled. The spec above is written to the answers.
 - Backstory and the GM's own fields stand in Details, below the line.
 - The full list of characters stays under ≡.
 - Points moved give the GM the same kind of note as coin, with Undo.
-- Dies only sets the status.
+- Dies sets the status and moves the inventory to the Party Stash (pkb-27); before the Pack tab's part is built, it only sets the status.
 - A section of a rule that is switched off still shows in Reference, with a mark.
 - Hidden rows: nothing is changed in the database, and a pinned one shows again.

@@ -44,7 +44,7 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 | Change one of the rules set's own figures (the pack's scores, Max HP, the level) on an approved character (`sheet.requestChange`) | ✅ approves, or refuses with a reason; the GM's own edits apply at once | ✅ own: asks, and takes it back while it waits | — | — (only the GM and the character's player read the requests); details and the GM's own fields save at once |
 | See a character's personal purse | ✅ | ✅ own | — | ❌ hidden |
 | Spend coin, or give it to another character or the stash (`purse.spend`, `purse.give`) | — (the GM takes it out or moves it) | ✅ own | — | — |
-| Take coin from the Party stash, or from a Down or dead character's purse (`purse.take`) | ✅ from any purse to a character's | ✅ from the stash, into their own purse; — from their own purse (spend or give) | — | ✅ into their own character's purse only |
+| Take coin from the Party stash, or from a Down or dead character's purse (`purse.take`; the second part goes: Down or dead, below) | ✅ from any purse to a character's | ✅ from the stash, into their own purse; — from their own purse (spend or give) | — | ✅ into their own character's purse only |
 | See a character's alignment (ruled 2026-11-02; the setting's `alignmentVisibility`, 07) | ✅ | ✅ own | — | view when the setting says `all` (default); ❌ hidden when `owner` (the log line a give writes for an alignment copy is read by the new owner and the GM only, gv-1, `design/rulings/dec-night-2026-11-14.md`) |
 | Read the mentor list (lu-16, lu-19) | ✅ | — | — | — (players read a mentor, and where to find them, only once the GM has shown them) |
 | Give an approved character to a player of the campaign, or take it back as the GM's own (`character.reassign`, plan dec-give-a-character-to-a-player, gp-1 to gp-6; enforced by the database): at once, with Undo; it stays approved, is in play for a player who has none, and leaves play for whoever had it. Undo of an older give is refused once the GM has given the character to someone else ("That's changed since. Undo the later change first."), and neither give is reverted (gp-8, `design/rulings/dec-scene-whole-2026-11-14.md`) | ✅ | — (not even their own) | — | — |
@@ -95,6 +95,7 @@ Players see each other's HP (while the campaign setting **Show each other's HP**
 - **Built: the purse** (`purse.take`). Other players read it and may take coin from it into their own character's; no screen offers it yet. Down is worked out, not stored: an approved character in play with HP at or under the setting's `death.at` (07), or one whose status is `dead`. It closes when HP goes above the mark.
 - **Not built (M6): the pack**, and the stored Down state (04, Planned) with the Helped wake-up timer: Down then ends when HP goes above the mark or the timer ends, and being Helped alone doesn't end it while the timer runs. Today only its owner and the GM take from a character's pack.
 - What was taken stays taken when Down clears.
+- **Ruled 2026-12-22, not built: this exception ends** (pkb-27, pkb-28, Francis, `design/rulings/pack-tab-2026-12-22.md`). A Down character's own player gives from it; the other players take nothing. When a character dies, its whole inventory moves to the Party stash, where every member may take. Claude's readings, not Francis's words: the coin moves too, and the other players no longer read the purse of a Down or dead character. `purse.take` stays for the stash and for the GM. Until it is built, the lines above stand.
 
 A hireling's pack is always open to their employer.
 
@@ -149,7 +150,7 @@ No command exists for these yet.
 | Death panel: Dies, Not yet (fiat) | ✅ | — | — | — (only the GM marks a character dead) |
 | Death panel: Helped, and Healed or Stabilised where the setting defines them | ✅ | ✅ | — | ✅ any player (each tap logged; Undo) |
 | Add bonus HP… by hand (character's ⋯) | ✅ | ✅ own (a hireling: the employer) | — | — (logged; Undo; a trait's bonus HP is built: `character.grantBonusHp`) |
-| Take an item from a Down or dead character's pack (the purse is built: `purse.take`) | ✅ | — | — | ✅ while the character is Down or dead (per item, every take logged; closes when Down clears) |
+| Take an item from a Down or dead character's pack (never built, and it will not be: pkb-28, Down or dead, above; the purse is built: `purse.take`) | ✅ | — | — | ✅ while the character is Down or dead (per item, every take logged; closes when Down clears) |
 | Propose / resolve downtime activities | ✅ / ✅ | ✅ own / — | — | — |
 
 ## Fiat
