@@ -159,7 +159,8 @@ test('the Players’ view shows the picture with the secret door painted over', 
   const map = dialog.locator('img[alt$=", the map"]');
   await expect(map).toBeVisible();
   await dialog.getByRole('switch', { name: 'Players’ view' }).click();
-  await expect(dialog.locator('.big-map__painted')).toHaveCount(2);
+  // Three pieces: the door's two halves, and over them the wall's own on the side where no other wall turns away.
+  await expect(dialog.locator('.big-map__painted')).toHaveCount(3);
   await page.screenshot({ path: 'test-results/layout-screens/1593-players-view.png' });
   await dialog.getByRole('switch', { name: 'Players’ view' }).click();
   // The dark, the grid lines, the doors and the marker lie over the picture: taken away, so only the picture shows.
@@ -183,7 +184,7 @@ test('the Players’ view shows the picture with the secret door painted over', 
   const toggle = dialog.getByRole('switch', { name: 'Players’ view' });
   expect(await redShown()).toBeGreaterThan(50);
   await toggle.click();
-  await expect(dialog.locator('.big-map__painted')).toHaveCount(2);
+  await expect(dialog.locator('.big-map__painted')).toHaveCount(3);
   expect(await redShown()).toBe(0);
   await toggle.click();
   await expect(dialog.locator('.big-map__painted')).toHaveCount(0);

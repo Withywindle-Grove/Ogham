@@ -171,7 +171,7 @@ describe('Reveal (82-4, stories 35-37)', () => {
   it('shows a whole level without the room behind an unfound secret door, in the players’ read and copy', async () => {
     // Purpose (#1785, pts-22), the leak: after "The whole Ground floor", neither what the players' app is sent nor the
     // squares their copy keeps clear hold a square of the closet, though a stair comes down into it from an attic the
-    // pack has no map of; Hide again takes the reveal back.
+    // pack has no map of, and the read says only that it is a found map (#1816); Hide again takes the reveal back.
     addCloset();
     const inPack = (kind: string, id: string, data: Record<string, unknown>) =>
       world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name: id, removed: false, data: { id, name: id, ...data } });
@@ -186,9 +186,7 @@ describe('Reveal (82-4, stories 35-37)', () => {
     await tickAndReveal(/The whole Ground floor/);
     await screen.findByText('Shown to the players: Ground floor');
     const { data } = await db().rpc('level_for_players', { grid: 'grid-ground', party_group: 1 });
-    const read = data as unknown as { squares: Square[] };
-    expect(read.squares).toHaveLength(48);
-    expect(read.squares.every(([x]) => x >= 2)).toBe(true);
+    expect(data).toMatchObject({ found: true, squares: [], walls: [] });
     await waitFor(() => expect(cleared.at(-1)).toHaveLength(48), { timeout: 4000 });
     expect(cleared.every((c) => c.every(([x]) => x >= 2))).toBe(true);
     const popup = await openReveal();
@@ -196,6 +194,53 @@ describe('Reveal (82-4, stories 35-37)', () => {
     await userEvent.click(within(popup).getByRole('checkbox', { name: /The whole Ground floor/ }));
     await userEvent.click(within(popup).getByRole('button', { name: 'Hide again' }));
     await waitFor(() => expect(liveReveals()).toEqual([]));
+  });
+
+  it('shows the players’ own copy in the Players’ view of a level shown whole, or the dark when it can’t be made', async () => {
+    // Purpose (#1816; hard rule 5): the view shows the picture made as the players' is (the level's rooms told to the
+    // maker, so what is left out is rock), with nothing dark over it; while it is made, and where it can't be, the GM's
+    // picture with the closet dark, so the switch and the map never go away.
+    addCloset();
+    const links = { make: URL.createObjectURL, drop: URL.revokeObjectURL };
+    URL.createObjectURL = () => 'blob:the-copy';
+    URL.revokeObjectURL = () => undefined;
+    try {
+      const rooms: (Square[] | null)[] = [];
+      // The maker answers the view and the players' copies alike, when told to.
+      const waiting: ((image: Blob | null) => void)[] = [];
+      const answer = (image: Blob | null) => waiting.splice(0).forEach((done) => done(image));
+      open((_g, _cleared, _campaign, _db, _unfound, whole) => {
+        rooms.push(whole);
+        return new Promise((done) => waiting.push(done));
+      });
+      await loaded();
+      await tickAndReveal(/The whole Ground floor/);
+      await screen.findByText('Shown to the players: Ground floor');
+      const dark = () => document.querySelector('.big-map__dim--dark')?.getAttribute('d');
+      const source = () => document.querySelector('img[alt$=", the map"]')?.getAttribute('src') ?? null;
+      const darkened = async () => {
+        await waitFor(() => expect(dark()).toMatch(/^M0 0h/));
+        expect(source()).toMatch(/asset-ground/);
+      };
+      const toggle = () => userEvent.click(screen.getByRole('switch', { name: 'Players’ view' }));
+      rooms.length = 0;
+      await toggle();
+      await waitFor(() => expect(rooms.length).toBeGreaterThan(0));
+      expect(rooms[0]).not.toBeNull();
+      await darkened();
+      await act(async () => answer(null));
+      await darkened();
+      await toggle();
+      rooms.length = 0;
+      await toggle();
+      await waitFor(() => expect(rooms.length).toBeGreaterThan(0));
+      await act(async () => answer(new Blob(['the copy'])));
+      await waitFor(() => expect(source()).toBe('blob:the-copy'));
+      expect(dark()).toBe('');
+    } finally {
+      URL.createObjectURL = links.make;
+      URL.revokeObjectURL = links.drop;
+    }
   });
 
   it('tells the dungeon from the outside by what the pack keeps for the GM and by its format version', async () => {

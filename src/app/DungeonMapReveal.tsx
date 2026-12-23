@@ -18,7 +18,7 @@ import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import type { BigMapLevel, BigMapLevels, GridMoveRow, LevelGridRow } from '../modules/expedition/bigMap.ts';
 import { hideGridReveal, loadLevelForPlayers, revealGrid, sendLevelView, setLevelView, type PlayersLevel, type Square } from '../modules/expedition/dungeonMaps.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
-import { COPY_ASSET_NAME, copyCleared, copyGroups, copyKey, copyShrank, copyWanted, doorsTakenBack, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type GroupViewRow, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
+import { COPY_ASSET_NAME, copyCleared, copyGroups, copyKey, copyShrank, copyWanted, doorsTakenBack, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, wholeRooms, type GroupViewRow, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { Switch } from '../ui/parts.tsx';
 import { RevealButton, RevealPopup } from '../ui/RevealParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -87,7 +87,7 @@ export function RevealTool({
     const named: string[] = [];
     const runs = choices.flatMap((c) =>
       kind === 'reveal'
-        ? [{ c, run: () => runCommand(registry, db, user, revealGrid, { campaignId, gridId: c.gridId, label: c.label, squares: c.squares }) }]
+        ? [{ c, run: () => runCommand(registry, db, user, revealGrid, { campaignId, gridId: c.gridId, label: c.label, squares: c.squares, whole: c.kind === 'level' }) }]
         : c.shown.map((r) => ({ c, run: () => runCommand(registry, db, user, hideGridReveal, { campaignId, revealId: r.id }) })),
     );
     for (const { c, run } of runs) {
@@ -126,9 +126,9 @@ export function PlayersViewSwitch({ on, onChange }: { on: boolean; onChange: (on
 }
 
 /** What players see of a level: their squares, the doors touching them, their markers. */
-export type PlayersSight = Pick<PlayersLevel, 'squares' | 'doors' | 'markers'>;
+export type PlayersSight = Pick<PlayersLevel, 'found' | 'squares' | 'doors' | 'markers'>;
 /** A level players don't know: all of it dark. */
-const NOTHING_SEEN: PlayersSight = { squares: [], doors: [], markers: [] };
+const NOTHING_SEEN: PlayersSight = { found: false, squares: [], doors: [], markers: [] };
 
 /**
  * The level as players see it while Players' view is on (read as `group`): all dark when they don't know it (or the
@@ -155,9 +155,10 @@ export const COPY_WAIT_MS = 1500;
 
 /**
  * Makes the players' copy of a level's picture; null when it couldn't. Tests give their own. `unfound`: the indexes
- * of the grid's secret doors not found yet, each painted over with wall (#1593).
+ * of the grid's secret doors not found yet, each painted over with wall (#1593). `rooms`: the level is shown whole, and
+ * what it leaves out is painted with the map's own rock, never taken from these squares (#1816).
  */
-export type CopyMaker = (grid: LevelGridRow, cleared: Square[], campaignId: string, db: Db, unfound: ReadonlySet<number>) => Promise<Blob | null>;
+export type CopyMaker = (grid: LevelGridRow, cleared: Square[], campaignId: string, db: Db, unfound: ReadonlySet<number>, rooms: Square[] | null) => Promise<Blob | null>;
 
 /** The fog's colour, from the design token (`--fog`); null when the page has no tokens. */
 function fogColour(): string | null {
@@ -166,7 +167,7 @@ function fogColour(): string | null {
 }
 
 /** The app's copy: the GM's own picture fetched through its link, painted on a canvas. */
-export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db, unfound) => {
+export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db, unfound, rooms) => {
   const fill = fogColour();
   const path = assetPath(campaignId, grid.assetId);
   const link = (await fileLinks(db, [path])).get(path);
@@ -174,7 +175,7 @@ export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db,
   try {
     const answer = await fetch(link);
     if (!answer.ok) return null;
-    return await makePlayersCopy(await answer.blob(), grid, cleared, fill, unfound);
+    return await makePlayersCopy(await answer.blob(), grid, cleared, fill, unfound, rooms);
   } catch {
     return null;
   }
@@ -238,7 +239,7 @@ export function usePlayersCopies({
   onTied: () => void;
 }): { failed: boolean } {
   // Keyed by grid and group (`copyFor`).
-  const waiting = useRef(new Map<string, { grid: LevelGridRow; group: number; tied: string | null; name: string; cleared: Square[]; unfound: ReadonlySet<number>; key: string }>());
+  const waiting = useRef(new Map<string, { grid: LevelGridRow; group: number; tied: string | null; name: string; cleared: Square[]; unfound: ReadonlySet<number>; rooms: Square[] | null; key: string }>());
   const sent = useRef(new Map<string, SentCopy>());
   // The copies being sent now: a change is held against these first, so one taken back during a send is not dropped.
   const flying = useRef(new Map<string, Omit<SentCopy, 'assetId'>>());
@@ -280,7 +281,7 @@ export function usePlayersCopies({
           flying.current.delete(at);
           continue;
         }
-        const image = await now.make(job.grid, job.cleared, now.campaignId, now.db, job.unfound);
+        const image = await now.make(job.grid, job.cleared, now.campaignId, now.db, job.unfound, job.rooms);
         if (overtaken()) {
           flying.current.delete(at);
           continue;
@@ -324,6 +325,7 @@ export function usePlayersCopies({
       const grid = level.grid;
       if (!grid) continue;
       const { unfound } = level;
+      const rooms = wholeRooms(reveals, grid.id, level.rooms);
       const tiedTo = (group: number) => views.find((v) => v.gridId === grid.id && v.group === group)?.assetId ?? null;
       // The groups to look at: those that should have a copy now, those with one, those this device sent, and those
       // waiting (a change taken back inside the wait drops its copy).
@@ -339,12 +341,12 @@ export function usePlayersCopies({
           waiting.current.delete(at);
           continue;
         }
-        const key = copyKey(cleared, grid.width, grid.height, unfound);
+        const key = copyKey(cleared, grid.width, grid.height, unfound, rooms !== null);
         if (before?.key === key) {
           waiting.current.delete(at);
           continue;
         }
-        waiting.current.set(at, { grid, group, tied, name: COPY_ASSET_NAME, cleared, unfound, key });
+        waiting.current.set(at, { grid, group, tied, name: COPY_ASSET_NAME, cleared, unfound, rooms, key });
         // Against the copy players hold too: a growth may overtake a take-back that is still being sent, or this
         // device's first copy, sent at once in place of one it didn't make.
         const held = [before, sent.current.get(at)].filter((copy) => copy !== undefined);

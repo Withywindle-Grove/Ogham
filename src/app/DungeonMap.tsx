@@ -45,6 +45,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
+import { usePlayersPicture } from './usePlayersPicture.tsx';
 import { COPY_FAILED_WORDS, PlayersViewSwitch, RevealTool, usePlayersCopies, usePlayersView, useLiveReveals, type CopyMaker } from './DungeonMapReveal.tsx';
 import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
 import { useLevelWays } from './DungeonMapWays.tsx';
@@ -148,6 +149,7 @@ export function DungeonMap({
   const reveals = useLiveReveals(db, campaignId, reads);
   const [playersView, setPlayersView] = useState(false);
   const seen = usePlayersView(db, grid?.id ?? null, group, playersView, reads);
+  const picture = usePlayersPicture({ db, campaignId, level: seen?.found ? level : null, moves: loaded?.moves ?? null, reveals, group, make: makeCopy });
   const copies = usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, views: loaded?.views ?? null, groups: loaded?.groups ?? null, make: makeCopy, onTied: again });
 
   // #1791: which door is which way, sent before anything players see of the levels.
@@ -295,7 +297,7 @@ export function DungeonMap({
             </>
           ) : undefined
         }
-        source={{ src: linked?.src ?? null, alt: `${level.name}, the map`, failed: !!linked && !linked.src }}
+        source={picture?.src ? { src: picture.src, alt: `${level.name}, the map` } : { src: linked?.src ?? null, alt: `${level.name}, the map`, failed: !!linked && !linked.src }}
         emptyWords={grid ? undefined : BIG_MAP_WORDS.noGrid}
         grid={
           grid && seen
@@ -305,9 +307,9 @@ export function DungeonMap({
                 pixels: grid.pixels,
                 doors: seen.doors,
                 unfound: new Set<number>(),
-                painted: { doors: grid.doors.filter((_, i) => unfound.has(i)), grid },
+                painted: picture?.src ? undefined : { doors: grid.doors.filter((_, i) => unfound.has(i)), grid },
                 rooms: [],
-                dim: dimRuns(grid.width, grid.height, seen.squares),
+                dim: picture?.src ? [] : dimRuns(grid.width, grid.height, picture?.cleared ?? seen.squares),
                 fog: 'dark',
               }
             : grid
