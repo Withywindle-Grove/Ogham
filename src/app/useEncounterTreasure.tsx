@@ -10,6 +10,7 @@ import type { WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import { encounterTreasure, type EncounterTreasure } from '../modules/expedition/encounterTreasure.ts';
 import { giveFind, goneUnits, sendOf } from '../modules/expedition/findSend.ts';
 import { destroyTreasure, giveOutside, leftOf, loadDestroyed, taken, type GoneUnits } from '../modules/expedition/hoardUnits.ts';
+import { sameRows } from '../modules/expedition/magicOnSheet.ts';
 import { CANNOT_SEND_COIN_WORDS } from '../modules/expedition/personGive.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import { canGive, giveTitle, stacksLeft, stackWords, stackWorth, takeOf, theStack, type GivableStack, type ThingStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
@@ -24,6 +25,7 @@ import type { TreasureToGive } from './EncounterPanel.tsx';
 import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
 import { useGiveToasts } from './giveToasts.tsx';
 import { hoardSettingOf, printedOf, treasureInfoOf } from './HoardSheet.tsx';
+import { useMagicEyes } from './magicEyes.tsx';
 import { registry } from './services.ts';
 import { TreasureItemSheet } from './TreasureHere.tsx';
 
@@ -100,7 +102,7 @@ export function useEncounterTreasure({
     const held = treasure.libraryIds.get(id);
     return held ? setting?.all.find((e) => e.entryId === held) : read?.entries.get(id);
   };
-  const magicOf = (treasure: EncounterTreasure, stack: TreasureStack): string | null => (stack.kind === 'thing' ? (treasure.magic.get(stack.id) ?? null) : null);
+  const magicOf = (treasure: EncounterTreasure, stack: TreasureStack) => (stack.kind === 'thing' ? (treasure.magic.get(stack.id) ?? null) : null);
 
   /** The place a give is logged at, or null after saying why there is none. */
   function placeFor(card: WaitingCard, button: Element | null): string | null {
@@ -177,7 +179,7 @@ export function useEncounterTreasure({
       ready: went !== null,
       busy,
       destroyed: destroyedIn === card.encounter.id,
-      infoOf: (stack) => treasureInfoOf(stack, entryOf(treasure, stack), magicOf(treasure, stack), read?.coins ?? []),
+      infoOf: (stack) => treasureInfoOf(stack, entryOf(treasure, stack), magicOf(treasure, stack)?.does ?? null, read?.coins ?? []),
       onOpen: (stack) => setOpen({ card: card.encounter.id, item: stack.id }),
       onGive: (stack, button) => openGive(card, stack, button),
       onStash: (button) => send(card, treasure, null, stacks.filter(canGive).map((stack) => ({ stack, qty: stack.left })), button),
@@ -191,7 +193,11 @@ export function useEncounterTreasure({
   const giving = open?.give ? stacks.filter(canGive).find((s) => s.id === open.give) : undefined;
   const entry = treasure && item ? entryOf(treasure, item) : undefined;
   const fields = entry && read ? itemFields(entry, { rulesSets: read.rulesSets }) : null;
-  const magic = treasure && item ? magicOf(treasure, item) : null;
+  const { rows: magicRows, words: magicWords } = (treasure && item && magicOf(treasure, item)) || { rows: null, words: '' };
+  // A row shown here is shown for the item wherever it is (#2090): on its sheet in the Pack once given, and for another
+  // encounter with the same row.
+  const at = card && placeOf(card);
+  const eyes = useMagicEyes({ db, user, campaignId, at: magicRows && item ? { ...(at ? { placeId: at } : {}), itemKey: item.id } : null, explain: blocked.explain });
   const sheets = (
     <SheetScope.Provider value>
       {card && item && (
@@ -199,10 +205,11 @@ export function useEncounterTreasure({
           db={db}
           campaignId={campaignId}
           stack={item}
-          paragraphs={[...(magic ? [magic] : []), ...(fields?.paragraphs ?? []), ...(printedOf(item) ? [printedOf(item)] : [])]}
+          paragraphs={[...(magicWords ? [magicWords] : []), ...(fields?.paragraphs ?? []), ...(printedOf(item) ? [printedOf(item)] : [])]}
           home={entry?.packId ?? null}
           fields={fields}
           worth={stackWorth(item, read?.coins ?? [])}
+          magic={magicRows && { name: magicRows.rows[0]!.text, face: magicRows.face, rows: magicRows.rows, eyes: eyes.eyes && sameRows(magicRows, eyes.eyes.rows) ? eyes.eyes : null, retry: eyes.failed ? eyes.retry : null }}
           onGive={(button) => openGive(card, item, button)}
           onDestroy={item.kind === 'thing' ? () => void destroy(card, item) : null}
           onClose={() => setOpen(null)}

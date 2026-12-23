@@ -3701,7 +3701,7 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     const data = harbour.data as { rows: Record<string, unknown>[] };
     const treasure = [
       { text: 'Pearl button', qty: 3, value: { heron: 2 } },
-      { text: 'Shell comb', magicItem: { name: 'Comb of the Slack Water', text: 'Calms one wave a day.', noticed: 'Cold to the touch.' } },
+      { text: 'Shell comb', magicItem: { name: 'Comb of the Slack Water', noticed: 'Cold to the touch.', properties: [{ id: 'calm', lead: 'Slack water', text: 'Calms one wave a day.' }] } },
       { text: '22 herons', coins: { heron: 22 } },
       { text: 'A bundle of tallow candles wrapped in oilcloth for the Lantern Warden', qty: 999 },
     ];

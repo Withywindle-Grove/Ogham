@@ -3,14 +3,15 @@
 // hoard's row, so the panel shows and gives it as Treasure here does, with a key of its own in the log:
 //   * a person's thing keeps the person's held key (`heldKey`), so it stays given wherever they are met again;
 //   * a row's thing is this encounter's: "held:<encounter>:<row>.<entry>.<thing or coin>.<table>", counted from 0 as
-//     `tableKey` counts them. Another encounter from the same row has its own.
+//     `tableKey` counts them. Another encounter from the same row has its own. The database reads the key as its table's
+//     for a magic item's eyes (`private.magic_key`, #2090), so what is shown of the item is shown for both.
 // The GM's alone (hard rule 5). Pure: no database, no screen.
 import { amountWords, priceWords, type Denomination } from '../inventory/coinWords.ts';
 import { rowOfHit, type WaitingCard } from './encounterPlay.ts';
 import { rowKey } from './findSend.ts';
 import { rowTreasure, type HoardRow, type ThingRow } from './hoard.ts';
 import { personHolds, personOf, type HeldThing, type HeldTreasure, type HoldsEntry } from './personHolds.ts';
-import { magicItemOf } from './placeFromPack.ts';
+import { magicOnSheet, type MagicOnSheet } from './magicOnSheet.ts';
 import type { ReadTable } from './tables.ts';
 
 /** What reading an encounter's treasure takes from the setting (`hoardSettingOf` gives the first three). */
@@ -30,8 +31,8 @@ export interface EncounterTreasure {
   keyOf: (row: HoardRow) => string;
   /** The people's things in the setting: a row's `itemId` to the library entry's id. */
   libraryIds: ReadonlyMap<string, string>;
-  /** What a magic item does, by `keyOf`; the GM's alone. */
-  magic: ReadonlyMap<string, string>;
+  /** Its magic items, by `keyOf`; the GM's alone. */
+  magic: ReadonlyMap<string, MagicOnSheet>;
 }
 
 /** The longest item id a held key carries (the database's check). */
@@ -74,18 +75,18 @@ export function encounterTreasure(card: WaitingCard, tables: ReadonlyMap<string,
   const rows: HoardRow[] = [];
   const keys = new Map<string, string>();
   const libraryIds = new Map<string, string>();
-  const magic = new Map<string, string>();
-  const add = (row: HoardRow, key: string, does?: string) => {
+  const magic = new Map<string, MagicOnSheet>();
+  const add = (row: HoardRow, key: string, sheet?: MagicOnSheet | null) => {
     rows.push(row);
     keys.set(rowKey(row), key);
-    if (does && row.kind === 'thing') magic.set(key, does);
+    if (sheet && row.kind === 'thing') magic.set(key, sheet);
   };
   if (card.hit !== null) {
     const found = rowOfHit(card.hit, tables);
     const list = found?.row.treasure ?? [];
     for (const row of rowTreasure({ treasure: list }, read.coins, read.items, read.bundles)) {
       const written = list[row.entry];
-      add(row, encounterRowKey(card.encounter.id, found!.table.id, found!.row.at ?? 0, row.entry, row.kind), isObject(written) ? magicItemOf(written)?.text : undefined);
+      add(row, encounterRowKey(card.encounter.id, found!.table.id, found!.row.at ?? 0, row.entry, row.kind), isObject(written) ? magicOnSheet(written) : null);
     }
   } else {
     for (const id of new Set((card.encounter.pieces ?? []).flatMap((p) => (p.npcId ? [p.npcId] : [])))) {
@@ -94,7 +95,7 @@ export function encounterTreasure(card: WaitingCard, tables: ReadonlyMap<string,
       if (!holds) continue;
       for (const thing of holds.things) {
         if (thing.libraryEntryId) libraryIds.set(thing.key, thing.libraryEntryId);
-        add(heldThingRow(thing, rows.length), thing.key, thing.magic?.text);
+        add(heldThingRow(thing, rows.length), thing.key, thing.magic?.sheet);
       }
       for (const held of holds.treasure) {
         const row = heldTreasureRow(held, rows.length, read.coins);

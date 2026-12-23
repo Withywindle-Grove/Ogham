@@ -7,7 +7,9 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
+import type { CurrentUser } from '../core/commands.ts';
 import type { MetCard } from '../modules/expedition/encounterPlay.ts';
+import { loadShownMagicRows } from '../modules/expedition/magicItemRows.ts';
 import type { TreasureStack } from '../modules/expedition/treasureHere.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -16,7 +18,9 @@ import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import type { TreasureToGive } from './EncounterPanel.tsx';
 import { foesOnCard, foesXpAskOf, type FoesXpAsk } from './foesXpAsk.ts';
+import { PackScreen } from './PackScreen.tsx';
 import { ResolveEncounter, type ResolveEncounterProps } from './ResolveEncounter.tsx';
+import { ToastHost } from '../ui/ToastHost.tsx';
 import { openTab } from '../testing/playerTabs.ts';
 import { nextStep } from '../testing/nextStep.ts';
 import { openDue, openWaiting } from '../testing/openWaiting.ts';
@@ -315,6 +319,7 @@ function withSetting(campaign: string, gm: string, treasure?: Record<string, unk
   });
   entry('table', 'shallows', 'Shallow things', { die: 'd6', rows: [{ min: 1, max: 6, result: 'Bog lurkers', count: '1d4', statBlockId: 'bog-lurker', ...(treasure ? { treasure } : {}) }] });
   entry('statBlock', 'bog-lurker', 'Bog lurker', { description: 'A slow grey thing.', xp: 35, fields: { Armour: '7' } });
+  entry('item', 'tide-comb', 'Shell comb', { category: 'gear', weightCoin: 1 });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
 }
 
@@ -478,6 +483,72 @@ describe("Resolve encounter on the GM's Scene", () => {
     expect(world.tables.inventory_lines.filter((l) => l.how_got === 'found')).toEqual([]);
     await user.click(undo);
     expect(await dialog().findByText(/pearl button/i)).toBeTruthy();
+  });
+
+  // Purpose (97-G31, #2090): a magic item of the encounter has its rows on its sheet, each with its eye: one shown here is
+  // shown on the line the item becomes once given, and the name stays hidden until its own eye is open.
+  it('shows a magic item row by row, and what is shown goes with it', async () => {
+    const comb = { text: 'A shell comb', magicItem: { name: 'Comb of the Tides', noticed: 'It smells of rain.', properties: [{ id: 'calm', lead: 'Calm', text: 'It calms one wave.' }] } };
+    const { user, resolve } = await answered([comb, { text: 'Pearl buttons', qty: 3 }]);
+    await resolve();
+    await user.click(dialog().getByRole('button', { name: 'Treasure' }));
+    await user.click(await dialog().findByRole('button', { name: /^(?!Give).*shell comb/i }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Comb of the Tides' }));
+    expect(sheet.getByText('It smells of rain.')).toBeTruthy();
+    const eye = (name: string) => sheet.findByRole('switch', { name: `Show players: ${name}` });
+    expect((await eye('Name')).getAttribute('aria-checked')).toBe('false');
+    await user.click(await eye('Calm'));
+    await waitFor(() => expect(world.tables.magic_row_shows).toHaveLength(1));
+    expect((await eye('Calm')).getAttribute('aria-checked')).toBe('true');
+    expect((await eye('Name')).getAttribute('aria-checked')).toBe('false');
+    await user.click(sheet.getByRole('button', { name: 'Close' }));
+    await user.click(await dialog().findByRole('button', { name: 'Send to party stash' }));
+    await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.how_got === 'found')).toHaveLength(2));
+    const line = world.tables.inventory_lines.find((l) => l.name === 'A shell comb')!;
+    expect(world.tables.magic_items.map((i) => [i.name, i.line_ids])).toEqual([['Comb of the Tides', [line.id]]]);
+  });
+
+  // Purpose (#2090, its second review; hard rule 5): the database reads other words at that row than the sheet has (here a
+  // pack changed since; or a table two packs have): the rows stand with no eye, for a tap would show the other words.
+  it('gives no eyes when the database reads another item at that row', async () => {
+    const item = (text: string) => ({ text: 'A shell comb', magicItem: { name: 'Comb of the Tides', properties: [{ id: 'calm', lead: 'Calm', text }] } });
+    const { user, resolve } = await answered([item('It calms one wave.')]);
+    await resolve();
+    const table = world.tables.library_entries.find((e) => e.id === 'entry-shallows')!;
+    const { rows, ...rest } = table.data as { rows: Record<string, unknown>[] };
+    table.data = { ...rest, rows: [{ ...rows[0], treasure: [item('It drowns its holder.')] }] };
+    const asked = vi.spyOn(world.db, 'rpc');
+    await user.click(dialog().getByRole('button', { name: 'Treasure' }));
+    await user.click(await dialog().findByRole('button', { name: /^(?!Give).*shell comb/i }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Comb of the Tides' }));
+    const rowsRead = () => asked.mock.calls.findIndex(([name]) => (name as string) === 'magic_item_rows');
+    await waitFor(() => expect(rowsRead()).toBeGreaterThanOrEqual(0));
+    await asked.mock.results[rowsRead()]!.value;
+    await new Promise((done) => setTimeout(done, 50));
+    expect(sheet.getByText('It calms one wave.', { exact: false })).toBeTruthy();
+    expect(sheet.queryAllByRole('switch')).toEqual([]);
+  });
+
+  // Purpose (#2090, its review): a magic item that is one of the setting's items, given before anything of it was shown,
+  // has its eyes on its sheet in the party stash, and a row shown there is shown for that line.
+  it('gives a magic item handed out first its eyes in the party stash', async () => {
+    const comb = { text: 'A shell comb', itemId: 'tide-comb', magicItem: { name: 'Comb of the Tides', properties: [{ id: 'calm', lead: 'Calm', text: 'It calms one wave.' }] } };
+    const { gm, campaign, user, resolve } = await answered([comb, { text: 'Pearl buttons', qty: 3 }]);
+    await resolve();
+    await user.click(dialog().getByRole('button', { name: 'Treasure' }));
+    await user.click(await dialog().findByRole('button', { name: 'Send to party stash' }));
+    await waitFor(() => expect(world.tables.inventory_lines.map((l) => l.source_entry_id)).toContain('tide-comb'));
+    const line = world.tables.inventory_lines.find((l) => l.source_entry_id === 'tide-comb')!;
+    cleanup();
+    render(
+      <ToastHost>
+        <PackScreen db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } } as CurrentUser} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} carrierId={null} />
+      </ToastHost>,
+    );
+    await user.click(await screen.findByRole('button', { name: /^Shell comb/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Shell comb' }));
+    await user.click(await sheet.findByRole('switch', { name: 'Show players: Calm' }));
+    await waitFor(async () => expect((await loadShownMagicRows(world.db, campaign))?.get(String(line.id))).toEqual({ name: null, properties: [{ lead: 'Calm', text: 'It calms one wave.' }] }));
   });
 
   // Purpose: with the XP in and one thing left, Destroy leaves the encounter waiting, and Undo shows the thing again.

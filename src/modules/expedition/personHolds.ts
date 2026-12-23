@@ -7,6 +7,7 @@ import { amountWords, priceWords, type Denomination } from '../inventory/coinWor
 import { ofKindByRef } from '../library/stack.ts';
 import { heldKey } from './findSend.ts';
 import type { RowUnits, Take } from './hoardUnits.ts';
+import { magicOnSheet, type MagicOnSheet } from './magicOnSheet.ts';
 import { magicItemOf } from './placeFromPack.ts';
 
 /** A library entry as the campaign's setting rules hold it (`CampaignEntry`): the fields read here. */
@@ -42,9 +43,9 @@ export interface HeldThing {
   /**
    * The magic item's truth the line carries (F1's rest, #308: a held line's `magicItem`, as a treasure row's): its real
    * name, what it does and what the senses tell, the GM's like the person (the pack's `source` is not read). Present only
-   * when the line gives a name and words; never part of a send.
+   * when the line gives a name and words; never part of a send. `sheet`: as its own sheet says it, rows and all (#2090).
    */
-  magic?: { name: string; text: string; noticed: string };
+  magic?: { name: string; text: string; noticed: string; sheet: MagicOnSheet };
   /**
    * Her coin or a priced lump as a row of her sheet (EB4; `heldStates`): coin is sent as coin (`coins`, the setting's
    * keys only) and leaves her list once sent (sdq-1); a lump is a thing by its words (its `worth` the GM's, never sent as
@@ -211,7 +212,9 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
     if (things.some((t) => t.key === key)) continue;
     const qty = isObject(line) && Number.isInteger(line.qty) && (line.qty as number) >= 1 ? (line.qty as number) : 1;
     const note = isObject(line) ? text(line.note) : '';
-    const magic = isObject(line) ? magicItemOf(line) : null;
+    const truth = isObject(line) ? magicItemOf(line) : null;
+    const sheet = isObject(line) ? magicOnSheet(line) : null;
+    const magic = truth && sheet ? { ...truth, sheet } : null;
     // KG-6 (P-7): `units` are single pieces and win; else `qty` counts whole bundles of the item.
     const units = isObject(line) && whole(line.units) && line.units >= 1 ? line.units : null;
     const bundle = isObject(found.data) && whole(found.data.bundle) && found.data.bundle > 1 ? found.data.bundle : 1;

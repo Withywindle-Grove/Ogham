@@ -4,7 +4,7 @@
 // other magic item's in each shown row (#2027, …_fix_2027_names_in_shown_rows.sql). Held to the database by magicRows,
 // magicRowsWhere, magicRowsNamed and magicRowsElsewhere.scenario.ts (src/testing/scenarios).
 // The copies, checked by the function-lineage check:
-// mirrors: private.magic_key from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: private.magic_key from 20261226020602_scene_2090_encounter_magic.sql
 // mirrors: private.magic_spot from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: private.keep_magic_item from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: private.tie_magic_line from 20261223120000_m2_1665_magic_rows_shown.sql
@@ -30,6 +30,7 @@ export interface MagicTables extends BookRowTables {
   magic_row_shows: Row[];
   packs: Row[];
   library_entry_secrets: Row[];
+  waiting_encounters: Row[];
 }
 
 /** The GM's alone to read; written by the functions only. */
@@ -67,19 +68,29 @@ export function magicPlaceOf(tables: MagicTables, campaign: unknown, placeId: un
   const place = tables.places.find((p) => p.id === placeId && p.campaign_id === campaign);
   const thing = /^(\d{1,4}):thing$/.exec(key);
   if (thing) return place?.pack_id == null ? null : { source: 'place', pack: place.pack_id, placeId, list: listOf(tables, 'place', place.pack_id, placeId), at: Number(thing[1]) };
+  // An encounter's treasure is its table's item (#2090). The stand-in's ids are no uuids, so any id is looked up.
+  const met = /^held:([a-z0-9-]+):(\d{1,4})\.(\d{1,4})\.thing\.([a-z0-9][a-z0-9_.-]*)$/.exec(key);
+  const attached = new Map(tables.campaign_packs.filter((c) => c.campaign_id === campaign).map((c) => [c.pack_id, Number(c.priority ?? 0)]));
+  const answering = (kind: string, id: string | undefined) => tables.library_entries.filter((e) => e.kind === kind && attached.has(e.pack_id) && (e.pack_entry_id === id || (isObject(e.data) && list(e.data.replaces).includes(id))));
+  /** Whether these lines are one thing, in the item, the words and the magic. */
+  const oneThing = (lines: unknown[]) => new Set(lines.map((l) => JSON.stringify(isObject(l) ? [l.itemId, l.itemRef, l.text, l.magicItem] : []))).size === 1;
+  if (met && key.split(':')[2]!.length < 80 && tables.waiting_encounters.some((w) => w.id === met[1] && w.campaign_id === campaign)) {
+    const things = answering('table', met[4]).map((e) => {
+      const row = isObject(e.data) ? list(e.data.rows)[Number(met[2])] : null;
+      return isObject(row) ? list(row.treasure)[Number(met[3])] : null;
+    });
+    return oneThing(things) ? magicPlaceOf(tables, campaign, null, `table:${met[4]}:${met[2]}:${met[3]}`) : null;
+  }
   const part = /^(held|table):([a-z0-9][a-z0-9_.-]{0,79}):([a-z0-9][a-z0-9_.-]{0,79})(?::(\d{1,4}))?$/.exec(key);
   if (!part || (part[1] === 'table') !== (part[4] !== undefined) || (part[1] === 'table' && !/^\d{1,4}$/.test(part[3]!))) return null;
   const kind = part[1] === 'held' ? 'npc' : 'table';
-  const attached = new Map(tables.campaign_packs.filter((c) => c.campaign_id === campaign).map((c) => [c.pack_id, Number(c.priority ?? 0)]));
-  const [entry] = tables.library_entries
-    .filter((e) => e.kind === kind && attached.has(e.pack_id) && (e.pack_entry_id === part[2] || (isObject(e.data) && list(e.data.replaces).includes(part[2]))))
-    .sort(
-      (a, b) =>
-        Number(b.pack_id === place?.pack_id) - Number(a.pack_id === place?.pack_id) ||
-        Number(b.pack_entry_id === part[2]) - Number(a.pack_entry_id === part[2]) ||
-        attached.get(b.pack_id)! - attached.get(a.pack_id)! ||
-        String(a.pack_id).localeCompare(String(b.pack_id)),
-    );
+  const [entry] = answering(kind, part[2]).sort(
+    (a, b) =>
+      Number(b.pack_id === place?.pack_id) - Number(a.pack_id === place?.pack_id) ||
+      Number(b.pack_entry_id === part[2]) - Number(a.pack_entry_id === part[2]) ||
+      attached.get(b.pack_id)! - attached.get(a.pack_id)! ||
+      String(a.pack_id).localeCompare(String(b.pack_id)),
+  );
   if (!entry || !isObject(entry.data)) return null;
   const source = `${kind}:${String(entry.pack_entry_id)}`;
   const all = listOf(tables, source, entry.pack_id, placeId);
@@ -90,8 +101,13 @@ export function magicPlaceOf(tables: MagicTables, campaign: unknown, placeId: un
     return { source, pack: entry.pack_id, placeId, list: all, at: counts.slice(0, row).reduce((n, c) => n + c, 0) + Number(part[4]) };
   }
   const nth = /^holds-(\d{1,4})$/.exec(part[3]!);
-  const at = nth ? (Number(nth[1]) <= all.length ? Number(nth[1]) - 1 : -1) : all.findIndex((h) => itemIdOf(h) === part[3]);
-  return at < 0 ? null : { source, pack: entry.pack_id, placeId, list: all, at };
+  const spotIn = (holds: unknown[]) => (nth ? (Number(nth[1]) <= holds.length ? Number(nth[1]) - 1 : -1) : holds.findIndex((h) => itemIdOf(h) === part[3]));
+  const at = spotIn(all);
+  const held = answering('npc', part[2]).flatMap((e) => {
+    const holds = isObject(e.data) ? list(e.data.holds) : [];
+    return holds[spotIn(holds)] === undefined ? [] : [holds[spotIn(holds)]];
+  });
+  return at < 0 || !oneThing(held) ? null : { source, pack: entry.pack_id, placeId, list: all, at };
 }
 
 /** private.magic_spot: where an item on record is in its list now, whatever the pack's next version did to the order. */

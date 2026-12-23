@@ -8,6 +8,7 @@ import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUse
 import { loadTargetEnds } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 import { loadInventory, type InventoryLine } from '../inventory/inventory.ts';
+import { encounterItemId, encounterRowOf } from './encounterItemId.ts';
 import { loadSentPlaces } from './findSend.ts';
 import { foundAtOf, type FoundThing } from './itemTruth.ts';
 import { magicRowSentence } from './placeLog.ts';
@@ -125,7 +126,8 @@ export async function loadCarriedMagicEyes(db: Db, campaignId: string, lineId: s
   const item = { ...known, placeId: found.placeId, itemKey: found.itemKey };
   const there = await loadMagicItemEyes(db, item);
   if (there === null || there === 'none') return there;
-  const same = found.entryId === null ? found.name === there.face.slice(0, 200) : found.entryId === (await itemIdAt(db, found));
+  const met = encounterRowOf(found.itemKey);
+  const same = found.entryId === null ? found.name === there.face.slice(0, 200) : found.entryId === (met ? await encounterItemId(db, campaignId, met) : await itemIdAt(db, found));
   return same ? { item, eyes: there } : 'none';
 }
 
