@@ -91,7 +91,9 @@ export function TrainingRequestCard({
       setBusy(false);
       return failed('Couldn’t read that training. Check your connection and try again.', button);
     }
-    const done = allow ? await runCommand(registry, db, user, allowTraining, { training }) : await runCommand(registry, db, user, notYetTraining, { training });
+    // Each coin's name in the setting's words, for a purse that can't pay (#1454).
+    const names = Object.fromEntries(coins.map((c) => [c.key, c.pluralName ?? c.label]));
+    const done = allow ? await runCommand(registry, db, user, allowTraining, { training, names }) : await runCommand(registry, db, user, notYetTraining, { training });
     setBusy(false);
     if (!done.ok) return failed(done.message, button);
     onChanged();

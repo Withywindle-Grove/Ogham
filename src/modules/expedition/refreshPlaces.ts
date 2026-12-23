@@ -8,7 +8,7 @@ import type { Db } from '../../core/supabase.ts';
 import { allRows } from '../library/allRows.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import type { PackEntry } from '../library/packFile.ts';
-import type { PackPieceKind } from './placeFromPack.ts';
+import { asKind } from './placePlay.ts';
 import { placesRefreshed, type StoredPackPiece, type StoredPackPlace } from './placeRefresh.ts';
 
 /** A place made from a pack as stored, with its campaign and the versions its refresh is written over (one changed since is refused). */
@@ -82,7 +82,7 @@ export async function loadMadePlaces(db: Db, packId: string, userId: string): Pr
     }
     of.pieces.push({
       id: p.id,
-      kind: p.kind as PackPieceKind,
+      kind: asKind(p.kind),
       text: p.body,
       ...(p.lead ? { lead: p.lead } : {}),
       gm: { value: p.gm_value, trigger: p.gm_trigger, statLine: p.gm_stat_line },

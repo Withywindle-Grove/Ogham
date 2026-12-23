@@ -1,0 +1,2 @@
+- 2026-12-23 — [packs] #673, technical: a patron whose `extends` names a class with a choice of spell lists swaps spells for every follower who casts from one of those lists: the list the character picked, or the one list its class has — the app read such a class as having no list, so the swaps never came
+- 2026-12-23 — [packs] #674, technical: for a kindred the setting reader reads its own `byOption`, then the packs' patches, then its `optionalAbilities` — 07 puts a patch after the entry's own `byOption`; the optional abilities still add to what the patch set, as before

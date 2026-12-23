@@ -28,7 +28,7 @@ export interface MapGrid {
   /** The picture's pixels a square. */
   pixels: number;
   doors: readonly Pick<GridDoor, 'line' | 'closed'>[];
-  /** The indexes of the doors still secret and unfound. */
+  /** The indexes of the doors drawn as secret: known to be so and not found yet (`walledDoors`). */
   unfound: ReadonlySet<number>;
   dim: readonly DimRun[];
   /** How the squares players don't see are drawn: dimmed for the GM, or dark as players see them. */

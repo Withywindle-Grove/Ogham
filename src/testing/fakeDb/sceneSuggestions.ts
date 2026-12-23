@@ -62,7 +62,9 @@ export const sceneSuggestionLine = (tables: SceneSuggestionTables, before: Row |
   const row = after ?? before;
   if (!row || isEnding(before, after)) return null;
   const group = playerGroup(tables, row.actor_id);
-  const readers = [row.player_user_id, callerOf(tables, row.campaign_id, group)].filter((id): id is string => typeof id === 'string');
+  // The caller only of one that stood before or after the change, as the access rule has it (#2053).
+  const stood = [before, after].some((r) => r !== null && live(r));
+  const readers = [row.player_user_id, stood ? callerOf(tables, row.campaign_id, group) : null].filter((id): id is string => typeof id === 'string');
   return readers.length > 0 ? { group, readers: [...new Set(readers)] } : null;
 };
 

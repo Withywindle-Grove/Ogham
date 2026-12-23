@@ -93,7 +93,7 @@
     position: sticky;
     top: 0;
     align-self: start;
-    max-block-size: calc(min(var(--popup-width-max), 100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) - 2 * var(--pad));
+    max-block-size: calc(min(var(--popup-width-max), 100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) - var(--dialog-pad) - var(--dialog-pad-foot));
     overflow-y: auto;
   }
 

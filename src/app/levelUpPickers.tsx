@@ -186,7 +186,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
           { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices },
           null,
           patron,
-          classListOf(setting),
+          classListOf(setting, character),
         )
       : null;
   const bare = (plan: FirstSpellsPlan): FirstSpellsPlan => ({ ...plan, given: [], kindredGiven: [], choose: null, rolls: [], cantrips: null, learned: [], lists: [], listPicked: null });

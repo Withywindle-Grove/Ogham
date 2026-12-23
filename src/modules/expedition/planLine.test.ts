@@ -21,7 +21,7 @@ const DOOR: GridDoor = { line: [[4, 1], [4, 2]], squares: [[3, 1], [4, 1]], clos
 function level(state: DoorState = 'locked', { unfound = false, width = 8, height = 6 } = {}) {
   const kept: DoorsKept = { ways: new Map(), plain: new Map([['g:0', state]]), letThrough: new Set() };
   const grid = { id: 'g', placeId: 'p', assetId: 'a', width, height, feet: 10, pixels: 50, walls: [wall(0), wall(2), wall(3)], doors: [DOOR], viewAssetId: null };
-  return levelNow({ entryId: 'e', name: 'The crypt', placeId: null, grid, rooms: [], ties: [], unfound: new Set(unfound ? [0] : []) }, new Map(), kept)!;
+  return levelNow({ entryId: 'e', name: 'The crypt', placeId: null, grid, rooms: [], ties: [], unfound: new Set(unfound ? [0] : []), walled: new Set(unfound ? [0] : []) }, new Map(), kept)!;
 }
 
 /** A square's middle. */

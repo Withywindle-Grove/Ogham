@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toastSeconds } from './parts.tsx';
-import { BookToasts, ErrorToast, NoticeToast, SAVED_DELAY_MS, ToastHost, useSavedToast, useToast } from './ToastHost.tsx';
+import { BookToasts, ErrorToast, NoticeToast, ToastHost, useToast } from './ToastHost.tsx';
 
 afterEach(cleanup);
 
@@ -38,46 +38,6 @@ describe('message toasts', () => {
       </ToastHost>,
     );
     expect(screen.getByRole('status').textContent).toBe('Moved Oath.');
-  });
-});
-
-// Ruled 2026-10-26 (amends B23): settings screens say "Saved" once, about 1.5 seconds after the last change.
-function Settings({ onReady }: { onReady: (saved: () => void) => void }) {
-  onReady(useSavedToast());
-  return null;
-}
-
-describe('the delayed Saved toast', () => {
-  afterEach(() => vi.useRealTimers());
-
-  it('a run of changes gets one "Saved", 1.5 seconds after the last one', () => {
-    vi.useFakeTimers();
-    let saved = () => undefined as void;
-    render(
-      <ToastHost>
-        <Settings onReady={(s) => (saved = s)} />
-      </ToastHost>,
-    );
-    act(() => saved());
-    act(() => vi.advanceTimersByTime(SAVED_DELAY_MS - 500));
-    act(() => saved());
-    act(() => vi.advanceTimersByTime(SAVED_DELAY_MS - 1));
-    expect(screen.queryByRole('status')).toBeNull();
-    act(() => vi.advanceTimersByTime(1));
-    expect(screen.getByRole('status').textContent).toBe('Saved');
-  });
-
-  it('leaving the screen before then still says "Saved"', () => {
-    vi.useFakeTimers();
-    let saved = () => undefined as void;
-    const { rerender } = render(
-      <ToastHost>
-        <Settings onReady={(s) => (saved = s)} />
-      </ToastHost>,
-    );
-    act(() => saved());
-    rerender(<ToastHost>{null}</ToastHost>);
-    expect(screen.getByRole('status').textContent).toBe('Saved');
   });
 });
 

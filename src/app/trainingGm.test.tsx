@@ -18,6 +18,7 @@ import { runCommand } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { allowTraining } from '../modules/characters/levelUpData.ts';
 import { loadShownMentors } from '../modules/characters/trainingData.ts';
+import type { Denomination } from '../modules/inventory/coinWords.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { toRequest } from '../modules/requests/requests.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
@@ -51,11 +52,11 @@ function world() {
 
 const herons = (w: ReturnType<typeof world>) => (w.fake.tables.purses[0]!.coins as Record<string, number>).heron;
 
-function Card({ w, as }: { w: ReturnType<typeof world>; as?: { id: string; roles: Record<string, 'gm' | 'player'> } }) {
+function Card({ w, as, coins = [{ key: 'heron', label: 'herons' }] }: { w: ReturnType<typeof world>; as?: { id: string; roles: Record<string, 'gm' | 'player'> }; coins?: readonly Denomination[] }) {
   return (
     <ToastHost>
       <ul>
-        <TrainingRequestCard db={w.db} user={as ?? w.gm} campaignId={w.camp} request={toRequest(w.fake.tables.requests[0]!)} who="Wren" coins={[{ key: 'heron', label: 'herons' }]} onChanged={() => {}} />
+        <TrainingRequestCard db={w.db} user={as ?? w.gm} campaignId={w.camp} request={toRequest(w.fake.tables.requests[0]!)} who="Wren" coins={coins} onChanged={() => {}} />
       </ul>
     </ToastHost>
   );
@@ -143,6 +144,24 @@ describe('the GM’s training request card (75-D4)', () => {
     expect(document.querySelector('.toast-host')).toBeNull();
     expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
     expect(herons(w)).toBe(840);
+  });
+
+  // Purpose (#1454; the purse's approved refusal, "<Name> has 30 herons."): an Allow the purse can't pay for names the
+  // coin in the setting's words, never by its key, and nothing is taken or answered. A coin with a name for one and a
+  // name for many takes the name for many, as in every purse refusal; one without them takes its label.
+  it.each([
+    ['its label', { key: 'heron', label: 'herons' }, 'Wren has 210 herons.'],
+    ['its name for many', { key: 'heron', label: 'hn', unitName: 'silver heron', pluralName: 'silver herons' }, 'Wren has 210 silver herons.'],
+  ])('says a short purse’s coin by %s when Allow is refused', async (_by, coin, words) => {
+    const w = world();
+    (w.fake.tables.purses[0]!.coins as Record<string, number>).heron = 210;
+    const user = userEvent.setup();
+    render(<Card w={w} coins={[coin]} />);
+    await user.click(screen.getByRole('button', { name: 'Allow' }));
+    expect(await tipSays(words)).toBeTruthy();
+    expect(herons(w)).toBe(210);
+    expect(w.fake.tables.trainings[0]!.state).toBe('asked');
+    expect(w.fake.tables.requests[0]!.status).toBe('waiting');
   });
 
   // Purpose (#1406; 92-8): a training that can't be read is said from the tapped Not yet, with no toast.

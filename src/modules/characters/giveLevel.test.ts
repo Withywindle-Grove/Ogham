@@ -12,7 +12,8 @@ import { describeEntry, groupEntries, loadLog } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 import { undoLatest } from '../../core/undo.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
-import { giveLevel, loadLevelFacts } from './levelUpData.ts';
+import { loadLevelFacts } from './levelFacts.ts';
+import { giveLevel } from './levelUpData.ts';
 
 const registry = createAppRegistry();
 

@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadCurrentUser } from '../core/currentUser.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
+import { watchImports } from '../testing/watchImports.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -47,19 +48,21 @@ it("an Update from Setting rules offers Undo, and Undo puts the pack and its kep
   const before = entries();
   const tap = userEvent.setup();
 
+  const saves = watchImports(world.db);
   await update(tap, 'Mire Rules', mireRules('2', NEWER));
   await waitFor(() => expect(world.tables.packs[0]?.version).toBe('2'));
   expect(entries()).toEqual(['bog-bell: Bog bell (kept)', 'eel-trap: Eel trap', 'rope: Rope, tarred']);
   const toast = await screen.findByText('Mire Rules was updated.');
   expect(toast).toBeTruthy();
 
-  const sent = vi.spyOn(world.db, 'rpc');
   await tap.click(screen.getByRole('button', { name: 'Undo' }));
   await waitFor(() => expect(world.tables.packs[0]?.version).toBe('1'));
   expect(entries()).toEqual(before);
   // The Undo names the Update it undoes (#382, review of #476): the places' old words come back from its events, not
-  // from a refresh run backwards.
-  expect(sent.mock.calls.find(([name]) => name === 'import_pack')?.[1]).toMatchObject({ meta: { undo_places_of: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
+  // from a refresh run backwards. Two saves, the Update and its Undo: the id is the Update's own, not just any (#568).
+  expect(saves).toHaveLength(2);
+  expect(saves[0]!.requestId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(saves[1]!.args).toMatchObject({ meta: { undo_places_of: saves[0]!.requestId } });
   // The dropped entry's hidden note came back with it, kept apart as before.
   const bell = world.tables.library_entries.find((e) => e.pack_entry_id === 'bog-bell');
   expect(JSON.stringify(bell?.data)).not.toContain(SECRET);

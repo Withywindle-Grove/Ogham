@@ -4,6 +4,7 @@
 //   * the table stands under the rule's words and over the line that says where they stand, titled with its name;
 //   * a table of nine columns scrolls in its own box where it does not fit: nothing scrolls the page or the sheet
 //     sideways, and no figure breaks in two;
+//   * the keyboard reaches that box, and scrolls it, only where the table does not fit (#1952);
 //   * no text is under 14 px, and axe finds no serious problem.
 // Each test saves its picture.
 import { expect } from '@playwright/test';
@@ -16,7 +17,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
     test.describe(`a rule's own table (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: width === 820 ? 1180 : width === 375 ? 812 : 820 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose: the wide table is under its rule's words, whole, and only its own box ever scrolls sideways.
+      // Purpose: the wide table is under its rule's words, whole, and only its own box ever scrolls sideways; that box is a
+      // stop for the keyboard while the table does not fit it, and no longer (#1952).
       test('Getting lost: the table under the words', async ({ page }) => {
         await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
         await page.goto('/layout.html?as=gm&session=running&placePage=spot&map=added&caller=1&check=none&dungeon=1&region=1');
@@ -47,6 +49,18 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await page.screenshot({ path: `test-results/layout-screens/rule-table-97-G69-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
+
+        // The nine columns are wider than their box at every width: the keyboard reaches it, and the right arrow scrolls it.
+        const box = sheet.locator('.rule-text__table-wrap');
+        const stop = sheet.getByRole('region', { name: 'Where the marsh leads' });
+        await expect(stop).toHaveCount(1);
+        await stop.focus();
+        await page.keyboard.press('ArrowRight');
+        await expect.poll(() => box.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+        // With two columns it fits, and the box is no stop any more.
+        await table.evaluate((el) => el.querySelectorAll('tr').forEach((row) => [...row.children].slice(2).forEach((cell) => cell.remove())));
+        await expect(stop).toHaveCount(0);
+        expect(await box.getAttribute('tabindex')).toBeNull();
       });
     });
   }
