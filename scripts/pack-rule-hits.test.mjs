@@ -1,4 +1,4 @@
-// #1912 (G-321): the pack checker's notes on a place's rule's `hits`. Every name is invented.
+// #1912 (G-322): the pack checker's notes on a place's rule's `hits`. Every name is invented.
 import { describe, expect, it } from 'vitest';
 import { ruleHitNotes, ruleHitStackNotes } from './pack-rule-hits.mjs';
 import { sceneFormatNotes } from './pack-scene-format.mjs';

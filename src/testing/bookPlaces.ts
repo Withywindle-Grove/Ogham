@@ -1,5 +1,6 @@
-// The jetty as a pack marks it for the Scene (PF1), for the layout page (`&bookRows=1|long`) and the gallery's specimen
-// (#1671): `1` the words of page 97 (97-G1, 97-H2), `long` the messy one, with the longest text, names and numbers.
+// The jetty as a pack marks it for the Scene (PF1), for the layout page (`&bookRows=1|folds|long`) and the gallery's specimen
+// (#1671): `1` the words of page 97 (97-G1, 97-H2), `folds` the long store of page 102 (102-G1, 102-G2, 102-H1) with its
+// headings, `long` the messy one, with the longest text, names and numbers.
 // Invented (hard rule 2).
 import { CRAB_ALT } from './shownPictures.ts';
 
@@ -82,6 +83,33 @@ const PLAIN: BookPlace = {
   entries: [RISES, CRAB, LANTERN, ODO, ODO_STATS, CLUB, { kind: 'condition', id: 'drenched', name: 'Drenched', data: { notes: 'Wet to the skin.' } }, { kind: 'condition', id: 'numbed', name: 'Numbed', data: { notes: 'Drops what they hold.', duration: { formula: '1d4', unit: 'turn' } } }],
 };
 
+const FOLDS: BookPlace = {
+  place: {
+    gm: {
+      text: {
+        blocks: [
+          { id: 'beams', aloud: true, p: 'Low beams (hung with old nets). Split barrels (salt crusts their hoops).' },
+          { h: '2 Drifting Lamps' },
+          { id: 'lamps', aloud: true, p: 'Two lit lamps drift under the beams (slowly, side by side). Wet brass (cold to the touch).' },
+          { id: 'touching', lead: 'Touching a lamp', text: 'It goes out, and lights again a minute later at the far wall.' },
+          { id: 'leaving', lead: 'Leaving the room', text: 'The lamps follow as far as the door.' },
+          { h: 'Crack in the Floor' },
+          { id: 'crack', aloud: true, p: 'A crack as wide as a hand (cold air rises from it).' },
+          { h: 'Salt Bins' },
+          { id: 'bins', aloud: true, p: 'Four long bins of black oak (lids nailed down). A letter burnt into each lid.' },
+          { id: 'prising', lead: 'Prising a lid', text: 'Takes one person a turn, and can be heard next door.' },
+          { h: 'Chalk Marks' },
+          { id: 'chalk', p: 'Nine tallies on the north wall, the last one fresh.' },
+          { h: 'Under the Bins' },
+          { id: 'hollow', p: 'A hollow under the third bin holds 12 herons in a wet sock.' },
+          { source: 'pp. 6-7' },
+        ],
+      },
+    },
+  },
+  entries: [],
+};
+
 const LONG_NAME = 'Bartholomew Underhill of the Nine Drowned Tides and the Long Sedge Causeway';
 const TIDES = 'The weir keeper writes down every eel that passes the seaward gate, and every boat, and the name of whoever is in it. ';
 
@@ -112,7 +140,7 @@ const LONG: BookPlace = {
           { id: 'aloud', aloud: true, p: `${TIDES.repeat(5)}Out past the last pile, a [[rule:bell|bell buoy of the Outer Bar and the Lantern Coast]] knocks.` },
           { id: 'long', lead: `The ledger of ${LONG_NAME}`, text: `${TIDES.repeat(14)}The last line says who paid.` },
           { id: 'steps', numbered: true, list: ['Lift the third plank from the landward end, which gives a hand’s breadth under a loaded cart.', 'Count to 999.', 'Take 0 herons, or all of them.'] },
-          { h: 'Under the seaward half, where the planks are nailed and not pegged' },
+          { id: 'seaward', h: 'Under the seaward half, where the planks are nailed and not pegged' },
           { id: 'word', p: 'Saltmarshwatchtowerstairsofthedrownedwardensoffenwickandtheouterbar is cut into the pile.' },
           {
             title: 'Danger',
@@ -126,6 +154,7 @@ const LONG: BookPlace = {
           { id: 'chest', title: 'The strongbox of the Drowned Wardens of Saltwick', box: [{ p: 'Rusted to one lump under the sailcloth, with a ledger nobody can read.' }], tap: { hoard: 'The strongbox of the Drowned Wardens of Saltwick' } },
           { title: LONG_NAME, box: [{ p: TIDES }, { table: { title: 'What he pays', die: 'd4', columns: ['', 'Herons'], rows: [['1', '0'], ['2–4', '999']] } }], tap: { npc: 'long-odo' } },
           { id: 'drift', table: { title: `What drifts past the jetty of ${LONG_NAME}`, die: 'd100', columns: ['', 'By day, at low water', 'By night, at the turn of the tide'], rows: [['01–99', 'Nothing', TIDES], ['100', '999 eels', 'Saltmarshwatchtowerstairsofthedrownedwardens']] } },
+          { h: `The landward half, which ${LONG_NAME} keeps for the wardens and for nobody else` },
           { source: 'From your adventure: The Reed Marches and the Drowned Harbour of the Lantern Coast, p. 999.' },
         ],
       },
@@ -150,7 +179,7 @@ const LONG: BookPlace = {
   ],
 };
 
-export const BOOK_PLACES = { '1': PLAIN, long: LONG } as const;
+export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG } as const;
 
 /** Slick planks at its messiest, for "Who slipped?" (#1912; `&caught=ten`): a long question and ending, and hit points. */
 export const LONG_HITS = { ask: `Who slipped off the jetty of ${LONG_NAME}?`, done: 'in the water under the seaward half, with the eels', condition: 'numbed', damage: true };
