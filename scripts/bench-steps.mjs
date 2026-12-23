@@ -28,6 +28,9 @@ export function pickScreens(named) {
   return all.filter((n) => named.includes(n));
 }
 
+/** How long an import may take, its pictures included. */
+const IMPORT_OVER_MS = 5 * 60_000;
+
 const IMPORT = /^Import (a file|files)$/;
 
 /** What a brand-new bench account is called on the app's first-run screen "What should we call you?" (#549). */
@@ -83,13 +86,29 @@ async function saying(page) {
 }
 
 /**
+ * Waits until the library's list has loaded: its count of packs, or that it has none. The page's heading and its Import
+ * button show before that, so a look for the pack's own Update at once finds none and imports a second copy (#2015).
+ */
+async function libraryLoaded(page, ctx) {
+  const listed = page.getByText(/^Your own: \d+ packs?\.$/).or(page.getByText('Nothing in your library yet.', { exact: true }));
+  const failed = page.getByText("Couldn't load your library.");
+  await listed.or(failed).first().waitFor();
+  if ((await failed.count()) === 0) return;
+  await shoot(page, ctx, 'library-not-loaded');
+  throw new Error("The app couldn't load the library, so the bench can't tell an update from a new pack. Nothing was imported.");
+}
+
+/**
  * Picks the file under the pack's own "Update … from a file" when the library has a pack of that name (so the
  * campaigns using it get the new version), else under "Import a file"; then saves the preview.
  */
 async function importFile(page, ctx, shots) {
   await openLibrary(page, ctx);
+  await libraryLoaded(page, ctx);
   const update = page.getByLabel(`Update ${ctx.packName} from a file`);
-  const updating = (await update.count()) > 0;
+  const copies = await update.count();
+  const updating = copies > 0;
+  if (copies > 1) ctx.notes.push(`the library holds ${copies} packs of this name; the first in the list was updated`);
   await (updating ? update.first() : page.getByLabel(IMPORT)).setInputFiles(ctx.file);
   const preview = page.getByRole('region', { name: 'Preview' });
   try {
@@ -111,7 +130,12 @@ async function importFile(page, ctx, shots) {
   const missing = page.getByRole('dialog', { name: new RegExp(`^(Imported|Updated): `) });
   // The import's card once the import is over (FX2-15): its heading is the app's word on it.
   const over = page.locator('.import-card[data-state="done"], .import-card[data-state="failed"]');
-  await over.or(missing).first().waitFor({ timeout: 60_000 }).catch(() => {});
+  // A bundle's pictures go one after another, so a slow line takes minutes; leaving the page would stop those not sent.
+  await over
+    .or(missing)
+    .first()
+    .waitFor({ timeout: IMPORT_OVER_MS })
+    .catch(() => ctx.notes.push(`the import was not over after ${IMPORT_OVER_MS / 60_000} minutes; pictures not yet sent are lost`));
   const said = (await over.count()) > 0 ? (await over.getByRole('heading').innerText()).trim() : await saying(page);
   ctx.notes.push((await missing.count()) > 0 ? `a picture is missing from the bundle: ${(await missing.innerText()).replace(/\s+/g, ' ')}` : `the app said: ${said}`);
   ctx.updated = updating;
