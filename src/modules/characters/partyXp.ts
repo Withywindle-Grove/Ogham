@@ -313,6 +313,14 @@ export async function loadPartyXpLines(db: Db, campaignId: string): Promise<Part
   return (data ?? []).filter(isRecord).map(toPartyXpLine);
 }
 
+/** The XP an encounter already gave to party XP: its standing lines' sum, or null for none. 'unread' when the read failed, so it is never offered twice. */
+export async function loadEncounterXp(db: Db, campaignId: string, encounterId: string): Promise<number | null | 'unread'> {
+  const { data, error } = await db.from('party_xp_lines').select('amount, removed, undone').eq('campaign_id', campaignId).eq('from_kind', ENCOUNTER_FROM).eq('from_ref', encounterId);
+  if (error) return 'unread';
+  const standing = (data ?? []).filter(isRecord).map(toPartyXpLine).filter((line) => !line.removed && !line.undone);
+  return standing.length > 0 ? standing.reduce((sum, line) => sum + line.amount, 0) : null;
+}
+
 /** The campaign's Treasure gives XP (04 `treasureXp`): true or false overrides the pack; anything else follows it. */
 export async function loadTreasureXp(db: Db, campaignId: string): Promise<boolean | null> {
   const { data } = await db.from('campaigns').select('settings').eq('id', campaignId).maybeSingle();
@@ -375,5 +383,8 @@ export function countedTreasure(lines: readonly PartyXpLine[]): Map<string, numb
 
 /** What a treasure's line came from: its inventory line (`from_kind`). */
 export const TREASURE_FROM = 'inventory_line';
+
+/** What an encounter's party XP line names it came from: the waiting encounter. */
+export const ENCOUNTER_FROM = 'encounter';
 
 export const PARTY_XP_COMMANDS = [addToPartyXp, editPartyXpLine, removePartyXpLine, shareOutPartyXp, giveXp] as const;

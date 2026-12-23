@@ -100,6 +100,17 @@ describe('the rule reader (97-G69)', () => {
     expect(contents()).toEqual(['Turns and time', 'Hatches']);
   });
 
+  // Purpose (#1679): the parts of a pack's pursuit are the last heading of the GM's reader, with no "Only you" (a player's
+  // device has the words), and a player's reader leaves them out.
+  it('shows Pursuit to the GM with no "Only you", and leaves it out of a player’s reader', () => {
+    const setting = settingOf({ ...FEN, rulesSets: [{ id: 'fen-set', name: 'Fen set', pursuit: { note: 'Whoever is faster gets away.', parts: [{ heading: 'In the reeds', text: 'Pursuers lose a turn at each channel.' }] } }] });
+    open({ setting });
+    expect(contents().at(-1)).toBe('Pursuit');
+    cleanup();
+    open({ setting, gm: false });
+    expect(contents()).toEqual(['Turns and time', 'Hatches']);
+  });
+
   // Purpose: with no part marked it says so, and the only button is the ✕, which closes it.
   it('says so when no part is marked', async () => {
     const { sheet, onClose } = open({ setting: settingOf({ ...FEN, groups: [{ id: 'travel', name: 'Adventuring' }, { id: 'fights', name: 'Fights' }] }) });

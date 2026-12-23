@@ -497,29 +497,34 @@ describe('the GM’s place page', () => {
     expect(screen.queryByRole('dialog', { name: 'What the tide left' })).toBeNull();
   });
 
-  // Purpose (notices-for-the-gm, "Move on", 92-1; F-059, 92-12; spec SB2's order, #1669): while an encounter card waits,
-  // the page draws no Waiting for you, but the card whole as an outlined tile over the place's card; Move on keeps the
-  // accent (⚑ 13, taken as drawn).
-  it('while an encounter card waits, draws it as a tile over the place’s card, no Waiting for you, and Move on keeps the accent', async () => {
+  // Purpose (notices-for-the-gm, "Move on", 92-1; SB7, 97-G13, #1679): while an encounter waits, the page draws no Waiting
+  // for you, but its panel over the place's card, which is shrunk under it with nothing between; a tap on the shrunk
+  // card brings the place back; Move on keeps the accent (⚑ 13, taken as drawn).
+  it('while an encounter waits, draws its panel over the place’s shrunk card, no Waiting for you, and Move on keeps the accent', async () => {
+    const user = userEvent.setup();
     const { trip, row } = await at('jetty');
     const { container } = page(trip, row, { waiting: 1 });
     await screen.findByRole('heading', { name: '1. The jetty', level: 2 });
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
     const scenePage = container.querySelector('.scene-page') as HTMLElement;
     const encounter = await within(scenePage).findByRole('region', { name: 'Encounter waiting: Bog lurker' });
-    const tile = encounter.closest('.encounter-tile')!;
-    expect(tile.className).toContain('tile--outlined');
     // Straight over the place's card: nothing of the place's own between them.
-    expect(tile.closest('.encounter-tiles')!.nextElementSibling).toBe(scenePage.querySelector('.place-page__card'));
+    const under = encounter.closest('.encounter-stage__panel')!.nextElementSibling!;
+    expect(under.className).toContain('encounter-stage__place--shrunk');
+    expect(under.querySelector('.place-page__card')!.closest('[inert]')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Move on' }).className).toContain('raised-tile--accent');
+    await user.click(screen.getByRole('button', { name: 'Open 1. The jetty' }));
+    expect(container.querySelector('.encounter-stage__place--shrunk')).toBeNull();
+    expect(container.querySelector('.place-page__card')!.closest('[inert]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open the encounter: An encounter waits: Bog lurker' })).toBeTruthy();
   });
 
-  // Purpose (F-059, 92-14): with no encounter waiting, the page draws no such tile.
-  it('draws no encounter tile with nothing waiting', async () => {
+  // Purpose (F-059, 92-14): with no encounter waiting, the page draws the place's card alone, whole.
+  it('draws no encounter panel with nothing waiting', async () => {
     const { trip, row } = await at('jetty');
     const { container } = page(trip, row);
     await screen.findByRole('heading', { name: '1. The jetty', level: 2 });
-    expect(container.querySelector('.encounter-tiles')).toBeNull();
+    expect(container.querySelector('.encounter-stage__panel, .encounter-stage__place--shrunk, .encounter-stage__bar')).toBeNull();
   });
 
   // Purpose (spec SB2, "phone ... order is fixed"; 97-H1, 97-H2; #1669): the page's parts stand in the phone's order, which
@@ -1087,7 +1092,7 @@ describe('the trail and reading ahead (SB5)', () => {
     await readAheadAt(user, /^3 The Breakwater/);
     const card = await screen.findByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
     const eye = await within(card).findByRole('switch', { name: /^Show players: The gap silts/ });
-    for (const tap of [eye, within(card).getByRole('button', { name: 'Start the encounter: Danger' }), within(card).getByRole('button', { name: 'Open the treasure: Tin box' })]) {
+    for (const tap of [eye, within(card).getByRole('button', { name: 'Open the encounter: Danger' }), within(card).getByRole('button', { name: 'Open the treasure: Tin box' })]) {
       await user.click(tap);
       const why = await screen.findByRole('dialog', { name: "The party isn't here" });
       expect(within(why).getByText("You're reading ahead. Show and change what is here once the party arrives.")).toBeTruthy();

@@ -34,11 +34,14 @@ export type GivableStack = ThingStack | CoinStack;
 
 const NOTHING_GONE: GoneUnits = { units: new Map(), whole: new Set() };
 
-/** The stacks of these rows, in the pack's order, each with what is left; one with none left is not here. */
-export function stacksLeft(rows: readonly HoardRow[], gone: GoneUnits, coins: readonly Denomination[]): TreasureStack[] {
+/**
+ * The stacks of these rows, in the pack's order, each with what is left; one with none left is not here. `keyOf` is a
+ * row's key in the log: a hoard's own (`rowKey`) unless said (an encounter's treasure, #1679).
+ */
+export function stacksLeft(rows: readonly HoardRow[], gone: GoneUnits, coins: readonly Denomination[], keyOf: (row: HoardRow) => string = rowKey): TreasureStack[] {
   const left = leftOf(gone);
   return rows.flatMap((row): TreasureStack[] => {
-    const key = rowKey(row);
+    const key = keyOf(row);
     if (row.kind === 'thing') {
       const of = thingPieces(row);
       const units = { key, qty: of, of };

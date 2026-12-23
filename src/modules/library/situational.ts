@@ -9,9 +9,8 @@
 // "[object Object]". A plain value gives itself in both.
 //
 // A rules set's `pursuit.parts: [{ heading, text, tableId? }]` holds the book's several pursuit procedures, each with its
-// chance table's id where it has one, kept as written beside the built `note`, `evade` and `drop`. No screen shows the
-// parts yet (⚑ A-2, ruled A: their screens, and the reader they call, come with a later page; review finding 8 took out
-// a reader only tests called).
+// chance table's id where it has one, kept as written beside the built `note`, `evade` and `drop`. The new Scene's rule
+// reader shows them (`adventuringChapter`, gearRules.ts; #1679); the GM reference and We run do not (⚑ A-2, ruled A).
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
@@ -82,8 +81,8 @@ export function fieldWords(field: unknown): string {
 }
 
 /**
- * A rules set's pursuit as the screens show it: without its `parts`, which no screen shows yet (⚑ A-2, ruled A; their
- * place on the GM reference and in We run's ⓘ waits for a later page). Anything else is given back as it is.
+ * A rules set's pursuit as the GM reference shows it: without its `parts` (⚑ A-2, ruled A; their place there and in We
+ * run's ⓘ waits for a later page). Anything else is given back as it is.
  */
 export function pursuitWithoutParts(pursuit: unknown): unknown {
   return isRecord(pursuit) && 'parts' in pursuit ? Object.fromEntries(Object.entries(pursuit).filter(([key]) => key !== 'parts')) : pursuit;

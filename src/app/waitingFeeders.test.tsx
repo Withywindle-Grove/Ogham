@@ -264,8 +264,8 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await waitFor(() => expect(world.tables.character_rests.some((r) => r.rested_at !== null)).toBe(true));
   });
 
-  // Purpose (sf-4, F5 a): an encounter check's hit is one item, the encounter's one card, with the check's note for
-  // its words and its Done the card's own accent (F-059's tiers, 92-12: no run to start); the hit's own card is not a
+  // Purpose (sf-4, F5 a): an encounter check's hit is one item, the encounter's one card, named by its check while no row
+  // is picked (#1679), with the check's note for its words and its Done the card's own accent (F-059's tiers, 92-12: no run to start); the hit's own card is not a
   // second item. Done closes it.
   it('puts a hit in the panel as the encounter’s one card, its Done the card’s accent', async () => {
     const t = await table();
@@ -274,8 +274,9 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await nextTurn(user, 2);
     await openWaiting(user, 'Wandering things');
     await user.click(within(await panel().findByRole('region', { name: 'Due' })).getByRole('button', { name: 'Hit, Wandering things' }));
-    await openWaiting(user, /^An encounter/);
+    await openWaiting(user, 'Wandering things');
     const hit = within(await panel().findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
+    expect(hit.getByRole('heading', { name: 'Wandering things' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Wandering things: hit' })).toBeNull();
     expect(hit.getByText('Something stirs in the reeds.')).toBeTruthy();
     // With no run to start, Done is the card's own accent (F-059's tiers, 92-12), and the only one.
@@ -523,7 +524,7 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await user.click(await panel().findByRole('button', { name: 'Roll, Encounters in the harbour' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Encounters in the harbour' })).getByRole('radio', { name: /Gulls, mobbing the boat/ }));
     const card = within(await panel().findByRole('region', { name: /^Encounter waiting, .*Gulls, mobbing the boat$/ }));
-    expect(card.getByRole('heading', { name: 'An encounter' })).toBeTruthy();
+    expect(card.getByRole('heading', { name: 'Gulls' })).toBeTruthy();
     expect(card.queryByRole('button', { name: 'Start' })).toBeNull();
     // The X: nothing changes.
     await user.click(card.getByRole('button', { name: 'Change, Encounters in the harbour' }));

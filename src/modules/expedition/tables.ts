@@ -45,6 +45,10 @@ export interface TableRow {
   creatures?: RowCreature[];
   /** The table this row opens next by terrain (07 `next: { byTerrain, default }`, ga-2); null for a plain row. */
   next: RowNext | null;
+  /** What the row's encounter has with it (07 `treasure`, the hoard's shape), the GM's alone; absent when it has none. */
+  treasure?: unknown[];
+  /** The row's place in the table as the pack writes it, from 0 (`tableKey`); given with `treasure`. */
+  at?: number;
 }
 
 /** One creature of a row's `statBlockIds` (pf-2): a plain id, or { statBlockId | statBlockRef, count }. */
@@ -180,7 +184,12 @@ export function readRow(data: Record<string, unknown>): TableRow | null {
 
 /** A table entry's data, read leniently; null when it has no rows that can be read. */
 export function readTable(id: string, name: string, data: Record<string, unknown>): ReadTable | null {
-  const rows = (Array.isArray(data.rows) ? data.rows : []).filter(isRecord).flatMap((r) => readRow(r) ?? []);
+  const rows = (Array.isArray(data.rows) ? (data.rows as unknown[]) : []).flatMap((r, at): TableRow[] => {
+    const row = isRecord(r) ? readRow(r) : null;
+    if (!row) return [];
+    const treasure = isRecord(r) && Array.isArray(r.treasure) ? (r.treasure as unknown[]) : [];
+    return [treasure.length > 0 ? { ...row, treasure, at } : row];
+  });
   if (rows.length === 0) return null;
   const die = text(data.die) ?? text(data.roll);
   return {

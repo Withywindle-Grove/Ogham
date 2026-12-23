@@ -1,8 +1,7 @@
 // Foes' XP when an encounter card closes (the level-up loop, LU13, #1090; rulings lu-33 to lu-36; page 86, frames
 // 86-A2 and 86-A4, approved 2026-12-11). Pure: the foes on a card, one row a kind, with their XP each (`foesXpOf`), how
-// many (the card's count; a dice count at its average, rounded down, as dice entry A opens it), whether Done asks, the
-// sum, the words of the party XP line ("Bog lurker ×2"), and the pack's own words on which endings pay. No reads and no
-// commands here: the encounter card's Done (`FoesXp.tsx`) runs them.
+// many (the card's count; a dice count at its average, rounded down, as dice entry A opens it), the sum, the words of the party XP line ("Bog lurker ×2"), and the pack's own words on which endings pay. No reads and no
+// commands here: Resolve encounter (`ResolveEncounter.tsx`, #1679) runs them.
 import { MEET_DICE_COUNT } from '../expedition/encounterPlay.ts';
 import { xpSourcesOf } from '../library/levelUpRules.ts';
 import { foesXpOf } from './partyXpRead.ts';
@@ -67,9 +66,6 @@ export function foesXpRows(foes: readonly FoeOnCard[]): FoeXpRow[] {
   return rows;
 }
 
-/** Whether Done asks (lu-34, lu-36): an answer stands on the card's run, and at least one foe has XP in the pack. */
-export const foesXpAsks = (answered: boolean, rows: readonly FoeXpRow[]): boolean => answered && rows.some((r) => r.each !== null);
-
 /** The XP of the rows at these counts (a row with no XP counts 0). */
 export const foesXpTotal = (rows: readonly FoeXpRow[], counts: readonly number[]): number => rows.reduce((sum, r, i) => sum + (r.each ?? 0) * Math.max(0, counts[i] ?? 0), 0);
 
@@ -78,15 +74,17 @@ const WHAT_MAX = 200;
 
 /**
  * The party XP line's words (lu-35): the foes that give XP and their counts, "Bog lurker ×2", kinds joined by commas;
- * a kind at 0, or with no XP, is left out. Cut with "…" at the line's limit.
+ * a kind at 0, or with no XP, is left out. The XP the GM adds beside them is named last ("Bog lurker ×2, additional
+ * XP"), or alone. Cut with "…" at the line's limit.
  */
-export function foesXpWhat(rows: readonly FoeXpRow[], counts: readonly number[]): string {
-  const words = rows
+export function foesXpWhat(rows: readonly FoeXpRow[], counts: readonly number[], additional = 0): string {
+  const foes = rows
     .flatMap((r, i) => {
       const n = Math.max(0, counts[i] ?? 0);
       return r.each !== null && r.each > 0 && n > 0 ? [n > 1 ? `${r.name} ×${n}` : r.name] : [];
     })
     .join(', ');
+  const words = additional > 0 ? (foes ? `${foes}, additional XP` : 'Additional XP') : foes;
   return words.length > WHAT_MAX ? `${words.slice(0, WHAT_MAX - 1).trimEnd()}…` : words;
 }
 

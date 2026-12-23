@@ -134,13 +134,22 @@ export function hoardSettingOf(entries: readonly CampaignEntry[], carriers: Name
 type Open = { piece: Piece; item?: string; give?: string; send?: string } | null;
 
 /** The icon before a treasure (97-G28): coin, a weapon, a light, a one-off, else a thing of the pack. */
-function treasureIcon(stack: TreasureStack, entry: CampaignEntry | undefined): TreasureInfo['icon'] {
+export function treasureIcon(stack: TreasureStack, entry: CampaignEntry | undefined): TreasureInfo['icon'] {
   if (stack.kind !== 'thing') return 'two-coins';
   if (!entry) return 'gem';
   const category = String(entry.data.category ?? '');
   if (entry.data.weapon || /weapon/i.test(category)) return 'broadsword';
   if (entry.data.light || /light/i.test(category)) return 'torch';
   return 'knapsack';
+}
+
+/** Coin the book writes its own way: those words, or the pack's note on how they are read (pk-11, pf-24a). */
+export const printedOf = (stack: TreasureStack): string => (stack.kind === 'coin' ? (stack.row.readAs?.note ?? (stack.row.text.replace(/\.$/, '') === stackWords(stack) ? '' : stack.row.text)) : '');
+
+/** A row's icon and what it says after the name: what the thing does (a magic item's own words first), else what it is worth. */
+export function treasureInfoOf(stack: TreasureStack, entry: CampaignEntry | undefined, magic: string | null, coins: readonly Denomination[]): TreasureInfo {
+  const blurb = [entry?.data.blurb, entry?.data.description].find((t): t is string => typeof t === 'string' && t.trim() !== '');
+  return { icon: treasureIcon(stack, entry), about: plainLinks(magic ?? blurb?.trim() ?? '') || printedOf(stack) || (stackWorth(stack, coins) ?? '') };
 }
 
 /**
@@ -350,12 +359,8 @@ export function useHoards({
     const entry = stack.kind === 'thing' && stack.row.magic !== null && Array.isArray(place?.treasure) ? (place.treasure as unknown[])[stack.row.entry] : null;
     return entry ? (magicItemOf(entry as Record<string, unknown>)?.text ?? null) : null;
   };
-  /** Coin the book writes its own way: those words, or the pack's note on how they are read (pk-11, pf-24a). */
-  const printedOf = (stack: TreasureStack): string => (stack.kind === 'coin' ? (stack.row.readAs?.note ?? (stack.row.text.replace(/\.$/, '') === stackWords(stack) ? '' : stack.row.text)) : '');
   const infoOf = (stack: TreasureStack): TreasureInfo => {
-    const entry = entryOf(stack);
-    const blurb = [entry?.data.blurb, entry?.data.description].find((t): t is string => typeof t === 'string' && t.trim() !== '');
-    return { icon: treasureIcon(stack, entry), about: plainLinks(magicOf(stack) ?? blurb?.trim() ?? '') || printedOf(stack) || (stackWorth(stack, setting?.coins ?? []) ?? '') };
+    return treasureInfoOf(stack, entryOf(stack), magicOf(stack), setting?.coins ?? []);
   };
   /** Give, from a row's hand or the item's sheet; coin the setting has no word for says why it can't go. */
   const openGive = (stack: TreasureStack, button: Element) => (canGive(stack) ? setOpen((was) => was && { ...was, give: stack.id }) : blocked.explain(CANNOT_SEND_COIN_WORDS, '', button));

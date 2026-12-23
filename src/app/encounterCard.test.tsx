@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
-// The GM's "An encounter" card with the encounter loop (EN4: docs/specs/encounter-loop.md, "EN4. The card", Seam 3;
-// page 65, frames 65-1, 65-7 A and B, 65-8; SB-1), against the stand-in database: the GM's time strip with the Notices
+// The GM's encounter panel with the run of sheets (EN4: docs/specs/encounter-loop.md, "EN4. The card", Seam 3; page 65,
+// frames 65-7 A and B, 65-8; SB-1; the panel of scene-build SB7, page 97, 97-G13 and 97-G81, #1679), against the stand-in database: the GM's time strip with the Notices
 // and Urgent pop-ups, as on the place page (notices-for-the-gm, #1334), and the GM's and a player's log. An invented
 // setting, creature and table. In plain words:
 //   * a card whose row names a creature has Start encounter (the card's accent) and Done (plain) on one row, inside the
 //     pop-up too (F-059's tiers, 92-12b); a row of weather has no Start encounter;
 //   * a full run by taps leaves the results one a line, each beside its step's plain name ("Distance: 65 feet"; es-2,
-//     78-4), Again (plain) beside Done (the accent) on the buttons' row (92-12), no Message; no closing toast (Undo is
-//     in the log); the four lines in the GM's log keep their one-line words, the reaction's marked "Only you";
-//   * every step skipped leaves the card as before;
-//   * Again is a complete do-over: every sheet from Surprise, the old list kept until the new run's first answer, then
+//     97-G81), over Reroll (plain) and Resolve encounter (the accent), no Message; no closing toast (Undo is in the
+//     log); the four lines in the GM's log keep their one-line words, the reaction's marked "Only you";
+//   * a run ended with nothing answered leaves the panel as before;
+//   * Reroll is a complete do-over: every sheet from Surprise, the old list kept until the new run's first answer, then
 //     the new run's alone; the earlier lines stay in the log;
 //   * a player's log has the three lines with the name in brackets, and no reaction.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -131,16 +131,16 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
 
 /** A card in the open Urgent pop-up, by its title (the lurkers' unless named). */
 const card = (title = 'Bog lurkers rise from the weed') =>
-  document.querySelector<HTMLElement>(`.waiting-pop__item[data-title="${title}"] .waiting-encounter`)!;
+  document.querySelector<HTMLElement>(`.waiting-pop__item[data-title="${title}"] .encounter-panel`)!;
 /** The run's sheet, drawn over the Urgent pop-up. */
 const STEP = /^(Surprise|Distance|Initiative|Reaction)$/;
 const sheet = () => screen.getByRole('dialog', { name: STEP });
 const noSheet = () => expect(screen.queryByRole('dialog', { name: STEP })).toBeNull();
 const log = () => within(screen.getByRole('region', { name: 'The log' }));
 /** The card's results as "<step>: <result>", one a line (78-4). */
-const results = () => [...card().querySelectorAll('.waiting-encounter__results dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`);
+const results = () => [...card().querySelectorAll('.encounter-panel__results dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`);
 /** The card's buttons' row, in order. */
-const buttonsRow = () => [...card().querySelectorAll('.waiting-encounter__answers > button')].map((b) => b.textContent);
+const buttonsRow = () => [...card().querySelectorAll('.encounter-panel__foot button')].map((b) => b.textContent);
 
 async function openLurkers(tap: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('button', { name: 'Urgent, 2 waiting' }, { timeout: 3000 });
@@ -165,7 +165,7 @@ async function fullRun(tap: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('The "An encounter" card with Start encounter', () => {
-  // Purpose: a card whose row names a creature has Start encounter, the hunting horn, the card's accent, and Done plain,
+  // Purpose: a panel whose row names a creature has Start encounter, the crossed swords (97-G13), the panel's accent, and Done plain,
   // on one row, inside the pop-up too (F-059's tiers, 92-12b; 65-1); a card whose row is weather has no Start encounter.
   it('shows Start encounter the accent and Done plain on one row, and none on a row of weather', async () => {
     const t = await table();
@@ -174,18 +174,17 @@ describe('The "An encounter" card with Start encounter', () => {
     const start = await lurkers.findByRole('button', { name: 'Start encounter' });
     expect(start.classList.contains('button-primary')).toBe(true);
     expect(buttonsRow()).toEqual(['Start encounter', 'Done']);
-    expect(start.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['hunting-horn'].d);
+    expect(start.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['crossed-swords'].d);
     expect(lurkers.getByRole('button', { name: 'Done' }).classList.contains('button-primary')).toBe(false);
     const mist = within(card('A cold mist'));
     expect(mist.queryByRole('button', { name: 'Start encounter' })).toBeNull();
   });
 
   // Purpose: Start encounter writes nothing by itself; a full run by taps leaves the results one a line in the steps'
-  // order, each beside its step's plain name, the distance's unit in full (es-2, 78-4); Again joins Done on the
-  // buttons' row (no Reveal button: its eye is beside the title, F-059), with no mark and secondary, and Done is the
-  // accent, inside the pop-up too (F-059's tiers, 92-12); no Message. No closing toast shows (notices-for-the-gm); the
+  // order, each beside its step's plain name, the distance's unit in full (es-2, 97-G81), over Reroll (secondary) and
+  // Resolve encounter (the accent), inside the pop-up too; no Message. No closing toast shows (notices-for-the-gm); the
   // GM's log keeps its one-line words (ES3: not changed), the reaction's marked "Only you".
-  it('lists the results after a full run, with Again beside Done the accent; no toast, and the log unchanged', async () => {
+  it('lists the results after a full run, over Reroll and Resolve encounter the accent; no toast, and the log unchanged', async () => {
     const t = await table();
     const tap = scene(t);
     const lurkers = await openLurkers(tap);
@@ -202,17 +201,13 @@ describe('The "An encounter" card with Start encounter', () => {
     expect(after.queryByText(/Lurkers surprised, 65/)).toBeNull();
     expect(after.queryByRole('button', { name: 'Start encounter' })).toBeNull();
     expect(after.queryByRole('button', { name: /Message/ })).toBeNull();
-    expect(buttonsRow()).toEqual(['Again', 'Done']);
-    // Its spoken name carries the results it runs again (review fix 14), as before ES3.
-    const again = after.getByRole('button', { name: 'Again: Lurkers surprised, 65 feet, Party first, Neutral' });
-    expect(again.querySelector('svg')).toBeNull();
+    expect(buttonsRow()).toEqual(['Reroll', 'Resolve encounter']);
+    const again = after.getByRole('button', { name: 'Reroll' });
     expect(again.getAttribute('aria-haspopup')).toBe('dialog');
     expect(again.classList.contains('button-secondary')).toBe(true);
-    expect(after.getByRole('button', { name: 'Done' }).classList.contains('button-primary')).toBe(true);
-    // Done is a plain button, its tick beside the word, not the stacked button (78-4, sitting C fix 2).
-    const done = after.getByRole('button', { name: 'Done' });
-    expect(done.classList.contains('stacked-button')).toBe(false);
-    expect(done.querySelector('svg')).not.toBeNull();
+    const resolve = after.getByRole('button', { name: 'Resolve encounter' });
+    expect(resolve.classList.contains('button-primary')).toBe(true);
+    for (const b of [again, resolve]) expect(b.querySelector('svg')).not.toBeNull();
     await waitFor(() => expect(log().getByText(/The reaction was Neutral \(Lurkers\)\./)).toBeTruthy());
     expect(log().getByText(/The other side was surprised \(Lurkers\)\./)).toBeTruthy();
     expect(log().getByText(/They met at 65 feet\./)).toBeTruthy();
@@ -236,14 +231,14 @@ describe('The "An encounter" card with Start encounter', () => {
     await openWaiting(tap, 'Bog lurkers rise from the weed');
     const start = within(card()).getByRole('button', { name: 'Start encounter' });
     expect(start.classList.contains('button-primary')).toBe(true);
-    expect(within(card()).queryByRole('button', { name: /^Again/ })).toBeNull();
-    expect(card().querySelector('.waiting-encounter__results')).toBeNull();
+    expect(buttonsRow()).toEqual(['Start encounter', 'Done']);
+    expect(card().querySelector('.encounter-panel__results')).toBeNull();
   });
 
-  // Purpose: Again is a complete do-over (SB-1): every sheet shows again from Surprise, Distance at the average again;
+  // Purpose: Reroll is a complete do-over (SB-1): every sheet shows again from Surprise, Distance at the average again;
   // the old list stays until the new run's first answer, then the new run's replaces it whole (the steps after its ✕
   // left out); the first run's lines stay in the log.
-  it('runs Again from Surprise, keeping the old list until the new run’s first answer', async () => {
+  it('rerolls from Surprise, keeping the old list until the new run’s first answer', async () => {
     const t = await table();
     const tap = scene(t);
     const lurkers = await openLurkers(tap);
@@ -251,7 +246,7 @@ describe('The "An encounter" card with Start encounter', () => {
     await screen.findByRole('dialog', { name: 'Surprise' });
     await fullRun(tap);
     await openWaiting(tap, 'Bog lurkers rise from the weed');
-    await tap.click(await within(card()).findByRole('button', { name: /^Again/ }));
+    await tap.click(await within(card()).findByRole('button', { name: 'Reroll' }));
     await screen.findByRole('dialog', { name: 'Surprise' });
     expect(results()).toEqual(['Surprise: Lurkers surprised', 'Distance: 65 feet', 'Initiative: Party first', 'Reaction: Neutral']);
     await tap.click(within(sheet()).getByRole('button', { name: 'Both' }));

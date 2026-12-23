@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The run asked for over a new card (EN5, Start encounter on a place; runAsk.tsx), against the stand-in database. In
 // plain words: when the card is drawn before its loop is read (who they meet not yet known), the ask is kept, and the
-// first sheet opens once the loop is read (review of #647, finding 4).
+// first sheet opens once the loop is read (review of #647, finding 4); and Resolve encounter closes with its card.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,13 +54,13 @@ function Ask() {
   return null;
 }
 
-function Loop({ pieces, card = CARD, setting = null, mode = FALLBACK_MODES[0]! }: { pieces: EncounterPiece[]; card?: MetCard; setting?: CampaignSetting | null; mode?: Mode }) {
+function Loop({ pieces, card = CARD, gone = false, setting = null, mode = FALLBACK_MODES[0]!, refresh = 0 }: { pieces: EncounterPiece[]; card?: MetCard; gone?: boolean; setting?: CampaignSetting | null; mode?: Mode; refresh?: number }) {
   return (
     <EncounterLoop
       db={world.db}
       user={user}
       campaignId={campaign}
-      cards={[card]}
+      cards={gone ? [] : [card]}
       tables={new Map()}
       statBlock={() => null}
       setting={setting}
@@ -68,9 +68,16 @@ function Loop({ pieces, card = CARD, setting = null, mode = FALLBACK_MODES[0]! }
       settings={null}
       partyOf={() => []}
       metPieces={() => pieces}
-      refresh={0}
+      placeOf={() => null}
+      onAddXp={async () => true}
+      onEnd={() => undefined}
+      refresh={refresh}
     >
-      {() => null}
+      {({ loopFor }) => (
+        <button type="button" onClick={() => loopFor(card)?.onResolve()}>
+          Resolve
+        </button>
+      )}
     </EncounterLoop>
   );
 }
@@ -93,6 +100,44 @@ describe('A run asked for over a new card', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     rerender(page([SEDGE]));
     expect(await screen.findByRole('dialog', { name: 'Surprise' })).toBeTruthy();
+  });
+});
+
+describe('Resolve encounter over a card that goes away', () => {
+  // Purpose (#1679): the encounter ended on another device closes Resolve here, and an Undo that brings the encounter
+  // back does not open Resolve again by itself.
+  it('closes with its card, and stays closed when the card comes back', async () => {
+    const loop = (gone: boolean) => (
+      <ToastHost>
+        <Loop pieces={[SEDGE]} gone={gone} />
+      </ToastHost>
+    );
+    const { rerender } = render(loop(false));
+    screen.getByRole('button', { name: 'Resolve' }).click();
+    expect(await screen.findByRole('dialog', { name: 'Resolve encounter' })).toBeTruthy();
+    rerender(loop(true));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(loop(false));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // Purpose: a later read of the XP already given that fails keeps what the first read found, so Resolve still offers Add.
+  it('keeps the XP it read when a later read fails', async () => {
+    const crab: EncounterPiece = { kind: 'creature', id: 'tide-crab', name: 'Tide crab', data: { xp: 35 } };
+    const loop = (refresh: number) => (
+      <ToastHost>
+        <Loop pieces={[crab]} refresh={refresh} />
+      </ToastHost>
+    );
+    const { rerender } = render(loop(0));
+    screen.getByRole('button', { name: 'Resolve' }).click();
+    const sheet = within(await screen.findByRole('dialog', { name: 'Resolve encounter' }));
+    expect(await sheet.findByRole('button', { name: /^Add/ })).toBeTruthy();
+    world.failTable('party_xp_lines', 'Failed to fetch');
+    rerender(loop(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sheet.queryByText(/^Couldn't load/)).toBeNull();
+    expect(sheet.getByRole('button', { name: /^Add/ })).toBeTruthy();
   });
 });
 

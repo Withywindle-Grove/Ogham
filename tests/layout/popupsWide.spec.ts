@@ -62,7 +62,7 @@ async function openReveal(page: Page) {
   await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=2');
   await campaignRow(page).click();
   await expect(page.getByText('Opening…')).toHaveCount(0);
-  // The first card's reveal: the eye beside its title, on the place page's encounter tile (F-059).
+  // The panel's reveal: the eye beside its name, over the place's card (SB7, #1679).
   await page.getByRole('region', { name: /^Encounter waiting, / }).first().getByRole('switch', { name: 'An encounter shown to the players' }).click();
   await page.evaluate(() => document.fonts.ready);
   return page.getByRole('dialog', { name: 'An encounter: Reveal to players' });

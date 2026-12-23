@@ -1,0 +1,209 @@
+// The treasure on the encounter panels and in Resolve (scene-build SB7; page 97, 97-G81 and 97-G21; #1679): what each
+// waiting encounter still has to give (`encounterTreasure`), with the sheets of Treasure here: an item's own sheet and
+// the one Give sheet. What is left is counted from the GM's log of sends and the units given outside the party, as at a
+// place. Nothing is read while no encounter waiting has any. The GM's alone.
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { loadCommandLog } from '../core/events.ts';
+import type { Db } from '../core/supabase.ts';
+import type { WaitingCard } from '../modules/expedition/encounterPlay.ts';
+import { encounterTreasure, type EncounterTreasure } from '../modules/expedition/encounterTreasure.ts';
+import { giveFind, goneUnits, sendOf } from '../modules/expedition/findSend.ts';
+import { giveOutside, leftOf, loadDestroyed, taken, type GoneUnits } from '../modules/expedition/hoardUnits.ts';
+import { CANNOT_SEND_COIN_WORDS } from '../modules/expedition/personGive.ts';
+import type { ReadTable } from '../modules/expedition/tables.ts';
+import { canGive, giveTitle, stacksLeft, stackWords, stackWorth, takeOf, type GivableStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
+import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
+import type { CampaignEntry } from '../modules/library/campaignPacks.ts';
+import { itemFields } from '../modules/library/itemFields.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
+import { SheetScope } from '../ui/Dialog.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
+import type { TreasureToGive } from './EncounterPanel.tsx';
+import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
+import { useGiveToasts } from './giveToasts.tsx';
+import { hoardSettingOf, printedOf, treasureInfoOf } from './HoardSheet.tsx';
+import { registry } from './services.ts';
+import { TreasureItemSheet } from './TreasureHere.tsx';
+
+/** What went, everywhere: an encounter's keys are counted at whatever place they were given. */
+interface Went {
+  gone: GoneUnits;
+  carriers: NamedCarrier[];
+}
+
+export const NO_PLACE_TO_GIVE = { title: 'No place to give it at.', why: 'Treasure is given at the place the party is at. Set their place first, then give it.' } as const;
+
+export function useEncounterTreasure({
+  db,
+  user,
+  campaignId,
+  cards,
+  tables,
+  setting,
+  refresh,
+  placeOf,
+}: {
+  db: Db;
+  user: CurrentUser;
+  campaignId: string;
+  /** The cards waiting (null: unread). */
+  cards: readonly WaitingCard[] | null;
+  tables: ReadonlyMap<string, ReadTable>;
+  setting: CampaignSetting | null;
+  /** Changes when the log changes, so what went is read again. */
+  refresh: unknown;
+  /** The place a card's group is at, which the log's line of a give names; null at none. */
+  placeOf: (card: WaitingCard) => string | null;
+}): { treasureFor: (card: WaitingCard) => TreasureToGive | null; sheets: ReactNode } {
+  const show = useToast();
+  const blocked = useBlockedSheet();
+  const [went, setWent] = useState<Went | null>(null);
+  const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<{ card: string; item?: string; give?: string } | null>(null);
+  const read = useMemo(() => setting && { ...hoardSettingOf(setting.all, [], setting.packs), order: setting.packs.map((p) => p.packId) }, [setting]);
+  const found = useMemo(() => {
+    const out = new Map<string, EncounterTreasure>();
+    if (!read || !setting) return out;
+    for (const card of cards ?? []) {
+      const treasure = encounterTreasure(card, tables, { ...read, entries: setting.all });
+      if (treasure) out.set(card.encounter.id, treasure);
+    }
+    return out;
+  }, [cards, tables, read, setting]);
+  const any = found.size > 0;
+  useEffect(() => {
+    if (!any) return;
+    let live = true;
+    // A first read that fails leaves the rows to give: the database counts too, and refuses what is gone. A later one
+    // keeps what the last read said.
+    void Promise.all([loadCommandLog(db, campaignId, giveFind.name), loadDestroyed(db, campaignId).catch(() => null), loadCarriers(db, campaignId)]).then(([events, destroyed, carriers]) => {
+      if (!live) return;
+      setWent((was) => ({ gone: was && (!events || !destroyed) ? was.gone : goneUnits(events ?? [], destroyed ?? [], ''), carriers: carriers ?? was?.carriers ?? [] }));
+    });
+    return () => {
+      live = false;
+    };
+  }, [db, campaignId, any, refresh, tick]);
+
+  const again = () => setTick((t) => t + 1);
+  const toasts = useGiveToasts({ db, user, campaignId, refresh: again });
+  const nameOf = (id: string) => went?.carriers.find((c) => c.actorId === id)?.name ?? 'someone';
+  const stacksOf = (treasure: EncounterTreasure): TreasureStack[] => (went ? stacksLeft(treasure.rows, went.gone, read?.coins ?? [], treasure.keyOf) : []);
+  const entryOf = (treasure: EncounterTreasure, stack: TreasureStack): CampaignEntry | undefined => {
+    const id = stack.kind === 'thing' ? stack.row.itemId : null;
+    if (!id) return undefined;
+    const held = treasure.libraryIds.get(id);
+    return held ? setting?.all.find((e) => e.entryId === held) : read?.entries.get(id);
+  };
+  const magicOf = (treasure: EncounterTreasure, stack: TreasureStack): string | null => (stack.kind === 'thing' ? (treasure.magic.get(stack.id) ?? null) : null);
+
+  /** The place a give is logged at, or null after saying why there is none. */
+  function placeFor(card: WaitingCard, button: Element | null): string | null {
+    const at = placeOf(card);
+    if (at === null) blocked.explain(NO_PLACE_TO_GIVE.title, NO_PLACE_TO_GIVE.why, button);
+    return at;
+  }
+
+  /** Sends some of one stack, or all that is left, in one request: one Undo takes it all back. */
+  async function send(card: WaitingCard, treasure: EncounterTreasure, to: string | null, giving: readonly { stack: GivableStack; qty: number }[], button: Element | null = null): Promise<boolean> {
+    if (busy || !went || !read || giving.length === 0) return false;
+    const placeId = placeFor(card, button);
+    if (placeId === null) return false;
+    const one = giving.length === 1 ? giving[0]! : null;
+    const what = sendOf(treasure.rows, new Map([...read.libraryIds, ...treasure.libraryIds]), one ? takeOf(one.stack, one.qty) : leftOf(went.gone), treasure.keyOf);
+    // A coin row that the setting can't hand out goes with nothing; `sendOf` names it by its key alone.
+    const rows = what.rows.filter((row) => typeof row !== 'string');
+    setBusy(true);
+    const result = await runCommand(registry, db, user, giveFind, { campaignId, to, placeId, things: what.things, coins: what.coins, rows });
+    setBusy(false);
+    if (!result.ok) {
+      show({ text: result.message, error: true });
+      return false;
+    }
+    setOpen(null);
+    again();
+    void toasts.sent(result.value.eventId, to, `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${giving.map((g) => stackWords(g.stack, g.qty)).join(', ')}.`);
+    return true;
+  }
+
+  /** Given to someone outside the party (#1732): the app tracks it no further. */
+  async function sendOutside(card: WaitingCard, to: string, stack: GivableStack, qty: number) {
+    const units = taken(stack.units, () => qty);
+    const placeId = busy || !units ? null : placeFor(card, null);
+    if (!units || placeId === null) return;
+    const words = stackWords(stack, qty);
+    setBusy(true);
+    const result = await runCommand(registry, db, user, giveOutside, { campaignId, placeId, to, units: [units], name: words });
+    setBusy(false);
+    if (!result.ok) return show({ text: result.message, error: true });
+    setOpen(null);
+    again();
+    toasts.gaveAway(result.target ?? null, to, words);
+  }
+
+  const openGive = (card: WaitingCard, stack: TreasureStack, button: Element) => {
+    if (!canGive(stack)) return blocked.explain(CANNOT_SEND_COIN_WORDS, '', button);
+    if (placeFor(card, button) !== null) setOpen((was) => ({ card: card.encounter.id, ...(was?.item ? { item: was.item } : {}), give: stack.id }));
+  };
+
+  const treasureFor = (card: WaitingCard): TreasureToGive | null => {
+    const treasure = found.get(card.encounter.id);
+    if (!treasure) return null;
+    const stacks = stacksOf(treasure);
+    return {
+      stacks,
+      ready: went !== null,
+      busy,
+      infoOf: (stack) => treasureInfoOf(stack, entryOf(treasure, stack), magicOf(treasure, stack), read?.coins ?? []),
+      onOpen: (stack) => setOpen({ card: card.encounter.id, item: stack.id }),
+      onGive: (stack, button) => openGive(card, stack, button),
+      onStash: (button) => send(card, treasure, null, stacks.filter(canGive).map((stack) => ({ stack, qty: stack.left })), button),
+    };
+  };
+
+  const card = open ? (cards ?? []).find((c) => c.encounter.id === open.card) : undefined;
+  const treasure = card && found.get(card.encounter.id);
+  const stacks = treasure ? stacksOf(treasure) : [];
+  const item = open?.item ? stacks.find((s) => s.id === open.item) : undefined;
+  const giving = open?.give ? stacks.filter(canGive).find((s) => s.id === open.give) : undefined;
+  const entry = treasure && item ? entryOf(treasure, item) : undefined;
+  const fields = entry && read ? itemFields(entry, { rulesSets: read.rulesSets }) : null;
+  const magic = treasure && item ? magicOf(treasure, item) : null;
+  const sheets = (
+    <SheetScope.Provider value>
+      {card && item && (
+        <TreasureItemSheet
+          db={db}
+          campaignId={campaignId}
+          stack={item}
+          paragraphs={[...(magic ? [magic] : []), ...(fields?.paragraphs ?? []), ...(printedOf(item) ? [printedOf(item)] : [])]}
+          home={entry?.packId ?? null}
+          fields={fields}
+          worth={stackWorth(item, read?.coins ?? [])}
+          onGive={(button) => openGive(card, item, button)}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {card && treasure && giving && (
+        <GiveSheet
+          db={db}
+          campaignId={campaignId}
+          titleOf={(qty) => giveTitle(giving, qty)}
+          of={giving.left}
+          remember={giving.kind === 'coin' ? 'coin' : String(entryOf(treasure, giving)?.data.category ?? 'treasure')}
+          people={treasureTakers(went?.carriers ?? [], giving.kind === 'coin')}
+          busy={busy}
+          onGive={(qty, to) => void send(card, treasure, to.actorId!, [{ stack: giving, qty }])}
+          onStash={(qty) => void send(card, treasure, null, [{ stack: giving, qty }])}
+          onSomeoneElse={(qty, to) => void sendOutside(card, to, giving, qty)}
+          onClose={() => setOpen((was) => (was?.item ? { card: was.card, item: was.item } : null))}
+        />
+      )}
+      {blocked.sheet}
+    </SheetScope.Provider>
+  );
+  return { treasureFor, sheets };
+}
