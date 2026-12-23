@@ -52,6 +52,15 @@ describe('the one reference walk', () => {
     ]);
   });
 
+  // Purpose: the walk finds the item each of a shop's stock lines names (#2063), by `itemId` or by `itemRef` with its pack,
+  // with the path to the words the app reads; a line that names none, or is no line, gives nothing.
+  it.fails("finds the items of a shop's stock", () => {
+    const file = { shops: [{ id: 'eel-stall', stock: ['reeds', { itemId: 'eel-pie' }, { itemRef: 'fen-setting:reed-lamp', itemId: 'eel-pie' }, { price: { cp: 1 } }] }] };
+    expect(short(file)).toEqual(['item eel-pie @ shops: "eel-stall": stock line 2', 'item fen-setting:reed-lamp @ shops: "eel-stall": stock line 3']);
+    expect(packReferences(file).map((r) => r.path)).toEqual([['shops', 0, 'stock', 1, 'itemId'], ['shops', 0, 'stock', 2, 'itemRef']]);
+    expect(packReferences(file)[0]!.owner).toEqual({ part: 'shops', id: 'eel-stall' });
+  });
+
   // Purpose: each reference carries its path from the file's root and the entry it sits in, so the checker can pass over
   // it when it scans the pack's words, and say which entry holds it.
   it('gives each reference its path and its entry', () => {

@@ -65,6 +65,24 @@ describe('importing a pack’s shops', () => {
     expect(shopStockLines({})).toEqual([]);
   });
 
+  // Purpose: a line may name its item with `itemId`, an item of its own pack (07 §6; #2063), and it is read as one with an
+  // `itemRef` is, its price and availability as written; a line with both is read by its `itemRef`, and by its `itemId`
+  // only when the `itemRef` names nothing; an `itemId` that is no text names nothing.
+  it.fails('reads a line that names its item with itemId, the itemRef first when it has both', () => {
+    const stock = [
+      { itemId: ' eel-pie ', price: { sp: 2 }, availability: { chance: '3-in-6' } },
+      { itemRef: 'brackwater:lamp-oil', itemId: 'eel-pie' },
+      { itemRef: 'brackwater:', itemId: 'reed-rope' },
+      { itemId: '  ' },
+      { itemId: 7 },
+    ];
+    expect(shopStockLines({ stock })).toEqual([
+      { itemId: 'eel-pie', price: { sp: 2 }, availability: { chance: '3-in-6' } },
+      { itemId: 'lamp-oil', price: undefined, availability: undefined },
+      { itemId: 'reed-rope', price: undefined, availability: undefined },
+    ]);
+  });
+
   // Purpose: the import keeps each line's `itemRef` as the pack wrote it (the prefix is dropped only when read).
   it('keeps the pack’s itemRef unchanged in the entry', () => {
     const read = readPackJson(JSON.stringify(pack([STALL])));

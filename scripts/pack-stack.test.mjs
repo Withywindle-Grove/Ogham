@@ -69,6 +69,29 @@ describe('references across a stack (T5)', () => {
     expect(stackReferences([setting(), zine()]).missing.filter((n) => n.includes('stat block'))).toEqual([]);
   });
 
+  // Purpose: a shop's stock line that names an item of another pack of the stack is counted, and one that no pack holds is
+  // named (#2063), whether it is written as an itemRef or an itemId.
+  it.fails("names a shop's stock line whose item no pack holds", () => {
+    const adventure = zine();
+    adventure.file = { ...adventure.file, shops: [{ id: 'mz-stall', name: 'The reed stall', stock: [{ itemRef: 'stack-fen-setting:reed-lamp' }, { itemRef: 'stack-fen-setting:moon-key' }, { itemId: 'moon-bell' }] }] };
+    const { missing } = stackReferences([setting(), adventure]);
+    expect(missing.filter((n) => n.includes('shops'))).toEqual([
+      'Invented mire zine (#306), shops: "mz-stall": stock line 2: names "moon-key", which is an item in no pack of this stack.',
+      'Invented mire zine (#306), shops: "mz-stall": stock line 3: names "moon-bell", which is an item in no pack of this stack.',
+    ]);
+  });
+
+  // Purpose: a pack's reference to its own entry by that entry's old id (`replaces`) resolves, as in the app, so it isn't
+  // named as found in no pack (#2063's review); an id its entry gives up in no `replaces` still is.
+  it.fails("resolves a pack's own old id", () => {
+    const adventure = zine();
+    adventure.file = { ...adventure.file, shops: [{ id: 'mz-stall', stock: [{ itemId: 'old-pie' }, { itemId: 'older-pie' }] }] };
+    adventure.entries = [...adventure.entries, { kind: 'item', packEntryId: 'new-pie', name: 'Eel pie', data: { id: 'new-pie', name: 'Eel pie', replaces: ['old-pie'] } }];
+    expect(stackReferences([setting(), adventure]).missing.filter((n) => n.includes('shops'))).toEqual([
+      'Invented mire zine (#306), shops: "mz-stall": stock line 2: names "older-pie", which is an item in no pack of this stack.',
+    ]);
+  });
+
   // Purpose: a class naming a pick-many group of another pack in the stack resolves (#304's groups), and without that
   // pack it is named; a group that is a pick many of kindreds doesn't take a class.
   it('resolves a pick-many member named from another pack, and names it when the group is missing or of the wrong kind', () => {

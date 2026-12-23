@@ -180,6 +180,36 @@ describe("a shop's place and the places' map numbers (tsn-5)", () => {
   });
 });
 
+describe("a shop's stock lines (#2063)", () => {
+  // Purpose: a stock line naming the pack's own item, by itemId or by an itemRef to this pack, earns no note, nor does an
+  // itemRef to another pack (one file can't show it), nor a shop with no stock (it may sell services only).
+  // A line naming an item this pack hasn't, and one naming none, are each noted with the shop and the line; the check
+  // still passes.
+  it.fails('notes a line whose own item is not in the pack, and a line that names none', () => {
+    const pack = { ...shopTown(), items: [{ id: 'eel-pie', name: 'Eel pie', replaces: ['eel-tart'] }] };
+    // "eel-tart" is the pie's old id, which the app follows (`replaces`), so it is no fault.
+    const good = [{ itemId: 'eel-tart' }, { itemRef: 'reed-port:eel-pie' }, { itemRef: 'river-rules:rope' }];
+    pack.shops = [{ id: 'stalls', name: 'Stalls', locationId: 'reed-market', stock: [...good, { itemId: 'eel-pye' }, { itemRef: 'reed-port:reed-hat' }, { price: { cp: 1 } }, 'reeds'] }, { id: 'letters', name: 'Letters', locationId: 'reed-market' }];
+    const notes = [
+      'shops: "stalls": stock line 4 names "eel-pye", which isn\'t an item in this pack; the GM sees "eel-pye" in place of a name, unless another attached pack has that item.',
+      'shops: "stalls": stock line 5 names "reed-port:reed-hat", which isn\'t an item in this pack; the GM sees "reed-hat" in place of a name, unless another attached pack has that item.',
+      'shops: "stalls": stock line 6 names no item, so the app leaves it out; give its itemId (this pack) or itemRef ("<pack>:<item id>").',
+      'shops: "stalls": stock line 7 names no item, so the app leaves it out; give its itemId (this pack) or itemRef ("<pack>:<item id>").',
+    ];
+    expect(townNotes(pack)).toEqual(notes);
+    const { out, code } = check(pack);
+    expect(code).toBe(0);
+    for (const note of notes) expect(out).toContain(`  - ${note}`);
+  });
+
+  // Purpose: a stock that is no list sells nothing in the app, so it is noted.
+  it.fails('notes a stock that is not a list', () => {
+    const pack = shopTown();
+    pack.shops[0].stock = { itemId: 'eel-pie' };
+    expect(townNotes(pack)).toEqual(['shops: "reed-market-stalls": stock should be a list of lines ({ "itemId": … }); the app reads none.']);
+  });
+});
+
 describe("hiding one field of an item (G-70), as pack:check prints it", () => {
   /** An invented item hiding the named facts. */
   const hiding = (gmOnly) => ({ ...shopTown(), items: [{ id: 'grumbling-blade', name: 'Grumbling blade', fields: { Curse: 'Hums at night' }, gmOnly }] });
