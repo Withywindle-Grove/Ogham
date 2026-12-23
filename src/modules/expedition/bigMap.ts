@@ -118,11 +118,12 @@ export function readGridRow(row: unknown): LevelGridRow | null {
 export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }): Promise<BigMapLevels | 'none' | null> {
   if (!place.pack) return 'none';
   const { packId } = place.pack;
+  const routeRead = readEntries(db, { packIds: [packId], kinds: ['route'], fields: [...ROUTE_FIELDS, 'replaces'], hidden: true }).then(rowsOf);
   const [locations, wholeRoutes, openRoutes, reveals, versions] = await Promise.all([
     readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'key', 'order', 'type', 'arrivalId', 'replaces'], hidden: true }).then(rowsOf),
-    readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS, hidden: true }).then(rowsOf),
+    routeRead,
     readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS }).then(rowsOf),
-    loadWayReveals(db, campaignId, packId),
+    loadWayReveals(db, campaignId, packId, routeRead),
     loadFormatVersions(db, [packId]),
   ]);
   if (!locations || !wholeRoutes || !openRoutes || !reveals || !versions) return null;

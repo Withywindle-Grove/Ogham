@@ -494,9 +494,10 @@ export function createFakeDb(): FakeWorld {
           : table === 'level_grids' && (flipped('undone') || flipped('replaced'))
             ? after.id
             : null;
-    // M11 (private.hide_copies_of_way): a way hidden again may have its door in a painted copy.
+    // M11 (private.hide_copies_of_way): a way hidden again may have its door in a painted copy, also when its
+    // mark is under an id the way had before a rename (#1822, private.hide_copies_of_renamed_way).
     if (table === 'way_reveals' && before.shown === true && before.undone !== true && (after.undone === true || after.shown !== true))
-      for (const t of tables.level_door_ties) if (t.campaign_id === after.campaign_id && t.pack_id === after.pack_id && (t.ties as Row[]).some((tie) => tie.route === after.route_entry_id)) holdLevelCopies(t.grid_id, null);
+      for (const t of tables.level_door_ties) if (t.campaign_id === after.campaign_id && t.pack_id === after.pack_id && (t.ties as Row[]).some((tie) => tie.route === after.route_entry_id || doorsOfLevels.wasOnce(t.pack_id, tie.route, after.route_entry_id))) holdLevelCopies(t.grid_id, null);
     if (gridId === null || gridId === undefined) return;
     // HO-2: each group's copy of the grid; a move's own group's only.
     holdLevelCopies(gridId, table === 'grid_moves' ? Number(after.group_number) : null);
@@ -5036,7 +5037,8 @@ export function createFakeDb(): FakeWorld {
       return copy(row);
     },
     // Like public.open_way (EB8, …_eb8_805_way_states.sql): the GM opens a way that waits for an event (`onlyAfter`);
-    // refused for another route, or one open already.
+    // refused for another route, or one open already (through a rename, #1822).
+    // mirrors: public.open_way from 20261224034000_ways_1822_renamed_ways.sql
     open_way: ({ campaign, pack, route, label }, tag) => {
       const made = madeBy('way_states', tag);
       if (made) return copy(tables.way_states.find((w) => w.id === made.target_id));
@@ -5046,7 +5048,7 @@ export function createFakeDb(): FakeWorld {
       const whole = said && said.length <= 200 ? routeWholeOf(String(pack), said) : null;
       if (!whole) return plain("That isn't a way of this adventure.");
       if (!isPlainObject(whole.onlyAfter)) return plain("That way doesn't wait to be opened.");
-      if (tables.way_states.some((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && w.state === 'opened' && !w.undone)) return plain('That way is open already.');
+      if (doorsOfLevels.wayStateKept(campaign, pack, said, 'opened')) return plain('That way is open already.');
       return copy(addWayState(campaign, String(pack), said, 'opened', label, tag));
     },
     // Like the database (DM-C, …_dm_c_955_dungeon_maps.sql): a level's grid beside the place's map copy, the GM's; a
@@ -5270,6 +5272,8 @@ export function createFakeDb(): FakeWorld {
       return copy(row);
     },
     // Like public.reveal_way (DT-A; M11): the GM shows a route the pack hides to the players, or hides it again (`shown`).
+    // Hide again changes the newest mark under an old id when none is under the id now (#1822).
+    // mirrors: public.reveal_way from 20261224034000_ways_1822_renamed_ways.sql
     reveal_way: ({ campaign, pack, route, label, shown, sights }, tag) => {
       const made = madeBy('way_reveals', tag);
       if (made) return copy(tables.way_reveals.find((w) => w.id === made.target_id));
@@ -5281,12 +5285,13 @@ export function createFakeDb(): FakeWorld {
       if (!doorsOfLevels.wayHidden(pack, said)) return raised("That way isn't hidden.");
       const showing = shown !== false;
       const named = typeof label === 'string' && label.trim() ? label.trim().slice(0, 200) : null;
-      const standing = tables.way_reveals.find((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && !w.undone);
-      if ((standing?.shown ?? false) === showing) return standing && repeated(tag, standing.id) ? copy(standing) : raised(showing ? 'That way is shown already.' : 'That way is hidden already.');
+      const own = tables.way_reveals.find((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === said && !w.undone);
+      const standing = own ?? (showing ? undefined : doorsOfLevels.revealOf(campaign, pack, said));
+      if (doorsOfLevels.wayShown(campaign, pack, said) === showing) return standing && repeated(tag, standing.id) ? copy(standing) : raised(showing ? 'That way is shown already.' : 'That way is hidden already.');
       let row = standing;
-      if (row) changeRow('way_reveals', row, { shown: showing, ...(named ? { label: named } : {}) }, tag);
+      if (row) changeRow('way_reveals', row, { shown: showing, ...(named ? { label: named } : {}), updated_at: new Date(Date.now() + nextId).toISOString() }, tag);
       else {
-        row = { id: newId('way-reveal'), campaign_id: campaign, pack_id: pack, route_entry_id: said, label: named, shown: true, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+        row = { id: newId('way-reveal'), campaign_id: campaign, pack_id: pack, route_entry_id: said, label: named, shown: true, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString(), updated_at: new Date(Date.now() + nextId).toISOString() };
         tables.way_reveals.push(row);
         log('way_reveals', null, structuredClone(row), tag);
       }
@@ -5754,7 +5759,7 @@ export function createFakeDb(): FakeWorld {
         const whole = routeWholeOf(pack, lockRoute);
         if (!pack || !whole) return plain("That isn't a way of this adventure.");
         if (!isPlainObject(whole.locked)) return plain('That way has no lock.');
-        if (!tables.way_states.some((w) => w.campaign_id === campaign && w.pack_id === pack && w.route_entry_id === lockRoute && w.state === 'open' && !w.undone)) {
+        if (!doorsOfLevels.wayStateKept(campaign, pack, lockRoute, 'open')) {
           addWayState(campaign, pack, lockRoute, 'open', open_label, tag);
         }
       }
@@ -6386,9 +6391,9 @@ export function createFakeDb(): FakeWorld {
           // EB8 (…_eb8_805_way_states.sql; elb-7 A): a route with `onlyAfter` (an object) waits for the GM to open it in
           // this campaign; once opened it is sent even when `hidden` (#805's ⚑ 1, ruled A, …_elb_805_reveal_on_open.sql).
           const waits = isPlainObject(whole.onlyAfter);
-          const opened = waits && tables.way_states.some((ws) => ws.campaign_id === campaign && ws.pack_id === here.pack_id && ws.route_entry_id === r.pack_entry_id && ws.state === 'opened' && !ws.undone);
+          const opened = waits && doorsOfLevels.wayStateKept(campaign, here.pack_id, r.pack_entry_id, 'opened');
           // DT3 (…_dt_a_944_dungeon_turn.sql, way.reveal): a hidden route the GM has shown in this campaign is sent too.
-          const revealed = tables.way_reveals.some((w) => w.campaign_id === campaign && w.pack_id === here.pack_id && w.route_entry_id === r.pack_entry_id && w.shown === true && !w.undone);
+          const revealed = doorsOfLevels.wayShown(campaign, here.pack_id, r.pack_entry_id);
           if (!plainFalse(whole.hidden) && !opened && !revealed) continue;
           const end = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
           const isHere = (named: unknown) => end(named) === here.pack_entry_id || end(named) === entryNow(here.pack_id, here.pack_entry_id);
