@@ -40,6 +40,7 @@ describe("a place's rule catches somebody: what is sent and read", () => {
     expect((await sent({ condition: null })).args).toEqual(plain);
     expect((await sent({ condition: { id: 'soaked', timer: null, hidden: false } })).args).toEqual({ ...plain, condition: { id: 'soaked' } });
     expect((await sent({ condition: { id: 'soaked', timer: { seconds: 600, unit: 'turn' }, hidden: true } })).args).toEqual({ ...plain, condition: { id: 'soaked', seconds: 600, unit: 'turn', hidden: true } });
+    expect((await sent({ condition: { id: 'soaked', timer: null, untilRest: true } })).args).toEqual({ ...plain, condition: { id: 'soaked', untilRest: true } });
   });
 
   // Purpose: the record's row becomes the record, a condition by its true name with it.
@@ -47,8 +48,9 @@ describe("a place's rule catches somebody: what is sent and read", () => {
     expect((await sent({})).done).toEqual({ ok: true, value: toRuleHit(row) });
     expect(toRuleHit({ ...row, condition: { id: 'soaked', name: 'Soaked', seconds: 600 } })).toEqual({
       id: 'h', group: 2, placeId: 'p', packId: 'pack', entryId: 'cellar', ruleId: 'slick-ledge', ruleName: 'The slick ledge', placeName: 'The Bell Cellar',
-      people: [{ characterId: 'wren', name: 'Wren', damage: 4 }], condition: { id: 'soaked', name: 'Soaked' },
+      people: [{ characterId: 'wren', name: 'Wren', damage: 4 }], condition: { id: 'soaked', name: 'Soaked', untilRest: false },
     });
+    expect(toRuleHit({ ...row, condition: { id: 'soaked', name: 'Soaked', untilRest: true } }).condition).toEqual({ id: 'soaked', name: 'Soaked', untilRest: true });
   });
 });
 
