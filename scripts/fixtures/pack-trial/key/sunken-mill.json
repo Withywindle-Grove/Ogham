@@ -871,6 +871,10 @@
     {
      "imageId": "mill-crop-1",
      "source": "p. 9"
+    },
+    {
+     "imageId": "mill-crop-1-text",
+     "source": "p. 9"
     }
    ]
   },
@@ -982,6 +986,10 @@
     {
      "imageId": "mill-crop-2",
      "source": "p. 9"
+    },
+    {
+     "imageId": "mill-crop-2-text",
+     "source": "p. 9"
     }
    ]
   },
@@ -1059,6 +1067,10 @@
     {
      "imageId": "mill-crop-3",
      "source": "p. 9"
+    },
+    {
+     "imageId": "mill-crop-3-text",
+     "source": "p. 9"
     }
    ]
   },
@@ -1127,6 +1139,10 @@
    "readAloud": [
     {
      "imageId": "mill-crop-4",
+     "source": "p. 10"
+    },
+    {
+     "imageId": "mill-crop-4-text",
      "source": "p. 10"
     }
    ]
@@ -1238,6 +1254,10 @@
     {
      "imageId": "mill-crop-5",
      "source": "p. 10"
+    },
+    {
+     "imageId": "mill-crop-5-text",
+     "source": "p. 10"
     }
    ]
   },
@@ -1298,7 +1318,13 @@
      "qty": 3
     }
    ],
-   "source": "p. 10"
+   "source": "p. 10",
+   "readAloud": [
+    {
+     "imageId": "mill-crop-6-text",
+     "source": "p. 10"
+    }
+   ]
   },
   {
    "id": "mill-7",
@@ -1407,6 +1433,10 @@
    "readAloud": [
     {
      "imageId": "mill-crop-7",
+     "source": "p. 11"
+    },
+    {
+     "imageId": "mill-crop-7-text",
      "source": "p. 11"
     }
    ]
@@ -1536,6 +1566,10 @@
     {
      "imageId": "mill-crop-8",
      "source": "p. 11"
+    },
+    {
+     "imageId": "mill-crop-8-text",
+     "source": "p. 11"
     }
    ]
   },
@@ -1600,6 +1634,10 @@
    "readAloud": [
     {
      "imageId": "mill-crop-9",
+     "source": "p. 13"
+    },
+    {
+     "imageId": "mill-crop-9-text",
      "source": "p. 13"
     }
    ]
@@ -1678,6 +1716,10 @@
    "readAloud": [
     {
      "imageId": "mill-crop-10",
+     "source": "p. 13"
+    },
+    {
+     "imageId": "mill-crop-10-text",
      "source": "p. 13"
     }
    ]
@@ -1760,6 +1802,10 @@
     {
      "imageId": "mill-crop-11",
      "source": "p. 13"
+    },
+    {
+     "imageId": "mill-crop-11-text",
+     "source": "p. 13"
     }
    ]
   },
@@ -1839,6 +1885,10 @@
    "readAloud": [
     {
      "imageId": "mill-crop-12",
+     "source": "p. 14"
+    },
+    {
+     "imageId": "mill-crop-12-text",
      "source": "p. 14"
     }
    ]
@@ -1962,6 +2012,10 @@
    "readAloud": [
     {
      "imageId": "mill-crop-13",
+     "source": "p. 14"
+    },
+    {
+     "imageId": "mill-crop-13-text",
      "source": "p. 14"
     }
    ]
@@ -2087,6 +2141,10 @@
     {
      "imageId": "mill-crop-14",
      "source": "p. 14"
+    },
+    {
+     "imageId": "mill-crop-14-text",
+     "source": "p. 14"
     }
    ]
   },
@@ -2184,6 +2242,10 @@
    "readAloud": [
     {
      "imageId": "mill-crop-15",
+     "source": "p. 15"
+    },
+    {
+     "imageId": "mill-crop-15-text",
      "source": "p. 15"
     }
    ]
@@ -2877,6 +2939,186 @@
    "type": "crop",
    "title": "Room 15, read aloud",
    "alt": "The read-aloud box of room 15.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-15"
+   ],
+   "source": "p. 15"
+  },
+  {
+   "id": "mill-crop-1-text",
+   "file": "crops/room-01-text.webp",
+   "type": "crop",
+   "title": "Room 1, the whole text",
+   "alt": "The printed text of room 1.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-1"
+   ],
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-crop-2-text",
+   "file": "crops/room-02-text.webp",
+   "type": "crop",
+   "title": "Room 2, the whole text",
+   "alt": "The printed text of room 2.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-2"
+   ],
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-crop-3-text",
+   "file": "crops/room-03-text.webp",
+   "type": "crop",
+   "title": "Room 3, the whole text",
+   "alt": "The printed text of room 3.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-3"
+   ],
+   "source": "p. 9"
+  },
+  {
+   "id": "mill-crop-4-text",
+   "file": "crops/room-04-text.webp",
+   "type": "crop",
+   "title": "Room 4, the whole text",
+   "alt": "The printed text of room 4.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-4"
+   ],
+   "source": "p. 10"
+  },
+  {
+   "id": "mill-crop-5-text",
+   "file": "crops/room-05-text.webp",
+   "type": "crop",
+   "title": "Room 5, the whole text",
+   "alt": "The printed text of room 5.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-5"
+   ],
+   "source": "p. 10"
+  },
+  {
+   "id": "mill-crop-6-text",
+   "file": "crops/room-06-text.webp",
+   "type": "crop",
+   "title": "Room 6, the whole text",
+   "alt": "The printed text of room 6.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-6"
+   ],
+   "source": "p. 10"
+  },
+  {
+   "id": "mill-crop-7-text",
+   "file": "crops/room-07-text.webp",
+   "type": "crop",
+   "title": "Room 7, the whole text",
+   "alt": "The printed text of room 7.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-7"
+   ],
+   "source": "p. 11"
+  },
+  {
+   "id": "mill-crop-8-text",
+   "file": "crops/room-08-text.webp",
+   "type": "crop",
+   "title": "Room 8, the whole text",
+   "alt": "The printed text of room 8.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-8"
+   ],
+   "source": "p. 11"
+  },
+  {
+   "id": "mill-crop-9-text",
+   "file": "crops/room-09-text.webp",
+   "type": "crop",
+   "title": "Room 9, the whole text",
+   "alt": "The printed text of room 9.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-9"
+   ],
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-crop-10-text",
+   "file": "crops/room-10-text.webp",
+   "type": "crop",
+   "title": "Room 10, the whole text",
+   "alt": "The printed text of room 10.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-10"
+   ],
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-crop-11-text",
+   "file": "crops/room-11-text.webp",
+   "type": "crop",
+   "title": "Room 11, the whole text",
+   "alt": "The printed text of room 11.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-11"
+   ],
+   "source": "p. 13"
+  },
+  {
+   "id": "mill-crop-12-text",
+   "file": "crops/room-12-text.webp",
+   "type": "crop",
+   "title": "Room 12, the whole text",
+   "alt": "The printed text of room 12.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-12"
+   ],
+   "source": "p. 14"
+  },
+  {
+   "id": "mill-crop-13-text",
+   "file": "crops/room-13-text.webp",
+   "type": "crop",
+   "title": "Room 13, the whole text",
+   "alt": "The printed text of room 13.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-13"
+   ],
+   "source": "p. 14"
+  },
+  {
+   "id": "mill-crop-14-text",
+   "file": "crops/room-14-text.webp",
+   "type": "crop",
+   "title": "Room 14, the whole text",
+   "alt": "The printed text of room 14.",
+   "visibility": "gm",
+   "locationIds": [
+    "mill-14"
+   ],
+   "source": "p. 14"
+  },
+  {
+   "id": "mill-crop-15-text",
+   "file": "crops/room-15-text.webp",
+   "type": "crop",
+   "title": "Room 15, the whole text",
+   "alt": "The printed text of room 15.",
    "visibility": "gm",
    "locationIds": [
     "mill-15"

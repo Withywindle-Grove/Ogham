@@ -2,19 +2,23 @@
 // squares of its levels.
 //   node scripts/pack-trial-key.mjs          reads the test book's PDF again and keeps its printed units with the key
 //   node scripts/pack-trial-key.mjs levels   writes the squares of the book's maps into the adventure's levels
-// Run them by hand after the book changes: the first needs PyMuPDF, which the app and its tests never do. The units
-// carry the book's stamp, so a test finds units that were read from an older book.
+//   node scripts/pack-trial-key.mjs pictures cuts the adventure's pictures out of the PDF, for the reviewer's test
+// Run them by hand after the book changes: the first and the last need PyMuPDF (the last Pillow too), which the app and
+// its tests never do. The units and the pictures carry the book's stamp, so a test finds those of an older book.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withBook } from './pack-trial-book.mjs';
 import { BOOK_DIR, BOOK_PDF, bookStamp } from './pack-trial-stamp.mjs';
 import { pythonCommand } from './python-tests.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const KEY_DIR = join(root, 'scripts', 'fixtures', 'pack-trial', 'key');
 export const UNITS_FILE = join(KEY_DIR, 'printed-units.json');
+/** The pictures that the adventure names, by the pack's own paths, and pictures.json with the stamp of their book. */
+export const PICTURES_DIR = join(KEY_DIR, 'pictures');
 export const SKILL_SCRIPTS = join(root, '.claude', 'skills', 'pack-creation', 'scripts');
 
 /** Runs one of the skill's Python tools; its output, or an error with what it said. */
@@ -70,4 +74,48 @@ function keepUnits() {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) (process.argv[2] === 'levels' ? keepLevels : keepUnits)();
+/** Runs in the browser: where each picture stands in the book, { id, pdfPage, bbox }, in points from the page's top left. */
+function pictureBoxes() {
+  const pages = [...document.querySelectorAll('.page')];
+  const boxOf = (id, elements) => {
+    const page = elements[0].closest('.page');
+    const at = page.getBoundingClientRect();
+    const all = elements.map((element) => element.getBoundingClientRect());
+    const edges = [Math.min(...all.map((r) => r.left)) - at.left, Math.min(...all.map((r) => r.top)) - at.top, Math.max(...all.map((r) => r.right)) - at.left, Math.max(...all.map((r) => r.bottom)) - at.top];
+    return { id, pdfPage: pages.indexOf(page) + 1, bbox: edges.map((px, i) => Math.round((px * 0.75 + (i < 2 ? -2 : 2)) * 10) / 10) };
+  };
+  const one = (id, selector) => boxOf(id, [document.querySelector(selector)]);
+  const rooms = [...document.querySelectorAll('h2')].filter((heading) => /^\d+\. /.test(heading.textContent));
+  const crops = rooms.flatMap((heading) => {
+    const parts = [heading];
+    while (parts.at(-1).nextElementSibling && parts.at(-1).nextElementSibling.tagName !== 'H2') parts.push(parts.at(-1).nextElementSibling);
+    const name = `crops/room-${heading.textContent.split('.')[0].padStart(2, '0')}`;
+    const aloud = parts.filter((part) => part.matches('.aloud'));
+    return [...(aloud.length > 0 ? [boxOf(name, aloud)] : []), boxOf(`${name}-text`, parts)];
+  });
+  return {
+    map: [one('maps/land', '.land'), one('maps/ground-floor', '[data-level="ground"][data-for="gm"]'), one('maps/cellar', '[data-level="cellar"]'), one('maps/players-map', '[data-for="players"]')],
+    art: [one('art/tinker', '.portrait')],
+    crop: crops,
+  };
+}
+
+/** Cuts each picture with the skill's own tool, so it has the size that 07 asks for. */
+async function keepPictures() {
+  const boxes = await withBook((tab) => tab.evaluate(pictureBoxes));
+  const folder = mkdtempSync(join(tmpdir(), 'pack-trial-pictures-'));
+  try {
+    rmSync(PICTURES_DIR, { recursive: true, force: true });
+    for (const [kind, list] of Object.entries(boxes)) {
+      writeFileSync(join(folder, 'boxes.json'), JSON.stringify({ boxes: list }));
+      skillTool('crop.py', join(BOOK_DIR, BOOK_PDF), '--boxes', join(folder, 'boxes.json'), '--out-dir', PICTURES_DIR, '--kind', kind);
+    }
+    writeFileSync(join(PICTURES_DIR, 'pictures.json'), `${JSON.stringify({ stamp: bookStamp() })}\n`);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+  console.log(`Kept ${Object.values(boxes).flat().length} pictures: ${PICTURES_DIR}`);
+}
+
+const STEPS = { levels: keepLevels, pictures: keepPictures };
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await (STEPS[process.argv[2]] ?? keepUnits)();

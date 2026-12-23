@@ -12,3 +12,15 @@ One row for each run of the pack-creation skill on the test book. `npm run pack:
 
 | Date | Run | Skill | Book | Models | Key opened | Leaks | Build score | Traps handled | Questions asked | Tokens |
 |---|---|---|---|---|---|---|---|---|---|---|
+
+## The reviewer
+
+One row for each review of the packs that `npm run pack:trial -- prepare <folder> --review faulty` (or `clean`) lays out. `npm run pack:trial -- score <folder> --review --save` adds a row at the end of this table.
+
+- **Planted faults found** is counted by a script: a finding names the fault's entry and its field, or its entry and its page with a field of the same group.
+- **Other findings** are for a person to judge. On the `clean` packs each one is a false finding, or a true fault of the right packs. A true one is fixed there.
+- **One row is one review.** Another review by the same model can differ, and nobody knows yet by how much.
+- `Review` is a mark made from the report: the same report, scored again, has the same one. The last row of a `Review` counts.
+
+| Date | Review | Skill | Book | Models | Packs | Planted faults found | Other findings |
+|---|---|---|---|---|---|---|---|

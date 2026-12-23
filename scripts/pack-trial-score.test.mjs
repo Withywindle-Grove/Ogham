@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { byId, KEY, readKey, trialFolder } from './pack-trial-score-kit.mjs';
+import { byId, KEY, readKey, renamed, trialFolder } from './pack-trial-score-kit.mjs';
 import { run } from './pack-trial-score.mjs';
 
 const without = (list, id) => list.filter((entry) => entry.id !== id);
@@ -15,35 +15,6 @@ const { score, scoreFolder, save } = trial;
 
 /** The fields of the right pair. A change to its files changes this number. */
 const ALL_RIGHT = 307;
-
-/** Every id of the pair renamed, with each link to it, an id in a text or as a field's name included. */
-function renamed(packs) {
-  const names = new Map();
-  const collect = (value, field) => {
-    if (Array.isArray(value)) value.forEach((member) => collect(member, field));
-    else if (value && typeof value === 'object') {
-      if (typeof value.id === 'string' && field !== 'meta') names.set(value.id, null);
-      if (field === 'currency') names.set(value.key, null);
-      Object.entries(value).forEach(([name, inner]) => collect(inner, name));
-    }
-  };
-  packs.forEach((pack) => collect(pack));
-  // Each id takes the next one's place, so an id compared as a word would point at another thing.
-  const ids = [...names.keys()];
-  ids.forEach((id, i) => names.set(id, ids[(i + 1) % ids.length]));
-  const word = (text) =>
-    names.get(text) ??
-    text
-      .replace(/^(sedge-rules|reed-tower):(.+)$/, (all, pack, id) => (names.has(id) ? `${pack}:${names.get(id)}` : all))
-      .replace(/\[\[(\w+):([^|\]]+)\|/g, (all, kind, id) => (names.has(id) ? `[[${kind}:${names.get(id)}|` : all));
-  const change = (value) => {
-    if (typeof value === 'string') return word(value);
-    if (Array.isArray(value)) return value.map(change);
-    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([name, inner]) => [names.get(name) ?? name, change(inner)]));
-    return value;
-  };
-  return packs.map(change);
-}
 
 describe('the build score', () => {
   // Purpose: the right packs, scored against themselves, are all right, with every trap handled and no leak, and a second

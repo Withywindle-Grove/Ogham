@@ -1,6 +1,6 @@
 // Tests for `npm run pack:trial -- prepare <folder>` (spec pack-creator-test-book, TB3, #1934): what the run's folder
-// holds, that its checker is the checkout's, and that nothing of an answer sheet is in it. The key here is invented and
-// small (#1937 runs the same check on the real one). No test depends on the test book's pages or its stamp's value.
+// holds, that its checker is the checkout's, and that nothing of an answer sheet is in it: with a small invented
+// key that shows what the check can find, and with the real one (#1937). No test depends on the test book's pages or its stamp's value.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
+import { KEY_DIR } from './pack-trial-key.mjs';
 import { keyTraces } from './pack-trial-prepare-key.mjs';
 import { BOOK_DIR, bookStamp } from './pack-trial-stamp.mjs';
 
@@ -220,6 +221,13 @@ describe('the answer sheet and the folder', () => {
   it('do not give away the book outside its PDF', () => {
     const added = keyTraces(folder, join(BOOK_DIR, 'source')).filter((trace) => !/^(docs|\.claude)\//.test(trace));
     expect(added).toEqual([]);
+  });
+
+  // Purpose: the prepared folder holds nothing of the real key: no right pack, no picture, no trap, secret or question of
+  // the answer sheet, and no planted fault, by file name or by content (spec test 10).
+  it('have nothing in common with the real key', () => {
+    expect(readdirSync(KEY_DIR)).toEqual(expect.arrayContaining(['answer-sheet.json', 'faults.json', 'mire-rules.json', 'sunken-mill.json']));
+    expect(keyTraces(folder, KEY_DIR)).toEqual([]);
   });
 
   // Purpose: the brief and the owner's answers name nothing that the test book plants (each row of the spec's TB1

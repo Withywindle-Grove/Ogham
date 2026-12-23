@@ -48,6 +48,9 @@ function levels(entries) {
   return { levelOf: (entry) => levelByEntry.get(entry), isLevel: new Set(levelByEntry.values()) };
 }
 
+/** A room has two crops, its read-aloud box and its whole text. A swap of the two changes nothing that is judged. */
+const isCrop = (entry) => own(entry.value, 'type') === 'crop';
+
 const keyOf = (entry) => {
   const key = own(entry.value, 'key');
   return key === undefined || key === null ? '' : evenedOut(String(key));
@@ -82,7 +85,7 @@ export function matchEntries(keyPack, builtPack, { links, likeness, sheet }) {
     });
     for (const { key, built } of bestPairs(scored)) {
       const others = [...rivals('key', key).filter((other) => other.built !== built).map((other) => other.built), ...rivals('built', built).filter((other) => other.key !== key).map((other) => other.key)];
-      if (others.length > 0) {
+      if (others.length > 0 && !isCrop(key)) {
         const nearer = others.every((other) => apart(key.pages, built.pages) < apart(builts.includes(other) ? key.pages : built.pages, other.pages));
         notes.push(`Two candidates: ${labelOf(key)} was matched with the built "${built.name ?? built.id}"${built.pages.length > 0 ? ` of page ${built.pages[0]}` : ''}. ${nearer ? 'The nearer page won.' : 'The pages did not decide; the likelier words did.'}`);
       }

@@ -54,4 +54,4 @@ Skip by what the pack holds, not its kind, and say so: the prep checklist and th
 
 ## Hand back
 
-The whole report, as your message, and a last line: `Findings: N · disagreements with the notes: N`. A round with no findings is clean.
+The whole report, as your message. After its sections, list each finding again on a line of its own, `p. <printed page> | <kind>/<id> | <field> | <what is wrong>`, so that the Pack Creator can send it to the role that owns the entry: `p. 31 | locations/mf-abbey-14 | hazards[Loose slab].row | names the row of the altar`. The field is the path in the pack, a list's member by its name or id; two fields wrong are two lines. Then a last line: `Findings: N · disagreements with the notes: N`. A round with no findings is clean.

@@ -4,13 +4,18 @@
 //   book/mire-rules.pdf                     the test book
 //   run.json                                the run's facts; `session`, `models` and `packs` are filled after the start
 //   the kit (layOutKit)                     the skill, its three documents, and the checker as one file a command
+// `prepare <folder> --review clean|faulty` (TB6, #1940) makes a reviewer's folder in place of a builder's: the kit, the
+// book, the reviewer's brief, run.json, and packs/ with the right packs, clean or with the planted faults
+// (pack-trial-prepare-review.mjs). Only what the command prints says which packs they are.
 // It prints each document that the skill links to and the folder does not hold: what still ties the skill to this
 // repository. Nothing of the answer sheet may come here (pack-trial-prepare-key.mjs, a test's check).
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { build } from 'vite';
+import { fillReview } from './pack-trial-prepare-review.mjs';
 import { BOOK_DIR, BOOK_PDF, bookStamp } from './pack-trial-stamp.mjs';
 
 const CHECKOUT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -100,15 +105,29 @@ function missingDocuments(folder) {
   return { linked: [...linked].sort(), runbook };
 }
 
+const REVIEWS = ['clean', 'faulty'];
+
+/** The folder and the kind of review, if any; null for a wrong call. */
+function optionsOf(args) {
+  try {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { review: { type: 'string' } } });
+    const known = values.review === undefined || REVIEWS.includes(values.review);
+    return positionals.length === 1 && positionals[0] !== '' && known ? { folder: positionals[0], review: values.review } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The step, given the words after its name; gives the exit code. */
 export async function run(args) {
-  if (args.length !== 1 || args[0].startsWith('-')) {
-    console.error('Which folder? npm run pack:trial -- prepare <folder>: a new or empty folder, outside every repository.');
+  const options = optionsOf(args);
+  if (!options) {
+    console.error('Which folder? npm run pack:trial -- prepare <folder> [--review clean|faulty]: a new or empty folder, outside every repository.');
     return 2;
   }
   // npm runs a script in the checkout; INIT_CWD is where the command was typed, so the path is read from there.
   const typedIn = process.env.npm_lifecycle_event === 'pack:trial' && process.env.INIT_CWD ? process.env.INIT_CWD : process.cwd();
-  const folder = resolve(typedIn, args[0]);
+  const folder = resolve(typedIn, options.folder);
   const refused = refusal(folder);
   if (refused) {
     console.error(`Nothing was made: ${refused} Name a new or empty folder, outside every repository.`);
@@ -117,19 +136,20 @@ export async function run(args) {
   const stamp = bookStamp();
   await layOutKit(folder);
   copyInto(folder, join(BOOK_DIR, BOOK_PDF), join('book', BOOK_PDF));
-  copyInto(folder, join(OWNER, 'BRIEF.md'), 'BRIEF.md');
-  copyInto(folder, join(OWNER, 'mire-rules-answers.md'), 'packs/mire-rules-answers.md');
-  write(join(folder, 'run.json'), {
-    skillCommit: kitCommit(),
-    bookStamp: stamp,
-    date: new Date().toISOString().slice(0, 10),
-    session: null,
-    models: null,
-    packs: null,
-  });
+  const facts = { skillCommit: kitCommit(), bookStamp: stamp, date: new Date().toISOString().slice(0, 10), session: null, models: null };
+  if (options.review) {
+    copyInto(folder, join(OWNER, 'REVIEW-BRIEF.md'), 'BRIEF.md');
+    fillReview(folder, options.review === 'faulty');
+    write(join(folder, 'run.json'), facts);
+  } else {
+    copyInto(folder, join(OWNER, 'BRIEF.md'), 'BRIEF.md');
+    copyInto(folder, join(OWNER, 'mire-rules-answers.md'), 'packs/mire-rules-answers.md');
+    write(join(folder, 'run.json'), { ...facts, packs: null });
+  }
 
   const { linked, runbook } = missingDocuments(folder);
   console.log(`The run's folder is ready: ${folder}`);
+  if (options.review) console.log(`For a reviewer, with the ${options.review === 'faulty' ? 'packs that have the planted faults' : 'clean packs'}. Do not tell the reviewer which.`);
   console.log(`\nLinked by the skill, not in the folder (${linked.length}):\n${linked.map((file) => `  - ${file}`).join('\n')}`);
   if (runbook > 0) console.log(`Named by the skill, not in the folder: the private pack runbook (in ${runbook} of its files)`);
   return 0;

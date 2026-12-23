@@ -46,8 +46,8 @@ function pageFaults() {
   return faults;
 }
 
-/** The step, given the words after its name; gives the exit code. */
-export async function run() {
+/** Opens the book in the browser, laid out as it is printed, and gives what `work(tab)` gives. */
+export async function withBook(work) {
   const { chromium } = await import('@playwright/test');
   const temporary = mkdtempSync(join(tmpdir(), 'pack-trial-'));
   const browser = await chromium.launch({ executablePath: chromiumPath() });
@@ -58,15 +58,23 @@ export async function run() {
     await tab.emulateMedia({ media: 'print' });
     await tab.goto(pathToFileURL(html).href);
     await tab.evaluate(() => document.fonts.ready);
-    const faults = await tab.evaluate(pageFaults);
-    if (faults.length > 0) {
-      console.error(`The book was not printed:\n${faults.map((fault) => `- ${fault}`).join('\n')}`);
-      return 1;
-    }
-    await tab.pdf({ path: join(BOOK_DIR, BOOK_PDF), preferCSSPageSize: true, printBackground: true });
+    return await work(tab);
   } finally {
     await browser.close();
     rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+/** The step, given the words after its name; gives the exit code. */
+export async function run() {
+  const faults = await withBook(async (tab) => {
+    const found = await tab.evaluate(pageFaults);
+    if (found.length === 0) await tab.pdf({ path: join(BOOK_DIR, BOOK_PDF), preferCSSPageSize: true, printBackground: true });
+    return found;
+  });
+  if (faults.length > 0) {
+    console.error(`The book was not printed:\n${faults.map((fault) => `- ${fault}`).join('\n')}`);
+    return 1;
   }
   console.log(`Printed ${join(BOOK_DIR, BOOK_PDF)}\nThe book's stamp: ${stampBook()}`);
   return 0;

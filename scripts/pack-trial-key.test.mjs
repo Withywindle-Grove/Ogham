@@ -274,11 +274,17 @@ describe('sunken-mill on mire-rules', () => {
     expect(shown.filter((words) => /odrin|mulley|miller|secret|passage|hidden|still/i.test(words))).toEqual([]);
   });
 
-  // Purpose: every read-aloud box has its crop, on its own page and the GM's, and the place names it.
-  it('has a crop for every read-aloud box', () => {
-    const rooms = pack.locations.filter((one) => one.gm.text?.blocks.some((block) => block.aloud));
+  // Purpose: every read-aloud box has its crop, and so has every room's whole text, each on the room's own page and the
+  // GM's; the place names both, the box first.
+  it('has a crop for every read-aloud box and for every room', () => {
+    const rooms = pack.locations.filter((one) => one.type === 'room');
+    const boxed = rooms.filter((one) => one.gm.text.blocks.some((block) => block.aloud));
     const crops = pack.images.filter((image) => image.type === 'crop');
-    expect(rooms).toHaveLength(14);
-    expect(crops.map(({ id, source, visibility }) => [id, source, visibility])).toEqual(rooms.map((room) => [room.readAloud[0].imageId, room.source, 'gm']));
+    expect([rooms.length, boxed.length]).toEqual([15, 14]);
+    expect(rooms.map((room) => room.readAloud.length)).toEqual(rooms.map((room) => (boxed.includes(room) ? 2 : 1)));
+    expect(crops.map(({ id, source, visibility }) => [id, source, visibility])).toEqual([
+      ...boxed.map((room) => [room.readAloud[0].imageId, room.source, 'gm']),
+      ...rooms.map((room) => [room.readAloud.at(-1).imageId, room.source, 'gm']),
+    ]);
   });
 });
