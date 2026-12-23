@@ -836,7 +836,6 @@ beforeAll(async () => {
   seconds.own = Date.now() - beforeGarb;
   const started = await as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon' }, crypto.randomUUID());
   if (!started.ok) throw new Error(started.message);
-  await planOnTheMap();
   for (const row of must(await world.admin.from('library_entries').select('id, pack_entry_id').eq('pack_id', packId)) as { id: string; pack_entry_id: string }[]) {
     itemEntries.set(Number(row.pack_entry_id.replace('rod-', '')), row.id);
   }
@@ -851,6 +850,11 @@ beforeAll(async () => {
   const ownBegun = Date.now();
   outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runTrap(started.value));
   seconds.own = (seconds.own + Date.now() - ownBegun) / 1000;
+  // The trap's sequence ends the expedition, and the players' read of plans answers for the running one alone, so the
+  // plan is drawn last, on an expedition of its own.
+  const planned = await as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon' }, crypto.randomUUID());
+  if (!planned.ok) throw new Error(planned.message);
+  await planOnTheMap();
 
   // Every table and view `authenticated` may select in `public`, with the columns it may select (a column grant
   // narrows it), and every stable or immutable function in `public` it may run that no extension owns.
