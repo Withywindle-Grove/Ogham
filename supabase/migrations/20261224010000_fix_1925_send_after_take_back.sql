@@ -6,13 +6,15 @@
 --   1. private.level_take_backs counts each level's take-backs. private.hide_level_copies raises the count in the
 --      take-back's own transaction, so every caller of it counts. A count, never a time: a take-back still open when the
 --      device reads is not in the count it reads, so its picture is refused once the take-back is there. No player can
---      read the count, nor learn from any answer that something was taken back.
+--      read the count, nor learn from any answer that something was taken back. A hidden way that was shown and is hidden
+--      again (way.reveal, or its Undo) is a take-back too, which it was not before: its secret door is painted in the copy.
 --   2. public.level_take_backs(campaign), the GM's alone: the counts, read by the device before it reads what it paints
 --      from ("as of").
 --   3. public.start_level_copy(grid, name): a new copy for each send, the GM's own (visibility `gm`) until it is shown,
---      unlogged. Its file is written once, before it is tied; private.can_write_file refuses any write to the file of a
+--      unlogged. Its file is written before it is tied, never after; private.can_write_file refuses any write to the file of a
 --      copy that is shown or tied. So a late upload lands on a file no player reads. A copy made by an app of
---      before, shown from its making, is refused by a new policy.
+--      before, shown from its making, is refused by a new policy, and another refuses to show one by hand: only 4 and 5
+--      show a copy, and never one whose file is not there.
 --   4. public.send_level_view(grid, replaces, asset, as_of) puts the new copy in the place of the group's copy the device
 --      knew, shows it and holds the old one back, unlogged. Refused (GR409, "stale") when a take-back came since `as_of`,
 --      or when another device has sent since (the group's copy is not `replaces` any more). The level's count is locked
@@ -30,9 +32,9 @@
 -- builds on: private.can_write_file from 20261022190000_m3_review_fixes.sql
 -- The log_change trigger of level_grid_views as in 20261218110000_ho2_dm_copy_per_group.sql (dropped and made again at
 -- once, with a `when`, as HO-1 did for the assets).
--- What it changes, plainly. Adds two private tables, five functions and one policy; replaces two functions; drops two
--- functions and makes them again with one more argument; makes one trigger again. Drops, renames and deletes no data
--- by itself; changes no existing row. From then on a replaced copy is deleted, as 6 says.
+-- What it changes, plainly. Adds two private tables, six functions, one trigger and two policies; replaces two
+-- functions; drops two functions and makes them again with more arguments; makes one trigger again. Drops, renames and
+-- deletes no data by itself; changes no existing row. From then on a replaced copy is deleted, as 6 says.
 
 -- 1. The take-backs counted ------------------------------------------------------------------------------------------
 
@@ -59,6 +61,31 @@ begin
     and (hide_level_copies.party_group is null or v.group_number = hide_level_copies.party_group);
 end;
 $$;
+
+-- A hidden way that was shown is hidden again (way.reveal's Hide again, an Undo of its reveal): the copy may show its
+-- secret door. The database does not know which level the door is on, so this counts, and holds the copies back, on every
+-- live level of the way's adventure that has a secret door; a level without one is painted the same either way. In the
+-- levels' order, so two of these at once wait for each other.
+create function private.hide_copies_when_way_hidden() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  level uuid;
+begin
+  for level in
+    select g.id from public.level_grids g
+    join public.places p on p.id = g.place_id
+    where g.campaign_id = new.campaign_id and p.pack_id = new.pack_id and not g.replaced and not g.undone
+      and g.doors @> '[{"secret": true}]'::jsonb
+    order by g.id
+  loop
+    perform private.hide_level_copies(level, null);
+  end loop;
+  return null;
+end;
+$$;
+revoke execute on function private.hide_copies_when_way_hidden() from public, anon, authenticated;
+create trigger hide_copies_when_way_hidden after update on public.way_reveals
+  for each row when (old.shown and not old.undone and (new.undone or not new.shown)) execute function private.hide_copies_when_way_hidden();
 
 -- The copies a newer one took the place of, until they are deleted (6). Written by a send alone.
 create table private.replaced_copies (
@@ -121,6 +148,20 @@ grant execute on function public.start_level_copy(uuid, text) to authenticated, 
 
 create policy "assets: a players' copy starts the GM's" on public.assets
   as restrictive for insert to authenticated with check (kind <> 'mapView' or visibility = 'gm');
+create policy "assets: a players' copy is shown by a send alone" on public.assets
+  as restrictive for update to authenticated using (true) with check (kind <> 'mapView' or visibility = 'gm');
+
+-- Whether a copy may be shown: a players' copy of the campaign, the GM's still, whose file is there (its upload has
+-- ended, so no late one can land on it: the file of a copy that is shown is not written).
+create function private.copy_ready(asset uuid, campaign uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.assets a
+    join storage.objects o on o.bucket_id = 'campaign-files' and o.name = a.storage_path
+    where a.id = copy_ready.asset and a.campaign_id = copy_ready.campaign and a.kind = 'mapView' and a.visibility = 'gm'
+  );
+$$;
+revoke execute on function private.copy_ready(uuid, uuid) from public, anon, authenticated;
 
 -- As in 20261022190000_m3_review_fixes.sql, plus: never the file of a players' copy that is shown, or that is tied to a
 -- group (or to a grid, before HO-2). Storage asks the same before it removes a file.
@@ -175,10 +216,7 @@ begin
   if held.id is null then
     raise exception 'That map has changed since.' using errcode = 'GR409';
   end if;
-  if not exists (
-    select 1 from public.assets a
-    where a.id = send_level_view.asset and a.campaign_id = standing.campaign_id and a.kind = 'mapView' and a.visibility = 'gm'
-  )
+  if not private.copy_ready(send_level_view.asset, standing.campaign_id)
     or exists (select 1 from public.level_grid_views v where v.asset_id = send_level_view.asset)
     or exists (select 1 from public.level_grids g where g.view_asset_id = send_level_view.asset)
     or exists (select 1 from private.replaced_copies r where r.asset_id = send_level_view.asset)
@@ -195,6 +233,7 @@ begin
   return array(
     select r.asset_id from private.replaced_copies r join public.assets a on a.id = r.asset_id
     where a.campaign_id = standing.campaign_id
+    order by a.created_at, a.id
     limit 50
   );
 end;
@@ -205,8 +244,9 @@ grant execute on function public.send_level_view(uuid, uuid, uuid, bigint) to au
 -- 5. A group's first copy --------------------------------------------------------------------------------------------
 
 -- As in 20261218110000_ho2_dm_copy_per_group.sql, plus: `as_of` asked as a send's is (not for a copy taken off), the copy
--- shown here, and a group that has another copy already refused. The level's row is locked for its own key alone, so a
--- take-back that waits for the count can still read it.
+-- shown here (one never shown whose file is there, or the group's own already: a repeated tie), and a group that has
+-- another copy already refused. The level's row is locked for its own key alone, so a take-back that waits for the count
+-- can still read it.
 drop function public.set_level_group_view(uuid, integer, uuid);
 create function public.set_level_group_view(grid uuid, party_group integer, asset uuid, as_of bigint default null) returns public.level_grid_views
 language plpgsql security definer set search_path = '' as $$
@@ -235,9 +275,13 @@ begin
     raise exception 'That group isn''t in this campaign.';
   end if;
   if set_level_group_view.asset is not null and (
-    not exists (
-      select 1 from public.assets a
-      where a.id = set_level_group_view.asset and a.campaign_id = standing.campaign_id and a.kind = 'mapView'
+    not (
+      private.copy_ready(set_level_group_view.asset, standing.campaign_id)
+      or exists (
+        select 1 from public.level_grid_views v
+        where v.asset_id = set_level_group_view.asset and v.grid_id = standing.id
+          and v.group_number = set_level_group_view.party_group and not v.undone
+      )
     )
     or exists (
       select 1 from public.level_grid_views v

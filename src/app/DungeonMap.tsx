@@ -148,7 +148,7 @@ export function DungeonMap({
   const reveals = loaded?.reveals ?? null;
   const [playersView, setPlayersView] = useState(false);
   const seen = usePlayersView(db, grid?.id ?? null, group, playersView, reads);
-  const copies = usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, views: loaded?.views ?? null, groups: loaded?.groups ?? null, asOf: loaded?.asOf ?? null, make: makeCopy, onReadAgain: again });
+  const copies = usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, views: loaded?.views ?? null, groups: loaded?.groups ?? null, asOf: loaded?.asOf ?? null, readAt: loaded?.readAt ?? 0, make: makeCopy, onReadAgain: again });
 
   // The grid read once a level: the path's walls (an unfound secret door is one too) and the sight's (closed doors too).
   const shapes = useMemo(() => (grid && level ? { open: walkGrid(grid, unfoundSecrets(grid.doors, level.found)), sight: sightGrid(grid) } : null), [grid, level]);

@@ -16,7 +16,9 @@ export interface MapRead {
   /** The live reveals (Reveal's rows, the players' copy); null when they couldn't be read. */
   reveals: RevealRow[] | null;
   /** The take-backs counted before any of this was read (#1925): what a players' picture painted from it is "as of". */
-  asOf: TakeBacks | null;
+  asOf: TakeBacks;
+  /** When this read began (`performance.now()`): a send of this device that ended later is not in it (#1925). */
+  readAt: number;
   familiar: boolean;
   /** The radius text of each lit light the group carries. */
   radii: (string | null)[];
@@ -28,8 +30,11 @@ export interface MapRead {
 
 /** Reads the dungeon's levels, the moves, the turn's familiar mark and the group's lights; null when any failed. */
 export async function loadMapRead(db: Db, userId: string, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }, group: number): Promise<MapRead | 'none' | null> {
-  // First and alone (hard rule 5): counted beside the reads, a take-back between the two would pass unseen.
+  const readAt = performance.now();
+  // First and alone (hard rule 5): counted beside the reads, a take-back between the two would pass unseen. Without the
+  // count nothing painted from this read could be sent, so it fails as any other part of it does.
   const asOf = await loadTakeBacks(db, campaignId);
+  if (!asOf) return null;
   const [levels, moves, familiar, lights, members, setting, views, reveals] = await Promise.all([
     loadBigMapLevels(db, campaignId, place),
     loadGridMoves(db, campaignId),
@@ -50,6 +55,6 @@ export async function loadMapRead(db: Db, userId: string, campaignId: string, pl
       return typeof radius === 'string' || typeof radius === 'number' ? String(radius) : null;
     });
   const groups = [...new Set([1, ...(members?.values() ?? [])])].sort((a, b) => a - b);
-  return { levels, moves, reveals, asOf, familiar: familiar === true, radii, views, groups };
+  return { levels, moves, reveals, asOf, readAt, familiar: familiar === true, radii, views, groups };
 }
 

@@ -7,7 +7,7 @@
 //     square of any level (no feet, no time). Each move keeps the squares it explored; its Undo removes only those.
 //   * map.reveal / map.hide: the GM reveals a room's outline or a whole level to every player, or hides it again.
 // Each is logged with Undo; nothing is erased (hard rule 4). Players read a level only through levelForPlayers.
-import { defineCommand, failed, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, ok, stale, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { FILES_BUCKET, assetPath } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -97,7 +97,7 @@ export type TakeBacks = ReadonlyMap<string, number>;
 /**
  * The campaign's take-backs, for the GM's device alone: read before anything a players' picture is painted from, never
  * after or beside it, and sent back with the picture ("as of"): the database refuses a picture painted before a
- * take-back (#1925, hard rule 5). Null when it couldn't be read: nothing painted then can be sent.
+ * take-back (#1925, hard rule 5). Null when it couldn't be read: nothing painted then is sent (`sendLevelView`).
  */
 export async function loadTakeBacks(db: Db, campaignId: string): Promise<TakeBacks | null> {
   const { data, error } = await db.rpc('level_take_backs', { campaign: campaignId });
@@ -105,8 +105,10 @@ export async function loadTakeBacks(db: Db, campaignId: string): Promise<TakeBac
   return new Map(data.map((row) => [String(row.grid_id), Number(row.take_backs)]));
 }
 
-/** The "as of" of a picture of one grid, from that read. */
-export const asOfGrid = (read: TakeBacks | null, gridId: string): number | null => (read ? (read.get(gridId) ?? 0) : null);
+/** One grid's take-backs in that read: the "as of" of a picture of it. */
+export const takeBacksOf = (read: TakeBacks, gridId: string): number => read.get(gridId) ?? 0;
+/** The same of a read that may have failed: null then. */
+export const asOfGrid = (read: TakeBacks | null, gridId: string): number | null => (read ? takeBacksOf(read, gridId) : null);
 
 /**
  * map.setView: the GM ties a group's first players' copy of the level's picture to its grid and shows it (HO-2: one copy
@@ -147,30 +149,43 @@ async function deleteReplacedCopies(db: Db, campaignId: string, copies: readonly
 /**
  * map.sendView (sb-1, #959): the GM's device sends a players' copy of a level's picture (every square neither explored
  * nor revealed painted dark). Each send makes a copy of its own (kind `mapView`, the GM's until it is shown, neutrally
- * named) and writes its file once, so a late upload never lands on a file players read (#1925). `viewAssetId` is the
- * group's copy as this device knew it: the new one takes its place and is shown (public.send_level_view), unless
+ * named) and writes its file before it is shown, never after, so a late upload never lands on a file players read
+ * (#1925). `viewAssetId` is the group's copy as this device knew it: the new one takes its place and is shown (public.send_level_view), unless
  * something was taken back since `asOf` or another device has sent since: then it is refused as stale, and the picture
  * is painted again from a fresh read. With none, the caller ties the copy with map.setView (logged, Undo). Gives back the
  * new copy's asset id. Not logged itself: the file is a picture of what the log already holds (the moves and the
  * reveals), sent again after each of them.
+ *
+ * `started`: the copy an earlier try of this very picture (the same squares and doors) started and could not send; it is
+ * used again, so a try that fails again and again leaves one copy behind, not one a try. `onStarted` tells the id of a
+ * copy just started. Never the copy of another picture: a late upload of that one could land on it.
  */
 export const sendLevelView = defineCommand({
   name: 'map.sendView',
   log: 'none',
-  target: (input: { campaignId: string; gridId: string; viewAssetId: string | null; asOf: number | null; name: string; image: Blob }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; gridId: string; viewAssetId: string | null; asOf: number | null; name: string; image: Blob; started?: string | null; onStarted?: (assetId: string) => void }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     const refused = (error: { code?: string; message: string }) => {
       const result = fromError<string>(error);
       return !result.ok && result.reason === 'failed' ? failed<string>("Couldn't send the players' map. Try again.") : result;
     };
-    const made = await db.rpc('start_level_copy', { grid: input.gridId, copy_name: input.name.trim().slice(0, 200) || 'The map' });
-    if (made.error) return refused(made.error);
-    const assetId = String(made.data);
-    const upload = await db.storage.from(FILES_BUCKET).upload(assetPath(input.campaignId, assetId), input.image, { contentType: 'image/png' });
-    if (upload.error) return failed("Couldn't send the players' map. Check your connection and try again.");
+    // Painted from a read whose take-backs were not counted: the database would refuse it, so nothing is started.
+    if (input.asOf === null) return stale();
+    let assetId = input.started ?? null;
+    if (!assetId) {
+      const made = await db.rpc('start_level_copy', { grid: input.gridId, copy_name: input.name.trim().slice(0, 200) || 'The map' });
+      if (made.error) return refused(made.error);
+      if (typeof made.data !== 'string') return failed("Couldn't send the players' map. Try again.");
+      assetId = made.data;
+      input.onStarted?.(assetId);
+    }
+    const upload = await db.storage.from(FILES_BUCKET).upload(assetPath(input.campaignId, assetId), input.image, { contentType: 'image/png', upsert: !!input.started });
+    // A copy started before may have its file, or be shown already, only the answer lost: the database knows, and it
+    // shows no copy whose file is not there.
+    if (upload.error && !input.started) return failed("Couldn't send the players' map. Check your connection and try again.");
     if (input.viewAssetId) {
-      const { data, error } = await db.rpc('send_level_view', { grid: input.gridId, replaces: input.viewAssetId, asset: assetId, as_of: input.asOf as number });
+      const { data, error } = await db.rpc('send_level_view', { grid: input.gridId, replaces: input.viewAssetId, asset: assetId, as_of: input.asOf });
       if (error) return refused(error);
       await deleteReplacedCopies(db, input.campaignId, data ?? []);
     }

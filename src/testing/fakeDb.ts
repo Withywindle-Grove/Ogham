@@ -398,26 +398,45 @@ export function createFakeDb(): FakeWorld {
   };
   // TC12: the answer ask_for_thing gives the request it is making (the database's `grimoire.stock_answer`).
   let stockAnswer: { campaign: string; actor: string; item: string; answer: Row } | null = null;
-  // Like the trigger private.hide_players_copy (HO-1; per group since HO-2, …_ho2_dm_copy_per_group.sql): a change that shrinks what players
-  // see on a grid (a move undone, a reveal hidden or undone, a grid replaced or undone) holds the grid's players' copy
-  // back (visibility `gm`), unlogged. Every write of those rows passes through the log, so it is watched here.
-  // mirrors: private.hide_players_copy from 20261218110000_ho2_dm_copy_per_group.sql
   // Like private.level_take_backs (#1925, …_fix_1925_send_after_take_back.sql): the take-backs counted on each grid.
-  // mirrors: private.hide_level_copies from 20261224010000_fix_1925_send_after_take_back.sql
   const levelTakeBacks = new Map<string, number>();
-  // Like private.replaced_copies: the copies a newer one took the place of, until they are deleted.
+  // Like private.replaced_copies (#1925): the copies a newer one took the place of, until they are deleted.
   const replacedCopies = new Set<string>();
   // Like private.painted_since_take_back: a picture painted before a take-back, or that doesn't say.
   const changedMap = { data: null, error: { message: 'That map has changed since.', code: 'GR409' } };
   const paintedBefore = (grid: unknown, asOf: unknown) => asOf !== (levelTakeBacks.get(String(grid)) ?? 0);
+  /** Whether a players' copy's file is there: none is shown without one. */
+  const hasFile = (asset: Row) => files.has(`${String(asset.campaign_id)}/${String(asset.id)}`);
+  const holdCopy = (asset: unknown) => {
+    const copyRow = tables.assets.find((a) => a.id === asset && a.kind === 'mapView');
+    if (copyRow) copyRow.visibility = 'gm';
+  };
+  // A take-back on a grid: counted, and the players' copies of it held back (one group's, or every group's: null).
+  // mirrors: private.hide_level_copies from 20261224010000_fix_1925_send_after_take_back.sql
+  const hideLevelCopies = (gridId: unknown, group: number | null) => {
+    levelTakeBacks.set(String(gridId), (levelTakeBacks.get(String(gridId)) ?? 0) + 1);
+    const level = tables.level_grids.find((g) => g.id === gridId);
+    if (level?.view_asset_id) holdCopy(level.view_asset_id);
+    for (const v of tables.level_grid_views) if (v.grid_id === gridId && !v.undone && v.asset_id && (group === null || Number(v.group_number) === group)) holdCopy(v.asset_id);
+  };
+  // A way hidden again: every live level of its adventure with a secret door (#1925).
+  // mirrors: private.hide_copies_when_way_hidden from 20261224010000_fix_1925_send_after_take_back.sql
+  const hideCopiesWhenWayHidden = (before: Row, after: Row) => {
+    if (before.shown !== true || before.undone === true || (after.shown === true && after.undone !== true)) return;
+    for (const g of tables.level_grids) {
+      const secret = Array.isArray(g.doors) && (g.doors as Row[]).some((d) => d.secret === true);
+      if (g.campaign_id === after.campaign_id && !g.replaced && !g.undone && secret && tables.places.some((p) => p.id === g.place_id && p.pack_id === after.pack_id)) hideLevelCopies(g.id, null);
+    }
+  };
+  // Like the trigger private.hide_players_copy (HO-1; per group since HO-2, …_ho2_dm_copy_per_group.sql): a change that shrinks what players
+  // see on a grid (a move undone, a reveal hidden or undone, a grid replaced or undone) holds the grid's players' copy
+  // back (visibility `gm`), unlogged. Every write of those rows passes through the log, so it is watched here.
+  // mirrors: private.hide_players_copy from 20261218110000_ho2_dm_copy_per_group.sql
   const holdCopyOnTakeBack = (table: string, before: Row, after: Row) => {
-    const hold = (asset: unknown) => {
-      const copyRow = tables.assets.find((a) => a.id === asset && a.kind === 'mapView');
-      if (copyRow) copyRow.visibility = 'gm';
-    };
+    if (table === 'way_reveals') return hideCopiesWhenWayHidden(before, after);
     // A copy untied from its grid, or from its group (HO-2: a later tie, or the tie undone), is held back too.
-    if (table === 'level_grids' && before.view_asset_id && before.view_asset_id !== after.view_asset_id) hold(before.view_asset_id);
-    if (table === 'level_grid_views' && before.asset_id && (before.asset_id !== after.asset_id || (after.undone === true && before.undone !== true))) hold(before.asset_id);
+    if (table === 'level_grids' && before.view_asset_id && before.view_asset_id !== after.view_asset_id) holdCopy(before.view_asset_id);
+    if (table === 'level_grid_views' && before.asset_id && (before.asset_id !== after.asset_id || (after.undone === true && before.undone !== true))) holdCopy(before.asset_id);
     const flipped = (key: string) => after[key] === true && before[key] !== true;
     const gridId =
       table === 'grid_moves' && flipped('undone')
@@ -428,12 +447,8 @@ export function createFakeDb(): FakeWorld {
             ? after.id
             : null;
     if (gridId === null || gridId === undefined) return;
-    levelTakeBacks.set(String(gridId), (levelTakeBacks.get(String(gridId)) ?? 0) + 1);
-    const level = tables.level_grids.find((g) => g.id === gridId);
-    if (level?.view_asset_id) hold(level.view_asset_id);
     // HO-2: each group's copy of the grid; a move's own group's only.
-    const group = table === 'grid_moves' ? Number(after.group_number) : null;
-    for (const v of tables.level_grid_views) if (v.grid_id === gridId && !v.undone && v.asset_id && (group === null || Number(v.group_number) === group)) hold(v.asset_id);
+    hideLevelCopies(gridId, table === 'grid_moves' ? Number(after.group_number) : null);
   };
   const log: EventLog = (table, before, after, tag, reverting) => {
     if (before && after) holdCopyOnTakeBack(table, before, after);
@@ -4548,7 +4563,7 @@ export function createFakeDb(): FakeWorld {
       const live = tables.level_grid_views.find((v) => v.grid_id === level.id && v.asset_id === replaces && !v.undone);
       if (!live || !replaces) return changedMap;
       const fresh = tables.assets.find((a) => a.id === asset && a.campaign_id === level.campaign_id && a.kind === 'mapView' && a.visibility === 'gm');
-      if (!fresh || replacedCopies.has(String(asset)) || tables.level_grid_views.some((v) => v.asset_id === asset) || tables.level_grids.some((g) => g.view_asset_id === asset)) return raised("That isn't the players' copy of this map.");
+      if (!fresh || !hasFile(fresh) || replacedCopies.has(String(asset)) || tables.level_grid_views.some((v) => v.asset_id === asset) || tables.level_grids.some((g) => g.view_asset_id === asset)) return raised("That isn't the players' copy of this map.");
       const old = tables.assets.find((a) => a.id === replaces);
       if (old) old.visibility = 'gm';
       live.asset_id = fresh.id;
@@ -4563,7 +4578,7 @@ export function createFakeDb(): FakeWorld {
       const gone = tables.assets.filter(
         (a) =>
           replacedCopies.has(String(a.id)) && (copies as string[]).includes(String(a.id)) && a.campaign_id === campaign && a.kind === 'mapView' && a.visibility === 'gm' &&
-          !files.has(`${String(campaign)}/${String(a.id)}`) && !tables.level_grid_views.some((v) => v.asset_id === a.id) && !tables.level_grids.some((g) => g.view_asset_id === a.id),
+          !hasFile(a) && !tables.level_grid_views.some((v) => v.asset_id === a.id) && !tables.level_grids.some((g) => g.view_asset_id === a.id),
       );
       for (const row of gone) {
         tables.assets.splice(tables.assets.indexOf(row), 1);
@@ -4571,8 +4586,9 @@ export function createFakeDb(): FakeWorld {
       }
       return { data: gone.length, error: null };
     },
-    // Like public.set_level_group_view (HO-2, …_ho2_dm_copy_per_group.sql): a group's players' copy tied to the grid
-    // (map.setView): the first tie makes the group's row and shows the copy (#1925: refused as stale as a send is).
+    // Like public.set_level_group_view (#1925, …_fix_1925_send_after_take_back.sql): a group's players' copy tied to the
+    // grid (map.setView): the first tie makes the group's row and shows the copy, one never shown whose file is there;
+    // refused as stale as a send is.
     set_level_group_view: ({ grid, party_group, asset, as_of }, tag) => {
       const made = madeBy('level_grid_views', tag);
       if (made) return copy(tables.level_grid_views.find((v) => v.id === made.target_id));
@@ -4582,8 +4598,9 @@ export function createFakeDb(): FakeWorld {
       const group = Number(party_group);
       if (group !== 1 && !tables.party_groups.some((g) => g.campaign_id === level.campaign_id && Number(g.number) === group)) return raised("That group isn't in this campaign.");
       if (asset !== null && asset !== undefined) {
-        const isCopy = tables.assets.some((a) => a.id === asset && a.campaign_id === level.campaign_id && a.kind === 'mapView');
-        const elsewhere = tables.level_grid_views.some((v) => v.asset_id === asset && !v.undone && (v.grid_id !== level.id || Number(v.group_number) !== group)) || tables.level_grids.some((g) => g.view_asset_id === asset);
+        const own = (v: Row) => v.asset_id === asset && !v.undone && v.grid_id === level.id && Number(v.group_number) === group;
+        const isCopy = tables.assets.some((a) => a.id === asset && a.campaign_id === level.campaign_id && a.kind === 'mapView' && ((a.visibility === 'gm' && hasFile(a)) || tables.level_grid_views.some(own)));
+        const elsewhere = tables.level_grid_views.some((v) => v.asset_id === asset && !v.undone && !own(v)) || tables.level_grids.some((g) => g.view_asset_id === asset);
         if (!isCopy || elsewhere || replacedCopies.has(String(asset))) return raised("That isn't the players' copy of this map.");
       }
       if (asset && paintedBefore(level.id, as_of)) return changedMap;
@@ -8102,6 +8119,10 @@ class Query implements PromiseLike<Result> {
             return { data: null, error: { message: 'Only the GM can approve characters.', code: '42501' } };
           }
         }
+      }
+      // Like the policy "assets: a players' copy starts the GM's" (#1925).
+      if (this.table === 'assets' && this.inserted.some((row) => row.kind === 'mapView' && row.visibility !== 'gm')) {
+        return { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } };
       }
       // Like the access rules: only the campaign's GM makes invites and fields; players make their own characters, pending.
       const allowed = (row: Row) =>

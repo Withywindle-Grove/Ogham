@@ -134,6 +134,10 @@ describe('one copy a group (HO-2, hard rule 5)', () => {
     await undo(t.campaignId, await madeEvent('grid_moves', step.id));
     expect([await visibilityOf(one), await visibilityOf(two)]).toEqual(['users', 'gm']);
     expect(await loadLevelForPlayers(asDb(world.playerB), t.grid)).toMatchObject({ viewAssetId: null, held: true });
+    // The count is the level's (#1925): the party's picture painted before it is refused too, to be painted again, and
+    // the party keeps the one it has.
+    expect(await as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: t.grid, viewAssetId: one, asOf: 0, name: 'x', image: new Blob(['late'], { type: 'image/png' }) })).toMatchObject({ ok: false, reason: 'stale' });
+    expect([await visibilityOf(one), await signs(world.playerA, t, one)]).toEqual(['users', true]);
     // Sent again, a new copy in its place (#1925; one take-back counted): shown again, to group 2 only.
     const next = await ok(as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: t.grid, viewAssetId: two, asOf: 1, name: 'x', image: new Blob(['again'], { type: 'image/png' }) }));
     expect([await signs(world.playerB, t, next), await signs(world.playerA, t, next)]).toEqual([true, false]);
