@@ -7,6 +7,7 @@ import { toClock } from '../../modules/expedition/play.ts';
 import { addReminder, editReminder, toReminder } from '../../modules/expedition/reminderPlay.ts';
 import { answerGroupRest, callRest } from '../../modules/expedition/restFlow.ts';
 import { pinTable, readTableByHand, toTablePin, unpinTable } from '../../modules/expedition/tablePins.ts';
+import { hitByRule } from '../../modules/expedition/ruleHits.ts';
 import { correctWeather, enterWeather, toWeatherRoll } from '../../modules/expedition/weatherPlay.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
 
@@ -100,6 +101,14 @@ export const SCENE_AND_CAMPAIGN_ROW_CASES: RowCase[] = [
   rowCase("the GM marks the party's night broken", breakNight, 'gm', asleep, { table: 'group_nights' }),
   rowCase("the GM puts the party's night away", putNightAway, 'gm', asleep, { table: 'group_nights' }),
   rowCase("the GM ends the party's night", endNight, 'gm', (w) => ({ ...asleep(w), results: [] }), { table: 'group_nights' }),
+  rowCase("the GM says who a place's rule caught", hitByRule, 'gm', (w) => {
+    withPack(w);
+    const pier = { id: 'reed-pier', name: 'The Reed Pier', type: 'location', rules: [{ id: 'slick-piles', name: 'Slick piles', text: 'Footing is poor.' }] };
+    w.fake.tables.library_entries.push({ id: 'e-pier', pack_id: 'pack-reed', kind: 'location', pack_entry_id: 'reed-pier', name: pier.name, data: pier });
+    w.fake.tables.places.push({ id: 'place-pier', campaign_id: w.campaignId, name: pier.name, pack_id: 'pack-reed', pack_entry_id: 'reed-pier', version: 1, undone: false });
+    w.fake.tables.actors.find((a) => a.id === w.wrenId)!.hp_current = 6;
+    return { campaignId: w.campaignId, group: 1, placeId: 'place-pier', entryId: 'reed-pier', ruleId: 'slick-piles', people: [{ characterId: w.wrenId, damage: 1 }] };
+  }, { table: 'rule_hits' }),
   rowCase("the GM changes the campaign's settings", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, settings: { travelInDarkness: true } }), { table: 'campaigns' }),
   rowCase("the GM renames the campaign", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, name: 'The Reed Weirs' }), { table: 'campaigns' }),
   rowCase("the GM enters the day's weather", enterWeather, 'gm', (w) => {

@@ -89,6 +89,14 @@ beforeAll(async () => {
   gmRows.group_plans = { id: await insert('group_plans', { group_number: 1, grid_id: grid, from_move_id: marker, visit_id: visit, path: [[2, 1]], created_by: world.gm.id }), link: 'created_by' };
   // The party's open night (#1804): made through its function alone too.
   gmRows.group_nights = { id: await insert('group_nights', { expedition_id: expedition, group_number: 1, began_at: 0, ends_at: 32400, created_by: world.gm.id }), link: 'created_by' };
+  // Who a place's rule caught (#1911): made through its function alone too.
+  gmRows.rule_hits = {
+    id: await insert('rule_hits', {
+      group_number: 1, place_id: place, pack_id: crypto.randomUUID(), entry_id: 'drowned-stair', rule_id: 'slick-steps', rule_name: 'Slick steps', place_name: 'The Drowned Stair',
+      hits: [{ actor: world.wrenId, name: 'Wren', damage: 1 }], created_by: world.gm.id,
+    }),
+    link: 'created_by',
+  };
   question = await make('requests', 'created_by', { kind: 'askGm', direction: 'gmAsks', actor_id: world.wrenId, requester_id: world.playerA.id });
   // The party's request: the GM asks everyone, no player and no character.
   partyAsk = (must(await gm.from('requests').insert({ campaign_id: c, kind: 'escapeRoll', direction: 'gmAsks', text: 'Everyone: swim for it.' }).select('id').single()) as { id: string }).id;

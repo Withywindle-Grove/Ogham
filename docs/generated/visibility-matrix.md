@@ -97,6 +97,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `reminders` | the GM reads, members the public ones | the GM makes one | the GM changes one | — |
 | `requests` | the GM, the requester, and everyone for the party's | a player sends their own, the GM asks | the GM answers, the requester withdraws or enters | — |
 | `rolls` | read, GM-only ones by the GM | members enter their own; GM-only ones the GM | — | — |
+| `rule_hits` | the GM reads | — | an undo by the GM | — |
 | `scene_ballots` | their own player reads | — | — | — |
 | `scene_suggestions` | their writer, the caller and the GM read | — | an undo by their writer or the caller | — |
 | `scene_suggestions_put_away` | who did and the GM read | — | an undo by who did | — |
