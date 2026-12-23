@@ -29,7 +29,9 @@ import { storedPrefers } from '../modules/library/supplementList.ts';
 import { readSourceTitles } from '../modules/library/sourceTitles.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { metaIdOf, SetupPacksStep, shortNameOf } from './CampaignSetupSteps.tsx';
-import { leftPages, onlyPictures, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, savePackPictures, type ChosenBundle, type LeftPicture } from './packImport.ts';
+import { leftPages, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, type ChosenBundle, type LeftPicture } from './packImport.ts';
+import { onlyPictures, savePackPictures } from './importPictures.ts';
+import { useNotInPictures } from './useNotInPictures.tsx';
 import { PackPreview } from './PackPreview.tsx';
 import { SetupRulesStep } from './SetupRulesStep.tsx';
 import { registry } from './services.ts';
@@ -81,9 +83,11 @@ export function NewCampaign({
   const firstStep = useRef(true);
   /** The bundle the file being imported came in, when it is one (B14). */
   const bundle = useRef<ChosenBundle | undefined>(undefined);
-  // Packs imported here from a file that was not a .zip, with the maps whose pictures did not come (fxl-9; page 67,
+  // Packs imported here from a file that was not a .zip, with the pictures that did not come (fxl-9; page 67,
   // frame 67-9): each shows the warning row under its row until a .zip of it is read here, or this screen is left (SB-4).
   const [leftBehind, setLeftBehind] = useState<Record<string, { pack: ReadPack; pictures: LeftPicture[] }>>({});
+  // The packs whose .zip did not bring every picture (#2015; page 103, 103-2): the row under each, and the sheet it opens.
+  const notIn = useNotInPictures(db, user);
   // The name step's own problem, said in place under the field (step 1); every other step's goes by useRefusal.
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
@@ -261,8 +265,8 @@ export function NewCampaign({
     const button = tappedButton();
     setBusy(true);
     const made = await runCommand(registry, db, user, importPack, { pack: importing });
-    // A bundle's pictures are kept with the pack (B14); one that is missing is asked for at its place, as before.
-    if (made.ok && bundle.current) await savePackPictures(db, user, { id: made.value, ownerUserId: user.id }, importing, bundle.current);
+    // A bundle's pictures are kept with the pack (B14); those that did not go in are named under its row (#2015).
+    if (made.ok && bundle.current) await bringPictures(made.value, importing, importing, bundle.current);
     setBusy(false);
     if (!made.ok) return failed(made.message, button);
     const packId = made.value;
@@ -278,9 +282,21 @@ export function NewCampaign({
   }
 
   /**
+   * Keeps the .zip's `wanted` pictures with the pack just saved, and what did not go in for the row under it. Gives back
+   * the pages of its printed sheet that did not: the row that asks for the .zip is theirs (PRS2).
+   */
+  async function bringPictures(packId: string, pack: ReadPack, wanted: ReadPack, zip: ChosenBundle): Promise<LeftPicture[]> {
+    const saved = { id: packId, ownerUserId: user.id };
+    const brought = await savePackPictures(db, user, saved, wanted, zip);
+    notIn.keep({ saved, pack, bundle: zip, ...brought, found: [...(notIn.of(packId)?.found ?? []), ...brought.found] });
+    return leftPages(brought.missingSheet);
+  }
+
+  /**
    * "Import the .zip…" under a pack imported without its pictures (fxl-9, SB-3): the .zip's pictures are kept with that
-   * pack, its words not read in again, and the row goes. A map the .zip lacks is asked for at its place, as a bundle's
-   * is on this screen; a page of the printed sheet it lacks has no such place, so the row stays for it (PRS2). A file that is not the pack's .zip is said in plain words, and the row stays.
+   * pack, its words not read in again, and the row goes. A picture that did not go in is named under the pack
+   * in its place (#2015); a page of the printed sheet has no name there, so the row stays for it (PRS2). A file that is
+   * not the pack's .zip is said in plain words, and the row stays.
    */
   async function importZip(packId: string, event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -290,7 +306,9 @@ export function NewCampaign({
     if (busy) return refuse('One moment: the last pack is still opening.');
     setBusy(true);
     const read = await readPackZip(file, left.pack);
-    const pictures = read.ok ? leftPages((await savePackPictures(db, user, { id: packId, ownerUserId: user.id }, onlyPictures(left.pack, left.pictures), read.bundle)).missingSheet) : [];
+    // Asked of this .zip: what the row counts, the pack's art, and what an earlier .zip did not bring.
+    const wanted = onlyPictures(left.pack, [...left.pictures, ...(left.pack.art ?? []), ...(notIn.of(packId)?.out ?? [])]);
+    const pictures = read.ok ? await bringPictures(packId, left.pack, wanted, read.bundle) : [];
     setBusy(false);
     if (!read.ok) return failed(read.message, null);
     setLeftBehind((all) => ({ ...Object.fromEntries(Object.entries(all).filter(([id]) => id !== packId)), ...(pictures.length > 0 ? { [packId]: { ...left, pictures } } : {}) }));
@@ -401,12 +419,15 @@ export function NewCampaign({
           onImport={(event) => void readFile(event)}
           leftBehind={Object.fromEntries(Object.entries(leftBehind).map(([id, left]) => [id, left.pictures.length]))}
           onImportZip={(packId, event) => void importZip(packId, event)}
+          notIn={notIn.counts}
+          onSeeNotIn={notIn.see}
           onBack={() => go(0)}
           onNext={nextFromPacks}
           onCreateNow={() => void create()}
           busy={busy}
           counter={counter(2)}
         />
+        {notIn.sheet}
         {tip}
       </div>
     );

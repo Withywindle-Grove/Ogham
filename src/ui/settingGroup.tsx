@@ -34,7 +34,6 @@ export const PICK_OFF_WORDS = 'Off: nobody new can pick it. A character who has 
 export interface PickList {
   members: readonly PickMember[];
   onChange: PickChange;
-  onUndo?: (visit: { added: string[]; removed: string[] }) => void;
   blocked?: string;
   onBlocked?: (why: string) => void;
 }

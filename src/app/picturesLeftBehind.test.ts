@@ -14,7 +14,8 @@ import { loadKeptPictures } from '../modules/library/packPictures.ts';
 import type { ReadPack } from '../modules/library/packFile.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
-import { leftBehindWords, LEFT_BEHIND_WHERE, onlyPictures, picturesLeftBehind, readPackZip } from './packImport.ts';
+import { onlyPictures } from './importPictures.ts';
+import { leftBehindWords, LEFT_BEHIND_WHERE, picturesLeftBehind, readPackZip } from './packImport.ts';
 
 const map = (id: string, type = 'map') => ({ id, file: `images/${id}.png`, type, title: `The ${id}`, alt: `A drawing of ${id}.`, locationIds: ['sluice'] });
 

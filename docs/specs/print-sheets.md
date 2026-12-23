@@ -1,10 +1,10 @@
 ---
 status: written 2026-12-23; reviewed twice the same day (PR 1973); tickets filed; nothing merged
 loop: print a character on the setting's own sheet, a loop of its own
-rulings: docs/design/rulings/print-sheets-2026-12-23.md (prs-1 to prs-6). Read with them: sr-10 (`sheetFields`), ptb-26 (the ⋯ menu)
+rulings: docs/design/rulings/print-sheets-2026-12-23.md (prs-1 to prs-8). Read with them: sr-10 (`sheetFields`), ptb-26 (the ⋯ menu)
 intent: docs/intents/2026-12-23-print-sheets.md
 gaps: G-321 (docs/11-modelling-gaps.md)
-mockups: december/101-print-sheets.html. 101-1, 101-2, 101-3 and 101-5 approved 2026-12-23 (Francis, with the real sheets); 101-4 asked for in his words (prs-4), redrawn 2026-12-23 with Print alone, waits for his yes (Questions for sitting B, 4); 101-6 and 101-7 approved 2026-12-23 (Francis, 16:00 UTC); 101-P1 to 101-P4 approved 2026-12-23 (Claude, phone)
+mockups: december/101-print-sheets.html. 101-1, 101-2, 101-3 and 101-5 approved 2026-12-23 (Francis, with the real sheets); 101-4 asked for in his words (prs-4), redrawn 2026-12-23 with Print alone, approved 2026-12-23 (Francis, 17:06 UTC, prs-8); 101-6 and 101-7 approved 2026-12-23 (Francis, 16:00 UTC); 101-8 to 101-11 approved 2026-12-23 (Francis, 20:41 UTC, prs-9); 101-P1 to 101-P8 approved 2026-12-23 (Claude, phone)
 migrations: one, PRS3
 order: PRS1 first. PRS2 to PRS5 before the Player tab. PRS6 after #1833 and #1844
 parent: #1974
@@ -20,7 +20,7 @@ A player or the GM prints a character on the printed sheet that belongs to the c
 2. A setting whose pack has no sheet shows no Print row.
 3. The paper always shows what the player knows, also when you print it as the GM.
 4. **Printing from the app on an iPad is not proven yet.** The first ticket makes a trial page for you to try. If it fails, we stop and choose another way before we build more.
-5. One database change: players may read the sheet's empty pages. **Today no player reads any picture of a pack (your ruling of 2026-11-22), so this needs your yes.** Every map and every other picture stays closed.
+5. One database change: players may read the sheet's empty pages. **This is an exception to your ruling of 2026-11-22 that no player reads a picture of a pack. You said yes on 2026-12-23 (prs-7).** Every map and every other picture stays closed.
 6. The Print row waits for the new Player tab. The rest can be built before it.
 
 ## Problem Statement
@@ -137,16 +137,16 @@ A character layout (`fieldTemplates`, 07) may carry **`printed`**. Players alrea
 
 ### PRS3: players read the sheet's pages (one migration)
 
-Today only the pack's owner, and the GM of a campaign that uses the pack, read a pack's pictures (`private.can_read_pack_file`). Francis ruled on 2026-11-22 that a player never reads one (`09b`, [perm]). This row makes one exception. **It waits for his yes** (reading 5; Questions for sitting B, 3).
+Today only the pack's owner, and the GM of a campaign that uses the pack, read a pack's pictures (`private.can_read_pack_file`). Francis ruled on 2026-11-22 that a player never reads one (`09b`, [perm]). This row makes one exception, for these pages only: "may a player's device load the empty sheet pages from your private pack?" **"Yes to all 1-6"** (Francis, 2026-12-23, 17:06 UTC, prs-7).
 
-- The function gets one more case: **a member of a campaign that uses the pack reads a file whose name starts with `sheet!`, and nothing else of the pack.**
+- The function gets one more case: **a member of a campaign that uses the pack reads a page of its printed sheet, and nothing else of the pack.** A file is a page when both are true: its name starts with `sheet!`, and the rest of the name is an image that a character layout of the pack names now, in `printed.pages`. So a page that an Update took out of the sheet closes again.
 - **The function compares exactly:** `like 'sheet!%'` on the second part of the path. Never `ilike`, and never a trim: they would let in a name that the import does not write.
 - **Before it opens anything,** the migration looks for a stored file of `pack-files` whose name already starts with `sheet!`. With one there, it stops and says which pack holds it.
 - **Not proven:** that the store takes `!` in a file's name. The first test of the ticket writes one and reads it back on the local database. If the store refuses it, the ticket takes another sign that no pack id can hold, here and in PRS2.
-- **Why the name decides, and not the entries.** A map's picture lies under the map's own id and no entry "names" it. A person's picture can be named in the hidden part of an entry, or in an entry that is marked removed. An old map can still lie under an id that an Update gave to something else. A rule that looks all of this up can miss one, and then a map is open. A name that the app gives to a `sheet` image only has no such gap.
+- **Why the entries alone never decide.** A map's picture lies under the map's own id and no entry "names" it. A person's picture can be named in the hidden part of an entry, or in an entry that is marked removed. An old map can still lie under an id that an Update gave to something else. A rule that looks all of this up can miss one, and then a map is open. A name that the app gives to a `sheet` image only has no such gap. The look at the layouts can only close a file, never open one.
 - A member is a person whom the campaign counts as one today. A person who left, or whose request to join waits, can read no page from that moment. A link made before that lives up to 60 minutes, as every picture's link does. The pages that their device keeps go by the rules of PRS5.
 - The path keeps its two parts. Writing stays the owner's alone.
-- The ticket replaces one database function, with the stamp 20261226010000. The driver checks that no other open ticket replaces that function.
+- The ticket replaces one database function, with the stamp that the driver's rule gives at the commit: the newest pushed stamp plus one minute, with 35 as the seconds. The driver checks that no other open ticket replaces that function.
 - 03 (the row on pack pictures), 07 (§9) and 02 (Storage) say the exception in the same ticket.
 
 ### PRS4: the filled pages
@@ -171,12 +171,14 @@ One pure module in characters, with one entry: **a character's values and the la
 
 ### PRS5: the pop-up
 
-- The pop-up of 101-5 to 101-7 and 101-P2 to 101-P4, built from the app's own pop-up and buttons. It is a component that takes a character and stands on no tab, so it can be built before the Player tab. `06` (Components) gets a row.
+- The pop-up of 101-5 to 101-10 and 101-P2 to 101-P7, built from the app's own pop-up and buttons. It is a component that takes a character and stands on no tab, so it can be built before the Player tab. `06` (Components) gets a row.
 - **It opens at once** and shows empty pages of the sheet's shape, with "Making the pages". Then the pages appear, and the button with them.
 - **More pages than fit** slide sideways, and the next page is cut at the edge, so that a person sees there is more (101-P2).
 - **Not loaded:** "The sheet did not load. Check your connection, then try again." and Try again (101-7).
-- **Pages that are not there.** A pack that was imported without its pictures names a sheet and has no pages. Then "Try again" cannot help, and the pop-up says: "This setting's sheet has no pages. Its owner can import the pack again." with no button. Importing its .zip brings the pages (PRS2).
-- **Pages that cannot be made,** for example when the device has no memory left: "The pages could not be made. Try again." with Try again. Both use the form of 101-7. Their words wait for Francis (Questions for sitting B, 2).
+- **Pages that are not there.** A pack that was imported without its pictures names a sheet and has no pages. Then "Try again" cannot help, and the pop-up says: "The sheet's pages are missing. The GM can import the setting's .zip again." with no button (101-9). Importing its .zip brings the pages (PRS2).
+- **Pages that cannot be made,** for example when the device has no memory left: "The pages could not be made. Try again." with Try again (101-10).
+- **The GM's pop-up** has one line at the left of the button, over it on a phone: "The sheet shows what Sam knows.", with the player's name (101-8). The player's own pop-up does not have it.
+- **A .zip that lacks a page of the sheet.** The import card shows the built row for pictures left behind with other words: "1 page of the printed sheet is not in this .zip." ("2 pages of the printed sheet are not in this .zip."), under it "Characters can be printed when it is there. Add the page to the .zip, then import it again." (for more: "when they are there", "Add the pages"), and "Import the .zip" (101-11). A .pack.json keeps the row's words of today.
 - **Kept on the device.** After the first time, the empty pages stay on the device with the pack's copy and follow all its rules (`src/app/packCache.ts`): they go at sign-out, when another person signs in, when the pack is taken off, and when the campaign is no longer listed or kept. An Update of the pack replaces them. With no connection, the character's values and portrait are those of the device's copy; a portrait that is not there leaves its frame empty.
 - **A change** to the character while the pop-up is open changes nothing in it. The next opening makes new pages.
 - **Nothing is written:** no event, no log line, no Undo. Printing changes nothing in the game.
@@ -186,8 +188,8 @@ One pure module in characters, with one entry: **a character's values and the la
 ### PRS6: the Print row
 
 - **⋯ on the Player tab** gets Print, under Edit and Your characters (101-3, 101-P1).
-- **⋯ on a character's page in the GM's view** gets Print as its last row (101-4). It is there for every character whose page the GM can open in that view. The view's ⋯ button is drawn on 99-G1, and the Player tab's spec does not say what it holds. 101-4 draws Print alone. If the menu has other rows when this ticket starts, they stay as they are.
-- **101-4 waits for Francis's yes** (Questions for sitting B, 4). Without it, the ticket builds the player's row and stops before the GM's menu.
+- **⋯ on a character's page in the GM's view** gets Print as its last row (101-4). It is there for every character whose page the GM can open in that view. The view's ⋯ button is drawn on 99-G1, and the Player tab's spec does not say what it holds. The menu holds Print alone (prs-8). A row that a later ruling of Francis has put there when this ticket starts stays.
+- **101-4 is approved:** "the ⋯ menu holds only Print. OK?" "Yes to all 1-6" (Francis, 2026-12-23, 17:06 UTC, prs-8).
 - The row is left out when no layout of the campaign's packs has `printed` (reading 2).
 - When more than one pack of the campaign has a sheet, the setting's own is used, and a supplement's only when the setting has none (Claude's).
 - It waits for #1833 (the new page) and #1844 (⋯ and Edit). Today's page gets no Print row, because it goes away.
@@ -212,14 +214,14 @@ A good test does what a person does and reads what a person reads. It never chec
 The checker's notes are tested as today, from an invented pack file.
 
 - **The leak comes first.** The test sheet has a box for every row of the `show` table. The character has a marked hidden value in every place where the GM can know more: an unidentified magic thing, a cursed blade that the player takes for a good one, a hidden thing, a hidden condition with a true time, a hidden trait, a field that is the GM's, a hidden figure behind armour, attack and load. The GM prints from the GM's reads, and the player prints from the player's reads. The words on every page are equal, and hold no marked value. It runs on the stand-in and on the real database.
-- **The read rule:** a player reads the sheet's page; not a map; not a person's or a creature's picture; not a map whose id is the same as a sheet's image; not a map that an Update turned into a sheet; not a page of a pack that the campaign no longer uses. `library.addPicture` refuses a map and an art picture whose id is not a pack id: `sheet!x`, ` sheet!x` with a space before it, `Sheet!x`. The import keeps no art picture with such an id, and the checker names it. A person who left, one whose request waits, and an outsider read nothing. A player cannot write.
+- **The read rule:** a player reads the sheet's page; not a map; not a person's or a creature's picture; not a map whose id is the same as a sheet's image; not a map that an Update turned into a sheet; not a page of a pack that the campaign no longer uses; not a page of another pack; not a stored `sheet!` file that no layout of the pack names now, or that only a layout marked removed names. `library.addPicture` refuses a map and an art picture whose id is not a pack id: `sheet!x`, ` sheet!x` with a space before it, `Sheet!x`. The import keeps no art picture with such an id, and the checker names it. A person who left, one whose request waits, and an outsider read nothing. A player cannot write.
 - **Same number, two places:** for each figure in the `show` table that the Player tab shows, the paper holds the same. The ticket writes the function behind each row; a figure that no screen shows is tested on that function.
 - **Nothing is lost:** for a run of 1, 16, 17 and 200 things, the boxes and the extra pages together hold each thing once.
 - **Nothing leaves its box:** every placed word lies in its box, for a name of 100 letters, 0 and 999, and a character with nothing.
 - **An option off** empties its box. **No value** prints `usual`, or nothing.
 - **The PDF** opens in Chromium, has the right number of pages, and each has the paper's size.
 - **States:** waiting, not loaded, Try again, no pages in the pack, pages that cannot be made, no connection with and without the pages on the device, a share that the person closes, a device that cannot share a file, and a PC that can.
-- **Layout checks,** with pictures, in light and dark: 101-3 to 101-7 and 101-P1 to 101-P4 at their sizes, and at 1024 px, on an upright tablet and on a PC. Also with three pages.
+- **Layout checks,** with pictures, in light and dark: 101-3 to 101-11 and 101-P1 to 101-P8 at their sizes, and at 1024 px, on an upright tablet and on a PC. Also with three pages.
 - **By hand, on Francis's iPad:** PRS1's proof, and one real print of each sheet at sitting C.
 
 ## Out of Scope
@@ -235,21 +237,21 @@ The checker's notes are tested as today, from an invented pack file.
 
 ### Questions for sitting B
 
-1. Finding 1 of the critique: one line in the GM's pop-up, "The sheet shows what Sam knows." Claude's advice: yes.
-2. The words of the two states that have the form of 101-7 (PRS5): a pack without its pages, and pages that cannot be made. (101-6 and 101-7 themselves are approved: prs-6.)
-3. May players read the sheet's empty pages from the pack? Without it only the GM can print. Claude's advice: yes, with every other picture closed (PRS3). It is an exception to his ruling of 2026-11-22.
-4. The GM's menu with Print alone (101-4, redrawn 2026-12-23). The first drawing had an Edit row that nothing decides.
+1. Answered 2026-12-23: the GM's pop-up says "The sheet shows what Sam knows." (101-8, prs-9).
+2. Answered 2026-12-23: the words for missing pages, for pages that cannot be made and for a .zip that lacks a page (101-9 to 101-11, prs-9).
+3. Answered 2026-12-23: players may read the sheet's empty pages from the pack, and no other picture of it (prs-7).
+4. Answered 2026-12-23: the GM's menu holds Print alone (101-4, prs-8).
 
 ### Order
 
 - **PRS1** first: it settles whether the way of printing works.
-- **PRS2** next. **PRS3** after PRS2 and Francis's yes to question 3. **PRS4** after PRS1 (its test sheet) and PRS2. **PRS5** after PRS1 and PRS4; it does not wait for PRS3, because its tests can put the pages on the device by the owner's read.
+- **PRS2** next. **PRS3** after PRS2. **PRS4** after PRS1 (its test sheet) and PRS2. **PRS5** after PRS1 and PRS4; it does not wait for PRS3, because its tests can put the pages on the device by the owner's read.
 - **PRS6** after PRS3, PRS5, #1833 and #1844.
 - **PRS7** after PRS2, and done before sitting C.
 - **Tickets, estimate:** 7 low, 8 likely, 10 high.
 
 ### Risks
 
-- **The iPad.** No source says plainly that an installed app can share a PDF to a printer. PRS1 is there for this.
+- **The iPad.** PRS1 settled it: Francis tried the trial page on his iPad on 2026-12-23, and Print is there. A print on real paper stays for sitting C.
 - **A printed value drifts from the Player tab** when a later ticket changes a figure. The test "same number, two places" guards it.
 - **A new printing of a sheet** moves its boxes. The pack then needs new pictures and a new box list.

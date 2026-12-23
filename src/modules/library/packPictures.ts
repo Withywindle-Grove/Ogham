@@ -8,8 +8,9 @@
 // it and nothing else (PRS3; prs-7; private.can_read_pack_file). So the command alone builds every name: it hears what the picture is and its id,
 // and refuses an id no pack can hold, which could spell that name.
 import { defineCommand, failed, notAllowed, ok, type CommandResult } from '../../core/commands.ts';
-import { PACK_FILES_BUCKET, packPicturePath, sheetPictureName, storageRefused, typeRefused, typeRefusedWords } from '../../core/files.ts';
+import { PACK_FILES_BUCKET, PACK_PICTURE_TOO_LARGE, packPicturePath, sheetPictureName, sizeRefused, storageRefused, typeRefused, typeRefusedWords } from '../../core/files.ts';
 import type { Db } from '../../core/supabase.ts';
+import { sendWithTries } from '../../core/uploadTries.ts';
 import { ID } from './entryId.ts';
 
 /** One picture to keep with a pack: what it is, and its id in the pack. */
@@ -31,7 +32,13 @@ export async function loadKeptPictures(db: Db, packId: string): Promise<Set<stri
   return listed.error || !listed.data ? null : new Set(listed.data.map((file) => file.name));
 }
 
-/** Stores (or replaces) one picture of your own pack. Not logged, as the import itself isn't. */
+/** A picture lost on the way, each try used up: another try later may work, unlike a refusal. */
+export const PICTURE_LOST = "Couldn't save the picture. Check your connection and try again.";
+
+/**
+ * Stores (or replaces) one picture of your own pack. Not logged, as the import itself isn't. One lost on the way is sent
+ * again after a pause, a few times (#2015): the same picture at the same place, so twice does no harm.
+ */
 export const addPackPicture = defineCommand({
   name: 'library.addPicture',
   log: 'none',
@@ -39,12 +46,13 @@ export const addPackPicture = defineCommand({
   allowed: (user, target) => target.ownerUserId === user.id,
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     if (!ID.test(input.picture.id)) return failed(`"${input.picture.id}" isn't an id a picture can have (lowercase letters, digits and dashes). Nothing was saved.`);
-    const upload = await db.storage
-      .from(PACK_FILES_BUCKET)
-      .upload(packPicturePath(input.packId, packPictureName(input.picture)), input.image, { upsert: true, contentType: input.image.type || 'image/jpeg' });
-    // A refusal by the bucket's rules (not the pack's owner) or for the picture's type says so; anything else is a plain "try again".
-    if (storageRefused(upload.error)) return notAllowed();
-    if (typeRefused(upload.error)) return failed(typeRefusedWords('saved'));
-    return upload.error ? failed("Couldn't save the picture. Check your connection and try again.") : ok(null);
+    const send = () =>
+      db.storage.from(PACK_FILES_BUCKET).upload(packPicturePath(input.packId, packPictureName(input.picture)), input.image, { upsert: true, contentType: input.image.type || 'image/jpeg' });
+    const error = await sendWithTries(send, input.image.size);
+    // A refusal by the bucket's rules (not the pack's owner), or for the picture's type or size, says so; anything else is a plain "try again".
+    if (storageRefused(error)) return notAllowed();
+    if (typeRefused(error)) return failed(typeRefusedWords('saved'));
+    if (sizeRefused(error)) return failed(PACK_PICTURE_TOO_LARGE);
+    return error ? failed(PICTURE_LOST) : ok(null);
   },
 });

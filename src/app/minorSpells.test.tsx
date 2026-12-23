@@ -9,7 +9,9 @@ import { bookOf, firstSpellsPlan, type SpellEntry } from '../modules/characters/
 import { magicOf } from '../modules/characters/magic.ts';
 import { classHeadings } from '../modules/characters/creationSteps.ts';
 import { castingStatus, castingStoppedBy } from '../modules/inventory/equipWarnings.ts';
+import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { hasSpells } from './MagicTab.tsx';
+import { levelUpFor, type LevelUpCharacter } from './levelUpPickers.tsx';
 import { slotsOf } from '../modules/characters/playState.ts';
 
 const spell = (id: string, name: string): SpellEntry => ({ packEntryId: id, name, data: { id, name } });
@@ -136,5 +138,55 @@ describe('a class with both a spell list and a known list (pp-13)', () => {
     expect(plan.choose?.options.map((o) => o.id)).toEqual(['glimmer']);
     expect(plan.cantrips?.options.map((o) => o.id)).toEqual(['frog-chorus', 'dry-boots', 'knot-charm']);
     expect(isMinorCaster(witch.data)).toBe(false);
+  });
+});
+
+describe('a minors-only class at level-up (#688; mg-3, mg-11)', () => {
+  /** The campaign's setting holding one class, the spells and the lists. */
+  const campaign = (klass: SpellEntry, lists: SpellEntry[] = [charms()]) => {
+    const as = (kind: string, e: SpellEntry) => ({ kind, packId: 'fen', ...e });
+    const all = [as('class', klass), ...lists.map((l) => as('spellList', l)), ...spells.map((s) => as('spell', s))];
+    return { all, rulesSets: [], packs: [], items: [], ruleGroups: [], patches: [], choices: {} } as unknown as CampaignSetting;
+  };
+  const wren = (over: Partial<LevelUpCharacter> = {}): LevelUpCharacter => ({ name: 'Wren', level: 1, hpMax: 5, fields: {}, creation: {}, classRef: 'lantern-warden', raceRef: null, spellBook: ['frog-chorus', 'knot-charm'], ...over });
+  const offered = (options: readonly { id: string }[] | undefined) => options?.map((o) => o.id);
+
+  // Purpose: the rise in the known count is one choice, named by its list; its picker offers the spells of
+  // `known.listId` that the character does not have yet, and there is no spell to learn for a book.
+  it('is offered the next count of minor picks from known.listId', () => {
+    const { preview, pickers } = levelUpFor(campaign(patched()), wren(), 2);
+    expect(preview.choices).toEqual([{ kind: 'known', key: 'known', name: 'Reed charms', count: 1, sub: 'Pick 1 more' }]);
+    expect(pickers.cantripPlan?.cantrips?.count).toBe(1);
+    expect(offered(pickers.cantripPlan?.cantrips?.options)).toEqual(['dry-boots']);
+    expect(pickers.spellPlan).toBeNull();
+  });
+
+  // Purpose: a level where the known count stays the same asks for nothing.
+  it('is offered nothing at a level where the count stays the same', () => {
+    const same = patched({ byLevel: [{ level: 1, count: 2 }], listLevel: 0, listId: 'reed-charms' });
+    const { preview, pickers } = levelUpFor(campaign(same), wren(), 2);
+    expect(preview.choices).toEqual([]);
+    expect(pickers.cantripPlan).toBeNull();
+  });
+
+  // Purpose: a class with full spellcasting keeps both its offers, each from its own list: the spell it learns from
+  // `spellcasting.listId`, its new minor spell from `known.listId`.
+  it('leaves the offers of a class with full spellcasting as they are', () => {
+    const witchList: SpellEntry = { packEntryId: 'witch-list', name: 'Witch spells', data: { levels: [{ level: 1, spells: ['glimmer'] }] } };
+    const witch: SpellEntry = {
+      packEntryId: 'reed-witch',
+      name: 'Reed witch',
+      data: {
+        progression: [{ level: 1, spellSlots: [1] }, { level: 2, spellSlots: [2] }],
+        spellcasting: { listId: 'witch-list', type: 'book', fromLevel: 1, firstSpells: { choose: 1 }, learnByLevel: [{ level: 2, count: 1 }], known: { byLevel: [{ level: 1, count: 1 }, { level: 2, count: 2 }], listLevel: 0, listId: 'reed-charms' } },
+      },
+    };
+    const { preview, pickers } = levelUpFor(campaign(witch, [witchList, charms()]), wren({ classRef: 'reed-witch', spellBook: ['frog-chorus'] }), 2);
+    expect(preview.choices).toEqual([
+      { kind: 'spell', key: 'spell', name: 'Learn a spell', count: 1, sub: 'Pick 1 for your book' },
+      { kind: 'known', key: 'known', name: 'Level 0', count: 1, sub: 'Pick 1 more' },
+    ]);
+    expect(offered(pickers.spellPlan?.learned[0]?.options)).toEqual(['glimmer']);
+    expect(offered(pickers.cantripPlan?.cantrips?.options)).toEqual(['dry-boots', 'knot-charm']);
   });
 });

@@ -15,9 +15,10 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { fitWithin, SHEET_SIZE, shrinkSheet } from './image.ts';
+import { onlyPictures, savePackPictures } from './importPictures.ts';
 import { LibraryScreen } from './LibraryScreen.tsx';
 import { NewCampaign } from './NewCampaign.tsx';
-import { picturesLeftBehind, readChosenPack, savePackPictures } from './packImport.ts';
+import { picturesLeftBehind, readChosenPack } from './packImport.ts';
 
 const NAME = 'Low Marsh (test pack)';
 /** The invented pack with JPEG pages, which a test's browser can keep as they came (it draws no canvas). */
@@ -53,6 +54,8 @@ afterEach(() => {
 const smallPictures = () => vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 1200, height: 800, close: () => undefined })));
 const kept = () =>[...world.files.keys()].filter((key) => key.startsWith('pack-files/')).map((key) => key.split('/').pop()).sort();
 const left = (count: string) => `${count} did not come with this file.`;
+/** What the built sheet says of the map that the .zip lacks (#2015; 103-1A). */
+const weirOut = 'Not in the .zip: maps/weir.jpg';
 
 describe('the pictures step', () => {
   // Purpose: the pages a .zip holds are kept under their own names; one it lacks is listed, and the maps' count, which the
@@ -64,7 +67,16 @@ describe('the pictures step', () => {
     if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
     const pictures = await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-marsh', ownerUserId: gm }, read.pack, read.bundle);
     expect(kept()).toEqual(['sheet!lm-sheet-front']);
-    expect(pictures).toMatchObject({ found: [], missing: [], missingSheet: [{ id: 'lm-sheet-back' }] });
+    expect(pictures).toMatchObject({ found: [], out: [], missingSheet: [{ id: 'lm-sheet-back' }] });
+  });
+
+  // Purpose: a second go asks for a page only when it says it is one, so "Try again" for a map or for art never sends the
+  // sheet's pages too, though one has the same id.
+  it('narrows a pack to a page only when it is named as one', async () => {
+    const read = await readChosenPack({ target: { files: [plain()], value: '' } } as unknown as ChangeEvent<HTMLInputElement>);
+    if (!read?.ok) throw new Error('the pack should read');
+    expect(onlyPictures(read.pack, [{ kind: 'picture', id: 'lm-sheet-back' }]).sheet).toEqual([]);
+    expect(onlyPictures(read.pack, [{ kind: 'sheet', id: 'lm-sheet-back' }]).sheet?.map(({ id }) => id)).toEqual(['lm-sheet-back']);
   });
 
   // Purpose: a map kept under a page's plain id doesn't count as the page, so an Update that turned a map into a sheet
@@ -166,11 +178,11 @@ describe('the Rules library', () => {
     const card = await doneCard();
     expect(within(card).getByText(left('3 pictures'))).toBeTruthy();
     await user.upload(within(card).getByLabelText(chooseZip), await zipOf(['front'], withMap()));
-    expect(await screen.findByText('1 picture missing: maps/weir.jpg')).toBeTruthy();
+    expect(await screen.findByText(weirOut)).toBeTruthy();
     await user.upload(within(card).getByLabelText(chooseZip), await zipOf(['front', 'back'], withMap(), { 'maps/weir.jpg': 'a weir' }));
     await screen.findByText(`${NAME} imported, with 1 map.`);
     expect(within(card).queryByText(/did not come with this file/)).toBeNull();
-    expect(screen.queryByText('1 picture missing: maps/weir.jpg')).toBeNull();
+    expect(screen.queryByText(weirOut)).toBeNull();
     expect(kept()).toEqual(['lm-map-weir', 'sheet!lm-sheet-back', 'sheet!lm-sheet-front']);
   });
 
@@ -181,7 +193,7 @@ describe('the Rules library', () => {
     const card = await doneCard();
     await user.upload(within(card).getByLabelText(chooseZip), await zipOf(['front'], withMap()));
     await user.upload(await screen.findByLabelText('Choose the missing picture: maps/weir.jpg'), new File(['a weir'], 'weir.jpg', { type: 'image/jpeg' }));
-    await vi.waitFor(() => expect(screen.queryByText('1 picture missing: maps/weir.jpg')).toBeNull());
+    await vi.waitFor(() => expect(screen.queryByText(weirOut)).toBeNull());
     expect(within(card).getByText(left('1 picture'))).toBeTruthy();
     expect(screen.queryByText(/imported, with/)).toBeNull();
   });
@@ -206,8 +218,7 @@ describe('the Rules library', () => {
 });
 
 describe('New campaign', () => {
-  // Purpose: the same row stands under a pack imported there, and goes only when the .zip brought every page.
-  it('keeps the row until a .zip brings every page', async () => {
+  const importFile = async (file: File) => {
     const user = userEvent.setup();
     render(
       <ToastHost>
@@ -216,8 +227,32 @@ describe('New campaign', () => {
     );
     await user.type(await screen.findByLabelText('Campaign name'), 'The Reed Road');
     await user.click(screen.getByRole('button', { name: 'Next: setting rules' }));
-    await user.upload(await screen.findByLabelText('Import a file'), plain());
+    await user.upload(await screen.findByLabelText('Import a file'), file);
     await user.click(await screen.findByRole('button', { name: 'Save to your library' }));
+    return user;
+  };
+
+  // Purpose: a .zip that lacks a map and a page leaves a row for each; the next .zip is asked for both, so the map's row
+  // stays while that .zip lacks the map too, and goes with the page's when one holds both.
+  it('asks the next .zip for the map and the page that the last one lacked', async () => {
+    smallPictures();
+    const user = await importFile(new File([withMap()], 'low-marsh.pack.json', { type: 'application/json' }));
+    expect(await screen.findByText(left('3 pictures'))).toBeTruthy();
+    const choose = async (file: File) => user.upload(screen.getByLabelText(`Choose ${NAME}'s .zip`), file);
+    await choose(await zipOf(['front'], withMap()));
+    expect(await screen.findByText(left('1 picture'))).toBeTruthy();
+    expect(screen.getByText('1 picture did not go in.')).toBeTruthy();
+    await choose(await zipOf([], withMap()));
+    await vi.waitFor(() => expect(screen.getByText('1 picture did not go in.')).toBeTruthy());
+    expect(screen.getByText(left('1 picture'))).toBeTruthy();
+    await choose(await zipOf(['back'], withMap(), { 'maps/weir.jpg': 'a weir' }));
+    await vi.waitFor(() => expect(screen.queryByText(/did not (come with this file|go in)/)).toBeNull());
+    expect(kept()).toEqual(['lm-map-weir', 'sheet!lm-sheet-back', 'sheet!lm-sheet-front']);
+  });
+
+  // Purpose: the same row stands under a pack imported there, and goes only when the .zip brought every page.
+  it('keeps the row until a .zip brings every page', async () => {
+    const user = await importFile(plain());
     expect(await screen.findByText(left('2 pictures'))).toBeTruthy();
     await user.upload(screen.getByLabelText(`Choose ${NAME}'s .zip`), await zipOf(['front']));
     expect(await screen.findByText(left('1 picture'))).toBeTruthy();

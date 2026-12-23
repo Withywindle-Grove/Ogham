@@ -11,7 +11,8 @@ import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { makeZip } from '../testing/makeZip.ts';
 import { ART_SIZE, fitWithin, shrinkArt } from './image.ts';
-import { readChosenPack, savePackPictures } from './packImport.ts';
+import { savePackPictures } from './importPictures.ts';
+import { readChosenPack } from './packImport.ts';
 // The test pack, as its words (Vite's ?raw), as bookRows.test.ts reads it.
 import FIXTURE from '../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
 
@@ -137,12 +138,11 @@ describe("the import keeps a creature's or a person's picture with the pack", ()
     const read = await readChosenPack(chosen(new File([zip as BlobPart], 'slate-hut.zip')));
     if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
     const pictures = await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-hut', ownerUserId: gm }, read.pack, read.bundle, asItCame);
-    expect(pictures.art).toEqual({ kept: ['sl-art-osk'], missing: ['sl-art-wight'] });
+    expect(pictures.out).toEqual([{ id: 'sl-art-wight', file: 'art/heron-wight.webp', name: 'Heron wight', kind: 'picture', why: 'absent' }]);
     expect([...world.files.keys()]).toEqual(['pack-files/pack-hut/sl-art-osk']);
     expect(await world.files.get('pack-files/pack-hut/sl-art-osk')?.text()).toBe('osk');
     // The card's count stays the maps': the test pack has none, so nothing is counted.
     expect(pictures.found).toEqual([]);
-    expect(pictures.missing).toEqual([]);
   });
 });
 
