@@ -257,6 +257,7 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     townPieces: readSceneTownPieces(rows('scene_town_pieces')),
     shown: readShownPlaces(rows('known_places_campaign')),
     visited: readVisitedPlaces(rows('visited_place_names')),
+    // The answer is JSON, typed as the columns public.scene_place_rows says; the reader checks the words themselves.
     bookRows: readShownBookRows(rows('scene_place_rows') as unknown as ShownBookRowSent[]),
     rules: readPlayersRules(rows('place_rules_for_players')),
     cards: readPlaceCards(rows('place_card_for_players')),

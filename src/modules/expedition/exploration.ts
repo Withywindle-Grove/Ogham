@@ -78,9 +78,10 @@ const wordOrNull = (value: unknown): string | null => (typeof value === 'string'
 
 /** The rows of public.visited_place_names, in the order each group first came. Pure. */
 export const readVisitedPlaces = (rows: readonly Record<string, unknown>[]): VisitedPlace[] =>
-  rows.map((r) => ({
+  rows.map((r, index) => ({
     group: Number(r.group_number),
-    at: Number(r.at),
+    // An answer from before #1924, a copy kept on the device say, has no numbers and no places above: its order stands in.
+    at: r.at === undefined ? index + 1 : Number(r.at),
     placeId: String(r.place_id),
     name: String(r.place_name ?? ''),
     number: wordOrNull(r.place_number),

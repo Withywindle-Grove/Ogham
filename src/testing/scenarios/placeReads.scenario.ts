@@ -2,107 +2,26 @@
 // pts-15, mc-51; hard rule 5). The first scenario is the leak: a player reads every read of the place and the whole Scene,
 // and finds no word, id or count of what is not shown, no place not visited, no replaced encounter rule, nothing the GM
 // keeps, nothing of the other group's. The rest: arrival, a row shown and hidden, a shared section, the encounter rule's
-// case table (src/testing/encounterRuleCases.ts), and the list of the places visited. The pack is imported by the GM
-// through the app; every name is invented.
+// case table (src/testing/encounterRuleCases.ts), a map's title, and the list of the places visited. A group's number used
+// again: placeReadsGroups.scenario.ts. The world, all of it invented: heron.ts.
 import { expect } from 'vitest';
-import { hideBookRow, showBookRow } from '../../modules/expedition/bookRowShows.ts';
-import { chooseGroup, joinUp } from '../../modules/expedition/groupPlay.ts';
-import { setKnowledgeShare } from '../../modules/expedition/placeKnowledge.ts';
-import { addPiece, setPlace, showPiece } from '../../modules/expedition/placePlay.ts';
+import { setPlace } from '../../modules/expedition/placePlay.ts';
 import { setRuleEye } from '../../modules/expedition/placeRules.ts';
-import { attachPack, detachPack } from '../../modules/library/campaignPacks.ts';
-import { importPack, updatePack } from '../../modules/library/library.ts';
-import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
+import { detachPack } from '../../modules/library/campaignPacks.ts';
+import { updatePack } from '../../modules/library/library.ts';
 import { ENCOUNTER_RULE_CASES, encounterCaseEntry } from '../encounterRuleCases.ts';
-import type { CampaignHandle, CharacterHandle, PlaceHandle, Row } from './sceneBuilder.ts';
-import { leaksIn, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+import { apart, arrive, atTheHeron, cardKinds, everything, heron, heronPack, hide, KNOWLEDGE, mappedGate, mirrors, READS, type Reads, row, ruleNames, share, show } from './heron.ts';
+import type { Row } from './sceneBuilder.ts';
+import { leaksIn, newestLine, readText, type Scenario, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223235000_reads_1924_new_eyes.sql';
-const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/reads-1924-new-eyes.test.ts' });
-
-function heronPack(locations: Row[]): ReadPack {
-  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'heron-stair', name: 'Heron stair', version: '1.0.0', kind: 'adventure' }, locations }));
-  if (!read.ok) throw new Error(read.message);
-  return read.pack;
-}
-
-const check = (extra: Row = {}): Row => ({ replacesScheduled: true, chance: { die: 'd6', on: [1] }, ...extra });
-const said = (id: string, name: string, extra: Row = {}): Row => ({ id, name, text: `${name}, told whole.`, ...extra });
-const row = (id: string, p: string): Row => ({ id, p });
-
-/** A fen with a shrine in it; the hut stands alone, with nothing in it to hide. */
-const heron = (): Row[] => [
-  { id: 'fen', name: 'The Grey Fen', type: 'region', rules: [said('fen-walkers', 'Fen walkers', { encounter: true }), said('fen-fog', 'Fen fog')] },
-  { id: 'shrine', name: 'The Drowned Shrine', type: 'area', parentId: 'fen', playerView: { name: 'A sunken roof' }, gm: { sections: [{ heading: 'The old bell', text: 'It rang for the drowned.' }] }, rules: [said('shrine-hush', 'Shrine hush'), said('shrine-count', 'Shrine count', { gmOnly: true })] },
-  {
-    id: 'gate',
-    name: 'The Reed Gate',
-    type: 'location',
-    key: '1',
-    parentId: 'shrine',
-    encounterCheck: check(),
-    gm: { text: { blocks: [row('posts', 'Two posts lean together.'), row('knife', 'A knife is stuck in the mud.')] }, sections: [{ heading: 'The gate keeper', text: 'Nobody has kept it for years.' }] },
-    rules: [said('gate-knocks', 'Gate knocks', { encounter: true }), said('gate-mud', 'Gate mud'), said('gate-toll', 'Gate toll')],
-  },
-  { id: 'cellar', name: 'The Bell Cellar', type: 'location', key: '2', parentId: 'shrine', gm: { text: { blocks: [row('bell', 'A cracked bell hangs low.')] } } },
-  { id: 'crypt', name: 'The Salt Crypt', type: 'location', key: '3', parentId: 'shrine', gm: { text: { blocks: [row('salt', 'Salt crusts every lid.')] } } },
-  { id: 'hut', name: 'The Eel Hut', type: 'location', key: '4', gm: { text: { blocks: [row('nets', 'Nets dry on a line.')] } } },
-];
-
-interface Heron {
-  campaign: CampaignHandle;
-  packId: string;
-  wren: CharacterHandle;
-  ash: CharacterHandle;
-  place(entryId: string, values?: { pack_key?: string }): Promise<PlaceHandle>;
-}
-
-/** A campaign with the pack, Wren (Player A's) and Ash (Player B's), both in the party. */
-async function atTheHeron(ctx: ScenarioContext, locations: Row[] = heron()): Promise<Heron> {
-  const campaign = await ctx.build.campaign();
-  const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
-  const ash = await ctx.build.character(campaign, { owner: 'playerB', name: 'Ash of the Reedmouth' });
-  const packId = await ctx.as('gm', importPack, { pack: heronPack(locations) });
-  await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
-  const place = (entryId: string, values = {}) => {
-    const entry = locations.find((l) => l.id === entryId)!;
-    return ctx.build.place(campaign, { name: String(entry.name), pack_id: packId, pack_entry_id: entryId, ...(entry.parentId ? { pack_parent_id: String(entry.parentId) } : {}), ...(entry.key ? { pack_key: String(entry.key) } : {}), ...values });
-  };
-  return { campaign, packId, wren, ash, place };
-}
-
-/** A group comes to a place, each arrival a second after the one before: the reads take the newest. */
-let arrivals = 0;
-const arrive = (ctx: ScenarioContext, place: PlaceHandle, values: { group_number?: number } = {}) => ctx.build.visit(place, { created_at: new Date(Date.UTC(2026, 10, 1) + ++arrivals * 1000).toISOString(), ...values });
-const apart = (ctx: ScenarioContext, h: Heron) => ctx.as('playerB', chooseGroup, { character: { id: h.ash.id, campaignId: h.ash.campaignId, ownerUserId: h.ash.ownerId }, group: null });
-const rowOf = (h: Heron, place: PlaceHandle, rowId: string, group = 1) => ({ campaignId: h.campaign.id, placeId: place.id, group, rowId });
-const show = (ctx: ScenarioContext, h: Heron, place: PlaceHandle, rowId: string, group = 1) => ctx.as('gm', showBookRow, rowOf(h, place, rowId, group));
-const share = (ctx: ScenarioContext, h: Heron, entryId: string, on = true, group = 1) => ctx.as('gm', setKnowledgeShare, { campaignId: h.campaign.id, group, packId: h.packId, entryId, sectionAt: 0, share: on });
-
-const READS = ['place_card_for_players', 'knowledge_for_players', 'place_rules_for_players', 'visited_place_names', 'scene_place_rows', 'encounter_check_for_players', 'map_for_players'] as const;
-type Reads = Record<(typeof READS)[number], Row[]>;
-
-/** Every read of a place as this person gets it, each on its own, and the whole Scene. */
-async function everything(ctx: ScenarioContext, who: Who, h: Heron, asPlayer?: Who): Promise<Reads & { scene: { parts?: Record<string, unknown> }; all: string }> {
-  const args = { campaign: h.campaign.id, ...(asPlayer ? { as_player: ctx.who(asPlayer).userId } : {}) };
-  return ctx.read(who, async (db) => {
-    const reads: Partial<Reads> = {};
-    for (const name of READS) reads[name] = ((await db.rpc(name, args)).data ?? []) as Row[];
-    const scene = (await db.rpc('scene_for_players', args)).data as { parts?: Record<string, unknown> };
-    return { ...(reads as Reads), scene, all: readText([reads, scene]) };
-  });
-}
-const cardKinds = (reads: Reads) => reads.place_card_for_players.map((r) => [r.kind, r.name]);
 /** A row without these columns: the ones a scenario checks elsewhere. */
 const told = (row: Row, without: string[]): Row => Object.fromEntries(Object.entries(row).filter(([column]) => !without.includes(column)));
-const ruleNames = (reads: Reads) => reads.place_rules_for_players.map((r) => r.name);
 
 /** What no player may find while it is not shown: names, words, and the pack's own ids. */
 const SHRINE = ['Grey Fen', 'Drowned Shrine', 'sunken roof', '"fen"', '"shrine"'];
 const GATE_ROWS = ['Two posts', 'knife', '"posts"', '"knife"'];
 const RULES = ['Fen walkers', 'Fen fog', 'Shrine hush', 'Shrine count', 'Gate knocks', 'Gate mud', 'Gate toll', 'fen-', 'shrine-', 'gate-'];
-const KNOWLEDGE = ['old bell', 'rang for', 'gate keeper', 'kept it for years'];
-const ELSEWHERE = ['Bell Cellar', 'cracked bell', 'Salt Crypt', 'Salt crusts', '"cellar"', '"crypt"', '"gate"'];
+const ELSEWHERE = ['Bell Cellar', 'cracked bell', 'Peal it', 'Salt Crypt', 'Salt crusts', '"cellar"', '"crypt"', '"gate"'];
 
 export const scenarios: Scenario[] = [
   {
@@ -111,7 +30,7 @@ export const scenarios: Scenario[] = [
     async run(ctx) {
       const h = await atTheHeron(ctx);
       const other = await apart(ctx, h);
-      const gate = await h.place('gate');
+      const gate = await mappedGate(ctx, h);
       const cellar = await h.place('cellar');
       const crypt = await h.place('crypt');
       const hut = await h.place('hut');
@@ -123,6 +42,7 @@ export const scenarios: Scenario[] = [
       const arrived = await everything(ctx, 'playerA', h);
       expect(cardKinds(arrived), `the name alone (${ctx.side})`).toEqual([['here', 'The Reed Gate']]);
       expect(arrived.place_card_for_players[0], `with its number (${ctx.side})`).toMatchObject({ place_id: gate.id, key: '1' });
+      expect(arrived.map_for_players, `its shared map waits too (${ctx.side})`).toEqual([]);
       expect(leaksIn(arrived.all, [...SHRINE, ...GATE_ROWS, ...RULES, ...KNOWLEDGE, ...ELSEWHERE, cellar.id, crypt.id, hut.id]), `nothing else on arrival (${ctx.side})`).toEqual([]);
       const b = await everything(ctx, 'playerB', h);
       expect(cardKinds(b), `Player B's own place (${ctx.side})`).toEqual([['here', 'The Bell Cellar']]);
@@ -144,42 +64,50 @@ export const scenarios: Scenario[] = [
       const a = await everything(ctx, 'playerA', h);
       expect(cardKinds(a), `the trail and the Area (${ctx.side})`).toEqual([['area', 'A sunken roof'], ['here', 'The Reed Gate'], ['trail', 'The Grey Fen'], ['trail', 'A sunken roof']]);
       expect(ruleNames(a), `the open rules, no replaced one (${ctx.side})`).toEqual(['Gate knocks', 'Gate mud', 'Shrine hush', 'Fen fog']);
+      expect(a.map_for_players, `its map (${ctx.side})`).toHaveLength(1);
       expect(leaksIn(a.all, ['Drowned Shrine', 'Fen walkers', 'Shrine count', 'Gate toll', 'knife', ...KNOWLEDGE, ...ELSEWHERE, 'fen-', 'shrine-', 'gate-', '"posts"', '"fen"', '"shrine"', cellar.id, crypt.id]), `nothing not shown (${ctx.side})`).toEqual([]);
       const parts = a.scene.parts!;
       for (const name of READS) expect(parts[name], `the Scene's part ${name} is the read itself (${ctx.side})`).toEqual(a[name]);
 
       // The other group and an outsider get nothing of it; the GM as a player gets that player's; a player as another, none.
-      expect(leaksIn((await everything(ctx, 'playerB', h)).all, ['Two posts', 'Reed Gate', ...RULES, ...SHRINE, gate.id]), `Player B still (${ctx.side})`).toEqual([]);
+      const still = await everything(ctx, 'playerB', h);
+      expect(leaksIn(still.all, ['Two posts', 'Reed Gate', ...RULES, ...SHRINE, gate.id]), `Player B still (${ctx.side})`).toEqual([]);
+      expect(still.map_for_players, `nor the map (${ctx.side})`).toEqual([]);
       const viewed = await everything(ctx, 'gm', h, 'playerA');
-      for (const name of READS) expect(viewed[name], `the GM as Player A, ${name} (${ctx.side})`).toEqual(a[name]);
+      for (const name of READS) {
+        expect(viewed[name], `the GM as Player A, ${name} (${ctx.side})`).toEqual(a[name]);
+        expect(viewed.scene.parts![name], `the GM as Player A, the Scene's part ${name} (${ctx.side})`).toEqual(a[name]);
+      }
       const asked = await everything(ctx, 'playerB', h, 'playerA');
       for (const name of READS) expect(asked[name], `Player B as Player A, ${name} (${ctx.side})`).toEqual([]);
+      const nobody = await everything(ctx, 'gm', h, 'outsider');
+      for (const name of READS) expect(nobody[name], `the GM as someone outside the campaign, ${name} (${ctx.side})`).toEqual([]);
       const outside = await everything(ctx, 'outsider', h);
       for (const name of READS) expect(outside[name], `an outsider, ${name} (${ctx.side})`).toEqual([]);
     },
   },
   {
-    says: 'one row shown brings the rules, the trail and the check with no old piece shown; hidden again they go, and an arrival undone takes the name too',
-    mirrors: mirrors('private.place_shown, public.place_card_for_players, public.place_rules_for_players, public.encounter_check_for_players'),
+    says: 'one row shown brings the rules, the trail, the check and the shared map with no old piece shown; hidden again they go, and an arrival undone takes the name too',
+    mirrors: mirrors('private.place_shown, public.place_card_for_players, public.place_rules_for_players, public.encounter_check_for_players, public.map_for_players'),
     async run(ctx) {
       const h = await atTheHeron(ctx);
-      const gate = await h.place('gate');
+      const gate = await mappedGate(ctx, h);
       await arrive(ctx, gate);
       const now = async () => {
         const reads = await everything(ctx, 'playerA', h);
-        return { trail: cardKinds(reads).filter(([kind]) => kind === 'trail').length, rules: ruleNames(reads).length, check: reads.encounter_check_for_players.length, here: cardKinds(reads).filter(([kind]) => kind === 'here').length };
+        return { trail: cardKinds(reads).filter(([kind]) => kind === 'trail').length, rules: ruleNames(reads).length, check: reads.encounter_check_for_players.length, map: reads.map_for_players.length, here: cardKinds(reads).filter(([kind]) => kind === 'here').length };
       };
-      const bare = { trail: 0, rules: 0, check: 0, here: 1 };
+      const bare = { trail: 0, rules: 0, check: 0, map: 0, here: 1 };
       expect(await now(), `nothing shown (${ctx.side})`).toEqual(bare);
       const id = await show(ctx, h, gate, 'posts');
-      const open = { trail: 2, rules: 5, check: 1, here: 1 };
+      const open = { trail: 2, rules: 5, check: 1, map: 1, here: 1 };
       expect(await now(), `one row shown (${ctx.side})`).toEqual(open);
 
       // A second visit to a place already shown: it stays shown.
       await arrive(ctx, gate);
       expect(await now(), `the group comes back (${ctx.side})`).toEqual(open);
 
-      await ctx.as('gm', hideBookRow, rowOf(h, gate, 'posts'));
+      await hide(ctx, h, gate, 'posts');
       expect(await now(), `the row hidden (${ctx.side})`).toEqual(bare);
       await show(ctx, h, gate, 'posts');
       expect(await now(), `shown again (${ctx.side})`).toEqual(open);
@@ -202,39 +130,6 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: 'what an earlier group of the same number was shown at a place, a row or an old piece, opens nothing of it for the group that has the number now',
-    mirrors: mirrors('private.place_shown, public.place_card_for_players, public.place_rules_for_players, public.visited_place_names'),
-    async run(ctx) {
-      const h = await atTheHeron(ctx);
-      const other = await apart(ctx, h);
-      const gate = await h.place('gate');
-      const hut = await h.place('hut');
-      const now = async () => {
-        const b = await everything(ctx, 'playerB', h);
-        return [cardKinds(b).map(([kind]) => kind), ruleNames(b).length, b.encounter_check_for_players.length, b.visited_place_names.find((r) => r.place_id === gate.id)?.above];
-      };
-
-      // Ash's group sees a row and an old piece of the gate, leaves for the hut, and is gone: Ash is back in the party.
-      const first = await arrive(ctx, gate, { group_number: other });
-      const lamp = await ctx.as('gm', addPiece, { campaignId: h.campaign.id, placeId: gate.id, kind: 'description', text: 'A lamp swings on a nail.' });
-      expect(await now(), `nothing shown yet (${ctx.side})`).toEqual([['here'], 0, 0, []]);
-      await ctx.as('gm', showPiece, { campaignId: h.campaign.id, row: { id: first.id }, piece: { id: lamp } });
-      expect((await now()).slice(1, 3), `the old piece alone (${ctx.side})`).toEqual([5, 1]);
-      await show(ctx, h, gate, 'posts', other);
-      expect((await now()).slice(1, 3), `both shown (${ctx.side})`).toEqual([5, 1]);
-      await arrive(ctx, hut, { group_number: other });
-      await ctx.as('gm', joinUp, { campaignId: h.campaign.id, together: true, from: other, into: 1 });
-
-      // A new group takes the number, and comes to the gate for the first time. (The encounter check of the last place
-      // shown still goes by the number's older visits, as before #1924: not asked here.)
-      // The split itself writes a visit to nowhere, dated now, so this arrival is dated after it.
-      expect(await apart(ctx, h), `the same number (${ctx.side})`).toBe(other);
-      await ctx.build.visit(gate, { group_number: other, created_at: new Date(Date.now() + 60_000).toISOString() });
-      const [kinds, rules, , above] = await now();
-      expect([kinds, rules, above], `the new group at the gate (${ctx.side})`).toEqual([['here'], 0, []]);
-    },
-  },
-  {
     says: "a section the GM shares comes as soon as the group is there, with no row shown and under the place's own name; taken back it goes, and the other group never reads it",
     mirrors: mirrors('public.knowledge_for_players'),
     async run(ctx) {
@@ -251,6 +146,27 @@ export const scenarios: Scenario[] = [
       expect(leaksIn((await everything(ctx, 'playerB', h)).all, KNOWLEDGE), `the other group (${ctx.side})`).toEqual([]);
       await share(ctx, h, 'shrine', false);
       expect(leaksIn((await everything(ctx, 'playerA', h)).all, KNOWLEDGE), `taken back (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    says: "a shared map's title is told as players read the place: its players' name where the title is the place's own name, and only the words of a link",
+    mirrors: mirrors('public.map_for_players'),
+    async run(ctx) {
+      const h = await atTheHeron(ctx);
+      const map = async (name: string) => (await ctx.build.file(h.campaign, { visibility: 'all', kind: 'map', name })).id;
+      const hut = await h.place('hut', { name: "The eel thief's den", players_name: 'An old hut', map_asset_id: await map("The eel thief's den") });
+      const gate = await h.place('gate', { players_name: 'A gate of reeds', map_asset_id: await map('Below [[location:heron-secret-stair|the reeds]]') });
+      const titles = async () => {
+        const reads = await everything(ctx, 'playerA', h);
+        expect(leaksIn(reads.all, ['eel thief', 'heron-secret-stair', '[[']), `neither the GM's name nor a link's code (${ctx.side})`).toEqual([]);
+        return reads.map_for_players.map((r) => r.title);
+      };
+      await arrive(ctx, hut);
+      await show(ctx, h, hut, 'nets');
+      expect(await titles(), `titled with the place's own name (${ctx.side})`).toEqual(['An old hut']);
+      await arrive(ctx, gate);
+      await show(ctx, h, gate, 'posts');
+      expect(await titles(), `a title of its own (${ctx.side})`).toEqual(['Below the reeds']);
     },
   },
   {
@@ -313,32 +229,47 @@ export const scenarios: Scenario[] = [
       await arrive(ctx, gate);
       const withArea = await list();
       expect(withArea.map((r) => [r.at, r.place_name]), `each once, in the order first visited (${ctx.side})`).toEqual([[1, 'The Reed Gate'], [2, 'The Eel Hut'], [3, 'The Bell Cellar'], [4, 'A ferry step'], [5, 'The Drowned Shrine']]);
-      expect(withArea[0]!.above, `the Area's own number (${ctx.side})`).toMatchObject([{ at: 6, name: 'The Grey Fen' }, { at: 5 }]);
+      expect(withArea[0]!.above, `the Area's own number (${ctx.side})`).toMatchObject([{ at: 6, name: 'The Grey Fen' }, { at: 5, name: 'A sunken roof' }]);
 
       // The other group visited the cellar alone, with nothing shown to it: no sign of what the first group knows.
       await arrive(ctx, cellar, { group_number: other });
       expect(await list('playerB'), `the other group (${ctx.side})`).toEqual([{ ...cellarRow, at: 1, above: [] }]);
+
+      // The cellar's card holds back its own activities and the known gate beside it until something of it is shown.
+      await arrive(ctx, cellar);
+      const kinds = async () => cardKinds(await everything(ctx, 'playerA', h)).map(([kind]) => kind);
+      expect(await kinds(), `at the cellar (${ctx.side})`).toEqual(['here']);
+      await show(ctx, h, cellar, 'bell');
+      expect(await kinds(), `the cellar shown (${ctx.side})`).toEqual(['activities', 'area', 'here', 'known', 'trail', 'trail']);
     },
   },
   {
-    says: "a renamed place keeps its place in every read, a number the pack keeps for the GM is never sent, and a pack no longer attached sends a visited place's name alone",
+    says: "a renamed place keeps its place in every read, a number the pack keeps for the GM is never sent, and a pack no longer attached sends a visited place's name, the rows already shown and the shared map alone",
     mirrors: mirrors('public.visited_place_names, public.place_card_for_players, private.place_number'),
     async run(ctx) {
       const h = await atTheHeron(ctx, heron().map((l) => (l.id === 'cellar' ? { ...l, gmOnly: ['key'] } : l)));
-      const [gate, cellar] = [await h.place('gate'), await h.place('cellar')];
+      const [gate, cellar] = [await mappedGate(ctx, h), await h.place('cellar')];
       await arrive(ctx, gate);
       await show(ctx, h, gate, 'posts');
+      for (const entryId of ['gate', 'shrine']) await share(ctx, h, entryId);
       const before = await everything(ctx, 'playerA', h);
       const renamed = heron().map((l) => (l.id === 'gate' ? { ...l, id: 'reed-gate', replaces: ['gate'] } : l.id === 'shrine' ? { ...l, id: 'sunk-shrine', replaces: ['shrine'] } : l.id === 'cellar' ? { ...l, gmOnly: ['key'] } : l));
       await ctx.as('gm', updatePack, { packId: h.packId, ownerUserId: ctx.who('gm').userId, pack: heronPack(renamed) });
       const after = await everything(ctx, 'playerA', h);
-      for (const name of ['place_card_for_players', 'place_rules_for_players', 'visited_place_names'] as const) expect(after[name], `${name} after a rename (${ctx.side})`).toEqual(before[name]);
+      for (const name of READS) {
+        expect(before[name].length, `${name} says something (${ctx.side})`).toBeGreaterThan(0);
+        expect(after[name], `${name} after a rename (${ctx.side})`).toEqual(before[name]);
+      }
 
       await arrive(ctx, cellar);
       await show(ctx, h, cellar, 'bell');
       const hidden = await everything(ctx, 'playerA', h);
       expect(hidden.place_card_for_players.find((r) => r.kind === 'here'), `no number on the card (${ctx.side})`).toMatchObject({ name: 'The Bell Cellar', key: '' });
       expect(hidden.visited_place_names.map((r) => [r.place_name, r.place_number]), `nor in the list (${ctx.side})`).toEqual([['The Reed Gate', '1'], ['The Bell Cellar', null]]);
+      await arrive(ctx, gate);
+      const beside = await everything(ctx, 'playerA', h);
+      expect(beside.place_card_for_players.find((r) => r.kind === 'known'), `nor beside the gate (${ctx.side})`).toMatchObject({ name: 'The Bell Cellar', key: '' });
+      for (const name of READS) expect(beside[name].length, `${name} before the pack goes (${ctx.side})`).toBeGreaterThan(0);
 
       const [link] = await ctx.stored('campaign_packs', { campaign_id: h.campaign.id, pack_id: h.packId });
       await ctx.as('gm', detachPack, { campaignId: h.campaign.id, campaignPackId: String(link!.id) });
@@ -347,7 +278,9 @@ export const scenarios: Scenario[] = [
         { group_number: 1, at: 1, place_name: 'The Reed Gate', place_number: null, kind: null, above: [] },
         { group_number: 1, at: 2, place_name: 'The Bell Cellar', place_number: null, kind: null, above: [] },
       ]);
-      expect([gone.place_card_for_players, gone.place_rules_for_players, gone.knowledge_for_players], `and nothing else of it (${ctx.side})`).toEqual([[], [], []]);
+      // What is the campaign's own stays: the words the group was shown (its own copy, #1657) and the map the GM shared.
+      for (const name of ['scene_place_rows', 'map_for_players'] as const) expect(gone[name], `the campaign's own, ${name} (${ctx.side})`).toEqual(beside[name]);
+      for (const name of ['place_card_for_players', 'knowledge_for_players', 'place_rules_for_players', 'encounter_check_for_players'] as const) expect(gone[name], `and nothing else of it, ${name} (${ctx.side})`).toEqual([]);
     },
   },
 ];

@@ -18,7 +18,6 @@ export interface PlaceReadTables {
   packs: Row[];
   campaign_packs: Row[];
   library_entry_secrets: Row[];
-  expeditions: Row[];
   group_places: Row[];
   place_row_shows: Row[];
 }
@@ -27,8 +26,8 @@ export interface PlaceReadTables {
 export interface PlaceReadParts {
   /** private.visit_shown: an old piece is shown on that visit. */
   visitShown(visit: unknown): boolean;
-  /** private.current_group_place. */
-  currentVisit(campaign: unknown, group: number): Row | undefined;
+  /** private.group_visits: the visits of the group that has the number now, all or those to one place. */
+  visits(campaign: unknown, group: number, place?: unknown): Row[];
   /** private.place_chain: the entry and the places it sits in, nearest first. */
   chain(pack: unknown, entryId: unknown): Row[];
   /** private.location_now: a stored id's entry now. */
@@ -42,20 +41,20 @@ export interface PlaceReadParts {
 
 export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
   const secretsOf = (entry: Row | undefined): Row => (entry && (tables.library_entry_secrets.find((s) => s.id === entry.id)?.data as Row | undefined)) ?? {};
-  /** The visits that stand, of expeditions that stand. */
-  const visits = (campaign: unknown) => tables.group_places.filter((v) => v.campaign_id === campaign && !v.undone && tables.expeditions.some((x) => x.id === v.expedition_id && !x.undone));
-
-  /** private.place_shown, asked of one visit: an old piece counts on that visit alone. With no visit named, of any. */
-  const placeShown = (campaign: unknown, group: number, placeId: unknown, visit?: unknown): boolean => {
-    const mine = visits(campaign).filter((v) => v.place_id === placeId && Number(v.group_number) === group);
+  /** private.place_shown: an old piece shown on a visit of its own, or a row of the book's text shown to it now. */
+  const placeShown = (campaign: unknown, group: number, placeId: unknown): boolean => {
+    const mine = parts.visits(campaign, group, placeId);
     return (
-      mine.some((v) => (visit === undefined || v.id === visit) && parts.visitShown(v.id)) ||
+      mine.some((v) => parts.visitShown(v.id)) ||
       (mine.length > 0 && tables.place_row_shows.some((s) => s.campaign_id === campaign && s.place_id === placeId && Number(s.group_number) === group && s.shown === true && !s.undone && !s.replaced))
     );
   };
 
-  /** private.place_number: none when the pack keeps its entry's `key` for the GM. */
-  const placeNumber = (place: Row): string | null => ('key' in secretsOf(parts.entryNow(place.pack_id, place.pack_entry_id)) ? null : String(place.pack_key ?? '').trim() || null);
+  /** private.place_number: for a pack's place, none unless its entry is found and does not keep `key` for the GM. */
+  const placeNumber = (place: Row): string | null => {
+    const entry = parts.entryNow(place.pack_id, place.pack_entry_id);
+    return place.pack_id && (!entry || 'key' in secretsOf(entry)) ? null : String(place.pack_key ?? '').trim() || null;
+  };
 
   /** Whether a rule at this depth of the chain is an encounter rule a narrower place replaces (public.place_rules_for_players). */
   const replacedRule = (chain: readonly Row[]): ((depth: number, rule: Row) => boolean) => {
@@ -70,19 +69,17 @@ export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
 
   /** public.visited_place_names. */
   const visitedPlaceNames = (campaign: unknown, asPlayer: unknown): Row[] => {
-    const came = visits(campaign)
-      .filter((v) => parts.readsGroup(campaign, Number(v.group_number), asPlayer))
-      .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-    return [...new Set(came.map((v) => Number(v.group_number)))]
+    return [...new Set(tables.group_places.filter((v) => v.campaign_id === campaign).map((v) => Number(v.group_number)))]
+      .filter((group) => parts.readsGroup(campaign, group, asPlayer))
       .sort((a, b) => a - b)
       .flatMap((group) => {
-        const ids = [...new Set(came.filter((v) => Number(v.group_number) === group).map((v) => v.place_id))];
+        const came = parts.visits(campaign, group).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+        const ids = [...new Set(came.map((v) => v.place_id))];
         const places = ids.flatMap((id) => tables.places.filter((p) => p.id === id && !p.undone));
         const attached = (p: Row) => tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === p.pack_id);
         const chains = places.map((p) => (attached(p) ? parts.chain(p.pack_id, p.pack_entry_id) : []));
-        // Named above a place: only what holds a place shown to the group (an old piece: on the visit it is on now).
-        const now = parts.currentVisit(campaign, group)?.id ?? null;
-        const open = new Set(places.flatMap((p, i) => (placeShown(campaign, group, p.id, now) ? chains[i]! : [])));
+        // Named above a place: only what holds a place shown to the group.
+        const open = new Set(places.flatMap((p, i) => (placeShown(campaign, group, p.id) ? chains[i]! : [])));
         // The answer's own numbers: the places visited, then those that only hold others, as they are met.
         const numbers = new Map<Row, number>();
         chains.forEach(([own], i) => own && !numbers.has(own) && numbers.set(own, i + 1));

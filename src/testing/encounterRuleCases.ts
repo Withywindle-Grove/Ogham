@@ -49,6 +49,10 @@ export const ENCOUNTER_RULE_CASES: EncounterCase[] = [
   { what: 'a mark that is false is none, on the wider place too', chain: [{ encounterCheck: check }, { rules: [{ name: 'Fen walkers', encounter: false }] }], open: ['Fen walkers'] },
   { what: 'a check that is a list is none', chain: [{ encounterCheck: [check] }, wide], open: ['Fen walkers', 'Fen fog'] },
   { what: 'a narrower marked rule with no name still replaces', chain: [{ rules: [{ id: 'constructor', name: '', encounter: true }] }, wide], open: ['Fen fog'] },
+  { what: 'a check alone at the middle level', chain: [{ rules: [{ name: 'Wet stairs' }] }, { encounterCheck: check }, wide], open: ['Wet stairs', 'Fen fog'] },
+  { what: 'a check with nothing in it is still one', chain: [{ encounterCheck: {} }, wide], open: ['Fen fog'] },
+  { what: 'two rules of one id on the wider place, one marked: both go', chain: [{ encounterCheck: check }, { rules: [{ id: 'twin', name: 'Fen walkers', encounter: true }, { id: 'twin', name: 'Fen lights' }, { name: 'Fen fog' }] }], open: ['Fen fog'] },
+  { what: 'an id with spaces round it on the wider place', chain: [{ encounterCheck: check }, { rules: [{ id: ' walkers ', name: 'Fen walkers', encounter: true }, { name: 'Fen fog' }] }], open: ['Fen fog'] },
   { what: 'no mark at all: every rule', chain: [{ rules: [{ name: 'Wet stairs' }] }, { rules: [{ name: 'Fen fog' }] }], open: ['Wet stairs', 'Fen fog'] },
   { what: 'a mark on the wider place alone', chain: [{ rules: [{ name: 'Wet stairs' }] }, wide], open: ['Wet stairs', 'Fen walkers', 'Fen fog'] },
 ];

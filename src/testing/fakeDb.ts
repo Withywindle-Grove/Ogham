@@ -26,6 +26,7 @@ import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
+import { groupRecord } from './fakeDb/groupRecord.ts';
 import { placeReads } from './fakeDb/placeReads.ts';
 import { groupNightRpcs, isNightResult, nightUndoRefusal } from './fakeDb/groupNights.ts';
 import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
@@ -1820,7 +1821,18 @@ export function createFakeDb(): FakeWorld {
     // And private.carry_picture_shows (M3), the same rule for the pictures.
     if (!playedIn(to)) carryPictures(tables, member.campaign_id, from, to, seq, backTo, () => newId('picture-show'));
     if (!playedIn(from)) putPicturesAside(tables, member.campaign_id, from, seq);
+    // And private.regroup_record (#1924): the number's own visits and the Knowledge shared with it.
+    const stands = currentVisit(member.campaign_id, to);
+    record.moved({
+      campaign: member.campaign_id, from, to, met: playedIn(to), left: playedIn(from), backTo,
+      gathered: gathering || activeIn(member.campaign_id).every((a) => groupNumberOf(a.id) === 1),
+      standsOn: stands && (backTo !== null || (currentVisit(member.campaign_id, from)?.place_id ?? null) === (stands.place_id ?? null)) ? stands.id : null,
+    });
   };
+  // The visits and the shared Knowledge of the group that has a number now (#1924).
+  const record = groupRecord(tables, () => seq);
+  /** Everyone is being made the party again (tidyGroups), one after another; the database does it in one statement. */
+  let gathering = false;
   const groupNumberOf = (actor: unknown) => Number(tables.party_group_members.find((m) => m.actor_id === actor)?.group_number ?? 1);
   // Like the access rules (M5 step 12): a request is the GM's, its requester's, or everyone's when it's the party's.
   const requestForMe = (row: Row) => isGmOf(row.campaign_id) || (isMemberOf(row.campaign_id) && (row.requester_id === me() || (row.requester_id === null && row.direction === 'gmAsks')));
@@ -1976,11 +1988,12 @@ export function createFakeDb(): FakeWorld {
       .filter((g) => g.campaign_id === campaign && Number(g.group_number) === group && !g.undone && !g.moved_on && tables.expeditions.some((x) => x.id === g.expedition_id && !x.undone && (x.ended_at ?? null) === null))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   // What decides the players' reads of a place (#1924, …_reads_1924_new_eyes.sql).
-  const { placeShown, placeNumber, replacedRule, visitedPlaceNames } = placeReads(tables, { visitShown, currentVisit, chain: fakeChain, entryNow: fakeLocationNow, knownName: fakeKnownEntryName, readsGroup, plain: plainText });
+  const { placeShown, placeNumber, replacedRule, visitedPlaceNames } = placeReads(tables, { visitShown, visits: record.visits, chain: fakeChain, entryNow: fakeLocationNow, knownName: fakeKnownEntryName, readsGroup, plain: plainText });
   // The last place shown to a group, on the expedition under way (mc-39b).
   const lastShownVisit = (campaign: unknown, group: number): Row | undefined =>
-    tables.group_places
-      .filter((g) => g.campaign_id === campaign && Number(g.group_number) === group && !g.undone && placeShown(campaign, group, g.place_id, g.id) && tables.expeditions.some((x) => x.id === g.expedition_id && !x.undone && (x.ended_at ?? null) === null))
+    record
+      .visits(campaign, group)
+      .filter((g) => placeShown(campaign, group, g.place_id) && tables.expeditions.some((x) => x.id === g.expedition_id && (x.ended_at ?? null) === null))
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   // The campaign's shares of Knowledge, one for each section: the newest, where one was made under an old id of the place
   // and one under its new id (…_renamed_place_reads_465.sql).
@@ -1997,7 +2010,9 @@ export function createFakeDb(): FakeWorld {
   // With one group left, everyone is the party (group 1) again.
   const tidyGroups = (campaign: unknown, tag: Tag) => {
     if (new Set(activeIn(campaign).map((a) => groupNumberOf(a.id))).size > 1) return;
+    gathering = true;
     for (const m of tables.party_group_members) if (m.campaign_id === campaign && m.group_number !== 1) changeRow('party_group_members', m, { group_number: 1 }, tag);
+    gathering = false;
   };
   // Travel (M5b step 1), like supabase/migrations/…_m5b_1_travel.sql: a travel row per group, paid in points; the
   // shortfall owed is paid first and the group arrives (its place moves on) when it's paid in full.
@@ -2777,7 +2792,7 @@ export function createFakeDb(): FakeWorld {
       const rows = groups.flatMap((group) => {
         const visit = currentVisit(campaign, group);
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
-        if (!visit || !place || !place.pack_id || !placeShown(campaign, group, place.id, visit.id)) return [];
+        if (!visit || !place || !place.pack_id || !placeShown(campaign, group, place.id)) return [];
         if (!tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return [];
         const chain = fakeChain(place.pack_id, place.pack_entry_id);
         const replaced = replacedRule(chain);
@@ -2804,7 +2819,7 @@ export function createFakeDb(): FakeWorld {
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
         if (!visit || !place || !place.pack_id) return [];
         const chain = fakeChain(place.pack_id, place.pack_entry_id);
-        const owner = chain.find((e) => (e.data as Row).encounterCheck && typeof (e.data as Row).encounterCheck === 'object');
+        const owner = chain.find((e) => isPlainObject((e.data as Row).encounterCheck));
         if (!owner || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id)) return [];
         const check = (owner.data as Row).encounterCheck as Row;
         // G-27 piece B (dg-3; mirrors 20261128141000_dec5_b_none_for_players.sql): a "none" that is `true` stands in,
@@ -2853,7 +2868,7 @@ export function createFakeDb(): FakeWorld {
         if (!visit || !place || (place.pack_id && !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id))) return [];
         const out: Row[] = [{ group_number: group, kind: 'here', at: 0, place_id: place.id, key: placeNumber(place) ?? '', name: plainText(String(place.players_name || place.name)) }];
         // On arrival the name and number alone (pts-15); the rest once something of the place is shown.
-        if (!place.pack_id || !placeShown(campaign, group, place.id, visit.id)) return out;
+        if (!place.pack_id || !placeShown(campaign, group, place.id)) return out;
         const above = fakeChain(place.pack_id, place.pack_entry_id).slice(1);
         const names = above.map((entry) => fakeKnownEntryName(campaign, group, place.pack_id, entry));
         const trail = names.filter((n): n is string => !!n).reverse();
@@ -2870,7 +2885,7 @@ export function createFakeDb(): FakeWorld {
           known.sort((a, b) => keyOf(a).length - keyOf(b).length || keyOf(a).localeCompare(keyOf(b)));
           // Each with the first piece the group was shown there (ppf-4), never a picture.
           const lineOf = (q: Row) => {
-            const visits = new Set(tables.group_places.filter((g) => g.place_id === q.id && Number(g.group_number) === group && !g.undone && !tables.expeditions.some((x) => x.id === g.expedition_id && x.undone)).map((g) => g.id));
+            const visits = new Set(record.visits(campaign, group, q.id).map((g) => g.id));
             const first = tables.piece_shows
               .filter((sh) => visits.has(sh.group_place_id) && sh.shown === true && !sh.undone)
               .sort((a, b) => String(a.shown_at).localeCompare(String(b.shown_at)))
@@ -2963,7 +2978,13 @@ export function createFakeDb(): FakeWorld {
           : undefined;
         const assetId = place.map_asset_id ?? held?.map_asset_id ?? null;
         const asset = assetId && tables.assets.find((a) => a.id === assetId && a.campaign_id === campaign && a.kind === 'map' && a.visibility === 'all');
-        return asset ? [{ group_number: group, asset_id: asset.id, title: String(asset.name ?? '') }] : [];
+        if (!asset) return [];
+        // As players read the place (pn-1, rp-11): a title that is the place's own name gives way to its players' name.
+        const trimmed = (value: unknown) => String(value ?? '').trim();
+        const named = tables.places
+          .filter((p) => p.campaign_id === campaign && (p.map_asset_id === asset.id || p.id === place.id) && trimmed(p.name) === trimmed(asset.name) && trimmed(p.players_name) !== '')
+          .sort((a, b) => String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')))[0];
+        return [{ group_number: group, asset_id: asset.id, title: plainText(String(named?.players_name ?? asset.name ?? '')) }];
       });
       return { data: rows, error: null };
     },

@@ -28,8 +28,9 @@
 //   a square of the plan left      [473,306] to [476,306]         never (471 and 472 are walked, so the party's)
 //   the way at the plan's end      "stair-q7w0001"                never
 // And that place itself, with one row of its book text shown (#1924), so all a shown place sends is sent:
-//   what of it, of the place it sits in and of one never visited is not shown, or is replaced   "Q7V000#"   never
-//   (1 a row not shown, 2 its number kept for the GM, 3 a replaced encounter rule, 4 a rule for the GM, 5 a place's name)
+//   what of it, of the places round it and of the Area above two visited with nothing shown is not told   "Q7V000#"   never
+//   (1 a row not shown, 2 its number kept for the GM, 3 a replaced encounter rule, 4 a rule for the GM, 5 the name of a
+//   place never visited, 6 the name of the Area above the two, 7 the number, kept for the GM, of a known place beside it)
 // Every other hit fails, naming the sequence, the reader and the table and column or function.
 //
 // Purposes, each a test below:
@@ -155,9 +156,9 @@ const CANARIES = {
   A: { of: 'item', what: "a trap's answer", told: 'never' },
   Q: { of: 'plan', what: "a square of a group's plan", told: 'never' },
   W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
-  V: { of: 'plan', what: 'words of a place not shown', told: 'never' },
+  V: { of: 'place', what: 'words of a place not shown', told: 'never' },
   L: { of: 'night', what: "a group's open night (its end)", told: 'never' },
-} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'night'; what: string; told: Told }>;
+} satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'place' | 'night'; what: string; told: Told }>;
 type Kind = keyof typeof CANARIES;
 const KINDS = Object.keys(CANARIES) as Kind[];
 const toldOf = (kind: Kind): Told => CANARIES[kind].told;
@@ -794,8 +795,8 @@ async function sweepAs(person: Person, reader: string, into: Sweep) {
   await inTurn(reads.filter(sweepable).map((read) => () => sweepFunction(person, reader, read, into)), 8);
 }
 
-/** The place the plan was drawn at, one row of it shown (#1924). */
-let fenCellar = '';
+/** The place the plan was drawn at, one row of it shown; the known one beside it; two visited with nothing shown (#1924). */
+const fen = { cellar: '', ledge: '', nook: '', loft: '' };
 let outcomes: Outcome[] = [];
 let readables: Readable[] = [];
 let reads: ReadFunction[] = [];
@@ -832,6 +833,10 @@ async function planOnTheMap() {
         },
         { id: 'fen-vault', name: 'The Fen Vault', type: 'location' },
         { id: 'fen-well', name: 'The Q7V0005 Well', type: 'location', parentId: 'fen-deep', key: '3' },
+        { id: 'fen-ledge', name: 'The Fen Ledge', type: 'location', parentId: 'fen-deep', key: 'Q7V0007', gmOnly: ['key'], gm: { text: { blocks: [{ id: 'moss', p: 'Moss on the ledge.' }] } } },
+        { id: 'fen-hush', name: 'The Q7V0006 Hush', type: 'area' },
+        { id: 'fen-nook', name: 'The Fen Nook', type: 'location', parentId: 'fen-hush' },
+        { id: 'fen-loft', name: 'The Fen Loft', type: 'location', parentId: 'fen-hush' },
       ],
       routes: [{ id: STAIR, from: 'fen-cellar', to: 'fen-vault', hidden: true, travel: { value: 1, unit: 'turn' } }],
     }),
@@ -840,11 +845,20 @@ async function planOnTheMap() {
   stairPackId = await imported(read.pack);
   await did(attachPack, { campaignId, packId: stairPackId });
   const map = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'The Fen Cellar, a plan', visibility: 'gm' }).select('id').single()).id as string;
-  const place = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Fen Cellar', pack_id: stairPackId, pack_entry_id: 'fen-cellar', pack_parent_id: 'fen-deep', pack_key: 'Q7V0002', map_asset_id: map }).select('id').single()).id as string;
-  await did(setPlace, { campaignId, group: 1, name: 'The Fen Cellar', placeId: place });
-  // One row shown: the place counts as shown, so its rules, its trail and its known neighbours are sent (#1924).
+  const comeTo = async (name: string, values: Record<string, unknown>) => {
+    const id = must(await world.admin.from('places').insert({ campaign_id: campaignId, name, pack_id: stairPackId, ...values }).select('id').single()).id as string;
+    await did(setPlace, { campaignId, group: 1, name, placeId: id });
+    return id;
+  };
+  // Two places of one Area visited with nothing shown: no read may tell what they sit in, or that they sit together (#1924).
+  fen.nook = await comeTo('The Fen Nook', { pack_entry_id: 'fen-nook', pack_parent_id: 'fen-hush' });
+  fen.loft = await comeTo('The Fen Loft', { pack_entry_id: 'fen-loft', pack_parent_id: 'fen-hush' });
+  // One row shown at the ledge, then one at the cellar: a shown place sends its rules, its trail and the known ledge.
+  fen.ledge = await comeTo('The Fen Ledge', { pack_entry_id: 'fen-ledge', pack_parent_id: 'fen-deep', pack_key: 'Q7V0007' });
+  await did(showBookRow, { campaignId, placeId: fen.ledge, group: 1, rowId: 'moss' });
+  const place = await comeTo('The Fen Cellar', { pack_entry_id: 'fen-cellar', pack_parent_id: 'fen-deep', pack_key: 'Q7V0002', map_asset_id: map });
   await did(showBookRow, { campaignId, placeId: place, group: 1, rowId: 'step' });
-  fenCellar = place;
+  fen.cellar = place;
   gridId = (await did(addLevelGrid, { campaignId, placeId: place, assetId: map, width: 500, height: 400, feet: 5, pixels: 10, walls: [], doors: [] })).id;
   await did(placeParty, { campaignId, group: 1, gridId, at: [470, 306] });
   await did(setGroupPlan, { campaignId, group: 1, gridId, path: PLAN, way: STAIR });
@@ -1023,12 +1037,16 @@ describe('the hidden-values canary (#1496)', () => {
       }
     }
     // Each word the place doesn't show is there for the GM, and the place was shown while the players were swept: they
-    // read its open row, its own encounter rule and the Area above it (#1924).
-    for (const index of [1, 2, 3, 4, 5]) expect(gm.hits.some((h) => h.kind === 'V' && h.index === index), `the GM reads Q7V000${index}`).toBe(true);
-    const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })) as { parts: Record<string, { name?: string; place_id?: string; above?: unknown }[]> };
-    expect(scene.parts.scene_place_rows).toMatchObject([{ place_id: fenCellar }]);
+    // read its open row, its own encounter rule, the Area above it and the known ledge beside it, and of the two places with
+    // nothing shown the name alone (#1924).
+    for (const index of [1, 2, 3, 4, 5, 6, 7]) expect(gm.hits.some((h) => h.kind === 'V' && h.index === index), `the GM reads Q7V000${index}`).toBe(true);
+    const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })) as { parts: Record<string, { kind?: string; key?: string; name?: string; place_id?: string; above?: unknown }[]> };
+    expect(scene.parts.scene_place_rows!.map((r) => r.place_id).sort()).toEqual([fen.cellar, fen.ledge].sort());
     expect(scene.parts.place_rules_for_players!.map((r) => r.name)).toEqual(['The drip']);
-    expect(scene.parts.visited_place_names!.find((r) => r.place_id === fenCellar)?.above).toMatchObject([{ name: 'The Fen Deep', kind: 'area' }]);
+    expect(scene.parts.place_card_for_players!.filter((r) => r.kind === 'known')).toMatchObject([{ place_id: fen.ledge, name: 'The Fen Ledge', key: '' }]);
+    const aboveOf = (id: string) => scene.parts.visited_place_names!.find((r) => r.place_id === id)?.above;
+    expect(aboveOf(fen.cellar)).toMatchObject([{ name: 'The Fen Deep', kind: 'area' }]);
+    for (const id of [fen.nook, fen.loft]) expect(aboveOf(id)).toEqual([]);
     // So is the open night's, and it is still open.
     for (const where of ['table group_nights, column ends_at', 'function group_nights_now', 'table events, column after']) {
       expect(gm.hits.some((h) => h.kind === 'L' && h.where === where), `the GM reads ${CANARIES.L.what} in ${where}`).toBe(true);
