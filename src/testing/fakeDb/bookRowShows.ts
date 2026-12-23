@@ -17,6 +17,7 @@ export interface BookRowTables {
   group_places: Row[];
   expeditions: Row[];
   library_entries: Row[];
+  library_entry_secrets: Row[];
   campaign_packs: Row[];
   place_row_shows: Row[];
 }
@@ -28,13 +29,35 @@ const isObject = (value: unknown): value is Row => typeof value === 'object' && 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const isWords = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
-/** private.location_now: the entry by its own id, else the one entry that replaced it. */
-export function locationNow(tables: Pick<BookRowTables, 'library_entries'>, pack: unknown, entryId: unknown): Row | undefined {
+type EntryTables = Pick<BookRowTables, 'library_entries' | 'library_entry_secrets'>;
+
+/** private.place_claims: the old ids an entry lists in `replaces`, by the whole entry (the part kept for the GM) and trimmed. */
+export function placeClaims(tables: EntryTables, entry: Row): string[] {
+  const kept = tables.library_entry_secrets.find((s) => s.id === entry.id)?.data;
+  const said = isObject(kept) && 'replaces' in kept ? kept.replaces : isObject(entry.data) ? entry.data.replaces : undefined;
+  return list(said).filter(isWords).map((id) => id.trim());
+}
+
+/** private.location_now: the entry by its own id, else the one entry that claims it as an old id (two: neither). */
+export function locationNow(tables: EntryTables, pack: unknown, entryId: unknown): Row | undefined {
   const locations = tables.library_entries.filter((e) => e.pack_id === pack && e.kind === 'location');
   const own = locations.find((e) => e.pack_entry_id === entryId);
   if (own) return own;
-  const claimed = locations.filter((e) => isObject(e.data) && list(e.data.replaces).includes(entryId));
+  const claimed = typeof entryId === 'string' ? locations.filter((e) => placeClaims(tables, e).includes(entryId)) : [];
   return claimed.length === 1 ? claimed[0] : undefined;
+}
+
+/**
+ * private.place_in_doubt: this id finds no place that is still in the pack, and another place of the pack claims it, or the
+ * place it finds claims the id of one that is.
+ */
+export function placeInDoubt(tables: EntryTables, pack: unknown, stored: unknown): boolean {
+  const found = locationNow(tables, pack, stored);
+  if (found && found.removed !== true) return false;
+  const claims = found ? placeClaims(tables, found) : [];
+  return tables.library_entries.some(
+    (e) => e !== found && e.pack_id === pack && e.kind === 'location' && (placeClaims(tables, e).includes(String(stored)) || (e.removed !== true && claims.includes(String(e.pack_entry_id)))),
+  );
 }
 
 /** The blocks of a place's book text, as the pack wrote them. */

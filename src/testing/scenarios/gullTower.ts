@@ -138,16 +138,16 @@ export async function sent(ctx: ScenarioContext, t: Tower): Promise<string[]> {
   return ways.map((w) => routes.find((r) => r.id === w.routeId)?.packEntryId ?? 'a way of no route').sort();
 }
 
-/** What the GM's device has to send of the dungeon's doors when it opens the map. */
-export const readTies = (ctx: ScenarioContext, t: Tower) =>
+/** What the GM's device has to send of the dungeon's doors when it opens the map; `groundId`: the ground floor's id in the pack. */
+export const readTies = (ctx: ScenarioContext, t: Tower, groundId = 'gt-ground') =>
   ctx.read('gm', async (db) => {
-    const dungeon = await loadBigMapLevels(db, t.campaign.id, { pack: { packId: t.packId, entryId: 'gt-ground' } });
+    const dungeon = await loadBigMapLevels(db, t.campaign.id, { pack: { packId: t.packId, entryId: groundId } });
     return dungeon && dungeon !== 'none' ? doorsToSend(t.campaign.id, dungeon) : [];
   });
 
 /** The dungeon's doors sent as the GM's device sends them then; `levels`: how many keep a map. */
-export async function sendTies(ctx: ScenarioContext, t: Tower, levels = 1) {
-  const inputs = await readTies(ctx, t);
+export async function sendTies(ctx: ScenarioContext, t: Tower, levels = 1, groundId?: string) {
+  const inputs = await readTies(ctx, t, groundId);
   expect(inputs).toHaveLength(levels);
   for (const input of inputs) await ctx.as('gm', sendDoors, input);
 }
