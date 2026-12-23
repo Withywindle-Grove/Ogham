@@ -1,0 +1,66 @@
+// The stand-in's copy of a map's title as players read it (#2037; …_scene_2037_map_titles.sql), and of the app's one read
+// of the maps and handouts a person may see. Held to the database by src/testing/scenarios/mapTitles.scenario.ts. The
+// copies, checked by the function-lineage check:
+// mirrors: private.told_title from 20261226010115_scene_2037_map_titles.sql
+// mirrors: private.title_is_told from 20261226010115_scene_2037_map_titles.sql
+// mirrors: public.shown_images from 20261226010115_scene_2037_map_titles.sql
+
+type Row = Record<string, unknown>;
+
+/** What the copy asks of the stand-in it is part of. */
+export interface MapTitleParts {
+  me(): unknown;
+  isGm(campaign: unknown): boolean;
+  isMember(campaign: unknown): boolean;
+  /** private.group_read_as, for each group: the numbers the reader (or the player the GM reads as) has a character in. */
+  readersGroups(campaign: unknown, asPlayer: unknown): number[];
+  placeShown(campaign: unknown, group: number, place: unknown): boolean;
+  visits(campaign: unknown, group: number, place: unknown): Row[];
+  plain(value: string): string;
+}
+
+const trimmed = (value: unknown): string => String(value ?? '').trim();
+
+export function mapTitles(tables: { assets: Row[]; places: Row[]; members: Row[] }, of: MapTitleParts) {
+  /** private.told_title: the map's title as these groups may read it; `here`, the place they are at. '' for none. */
+  const toldTitle = (campaign: unknown, map: Row, groups: readonly number[], here?: unknown): string => {
+    const title = String(map.name ?? '');
+    const live = tables.places.filter((p) => p.campaign_id === campaign);
+    const ofIt = live
+      .filter((p) => !p.undone && (p.id === here || p.map_asset_id === map.id))
+      .map((p) => ({
+        id: String(p.id),
+        own: trimmed(p.name),
+        told: trimmed(p.players_name),
+        atIt: here !== undefined && p.id === here,
+        shown: groups.some((n) => of.placeShown(campaign, n, p.id)),
+        lastAt: groups.flatMap((n) => of.visits(campaign, n, p.id).map((v) => String(v.created_at))).sort().at(-1) ?? '',
+      }));
+    const holds = (name: string) => name !== '' && title.toLowerCase().includes(name.toLowerCase());
+    const hidden =
+      ofIt.some((p) => holds(p.own) && (p.told !== '' || !(p.atIt || p.shown))) ||
+      live.some((p) => trimmed(p.name) !== '' && trimmed(p.players_name) !== '' && trimmed(p.name).toLowerCase() === trimmed(title).toLowerCase());
+    if (!hidden) return of.plain(title);
+    const [known] = ofIt.filter((p) => p.atIt || p.shown).sort((a, b) => Number(b.atIt) - Number(a.atIt) || b.lastAt.localeCompare(a.lastAt) || a.id.localeCompare(b.id));
+    return of.plain(known ? known.told || known.own : '');
+  };
+  return {
+    toldTitle,
+    /** private.title_is_told: whether the map's stored title is the one the reader is told. */
+    titleIsTold: (map: Row): boolean => toldTitle(map.campaign_id, map, of.readersGroups(map.campaign_id, null)) === map.name,
+    /** public.shown_images. */
+    shownImages: (campaign: unknown, asPlayer: unknown): Row[] => {
+      const allowed = asPlayer == null ? of.isMember(campaign) : of.isGm(campaign) && tables.members.some((m) => m.campaign_id === campaign && m.user_id === asPlayer);
+      if (!allowed) return [];
+      const gm = asPlayer == null && of.isGm(campaign);
+      const person = asPlayer ?? of.me();
+      const groups = of.readersGroups(campaign, asPlayer);
+      return tables.assets
+        .filter((a) => a.campaign_id === campaign && (a.kind === 'map' || a.kind === 'handout'))
+        .filter((a) => gm || a.visibility === 'all' || (a.visibility === 'users' && ((a.visible_to as unknown[] | undefined) ?? []).includes(person)))
+        .map((a, at) => ({ a, at }))
+        .sort((x, y) => String(x.a.created_at ?? '').localeCompare(String(y.a.created_at ?? '')) || x.at - y.at)
+        .map(({ a }) => ({ id: a.id, name: gm ? a.name : a.kind === 'map' ? toldTitle(campaign, a, groups) : of.plain(String(a.name ?? '')), kind: a.kind }));
+    },
+  };
+}

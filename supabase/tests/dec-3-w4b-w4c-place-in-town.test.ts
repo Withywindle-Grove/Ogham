@@ -181,6 +181,9 @@ describe('W4b: what a player reads of a place in town (tr-1)', () => {
     expect(payload).not.toContain('old-tom');
     // Both players of the party read it.
     expect(await pieceIds(world.playerB)).toEqual([t.pieces.description]);
+    // A piece of another kind comes with its words, not with what the GM filed it under (#2042).
+    await ok(t.show(t.pieces.clue));
+    expect((await read(world.playerA, 'scene_town_pieces')).map((r) => [r.body, r.kind])).toEqual([['Candles in green glass, and a warden asleep.', 'description'], ['A loose flagstone by the font.', 'other']]);
   });
 
   // Purpose: anything short of every test sends nothing: a piece not shown, a piece undone, the place's entry hidden

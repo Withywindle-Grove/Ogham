@@ -2,7 +2,7 @@
 // on the players' Scene that pops out into a panel with the places the GM has shown them: this expedition's open
 // (each with the pieces shown, in the order shown), earlier expeditions' in one fold, closed by default (ruled
 // 2026-11-03, until M8b's location browser), and the maps and handouts revealed to them (the campaign's assets they
-// may see). Nothing the GM hasn't shown is read: public.known_places_campaign and the assets' own reading rule
+// may see). Nothing the GM hasn't shown is read: public.known_places_campaign and public.shown_images
 // decide. Empty: "Nothing shared yet." Handouts proper come with M8b.
 import { useEffect, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
@@ -77,7 +77,7 @@ export function WhatWeKnow({ db, campaignId, asPlayer, storeUser = null }: { db:
   useEffect(() => {
     if (onStore && !stored) return;
     let current = true;
-    void Promise.all([stored ?? loadShownPlaces(db, campaignId, asPlayer), loadRevealedImages(db, campaignId)]).then(([places, images]) => current && setKnown({ places: places ?? { current: [], earlier: [] }, images }));
+    void Promise.all([stored ?? loadShownPlaces(db, campaignId, asPlayer), loadRevealedImages(db, campaignId, asPlayer)]).then(([places, images]) => current && setKnown({ places: places ?? { current: [], earlier: [] }, images }));
     return () => {
       current = false;
     };
