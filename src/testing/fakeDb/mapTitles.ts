@@ -1,6 +1,7 @@
 // The stand-in's copy of a map's title as players read it (#2037; …_scene_2037_map_titles.sql), and of the app's one read
 // of the maps and handouts a person may see. Held to the database by src/testing/scenarios/mapTitles.scenario.ts. The
 // copies, checked by the function-lineage check:
+// mirrors: private.place_known from 20261226010115_scene_2037_map_titles.sql
 // mirrors: private.told_title from 20261226010115_scene_2037_map_titles.sql
 // mirrors: private.title_is_told from 20261226010115_scene_2037_map_titles.sql
 // mirrors: public.shown_images from 20261226010115_scene_2037_map_titles.sql
@@ -22,6 +23,8 @@ export interface MapTitleParts {
 const trimmed = (value: unknown): string => String(value ?? '').trim();
 
 export function mapTitles(tables: { assets: Row[]; places: Row[]; members: Row[]; library_entries: Row[] }, of: MapTitleParts) {
+  /** private.place_known: one of the groups came to the place on a visit that stands, or something of it is shown to it. */
+  const isKnown = (campaign: unknown, groups: readonly number[], place: unknown): boolean => groups.some((n) => of.visits(campaign, n, place).length > 0 || of.placeShown(campaign, n, place));
   /** private.told_title: the map's title as these groups may read it; `here`, the place they are at. '' for none. */
   const toldTitle = (campaign: unknown, map: Row, groups: readonly number[], here?: unknown): string => {
     const title = String(map.name ?? '');
@@ -33,22 +36,22 @@ export function mapTitles(tables: { assets: Row[]; places: Row[]; members: Row[]
         own: trimmed(p.name),
         told: trimmed(p.players_name),
         atIt: here !== undefined && p.id === here,
-        shown: groups.some((n) => of.placeShown(campaign, n, p.id)),
+        known: isKnown(campaign, groups, p.id),
         lastAt: groups.flatMap((n) => of.visits(campaign, n, p.id).map((v) => String(v.created_at))).sort().at(-1) ?? '',
       }));
     const holds = (name: string) => name !== '' && title.toLowerCase().includes(name.toLowerCase());
     const packs = live.filter((p) => ofIt.some((o) => o.id === p.id)).map((p) => p.pack_id);
     const madeFrom = (entry: Row) => live.some((m) => !m.undone && m.pack_id === entry.pack_id && m.pack_entry_id === entry.pack_entry_id);
     const playersNameOf = (entry: Row) => trimmed((((entry.data ?? {}) as Row).playerView as Row | undefined)?.name);
-    // The places whose name is the whole title: told when one of them was shown.
+    // The places whose name is the whole title: told when they know one of them.
     const named = live.filter((p) => trimmed(p.name).toLowerCase() === trimmed(title).toLowerCase());
     const hidden =
-      ofIt.some((p) => holds(p.own) && (p.told !== '' || !(p.atIt || p.shown))) ||
+      ofIt.some((p) => holds(p.own) && (p.told !== '' || !(p.atIt || p.known))) ||
       live.some((p) => trimmed(p.players_name) !== '' && holds(trimmed(p.name))) ||
       tables.library_entries.some((e) => e.kind === 'location' && packs.includes(e.pack_id) && holds(trimmed(e.name)) && playersNameOf(e) !== '' && !madeFrom(e)) ||
-      (named.length > 0 && !named.some((p) => p.id === here || groups.some((n) => of.placeShown(campaign, n, p.id))));
+      (named.length > 0 && !named.some((p) => p.id === here || isKnown(campaign, groups, p.id)));
     if (!hidden) return of.plain(title);
-    const [known] = ofIt.filter((p) => p.atIt || p.shown).sort((a, b) => Number(b.atIt) - Number(a.atIt) || b.lastAt.localeCompare(a.lastAt) || a.id.localeCompare(b.id));
+    const [known] = ofIt.filter((p) => p.atIt || p.known).sort((a, b) => Number(b.atIt) - Number(a.atIt) || b.lastAt.localeCompare(a.lastAt) || a.id.localeCompare(b.id));
     return of.plain(known ? known.told || known.own : '');
   };
   return {

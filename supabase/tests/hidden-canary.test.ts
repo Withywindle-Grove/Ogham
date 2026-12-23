@@ -30,7 +30,7 @@
 //   the way at the plan's end      "stair-q7w0001"                never
 // And that place itself, with one row of its book text shown (#1924), so all a shown place sends is sent:
 //   what of it, of the places round it and of the Area above two visited with nothing shown is not told   "Q7Y00##"   never
-//   (1 a row not shown, 2 its number kept for the GM, 3 a replaced encounter rule, 4 a rule for the GM, 5 the name of a
+//   (1 a row not shown, 2 its number kept for the GM, also in the answer of a trap told there (#2070), 3 a replaced encounter rule, 4 a rule for the GM, 5 the name of a
 //   place never visited, 6 the name of the Area above the two, 7 the number, kept for the GM, of a known place beside it,
 //   8 a section of its Knowledge never shared, 9 one shared and taken back, 10 the number, kept for the GM, of a place on
 //   its players' town list (#2042), 11 the title of the known place's map, the GM's name of a place players know by another (#2037))
@@ -853,6 +853,7 @@ async function planOnTheMap() {
             text: { blocks: [{ id: 'step', p: 'A wet step.' }, { id: 'niche', p: 'Q7Y0001 waits in the niche.' }] },
             sections: [{ heading: 'The old damp', text: 'It has always dripped.' }, { heading: 'A tale kept', text: 'Q7Y0008 dug it.' }, { heading: 'A tale taken back', text: 'Q7Y0009 sealed it.' }],
           },
+          hazards: [{ name: 'The loose step', trigger: 'Trodden on', row: 'step' }],
           rules: [{ id: 'cellar-drip', name: 'The drip', text: 'It drips.', encounter: true }, LEDGE],
         },
         { id: 'fen-vault', name: 'The Fen Vault', type: 'location' },
@@ -892,6 +893,8 @@ async function planOnTheMap() {
   must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Fen Stall', pack_id: stairPackId, pack_entry_id: 'fen-stall', pack_parent_id: 'fen-cellar', pack_key: 'Q7Y0010' }).select('id'));
   must(await world.admin.from('places').update({ safety: 'safe', town: { 'place:fen-stall': { name: 'The Fen Stall', kind: 'other', shown: true, open: true } } }).eq('id', place).select('id'));
   const visit = must(await world.admin.from('group_places').select('id').eq('campaign_id', campaignId).eq('place_id', place).eq('moved_on', false).eq('undone', false).single()).id as string;
+  // A trap of the cellar whose row is shown, answered as the trap card names it, with the kept number (#2070).
+  await did(recordCheck, { campaignId, record: { checkKey: trapKey(visit, 'hazard-0'), name: 'The loose step in Q7Y0002', source: 'location', outcome: 'hit', modifiers: [], secret: false } });
   const piece = must(await world.admin.from('place_pieces').insert({ campaign_id: campaignId, place_id: place, kind: 'clue', body: 'A dry shelf.' }).select('id').single()).id as string;
   must(await world.admin.from('piece_shows').insert({ campaign_id: campaignId, group_place_id: visit, piece_id: piece, group_number: 1 }).select('id'));
   // Of its Knowledge one section is shared, one never, and one shared and taken back.
@@ -1118,6 +1121,8 @@ describe('the hidden-values canary (#1496)', () => {
     // read its open row, its own encounter rule, the Area above it and the known ledge beside it, and of the two places with
     // nothing shown the name alone (#1924).
     for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) expect(gm.hits.some((h) => h.kind === 'Y' && h.index === index), `the GM reads Q7Y00${String(index).padStart(2, '0')}`).toBe(true);
+    // They read the answer of the cellar's trap by the trap's name alone (#2070).
+    expect(must(await world.playerA.db.from('check_results').select('name').eq('campaign_id', world.campaignId).like('name', 'The loose step%'))).toEqual([{ name: 'The loose step' }]);
     // The players read the place on the town list with no number (#2042), and the map under their name of the place (#2037).
     expect(must(await world.playerA.db.rpc('scene_town', { campaign: world.campaignId }))).toMatchObject([{ name: 'The Fen Stall', map_number: null }]);
     expect(must(await world.playerA.db.rpc('shown_images', { campaign: world.campaignId }))).toMatchObject([{ name: 'The Fen Ledge', kind: 'map' }]);

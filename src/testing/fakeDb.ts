@@ -37,7 +37,7 @@ import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } 
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { carryPictures, copyReady, entryPicture, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
-import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable } from './fakeDb/eventsRead.ts';
+import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, trapAnswerName } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 
 type Row = Record<string, unknown>;
@@ -4940,6 +4940,7 @@ export function createFakeDb(): FakeWorld {
         // a check recorded with Encounter check against when the camp was made (#619).
         created_at: new Date(Date.now() + nextId).toISOString(),
       };
+      row.name = trapAnswerName(tables, row, placeNumber) as string;
       tables.check_results.push(row);
       keepTrapRow(tables, row);
       log('check_results', null, structuredClone(row), tag);

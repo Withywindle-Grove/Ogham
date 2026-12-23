@@ -12,19 +12,30 @@
 --     are told, and no row of a place's picture (no player's device reads one). An app still open from before then leaves
 --     such a map out of its list until it is loaded again, and keeps every other one. A picture's file follows its own
 --     rule (private.can_read_file, storage), unchanged.
--- Adds two private functions and one public one; replaces one body and one policy, each from its newest definition. No
+-- Adds three private functions and one public one; replaces one body and one policy, each from its newest definition. No
 -- table, column or trigger changes; writes no row and deletes no data.
 
 -- 1. The title told ------------------------------------------------------------------------------------------------------
 
+-- Whether one of these groups knows a place by name: it came there on a visit that stands (the name comes on arrival,
+-- #1924), or something of it is shown to it.
+create function private.place_known(campaign uuid, groups integer[], place uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from unnest(groups) n
+    where exists (select 1 from private.group_visits(campaign, n, place_known.place)) or private.place_shown(campaign, n, place_known.place)
+  );
+$$;
+revoke execute on function private.place_known(uuid, integer[], uuid) from public, anon, authenticated;
+
 -- What these groups read as the map's title; `here`: the place they are at, where the read is about one. Its own title, as
 -- its plain words, unless that holds a name they may not read:
---   * the GM's name of a place it belongs to, when that has a players' name or was not shown to them;
+--   * the GM's name of a place it belongs to, when that has a players' name or they do not know the place;
 --   * the GM's name of any other place that has a players' name, or the pack's of a place the GM has not made, in the pack
 --     of a place it belongs to, that the pack names otherwise for players;
---   * a title that is the name of a place not shown to them (its map taken off since, or the place undone), unless a place
---     of that same name was.
--- Then what they call the place they are at, else the place of it they were shown last; '' for none.
+--   * a title that is the name of a place they do not know (its map taken off since, or the place undone), unless they know
+--     a place of that same name.
+-- Then what they call the place they are at, else the place of it they came to last; '' for none.
 create function private.told_title(campaign uuid, asset uuid, groups integer[], here uuid default null) returns text
 language sql stable security definer set search_path = '' as $$
   with map as (
@@ -33,7 +44,7 @@ language sql stable security definer set search_path = '' as $$
   of_it as (
     select p.id, p.pack_id, private.stock_trim(p.name) as own, private.stock_trim(coalesce(p.players_name, '')) as told,
       p.id is not distinct from here as at_it,
-      exists (select 1 from unnest(groups) n where private.place_shown(campaign, n, p.id)) as shown,
+      private.place_known(campaign, groups, p.id) as known,
       (select max(gp.created_at) from unnest(groups) n cross join lateral private.group_visits(campaign, n, p.id) gp) as last_at
     from public.places p
     where p.campaign_id = campaign and not p.undone and (p.id = here or p.map_asset_id = asset)
@@ -41,7 +52,7 @@ language sql stable security definer set search_path = '' as $$
   select private.plain_link_text(case
     when exists (
       select 1 from of_it o
-      where o.own <> '' and strpos(lower(a.name), lower(o.own)) > 0 and (o.told <> '' or not (o.at_it or o.shown))
+      where o.own <> '' and strpos(lower(a.name), lower(o.own)) > 0 and (o.told <> '' or not (o.at_it or o.known))
     ) or exists (
       select 1 from public.places p
       where p.campaign_id = campaign and private.stock_trim(p.name) <> '' and private.stock_trim(coalesce(p.players_name, '')) <> ''
@@ -53,10 +64,10 @@ language sql stable security definer set search_path = '' as $$
         and private.stock_trim(coalesce(e.data #>> '{playerView,name}', '')) <> ''
         and not exists (select 1 from public.places m where m.campaign_id = campaign and not m.undone and m.pack_id = e.pack_id and m.pack_entry_id = e.pack_entry_id)
     ) or (
-      select count(*) > 0 and not bool_or(p.id is not distinct from here or exists (select 1 from unnest(groups) n where private.place_shown(campaign, n, p.id)))
+      select count(*) > 0 and not bool_or(p.id is not distinct from here or private.place_known(campaign, groups, p.id))
       from public.places p
       where p.campaign_id = campaign and lower(private.stock_trim(p.name)) = lower(private.stock_trim(a.name))
-    ) then coalesce((select coalesce(nullif(o.told, ''), o.own) from of_it o where o.at_it or o.shown order by o.at_it desc, o.last_at desc nulls last, o.id limit 1), '')
+    ) then coalesce((select coalesce(nullif(o.told, ''), o.own) from of_it o where o.at_it or o.known order by o.at_it desc, o.last_at desc nulls last, o.id limit 1), '')
     else a.name end)
   from map a;
 $$;

@@ -25,7 +25,7 @@ const secretsIn = (value: unknown) => SECRETS.filter((words) => readText(value).
 
 export const scenarios: Scenario[] = [
   {
-    says: "a map's title that names a place it is not tied to keeps the same rule: a name the GM or the pack gives players another for is not told, nor the name of a place not shown, also once its map is taken off; a name is told when one place that has it was shown",
+    says: "a map's title that names a place it is not tied to keeps the same rule: a name the GM or the pack gives players another for is not told, nor the name of a place they never came to, also once its map is taken off; a name is told once they came to a place that has it",
     mirrors,
     async run(ctx) {
       const h = await atTheHeron(ctx);
@@ -52,14 +52,14 @@ export const scenarios: Scenario[] = [
       const card = await ctx.read('playerA', async (db) => ((await db.rpc('map_for_players', { campaign: h.campaign.id })).data ?? []) as Row[]);
       expect(card.map((r) => r.title), `the map of the place they are at (${ctx.side})`).toEqual(['The Bell Cellar']);
 
-      // The crypt shown, and a second larder, the pack's: a name of a place shown is the players' to read.
+      // They come to the crypt, nothing of it shown yet, and to a second larder, the pack's, and are shown a piece of it:
+      // the name of a place comes on arrival, so both titles are theirs to read.
       const larder = await h.place('fen', { name: "The Liar's Larder" });
       await arrive(ctx, crypt);
-      await show(ctx, h, crypt, 'salt');
       await arrive(ctx, larder);
       const piece = await ctx.as('gm', addPiece, { campaignId: h.campaign.id, placeId: larder.id, kind: 'description', text: 'Bare shelves.' });
       await showPieceThere(ctx, h, piece);
-      expect(await shownTo(ctx, h, 'playerA'), `both shown (${ctx.side})`).toEqual(open(['The Reed Gate', 'The Bell Cellar', "The Liar's Crypt", "The liar's larder"]));
+      expect(await shownTo(ctx, h, 'playerA'), `once they came to both (${ctx.side})`).toEqual(open(['The Reed Gate', 'The Bell Cellar', "The Liar's Crypt", "The liar's larder"]));
       expect(namesOf(await rowsOf(ctx, h, 'playerA')), `their rows (${ctx.side})`).toEqual(["The Liar's Crypt", "The liar's larder"]);
     },
   },
