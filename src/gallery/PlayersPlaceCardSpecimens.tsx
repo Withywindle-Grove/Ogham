@@ -36,7 +36,9 @@ const JETTY: ShownBookPlace = {
     row('ring', { kind: 'lead', lead: 'Mooring ring', text: 'Fresh rope: someone tied up here this week.' }),
     row('ladder', { kind: 'lead', lead: 'Ladder', text: 'Iron rungs down to the water, the lowest three green.' }),
     row('planks', { kind: 'box', title: 'Slick planks', blocks: [{ kind: 'p', text: 'Anyone who runs on the deck may slide off it.' }] }),
-    { ...row('hook', { kind: 'box', title: 'Eel-silver boathook', blocks: [{ kind: 'p', text: 'It hums while the tide turns.' }] }), spark: true },
+    { ...row('hook', { kind: 'box', title: 'Eel-silver boathook', blocks: [{ kind: 'p', text: 'It hums while the tide turns.' }] }), spark: true, named: true },
+    { ...row('odo', { kind: 'box', title: 'Odo Marsh', blocks: [{ kind: 'p', text: 'A tired smuggler.' }] }), named: true },
+    { ...row('crab', { kind: 'h', text: 'Tide crab' }), named: true },
   ],
 };
 const WRECK: ShownBookPlace = { group: 1, placeId: 'wreck', placeName: 'The Wreck', rows: [row('cog', { kind: 'p', text: 'A cog on her side on the bar; her ribs green with weed.' }, true)] };

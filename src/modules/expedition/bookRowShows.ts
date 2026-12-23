@@ -90,6 +90,8 @@ export interface ShownBookRow {
   aloud: boolean;
   /** The words name a magic item, and a row of it is shown (#1665): the spark. Left out otherwise. */
   spark?: true;
+  /** The title is an entry's name: a person's, an item's or a creature's (#2058). Left out otherwise. */
+  named?: true;
 }
 
 /** What a group's players were shown of one place, in the book's order. */
@@ -112,7 +114,7 @@ export function readShownBookRows(rows: readonly ShownBookRowSent[]): ShownBookP
     if (!block) continue;
     const key = `${row.group_number}|${row.place_id}`;
     const place = places.get(key) ?? { group: row.group_number, placeId: row.place_id, placeName: row.place_name, rows: [] };
-    place.rows.push({ showId: row.show_id, block, aloud: isAloud(row.words), ...(hasSpark(row.words) ? { spark: true as const } : {}) });
+    place.rows.push({ showId: row.show_id, block, aloud: firstBlockHas(row.words, 'aloud'), ...(hasSpark(row.words) ? { spark: true as const } : {}), ...(firstBlockHas(row.words, 'named') ? { named: true as const } : {}) });
     places.set(key, place);
   }
   return [...places.values()];
@@ -130,9 +132,9 @@ export async function loadShownBookRows(db: Db, campaignId: string, asPlayer?: s
 /** Whether the database says a row of a magic item these words name is shown (`spark`, private.place_words_read). */
 const hasSpark = (words: unknown): boolean => typeof words === 'object' && words !== null && 'spark' in words && words.spark === true;
 
-/** Whether the stored words are the read-aloud text (the mark the database keeps beside a `p` or a `box`). */
-function isAloud(words: unknown): boolean {
+/** Whether the stored words carry a mark the database keeps beside the block: the read-aloud text, an entry's name. */
+function firstBlockHas(words: unknown, mark: 'aloud' | 'named'): boolean {
   if (typeof words !== 'object' || words === null || !('blocks' in words) || !Array.isArray(words.blocks)) return false;
   const [first] = words.blocks as unknown[];
-  return typeof first === 'object' && first !== null && 'aloud' in first && first.aloud === true;
+  return typeof first === 'object' && first !== null && (first as Record<string, unknown>)[mark] === true;
 }

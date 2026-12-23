@@ -66,6 +66,19 @@ describe("the players' place card", () => {
     expect(spark!.parentElement!.textContent).toBe('Magic: Boathook. It hums.');
   });
 
+  // Purpose (97-P2, #2081): a person's, an item's or a creature's box sets its title as an entry's name, a dash and its
+  // words in italics, and a name left alone reads as the name; a rule's and a trap's box keep the bold title, both alike.
+  it('sets the name of a person, an item and a creature as an entry’s', () => {
+    const box = (showId: string, title: string, text: string): ShownBookPlace['rows'][number] => ({ showId, aloud: false, block: { kind: 'box', title, blocks: [{ kind: 'p', text }] } });
+    const rows = [{ ...box('o', 'Odo Marsh', 'A tired smuggler.'), named: true as const }, { showId: 'k', aloud: false, block: { kind: 'h' as const, text: 'Tide crab' }, named: true as const }, box('t', 'Rotten board', 'It gives way.')];
+    render(cardOf({ bookRows: [{ ...JETTY, rows: [...JETTY.rows, ...rows] }] }));
+    const card = theCard();
+    expect([...card.querySelectorAll('.book-rows__entry')].map((name) => name.parentElement!.textContent)).toEqual(['Odo Marsh – A tired smuggler.', 'Tide crab']);
+    expect(card.querySelector('.book-rows__descriptor')!.textContent).toBe(' – A tired smuggler.');
+    expect([...card.querySelectorAll('strong:not(.book-rows__name)')].map((title) => title.textContent)).toEqual(['Ferryman. ', 'Slick planks. ', 'Rotten board. ']);
+    expect(within(card).queryByRole('heading', { name: 'Tide crab' })).toBeNull();
+  });
+
   // Purpose: a place with nothing shown reads its name and nothing else: no empty box, no words that say more exists.
   it('reads its name alone with nothing shown', () => {
     render(cardOf({ here: { placeId: 'stair', key: '', name: 'The cellar stair' }, bookRows: [], visited: [{ group: 1, at: 1, placeId: 'stair', name: 'The cellar stair', number: null, kind: null, above: [] }] }));

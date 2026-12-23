@@ -1,0 +1,1 @@
+- 2026-12-23 — [expedition] The players' card sets the title of a shown person's, item's and creature's box as the entry's name (97-P2), from the key `named` that the database puts beside the stored words (#2058); a box with no key keeps the bold title, so a trap's, a hazard's, a rule's and a sidebar's box look alike — technical (Claude, #2081)

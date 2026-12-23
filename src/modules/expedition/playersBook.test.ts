@@ -7,7 +7,8 @@
 //   * the places visited as a tree: a place that only holds others can be opened and never read.
 import { describe, expect, it } from 'vitest';
 import type { RuleBlock } from '../library/ruleText.ts';
-import type { ShownBookRow } from './bookRowShows.ts';
+import type { Json } from '../../core/database.types.ts';
+import { readShownBookRows, type ShownBookRow, type ShownBookRowSent } from './bookRowShows.ts';
 import type { VisitedPlace } from './exploration.ts';
 import { readSharedKnowledge } from './placeKnowledge.ts';
 import { ancestorsOf, placesInside } from './placeTree.ts';
@@ -38,6 +39,46 @@ describe('the shown rows as the card sets them out', () => {
     const { card, showIds } = playersBookOf(rows);
     expect(card.parts.map((part) => showIds[part.at]![0])).toEqual(['aloud', 'lead', 'box']);
     expect(card.parts[1]!.under.map((u) => showIds[u.at]![0])).toEqual(['list']);
+  });
+
+  // Purpose (97-P2; #2081): a box that carries an entry's name stands after the place's rules, as on the GM's card, and
+  // says so to the card; a box with no mark says nothing, so a trap's box can't be told from a rule's.
+  it('puts the boxes of people, items and creatures after the rules', () => {
+    const { card, showIds } = playersBookOf([
+      { ...row('person', { kind: 'box', title: 'Odo Marsh', blocks: [p('A tired smuggler.')] }), named: true },
+      row('rule', { kind: 'box', title: 'Slick planks', blocks: [p('Anyone who runs here slides.')] }),
+      row('trap', { kind: 'box', title: 'Rotten board', blocks: [p('It gives way.')] }),
+    ]);
+    expect(card.parts.map((part) => [showIds[part.at]![0], part.row.named])).toEqual([
+      ['rule', undefined],
+      ['trap', undefined],
+      ['person', true],
+    ]);
+  });
+
+  // Purpose (#2058): the mark is read from the words the database sends, beside the block, and only where it says so.
+  it('reads the mark of an entry’s name from the words sent', () => {
+    const sent = (show_id: string, block: Json): ShownBookRowSent => ({ group_number: 1, place_id: 'jetty', place_name: 'The jetty', show_id, words: { blocks: [block] } });
+    const [place] = readShownBookRows([
+      sent('box', { title: 'Odo Marsh', box: [{ p: 'A tired smuggler.' }], named: true }),
+      sent('name', { h: 'Tide crab', named: true }),
+      sent('rule', { title: 'Slick planks', box: [{ p: 'Anyone who runs here slides.' }] }),
+    ]);
+    expect(place!.rows.map((r) => [r.showId, r.block.kind, r.named])).toEqual([
+      ['box', 'box', true],
+      ['name', 'h', true],
+      ['rule', 'box', undefined],
+    ]);
+  });
+
+  // Purpose (#2058): a box of which only the name may be read stands with the boxes, not as a heading over the rows after
+  // it, and its name is marked in the other rows; a heading with no mark still starts a part of the text.
+  it('takes a name left alone for a box', () => {
+    const crab: ShownBookRow = { ...row('crab', { kind: 'h', text: 'Tide crab' }), named: true };
+    const says = row('says', p('A tide crab clicks under the ladder.'));
+    expect(drawn([crab, says])).toEqual([p('A [[rule:shown|tide crab]] clicks under the ladder.'), { kind: 'box', title: 'Tide crab', blocks: [] }]);
+    const heading = row('part', { kind: 'h', text: 'Under the deck' });
+    expect(drawn([heading, says])).toEqual([heading.block, says.block]);
   });
 
   // Purpose (SB4): the spark stands before a box's title, or the title left alone of a box, only where the read says the

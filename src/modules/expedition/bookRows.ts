@@ -68,6 +68,8 @@ export interface BookRow<E> {
   aloud: boolean;
   /** What one tap does; null when the block has none, or it can't be read. */
   tap: BookTap<E> | null;
+  /** A player's row, which has no tap to tell it: the title is a person's, an item's or a creature's name (#2081). */
+  named?: true;
 }
 
 type Entry = { kind: string; packEntryId: string; data?: unknown };

@@ -232,7 +232,7 @@ function Block({ block, aloud, title = null, mark }: { block: RuleBlock; aloud: 
 function Box<E>({ row, mark, tableEntry, onCreature }: { row: BookRow<E>; mark: ReactNode; tableEntry: (tableId: string) => TableEntry | null; onCreature: (statBlockId: string, button: Element) => void }) {
   if (row.block.kind !== 'box') return null;
   const { title, blocks } = row.block;
-  const named = !row.aloud && row.tap?.kind !== 'fight' && (row.tap?.kind === 'npc' || row.tap?.kind === 'item' || blocks.some((b) => b.kind === 'statLine'));
+  const named = !row.aloud && row.tap?.kind !== 'fight' && (row.named || row.tap?.kind === 'npc' || row.tap?.kind === 'item' || blocks.some((b) => b.kind === 'statLine'));
   const [first] = blocks;
   const leads = !!title && first !== undefined && (first.kind === 'p' || (first.kind === 'lead' && !named));
   const inner = blocks.map((block, i) => {

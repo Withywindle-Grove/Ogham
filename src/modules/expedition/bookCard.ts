@@ -26,6 +26,7 @@ function rankOf(row: BookRow<unknown>): number {
   const { kind } = row.block;
   if (kind === 'table' || kind === 'tableRef') return 6;
   if (kind !== 'box') return 1;
+  if (row.named) return 4;
   switch (row.tap?.kind) {
     case 'fight':
       return 2;

@@ -27,7 +27,9 @@ export function playersBookOf(rows: readonly ShownBookRow[]): PlayersBook {
   const kept: BookRow<never>[] = [];
   const showIds: string[][] = [];
   const sparks = new Set<number>();
-  for (const { showId, block, aloud, spark } of rows) {
+  for (const { showId, block: sent, aloud, spark, named } of rows) {
+    // A box of which only the name may be read comes as a heading with the mark: a box still, not a part of the text.
+    const block: RuleBlock = named && sent.kind === 'h' ? { kind: 'box', title: sent.text, blocks: [] } : sent;
     const last = kept[kept.length - 1];
     if (block.kind === 'table' && last?.block.kind === 'table' && sameTable(last.block, block)) {
       last.block = { ...last.block, rows: [...last.block.rows, ...block.rows] };
@@ -35,7 +37,7 @@ export function playersBookOf(rows: readonly ShownBookRow[]): PlayersBook {
       continue;
     }
     if (spark && (block.kind === 'box' || block.kind === 'h')) sparks.add(kept.length);
-    kept.push({ block, id: null, aloud, tap: null });
+    kept.push({ block, id: null, aloud, tap: null, ...(named ? { named } : {}) });
     showIds.push([showId]);
   }
   return { card: bookCardOf(withNames(kept)), showIds, sparks };
