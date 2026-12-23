@@ -78,21 +78,6 @@ export function changeWords(change: Pick<SheetChange, 'label' | 'from' | 'to'>):
   return change.from === null ? `${change.label} ${change.to}` : `${change.label} ${change.from} → ${change.to}`;
 }
 
-/**
- * The newest answered change the player hasn't been told of yet, out of two loads of the same character's changes:
- * one that waited before and is approved or refused now. Null when nothing was answered in between.
- */
-export function newlyAnswered(before: readonly SheetChange[], now: readonly SheetChange[]): SheetChange | null {
-  const waited = new Set(before.filter((c) => c.status === 'waiting').map((c) => c.id));
-  return now.find((c) => waited.has(c.id) && (c.status === 'approved' || c.status === 'refused')) ?? null;
-}
-
-/** What the player's toast says when the GM answers: "Your GM approved Muscle 17." / "...refused Muscle 17: why." */
-export function answerWords(change: SheetChange): string {
-  if (change.status === 'approved') return `Your GM approved ${change.label} ${change.to}.`;
-  return `Your GM refused ${change.label} ${change.to}${change.reason ? `: ${change.reason}` : '.'}`;
-}
-
 async function rpcRow(call: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>): Promise<CommandResult<SheetChange>> {
   const { data, error } = await call;
   if (error) return fromError(error);

@@ -18,7 +18,7 @@ import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { levelGateOf } from '../modules/characters/levelGate.ts';
-import { loadLevelFacts, type LevelFacts } from '../modules/characters/levelUpData.ts';
+import { loadLevelFacts, type LevelFacts } from '../modules/characters/levelFacts.ts';
 import { loadClosedAsks, loadMentorPlace } from '../modules/characters/trainingData.ts';
 import { levelGatesOf } from '../modules/library/levelUpRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';

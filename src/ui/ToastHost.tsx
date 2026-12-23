@@ -94,34 +94,6 @@ export function useErrorToast(): (message: string | null) => void {
   }, [show]);
 }
 
-/** How long after the last change a settings screen says "Saved" (ruled 2026-10-26). */
-export const SAVED_DELAY_MS = 1500;
-
-/**
- * For settings screens that save on every tap (ruled 2026-10-26, amending B23): call it after each save; "Saved"
- * shows once, about 1.5 seconds after the last change, so a run of taps gets one toast. Leaving the screen before
- * then shows it at once.
- */
-export function useSavedToast(): () => void {
-  const show = useToast();
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current === null) return;
-      clearTimeout(timer.current);
-      show({ text: 'Saved' });
-    },
-    [show],
-  );
-  return useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      show({ text: 'Saved' });
-    }, SAVED_DELAY_MS);
-  }, [show]);
-}
-
 /** Shows a screen's error message as an error toast whenever it changes to a new one; renders nothing in the page. */
 export function ErrorToast({ message }: { message: string | null | undefined }) {
   const show = useErrorToast();
