@@ -18,6 +18,9 @@
 // mirrors: private.trap_row_shown from 20261224020000_m1b_1668_trap_told.sql
 // mirrors: private.keep_trap_row from 20261226010315_scene_2070_trap_answer_name.sql
 // mirrors: private.trap_answer_name from 20261226010315_scene_2070_trap_answer_name.sql
+// A spring's line waits for its row the same way (#1796), by a policy of its own: "events: a sprung trap waits for its row",
+// caught by src/testing/scenarios/trapAlert.scenario.ts.
+// mirrors: private.trap_line_told from 20261226010000_m12_1796_trap_state.sql
 import { locationNow } from './bookRowShows.ts';
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
@@ -34,6 +37,8 @@ export interface EventReadTables extends StatusLineTables {
   place_pieces: Row[];
   piece_shows: Row[];
   trap_answer_rows: Row[];
+  trap_changes: Row[];
+  trap_spring_lines: Row[];
   place_row_shows: Row[];
   library_entries: Row[];
   actors: Row[];
@@ -148,6 +153,15 @@ export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events
   );
 }
 
+/** Like private.trap_line_told (#1796): a spring's line is the GM's, and the players' of a group that was shown the trap's row. */
+function trapLineTold(tables: EventReadTables, event: Row, userId: string | null): boolean {
+  if (tables.members.some((m) => m.campaign_id === event.campaign_id && m.user_id === userId && m.base_role === 'gm')) return true;
+  const line = tables.trap_spring_lines.find((l) => l.id === event.target_id && l.campaign_id === event.campaign_id);
+  const change = line && tables.trap_changes.find((c) => c.id === line.change_id);
+  const place = change && tables.places.find((p) => p.id === change.place_id);
+  return !!place && trapRowShown(tables, place, change.row_id, userId);
+}
+
 /**
  * Whether this person reads the log line: the GM every line of the campaign; a member a revealed line for everyone,
  * for them as its owner, or for a group they were in, unless it is a line the GM keeps (private.gm_only_event) or a
@@ -155,6 +169,7 @@ export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events
  * the line the note is on to be read, the GM's read included.
  */
 export function eventReadable(tables: EventReadTables, event: Row, userId: string | null): boolean {
+  if (event.target_table === 'trap_spring_lines' && !trapLineTold(tables, event, userId)) return false;
   if (event.target_table === 'notes' && !noteLineReadable(tables, event.id, userId)) return false;
   return tables.members.some(
     (m) =>

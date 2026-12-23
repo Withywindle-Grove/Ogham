@@ -5,9 +5,9 @@
 // mirrors: private.book_block from 20261223010000_m1_1657_place_rows_shown.sql
 // mirrors: private.place_row_words from 20261223010000_m1_1657_place_rows_shown.sql
 // mirrors: private.put_place_rows_aside from 20261223010000_m1_1657_place_rows_shown.sql
-// mirrors: private.carry_place_rows from 20261223010000_m1_1657_place_rows_shown.sql
-// mirrors: public.show_place_row from 20261223010000_m1_1657_place_rows_shown.sql
-// mirrors: public.scene_place_rows from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: private.carry_place_rows from 20261226010125_fix_1956_split_shows.sql
+// mirrors: public.show_place_row from 20261226010125_fix_1956_split_shows.sql
+// mirrors: public.scene_place_rows from 20261226010125_fix_1956_split_shows.sql
 import { readRuleText, type RuleBlock } from '../../modules/library/ruleText.ts';
 
 type Row = Record<string, unknown>;
@@ -20,6 +20,9 @@ export interface BookRowTables {
   campaign_packs: Row[];
   place_row_shows: Row[];
 }
+
+/** What decides which visits count for a group at a place. */
+type VisitTables = Pick<BookRowTables, 'places' | 'group_places' | 'expeditions' | 'place_row_shows'>;
 
 const isObject = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
@@ -128,22 +131,34 @@ export function rowWords(tables: BookRowTables, place: Row, rowId: string, tappe
 }
 
 /** private.town_part_of: the place is one level under the town that visit is in, and on the town's list. */
-function townPartOf(tables: BookRowTables, place: Row, visit: Row): Row | null {
+function townPartOf(tables: Pick<BookRowTables, 'places'>, place: Row, visit: Row): Row | null {
   const town = tables.places.find((t) => t.id === visit.place_id && !t.undone && (t.safety != null || t.settlement != null));
   if (!town || !isObject(town.town) || place.pack_entry_id == null) return null;
   const listed = town.town[`place:${String(place.pack_entry_id)}`];
   return isObject(listed) && place.pack_id === town.pack_id && place.pack_parent_id != null && place.pack_parent_id === town.pack_entry_id ? listed : null;
 }
 
-/** The group's live visits: not undone, on an expedition not undone. */
-const visitsOf = (tables: BookRowTables, campaign: unknown, group: number) =>
-  tables.group_places.filter((v) => v.campaign_id === campaign && Number(v.group_number) === group && !v.undone && !tables.expeditions.some((x) => x.id === v.expedition_id && x.undone));
+const live = (s: Row) => !s.undone && !s.replaced;
+
+/**
+ * private.record_visits: the live visits that count for the group at the place (not undone, on an expedition not undone):
+ * its own, there or to the town the place is in, and those its rows of the place stand on (#1956).
+ */
+export function recordVisits(tables: VisitTables, place: Row, group: number): Row[] {
+  const rows = tables.place_row_shows.filter((s) => s.campaign_id === place.campaign_id && s.place_id === place.id && Number(s.group_number) === group && live(s));
+  const kept = rows.flatMap((s) => list(s.stands_on));
+  return tables.group_places.filter(
+    (v) =>
+      v.campaign_id === place.campaign_id &&
+      !v.undone &&
+      !tables.expeditions.some((x) => x.id === v.expedition_id && x.undone) &&
+      (Number(v.group_number) === group || kept.includes(v.id)) &&
+      (v.place_id === place.id || townPartOf(tables, place, v) !== null),
+  );
+}
 
 /** Whether the group has been to the place, or to the town it is in. */
-export const beenThere = (tables: BookRowTables, place: Row, group: number): boolean =>
-  !place.undone && visitsOf(tables, place.campaign_id, group).some((v) => v.place_id === place.id || townPartOf(tables, place, v) !== null);
-
-const live = (s: Row) => !s.undone && !s.replaced;
+export const beenThere = (tables: BookRowTables, place: Row, group: number): boolean => !place.undone && recordVisits(tables, place, group).length > 0;
 
 /** The one live record of a row for a group. */
 export const liveShow = (tables: BookRowTables, place: Row, group: number, rowId: string, tapped: number | null): Row | undefined =>
@@ -159,7 +174,8 @@ export function putBookRowsAside(tables: BookRowTables, campaign: unknown, group
 
 /**
  * private.carry_place_rows: the first character into an empty group brings their old group's record along; on an Undo
- * of a move (`backTo`, the line's number) the group gets its own record as it stood then.
+ * of a move (`backTo`, the line's number) the group gets its own record as it stood then. A row brought along keeps
+ * the visits that count for the old group at its place now (`stands_on`).
  */
 export function carryBookRows(tables: BookRowTables, campaign: unknown, from: number, to: number, now: number, backTo: number | null, newId: () => string): void {
   putBookRowsAside(tables, campaign, to, now);
@@ -168,7 +184,11 @@ export function carryBookRows(tables: BookRowTables, campaign: unknown, from: nu
     if (backTo === null) return Number(s.group_number) === from && live(s);
     return Number(s.group_number) === to && String(s.created_at) < rowMoment(backTo) && s.replaced === true && String(s.replaced_at) >= rowMoment(backTo);
   });
-  tables.place_row_shows.push(...start.map((s) => ({ ...structuredClone(s), id: newId(), group_number: to, carried: true, created_at: rowMoment(now), replaced: false, replaced_at: null })));
+  const standing = (s: Row) => {
+    const place = tables.places.find((p) => p.id === s.place_id);
+    return place ? recordVisits(tables, place, from).map((v) => v.id) : [];
+  };
+  tables.place_row_shows.push(...start.map((s) => ({ ...structuredClone(s), id: newId(), group_number: to, stands_on: backTo === null ? standing(s) : list(s.stands_on), carried: true, created_at: rowMoment(now), replaced: false, replaced_at: null })));
 }
 
 /** public.scene_place_rows, for the groups the reader is in. */
@@ -177,7 +197,7 @@ export function shownBookRows(tables: BookRowTables, campaign: unknown, groups: 
     .filter((s) => s.campaign_id === campaign && groups.includes(Number(s.group_number)) && s.shown === true && live(s))
     .flatMap((s) => {
       const place = tables.places.find((p) => p.id === s.place_id && !p.undone);
-      const known = place && visitsOf(tables, campaign, Number(s.group_number)).some((v) => v.place_id === place.id || townPartOf(tables, place, v)?.shown === true);
+      const known = place && recordVisits(tables, place, Number(s.group_number)).some((v) => v.place_id === place.id || townPartOf(tables, place, v)?.shown === true);
       if (!place || !known) return [];
       const now = bookBlocks(tables, place).findIndex((raw) => isObject(raw) && typeof raw.id === 'string' && raw.id.trim() === s.row_id);
       return [{ show: s, place, order: now === -1 ? Number(s.book_order) : now + 1 }];

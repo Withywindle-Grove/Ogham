@@ -26,6 +26,7 @@ import { openDepart, startExpedition } from '../testing/depart.ts';
 import { noCaller } from '../testing/noCaller.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { openRegion, regionTile } from '../testing/regionTile.ts';
+import { TEST_UNITS } from '../testing/travel.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -104,6 +105,7 @@ function page(trip: string | null, row: GroupPlace | null, rules: TownRules | nu
           townRules={rules}
           town={<section aria-label="The town: stand-in">Places in town</section>}
           marching={<section aria-label="Marching order">Marching order</section>}
+          units={TEST_UNITS}
           callerNow={noCaller}
           onChanged={onChanged}
         />

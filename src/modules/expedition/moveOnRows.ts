@@ -1,48 +1,15 @@
-// What the GM's Move on sheet shows, from the read (`loadMoveOn`, moveOnWays.ts): MoveOnSheet's props, built as the
-// gallery builds them (piece 5b-0 of docs/plans/dec-7-5-place-page-and-map.md; WT1, sf-9). The destinations in the
-// Locations' order under their Areas (`areaSections`, which the players' rows share, playersWays.ts), what the players
-// read on a row not shown, each way's button and word, and what one way's step says. No reading here and no screen.
+// What a way on says and does, from the GM's read (`loadMoveOn`, moveOnWays.ts; piece 5b-0 of
+// docs/plans/dec-7-5-place-page-and-map.md): the way a tap names, its check, its change of method and the words of its
+// step. The GM's rows are travelRows.ts's; `areaSections` is the players' (playersWays.ts). No reading here and no screen.
 
 import type { Barrier, RouteWay } from '../library/routes.ts';
 import { crossingOf, type ChainPlace } from './areas.ts';
 import type { Check, Mode } from './modes.ts';
-import { obstacleExtraWords, obstacleNameOf, obstacleRowWords, takesWords, thenWords, throughCheckOf, wayTimeWords, type MoveCheck } from './moveOn.ts';
-import { shownOf, wayKeyOf, type MoveOnRead, type ShownToPlayers, type WayFromHere } from './moveOnWays.ts';
+import { obstacleExtraWords, obstacleNameOf, takesWords, thenWords, throughCheckOf, type MoveCheck } from './moveOn.ts';
+import { UNTIMED_WAY, wayKeyOf, type MoveOnRead, type WayFromHere } from './moveOnWays.ts';
 import { WAY_WORDS } from './wayStates.ts';
 import { placeCheckOf } from './placeRules.ts';
-import { byMapNumber, keyedName } from './placeTree.ts';
-
-/** A way's button on a destination's row. */
-export interface WayChoiceOf {
-  key: string;
-  word: string;
-  time: string;
-  /** The way's short id on the link ("row"; empty for a link that gives one amount), read for its picture (pf-25). */
-  by: string;
-  /** The icon the pack names for the way (pf-25); absent when it names none. */
-  icon?: string;
-}
-
-/** A destination on the GM's Move on list (MoveOnParts' `GmDestination`). */
-export interface DestinationOf {
-  id: string;
-  number: string | null;
-  name: string;
-  shown: ShownToPlayers;
-  /** For a far end not shown yet: what its players read on their row ("4. Unexplored"); null otherwise (`playersLineOf`). */
-  players: string | null;
-  /** The heading it stands under (WT1 A): the place it sits in, by its name; null when the list has one Area only. */
-  area: string | null;
-  obstacle: string | null;
-  /** A shut lock on a way to it (EB8; 69-11 D): "Locked: the strongroom door."; null without one. */
-  lock: string | null;
-  /**
-   * A way to it that waits for the GM to open it (EB8; 69-12 B): its route's id, the row's line ("Not open: when three
-   * lamps are lit.") and what the button and its toast name ("5. The Reed Gate"); null without one.
-   */
-  closed: { route: string; line: string; to: string } | null;
-  ways: WayChoiceOf[];
-}
+import { keyedName } from './placeTree.ts';
 
 /** One heading's rows (WT1): its key, the heading (null where the list has one section only), its rows in order. */
 export interface AreaSection<T> {
@@ -67,25 +34,6 @@ export function areaSections<T>(rows: readonly T[], keyOf: (row: T) => string | 
   return sections.map(([key, rows]) => ({ key, heading: sections.length > 1 ? key : null, rows }));
 }
 
-/** The GM's line under a far end not shown (WT1 A, finding 21): what its players read, after the closed eye. */
-export const PLAYERS_READ_WORDS = {
-  unexplored: 'Unexplored',
-  elsewhere: 'Unexplored, under “Elsewhere”',
-  /** The closed eye's spoken name, before what they read, so the line is heard "Not shown yet. Players read: 4. Unexplored". */
-  eye: 'Not shown yet. Players read:',
-} as const;
-
-/**
- * What the players read on a far end's row not yet shown (WT1 A): "4. Unexplored", "Unexplored" where it has no number,
- * "Unexplored, under “Elsewhere”" where it leads out of the Areas they know; from their own read where it has the row,
- * else by the far end's number alone (no ways reach them yet, or their read failed).
- */
-export function playersLineOf(read: Pick<MoveOnRead, 'players' | 'farEnds'>, farEnd: string): string {
-  const theirs = read.players.get(farEnd);
-  if (theirs?.elsewhere) return PLAYERS_READ_WORDS.elsewhere;
-  return keyedName(theirs ? theirs.number : read.farEnds.get(farEnd)?.number, PLAYERS_READ_WORDS.unexplored);
-}
-
 /**
  * A way's word on its button: the way's name as the pack writes it (4a, departure 4); a link that gives one amount and
  * names no way says Move, the sheet's own word for going.
@@ -93,7 +41,7 @@ export function playersLineOf(read: Pick<MoveOnRead, 'players' | 'farEnds'>, far
 export const wayWordOf = (way: Pick<RouteWay, 'name'>): string => way.name || 'Move';
 
 /** The name of the place a crossing passes, from the read; null without one. */
-const throughNameOf = (read: MoveOnRead, through: string | null): string | null => (through ? (read.throughs.get(through)?.[0]?.name ?? null) : null);
+export const throughNameOf = (read: MoveOnRead, through: string | null): string | null => (through ? (read.throughs.get(through)?.[0]?.name ?? null) : null);
 
 /** A shut lock's name (EB1: "the block reads 'Locked:' with the barrier's name"): its obstacle's, else none. */
 export const lockNameOf = (read: MoveOnRead, barrier: Barrier | null): string | null => (barrier ? obstacleNameOf(barrier, throughNameOf(read, barrier.through)) : null);
@@ -101,56 +49,14 @@ export const lockNameOf = (read: MoveOnRead, barrier: Barrier | null): string | 
 /** The far end's name, from the read (the id when the pack has no such place). */
 const farNameOf = (read: MoveOnRead, id: string): string => read.farEnds.get(id)?.name ?? id;
 
-/**
- * The GM's destinations, one row a place, in the Locations' order (`byMapNumber`, Q1: no map number first, in the pack's
- * order of its links, then by number): every way of every link to it as a button; "Hidden from players" only when
- * every link to it is hidden (an opened `onlyAfter` way is not: #805 A); under one not shown, what its players read; the
- * first obstacle met on its ways as the row's warning. Where the far ends sit in more than one place, the rows stand
- * under their names (WT1 A, `areaSections`): the party's own Area first.
- */
-export function destinationsOf(read: MoveOnRead): DestinationOf[] {
-  const rows = numberedDestinationsOf(read);
-  const sections = areaSections(rows, (row) => read.farEnds.get(row.id)?.area?.entryId ?? null, { first: read.hereArea });
-  return sections.flatMap((section) => section.rows.map((row) => ({ ...row, area: section.heading === null ? null : (read.farEnds.get(row.id)?.area?.name ?? null) })));
-}
-
-function numberedDestinationsOf(read: MoveOnRead): DestinationOf[] {
-  // shortcut: every far end is sorted as a Location (FarEnd has no kind), so a link to a numbered room would sort too; carry the kind when links reach rooms (the dungeon sitting).
-  const order: string[] = [];
-  for (const w of read.ways) if (!order.includes(w.farEnd)) order.push(w.farEnd);
-  return byMapNumber(order, (id) => read.farEnds.get(id)?.number).map((id) => {
-    const links = read.ways.filter((w) => w.farEnd === id);
-    const far = read.farEnds.get(id);
-    // A shut lock says itself on the row in place of its obstacle's warning (69-11 D); a way not open offers Open the way
-    // in place of its ways (69-12 B).
-    const lockedLink = links.find((l) => l.locked && !l.closed);
-    const closedLink = links.find((l) => l.closed);
-    const open = links.filter((l) => !l.closed);
-    const met = open.find((l) => l.barrier && !l.locked)?.barrier ?? null;
-    // An opened `onlyAfter` way is sent to players even when `hidden` (#805's ⚑ 1, ruled A, 9 Dec 2026).
-    const shown = shownOf(links.every((l) => l.route.hidden && !(l.route.onlyAfter && !l.closed)), far?.shown ?? false);
-    return {
-      id,
-      number: far?.number ?? null,
-      name: farNameOf(read, id),
-      shown,
-      // A far end reached only by a way not open yet: its players read no row, so there is no line of theirs (69-12 B).
-      players: shown === 'unshown' && !links.every((l) => l.closed) ? playersLineOf(read, id) : null,
-      area: null,
-      obstacle: met ? obstacleRowWords(met, obstacleNameOf(met, throughNameOf(read, met.through))) : null,
-      lock: lockedLink ? WAY_WORDS.lockedRow(lockNameOf(read, lockedLink.barrier)) : null,
-      closed: closedLink ? { route: closedLink.route.id, line: WAY_WORDS.notOpen(closedLink.route.onlyAfter?.note ?? ''), to: keyedName(far?.number, farNameOf(read, id)) } : null,
-      ways: open.flatMap((l) => l.route.ways.map((way) => ({ key: wayKeyOf(l.route.id, way), word: wayWordOf(way), time: wayTimeWords(way), by: way.by, ...(way.icon ? { icon: way.icon } : {}) }))),
-    };
-  });
-}
-
 /** The link and the way a button names; null when the read has no such way. */
 export function wayOf(read: MoveOnRead, destinationId: string, key: string): { link: WayFromHere; way: RouteWay } | null {
   for (const link of read.ways) {
     if (link.farEnd !== destinationId) continue;
     const way = link.route.ways.find((w) => wayKeyOf(link.route.id, w) === key);
     if (way) return { link, way };
+    // A route with no time for the group's way of exploring (SB10).
+    if (key === wayKeyOf(link.route.id, UNTIMED_WAY)) return { link, way: UNTIMED_WAY };
   }
   return null;
 }

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-// Move on, wired (piece 5b-0; dec-4 pieces b and d; pt-f2, pt-f3), clicked through against the stand-in database: 4a's
-// sheet fed with the ways from where the party is, the move made through the time strip's own advance. Not on any
-// screen yet (5b mounts it): here the sheet sits beside the strip under the provider, as the place page will put it.
+// The GM's Travel, wired (piece 5b-0; dec-4 pieces b and d; pt-f2, pt-f3; #1681), clicked through against the stand-in
+// database: the sheet fed with the ways from where the party is, the move made through the time strip's own advance.
+// Here the sheet sits beside the strip under the provider, as the place page puts it.
 // Invented places, rules and people. The tests, purpose first:
 //   - One tap on a way moves the party and the clock by its turns as one place.moveOn, with no second step (sl-9), and
-//     the move's encounter check is on the strip's card after it (dec-4 piece d); the row said "Then …" beforehand.
+//     the move's encounter check is on the strip's card after it (dec-4 piece d).
 //   - The move's toast (SL2b, #1055; 81-4 T): "Moved to …", and under it the way, its time and what follows, each part
 //     only when it applies.
 //   - The move's Undo, by the toast or by the log, leaves the same state: the party, the clock and the moves as before.
@@ -17,10 +17,13 @@
 //     sheet reads from group 1's place even when group 2 arrived at its own place later.
 //   - At a Location the pack marks a way out, End expedition ends the expedition through the strip, with Undo; with no
 //     mark there is no such row (B10).
-//   - A check that is a roll on its table: the row's Then line names the table, never the check's id (B9, sl-9).
-//   - Into a place whose "none" is in force: no Then line on its row and no check; out of one: the setting's (dg-4).
-//   - Without the strip listening, Move on says where it works and moves nothing.
-//   - When the players' own read fails, the sheet stays open and a toast says their lines go by map number (cs-22).
+//   - A check that is a roll on its table: the move's toast names the table, never the check's id (B9, sl-9).
+//   - Into a place whose "none" is in force: the toast says nothing of a check and none falls due; out of one: the
+//     setting's (dg-4).
+//   - Without the strip listening, Travel says where it works and moves nothing.
+//   - A way with no time (SB10) is the caller's to move, with no time: the strip gets no move, so the clock stands.
+//   - The way the players sent to the GM glows, with the caller's circle and name (SB16): the newest of this group that is
+//     still a way on from here; not one put to the caller, another group's, or a way gone. A read that fails says so once.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -29,10 +32,11 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { SPLIT_PARTY_WORDS } from '../modules/expedition/moveOnWays.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { travelProps, travelRow } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { LogView } from './LogView.tsx';
-import { MOVE_ON_NO_STRIP, MOVE_ON_PLAYERS_UNREAD, MoveOnWiring } from './MoveOn.tsx';
+import { ASKED_UNREAD, MOVE_ON_NO_STRIP, MoveOnWiring } from './MoveOn.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { SceneTime } from './SceneTime.tsx';
 
@@ -105,14 +109,14 @@ async function table() {
 type Table = Awaited<ReturnType<typeof table>>;
 
 /** The Move on sheet beside the time strip, as the place page will put it; the caller's pop-up shows the refusal. */
-function Page({ t, strip = true }: { t: Table; strip?: boolean }) {
+function Page({ t, strip = true, wiring = {} }: { t: Table; strip?: boolean; wiring?: Partial<Parameters<typeof MoveOnWiring>[0]> }) {
   const [blocked, setBlocked] = useState<string | null>(null);
   const [open, setOpen] = useState(true);
   return (
     <ToastHost>
       <SceneMoveProvider>
         {strip && <SceneTime db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />}
-        {open && <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} onClose={() => setOpen(false)} onElsewhere={() => undefined} onBlocked={setBlocked} onMoved={() => setOpen(false)} />}
+        {open && <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} {...travelProps} {...wiring} onClose={() => setOpen(false)} onBlocked={setBlocked} onMoved={() => setOpen(false)} />}
         {blocked && <p data-testid="blocked">{blocked}</p>}
       </SceneMoveProvider>
     </ToastHost>
@@ -123,20 +127,19 @@ const clock = (t: Table) => Number(world.tables.campaign_clocks.find((c) => c.ca
 const moves = (t: Table) => world.tables.place_moves.filter((m) => m.campaign_id === t.campaign && !m.undone);
 const hereNow = (t: Table) => world.tables.group_places.find((g) => g.campaign_id === t.campaign && g.group_number === 1 && !g.moved_on && !g.undone)?.place_id;
 const sheet = () => screen.findByRole('dialog');
+const ISLET = travelRow('2. The Islet', 'rowing, 10 minutes');
+const CAVE = travelRow('3. The Sea Cave', '40 minutes, past the weir’s gap');
 
 describe('Move on, wired to the time strip', () => {
   // Purpose (sl-9; 81-4, F-013): one tap on a way moves the party and the clock by the way's turns, with no second step,
-  // and puts the move's encounter check on the card; the row said beforehand what the move puts there ("Then …").
+  // and puts the move's encounter check on the card.
   it('one tap moves the party and the clock by the way’s turns, then puts the move’s encounter check on the card', async () => {
     const t = await table();
     const before = clock(t);
     render(<Page t={t} />);
     const user = userEvent.setup();
-    const list = within(await sheet());
-    const islet = await list.findByRole('group', { name: '2. The Islet' });
-    await waitFor(() => expect(islet.querySelector('.destination-row__sub--then')?.textContent).toBe('Then Lurkers, 1 in 6'));
-    await user.click(within(islet).getByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
-    expect(screen.queryByRole('dialog', { name: 'Move on: Rowing to 2. The Islet' })).toBeNull();
+    await user.click(within(await sheet()).getByRole('button', { name: ISLET }));
+    expect(screen.queryByRole('dialog', { name: 'Travel: Rowing to 2. The Islet' })).toBeNull();
     await waitFor(() => expect(moves(t)).toHaveLength(1));
     expect(moves(t)[0]).toMatchObject({ turns: 1, seconds: TURN, way_by: 'row', way_name: 'Rowing' });
     expect(clock(t)).toBe(before + TURN);
@@ -147,14 +150,12 @@ describe('Move on, wired to the time strip', () => {
   }, 30000);
 
   // Purpose (SL2b #1055; 81-4 T, la-6): the move's toast says where on its first line, and under it the way, its time and
-  // what follows, as the row said it ("Rowing, 1 turn · then Lurkers, 1 in 6"), with Undo.
+  // what follows, with Undo.
   it('the move’s toast reads “Moved to …” and, under it, the way, its time and what follows', async () => {
     const t = await table();
     render(<Page t={t} />);
     const user = userEvent.setup();
-    const islet = await within(await sheet()).findByRole('group', { name: '2. The Islet' });
-    await waitFor(() => expect(islet.querySelector('.destination-row__sub--then')).toBeTruthy());
-    await user.click(within(islet).getByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
+    await user.click(within(await sheet()).getByRole('button', { name: ISLET }));
     await waitFor(() => expect(document.querySelector('.toast__detail')?.textContent).toBe('Rowing, 1 turn. Then Lurkers, 1 in 6.'));
     const toast = document.querySelector('.toast')!;
     expect(toast.textContent).toContain('Moved to The Islet');
@@ -162,12 +163,12 @@ describe('Move on, wired to the time strip', () => {
   }, 30000);
 
   // Purpose (SL2b #1055): each part of the second line only when it applies: a way with no name has no word, an
-  // obstacle's extra turns count in its time, and a crossing's check reads as the row read it.
+  // obstacle's extra turns count in its time, and a crossing's check reads as its step read it.
   it('the toast’s second line of a way with no name and an obstacle: its whole time and the passing place’s check', async () => {
     const t = await table();
     render(<Page t={t} />);
     const user = userEvent.setup();
-    await user.click(await within(await sheet()).findByRole('button', { name: 'Move, 2 turns, to 3. The Sea Cave' }));
+    await user.click(await within(await sheet()).findByRole('button', { name: CAVE }));
     await user.click(within(await sheet()).getByRole('button', { name: 'Yes' }));
     await waitFor(() => expect(document.querySelector('.toast__detail')?.textContent).toBe('4 turns. Then Lurkers, with the Weir’s chance: 2 in 6.'));
   }, 30000);
@@ -177,11 +178,7 @@ describe('Move on, wired to the time strip', () => {
     const before = clock(t);
     render(<Page t={t} />);
     const user = userEvent.setup();
-    const list = within(await sheet());
-    // Nothing of either far end has been shown to the players yet.
-    // Each has the closed eye and what its players read (sf-9, WT1 A).
-    expect(list.getAllByRole('img', { name: 'Not shown yet. Players read:' })).toHaveLength(2);
-    await user.click(await list.findByRole('button', { name: 'Move, 2 turns, to 3. The Sea Cave' }));
+    await user.click(within(await sheet()).getByRole('button', { name: CAVE }));
     const shown = await sheet();
     const step = within(shown);
     expect(shown.textContent).toContain('ThenLurkers, with the Weir’s chance: 2 in 6.');
@@ -204,7 +201,7 @@ describe('Move on, wired to the time strip', () => {
     const before = clock(t);
     render(<Page t={t} />);
     const user = userEvent.setup();
-    await user.click(await within(await sheet()).findByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
+    await user.click(await within(await sheet()).findByRole('button', { name: ISLET }));
     await waitFor(() => expect(moves(t)).toHaveLength(1));
     const due = within(await screen.findByRole('region', { name: /^Due/ }));
     expect(await due.findByRole('button', { name: 'Miss, Lurkers, now' })).toBeTruthy();
@@ -223,7 +220,7 @@ describe('Move on, wired to the time strip', () => {
     const before = clock(t);
     render(<Page t={t} />);
     const user = userEvent.setup();
-    await user.click(await within(await sheet()).findByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
+    await user.click(await within(await sheet()).findByRole('button', { name: ISLET }));
     await waitFor(() => expect(moves(t)).toHaveLength(1));
     await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
     await waitFor(() => expect(moves(t)).toHaveLength(0));
@@ -232,7 +229,7 @@ describe('Move on, wired to the time strip', () => {
     cleanup();
     // Again, undone this time from the log's line.
     render(<Page t={t} />);
-    await user.click(await within(await sheet()).findByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
+    await user.click(await within(await sheet()).findByRole('button', { name: ISLET }));
     await waitFor(() => expect(moves(t)).toHaveLength(1));
     cleanup();
     render(<LogView db={world.db} user={t.user} campaignId={t.campaign} />);
@@ -250,7 +247,7 @@ describe('Move on, wired to the time strip', () => {
     const before = clock(t);
     render(<Page t={t} />);
     const user = userEvent.setup();
-    const islet = await within(await sheet()).findByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' });
+    const islet = await within(await sheet()).findByRole('button', { name: ISLET });
     // Another GM device moves the clock meanwhile: this strip's copy is stale, and the database refuses the move.
     const row = world.tables.campaign_clocks.find((c) => c.campaign_id === t.campaign)!;
     row.version = Number(row.version) + 1;
@@ -267,7 +264,7 @@ describe('Move on, wired to the time strip', () => {
     const before = clock(t);
     render(<Page t={t} />);
     const user = userEvent.setup();
-    await user.click(await within(await sheet()).findByRole('button', { name: 'Move, 2 turns, to 3. The Sea Cave' }));
+    await user.click(await within(await sheet()).findByRole('button', { name: CAVE }));
     await user.click(within(await sheet()).getByRole('button', { name: 'No' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(moves(t)).toHaveLength(0);
@@ -284,7 +281,7 @@ describe('Move on, wired to the time strip', () => {
     world.tables.group_places.find((g) => g.id === 'visit-g2')!.created_at = new Date(Date.now() + 60000).toISOString();
     render(<Page t={t} />);
     const user = userEvent.setup();
-    await user.click(await within(await sheet()).findByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
+    await user.click(await within(await sheet()).findByRole('button', { name: ISLET }));
     expect((await screen.findByTestId('blocked')).textContent).toBe(SPLIT_PARTY_WORDS);
     expect(moves(t)).toHaveLength(0);
   }, 30000);
@@ -302,7 +299,7 @@ describe('Move on, wired to the time strip', () => {
     await user.click(await list.findByRole('button', { name: 'End expedition' }));
     await waitFor(() => expect(world.tables.expeditions.find((x) => x.id === t.expedition)!.ended_at).not.toBeNull());
     expect(world.tables.events.some((e) => e.type === 'expedition.end')).toBe(true);
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /where to\?/ })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull());
     expect(await screen.findByText(/^Expedition ended\./)).toBeTruthy();
     expect(moves(t)).toHaveLength(0);
     await user.click((await screen.findAllByRole('button', { name: 'Undo' })).at(-1)!);
@@ -329,97 +326,160 @@ describe('Move on, wired to the time strip', () => {
     const t = await table();
     render(<Page t={t} />);
     const list = within(await sheet());
-    await list.findByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' });
+    await list.findByRole('button', { name: ISLET });
     expect(list.queryByRole('button', { name: 'End expedition' })).toBeNull();
   }, 30000);
 
   // Purpose (G-27, dg-4, #197's review P1): the "none" test is on the place the party moves INTO. A way into a place
-  // whose pack says "none" has no Then check line, and the move puts no encounter check on the card (the setting's
-  // Lurkers would be on it, as the first test shows).
-  it('into a place with no encounters: no Then check line, and no check after the move', async () => {
+  // whose pack says "none" puts no encounter check on the card, and the toast names none (the setting's Lurkers would be
+  // in both, as the first tests show).
+  it('into a place with no encounters: no check after the move, and none in its toast', async () => {
     const t = await table();
     const islet = world.tables.library_entries.find((e) => e.pack_entry_id === 'islet')!;
     islet.data = { ...(islet.data as Record<string, unknown>), encounterCheck: { none: true, note: 'The gulls keep the islet quiet.' } };
     render(<Page t={t} />);
     const user = userEvent.setup();
-    const row = await within(await sheet()).findByRole('group', { name: '2. The Islet' });
-    // The strip's check has reached the sheet (the Sea Cave's row says it) before the Islet's row is read.
-    await within(await sheet()).findByText(/^Then Lurkers/);
-    expect(row.textContent).not.toMatch(/Then|Lurkers/);
-    await user.click(within(row).getByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
+    await user.click(within(await sheet()).getByRole('button', { name: ISLET }));
     await waitFor(() => expect(moves(t)).toHaveLength(1));
     expect(screen.queryByRole('button', { name: /Lurkers, now/ })).toBeNull();
     // SL2b (#1055): the toast's second line has no "Then" either: the way and its time only.
     await waitFor(() => expect(document.querySelector('.toast__detail')?.textContent).toBe('Rowing, 1 turn.'));
   }, 30000);
 
-  // Purpose (G-27, dg-4, #197's review P1): leaving a place whose pack says "none" for an ordinary one, the way's Then
-  // line names the setting's check and the move puts it on the card, as from any place.
-  it('out of a place with no encounters into an ordinary one: the setting’s check on the Then line and after the move', async () => {
+  // Purpose (G-27, dg-4, #197's review P1): leaving a place whose pack says "none" for an ordinary one, the move
+  // puts the setting's check on the card and its toast names it, as from any place.
+  it('out of a place with no encounters into an ordinary one: the setting’s check after the move and in its toast', async () => {
     const t = await table();
     const jetty = world.tables.library_entries.find((e) => e.pack_entry_id === 'jetty')!;
     jetty.data = { ...(jetty.data as Record<string, unknown>), encounterCheck: { none: true, note: 'The harbour watch keeps the jetty quiet.' } };
     render(<Page t={t} />);
     const user = userEvent.setup();
-    const islet = await within(await sheet()).findByRole('group', { name: '2. The Islet' });
-    await waitFor(() => expect(islet.querySelector('.destination-row__sub--then')?.textContent).toBe('Then Lurkers, 1 in 6'));
-    await user.click(within(islet).getByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
-    await waitFor(() => expect(moves(t)).toHaveLength(1));
+    await user.click(within(await sheet()).getByRole('button', { name: ISLET }));
+    await waitFor(() => expect(document.querySelector('.toast__detail')?.textContent).toBe('Rowing, 1 turn. Then Lurkers, 1 in 6.'));
     const due = within(await screen.findByRole('region', { name: /^Due/ }));
     expect(await due.findByRole('button', { name: 'Miss, Lurkers, now' })).toBeTruthy();
   }, 30000);
 
   // Purpose (B9; p2p-18, p2p-19, page 24 WY1a): a place's check with a table and no chance, standing in for the mode's,
-  // is named by its table and is a roll on it: the row's Then line reads "Then a roll on Encounters in the harbour"
-  // (sl-9; 81-4), never the check's id, and no line about the log.
-  it('a check that is a roll on its table: the row’s Then line names the table', async () => {
+  // is named by its table and is a roll on it: the move's toast reads "Then a roll on Encounters in the harbour"
+  // (sl-9; 81-4), never the check's id.
+  it('a check that is a roll on its table: the move’s toast names the table', async () => {
     const t = await table();
     world.tables.library_entries.push({ id: 'entry-table-harbour', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'harbour-encounters', name: 'Encounters in the harbour', data: { id: 'harbour-encounters', name: 'Encounters in the harbour', die: 'd20', rows: [{ min: 1, max: 10, result: 'Nothing stirs' }, { min: 11, max: 20, result: 'Gulls, mobbing the boat' }] } });
     const jetty = world.tables.library_entries.find((e) => e.pack_entry_id === 'jetty')!;
     jetty.data = { ...(jetty.data as Record<string, unknown>), encounterCheck: { when: 'eachMove', replacesScheduled: true, tableId: 'harbour-encounters', note: 'Roll d20 for an encounter each time the party rows to a new Location.' } };
     render(<Page t={t} />);
-    const islet = await within(await sheet()).findByRole('group', { name: '2. The Islet' });
-    await waitFor(() => expect(islet.querySelector('.destination-row__sub--then')?.textContent).toBe('Then a roll on Encounters in the harbour'));
-    expect(islet.textContent).not.toMatch(/jetty-check|Where|in the log/);
+    await userEvent.click(within(await sheet()).getByRole('button', { name: ISLET }));
+    await waitFor(() => expect(document.querySelector('.toast__detail')?.textContent).toBe('Rowing, 1 turn. Then a roll on Encounters in the harbour.'));
   }, 30000);
 
   it('without the time strip, says where Move on works and moves nothing', async () => {
     const t = await table();
     render(<Page t={t} strip={false} />);
     const user = userEvent.setup();
-    await user.click(await within(await sheet()).findByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
+    await user.click(await within(await sheet()).findByRole('button', { name: ISLET }));
     expect(await screen.findByText(MOVE_ON_NO_STRIP)).toBeTruthy();
     expect(moves(t)).toHaveLength(0);
   }, 30000);
 
-  it('says when the players’ read failed, and keeps the sheet open', async () => {
+  // Purpose (SB10): a way the pack gives no time for reads "no time given", and a tap hands the place to the caller,
+  // which moves the party there with no time: no move goes through the strip, so the clock stands and no check falls due.
+  it('a way with no time: the place goes to the caller, and the clock stands', async () => {
     const t = await table();
-    const real = world.db.rpc.bind(world.db);
-    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => (name === 'campaign_ways_on' ? Promise.resolve({ data: null, error: { message: 'offline' } }) : real(name as never, args))) as never);
-    render(<Page t={t} />);
-    expect(await screen.findByText(MOVE_ON_PLAYERS_UNREAD)).toBeTruthy();
-    expect(within(await sheet()).getByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' })).toBeTruthy();
+    const before = clock(t);
+    const islet = world.tables.library_entries.find((e) => e.pack_entry_id === 'jetty-islet')!;
+    islet.data = { ...(islet.data as Record<string, unknown>), travel: undefined };
+    const onNoTime = vi.fn();
+    render(<Page t={t} wiring={{ onNoTime }} />);
+    await userEvent.click(within(await sheet()).getByRole('button', { name: travelRow('2. The Islet', 'no time given') }));
+    expect(onNoTime).toHaveBeenCalledTimes(1);
+    expect(onNoTime.mock.calls[0]![0]).toMatchObject({ placeId: 'place-islet', packId: 'pack-mere', entryId: 'islet', name: 'The Islet' });
+    expect([clock(t), moves(t)]).toEqual([before, []]);
   }, 30000);
 
-  // Purpose: a re-read of the ways (the log changed) that again finds the players' read failed must not stack a second copy of the same toast on the one the sheet already showed.
-  it('says the players’ read failed once per opening, not again on each re-read', async () => {
+  // Purpose (SB10): no time given with an obstacle that takes turns is a move of those turns, through the strip.
+  it('a way with no time past an obstacle takes the obstacle’s turns', async () => {
+    const t = await table();
+    const cave = world.tables.library_entries.find((e) => e.pack_entry_id === 'cave-jetty')!;
+    cave.data = { ...(cave.data as Record<string, unknown>), travel: undefined };
+    const onNoTime = vi.fn();
+    render(<Page t={t} wiring={{ onNoTime }} />);
+    await userEvent.click(within(await sheet()).getByRole('button', { name: travelRow('3. The Sea Cave', '20 minutes, past the weir’s gap') }));
+    await userEvent.click(within(await sheet()).getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(moves(t).map((m) => m.turns)).toEqual([2]));
+    expect(onNoTime).not.toHaveBeenCalled();
+  }, 30000);
+
+  // Purpose (SB16): what a player sends reaches the GM's Travel: the row of the way asked for glows, and is read out with
+  // the name of the caller whose circle it carries; with no caller, the one who asked.
+  it('the way a player sent to the GM glows, with who asked', async () => {
+    const t = await table();
+    const wren = String(world.tables.actors.find((a) => a.name === 'Wren')!.id);
+    const sam = String(world.tables.actors.find((a) => a.name === 'Wren')!.owner_user_id);
+    // Something of the Jetty is shown, so the players have its ways (mc-28b).
+    world.tables.place_pieces.push({ id: 'piece-jetty', place_id: 'place-jetty', campaign_id: t.campaign, kind: 'description', body: 'Tarred posts.', lead: '', position: 1, gm_value: '', gm_trigger: '', gm_stat_line: '', version: 1, undone: false, created_at: '2026-11-14T00:00:00Z', asset_id: null });
+    world.tables.piece_shows.push({ id: 'show-jetty', campaign_id: t.campaign, group_place_id: 'visit-jetty', piece_id: 'piece-jetty', shown: true, shown_at: '2026-11-14T00:00:00Z', undone: false });
+    world.signInAs(sam);
+    const sent = await world.db.rpc('send_scene_suggestion', { actor: wren, what: { kind: 'travel', way: 'entry-route-jetty-islet', by: 'row' } });
+    expect(sent.error).toBeNull();
+    world.signInAs(t.gm);
+    const people = [{ id: wren, name: 'Wren', initials: 'W', portraitAssetId: null }];
+    render(<Page t={t} wiring={{ callerNow: { people, caller: null } }} />);
+    const list = within(await sheet());
+    const asked = await list.findByRole('button', { name: /^2\. The Islet – rowing, 10 minutes, asked by Wren$/ });
+    expect(asked.classList.contains('travel-row--glowing')).toBe(true);
+    expect(document.querySelectorAll('.travel-row--glowing')).toHaveLength(1);
+  }, 30000);
+
+  // Purpose (SB16): only the newest way sent to the GM for this page's group, still on from here, glows; and it carries
+  // the caller's circle, whoever asked first. Each case adds a newer suggestion that must be passed over.
+  it.each([
+    ['one still with the caller', { to_gm: false }],
+    ['another group’s', { group_number: 2 }],
+    ['a way no longer on from here', { route_id: 'entry-route-gone' }],
+    ['a rest', { route_id: null, way_by: null, rest_length: 'due' }],
+  ])('passes over %s, and glows the newest that is for this GM’s list', async (_what, newer) => {
+    const t = await table();
+    const row = { suggestion_id: 's-1', group_number: 1, actor_id: 'actor-ash', mine: false, to_gm: true, passed: true, said_at: '2026-11-14T00:01:00Z', rest_length: null, wait_for: null, route_id: 'entry-route-cave-jetty', way_by: '', grid_id: null, path: null, doors: null, feet: null };
+    const standing = [{ ...row, suggestion_id: 's-2', route_id: 'entry-route-jetty-islet', way_by: 'row', ...newer }, row, { ...row, suggestion_id: 's-0', route_id: 'entry-route-jetty-islet', way_by: 'row' }];
+    const real = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => (name === 'scene_suggestions_now' ? Promise.resolve({ data: standing, error: null }) : real(name as never, args))) as never);
+    const person = (id: string, name: string) => ({ id, name, initials: name[0]!, portraitAssetId: null });
+    render(<Page t={t} wiring={{ callerNow: { people: [person('actor-ash', 'Ash'), person('actor-wren', 'Wren')], caller: 'actor-wren' } }} />);
+    expect(await within(await sheet()).findByRole('button', { name: /^3\. The Sea Cave – .*, asked by Wren$/ })).toBeTruthy();
+    expect(document.querySelectorAll('.travel-row--glowing')).toHaveLength(1);
+  }, 30000);
+
+  // Purpose: the ways stand and nothing glows when the suggestions can't be read, and a toast says so.
+  it('says when the players’ suggestions couldn’t be read, and keeps the ways', async () => {
+    const t = await table();
+    const real = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => (name === 'scene_suggestions_now' ? Promise.resolve({ data: null, error: { message: 'offline' } }) : real(name as never, args))) as never);
+    render(<Page t={t} />);
+    expect(await screen.findByText(ASKED_UNREAD)).toBeTruthy();
+    expect(within(await sheet()).getByRole('button', { name: ISLET })).toBeTruthy();
+    expect(document.querySelector('.travel-row--glowing')).toBeNull();
+  }, 30000);
+
+  // Purpose: a re-read of the ways (the log changed) that again can't read the suggestions must not stack a second copy of the same toast on the one the sheet already showed.
+  it('says the suggestions’ read failed once per opening, not again on each re-read', async () => {
     const t = await table();
     const real = world.db.rpc.bind(world.db);
     let failing = true;
-    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => (name === 'campaign_ways_on' && failing ? Promise.resolve({ data: null, error: { message: 'offline' } }) : real(name as never, args))) as never);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => (name === 'scene_suggestions_now' && failing ? Promise.resolve({ data: null, error: { message: 'offline' } }) : real(name as never, args))) as never);
     function Rereads() {
       const [version, setVersion] = useState(1);
       return (
         <ToastHost>
           <SceneMoveProvider>
             <button onClick={() => setVersion((v) => v + 1)}>Re-read</button>
-            <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} version={version} onClose={() => undefined} onElsewhere={() => undefined} onBlocked={() => undefined} />
+            <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} version={version} {...travelProps} onClose={() => undefined} onBlocked={() => undefined} />
           </SceneMoveProvider>
         </ToastHost>
       );
     }
     render(<Rereads />);
-    const first = await screen.findByText(MOVE_ON_PLAYERS_UNREAD);
+    const first = await screen.findByText(ASKED_UNREAD);
     // The re-read stands for the log changing, not a tap on the page (a tap elsewhere would close the toast, page 92
     // part 2, ⚑ 9): the test's own button is pressed without a pointer.
     failing = false;
@@ -431,6 +491,6 @@ describe('Move on, wired to the time strip', () => {
     await new Promise((r) => setTimeout(r, 200));
     // The host shows one toast at a time and draws each new one as a new element: the first still standing means no second was shown.
     expect(first.isConnected).toBe(true);
-    expect(screen.getByText(MOVE_ON_PLAYERS_UNREAD)).toBe(first);
+    expect(screen.getByText(ASKED_UNREAD)).toBe(first);
   }, 30000);
 });

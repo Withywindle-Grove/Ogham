@@ -1,0 +1,117 @@
+/* The Scene's creature and person sheets (EntrySheet.tsx; #1673; page 97, 97-G29 and 97-G32). Tokens only. */
+
+/* The ✕ stands over the first row, on the card's own ground, and stays there as the box scrolls under it. The head takes
+   no room of its own, and nothing under it loses its tap. */
+.dialog:has(> .entry-sheet):not(.dialog--preview) > .dialog__head {
+  justify-content: flex-end;
+  block-size: 0;
+  margin-block-end: calc(0px - var(--gap));
+  margin-block-start: 0;
+  padding: 0;
+  inset-block-start: 0;
+  background: none;
+}
+
+.dialog:has(> .entry-sheet) > .dialog__head > .dialog__first-row {
+  display: none;
+}
+
+.dialog:has(> .entry-sheet) > .dialog__head > .close-button {
+  flex: none;
+  border-radius: var(--radius-pill);
+  background: var(--dialog-ground);
+}
+
+.entry-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+/* A creature's one button is half the foot wide, as a person's two are (97-G32); a phone's is whole. */
+@media (min-width: 700px) {
+  .dialog > .entry-sheet + .dialog__actions > :only-child {
+    inline-size: calc((100% - var(--space-3)) / 2);
+  }
+}
+
+/* The first row leaves the ✕ its place. */
+.entry-sheet > :first-child {
+  margin-inline-end: calc(var(--tap) + var(--space-1));
+}
+
+.entry-picture {
+  position: relative;
+  block-size: calc(var(--space-8) * 3);
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--tint);
+}
+
+.entry-picture > img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.entry-picture--failed {
+  block-size: auto;
+  padding: var(--space-3);
+}
+
+.entry-picture__eye {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  display: flex;
+  border-radius: var(--radius);
+}
+
+.entry-picture__eye > .eye-toggle {
+  color: var(--on-picture);
+  filter: var(--halo-picture);
+}
+
+.entry-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--line-hair) solid var(--control);
+  border-radius: var(--radius-card);
+  font-family: var(--font-book-text);
+  font-size: var(--text-16);
+  line-height: var(--line-body);
+  overflow-wrap: anywhere;
+}
+
+.entry-box p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.entry-box__line strong {
+  font-weight: var(--weight-book-name);
+}
+
+.entry-box__quiet {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.entry-box__line::before,
+.entry-box .stat-block__ability::before {
+  margin-inline-end: var(--space-1);
+  color: var(--book-label);
+  content: '▸' / '';
+  font-size: var(--text-14);
+}
+
+@media (min-width: 700px) {
+  .entry-box,
+  .entry-box .stat-block {
+    font-size: var(--text-20);
+  }
+}

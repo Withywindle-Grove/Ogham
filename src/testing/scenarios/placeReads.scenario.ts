@@ -180,8 +180,8 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "of the encounter rules up a place's chain players read the narrowest level's alone, whoever that level's rule or check is kept for, and nothing says that a wider one was replaced",
-    mirrors: mirrors('public.place_rules_for_players, private.encounter_marks'),
+    says: "of the encounter rules and checks up a place's chain players read the narrowest level's alone, whoever that level's rule or check is kept for, and nothing says that a wider one was replaced",
+    mirrors: { ...mirrors('public.place_rules_for_players, private.encounter_marks'), rule: `${mirrors('public.place_rules_for_players, private.encounter_marks').rule}; public.encounter_check_for_players in supabase/migrations/20261226010214_reads_1970_players_check.sql` },
     async run(ctx) {
       const idOf = (at: number, depth: number) => `case-${at}-${depth}`;
       const locations = ENCOUNTER_RULE_CASES.flatMap(({ chain }, at) =>
@@ -189,11 +189,14 @@ export const scenarios: Scenario[] = [
       );
       const h = await atTheHeron(ctx, locations);
       const every = [...new Set(ENCOUNTER_RULE_CASES.flatMap((c) => c.chain.flatMap((p) => (p.rules ?? []).map((r) => r.name).filter(Boolean))))];
-      for (const [at, { what, open }] of ENCOUNTER_RULE_CASES.entries()) {
+      for (const [at, { what, open, check }] of ENCOUNTER_RULE_CASES.entries()) {
         const place = await h.place(idOf(at, 0));
         await arrive(ctx, place);
         await show(ctx, h, place, 'mark');
-        const rules = await ctx.read('playerA', async (db) => (await db.rpc('place_rules_for_players', { campaign: h.campaign.id })).data);
+        const [rules, checks] = await ctx.read('playerA', async (db) => [(await db.rpc('place_rules_for_players', { campaign: h.campaign.id })).data, (await db.rpc('encounter_check_for_players', { campaign: h.campaign.id })).data]);
+        // The place shown gives its own name to a wider place's check: nothing says whose it is.
+        const read = check === 'none' ? { none: true } : { chance: { die: 'd6', on: [check] } };
+        expect(checks, `${what}: the check (${ctx.side})`).toEqual(check === null ? [] : [{ group_number: 1, place_name: `Reach ${at} level 0`, checked: read }]);
         expect((rules as Row[]).map((r) => r.name), `${what} (${ctx.side})`).toEqual(open);
         expect(leaksIn(readText(rules), every).sort(), `${what}: no word of another (${ctx.side})`).toEqual([...open].sort());
         expect(Object.keys((rules as Row[])[0]!).sort(), `${what}: no mark of it (${ctx.side})`).toEqual(['body', 'button', 'group_number', 'name', 'place_name']);

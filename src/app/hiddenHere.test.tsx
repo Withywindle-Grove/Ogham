@@ -188,6 +188,29 @@ describe('what is hidden here (82-3)', () => {
     expect(world.tables.piece_shows.length).toBe(before);
   });
 
+  // Purpose (#1962, B7): a way whose hidden mark and type the pack keeps for the GM is a secret door to the GM, never
+  // missing, and one tap shows it to the players.
+  it('lists a way whose hidden mark the pack keeps for the GM, and shows it', async () => {
+    // As the database keeps a `gmOnly` field: in the entry's hidden part, and not in its readable one.
+    world.tables.library_entries.find((e) => e.pack_entry_id === 'gate-store')!.data = { id: 'gate-store', name: 'gate-store', from: 'gate', to: 'store', notes: 'north wall of 1', travel: { value: 1, unit: 'turn' } };
+    world.tables.library_entry_secrets.push({ id: 'entry-route-gate-store', pack_id: 'pack-gull', data: { gmOnly: ['hidden', 'type'], hidden: true, type: 'secret' } });
+    const sheet = await draw();
+    expect(await within(sheet).findByText('Pell searched here on turn 12.')).toBeTruthy();
+    expect(within(sheet).getAllByRole('listitem')[0]!.textContent).toBe('A secret door, north wall of 1, to 5. Hidden store, 1–2 on d8');
+    await userEvent.click(within(sheet).getByRole('switch', { name: 'Show players: A secret door' }));
+    await waitFor(() => expect(world.tables.way_reveals.filter((w) => !w.undone && w.shown === true).map((w) => w.route_entry_id)).toEqual(['gate-store']));
+  });
+
+  // Purpose (#1962, B7): the place a hidden way leads to is named with its number to the GM, though the pack keeps the
+  // number from the players.
+  it('names the far place whole when the pack keeps its number for the GM', async () => {
+    world.tables.library_entries.find((e) => e.pack_entry_id === 'store')!.data = { id: 'store', name: 'Hidden store' };
+    world.tables.library_entry_secrets.push({ id: 'entry-location-store', pack_id: 'pack-gull', data: { gmOnly: ['key'], key: '5' } });
+    const sheet = await draw();
+    expect(await within(sheet).findByText('Pell searched here on turn 12.')).toBeTruthy();
+    expect(within(sheet).getAllByRole('listitem')[0]!.textContent).toBe('A secret door, north wall of 1, to 5. Hidden store, 1–2 on d8');
+  });
+
   // Purpose: a place where the pack hides nothing says so, and still says who searched there.
   it('says when the pack hides nothing here', async () => {
     tower({ hides: false });
@@ -235,6 +258,30 @@ describe('Hidden here outside a dungeon (#1669)', () => {
 
     tower();
     world.tables.library_entries = world.tables.library_entries.filter((e) => e.pack_entry_id !== 'gate-store');
+    render(await there());
+    await waitFor(() => expect(button()).toBeTruthy());
+  });
+
+  // Purpose (#1961): a pack may give a hidden way no travel time. It is as hidden as another: the button stands for it
+  // alone, the sheet lists it, and its eye shows it to players.
+  it('lists a hidden way that has no travel time, and shows it', async () => {
+    const entryOf = (id: string) => world.tables.library_entries.find((e) => e.pack_entry_id === id)!;
+    entryOf('gate').data = { id: 'gate', name: 'Gate hall', key: '1', hazards: [] };
+    delete (entryOf('gate-store').data as Record<string, unknown>).travel;
+    render(<ToastHost>{await there()}</ToastHost>);
+    await userEvent.click(await screen.findByRole('button', { name: HIDDEN_HERE_WORDS.open }));
+    const sheet = await screen.findByRole('dialog', { name: /Hidden here/ });
+    const eye = await within(sheet).findByRole('switch', { name: /^Show players: / });
+    expect(within(sheet).getAllByRole('listitem').map((r) => r.textContent)).toContain('A secret door, north wall of 1, to 5. Hidden store, 1–2 on d8');
+    await userEvent.click(eye);
+    await waitFor(() => expect(world.tables.way_reveals).toMatchObject([{ route_entry_id: 'gate-store', shown: true }]));
+  });
+
+  // Purpose (#1962, B7): a place whose one hidden way has its mark kept for the GM still brings the button.
+  it('stands where the pack keeps the way’s hidden mark for the GM', async () => {
+    world.tables.library_entries.find((e) => e.pack_entry_id === 'gate-store')!.data = { id: 'gate-store', name: 'gate-store', from: 'gate', to: 'store', type: 'secret', travel: { value: 1, unit: 'turn' } };
+    world.tables.library_entry_secrets.push({ id: 'entry-route-gate-store', pack_id: 'pack-gull', data: { gmOnly: ['hidden'], hidden: true } });
+    world.tables.library_entries.find((e) => e.pack_entry_id === 'gate')!.data = { id: 'gate', name: 'Gate hall', key: '1', hazards: [] };
     render(await there());
     await waitFor(() => expect(button()).toBeTruthy());
   });

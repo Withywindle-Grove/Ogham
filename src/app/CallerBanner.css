@@ -156,6 +156,28 @@
   font-weight: var(--weight-heading);
 }
 
+/* Elect caller's (97-G6): each circle fills its 64 px, on the page's colour; the ring of the caller now stands outside. */
+.caller__circles--elect .caller__disc {
+  border: 0;
+}
+
+/* As far under the sheet's edge as its own space inside: the head's row starts higher, for the ✕. */
+.caller__circles--elect {
+  padding-block-start: var(--space-2);
+}
+
+.caller__circles--elect :is(.portrait, .caller__empty) {
+  inline-size: 100%;
+  block-size: 100%;
+  background: var(--page);
+}
+
+.caller__circles--elect .caller__pick--now .caller__disc {
+  box-shadow:
+    0 0 0 var(--line-strong) var(--popup),
+    0 0 0 calc(var(--line-strong) * 2) var(--ink);
+}
+
 /* The cross stands in Elect caller's alone (97-G6), where no name is drawn under it. */
 .caller__empty {
   display: flex;

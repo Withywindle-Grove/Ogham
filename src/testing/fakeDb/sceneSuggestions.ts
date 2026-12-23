@@ -4,9 +4,9 @@
 // mirrors: private.scene_caller from 20261223140000_m8s_1661_suggestions.sql
 // mirrors: private.suggested_travel from 20261223140000_m8s_1661_suggestions.sql
 // mirrors: private.scene_suggestion_rules from 20261223140000_m8s_1661_suggestions.sql
-// mirrors: public.send_scene_suggestion from 20261223140000_m8s_1661_suggestions.sql
-// mirrors: public.pass_on_scene_suggestion from 20261223140000_m8s_1661_suggestions.sql
-// mirrors: public.put_away_scene_suggestion from 20261223140000_m8s_1661_suggestions.sql
+// mirrors: public.send_scene_suggestion from 20261226000425_fix_2018_suggestion_readers_and_times.sql
+// mirrors: public.pass_on_scene_suggestion from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
+// mirrors: public.put_away_scene_suggestion from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
 // mirrors: public.scene_suggestions_now from 20261223140000_m8s_1661_suggestions.sql
 // mirrors: private.end_scene_suggestions from 20261223140000_m8s_1661_suggestions.sql
 type Row = Record<string, unknown>;
@@ -57,12 +57,14 @@ export const sceneSuggestionReadable = (tables: SceneSuggestionTables, table: st
   return table === 'scene_suggestions' ? row.player_user_id === me || (live(row) && isCallerFor(tables, row, me)) : row.by_user_id === me;
 };
 
-/** private.log_audience_scene_suggestions: the group and the players who read a line; null when it is the GM's alone. */
-export const sceneSuggestionLine = (tables: SceneSuggestionTables, before: Row | null, after: Row | null): { group: number; readers: string[] } | null => {
+/** private.log_audience_scene_suggestions: the group (null with no character in play: no caller either) and the players who read a line; null when it is the GM's alone. */
+export const sceneSuggestionLine = (tables: SceneSuggestionTables, before: Row | null, after: Row | null): { group: number | null; readers: string[] } | null => {
   const row = after ?? before;
   if (!row || isEnding(before, after)) return null;
-  const group = playerGroup(tables, row.actor_id) ?? 1;
-  const readers = [row.player_user_id, callerOf(tables, row.campaign_id, group)].filter((id): id is string => typeof id === 'string');
+  const group = playerGroup(tables, row.actor_id);
+  // The caller only of one that stood before or after the change, as the access rule has it (#2053).
+  const stood = [before, after].some((r) => r !== null && live(r));
+  const readers = [row.player_user_id, stood ? callerOf(tables, row.campaign_id, group) : null].filter((id): id is string => typeof id === 'string');
   return readers.length > 0 ? { group, readers: [...new Set(readers)] } : null;
 };
 

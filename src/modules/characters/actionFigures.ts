@@ -7,7 +7,7 @@
 //   - With the score's row not known there is no figure, rather than a guess.
 import { skillFigure, type BestFill, type Filled } from '../library/fills.ts';
 import { abilityColumnOf, actionScale, type RuleAction } from '../library/ruleActions.ts';
-import { lowFaces, onScale, successChance, type SkillChance } from '../library/skillChance.ts';
+import { isOtherFaces, lowFaces, onScale, successChance, type SkillChance } from '../library/skillChance.ts';
 import { columnKinds } from './modifierColumns.ts';
 import { everySkill, skillOdds, skillsOf } from './play.ts';
 
@@ -24,7 +24,7 @@ export interface ActionCharacter {
 }
 
 export interface ActionFigure {
-  /** The faces that succeed ("1–2"), a target ("5+"), a percentage ("35%"), or the pack's own words. */
+  /** The faces that succeed ("1–2", or the pack's own run, "5-6"), a target ("5+"), a percentage ("35%"), or the pack's own words. */
   shown: string;
   /** What a screen reader hears: "1 to 2", "5 or more". */
   said: string;
@@ -42,6 +42,9 @@ function figureOf(chance: SkillChance | null, packed: string): ActionFigure | nu
   if (sides === 100) return { shown: packed, said: packed, sides };
   const target = /^(\d+)\+$/.exec(packed);
   if (target) return { shown: packed, said: `${target[1]} or more`, sides };
+  // A run of faces is the pack's own, high or low, as the skill's pop-up says it; only "N in M" is the low faces (#1891).
+  const run = /^(\d+)\s*[-–]\s*(\d+)$/.exec(packed);
+  if (run) return { shown: packed, said: hits === 1 ? run[1]! : `${run[1]} to ${run[2]}`, sides };
   return { shown: lowFaces(hits), said: hits === 1 ? '1' : `1 to ${hits}`, sides };
 }
 
@@ -53,6 +56,8 @@ function ownValue(own: Record<string, unknown>, character: ActionCharacter, rule
   const row = character.filled[`abilityModifiers.${ability.from}`];
   if (!isRecord(row)) return null;
   const cell = row[ability.column];
+  // The score has a figure of its own that this scale can't name: none is shown, rather than the base in its place.
+  if (isOtherFaces(cell, actionScale(own))) return null;
   const lowerIsBetter = own.rollMode === 'equal-or-over';
   if (typeof cell === 'number' && columnKinds(rulesSets)[ability.column] !== 'value') return value === null ? null : lowerIsBetter ? value - cell : value + cell;
   const chance = typeof cell === 'string' ? successChance(cell, actionScale(own)) : null;

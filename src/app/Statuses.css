@@ -184,7 +184,7 @@
   .dialog--sheet.dialog--wide:has(> .add-status) {
     block-size: 90dvh;
     /* The rows scroll clear of the keyboard (`useKeyboardCover`). */
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom) + var(--keyboard-cover, 0px));
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom) + var(--keyboard-cover, 0px));
   }
 
   .dialog__head--row:has(> .add-status__custom) {

@@ -3,8 +3,8 @@
 // and Approve in one group (#1121; la-4; 79-4 G2; since MG-3, #1033, 92-2's words and order), read in a real browser
 // at 375 and 1180 px, light and dark.
 // Purposes, in plain words:
-//   1. Every way button in the GM's Move on is filled with the button fill (Linen in light, Vellum in dark), as every
-//      other ordinary button is.
+//   1. Every way button in the players' Where to? is filled with the button fill (Linen in light, Vellum in dark), as
+//      every other ordinary button is (the GM's Travel has rows, not way buttons, since #1681).
 //   2. The made-up item's Edit, Send back and Approve are one group: one height, one width, side by side, 44 px
 //      targets, the group as wide as its row (or the group's list, one under another, where the words don't fit).
 //      In the Scene's Notices pop-up (on a phone from its top row, #1336) and on the Players tab, where
@@ -136,12 +136,12 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       // Purpose 1 and 4: every way button carries the button fill; the page passes the checks.
-      test('Move on: every way button has the button fill', async ({ page }) => {
-        await page.goto('/layout.html?moveOn=gm');
-        const dialog = page.getByRole('dialog', { name: 'Move on: From the jetty, where to?' });
-        await dialog.waitFor();
+      test('the players’ Where to?: every way button has the button fill', async ({ page }) => {
+        await page.goto('/layout.html?moveOn=players-other');
+        const list = page.getByRole('region', { name: 'Where to?' });
+        await list.waitFor();
         await page.evaluate(() => document.fonts.ready);
-        const { buttonFill, found } = await fillsOf(page, dialog.locator('.way-button'));
+        const { buttonFill, found } = await fillsOf(page, list.locator('.way-button'));
         expect(buttonFill).not.toBe('rgba(0, 0, 0, 0)');
         expect(found.length).toBeGreaterThan(1);
         for (const fill of found) expect(fill).toBe(buttonFill);
