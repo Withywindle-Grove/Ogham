@@ -6,7 +6,7 @@
 // through the app; every name is invented.
 import { expect } from 'vitest';
 import { hideBookRow, showBookRow } from '../../modules/expedition/bookRowShows.ts';
-import { chooseGroup } from '../../modules/expedition/groupPlay.ts';
+import { chooseGroup, joinUp } from '../../modules/expedition/groupPlay.ts';
 import { setKnowledgeShare } from '../../modules/expedition/placeKnowledge.ts';
 import { addPiece, setPlace, showPiece } from '../../modules/expedition/placePlay.ts';
 import { setRuleEye } from '../../modules/expedition/placeRules.ts';
@@ -209,7 +209,6 @@ export const scenarios: Scenario[] = [
       const other = await apart(ctx, h);
       const gate = await h.place('gate');
       const hut = await h.place('hut');
-      const joins = (group: number | null) => ctx.as('playerB', chooseGroup, { character: { id: h.ash.id, campaignId: h.ash.campaignId, ownerUserId: h.ash.ownerId }, group });
       const now = async () => {
         const b = await everything(ctx, 'playerB', h);
         return [cardKinds(b).map(([kind]) => kind), ruleNames(b).length, b.encounter_check_for_players.length, b.visited_place_names.find((r) => r.place_id === gate.id)?.above];
@@ -224,11 +223,11 @@ export const scenarios: Scenario[] = [
       await show(ctx, h, gate, 'posts', other);
       expect((await now()).slice(1, 3), `both shown (${ctx.side})`).toEqual([5, 1]);
       await arrive(ctx, hut, { group_number: other });
-      await joins(1);
+      await ctx.as('gm', joinUp, { campaignId: h.campaign.id, together: true, from: other, into: 1 });
 
       // A new group takes the number, and comes to the gate for the first time. (The encounter check of the last place
       // shown still goes by the number's older visits, as before #1924: not asked here.)
-      expect(await joins(null), `the same number (${ctx.side})`).toBe(other);
+      expect(await apart(ctx, h), `the same number (${ctx.side})`).toBe(other);
       await arrive(ctx, gate, { group_number: other });
       const [kinds, rules, , above] = await now();
       expect([kinds, rules, above], `the new group at the gate (${ctx.side})`).toEqual([['here'], 0, []]);

@@ -6,6 +6,7 @@ Format: `- YYYY-MM-DD — #<issue or PR> — what differed (stand-in vs real) �
 
 ## Lines
 
+- 2026-12-23 — #1924 — the stand-in's `choose_party_group` lets a player join a group that is in another place, where the real one leaves that to the GM (`private.groups_together`). Left as it is — the first run of `placeReads.scenario.ts` on the real database
 - 2026-12-23 — #1924 — three of the stand-in's players' reads of a place answered more than the real ones: `map_for_players` took no `as_player` (the GM as a player read nothing), the place where a group is now was taken from an ended or undone expedition too, and `knowledge_for_players` still sent the shared sections of a pack no longer attached; all follow the real reads now — found by reading in the build of #1924; held by `placeReads.scenario.ts`
 - 2026-12-23 — #1646 (PR 1893) — the stand-in's `confirm_level` takes a level's garb only by the item's own id, where the real one also takes an item an Update renamed (`private.item_garb_names`, #1356): no app test can show a renamed item given. Left as it is: the database test holds it (`supabase/tests/fix-1646-level-garb-renamed.test.ts`) — the local review of PR 1893
 - 2026-12-12 — #1194 — a live log line carries no row (so no request id), and every channel hears every change, where the real database sends the line and only the watched tables' changes: a count of the GM's reads after Next turn shows an extra round in the stand-in — found writing `src/app/gmNextTurnReads.test.tsx`, which corrects the GM's channels itself (`realChannels`)
