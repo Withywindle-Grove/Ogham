@@ -5,8 +5,8 @@
 //   * one tile glows at a time: Encounter for a check due, and not while the encounter's own card stands on the page;
 //   * a check due for one group of a split party is that group's, and a check with no group is everyone's;
 //   * the row holds the weather, or Light in a dungeon and where the setting has no weather;
-//   * Region and Move on open their two small tiles, one pair at a time; with no step to take, Move on opens Travel at
-//     once, and Region with nothing behind it says why.
+//   * Rules and Move on open their small tiles, one row at a time; with no step to take, Move on opens Travel at once;
+//   * Rules' three places (#1742; 97-G67): a hat that is a picture only, Region, and Adventure, which opens the reader.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -118,8 +118,10 @@ describe('a check due, by group (#1669)', () => {
 });
 
 const bottomProps = (over: Partial<GmBottomTilesProps> = {}): GmBottomTilesProps => ({
-  onKnowledge: vi.fn(),
-  onRules: vi.fn(),
+  db: createFakeDb().db,
+  user: { id: 'gm', roles: {} } as CurrentUser,
+  campaignId: 'camp',
+  onRegion: vi.fn(),
   accent: true,
   step: 'Next turn',
   onStep: vi.fn(),
@@ -130,15 +132,15 @@ const bottomProps = (over: Partial<GmBottomTilesProps> = {}): GmBottomTilesProps
 const tap = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 
 describe('the bottom row (#1669)', () => {
-  // Purpose (97-G22, 97-G25): one pair of small tiles at a time; the step leaves its pair open for the next step, Travel
+  // Purpose (97-G67, 97-G25): one row of small tiles at a time; the step leaves its row open for the next step, Travel
   // closes it.
-  it('opens one pair at a time; the step keeps it open, Travel closes it', async () => {
+  it('opens one row at a time; the step keeps it open, Travel closes it', async () => {
     const props = bottomProps();
     render(<GmBottomTiles {...props} />);
-    await tap('Region');
-    expect(words('Region')).toEqual(['Knowledge', 'Rules']);
+    await tap('Rules');
+    expect(words('Rules')).toEqual(['Region', 'Adventure']);
     await tap('Move on');
-    expect(screen.queryByRole('group', { name: 'Region' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Rules' })).toBeNull();
     expect(words('Move on')).toEqual(['Next turn', 'Travel']);
     await tap('Next turn');
     await tap('Next turn');
@@ -158,13 +160,38 @@ describe('the bottom row (#1669)', () => {
     expect(screen.queryByRole('group', { name: 'Move on' })).toBeNull();
   });
 
-  // Purpose (hard rule 10): at a place of no pack, Region stays tappable and says why from its own tile.
-  it('Region with nothing behind it says why and opens nothing', async () => {
-    const props = bottomProps({ onRegionBlocked: vi.fn() });
+  // Purpose (pts-4; 97-G67): Rules has three places: the hat first, a picture no focus stops on and no tap acts on, which a
+  // screen reader passes over; then Region, whose tap gives the page its own tile.
+  it('Rules opens three places, the first a picture only', async () => {
+    const props = bottomProps();
     render(<GmBottomTiles {...props} />);
-    const region = screen.getByRole('button', { name: 'Region' });
+    await tap('Rules');
+    const [hat, region, adventure] = [...screen.getByRole('group', { name: 'Rules' }).children];
+    expect(hat!.textContent).toBe('');
+    expect(hat!.querySelector('svg')).not.toBeNull();
+    expect(hat!.closest('[aria-hidden="true"]')).toBe(hat);
+    expect([region!.tagName, adventure!.tagName]).toEqual(['BUTTON', 'BUTTON']);
+    screen.getByRole('button', { name: 'Rules' }).focus();
+    await userEvent.tab(); // Move on
+    await userEvent.tab();
+    expect(document.activeElement).toBe(region);
+    await userEvent.click(hat!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(props.onRegion).not.toHaveBeenCalled();
     await tap('Region');
-    expect(props.onRegionBlocked).toHaveBeenCalledExactlyOnceWith(region);
-    expect(screen.queryByRole('group', { name: 'Region' })).toBeNull();
+    expect(props.onRegion).toHaveBeenCalledExactlyOnceWith(region);
+  });
+
+  // Purpose (pts-5): Adventure opens the rule reader on the campaign's own rules; with none loaded or marked it still opens
+  // and says so, and the row stays open behind it.
+  it('Adventure opens the rule reader', async () => {
+    render(<GmBottomTiles {...bottomProps()} />);
+    await tap('Rules');
+    await tap('Adventure');
+    const reader = await screen.findByRole('dialog', { name: 'Adventure' });
+    await vi.waitFor(() => expect(within(reader).getByRole('status').textContent).toMatch(/no adventuring rules yet|Couldn’t load the rules/));
+    await userEvent.click(within(reader).getByRole('button', { name: /Close/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(words('Rules')).toEqual(['Region', 'Adventure']);
   });
 });

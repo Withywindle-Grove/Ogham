@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { withoutGitVariables } from './git-test-env.mjs';
+import { TRIAL_LOOPS } from './github-check.mjs';
+import { REPEATS_LOOP } from './github-repeats.mjs';
 
 const slot = fileURLToPath(new URL('./check-slot.sh', import.meta.url));
 const hasFlock = spawnSync('flock', ['--version']).status === 0;
@@ -113,6 +115,32 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     expect(existsSync(join(passing.repo, 'check-ran'))).toBe(true);
   });
 
+  // Purpose: in the GitHub check trial (#1899) a ticket's commits had the quick check only, and on the Scene (#1913) a
+  // ticket's merges may owe their repeat runs. A fast-forward runs no hook, so the slot refuses a merge there without
+  // --no-ff, on any machine (this one is not a cloud session). Elsewhere a fast-forward goes through, as before.
+  it.each([
+    ['the GitHub check trial', 'player-tab', 'player-tab-7-lamp'],
+    ['the Scene', 'scene-build', 'scene-7-lamp'],
+  ].filter(([, loop]) => Object.hasOwn(TRIAL_LOOPS, loop) || loop === REPEATS_LOOP))('refuses a merge without --no-ff in %s, and not elsewhere', { timeout: 60_000 }, (_, ...branches) => {
+    const { git, run, log } = withMergeHook('#!/bin/sh\n', { CLAUDE_CODE_REMOTE: '' });
+    const start = git('rev-parse', 'HEAD');
+    for (const branch of branches) {
+      git('checkout', '-q', '-b', branch, 'main');
+      for (const flags of [[], ['--no-ff', '--ff-o']]) {
+        const refused = run('git', 'merge', ...flags, 'side');
+        expect(refused.status, `${branch} ${flags}`).toBe(1);
+        expect(refused.stdout).toContain(`a merge into ${branch} needs --no-ff`);
+        expect(git('rev-parse', 'HEAD')).toBe(start);
+      }
+      expect(run('git', 'merge', '--no-ff', '-m', 'merge side', 'side').status).toBe(0);
+      expect(git('rev-parse', 'HEAD^1')).toBe(start);
+    }
+    expect(log()).toMatch(/ end args rc=1 secs=0 /);
+    git('checkout', '-q', '-b', 'mist-loop', 'main');
+    expect(run('git', 'merge', 'side').status).toBe(0);
+    expect(git('rev-parse', 'HEAD')).toBe(git('rev-parse', 'side'));
+  });
+
   // A merge through the slot with no pre-merge-commit on the hooks path is refused: it would run no check.
   it('refuses a merge when the hooks path has no pre-merge-commit', () => {
     const { repo, env, run } = setUp();
@@ -160,6 +188,65 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
     rmSync(runs, { force: true });
     expect(refused.status).toBe(1);
     expect(refused.stdout).toContain('still being checked');
+  });
+
+  // #1713: the words that end or continue a merge skip the tip check only as the bare command, never in a message.
+  it.each(['--abort', '--continue', '--quit'])('refuses a merge onto a red tip whose message holds %s', (word) => {
+    for (const message of [`stop on ${word} here`, word]) {
+      const { git, run, runs, repo } = withTip('failure');
+      const start = git('rev-parse', 'HEAD');
+      const refused = run('git', 'merge', '--no-ff', '-m', message, 'side');
+      rmSync(runs, { force: true });
+      expect(refused.status).toBe(1);
+      expect(refused.stdout).toContain('database: failure');
+      expect(git('rev-parse', 'HEAD')).toBe(start);
+      expect(existsSync(join(repo, 'check-ran'))).toBe(false);
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // The other side: the bare command still ends or continues a half-done merge on a red tip.
+  it.each(['--abort', '--continue', '--quit'])('lets the bare git merge %s through on a red tip', (word) => {
+    const { git, run, runs, repo } = withTip('failure');
+    const mergeHead = join(repo, '.git', 'MERGE_HEAD');
+    git('config', 'core.editor', 'true');
+    git('merge', '--no-ff', '--no-commit', '-q', 'side');
+    expect(existsSync(mergeHead)).toBe(true);
+    const result = run('git', 'merge', word);
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('database: failure');
+    expect(existsSync(mergeHead)).toBe(false);
+  });
+
+  // #1713: with git's own options first, neither the hooks check nor the tip check saw the merge; `-c` can also turn
+  // the hooks off, and `-C` points at another repository. Refused, on a green tip too, with an end line.
+  it.each([
+    ['-c', ['-c', 'user.name=Fen', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side']],
+    ['-c with the hooks off', ['-c', 'core.hooksPath=/dev/null', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side']],
+    ['-C', ['-C', '.', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side']],
+    ['two options', ['--no-pager', '-c', 'a.b=c', 'merge', '--no-ff', '-q', '-m', 'merge side', 'side']],
+    ['-c before a commit', ['-c', 'user.name=Fen', 'commit', '--allow-empty', '-qm', 'a']],
+  ])('refuses a commit or merge with git options before it: %s', (_, words) => {
+    for (const tip of ['failure', 'success']) {
+      const { git, run, runs, log } = withTip(tip);
+      const start = git('rev-parse', 'HEAD');
+      const refused = run('git', ...words);
+      rmSync(runs, { force: true });
+      expect(refused.status).toBe(1);
+      expect(refused.stdout).toContain('Type it as scripts/check-slot.sh git ');
+      expect(git('rev-parse', 'HEAD')).toBe(start);
+      expect(log()).toMatch(/ end args rc=1 secs=0 /);
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // A git command that is neither goes through with its options, even when a later word says merge.
+  it('runs other git commands with options before them', () => {
+    const { run, runs } = withTip('failure');
+    const result = run('git', '-c', 'a.b=c', 'log', '--format=%s', '--grep', 'merge');
+    rmSync(runs, { force: true });
+    expect(result.status).toBe(0);
   });
 
   // The fix of a red tip, named with --fixes-red, merges onto it; the flag never reaches git.

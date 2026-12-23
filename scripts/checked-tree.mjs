@@ -9,6 +9,10 @@
 //                                                  nothing (docs:check reads untracked Markdown in folders, review of
 //                                                  #1114, finding 1)
 //   node scripts/checked-tree.mjs record <tree>    pre-commit, after the full check passed: keeps the tree for commit-msg
+//   node scripts/checked-tree.mjs settle <tree>    pre-commit, after a merge's tests were repeated here or none were
+//                                                  owed: keeps its tree for commit-msg, which adds the trailer
+//                                                  `Repeats-settled: <tree>`. A merge that left its repeats to GitHub
+//                                                  gets none (scripts/github-repeats.mjs, #1913)
 //   node scripts/checked-tree.mjs merging          pre-commit: prints the commit being merged, when this is a merge of
 //                                                  one commit, else nothing. After a conflict it is MERGE_HEAD; but git
 //                                                  writes no MERGE_HEAD before pre-merge-commit (a merge with no
@@ -17,17 +21,18 @@
 //   node scripts/checked-tree.mjs known            pre-commit (and so pre-merge-commit): exit 0 when this is a merge of
 //                                                  one commit, its tree equals that commit's tree, and that commit's
 //                                                  message has the trailer `Checked-tree: <that tree>`; else exit 1
-//   node scripts/checked-tree.mjs trailer <file>   commit-msg: drops any `Checked-tree:` line from the message, then
-//                                                  adds `Checked-tree: <tree>` when a record exists for the tree being
-//                                                  committed. So only a hook writes the trailer, and a docs-only commit
-//                                                  (no full check) gets none.
-// The record is a file in the worktree's own git folder (`git rev-parse --git-path ogham-checked-tree`).
+//   node scripts/checked-tree.mjs trailer <file>   commit-msg: drops any `Checked-tree:` or `Repeats-settled:` line from
+//                                                  the message, then adds each one whose record names the tree being
+//                                                  committed. So only a hook writes a trailer, and a docs-only commit
+//                                                  (no full check) gets no `Checked-tree:`.
+// Each record is a file in the worktree's own git folder (`git rev-parse --git-path ogham-checked-tree`).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 
 export const TRAILER = 'Checked-tree';
+export const SETTLED = 'Repeats-settled';
 const TREE = /^[0-9a-f]{40,64}$/;
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -38,13 +43,13 @@ const gitOk = (...args) => {
     return null;
   }
 };
-const recordFile = () => resolve(git('rev-parse', '--git-path', 'ogham-checked-tree'));
+const recordFile = (trailer) => resolve(git('rev-parse', '--git-path', `ogham-${trailer.toLowerCase()}`));
 
-/** The message without any `Checked-tree:` line, so a trailer typed by hand never counts. */
+/** The message without any line of ours, so a trailer typed by hand never counts. */
 export function withoutTrailer(message) {
   return message
     .split('\n')
-    .filter((line) => !new RegExp(`^${TRAILER}\\s*:`, 'i').test(line))
+    .filter((line) => !new RegExp(`^(${TRAILER}|${SETTLED})\\s*:`, 'i').test(line))
     .join('\n');
 }
 
@@ -57,7 +62,7 @@ export function untrackedThatCount(paths) {
 }
 
 function start() {
-  rmSync(recordFile(), { force: true });
+  for (const name of [TRAILER, SETTLED]) rmSync(recordFile(name), { force: true });
   const tree = gitOk('write-tree');
   if (!tree) return 0;
   const clean = gitOk('diff', '--quiet') !== null;
@@ -70,9 +75,9 @@ function start() {
   return 0;
 }
 
-function record(tree) {
+function record(name, tree) {
   if (!TREE.test(tree ?? '')) return 0;
-  writeFileSync(recordFile(), `${tree}\n`);
+  writeFileSync(recordFile(name), `${tree}\n`);
   return 0;
 }
 
@@ -99,32 +104,41 @@ function merging() {
   return 0;
 }
 
-function known() {
+/** The one commit being merged when the merge's tree is that commit's own, or null. Used by scripts/github-check.mjs too. */
+export function mergedTip() {
   const commit = mergedCommit();
+  const tree = commit && gitOk('write-tree');
+  return tree && tree === gitOk('rev-parse', `${commit}^{tree}`) ? commit : null;
+}
+
+function known() {
+  const commit = mergedTip();
   if (!commit) return 1;
-  const tree = gitOk('write-tree');
-  if (!tree || tree !== gitOk('rev-parse', `${commit}^{tree}`)) return 1;
+  const tree = gitOk('rev-parse', `${commit}^{tree}`);
   const trailers = (gitOk('log', '-1', `--format=%(trailers:key=${TRAILER},valueonly)`, commit) ?? '').split('\n');
   return trailers.map((value) => value.trim()).includes(tree) ? 0 : 1;
 }
 
 function trailer(file) {
-  const path = recordFile();
-  const recorded = existsSync(path) ? readFileSync(path, 'utf8').trim() : '';
-  rmSync(path, { force: true });
+  const tree = gitOk('write-tree');
+  const names = [TRAILER, SETTLED].filter((name) => {
+    const path = recordFile(name);
+    const recorded = existsSync(path) ? readFileSync(path, 'utf8').trim() : null;
+    rmSync(path, { force: true });
+    return recorded !== null && recorded === tree;
+  });
   // A merge's message can lack its last newline; git interpret-trailers then joins the trailer to the subject line.
   const message = withoutTrailer(readFileSync(file, 'utf8'));
   writeFileSync(file, message.endsWith('\n') ? message : `${message}\n`);
-  if (recorded && recorded === gitOk('write-tree'))
-    execFileSync('git', ['interpret-trailers', '--in-place', '--trailer', `${TRAILER}: ${recorded}`, file]);
+  if (names.length > 0) execFileSync('git', ['interpret-trailers', '--in-place', ...names.flatMap((name) => ['--trailer', `${name}: ${tree}`]), file]);
   return 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [step, arg] = process.argv.slice(2);
-  const steps = { start, record: () => record(arg), merging, known, trailer: () => trailer(arg) };
+  const steps = { start, record: () => record(TRAILER, arg), settle: () => record(SETTLED, arg), merging, known, trailer: () => trailer(arg) };
   if (!steps[step]) {
-    console.error('Usage: node scripts/checked-tree.mjs start | record <tree> | merging | known | trailer <message file>');
+    console.error('Usage: node scripts/checked-tree.mjs start | record <tree> | settle <tree> | merging | known | trailer <message file>');
     process.exit(2);
   }
   process.exit(steps[step]());

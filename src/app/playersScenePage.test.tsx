@@ -152,9 +152,7 @@ describe("the players' Scene on the party's page (SB14)", () => {
     expect(onOpen.mock.calls).toEqual([['light'], ['weather']]);
     // The fact with no tile of its own is on the time tile, under the card, and the two are not said twice there.
     const time = within(area(container, 'card')).getByRole('group', { name: 'The time' });
-    // ("What do you do?" stands with them in a dungeon: no fact, so left out here.)
-    const lines = within(time).getAllByRole('button').filter((b) => b.classList.contains('players-facts__line'));
-    expect(lines.map((b) => b.getAttribute('aria-label'))).toEqual(['Encounter check: Every 2 turns.']);
+    expect(within(time).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Encounter check: Every 2 turns.']);
   });
 
   // Purpose (hard rule 10; 97-P1): a player's tap on the Caller changes nothing and says who chooses; the caller's whole

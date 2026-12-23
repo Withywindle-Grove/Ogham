@@ -7,7 +7,7 @@
 //     phone the two rows of tiles, the marching order, the card, the map;
 //   * the tiles' words are whole, never cut; in a dungeon Light takes the weather's place;
 //   * one tile glows at a time: Encounter when a check is due, none while the encounter's own card stands;
-//   * Region and Move on open their two small tiles, one pair at a time;
+//   * Rules (97-G67, #1742) and Move on open their small tiles, one row at a time;
 //   * a split party shows one group; a settlement and downtime keep their parts and their time under the card;
 //   * outside a dungeon, "Hidden here" stands on the card where the pack hides a way, and nowhere else;
 //   * a day's travel keeps the band's heading on one line, however long the place's name (#1063);
@@ -80,7 +80,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await openScene(page, DAY);
         await expect(area(page, 'map').locator('.map-tile img')).toBeVisible();
         await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Freezing fog', 'Encounter']);
-        await expect(words(page, 'bottom')).toHaveText(['Region', 'Move on']);
+        await expect(words(page, 'bottom')).toHaveText(['Rules', 'Move on']);
         await expect(page.locator('.scene-band__heading')).toContainText('day 999');
         if (wide) {
           const boxes = await oneUnderAnother(page, ['top', 'map', 'marching', 'bottom']);
@@ -119,18 +119,17 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await clean(page);
       });
 
-      // Purpose (97-G22, 97-G25): Region and Move on open their two small tiles under the row, one pair at a time, and a
-      // second tap hides them.
-      test('Region and Move on open their small tiles', async ({ page }) => {
+      // Purpose (97-G67, 97-G25): Rules and Move on open their small tiles under the row, one row at a time, and a second
+      // tap hides them. (The three places under Rules, their sheets and pictures: gmRulesTiles.spec.ts.)
+      test('Rules and Move on open their small tiles', async ({ page }) => {
         await openScene(page, DAY);
         const small = area(page, 'bottom').locator('.raised-tiles').nth(1).locator('.raised-tile__word');
-        await tile(page, 'Region').click();
-        await expect(small).toHaveText(['Knowledge', 'Rules']);
-        await shot(page, `region-${width}-${scheme}`);
+        await tile(page, 'Rules').click();
+        await expect(small).toHaveText(['Region', 'Adventure']);
         await clean(page);
         await tile(page, 'Move on').click();
         await expect(small).toHaveText(['Next day', 'Travel']);
-        await expect(tile(page, 'Region')).toHaveAttribute('aria-expanded', 'false');
+        await expect(tile(page, 'Rules')).toHaveAttribute('aria-expanded', 'false');
         await shot(page, `move-on-${width}-${scheme}`);
         await clean(page);
         await tile(page, 'Move on').click();

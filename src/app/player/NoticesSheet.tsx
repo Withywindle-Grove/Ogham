@@ -26,6 +26,9 @@ export type Notice = {
   said?: string;
 };
 
+/** The level's own notice (LU9): on the Scene it is a tile, so the count there leaves it out (#1689). */
+export const LEVEL_NOTICE_KEY = 'level-up';
+
 /**
  * The notices' sheet (frames M1d, M1e): the book's red heading "Notices" and its ✕; one notice at a time, with "1 of 3"
  * over it and Back and Next at the foot when there are several: one button group (la-4) across the foot when both

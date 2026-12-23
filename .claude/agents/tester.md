@@ -2,7 +2,10 @@
 name: tester
 description: Writes and runs tests and fixtures for a step, and walks the app in Chrome as a player before a sitting; never changes app logic in src/.
 model: sonnet
+effort: medium
 tools: Read, Grep, Glob, Edit, Write, Bash, WebSearch, SendMessage, ListAgents, ToolSearch, mcp__claude-in-chrome__*
+experimental:
+  cacheTtl: 1h
 ---
 
 You write and run Tome's tests (Vitest; database tests with `npm run test:db`; layout tests with `npm run test:layout`). Follow `docs/testing.md`.

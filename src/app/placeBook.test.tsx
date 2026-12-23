@@ -291,15 +291,18 @@ describe('a box’s tap', () => {
     expect(within(sheet).getByText('Iron key')).toBeTruthy();
   });
 
-  // Purpose: an item's box opens its entry; a rule's box the Rules sheet, with the rule in it.
-  it('an item’s box opens its entry, a rule’s box the Rules sheet', async () => {
+  // Purpose: an item's box opens its entry; a rule's box opens Region on its Rules tab, with the rule's words in it (#1742).
+  it('an item’s box opens its entry, a rule’s box Region on Rules', async () => {
     const user = page(await atShed());
     await user.click(await screen.findByRole('button', { name: 'Open Iron key' }));
     const entry = await screen.findByRole('dialog');
     expect(within(entry).getByText(/Cold, and too large for the door/)).toBeTruthy();
     await user.click(within(entry).getByRole('button', { name: /Close/ }));
     await user.click(screen.getByRole('button', { name: 'Open the rule: Cold water' }));
-    expect(await within(await screen.findByRole('dialog', { name: /Rules/ })).findByText('Cold water')).toBeTruthy();
+    const rules = within(await screen.findByRole('dialog', { name: 'Region' }));
+    expect(await rules.findByText('Cold water')).toBeTruthy();
+    expect(rules.getByRole('button', { name: 'Rules' }).getAttribute('aria-pressed')).toBe('true');
+    expect(rules.getByText('A character in the water is cold at once.')).toBeTruthy();
   });
 
   // Purpose: a hoard's box opens its find sheet, which holds the accent, so Move on is plain until it closes (page 44,

@@ -2378,6 +2378,12 @@ if (p1Page && p1Head) {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
     (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
   }
+  // &notices=1|many (#1689; layoutPlayersNotices.ts).
+  const noticesFlag = new URLSearchParams(window.location.search).get('notices');
+  if (noticesFlag === '1' || noticesFlag === 'many') {
+    const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
+    await (await import('./layoutPlayersNotices.ts')).addPlayersNotices(world, { gm, campaign: p1Campaign, flag: noticesFlag });
+  }
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
@@ -4149,6 +4155,10 @@ if (lr8 === 'messy') {
     { id: 'entry-iron-lantern', pack_id: 'pack-river', kind: 'item', pack_entry_id: 'iron-lantern', name: 'Iron lighthouse lantern', data: { id: 'iron-lantern', name: 'Iron lighthouse lantern', category: 'gear', weightCoin: 999, value: { heron: 999 } } },
   );
 }
+
+// The GM's Rules tile, Region and Adventure with something to read (#1742), only with &region=1 or &region=messy.
+const regionFlag = new URLSearchParams(window.location.search).get('region');
+if (regionFlag === '1' || regionFlag === 'messy') (await import('./layoutRegion.ts')).addRegion(world, regionFlag === 'messy');
 
 // Equipment rules and Equipment lists (LR-9, #1030; page 85, 85-G1, 85-G2, 85-P1), only with ?lr9=1: gear's rules in
 // both packs (the River's two pages, the Fen's one) and two weapons, so the lists hold a Weapons table across both

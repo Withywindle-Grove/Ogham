@@ -18,6 +18,8 @@ import { dayBudget, remaining, unitFor, weatherTagsFor, type Traveller, type Wea
 import { gettingLostOf, loadLoadTiers, loadLost, loadTravelGroups, type GettingLost, type GroupLost, type TravelGroup } from '../modules/expedition/travelPlay.ts';
 import { loadWeather, type WeatherRoll } from '../modules/expedition/weatherPlay.ts';
 import { loadClockNow } from '../modules/expedition/lightPlay.ts';
+import { firstWay, loadGroupWays, type GroupWays } from '../modules/expedition/exploration.ts';
+import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { Travel } from '../modules/expedition/wildPack.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
@@ -172,8 +174,9 @@ export async function loadTravelView(
   /**
    * A player's own Scene on the campaign store (perf P3a): the expedition's travel rows, lost groups, weather, load tiers
    * and town switches as read there, so none of them is read here. The pack bands' inventory is still read here.
+   * `exploring`: each group's way; absent (the GM's), the expedition's method says it.
    */
-  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches },
+  stored?: { travel: Map<number, TravelGroup>; lost: Map<number, GroupLost>; weather: readonly WeatherRoll[]; loads: ReadonlyMap<string, string>; switches: TownSwitches; exploring?: GroupWays },
 ): Promise<TravelView | null> {
   const { expedition, clock } = scene;
   if (!expedition || !clock) return null;
@@ -188,7 +191,10 @@ export async function loadTravelView(
   const months = monthsOf(setting.calendar);
   const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
   const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
-  const now = weatherNow({ rules: exploration, mode, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: settledChoices(setting), season: date?.season ?? null } });
+  // The weather is one for the whole party: the first group's way.
+  const ways = stored ? stored.exploring : viewer && !viewer.gm ? await loadGroupWays(db, campaignId) : null;
+  const way = wayOfExploring({ chain: [], known: firstWay(ways), method: mode });
+  const now = weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices: settledChoices(setting), season: date?.season ?? null } });
   const ids = marchers.map((m) => m.id);
   const [rows, lost, weather, loads, switches] = stored
     ? [stored.travel, stored.lost, now ? (stored.weather.find((w) => w.period === now.period) ?? null) : null, new Map([...stored.loads].filter(([id]) => ids.includes(id))), stored.switches]
@@ -218,7 +224,7 @@ export async function loadTravelView(
     day,
     dayCount: { startedAt: expedition.startedAt, step },
     weatherTags: weather?.tags ?? [],
-    tags: weatherTagsFor(mode, exploration),
+    tags: weatherTagsFor(mode, exploration, way),
     rows,
     lost,
     travellers,

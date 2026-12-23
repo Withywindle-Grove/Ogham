@@ -476,7 +476,9 @@ export function watchRows(db: Db, campaignId: string, tables: readonly string[],
 }
 
 // Which change leads a line when one action changed several things.
-const MAIN_TABLES = ['activity_runs', 'messages', 'gm_messages', 'message_recipients', 'check_results', 'reminders', 'expeditions', 'sessions', 'campaign_clocks', 'character_lights', 'character_statuses', 'character_rests', 'marching_orders', 'party_group_members', 'actors', 'character_alignments', 'campaigns', 'companies', 'field_definitions', 'invites', 'assets', 'members', 'actor_secrets', 'library_entries', 'group_places', 'campaign_packs', 'places'];
+const MAIN_TABLES = ['activity_runs', 'messages', 'gm_messages', 'message_recipients', 'check_results', 'reminders', 'expeditions', 'sessions', 'campaign_clocks', 'group_nights', 'character_lights', 'character_statuses', 'character_rests', 'marching_orders', 'party_group_members', 'actors', 'character_alignments', 'campaigns', 'companies', 'field_definitions', 'invites', 'assets', 'members', 'actor_secrets', 'library_entries', 'group_places', 'campaign_packs', 'places'];
+/** Ended or given back with another change, a suggestion never leads that change's line (#1661). */
+const LAST_TABLE = 'scene_suggestions';
 
 /**
  * Event types that stand as a line of their own inside another command's request: one log line each, though their
@@ -504,12 +506,14 @@ export async function undoTarget(db: Db, campaignId: string, entry: LogEntry): P
  * log lines too). The events stay stored (hard rule 4); only the log's lines are left out.
  */
 const RETIRED_LOG_TYPES: ReadonlySet<string> = new Set(['marching.usePreset', 'marching.savePreset', 'marching.deletePreset']);
+/** Kinds the log never shows (SB20, #1790): a group's plan on a map changes nothing in the game. Its events are the GM's alone. */
+const UNSHOWN_LOG_TYPES: ReadonlySet<string> = new Set([...RETIRED_LOG_TYPES, 'plan.set', 'plan.clear']);
 
-/** Whether the log shows a line: not one of a retired kind, nor the Undo of one (its kind read from `eventTypes`). */
+/** Whether the log shows a line: not one of a retired or never shown kind, nor the Undo of one (its kind read from `eventTypes`). */
 export function shownInLog(entry: LogEntry, eventTypes: ReadonlyMap<string, string>): boolean {
-  if (RETIRED_LOG_TYPES.has(entry.main.type)) return false;
+  if (UNSHOWN_LOG_TYPES.has(entry.main.type)) return false;
   const undone = entry.main.revertsEventId ? eventTypes.get(entry.main.revertsEventId) : undefined;
-  return !(undone && RETIRED_LOG_TYPES.has(undone));
+  return !(undone && UNSHOWN_LOG_TYPES.has(undone));
 }
 
 /** Groups events into lines (one per action), newest first. */
@@ -524,7 +528,8 @@ export function groupEntries(events: LogEvent[]): LogEntry[] {
   }
   const rank = (event: LogEvent) => {
     const at = MAIN_TABLES.indexOf(event.targetTable);
-    return at === -1 ? MAIN_TABLES.length : at;
+    if (at !== -1) return at;
+    return event.targetTable === LAST_TABLE ? MAIN_TABLES.length + 1 : MAIN_TABLES.length;
   };
   return [...groups.values()]
     .map((group) => {

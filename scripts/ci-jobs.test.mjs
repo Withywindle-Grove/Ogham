@@ -108,6 +108,29 @@ describe('by day, database only; the night run does everything (cq-3)', () => {
     expect(workflow).toContain('          PICTURES: ${{ inputs.pictures }}\n');
   });
 
+  // Purpose: check_only (#1899) runs the full check alone, on a run by hand only, and says the rest was left out, not passed.
+  it('leaves the database tests and the pictures out of a run by hand with check_only', () => {
+    const leftOut = { check: 'run', database: 'left-out', layout: 'left-out' };
+    expect(planJobs({ event: 'workflow_dispatch', ...screenChange, checkOnly: true })).toEqual(leftOut);
+    expect(planJobs({ event: 'workflow_dispatch', ...screenChange, checkOnly: true, pictures: 'run' })).toEqual(leftOut);
+    // Left out wins over skip, which reads as passed.
+    expect(planJobs({ event: 'workflow_dispatch', kind: 'docs', screens: false, database: false, checkOnly: true })).toEqual(leftOut);
+    for (const event of ['schedule', 'push', 'pull_request']) expect(planJobs({ event, ...screenChange, checkOnly: true }).database, event).toBe('run');
+    expect(inputFromEnv({ CHECK_ONLY: 'true' }).checkOnly).toBe(true);
+    for (const value of [undefined, '', 'false']) expect(inputFromEnv({ CHECK_ONLY: value }).checkOnly).toBe(false);
+  });
+
+  // Purpose: after a check_only run no job named "database" is on the commit, and layout is red, so neither is reused as passed.
+  it('gives the left-out database job another name and fails layout, on a check_only run', () => {
+    const database = workflow.slice(workflow.indexOf('\n  database:\n'), workflow.indexOf('\n  layout-shard:\n'));
+    expect(database).toContain("\n    name: ${{ inputs.check_only && 'database (left out)' || 'database' }}\n");
+    expect(database).toMatch(/if \[ "\$PLAN" = "left-out" \]; then\n[^\n]*\n {12}exit 0\n/);
+    const layout = workflow.slice(workflow.indexOf('\n  layout:\n'), workflow.indexOf('\n  triage:\n'));
+    expect(layout).toMatch(/\n {12}left-out\)\n {14}echo "::error::Pictures not checked: [^\n]*\n[^\n]*\n {14}exit 1 ;;\n/);
+    expect(workflow).toMatch(/\n {6}check_only:\n {8}description: [^\n]+\n {8}type: boolean\n {8}default: false\n/);
+    expect(workflow).toContain('          CHECK_ONLY: ${{ inputs.check_only }}\n');
+  });
+
   // An empty or odd kind isn't deferred: unexpected values stay on the safe side and run the work.
   it("doesn't defer when the kind of change is unknown", () => {
     expect(planJobs({ event: 'pull_request', action: 'synchronize', labels: [] }).check).toBe('run');
@@ -609,6 +632,47 @@ describe('the workflow uses the plan', () => {
     const layoutShards = workflow.slice(workflow.indexOf('\n  layout-shard:'), workflow.indexOf('\n  layout:'));
     expect(layoutShards.length).toBeGreaterThan(1000);
     expect(layoutShards).not.toContain('playwright install');
+  });
+
+  // The WebKit run by hand (22 Dec 2026), which took over the PC's WebKit runs.
+  describe('the WebKit run by hand', () => {
+    const webkit = readFileSync(fileURLToPath(new URL('../.github/workflows/webkit.yml', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+
+    // Purpose: a Playwright update that changes check.yml's image but not this one would leave the run with no browser.
+    it('runs in the same Playwright image as the layout shards', () => {
+      const image = (text) => /image: (mcr\.microsoft\.com\/playwright:\S+)/.exec(text)?.[1];
+      expect(image(webkit)).toBeTruthy();
+      expect(image(webkit)).toBe(image(workflow));
+    });
+
+    // Purpose: it starts by hand only, and takes at most six machines at once, so it never holds up a pull request's checks.
+    it('starts by hand only, on six machines at once', () => {
+      expect(/\non:\n((?: .*\n)+)/.exec(webkit)?.[1].match(/^ {2}\w+/gm)).toEqual(['  workflow_dispatch']);
+      expect(webkit).toContain('      max-parallel: 6\n');
+    });
+
+    // Purpose: the ready label reuses a green check named "layout"; this run leaves out the approved pictures, so it
+    // must never carry that name.
+    it('has no job named as a required check', () => {
+      const names = [...webkit.matchAll(/^ {2}([\w-]+):$/gm), ...webkit.matchAll(/^ {4}name: (.+)$/gm)].map((m) => m[1]);
+      expect(names).toEqual(expect.arrayContaining(['pick', 'webkit']));
+      for (const required of ['check', 'database', 'layout']) expect(names).not.toContain(required);
+      expect(names.filter((name) => name.startsWith('layout shard'))).toEqual([]); // tip:green reads those too
+    });
+
+    // Purpose: two whole-suite runs at once would take twelve machines, so the second waits; a run of named specs doesn't.
+    it('lets one whole-suite run go at a time and drops none that waits', () => {
+      expect(webkit).toContain(
+        "\nconcurrency:\n  group: ${{ inputs.specs && format('webkit-{0}', github.run_id) || 'webkit-whole-suite' }}\n  cancel-in-progress: false\n  queue: max\n",
+      );
+    });
+
+    // Purpose: the whole suite is split into every one of its twelve shards; a missing one would leave specs untested
+    // behind a green run.
+    it('names all twelve shards of the whole suite', () => {
+      const shards = JSON.parse(/else shards='(\[[^']+\])'/.exec(webkit)?.[1] ?? '[]');
+      expect(shards).toEqual(Array.from({ length: 12 }, (_, i) => `${i + 1}/12`));
+    });
   });
 
   // The request counter's gate (ticket #722, Francis 6 Dec): it runs in database shard 1 only, after that shard's

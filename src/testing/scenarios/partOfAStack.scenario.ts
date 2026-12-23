@@ -17,14 +17,14 @@ const MIGRATION = 'supabase/migrations/20261223030000_m5_1659_part_of_a_stack.sq
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m5-1659-part-of-a-stack.test.ts' });
 
 const thing = (entry: number, text: string, qty: number): HoardRow => ({ kind: 'thing', entry, text, itemId: null, worth: null, valuedAs: 'lot', qty, magic: null, noticed: null }) as HoardRow;
-const ARROWS = thing(0, 'Reed arrows', 12);
+export const ARROWS = thing(0, 'Reed arrows', 12);
 const LETTERS = thing(1, 'Damp letters', 3);
-const COIN = { kind: 'coin', entry: 2, text: '34 herons', amounts: [], coins: { heron: 34 }, readAs: null, notCoins: [] } as HoardRow;
+export const COIN = { kind: 'coin', entry: 2, text: '34 herons', amounts: [], coins: { heron: 34 }, readAs: null, notCoins: [] } as HoardRow;
 const HOARD = [ARROWS, LETTERS, COIN];
-const arrows = (qty: number): RowUnits => ({ key: '0:thing', qty, of: 12 });
-const letters = (qty: number): RowUnits => ({ key: '1:thing', qty, of: 3 });
+export const arrows = (qty: number): RowUnits => ({ key: '0:thing', qty, of: 12 });
+export const letters = (qty: number): RowUnits => ({ key: '1:thing', qty, of: 3 });
 
-interface Mill {
+export interface Mill {
   campaign: CampaignHandle;
   wren: CharacterHandle;
   ash: CharacterHandle;
@@ -32,11 +32,11 @@ interface Mill {
   mill: PlaceHandle;
 }
 
-/** A campaign that counts its coin in herons, Wren (Player A's) with a mule, Ash (Player B's), and the place with the hoard. */
-async function atTheMill(ctx: ScenarioContext): Promise<Mill> {
+/** A campaign that counts its coin in herons and gulls, Wren (Player A's) with a mule, Ash (Player B's), and the place with the hoard. */
+export async function atTheMill(ctx: ScenarioContext): Promise<Mill> {
   const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { id: 'reed-rules', name: 'Reed rules', version: '1.0.0', kind: 'adventure' }, adventureHooks: [{ id: 'mill', name: 'The mill', text: 'The wheel turns.', pays: 'Nothing' }] }));
   if (!read.ok) throw new Error(read.message);
-  read.pack.entries.push({ kind: 'rulesSet', packEntryId: 'reed-rules', name: 'Reed rules', data: { id: 'reed-rules', name: 'Reed rules', currency: [{ key: 'heron', label: 'herons', valueInBase: 1 }] } });
+  read.pack.entries.push({ kind: 'rulesSet', packEntryId: 'reed-rules', name: 'Reed rules', data: { id: 'reed-rules', name: 'Reed rules', currency: [{ key: 'heron', label: 'herons', valueInBase: 1 }, { key: 'gull', label: 'gulls', valueInBase: 10 }] } });
   const campaign = await ctx.build.campaign();
   const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
   const ash = await ctx.build.character(campaign, { owner: 'playerB', name: 'Ash of the Reedmouth' });
@@ -48,13 +48,13 @@ async function atTheMill(ctx: ScenarioContext): Promise<Mill> {
 }
 
 /** The GM sends these rows, or `take` of each, to a carrier (null: the party stash). */
-const send = (ctx: ScenarioContext, m: Mill, to: CharacterHandle | null, rows: HoardRow[], take: (units: RowUnits) => number = ALL) =>
+export const send = (ctx: ScenarioContext, m: Mill, to: CharacterHandle | null, rows: HoardRow[], take: (units: RowUnits) => number = ALL) =>
   ctx.as('gm', giveFind, { campaignId: m.campaign.id, to: to?.id ?? null, placeId: m.mill.id, ...sendOf(rows, new Map(), take) });
-const destroy = (ctx: ScenarioContext, m: Mill, units: RowUnits, name: string) => ctx.as('gm', destroyTreasure, { campaignId: m.campaign.id, placeId: m.mill.id, units, name });
+export const destroy =(ctx: ScenarioContext, m: Mill, units: RowUnits, name: string) => ctx.as('gm', destroyTreasure, { campaignId: m.campaign.id, placeId: m.mill.id, units, name });
 const undoSend = (ctx: ScenarioContext, m: Mill, eventId: string) => ctx.as('gm', undoFind, { campaignId: m.campaign.id, eventId });
 
 /** How many of each row a person's device reads as left at the mill: the arrows, the letters, the coin. */
-const left = (ctx: ScenarioContext, who: Who, m: Mill) =>
+export const left = (ctx: ScenarioContext, who: Who, m: Mill) =>
   ctx.read(who, async (db) => {
     const log = await loadLog(db, m.campaign.id, { verbose: true });
     const gone = goneUnits(log!.events, (await loadDestroyed(db, m.campaign.id))!, m.mill.id);

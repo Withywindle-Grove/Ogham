@@ -6,6 +6,10 @@
 // Amounts are whole numbers (hard rule 8). One that isn't (a fraction, a negative, not a number) is never printed:
 // the coin line leaves that coin out as if none, and amountWords refuses it (null).
 
+/** The metals a pack may name (`currency[].metal`, PKT3): the coin icon's colour, never worked out from the worth. */
+export const COIN_METALS = ['gold', 'silver', 'copper', 'pale'] as const;
+export type CoinMetal = (typeof COIN_METALS)[number];
+
 /** One of the setting's coins, as the words need it. */
 export interface Denomination {
   /** The key a purse stores this coin under (rules set `currency[].key`). */
@@ -16,6 +20,8 @@ export interface Denomination {
   unitName?: string;
   /** The name for more than one; used only with `unitName`. */
   pluralName?: string;
+  /** Its metal, when the pack names one the app knows; without it the icon keeps the quiet colour. */
+  metal?: CoinMetal;
 }
 
 const NO_COIN = 'No coin';
@@ -42,6 +48,8 @@ export function denominationsOf(rulesSets: readonly Record<string, unknown>[]): 
       if (coins.some((known) => known.key === c.key)) continue;
       const coin: Denomination = { key: c.key, label: words(c.label) ? c.label : c.key };
       if (words(c.unitName) && words(c.pluralName)) Object.assign(coin, { unitName: c.unitName, pluralName: c.pluralName });
+      const metal = COIN_METALS.find((m) => m === c.metal);
+      if (metal) coin.metal = metal;
       coins.push(coin);
     }
     if (coins.length > 0) return coins;

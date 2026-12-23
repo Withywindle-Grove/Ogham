@@ -160,6 +160,15 @@ describe("a coin's unitName and pluralName (pf-17)", () => {
       { level: 'error', text: 'rulesSets: "fen-rules": currency lists the key "cr" more than once; a purse keeps one amount per key.' },
     ]);
   });
+
+  // Purpose (PKT3, #1868): each metal the app knows is silent, as is none; any other word is a warning naming the coin.
+  it('warns on a metal the app does not know', () => {
+    const metals = ['gold', 'silver', 'copper', 'pale', undefined, 'tin'];
+    const file = coins(metals.map((metal, i) => ({ key: `c${i}`, label: `coin ${i}`, valueInBase: 1, metal })));
+    expect(ruledFieldFindings(file)).toEqual([
+      { level: 'warning', text: 'rulesSets: "fen-rules": currency "c5": metal "tin" isn\'t one of gold, silver, copper, pale; the coin\'s icon has no colour of its own.' },
+    ]);
+  });
 });
 
 describe('the checker as a whole', () => {

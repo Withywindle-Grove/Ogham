@@ -21,7 +21,7 @@ import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import type { FakeWorld } from './fakeDb.ts';
 
-export const BIG_MAP_STATES = ['plain', 'past', 'split', 'long', 'large', 'nogrid', 'ways'] as const;
+export const BIG_MAP_STATES = ['plain', 'past', 'split', 'long', 'large', 'nogrid', 'ways', 'secrets'] as const;
 export type BigMapState = (typeof BIG_MAP_STATES)[number];
 
 /** Squares a picture's side, in pixels (the spec draws the picture at this size). */
@@ -34,7 +34,7 @@ const wall = (x1: number, y1: number, x2: number, y2: number, inside: [number, n
 
 /** Seeds the Gull Tower into the layout page's world; gives back the key's rows of a level. */
 async function seedGullTower(world: FakeWorld, gm: string, campaign: string, state: string) {
-  const long = state === 'long';
+  const long = state === 'long' || state === 'secrets';
   const { width, height } = bigMapSize(state);
   const dungeon = long ? 'The Drowned Gull Tower of the Lantern Wardens' : 'The Gull Tower'; // words: names
   const ground = long ? 'The Ground Floor and the Flooded Cistern Beneath It' : 'Ground floor'; // words: names
@@ -59,8 +59,14 @@ async function seedGullTower(world: FakeWorld, gm: string, campaign: string, sta
   // The stairs in room 4 (#960; 82-5): up and down, each with its square on both maps.
   const turn = { value: 1, unit: 'turn' };
   entry('route', 'gt-stairs-up', 'gt-stairs-up', { type: 'stairs', from: 'gt-4', to: long ? 'gt-gallery' : 'gt-upper', fromSquare: { x: 21, y: 8 }, toSquare: { x: 3, y: 3 }, travel: turn });
-  entry('route', 'gt-stairs-down', 'gt-stairs-down', { type: 'stairs', from: 'gt-cellar', to: 'gt-4', fromSquare: { x: 3, y: 3 }, toSquare: { x: 21, y: 8 }, travel: turn });
-  if (state === 'ways')
+  if (state !== 'secrets') entry('route', 'gt-stairs-down', 'gt-stairs-down', { type: 'stairs', from: 'gt-cellar', to: 'gt-4', fromSquare: { x: 3, y: 3 }, toSquare: { x: 21, y: 8 }, travel: turn });
+  // `secrets` (#1785): the ground floor shown before the cistern's door was found, and a cellar with a hidden way in only.
+  if (state === 'secrets') {
+    world.tables.way_reveals.push({ id: 'gull-cistern-found', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-cistern-door', shown: true, undone: false, version: 1 });
+    entry('route', 'gt-tunnel', 'gt-tunnel', { type: 'secret', from: 'gull-moor', to: 'gt-cellar', toSquare: { x: 3, y: 3 } });
+    world.tables.grid_reveals.push({ id: 'gull-ground-shown', campaign_id: campaign, grid_id: 'grid-gull-ground', label: `The whole ${ground}`, squares: [[8, 8], [9, 8], [10, 8]], hidden: false, undone: false, version: 1 });
+  }
+  if (state === 'ways' || state === 'secrets')
     for (const [level, name] of [['cellar', 'Cellar'], ['upper', 'Upper hall']] as const) {
       world.tables.places.push({ id: `p-gull-${level}`, campaign_id: campaign, name, description: '', pack_id: 'pack-gull', pack_entry_id: `gt-${level}`, map_asset_id: `asset-gull-${level}`, version: 1, undone: false });
       world.tables.assets.push({ id: `asset-gull-${level}`, campaign_id: campaign, kind: 'map', name, visibility: 'gm' });
@@ -69,8 +75,11 @@ async function seedGullTower(world: FakeWorld, gm: string, campaign: string, sta
     }
   world.tables.places.push({ id: 'p-gull-ground', campaign_id: campaign, name: ground, description: '', pack_id: 'pack-gull', pack_entry_id: 'gt-ground', map_asset_id: 'asset-gull-ground', version: 1, undone: false });
   world.tables.assets.push({ id: 'asset-gull-ground', campaign_id: campaign, kind: 'map', name: ground, visibility: 'gm' });
-  // Walls round room 1's east side (the corridor's door in its middle) and between rooms 1 and 5 (the secret door).
+  // Walls round room 1's east side (the corridor's door in its middle), between rooms 1 and 5 (the secret door) and
+  // round the rest of room 5, so the secret door is its only way in (#1785).
   const walls = [
+    ...[2, 3, 4, 5, 6].map((x) => wall(x, 2, x + 1, 2, [x, 2], [x, 1])),
+    ...[2, 7].flatMap((x) => [2, 3, 4, 5].map((y) => wall(x, y, x, y + 1, [x - 1, y], [x, y]))),
     ...[6, 7, 9, 10, 11].map((y) => wall(8, y, 8, y + 1, [7, y], [8, y])),
     ...[2, 3, 5, 6].map((x) => wall(x, 6, x + 1, 6, [x, 6], [x, 5])),
   ];
@@ -144,13 +153,20 @@ export async function openPlayersMap(world: FakeWorld, gm: string, campaign: str
   world.tables.places.push({ id: 'p-gull-cellar', campaign_id: campaign, name: 'Cellar', description: '', pack_id: 'pack-gull', pack_entry_id: 'gt-cellar', map_asset_id: 'asset-gull-cellar', version: 1, undone: false });
   world.tables.assets.push({ id: 'asset-gull-cellar', campaign_id: campaign, kind: 'map', name: 'Cellar', visibility: 'gm' });
   world.tables.level_grids.push({ id: 'grid-gull-cellar', campaign_id: campaign, place_id: 'p-gull-cellar', asset_id: 'asset-gull-cellar', width, height, feet: 5, pixels: BIG_MAP_PIXELS, walls: [], doors: [], replaced: false, undone: false, version: 1, created_at: '2026-12-17T09:00:00.000Z' });
-  world.tables.grid_reveals.push({ id: 'gull-cellar-shown', campaign_id: campaign, grid_id: 'grid-gull-cellar', label: null, squares: null, hidden: false, undone: false, version: 1 });
+  world.tables.grid_reveals.push({ id: 'gull-cellar-shown', campaign_id: campaign, grid_id: 'grid-gull-cellar', label: null, squares: Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)]), hidden: false, undone: false, version: 1 });
   for (const [level, name] of [['cellar', 'Cellar'], ['ground', ground]] as const) {
     // One copy a group (HO-2): the party's, tied to the level for group 1.
     world.tables.assets.push({ id: `asset-gull-${level}-view`, campaign_id: campaign, kind: 'mapView', name, visibility: 'users' });
     world.tables.level_grid_views.push({ id: `view-gull-${level}-1`, campaign_id: campaign, grid_id: `grid-gull-${level}`, group_number: 1, asset_id: `asset-gull-${level}-view`, undone: false, version: 1 });
     await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-gull-${level}-view`, new Blob([`the ${level}'s copy`], { type: 'image/png' }));
   }
+  // The GM's device has looked at the dungeon's doors, as it does when the GM stands on the level (#1791): until then the
+  // copies are held back, for the cistern's hidden door.
+  const { loadBigMapLevels } = await import('../modules/expedition/bigMap.ts');
+  const { sendLevelDoors } = await import('../app/useLevelDoors.ts');
+  const tower = await loadBigMapLevels(db, campaign, { pack: { packId: 'pack-gull', entryId: 'gt-ground' } });
+  const looked = tower && tower !== 'none' && (await sendLevelDoors(db, { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser, campaign, tower));
+  if (!looked) throw new Error('The dungeon’s doors were not sent.');
   const dungeon = (await loadPlayersDungeons(db, campaign, 1))?.get(1);
   if (!dungeon) throw new Error('The players read no dungeon.');
   const where = state === 'long' ? 'The long corridor east of the gate hall, past the flooded cistern' : 'Corridor east of the gate hall'; // words: names

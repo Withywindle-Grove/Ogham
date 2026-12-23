@@ -326,6 +326,28 @@ beforeAll(async () => {
       const view = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'mapView', name: 'The cellar plan, as players see it', visibility: 'all' }).select('id').single()).id as string;
       return { campaignId: world.campaignId, gridId: (made.data as { id: string }).id, viewAssetId: view };
     },
+    async freshMarker(drawn = false) {
+      // M10 (#1790): the party on an expedition, set down at 1,1 of a fresh grid, its plan (when asked for) drawn by the GM.
+      await this.party('together');
+      await this.freshPlace();
+      const { campaignId, gridId } = await this.freshLevelGrid();
+      const put = await world.gm.db.rpc('place_party', { campaign: campaignId, party_group: 1, grid: gridId, x: 1, y: 1 });
+      if (put.error) throw put.error;
+      const plan = drawn ? await world.gm.db.rpc('set_group_plan', { campaign: campaignId, party_group: 1, grid: gridId, path: [[2, 1], [3, 1]] }) : null;
+      if (plan?.error) throw plan.error;
+      return { campaignId, gridId };
+    },
+    async freshNight(where, open = true) {
+      // M13 (#1804): group 1 on an expedition, asleep from now for an hour. The GM's own campaign has one of their characters.
+      const campaignId = where === 'gm' ? await this.freshCampaign(false) : world.campaignId;
+      if (where === 'gm') must(await world.admin.from('actors').insert({ campaign_id: campaignId, kind: 'pc', name: 'The Fen Guide', owner_type: 'gm', approval: 'approved', status: 'active' }).select('id'));
+      else await this.party('together');
+      const expedition = await this.freshExpedition(campaignId);
+      if (!open) return { campaignId, nightId: '', group: 1 };
+      const { seconds } = await this.clockOf(campaignId);
+      const night = must(await world.admin.from('group_nights').insert({ campaign_id: campaignId, expedition_id: expedition.id, group_number: 1, began_at: seconds, ends_at: seconds + 3600 }).select('id').single());
+      return { campaignId, nightId: night.id as string, group: 1 };
+    },
     async freshGridReveal() {
       // DM6: a room of a fresh grid revealed to the players by the GM.
       const { campaignId, gridId } = await this.freshLevelGrid();
@@ -795,6 +817,22 @@ beforeAll(async () => {
       must(await world.admin.from('campaigns').update({ settings: { caller: caller!.id } }).eq('id', campaignId).select());
       return { caller: toCharacterRef(caller!), other: toCharacterRef(other!) };
     },
+    async freshSceneVote(over) {
+      // #1660: written as a call would leave it, with its time already over when asked, so no case waits.
+      const { caller } = await this.freshCaller();
+      const endsAt = new Date(Date.now() + (over ? -60_000 : 180_000)).toISOString();
+      const id = must(await world.admin.from('scene_votes').insert({ campaign_id: caller.campaignId, called_by: world.playerA.id, ends_at: endsAt }).select('id').single()).id as string;
+      const ballot = (player: string, choice: string | null) => ({ vote_id: id, campaign_id: caller.campaignId, player_user_id: player, choice });
+      must(await world.admin.from('scene_ballots').insert([ballot(world.playerA.id, 'yay'), ballot(world.playerB.id, null)]).select('id'));
+      return { id, campaignId: caller.campaignId };
+    },
+    async freshSceneSuggestion() {
+      // #1661: Player B's own, sent as the app sends it, so it is with the caller.
+      const { caller, other } = await this.freshCaller();
+      const sent = await world.playerB.db.rpc('send_scene_suggestion', { actor: other.id, what: { kind: 'wait', wait: 'dusk' } });
+      if (sent.error) throw sent.error;
+      return { id: (sent.data as { id: string }).id, campaignId: caller.campaignId, caller };
+    },
     async freshWeather(rolledBy) {
       const campaignId = await this.freshPlayersCampaign();
       must(await world.admin.from('campaigns').update({ settings: { weatherRolledBy: rolledBy } }).eq('id', campaignId).select());
@@ -887,12 +925,13 @@ describe('the app and the database agree', () => {
     // A refusal must come from the access rules, not from some other error that would hide a broken command.
     if (!result.ok) expect(result.reason, result.message).toBe('not-allowed');
 
-    // Everything allowed is logged under the command's name; nothing refused is logged at all.
+    // Everything allowed is logged under the command's name, but for the rests in a night's end, which the database names
+    // itself (#1804); nothing refused is logged at all.
     const logged = must(await world.admin.from('events').select('type').eq('request_id', requestId)) as { type: string }[];
     if (!c.allowed) expect(logged).toEqual([]);
     else if (!UNLOGGED.has(c.commandName) && !c.changesNothing) {
       expect(logged.length, 'no event was written').toBeGreaterThan(0);
-      expect([...new Set(logged.map((e) => e.type))]).toEqual([c.commandName]);
+      expect([...new Set(logged.map((e) => e.type))].sort()).toEqual(c.commandName === 'night.end' ? ['night.end', 'night.rested'] : [c.commandName]);
     }
   });
 });

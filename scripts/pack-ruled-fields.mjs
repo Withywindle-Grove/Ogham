@@ -7,7 +7,8 @@
 //   says "Encounter check"); its `none` (G-27, dg-1): a warning when it isn't true, or when a chance, tableId,
 //   tableRef, every or byTrack stands beside it;
 // - a coin's `unitName` and `pluralName` (pf-17; `rulesSets[].currency[]`): words when given, a warning when one comes
-//   without the other (the app uses them only together), and an error for a key listed twice in one list;
+//   without the other (the app uses them only together), an error for a key listed twice in one list, and a warning for
+//   a `metal` the app doesn't know (PKT3, #1868);
 // - an item category's `singular` and an item's `looks` (K22, ⚑ 4 and ⚑ 5, 2026-11-22): words when given, else a warning;
 // - an item that starts unidentified or cursed: its neutral id, and the scan of every field a player's device gets for
 //   words of its truth and leak words (2026-11-22, widened by A-D13 and A-D14, #366; scripts/pack-hidden-scan.mjs): warnings;
@@ -17,18 +18,22 @@
 //   two people, a line's magic item as a treasure row's (F1's rest, #308) (warnings), and a person with holds whom no
 //   place names (a note);
 // - a hazard's `row` that is no row of its place, or that two hazards of one place share (PF10, #1653;
-//   scripts/pack-pf10-hazard-row.mjs): errors.
+//   scripts/pack-pf10-hazard-row.mjs): errors;
+// - a patron's `spread` with words of its `cult` (an error), a `spread` that differs from the fields beside it (a note), a
+//   class's `restrictions` that isn't a list of lines (a warning) (#1830; scripts/pack-printed-entry.mjs).
 // Each finding has a level, error, warning or note; the checker prints them among its format notes, each starting "Error:",
 // "Warning:" or "Note:". An error makes the command exit 1 (check-pack.mjs; the lead's ruling, 2026-11-13); a warning alone
 // doesn't. A pack that uses none of the three gets nothing from here.
 
 import { SET_ICON_NAMES } from '../src/ui/iconSet.ts';
+import { COIN_METALS } from '../src/modules/inventory/coinWords.ts';
 import { startsUnidentified } from '../src/modules/characters/play.ts';
 import { packReferences } from '../src/modules/library/packReferences.ts';
 import { magicItemNotes } from './pack-additions.mjs';
 import { hiddenScanFindings } from './pack-hidden-scan.mjs';
 import { magicRowFindings } from './pack-magic-rows.mjs';
 import { hazardRowFindings } from './pack-pf10-hazard-row.mjs';
+import { printedEntryFindings } from './pack-printed-entry.mjs';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -99,6 +104,7 @@ function coinFindings(file) {
         const [has, lacks] = unit ? ['a unitName', 'pluralName'] : ['a pluralName', 'unitName'];
         found.push({ level: 'warning', text: `${at} has ${has} and no ${lacks}; the app uses them only together, so it prints the label "${shown}" for every amount.` });
       }
+      if (coin.metal !== undefined && !COIN_METALS.includes(coin.metal)) found.push({ level: 'warning', text: `${at}: metal ${JSON.stringify(coin.metal)} isn't one of ${COIN_METALS.join(', ')}; the coin's icon has no colour of its own.` });
     }
     for (const key of twice) found.push({ level: 'error', text: `${where}: currency lists the key "${key}" more than once; a purse keeps one amount per key.` });
   }
@@ -279,7 +285,7 @@ export function holdsRefNotes(packs) {
 /** Every finding on the ruled fields, `{ level: 'error' | 'warning' | 'note', text }`, in file order. Never throws. */
 export function ruledFieldFindings(file) {
   if (!isObject(file)) return [];
-  return [...placeFindings(file), ...coinFindings(file), ...unidentifiedFindings(file), ...chargeUnitFindings(file), ...holdsFindings(file), ...magicRowFindings(file), ...hazardRowFindings(file)];
+  return [...placeFindings(file), ...coinFindings(file), ...unidentifiedFindings(file), ...chargeUnitFindings(file), ...holdsFindings(file), ...magicRowFindings(file), ...hazardRowFindings(file), ...printedEntryFindings(file)];
 }
 
 /** The findings as the checker's format notes, each starting with its level ("Error: …", "Warning: …"). */

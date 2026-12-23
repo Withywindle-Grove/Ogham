@@ -17,7 +17,7 @@ import { createClient } from '@supabase/supabase-js';
 import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, tapMs } from './perf-count.mjs';
 import { dungeonLines, dungeonResult, dungeonTaps } from './perf-dungeon.mjs';
 import { timeGmEncounter } from './perf-encounter.mjs';
-import { delayed, menu, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
+import { delayed, menu, openStep, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
 
 export { envFromStatus };
@@ -269,7 +269,7 @@ async function drive({ devices, quiet }, home, world) {
     await gm.getByRole('button', { name: 'Set place' }).click();
   }
   await sheet.getByRole('button', { name: 'Start' }).click();
-  await gm.getByRole('button', { name: 'Next turn' }).waitFor({ timeout: 30_000 });
+  const nextTurn = await openStep(gm); // Move on's own tap is not counted
   await quiet('the expedition starting');
 
   // Next turn, timed (spd-2): on the GM's Scene from his tap, and on each players' Scene, which shows the turn.
@@ -277,7 +277,7 @@ async function drive({ devices, quiet }, home, world) {
   const turnWatched = devices
     .filter(({ screen }) => screen === 'gm-scene' || screen === 'players-scene')
     .map(({ id, screen, page }) => ({ mark: turnTwo(page), step: { step: 'next-turn', words: 'Next turn', kind: id === 'gm' ? 'tap' : 'change', device: id, screen } }));
-  const shown = await timeTap(gm, () => gm.getByRole('button', { name: 'Next turn' }).click(), turnWatched);
+  const shown = await timeTap(gm, () => nextTurn.click(), turnWatched);
   await turnTwo(gm).waitFor({ timeout: 30_000 });
   await quiet('Next turn');
 

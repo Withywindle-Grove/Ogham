@@ -30,6 +30,7 @@ These hold for every role that cuts the book into entries ([`places.md`](places.
 - **Encounter checks** go in your piece by place id, at the level the book sets each (region, area or place), for the Pack Creator to merge onto the places ([encounterCheck](../../../../docs/07-content-packs.md#4-encountercheck-ruling-4)).
 - **Shops:** the price is the shop's, not the item's list price ([shops](../../../../docs/07-content-packs.md#6-shops-ruling-6)).
 - **Hidden items:** [Hidden and unidentified items](../../../../docs/07-content-packs.md#hidden-and-unidentified-items).
+- **What a mark hides.** `"gmOnly": true` hides a whole entry only on the six kinds the GM keeps whole: a GM reference panel, a table, a stat block, a treasure type, a person and a shop. On every other kind (a class, a kindred, a patron, a trait list, a condition, an item) it hides nothing: write `gmOnly` as a list of the field names to keep from players. On one entry of a trait list no mark hides anything; only the list's own does. Two marks inside an entry are a plain `true` and never a list: a section of a rules set (`"gmOnly": true` on the section, or its name in the rules set's own list) and one rule of a place's `rules`. After the merge, read `pack:check` for "nothing is hidden" and "hides nothing" ([Who sees what](../../../../docs/07-content-packs.md#who-sees-what)).
 - A reading doubt: build it on your suggestion and list it in your hand-back (the entry's id, its page, the question and your suggestion) for the section's batch ([`SKILL.md`](../SKILL.md), §5).
 - **A setting's conversion targets:** as you read each rules area, hand the Pack Creator one line for the answers file's conversion section ([`answers.md`](../answers.md)).
 
@@ -42,7 +43,24 @@ Build each from the book; the shapes are 07's.
 3. **A stack per kind.** One treasure line per kind, with its `qty` and its `hoard` name: "4 swords and 4 daggers" is two lines. The hoard's own `text` keeps the book's line ([A stack per kind](../../../../docs/07-content-packs.md#2-locations-ruling-2-ruling-11)).
 4. **A magic item as rows.** The line's `text` is the plain face name, the thing as found; `magicItem.name` its true name; `magicItem.properties` one row per property in the book's words and order, each with an `id` kept in every later version. A `lead` and an `id` name the property, never the item: the GM may show a property before the name. Never in a table marked `"gmOnly": false` ([Hidden and unidentified items](../../../../docs/07-content-packs.md#hidden-and-unidentified-items)).
 5. **The adventuring chapter** of a setting: `rulesFor: "adventuring"` on its group, part, panel or panel entry, as `"gear"` marks gear's ([`rulesFor`](../../../../docs/07-content-packs.md#format-additions-from-the-zine-compendium-survey-ruled-2026-11-01)).
+   **The rules on characters** of a setting or a supplement (every section on making or advancing a character): `rulesFor: "character"` with `chapter` and `place` on the same kinds of piece, each section whole in one panel. A supplement names the setting's chapter by its group's `id`. A section the players may read has no `gmOnly` ([`rulesFor`](../../../../docs/07-content-packs.md#format-additions-from-the-zine-compendium-survey-ruled-2026-11-01)).
 6. **A creature's picture:** where the book has one, `imageId` on the stat block, from the ID plan.
+
+## The Pack tab's fields
+
+Build each from the book; the shapes are 07's. Where the book does not say, leave the field out.
+
+1. **A coin's metal:** `metal` on each coin of `currency`, by what the book says the coin is made of, never by its worth ([Currency](../../../../docs/07-content-packs.md#rulessets-campaign-settings-presets)).
+2. **The load:** `unit` on `encumbrance.coin` and `encumbrance.slot`, the book's word for one and for many; `slot.coinsPerSlot`; `scoreLimit` only for a rule that holds for every character ([Encumbrance](../../../../docs/07-content-packs.md#rulessets-campaign-settings-presets)).
+3. **Conditions for things:** each way the book says a thing is damaged, and each material a thing can be made of, is a condition with `appliesTo: "item"`, in the book's words; `effects` only where the book gives a figure; `next` where a second time makes it worse; `endsWith` the button's word ("Remove" for a material); `stopsWorking` where the thing no longer works. Write no `materials`, no `breaksOnUse` and no rule that counts things in place of weight ([Damaged items](../../../../docs/07-content-packs.md#format-additions-from-the-zine-compendium-survey-ruled-2026-11-01)).
+
+## A setting's exploration and encounter fields
+
+Build each from the book, in every setting that has the rule; the shapes are 07's. Without them the app falls back: a dungeon is played by the first mode whose step is a turn, the door buttons carry the app's own names and no roll, and the encounter sheets show plain headings with none of the book's words.
+
+1. **The mode a dungeon is played by:** `forArea: "dungeon"` on the exploration mode whose step is a turn, and `"pointToPoint"` on the book's own mode for it where it has one. One mode for each kind ([The mode an Area is played by](../../../../docs/07-content-packs.md#exploration-rules-sets)).
+2. **What a player can do in a turn:** every action the book lists is one entry of `exploration.playerActions`, with its `group` and its page. The four door actions take the ids the app looks for, `listen`, `force`, `pick-lock` and `spike`, in the group `"Doors"`, each named as the book names it. `name` is the book's name for the action, never a sentence of its rule. Where the book gives a figure, write it as `chance` too, not only in `text`; where it gives none, no `chance` ([Common player actions](../../../../docs/07-content-packs.md#exploration-rules-sets)).
+3. **The steps of an encounter:** `encounterSequence`, one step for each of the book's steps, in the book's order and under the book's headings; the `actions` step names its reaction table and, where the book adjusts the roll by a score, its `modifier` column. The free-form sections stay beside it ([`encounterSequence`](../../../../docs/07-content-packs.md#encounters-and-fights-rules-sets-stat-blocks-new-kinds-ruled-2026-10-26-the-engine-built-in-m6-no-screen-runs-it-yet)).
 
 ## Before handing back
 

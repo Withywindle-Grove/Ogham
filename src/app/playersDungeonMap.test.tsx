@@ -46,7 +46,7 @@ async function world() {
     w.tables.level_grids.push({ id: `grid-${id}`, campaign_id: campaign, place_id: `p-${id}`, asset_id: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [{ line: [[2, 0], [3, 0]], squares: [[2, 0], [2, 1]], closed: true, secret: true }, { line: [[4, 1], [5, 1]], squares: [[4, 0], [4, 1]], closed: true }], view_asset_id: null, replaced: false, undone: false, version: 1, created_at: `2026-12-17T${added}:00:00.000Z` });
   }
   w.tables.grid_moves.push({ id: 'move-1', campaign_id: campaign, group_number: 1, grid_id: 'grid-ground', kind: 'step', path: [[3, 0], [4, 0]], at_col: 4, at_row: 0, feet: 10, clock_seconds: 0, explored: [[2, 0], [3, 0], [4, 0]], undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
-  w.tables.grid_reveals.push({ id: 'reveal-1', campaign_id: campaign, grid_id: 'grid-cellar', label: null, squares: null, hidden: false, undone: false, version: 1 });
+  w.tables.grid_reveals.push({ id: 'reveal-1', campaign_id: campaign, grid_id: 'grid-cellar', label: null, squares: Array.from({ length: 60 }, (_, i) => [i % 10, Math.floor(i / 10)]), hidden: false, undone: false, version: 1 });
   w.signInAs(gm);
   const user = { id: gm, roles: { [campaign]: 'gm' } } as unknown as CurrentUser;
   const db = w.db as unknown as Db;

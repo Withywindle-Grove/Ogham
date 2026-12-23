@@ -1,12 +1,13 @@
-// The GM's Scene page's two bottom tiles (#1669; 97-G22, 97-G25), for layout checks that tap through them. As the unit
-// tests' src/testing/nextStep.ts. Move on holds the step and Travel, or opens Travel at once where the scene has no step.
-import { expect, type Page } from '@playwright/test';
+// The GM's Scene page's two bottom tiles (#1669, #1742; 97-G67, 97-G25), for layout checks that tap through them. As the
+// unit tests' src/testing/nextStep.ts and regionTile.ts. Rules holds Region and Adventure; Move on holds the step and
+// Travel, or opens Travel at once where the scene has no step.
+import { expect, type Locator, type Page } from '@playwright/test';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 
-/** Unfolds a tile's two small ones, unless they show. */
-async function unfold(page: Page, name: 'Move on' | 'Region') {
-  const tile = button(page, name);
+/** Unfolds a tile's small ones, unless they show. */
+async function unfold(page: Page, name: 'Move on' | 'Rules', within: Page | Locator = page) {
+  const tile = within.getByRole('button', { name, exact: true });
   await expect(tile).toHaveAttribute('aria-expanded', /true|false/);
   if ((await tile.getAttribute('aria-expanded')) === 'false') await tile.click();
 }
@@ -25,8 +26,20 @@ export async function travelOn(page: Page) {
   if ((await moveOn.getAttribute('aria-expanded')) !== null) await button(page, 'Travel').click();
 }
 
-/** Region's small tile: Knowledge or Rules (a phone's tab bar has a Rules button too). */
-export async function regionTile(page: Page, name: 'Knowledge' | 'Rules') {
-  await unfold(page, 'Region');
-  return page.getByRole('group', { name: 'Region' }).getByRole('button', { name, exact: true });
+/** A small tile under Rules (97-G67): Region or Adventure. */
+export async function rulesTile(page: Page, name: 'Region' | 'Adventure') {
+  // Inside the row of tiles: a phone's tab bar has a Rules button too.
+  await unfold(page, 'Rules', page.getByRole('group', { name: 'Where to' }));
+  return page.getByRole('group', { name: 'Rules', exact: true }).getByRole('button', { name, exact: true });
+}
+
+/** One of the Region sheet's own tabs (not the campaign's Rules tab, which openTab opens). */
+export const regionTab = (sheet: Locator, name: 'Knowledge' | 'Rules') => sheet.getByRole('button', { name, exact: true });
+
+/** Region's sheet (97-G68), turned to a tab. */
+export async function openRegion(page: Page, tab: 'Knowledge' | 'Rules' = 'Knowledge') {
+  await (await rulesTile(page, 'Region')).click();
+  const sheet = page.getByRole('dialog', { name: 'Region' });
+  await regionTab(sheet, tab).click();
+  return sheet;
 }

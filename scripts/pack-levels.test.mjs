@@ -46,6 +46,21 @@ describe('the Knowledge note', () => {
     for (const place of file.locations) if (place.gm) delete place.gm.sections;
     expect(levelNotes(file).filter((n) => n.includes('gm.sections'))).toEqual([]);
   });
+
+  // Purpose: a place's type is read by the file's version (07, Versions): in versions 1 to 3 a `site` is the Area and
+  // is noted, and an `area` is a Location (a room of the adventure) and is never noted; nor is a `room`.
+  it.each([1, 2, 3])('in a version %i file notes the site, never a room', (formatVersion) => {
+    const written = { id: 'sl-cellar', type: 'site', gm: { sections: [{ text: 'Cold.' }] } };
+    const file = { formatVersion, locations: [written, { id: 'sl-yard', type: 'site' }, { id: 'sl-nook', type: 'area' }, { id: 'sl-attic', type: 'room' }] };
+    expect(levelNotes(file)).toEqual([expect.stringContaining('"sl-yard": this area has no gm.sections')]);
+  });
+
+  // Purpose: in a version 4 file `area` is the Area and is noted, and a `location` or a `room` is never noted.
+  it('in a version 4 file notes the area, never a location', () => {
+    const written = { id: 'sl-cellar', type: 'area', gm: { sections: [{ text: 'Cold.' }] } };
+    const file = { formatVersion: 4, locations: [written, { id: 'sl-yard', type: 'area' }, { id: 'sl-nook', type: 'location' }, { id: 'sl-attic', type: 'room' }] };
+    expect(levelNotes(file)).toEqual([expect.stringContaining('"sl-yard": this area has no gm.sections')]);
+  });
 });
 
 describe('the existing pack fixtures', () => {

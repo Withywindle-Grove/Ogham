@@ -53,7 +53,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          # Keeps its token, the only checkout that does: the last step pushes the draft's branch.
+          persist-credentials: false
       - name: List the pull requests merged since the last tag
         id: since
         env:
@@ -91,8 +91,13 @@ jobs:
             --allowedTools "Read,Grep,Glob"
             --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch"
             --json-schema '{"type":"object","properties":{"entry":{"type":"string","description":"The CHANGELOG entry in Markdown, starting with its ## heading"}},"required":["entry"]}'
+      # The action writes the job's token into origin's address (#1620). Take it out before any later step runs.
+      - name: Take the token out of origin's address
+        if: always()
+        run: git remote set-url origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
       - name: Put it on a branch
         env:
+          GH_TOKEN: ${{ github.token }}
           RESULT: ${{ steps.draft.outputs.structured_output }}
           MILESTONE: ${{ inputs.milestone }}
         run: |
@@ -105,7 +110,10 @@ jobs:
           git switch -c "$branch"
           git add CHANGELOG.md
           git commit -m "CHANGELOG draft for $MILESTONE (from merged pull request titles; edit before merging)"
-          git push origin "$branch"
+          # The token goes to this one push only, as a header on its command line (never saved in .git/config).
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.$GITHUB_SERVER_URL/.extraheader=AUTHORIZATION: basic $auth" push origin "$branch"
           {
             echo "Draft pushed to **$branch**."
             echo "Edit it, then open a pull request: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch"

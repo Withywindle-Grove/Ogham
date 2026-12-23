@@ -82,6 +82,25 @@ describe('conditions switched off (pp-4)', () => {
   });
 });
 
+// PKT3 (#1868; 07 G-52): a condition for things is no character's.
+describe('conditions for things', () => {
+  const entries = [
+    { kind: 'condition', packEntryId: 'bent', data: { name: 'Bent', appliesTo: 'item', notes: 'Hits less.' } },
+    { kind: 'condition', packEntryId: 'soaked', data: { name: 'Soaked', appliesTo: 'character' } },
+    { kind: 'condition', packEntryId: 'weary', data: { name: 'Weary' } },
+  ];
+
+  // Purpose: + Status and the camp's list offer no condition for things; one without the mark is offered as before.
+  it('are not offered for a character', () => {
+    expect(offeredConditions(entries).map((c) => c.id)).toEqual(['soaked', 'weary']);
+  });
+
+  // Purpose: a character marked with one before the change keeps its words.
+  it('are still found for a status already on', () => {
+    expect(statusEffect({ conditionId: 'bent', note: null }, conditionsOf(entries))).toBe('Hits less.');
+  });
+});
+
 // M5 gate B6 (ruled 2026-11-01; 07 conditions[].family, G-46). Invented kinds.
 describe('the + Status pop-up (B6)', () => {
   const pack = (rows: [string, Record<string, unknown>][]) => conditionsOf(rows.map(([id, data]) => ({ kind: 'condition', packEntryId: id, data })));

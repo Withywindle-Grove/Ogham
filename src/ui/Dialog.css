@@ -63,6 +63,26 @@
   background: var(--dialog-ground);
 }
 
+/* Variant "Untitled": no title; the note's words begin on the ✕'s line and take the width the ✕ leaves. The words
+   start as far under the card's top as a title does, so their first line stands beside the ✕. */
+.dialog__head--untitled {
+  margin-block-end: 0;
+}
+
+.dialog__lead {
+  flex: 1;
+  min-width: 0;
+  padding-block-start: var(--space-2);
+}
+
+.dialog__lead > :first-child {
+  margin-block-start: 0;
+}
+
+.dialog__lead > :last-child {
+  margin-block-end: 0;
+}
+
 /* The foot stays in view (FX2-7): the card's last row of buttons (ft-1's foot, Got it's), directly in the card or at
    the end of its form, stays at its bottom, on the card's colour, over the words, and fills the card's bottom padding. */
 .dialog:not(.dialog--preview, .dialog--full) > .dialog__actions:last-child,
@@ -449,6 +469,31 @@
 
 .dialog__body > * {
   max-width: 1024px;
+}
+
+/* Variant "Menu" (#1689; 97-P23): it drops from the top row's left end, under the row (`--top-row-h`, TopRow.tsx). */
+.dialog__backdrop--menu {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding-block-start: calc(var(--top-row-h, 0px) + var(--space-5));
+}
+
+@media (min-width: 600px) {
+  .dialog__backdrop--menu {
+    padding-inline-start: var(--space-6);
+  }
+}
+
+.dialog--menu {
+  width: min(520px, 100%);
+  max-height: 100%;
+}
+
+.dialog--menu .dialog__title {
+  color: var(--muted);
+  font-size: var(--text-14);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 /* Drawer (the phone's navigation, final drafts A11, slice E; mockup creation/17): the whole height at the left, over

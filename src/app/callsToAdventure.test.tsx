@@ -368,7 +368,7 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
     // Purpose: at another Location of the same adventure there is no line.
     it('draws no line at a Location with no giver there', async () => {
       await pageAt(WRECK);
-      expect(await regionTile('Knowledge')).toBeTruthy();
+      expect(await regionTile()).toBeTruthy();
       await new Promise((r) => setTimeout(r, 20));
       expect(screen.queryByRole('button', { name: /Calls to adventure/ })).toBeNull();
     });

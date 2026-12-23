@@ -102,6 +102,8 @@ const READS = [
   'scene_town',
   'scene_town_pieces',
   'scene_town_pictures',
+  // M4 (#1663): the names of the places visited.
+  'visited_place_names',
 ] as const;
 
 /** What each read sends this person for the campaign. An error fails the test. */

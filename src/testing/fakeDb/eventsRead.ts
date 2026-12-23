@@ -1,14 +1,18 @@
 // The stand-in's copy of who reads a log line (spec docs/specs/shared-scenarios.md, SC-F; arch3-1's split of
 // fakeDb.ts, one file per module): the policy "events: read what you may see", newest in
-// supabase/migrations/20261212050000_kpg_review_secret_fixes.sql (as in …_k22_tell.sql, plus private.status_line_hidden
-// for a line on a status: ./statuses.ts). The same rule answers a select of `events` and a live channel's new line, as
-// Realtime reads the policy. private.event_readable is copied by its audience and its Downtime lines (fm-1, M5 step 6);
+// supabase/migrations/20261222122000_fix_1585_note_follows_line.sql (as in …_kpg_review_secret_fixes.sql, with
+// private.status_line_hidden for a line on a status: ./statuses.ts; plus the rule for a note's own lines). The same
+// rule answers a select of `events` and a live channel's new line, as Realtime reads the policy. private.event_readable is copied by its audience and its Downtime lines (fm-1, M5 step 6);
 // private.gm_only_event is copied below (SC-5, #1532: gmOnlyEvent). Caught by src/testing/scenarios/secretStatus.scenario.ts
 // and src/testing/scenarios/hiddenLines.scenario.ts. The function copies, checked by the function-lineage check (#1546):
-// mirrors: private.event_readable from 20261111100000_fm1_group_log_audience.sql
+// mirrors: private.event_readable from 20261223040000_fix_1726_log_read_cost.sql
 // mirrors: private.is_join_event from 20261121120000_q2_stacks_join.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
-// mirrors: private.gm_only_event from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
+// mirrors: private.gm_only_event from 20261223040000_fix_1726_log_read_cost.sql
+// A note follows the line it is on when it is read (#1585): that policy and "notes: read what you may see", newest in the
+// same migration, caught by src/testing/scenarios/notes.scenario.ts.
+// mirrors: private.note_ground from 20261222122000_fix_1585_note_follows_line.sql
+// mirrors: private.note_line_readable from 20261222122000_fix_1585_note_follows_line.sql
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
 type Row = Record<string, unknown>;
@@ -17,15 +21,50 @@ type Row = Record<string, unknown>;
 export interface EventReadTables extends StatusLineTables {
   members: Row[];
   events: Row[];
+  notes: Row[];
   check_results: Row[];
+  places: Row[];
+  group_places: Row[];
+  place_pieces: Row[];
+  piece_shows: Row[];
+}
+
+const trim = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+/** Like private.trap_revealed (#1193): the trap's hazard has a show that was not undone, on any visit to its place. */
+function trapRevealed(tables: TrapTables, campaignId: unknown, key: string, trapName: unknown): boolean {
+  const visit = tables.group_places.find((v) => v.id === key.split(':')[1] && v.campaign_id === campaignId);
+  const place = visit && tables.places.find((p) => p.id === visit.place_id && p.campaign_id === campaignId);
+  if (!place) return false;
+  const placeKey = trim(place.pack_key);
+  return tables.place_pieces.some((p) => {
+    const name = trim(p.gm_value);
+    return (
+      p.place_id === place.id && p.campaign_id === campaignId && p.kind === 'hazard' && name !== '' &&
+      trim(trapName) === (placeKey ? `${name} in ${placeKey}` : name) &&
+      tables.piece_shows.some((s) => s.piece_id === p.id && s.campaign_id === campaignId && !s.undone)
+    );
+  });
+}
+
+type TrapTables = Pick<EventReadTables, 'places' | 'group_places' | 'place_pieces' | 'piece_shows'>;
+
+/** Like private.check_result_hidden_trap (#1193): the check result is a trap's answer whose trap is not revealed yet. */
+export function hiddenTrap(tables: TrapTables, result: Row | undefined): boolean {
+  const key = String(result?.check_key ?? '');
+  return !!result && key.startsWith('trap:') && !trapRevealed(tables, result.campaign_id, key, result.name);
 }
 
 /** Like the reading rules (fm-1): a group's line or note is read by the players who were in the group when it was written. */
 export const inGroupThen = (row: Row, userId: string | null) =>
   row.audience === 'group' && Array.isArray(row.group_user_ids) && userId !== null && row.group_user_ids.includes(userId);
 
-/** Like the database (M5 step 6): a line kept for Downtime reaches members once the campaign has gone into Downtime after it. */
-export function revealedEvent(tables: Pick<EventReadTables, 'events' | 'check_results'>, event: Row): boolean {
+/**
+ * Like the database (M5 step 6; private.event_revealed): a line kept for Downtime reaches members once the campaign has
+ * gone into Downtime after it; a line about a trap's answer only once its trap is revealed too (#1193).
+ */
+export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events' | 'check_results'>, event: Row): boolean {
+  if (event.target_table === 'check_results' && hiddenTrap(tables, tables.check_results.find((r) => r.id === event.target_id))) return false;
   if (event.reveal_at !== 'downtime') return true;
   // A revealed check result's lines (open, in Downtime, or by the GM's hand).
   if (event.target_table === 'check_results' && tables.check_results.some((r) => r.id === event.target_id && r.revealed && !r.undone)) return true;
@@ -37,9 +76,11 @@ export function revealedEvent(tables: Pick<EventReadTables, 'events' | 'check_re
 /**
  * Whether this person reads the log line: the GM every line of the campaign; a member a revealed line for everyone,
  * for them as its owner, or for a group they were in, unless it is a line the GM keeps (private.gm_only_event) or a
- * line on a status that holds a part hidden from players now (private.status_line_hidden).
+ * line on a status that holds a part hidden from players now (private.status_line_hidden). A note's own line also needs
+ * the line the note is on to be read, the GM's read included.
  */
 export function eventReadable(tables: EventReadTables, event: Row, userId: string | null): boolean {
+  if (event.target_table === 'notes' && !noteLineReadable(tables, event.id, userId)) return false;
   return tables.members.some(
     (m) =>
       m.campaign_id === event.campaign_id &&
@@ -49,6 +90,48 @@ export function eventReadable(tables: EventReadTables, event: Row, userId: strin
           (event.audience === 'all' || (event.audience === 'owner' && event.owner_user_id === userId) || inGroupThen(event, userId)) &&
           !gmOnlyEvent(tables.events, event) &&
           !(event.target_table === 'character_statuses' && statusLineHidden(tables, event)))),
+  );
+}
+
+/** An id no line has: what a chain of notes ends in when one of its notes is gone. */
+const NO_LINE = '00000000-0000-0000-0000-000000000000';
+
+/** Like private.note_ground: the log line at the bottom of a chain of notes; null when the chain ends in a note on no line. */
+function noteGround(tables: Pick<EventReadTables, 'events' | 'notes'>, line: unknown): unknown {
+  for (let ground = line; ; ) {
+    const own = tables.events.find((e) => e.id === ground && e.target_table === 'notes');
+    if (!own) return ground;
+    const note = tables.notes.find((n) => n.id === own.target_id);
+    if (!note) return NO_LINE;
+    if (note.annotates_event_id == null) return null;
+    ground = note.annotates_event_id;
+  }
+}
+
+/** Like private.note_line_readable: whether this person reads the line a note stands on; no line at all is no bar. */
+function noteLineReadable(tables: EventReadTables, line: unknown, userId: string | null): boolean {
+  const ground = line == null ? null : noteGround(tables, line);
+  if (ground === null) return true;
+  const event = tables.events.find((e) => e.id === ground);
+  return !!event && eventReadable(tables, event, userId);
+}
+
+/**
+ * Like the policy "notes: read what you may see": the GM every note of the campaign; a member a note for everyone, for
+ * them as its owner, or for a group they were in, once its line is revealed; and, for a note on a line, only who reads
+ * that line.
+ */
+export function noteReadable(tables: EventReadTables, note: Row, userId: string | null): boolean {
+  const line = note.annotates_event_id == null ? undefined : tables.events.find((e) => e.id === note.annotates_event_id);
+  return (
+    tables.members.some(
+      (m) =>
+        m.campaign_id === note.campaign_id &&
+        m.user_id === userId &&
+        (m.base_role === 'gm' ||
+          ((!line || revealedEvent(tables, line)) &&
+            (note.audience === 'all' || (note.audience === 'owner' && note.owner_user_id === userId) || inGroupThen(note, userId)))),
+    ) && noteLineReadable(tables, note.annotates_event_id, userId)
   );
 }
 
@@ -96,7 +179,7 @@ export function linesAbsorbing(events: Row[], line: unknown): Set<unknown> {
 }
 
 /**
- * Like private.gm_only_event, last in supabase/migrations/20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
+ * Like private.gm_only_event, last in supabase/migrations/20261223040000_fix_1726_log_read_cost.sql
  * (#1034 finding 2; C1 of …_pack10b_1034_1033_category_and_sent_back_word.sql), for a reader who is not the GM: a look's
  * edit and a hide; a tell or reveal undone, or hidden again later; an Undo of any of those; and a line on an inventory
  * line that holds its name, its copy or its told charges while, on that line or a stack it was merged into, a hide

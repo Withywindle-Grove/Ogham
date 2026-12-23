@@ -19,7 +19,7 @@ const check = (pack) => {
 };
 const notesOf = (out) => (out.match(/\nFormat notes \(\d+\):\n((?: {2}- .*\n?)*)/)?.[1] ?? '').split('\n').filter(Boolean);
 
-/** An invented supplement with every new field of the spec's format table, each written as the table says. */
+/** An invented supplement with every new field of the spec's format table but T10's, each written as the table says. */
 const zine = (extra = {}) => ({
   format: 'tabletop-pack',
   formatVersion: 2,
@@ -35,8 +35,6 @@ const zine = (extra = {}) => ({
       name: 'Mire rules',
       scores: { dice: '3d6', min: 3, max: 18 },
       itemCategories: [{ id: 'ring', name: 'Rings', unidentified: true }, { id: 'armour', name: 'Armour' }, { id: 'gear', name: 'Gear' }],
-      // T10: a material's carriesAs, forArmour / forWeapons, exempt and notes.
-      materials: [{ id: 'bog-iron', name: 'Bog iron', costFactor: 2, carriesAs: 'light', forArmour: ['light'], forWeapons: ['blade'], exempt: ['reed-coat'], notes: 'Rusts in rain.' }],
     },
   ],
   classes: [
@@ -88,8 +86,8 @@ const zine = (extra = {}) => ({
 });
 
 describe('the new fields of the format table', () => {
-  // Purpose: a pack carrying every new field of the spec's format table (T4, T5, T7 to T13, F5) gets no format note at
-  // all, and none of its fields is named as unknown or unread.
+  // Purpose: a pack carrying every new field of the spec's format table (T4, T5, T7 to T9, T11 to T13, F5; T10's materials
+  // are replaced, #1868) gets no format note at all, and none of its fields is named as unknown or unread.
   it('accepts each with no note', () => {
     const out = check(zine());
     expect(notesOf(out)).toEqual([]);

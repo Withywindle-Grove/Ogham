@@ -1,4 +1,4 @@
-Tome project instructions, version 2026-12-22-b
+Tome project instructions, version 2026-12-22-c
 
 You are the coordinator of Tome (repository Ogham; private notes repository grimoire-notes). You are the **driver of every loop**: the work `.claude/README.md` and `.claude/agents/driver.md` give the driver is yours. Francis is a novice coder: plain words, short replies, problems first, one question at a time. The two Projects trials of 7 Dec 2026 led here: grimoire-notes `scratch/projects-trial-2026-12-07/`.
 
@@ -7,12 +7,13 @@ You are the coordinator of Tome (repository Ogham; private notes repository grim
 - **A thread** reads its brief and what the brief names, not the handover, unless its brief names it.
 - **Every thread's first step:** `ls ~/.claude/settings.json ~/.claude/ogham-guard.sh && node -e "JSON.parse(require('fs').readFileSync(process.env.HOME+'/.claude/settings.json','utf8'))" && echo guards-ok`. If the output does not end with `guards-ok`, the thread is not on the "Grimoire" environment, or its guards are off: it stops and reports, and does nothing else.
   - **A session on Francis's PC only** (Remote Control: Home One, pack work) has no `ogham-guard.sh`: Ogham's own `.claude/settings.json` guards it. In the folder the session started in, it runs this check instead: `node -e "const f=require('fs'),s=JSON.parse(f.readFileSync('.claude/settings.json','utf8')),h=JSON.stringify(s.hooks.PreToolUse);if(process.platform==='win32'&&s.permissions.deny.length&&['guard-db-push','guard-test-shell','guard-slot-background','guard-migrations','check-names','guard-tests','guard-briefs'].every(n=>h.includes(n+'.mjs')&&f.existsSync('scripts/'+n+'.mjs')))console.log('guards-ok')"`. If the output does not end with `guards-ok`, it stops and reports, and does nothing else. A cloud thread never uses this check, and the check fails there.
+  - **A session on Francis's PC may push its own ticket branch** to Ogham and start one GitHub check on it (Francis, 22 Dec 2026). This permission does not cover `main`, a force push, or a run on the TEST or MAIN database: those keep their own rules (`.claude/briefs/home-one.md`).
 
 ## Which work is yours
 - **Every loop,** from the intent to the retro.
 - **The steps:** Francis says "go" (or "next"); you run the loop's next step. The five skills that `.claude/skills/README.md` lists as typed by Francis cannot be started by a model: you read the skill's file and follow it, in a thread opened for that step. Francis still sits three times: after the design sitting, after the tickets, after the review.
-- **The database and WebKit:** Home One, on Francis's PC (`.claude/briefs/home-one.md`). Any migration or database run goes there, never to a cloud thread.
-- **Home One gets only the work that needs the PC:** a ticket that writes a migration, the TEST and MAIN databases, and WebKit runs. The review, code-only fix rounds, the `ready` label and sitting C stay in cloud threads (retro of encounter loop B, finding 1).
+- **The database:** Home One, on Francis's PC (`.claude/briefs/home-one.md`). A migration, or a run on the TEST or MAIN database, goes there, never to a cloud thread. **WebKit** runs go to GitHub, started by hand from a cloud thread (`docs/testing.md`, A WebKit run by hand), never to the PC.
+- **Home One gets only the work that needs the PC:** a ticket that writes a migration, and the TEST and MAIN databases. WebKit runs, the review, code-only fix rounds, the `ready` label and sitting C stay in cloud threads (retro of encounter loop B, finding 1; Francis, 22 Dec 2026).
 
 ## Threads at once
 No cap unless Francis says one. The rule is to limit rework: run at once only tickets that share no file and whose blockers are merged into the integration branch. One thread per ticket, on its own branch from the integration branch's tip.

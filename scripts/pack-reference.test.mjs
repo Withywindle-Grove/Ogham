@@ -51,8 +51,8 @@ describe('the gmReference checks', () => {
     const text = 'Markets close.';
     expect(gmReferenceNotes(rules([{ id: 'kit', title: 'Kit', rulesFor: 'gear', entries: [{ heading: 'Packs', text, rulesFor: 'gear' }] }]))).toEqual([]);
     expect(gmReferenceNotes(rules([{ id: 'kit', title: 'Kit', rulesFor: 'magic', entries: [{ heading: 'Packs', text, rulesFor: true }] }]))).toEqual([
-      'rulesSets: "fen-rules": gmReference, panel "Kit": rulesFor "magic" isn\'t a mark the app knows; the marks are "gear" and "adventuring". It is read as no mark.',
-      'rulesSets: "fen-rules": gmReference, panel "Kit", entry "Packs": rulesFor true isn\'t a mark the app knows; the marks are "gear" and "adventuring". It is read as no mark.',
+      'rulesSets: "fen-rules": gmReference, panel "Kit": rulesFor "magic" isn\'t a mark the app knows; the marks are "gear", "adventuring" and "character". It is read as no mark.',
+      'rulesSets: "fen-rules": gmReference, panel "Kit", entry "Packs": rulesFor true isn\'t a mark the app knows; the marks are "gear", "adventuring" and "character". It is read as no mark.',
     ]);
   });
 

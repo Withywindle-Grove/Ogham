@@ -12,7 +12,7 @@
    Text marks: __word__ = bold underlined emphasis, **word** = bold, *word* = italic.
    ============================================================================ */
 const DATA = {
-  session: 1, turn: 11, day: 1, dateWords: '1 Grimvold', hour: 16,
+  session: 1, turn: 11, day: 1, dateWords: '1 Reedmonth', hour: 16,
   noticesWaiting: 1,
   region: 'Saltwick Island', area: 'The Drowned Harbour',
   you: 'W', // the player you see in the Player view
@@ -1081,7 +1081,7 @@ const A = {
   areas: () => push('areas', {}), locs: () => { S.sheets = []; push('locs'); }, areaopen: a => { const o = top(); o.open = o.open === +a ? null : +a; },
   readahead: a => { S.sheets = []; S.reading = a || null; }, back: () => S.reading = null,
   relocate: () => { toast('Party relocated to ' + S.reading + ' (no time passes). The wireframe keeps the jetty card.'); S.reading = null; },
-  portrait: a => { if (S.view === 'player' && a === D.you) toast('Opens your player tab (not in this wireframe).'); else if (S.view === 'player') toast('Opens a summary of ' + P(a).name + '’s player tab (not designed yet).'); else toast('Opens ' + P(a).name + '’s player tab (not in this wireframe).'); },
+  portrait: a => { if (S.view === 'player' && a === D.you) toast('Opens your player tab (not in this wireframe).'); else if (S.view === 'player') toast('Opens ' + P(a).name + '’s summary (97-P18).'); else toast('Opens ' + P(a).name + '’s player tab (not in this wireframe).'); },
   plist: () => push('plist'),
   mpmove: a => { const [i, d] = a.split(',').map(Number), j = i + d; if (j < 0 || j >= S.order.length) return; [S.order[i], S.order[j]] = [S.order[j], S.order[i]]; },
   restans: a => { S.restAsk = false; S.restAnswer = a; toast(a === 'rest' ? 'Party rests. The GM sees it.' : 'Party pushes on. The GM sees it.'); },

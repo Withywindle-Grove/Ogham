@@ -215,6 +215,20 @@ export const placeRuleSentence =
     return by(on ? `put ${possessive(place)} ${rule} back in force` : `switched off ${possessive(place)} ${rule}: the setting's check applies there`);
   };
 
+/** The Region's two switches (SB8, M4 of the Scene build): the GM's line alone. */
+export const regionSwitchSentence: LogSentence = (entry, { by }) => {
+  const row = entry.events.find((e) => e.targetTable === 'place_rule_switches')?.after ?? changeOf(entry).after;
+  const place = typeof row.place_name === 'string' && row.place_name ? row.place_name : 'a place';
+  return by(`turned ${row.which === 'resting' ? 'resting' : 'encounters'} ${row.value === true ? 'on' : 'off'} for ${place}`);
+};
+
+/** The GM's way of exploring for a place (scn-12, M4 of the Scene build): the GM's line alone. */
+export const chooseWaySentence: LogSentence = (entry, { by, names, named }) => {
+  const row = entry.events.find((e) => e.targetTable === 'exploration_choices')?.after ?? changeOf(entry).after;
+  const place = named(names.placeNames ?? new Map(), row.place_id, 'a place');
+  return by(typeof row.way === 'string' ? `set the way of exploring ${place} to ${row.way.charAt(0).toUpperCase()}${row.way.slice(1)}` : `set the way of exploring ${place} back to the book's`);
+};
+
 // A section of a place's Knowledge shared with a group, or taken back (P4, p4s-2): the GM's line alone; the section's
 // heading and the place by the pack's words (kept on the share's row).
 export const knowledgeSentence: LogSentence = (entry, { by }) => {

@@ -1,11 +1,13 @@
-// Part of a stack, and Destroy at a place (M5 of the Scene build, #1659; docs/specs/scene-build.md, SB9). A send says how
+// Part of a stack, and Destroy at a place (M5 of the Scene build, #1659; docs/specs/scene-build.md, SB9), and a gift to
+// someone outside the party (#1732; supabase/migrations/20261223100000_give_1732_outside_the_party.sql). A send says how
 // many units of each row it takes, of how many (`RowUnits`), and the database refuses one that asks for more than is left
 // (supabase/migrations/20261223030000_m5_1659_part_of_a_stack.sql). What is left is read from the GM's log and the units
-// destroyed, never stored (`goneUnits` in findSend.ts, `leftOf` here). Data and logic only: the sheets come with their
-// own tickets.
+// destroyed or given away, never stored (`goneUnits` in findSend.ts, `leftOf` here). Data and logic only: the sheets come
+// with their own tickets.
 import { defineCommand, failed, fromError, isGm, isMember, ok, type CommandResult } from '../../core/commands.ts';
+import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
-import { destroyTreasureSentence } from './findLog.ts';
+import { destroyTreasureSentence, giveOutsideSentence } from './findLog.ts';
 
 /** Units of one row: how many, of how many the row has in all; for a coin row, one count for each coin (`coin`, its key). */
 export interface RowUnits {
@@ -40,17 +42,19 @@ export interface GoneUnits {
 /** How many of a row's units are still there; none once it went whole. Never below 0 (a pack update may lower a count). */
 export const leftOf = (gone: GoneUnits): Take => (units) => (gone.whole.has(units.key) ? 0 : Math.max(0, units.of - (gone.units.get(unitKey(units)) ?? 0)));
 
-/** Units destroyed at a place, as stored (public.place_units_gone): the GM's alone to read. */
+/** Units destroyed at a place, or given from it to someone outside the party (`coin`: which coin), as stored
+ * (public.place_units_gone): the GM's alone to read. */
 export interface DestroyedUnits {
   placeId: string;
   key: string;
+  coin?: string;
   qty: number;
 }
 
-/** The campaign's destroyed units, those undone left out. Null if they couldn't be read. A player reads none. */
+/** The campaign's units destroyed or given outside the party, those undone left out. Null if they couldn't be read. A player reads none. */
 export async function loadDestroyed(db: Db, campaignId: string): Promise<DestroyedUnits[] | null> {
-  const { data, error } = await db.from('place_units_gone').select('place_id, row_key, qty').eq('campaign_id', campaignId).eq('undone', false);
-  return error ? null : data.map((row) => ({ placeId: row.place_id, key: row.row_key, qty: row.qty }));
+  const { data, error } = await db.from('place_units_gone').select('place_id, row_key, coin, qty').eq('campaign_id', campaignId).eq('undone', false);
+  return error ? null : data.map((row) => ({ placeId: row.place_id, key: row.row_key, ...(row.coin === null ? {} : { coin: row.coin }), qty: row.qty }));
 }
 
 export interface DestroyTreasureInput {
@@ -78,6 +82,38 @@ export const destroyTreasure = defineCommand({
       the_key: units.key,
       how_many: units.qty,
       of_all: units.of,
+      thing_name: name,
+    });
+    return error ? fromError(error) : ok({ id: data.id });
+  },
+});
+
+export interface GiveOutsideInput {
+  campaignId: string;
+  placeId: string;
+  /** Who has it now: any name, at most 100 characters. Only the GM ever reads it. */
+  to: string;
+  /** What goes, of one treasure: a thing's units (a stack may span rows of the hoard), or each coin of a coin row. */
+  units: readonly RowUnits[];
+  /** The treasure's words, for the GM's log. */
+  name: string;
+}
+
+/** find.giveOutside: the GM gives treasure from a place to someone outside the party (#1732): it leaves the place, and
+ * the app tracks it no further. A carried item goes by inventory.giveAway, as built. Answers its first row's id, for Undo. */
+export const giveOutside = defineCommand({
+  name: 'find.giveOutside',
+  describe: giveOutsideSentence,
+  undo: ['making'],
+  target: (input: GiveOutsideInput) => ({ campaignId: input.campaignId }),
+  allowed: (user, target: { campaignId: string }) => isMember(user, target.campaignId) && isGm(user, target.campaignId),
+  wrote: (_input, made: { id: string }) => ({ table: 'place_units_gone', id: made.id }),
+  run: async (db, _user, { campaignId, placeId, to, units, name }): Promise<CommandResult<{ id: string }>> => {
+    const { data, error } = await db.rpc('give_treasure_outside', {
+      campaign: campaignId,
+      the_place: placeId,
+      to_whom: to,
+      units: units as unknown as Json,
       thing_name: name,
     });
     return error ? fromError(error) : ok({ id: data.id });

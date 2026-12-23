@@ -2,8 +2,10 @@
 // #849; answeredRows.ts): a reminder its own row, a pin and a row read by hand theirs, a called rest the caller's rest
 // row, the campaign's settings the campaign's row, the day's weather its roll. Every name is invented (hard rule 2).
 import { updateCampaign } from '../../core/campaignCommands.ts';
+import { breakNight, endNight, putNightAway, startNight } from '../../modules/expedition/groupNights.ts';
+import { toClock } from '../../modules/expedition/play.ts';
 import { addReminder, editReminder, toReminder } from '../../modules/expedition/reminderPlay.ts';
-import { callRest } from '../../modules/expedition/restFlow.ts';
+import { answerGroupRest, callRest } from '../../modules/expedition/restFlow.ts';
 import { pinTable, readTableByHand, toTablePin, unpinTable } from '../../modules/expedition/tablePins.ts';
 import { correctWeather, enterWeather, toWeatherRoll } from '../../modules/expedition/weatherPlay.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
@@ -49,6 +51,16 @@ const weatherOf = (w: RowWorld) => {
   return toWeatherRoll(row);
 };
 
+/** The party asleep since the clock's time now, for nine hours (M13 of the Scene build, #1804). */
+const asleep = (w: RowWorld) => {
+  underWay(w);
+  const clock = toClock(w.fake.tables.campaign_clocks.find((c) => c.campaign_id === w.campaignId)!);
+  w.fake.tables.group_nights.push({
+    id: 'night-1', campaign_id: w.campaignId, expedition_id: 'expedition-1', group_number: 1, began_at: clock.seconds, ends_at: clock.seconds + 32400, broken: false, closed: null, undone: false,
+  });
+  return { campaignId: w.campaignId, nightId: 'night-1', clock };
+};
+
 /** Wren as the rest's caller holds her: a character of the campaign, played by Sam. */
 const wrenOf = (w: RowWorld) => ({ id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id });
 
@@ -74,6 +86,20 @@ export const SCENE_AND_CAMPAIGN_ROW_CASES: RowCase[] = [
     underWay(w);
     return { character: wrenOf(w) };
   }, { table: 'character_rests' }),
+  rowCase('the caller answers a rest for the group', answerGroupRest, 'player', (w) => {
+    underWay(w);
+    w.fake.tables.campaigns.find((c) => c.id === w.campaignId)!.settings = { caller: w.wrenId };
+    const caller = { ...wrenOf(w), ownerType: 'user' as const, approval: 'approved' as const, archived: false };
+    return { target: { campaignId: w.campaignId, group: 1, caller }, answer: 'rest' as const };
+  }, { table: 'character_rests' }),
+  rowCase("the GM starts the party's night", startNight, 'gm', (w) => {
+    const { clock } = asleep(w);
+    w.fake.tables.group_nights.length = 0;
+    return { campaignId: w.campaignId, group: 1, endsAt: clock.seconds + 32400 };
+  }, { table: 'group_nights' }),
+  rowCase("the GM marks the party's night broken", breakNight, 'gm', asleep, { table: 'group_nights' }),
+  rowCase("the GM puts the party's night away", putNightAway, 'gm', asleep, { table: 'group_nights' }),
+  rowCase("the GM ends the party's night", endNight, 'gm', (w) => ({ ...asleep(w), results: [] }), { table: 'group_nights' }),
   rowCase("the GM changes the campaign's settings", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, settings: { travelInDarkness: true } }), { table: 'campaigns' }),
   rowCase("the GM renames the campaign", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, name: 'The Reed Weirs' }), { table: 'campaigns' }),
   rowCase("the GM enters the day's weather", enterWeather, 'gm', (w) => {

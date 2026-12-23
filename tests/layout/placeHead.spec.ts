@@ -99,8 +99,8 @@ for (const size of [
 // (`?placePage=spot&session=running`) with two of its rows shown.
 // Purpose, in plain words: on a phone and on a tablet the card has no "Pieces" heading, no "Players see", no Rename and no
 // calls line; the book's words come straight under the name, the source line last; there is no check's card (pp93-1:
-// Checks here went, its switch is in Rules); no "+ Piece", "+ Picture" or "Hide all" (gpp-1), and no count (#1133 B, G3);
-// Knowledge and Rules are not on the card (#1669: the Region tile's), nor Notes (#1671); the Move on tile carries the
+// Checks here went, its switch comes back with #1680); no "+ Piece", "+ Picture" or "Hide all" (gpp-1), and no count (#1133 B, G3);
+// Knowledge and Rules are not on the card (#1742: the Region sheet's), nor Notes (#1671); the Move on tile carries the
 // footprints; nothing scrolls sideways, and axe finds no serious problem.
 for (const size of [
   { name: 'phone', width: 375, height: 812 },
@@ -127,7 +127,7 @@ for (const size of [
       // The book's words straight under the name, the source line last on the card.
       await expect(words.locator('p').first()).toHaveText(/^The ferrymen moor here and nowhere else/);
       await expect(words.locator('p').last()).toHaveText('p. 38');
-      // No check's card on the page (pp93-1; story 15): the check's switch is the Rules sheet's.
+      // No check's card on the page (pp93-1; story 15): the check's switch comes back with #1680.
       await expect(card.getByRole('switch', { name: /Encounter check/ })).toHaveCount(0);
       await expect(card.getByText('Checks here')).toHaveCount(0);
       // No "+ Piece" row (gpp-1), neither Knowledge nor Rules (#1669), and no Notes (#1671).

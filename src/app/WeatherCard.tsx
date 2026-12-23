@@ -34,6 +34,8 @@ import {
   type WeatherRoll,
   type WeatherRolledBy,
 } from '../modules/expedition/weatherPlay.ts';
+import { firstWay, loadGroupWays, type GroupWays } from '../modules/expedition/exploration.ts';
+import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { DieGlyph, RollRow, dieOf } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { StackedButton, StepSymbol } from '../ui/parts.tsx';
@@ -104,6 +106,8 @@ export interface WeatherStored {
   scene: SceneState;
   weather: readonly WeatherRoll[];
   people?: ReadonlyMap<string, { name: string; gm: boolean }>;
+  /** Each group's way of exploring; absent, the expedition's method says it. */
+  exploring?: GroupWays;
 }
 
 async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm: boolean, stored?: WeatherStored): Promise<WeatherView> {
@@ -120,7 +124,10 @@ async function readWeatherView(db: Db, user: CurrentUser, campaignId: string, gm
     const months = monthsOf(setting.calendar);
     const start = startIndex(months, calendarStartOf(settings.calendarStart) ?? calendarStartOf(setting.calendar?.defaultStart));
     const date = start ? dateOnClock(months, start, clock.seconds, 0, units) : null;
-    const now = weatherNow({ rules: exploration, mode, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices, season: date?.season ?? null } });
+    // The weather is one for the whole party: the first group's way.
+    const ways = stored ? stored.exploring : gm ? null : await loadGroupWays(db, campaignId);
+    const way = wayOfExploring({ chain: [], known: firstWay(ways), method: mode });
+    const now = weatherNow({ rules: exploration, mode, way, units, startedAt: expedition.startedAt, now: clock.seconds, situation: { choices, season: date?.season ?? null } });
     if (!now) return { kind: 'none' };
     const rolledBy = weatherRolledByOf(settings);
     const weather = stored ? (stored.weather.find((w) => w.period === now.period) ?? null) : await loadWeather(db, expedition.id, now.period);

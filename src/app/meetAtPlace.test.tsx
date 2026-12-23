@@ -125,7 +125,7 @@ describe('Start encounter on the place card', () => {
     expect(within(placeCard()).queryByRole('button', { name: 'Start encounter' })).toBeNull();
   });
 
-  // Purpose (#1669; 97-G22): Knowledge and Rules are the Region tile's, so Start encounter stands alone at the card's
+  // Purpose (#1669; #1742, 97-G67): Knowledge and Rules are Region's, so Start encounter stands alone at the card's
   // foot, after the book's words (#1671), with its horn and word on one line, plain: Move on keeps the page's one accent.
   it('puts Start encounter alone after the book’s words, last in the card', async () => {
     const t = await table({ playerView: { text: SHED_WORDS, people: [{ description: 'A tall woman in a salt-stiff coat.', npcId: 'mother-sedge' }] }, gm: { text: LEDGER } });

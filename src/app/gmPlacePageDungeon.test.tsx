@@ -2,7 +2,7 @@
 // The GM's place page in a dungeon (DT6 of docs/specs/dungeon-turn.md; #952; frame 82-1, approved 2026-12-10), on the
 // stand-in database. Invented places, creatures and words only (hard rule 2). In plain words:
 //   * the card holds, in 82-1's order, Hidden here, then the book's words (#1671), the read-aloud words before any other
-//     and the page at the foot; Start encounter after them; Knowledge and Rules are behind the Region tile (#1669; 97-G22);
+//     and the page at the foot; Start encounter after them; Region is behind the Rules tile (#1742; 97-G67);
 //   * the turn tile stands under the card (#1669), with no encounter check tile beside it (pp93-1, gpp-2);
 //   * a room's one creature is named on its button, "Start encounter: Bog lurker ×3";
 //   * under the card Player Actions, with no Waiting for you beside it (notices-for-the-gm, #1334); its sheet's Next turn
@@ -158,7 +158,7 @@ describe('the GM’s place page in a dungeon', () => {
     const one = await table({ playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
     page(one);
     const start = await within(card()).findByRole('button', { name: 'Start encounter: Bog lurker ×3' });
-    // Alone at the card's foot: Knowledge and Rules are Region's (#1669).
+    // Alone at the card's foot: Region is the Rules tile's (#1742).
     expect(start.parentElement!.children).toHaveLength(1);
     cleanup();
     world = createFakeDb();
@@ -219,12 +219,12 @@ describe('the GM’s place page in a dungeon', () => {
     expect(within(area()).queryByText('None here')).toBeNull();
   });
 
-  // Purpose (97-G22, approved 2026-12-21, in place of 82-1's "Area Rules"): in a dungeon Region's small tile reads
-  // "Rules", as it does everywhere.
+  // Purpose (97-G67, approved 2026-12-22, in place of 82-1's "Area Rules"): in a dungeon the rules tile reads "Rules" and
+  // holds Region, as it does everywhere.
   it('names the rules tile Rules in a dungeon too', async () => {
     const t = await table({ playerView: { text: ROOM_WORDS } });
     page(t);
-    expect(await regionTile('Rules')).toBeTruthy();
+    expect(await regionTile()).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Area Rules' })).toBeNull(); // words: names
   });
 

@@ -59,6 +59,8 @@ export interface Situation {
    * encounter-check reminders aside, but never comes due. Check now still rolls the mode's checks (the GM asked).
    */
   locationNone?: boolean;
+  /** The GM's Resting switch is off where the party is (`regionAllows`, SB8): no rest falls due, nor shows on the track. */
+  restingOff?: boolean;
   /** "Use my check here instead": the GM's reminders keep running and the location's check is set aside. */
   useMineHere?: boolean;
   /** The encounter table the GM picked for now: it beats the place's, the terrain's and the check's (engine ruling 3). */
@@ -186,7 +188,7 @@ function stepIcons(mode: Mode, modes: readonly Mode[]): Map<string, Icon> {
  * Point to point has none of its own, so it takes the setting's day weather whatever its unit, rolled at that block's
  * own pace, once a day unless the setting says otherwise (ruled 2026-11-18, the point-to-point plan's flag 10).
  */
-function weatherBlock({ mode, rules, way = wayOfMethod(mode) }: Pick<Expedition, 'mode' | 'rules' | 'way'>): Weather | null {
+export function weatherBlock({ mode, rules, way = wayOfMethod(mode) }: { mode: Pick<Mode, 'id' | 'pace' | 'forArea' | 'weather'>; rules: Pick<ExplorationRules, 'weather'>; way?: WayOfExploring }): Weather | null {
   if (way !== 'dungeon') return mode.weather ?? rules.weather;
   return wayOfMethod(mode) === 'dungeon' ? mode.weather : null;
 }
@@ -408,7 +410,8 @@ function run(expedition: Expedition, from: number, to: number, runProcedure: boo
   // The rest reminder, from the expedition's start.
   const restEvery = mode.rest ? toSeconds(mode.rest.every, units) : null;
   const restAnchor = expedition.restFrom ?? startedAt;
-  const restCount = mode.rest ? dueCount(restAnchor, restEvery, from, to) : 0;
+  const restFallsDue = expedition.situation?.restingOff !== true;
+  const restCount = mode.rest && restFallsDue ? dueCount(restAnchor, restEvery, from, to) : 0;
   const rest = mode.rest && restCount > 0 ? { count: restCount, condition: mode.rest.condition, length: mode.rest.length, note: mode.rest.note } : null;
 
   // The GM's reminders: a location's own check sets their encounter-check reminders aside; an encounter check that
@@ -437,7 +440,7 @@ function run(expedition: Expedition, from: number, to: number, runProcedure: boo
       const interval = check.every ? toSeconds(check.every, units) : per;
       if (interval) for (const at of dueTimes(startedAt, interval)) trackEvents.push({ at, symbol: icon, label: check.name, public: false });
     }
-    if (mode.rest && restEvery) for (const at of dueTimes(restAnchor, restEvery)) trackEvents.push({ at, symbol: 'rest', label: 'rest', public: true });
+    if (mode.rest && restEvery && restFallsDue) for (const at of dueTimes(restAnchor, restEvery)) trackEvents.push({ at, symbol: 'rest', label: 'rest', public: true });
     for (const e of expedition.effects ?? []) if (e.endsAt !== null && e.endsAt > to) trackEvents.push({ at: e.endsAt, symbol: 'star', label: e.name, public: !e.hidden });
     const first = firstToRunOut(expedition.lights ?? [], to);
     if (first) trackEvents.push({ at: first.at, symbol: 'light', label: expedition.lights!.find((l) => l.id === first.id)!.name, public: true });

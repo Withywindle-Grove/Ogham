@@ -1,6 +1,6 @@
 # Intent: the Scene advance in the expedition module
 
-Author: architecture pass 6, from Francis's rulings · Date: 2026-12-20 · Status: accepted (ap6-4, ap6-5, ap6-8; Francis: "Go with your choices", "Yes to each")
+Author: architecture pass 6, from Francis's rulings · Date: 2026-12-20 · Status: done (`docs/specs/scene-advance.md`, PR #1724; ap6-4, ap6-5, ap6-8; Francis: "Go with your choices", "Yes to each")
 Source: the architecture review of 20 Dec 2026 (grimoire-notes `scratch/architecture-review-2026-12-20/architecture-review.html`, candidate 3). Ogham `main` at 5050f8e5. Rulings already in force: the Scene trial (arch1-13, arch1-14; `docs/intents/2026-11-28-arch-scene-state.md`), held and never started; the clock-step plan (ap5-1), built.
 
 ## Francis's words
@@ -42,4 +42,4 @@ Source: the architecture review of 20 Dec 2026 (grimoire-notes `scratch/architec
 
 ## Links (filled in later)
 
-Ruling: `docs/design/rulings/arch-pass-6-2026-12-20.md` (ap6-4, ap6-5, ap6-8) · Spec: `docs/specs/scene-advance.md` · Pull request: #1583 (spec) · Status report: —
+Ruling: `docs/design/rulings/arch-pass-6-2026-12-20.md` (ap6-4, ap6-5, ap6-8) · Spec: `docs/specs/scene-advance.md` · Pull request: #1583 (spec), #1724 (built) · Status report: —

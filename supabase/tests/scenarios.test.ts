@@ -58,9 +58,9 @@ describe('the shared scenarios, on the real database', () => {
 });
 
 describe("the scenarios' builder, on the real database", () => {
-  // Purpose: the builder's seven kinds each make a row the database takes, with the scenario's values over the defaults;
+  // Purpose: the builder's eight kinds each make a row the database takes, with the scenario's values over the defaults;
   // two visits share the campaign's one expedition.
-  it('makes a campaign with its GM and two players, and a character, an item, a place, its visits, a status and a file in it', async () => {
+  it('makes a campaign with its GM and two players, and a character, an item, a place, its visits, a status, a file and a vote in it', async () => {
     const campaign = await ctx.build.campaign();
     const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
     const rope = await ctx.build.item(wren, { qty: 3 });
@@ -84,5 +84,8 @@ describe("the scenarios' builder, on the real database", () => {
     expect(kept.map((v) => [v.id, v.expedition_id, v.group_number]).sort()).toEqual(visits.map((v) => [v.id, expedition!.id, 1]).sort());
     expect(await ctx.stored('character_statuses', { id: muddy.id })).toMatchObject([{ actor_id: wren.id, name: muddy.name, secret: false }]);
     expect(await ctx.stored('assets', { id: map.id })).toMatchObject([{ campaign_id: campaign.id, visibility: 'gm', storage_path: map.path }]);
+    const vote = await ctx.build.vote(wren, { secondsLeft: -60, ballots: { playerA: 'yay' } });
+    expect(await ctx.stored('scene_votes', { id: vote.id })).toMatchObject([{ campaign_id: campaign.id, called_by: wren.ownerId, state: 'open', result: null }]);
+    expect(await ctx.stored('scene_ballots', { vote_id: vote.id })).toMatchObject([{ player_user_id: wren.ownerId, choice: 'yay' }]);
   });
 });

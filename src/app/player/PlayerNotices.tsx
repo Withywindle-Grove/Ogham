@@ -9,7 +9,7 @@ import type { NoLightView } from '../Darkness.tsx';
 import { useAppUpdateNotice } from '../AppUpdate.tsx';
 import { usePlayerView } from '../playerView.ts';
 import { useWeatherNotice, type HeldRoll } from '../WeatherCard.tsx';
-import { NoticesSheet, type Notice } from './NoticesSheet.tsx';
+import { LEVEL_NOTICE_KEY, NoticesSheet, type Notice } from './NoticesSheet.tsx';
 import './PlayerNotices.css';
 
 /** The box's words (page M1, frame M1c, (A)): the count in words, never a badge; past 99, "99+ notices". */
@@ -122,10 +122,11 @@ export type NoticesHeld = {
 /**
  * Where the notices show on a tablet and a PC (the Menu bar, mpd-3, mpd-8): `strip`, the place in the head for each
  * notice with a one-tap action; `onCount`, told how many notices there are, so the screen's own Notices in the bar
- * counts them on every tab (0 once the list is no longer drawn). The bar's Notices is the screen's, never drawn here:
+ * counts them on every tab (0 once the list is no longer drawn), and how many besides the level's, which the Scene has as
+ * a tile of its own (#1689). The bar's Notices is the screen's, never drawn here:
  * this list sits in the Player tab, which keeps its last draw while hidden (SB-5), and a button drawn here would freeze.
  */
-export type NoticesInBar = { strip: HTMLElement | null; onCount: (count: number) => void };
+export type NoticesInBar = { strip: HTMLElement | null; onCount: (count: number, besideLevel: number) => void };
 
 /**
  * A notice with a one-tap action, in the head on a tablet and a PC (mpd-8): its sign and words in the warning colour,
@@ -199,9 +200,10 @@ export function PlayerNotices({
   const all = orderNotices([...notices, ...(weather ? [weather] : []), ...sheetNotices, ...urgent, ...(app && !inView ? [app] : [])]);
   const box = noticesBoxOf(all);
   const onCount = bar?.onCount;
+  const besideLevel = all.filter((n) => n.key !== LEVEL_NOTICE_KEY).length;
   useEffect(() => {
-    onCount?.(all.length);
-  }, [onCount, all.length]);
+    onCount?.(all.length, besideLevel);
+  }, [onCount, all.length, besideLevel]);
   // No reset when this goes away: the kept Player tab lets it go on a turned tablet, and the bar keeps the last count
   // until Player opens again (PR 1182 delta review, nit).
   if (bar) {

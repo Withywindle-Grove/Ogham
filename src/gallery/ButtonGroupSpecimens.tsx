@@ -52,6 +52,12 @@ export function ButtonGroupSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
           <StackedButton icon="scales" label="Rules" />
         </ButtonGroup>
       </Specimen>
+      <Specimen name="Tabs of one sheet: a round track, the open one filled in the accent">
+        <ButtonGroup variant="tabs">
+          <button type="button" className="button-secondary" aria-pressed>Knowledge</button>
+          <button type="button" className="button-secondary" aria-pressed={false}>Rules</button>
+        </ButtonGroup>
+      </Specimen>
       <Specimen name="One button left standing keeps its own width">
         <ButtonGroup>
           <button type="button" className={small}>All done</button>
