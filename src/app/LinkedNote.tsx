@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
+import { withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
 import { LinkInText } from '../ui/LinkInText.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
@@ -28,7 +29,7 @@ export function useLinkDetails(db: Db, campaignId: string | null): LinkDetails |
     if (!campaignId) return;
     let live = true;
     void loadCampaignPacksAndEntries(db, userId, campaignId).then(
-      (rows) => live && rows && setRead({ packs: rows.packs, entries: rows.entries }),
+      (rows) => live && rows && setRead({ packs: rows.packs, entries: withRulesSetsInForce(rows.packs, rows.entries) }),
       () => undefined,
     );
     return () => {

@@ -1,0 +1,4 @@
+/* A boxed aside among an entry's blocks (BookBlocks.tsx; pf-18 `box`): the box's own gap spaces its lines. Tokens only. */
+.book-box > * {
+  margin: 0;
+}

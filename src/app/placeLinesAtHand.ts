@@ -18,8 +18,9 @@ import { describeEntry, sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { rangeOf, weaponModesOf, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import { categoryWord, rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
+import { isItemFace } from '../modules/library/itemFace.ts';
 import { magicBonus } from '../modules/library/itemFields.ts';
-import { entryByRef, ofKindByRef } from '../modules/library/settingInPlay.ts';
+import { entryByRef, ofKindByRef, withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
 import { startsUnidentified } from '../modules/characters/play.ts';
 import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
@@ -30,7 +31,8 @@ import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 /** A pack entry and the pack's own ways of laying it out, as the campaign's setting rules hold them. */
 export interface AtHandRead {
   packs: readonly { packId: string; shortName?: string; refId?: string | null; statBlockLayout?: StatBlockLayout | null; sourceTitles?: SourceTitles }[];
-  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown> }[];
+  /** From the setting in play (a rules set switched off is marked `optionOff`), else as `withRulesSetsInForce` leaves them. */
+  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown>; optionOff?: string; face?: true }[];
 }
 /** The place's own pack entry: null for a place the GM made by hand. */
 export interface AtHandPlace {
@@ -181,8 +183,8 @@ export function bookReader(read: AtHandRead, first: string | null) {
   };
   const blockOf = (e: { packId: string; data: Record<string, unknown> }) => layOutStatBlock(e.data, packOf(e.packId)?.statBlockLayout ?? null, nameOf);
   // An item's pop-up reads by the item reader (fxl-5): its Slot and Category in words, the category by the campaign's
-  // own word for it (`categoryWord`, over the stack's rules sets), so a stored category never reads as an entry's name.
-  const rulesSets = rulesSetsLowestFirst(read.packs, read.entries);
+  // own word for it (`categoryWord`, over the stack's rules sets in force, #2048), so a stored category never reads as an entry's name.
+  const rulesSets = rulesSetsLowestFirst(read.packs, read.entries.filter((e) => e.kind === 'rulesSet' && !e.optionOff));
   const categoryOf = (category: string) => categoryWord(category, rulesSets);
 
   // A line's key: the entry itself (its pack and id) and a contents line's own hit points, so the same entry named two
@@ -268,14 +270,18 @@ export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | n
 /**
  * The book entry a link mark names (pw-5, the Link in text), as the detail pop-up shows it: a creature, a named
  * character or a thing, found in the pack the link names (`home`, the text's own pack, for a link with no pack); null
- * for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a rule…).
+ * for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a rule…). Null too for an item
+ * this person's read sends as its face (unidentified or cursed; hard rule 5): the link's words name what the face hides,
+ * so opening it would tell them which thing they hold.
  */
 export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead): BookDetail | null {
   const pack = link.packId || home;
   if (!pack || !link.id) return null;
   const { byRef, lineOf } = bookReader(read, pack);
   const ref = `${link.kind}/${link.id}`;
-  return byRef(ref)?.packId === pack ? (lineOf(ref)?.detail ?? null) : null;
+  const found = byRef(ref);
+  if (found?.packId !== pack || isItemFace(found)) return null;
+  return lineOf(ref)?.detail ?? null;
 }
 
 /**
@@ -302,7 +308,7 @@ export function useCardLines(db: Db, campaignId: string, pieces: readonly Piece[
   useEffect(() => {
     let live = true;
     void loadCampaignPacksAndEntries(db, userId, campaignId).then(
-      (rows) => live && rows && setRead({ packs: rows.packs, entries: rows.entries }),
+      (rows) => live && rows && setRead({ packs: rows.packs, entries: withRulesSetsInForce(rows.packs, rows.entries) }),
       () => undefined,
     );
     return () => {

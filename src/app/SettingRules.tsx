@@ -3,10 +3,10 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { ruleSourcesOf } from '../modules/library/settingInPlay.ts';
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
+import { loadCampaignSettings } from '../core/campaignCommands.ts';
+import { changeCampaignSettings, type CampaignSettings } from '../core/campaignSettingsChange.ts';
 import { ruleGroupPicksOf, withRuleGroupPick } from '../core/campaignSettings.ts';
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
-import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadFieldDefinitions, applySheetLayout } from '../modules/characters/fields.ts';
 import {
@@ -80,7 +80,8 @@ export function SettingRules({
   const [entries, setEntries] = useState<CampaignEntry[]>([]);
   // The campaign's settings (the ruleKey group picks live there) and, after adding a pack that brings a rival rule,
   // the topics with a "New choice for <topic>" to offer (07): the choice in use stays until the GM confirms.
-  const [settings, setSettings] = useState<Record<string, Json | undefined>>({});
+  // Null while unread: the picks aren't known then, so no choice is offered (#1984).
+  const [settings, setSettings] = useState<CampaignSettings | null>(null);
   const [newChoices, setNewChoices] = useState<NewChoice[]>([]);
   const [library, setLibrary] = useState<LibraryPack[]>([]);
   const [version, setVersion] = useState(0);
@@ -140,7 +141,7 @@ export function SettingRules({
         setAttached(foundPacks ?? 'error');
         setEntries(foundEntries ?? []);
         setLibrary(foundLibrary ?? []);
-        setSettings(foundSettings ?? {});
+        setSettings(foundSettings);
       },
       () => current && setAttached('error'),
     );
@@ -187,7 +188,7 @@ export function SettingRules({
     }
     // Saved: the offer goes and the rule's row says which pack decides; the quiet "Saved", no toast.
     const saved = await run(
-      () => runCommand(registry, db, user, updateCampaign, { campaignId: campaign.id, settings: withRuleGroupPick(settings, ruleKey, packId) as Json }),
+      () => changeCampaignSettings(registry, db, user, campaign.id, (now) => withRuleGroupPick(now, ruleKey, packId)),
       null,
     );
     if (saved) setNewChoices((all) => all.filter((c) => c.ruleKey !== ruleKey));
@@ -319,7 +320,7 @@ export function SettingRules({
   // topics just added, and only while they still clash.
   // The sources from the one builder (spec setting-in-play), so a pack in chapters reads as one here too.
   const sources: RuleSource[] = Array.isArray(attached) ? ruleSourcesOf(attached, (packId) => entries.filter((e) => e.packId === packId)) : [];
-  const offered = newChoices.length > 0 ? ruleClashes(sources, ruleGroupPicksOf(settings)).filter((clash) => newChoices.some((c) => c.ruleKey === clash.ruleKey)) : [];
+  const offered = settings && newChoices.length > 0 ? ruleClashes(sources, ruleGroupPicksOf(settings)).filter((clash) => newChoices.some((c) => c.ruleKey === clash.ruleKey)) : [];
   /**
    * Dragging a pack several places is that many one-step moves (each logged), then one reload. The pack shows in its
    * new place at once; should a save fail, the reload shows the order as saved (the steps before it stay) and the

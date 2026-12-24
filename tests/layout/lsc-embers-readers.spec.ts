@@ -4,7 +4,7 @@
 //      embers in the caster's colour (blue for Wren made an arcane caster: only an arcane caster has the Spellbook
 //      tile, magicTabView.ts), never the plain green, and no use pip is left.
 //   2. A trait's own sheet (tap Second wind on the Player tab, `p1=embersfoot`): its Use dots (`UseDots`, lsc-b3) are
-//      plain embers, two glowing and one cold ring, each still a 44 px tap.
+//      plain embers, two glowing and one cold ring in one even row; the glowing ones are one 44 px tap, the ring another.
 //   3. Nothing spills sideways, and the layout and accessibility checks find nothing.
 // At 1180 and 375, light and dark. Pictures: `layout-screens/lsc-embers-spell-book-<width>-<scheme>.png` and
 // `layout-screens/lsc-embers-use-dots-<width>-<scheme>.png`.
@@ -64,7 +64,10 @@ for (const { width, height } of SIZES) {
         const dots = sheet.locator('.use-dots');
         const marks = await dots.evaluate((el) => [...el.querySelectorAll('.embers--plain .embers__ember, .embers--plain .embers__spent')].map((m) => (m.classList.contains('embers__ember') ? 'ember' : 'ring')));
         expect(marks).toEqual(['ember', 'ember', 'ring']);
-        for (const tap of await allOf(dots.getByRole('button'), { atLeast: 3 })) {
+        // The embers are one tap, the ring another (Francis, 2026-12-23), and every mark stands 8 px from the next.
+        const marksAt = await dots.evaluate((el) => [...el.querySelectorAll('.embers__ember, .embers__spent')].map((m) => m.getBoundingClientRect()).map((r) => [r.left, r.right] as const));
+        expect(marksAt.slice(1).map(([left], i) => Math.round(left - marksAt[i]![1]))).toEqual([8, 8]);
+        for (const tap of await allOf(dots.getByRole('button'), { atLeast: 2 })) {
           const box = (await tap.boundingBox())!;
           expect(box.width).toBeGreaterThanOrEqual(43.5);
           expect(box.height).toBeGreaterThanOrEqual(43.5);

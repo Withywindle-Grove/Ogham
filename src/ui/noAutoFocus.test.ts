@@ -63,8 +63,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // (audit fix 3c on #85) the panel's first item when ⋯ is opened from the keyboard: a menu button or link, never a field.
   '/src/ui/MoreMenu.tsx': 2,
   // Help me choose (final drafts A6): the ✕ on open, the button on close; both buttons. And the stock toggle's arrow
-  // keys (TC9): from one half to the other, both buttons, only on a key press, never on open.
-  '/src/ui/parts.tsx': 2,
+  // keys (TC9): from one half to the other, both buttons, only on a key press, never on open. And the use dots (#750): when
+  // the last use is marked or given back, its button goes, so the place moves to the other one, a button, after the tap.
+  '/src/ui/parts.tsx': 3,
   // The Light pop-up's pick step (P10 audit 2–3): the first light's button as the pick opens, and Light again on Back;
   // both buttons.
   '/src/app/LightSection.tsx': 2,

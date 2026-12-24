@@ -25,6 +25,7 @@ import { choicesWithPackKeys, choiceWords } from './settingChoices.ts';
 import { entryKey, resolveStack, stackOrder, type ResolvedEntry } from './stack.ts';
 import { partOff } from './supplementParts.ts';
 import { pickOff } from './supplementGroups.ts';
+import { withFacesMarked } from './itemFace.ts';
 import { titledData } from './sourceTitles.ts';
 
 // The module's whole interface in one place: the readers it settles the choices with, and the attached packs' value.
@@ -151,13 +152,29 @@ export function bookView<T extends CampaignEntry>(packs: CampaignPack[], entries
   return current.filter((e) => !off.has(ownKey(e)));
 }
 
+/** The kinds that say whether a rules set counts: itself, the optional rules, and the patches that may take it away. */
+const SAYS_IF_IN_FORCE: ReadonlySet<string> = new Set(['rulesSet', 'option', 'patch']);
+
+/**
+ * A campaign's entries as read, less the rules sets that give it nothing (one an option switches off, a part not allowed,
+ * one a pack no longer has; #2048): for a screen that reads the raw entries for something else and a rules set beside
+ * them (a coin's word, a category's), and has no setting in play. The setting in play's own answer (`bookView`), asked of
+ * the few kinds that decide it: of a rules set two packs hold, every copy in force stays, as in `bookView`.
+ */
+export function withRulesSetsInForce<T extends CampaignEntry>(packs: CampaignPack[], entries: readonly T[]): T[] {
+  const inForce = new Set(bookView(packs, entries.filter((e) => SAYS_IF_IN_FORCE.has(e.kind))));
+  return entries.filter((e) => e.kind !== 'rulesSet' || inForce.has(e));
+}
+
 /**
  * The setting in play: a campaign's setting rules from its packs and entries (the calendars already added) and its
  * settings, all held in memory (the app's loadCampaignSetting hands them in), so every screen, test and the options
  * audit against the real packs read a stack the same way. With the setting, the settled choices, the attached packs
  * and the rule sources (spec setting-in-play).
  */
-export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], settings: Record<string, unknown> | null): SettingInPlay {
+export function settingInPlay(packs: CampaignPack[], sent: CampaignEntry[], settings: Record<string, unknown> | null): SettingInPlay {
+  // An item sent as its face is marked first, before anything below is laid over its data (hard rule 5).
+  const entries = withFacesMarked(sent);
   // The campaign's allowed parts and pick-many members (campaignAllowed.ts; sp-8, sp-11, sp-3): one gate per pack, since
   // part and member ids are each pack's own. An entry its gate keeps out is marked off below, with the reserved key that
   // keeps it out ("$part:<id>", "$pick:<id>"), and kept, so a character who has it still reads it (sp-5). A copy kept
