@@ -3,8 +3,10 @@
 // stand-in let every player read a line holding a hidden part of a secret condition's status (a show's line, after a
 // hide or an Undo of the show), where the real read rule keeps it from players while that part is hidden (review of
 // #1062, nit 2). The copies, checked by the function-lineage check (#1546):
-// mirrors: private.status_line_hidden from 20261212050000_kpg_review_secret_fixes.sql
+// mirrors: private.status_line_hidden from 20261226021219_fix_2157_link_marks_on_lines.sql
 // mirrors: private.status_all_shown from 20261211080000_kg2_968_secret_statuses.sql
+import { playerLinkText } from './playerLinks.ts';
+
 type Row = Record<string, unknown>;
 
 /** The stand-in's table the test reads: the GM's truth of each status from a secret condition. */
@@ -16,6 +18,9 @@ const isObject = (value: unknown): value is Row => value !== null && typeof valu
 const textList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
 /** jsonb's ->>: null for a key missing or null, else its text. */
 const textOf = (value: unknown): string | null => (value === undefined || value === null ? null : typeof value === 'string' ? value : JSON.stringify(value));
+
+/** Names are compared as plain words (#2157). */
+const plain = (value: unknown): string | null => { const text = textOf(value); return text === null ? null : playerLinkText(text, []); };
 
 /** private.status_all_shown: every secret part shown (levels: every level of the truth's list). */
 export function statusAllShown(parts: string[], shown: string[], levels: unknown): boolean {
@@ -37,7 +42,7 @@ export function statusLineHidden(tables: StatusLineTables, event: Row): boolean 
   const hidden = (part: string) => parts.includes(part) && !shown.includes(part);
   return [event.before, event.after].filter(isObject).some(
     (snap) =>
-      (hidden('name') && truth.name !== truth.players_name && textOf(snap.name) === truth.name) ||
+      (hidden('name') && plain(truth.name) !== plain(truth.players_name) && plain(snap.name) === plain(truth.name)) ||
       (hidden('notes') && textOf(snap.note) !== null) ||
       (hidden('duration') && ['ends_at', 'total_seconds', 'unit', 'length_figures'].some((key) => textOf(snap[key]) !== null)) ||
       (parts.includes('levels') &&

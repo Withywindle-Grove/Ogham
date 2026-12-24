@@ -4,10 +4,12 @@
 // private.hidden_facts (supabase/migrations/20261122100000_k22_unidentified_face.sql; an item's abilities added by
 // 20261213090000_rc10a_988_item_abilities_hidden.sql; the spark shut again added by
 // 20261211060000_mg1c_1066_spark_eye_opens.sql; both rules in one body from
-// 20261217040000_pack10b_1066_hidden_facts_both_rules.sql), decides what a tell may tell; the two must give the same
+// 20261217040000_pack10b_1066_hidden_facts_both_rules.sql; read by plain words from
+// 20261226021219_fix_2157_link_marks_on_lines.sql), decides what a tell may tell; the two must give the same
 // ids in the same order.
 
 import { gmChargeUnitOf } from '../../core/chargeUnit.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 
 /** A fact's id, as the line's `revealedFields` and inventory.tell name it. */
 export type FactId = 'magic' | 'name' | 'bonus' | 'cursed' | 'charges' | `power:${number}` | `ability:${number}` | `fields.${string}`;
@@ -34,7 +36,9 @@ const at = (data: Record<string, unknown>, path: readonly string[]): unknown =>
   path.reduce<unknown>((value, key) => (isRecord(value) ? value[key] : undefined), data);
 // Present means the key is there, even holding null (as the database's `#>` reads it).
 const has = (data: Record<string, unknown>, path: readonly string[]) => at(data, path) !== undefined;
-const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+// By their plain words (#2157): a line's copy holds a link mark as its label where the entry holds the mark.
+const wordsOf = (value: unknown) => plainLinks(JSON.stringify(sorted(value)) ?? '');
+const same = (a: unknown, b: unknown) => wordsOf(a) === wordsOf(b);
 const sorted = (value: unknown): unknown =>
   Array.isArray(value) ? value.map(sorted) : isRecord(value) ? Object.fromEntries(Object.keys(value).sort().map((k) => [k, sorted(value[k])])) : value;
 
@@ -166,9 +170,9 @@ export function hiddenFacts(line: LineFacts, whole: Record<string, unknown> | nu
   if (line.chargesHidden) facts.push({ id: 'charges', label: `Its ${gmChargeUnitOf(whole, data).many}`, detail: '' });
   if (whole && isRecord(whole.fields)) {
     const fields = whole.fields;
-    const own = isRecord(data.fields) ? data.fields : {};
+    const own = new Set(Object.keys(isRecord(data.fields) ? data.fields : {}).map(plainLinks));
     for (const label of hiddenLabels(whole)) {
-      if (Object.hasOwn(fields, label) && !Object.hasOwn(own, label)) facts.push({ id: `fields.${label}`, label, detail: text(fields[label]) });
+      if (Object.hasOwn(fields, label) && !own.has(plainLinks(label))) facts.push({ id: `fields.${label}`, label, detail: text(fields[label]) });
     }
   }
   return facts;
@@ -187,7 +191,7 @@ export interface RevealRow {
  */
 export function revealRows(line: LineFacts, whole: Record<string, unknown> | null, trueName = ''): RevealRow[] {
   const hidden = hiddenFacts(line, whole, trueName);
-  const told = new Set(line.revealedFields);
+  const told = new Set(line.revealedFields.map(plainLinks));
   const before = hiddenFacts(
     { identified: line.identified && !told.has('name'), revealedFields: [], details: {}, chargesHidden: line.chargesHidden || told.has('charges'), category: line.category },
     whole,
@@ -195,7 +199,7 @@ export function revealRows(line: LineFacts, whole: Record<string, unknown> | nul
   );
   const rows = before.flatMap((fact): RevealRow[] => {
     const still = hidden.find((h) => h.id === fact.id);
-    return still ? [{ fact: still, shown: false }] : told.has(fact.id) ? [{ fact, shown: true }] : [];
+    return still ? [{ fact: still, shown: false }] : told.has(plainLinks(fact.id)) ? [{ fact, shown: true }] : [];
   });
   // A fact still hidden that the untold copy does not list (none known): kept, at the end, so no hidden fact is lost.
   const listed = new Set(rows.map((r) => r.fact.id));

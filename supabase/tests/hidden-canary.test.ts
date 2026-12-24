@@ -53,7 +53,8 @@
 //   level garb a level taken with a garb item, the GM's hidden charges on it, the player's Undo refused (#1356);
 //   trap       a trap's answer, its hazard never shown, with a GM's note on its line, read after Downtime began (#1193).
 //   link marks a pack whose words players read (a spell, a calendar, an open table) hold a link mark to a person of the
-//              pack's, and a day's weather rolled from words with one (#2103, #2072).
+//              pack's, and so do an item given out, a status put on, a homebrew spell deleted and a day's weather
+//              (#2103, #2072, #2157).
 // And after each tell and each show, the GM notes that step's own log line with the sequence's true name (#1585).
 //
 // How it runs: each sequence works on its own item or status, so the sequences run side by side (four at once) and one
@@ -613,21 +614,34 @@ async function runGarb(): Promise<Outcome> {
   return own(OWN.garb, 'level garb > hidden charges > undo refused', undone.ok ? 'undo: it was not refused' : undone.message === refused ? null : `undo: ${undone.message}`);
 }
 
-/** Words players read with a link mark to a person of the pack's: the setting's (a spell, a calendar, an open table) and a day's weather (#2103, #2072). */
+/**
+ * Words players read with a link mark to a person of the pack's: the setting's (a spell, a calendar, an open table), an
+ * item given out, a status put on, a homebrew spell saved, changed and deleted, and a day's weather (#2103, #2072, #2157).
+ */
 async function runLinks(expedition: string): Promise<Outcome> {
   const word = `Q7L${num(OWN.links)}`;
   const mark = `[[npc:${word}|the ferryman]]`;
-  await attachOwn(
+  const packId = await attachOwn(
     ownPack('Canary Fen Marks', '1', {
       npcs: [{ id: word, name: 'The ferryman' }],
       spells: [{ id: 'fen-hush', name: `Hush of ${mark}`, level: 1, description: `Taught by ${mark}.` }],
       calendars: [{ id: 'fen-count', name: 'Fen count', months: [{ name: 'Thawmonth', days: 28 }], notes: `Kept by ${mark}.` }],
       rulesSets: [{ id: 'fen-weather', name: 'Fen weather', weather: { tables: { any: 'canary-sky' } } }],
       tables: [{ id: 'canary-sky', name: 'Fen sky', die: '1d6', gmOnly: false, rows: [{ roll: 1, result: `Rain, says ${mark}` }] }],
+      items: [{ id: 'marked-lamp', name: `Lamp of ${mark}`, category: 'trinket', notes: `Lost by ${mark}.`, properties: [`Burns for ${mark}`] }],
+      conditions: [{ id: 'marked-chill', name: `Chill of ${mark}`, notes: `Cured by ${mark}.` }],
     }),
   );
+  const [lamp] = must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).eq('pack_entry_id', 'marked-lamp'));
+  const given = await did(world.gm, addItem, { carrier: carrier('W'), item: { libraryEntryId: lamp!.id as string, name: 'marked-lamp', category: 'trinket', weightCoin: null, slots: null, stack: 1 }, qty: 1, howGot: 'found' });
+  const chill: Condition = { id: 'marked-chill', name: `Chill of ${mark}`, icon: null, stacks: false, levels: null, defaultRounds: null, note: `Cured by ${mark}.` };
+  await did(world.gm, addStatus, { target: { campaignId: world.campaignId, characters: [wrenRef], secret: false }, status: { name: chill.name, condition: chill, timer: null, secret: false } });
+  const spell = { id: 'own-hush', name: 'Own hush', level: 1, description: `Taught by ${mark}.` };
+  for (const level of [1, 2]) await did(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind: 'spell', data: { ...spell, level } });
+  await did(world.gm, deleteHomebrewEntry, { campaignId: world.campaignId, kind: 'spell', packEntryId: spell.id });
   const weather = await did(world.gm, enterWeather, { campaignId: world.campaignId, expeditionId: expedition, period: 0, startsAt: 0, tableId: 'canary-sky', roll: '1', rolledBy: 'players' });
-  return own(OWN.links, 'words with a link mark > weather', weather.result === 'Rain, says the ferryman' ? null : `weather: ${weather.result}`);
+  const wrong = given.name !== 'Lamp of the ferryman' ? `item: ${given.name}` : weather.result !== 'Rain, says the ferryman' ? `weather: ${weather.result}` : null;
+  return own(OWN.links, 'words with a link mark > item given > status > homebrew > weather', wrong);
 }
 
 /** A trap's answer whose hazard the GM never showed, noted, then the expedition's end and Downtime (#1193). */

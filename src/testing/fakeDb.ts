@@ -18,6 +18,7 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
+import { checkWords, lineWords, statusWords } from './fakeDb/lineWords.ts';
 import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable, openedByDowntime } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
@@ -614,7 +615,8 @@ export function createFakeDb(): FakeWorld {
             // Like the database (look-back review of #437): a patch's targets decide too (any campaign using the pack),
             // on the row before and after (local review of #629: `before` must not carry a hidden patch to everyone).
             (table === 'library_entries' &&
-              [before, after].some((r) => r && !playerFacingIn(tables, r, () => true))) ||
+              // #2157: and a line whose old or new words hold a link mark is the GM's (Undo writes those words back).
+              [before, after].some((r) => r && (!playerFacingIn(tables, r, () => true) || holdsMark([r.name, r.data])))) ||
             // Like the database (M5 step 6): a reminder's lines are everyone's only while it's public before and after.
             (table === 'reminders' && !((!before || before.is_public === true) && (!after || after.is_public === true)))
         ? 'gm'
@@ -1470,6 +1472,9 @@ export function createFakeDb(): FakeWorld {
     }
   };
 
+  /** An item line as the database's last trigger leaves it (#2157): src/testing/fakeDb/lineWords.ts. */
+  const storedLine = (row: Row, was: Row | null): Row => lineWords(row, was, tables, itemOpenIn);
+
   // Like the database (supabase/migrations/…_m5_clock.sql): the clock, sessions and expeditions, the GM's alone.
   // A save from an old copy is refused; the same request sent again changes nothing.
   type Tag = ReturnType<typeof readTag>;
@@ -1530,6 +1535,9 @@ export function createFakeDb(): FakeWorld {
   ) => {
     const was = structuredClone(row);
     Object.assign(row, patch);
+    if (table === 'inventory_lines') Object.assign(row, storedLine(row, was));
+    if (table === 'character_statuses') Object.assign(row, statusWords(row, was));
+    if (table === 'check_results') Object.assign(row, checkWords(row, was));
     if ('version' in row) row.version = Number(row.version) + 1;
     log(table, was, structuredClone(row), tag);
   };
@@ -3758,6 +3766,7 @@ export function createFakeDb(): FakeWorld {
             players_name: secretOf.playersName, parts: secretOf.parts, shown: [], version: 1,
           });
         }
+        Object.assign(row, statusWords(row, null));
         tables.character_statuses.push(row);
         log('character_statuses', null, structuredClone(row), tag);
         if (secretly) tables.status_secrets.push({ id: row.id, campaign_id: args.campaign, ends_at: now + timer!, total_seconds: timer, unit: args.timer_unit ?? null, length_figures: figures, version: 1 });
@@ -4038,6 +4047,8 @@ export function createFakeDb(): FakeWorld {
         const recharge = (entry ? visiblePart(wholeOfEntry(entry) ?? {}) : undefined)?.recharge ?? (isObject(kept) ? kept.recharge : undefined);
         return isObject(recharge) ? [{ ...l, item_data: { ...data, recharge } }] : [];
       });
+  // #2157: a power or an ability is found on the line by its plain words (the line's copy holds no mark a player can't open).
+  const plainJson = (value: unknown) => JSON.stringify(playerLinkMarks(value, []));
   const k22Rpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     tell_item: (args, tag) => {
       const l = tables.inventory_lines.find((x) => x.id === args.line);
@@ -4080,13 +4091,13 @@ export function createFakeDb(): FakeWorld {
       }
       if (told.includes('cursed') && whole && 'cursed' in whole) data.cursed = whole.cursed;
       if (told.some((t) => t.startsWith('power:')) && whole && Array.isArray(whole.properties)) {
-        const own = Array.isArray(data.properties) ? (data.properties as unknown[]).map((p) => JSON.stringify(p)) : [];
-        data.properties = (whole.properties as unknown[]).filter((p, i) => told.includes(`power:${i}`) || own.includes(JSON.stringify(p)));
+        const own = Array.isArray(data.properties) ? (data.properties as unknown[]).map(plainJson) : [];
+        data.properties = (whole.properties as unknown[]).filter((p, i) => told.includes(`power:${i}`) || own.includes(plainJson(p)));
       }
       // …_rc10a_988_item_abilities_hidden.sql (RC-10a): a told ability with uses is laid on the line, and only that one.
       if (told.some((t) => t.startsWith('ability:')) && whole && Array.isArray(whole.abilities)) {
-        const own = Array.isArray(data.abilities) ? (data.abilities as unknown[]).map((a) => JSON.stringify(a)) : [];
-        data.abilities = (whole.abilities as unknown[]).filter((a, i) => told.includes(`ability:${i}`) || own.includes(JSON.stringify(a)));
+        const own = Array.isArray(data.abilities) ? (data.abilities as unknown[]).map(plainJson) : [];
+        data.abilities = (whole.abilities as unknown[]).filter((a, i) => told.includes(`ability:${i}`) || own.includes(plainJson(a)));
       }
       for (const t of told.filter((x) => x.startsWith('fields.'))) data.fields = { ...((data.fields as Row) ?? {}), [t.slice(7)]: (whole?.fields as Row)[t.slice(7)] };
       if (told.includes('charges')) {
@@ -4140,7 +4151,7 @@ export function createFakeDb(): FakeWorld {
       if (isStale(l, args.seen_version)) return staleResult;
       const asked = Array.isArray(args.facts) ? (args.facts as string[]) : [];
       const told = (l.revealed_fields as string[] | undefined) ?? [];
-      const hiding = asked.includes('everything') ? [...told] : told.filter((f) => asked.includes(f));
+      const hiding = asked.includes('everything') ? [...told] : told.filter((f) => asked.some((a) => playerLinkText(a, []) === playerLinkText(f, [])));
       if (hiding.length === 0) return { data: 0, error: null };
       const entry = entryOfLine(l);
       if (!entry) return raised("Its setting rules are gone, so what was told can't be hidden again.");
@@ -4166,11 +4177,11 @@ export function createFakeDb(): FakeWorld {
       if (hiding.some((h) => h.startsWith('ability:')) && Array.isArray(data.abilities)) {
         const whole: Row = { ...visible, ...((tables.library_entry_secrets.find((s) => s.id === entry.id)?.data as Row | undefined) ?? {}) };
         const all = Array.isArray(whole.abilities) ? (whole.abilities as unknown[]) : [];
-        const gone = all.filter((_, i) => hiding.includes(`ability:${i}`)).map((a) => JSON.stringify(a));
-        data.abilities = (data.abilities as unknown[]).filter((a) => !gone.includes(JSON.stringify(a)));
+        const gone = all.filter((_, i) => hiding.includes(`ability:${i}`)).map(plainJson);
+        data.abilities = (data.abilities as unknown[]).filter((a) => !gone.includes(plainJson(a)));
         if ((data.abilities as unknown[]).length === 0) delete data.abilities;
       }
-      for (const h of hiding.filter((x) => x.startsWith('fields.'))) if (data.fields && typeof data.fields === 'object') delete (data.fields as Row)[h.slice(7)];
+      for (const h of hiding.filter((x) => x.startsWith('fields.'))) if (isObject(data.fields)) data.fields = Object.fromEntries(Object.entries(data.fields).filter(([label]) => playerLinkText(label, []) !== playerLinkText(h.slice(7), [])));
       ['description', 'source', 'notes'].forEach(back);
       const revealedAfter = told.filter((f) => !hiding.includes(f));
       // …_fix_1995_face_charges.sql: the charges go once neither they nor the true name are told; the block stays, empty.
@@ -4499,6 +4510,7 @@ export function createFakeDb(): FakeWorld {
         // a check recorded with Encounter check against when the camp was made (#619).
         created_at: new Date(Date.now() + nextId).toISOString(),
       };
+      Object.assign(row, checkWords(row, null));
       tables.check_results.push(row);
       log('check_results', null, structuredClone(row), tag);
       return copy(row);
@@ -4542,9 +4554,10 @@ export function createFakeDb(): FakeWorld {
       const standing = tables.check_reveals.find((r) => r.check_result_id === hit.id && !r.taken_back);
       if (standing) return standing.words === said ? copy(standing) : plain('The players were shown other words for this. Take those back first.');
       const now = new Date(Date.now() + nextId).toISOString();
-      const row: Row = { id: newId('reveal'), campaign_id: hit.campaign_id, check_result_id: hit.id, words: said, shown_at: now, taken_back: false, created_at: now, updated_at: now };
+      // #2157: the words the players are shown hold no link mark (private.shown_words_for_players).
+      const row: Row = { id: newId('reveal'), campaign_id: hit.campaign_id, check_result_id: hit.id, words: playerLinkText(said, []), shown_at: now, taken_back: false, created_at: now, updated_at: now };
       tables.check_reveals.push(row);
-      revealLines(row, 'check.showWords', { words: said, check_result_id: hit.id, ...(hit.row_text ? { row: hit.row_text } : {}) }, { shown: true, words: said }, tag);
+      revealLines(row, 'check.showWords', { words: row.words, check_result_id: hit.id, ...(hit.row_text ? { row: hit.row_text } : {}) }, { shown: true, words: row.words }, tag);
       return copy(row);
     },
     take_back_check_words: ({ reveal }, tag) => {
@@ -5192,6 +5205,7 @@ export function createFakeDb(): FakeWorld {
           spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty: 1, how_got: 'found',
           created_at: new Date().toISOString(), version: 1,
         };
+        Object.assign(line, storedLine(line, null));
         tables.inventory_lines.push(line);
         log('inventory_lines', null, structuredClone(line), tag);
       }
@@ -5842,6 +5856,7 @@ export function createFakeDb(): FakeWorld {
         : null;
       if (lineId && !line) return plain("That item isn't in this campaign's setting rules.");
       if (line) {
+        Object.assign(line, storedLine(line, null));
         tables.inventory_lines.push(line);
         log('inventory_lines', null, structuredClone(line), tag);
       }
@@ -6353,6 +6368,7 @@ export function createFakeDb(): FakeWorld {
         spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, qty: Number(t.qty), how_got: 'found',
         created_at: new Date().toISOString(), version: 1,
       };
+      Object.assign(line, storedLine(line, null));
       tables.inventory_lines.push(line);
       log('inventory_lines', null, structuredClone(line), tag);
       if (typeof line.source_entry_id === 'string' && learnItem(campaign, line.source_entry_id)) learned.push(line.source_entry_id);
@@ -6738,7 +6754,7 @@ export function createFakeDb(): FakeWorld {
 
   // Like public.join_added_line and public.move_into_stack (Q2, sw-1 to sw-9): a stackable thing joins a same-name stack
   // in the same place, counted in one step; null when nothing joined (the command then goes on as before).
-  const stackName = (name: unknown) => String(name ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const stackName = (name: unknown) => playerLinkText(String(name ?? ''), []).trim().toLowerCase().replace(/\s+/g, ' ');
   const sameStackName = (a: unknown, b: unknown) => {
     const [x, y] = [stackName(a), stackName(b)];
     const ies = (one: string, other: string) => /[^aeiou]y$/.test(one) && `${one.slice(0, -1)}ies` === other;
@@ -7480,7 +7496,7 @@ export function createFakeDb(): FakeWorld {
     if (table === 'marching_orders') withMarchingRows();
     if (table === 'party_groups' || table === 'party_group_members') withGroupRows();
     if (table === 'character_rests') withRestRows();
-    const query = new Query(tables, table, me, newInvite, log, splitHidden, (asset) => mayReadAsset(asset, assetReader()));
+    const query = new Query(tables, table, me, newInvite, log, splitHidden, (asset) => mayReadAsset(asset, assetReader()), storedLine);
     const failing = failingTables.get(table);
     return failing === undefined ? query : query.failing({ message: failing });
   };
@@ -7874,6 +7890,7 @@ class Query implements PromiseLike<Result> {
     private log: EventLog,
     private splitHidden: (entry: Row, dataChanged: boolean) => void,
     private mayReadAsset: (asset: Row) => boolean,
+    private storedLine: (row: Row, was: Row | null) => Row,
   ) {}
 
   /** Set by taggedDb (src/core/eventTags.ts): the command's name and log level. */
@@ -8259,7 +8276,8 @@ class Query implements PromiseLike<Result> {
 
   /** Like the database (private.copy_item_details): the part src/testing/fakeDb/inventory.ts. */
   private copyItem(line: Row): Row | null {
-    return copyItemDetails(line, this.tables);
+    const copied = copyItemDetails(line, this.tables);
+    return copied && this.storedLine(copied, null);
   }
 
   /** Runs the query; a write is followed by an event for each changed row, like the database's trigger. */
@@ -8775,7 +8793,9 @@ class Query implements PromiseLike<Result> {
         const was = { approval: row.approval, review_note: row.review_note };
         const handedOn = this.table === 'inventory_lines' && (('actor_id' in this.patch && this.patch.actor_id !== row.actor_id) || ('location_id' in this.patch && this.patch.location_id !== row.location_id));
         const sending = this.table === 'actors' && row.approval === 'draft' && this.patch.approval === 'pending';
+        const wasRow = { ...row };
         Object.assign(row, this.patch);
+        if (this.table === 'inventory_lines') Object.assign(row, this.storedLine(row, wasRow));
         // Like the database: a draft sent joins at once when the campaign says so (ruled 2026-10-26).
         if (sending) {
           const settings = this.tables.campaigns.find((c) => c.id === row.campaign_id)?.settings;
