@@ -64,6 +64,35 @@ describe('resting switched off where the party is (#1663; SB8)', () => {
   });
 });
 
+describe("a group whose night is open (SB26, #1805)", () => {
+  // Purpose: while one group sleeps and the clock moves, no rest falls due for it, by the clock, a forced march or a call
+  // from before; the next turn applies nothing to it, a march with no camp included. The other group's rest is as ever.
+  it('has no rest due and none applied, while the other group has its own', () => {
+    const called: CharacterRest = { id: 'rest-reed', actorId: 'reed', campaignId: 'c', chosenAt: null, restedAt: null, pushingAt: null, pushedOnAt: null, periodFrom: null, calledAt: 3600, calledBy: 'gm', version: 1 };
+    const flows = restFlows({ groups, rests: [called], startedAt: 0, now: 7200, every: 3600, step: 600, forcedGroups: new Set([1]), asleep: new Set([1]) });
+    expect(flows.map((f) => [f.group, f.due, f.forced, f.open])).toEqual([[1, false, false, false], [2, true, false, true]]);
+    expect(restToApply(flows, null)?.actors).toEqual(['wren']);
+    expect(restToApply(withForcedOpen(flows, new Set([1])), null)?.actors).toEqual(['wren']);
+    expect(restAsksOf(flows, null, ['reed'])).toEqual([]);
+  });
+
+  // Purpose (#2106): a night outdoors leaves the count to the rest day where it was. A party that then goes into a
+  // dungeon has slept, so the count by turns starts from that morning; by days it goes on.
+  it('counts a rest by turns from the last morning, and the rest day through it', () => {
+    const slept: CharacterRest = { id: 'rest-wren', actorId: 'wren', campaignId: 'c', chosenAt: null, restedAt: 86400, pushingAt: null, pushedOnAt: null, periodFrom: null, calledAt: null, calledBy: null, version: 1 };
+    const count = (over: { every: number; step: number; byDays?: boolean }) => restFlows({ groups: [groups[1]!], rests: [slept], startedAt: 0, now: 86400 + 600, ...over })[0];
+    expect(count({ every: 3600, step: 600 })).toMatchObject({ from: 86400, due: false, stepsLeft: 5 });
+    expect(count({ every: 86400, step: 86400, byDays: true })).toMatchObject({ from: 0, due: true });
+  });
+
+  // Purpose (#2106): a rest called and answered outdoors stands through the night. In a dungeon next morning it is still
+  // open with its answer, so the screen shows what the next turn applies.
+  it('shows a call and an answer from before the night, also by turns', () => {
+    const answered: CharacterRest = { id: 'rest-wren', actorId: 'wren', campaignId: 'c', chosenAt: 50000, restedAt: 86400, pushingAt: null, pushedOnAt: null, periodFrom: null, calledAt: 50000, calledBy: 'gm', version: 1 };
+    expect(restFlows({ groups: [groups[1]!], rests: [answered], startedAt: 0, now: 86400, every: 3600, step: 600 })[0]).toMatchObject({ due: false, called: { at: 50000 }, open: true, answer: 'rest' });
+  });
+});
+
 describe('a forced march with no camp that evening (ruled B 2026-11-03)', () => {
   const rows = [
     { group: 1, day: 1, forced: 1 },

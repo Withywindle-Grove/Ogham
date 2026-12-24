@@ -16,7 +16,7 @@ import { undoClockMove } from '../../modules/expedition/clockUndo.ts';
 import { breakNight, endNight, loadGroupNights, putNightAway, startNight, type GroupNight, type NightResult } from '../../modules/expedition/groupNights.ts';
 import { chooseGroup } from '../../modules/expedition/groupPlay.ts';
 import { advanceTime, endExpedition, loadScene, setTime, startExpedition } from '../../modules/expedition/play.ts';
-import { answerRest, restArg, type RestApply } from '../../modules/expedition/restFlow.ts';
+import { answerRest, restArg, type NextDue, type RestApply } from '../../modules/expedition/restFlow.ts';
 import { addStatus } from '../../modules/expedition/statusPlay.ts';
 import type { CampaignHandle, CharacterHandle } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
@@ -66,8 +66,9 @@ const open = async (ctx: ScenarioContext, t: Table) => (await nights(ctx, t)).ma
 /** The group lies down now, for nine hours unless said. */
 const lieDown = async (ctx: ScenarioContext, t: Table, { group = 1, hours = 9 } = {}) =>
   ctx.as('gm', startNight, { campaignId: t.campaign.id, group, endsAt: (await readClock(ctx, t)).seconds + hours * HOUR });
-const morning = async (ctx: ScenarioContext, t: Table, night: GroupNight, results: NightResult[] = []) =>
-  ctx.as('gm', endNight, { campaignId: t.campaign.id, nightId: night.id, clock: await readClock(ctx, t), results });
+/** Morning. `nextDue`, as a way of exploring that goes by turns names it, starts the countdown to the next rest again. */
+const morning = async (ctx: ScenarioContext, t: Table, night: GroupNight, results: NightResult[] = [], nextDue: NextDue | null = null) =>
+  ctx.as('gm', endNight, { campaignId: t.campaign.id, nightId: night.id, clock: await readClock(ctx, t), results, nextDue });
 const later = async (ctx: ScenarioContext, t: Table, seconds: number) => ctx.as('gm', advanceTime, { campaignId: t.campaign.id, clock: await readClock(ctx, t), seconds });
 const split = async (ctx: ScenarioContext, t: Table) => (await ctx.as('gm', chooseGroup, { character: targetOf(t.ash), group: null })) as number;
 
@@ -207,7 +208,7 @@ export const scenarios: Scenario[] = [
       expect(before.nights).toEqual([[1, HOUR, HOUR + NIGHT, false]]);
 
       const after = async () => {
-        await morning(ctx, t, night);
+        await morning(ctx, t, night, [], { at: HOUR + NIGHT + 3000, unit: 'turn', number: 66 });
         const now = await kept(ctx, t);
         expect(now.clock, `the night's end (${ctx.side})`).toBe(HOUR + NIGHT);
         expect(now.nights, `no night is open (${ctx.side})`).toEqual([]);
@@ -381,4 +382,4 @@ export const scenarios: Scenario[] = [
 ];
 
 // The table and its doors, for the mornings beside what else is under way (groupMornings.scenario.ts).
-export { atTheTable, clockOf, HOUR, kept, later, lieDown, mirrors, morning, newestWords, NIGHT, open, readClock, registry, restOf, rollBack, SORE, split, undoFromLog, undoFromToast };
+export { atTheTable, clockOf, HOUR, kept, later, lieDown, mirrors, morning, newestWords, NIGHT, open, readClock, registry, restOf, rollBack, running, SORE, split, targetOf, undoFromLog, undoFromToast };

@@ -134,14 +134,16 @@ for (const size of [
         await clean(page);
       });
 
-      // Purpose (Rest with nothing to read): with no rule for a rest the button stands on the ✕'s line, not under an
-      // empty one.
+      // Purpose (SB26: Rest with nothing to read): with no rule for a rest the night is the one choice, across the ✕'s
+      // line, and the button stands right under it, with no empty line between.
       test('Rest with no rule', async ({ page }) => {
         await openScene(page, '&caller=other&ways=1');
         const dialog = await sheet(page, 'Rest');
-        const send = await box(dialog.getByRole('button', { name: 'Suggest to Ash' }));
-        const close = await box(dialog.getByRole('button', { name: 'Close' }));
-        expect(Math.abs(send.y + send.height / 2 - (close.y + close.height / 2))).toBeLessThanOrEqual(2);
+        await expect(dialog.locator('.rest-length')).toHaveCount(1);
+        const [night, send, close] = await Promise.all([box(dialog.locator('.rest-length')), box(dialog.getByRole('button', { name: 'Suggest to Ash' })), box(dialog.getByRole('button', { name: 'Close' }))]);
+        expect(close.y).toBeGreaterThanOrEqual(night.y - 1);
+        expect(close.y + close.height).toBeLessThanOrEqual(night.y + night.height + 1);
+        expect(send.y - (night.y + night.height)).toBeLessThanOrEqual(32);
         await shot(page, 'rest-no-rule');
         await clean(page);
       });

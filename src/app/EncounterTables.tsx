@@ -18,13 +18,16 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { tableTag, type TableListRow } from '../modules/expedition/tableList.ts';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
-import { linkedTables, pickColumns, resultWords, rowCountShown, rowFor, rowLabel, rowLeadsTo, rowNextChoices, rowText, tableLookup, type ReadTable, type RowReading, type TableRow, type TerrainKey } from '../modules/expedition/tables.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
+import { linkedTables, pickColumns, resultWords, rowCountShown, rowFor, rowLabel, rowLeadsTo, rowMarked, rowNextChoices, rowText, tableLookup, type ReadTable, type RowReading, type TableRow, type TerrainKey } from '../modules/expedition/tables.ts';
 import { BookTapTable, BookType, CreationLoading } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { DiceWords, RollRow, dieOf } from '../ui/dice.tsx';
 import { Chip } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { searchDone } from '../ui/searchDone.ts';
+import { LinkedNote } from './LinkedNote.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
 import './SceneExplore.css';
 import './EncounterTables.css';
 
@@ -115,7 +118,7 @@ export function TableListItem({ table, tag, onOpen, pin, page = false }: { table
                 <DiceWords>{tag}</DiceWords>
               </span>
             ))}
-          {table.description && <span className="table-item__desc">{table.description}</span>}
+          {table.description && <span className="table-item__desc">{plainLinks(table.description)}</span>}
         </span>
         <span className="table-item__chev" aria-hidden="true">
           ›
@@ -177,6 +180,7 @@ export function TableRows({
   onTap,
   book = false,
   sheet = false,
+  links,
 }: {
   table: ReadTable;
   trail: string[];
@@ -197,6 +201,11 @@ export function TableRows({
   book?: boolean;
   /** With `book`, the Encounter tile's sheet (#1678; 97-G11): the die and the table's name over the rows, as a place's table has them, with no "Roll…" line and no bar. */
   sheet?: boolean;
+  /**
+   * The reader of a link's book entry over this person's setting (#2071): a link in the words of a table that is only
+   * read opens it. Without it, and in a row that is itself a tap, a link is its label.
+   */
+  links?: LinkDetails | null;
 }) {
   const columns = pickColumns(table);
   const [column, setColumn] = useState<string | null>(columns.length ? (startColumn && columns.includes(startColumn) ? startColumn : columns[0]!) : (table.columns[0] ?? null));
@@ -218,10 +227,11 @@ export function TableRows({
   }, [found]);
 
   const lead = [context, table.description].filter(Boolean).join(', ');
+  const linked = (words: string) => <LinkedNote text={words} home={table.packId ?? null} links={onTap ? null : links} />;
   return (
     <div className="table-rows">
-      {lead && !sheet && <p className="table-rows__lead">{lead}</p>}
-      {table.note && !sheet && <p className="table-rows__lead">{table.note}</p>}
+      {lead && !sheet && <p className="table-rows__lead">{linked(lead)}</p>}
+      {table.note && !sheet && <p className="table-rows__lead">{linked(table.note)}</p>}
       {switchTable && switchTable.choices.length > 1 && (
         <div className="table-rows__chips" role="group" aria-label="Table by terrain">
           {switchTable.choices.map((c) => (
@@ -271,7 +281,7 @@ export function TableRows({
                   key: String(index),
                   range: rowLabel(row),
                   name: tap.words,
-                  ...(line ? { line } : {}),
+                  ...(line ? { line: plainLinks(line) } : {}),
                   picked: index === lit,
                   found: index === found?.index,
                   onPick: () => onTap(tap, column),
@@ -283,7 +293,7 @@ export function TableRows({
       ) : (
       <ol className="table-rows__list" aria-label={trail.join(' › ')}>
         {table.rows.map((row, index) => {
-          const result = rowText(table, row, column);
+          const result = rowMarked(table, row, column);
           const next = leadsTo(row, column);
           const desc = describe(row);
           const tag = [rowCountShown(row) ? row.count : null, next ? `opens ${next} ›` : null, index === lit ? 'rolled' : null].filter(Boolean).join(', ');
@@ -291,9 +301,9 @@ export function TableRows({
             <>
               <span className={row.label ? 'table-rows__range table-rows__range--key' : 'table-rows__range'}>{rowLabel(row)}</span>
               <span className="table-rows__text">
-                <span className="table-rows__result">{result}</span>
+                <span className="table-rows__result">{linked(result)}</span>
                 {tag && <span className="table-rows__tag">{`, ${tag}`}</span>}
-                {desc && <span className="table-rows__desc">{desc}</span>}
+                {desc && <span className="table-rows__desc">{linked(desc)}</span>}
                 {row.missing && row.missing.length > 0 && <span className="table-rows__desc">{missingWords(row.missing)}</span>}
               </span>
             </>
@@ -421,7 +431,7 @@ export function TableRollPopUp({
   const lineOf = (row: TableRow) => {
     const id = table ? rowLeadsTo(table, row, column, known) : null;
     const next = id ? (tables.get(id)?.name ?? id) : null;
-    return [next ? `opens ${next} ›` : null, describe(row), atPlace && row.missing?.length ? missingWords(row.missing) : null].filter(Boolean).join(' ') || null;
+    return plainLinks([next ? `opens ${next} ›` : null, describe(row), atPlace && row.missing?.length ? missingWords(row.missing) : null].filter(Boolean).join(' ')) || null;
   };
   const die = table?.die ? dieOf(table.die) : null;
   const goes = !!table && findsByNumber(table) && (table.rows.length > 20 || (die ?? 0) > 20);
@@ -627,6 +637,7 @@ export function TablesLibrary({
   onPin,
   describe,
   terrain = null,
+  links,
 }: {
   tables: ReadonlyMap<string, ReadTable>;
   /** The tables pinned now; null while they load (or can't be read: no pin buttons then). */
@@ -635,6 +646,8 @@ export function TablesLibrary({
   describe: (row: TableRow) => string | null;
   /** Where the party is: a row splitting by terrain names this terrain's table (ga-2); all its tables are listed. */
   terrain?: TerrainKey | null;
+  /** The reader of a link's book entry over this person's setting (#2071). */
+  links?: LinkDetails | null;
 }) {
   const [open, setOpen] = useState(false);
   const [find, setFind] = useState('');
@@ -662,6 +675,7 @@ export function TablesLibrary({
             column={null}
             lit={null}
             describe={describe}
+            links={links}
             leadsTo={(row, col) => {
               const id = rowLeadsTo(table, row, col, known, terrain);
               return id ? (tables.get(id)?.name ?? id) : null;

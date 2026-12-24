@@ -30,6 +30,8 @@ import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 export interface AtHandRead {
   packs: readonly { packId: string; shortName?: string; refId?: string | null; statBlockLayout?: StatBlockLayout | null; sourceTitles?: SourceTitles }[];
   entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown>; face?: true }[];
+  /** Every pack's own copy, where `entries` holds only the stack's winners: a ref that names its pack is found here. */
+  ownEntries?: AtHandRead['entries'];
 }
 /** The place's own pack entry: null for a place the GM made by hand. */
 export interface AtHandPlace {
@@ -166,7 +168,7 @@ export function bookReader(read: AtHandRead, first: string | null) {
     const id = bare.slice(at + 1);
     if (!id.includes(':')) return entryOf(kind, id);
     const named = kind === 'statBlock' || kind === 'item' ? refFromWords(kind, id) : null;
-    return named ? settingEntryOf(named, read.packs, read.entries, first) : null;
+    return named ? settingEntryOf(named, read.packs, read.ownEntries ?? read.entries, first) : null;
   };
   // A name by id of any kind (a source's class, a stat block's item), a renamed entry by its old id (arch2-7). Its own
   // kind word ('any'), so its rename map is never the one `entryByRef` keeps for the same list by each entry's kind.
@@ -282,11 +284,14 @@ export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead
   return lineOf(ref)?.detail ?? null;
 }
 
+/** The book entry a link names, found in the link's pack, else `home` (the text's own pack); null when there is none. */
+export type LinkDetails = (link: LinkMark, home: string | null) => BookDetail | null;
+
 /**
  * `linkDetail` for one read, each link's entry built once and kept (keyed by its pack and its ref), so a re-render, a
  * link's `canOpen` and its tap look it up instead of scanning the campaign's entries again.
  */
-export function linkDetailsOf(read: AtHandRead): (link: LinkMark, home: string | null) => BookDetail | null {
+export function linkDetailsOf(read: AtHandRead): LinkDetails {
   const kept = new Map<string, BookDetail | null>();
   return (link, home) => {
     const key = `${link.packId || home || ''}\u0000${link.kind}/${link.id}`;

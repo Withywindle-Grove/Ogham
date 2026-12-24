@@ -7,6 +7,7 @@
 // Used by scripts/check-pack.mjs; tested in scripts/pack-adventure-marks.test.mjs with invented packs.
 
 import { readAdventureHooks } from '../src/modules/library/adventureHooks.ts';
+import { settingRefOf } from '../src/modules/expedition/settingEntries.ts';
 import { canJoinOf, JOIN_AS } from '../src/modules/library/packPeople.ts';
 import { isRumoursTable } from '../src/modules/library/rumours.ts';
 
@@ -27,7 +28,7 @@ export function adventureMarkNotes(file) {
     const where = `npcs: "${label(person)}"`;
     const joinAs = canJoinOf(person);
     if (joinAs === null) notes.push(`${where}: canJoin ${JSON.stringify(person.canJoin)} isn't one of ${JOIN_AS.join(', ')}; it is read as none.`);
-    else if (joinAs === 'pet' && !isText(person.statBlockId)) notes.push(`${where}: canJoin is "pet" but it has no statBlockId; a pet needs its stat block.`);
+    else if (joinAs === 'pet' && !settingRefOf(person, 'statBlock')) notes.push(`${where}: canJoin is "pet" but ${isText(person.statBlockRef) ? `its statBlockRef ${JSON.stringify(person.statBlockRef)} names no stat block (write "<pack id>:<id>")` : 'it has no statBlockId'}; a pet needs its stat block.`);
   }
 
   // A link the Pack Creator drew where the book draws none (07 §3, lb-21): only a plain true is the mark.

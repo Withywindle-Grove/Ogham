@@ -1,17 +1,18 @@
 // The players' Rest, Wait and Travel (scene-build SB16; #1690; page 97, 97-P14, 97-P15, 97-P16, approved 2026-12-21; the
 // phone's 97-Q8 by Claude): what a player may suggest, a sheet each. Props and callbacks only: the rows are
 // suggestionRows.ts's, the sending PlayersSuggestions.tsx's. No title is drawn, as on the GM's Travel: the ✕ stands at
-// the right of the first row. A row of Wait or Travel sends at one tap; Rest has the one accent button, which says who
-// gets it. Opened from a suggestion (`asked`), its row glows with who asks.
+// the right of the first row. A row of Wait or Travel sends at one tap; Rest is the shared Rest sheet (RestLengthSheet.tsx).
+// Opened from a suggestion (`asked`), its row glows with who asks.
 import type { ReactNode } from 'react';
 import type { RestLength, Suggested, SuggestedWay, WaitFor } from '../modules/expedition/sceneSuggestions.ts';
-import { SUGGEST_ICONS, type RestRule, type SuggestKind, type SuggestWayRow, type WaitRow } from '../modules/expedition/suggestionRows.ts';
+import { SUGGEST_ICONS, type SuggestKind, type SuggestWayRow, type WaitRow } from '../modules/expedition/suggestionRows.ts';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { SkeletonRows, SourceLine } from '../ui/parts.tsx';
+import { SkeletonRows } from '../ui/parts.tsx';
 import { TravelRowLine } from '../ui/TravelSheet.tsx';
+import type { RestSheetChoice } from './nightView.ts';
 import { SUGGEST_WORDS } from './playersSuggestions.ts';
-import './SuggestSheets.css';
+import { RestLengthSheet } from './RestLengthSheet.tsx';
 
 /** What the sheet was opened from: a suggestion with the caller. */
 export interface AskedHere {
@@ -34,21 +35,10 @@ function Rows({ kind, to, rows, preview, onClose }: { kind: SuggestKind; to: str
   );
 }
 
-/** Who asks for a rest, before its words: the Rest sheet has no row to glow. */
-function Asked({ by: { by, circle }, children }: { by: AskedHere; children: ReactNode }) {
-  return (
-    <div className="suggest-rest__asked">
-      {circle}
-      <span className="visually-hidden">{`Asked by ${by}.`}</span>
-      {children}
-    </div>
-  );
-}
-
 export function SuggestSheet({
   kind,
   to,
-  rest,
+  rests,
   waits,
   ways,
   waysFailed = null,
@@ -60,7 +50,7 @@ export function SuggestSheet({
   kind: SuggestKind;
   /** Who gets it: the caller's name, or "the GM". */
   to: string;
-  rest: RestRule | null;
+  rests: readonly RestSheetChoice[];
   waits: readonly WaitRow[];
   /** Null until the ways were read once. */
   ways: readonly SuggestWayRow[] | null;
@@ -73,28 +63,14 @@ export function SuggestSheet({
   /** In place, for the gallery (Dialog's preview). */
   preview?: boolean;
 }) {
+  if (kind === 'rest') {
+    // What was asked for goes on unchanged; another length is a suggestion of the caller's own.
+    const go = (length: RestLength) => onSend(asked?.rest === length ? null : { kind: 'rest', rest: length });
+    return <RestLengthSheet choices={rests} start={asked?.rest ?? null} button={SUGGEST_WORDS.suggestTo(to)} asked={asked} onGo={go} onClose={onClose} preview={preview} />;
+  }
   const shared = { kind, to, preview, onClose };
   let sheet: ReactNode;
-  if (kind === 'rest') {
-    const send = (
-      <button type="button" className="button-primary suggest-rest__send" onClick={() => onSend(asked?.rest ? null : { kind: 'rest', rest: 'due' })}>
-        <Icon name={SUGGEST_ICONS.rest} size={24} />
-        {SUGGEST_WORDS.suggestTo(to)}
-      </button>
-    );
-    // With no rule for a rest the button is the first row, so the ✕ never stands on an empty line.
-    const rule = rest && (
-      <p className="suggest-rest__rule">
-        <span className="suggest-rest__label">Rest.</span> {rest.words}
-      </p>
-    );
-    sheet = (
-      <Dialog label={LABEL.rest} firstRow={asked?.rest ? <Asked by={asked}>{rule ?? send}</Asked> : (rule ?? send)} onClose={onClose} preview={preview} wide>
-        {rest?.source && <SourceLine>{`From your setting: ${rest.source}`}</SourceLine>}
-        {rule && send}
-      </Dialog>
-    );
-  } else if (kind === 'wait') {
+  if (kind === 'wait') {
     const rows = waits.map(({ wait, icon, name, words }) => {
       const marked = asked?.wait === wait;
       return <TravelRowLine key={wait} icon={<Icon name={icon} size={28} />} tone="gold" name={name} words={words} asked={marked ? asked : null} onTap={() => onSend(marked ? null : { kind: 'wait', wait })} />;

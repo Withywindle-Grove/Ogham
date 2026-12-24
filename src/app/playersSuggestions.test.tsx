@@ -90,6 +90,11 @@ async function harbour({ caller = 'wren' as 'wren' | 'ash' | null, shown = true 
   route('to-wreck', 'the-wreck', [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }, { by: 'swim', name: 'Swimming', value: 3, unit: 'turn' }]);
   route('to-shed', 'customs-shed', [{ by: 'walk', name: 'Walking', value: 2, unit: 'turn' }]);
   route('to-cave', 'sea-cave', [{ by: 'climb', name: 'Clambering', value: 7, unit: 'turn' }], true);
+  // The table's own rules: a turn of rest in every six, so that a rest has its two lengths.
+  world.tables.packs.push({ id: 'pack-tides', owner_user_id: gm, campaign_id: null, name: 'Tide Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-11-20T12:00:00Z', extra_meta: {} });
+  world.tables.campaign_packs.push({ id: 'link-tides', campaign_id: campaign, pack_id: 'pack-tides', pack_name: 'Tide Rules', option_choices: {}, overrides: {}, priority: 0 });
+  const creeping = { id: 'dungeon', name: 'Creeping', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], rest: { every: { value: 6, unit: 'turn' }, length: { value: 1, unit: 'turn' } } };
+  world.tables.library_entries.push({ id: 'entry-tides', pack_id: 'pack-tides', kind: 'rulesSet', pack_entry_id: 'tide-rules', name: 'Tide rules', data: { id: 'tide-rules', name: 'Tide rules', exploration: { modes: [creeping] } } });
   world.signInAs(gm);
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
   const goTo = (data: typeof JETTY) => runCommand(registry, world.db, users.gm, setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: PACK, packEntryId: data.id, name: data.name, data } });
@@ -237,6 +242,17 @@ describe('sending one', () => {
     expect(await screen.findByText(`Sent to ${to}`)).toBeTruthy();
   });
 
+  // Purpose (SB26; 97-P45): a rest until morning is chosen first and sent by the button; choosing sends nothing.
+  it('sends a rest until morning', async () => {
+    const t = await harbour();
+    open(t, 'kit');
+    const where = await sheet('Rest');
+    fireEvent.click(within(where).getByRole('radio', { name: /^Until morning/ }));
+    expect(all()).toEqual([]);
+    fireEvent.click(within(where).getByRole('button', { name: 'Suggest to Wren Ashby' }));
+    await waitFor(() => expect(standing()).toMatchObject([{ kind: 'rest', rest_length: 'morning', to_gm: false }]));
+  });
+
   // Purpose (97-P15): a wait's row sends its length.
   it('sends a wait', async () => {
     const t = await harbour();
@@ -314,6 +330,20 @@ describe("the caller's tile (97-P17)", () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Suggest to the GM' }));
     await waitFor(() => expect(standing()).toMatchObject([{ rest_length: 'morning', to_gm: true }]));
     expect(all()).toHaveLength(1);
+  });
+
+  // Purpose (SB26; 97-P46): the sheet opens on the length asked for, with who asks on it; the caller's other choice is
+  // the caller's own suggestion, and the player's still waits.
+  it('opens a rest on the length asked for, and another length is the caller’s own', async () => {
+    const t = await harbour();
+    await t.suggest('kit', { kind: 'rest', rest: 'morning' });
+    open(t, 'sam');
+    fireEvent.click(await within(await tile()).findByText('“Let’s rest until morning.”'));
+    const morning = await screen.findByRole('radio', { name: /^Until morning .*Asked by Ash Morrow\.$/ });
+    expect((morning as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: /^One turn/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest to the GM' }));
+    await waitFor(() => expect(standing().map((s) => [s.actor_id, s.rest_length, s.to_gm])).toEqual([[t.refs.kit.id, 'morning', false], [t.refs.sam.id, 'due', true]]));
   });
 
   // Purpose: another row in that sheet is the caller's own suggestion to the GM; the player's still waits.
@@ -440,7 +470,7 @@ describe("the GM's view of a player", () => {
 });
 
 describe("the GM's line (97-G39)", () => {
-  function openGm(t: Table) {
+  function openGm(t: Table, onRest: (length: string) => void = vi.fn(), night = false) {
     world.signInAs(t.ids.gm);
     const onTravel = vi.fn();
     render(
@@ -449,7 +479,7 @@ describe("the GM's line (97-G39)", () => {
         t.users.gm,
         <GmNoticesProvider>
           <GmNoticeTiles />
-          <GmSuggestions db={world.db} user={t.users.gm} campaignId={t.campaign} group={1} onTravel={onTravel} />
+          <GmSuggestions db={world.db} user={t.users.gm} campaignId={t.campaign} group={1} night={night} onTravel={onTravel} onRest={onRest} />
         </GmNoticesProvider>,
       ),
     );
@@ -475,14 +505,36 @@ describe("the GM's line (97-G39)", () => {
     expect(onTravel).toHaveBeenCalledOnce();
   });
 
-  // Purpose: a rest's line has no tap, as the GM has no sheet for it yet; ✕ puts it away for the GM alone.
-  it('is put away by ✕ for the GM alone, and a rest’s line is no tap', async () => {
+  // Purpose (SB26): a rest's line keeps its length to the GM's tap, so that "until morning" starts the night and the
+  // shorter one opens the Rest sheet.
+  it.each([
+    ['morning', 'Party will rest until morning.'],
+    ['due', 'Party will rest.'],
+  ] as const)('is tapped with its length: %s', async (rest, words) => {
+    const t = await harbour();
+    await t.suggest('sam', { kind: 'rest', rest }, 'gm');
+    const onRest = vi.fn();
+    openGm(t, onRest);
+    fireEvent.click(within(await screen.findByRole('group', { name: words })).getByText(words));
+    expect(onRest.mock.calls).toEqual([[rest]]);
+  });
+
+  // Purpose (SB26): while the group's night is open, "until morning" is answered, so its line is gone.
+  it('has no line for a night that is open', async () => {
+    const t = await harbour();
+    await t.suggest('sam', { kind: 'rest', rest: 'morning' }, 'gm');
+    openGm(t, vi.fn(), true);
+    await act(async () => new Promise((done) => setTimeout(done, 300)));
+    expect(lines()).toEqual([]);
+  });
+
+  // Purpose: ✕ puts a line away for the GM alone; the player's suggestion still stands.
+  it('is put away by ✕ for the GM alone', async () => {
     const t = await harbour();
     await t.suggest('sam', { kind: 'rest', rest: 'due' }, 'gm');
     openGm(t);
     const line = await screen.findByRole('group', { name: 'Party will rest.' });
-    expect(within(line).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Close: Party will rest.']);
-    fireEvent.click(within(line).getByRole('button'));
+    fireEvent.click(within(line).getByRole('button', { name: 'Close: Party will rest.' }));
     await waitFor(() => expect(lines()).toEqual([]));
     await waitFor(() => expect(world.tables.scene_suggestions_put_away).toMatchObject([{ by_user_id: t.ids.gm }]));
     expect(standing()).toHaveLength(1);
@@ -534,7 +586,7 @@ describe("Travel's read of the ways (PL9)", () => {
     const nobody = { id: 'user-sam', roles: { 'campaign-1': 'player' } } as unknown as CurrentUser;
     render(
       <ToastHost>
-        <PlayersSuggestions db={{} as Db} user={nobody} campaignId="campaign-1" group={1} people={[]} caller={null} suggestsAs={null} read={read} mode="dungeon" units={{ turn: 600, hour: 3600, day: 86400 }} now={0} sun={null} rest={null}>
+        <PlayersSuggestions db={{} as Db} user={nobody} campaignId="campaign-1" group={1} people={[]} caller={null} suggestsAs={null} read={read} mode="dungeon" units={{ turn: 600, hour: 3600, day: 86400 }} now={0} sun={null} rests={() => []}>
           <PlayersSuggestionsContext.Consumer>{(view) => <button type="button" onClick={() => view!.open('travel')}>Open Travel</button>}</PlayersSuggestionsContext.Consumer>
         </PlayersSuggestions>
       </ToastHost>,

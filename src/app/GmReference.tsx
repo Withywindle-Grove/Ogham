@@ -21,6 +21,10 @@ import { LogPanel, useLogUserId } from './campaignLog.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { TableListItem, TableRows } from './EncounterTables.tsx';
 import { Lines } from './RulesBrowser.tsx';
+import { LinkedNote } from './LinkedNote.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
+import { linkDetailsOf } from './placeLinesAtHand.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import { useWide } from './useWide.ts';
 import { searchDone } from '../ui/searchDone.ts';
 import './GmReference.css';
@@ -168,18 +172,21 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
     const sorted = entries.filter((e) => e.kind === 'table').sort((a, b) => (order.get(a.packId) ?? 99) - (order.get(b.packId) ?? 99));
     for (const e of sorted) {
       if (map.has(e.packEntryId)) continue;
-      const read = readTable(e.packEntryId, e.name, e.data);
+      const read = readTable(e.packEntryId, e.name, e.data, e.packId);
       if (read) map.set(e.packEntryId, read);
     }
     // A row's stat block and next table may be in another attached pack (December 5a).
     return withRowLinks(map, { packs, entries });
   }, [packs, entries]);
+  // The reader of a link's book entry over the setting read here (#2071): no second load.
+  const links = useMemo(() => linkDetailsOf({ packs, entries }), [packs, entries]);
   // A row's one-line description (B2): its note, or the description of the stat block it names.
+  // A block's description may be another pack's than the table's: its links are labels here (#2071).
   const statBlockLines = useMemo(() => {
     const map = new Map<string, string>();
     for (const e of entries) {
       const said = e.kind === 'statBlock' ? (e.data as Record<string, unknown>).description : undefined;
-      if (typeof said === 'string' && said.trim() && !map.has(e.packEntryId)) map.set(e.packEntryId, said.trim());
+      if (typeof said === 'string' && said.trim() && !map.has(e.packEntryId)) map.set(e.packEntryId, plainLinks(said.trim()));
     }
     return map;
   }, [entries]);
@@ -275,6 +282,7 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
             column={null}
             lit={null}
             describe={describeRow}
+            links={links}
             leadsTo={(row, col) => {
               const id = rowLeadsTo(table, row, col, known);
               return id ? (tables.get(id)?.name ?? id) : null;
@@ -304,12 +312,14 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
             shortName={hit.pack.shortName}
             where={many ? `${hit.panel.title}, ${hit.pack.name}` : hit.panel.title}
             onTable={setTableId}
+            links={links}
+            packId={hit.pack.packId}
           />
         ))
       )}
     </div>
   ) : (
-    <PanelView pack={pack} panel={panel} onTable={setTableId} onBack={wide ? undefined : () => setInPanel(false)} />
+    <PanelView pack={pack} panel={panel} onTable={setTableId} links={links} onBack={wide ? undefined : () => setInPanel(false)} />
   );
 
   if (wide) {
@@ -341,7 +351,7 @@ export function ReferenceBook({ campaignId, entries, packs }: { campaignId: stri
   );
 }
 
-function PanelView({ pack, panel, onTable, onBack }: { pack: RefPack; panel: RefPanel; onTable: (id: string) => void; onBack?: () => void }) {
+function PanelView({ pack, panel, onTable, links, onBack }: { pack: RefPack; panel: RefPanel; onTable: (id: string) => void; links: LinkDetails; onBack?: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (onBack) heading.current?.focus({ preventScroll: true });
@@ -369,7 +379,7 @@ function PanelView({ pack, panel, onTable, onBack }: { pack: RefPack; panel: Ref
             <li key={entry.key}>
               <button type="button" className="rules-browser__entry" onClick={() => onTable(entry.tableId ?? entry.key)}>
                 <span>{entry.heading} ›</span>
-                {entry.paragraphs[0] && <span className="auth__meta">{entry.paragraphs[0]}</span>}
+                {entry.paragraphs[0] && <span className="auth__meta">{plainLinks(entry.paragraphs[0])}</span>}
               </button>
             </li>
           ))}
@@ -379,7 +389,7 @@ function PanelView({ pack, panel, onTable, onBack }: { pack: RefPack; panel: Ref
           <div key={`${group.name ?? ''}-${i}`} className="gm-reference__group">
             {group.name && <h4 className="gm-reference__group-name">{group.name}</h4>}
             {group.entries.map((entry) => (
-              <EntryView key={entry.key} entry={entry} shortName={pack.shortName} onTable={onTable} />
+              <EntryView key={entry.key} entry={entry} shortName={pack.shortName} onTable={onTable} links={links} packId={pack.packId} />
             ))}
           </div>
         ))
@@ -389,15 +399,17 @@ function PanelView({ pack, panel, onTable, onBack }: { pack: RefPack; panel: Ref
 }
 
 /** One entry: the pack's words, the rest labelled, its page, and the table it names. */
-function EntryView({ entry, shortName, where, onTable }: { entry: RefEntry; shortName: string; where?: string; onTable: (id: string) => void }) {
+function EntryView({ entry, shortName, where, onTable, links, packId }: { entry: RefEntry; shortName: string; where?: string; onTable: (id: string) => void; links: LinkDetails; packId: string }) {
   return (
     <article className="gm-reference__entry" aria-label={entry.heading || undefined}>
       {entry.heading && <h4 className="gm-reference__heading">{entry.heading}</h4>}
       {where && <p className="auth__meta">{where}</p>}
       {entry.paragraphs.map((text, i) => (
-        <p key={i}>{text}</p>
+        <p key={i}>
+          <LinkedNote text={text} home={packId} links={links} />
+        </p>
       ))}
-      {entry.lines.length > 0 && <Lines lines={entry.lines} />}
+      {entry.lines.length > 0 && <Lines lines={entry.lines} links={links} home={packId} />}
       {entry.tableId && (
         <button type="button" className="button-quiet gm-reference__table" onClick={() => onTable(entry.tableId!)}>
           Open the table ›

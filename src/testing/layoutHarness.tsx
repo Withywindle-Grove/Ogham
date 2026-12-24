@@ -520,6 +520,23 @@ if (new URLSearchParams(window.location.search).get('library') === '1') {
     data: { id: 'overlay-ac', ruleKey: 'ac-style', default: 'up', changeLater: 'never', source: 'issue 5, p. 21', notes: 'The towns along the river count armour upwards; a ferryman in a padded coat is harder to hit than one without.', choices: [{ id: 'up', name: 'Upwards' }, { id: 'down', name: 'Downwards' }] },
   });
 }
+// Link marks in what a pack's entries and tables say (#2071), only with ?linkMarks=1: an item whose notes name a thing
+// the setting has and a person it lacks, and a table that is only read, with both in its rows, its notes and its lead.
+if (new URLSearchParams(window.location.search).get('linkMarks') === '1') {
+  const fenEntry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  fenEntry('item', 'reed-hook', 'Reed hook', { category: 'gear', description: 'A long pole with a blunt hook, for pulling boats and people.' });
+  fenEntry('item', 'moss-rope', 'Moss rope', { category: 'gear', notes: 'Plaited by [[npc:old-tom|the ferryman]] from dry fen moss. It holds best with [[item:reed-hook|a reed hook]], and it slips when wet.' });
+  fenEntry('table', 'fen-finds', 'What the fen gives back', {
+    die: 'd4',
+    description: 'Drawn up with [[item:reed-hook|a reed hook]] at low water.',
+    rows: [
+      { min: 1, max: 1, result: 'A coil of [[item:moss-rope|moss rope]]', note: 'Still sound; [[npc:old-tom|the ferryman]] asks for it back.' },
+      { min: 2, max: 3, result: '[[item:reed-hook|Reed hooks]], bent', count: '1d4' },
+      { min: 4, max: 4, result: 'Nothing but mud' },
+    ],
+  });
+}
 // Encounter tables, full screen (M5b step g3), only with ?tables=1: messy data (a long name and description, a d100
 // table of long rows, a table with three columns, a row that opens another table).
 if (new URLSearchParams(window.location.search).get('tables') === '1') {
@@ -1266,7 +1283,7 @@ world.tables.status_secrets.push({ id: 'status-sight', campaign_id: campaign, en
 // with an expedition under way two turns in. Sam plays Bram there; Jo's Tamsin hasn't rested.
 const causeway = world.addCampaign('The Weary Causeway', gm);
 const bram = world.addCharacter(causeway, 'Bram the Lamplighter of the Lower Sluices', { ownerId: sam });
-world.addCharacter(causeway, 'Tamsin', { ownerId: jo });
+const causewayTamsin = world.addCharacter(causeway, 'Tamsin', { ownerId: jo });
 world.addMember(causeway, sam, 'player', bram);
 world.addMember(causeway, jo, 'player');
 world.tables.packs.push({ id: 'pack-causeway', owner_user_id: gm, campaign_id: null, name: 'Causeway Rules', version: '1', kind: 'setting', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-10-31T12:00:00Z' });
@@ -4002,6 +4019,10 @@ if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(worl
 // &suggest=way|wait|rest|long|several (#1690; layoutPlayersSuggest.ts).
 const suggestFlag = new URLSearchParams(window.location.search).get('suggest');
 if (suggestFlag) await (await import('./layoutPlayersSuggest.ts')).addPlayersSuggestion(world, campaign, suggestFlag);
+
+// &night=1|rolls|asked|line|long (#1805; layoutNight.ts): an evening on the Weary Causeway.
+const nightFlag = new URLSearchParams(window.location.search).get('night');
+if (nightFlag) await (await import('./layoutNight.ts')).addNight(world, { campaign: causeway, caller: bram, asks: causewayTamsin, askedBy: jo, flag: nightFlag });
 
 // &hooksRumours=1|messy|none|unread (#1685; layoutHooksRumours.ts).
 const hooksRumours = new URLSearchParams(window.location.search).get('hooksRumours');

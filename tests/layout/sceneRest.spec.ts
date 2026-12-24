@@ -108,6 +108,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expectTab(page, 'Scene');
         await page.getByRole('button', { name: 'Time options' }).click();
         await page.getByRole('button', { name: 'Rest', exact: true }).click();
+        // The Rest sheet first, on the shorter rest (SB26; its look is sceneNight.spec.ts's).
+        await page.getByRole('dialog', { name: 'Rest', exact: true }).getByRole('button', { name: 'Rest', exact: true }).click();
         await expect(page.getByText('You called a rest')).toBeVisible();
         await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
         await page.getByRole('dialog', { name: 'Urgent' }).getByRole('button', { name: 'Answer, Rest is due' }).click();

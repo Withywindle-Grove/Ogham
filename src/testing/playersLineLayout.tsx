@@ -56,7 +56,7 @@ export async function drawPlayersLine(world: FakeWorld, campaign: string, state:
         units={{ turn: 600 }}
         now={0}
         sun={null}
-        rest={null}
+        rests={() => []}
         mapGrids={dungeon.levels.map((l) => l.level.gridId)}
       >
         <div className="book-faces players-notices">

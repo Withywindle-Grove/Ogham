@@ -4,8 +4,8 @@ import { groupName } from '../core/partyGroups.ts';
 import { callerIn, type GroupAnswer, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { CharacterRest } from '../modules/expedition/statusPlay.ts';
 import type { GmNotice } from './gmNotices.tsx';
-import { RestChoice, RestRule, type RestRuleText } from './RestRule.tsx';
-import { REST_WORDS, restAnswerWords } from './restWords.ts';
+import { RestChoice, RestRule } from './RestRule.tsx';
+import { REST_WORDS, restAnswerWords, type RestRuleText } from './restWords.ts';
 
 /** Whose answer the rest waits for: "Wren answers for the party." */
 export function restWaitsForWords(flow: RestFlow, caller: string | null, nameOf: (id: string) => string, split: boolean): string {

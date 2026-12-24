@@ -1770,9 +1770,14 @@ describe('invites', () => {
     expect(one.getByText('Level 1, 2 a day. 2 chosen')).toBeTruthy();
     expect(world.tables.character_play[0]!.chosen).toEqual([{ spell: 'mire-lamp', level: 1 }, { spell: 'thorn-dart', level: 1 }]);
 
-    // The read fails too: − goes back to the last choice this screen saw saved (the fresh read above).
+    // The read fails too, the command's and the screen's own (the Scene's, which brings the row): − goes back to the last
+    // choice this screen saw saved (the fresh read above), and the tab under Prepare says that the server didn't answer.
     refuse.read = true;
+    const realRpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args?: unknown) => (name === 'scene_for_players' ? Promise.resolve(dropped) : realRpc(name, args))) as never);
+    expect(screen.queryByText('The server didn’t answer.')).toBeNull();
     await user.click(one.getByRole('button', { name: 'Less Thorn dart' }));
+    expect(await screen.findByText('The server didn’t answer.')).toBeTruthy();
     await vi.waitFor(() => expect(one.getByRole('group', { name: 'Thorn dart' }).textContent).toContain('1'));
     expect(one.getByText('Level 1, 2 a day. 2 chosen')).toBeTruthy();
   });

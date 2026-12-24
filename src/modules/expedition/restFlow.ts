@@ -44,7 +44,7 @@ export interface RestFlow {
   group: number;
   /** The characters and hirelings in play in this group. */
   members: string[];
-  /** Where its countdown started: the expedition's start, or the last rest applied to it. */
+  /** Where its countdown started: the expedition's start, the last rest applied to it, or by turns its last morning. */
   from: number;
   /** The countdown ran out: the rest is due this step (B8: due now, not next turn). */
   due: boolean;
@@ -63,6 +63,8 @@ export interface RestFlow {
   answer: GroupAnswer | null;
   /** Resting is switched off here: only a called rest opens it. */
   restingOff?: true;
+  /** The group's night is open (SB26, the GM's reading alone): nothing opens it, and no move applies it; its morning is its rest. */
+  asleep?: true;
 }
 
 /** Every group's flow: `groups` in play (each with its members), the rest rows, and the mode's rule on the clock. */
@@ -79,20 +81,28 @@ export function restFlows(input: {
   forcedGroups?: ReadonlySet<number>;
   /** Resting is switched off where the party is (`regionAllows`, SB8): nothing falls due; a rest a person calls still opens. */
   restingOff?: boolean;
+  /** Where the way of exploring goes by days, a night is not the rest day (SB26): the count goes on through it. Elsewhere it starts again in the morning. */
+  byDays?: boolean;
+  /** The groups whose night is open. */
+  asleep?: ReadonlySet<number>;
 }): RestFlow[] {
   const { rests, startedAt, now, every } = input;
   const step = input.step > 0 ? input.step : every;
   return input.groups.map(({ number, members }) => {
     const rows = members.map((id) => rests.find((r) => r.actorId === id));
-    const from = Math.max(startedAt, ...rows.map((r) => r?.periodFrom ?? startedAt));
-    const due = !input.restingOff && every > 0 && now - from >= every;
-    const caller = rows.find((r) => r && r.calledAt !== null && r.calledAt >= from);
+    const applied = Math.max(startedAt, ...rows.map((r) => r?.periodFrom ?? startedAt));
+    // A night outdoors leaves `periodFrom` as it was, and a call and its answer with it (#2106); by turns, whoever slept
+    // counts from that morning all the same.
+    const from = input.byDays ? applied : Math.max(applied, ...rows.map((r) => r?.restedAt ?? startedAt));
+    const asleep = input.asleep?.has(number) ?? false;
+    const due = !asleep && !input.restingOff && every > 0 && now - from >= every;
+    const caller = rows.find((r) => r && r.calledAt !== null && r.calledAt >= applied);
     const called = caller ? { at: caller.calledAt!, by: caller.calledBy } : null;
-    const forced = !input.restingOff && (input.forcedGroups?.has(number) ?? false);
-    const open = due || called !== null || forced;
+    const forced = !asleep && !input.restingOff && (input.forcedGroups?.has(number) ?? false);
+    const open = !asleep && (due || called !== null || forced);
     const stepsLeft = open ? 0 : Math.max(1, Math.ceil((from + every - now) / step));
-    const answer = open ? answerOfGroup(rows, from) : null;
-    return { group: number, members: [...members], from, due, called, forced, open, stepsLeft, answer, ...(input.restingOff ? { restingOff: true as const } : {}) };
+    const answer = open ? answerOfGroup(rows, applied) : null;
+    return { group: number, members: [...members], from, due, called, forced, open, stepsLeft, answer, ...(input.restingOff ? { restingOff: true as const } : {}), ...(asleep ? { asleep: true as const } : {}) };
   });
 }
 
@@ -109,6 +119,7 @@ export function restFlowsNow(input: {
   travel: Iterable<{ group: number; day: number; forced: number }>;
   camps: Iterable<{ group: number; day: number; appliedAt?: number | null }>;
   restingOff?: boolean;
+  asleep?: ReadonlySet<number>;
 }): RestFlow[] {
   const { mode, way, units, startedAt, now, rests } = input;
   const step = mode ? stepSeconds(mode, units) : null;
@@ -123,6 +134,8 @@ export function restFlowsNow(input: {
     step: step ?? rule.every,
     forcedGroups: forcedRestGroups(input.travel, input.camps),
     restingOff: input.restingOff,
+    byDays: mode?.pace === 'day',
+    asleep: input.asleep,
   });
 }
 
@@ -183,7 +196,7 @@ export function forcedWithoutCamp(
 
 /** The flows with these groups' rest open too (Next day's forced rest without a camp, unanswered). */
 export const withForcedOpen = (flows: readonly RestFlow[], groups: ReadonlySet<number>): RestFlow[] =>
-  groups.size === 0 ? [...flows] : flows.map((f) => (groups.has(f.group) && !f.open && !f.restingOff ? { ...f, forced: true, open: true, stepsLeft: 0 } : f));
+  groups.size === 0 ? [...flows] : flows.map((f) => (groups.has(f.group) && !f.open && !f.restingOff && !f.asleep ? { ...f, forced: true, open: true, stepsLeft: 0 } : f));
 
 /** Whether a character pushed on during this expedition and hasn't rested since. */
 export const pushedOn = (rest: CharacterRest | undefined, startedAt: number): boolean => !!rest && rest.pushedOnAt !== null && rest.pushedOnAt >= startedAt;

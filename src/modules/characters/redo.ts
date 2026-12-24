@@ -107,7 +107,9 @@ export function redoRecord(creation: unknown, choice: RedoChoice, changed: boole
   next.bought = [];
   next.spentBase = 0;
   delete next.traitGear;
-  // The trait fields are cleared with a race or class change, and the spells rolled under their picks (bq3-18) go too.
+  // The trait fields are cleared with a race or class change, and the coins their picks granted (#2102) and the spells
+  // rolled under them (bq3-18) go too.
+  delete next.traitMoney;
   delete next.traitSpells;
   delete next.toFinish;
   delete next.gearDone;

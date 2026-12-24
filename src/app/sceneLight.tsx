@@ -5,7 +5,7 @@
 // the page alone) nothing is shared and the page draws no Light tile.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { LightGroup, LightRuleLine } from '../modules/expedition/sceneTop.ts';
-import type { LinkDetails } from './LinkedNote.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
 
 /** What the strip offers the place page: null where no Light fact stands (no expedition, no session, a town's mode). */
 export interface SceneLight {

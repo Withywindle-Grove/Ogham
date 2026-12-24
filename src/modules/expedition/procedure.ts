@@ -598,9 +598,14 @@ export function nextSteps(expedition: Expedition, n: number): Summary | null {
  * Null when the amount can't be read or is 0.
  */
 export function advanceBy(expedition: Expedition, amount: Amount): Summary | null {
-  const per = stepSeconds(expedition.mode, expedition.units);
   const total = toSeconds({ value: amount.value, unit: unitName(amount.unit, expedition.units) }, expedition.units);
-  if (!per || !total) return null;
+  return total ? advanceSeconds(expedition, total) : null;
+}
+
+/** `advanceBy`, for a length already in seconds: the hours that a group's night takes from everyone (SB26). */
+export function advanceSeconds(expedition: Expedition, total: number): Summary | null {
+  const per = stepSeconds(expedition.mode, expedition.units);
+  if (!per || total < 1) return null;
   const whole = Math.floor(total / per);
   const left = total - whole * per;
   const pieces = Array.from({ length: whole }, () => ({ seconds: per, procedure: true }));

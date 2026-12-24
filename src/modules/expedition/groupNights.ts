@@ -150,7 +150,10 @@ export type EndNight = OneNight & Omit<StepExtras, 'camps'> & {
   clock: Clock;
   /** One for each character the night gave something; a character is named once. */
   results: readonly NightResult[];
-  /** When the group's next rest falls due, counted from the night's end; for the log. */
+  /**
+   * When the group's next rest falls due, counted from the night's end: the countdown to it starts again there. Left out
+   * (the way of exploring goes by days, or has no rest rule), the countdown stands as it was (#2106).
+   */
   nextDue?: NextDue | null;
 };
 

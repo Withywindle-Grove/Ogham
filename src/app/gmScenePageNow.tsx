@@ -3,7 +3,7 @@
 // act through the strip's mover (sceneMove.tsx). While the page stands, the strip draws no button a tile has, and what
 // moves a town's time on goes into the page's slot under the place's card. As sceneLight.tsx: without the provider (a
 // test with the strip or the page alone) nothing is shared, and the strip keeps its own row.
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import type { TerrainKey } from '../modules/expedition/tables.ts';
 import type { WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
@@ -21,6 +21,8 @@ export interface GmSceneNow {
   session: 'start' | 'resume' | null;
   /** What the Encounter tile's sheet opens on. */
   encounter: EncounterNow;
+  /** The groups whose night is open (SB26, #1805): what moves such a group, or changes who is in it, waits. */
+  nights: readonly number[];
 }
 
 /** The Encounter tile's Table tab, as the strip works it out (#1678; page 97, frame 97-G11). */
@@ -62,6 +64,9 @@ interface Shared {
   /** The group whose page shows; null before the page has drawn one. */
   group: number | null;
   setGroup: (group: number | null) => void;
+  /** The page's own Encounter tap, for the night's (#1805); nothing while no page stands. */
+  openEncounter: () => void;
+  setOpenEncounter: (open: (() => void) | null) => void;
   timeSlot: HTMLElement | null;
   setTimeSlot: (el: HTMLElement | null) => void;
   /** Opens the page's Split party, for the ⋯ menu's row (97-G2); null while there is no one to split, or the party is split. */
@@ -84,9 +89,14 @@ export function GmScenePageProvider({ children }: { children: ReactNode }) {
   const [split, setSplitNow] = useState<(() => void) | null>(null);
   const [switches, setSwitches] = useState(false);
   const setSplit = useCallback((open: (() => void) | null) => setSplitNow(() => open), []);
+  const encounterTap = useRef<(() => void) | null>(null);
+  const openEncounter = useCallback(() => encounterTap.current?.(), []);
+  const setOpenEncounter = useCallback((open: (() => void) | null) => {
+    encounterTap.current = open;
+  }, []);
   const shared = useMemo(
-    () => ({ now, setNow, exploring, setExploring, exploringOpen, setExploringOpen, stands, setStands, group, setGroup, timeSlot, setTimeSlot, split, setSplit, switches, setSwitches }),
-    [now, exploring, exploringOpen, stands, group, timeSlot, split, setSplit, switches],
+    () => ({ now, setNow, exploring, setExploring, exploringOpen, setExploringOpen, stands, setStands, group, setGroup, openEncounter, setOpenEncounter, timeSlot, setTimeSlot, split, setSplit, switches, setSwitches }),
+    [now, exploring, exploringOpen, stands, group, openEncounter, setOpenEncounter, timeSlot, split, setSplit, switches],
   );
   return <PageContext.Provider value={shared}>{children}</PageContext.Provider>;
 }
@@ -152,6 +162,15 @@ export function useGmScenePageGroup(group: number): void {
     setGroup?.(group);
     return () => setGroup?.(null);
   }, [setGroup, group]);
+}
+
+/** The page's side: what its Encounter tile's tap does, for a tap elsewhere that means the same. */
+export function useGmScenePageEncounter(open: () => void): void {
+  const setOpenEncounter = useContext(PageContext)?.setOpenEncounter;
+  useLayoutEffect(() => {
+    setOpenEncounter?.(open);
+    return () => setOpenEncounter?.(null);
+  }, [setOpenEncounter, open]);
 }
 
 /** The first check due for a group: a split party's checks name their group at the end of their key (`perGroup`, card.ts). */

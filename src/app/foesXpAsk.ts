@@ -6,6 +6,7 @@
 import { foesXpNote, foesXpRows, type FoeOnCard, type FoeXpRow } from '../modules/characters/foesXp.ts';
 import { partyXpWords } from '../modules/characters/partyXpRead.ts';
 import { rowOfHit, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
+import { refFromWords, settingEntryOf } from '../modules/expedition/settingEntries.ts';
 import type { ReadTable } from '../modules/expedition/tables.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
@@ -19,7 +20,9 @@ import { xpPackName } from './usePartyXp.ts';
  */
 export function foesOnCard(card: WaitingCard, tables: ReadonlyMap<string, ReadTable>, setting: CampaignSetting | null): FoeOnCard[] {
   const foe = (id: string, count: FoeOnCard['count']): FoeOnCard[] => {
-    const entry = entryByRef(setting?.all, 'statBlock', id);
+    // "<meta.id>:<id>": a required pack's creature, where the place's own pack has another by that id (`meetablesAt`, #2126).
+    const named = setting && id.includes(':') ? settingEntryOf(refFromWords('statBlock', id), setting.packs, setting.ownEntries ?? setting.all, null) : null;
+    const entry = named ?? entryByRef(setting?.all, 'statBlock', id);
     return entry ? [{ id, name: entry.name, count, data: entry.data }] : [];
   };
   if (card.hit === null) return (card.encounter.pieces ?? []).flatMap((p) => (p.statBlockId ? foe(p.statBlockId, p.count) : []));

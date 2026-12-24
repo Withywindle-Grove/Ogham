@@ -3,8 +3,8 @@
 // tile's Location (#1678):
 //   * a piece counts when it is a person or a creature: its GM facts name one of the packs' people ("NPC: <id>") or a
 //     stat block ("<id> ×3"), and it isn't a treasure, a hazard or a description;
-//   * the place's own pack entry adds its contents entries that have a stat block, and the packs' people whose place it
-//     is (`locationId`), where no piece names them already;
+//   * the place's own pack entry adds its contents entries that have a stat block, its own pack's or a required pack's
+//     (`statBlockRef`, #2126), and the packs' people whose place it is (`locationId`), where no piece names them already;
 //   * the entries that name one creature are one to meet, with their sum and each one's hit points (#2010, `creaturesOf`),
 //     but for a group the pack marks apart, which is one of its own (#2096);
 //   * a picture, a piece the GM typed with no stat block, and a name no attached pack has, count for nothing.
@@ -12,11 +12,12 @@
 // device from the campaign's entries (bookReader), never sent.
 import { keptCount, type MeetPiece } from '../modules/expedition/encounterPlay.ts';
 import type { EncounterPiece } from '../modules/expedition/encounterSequence.ts';
-import { countInLine, idsInFacts } from '../modules/expedition/pieceNames.ts';
+import { countInLine, idsInFacts, UNNAMED_CREATURE } from '../modules/expedition/pieceNames.ts';
 import type { BookFoe } from '../modules/expedition/bookRows.ts';
-import { creaturesNamed, creaturesOf, type PlaceCreatures } from '../modules/expedition/placeCreatures.ts';
+import { creaturesNamed, creaturesOf } from '../modules/expedition/placeCreatures.ts';
 import { creatureLooksOf, creatureWordsOf, pieceFactOf } from '../modules/expedition/placeFromPack.ts';
 import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
+import { refWords, settingRefOf, type SettingRef } from '../modules/expedition/settingEntries.ts';
 import { bookReader, type AtHandPlace, type AtHandRead } from './placeLinesAtHand.ts';
 
 /** One the party can meet at a place: its box in the Encounter tile's Location, what `encounter.meet` is given, and its name for the other side. */
@@ -38,8 +39,13 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 type MeetKind = 'statBlock' | 'npc';
+type AtHandEntry = AtHandRead['entries'][number];
+type ByRef = ReturnType<typeof bookReader>['byRef'];
 /** A Detail row's whole entry, as the place card's lines build it (the BookDetail of BookDetail.tsx). */
 type Detail = NonNullable<NonNullable<ReturnType<ReturnType<typeof bookReader>['lineOf']>>['detail']>;
+
+/** A creature's piece that names nobody: "a creature", with its count or its note. */
+const UNNAMED = new RegExp(`^${UNNAMED_CREATURE}(?=$| ×| \\()`);
 
 /** Gives each key once: the second of one key is "<key>#2". */
 function oneOfEach(): (key: string) => string {
@@ -51,12 +57,32 @@ function oneOfEach(): (key: string) => string {
   };
 }
 
+/** A creature that a line of the place names: its entry (null: none attached), and the id an encounter keeps for it. */
+interface LineCreature {
+  entry: AtHandEntry | null;
+  keptId: string;
+}
+
+/**
+ * The creature a line names (#2126). An encounter keeps its bare id, as a danger box sends it: the stack says whose copy
+ * the card opens. But where the place's own pack (`home`) has another creature by that id, a bare id is that one's: this
+ * one is kept with its pack, "<meta.id>:<id>".
+ */
+function lineCreatureOf(ref: SettingRef, home: string | null, byRef: ByRef): LineCreature {
+  const entry = byRef(`statBlock/${refWords(ref)}`);
+  const own = byRef(`statBlock/${ref.id}`);
+  return { entry, keptId: own !== entry && own?.packId === home ? refWords(ref) : ref.id };
+}
+
+/** Whether an id on a piece names the line's creature: the id kept for it, or an old one of its entry. */
+const names = (c: LineCreature, id: string, byRef: ByRef): boolean => c.entry !== null && (c.keptId === id || c.entry === byRef(`statBlock/${id}`));
+
 /**
  * The place's `contents` line each piece was made from (by the piece's id, its place in the list), and the lines as the
  * pieces have them now: where the GM changed the piece's stat line, the line counts as the piece says, with no hit points
  * of its own. Two lines may read the same, so each goes to one piece, or to one for each part of a long appearance.
  */
-function linesOfPieces(pieces: readonly Piece[], contents: readonly unknown[]): { lineOf: ReadonlyMap<string, number>; lines: unknown[] } {
+function linesOfPieces(pieces: readonly Piece[], contents: readonly unknown[], home: string | null, byRef: ByRef): { lineOf: ReadonlyMap<string, number>; lines: unknown[] } {
   const lines = [...contents];
   const lineOf = new Map<string, number>();
   const taken = new Set<string>();
@@ -67,16 +93,29 @@ function linesOfPieces(pieces: readonly Piece[], contents: readonly unknown[]): 
   const partOf = (p: Piece, at: number) => looks[at]!.findIndex((look, part) => look === p.text.trim() && !taken.has(`${at}/${part}`));
   const sameWords = (p: Piece, at: number) => partOf(p, at) >= 0;
   const sameStatLine = (p: Piece, c: Line) => pieceFactOf(creatureWordsOf(c)) === p.gm.statLine.trim();
-  const sameCreature = (p: Piece, c: Line) => idsInFacts(p.gm).some((n) => n.kind === 'statBlock' && n.id === text(c.statBlockId));
+  /** Whether the piece still says the line's creature: by the line's own id, or a required pack's by its ref (#2126). */
+  const namesIt = (p: Piece, c: Line) =>
+    idsInFacts(p.gm).some((n) => {
+      if (n.kind !== 'statBlock') return false;
+      if (text(c.statBlockId)) return n.id === text(c.statBlockId);
+      const ref = settingRefOf(c, 'statBlock');
+      return ref !== null && names(lineCreatureOf(ref, home, byRef), n.id, byRef);
+    });
+  /** Whether neither the line nor the piece has an id to compare: a required pack's creature, "a creature" on its piece. */
+  const unnamedLine = (c: unknown) => isObject(c) && !text(c.statBlockId) && settingRefOf(c, 'statBlock') !== null;
+  const unnamed = (p: Piece, c: Line) => unnamedLine(c) && UNNAMED.test(p.gm.statLine.trim());
+  const sameCreature = (p: Piece, c: Line) => namesIt(p, c) || unnamed(p, c);
   /** Whether a part of the line's look still waits for its piece. */
   const waits = (at: number) => [...lineOf.values()].filter((line) => line === at).length < looks[at]!.length;
   // The surest first: a piece as it was made, then one with its stat line changed, then one with its words changed, then
-  // one with both changed, where the pack marks the line a group apart (#2096): the group would be listed a second time.
+  // one with both changed, where the pack marks the line a group apart (#2096): the group would be listed a second time;
+  // or where the piece names nobody and only one such line still waits, so its new count is that line's (#2126).
   const passes: ((p: Piece, c: Line, at: number) => boolean)[] = [
     (p, c, at) => sameStatLine(p, c) && sameWords(p, at),
     (p, c, at) => sameCreature(p, c) && sameWords(p, at),
     (p, c, at) => sameCreature(p, c) && sameStatLine(p, c) && waits(at),
-    (p, c, at) => marked.has(at) && sameCreature(p, c) && waits(at),
+    (p, c, at) => marked.has(at) && namesIt(p, c) && waits(at),
+    (p, c, at) => unnamed(p, c) && waits(at) && contents.filter((other, i) => unnamedLine(other) && waits(i)).length === 1,
   ];
   for (const madeFrom of passes) {
     for (const p of pieces) {
@@ -100,45 +139,53 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
   const { byRef } = bookReader(read, place?.packId ?? null);
   const keyOf = oneOfEach();
   const found: Meetable[] = [];
-  const add = (kind: MeetKind, id: string, count: string | null, piece: string | null, hp?: MeetPiece['hp']) => {
-    const ref = `${kind}/${id}`;
-    const entry = byRef(ref);
+  const add = (kind: MeetKind, entry: AtHandEntry | null, id: string, count: string | null, piece: string | null, hp?: MeetPiece['hp'], keptId = id) => {
     const name = entry?.name.trim() ?? '';
     // A name no attached pack has (or one that is only its id) can't be met: there is no Detail row to show.
     if (!entry || !name || name === id) return;
+    const ref = `${kind}/${keptId}`;
     const kept = keptCount(count);
-    const meet: MeetPiece = { ...(piece ? { piece } : {}), ...(kind === 'statBlock' ? { statBlockId: id } : { npcId: id }), ...(kept !== undefined ? { count: kept } : {}), ...(hp && { hp }) };
-    found.push({ key: keyOf(piece ? `${piece}:${ref}` : ref), name, count, meet, other: { kind, id, name, data: entry.data } });
+    const meet: MeetPiece = { ...(piece ? { piece } : {}), ...(kind === 'statBlock' ? { statBlockId: keptId } : { npcId: id }), ...(kept !== undefined ? { count: kept } : {}), ...(hp && { hp }) };
+    found.push({ key: keyOf(piece ? `${piece}:${ref}` : ref), name, count, meet, other: { kind, id: keptId, name, data: entry.data } });
   };
   // A person, and a creature on a piece that no line of the place made: once each.
   const named = new Set<string>();
   const addNamed = (kind: MeetKind, id: string, count: string | null, piece: string | null) => {
     if (named.has(`${kind}/${id}`)) return;
     named.add(`${kind}/${id}`);
-    add(kind, id, count, piece);
+    add(kind, byRef(`${kind}/${id}`), id, count, piece);
   };
   // The creatures of the place's lines: once each, and not beside a piece of the GM's own that names the creature, unless
   // the pack marks them a group apart.
-  const { lineOf, lines } = linesOfPieces(pieces, list(place?.data.contents));
-  const creatures = creaturesOf(lines);
-  const met = new Set<PlaceCreatures>();
-  const addCreatures = (c: PlaceCreatures, piece: string | null) => {
-    if (c.ownId === null || met.has(c) || (c.group === null && named.has(`statBlock/${c.ownId}`))) return;
+  const { lineOf, lines } = linesOfPieces(pieces, list(place?.data.contents), place?.packId ?? null, byRef);
+  const creatures = creaturesOf(lines).map((c) => ({ ...c, ...lineCreatureOf({ kind: 'statBlock', id: c.id, pack: c.pack }, place?.packId ?? null, byRef) }));
+  type Creatures = (typeof creatures)[number];
+  const met = new Set<Creatures>();
+  /** The ids of the creatures the GM's own pieces name. */
+  const typed: string[] = [];
+  const addCreatures = (c: Creatures, piece: string | null) => {
+    if (met.has(c) || (c.group === null && typed.some((id) => names(c, id, byRef)))) return;
     met.add(c);
-    add('statBlock', c.ownId, c.count, piece, c.hp);
+    add('statBlock', c.entry, c.id, c.count, piece, c.hp, c.keptId);
   };
   for (const p of pieces) {
     if (NEVER_MET.has(p.kind)) continue;
-    for (const who of idsInFacts(p.gm)) {
+    const made = creatures.find((c) => c.lines.some((at) => at === lineOf.get(p.id)));
+    const facts = idsInFacts(p.gm);
+    for (const who of facts) {
       if (who.kind === 'item') continue;
       if (who.kind === 'npc') {
         addNamed('npc', who.id, null, p.id);
         continue;
       }
-      const made = creatures.find((c) => c.ownId === who.id && c.lines.some((at) => at === lineOf.get(p.id)));
-      if (made) addCreatures(made, p.id);
-      else if (![...met].some((c) => c.group === null && c.ownId === who.id)) addNamed('statBlock', who.id, countInLine(p.gm.statLine), p.id);
+      if (made && (made.ownId === who.id || names(made, who.id, byRef))) addCreatures(made, p.id);
+      else if (![...met].some((c) => c.group === null && names(c, who.id, byRef))) {
+        typed.push(who.id);
+        addNamed('statBlock', who.id, countInLine(p.gm.statLine), p.id);
+      }
     }
+    // A required pack's creature: its piece names nobody (#2126).
+    if (made && !facts.some((who) => who.kind === 'statBlock')) addCreatures(made, p.id);
   }
   if (place) {
     for (const c of creatures) addCreatures(c, null);

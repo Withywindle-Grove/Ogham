@@ -157,15 +157,14 @@ export function usePartyXpVersion(): number {
   return useContext(Context)?.tableVersions.xp ?? 0;
 }
 
+/** A kind of line's own count, held while the part is kept drawn but hidden. */
+const useVersionOf = (kind: keyof typeof FIRST_VERSIONS): number => useHeldWhileHidden(useContext(Context)?.tableVersions[kind] ?? 0);
+
 /** Goes up by one after a log line about a place's shown book rows or a group's members (from any device), or on coming back. */
-export function useBookRowVersion(): number {
-  return useHeldWhileHidden(useContext(Context)?.tableVersions.bookRow ?? 0);
-}
+export const useBookRowVersion = (): number => useVersionOf('bookRow');
 
 /** Goes up by one after a log line about a magic item's shown rows (from any device of the GM's), or on coming back. */
-export function useMagicRowVersion(): number {
-  return useHeldWhileHidden(useContext(Context)?.tableVersions.magicRow ?? 0);
-}
+export const useMagicRowVersion = (): number => useVersionOf('magicRow');
 
 /** Goes up by one after a log line about a shown picture or a group's members (from any device of the GM's), or on coming back. */
 export function useBookPicturesVersion(): number {
@@ -178,14 +177,13 @@ export function useDoorsVersion(): number {
 }
 
 /** Goes up by one after a picture shown to a group, hidden or put away (from any device), or on coming back to the page. */
-export function usePicturesVersion(): number {
-  return useHeldWhileHidden(useContext(Context)?.tableVersions.pictures ?? 0);
-}
+export const usePicturesVersion = (): number => useVersionOf('pictures');
 
 /** Goes up by one after a log line about a suggestion on the Scene (sent, passed on, put away), or on coming back to the page. */
-export function useSuggestionsVersion(): number {
-  return useHeldWhileHidden(useContext(Context)?.tableVersions.suggestions ?? 0);
-}
+export const useSuggestionsVersion = (): number => useVersionOf('suggestions');
+
+/** Goes up by one after a log line about a group's night (its start, an encounter, its end or an Undo), or on coming back to the page. */
+export const useNightsVersion = (): number => useVersionOf('nights');
 
 /**
  * Goes up by one after a log line about levels, trainings, mentors, requests or the campaign's time (from any device),

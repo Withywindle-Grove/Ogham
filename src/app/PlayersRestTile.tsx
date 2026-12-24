@@ -6,8 +6,8 @@ import type { GroupAnswer, RestAsk } from '../modules/expedition/restFlow.ts';
 import { Icon } from '../ui/icons.tsx';
 import { useLeftWithFocus } from './leftWithFocus.ts';
 import { usePlayerOnly } from './playerOnly.tsx';
-import { RestChoice, RestRule, type RestRuleText } from './RestRule.tsx';
-import { REST_WORDS } from './restWords.ts';
+import { RestChoice, RestRule } from './RestRule.tsx';
+import { REST_WORDS, type RestRuleText } from './restWords.ts';
 import '../ui/RaisedTile.css';
 import './PlayersNotices.css';
 

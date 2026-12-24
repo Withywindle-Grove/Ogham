@@ -7,7 +7,9 @@
 // mirrors: private.person_shown_name from 20261226010405_scene_2058_person_box.sql
 // mirrors: private.person_for_players from 20261226010405_scene_2058_person_box.sql
 // mirrors: private.mentor_players_name from 20261226010405_scene_2058_person_box.sql
-// mirrors: private.encounter_players_name from 20261226010405_scene_2058_person_box.sql
+// mirrors: private.encounter_players_name from 20261226021227_scene_2164_met_name.sql
+// mirrors: private.goes_by from 20261226021227_scene_2164_met_name.sql
+// mirrors: private.met_name from 20261226021227_scene_2164_met_name.sql
 // mirrors: private.foes_players_names from 20261226010405_scene_2058_person_box.sql
 // mirrors: private.check_players_titles from 20261226021025_scene_2155_check_titles.sql
 type Row = Record<string, unknown>;
@@ -55,10 +57,11 @@ function packBeing(tables: PersonTables, pack: unknown, kind: Being, being: unkn
   return !id ? undefined : (ofKind.find((e) => e.pack_entry_id === id) ?? (claimed.length === 1 ? claimed[0] : undefined));
 }
 
-/** The person or stat block a campaign's packs (in their order) have for this id: the home pack's, else the one with that id, else the first that replaced it. */
-function beingInPacks(tables: PersonTables, home: unknown, packs: readonly unknown[], kind: Being, id: string): Row | undefined {
+/** The persons or stat blocks a campaign's packs (in their order) have for this id: the home pack's, then those with that id, then those that replaced it. */
+function beingsInPacks(tables: PersonTables, home: unknown, packs: readonly unknown[], kind: Being, id: string): Row[] {
   const found = [...new Set([home, ...packs])].flatMap((pack) => packBeing(tables, pack, kind, id) ?? []) as Row[];
-  return found.find((e) => e.pack_id === home) ?? found.find((e) => e.pack_entry_id === id.trim()) ?? found[0];
+  const rank = (e: Row) => (e.pack_id === home ? 0 : e.pack_entry_id === id.trim() ? 1 : 2);
+  return found.sort((a, b) => rank(a) - rank(b));
 }
 
 /** private.person_shown_name: a person's name as players read it; null when players can't be given one. */
@@ -95,12 +98,22 @@ export const attachedPacks = (tables: { campaign_packs: Row[] }, campaign: unkno
 
 /** A creature's box in private.place_row_words: its title, the name for players where the pack wrote one; null for no title. */
 export function creatureTitle(tables: PersonTables, home: unknown, packs: readonly unknown[], title: string, statBlockIds: readonly string[], plain: (words: string) => string): string | null {
-  const beings = [...new Set(statBlockIds.map((id) => beingInPacks(tables, home, packs, 'statBlock', id)))].filter((e) => e !== undefined);
+  const beings = [...new Set(statBlockIds.map((id) => beingsInPacks(tables, home, packs, 'statBlock', id)[0]))].filter((e) => e !== undefined);
   const aliases = beings.flatMap((e) => playersAlias(tables, e, plain) ?? []);
   return aliases.length === 0 ? title : beings.length === 1 ? aliases[0]! || null : null;
 }
 
-/** private.encounter_players_name: the other side's name an answer keeps, for a card whose pieces are one person or creature, else by the name sent. */
+/** private.met_name: what players read for this person or creature where the GM's device sent `sent`. */
+function metName(tables: PersonTables, being: Row, sent: string, plain: (words: string) => string): string {
+  const alias = playersAlias(tables, being, plain);
+  if (alias === '' || (being.kind === 'npc' && shownName(tables, being, plain) === null)) return 'The others';
+  if (alias !== null) return alias;
+  const name = typeof being.name === 'string' ? being.name : '';
+  if ('shortName' in secretOf(tables, being) && sent.trim().toLowerCase() !== name.trim().toLowerCase()) return [...plain(name).trim()].slice(0, 200).join('') || 'The others';
+  return sent;
+}
+
+/** private.encounter_players_name: the other side's name an answer keeps, for a card whose pieces are one person or creature that goes by the name sent, else whoever goes by it, else by the pieces alone. */
 export function otherSideForPlayers(tables: PersonTables & { places: Row[]; campaign_packs: Row[] }, card: Row, sent: string, plain: (words: string) => string): string {
   const said = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
   const met = new Map(
@@ -113,14 +126,18 @@ export function otherSideForPlayers(tables: PersonTables & { places: Row[]; camp
   const [one] = met.size === 1 ? met.values() : [];
   const home = tables.places.find((p) => p.id === card.place_id)?.pack_id;
   const attached = attachedPacks(tables, card.campaign_id);
-  const kept = (e: Row) => e.kind === 'npc' && shownName(tables, e, plain) === null;
-  const goesBy = (e: Row) => (e.kind === 'npc' || e.kind === 'statBlock') && [e.name, dataOf(e).shortName, secretOf(tables, e).name, secretOf(tables, e).shortName].some((name) => said(name).toLowerCase() === sent.trim().toLowerCase());
+  // private.goes_by, of a person or a stat block.
+  const goesBy = (e: Row) => !!sent.trim() && (e.kind === 'npc' || e.kind === 'statBlock') && [e.name, dataOf(e).shortName, secretOf(tables, e).name, secretOf(tables, e).shortName].some((name) => said(name).toLowerCase() === sent.trim().toLowerCase());
+  const other = (e: Row) => metName(tables, e, sent, plain) !== sent;
+  const byId = one ? beingsInPacks(tables, attached.includes(home) ? home : undefined, attached, one[0], one[1].replace(/^[^:]*:/, '')) : [];
+  const sentById = byId.filter(goesBy);
   const being: Row | undefined =
-    (one && beingInPacks(tables, attached.includes(home) ? home : undefined, attached, ...one)) ??
-    attached.flatMap((pack) => tables.library_entries.filter((e) => e.pack_id === pack && goesBy(e) && (playersAlias(tables, e, plain) !== null || kept(e))))[0];
-  if (!being) return sent;
-  const alias = playersAlias(tables, being, plain);
-  return alias === '' || kept(being) ? 'The others' : (alias ?? sent);
+    sentById.find(other) ??
+    sentById[0] ??
+    attached.flatMap((pack) => tables.library_entries.filter((e) => e.pack_id === pack && goesBy(e) && other(e)))[0] ??
+    byId.find(other) ??
+    byId[0];
+  return being ? metName(tables, being, sent, plain) : sent;
 }
 
 const inPattern = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

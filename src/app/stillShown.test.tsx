@@ -179,6 +179,25 @@ describe('the list', () => {
     expect(screen.queryByRole('button', { name: LINE })).toBeNull();
   });
 
+  // Purpose: on a slow device the next frame can come before the row has gone; the next eye still gets the keyboard, never
+  // the eye that leaves.
+  it('moves the keyboard to the next eye though the row is still there', async () => {
+    lost(campaignOf('The Ash Barrows'));
+    const user = await openScene('The Ash Barrows');
+    await openList(user);
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
+      run(0);
+      return 0;
+    });
+    try {
+      await user.click(eye(BINS));
+      await waitFor(() => expect(rows()).toHaveLength(2));
+      expect(document.activeElement).toBe(eye(LAMPS));
+    } finally {
+      frame.mockRestore();
+    }
+  });
+
   // Purpose: a hide the database refuses leaves its row, its eye open again, and says why; a second tap while the first is
   // on its way sends nothing.
   it('keeps the row and says why when a hide is refused', async () => {
