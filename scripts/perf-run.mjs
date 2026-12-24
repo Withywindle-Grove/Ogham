@@ -23,6 +23,7 @@ import { readyToGive } from './perf-give.mjs';
 
 export { envFromStatus };
 import { timeRead } from './perf-read-time.mjs';
+import { departStart, openDepart } from '../tests/layout/depart.ts';
 import { openTab } from '../tests/layout/playerTabs.ts';
 
 const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
@@ -260,16 +261,8 @@ async function drive({ devices, quiet }, home, world) {
   // Not counted: the GM starts a session and an expedition, so Next turn is there.
   const setupAt = Date.now();
   await gm.getByRole('button', { name: 'Start session' }).click();
-  await gm.getByRole('button', { name: 'Depart' }).click();
-  const sheet = gm.getByRole('dialog', { name: /Depart$/ });
-  const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
-  if ((await unpicked.count()) > 0) {
-    await unpicked.click();
-    await gm.getByRole('button', { name: /^Other: / }).click();
-    await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
-    await gm.getByRole('button', { name: 'Set place' }).click();
-  }
-  await sheet.getByRole('button', { name: 'Start' }).click();
+  await openDepart(gm);
+  await departStart(gm, PLACE);
   const nextTurn = await openStep(gm); // Move on's own tap is not counted
   await quiet('the expedition starting');
 
