@@ -90,7 +90,8 @@ for (const width of [1180, 375] as const) {
       test('a heading that is a trap', async ({ page }) => {
         await openPlace(page, { rows: 'folds' });
         const chevron = page.getByRole('button', { name: 'What stands under Crack in the Floor' });
-        await chevron.scrollIntoViewIfNeeded();
+        // To the window's middle: on a phone WebKit brings a part at the foot into view under the tabs, which take its tap.
+        await chevron.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await shot(page, `heading-${width}-${scheme}`);
         const starts = await page.locator('.book-rows__fold-name').evaluateAll((names) => names.map((name) => Math.round(name.getBoundingClientRect().left - name.closest('.book-rows')!.getBoundingClientRect().left)));
         expect(starts).toEqual([24, 24, 24, 24, 24]);
