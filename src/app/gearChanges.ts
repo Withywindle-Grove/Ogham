@@ -151,7 +151,9 @@ export function picks(tableId: string, want: readonly number[], put: (row: numbe
 
 /** What couldn't be bought, in one message (approved 2026-12-24, frame 92-10). `coin`: the pack's own word for it. */
 export function notBoughtWords(list: readonly NotBought[], show: (base: number) => string, coin: string): string {
-  const what = list.length === 1 ? list[0]!.label : `${list.length} things: ${list.map((one) => one.label).join(', ')}`;
+  // Four or more: two names, then the count (option B, Francis, 2026-12-24).
+  const names = list.length < 4 ? list.map((one) => one.label).join(', ') : `${list[0]!.label}, ${list[1]!.label} and ${list.length - 2} more`;
+  const what = list.length === 1 ? names : `${list.length} things: ${names}`;
   const left = list.every((one) => one.left !== null) ? Math.max(0, list.at(-1)!.left!) : null;
   const back = list.reduce((sum, one) => sum + one.price, 0);
   return `Couldn't buy ${what}. ${left !== null ? `Your ${coin} changed: ${show(left)} left.` : `Your ${show(back)} is back. Try again.`}`;

@@ -591,6 +591,10 @@ describe('what is said of what was not bought', () => {
     expect(words(['Reed rope', 10, null])).toBe("Couldn't buy Reed rope. Your 1 gp is back. Try again.");
     expect(words(['Reed rope', 10, 5])).toBe("Couldn't buy Reed rope. Your gold changed: 5 sp left.");
     expect(words(['Reed rope', 10, null], ['Bog sling', 15, null])).toBe("Couldn't buy 2 things: Reed rope, Bog sling. Your 2 gp 5 sp is back. Try again.");
+    // Three are all named; four or more give two names, then the count.
+    const three: [string, number, null][] = [['Fen rations (1 week)', 50, null], ['Storm lantern', 80, null], ['Reed rope', 10, null]];
+    expect(words(...three)).toBe("Couldn't buy 3 things: Fen rations (1 week), Storm lantern, Reed rope. Your 14 gp is back. Try again.");
+    expect(words(...three, ['Waxed coat', 60, null])).toBe("Couldn't buy 4 things: Fen rations (1 week), Storm lantern and 2 more. Your 20 gp is back. Try again.");
     expect(words(['Reed rope', 10, 5], ['Bog sling', 15, 5])).toBe("Couldn't buy 2 things: Reed rope, Bog sling. Your gold changed: 5 sp left.");
   });
 });
