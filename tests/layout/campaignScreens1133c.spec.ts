@@ -48,6 +48,12 @@ async function clean(page: Page) {
   expect(await accessibilityProblems(page)).toEqual([]);
 }
 
+/** Signs a new person in: the address fills the code in, and the tap on Sign in sends it (#1596). */
+async function signInByLink(page: Page, code: string) {
+  await page.goto(`/layout.html?code=${code}&email=${encodeURIComponent(EMAIL)}`);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+}
+
 const shot = (page: Page, screen: string, width: number) => page.screenshot({ path: `test-results/layout-screens/1133c-c-${screen}-${width}-light.png`, fullPage: true });
 
 for (const size of [
@@ -59,8 +65,9 @@ for (const size of [
 
     // Purpose: a wrong code leaves the code step on screen; its two buttons draw an icon left of their words (R3-46).
     test('the sign-in code step: icons on its two buttons', async ({ page }) => {
-      await page.goto(`/layout.html?code=135790&email=${encodeURIComponent(EMAIL)}`);
+      await signInByLink(page, '135790');
       await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+      await expect(page.getByRole('alert')).toBeVisible();
       await hasIcon(page, /^Send a new code/);
       await hasIcon(page, 'Use a different email');
       await clean(page);
@@ -70,7 +77,7 @@ for (const size of [
     // Purpose: a new person's name step, the empty campaign list, New campaign's first step and its Setting rules step
     // keep the fact on the face and the how-to behind an ⓘ, and their buttons draw icons (R4-59, R4-1 to R4-5, R3-40).
     test('the name step, Your campaigns and New campaign: how-to behind an ⓘ', async ({ page }) => {
-      await page.goto(`/layout.html?code=${FAKE_EMAIL_CODE}&email=${encodeURIComponent(EMAIL)}`);
+      await signInByLink(page, FAKE_EMAIL_CODE);
       await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
       await expect(page.getByText('Shown to your GM and fellow players.')).toHaveCount(0);
       await isTarget(page, 'About Your name');
@@ -136,7 +143,7 @@ for (const size of [
 
     // Purpose: an opened ⓘ shows its words in a pop-up over the screen (R4-59, the first of the ten).
     test("an opened ⓘ: the name's pop-up", async ({ page }) => {
-      await page.goto(`/layout.html?code=${FAKE_EMAIL_CODE}&email=${encodeURIComponent(EMAIL)}`);
+      await signInByLink(page, FAKE_EMAIL_CODE);
       await page.getByRole('button', { name: 'About Your name' }).click();
       const pop = page.getByRole('dialog', { name: 'Your name' });
       await expect(pop.getByText('Shown to your GM and fellow players.')).toBeVisible();
@@ -146,7 +153,7 @@ for (const size of [
 
     // Purpose: an invite code opens You're invited to join; Not now and Join draw their icons left of the words (R3-1).
     test('the invite: Not now and Join draw their icons', async ({ page }) => {
-      await page.goto(`/layout.html?code=${FAKE_EMAIL_CODE}&email=${encodeURIComponent(EMAIL)}`);
+      await signInByLink(page, FAKE_EMAIL_CODE);
       await page.getByRole('button', { name: 'Continue' }).click();
       await page.getByLabel('Have an invite code?').fill('RQ7KX2MP');
       await page.getByRole('button', { name: 'Look up' }).click();

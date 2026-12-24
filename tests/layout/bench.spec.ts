@@ -108,7 +108,11 @@ test('reports the status and the answer of a failed picture upload', async ({ pa
 // Rules library with no help (#549). The layout page's signed-out start, with the stand-in's accepted code, makes one.
 test('a new account is passed through the name screen', async ({ page }) => {
   const out = 'test-results/bench-layout/new-account';
-  const result = await runBenchSteps(page, { home: '/layout.html?code=246810&email=bench@example.invalid', file: await bundle(), packName: 'Heron Isle', campaign: 'The Drowned Marches', out, screens: ['library'] });
+  // The address fills the code in and the tap sends it (#1596); the bench then starts from the name screen it finds.
+  await page.goto('/layout.html?code=246810&email=bench@example.invalid');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
+  const result = await runBenchSteps(page, { home: '/layout.html', file: await bundle(), packName: 'Heron Isle', campaign: 'The Drowned Marches', out, screens: ['library'] });
   expect(result.namedAs).toBe('Pack bench');
   expect(result.updated).toBe(false);
   expect(result.saved).toEqual([`${out}/library.png`]);

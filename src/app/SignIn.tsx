@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { CODE_LENGTH, RESEND_SECONDS, codeFromAddress, isCompleteCode, normalizeCode, normalizeEmail, sendCode, verifyCode } from '../core/auth.ts';
 import type { Db } from '../core/supabase.ts';
 import { pendingInvite } from './pendingInvite.ts';
+import { dropCodeFromAddress } from './signInAddress.ts';
 import './SignIn.css';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 
 // Sign in by email code: enter email → enter the 6-digit code. Matches the approved SignIn design.
 export function SignIn({ db }: { db: Db }) {
-  // A code carried in the address (P1, 2026-11-06), read once: filled in and sent at once when the link names the
-  // email; otherwise (a link opened in a fresh browser) the email is asked first and finishes with the same code.
+  // A code carried in the address (P1, 2026-11-06), read once: filled in, and sent only when the person taps
+  // Sign in, so a crafted link can't sign them in to another account by itself (#1596). When the link doesn't name the
+  // email, the email is asked first and finishes with the same code.
   const [fromLink] = useState(() => (typeof window !== 'undefined' ? codeFromAddress(window.location.search) : null));
   const [step, setStep] = useState<'email' | 'code'>(fromLink?.email ? 'code' : 'email');
   const [email, setEmail] = useState(fromLink?.email ?? '');
@@ -23,21 +25,8 @@ export function SignIn({ db }: { db: Db }) {
   const [now, setNow] = useState(0);
   const [invite] = useState(pendingInvite);
 
-  // The code leaves the address at once, so a reload or a shared link never sends it again; then, with the email
-  // known, it's sent.
-  const linkSent = useRef(false);
-  useEffect(() => {
-    if (!fromLink || linkSent.current) return;
-    linkSent.current = true;
-    const params = new URLSearchParams(window.location.search);
-    params.delete('code');
-    params.delete('email');
-    const rest = params.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
-    if (fromLink.email) void signIn(fromLink.code);
-    // Once, on opening: fromLink never changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // The code leaves the address at once, so it isn't kept in the history or a shared link.
+  useEffect(dropCodeFromAddress, []);
 
   // Tick once a second on the code step, for the "Send a new code" countdown.
   useEffect(() => {

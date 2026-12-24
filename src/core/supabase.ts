@@ -10,5 +10,7 @@ export function createDb(env: AppEnv): Db {
   // Equal reads in flight share one request, and a read that fails for the server or the network is tried again
   // (readFetch.ts). The browser's fetch is looked up at each call, as supabase-js does itself.
   const fetch = sharedReadFetch((input, init) => globalThis.fetch(input, init));
-  return createClient<Database>(env.supabaseUrl, env.supabasePublishableKey, { global: { fetch } });
+  // The app signs in by a 6-digit code only, never by a session in the page's address: a crafted link could otherwise
+  // put a person into someone else's account (#1596).
+  return createClient<Database>(env.supabaseUrl, env.supabasePublishableKey, { auth: { detectSessionInUrl: false }, global: { fetch } });
 }
