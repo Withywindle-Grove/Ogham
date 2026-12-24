@@ -149,6 +149,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `map.hide` | simple | GM: the GM can hide a reveal again | Player B: a player can't hide a reveal |
 | `map.reveal` | simple | GM: the GM can reveal a room to the players | Player A: a player can't reveal part of the map<br>Outsider: an outsider can't reveal part of the map |
 | `map.sendDoors` | none | GM: the GM can send which door of a level is which way | Player A: a player can't send which door of a level is which way<br>Outsider: an outsider can't send which door of a level is which way |
+| `map.sendDoorsOfLevels` | none | GM: the GM can send the doors of several levels at once | Player A: a player can't send the doors of several levels at once<br>Outsider: an outsider can't send the doors of several levels at once |
 | `map.sendView` | none | GM: the GM can send players a level's copy of its map | Player A: a player can't send players a level's copy of its map |
 | `map.setView` | verbose | GM: the GM can send a group a level's fogged view | Player A: a player can't change a level's fogged view |
 | `marching.deletePreset` | verbose | Player A: a player can delete a saved order | Player B: a player can't delete a saved order when players can't reorder it |

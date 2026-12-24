@@ -27,6 +27,11 @@
   font-size: var(--text-20);
 }
 
+/* Below zero too (97-G4): room for the minus and three figures, clear of − and +. */
+.time-row--signed .stepper__value {
+  min-inline-size: calc(var(--tap-step) + var(--space-5));
+}
+
 .time-row__units {
   display: flex;
   flex: 1 1 auto;

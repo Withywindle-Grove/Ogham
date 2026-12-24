@@ -23,7 +23,7 @@ const DAGGER: Row = { text: FACE, magicItem: { name: SLIVER, noticed: 'Cold, tho
 export const LETTERS: Row = { text: 'Damp letters', qty: 3 };
 /** An older pack's shape: one text, no `properties`. */
 export const RING: Row = { text: 'A bone ring', magicItem: { name: 'Ring of the Heron Keeper', text: 'It sees in the dark.' } };
-const ARROWS: Row = { text: 'Reed arrows', qty: 12, magicItem: { name: 'Shafts of the Low Tide', properties: [{ id: 'sl-keen', text: 'They fly under water.' }] } };
+export const ARROWS: Row = { text: 'Reed arrows', qty: 12, magicItem: { name: 'Shafts of the Low Tide', properties: [{ id: 'sl-keen', text: 'They fly under water.' }] } };
 const LOFT = [DAGGER, LETTERS, RING, ARROWS];
 /** A property that says its item's own name, in its lead and its words, in another case and spacing: a no-break space too (#1960). */
 export const OWN_NAME = { id: 'sl-own', lead: 'sliver of the slate mere by water', text: 'The Sliver  of the SLATE\u00a0Mere glows near still water. No slivers of ice do.' };

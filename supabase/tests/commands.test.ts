@@ -283,8 +283,10 @@ beforeAll(async () => {
       return must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'map', name: 'The harbour chart', visibility: 'gm' }).select('id').single()).id as string;
     },
     async freshReturnVisit() {
-      // The earlier visit, shown and moved on from; then a new visit to the same place with nothing shown.
-      const was = await this.freshPlace(true);
+      // The earlier visit, shown with its picture (an old piece with an eye: only those come back, #2019) and moved on
+      // from; then a new visit to the same place with nothing shown.
+      const was = await this.freshPlace(true, true);
+      must(await world.admin.from('piece_shows').insert({ campaign_id: world.campaignId, group_place_id: was.id, piece_id: was.picture!.id, group_number: 1 }).select('id'));
       must(await world.admin.from('group_places').update({ moved_on: true }).eq('id', was.id).select());
       const row = must(await world.admin.from('group_places').insert({ campaign_id: world.campaignId, expedition_id: was.expeditionId, group_number: 1, place_id: was.placeId }).select().single());
       return { ...was, id: row.id as string, shown: false, pieces: was.pieces.map((p) => ({ ...p, shown: false, shownAt: null })) };

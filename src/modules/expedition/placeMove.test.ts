@@ -192,13 +192,13 @@ describe('Move on: one Undo', () => {
     expect(await runCommand(registry, t.world.db, t.gm, undoChange, { campaignId: t.campaign, eventId, authorUserId: t.gm.id })).toMatchObject({ ok: false, message: 'That was already undone.' });
   });
 
-  // Purpose: coming back to a place brings back what its players had been shown, in the same line; the move's Undo hides it again.
-  it('a place visited before starts with its shown pieces, in the same request; Undo takes them back', async () => {
+  // Purpose: coming back to a place brings back what its players had been shown and the GM still has an eye for (its
+  // picture; #2019), in the same line; the move's Undo hides it again.
+  it('a place visited before starts with its shown picture, in the same request; Undo takes it back', async () => {
     const stair = placeId(t, 'The Reed Stair');
     const visit = t.world.tables.group_places.find((g) => g.place_id === stair)!;
-    const piece = await runCommand(registry, t.world.db, t.gm, addPiece, { campaignId: t.campaign, placeId: stair, kind: 'description', text: 'Wet steps going down.' });
-    if (!piece.ok) throw new Error(piece.message);
-    await runCommand(registry, t.world.db, t.gm, showPiece, { campaignId: t.campaign, row: { id: String(visit.id) }, piece: { id: piece.value } });
+    t.world.tables.place_pieces.push({ id: 'stair-drawn', campaign_id: t.campaign, place_id: stair, kind: 'picture', body: 'A picture', asset_id: 'asset-stair', position: -1, undone: false, version: 1 });
+    await runCommand(registry, t.world.db, t.gm, showPiece, { campaignId: t.campaign, row: { id: String(visit.id) }, piece: { id: 'stair-drawn' } });
     await runCommand(registry, t.world.db, t.gm, moveOn, rowing(t, 1));
     const back = await runCommand(registry, t.world.db, t.gm, moveOn, { ...rowing(t, 1), placeId: stair });
     expect(back).toMatchObject({ ok: true, value: { backShown: 1 } });

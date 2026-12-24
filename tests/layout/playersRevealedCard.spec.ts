@@ -26,18 +26,18 @@ for (const width of [375, 1024] as const) {
     test.describe(`the revealed card on the players' Scene (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 1000 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (EN5 A, B): the card stands in the slot under the top, inside the screen, its words beside a plain
-      // "Got it" a finger can tap.
-      test('stands in the slot under the top, the words beside a plain Got it', async ({ page }) => {
+      // Purpose (EN5 A, B; #1670): the card stands in the slot under the header, inside the screen, its words beside a
+      // plain "Got it" a finger can tap.
+      test('stands in the slot under the header, the words beside a plain Got it', async ({ page }) => {
         await openScene(page);
         await expect(card(page).getByRole('heading', { name: 'An encounter' })).toBeVisible();
         await expect(card(page).getByText('Two grey shapes rise from the weed and reach for the oars.')).toBeVisible();
         const gotIt = card(page).getByRole('button', { name: 'Got it: An encounter' });
         expect(await gotIt.getAttribute('class')).not.toContain('button-primary');
-        const [box, button, words, band] = await Promise.all([card(page).boundingBox(), gotIt.boundingBox(), card(page).locator('.call-card__words').boundingBox(), page.locator('.scene-band').first().boundingBox()]);
+        const [box, button, words, header] = await Promise.all([card(page).boundingBox(), gotIt.boundingBox(), card(page).locator('.call-card__words').boundingBox(), page.locator('.top-row').first().boundingBox()]);
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-        expect(box!.y).toBeGreaterThanOrEqual(band!.y + band!.height);
+        expect(box!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
         expect(button!.height).toBeGreaterThanOrEqual(44);
         expect(button!.width).toBeGreaterThanOrEqual(44);
         // EN5: the words keep their own column, left of "Got it", at both widths.

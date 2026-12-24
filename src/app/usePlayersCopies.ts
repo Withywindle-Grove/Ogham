@@ -6,22 +6,27 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import type { BigMapLevel, GridMoveRow, LevelGridRow } from '../modules/expedition/bigMap.ts';
+import { sourceKey, type LevelSource } from '../modules/expedition/levelPictures.ts';
+import { readPackPicture } from '../modules/expedition/placeMap.ts';
+import type { BigMapLevel, GridMoveRow } from '../modules/expedition/bigMap.ts';
+import type { LevelGridRow } from '../modules/expedition/levelGrids.ts';
 import { sendLevelView, setLevelView, type Square } from '../modules/expedition/dungeonMaps.ts';
 import { takeBacksOf, type TakeBacks } from '../modules/expedition/takeBacks.ts';
 import { COPY_ASSET_NAME, copyCleared, copyGroups, copyKey, copyShrank, copyWanted, doorsTakenBack, makePlayersCopy, wholeRooms, type GroupViewRow, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { copyFor, lastSendsOf, takeTurn, type LastSend } from './copySends.ts';
+import { cutPicture } from './cutPicture.ts';
 import { registry } from './services.ts';
 
 /** How long changes gather before a copy is sent (sb-1, "a short wait gathers several"). */
 export const COPY_WAIT_MS = 1500;
 
 /**
- * Makes the players' copy of a level's picture; null when it couldn't. Tests give their own. `unfound`: the indexes
+ * Makes the players' copy of a level's picture (`source`, the players' own: #2044); 'none' when players have no picture of
+ * the level, null when it couldn't. Tests give their own. `unfound`: the indexes
  * of the grid's secret doors not found yet, each painted over with wall (#1593). `rooms`: the level is shown whole, and
  * what it leaves out is painted with the map's own rock, never taken from these squares (#1816).
  */
-export type CopyMaker = (grid: LevelGridRow, cleared: Square[], campaignId: string, db: Db, unfound: ReadonlySet<number>, rooms: Square[] | null) => Promise<Blob | null>;
+export type CopyMaker = (grid: LevelGridRow, cleared: Square[], campaignId: string, db: Db, unfound: ReadonlySet<number>, rooms: Square[] | null, source: LevelSource) => Promise<Blob | 'none' | null>;
 
 /** The fog's colour, from the design token (`--fog`); null when the page has no tokens. */
 function fogColour(): string | null {
@@ -29,9 +34,20 @@ function fogColour(): string | null {
   return getComputedStyle(document.documentElement).getPropertyValue('--fog').trim() || null;
 }
 
-/** The app's copy: the GM's own picture fetched through its link, painted on a canvas. */
-export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db, unfound, rooms) => {
+/**
+ * The app's copy, painted on a canvas: of the pack's blank picture, cut to the level's squares, or of the picture kept
+ * with the grid where the pack says that players may have it (`levelSources`). A blank picture that isn't there is never
+ * replaced by the kept one (hard rule 5).
+ */
+export const makeCopyOnDevice: CopyMaker = async (grid, cleared, campaignId, db, unfound, rooms, source) => {
+  if (source.from === 'nothing') return 'none';
   const fill = fogColour();
+  if (source.from === 'pack') {
+    const blank = await readPackPicture(db, source.path);
+    if (blank === 'missing') return 'none';
+    const cut = fill && blank !== 'failed' ? await cutPicture(blank, source.part, grid) : null;
+    return fill && cut ? makePlayersCopy(cut.image, grid, cleared, fill, unfound, rooms) : null;
+  }
   const path = assetPath(campaignId, grid.assetId);
   const link = (await fileLinks(db, [path])).get(path);
   if (!fill || !link) return null;
@@ -78,7 +94,8 @@ interface Painted {
 
 /** What this device sent for a grid and group while the screen is open, and when the send ended (`performance.now()`). */
 interface SentCopy extends Painted {
-  assetId: string;
+  /** Null: players have no picture of the level, and none is tied. */
+  assetId: string | null;
   ended: number;
 }
 
@@ -90,6 +107,7 @@ interface CopyJob extends Painted {
   tied: string | null;
   readAt: number;
   rooms: Square[] | null;
+  source: LevelSource;
 }
 
 /**
@@ -107,6 +125,7 @@ interface CopyJob extends Painted {
  * - a send that fails is tried again after a short wait, with the copy it started, and `failed` is true until it goes;
  * - a send the database refuses as stale (something was taken back since the read it was painted from, or another device
  *   has sent since; #1925) is never tried again as it is: `onReadAgain` runs, and the copy is painted from that read.
+ * - a level that players have no picture of (`none`; #2044) gets no copy, and one they had is taken off.
  * Closing the map sends what waits; one that then fails or is refused is left to the place page (`lastSendsOf`).
  * `onReadAgain` also runs when the big map tied a first copy to its grid and group. The database's own half: a
  * take-back holds the copy back until it is sent again (HO-1).
@@ -136,7 +155,7 @@ export function usePlayersCopies({
   onSent?: () => void;
   onFailed?: () => void;
   onReadAgain: () => void;
-}): { failed: boolean } {
+}): { failed: boolean; none: ReadonlySet<string> } {
   // Keyed by grid and group (`copyFor`).
   const waiting = useRef(new Map<string, CopyJob>());
   const sent = useRef(new Map<string, SentCopy>());
@@ -151,6 +170,7 @@ export function usePlayersCopies({
   const again = useRef(false);
   const open = useRef(true);
   const [failed, setFailed] = useState(false);
+  const [none, setNone] = useState<ReadonlySet<string>>(new Set());
   const onlyHeld = heldOnly !== undefined;
   const latest = useRef({ db, user, campaignId, make, onlyHeld, onSent, onFailed, onReadAgain });
   useEffect(() => {
@@ -177,6 +197,7 @@ export function usePlayersCopies({
       let tied = false;
       let refused = false;
       let failures = 0;
+      const has = new Map<string, boolean>();
       // The place page has gone: its copy stays held (#1910).
       const dropped = () => now.onlyHeld && !open.current;
       // Who does not try a failed one again: what it was made from is old by then.
@@ -193,13 +214,29 @@ export function usePlayersCopies({
           flying.current.delete(at);
           continue;
         }
-        const image = await now.make(job.grid, job.cleared, now.campaignId, now.db, job.unfound, job.rooms).catch(() => null);
+        const image = await now.make(job.grid, job.cleared, now.campaignId, now.db, job.unfound, job.rooms, job.source).catch(() => null);
         if (overtaken()) {
           flying.current.delete(at);
           continue;
         }
         const mine: LastSend = { cleared: job.cleared, unfound: job.unfound, ended: Infinity, owed: false, byMap: !now.onlyHeld };
         if (image) sends.set(at, mine);
+        if (image) has.set(job.grid.id, image !== 'none');
+        if (image === 'none') {
+          const off = viewAssetId ? await runCommand(registry, now.db, now.user, setLevelView, { campaignId: now.campaignId, gridId: job.grid.id, group: job.group, assetId: null, asOf: job.asOf }) : null;
+          const stale = off?.ok === false && off.reason === 'stale';
+          if (!off || off.ok) {
+            went.current.delete(at);
+            sent.current.set(at, { key: job.key, cleared: job.cleared, unfound: job.unfound, asOf: job.asOf, assetId: null, ended: performance.now() });
+          } else if (stale) refused = true;
+          else {
+            failures += 1;
+            if (!waiting.current.has(at) && !leaves()) waiting.current.set(at, job);
+          }
+          sends.set(at, { ...mine, ended: performance.now(), owed: false });
+          flying.current.delete(at);
+          continue;
+        }
         const before = begun.current.get(at);
         const started = before?.key === job.key ? before.assetId : null;
         const onStarted = (assetId: string) => void begun.current.set(at, { key: job.key, assetId });
@@ -232,6 +269,7 @@ export function usePlayersCopies({
       endTurn();
       if (open.current) {
         setFailed(failures > 0);
+        if (has.size > 0) setNone((was) => new Set([...was].filter((id) => !has.get(id)).concat([...has].flatMap(([id, any]) => (any ? [] : [id])))));
         if (refused || (tied && !now.onlyHeld)) now.onReadAgain();
         if (failures > 0) now.onFailed?.();
         else if (!refused) now.onSent?.();
@@ -252,6 +290,7 @@ export function usePlayersCopies({
       const grid = level.grid;
       if (!grid) continue;
       const { unfound } = level;
+      const source = level.pictures.players;
       const takeBacks = takeBacksOf(asOf, grid.id);
       const rooms = wholeRooms(reveals, grid.id, level.rooms);
       const tiedTo = (group: number) => views.find((v) => v.gridId === grid.id && v.group === group)?.assetId ?? null;
@@ -263,6 +302,9 @@ export function usePlayersCopies({
         const at = copyFor(grid.id, group);
         const tied = tiedTo(group);
         const cleared = copyCleared(moves, reveals, grid.id, group);
+        // A copy that is tied after this device took it off (an Undo of that): taken off again.
+        const last = sent.current.get(at);
+        if (last?.assetId === null && tied && last.ended < readAt) sent.current.delete(at);
         const before = flying.current.get(at) ?? (heldOnly ? undefined : sent.current.get(at));
         // A level a group never knew has no copy to send; one it no longer knows gets an all-dark copy.
         if (!copyWanted(cleared) && !tied && !before) {
@@ -275,13 +317,13 @@ export function usePlayersCopies({
           waiting.current.delete(at);
           continue;
         }
-        const key = copyKey(cleared, grid.width, grid.height, unfound, rooms !== null);
+        const key = `${copyKey(cleared, grid.width, grid.height, unfound, rooms !== null)}:${sourceKey(source)}`;
         const takenBack = !!before && before.asOf !== takeBacks;
         if (before?.key === key && !takenBack) {
           waiting.current.delete(at);
           continue;
         }
-        waiting.current.set(at, { grid, group, tied, readAt, cleared, unfound, rooms, key, asOf: takeBacks });
+        waiting.current.set(at, { grid, group, tied, readAt, cleared, unfound, rooms, source, key, asOf: takeBacks });
         // Against the copy players hold too: a growth may overtake a take-back that is still being sent, or this
         // device's first copy, sent at once in place of one it didn't make.
         const held = [before, sent.current.get(at)].filter((copy) => copy !== undefined);
@@ -307,5 +349,5 @@ export function usePlayersCopies({
       } else void flush();
     };
   }, [flush, onlyHeld]);
-  return { failed };
+  return { failed, none };
 }

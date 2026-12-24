@@ -1,9 +1,9 @@
 // The players' top (plan dec-9-the-whole-scene S15; page 16, T9a to T9e; st-7, mc-39b, sa-1) and the facts' one-line
 // values (tv-1 as corrected by the lead, 2026-11-15), in a real browser on the layout page's invented campaigns. What it
 // checks, in plain words:
-//   * a player's top at the harbour (?placePage=spots): the band without a button or menu, the heading naming the
-//     shown harbour and its turn, the facts with the harbour's own check, the strip; no accent in the top;
-//   * paused (&session=paused): today's words in the band, on a line of their own under the date on a phone (T9e);
+//   * a player's top at the harbour (?placePage=spots): the header's session, turn and day with none of the GM's buttons
+//     (97-P3, #1670), the facts with the harbour's own check; no strip, no fold and no accent in the top;
+//   * paused (&session=paused): today's words on a line of their own under the header (T9e);
 //   * the Weather tile (#1683) with the longest weather and the shortest ("Fair"): the words whole and inside the tile,
 //     the long ones on several lines, never under 16 px;
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, at 375, 680, 834 and 1024 px, in
@@ -53,28 +53,30 @@ for (const width of [375, 680, 834, 1024] as const) {
     test.describe(`the players' top (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 1000 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (T9a, T9d): the band without a button or menu, the shown harbour named with its turn, the facts with
-      // the harbour's own check as the GM sees it, the strip, and no accent in the top.
+      // Purpose (97-P3; #1670): the header has the session, the turn and the day and none of the GM's buttons; the facts have
+      // the harbour's own check as the GM sees it; no strip and no accent stands between the header and the page.
       test('at the harbour', async ({ page }) => {
         await openHarbour(page, 'running');
+        const header = page.locator('.top-row').first();
+        await expect(header.locator('.scene-bar__session')).toContainText(', turn 1');
+        await expect(header.locator('.scene-bar__day')).toHaveText(/^Day \d+$/);
         const time = page.getByRole('region', { name: 'Time' });
-        // The mode's name and count, never the place (la-14).
-        await expect(time.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
-        for (const name of ['Next turn', 'Time options', 'Resume session', 'Encounter check']) await expect(time.getByRole('button', { name, exact: true })).toHaveCount(0);
-        await expect(time.locator('.scene-band .button-primary')).toHaveCount(0);
+        // The mode's name and count for a screen reader, never the place (la-14).
+        await expect(time.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeAttached();
+        for (const name of ['Next turn', 'Time options', 'Resume session', 'Encounter check']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+        await expect(header.locator('.button-primary')).toHaveCount(0);
+        await expect(time.locator('.button-primary')).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'The time' }).getByRole('button', { name: 'Encounter check: On every move. 1 in 6' })).toBeVisible();
-        await expect(time.getByRole('group', { name: 'Sequence of play' })).toBeVisible();
+        await expect(page.getByRole('group', { name: 'Sequence of play' })).toHaveCount(0);
         await expect(page.getByRole('list', { name: 'This hour' })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/players-top-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (sf-11, F11 a; page 44, PS1, PS2 A, PS3 A and B; 97-Q1): at the jetty Caller, Weather and Light stand on
-      // one row of three equal tiles, on a phone too; the fold mark stands at the band's right (the heading's right on a phone) with no
-      // rule beside it; folded, the facts and the strip go, the weather's due line stays in the band, and the place's
-      // card moves up. Open and folded each pass the checks.
-      test('the fold, and three facts', async ({ page }) => {
+      // Purpose (F11 a; page 44, PS3 A and B; 97-Q1; #1670): at the jetty Caller, Weather and Light stand on one row of three
+      // equal tiles, on a phone too, under a header with no fold mark.
+      test('three facts, and no fold mark', async ({ page }) => {
         await page.goto('/layout.html?as=player&placePage=spot&session=running&ways=1&outdoors=1&daylight=1&weather=due&shared=2');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await openTab(page, 'Scene');
@@ -84,38 +86,26 @@ for (const width of [375, 680, 834, 1024] as const) {
         const [first, third] = await Promise.all([facts.getByRole('button').nth(0).boundingBox(), facts.getByRole('button').nth(2).boundingBox()]);
         expect(Math.abs(third!.width - first!.width)).toBeLessThan(1);
         expect(Math.abs(third!.y - first!.y)).toBeLessThan(1);
-        const time = page.getByRole('region', { name: 'Time' });
-        await expect(time.locator('.scene-band__rule')).toHaveCount(0);
-        const [mark, band, heading] = await Promise.all([time.getByRole('button', { name: 'Fold the top away' }).boundingBox(), time.locator('.scene-band').boundingBox(), time.locator('.scene-band__heading').boundingBox()]);
-        expect(Math.abs(mark!.x + mark!.width - (band!.x + band!.width))).toBeLessThan(2);
-        expect(mark!.height).toBeGreaterThanOrEqual(44);
-        expect(mark!.y).toBeLessThan(heading!.y + heading!.height);
+        const header = (await page.locator('.top-row').first().boundingBox())!;
+        expect(first!.y).toBeGreaterThanOrEqual(header.y + header.height);
+        await expect(page.getByRole('button', { name: /^(Fold the top away|Show the top)$/ })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/players-top-open-${width}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        const place = page.getByRole('region', { name: /^Where you are: / });
-        const before = (await place.boundingBox())!.y;
-        await time.getByRole('button', { name: 'Fold the top away' }).click();
-        await expect(facts).toHaveCount(0);
-        await expect(time.getByRole('group', { name: 'Sequence of play' })).toHaveCount(0);
-        await expect(time.locator('.scene-band__due-line')).toHaveText(['Weather: To roll']);
-        await expect(time.getByRole('button', { name: 'Show the top' })).toHaveAttribute('aria-expanded', 'false');
-        expect((await place.boundingBox())!.y).toBeLessThan(before);
-        await page.screenshot({ path: `test-results/layout-screens/players-top-folded-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (T9b, T9e): paused, today's words stand in the band (beside the heading on a tablet, under the date on
-      // a phone); the heading has no turn count; the facts stay.
+      // Purpose (T9b, T9e; #1670): paused, today's words stand on a line under the header, over the page; the header has no
+      // turn; the facts stay.
       test('paused', async ({ page }) => {
         await openHarbour(page, 'paused');
         const words = page.getByText('Session paused, waiting for the GM');
         await expect(words).toBeVisible();
-        await expect(page.locator('.scene-band__heading')).toHaveText('Dungeon');
+        const header = page.locator('.top-row').first();
+        await expect(header.locator('.scene-bar__session')).toHaveText(/^Session \d+$/);
         await expect(page.getByRole('button', { name: /Show details/ })).toHaveCount(0);
-        const [line, date] = await Promise.all([words.boundingBox(), page.locator('.scene-band__date-line').boundingBox()]);
-        if (width < 600) expect(line!.y).toBeGreaterThanOrEqual(date!.y + date!.height - 1);
+        const [line, row, facts] = await Promise.all([words.boundingBox(), header.boundingBox(), page.getByRole('group', { name: 'Scene facts' }).boundingBox()]);
+        expect(line!.y).toBeGreaterThanOrEqual(row!.y + row!.height - 1);
+        expect(line!.y + line!.height).toBeLessThanOrEqual(facts!.y + 1);
         await page.screenshot({ path: `test-results/layout-screens/players-top-paused-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

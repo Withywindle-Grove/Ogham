@@ -2,7 +2,7 @@
 // send of her rows carries, and the toasts' words. What she holds is `personHolds.ts`. Pure: no database, no screen.
 import { withThe } from '../../core/nameWords.ts';
 import type { Denomination } from '../inventory/coinWords.ts';
-import { coinUnits, settingThing, type FindThing } from './findSend.ts';
+import { coinUnits, readAt, settingThing, type FindThing, type ReadFrom } from './findSend.ts';
 import { ALL, taken, type SentRow, type Take } from './hoardUnits.ts';
 import { heldCoinUnits, heldCoinWords, heldPieces, heldThingWords, lowerArticle, type HeldState, type HeldThing } from './personHolds.ts';
 
@@ -47,9 +47,9 @@ export const heldGivable = (thing: Pick<HeldState, 'sent' | 'treasure' | 'coins'
 /**
  * What a send of her rows carries (FX3-11, fx3-12: Send all; one row too): each thing by its library entry, else by its
  * words, with its count; her coin rows' coins added together, the setting's coins only (hard rule 8); a lump a thing by
- * its words, its worth never sent; and the rows' held keys for the log. Pure.
+ * its words, its worth never sent; and the rows' held keys for the log. `from`: where her entry was read (`ReadFrom`). Pure.
  */
-export function heldSendOf(rows: readonly HeldThing[], take: Take = ALL): { things: FindThing[]; coins: Record<string, number>; rows: SentRow[] } {
+export function heldSendOf(rows: readonly HeldThing[], take: Take = ALL, from: ReadFrom | null = null): { things: FindThing[]; coins: Record<string, number>; rows: SentRow[] } {
   const things: FindThing[] = [];
   const coins: Record<string, number> = {};
   const sent: SentRow[] = [];
@@ -60,7 +60,7 @@ export function heldSendOf(rows: readonly HeldThing[], take: Take = ALL): { thin
       const of = heldPieces(row);
       const units = taken({ key: row.key, qty: of, of }, take);
       if (!units) continue;
-      things.push(row.libraryEntryId ? settingThing(row.libraryEntryId, row.bookName ?? null, units.qty) : { name: row.name, qty: units.qty });
+      things.push(readAt(row.libraryEntryId ? settingThing(row.libraryEntryId, row.bookName ?? null, units.qty) : { name: row.name, qty: units.qty }, row.key, from));
       sent.push(units);
     }
   }

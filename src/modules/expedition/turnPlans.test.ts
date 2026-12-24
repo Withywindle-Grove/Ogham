@@ -21,6 +21,7 @@ import { TURN_PLAN_WORDS } from './bigMapWords.ts';
 import { openDoors, type DoorsKept } from './doorsStanding.ts';
 import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
 import type { GroupPlan } from './groupPlans.ts';
+import { KEPT_SOURCES } from './levelPictures.ts';
 import type { StepAdvanced, TravelMorning } from './stepAdvance.ts';
 import { turnOfPlan } from './turnPlans.ts';
 
@@ -31,16 +32,16 @@ const row = (from: number, to: number): Square[] => Array.from({ length: Math.ab
 
 describe("one group's turn", () => {
   const grid = (id: string) => ({ id, placeId: `p-${id}`, assetId: `a-${id}`, width: 10, height: 4, feet: 10, pixels: 50, walls: [] as GridWall[], doors: [] as GridDoor[], viewAssetId: null });
-  const level = (entryId: string, more: Partial<BigMapLevel>): BigMapLevel => ({ entryId, name: entryId, placeId: `p-${entryId}`, grid: null, rooms: [], ties: [], unfound: new Set(), walled: new Set(), ...more });
+  const level = (entryId: string, more: Partial<BigMapLevel>): BigMapLevel => ({ entryId, name: entryId, placeId: `p-${entryId}`, grid: null, rooms: [], ties: [], unfound: new Set(), walled: new Set(), pictures: KEPT_SOURCES, ...more });
   const dungeon: BigMapLevels = {
-    packId: 'pack', entryId: 'ground', dungeon: 'The Gull Tower', at: 1, links: [], hiddenWays: {}, shape: null, packDoors: new Map(),
+    packId: 'pack', entryId: 'ground', dungeon: 'The Gull Tower', at: 1, links: [], hiddenWays: {}, shape: null, packDoors: new Map(), shownWays: new Set(),
     levels: [
       level('cellar', { grid: grid('g-cellar'), rooms: [{ key: '7', squares: [{ x0: 0, y0: 0, x1: 3, y1: 3 }], entryId: 'well' }] }),
       level('ground', { grid: { ...grid('g-ground'), walls: WALLS, doors: [DOOR] }, rooms: [{ key: '1', squares: [{ x0: 0, y0: 0, x1: 4, y1: 4 }], entryId: 'gate-hall' }] }),
     ],
     ways: [{ routeId: 'stair', from: { level: 1, square: [9, 1] }, to: { level: 0, square: [2, 2] }, oneWay: false }],
   };
-  const kept = (state?: 'locked' | 'open'): DoorsKept => ({ ways: new Map(), plain: new Map(state ? [['g-ground:0', state]] : []), letThrough: new Set() });
+  const kept = (state?: 'locked' | 'open'): DoorsKept => ({ ways: new Map(), plain: new Map(state ? [['g-ground:0', state]] : []), letThrough: new Set(), under: new Map() });
   const moves: GridMoveRow[] = [{ id: 'm', group_number: 1, grid_id: 'g-ground', kind: 'place', at: [6, 1], feet: 0, clock_seconds: 0, explored: [[6, 1]], undone: false }];
   const plan = (path: Square[], way: string | null = null): GroupPlan => ({ group: 1, gridId: 'g-ground', path, way });
   const turn = (more: Partial<Parameters<typeof turnOfPlan>[0]>) => turnOfPlan({ plan: plan(row(7, 9)), dungeon, doors: kept(), moves, left: 60, radii: [], ...more });
@@ -235,6 +236,26 @@ describe('a step of time with plans', () => {
     expect([stands(), marker(1), placeOf(1), t.clock()]).toEqual(['grid-ground', [9, 1], 'gt-ground', 0]);
     const { data } = await world.db.rpc('group_plans_now', { campaign: t.campaign } as never);
     expect(data).toMatchObject([{ path: [[8, 1]], way: 'gt-stair' }]);
+  });
+
+  // Purpose (SB26, #1805): a group whose night is open does not walk while the other plays on: its marker and its whole
+  // plan stay; with nobody else's plan standing the turn reads nothing of the app for it.
+  it("leaves a sleeping group's plan where it is", async () => {
+    const t = await tower(true);
+    await plan(t, 1, row(8, 2));
+    await plan(t, 2, [[8, 2]]);
+    const turnWith = async (asleep: number[]) => {
+      const { advance } = await stepAsker(world, t).asking({});
+      const { advanceStep } = await import('./stepAdvance.ts');
+      const morning = reads();
+      const got = await advanceStep({ ...advance, asleep: new Set(asleep), handedIn: { ...advance.handedIn, travelMorning: morning } });
+      return { result: got.result, asked: morning.mock.calls.length };
+    };
+    expect(await turnWith([1])).toEqual({ result: 'moved', asked: 1 });
+    expect([marker(1), marker(2), t.clock()]).toEqual([[9, 1], [8, 2], TURN]);
+    expect(await planned(t)).toEqual({ 1: 7 });
+    expect(await turnWith([1])).toEqual({ result: 'moved', asked: 0 });
+    expect([marker(1), await planned(t), t.clock()]).toEqual([[9, 1], { 1: 7 }, 2 * TURN]);
   });
 
   // Purpose (#2085): the room a plan ends in, never made before, is made with the region its check names, by the regional

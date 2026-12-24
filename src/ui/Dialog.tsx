@@ -259,6 +259,7 @@ export function Dialog({
   noClose = false,
   full = false,
   wide = false,
+  foot = false,
   meta,
   onBack,
   onEscape,
@@ -294,6 +295,11 @@ export function Dialog({
   noClose?: boolean;
   full?: boolean;
   wide?: boolean;
+  /**
+   * Variant "At the foot" (97-G63, 97-H24; SB21, #1793): the card stands at the screen's foot and what is over it is not
+   * dimmed again, so the map it was opened from stays bright. With `wide`.
+   */
+  foot?: boolean;
   meta?: string;
   /**
    * A step back inside it (Back ‹ at the left of the bar or the head): full screen, or a sheet opened from a list in
@@ -533,7 +539,7 @@ export function Dialog({
     // there to take that click and the tap never also lands on what lies under it; a mouse closes it on the press, as
     // before (its click doesn't fall through).
     <div
-      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${menu ? ' dialog__backdrop--menu' : ''}${book}`}
+      className={`dialog__backdrop${wide || picture ? ' dialog__backdrop--wide' : ''}${sheet ? ' dialog__backdrop--sheet' : ''}${foot ? ' dialog__backdrop--foot' : ''}${drawer ? ' dialog__backdrop--drawer' : ''}${menu ? ' dialog__backdrop--menu' : ''}${book}`}
       onPointerDown={(event) => {
         const outside = event.target === event.currentTarget;
         const finger = event.pointerType === 'touch' || event.pointerType === 'pen';

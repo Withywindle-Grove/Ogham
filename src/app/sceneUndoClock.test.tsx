@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // What the Scene does with the answer of a step's Undo (#1639, SA3 of docs/specs/scene-advance.md); the Undo's rules are
-// tested in src/modules/expedition/clockUndo.test.ts. The step is Advance by, whose toast keeps its Undo (Next turn and
+// tested in src/modules/expedition/clockUndo.test.ts. The step is Advance time, whose toast keeps its Undo (Next turn and
 // Next day have none: pts-14). The GM's whole Scene on the stand-in database. In plain words:
 //   1. The season set for a step stays set when the clock can't go back.
 //   2. A travel day that can't go back is said in a toast, and the clock is back.

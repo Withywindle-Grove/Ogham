@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
+import { openDepart } from '../testing/depart.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { Root } from './App.tsx';
@@ -94,7 +95,7 @@ describe("the band's hold outlasts an older town read (st-11)", () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
     const townHeading = band().getByRole('heading', { level: 2 }).textContent;
 
     // From here every read waits: a town read begins (the screen coming back reloads what's on it), and any town read
@@ -105,9 +106,8 @@ describe("the band's hold outlasts an older town read (st-11)", () => {
     });
     await waitFor(() => expect(gate.waiting.length).toBeGreaterThan(0));
 
-    await user.click(band().getByRole('button', { name: 'Depart' }));
-    await typePlace(user, 'Bog Ford', /^Where: /, within(screen.getByRole('dialog', { name: 'Start expedition' })));
-    const sheet = within(screen.getByRole('dialog', { name: 'Start expedition' }));
+    const sheet = await openDepart(user);
+    await typePlace(user, 'Bog Ford', /^Where: /, sheet);
     await sheet.findByRole('group', { name: 'Way of exploring' });
     // The town reads begun before Start land the moment Start's command writes its event; the reload after Start waits.
     const events = world.tables.events;

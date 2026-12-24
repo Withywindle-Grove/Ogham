@@ -145,9 +145,21 @@
 
 /* Tabs, an even switch, a way of Travel's (#1681), Rest's button (#1690) or the timer's length (#1687) in it are taller than the ✕:
    they keep the card's own edge above them, and the ✕ stands at their middle. */
-.dialog:not(.dialog--preview) > .dialog__head:has(.button-group--tabs, .button-row--even, .travel-row, .suggest-rest__send, .timers-sheet__start-row) {
+.dialog:not(.dialog--preview) > .dialog__head:has(.button-group--tabs, .button-row--even, .travel-row, .rest-lengths, .timers-sheet__start-row) {
   align-items: center;
   padding-block-start: var(--dialog-pad);
+}
+
+/* A time row in it (#1682, 97-G3) keeps the same edge above it. The ✕ stands at its middle while it is one line, and at
+   the number's line on a phone, where the units go under it (TimeRow.css, 699 px). */
+.dialog:not(.dialog--preview) > .dialog__head:has(> .dialog__first-row > .time-row) {
+  padding-block-start: var(--pad);
+}
+
+@media (min-width: 700px) {
+  .dialog__head:has(> .dialog__first-row > .time-row) {
+    align-items: center;
+  }
 }
 
 /* Variant "Head row" (page 97, 97-G77; SB25; `Dialog`'s `headRow`): controls in the title's place, on one line with ✕. */
@@ -410,6 +422,18 @@
   .dialog--sheet {
     max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
+  }
+}
+
+/* At the foot (97-G63, 97-H24; #1793): over another pop-up, which stays bright; on a phone a hair rule parts the two. */
+.dialog__backdrop--foot {
+  align-items: flex-end;
+  background: transparent;
+}
+
+@media (max-width: 699px) {
+  .dialog__backdrop--foot > .dialog {
+    border-block-start: var(--line-hair) solid var(--rule);
   }
 }
 

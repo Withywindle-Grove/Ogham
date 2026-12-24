@@ -81,6 +81,9 @@ const FOCUS_CALLS: Record<string, number> = {
   '/src/app/PlayersNotices.tsx': 1,
   // The same for a GM's notice (#1670): the next one's ✕, else the page's first tile; buttons, never a field.
   '/src/app/gmNotices.tsx': 1,
+  // After Quiet night asks who failed (#1805): the first sleeper's circle, a button, only after the tap (the button tapped
+  // has gone), never on open and never a field.
+  '/src/app/GmNight.tsx': 1,
   // After a hook is archived (#1691): the next hook's box, else the fold; buttons, never a field.
   '/src/app/QuestSheet.tsx': 1,
   // The GM's timer tile (#1687): as the time is up its pause and stop go; the page's first tile, a button, never a field.
@@ -126,6 +129,11 @@ const FOCUS_CALLS: Record<string, number> = {
   // Its "Who hears it?": the list of who has it, when the End just tapped (or "Ended") has gone and the focus fell to the
   // page; never on open and never a field.
   '/src/app/HooksWhoHears.tsx': 1,
+  // A door's pop-up (#1793): the card itself as it opens, never a field: an Enter still held from the map's door would
+  // else tap its first button.
+  '/src/ui/DoorPopUp.tsx': 1,
+  // A door tapped on the GM's map (#1793): that door's button, so that its pop-up gives the focus back there.
+  '/src/ui/GmDungeonMap.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

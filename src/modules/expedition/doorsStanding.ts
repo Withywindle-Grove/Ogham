@@ -2,8 +2,9 @@
 // may pass. A door tied to a way of the pack has that way's state; one no way names has a state of its own, by its number.
 // The map file's own `closed` is not read (reading 10). The database's `private.door_open` says the same.
 import type { Db } from '../../core/supabase.ts';
-import type { BigMapLevel, BigMapLevels, LevelGridRow } from './bigMap.ts';
-import { doorIs, doorStandsOpen, doorStatesOf } from './doors.ts';
+import type { BigMapLevel, BigMapLevels } from './bigMap.ts';
+import type { LevelGridRow } from './levelGrids.ts';
+import { doorIs, doorStandsOpen, doorStatesOf, type DoorIs } from './doors.ts';
 import { doorsNow, wayOfDoor } from './doorSights.ts';
 import { DOOR_STATES, type DoorState } from './dungeonTurn.ts';
 import { sightGrid } from './gridFog.ts';
@@ -19,6 +20,8 @@ export interface DoorsKept {
   plain: ReadonlyMap<string, DoorState>;
   /** The locked ways Move on let a party through. */
   letThrough: ReadonlySet<string>;
+  /** The state under a block, by the way's id or by `plainDoor`: what Unblock gives back. */
+  under: ReadonlyMap<string, DoorState>;
 }
 
 const plainDoor = (gridId: string, door: number) => `${gridId}:${door}`;
@@ -27,7 +30,7 @@ const plainDoor = (gridId: string, door: number) => `${gridId}:${door}`;
 export async function loadDoorsKept(db: Db, campaignId: string, packId: string): Promise<DoorsKept | null> {
   const routes = loadRouteIds(db, packId);
   const [states, ways, known] = await Promise.all([
-    db.from('door_states').select('pack_id, route_entry_id, grid_id, door_number, state, updated_at').eq('campaign_id', campaignId).eq('undone', false),
+    db.from('door_states').select('pack_id, route_entry_id, grid_id, door_number, state, under, updated_at').eq('campaign_id', campaignId).eq('undone', false),
     loadWayStates(db, campaignId, packId, routes),
     routes,
   ]);
@@ -38,19 +41,46 @@ export async function loadDoorsKept(db: Db, campaignId: string, packId: string):
     const state = DOOR_STATES.find((s) => s === row.state);
     if (state && row.grid_id && row.door_number !== null) plain.set(plainDoor(row.grid_id, row.door_number), state);
   }
-  return { ways: doorStatesOf(rows.filter((row) => row.route_entry_id && row.pack_id === packId), known), plain, letThrough: ways.open };
+  const ofPack = rows.filter((row) => row.route_entry_id && row.pack_id === packId);
+  const under = new Map(doorStatesOf(ofPack.map((row) => ({ ...row, state: row.under })), known));
+  for (const row of rows) {
+    const state = DOOR_STATES.find((s) => s === row.under);
+    if (state && row.grid_id && row.door_number !== null) under.set(plainDoor(row.grid_id, row.door_number), state);
+  }
+  return { ways: doorStatesOf(ofPack, known), plain, letThrough: ways.open, under };
+}
+
+/** One door of a level as the GM's pop-up and map have it. */
+export interface DoorHere {
+  /** The way of the pack whose door it is; null: none, and its state is kept by its number. */
+  way: string | null;
+  state: DoorIs;
+  /** The state under its block. */
+  under: DoorState | null;
+  /** The party has not found it: the GM's map marks it, and Reveal is all it offers. */
+  secret: boolean;
+  /** The pack gives it a lock, and the key's item, where it names one. */
+  hasLock: boolean;
+  keyId: string | null;
+}
+
+export function doorHere({ grid, ties, walled }: Pick<BigMapLevel, 'grid' | 'ties' | 'walled'>, packDoors: BigMapLevels['packDoors'], kept: DoorsKept, door: number): DoorHere {
+  const way = wayOfDoor(ties, door);
+  const pack = way ? (packDoors.get(way) ?? null) : null;
+  const plain = plainDoor(grid?.id ?? '', door);
+  return {
+    way,
+    state: way ? doorIs(pack, kept.ways.get(way) ?? null, kept.letThrough.has(way)) : doorIs(null, kept.plain.get(plain) ?? null, false),
+    under: kept.under.get(way ?? plain) ?? null,
+    secret: walled.has(door),
+    hasLock: !!pack?.locked,
+    keyId: pack?.locked?.keyItemId ?? null,
+  };
 }
 
 /** The numbers of a level's doors that stand open or broken. */
-export function openDoors(level: Pick<BigMapLevel, 'grid' | 'ties'>, packDoors: BigMapLevels['packDoors'], kept: DoorsKept): Set<number> {
-  const { grid, ties } = level;
-  return new Set(
-    (grid?.doors ?? []).flatMap((_, i) => {
-      const way = wayOfDoor(ties, i);
-      const state = way ? doorIs(packDoors.get(way) ?? null, kept.ways.get(way) ?? null, kept.letThrough.has(way)) : doorIs(null, kept.plain.get(plainDoor(grid!.id, i)) ?? null, false);
-      return doorStandsOpen(state) ? [i] : [];
-    }),
-  );
+export function openDoors(level: Pick<BigMapLevel, 'grid' | 'ties' | 'walled'>, packDoors: BigMapLevels['packDoors'], kept: DoorsKept): Set<number> {
+  return new Set((level.grid?.doors ?? []).flatMap((_, i) => (doorStandsOpen(doorHere(level, packDoors, kept, i).state) ? [i] : [])));
 }
 
 /** A level as the GM's marker and the light meet it now. */

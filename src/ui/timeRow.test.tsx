@@ -17,7 +17,7 @@ const UNITS: readonly TimeUnit<Unit>[] = [
 afterEach(cleanup);
 
 /** The row as a screen holds it: each change comes back in. */
-function show(start: TimeChosen<Unit>, units = UNITS) {
+function show(start: TimeChosen<Unit>, units = UNITS, min?: number) {
   const seen = vi.fn();
   const onLimit = vi.fn();
   function Held() {
@@ -31,6 +31,7 @@ function show(start: TimeChosen<Unit>, units = UNITS) {
           setValue(next);
         }}
         onLimit={onLimit}
+        min={min}
       />
     );
   }
@@ -83,6 +84,17 @@ describe('the time row', () => {
     expect(high.onLimit.mock.calls).toEqual([['max']]);
     expect(low.seen).not.toHaveBeenCalled();
     expect(high.seen).not.toHaveBeenCalled();
+  });
+
+  // Purpose (97-G4; #1682): with a lower least the number runs through 0 and shows a real minus; a unit keeps it.
+  it('goes below zero where the caller lets it', async () => {
+    const { seen, onLimit, user } = show({ unit: 'turn', amount: 1 }, UNITS, -2);
+    for (let i = 0; i < 4; i += 1) await user.click(screen.getByRole('button', { name: 'Less turns' }));
+    expect(seen.mock.calls.map(([v]) => (v as TimeChosen<Unit>).amount)).toEqual([0, -1, -2]);
+    expect(onLimit.mock.calls).toEqual([['min']]);
+    expect(document.querySelector('.stepper__value')?.textContent).toBe('−2');
+    await user.click(unit('Hours'));
+    expect(seen).toHaveBeenLastCalledWith({ unit: 'hour', amount: -2 });
   });
 
   // Purpose: a clock with no turns, hours or days leaves nothing to count, so + says so instead of doing nothing.

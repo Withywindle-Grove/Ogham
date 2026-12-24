@@ -77,7 +77,7 @@ async function setOut(user: User, where: string) {
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   // "Next part of day" in town shows only while a session runs (st-1, st-2): the GM starts one first.
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
+  await screen.findByText('Session 1');
   await typePlace(user, where, /^Where: /, await openDepart(user));
   await startExpedition(user);
   await screen.findByRole('heading', { name: where });
@@ -208,8 +208,8 @@ describe('safety as a question at End expedition (m8b-0 delivery 5)', () => {
     expect(row().mode).toBe('adventure');
     await answer(user, summary, 'No');
     await user.click(within(summary).getByRole('button', { name: 'Done' }));
-    expect(screen.getByRole('button', { name: 'Depart' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Time options' }));
+    expect(screen.getByRole('button', { name: 'Start expedition' })).toBeTruthy();
     expect(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: /Start downtime/ })).toBeTruthy();
   });
 

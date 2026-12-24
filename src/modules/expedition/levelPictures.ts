@@ -5,6 +5,10 @@
 // be read, and not when a pack names one picture for both. Pure; the pack checker reads with it too
 // (scripts/pack-level-pictures.mjs). A place entry is the GM's, so the GM's device asks, also for the copy it makes for
 // the players.
+//
+// `levelSources` turns that into where the app takes each side's picture from now (#2044). The app draws no level by itself
+// yet (#1864): until it does, a level that players would get the app's drawing of gives them no picture.
+import { packPicturePath } from '../../core/files.ts';
 
 /** A rectangle on a picture, each side a percentage of the picture from 0 (left, top) to 100. */
 export interface PictureGrid {
@@ -63,3 +67,35 @@ export function levelGrounds(vtt: unknown, complete: boolean): { gm: LevelGround
   // the blank one or the drawing, and never the file's.
   return { gm, players: ground(forPlayers) ?? (written(vtt.gmPicture) ? drawing : (file ?? drawing)) };
 }
+
+/**
+ * Where one side's picture of a level comes from: the pack's own picture (`path` in the pack's files, and the part of it
+ * the squares cover; `labelled`: it is the one with the names of the rooms), the picture kept with the level's grid (its
+ * map file's), or nowhere.
+ */
+export type LevelSource = { from: 'pack'; path: string; part: PictureGrid; labelled: boolean } | { from: 'kept' } | { from: 'nothing' };
+
+/** Both sides' pictures of a level. */
+export interface LevelSources {
+  gm: LevelSource;
+  players: LevelSource;
+}
+
+/** A level whose pack names no picture: both sides have the one kept with its grid. */
+export const KEPT_SOURCES: LevelSources = { gm: { from: 'kept' }, players: { from: 'kept' } };
+
+/** Where both sides' pictures of a level come from. `kept`: the campaign holds a picture of the level itself. */
+export function levelSources(packId: string, vtt: unknown, kept: boolean): LevelSources {
+  const block = isObject(vtt) ? vtt : {};
+  // The picture kept stands for the file's, also where an Update of the pack no longer names the file.
+  const { gm, players } = levelGrounds({ ...block, file: kept ? words(block.file) || 'kept' : undefined }, false);
+  const labelled = readLevelPicture(block.gmPicture)?.image;
+  const source = (ground: LevelGround): LevelSource => {
+    if (ground.from === 'picture') return { from: 'pack', path: packPicturePath(packId, ground.picture.image), part: ground.picture.grid, labelled: ground.picture.image === labelled };
+    return { from: ground.from === 'file' ? 'kept' : 'nothing' };
+  };
+  return { gm: source(gm), players: source(players) };
+}
+
+/** A key that changes with the picture. */
+export const sourceKey = (source: LevelSource): string => (source.from === 'pack' ? `${source.path}@${source.part.left},${source.part.top},${source.part.right},${source.part.bottom}` : source.from);

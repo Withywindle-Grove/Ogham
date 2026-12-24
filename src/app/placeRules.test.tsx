@@ -61,7 +61,7 @@ const HARBOUR = {
     { id: 'tidewife-bargain', name: 'What the Tidewife’s bargain costs', gmOnly: true, button: 'The bargain', text: 'A name, given freely, and never asked back.' },
   ],
 };
-const JETTY = { id: 'the-jetty', name: '1 The jetty', type: 'area', parentId: 'drowned-harbour', playerView: { text: 'Black piles, a mooring ring, weed to the waterline.' } };
+const JETTY = { id: 'the-jetty', name: '1 The jetty', type: 'area', parentId: 'drowned-harbour', playerView: { text: 'Black piles, a mooring ring, weed to the waterline.' }, hazards: [{ name: 'Slick planks', appearance: 'The last planks shine with weed.' }] };
 
 function seed() {
   world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
@@ -315,7 +315,10 @@ describe("the GM's Rules sheet (01-04, 02-23)", () => {
 
 describe("a player's rule button and sheet (02-20, 02-22)", () => {
   it("shows the open rule's button at the shown spot; its sheet is the book's words with nothing to run", async () => {
-    await atTheJetty(true);
+    const { row } = await atTheJetty(true);
+    // The look of its hazard, shown too: of the jetty's words, the one a player still reads there (#2019).
+    const look = await runCommand(registry, world.db, gm(), showPiece, { campaignId: campaign, row, piece: row.pieces.find((p) => p.kind === 'hazard')! });
+    if (!look.ok) throw new Error(look.message);
     const [scene, rules] = await asPlayer(() => Promise.all([loadScenePlaces(world.db, campaign), loadPlayersRules(world.db, campaign)]));
     // The GM's own rule never reaches the player's device: not its name, not its words. Nor does the name or id of the
     // harbour, which the party was never shown (⚑ b, ruled 2026-11-13): its rules come under the jetty's name.

@@ -131,6 +131,8 @@ const plural = (unit: string, amount: unknown) => (amount === 1 ? unit : unit.en
 interface Ctx {
   nameOf: (id: string) => string | undefined;
   level?: number;
+  /** A kindred's skill names, by the skill's id (#2101); null on any other kind of entry. */
+  skillName: ((id: string) => string | undefined) | null;
   /** An item's own Slot and Category words (fxl-5); null on any other kind of entry, whose words stay as stored. */
   item: { categoryWord: (category: string) => string } | null;
 }
@@ -180,6 +182,13 @@ function linesOf(record: Record<string, unknown>, ctx: Ctx, depth: number, hidde
     // word for the category. Read before any id is looked up, so a stored "weapon" never reads as an entry's name.
     if (depth === 0 && ctx.item && typeof value === 'string' && (key === 'slot' || key === 'category')) {
       lines.push({ label: labelOf(key), value: key === 'slot' ? slotWord(value) : ctx.item.categoryWord(value) });
+      continue;
+    }
+    // A kindred's better chances are keyed by skill id, and a skill is a rules set's row, not an entry (#2101): its name
+    // is written here, and no entry's name is looked up, so a spell with the same id never gives it.
+    if (depth === 0 && ctx.skillName && key === 'skillTargets' && isRecord(value)) {
+      const named = Object.fromEntries(Object.entries(value).map(([id, target]) => [ctx.skillName?.(id) ?? id, target]));
+      lines.push(lineOf(labelOf(key), named, { ...ctx, nameOf: () => undefined }, depth, hidden, gm));
       continue;
     }
     if (key === 'gmOnly') {
@@ -269,15 +278,21 @@ function rowOf(label: string, row: Record<string, unknown>, used: string[], ctx:
  * `gmOnly` are left out unless `gm` (the database sends the whole entry, so this is about not showing them).
  * With a `level`, formulas show their worked value beside them ("2 + level turns → 5 turns"). An item's "Category" reads
  * `categoryWord`'s word for it (the caller's, from the setting's rules sets: `categoryWord.ts`); without one, or where it
- * has none, the stored word tidied ("Magic misc").
+ * has none, the stored word tidied ("Magic misc"). A kindred's `skillTargets` read with `skillName`'s name for each skill
+ * (the caller's, from the rules sets' `skills`: `skillName.ts`); the id as written where it has none.
  */
 export function describeEntry(
   entry: PackEntry,
   nameOf: (id: string) => string | undefined,
-  { gm = false, level, categoryWord }: { gm?: boolean; level?: number; categoryWord?: (category: string) => string | undefined } = {},
+  {
+    gm = false,
+    level,
+    categoryWord,
+    skillName,
+  }: { gm?: boolean; level?: number; categoryWord?: (category: string) => string | undefined; skillName?: (id: string) => string | undefined } = {},
 ): Described {
   const item = entry.kind === 'item' ? { categoryWord: (category: string) => categoryWord?.(category)?.trim() || tidiedCategory(category) || category } : null;
-  const ctx: Ctx = { nameOf, level, item };
+  const ctx: Ctx = { nameOf, level, item, skillName: entry.kind === 'race' ? (skillName ?? null) : null };
   const data = entry.data;
   const hidden = new Set(!gm && Array.isArray(data.gmOnly) ? data.gmOnly.map(String) : []);
   // A rules set's GM reference panels reach a player's device since LR-10 (#1054, G-247), for the equipment chapter;

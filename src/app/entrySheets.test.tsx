@@ -122,7 +122,7 @@ async function atShed({ picture = true } = {}) {
 }
 
 /** The party moved to `place`; where it now is. */
-async function moveTo(trip: string, place: typeof SHED | typeof SLUICE) {
+async function moveTo(trip: string, place: { id: string; name: string } & Record<string, unknown>) {
   const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: place.id, name: place.name, data: place } });
   if (!moved.ok) throw new Error(moved.message);
   return (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
@@ -206,6 +206,30 @@ describe('2. a creature’s sheet', () => {
     await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(1));
     expect(world.tables.waiting_encounters[0]!.pieces).toMatchObject([{ statBlockId: 'bog-lurker', count: 3 }]);
     expect(screen.queryByRole('dialog', { name: 'Bog lurker' })).toBeNull();
+  });
+
+  // Purpose (#2096): a creature opened from the night's Danger box meets the night's group, as the box itself does; the same
+  // creature opened from a box that starts no fight meets every group of it at the place.
+  it.each([
+    ['the night’s box', 0, [{ statBlockId: 'bog-lurker', count: 5 }]],
+    ['a box that starts no fight', 1, [{ statBlockId: 'bog-lurker', count: 2 }, { statBlockId: 'bog-lurker', count: 5 }]],
+  ])('Fight from %s starts its own creatures', async (_from, at, pieces) => {
+    const line = { statLine: LURKER_LINE, statBlockId: 'bog-lurker' };
+    const reeds = {
+      id: 'the-reeds',
+      name: 'The Reeds',
+      key: '6',
+      type: 'location',
+      parentId: 'the-weirs',
+      contents: [{ id: 'by-day', statBlockId: 'bog-lurker', count: 2 }, { id: 'by-night', statBlockId: 'bog-lurker', count: 5 }],
+      gm: { text: { blocks: [{ title: 'By night', box: [{ p: 'Lurkers rise.' }, line], tap: { fight: ['by-night'] } }, { title: 'Tracks', box: [{ p: 'Claws.' }, line] }] } },
+    };
+    const { trip } = await atShed();
+    world.tables.library_entries.push({ id: 'entry-the-reeds', pack_id: 'pack-reed', kind: 'location', pack_entry_id: 'the-reeds', name: reeds.name, data: reeds });
+    const user = page({ trip, row: await moveTo(trip, reeds) });
+    await user.click((await screen.findAllByRole('button', { name: LURKER_LINE }))[at]!);
+    await user.click(within(await screen.findByRole('dialog', { name: 'Bog lurker' })).getByRole('button', { name: 'Fight' }));
+    await waitFor(() => expect(world.tables.waiting_encounters.map((w) => w.pieces)).toEqual([pieces]));
   });
 
   // Purpose (hard rule 10): between expeditions Fight still answers, starts nothing, and the sheet stays to be read.

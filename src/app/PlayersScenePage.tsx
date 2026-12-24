@@ -3,23 +3,17 @@
 // row of tiles, the map, the marching order and the bottom row (PlayersSceneTiles.tsx). On a phone one column: the two
 // rows of tiles, the marching order, the card, the map. `PartyGroups` fills it.
 //
-// Until their own tickets (#1684 to #1692) today's other parts stand under the card: the time and its lines, a town's
-// parts, a day's travel and camp, the known places, the place's own activities, Split party. No frame draws them.
+// Until their own tickets (#1670, #1684) today's other parts stand under the card: the time and its lines, a town's
+// parts, a day's travel and camp. No frame draws them.
 //
-// Before anything of the place is shown to the group (mc-28b, mc-50) the card says so without a name (`SomewhereNew`),
-// so nothing of an unshown place can reach the screen through it (hard rule 5).
-import { createContext, useContext, useState, type ReactNode } from 'react';
-import { blocksOfRead, type RuleBlock } from '../modules/expedition/placeRules.ts';
-import type { PlayerAction } from '../modules/expedition/playerActions.ts';
+// The card is PlayersPlaceCard.tsx (#1688). A group at no place the players' reads name has `SomewhereNew` in its stead.
+import { createContext, useContext, type ReactNode } from 'react';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
-import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { DiceWords } from '../ui/dice.tsx';
-import { Icon } from '../ui/icons.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import '../ui/TileGrid.css';
-import { SkeletonRows, WarningSign } from '../ui/parts.tsx';
-import { RuleSheet } from './PlaceRules.tsx';
+import { SkeletonRows } from '../ui/parts.tsx';
 import { PlayersNotices } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
@@ -113,10 +107,8 @@ export interface PlayersSceneFactsView {
   onOpen: (id: Fact['id']) => void;
   /** Said by the page while it shows, its loading too, so the band leaves its own row of facts out. */
   claim: (on: boolean) => void;
-  /** Rest (sl-2; 81-1 R): due for the player's group; otherwise the tile is as la-7 draws it. */
-  restDue?: boolean;
   /**
-   * A prompt in the slot over the page holds the screen's accent (a rest called, a request): the players' Move on goes
+   * A prompt in the slot over the page holds the screen's accent (a request): the players' Move on goes
    * plain (one accent a screen; review of PR 1056, finding 2).
    */
   slotAccent?: boolean;
@@ -134,24 +126,19 @@ const lineWords = (f: Fact): string => `${f.value}${f.sub ? `, ${f.sub.charAt(0)
 export const PlayersSceneFactsContext = createContext<PlayersSceneFactsView | null>(null);
 
 /**
- * The time tile, under the place's card until the header and Rest have their own tickets (#1670, #1684): the mode's name
- * over its count, then the facts the top row has no tile for, Rest and the Encounter check, as its lines. `rest`: the
- * Rest button (the Scene's `restButton(group, true)`), drawn while `restDue`. `turn`: the players' turn button (DT2,
- * #947), in a dungeon mode only.
+ * The time tile, under the place's card until the header has its own ticket (#1670): the mode's name over its count, then
+ * the facts the top row has no tile for, Rest and the Encounter check, as its lines. `turn`: the players' turn button
+ * (DT2, #947), which no Scene gives since #1688; it goes with Player Actions (#1693).
  */
-export function PlayersSceneFacts({ view, rest = null, turn = null }: { view: PlayersSceneFactsView | null; rest?: ReactNode; turn?: ReactNode }) {
+export function PlayersSceneFacts({ view, turn = null }: { view: PlayersSceneFactsView | null; turn?: ReactNode }) {
   if (!view) return null;
-  const { time, onOpen, restDue: due = false } = view;
-  const facts = view.facts.filter((f) => f.id !== 'weather' && f.id !== 'light');
-  if (!time && facts.length === 0) return null;
-  // While rest is due, its line becomes the warning sign, "Rest due now" and the Rest button, at the tile's foot (81-1 R).
-  const restDue = due && rest && time ? facts.find((f) => f.id === 'rest') : undefined;
-  const lines = facts.filter((f) => f !== restDue);
+  const { time, onOpen } = view;
+  const lines = view.facts.filter((f) => f.id !== 'weather' && f.id !== 'light');
+  if (!time && lines.length === 0) return null;
   return (
     <div role="group" aria-label="The time" className="players-facts tile-grid">
       {time ? (
         <Tile cols={4} phone="full" label={time.label} figure={time.figure} className="players-facts__time">
-          {/* "What do you do?" under the turn, in a dungeon mode (DT2, sb-1; 82-13 C): the Scene's caller places it. */}
           {turn}
           {lines.map((f) => (
             <button key={f.id} type="button" className="players-facts__line" aria-label={factName(f)} onClick={() => onOpen(f.id)}>
@@ -160,18 +147,6 @@ export function PlayersSceneFacts({ view, rest = null, turn = null }: { view: Pl
               {f.id === 'check' ? <DiceWords>{lineWords(f)}</DiceWords> : lineWords(f)}
             </button>
           ))}
-          {restDue && (
-            <div className="players-facts__rest">
-              <button type="button" className="players-facts__line players-facts__rest-due" aria-label={factName(restDue)} onClick={() => onOpen(restDue.id)}>
-                {/* The warning sign, never a plain ▲ (06 rule 12), in the warning colour as 81-1 R draws it. */}
-                <span className="players-facts__warn">
-                  <WarningSign />
-                </span>{' '}
-                Rest due now
-              </button>
-              {rest}
-            </div>
-          )}
         </Tile>
       ) : (
         lines.map((f) => (
@@ -184,8 +159,8 @@ export function PlayersSceneFacts({ view, rest = null, turn = null }: { view: Pl
   );
 }
 
-/** The place's card before anything of the place is shown: no name, said in one line. */
-export function SomewhereNew() {
+/** The place's card of a group at no place it can read of: said in one line, then what is shared with it (`children`). */
+export function SomewhereNew({ children }: { children?: ReactNode }) {
   return (
     <PlayersSceneCard label="Where you are">
       <p className="players-page__over" aria-hidden="true">
@@ -193,40 +168,7 @@ export function SomewhereNew() {
       </p>
       <h3 className="players-page__name">Somewhere new</h3>
       <p className="players-page__line">Your GM hasn’t described this place yet.</p>
-    </PlayersSceneCard>
-  );
-}
-
-/**
- * An activity's rule as the sheet draws it (01-08j): the pack's words, or its blocks one by one when the pack sets the
- * rule out in pf-18's blocks (d5-16), then its source as the setting's.
- */
-export function activityBlocks(action: PlayerAction): RuleBlock[] {
-  const source: RuleBlock[] = action.source ? [{ kind: 'source', text: `From your setting: ${action.source}` }] : [];
-  return [...blocksOfRead(action.blocks ?? action.text), ...source];
-}
-
-/**
- * The place's own activities, then its Area's (SC5 of docs/specs/scene-loop.md; sb-2; `PlayersPlaceCard.activities`), a
- * button each that opens its words; none, no card. The setting's rules for
- * adventuring are behind the Adventure tile.
- * Nothing on the card or its sheets proposes, rolls or sends anything.
- */
-export function PlayersActivities({ own }: { own: readonly PlayerAction[] }) {
-  const [open, setOpen] = useState<PlayerAction | null>(null);
-  if (own.length === 0) return null;
-  return (
-    <PlayersSceneCard label="Activities">
-      <h3 className="players-page__heading">Activities</h3>
-      <ButtonGroup className="players-activities">
-        {own.map((action) => (
-          <button key={action.id} type="button" className="button-secondary button-secondary--small players-activities__button" onClick={() => setOpen(action)}>
-            <Icon name="open-book" size={20} />
-            <span>{action.name}</span>
-          </button>
-        ))}
-      </ButtonGroup>
-      {open && <RuleSheet placeName="" line="Activities" name={open.name} blocks={activityBlocks(open)} onClose={() => setOpen(null)} />}
+      {children}
     </PlayersSceneCard>
   );
 }

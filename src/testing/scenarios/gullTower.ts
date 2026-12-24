@@ -54,19 +54,19 @@ export interface Tower {
   wren: CharacterHandle;
 }
 
-/** The tower's pack at a version, as the app reads its file. */
-export function towerPack(routes: Entry[], places: Entry[] = PLACES, version = '1.0.0'): ReadPack {
+/** The tower's pack at a version, as the app reads its file; `more`: other lists of the file (its parts, options, patches). */
+export function towerPack(routes: Entry[], places: Entry[] = PLACES, version = '1.0.0', more: Record<string, unknown> = {}): ReadPack {
   const items = [{ id: 'gt-key', name: 'Brass key', category: 'gear' }];
-  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'gull-tower', name: 'The Gull Tower', version, kind: 'adventure' }, locations: places, routes, items }));
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'gull-tower', name: 'The Gull Tower', version, kind: 'adventure' }, locations: places, routes, items, ...more }));
   if (!read.ok) throw new Error(read.message);
   return read.pack;
 }
 
 /** A campaign with the tower's pack and its ground floor's place; `groundId`: the id that place was made under. */
-export async function tower(ctx: ScenarioContext, routes: Entry[], { places = PLACES, groundId = 'gt-ground' } = {}): Promise<Tower> {
+export async function tower(ctx: ScenarioContext, routes: Entry[], { places = PLACES, groundId = 'gt-ground', more = {} as Record<string, unknown> } = {}): Promise<Tower> {
   const campaign = await ctx.build.campaign({ mode: 'adventure' });
   const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
-  const packId = await ctx.as('gm', importPack, { pack: towerPack(routes, places) });
+  const packId = await ctx.as('gm', importPack, { pack: towerPack(routes, places, undefined, more) });
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
   const ground = await ctx.build.place(campaign, { name: 'Ground floor', pack_id: packId, pack_entry_id: groundId });
   return { campaign, packId, ground, wren };
@@ -108,8 +108,8 @@ export interface Hall extends Tower {
 }
 
 /** The party in the hall, something of it shown to them (without that, players are sent no way on), the map kept. */
-export async function inTheHall(ctx: ScenarioContext, routes: Entry[]): Promise<Hall> {
-  const t = await tower(ctx, routes, { places: PLACES_WITH_LOOKS });
+export async function inTheHall(ctx: ScenarioContext, routes: Entry[], { places = PLACES_WITH_LOOKS, more = {} as Record<string, unknown> } = {}): Promise<Hall> {
+  const t = await tower(ctx, routes, { places, more });
   const campaignId = t.campaign.id;
   const hall = { ...(await placeOf(ctx, t, 'gt-hall')), campaignId, name: 'Gate hall' };
   const gridId = await keepMap(ctx, t, [STORE_DOOR]);
@@ -138,16 +138,16 @@ export async function sent(ctx: ScenarioContext, t: Tower): Promise<string[]> {
   return ways.map((w) => routes.find((r) => r.id === w.routeId)?.packEntryId ?? 'a way of no route').sort();
 }
 
-/** What the GM's device has to send of the dungeon's doors when it opens the map. */
-export const readTies = (ctx: ScenarioContext, t: Tower) =>
+/** What the GM's device has to send of the dungeon's doors when it opens the map; `groundId`: the ground floor's id in the pack. */
+export const readTies = (ctx: ScenarioContext, t: Tower, groundId = 'gt-ground') =>
   ctx.read('gm', async (db) => {
-    const dungeon = await loadBigMapLevels(db, t.campaign.id, { pack: { packId: t.packId, entryId: 'gt-ground' } });
+    const dungeon = await loadBigMapLevels(db, t.campaign.id, { pack: { packId: t.packId, entryId: groundId } });
     return dungeon && dungeon !== 'none' ? doorsToSend(t.campaign.id, dungeon) : [];
   });
 
 /** The dungeon's doors sent as the GM's device sends them then; `levels`: how many keep a map. */
-export async function sendTies(ctx: ScenarioContext, t: Tower, levels = 1) {
-  const inputs = await readTies(ctx, t);
+export async function sendTies(ctx: ScenarioContext, t: Tower, levels = 1, groundId?: string) {
+  const inputs = await readTies(ctx, t, groundId);
   expect(inputs).toHaveLength(levels);
   for (const input of inputs) await ctx.as('gm', sendDoors, input);
 }

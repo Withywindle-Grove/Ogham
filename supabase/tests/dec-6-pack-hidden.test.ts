@@ -36,7 +36,7 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { taggedDb } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
-import { loadGroupPlaces, showPiece } from '../../src/modules/expedition/placePlay.ts';
+import { loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { addItem } from '../../src/modules/inventory/inventory.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -117,8 +117,8 @@ describe('6. a Down or dead character (2026-10-29): the open half and the closin
 });
 
 describe("9. a place's Treasure piece and its value (pg-1, \"Value stays yours\")", () => {
-  // Purpose: a treasure piece's value, the GM's alone, reaches no player: not through known_places_campaign once the
-  // piece is shown, and not through the log line written when the piece is made; the GM's log line holds it.
+  // Purpose: a treasure piece's value, the GM's alone, reaches no player: not through known_places_campaign or
+  // scene_pieces once the piece is shown, at the place or after it, and not through the log line written when the piece is made; the GM's log line holds it.
   it("a shown treasure's value reaches no player by the places they know or the log", async () => {
     const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Sunken Tithe', created_by: world.gm.id }).select().single());
     const campaignId = campaign.id as string;
@@ -146,14 +146,17 @@ describe("9. a place's Treasure piece and its value (pg-1, \"Value stays yours\"
     await ok(runCommand(registry, asDb(world.gm), gm, showPiece, { campaignId, row, piece: { id: coffer } }));
 
     const secret = /Ninety crowns|eel-bone ring/;
-    // The shown piece reaches the player as its words.
+    // At the barn an old treasure piece has no eye, so neither read sends it (#2019): no words, and no value.
+    for (const fn of ['known_places_campaign', 'scene_pieces']) {
+      const here = JSON.stringify(must(await world.playerA.db.rpc(fn, { campaign: campaignId })));
+      expect(here, fn).not.toContain('A tarred coffer');
+      expect(here, fn).not.toMatch(secret);
+    }
+    // Once the group has moved on, the shown piece reaches the player as its words, and without its value.
+    await ok(runCommand(registry, asDb(world.gm), gm, setPlace, { campaignId, group: 1, name: 'The Low Field' }));
     const known = must(await world.playerA.db.rpc('known_places_campaign', { campaign: campaignId }));
     expect(JSON.stringify(known)).toContain('A tarred coffer under the threshing floor');
     expect(JSON.stringify(known)).not.toMatch(secret);
-    // The same through scene_pieces: the coffer's words are there (so the call found the piece), its value isn't.
-    const shown = JSON.stringify(must(await world.playerA.db.rpc('scene_pieces', { campaign: campaignId })));
-    expect(shown).toContain('A tarred coffer under the threshing floor');
-    expect(shown).not.toMatch(secret);
     // The log: the player's lines hold no value; the GM's line for the piece holds it (so the line was written).
     expect(JSON.stringify(must(await world.playerA.db.from('events').select('*').eq('campaign_id', campaignId)))).not.toMatch(secret);
     const gmLines = must(await world.gm.db.from('events').select('*').eq('campaign_id', campaignId).eq('target_table', 'place_pieces'));

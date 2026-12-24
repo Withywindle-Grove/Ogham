@@ -6,14 +6,14 @@
 //   the players' revealed card: one icon, named once; the GM's encounter card and its rows in "Waiting for you" too.
 //   During an expedition no encounter row stands on the Scene: no "Encounter tables ›" row, and no "<title>, nothing
 //   due" line; a step that brings nothing has no toast either (pts-14).
-//   "Encounter tables" is the first item of the band's ⋯ menu during an expedition, and opens the tables.
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+//   "Encounter tables" left the ⋯ menu (SB2, #1670).
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { startExpedition } from '../testing/depart.ts';
+import { openTimeOptions, startExpedition } from '../testing/depart.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { Root } from './App.tsx';
 import { RevealedCard } from './CallCard.tsx';
@@ -81,7 +81,7 @@ async function openScene(who: string) {
   await openTab(user, 'Scene');
   await screen.findByRole('heading', { name: 'No session yet' });
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
+  await screen.findByText('Session 1');
   return user;
 }
 
@@ -197,44 +197,23 @@ describe('no encounter row on the Scene (⚑ 4)', () => {
   });
 });
 
-describe('"Encounter tables" in the ⋯ menu (⚑ 4; EN7 A)', () => {
-  // Purpose: during an expedition the band's ⋯ menu lists "Encounter tables" first, and a tap opens the Encounter
-  // tables screen (the library still at its foot).
-  it('is the first item during an expedition, and opens the tables', async () => {
+describe('"Encounter tables" left the ⋯ menu (SB2, #1670)', () => {
+  // Purpose: neither between expeditions (where "Table library ›" is the way to the tables) nor on one (where the
+  // Encounter tile is) does the ⋯ menu hold "Encounter tables".
+  it('is not in the menu, between expeditions or on one', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm);
-    await startExpedition(user);
-    await user.click(await screen.findByRole('button', { name: 'Time options' }));
-    const items = Array.from(document.querySelectorAll('.more-menu__item'));
-    expect(items[0]?.textContent).toBe('Encounter tables');
-    await user.click(items[0]!);
-    const tables = within(await screen.findByRole('dialog', { name: 'Encounter tables' }));
-    expect(tables.getByRole('button', { name: /^Shallow things/ })).toBeTruthy();
-    expect(tables.getByRole('button', { name: 'Table library ›' })).toBeTruthy();
-  });
-
-  // Purpose: with no tables in the setting, the item is still there and still opens the screen, which says why it is
-  // empty (never a button that does nothing), in one sentence (#1133 c, R4-58: "A pack with tables adds them here." is gone).
-  it('with no tables, still opens the screen, which says there are none in one sentence', async () => {
-    const { gm } = table();
-    const user = await openScene(gm);
-    await startExpedition(user);
-    await user.click(await screen.findByRole('button', { name: 'Time options' }));
-    await user.click(document.querySelectorAll('.more-menu__item')[0]!);
-    const tables = within(await screen.findByRole('dialog', { name: 'Encounter tables' }));
-    expect(tables.getByText('No encounter tables in this setting.')).toBeTruthy();
-    expect(tables.queryByText(/A pack with tables adds them here/)).toBeNull();
-  });
-
-  // Purpose: between expeditions the ⋯ menu holds no "Encounter tables" (the band's "Table library ›" stays the way to
-  // the tables then, as built).
-  it('is not in the menu between expeditions', async () => {
-    const { gm, campaign } = table();
-    withSetting(campaign, gm);
-    const user = await openScene(gm);
+    const rows = () => Array.from(document.querySelectorAll('.more-menu__item')).map((i) => i.textContent);
     expect(await screen.findByRole('button', { name: 'Table library ›' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    expect(Array.from(document.querySelectorAll('.more-menu__item')).map((i) => i.textContent)).not.toContain('Encounter tables');
+    await openTimeOptions(user);
+    expect(rows()).toContain('Grant XP');
+    expect(rows()).not.toContain('Encounter tables');
+    await user.keyboard('{Escape}');
+    await startExpedition(user);
+    await screen.findByRole('heading', { name: 'Creeping, turn 1' });
+    await openTimeOptions(user);
+    expect(rows()).toContain('End expedition');
+    expect(rows()).not.toContain('Encounter tables');
   });
 });

@@ -36,6 +36,7 @@ import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
 import { addPiece, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { advanceTimeBy, latestClockMove, startExpedition, toClock, type Clock } from '../../src/modules/expedition/play.ts';
 import { addStatus, toCharacterStatus, type CharacterStatus, type NewStatus } from '../../src/modules/expedition/statusPlay.ts';
+import { giveLooks, placeWithPack } from './hazardLooks.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -93,8 +94,8 @@ async function freshTable(): Promise<Table> {
   const refOf = (name: string) => toCharacterRef(made.find((row) => row.name === name) as Parameters<typeof toCharacterRef>[0]);
   const reed = refOf('Reed the Ferrywarden');
   const moss = refOf('Moss of the Bog Lights');
+  const stair = await placeWithPack(world.admin, world.gm.id, campaignId, START);
   await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon', place: START }));
-  const stair = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('name', START).single()).id as string;
   const gallery = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: THERE, players_name: THERE_FOR_PLAYERS }).select('id').single()).id as string;
   must(await world.admin.from('place_notes').insert({ id: gallery, campaign_id: campaignId }).select());
   const line = must(
@@ -299,7 +300,9 @@ describe('one Undo', () => {
   it('a place visited before starts with what was shown at the end of its last visit, in the same line; Undo takes those shows back', async () => {
     const t = await freshTable();
     const [first] = await visitOf(t.campaignId);
-    const pieceId = await ok(as(world.gm, addPiece, { campaignId: t.campaignId, placeId: t.stair, kind: 'description', text: 'Wet steps going down.' }));
+    // The look of a hazard of the pack: a piece with an eye, the kind a return visit shows again (#2019).
+    await giveLooks(world.admin, t.stair, ['Wet steps going down.']);
+    const pieceId = await ok(as(world.gm, addPiece, { campaignId: t.campaignId, placeId: t.stair, kind: 'hazard', text: 'Wet steps going down.' }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row: { id: first!.id }, piece: { id: pieceId } }));
     await ok(as(world.gm, moveOn, await rowing(t, 1)));
     const requestId = crypto.randomUUID();

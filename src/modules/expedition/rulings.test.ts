@@ -3,11 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { chanceText } from './checks.ts';
 import { readClock, timeUnits } from './clock.ts';
-import { startEffect } from './effects.ts';
 import { fenRules } from './fixtures.ts';
 import { modeById, readExploration } from './modes.ts';
-import { nextStep, nextSteps, ranOutLine, setTime, undoSetTime, type Advance, type Expedition, type Prompt } from './procedure.ts';
-import { startTimer } from './statusTimer.ts';
+import { nextStep, nextSteps, type Advance, type Expedition, type Prompt } from './procedure.ts';
 import type { Schedule } from './schedule.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24, turnsPerHour: 6 });
@@ -151,43 +149,6 @@ describe('ruling 4: weather switched off by its option', () => {
   it('a weather step with no weather block at all still prompts (the GM types the result)', () => {
     const rules = bogRules({ procedure: [{ id: 'sky', name: 'Sky', icon: 'weather', kind: 'roll' }], checks: [] });
     expect(nextStep(wade(rules))!.prompts).toEqual([{ kind: 'weather', stepId: 'sky', tableId: null, season: null, count: 1, tableChoices: [] }]);
-  });
-});
-
-describe('ruling 5: Set time… moves timers and lights with the clock', () => {
-  const dazed = { id: 's1', name: 'Dazed', timer: startTimer({ value: 3, unit: 'turn' }, units)! };
-  const forever = { id: 's2', name: 'Marked', timer: { remaining: null, total: null, unit: 'turn', secret: false } };
-  const lantern = { id: 'l1', name: 'Lantern', litAt: 0, seconds: 4 * TURN, warnSeconds: TURN };
-  const ward = startEffect('e1', 'Reed ward', { kind: 'timed', seconds: 5 * TURN }, 0)!;
-  const here = { now: 0, statuses: [dazed, forever], lights: [lantern], effects: [ward] };
-
-  it('forward: status timers lose the same time; what runs out is listed for one quiet log line; nothing else runs', () => {
-    const two = setTime(here, 2 * TURN)!;
-    expect(two.statuses.map((s) => s.timer.remaining)).toEqual([TURN, null]);
-    expect(two.ranOut).toEqual([]);
-    expect(ranOutLine(two)).toBeNull();
-    const six = setTime(here, 6 * TURN)!;
-    expect(six.statuses[0]!.timer.remaining).toBe(0);
-    expect(six.ranOut).toEqual([
-      { kind: 'light', id: 'l1', name: 'Lantern' },
-      { kind: 'effect', id: 'e1', name: 'Reed ward' },
-      { kind: 'status', id: 's1', name: 'Dazed' },
-    ]);
-    expect(ranOutLine(six)).toBe('Ran out with the clock: Lantern, Reed ward, Dazed.');
-    expect(Object.keys(six).sort()).toEqual(['correction', 'from', 'ranOut', 'statuses', 'statusesBefore', 'to']);
-  });
-
-  it('back: time comes back to status timers, up to their full length; nothing runs out', () => {
-    const later = { ...here, now: 2 * TURN, statuses: [{ ...dazed, timer: { ...dazed.timer, remaining: TURN } }] };
-    expect(setTime(later, TURN)!.statuses[0]!.timer.remaining).toBe(2 * TURN);
-    expect(setTime(later, 0)!.statuses[0]!.timer.remaining).toBe(3 * TURN);
-    expect(setTime({ ...later, now: 9 * TURN }, 0)!.statuses[0]!.timer.remaining).toBe(3 * TURN);
-    expect(setTime(later, 0)!.ranOut).toEqual([]);
-  });
-
-  it('Undo puts the clock and the status timers back as they were', () => {
-    const six = setTime(here, 6 * TURN)!;
-    expect(undoSetTime(six)).toEqual({ from: 6 * TURN, to: 0, correction: true, statuses: here.statuses, statusesBefore: six.statuses, ranOut: [] });
   });
 });
 

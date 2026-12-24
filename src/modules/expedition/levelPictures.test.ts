@@ -5,7 +5,7 @@
 //   * a level with only a map file stays as it is today;
 //   * `draw: true` wins over every picture.
 import { describe, expect, it } from 'vitest';
-import { levelGrounds, readLevelPicture, type LevelGround } from './levelPictures.ts';
+import { KEPT_SOURCES, levelGrounds, levelSources, readLevelPicture, sourceKey, type LevelGround } from './levelPictures.ts';
 
 const WHOLE = [0, 0, 100, 100];
 const LABELS = { image: 'cellar-labels', grid: [4, 3.5, 96, 97] };
@@ -57,6 +57,40 @@ describe('the picture each side of a level gets', () => {
     const { gm, players } = levelGrounds({ gmPicture: LABELS, playersPicture: BLANK }, false);
     expect(gm).toEqual({ from: 'picture', picture: { image: 'cellar-labels', grid: { left: 4, top: 3.5, right: 96, bottom: 97 } } });
     expect(players).toEqual({ from: 'picture', picture: { image: 'cellar-blank', grid: { left: 0, top: 0, right: 100, bottom: 100 } } });
+  });
+});
+
+describe('where each side’s picture comes from (#2044)', () => {
+  const part = (grid: number[]) => ({ left: grid[0], top: grid[1], right: grid[2], bottom: grid[3] });
+  const labels = { from: 'pack', path: 'pack-gull/cellar-labels', part: part(LABELS.grid), labelled: true };
+  const blank = { from: 'pack', path: 'pack-gull/cellar-blank', part: part(WHOLE), labelled: false };
+  const kept = { from: 'kept' };
+  const nothing = { from: 'nothing' };
+
+  // Purpose: the table in 07 as the app does it before it draws a level itself (#1864): where players would get a drawing
+  // they get nothing, and the picture kept with the grid is theirs only where the pack names no other.
+  it.each([
+    ['both pictures', { file: FILE, gmPicture: LABELS, playersPicture: BLANK }, labels, blank],
+    ['the GM’s picture', { file: FILE, gmPicture: LABELS }, labels, nothing],
+    ['the players’ picture', { file: FILE, playersPicture: BLANK }, kept, blank],
+    ['only a file', { file: FILE }, kept, kept],
+    ['draw: true', { file: FILE, gmPicture: LABELS, playersPicture: BLANK, draw: true }, labels, nothing],
+    ['no block at all', undefined, kept, kept],
+  ])('%s', (_, vtt, gm, players) => {
+    expect(levelSources('pack-gull', vtt, true)).toEqual({ gm, players });
+  });
+
+  // Purpose: with no picture kept, nothing stands in for the file's.
+  it('gives nothing where the campaign keeps no picture of the level', () => {
+    expect(levelSources('pack-gull', {}, false)).toEqual({ gm: nothing, players: nothing });
+    expect(levelSources('pack-gull', { playersPicture: BLANK }, false)).toEqual({ gm: blank, players: blank });
+  });
+
+  // Purpose: a copy is made again when the picture, or only its rectangle, changes, and not for anything else.
+  it('has a key that changes with the picture and its rectangle', () => {
+    const key = (playersPicture: unknown) => sourceKey(levelSources('pack-gull', { playersPicture }, true).players);
+    expect(key(BLANK)).toBe(key({ ...BLANK, note: 'x' }));
+    expect(new Set([key(BLANK), key({ ...BLANK, grid: [0, 0, 100, 99] }), key({ ...BLANK, image: 'other' }), sourceKey(KEPT_SOURCES.players)]).size).toBe(4);
   });
 });
 

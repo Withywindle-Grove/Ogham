@@ -2,9 +2,9 @@
 // database can't read it off the file, and until it knows, players are sent no door of a level with a hidden way they have
 // not found (public.level_for_players). Sent when the map file is added, when the GM's Scene stands on the level, when the
 // GM opens its map, and for every dungeon when the GM opens the campaign and after a pack update (CampaignDoors.tsx).
-import { defineCommand, fromError, isGm, ok, type CommandResult } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, ok, type CommandResult } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { loadDoorShape, type BigMapLevels } from './bigMap.ts';
+import type { BigMapLevels } from './bigMap.ts';
 import type { DoorTie } from './doorTies.ts';
 import { asJson, type GroupDoors } from './dungeonMaps.ts';
 
@@ -39,6 +39,38 @@ export const sendDoors = defineCommand({
   },
 });
 
+/** The most levels one map.sendDoorsOfLevels takes (`public.send_doors_of_levels`). */
+export const MOST_LEVELS = 50;
+/** How long map.sendDoorsOfLevels waits for its answer, then ends its request (ms). The database ends it at eight seconds;
+ *  one that never answers would hold the campaign's queue, and the GM's next taps wait in it (core/commandQueue.ts). */
+export const SEND_MOST_MS = 20_000;
+
+/** map.sendDoorsOfLevels: map.sendDoors for several levels in one request, at most `MOST_LEVELS`. Gives back the grids whose
+ *  doors were refused; the others' are kept all the same. */
+export const sendDoorsOfLevels = defineCommand({
+  name: 'map.sendDoorsOfLevels',
+  log: 'none',
+  target: (input: { campaignId: string; levels: readonly Omit<SendDoorsInput, 'campaignId' | 'sights'>[] }) => ({ campaignId: input.campaignId }),
+  allowed: (user, target: { campaignId: string }) => isGm(user, target.campaignId),
+  run: async (db, _user, input): Promise<CommandResult<string[]>> => {
+    const levels = asJson(input.levels.map(({ gridId, ties, ways, shape }) => ({ grid: gridId, ties, ways, shape: shape ?? null })));
+    const ends = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Beside the request, not only by its signal: the client may still wait for its sign-in, before the request goes.
+    const late = new Promise<CommandResult<string[]>>((done) => {
+      timer = setTimeout(() => {
+        ends.abort();
+        done(failed('The doors got no answer.'));
+      }, SEND_MOST_MS);
+    });
+    const asked = async (): Promise<CommandResult<string[]>> => {
+      const { data, error } = await db.rpc('send_doors_of_levels', { levels }).abortSignal(ends.signal);
+      return error ? fromError(error) : ok(data ?? []);
+    };
+    return Promise.race([asked(), late]).finally(() => clearTimeout(timer));
+  },
+});
+
 /** What a dungeon's levels have to send, one for each level that keeps a grid. Pure. */
 export const doorsToSend = (campaignId: string, dungeon: Pick<BigMapLevels, 'levels' | 'hiddenWays' | 'shape'>): SendDoorsInput[] =>
   dungeon.levels.flatMap(({ grid, ties }) => (grid ? [{ campaignId, gridId: grid.id, ties, ways: dungeon.hiddenWays, shape: dungeon.shape }] : []));
@@ -52,23 +84,9 @@ export interface DoorLevel {
   sent: boolean;
 }
 
-/** Each level of the campaign with a map file and a pack: one read for a campaign with none, else three and one a pack.
- *  Null when one can't be read. */
+/** Each level of the campaign with a map file and a pack, in one read. Null when it can't be read. */
 export async function loadDoorLevels(db: Db, campaignId: string): Promise<DoorLevel[] | null> {
-  const grids = await db.from('level_grids').select('id, place_id').eq('campaign_id', campaignId).eq('replaced', false).eq('undone', false);
-  if (grids.error) return null;
-  if (!grids.data?.length) return [];
-  const [places, ties] = await Promise.all([
-    db.from('places').select('id, pack_id, pack_entry_id').in('id', grids.data.map((g) => g.place_id)).eq('undone', false),
-    db.from('level_door_ties').select('grid_id, pack_id, shape').eq('campaign_id', campaignId),
-  ]);
-  if (places.error || ties.error) return null;
-  const packIds = [...new Set((places.data ?? []).flatMap((p) => p.pack_id ?? []))];
-  const shapes = new Map(await Promise.all(packIds.map(async (id) => [id, await loadDoorShape(db, campaignId, id)] as const)));
-  return grids.data.flatMap((g): DoorLevel[] => {
-    const place = (places.data ?? []).find((p) => p.id === g.place_id);
-    if (!place?.pack_id || !place.pack_entry_id) return [];
-    const kept = (ties.data ?? []).find((t) => t.grid_id === g.id);
-    return [{ gridId: g.id, pack: { packId: place.pack_id, entryId: place.pack_entry_id }, sent: kept?.pack_id === place.pack_id && kept.shape !== null && kept.shape === shapes.get(place.pack_id) }];
-  });
+  const { data, error } = await db.rpc('door_levels', { campaign: campaignId });
+  if (error) return null;
+  return (data ?? []).map((l) => ({ gridId: l.grid_id, pack: { packId: l.pack_id, entryId: l.pack_entry_id }, sent: l.sent }));
 }

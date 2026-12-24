@@ -3,7 +3,6 @@
 // (N left)". Only a Dungeon is dark without a light (SB1; the Travelling in darkness switch, S2-7, went). Pure: the
 // Player screen reads the lights and groups.
 import type { LightOption } from './lightPlay.ts';
-import type { Mode } from './modes.ts';
 import type { WayOfExploring } from './wayOfExploring.ts';
 
 export interface DarknessFacts {
@@ -22,17 +21,6 @@ export function groupInDark(facts: DarknessFacts): boolean {
   if (!facts.underWay || facts.group.length === 0) return false;
   return facts.way === 'dungeon' && !facts.group.some((id) => facts.litBy.includes(id));
 }
-
-// SceneTime.tsx's two questions, by its mode's pace, until #1670 moves it to `groupInDark` and `wayOfExploring`; it is
-// their only caller. The old setting it still hands over is not read.
-type ScenePace = Mode['pace'] | null;
-
-/** A dark mode, stepped by turns. There the sun's line ("N hours of light left") is hidden and Light is the only light
- *  fact (Francis, ⚑ 1 on #958, "yes, b", 2026-11-18). */
-export const darkMode: (pace: ScenePace, notRead?: boolean) => boolean = (pace) => pace === 'turn';
-
-export const inDarkness = ({ underWay, pace, group, litBy }: Omit<DarknessFacts, 'way'> & { pace: ScenePace; [notRead: string]: unknown }): boolean =>
-  groupInDark({ underWay, way: darkMode(pace) ? 'dungeon' : null, group, litBy });
 
 /** "a torch", "an oil flask": the light's name with its article, lower case, for "Light a torch". */
 function withArticle(name: string): string {

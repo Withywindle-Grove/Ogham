@@ -1,7 +1,7 @@
 // What happens when time moves on (docs/specs/scene-advance.md, SA2; #1640; ap6-4): one step of an expedition's clock,
 // from the tap to what it brought. It asks the step plan (stepPlan.ts), sends the clock's command or Move on, starts the
 // travel days with it, counts an arrival, and gives back the card's lines, the toasts' words and the one Undo. The rules
-// moved here unchanged from the Scene screen (`src/app/SceneTime.tsx`), whose Next turn, compact strip, Advance by and
+// moved here unchanged from the Scene screen (`src/app/SceneTime.tsx`), whose Next turn, compact strip, Advance time and
 // Move on call it and draw what it gives back. It draws nothing, holds no React state and shows no toast. It does not
 // know how a command is queued: the caller hands it "run this command".
 // Three things are handed in because they live in the app (`StepHandedIn`): the travel morning, the arrival's count and
@@ -51,7 +51,7 @@ export interface MoveOnStep {
   line: string;
 }
 
-/** Which step: the mode's main advance, the next part of the day, Advance by, or a Move on. */
+/** Which step: the mode's main advance, the next part of the day, Advance time, or a Move on. */
 export type StepAsked = 'advance' | 'partOfDay' | 'advanceBy' | { moveOn: MoveOnStep };
 
 /** The new day's travel, read at the time the step reaches. */
@@ -106,6 +106,8 @@ export interface StepAdvance {
   skippedHooks: readonly string[];
   /** The groups' numbers, for the checks each group rolls. */
   groupNumbers: readonly number[];
+  /** The groups whose night is open (SB26): they roll no check, and no plan of theirs is carried out. */
+  asleep?: ReadonlySet<number>;
   /** The campaign's ways of exploring, for a crossing's. */
   modes: readonly Mode[];
   /** The engine as Encounter check reads it at a time, for a Move on's own check. */
@@ -169,7 +171,7 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
         })
       : null;
   const daysRead = morningRead?.then((found) => found?.starts() ?? []);
-  const plansRead = carriesOutPlans(a) ? loadTurnParts(db, { campaignId, seconds: clock.seconds, perStep: scene.mode?.perStep ?? null, reads: async () => (await handedIn.travelMorning?.(clock.seconds))?.turn ?? null }) : null;
+  const plansRead = carriesOutPlans(a) ? loadTurnParts(db, { campaignId, asleep: a.asleep, seconds: clock.seconds, perStep: scene.mode?.perStep ?? null, reads: async () => (await handedIn.travelMorning?.(clock.seconds))?.turn ?? null }) : null;
 
   // Next turn, the Scene's own (pts-14): it says nothing but what went wrong; the band shows the time at the tap (dc-3).
   const quiet = a.step === 'advance' && !a.compact;
@@ -221,7 +223,7 @@ function askedOfPlan(a: StepAdvance, summary: ProcedureSummary, expedition: Expe
     to: summary.to,
     command: typeof a.step === 'string' ? a.step : 'moveOn',
     title: a.title,
-    lines: perGroup(cardFrom(summary, { info: a.scheduleInfo, mode, units, startedAt: expedition.startedAt, skippedHooks: a.skippedHooks }), a.groupNumbers),
+    lines: perGroup(cardFrom(summary, { info: a.scheduleInfo, mode, units, startedAt: expedition.startedAt, skippedHooks: a.skippedHooks }), a.groupNumbers, a.asleep),
     method: method ? (modeById(a.modes, method.id) ?? modeById(FALLBACK_MODES, method.id) ?? null) : null,
   };
 }
@@ -277,5 +279,5 @@ function moveChecks(a: StepAdvance, { throughCheck, intoNone }: MoveOnStep, at: 
   };
   const engine = throughCheck ? passing(throughCheck) : here;
   const { mode, units } = a.scene;
-  return perGroup(checkNowLines(checkNow(engine), { info: a.scheduleInfo, mode, units, startedAt: expedition.startedAt }), a.groupNumbers);
+  return perGroup(checkNowLines(checkNow(engine), { info: a.scheduleInfo, mode, units, startedAt: expedition.startedAt }), a.groupNumbers, a.asleep);
 }

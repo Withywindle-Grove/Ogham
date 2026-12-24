@@ -89,8 +89,10 @@ async function freshTable(): Promise<Table> {
 const everyone = (t: Table) => [t.reed, t.moss, t.guide];
 const clockOf = async (t: Table) => toClock(must(await world.admin.from('campaign_clocks').select('*').eq('campaign_id', t.campaignId).single()));
 const lieDown = async (t: Table) => ok(run(world.gm, startNight, { campaignId: t.campaignId, group: 1, endsAt: (await clockOf(t)).seconds + NIGHT }));
+/** The next rest a morning names, as a way of exploring that goes by turns does: the countdown to it starts again there. */
+const NEXT_DUE = { at: NIGHT + 3000, unit: 'turn', number: 60 };
 const morning = async (t: Table, night: GroupNight, results: NightResult[] = [], requestId?: string) =>
-  run(world.gm, endNight, { campaignId: t.campaignId, nightId: night.id, clock: await clockOf(t), results }, requestId);
+  run(world.gm, endNight, { campaignId: t.campaignId, nightId: night.id, clock: await clockOf(t), results, nextDue: NEXT_DUE }, requestId);
 const rowsOf = async (table: 'actors' | 'character_rests' | 'character_statuses' | 'character_lights' | 'inventory_lines' | 'group_nights', t: Table) =>
   must(await (world.admin as unknown as Db).from(table).select('*').eq('campaign_id', t.campaignId).order('id')) as unknown as Row[];
 const running = async (t: Table, who: CharacterRef) =>

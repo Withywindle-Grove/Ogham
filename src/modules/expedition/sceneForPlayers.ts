@@ -26,6 +26,7 @@ import type { GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import { fieldDefinitionsOf, type FieldDefinition } from '../characters/fields.ts';
 import { findsStoredOf, type FindsStored } from '../characters/findsSeen.ts';
+import { nextPlayEvent, READ_SENT } from '../characters/playRead.ts';
 import { readPlay, type CharacterPlay } from '../characters/playState.ts';
 import { carriersOf, inventoryOf, type InventoryLine, type NamedCarrier } from '../inventory/inventory.ts';
 import { toRequest, type Request } from '../requests/requests.ts';
@@ -221,7 +222,7 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
 }
 
 /** The shared readers' parts from the answer, or null when it has none (perf P3b). Pure. */
-function playersSharedOf(parts: Record<string, unknown>, campaignId: string): PlayersShared | null {
+function playersSharedOf(parts: Record<string, unknown>, campaignId: string, sent?: number): PlayersShared | null {
   if (!Array.isArray(parts.messages)) return null;
   const rows = (name: string) => rowsOf(parts, name);
   const actors = rows('actors');
@@ -232,7 +233,7 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string): Pl
   return {
     messages: rows('messages').map(toMessage),
     characters: charactersInPlayOf(actors),
-    play: new Map(rows('character_play').map((row) => [String(row.actor_id), readPlay(row)])),
+    play: new Map(rows('character_play').map((row) => [String(row.actor_id), { ...readPlay(row), [READ_SENT]: sent }])),
     inventory: inventory && { ...inventory, lines: asShown(inventory.lines, shown) },
     lights: rows('character_lights').map(toCharacterLight),
     carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string }[], rows('stashes') as { id: string; name: string }[]),
@@ -249,14 +250,14 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string): Pl
   };
 }
 
-/** The answer of public.scene_for_players turned into the Scene's parts. Pure. */
-export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campaign?: unknown }, campaignId = ''): PlayersScene {
+/** The answer of public.scene_for_players turned into the Scene's parts; `sent`: when it was asked for (`READ_SENT`). Pure. */
+export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campaign?: unknown }, campaignId = '', sent?: number): PlayersScene {
   const parts = (answer.parts && typeof answer.parts === 'object' ? answer.parts : {}) as Record<string, unknown>;
   const rows = (name: string) => rowsOf(parts, name);
   const campaign = isObject(answer.campaign) ? answer.campaign : {};
   return {
     time: playersTimeOf(parts, campaign),
-    shared: playersSharedOf(parts, campaignId),
+    shared: playersSharedOf(parts, campaignId, sent),
     heading: { name: String(campaign.name ?? ''), sigilAssetId: typeof campaign.sigil_asset_id === 'string' ? campaign.sigil_asset_id : null },
     role: String(answer.role ?? ''),
     meeting: readMeeting(rows('groups_meeting') as { group_number: unknown; meets: unknown }[]),
@@ -281,12 +282,13 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
  * import, hard rule 6): as the reader, nobody named. Its refusal (⚑ 6) is 'refused'; an error is no answer (null).
  */
 export async function readSceneForPlayers(db: Db, campaignId: string): Promise<{ value: PlayersScene; tick: number; kept: unknown } | 'refused' | null> {
+  const sent = nextPlayEvent();
   const { data, error } = await db.rpc('scene_for_players', { campaign: campaignId });
   if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
   const answer = data as Record<string, unknown>;
   if (answer.refused === true) return 'refused';
   // The device copy keeps the answer as sent (DC2, #886): the value holds functions, which IndexedDB can't keep.
-  return { value: playersSceneOf(answer, campaignId), tick: Number(answer.tick ?? 0), kept: answer };
+  return { value: playersSceneOf(answer, campaignId, sent), tick: Number(answer.tick ?? 0), kept: answer };
 }
 /** The players' Scene again from the device copy's answer (DC2, #886). */
 readSceneForPlayers.fromKept = (kept: unknown, campaignId: string): PlayersScene | null =>

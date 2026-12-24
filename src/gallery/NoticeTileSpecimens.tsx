@@ -1,10 +1,21 @@
 // The players' notices in the component gallery (scene-build SB14; #1689; page 97, 97-P1, approved 2026-12-21): the tile
 // of a call that pays, of a rumour, of a level, and messy data (a very long name and a long text). The GM's, one line and a
-// long one (scene-build SB2; #1670; 97-G39, approved 2026-12-21). Invented words.
+// long one (scene-build SB2; #1670; 97-G39, approved 2026-12-21). A rest's two tiles and the GM's answers in a split party
+// (scene-build SB11; #1684; 97-P19, 97-P20, approved 2026-12-21; no frame draws the GM's answers). The GM's night (SB26;
+// #1805; 97-G95 to 97-G97, 97-G99, approved 2026-12-22). Invented words.
 import type { ReactElement, ReactNode } from 'react';
 import { GmNoticeTile } from '../app/gmNotices.tsx';
+import { NightAsk, nightNotice, NightSlept, type Sleeper } from '../app/GmNight.tsx';
+import { GmRestAnswers } from '../app/GmRest.tsx';
 import { NoticeTile } from '../app/PlayersNotices.tsx';
 import type { PlayersNotice } from '../app/playersNotices.ts';
+import { RestTile } from '../app/PlayersRestTile.tsx';
+import { circleInitials } from '../app/partyCircles.ts';
+import type { RestRuleText } from '../app/restWords.ts';
+import type { Db } from '../core/supabase.ts';
+import type { GroupNight } from '../modules/expedition/groupNights.ts';
+import type { RuleBlock } from '../modules/expedition/placeRules.ts';
+import type { RestAsk, RestFlow } from '../modules/expedition/restFlow.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 
 const nothing = () => {};
@@ -26,6 +37,18 @@ const MESSY: PlayersNotice = {
   },
 };
 
+const REST_RULE: RestRuleText = { text: 'Sit a turn in every three, or grow weary and slow on the long causeway.', home: null, links: null, source: 'Causeway Rules, page 14' };
+const rest = (group: number, answer: RestFlow['answer']): RestFlow => ({ group, members: [], from: 0, due: true, called: null, forced: false, open: true, stepsLeft: 0, answer });
+
+const NIGHT: GroupNight = { id: 'gallery-night', group: 1, beganAt: 0, endsAt: 32_400, broken: false };
+const NIGHT_RULE: RuleBlock[] = [{ kind: 'p', lead: '', text: 'Whoever sleeps the night through wakes with 1 HP more and new spells.' }, { kind: 'source', text: 'Causeway Rules, page 15' }];
+const sleepersOf = (names: string[]): Sleeper[] => {
+  const people = names.map((name) => ({ id: name, name }));
+  return people.map((p) => ({ ...p, initials: circleInitials(people).get(p.id)!, portraitAssetId: null }));
+};
+const FEW = sleepersOf(['Wren', 'Ash', 'Briar', 'Moss']);
+const MANY = sleepersOf(['Fenna of the Long Causeway below the Old Lantern', 'Brannoch', 'Ivo', 'Tallow', 'Wren', 'Ash', 'Briar', 'Moss', 'Reed', 'Pike']); // words: names
+
 export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {
   const tile = (name: string, notice: PlayersNotice) => (
     <Specimen name={name}>
@@ -36,6 +59,30 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
       </BookFaces>
     </Specimen>
   );
+  const asked = (name: string, ask: RestAsk) => (
+    <Specimen name={name}>
+      <BookFaces>
+        <div className="players-notices">
+          <RestTile ask={ask} view={{ rule: REST_RULE, answer: nothing }} />
+        </div>
+      </BookFaces>
+    </Specimen>
+  );
+  const slept = (sleepers: Sleeper[], well: string[], lines: { well: string; badly: string }) => (
+    <NightSlept db={{} as Db} campaignId="gallery" sleepers={sleepers} well={new Set(well)} lines={lines} onToggle={nothing} onMorning={nothing} />
+  );
+  const night = (name: string, now: GroupNight, quiet: boolean, below: ReactElement) => {
+    const { icon, words, side, below: drawn } = nightNotice({ night: now, quiet, split: false, rule: NIGHT_RULE, below, onClose: nothing });
+    return (
+      <Specimen name={name}>
+        <BookFaces>
+          <div className="players-notices">
+            <GmNoticeTile icon={icon} words={words} tap={null} onTap={nothing} onClose={nothing} side={side && <div className="notice-tile__side">{side}</div>} below={drawn && <div className="notice-tile__below">{drawn}</div>} />
+          </div>
+        </BookFaces>
+      </Specimen>
+    );
+  };
   return (
     <>
       {tile('A call that pays', HOOK)}
@@ -63,6 +110,26 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
               }
             />
           </div>
+        </BookFaces>
+      </Specimen>
+      {asked('A rest due, the caller’s', 'due')}
+      {asked('A rest due, no caller', 'elect')}
+      {night('The night (97-G95): the place’s check, once', NIGHT, false, <NightAsk check="Roll 1d6 once for the night. On a 1, something comes." onEncounter={nothing} onQuiet={nothing} />)}
+      {night('The night with no check where the party is', NIGHT, false, <NightAsk check={null} onEncounter={nothing} onQuiet={nothing} />)}
+      {night('The night is broken (97-G96)', { ...NIGHT, broken: true }, false, slept(FEW, ['Wren'], { well: 'New spells.', badly: 'No new spells.' }))}
+      {night('A quiet night where the table rolls (97-G99)', NIGHT, true, slept(FEW, ['Wren', 'Ash', 'Briar', 'Moss'], { well: '1 HP back, and new spells.', badly: 'No new spells. Weary, slow and sore.' }))}
+      {night('The night is broken, many sleepers', { ...NIGHT, broken: true }, false, slept(MANY, ['Ivo'], { well: '1d4 HP back, rolled at the table, new spells, and rest abilities back.', badly: 'No new spells, and no rest abilities back. Weary, slow and sore. Sore feet.' }))}
+      {night('The night is broken, nobody to ask', { ...NIGHT, broken: true }, false, slept([], [], { well: '', badly: '' }))}
+      <Specimen name="A rest due, the GM’s answers in a split party">
+        <BookFaces>
+          <GmRestAnswers
+            flows={[rest(1, 'rest'), rest(2, null)]}
+            rule={REST_RULE}
+            waitsFor={(flow) => (flow.group === 1 ? 'Fenna of the Long Causeway below the Old Lantern answers for the group.' : 'No caller to answer. The players are asked to elect one.')} // words: names
+            split
+            step="Next turn"
+            onAnswer={nothing}
+          />
         </BookFaces>
       </Specimen>
     </>

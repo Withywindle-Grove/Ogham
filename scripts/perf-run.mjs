@@ -15,14 +15,16 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, tapMs } from './perf-count.mjs';
+import { doorsFails } from './perf-doors.mjs';
 import { dungeonLines, dungeonResult, dungeonTaps } from './perf-dungeon.mjs';
 import { timeGmEncounter } from './perf-encounter.mjs';
-import { delayed, menu, openStep, startTrip, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
+import { delayed, menu, openStep, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
 import { readyToGive } from './perf-give.mjs';
 
 export { envFromStatus };
 import { timeRead } from './perf-read-time.mjs';
+import { departStart, openDepart } from '../tests/layout/depart.ts';
 import { openTab } from '../tests/layout/playerTabs.ts';
 
 const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
@@ -260,7 +262,8 @@ async function drive({ devices, quiet }, home, world) {
   // Not counted: the GM starts a session and an expedition, so Next turn is there.
   const setupAt = Date.now();
   await gm.getByRole('button', { name: 'Start session' }).click();
-  await startTrip(gm, PLACE);
+  await openDepart(gm);
+  await departStart(gm, PLACE);
   const nextTurn = await openStep(gm); // Move on's own tap is not counted
   await quiet('the expedition starting');
 
@@ -285,7 +288,7 @@ async function drive({ devices, quiet }, home, world) {
 
   // The GM's encounter taps (ST4, #1204), timed only (scripts/perf-encounter.mjs).
   if (world) shown.push(...(await timeGmEncounter(gm, world, quiet, resolve(STOPPED_DIR))));
-  const dungeon = world ? await dungeonTaps(devices, quiet, world) : null; // last, reported only (scripts/perf-dungeon.mjs)
+  const dungeon = world ? await dungeonTaps(devices, quiet, world, CAMPAIGN) : null; // last (scripts/perf-dungeon.mjs)
   return { openAt, setupAt, turnAt, moveAt, reopenAt, shown, dungeon };
 }
 
@@ -355,7 +358,7 @@ export async function run({ argv, env, log = console.log, steps = perfRunSteps }
         writeFileSync(join(out, 'records.json'), `${JSON.stringify({ times, records: browsers.records }, null, 1)}\n`);
         log(report);
         log(`\nWritten to ${out}`);
-        return { result, fails: allFails(result, MOVED_SCREENS), out };
+        return { result, fails: [...allFails(result, MOVED_SCREENS), ...doorsFails(result.dungeon?.doors)], out };
       } finally {
         await browsers.close();
       }

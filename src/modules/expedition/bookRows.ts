@@ -8,15 +8,15 @@
 import { bookPictureAt, type BookPicture } from '../library/packArt.ts';
 import { readRuleText, type RuleBlock } from '../library/ruleText.ts';
 import { ofKindByRef } from '../library/stack.ts';
+import { creaturesNamed, MARK_ID, type CreaturesMet } from './placeCreatures.ts';
 import { readPlaceRules, type PlaceRule } from './placeRules.ts';
-import { settingRefOf } from './settingEntries.ts';
 
 /** What a `tap` may do, one key each (PF1). */
 export const TAP_KINDS = ['fight', 'npc', 'item', 'rule', 'hoard'] as const;
 export type TapKind = (typeof TAP_KINDS)[number];
 
 /** A row's id: lower-case letters, digits and dashes, unique in its place, kept across the pack's versions (PF1). */
-export const ROW_ID = /^[a-z0-9-]+$/;
+export const ROW_ID = MARK_ID;
 
 /** The marks a block may carry, beside its marker (PF1). */
 export const MARK_KEYS = ['id', 'aloud', 'tap'] as const;
@@ -50,12 +50,15 @@ export function readTap(tap: unknown): TapRead {
  */
 export const isDangerTap = (tap: unknown): boolean => isObject(tap) && 'fight' in tap;
 
-/** The stat block ids a `fight` names, in order: a list of ids (one id alone is read as a list of one). */
+/** The ids a `fight` names, in order, a stat block's or a group's of the place (#2096): a list (one id alone is read as a list of one). */
 export const fightIds = (value: unknown): string[] => (typeof value === 'string' ? [value] : list(value)).filter(isWords).map((id) => id.trim());
+
+/** Who a danger box meets: a creature with its count and hit points at the place, and its entry (null: no pack has it). */
+export type BookFoe<E> = CreaturesMet & { entry: E | null };
 
 /** What a tap opens, resolved against the pack's entries; `entry`, `rule` or `found` say when it names nothing. */
 export type BookTap<E> =
-  | { kind: 'fight'; foes: { statBlockId: string; count: string; entry: E | null }[] }
+  | { kind: 'fight'; foes: BookFoe<E>[] }
   | { kind: 'npc' | 'item'; id: string; entry: E | null }
   | { kind: 'rule'; id: string; rule: PlaceRule | null }
   | { kind: 'hoard'; name: string; found: boolean };
@@ -70,6 +73,8 @@ export interface BookRow<E> {
   aloud: boolean;
   /** What one tap does; null when the block has none, or it can't be read. */
   tap: BookTap<E> | null;
+  /** A player's row, which has no tap to tell it: the title is a person's, an item's or a creature's name (#2081). */
+  named?: true;
 }
 
 /** A picture of a place's book text (#2046), and the part of the text it stands in. */
@@ -92,20 +97,6 @@ const named = <E extends Entry>(entries: readonly E[], kind: string, id: string)
     id,
   ) ?? null;
 
-/**
- * A stat block's count at the place: its `contents` line's `count` (07 §2), else 1. The line names it by `statBlockId`,
- * or by `statBlockRef` when it is a required pack's (07 ZS-T9); the adventure's own line first when both have the id.
- */
-export function countAt(place: Record<string, unknown>, statBlockId: string): string {
-  const lines = list(place.contents).flatMap((line) => {
-    const ref = settingRefOf(line, 'statBlock');
-    return ref?.id === statBlockId ? [{ line, pack: ref.pack }] : [];
-  });
-  const line = (lines.find((l) => l.pack === null) ?? lines[0])?.line;
-  const count = isObject(line) ? line.count : undefined;
-  return isWords(count) ? count.trim() : typeof count === 'number' && Number.isFinite(count) ? String(count) : '1';
-}
-
 /** Whether a treasure line of the place names this hoard (a hoard is the lines sharing its name, 07 §2). */
 const hasHoard = (place: Record<string, unknown>, name: string): boolean => list(place.treasure).some((t) => isObject(t) && isWords(t.hoard) && t.hoard.trim() === name);
 
@@ -113,7 +104,7 @@ function resolveTap<E extends Entry>(read: TapRead, place: Record<string, unknow
   if (!read.ok) return null;
   switch (read.kind) {
     case 'fight': {
-      const foes = fightIds(read.value).map((statBlockId) => ({ statBlockId, count: countAt(place, statBlockId), entry: named(entries, 'statBlock', statBlockId) }));
+      const foes = creaturesNamed(place.contents, fightIds(read.value)).map((met) => ({ ...met, entry: named(entries, 'statBlock', met.statBlockId) }));
       return foes.length > 0 ? { kind: 'fight', foes } : null;
     }
     case 'npc':

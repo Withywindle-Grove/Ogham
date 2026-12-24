@@ -235,25 +235,6 @@
   line-height: var(--line-heading);
 }
 
-/* The place's own activities (P6; 01-08): the buttons in a row that wraps, the 8 px gap between them; each the book mark
-   beside its name. A long name wraps inside its button between words, never past the card's edge, the mark keeping its
-   size. */
-.players-activities {
-  min-width: 0;
-}
-
-.players-activities__button {
-  max-inline-size: 100%;
-  /* The small size (81-1): wrapped, the words keep the air a one-line button has above and below them. */
-  padding-block: calc((var(--tap) - 2 * var(--line-control) - var(--text-16) * var(--line-heading)) / 2);
-  overflow-wrap: anywhere;
-  text-align: start;
-}
-
-.players-activities__button > :first-child {
-  flex: none;
-}
-
 /* The facts' group stands across the column as a grid of its own, on the same four columns. */
 .players-facts {
   grid-column: 1 / -1;
@@ -295,34 +276,4 @@
 .players-facts__line-label {
   color: var(--ink);
   font-weight: var(--weight-bold);
-}
-
-/* Rest due (sl-2; 81-1 R): at the turn tile's foot, "▲ Rest due now" (its pop-up as the Rest line's) and the Rest
-   button with the tent, on one line; the button goes under the words where the tile is too narrow for both. */
-.players-facts__rest {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  border-block-start: var(--line-hair) solid var(--rule);
-}
-
-/* The row carries the line's rule across the tile, so its words keep none of their own. */
-.players-facts__rest > .players-facts__rest-due {
-  flex: 1 1 auto;
-  border-block-start: 0;
-}
-
-.players-facts__warn {
-  color: var(--warning);
-  vertical-align: middle;
-}
-
-.players-facts__warn > .warning-sign {
-  vertical-align: text-bottom;
-}
-
-.players-facts__rest-button {
-  flex: none;
-  gap: var(--space-2);
 }

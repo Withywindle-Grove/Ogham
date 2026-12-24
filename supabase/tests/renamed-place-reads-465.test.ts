@@ -389,33 +389,33 @@ describe("a renamed town's list, as a player reads it (#465)", () => {
     await setList(LIST);
   });
 
-  // Purpose: once the GM has hidden the market under its new id, its old line in the list reads nothing through the
-  // rename: no number and no players' name.
-  it('reads nothing through the old id of a place the GM has set under its new one', async () => {
+  // Purpose: a place shown under any of its ids is shown (town.ts, `entryOf`): the market's old line is read through the
+  // rename where the list has its new id too, hidden, and never tells the name the list keeps for the GM (#2077).
+  it('reads the old id of a place the list also has, hidden, under its new one', async () => {
     await setList({ 'place:market': entry('Market'), 'place:market-now': entry('Market', false) });
-    expect(await town()).toEqual([['place:market', 'Market', null]]);
+    expect(await town()).toEqual([['place:market', 'The Reed Market', '3']]);
     await setList(LIST);
   });
 
   // Purpose: hard rule 5 through the rename: a player of another group, at the town but not shown it, and a signed-in user
   // who isn't in the campaign, read nothing of the list group 1 reads.
   it('sends a player of another group, and a user outside the campaign, nothing of the list', async () => {
-    must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: expedition, group_number: 2, place_id: townId }).select('id'));
+    // Group 2 came to the town before it was shown to group 1: a town shown before a group comes there opens to it (gp-5, #2019).
+    must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: expedition, group_number: 2, place_id: townId, created_at: '2026-12-01T09:00:00Z' }).select('id'));
     for (const person of [world.playerB, world.outsider]) expect(must(await person.db.rpc('scene_town', { campaign: campaignId }))).toEqual([]);
     expect(await town()).toEqual(SEEN);
   });
 
-  // Purpose: an old id two places claim is no rename, and a pack taken off the campaign gives no number: the market comes
-  // under the list's own name, as before; the chapel keeps what its own row holds.
-  it('reads no rename where two places claim the old id, nor from a pack taken off the campaign', async () => {
-    const NO_MARKET = [SEEN[0], ['place:market', 'Market', null]];
+  // Purpose: an old id two places claim is no rename: the market's line is not sent, as it could only tell the name the
+  // list keeps for the GM (#2077). A pack taken off the campaign gives no number. The chapel keeps what its own row holds.
+  it('sends no line where two places claim the old id, and no number from a pack taken off the campaign', async () => {
     const other = must(
       await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: 'market-copy', name: 'Another', data: { replaces: ['market'], parentId: 'reedmouth-now', key: '8' } as never }).select('id').single(),
     );
-    expect(await town()).toEqual(NO_MARKET);
+    expect(await town()).toEqual([SEEN[0]]);
     must(await world.admin.from('library_entries').delete().eq('id', other.id as string).select('id'));
     expect(await town()).toEqual(SEEN);
     must(await world.admin.from('campaign_packs').delete().eq('campaign_id', campaignId).eq('pack_id', packId).select('id'));
-    expect(await town()).toEqual(NO_MARKET);
+    expect(await town()).toEqual([SEEN[0], ['place:market', 'The Reed Market', null]]);
   });
 });

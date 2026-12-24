@@ -26,10 +26,6 @@ export interface TownPartEyesInput {
   /** The group's visit to the town; null: no eyes. */
   visit: Pick<GroupPlace, 'id'> | null;
   packId: string;
-  /** Players see the town now. */
-  townShown: boolean;
-  /** The town's description on the visit (it shows the town with its first place); null when it has none. */
-  townDescriptionId: string | null;
   underWay: boolean;
   /** The setting's regional tables, for a place a part's eye makes (#2085). */
   regionalTables: Record<string, unknown> | undefined;
@@ -37,7 +33,7 @@ export interface TownPartEyesInput {
 }
 
 /** The sheet's eyes for a row of the town's list, or null where it has none. */
-export function useTownPartEyes({ db, user, campaignId, town, visit, packId, townShown, townDescriptionId, underWay, regionalTables, onChanged }: TownPartEyesInput): (entry: TownPlace) => SheetEyes | null {
+export function useTownPartEyes({ db, user, campaignId, town, visit, packId, underWay, regionalTables, onChanged }: TownPartEyesInput): (entry: TownPlace) => SheetEyes | null {
   const show = useToast();
   const [version, setVersion] = useState(0);
   const changed = () => {
@@ -56,7 +52,7 @@ export function useTownPartEyes({ db, user, campaignId, town, visit, packId, tow
         if (!done.ok) show({ text: done.message, error: true });
         return done.ok;
       }
-      const done = await showTownPart(registry, db, user, { campaignId, town, visitId, entry, packId, pieceId: part.id, index: part.index, townShown, townDescriptionId, regionalTables });
+      const done = await showTownPart(registry, db, user, { campaignId, town, visitId, entry, packId, pieceId: part.id, index: part.index, regionalTables });
       changed();
       if (!done.ok) {
         show({ text: done.message, error: true });

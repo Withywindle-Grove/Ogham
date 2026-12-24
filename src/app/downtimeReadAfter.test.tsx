@@ -101,7 +101,7 @@ describe('Start downtime reads a character the scene does not know yet', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Market town, morning' });
     await user.click(screen.getByRole('button', { name: 'Time options' }));

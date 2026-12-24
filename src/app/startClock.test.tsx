@@ -7,8 +7,7 @@
 //   schedule carries on. Opening the sheet records nothing. With no wandering check at all, the sheet says so.
 //   The Compact time strip (DG2): on Players during an expedition, the mode and step and Next turn, which moves the
 //   clock (a toast with Undo); what came due waits on the same card, one tap away on Scene. None between expeditions.
-//   Travelling in darkness (S2-7) is a switch in ⋯ in day modes, kept with the campaign, with Undo; "Sunset around
-//   now" comes from the pack's daylight.
+//   Travelling in darkness (S2-7) is no switch in ⋯ since #1670; no "Sunset around now" note stands on the GM's Scene.
 //   Darkness (DG7; the dim removed at the M5 gate, R3 audit 8): a player whose group has no light sees "No light"
 //   with "Light a rushlight (N left)", and the page never darkens or greys (dark sight or not); a light ends it.
 //   It stands behind the player's "!" on every tab (notices-for-the-gm, 92-11) and on the Scene; no other tab's page
@@ -101,7 +100,7 @@ async function openGm(gm: string) {
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   // Next turn and the turn count need a running session (st-1, st-2): the GM starts one first.
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
+  await screen.findByText('Session 1');
   return user;
 }
 
@@ -169,7 +168,8 @@ describe('Where? (DG1)', () => {
     world.tables.places.push({ id: 'moth', campaign_id: campaign, name: 'The Moth Gallery', description: '', version: 1, undone: false });
     world.tables.place_notes.push({ id: 'moth', campaign_id: campaign, traps: '', puzzles: '', encounters: '', treasure: '', doors: '', version: 1 });
     world.tables.group_places.push({ id: 'old-visit', campaign_id: campaign, expedition_id: 'old-trip', group_number: 1, place_id: 'moth', shown: false, moved_on: false, undone: false, created_at: '2026-11-01T12:00:00Z' });
-    world.tables.place_pieces.push({ id: 'drain', campaign_id: campaign, place_id: 'moth', kind: 'exit', body: 'A drain gurgles underfoot', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
+    // Its picture: a piece the GM still has an eye for, so it comes back (#2019).
+    world.tables.place_pieces.push({ id: 'drain', campaign_id: campaign, place_id: 'moth', kind: 'picture', body: 'A picture', asset_id: 'asset-moth', position: -1, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
     world.tables.piece_shows.push({ id: 'show-drain', campaign_id: campaign, group_place_id: 'old-visit', piece_id: 'drain', group_number: 1, shown: true, shown_at: '2026-11-01T12:01:00Z', undone: false });
     const user = await openGm(gm);
     await typePlace(user, 'The Moth Gallery', /^Where: /, await openDepart(user));
@@ -290,42 +290,30 @@ describe("the Compact time strip at a place whose own check stands in (dec-7 pie
 });
 
 describe('Travelling in darkness and the daylight hint (S2-7)', () => {
-  it('a switch in ⋯ in day modes, kept with the campaign, with Undo', async () => {
-    const { gm, campaign } = table();
+  // Purpose (SB2, #1670): the switch left the ⋯ menu, in a day mode too, where it stood.
+  it('is no switch in ⋯ any more, in a day mode', async () => {
+    const { gm } = table();
     const user = await openGm(gm);
     await startExpedition(user, undefined, 'Wilderness');
     await screen.findByRole('heading', { name: 'Wilderness, day 1' });
     expect(world.tables.expeditions.at(-1)!.mode).toBe('wilderness');
-    // S2/S3: the ⋯ item is a switch now (role "switch", aria-checked), not "Travelling in darkness: Off".
     await user.click(screen.getByRole('button', { name: 'Time options' }));
-    const sw = within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('switch', { name: /Travelling in darkness/ });
-    expect(sw.getAttribute('aria-checked')).toBe('false');
-    await user.click(sw);
-    expect(await screen.findByText('Travelling in darkness: players without a light see the dark')).toBeTruthy();
-    const settings = () => world.tables.campaigns.find((c) => c.id === campaign)!.settings as Record<string, unknown> | null;
-    expect(settings()?.travellingInDarkness).toBe(true);
-    // Purpose (st-1): the GM's band no longer carries the "Travelling in darkness" note; the switch and the setting stand.
-    expect(strip().queryByText('Travelling in darkness')).toBeNull();
-    await user.click(within((await screen.findByText('Travelling in darkness: players without a light see the dark')).closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(settings()?.travellingInDarkness).not.toBe(true));
+    expect(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' })).toBeTruthy();
+    expect(screen.queryByText(/Travelling in darkness/)).toBeNull();
   });
 
-  // Purpose (st-1, superseding the GM's "Sunset around now" note): turn modes have no such switch, and the GM's band
-  // carries no "Sunset around now" note any more, even where the pack's daylight says the sun is setting.
-  it('turn modes have no such switch; the GM\'s band no longer says "Sunset around now"', async () => {
+  // Purpose (st-1, superseding the GM's "Sunset around now" note): the GM's Scene carries no "Sunset around now" note,
+  // even where the pack's daylight says the sun is setting.
+  it('the GM\'s Scene does not say "Sunset around now"', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openGm(gm);
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    expect(screen.queryByRole('switch', { name: /Travelling in darkness/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Travelling in darkness/ })).toBeNull();
-    await user.keyboard('{Escape}');
     await user.click(await nextStep());
     await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Creeping, turn 3' });
-    expect(strip().queryByText('Sunset around now')).toBeNull();
+    expect(screen.queryByText('Sunset around now')).toBeNull();
   });
 });
 

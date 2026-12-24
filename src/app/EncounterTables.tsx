@@ -8,23 +8,26 @@
 //     ("Abbey › Mortal"), the current terrain's when the row splits by terrain (ga-2), the others as chips at the
 //     top for the GM to pick instead; Go to number on long tables; column chips only when the table has columns, the route's
 //     column picked to start. No Enter roll anywhere; the app never rolls.
-//   * (EncounterTablesRow, Explore's one row, is gone: sf-3, ⚑ 4; the ⋯ menu's "Encounter tables" opens the screens.)
+//   * (They open from a check's Hit: the ⋯ menu's "Encounter tables" row is gone, scene-build SB2; #1670.)
 //   * TablesLibrary: "Table library ›", the table library full screen, the only place the pin button shows (prep); a table
 //     opened there is for reading (nothing is recorded).
 //   * TableRoll: a typed roll reads the row, for the tables that aren't encounter tables (a procedure step's roll,
 //     the weather, an escape roll).
 //   * TableRollPopUp: "Roll…" on a check that is a roll on its table (sf-5; page 44, EN2, EN4 B, EN7 D to F): the table in
 //     a pop-up, a tap on a row the answer; opened again from "Change…" with the picked row ticked.
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { tableTag, type TableListRow } from '../modules/expedition/tableList.ts';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
-import { linkedTables, pickColumns, resultWords, rowCountShown, rowFor, rowLabel, rowLeadsTo, rowNextChoices, rowText, tableLookup, type ReadTable, type RowReading, type TableRow, type TerrainKey } from '../modules/expedition/tables.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
+import { linkedTables, pickColumns, resultWords, rowCountShown, rowFor, rowLabel, rowLeadsTo, rowMarked, rowNextChoices, rowText, tableLookup, type ReadTable, type RowReading, type TableRow, type TerrainKey } from '../modules/expedition/tables.ts';
 import { BookTapTable, BookType, CreationLoading } from '../ui/creation.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { DiceWords, RollRow, dieOf } from '../ui/dice.tsx';
 import { Chip } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { searchDone } from '../ui/searchDone.ts';
+import { LinkedNote } from './LinkedNote.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
 import './SceneExplore.css';
 import './EncounterTables.css';
 
@@ -115,7 +118,7 @@ export function TableListItem({ table, tag, onOpen, pin, page = false }: { table
                 <DiceWords>{tag}</DiceWords>
               </span>
             ))}
-          {table.description && <span className="table-item__desc">{table.description}</span>}
+          {table.description && <span className="table-item__desc">{plainLinks(table.description)}</span>}
         </span>
         <span className="table-item__chev" aria-hidden="true">
           ›
@@ -177,6 +180,7 @@ export function TableRows({
   onTap,
   book = false,
   sheet = false,
+  links,
 }: {
   table: ReadTable;
   trail: string[];
@@ -197,6 +201,11 @@ export function TableRows({
   book?: boolean;
   /** With `book`, the Encounter tile's sheet (#1678; 97-G11): the die and the table's name over the rows, as a place's table has them, with no "Roll…" line and no bar. */
   sheet?: boolean;
+  /**
+   * The reader of a link's book entry over this person's setting (#2071): a link in the words of a table that is only
+   * read opens it. Without it, and in a row that is itself a tap, a link is its label.
+   */
+  links?: LinkDetails | null;
 }) {
   const columns = pickColumns(table);
   const [column, setColumn] = useState<string | null>(columns.length ? (startColumn && columns.includes(startColumn) ? startColumn : columns[0]!) : (table.columns[0] ?? null));
@@ -218,10 +227,11 @@ export function TableRows({
   }, [found]);
 
   const lead = [context, table.description].filter(Boolean).join(', ');
+  const linked = (words: string) => <LinkedNote text={words} home={table.packId ?? null} links={onTap ? null : links} />;
   return (
     <div className="table-rows">
-      {lead && !sheet && <p className="table-rows__lead">{lead}</p>}
-      {table.note && !sheet && <p className="table-rows__lead">{table.note}</p>}
+      {lead && !sheet && <p className="table-rows__lead">{linked(lead)}</p>}
+      {table.note && !sheet && <p className="table-rows__lead">{linked(table.note)}</p>}
       {switchTable && switchTable.choices.length > 1 && (
         <div className="table-rows__chips" role="group" aria-label="Table by terrain">
           {switchTable.choices.map((c) => (
@@ -271,7 +281,7 @@ export function TableRows({
                   key: String(index),
                   range: rowLabel(row),
                   name: tap.words,
-                  ...(line ? { line } : {}),
+                  ...(line ? { line: plainLinks(line) } : {}),
                   picked: index === lit,
                   found: index === found?.index,
                   onPick: () => onTap(tap, column),
@@ -283,7 +293,7 @@ export function TableRows({
       ) : (
       <ol className="table-rows__list" aria-label={trail.join(' › ')}>
         {table.rows.map((row, index) => {
-          const result = rowText(table, row, column);
+          const result = rowMarked(table, row, column);
           const next = leadsTo(row, column);
           const desc = describe(row);
           const tag = [rowCountShown(row) ? row.count : null, next ? `opens ${next} ›` : null, index === lit ? 'rolled' : null].filter(Boolean).join(', ');
@@ -291,9 +301,9 @@ export function TableRows({
             <>
               <span className={row.label ? 'table-rows__range table-rows__range--key' : 'table-rows__range'}>{rowLabel(row)}</span>
               <span className="table-rows__text">
-                <span className="table-rows__result">{result}</span>
+                <span className="table-rows__result">{linked(result)}</span>
                 {tag && <span className="table-rows__tag">{`, ${tag}`}</span>}
-                {desc && <span className="table-rows__desc">{desc}</span>}
+                {desc && <span className="table-rows__desc">{linked(desc)}</span>}
                 {row.missing && row.missing.length > 0 && <span className="table-rows__desc">{missingWords(row.missing)}</span>}
               </span>
             </>
@@ -421,7 +431,7 @@ export function TableRollPopUp({
   const lineOf = (row: TableRow) => {
     const id = table ? rowLeadsTo(table, row, column, known) : null;
     const next = id ? (tables.get(id)?.name ?? id) : null;
-    return [next ? `opens ${next} ›` : null, describe(row), atPlace && row.missing?.length ? missingWords(row.missing) : null].filter(Boolean).join(' ') || null;
+    return plainLinks([next ? `opens ${next} ›` : null, describe(row), atPlace && row.missing?.length ? missingWords(row.missing) : null].filter(Boolean).join(' ')) || null;
   };
   const die = table?.die ? dieOf(table.die) : null;
   const goes = !!table && findsByNumber(table) && (table.rows.length > 20 || (die ?? 0) > 20);
@@ -522,7 +532,6 @@ export function EncounterTables({
   terrain = null,
   onTap,
   onClose,
-  library,
 }: {
   /** Which table?'s title ("Wandering beasts · Hit", "Encounter tables"). */
   title: string;
@@ -539,11 +548,6 @@ export function EncounterTables({
   terrain?: TerrainKey | null;
   onTap: (tap: TableTap, unlight: () => void) => void;
   onClose: () => void;
-  /**
-   * The table library's way in ("Table library ›", `TablesLibrary`), at the list's foot, when opened from the band's row: the
-   * band keeps one way to the tables during an expedition (the approval's fix 3, 2026-11-18), and the pins stay reachable.
-   */
-  library?: ReactNode;
 }) {
   // Each table opened, with the tables the row that opened it could have opened (ga-2; empty unless it splits by terrain).
   const [steps, setSteps] = useState<{ id: string; choices: string[] }[]>([]);
@@ -605,24 +609,19 @@ export function EncounterTables({
   const others = [...tables.values()].filter((t) => !listed.has(t.id)).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <Dialog key="list" full label={title} meta={meta} onClose={onClose}>
-      {tables.size === 0 ? (
-        <p className="table-rows__lead">No encounter tables in this setting.</p>
-      ) : (
-        <div className="table-list">
-          {list.map((row) => {
-            const t = tables.get(row.tableId)!;
-            return <TableListItem key={row.tableId} table={t} tag={tableTag(row, t.die)} onOpen={() => setPath([row.tableId])} />;
-          })}
-          {all && others.map((t) => <TableListItem key={t.id} table={t} tag={t.die ?? ''} onOpen={() => setPath([t.id])} />)}
-          {!all && others.length > 0 && (
-            <button type="button" className="button-quiet table-list__all" onClick={() => setAll(true)}>
-              {`All ${tables.size} tables ›`}
-            </button>
-          )}
-          {missing.length > 0 && <p className="table-rows__lead">{`Not in your setting rules: ${missing.join(', ')}. Read ${missing.length === 1 ? 'it' : 'them'} from your book.`}</p>}
-        </div>
-      )}
-      {library}
+      <div className="table-list">
+        {list.map((row) => {
+          const t = tables.get(row.tableId)!;
+          return <TableListItem key={row.tableId} table={t} tag={tableTag(row, t.die)} onOpen={() => setPath([row.tableId])} />;
+        })}
+        {all && others.map((t) => <TableListItem key={t.id} table={t} tag={t.die ?? ''} onOpen={() => setPath([t.id])} />)}
+        {!all && others.length > 0 && (
+          <button type="button" className="button-quiet table-list__all" onClick={() => setAll(true)}>
+            {`All ${tables.size} tables ›`}
+          </button>
+        )}
+        {missing.length > 0 && <p className="table-rows__lead">{`Not in your setting rules: ${missing.join(', ')}. Read ${missing.length === 1 ? 'it' : 'them'} from your book.`}</p>}
+      </div>
     </Dialog>
   );
 }
@@ -638,6 +637,7 @@ export function TablesLibrary({
   onPin,
   describe,
   terrain = null,
+  links,
 }: {
   tables: ReadonlyMap<string, ReadTable>;
   /** The tables pinned now; null while they load (or can't be read: no pin buttons then). */
@@ -646,6 +646,8 @@ export function TablesLibrary({
   describe: (row: TableRow) => string | null;
   /** Where the party is: a row splitting by terrain names this terrain's table (ga-2); all its tables are listed. */
   terrain?: TerrainKey | null;
+  /** The reader of a link's book entry over this person's setting (#2071). */
+  links?: LinkDetails | null;
 }) {
   const [open, setOpen] = useState(false);
   const [find, setFind] = useState('');
@@ -673,6 +675,7 @@ export function TablesLibrary({
             column={null}
             lit={null}
             describe={describe}
+            links={links}
             leadsTo={(row, col) => {
               const id = rowLeadsTo(table, row, col, known, terrain);
               return id ? (tables.get(id)?.name ?? id) : null;

@@ -31,9 +31,9 @@
 // A town (loop 5b piece E, TC1; spec town-rest; l5b-2, trb-1; page 19 TW1, TW1b, approved ap-8, less what l5b-2 leaves
 // in Knowledge; page 23 LA1 wins): the same card, during an expedition and between them (where the party stayed).
 // "Overview" after the calls line, Safe or Hostile and the cost of living; "About the town" is in Region; the watch's box, reused from the place facts, is the card's last part. Between expeditions Move on and
-// every eye open their pop-up and write nothing, and Move on never holds the accent (the band's Depart does). The
+// every eye open their pop-up and write nothing, and Move on never holds the accent. The
 // town's Places in town, Things to do and Safety and encounters stand in the card through `town` (piece F, GmTownParts).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
@@ -93,7 +93,8 @@ import type { Traveller } from '../modules/expedition/travel.ts';
 import { TileGrid } from '../ui/TileGrid.tsx';
 import { GmPlayerActions } from './GmPlayerActions.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles, type CallerNow } from './GmScenePage.tsx';
-import { checkDueFor, ExploringOffer, useGmScenePage } from './gmScenePageNow.tsx';
+import { NIGHT_WORDS } from './restWords.ts';
+import { checkDueFor, ExploringOffer, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup } from './gmScenePageNow.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
 import { GmHiddenHere } from './HiddenHere.tsx';
 import type { TurnActor } from './PlayerTurnActions.tsx';
@@ -203,17 +204,17 @@ export const NOT_HERE = { title: "The party isn't here", why: "You're reading ah
  * In town between expeditions (piece E, TC1; story 8): Move on and an eye stay tappable and open these pop-ups, which
  * write nothing (the database refuses a show while no expedition is under way). The words are a ⚑ for Francis.
  */
-export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party is in town. Move on works once the party departs: tap Depart.' } as const;
+export const NOT_UNDER_WAY = { title: 'No expedition under way', why: 'The party is in town. Move on works on an expedition: open ⋯ and tap Start expedition.' } as const;
 /** The Encounter tile's tap between expeditions: no check runs. */
-const NO_CHECKS_BETWEEN = 'Encounter checks run during an expedition: tap Depart to set out.';
+const NO_CHECKS_BETWEEN = 'Encounter checks run during an expedition: open ⋯ and tap Start expedition.';
 /** Relocate's tap between expeditions. */
-const NO_RELOCATE_BETWEEN = 'The party can be relocated during an expedition: tap Depart to set out.';
+const NO_RELOCATE_BETWEEN = 'The party can be relocated during an expedition: open ⋯ and tap Start expedition.';
 /** A rule's box's tap between expeditions. */
-const NO_HITS_BETWEEN = 'A place’s rules catch people during an expedition: tap Depart to set out.';
+const NO_HITS_BETWEEN = 'A place’s rules catch people during an expedition: open ⋯ and tap Start expedition.';
 /** A trap's state tapped between expeditions. */
-const NO_TRAPS_BETWEEN = 'A trap changes during an expedition: tap Depart to set out.';
+const NO_TRAPS_BETWEEN = 'A trap changes during an expedition: open ⋯ and tap Start expedition.';
 /** A Danger box's tap between expeditions. */
-const NO_ENCOUNTERS_BETWEEN = 'Encounters start during an expedition: tap Depart to set out.';
+const NO_ENCOUNTERS_BETWEEN = 'Encounters start during an expedition: open ⋯ and tap Start expedition.';
 /** A box that names what no attached pack has, and a hoard with nothing to hand out. */
 const NOT_IN_PACKS = 'That isn’t in your packs.';
 const NO_FIND = 'There is nothing to hand out here.';
@@ -226,7 +227,7 @@ const NO_PLACE_FOR_NOTES = { title: 'No place yet', why: 'Notes are kept with a 
 export const LINES_UNREAD = 'Couldn’t load the places’ lines.';
 export const TABLES_UNREAD = 'Couldn’t load the tables.';
 export const WATCH_UNREAD = 'Couldn’t load the watch’s stat block.';
-export const NOT_SHOWN_YET = { title: 'Not shown yet', why: 'Players are shown things during an expedition. Tap Depart to set out.' } as const;
+export const NOT_SHOWN_YET = { title: 'Not shown yet', why: 'Players are shown things during an expedition: open ⋯ and tap Start expedition.' } as const;
 
 /** The same place of the same pack. */
 const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, b: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined): boolean => !!a && !!b && a.packId === b.packId && a.entryId === b.entryId;
@@ -422,7 +423,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     setEditing(piece);
   };
   // B15 (page 30; #1672): a hoard's box opens Treasure here; a magic item's eye also names the item wherever it is held.
-  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, turns, onEdit: editPiece, onChanged });
+  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, from: readEntry?.from ?? null, turns, onEdit: editPiece, onChanged });
   // A person's box, and a creature's stat line, open the sheet of that entry (#1673; 97-G29, 97-G32).
   const [creature, setCreature] = useState<{ words: EntryWords; at: EntrySheetAt; onFight: (button: Element) => void } | null>(null);
   const person = usePersonThings({
@@ -464,8 +465,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const paused = useStripIsPaused();
   // One accent (st-2; notices-for-the-gm, "Move on", mc-27 as changed): Move on, whatever waits behind Notices and the
   // "!" (no waiting item takes it), except while no session runs (Start or Resume session), while Treasure here, a creature's or a person's sheet or Edit
-  // piece is open (its own button, page 44, TR1's note), and in town between expeditions, where Move on can't act and
-  // the band's Depart is the accent (piece E; TW1, ap-14's correction).
+  // piece is open (its own button, page 44, TR1's note), and in town between expeditions, where Move on can't act
+  // (piece E; TW1; Start expedition is the ⋯ menu's, #1670).
   const moveOnAccent = !between && !paused && !editing && !hoards.isOpen && !person.isOpen && !creature;
 
   const name = place ? numberedName(current?.key ?? null, place.name) : 'Where are we?';
@@ -502,7 +503,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   // With no units read, a way's time can't be said: it says so, never a tap with no answer.
   const openTravel = () => (units ? setMoveOpen(true) : blocked.explain("The campaign's rules can't be read just now. Try again in a moment.", ''));
-  const travelOn = () => (between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : place?.pack ? openTravel() : setElsewhere(true));
+  const strip = useGmScenePage()?.now ?? null;
+  const night = strip?.nights.includes(group) === true;
+  const travelOn = () => (night ? blocked.explain(NIGHT_WORDS.open, '') : between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : place?.pack ? openTravel() : setElsewhere(true));
   // The place's map (S13): the page's map tile. It waits for the pack's places, so a spot finds the map of the place it
   // is in.
   const mapPart = place && (!place.pack || packPlaces) && (
@@ -630,10 +633,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     else blocked.explain(NOT_IN_PACKS, '', button);
   }
   /** A creature's or a person's sheet, from the card's pack first. Its Fight closes it, unless it says why not. */
-  function openEntry(kind: 'statBlock' | 'npc', id: string, button: Element) {
+  function openEntry(kind: 'statBlock' | 'npc', id: string, button: Element, box?: RowFoes) {
     if (!cardLines) return blocked.explain('Still reading the pack…', '', button);
     const words = entryWordsOf(cardLines.read, linksPack, kind, id);
-    const who = entryToMeet(cardLines.read, linksPack, cardEntry?.data ?? {}, kind, id);
+    const who = entryToMeet(cardLines.read, linksPack, cardEntry?.data ?? {}, kind, id, box);
     if (!words) return blocked.explain(NOT_IN_PACKS, '', button);
     const held = reading ? (from: Element | null) => blocked.explain(NOT_HERE.title, NOT_HERE.why, from) : null;
     const eyeHeld = held ?? (between ? (from: Element | null) => blocked.explain(NOT_SHOWN_YET.title, NOT_SHOWN_YET.why, from) : null);
@@ -665,7 +668,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       eyes={reading ? { blocked: notHere, group } : between || !place ? { blocked: notYet, group } : { placeId: place.id, group }}
       explain={blocked.explain}
       onTap={tapBox}
-      onCreature={(id, button) => openEntry('statBlock', id, button)}
+      onCreature={(id, button, box) => openEntry('statBlock', id, button, box)}
       onTable={(id, button) => openRows(id, !!reading, button)}
       traps={{ group, placeId: reading ? null : (place?.id ?? null), party: callerNow.people, held: reading ? NOT_HERE : between ? { title: NOT_UNDER_WAY.title, why: NO_TRAPS_BETWEEN } : null, onDone: onChanged }}
     />
@@ -798,7 +801,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </TileGrid>
   );
 
-  const strip = useGmScenePage()?.now ?? null;
+  useGmScenePageGroup(group);
+  const openEncounter = useCallback(() => {
+    if (!sceneMover()?.openCheckWithNoTable(group)) setEncounterOpen(true);
+  }, [sceneMover, group]);
+  useGmScenePageEncounter(openEncounter);
   const checkDue = !between && checkDueFor(strip?.checks ?? [], group) !== null;
   const top = (
     <GmTopTiles
@@ -816,7 +823,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       weather={strip?.weather ?? null}
       onWeather={() => sceneMover()?.weather()}
       checkDue={checkDue}
-      onEncounter={(tile) => (between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : sceneMover()?.openCheckWithNoTable(group) || setEncounterOpen(true))}
+      onEncounter={(tile) => (between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : openEncounter())}
     />
   );
   const bottom = (
@@ -838,7 +845,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // what stands under the card stay the party's.
   const card = (
     <section className="place-page__card" aria-label={reading ? `Reading ahead: ${cardName}` : `Where ${who} is`}>
-      {reading && <ReadAheadBar partyAt={name} relocate={`Relocate ${groupLabel ?? 'party'}`} onBack={() => setAheadAt(null)} onRelocate={() => void relocate()} />}
+      {reading && <ReadAheadBar partyAt={name} relocate={{ words: `Relocate ${groupLabel ?? 'party'}`, onTap: () => void relocate() }} onBack={() => setAheadAt(null)} />}
       {head}
       {hiddenHere}
       {reading ? aheadPart : bookPart}
@@ -890,7 +897,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {editSheet}
       {bookEntry && <BookDetailPopUp detail={bookEntry} onClose={() => setBookEntry(null)} />}
       {/* What the players suggest (SB16, #1690): a line of the GM's notices. */}
-      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} onTravel={travelOn} />}
+      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={travelOn} onRest={(length) => sceneMover()?.rest(group, length)} />}
       {/* The caller's ask (sl-1, #911; 81-3 C): an item of Notices, Move making the GM's move as built. */}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
       <ExploringOffer now={!between && way === undefined ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), groupLabel }} />
@@ -946,6 +953,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           members={dungeon.members}
           membersOf={dungeon.membersOf}
           turnAt={dungeon.turnAt}
+          party={callerNow.people}
           keyOf={keyOf}
           {...(strip?.step ? { nextLabel: strip.step } : {})}
           onNextTurn={(button) => nextTurn({ currentTarget: button })}

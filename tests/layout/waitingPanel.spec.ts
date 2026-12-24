@@ -185,11 +185,9 @@ for (const size of [
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
         await expect(page.getByRole('region', { name: 'Locations' })).toBeVisible();
         await expect(page.getByText('Opening…')).toHaveCount(0);
-        // The approval's fix 1 (the fixture) and ⚑ 1 ruled ("yes, b", 2026-11-18): in a dungeon the sun's line is gone,
-        // and the Light fact (the party's lit torch) is the only light fact.
-        await expect(page.locator('.scene-band__light')).toHaveCount(0);
-        // Since gpp-5 (#1385) the band has no facts row during an expedition, and no "No light" stands in the Menu bar.
-        await expect(page.getByText('No light')).toHaveCount(0);
+        // The Light tile (the party's lit torch) is the only light fact: no line of the sun's light (⚑ 1 ruled, "yes, b",
+        // 2026-11-18; gone everywhere since #1670) and no "No light".
+        await expect(page.getByText(/of light left|No light/)).toHaveCount(0);
         await expect(panel(page)).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
       });

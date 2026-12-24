@@ -95,7 +95,7 @@ function withSetting(campaign: string, gm: string) {
 async function startSession(user: ReturnType<typeof userEvent.setup>) {
   const start = screen.queryByRole('button', { name: 'Start session' });
   if (start) await user.click(start);
-  await screen.findByText('Session 1.');
+  await screen.findByText('Session 1');
 }
 
 async function openScene(who: string, _gm: boolean, heading: string | RegExp = /^(No session yet|Downtime)$/) {
@@ -351,19 +351,14 @@ describe('Encounter waiting (M5b step 2)', () => {
     });
   });
 
-  // Purpose (es-2, user stories 31 and 35): the encounter card has no Message; the page's own Messages stays and
-  // still opens the messages.
-  it('has no Message on the card, and the page’s own Messages still opens', async () => {
+  // Purpose (es-2, user stories 31 and 35): the encounter card has no Message.
+  it('has no Message on the card', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
     await hitAndRoll(user);
     const card = within(await screen.findByRole('region', { name: /^Encounter waiting, Wandering things/ }));
     expect(card.queryByRole('button', { name: /Message/ })).toBeNull();
-    const messages = screen.getAllByRole('button', { name: /^Messages/ });
-    expect(messages.length).toBeGreaterThan(0);
-    await user.click(messages[0]!);
-    expect(await screen.findByRole('dialog', { name: 'Messages' })).toBeTruthy();
   });
 
   // Purpose (st-2, page 16; piece E of loop 5b, TC1: a town is the GM's place page too; notices-for-the-gm, "Move on"):

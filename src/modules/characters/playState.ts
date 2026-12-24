@@ -8,8 +8,10 @@ import type { Db } from '../../core/supabase.ts';
 import type { Filled } from '../library/fills.ts';
 import { workOut } from '../library/formula.ts';
 import { spellIdNow } from './firstSpells.ts';
+import { nextPlayEvent, READ_SENT, type PlayRead } from './playRead.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { prepareSentence, setAcSentence, setFormSentence, useAbilitySentence } from './characterLog.ts';
+import { wearLines } from './wearLines.ts';
 
 export { limited, limitedAbilities, powersWithUses, traitsWithUsesOf, type LimitedAbility } from './limitedUses.ts';
 
@@ -35,7 +37,7 @@ export interface Pin {
   key: string;
 }
 
-export interface CharacterPlay {
+export interface CharacterPlay extends PlayRead {
   /**
    * What is pinned (pin-2, euf-2), in the player's own order (euf-4: pinned last unless moved); read with `livePins` so a
    * pin whose thing is gone is ignored.
@@ -139,8 +141,8 @@ export function readPlay(
 
 /** Null if it couldn't be loaded; nothing prepared or spent yet reads as empty. */
 export async function loadCharacterPlay(db: Db, characterId: string): Promise<CharacterPlay | null> {
-  const found = await db.from('character_play').select('pins, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').eq('actor_id', characterId).maybeSingle();
-  return found.error ? null : readPlay(found.data);
+  const [sent, found] = [nextPlayEvent(), await db.from('character_play').select('pins, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').eq('actor_id', characterId).maybeSingle()];
+  return found.error ? null : { ...readPlay(found.data), [READ_SENT]: sent };
 }
 
 /** Spell slots per spell level at this level, from the class progression (`spellSlots`: [2, 1] = 2 at 1st, 1 at 2nd). */
@@ -300,6 +302,10 @@ export const setForm = defineCommand({
   run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     const form = input.form;
     if (form && (!form.id.trim() || form.id.length > FORM_ID_LIMIT || form.name.length > FORM_NAME_LIMIT)) return failed("That form's id or name is too long.");
+    // The gear the form can't use comes off first (#1990): when one piece doesn't, the form is not changed, and the
+    // same tap again takes off what is left and switches.
+    const off = await wearLines(db, input.character.id, input.takeOff ?? [], false);
+    if (!off.ok) return off;
     const saved = fromWrite(
       await db
         .from('character_play')
@@ -307,16 +313,9 @@ export const setForm = defineCommand({
         .select('actor_id'),
     );
     if (!saved.ok) return saved;
-    // The gear the form can't use comes off; the toast's Undo switches back and puts it on again (putOn).
-    for (const [lines, equipped] of [[input.takeOff ?? [], false] as const, [input.putOn ?? [], true] as const]) {
-      for (const line of lines) {
-        let query = db.from('inventory_lines').update({ equipped, container_line_id: null }).eq('id', line.id).eq('actor_id', input.character.id);
-        if (line.version !== undefined) query = query.eq('version', line.version);
-        const changed = fromWrite(await query.select('id'));
-        if (!changed.ok) return changed;
-      }
-    }
-    return ok(form?.id ?? null);
+    // The toast's Undo switches back and puts the gear on again.
+    const on = await wearLines(db, input.character.id, input.putOn ?? [], true);
+    return on.ok ? ok(form?.id ?? null) : on;
   },
 });
 

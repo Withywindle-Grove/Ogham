@@ -4,6 +4,7 @@
 // points. The app invents no grouping: a pack that declares none gets one compact group in its own order. Labels are the
 // pack's own words, never renamed. Pure: the reader, and the block in the parts the stat block part draws.
 import { BOOKKEEPING_KEYS, STAT_BLOCK_BEHAVIOUR_KEYS, describeEntry, type Line } from './describe.ts';
+import { plainLinks } from './linkMarks.ts';
 import { situationalWords } from './situational.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -62,10 +63,10 @@ export function readStatBlockLayout(meta: unknown): StatBlockLayout | null {
   return { descriptor: labels(raw.descriptor), groups, hide: labels(raw.hide) };
 }
 
-/** A value as one piece of text: "2d8", 999, "a, b", "D 10, W 11". */
+/** A value as one piece of text: "2d8", 999, "a, b", "D 10, W 11"; a link in it is its label (07 Links, #2071). */
 function text(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null;
-  if (typeof value === 'string') return value.trim() || null;
+  if (typeof value === 'string') return plainLinks(value).trim() || null;
   if (typeof value === 'number') return String(value);
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (Array.isArray(value)) return value.map(text).filter(Boolean).join(', ') || null;
@@ -81,19 +82,24 @@ const savesText = (saves: unknown): string | null =>
         .join(' ') || null
     : text(saves);
 
+/** A block's hit points as they read: "2d8 (9)", or the one of the two it gives; null with neither. */
+export function hitPointWords(data: Record<string, unknown>): string | null {
+  const hp = text(data.hp);
+  const average = text(data.hpAverage);
+  return hp && average ? `${hp} (${average})` : (hp ?? average);
+}
+
 /** The block's figures in the pack's own order, each with the name the layout calls it by ("hp" for hit points). */
 function figuresOf(data: Record<string, unknown>): (Figure & { key: string })[] {
   const out: (Figure & { key: string })[] = [];
   for (const [key, value] of Object.entries(data)) {
     if (key === 'hp' || (key === 'hpAverage' && data.hp === undefined)) {
-      const hp = text(data.hp);
-      const average = text(data.hpAverage);
-      const shown = hp && average ? `${hp} (${average})` : (hp ?? average);
+      const shown = hitPointWords(data);
       if (shown) out.push({ key: HP, label: HP_WORDS, value: shown });
     } else if (key === 'fields' && isRecord(value)) {
       for (const [label, field] of Object.entries(value)) {
         // A figure that depends on the situation reads "7, 10 in its lair" (A-D6); any other value as before.
-        const shown = situationalWords(field) ?? text(field);
+        const shown = text(situationalWords(field)) ?? text(field);
         if (shown) out.push({ key: label, label, value: shown });
       }
     }
@@ -111,7 +117,7 @@ const same = (a: string, b: string) => a.trim() === b.trim();
 function abilitiesOf(value: unknown): Ability[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
-    if (typeof item === 'string') return item.trim() ? [{ name: '', note: item.trim() }] : [];
+    if (typeof item === 'string') return item.trim() ? [{ name: '', note: plainLinks(item).trim() }] : [];
     if (!isRecord(item)) return [];
     const name = text(item.name) ?? '';
     const note = text(item.note) ?? text(item.notes) ?? text(item.effect) ?? '';
@@ -174,7 +180,7 @@ export function layOutStatBlock(
   const kindsBeside = kinds !== null && hp.shown !== null;
   if (kinds !== null && hp.shown) hp.shown.aside = kinds;
 
-  const notes = ['description', 'notes'].map((key) => data[key]).filter((value): value is string => typeof value === 'string' && value.trim() !== '');
+  const notes = ['description', 'notes'].map((key) => data[key]).filter((value): value is string => typeof value === 'string' && value.trim() !== '').map(plainLinks);
   const restData = Object.fromEntries(Object.entries(data).filter(([key]) => !DRAWN.has(key) && !BOOKKEEPING.has(key) && !hidden(key) && !(kindsBeside && key === 'kinds')));
   // Notes kept by class ({ "lantern-warden": "…" }) can't be a paragraph: they show with the rest.
   if (isRecord(data.notes)) restData.notes = data.notes;

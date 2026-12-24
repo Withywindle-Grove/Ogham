@@ -17,8 +17,10 @@ import './TopRow.css';
 import { usePhone } from './useWide.ts';
 import { useTitleCut } from './useTitleCut.ts';
 import type { FoldParts } from './headerFold.tsx';
+import { ScenePlace, type SceneHeader } from './sceneHeader.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
-import { awayLengths, useTopRowAway } from './topRowAway.ts';
+import { useTopRowAway } from './topRowAway.ts';
+import { useTopRowHeight } from './topRowHeight.ts';
 
 // The one row at the top of every screen but sign-in and Your campaigns (2026-10-23): a back link on the left, the GM's
 // Reference (open book, M5 gate B4), Log and ⋯ on the right (Log inside a campaign only). At a campaign screen's top
@@ -59,6 +61,7 @@ export function TopRow({
   fold,
   scrollAway = true,
   alerts,
+  scene,
 }: {
   /** Where the back link goes, in words: "Your campaigns", "Players". */
   back?: string;
@@ -134,18 +137,22 @@ export function TopRow({
     sigil?: ReactNode;
     /** The title as a tap (mpd-7): the GM's "Rename <campaign> and change its sigil". */
     titleTap?: { label: string; onOpen: () => void };
-    /** The GM Scene's session line, after the left group, and its date, before "!" (gpp-3; 93-22), one line each. */
-    session?: ReactNode;
-    date?: ReactNode;
   };
   /** The GM's phone row (#1336; 92-P5, 92-P5s): ≡, `notices`, the name, `urgent`, ✉; Reference in the drawer. Given on a phone and on its side (≡ there too). With `standard` (the player's Scene, #1689; 97-Q4): `notices` alone, beside ≡. */
   phoneRow?: { notices: ReactNode; urgent?: ReactNode };
-  /** The GM's header folded on Scene (FB-6; 94-4, 94-5, 94-P2): the strip's title and Next turn, the band over the page. */
+  /** The GM's Scene's header past its first tiles (FB-6): the strip's title (94-4, 94-P2) and, there and in the header that comes back, Next turn. With `scene`. */
   fold?: FoldParts;
   /** Slides away on a scroll down and comes back on a scroll up (#1461; topRowAway.ts); false where the screen folds its own way (the GM's Scene). */
   scrollAway?: boolean;
   /** The ids of what waits (urgent and notice items): a new one brings the row back. The GM's come from what waits above the row. */
   alerts?: readonly string[];
+  /**
+   * Variant **"Scene"** (scene-build SB2; #1670; 97-G2, 97-H1, 97-P3): the Scene's header, over any of the others. No title
+   * and no Messages: the session after the left group, the time diagram in the middle, the date and ⋯ before the "!", in the
+   * places the Scene fills (sceneHeader.tsx). Under 768 px the session and the date take a line of their own (97-H1).
+   * The "Catching up…" pill stands in the diagram's place, so it hides no word.
+   */
+  scene?: SceneHeader;
 }) {
   const row = useRef<HTMLDivElement>(null);
   const phone = usePhone();
@@ -174,30 +181,13 @@ export function TopRow({
   }, [named, inBar]);
   // Whether the standard bar's title is cut (useTitleCut): a screen whose head can carry the name (the Player tab on a
   // tablet held upright, PlayerScreen.css) then takes it out of the bar, so the name shows once. Not in the GM's view.
-  const shownTitle = menuBar ? (title ?? drawer) : standard ? (title ?? (withDrawer ? drawer : undefined)) : undefined;
+  const shownTitle = scene ? undefined : menuBar ? (title ?? drawer) : standard ? (title ?? (withDrawer ? drawer : undefined)) : undefined;
   const cut = useTitleCut(heading, !named && Boolean(shownTitle), shownTitle);
   const waiting = useWaitingPopUps();
   const waitingIds = alerts ?? (waiting?.all ?? []).map((item) => item.id);
   const away = useTopRowAway(row, scrollAway && !bare, waitingIds);
-  // Its height, for what sticks below it (the landscape tabs, Add item's search). It grows with the text size. Away
-  // (#1461), only what stays in view counts: the safe area's cover (awayLengths).
-  useEffect(() => {
-    const el = row.current;
-    if (!el || typeof ResizeObserver !== 'function') return;
-    const root = document.documentElement.style;
-    const measure = () => {
-      const lengths = awayLengths(el);
-      el.style.setProperty('--top-row-away-by', `${lengths.by}px`);
-      root.setProperty('--top-row-h', `${away ? lengths.stays : el.getBoundingClientRect().height}px`);
-    };
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    measure();
-    return () => {
-      watch.disconnect();
-      root.removeProperty('--top-row-h');
-    };
-  }, [away]);
+  const strip = Boolean(fold?.title);
+  useTopRowHeight(row, away, strip);
   const awayClass = away ? ' top-row--away' : '';
   if (bare) {
     return (
@@ -216,24 +206,46 @@ export function TopRow({
   const pillAtEnd = pill && (
     <span className="top-row__pill">
       {pill}
-      {catchingUp.open && (
+      {!phone && catchingUp.open && (
         <span className="catching-up-say" role="status">
           {CATCHING_UP_SAY}
         </span>
       )}
     </span>
   );
-  if (menuBar) {
+  if (menuBar || scene) {
+    // The Scene's header, except while the GM's is folded to its strip (FB-6).
+    const header = strip ? undefined : scene;
     return (
-      <div ref={row} className={`top-row top-row--standard top-row--menu-bar${awayClass}`}>
+      <div ref={row} className={`top-row top-row--standard${menuBar ? ' top-row--menu-bar' : ''}${header ? ' top-row--scene' : ''}${awayClass}`}>
         <div className="top-row__lead top-row__lead--menu-bar">
-          <MenuBarStart drawerTitle={drawer ?? shownTitle ?? ''} onYourCampaigns={onBack} {...menuBar} />
-          {/* The Scene's session line and date (gpp-3; 93-22) leave while the header is folded to its strip (ff-5; 94-4). */}
-          {menuBar.session && !fold?.title && <span className="top-row__words">{menuBar.session}</span>}
+          {menuBar ? (
+            <MenuBarStart drawerTitle={drawer ?? shownTitle ?? ''} onYourCampaigns={onBack} {...menuBar} />
+          ) : named ? (
+            <button type="button" className="button-quiet top-row__back" onClick={onBack}>
+              ‹ {back}
+            </button>
+          ) : (
+            // A phone: ≡ and Notices; folded, the turn beside ≡ (94-P2).
+            <DrawerStart title={title ?? drawer ?? ''} drawerTitle={drawer} onYourCampaigns={onBack} after={strip ? undefined : phoneRow?.notices} bare={!strip} grouped={Boolean(header)} named={fold?.title} />
+          )}
+          {header && <ScenePlace fill={header.setSession} className="top-row__words top-row__words--session" />}
+          {/* The GM's view opened on the Scene: its heading takes the focus (audit fix 3) though no title is drawn. */}
+          {header && named && (
+            <span ref={heading} className="visually-hidden" tabIndex={-1}>
+              {title ?? drawer}
+            </span>
+          )}
         </div>
-        {fold?.title ? (
-          <span className="top-row__title top-row__title--centred">{fold.title}</span>
-        ) : shownTitle ? (
+        {header ? (
+          pillAtEnd ? (
+            <span className="top-row__diagram top-row__diagram--pill">{pillAtEnd}</span>
+          ) : (
+            <ScenePlace fill={header.setDiagram} className="top-row__diagram" />
+          )
+        ) : strip && menuBar ? (
+          <span className="top-row__title top-row__title--centred">{fold?.title}</span>
+        ) : menuBar && shownTitle ? (
           <MenuBarTitle sigil={menuBar.sigil} tap={menuBar.titleTap}>
             {/* The GM's view (`named`) puts focus on the title as it opens (audit fix 3), on the Menu bar too. */}
             <span ref={heading} className={`top-row__title top-row__title--centred${cut ? ' top-row__title--cut' : ''}`} {...(named ? { tabIndex: -1 } : {})}>
@@ -244,16 +256,15 @@ export function TopRow({
           <span />
         )}
         <div className="top-row__end">
-          {menuBar.date && !fold?.title && <span className="top-row__words">{menuBar.date}</span>}
-          {pillAtEnd}
+          {header ? <ScenePlace fill={header.setDate} className="top-row__words top-row__words--date" /> : pillAtEnd}
           <span className="top-row__group top-row__group--end">
+            {header && <ScenePlace fill={header.setMenu} className="top-row__scene-menu" />}
             {fold?.next}
-            {menuBar.urgent}
-            <MessagesButton />
+            {menuBar ? menuBar.urgent : phoneRow?.urgent}
+            {!scene && <MessagesButton />}
           </span>
         </div>
         {below && <div className="top-row__below">{below}</div>}
-        {fold?.band}
       </div>
     );
   }
@@ -323,7 +334,7 @@ export function TopRow({
   return (
     <div ref={row} className={`top-row${awayClass}`}>
       {withDrawer ? (
-        <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} after={fold?.title ? undefined : phoneRow?.notices} named={fold?.title} />
+        <DrawerStart title={title ?? drawer} drawerTitle={drawer} onYourCampaigns={onBack} after={phoneRow?.notices} />
       ) : (
         <button type="button" className="button-quiet top-row__back" onClick={onBack}>
           {campaign ? <CampaignBack {...campaign} /> : `‹ ${phone && backShort ? backShort : back}`}
@@ -343,7 +354,6 @@ export function TopRow({
           </span>
         )}
         {actions}
-        {fold?.next}
         {phoneRow?.urgent}
         {/* ✉ Messages (M5 gate B3): the GM and players, with the unread count. */}
         <MessagesButton />
@@ -363,7 +373,6 @@ export function TopRow({
         )}
       </div>
       {below && <div className="top-row__below">{below}</div>}
-      {fold?.band}
     </div>
   );
 }

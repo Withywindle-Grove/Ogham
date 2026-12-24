@@ -807,6 +807,8 @@ function losses(counts: LibraryPack['counts']): string[] {
     has('option') && 'its optional rules, and the choices made',
     has('class', 'race') && "the rules behind characters' classes and races (characters keep their names)",
     content.length > 0 && `its ${content.length === 1 ? content[0] : `${content.slice(0, -1).join(', ')} and ${content.at(-1)}`}`,
+    // Kept by the campaign, but keyed to the pack, so they go with it (#2017).
+    has('location') && 'what the party was told of its places, your place rule switches, and its mentors',
     'everything else in it',
   ].filter((line): line is string => Boolean(line));
 }

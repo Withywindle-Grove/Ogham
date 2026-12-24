@@ -15,7 +15,7 @@ import { memoryPackStore, type MemoryPackStore } from '../testing/memoryPackStor
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries, loadCampaignSetting } from './campaignSetting.ts';
-import { CACHE_FORMAT, CAMPAIGNS_KEPT, claimDevice, deviceCopy, deviceOwner, keepOnlyCampaigns, releaseDevice, storeCampaign, storeSettled, useCopyStore, usePackStore } from './packCache.ts';
+import { CACHE_FORMAT, CAMPAIGNS_KEPT, claimDevice, deviceCopy, deviceOwner, keepOnlyCampaigns, releaseDevice, STORE_WAIT, storeCampaign, storeSettled, useCopyStore, usePackStore } from './packCache.ts';
 import type { CopiedSlice } from '../core/storeCopy.ts';
 import { memoryStoreCopy, type MemoryStoreCopy } from '../testing/memoryStoreCopy.ts';
 import { CampaignRules } from './RulesBrowser.tsx';
@@ -182,6 +182,30 @@ describe('condition 1: one person’s copies, exactly as sent', () => {
     expect(rows?.entries.length).toBe(2);
     expect(downloads).toEqual([['pack-mire']]);
   });
+
+  // Purpose (#1987): a device whose storage hangs (it neither answers nor fails) still gets the setting rules, from the
+  // network, after a short wait; nothing is stored, then or once the storage answers again.
+  it('a device whose storage never answers still gets the setting rules after a short wait, and nothing is stored', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const owner = store.owner;
+      let answerAgain: () => void = () => undefined;
+      const hung = new Promise<void>((done) => (answerAgain = done));
+      store.owner = () => hung.then(owner);
+      const reading = loadCampaignSetting(world.db, gm, campaignId);
+      await vi.advanceTimersByTimeAsync(STORE_WAIT - 1);
+      expect(rulesAsked).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await reading)?.items.map((i) => i.packEntryId)).toEqual(['reed-lantern']);
+      expect(downloads).toEqual([['pack-mire']]);
+      answerAgain();
+      await storeSettled();
+      expect(storedPackIds()).toEqual([]);
+      expect(store.state.campaigns.size).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('condition 2: the copy drops when the packs change, the person changes, or the format changes', () => {
@@ -341,6 +365,19 @@ describe('offline', () => {
     expect(typeof rows?.asOf).toBe('string');
     expect(storedPackIds()).toEqual([`${gm}:pack-mire`]);
     expect(downloads).toEqual([['pack-mire']]);
+  });
+
+  // Purpose (#2113): a pack's rows that could not be stored leave an older copy behind, beside a newer list of packs. The
+  // copy serves under its own version, never the newer one, for a send says that version to the database.
+  it('a pack serves under the version of its stored copy, not that of the newer list of packs', async () => {
+    await load();
+    await storeSettled();
+    const kept = [...store.state.campaigns.values()][0]!;
+    const own = [...store.state.packs.values()][0]!.contentRev;
+    kept.packs = kept.packs.map((p) => ({ ...p, contentRev: own + 1 }));
+    broken.add('campaign_packs').add('campaign_rules_revs');
+    forgetCampaignSetting(campaignId);
+    expect((await load())?.packs.map((p) => p.contentRev)).toEqual([own]);
   });
 
   // Purpose (SB-2, #880): offline, the stored copy serves at once, as when the stamp reads failed: the one read is

@@ -4,7 +4,7 @@ import { timeUnits } from './clock.ts';
 import { startEffect } from './effects.ts';
 import { fenRules, plainRules } from './fixtures.ts';
 import { modeById, pointToPoint, readCheck, readExploration } from './modes.ts';
-import { advanceBy, checkNow, encounterCheckOf, needsSeason, nextStep, nextSteps, setTime, stepSeconds, weatherFor, weatherNow, weatherOff, type Advance, type Expedition, type Prompt } from './procedure.ts';
+import { advanceBy, checkNow, encounterCheckOf, needsSeason, nextStep, nextSteps, stepSeconds, weatherFor, weatherNow, weatherOff, type Advance, type Expedition, type Prompt } from './procedure.ts';
 import { startTimer } from './statusTimer.ts';
 import type { Schedule } from './schedule.ts';
 
@@ -165,12 +165,6 @@ describe('a turn mode from a pack', () => {
     expect(nextSteps(creep, 1.5)).toBeNull();
     expect(advanceBy(creep, { value: 3, unit: 'fortnights' })).toBeNull();
     expect(advanceBy(creep, { value: 0, unit: 'turn' })).toBeNull();
-  });
-
-  it('Set time… is a correction: the clock jumps, nothing runs, and it can go back', () => {
-    expect(setTime(creep, 10 * TURN)).toEqual({ from: 0, to: 10 * TURN, correction: true, statuses: [], statusesBefore: [], ranOut: [] });
-    expect(setTime({ now: 10 * TURN }, 2 * TURN)).toMatchObject({ from: 10 * TURN, to: 2 * TURN, correction: true });
-    expect(setTime(creep, -1)).toBeNull();
   });
 
   // Purpose (dec-7 piece 3, pf-12b): a place's check rolled on each move still stands in, so the clock raises neither

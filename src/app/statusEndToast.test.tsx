@@ -105,7 +105,7 @@ async function byGm<T>(act_: () => Promise<T>, back: string): Promise<T> {
   }
 }
 
-/** The GM's clock moves on `turns` (Advance by): the database ends what ran out with the move. */
+/** The GM's clock moves on `turns` (Advance time): the database ends what ran out with the move. */
 async function clockMoves(turns: number, back = sam) {
   const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaignId())!;
   const moved = await byGm(

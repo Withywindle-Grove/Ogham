@@ -14,6 +14,8 @@ import { readablePart, type ReadableData, type WholeData } from '../library/entr
 import { plainLinks } from '../library/linkMarks.ts';
 import { magicWordsOf } from '../library/magicRows.ts';
 import { NOTE_HEADINGS, PLACE_TEXT_MAX, toPlace, type Place, type PlaceNotes } from './placePlay.ts';
+import type { ReadFrom } from './findSend.ts';
+import { UNNAMED_CREATURE } from './pieceNames.ts';
 import { PLACE_TYPES } from './placeTree.ts';
 import { fromPackSentence } from './placeLog.ts';
 import { regionOfPlace } from './placeRegion.ts';
@@ -33,11 +35,11 @@ export interface PackPlaceEntry {
 }
 
 /** A pack's location with the GM's hidden part laid over (the GM's place page and place card): never what a place is made from. */
-export type WholePlaceEntry = Omit<PackPlaceEntry, 'data'> & { data: WholeData };
+export type WholePlaceEntry = Omit<PackPlaceEntry, 'data'> & { data: WholeData; /** The pack's version as the entry was read. */ from?: ReadFrom };
 
 /** A location as players may read it: its data's readable part (`readablePart`), as a place is made from it. */
 export function readablePlaceEntry(entry: WholePlaceEntry): PackPlaceEntry {
-  return { ...entry, data: readablePart(entry.data) };
+  return { packId: entry.packId, packEntryId: entry.packEntryId, name: entry.name, data: readablePart(entry.data) };
 }
 
 /** The kinds a piece made from a pack can be (07 "Pieces for Show players"). */
@@ -88,7 +90,16 @@ const words = (value: unknown): string => (typeof value === 'number' && Number.i
  * A creature's stat line as a piece stores it from a `contents` line: "<stat block id> ×<count> (<note>)", "a creature"
  * for a line that names no same-pack block. The GM's screens find the piece a contents line made by these words (EB5).
  */
-export const creatureWordsOf = (c: Record<string, unknown>): string => [text(c.statBlockId) || 'a creature', words(c.count) ? `×${words(c.count)}` : '', text(c.note) ? `(${text(c.note)})` : ''].filter(Boolean).join(' ');
+export const creatureWordsOf = (c: Record<string, unknown>): string => [text(c.statBlockId) || UNNAMED_CREATURE, words(c.count) ? `×${words(c.count)}` : '', text(c.note) ? `(${text(c.note)})` : ''].filter(Boolean).join(' ');
+
+/** A GM's fact as its piece holds it: a link's marks read as its words, and cut where the column can't hold it. */
+export const pieceFactOf = (given: string): string => {
+  const value = plainLinks(given);
+  return value.length <= PIECE_GM_MAX ? value : `${value.slice(0, PIECE_GM_MAX - 1)}…`;
+};
+
+/** The words of the pieces a `contents` line makes: its appearance, in parts when it is long; none without one. */
+export const creatureLooksOf = (c: Record<string, unknown>): string[] => chunksOf(plainLinks(text(c.appearance)), PLACE_TEXT_MAX);
 
 /** A treasure's value as words ("40 gp, 7 cp"; coin keys as written, whole numbers; 07, ruled 2026-10-24). */
 export function valueWords(value: unknown): string {
@@ -196,10 +207,9 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
   const noteLines: string[] = [];
   const gmFact = (given: string): string => {
     const value = plainLinks(given);
-    if (value.length <= PIECE_GM_MAX) return value;
     // Never cut: what the column can't hold goes to the notes whole.
-    noteLines.push(value);
-    return `${value.slice(0, PIECE_GM_MAX - 1)}…`;
+    if (value.length > PIECE_GM_MAX) noteLines.push(value);
+    return pieceFactOf(given);
   };
   const piece = (kind: PackPieceKind, body: string, facts: Partial<Omit<PackPiece, 'kind' | 'body'>> = {}) => {
     // A link's marks never reach a piece (pf-5): players read its label as plain text, and never the id it names.

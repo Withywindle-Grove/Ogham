@@ -233,6 +233,17 @@ describe('a magic item’s rows', () => {
     expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull();
   });
 
+  // Purpose (#2113): the page says which version of the pack it read the treasure in, so a send from it writes down which
+  // magic item went.
+  it('a send from the page writes down which magic item it was', async () => {
+    await page();
+    await userEvent.click(button(await daggerSheet(), 'Give'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Send to party stash' }));
+    await waitFor(() => expect(world.tables.inventory_lines).toHaveLength(1));
+    const written = world.tables.events.find((e) => e.type === 'find.give' && e.target_table === 'places')!.after;
+    expect(written).toMatchObject({ items: [{ row: '0:thing', line: world.tables.inventory_lines[0]!.id, pack: 'pack-reed', name: 'Tideglass dagger', properties: ['keen', 'curse'] }] });
+  });
+
   // Purpose: a refused show puts the eye back and says why (92-T).
   it('puts a refused eye back and says why', async () => {
     await page();

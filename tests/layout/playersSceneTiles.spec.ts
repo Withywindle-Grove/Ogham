@@ -49,9 +49,10 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       const phone = width < 600;
 
       // Purpose (SB14; 97-P1, 97-Q1): the areas stand as their frame draws them, each tile that has something behind it
-      // is there, and no other.
+      // is there, and no other. Wren's light is lit: with none, Light shows in a dungeon only (SB1; #1670), and the
+      // harbour is not one.
       test('a place with its map', async ({ page }) => {
-        await openScene(page, '&placePage=spots&map=shown');
+        await openScene(page, '&placePage=spots&map=shown&lights=low');
         if (wide) {
           const right = await fromTheTop(page, ['top', 'map', 'marching', 'bottom']);
           const card = await boxOf(page, 'card');
@@ -107,13 +108,14 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(more).toHaveCount(0);
       });
 
-      // Purpose (mc-50): before anything of the place is shown the card names nothing, no empty box stands beside it,
-      // and the tiles are there.
+      // Purpose (#1688; #1663's ruling): before anything of the place is shown the card has its name, on arrival, and none
+      // of the book's words of it; no empty box stands beside it, and the tiles are there.
       test('before anything is shown', async ({ page }) => {
         await openScene(page, '&placePage=spot');
-        await expect(area(page, 'card').getByRole('heading', { name: 'Somewhere new' })).toBeVisible();
+        await expect(area(page, 'card').getByRole('heading', { name: '1. The jetty' })).toBeVisible();
         await expect(area(page, 'map')).toBeHidden();
-        await expect(page.locator('.players-page')).not.toContainText(/jetty/i);
+        await expect(area(page, 'card').locator('.book-rows')).toHaveCount(0);
+        await expect(page.locator('.players-page')).not.toContainText(/Black piles|mooring ring|weed/i);
         await expect(area(page, 'bottom').getByRole('button', { name: 'Move on' })).toBeVisible();
         await shot(page, `before-shown-${width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
@@ -159,25 +161,22 @@ for (const width of [1180, 375] as const) {
   });
 }
 
-// Purpose (sl-2; page 81, 81-1 R): while the rest is due, the time tile under the card reads "Rest due now" after the
-// warning sign, with the Rest button on its last line, nothing past the tile's edge.
+// Purpose (#1684; 97-P19): while the rest is due, the time tile under the card says so in words only; the buttons are on
+// the Rest due tile above, once.
 for (const width of [1180, 375] as const) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`Rest on the players' time tile (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' });
-      test('while the rest is due', async ({ page }) => {
+      test('while the rest is due, words and no button', async ({ page }) => {
         await page.goto('/layout.html?as=player&restDue=1');
         await page.getByRole('button', { name: /The Weary Causeway/ }).click();
         await openTab(page, 'Scene');
         const tile = page.locator('.players-facts__time');
-        await expect(tile).toContainText('Rest due now');
-        const rest = tile.getByRole('button', { name: 'Rest', exact: true });
-        await expect(rest.locator('svg')).toBeVisible();
-        const [restBox, tileBox] = [(await rest.boundingBox())!, (await tile.boundingBox())!];
-        expect(restBox.height).toBeGreaterThanOrEqual(44);
-        expect(restBox.x + restBox.width).toBeLessThanOrEqual(tileBox.x + tileBox.width + 0.5);
-        // Rest is on the time tile only: none by the marching order.
-        await expect(area(page, 'marching').getByRole('button', { name: 'Rest', exact: true })).toHaveCount(0);
+        await expect(tile).toContainText('Rest due, 1 turn in 3.');
+        await expect(tile.getByRole('button', { name: 'Rest', exact: true })).toHaveCount(0);
+        // One Rest button on the page: the tile's.
+        await expect(page.getByRole('button', { name: 'Rest', exact: true })).toHaveCount(1);
+        await expect(page.getByRole('region', { name: 'Rest due' }).getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
         await shot(page, `rest-due-${width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

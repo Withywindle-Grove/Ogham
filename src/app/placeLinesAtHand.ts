@@ -9,13 +9,11 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { countInLine, idsInFacts, isNamedKind, linesAtHand, type GmFacts, type HandLine, type LinesAtHand, type PieceRef } from '../modules/expedition/pieceNames.ts';
 import { hoardRows } from '../modules/expedition/hoard.ts';
-import { chunksOf, creatureWordsOf } from '../modules/expedition/placeFromPack.ts';
-import { PLACE_TEXT_MAX } from '../modules/expedition/placePlay.ts';
+import { creatureLooksOf, creatureWordsOf } from '../modules/expedition/placeFromPack.ts';
 import { contentsHpOf, isAttached, refFromWords, refWords, settingEntryOf, settingKeysOf, settingRefOf, withOwnHp, type SettingKind } from '../modules/expedition/settingEntries.ts';
-import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { describeEntry, sourceLine } from '../modules/library/describe.ts';
-import { layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
+import { hitPointWords, layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { rangeOf, weaponModesOf, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import { categoryWord, rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
 import { isItemFace } from '../modules/library/itemFace.ts';
@@ -32,6 +30,8 @@ import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 export interface AtHandRead {
   packs: readonly { packId: string; shortName?: string; refId?: string | null; statBlockLayout?: StatBlockLayout | null; sourceTitles?: SourceTitles }[];
   entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown>; face?: true }[];
+  /** Every pack's own copy, where `entries` holds only the stack's winners: a ref that names its pack is found here. */
+  ownEntries?: AtHandRead['entries'];
 }
 /** The place's own pack entry: null for a place the GM made by hand. */
 export interface AtHandPlace {
@@ -139,7 +139,7 @@ function contentsRefOf(piece: Piece, place: AtHandPlace | null, read: AtHandRead
   if (!place || piece.kind !== 'person') return null;
   const said = piece.text.trim();
   const line = list(place.data.contents).find(
-    (c): c is Record<string, unknown> => isObject(c) && text(c.appearance) !== '' && chunksOf(plainLinks(text(c.appearance)), PLACE_TEXT_MAX).includes(said) && creatureWordsOf(c) === piece.gm.statLine.trim(),
+    (c): c is Record<string, unknown> => isObject(c) && creatureLooksOf(c).includes(said) && creatureWordsOf(c) === piece.gm.statLine.trim(),
   );
   if (!line) return null;
   const ref = lineRefOf(line, 'statBlock', read);
@@ -168,7 +168,7 @@ export function bookReader(read: AtHandRead, first: string | null) {
     const id = bare.slice(at + 1);
     if (!id.includes(':')) return entryOf(kind, id);
     const named = kind === 'statBlock' || kind === 'item' ? refFromWords(kind, id) : null;
-    return named ? settingEntryOf(named, read.packs, read.entries, first) : null;
+    return named ? settingEntryOf(named, read.packs, read.ownEntries ?? read.entries, first) : null;
   };
   // A name by id of any kind (a source's class, a stat block's item), a renamed entry by its old id (arch2-7). Its own
   // kind word ('any'), so its rename map is never the one `entryByRef` keeps for the same list by each entry's kind.
@@ -187,7 +187,8 @@ export function bookReader(read: AtHandRead, first: string | null) {
   // A line's key: the entry itself (its pack and id) and a contents line's own hit points, so the same entry named two
   // ways is the one line, and the same creature with its own number is a line of its own.
   const lineKey = (e: { kind: string; packId: string; packEntryId: string }, hp: number | null = null) => withHp(`${e.kind}/${e.packId}:${e.packEntryId}`, hp);
-  const lineOf = (ref: string): HandLine<BookDetail> | null => {
+  // `own`: the hit points of the creatures an encounter meets (`MeetPiece.hp`, #2010), in place of the ref's.
+  const lineOf = (ref: string, own: readonly (number | null)[] | null = null): HandLine<BookDetail> | null => {
     const found = byRef(ref);
     const kind = found?.kind ?? '';
     if (!found || !isNamedKind(kind)) return null;
@@ -196,7 +197,9 @@ export function bookReader(read: AtHandRead, first: string | null) {
     if (kind === 'statBlock') {
       // A contents line's own hit points stand in the block's (69-14 B), unmarked.
       const { hp } = hpOfRef(ref);
-      return { ref, kind, name, line: lineKey(found, hp), detail: { name, shown: blockOf({ ...found, data: withOwnHp(found.data, hp) }), source: sourceOf(found) } };
+      const numbers = own ?? (hp === null ? [] : [hp]);
+      const said = numbers.flatMap((n) => (n === null ? hitPointWords(found.data) : String(n)) ?? []).join(', ') || null;
+      return { ref, kind, name, line: lineKey(found, hp), detail: { name, shown: blockOf({ ...found, data: withOwnHp(found.data, said) }), source: sourceOf(found) } };
     }
     if (kind === 'item') {
       const { figures, rule } = itemRowParts(found.data, nameOf, startsUnidentified(found.data, rulesSets));
@@ -281,11 +284,14 @@ export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead
   return lineOf(ref)?.detail ?? null;
 }
 
+/** The book entry a link names, found in the link's pack, else `home` (the text's own pack); null when there is none. */
+export type LinkDetails = (link: LinkMark, home: string | null) => BookDetail | null;
+
 /**
  * `linkDetail` for one read, each link's entry built once and kept (keyed by its pack and its ref), so a re-render, a
  * link's `canOpen` and its tap look it up instead of scanning the campaign's entries again.
  */
-export function linkDetailsOf(read: AtHandRead): (link: LinkMark, home: string | null) => BookDetail | null {
+export function linkDetailsOf(read: AtHandRead): LinkDetails {
   const kept = new Map<string, BookDetail | null>();
   return (link, home) => {
     const key = `${link.packId || home || ''}\u0000${link.kind}/${link.id}`;

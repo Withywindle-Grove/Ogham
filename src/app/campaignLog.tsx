@@ -10,7 +10,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import { listenAcrossReturns } from '../core/comingBack.ts';
-import { watchLog, watchRows, type LoggedChange } from '../core/events.ts';
+import { watchLog, watchRows } from '../core/events.ts';
 import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
@@ -18,6 +18,7 @@ import { CloseButton } from '../ui/parts.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
 import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
 import { allUp, FIRST_VERSIONS, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
+import { heardShareOf, type HeardShare } from './heardShares.ts';
 import { LogView } from './LogView.tsx';
 import './campaignLog.css';
 
@@ -38,20 +39,6 @@ const LIVE_ROWS = ['group_place_signals', 'places', 'message_recipients', 'messa
 const TIMER_ROWS = ['campaign_timers'] as const;
 // How long to wait after a log entry before reloading, so one action's several entries reload once (ms).
 const SETTLE = 400;
-
-/** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
-export interface HeardShare {
-  id: string;
-  actorId: string;
-  given: number;
-}
-
-/** A new xp_shares row in a log line (an insert holds the whole row), or null. */
-function heardShareOf(event: LoggedChange | undefined): HeardShare | null {
-  const row = event?.targetTable === 'xp_shares' && !event.before ? event.after : null;
-  if (!row || typeof row.id !== 'string' || typeof row.actor_id !== 'string' || typeof row.given !== 'number' || row.undone === true) return null;
-  return { id: row.id, actorId: row.actor_id, given: row.given };
-}
 
 type CampaignLogValue = {
   db: Db;
@@ -170,15 +157,14 @@ export function usePartyXpVersion(): number {
   return useContext(Context)?.tableVersions.xp ?? 0;
 }
 
+/** A kind of line's own count, held while the part is kept drawn but hidden. */
+const useVersionOf = (kind: keyof typeof FIRST_VERSIONS): number => useHeldWhileHidden(useContext(Context)?.tableVersions[kind] ?? 0);
+
 /** Goes up by one after a log line about a place's shown book rows or a group's members (from any device), or on coming back. */
-export function useBookRowVersion(): number {
-  return useHeldWhileHidden(useContext(Context)?.tableVersions.bookRow ?? 0);
-}
+export const useBookRowVersion = (): number => useVersionOf('bookRow');
 
 /** Goes up by one after a log line about a magic item's shown rows (from any device of the GM's), or on coming back. */
-export function useMagicRowVersion(): number {
-  return useHeldWhileHidden(useContext(Context)?.tableVersions.magicRow ?? 0);
-}
+export const useMagicRowVersion = (): number => useVersionOf('magicRow');
 
 /** Goes up by one after a log line about a shown picture or a group's members (from any device of the GM's), or on coming back. */
 export function useBookPicturesVersion(): number {
@@ -191,14 +177,13 @@ export function useDoorsVersion(): number {
 }
 
 /** Goes up by one after a picture shown to a group, hidden or put away (from any device), or on coming back to the page. */
-export function usePicturesVersion(): number {
-  return useHeldWhileHidden(useContext(Context)?.tableVersions.pictures ?? 0);
-}
+export const usePicturesVersion = (): number => useVersionOf('pictures');
 
 /** Goes up by one after a log line about a suggestion on the Scene (sent, passed on, put away), or on coming back to the page. */
-export function useSuggestionsVersion(): number {
-  return useHeldWhileHidden(useContext(Context)?.tableVersions.suggestions ?? 0);
-}
+export const useSuggestionsVersion = (): number => useVersionOf('suggestions');
+
+/** Goes up by one after a log line about a group's night (its start, an encounter, its end or an Undo), or on coming back to the page. */
+export const useNightsVersion = (): number => useVersionOf('nights');
 
 /**
  * Goes up by one after a log line about levels, trainings, mentors, requests or the campaign's time (from any device),

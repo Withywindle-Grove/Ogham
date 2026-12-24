@@ -16,7 +16,7 @@
 // picture is on its way, a still block; when it fails, one plain sentence and Try again. No tools under either.
 // The GM's key (FX3-6, fx3-6): given one, the numbered places as words at the right of the picture (under it on a
 // phone), the party's row marked; the players' opener gives none.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   clampView,
   fitView,
@@ -514,11 +514,12 @@ export function MapPopup({
     latest.current = map;
   });
 
-  useMapKeys(latest, !preview && shown === 'ready');
+  const body = useRef<HTMLDivElement>(null);
+  useMapKeys(latest, body, !preview && shown === 'ready');
 
   return (
     <Dialog label="The map" over={place} firstRow={null} picture preview={preview} onClose={onClose} headAction={headTools}>
-      <div className={`map-popup__body map-popup__body--whole${keyed ? ' map-popup__body--keyed' : ''}`}>
+      <div ref={body} className={`map-popup__body map-popup__body--whole${keyed ? ' map-popup__body--keyed' : ''}`}>
         <div className="map-popup__stage">
           {shown === 'failed' ? (
             <MapWait load="failed" onRetry={retry} failedNote={failedNote} />
@@ -566,9 +567,9 @@ export function MapZoom({ map }: { map: MapViewState }) {
 
 /**
  * The keys (M5): + and − zoom about the middle, the arrows move, 0 is Fit, while `on`. Not while a field or the key has
- * them. Shared by the map pop-up and the big map (fix line 1 of the PR 972 review).
+ * them, nor while a pop-up over the map is open (#1793). Shared by the map pop-up and the big map (fix line 1 of the PR 972 review).
  */
-export function useMapKeys(latest: { readonly current: ReturnType<typeof useMapView> }, on: boolean) {
+export function useMapKeys(latest: { readonly current: ReturnType<typeof useMapView> }, frameRef: RefObject<HTMLElement | null>, on: boolean) {
   useEffect(() => {
     if (!on) return;
     const onKey = (event: KeyboardEvent) => {
@@ -576,6 +577,8 @@ export function useMapKeys(latest: { readonly current: ReturnType<typeof useMapV
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       // In the key (FX3-6) the arrows scroll its rows, as in any list: the map keeps still.
       if (target?.closest?.('.map-key')) return;
+      const top = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].at(-1);
+      if (top && !top.contains(frameRef.current)) return;
       const m = latest.current;
       const action = mapKeyAction(event.key, m.frame, { ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey });
       if (!action) return;
@@ -587,7 +590,7 @@ export function useMapKeys(latest: { readonly current: ReturnType<typeof useMapV
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [latest, on]);
+  }, [latest, frameRef, on]);
 }
 
 /**

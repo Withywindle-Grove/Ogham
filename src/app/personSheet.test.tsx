@@ -552,6 +552,9 @@ describe('3. from the old rows, through the stand-in database', () => {
     await waitFor(() => expect(line()).toBe('Carries nothing now.'));
     expect(new Set(sent())).toEqual(new Set(['held:mother-sedge:iron-key', 'held:mother-sedge:holds-2']));
     expect(world.tables.inventory_lines.map((l) => l.name).filter((n) => /key$/.test(String(n)))).toEqual(['Green glass key', 'Bone key']);
+    // Her sheet says where it read her things, so each send writes down which magic item it was (#2113).
+    const written = world.tables.events.filter((e) => e.type === 'find.give' && e.target_table === 'places').flatMap((e) => (e.after as { items?: { row: string; name: string }[] }).items ?? []);
+    expect(written.map((i) => [i.row, i.name])).toEqual([['held:mother-sedge:iron-key', 'Key of the Slate Mere'], ['held:mother-sedge:holds-2', 'Heron’s Bill']]);
   });
 
   // Purpose (#2073): things in words alone are rows like any other, never "isn't in your packs": a stack shows its count and

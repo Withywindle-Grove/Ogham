@@ -154,6 +154,12 @@ function listProblem(list: PreparedSpell[]): string | null {
   return bad ? 'One of those spells is missing its name or level.' : null;
 }
 
+/** What a save of the choice left: the list, and whether it became today's spells at once (fsr-1). */
+export interface SavedChoice {
+  chosen: PreparedSpell[] | null;
+  atOnce: boolean;
+}
+
 /**
  * Choose the spells for the next rest (mp-1, mp-2; the simple log). Open at any time, for the owner and the GM; it
  * never touches what is ready today, except while the first spells are open (fsr-1): then a list given becomes what
@@ -168,7 +174,7 @@ export const chooseSpells = defineCommand({
   /** `glimmers`: a prepared cantrip group's room (`cantripGroupOf`), so its level-0 choices fit (SB-3); none without one. */
   target: (input: { character: Target; chosen: PreparedSpell[] | null; slots: number[]; glimmers?: GroupRoom | null }) => input.character,
   allowed: (user, character) => mayChange(user, character),
-  run: async (db, _user, input): Promise<CommandResult<PreparedSpell[] | null>> => {
+  run: async (db, _user, input): Promise<CommandResult<SavedChoice>> => {
     if (input.chosen) {
       const problem = listProblem(input.chosen) ?? preparedProblem(input.chosen, input.slots, input.glimmers ?? null);
       if (problem) return failed(problem);
@@ -184,7 +190,7 @@ export const chooseSpells = defineCommand({
         .upsert({ actor_id: input.character.id, campaign_id: input.character.campaignId, ...change })
         .select('actor_id'),
     );
-    return saved.ok ? ok(input.chosen) : saved;
+    return saved.ok ? ok({ chosen: input.chosen, atOnce }) : saved;
   },
 });
 

@@ -10,25 +10,28 @@
 //   4. Asked as Sam by someone other than the GM (Jo), the reads give nothing; asked as Sam by the GM, exactly Sam's.
 //   5. Sam's waiting request shows in the view's prompt slot (Jo's does not), and its Cancel opens "Only Sam can take
 //      back this request" and writes nothing.
-//   6. The GM's Rest in the view rests Wren's group (not the other), logged as his, and Undo takes it back.
+//   6. A rest due shows in the view on Sam's tile, as the caller's player; a tap opens "Only Sam can answer here" and
+//      writes nothing.
 //   7. With "players see hit points" off, the view's marching order shows hit points as Sam sees them: Wren's (his own),
 //      never Moss's (Jo's) nor Ash's (the GM's own); the GM's own Scene shows everyone's.
 //   8. With a place shown to Wren's group, the view of Sam's Scene never stays on "Loading the map" (the players' map
 //      read has no form naming a player yet, so the view makes none and shows no map).
 //   9. Before anything is shown to Wren's group, the view of Sam's Scene never says "No map shared yet." (unread, Sam may
 //      still see the map of the last place shown), and has nothing in the map's place.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { chooseGroup } from '../modules/expedition/groupPlay.ts';
-import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
+import { showBookRow } from '../modules/expedition/bookRowShows.ts';
+import { forgetPackPlaces, loadGroupPlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { MarchingOrder } from './MarchingOrder.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { PartyGroups } from './PartyGroups.tsx';
+import { PlayersRestTile } from './PlayersRestTile.tsx';
 import { PlayerViewContext } from './playerView.ts';
 import { PlayerRequests } from './RequestCard.tsx';
 import { SceneTime } from './SceneTime.tsx';
@@ -88,11 +91,17 @@ async function table({ split = false, shownTo = null as number | null } = {}) {
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'creep' } as never)) as unknown as { data: { id: string } };
   if (split) await runCommand(registry, world.db, users.gm, chooseGroup, { character: { id: ash, campaignId: campaign, ownerUserId: gm }, group: null });
   if (shownTo !== null) {
-    await runCommand(registry, world.db, users.gm, setPlace, { campaignId: campaign, group: shownTo, name: PLACE, placeId: null, packEntry: null });
-    const rowNow = async () => (await loadGroupPlaces(world.db, campaign, started.data.id))!.get(shownTo)!;
-    await runCommand(registry, world.db, users.gm, addPiece, { campaignId: campaign, placeId: (await rowNow()).place!.id, kind: 'description', text: 'Dusty frames and a draught.' });
-    const row = await rowNow();
+    // The place's description and its book row say the same words; the GM shows both.
+    const words = 'Dusty frames and a draught.';
+    const GALLERY = { id: 'moth-gallery', name: PLACE, type: 'location', playerView: { text: words }, gm: { text: { blocks: [{ id: 'dust', p: words }] } } };
+    forgetPackPlaces();
+    world.tables.packs.push({ id: 'pack-reed', owner_user_id: gm, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
+    world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, overrides: {}, priority: 2 });
+    world.tables.library_entries.push({ id: 'entry-gallery', pack_id: 'pack-reed', kind: 'location', pack_entry_id: GALLERY.id, name: PLACE, data: GALLERY });
+    await runCommand(registry, world.db, users.gm, setPlace, { campaignId: campaign, group: shownTo, name: '', packEntry: { packId: 'pack-reed', packEntryId: GALLERY.id, name: PLACE, data: GALLERY } });
+    const row = (await loadGroupPlaces(world.db, campaign, started.data.id))!.get(shownTo)!;
     expect((await runCommand(registry, world.db, users.gm, showPiece, { campaignId: campaign, row, piece: row.pieces[0]! })).ok).toBe(true);
+    expect((await runCommand(registry, world.db, users.gm, showBookRow, { campaignId: campaign, placeId: row.place!.id, group: shownTo, rowId: 'dust' })).ok).toBe(true);
   }
   return { gm, sam, jo, campaign, wren, moss, ash, users };
 }
@@ -180,7 +189,7 @@ describe("the Scene in the GM's view (C15f)", () => {
     const t = await table({ split: true, shownTo: 1 });
     const read = async (who: string, as?: string) => {
       world.signInAs(who);
-      return JSON.stringify((await world.db.rpc('scene_pieces' as never, (as ? { campaign: t.campaign, as_player: as } : { campaign: t.campaign }) as never)).data);
+      return JSON.stringify((await world.db.rpc('scene_place_rows' as never, (as ? { campaign: t.campaign, as_player: as } : { campaign: t.campaign }) as never)).data);
     };
     const sams = await read(t.sam);
     expect(sams).toContain('Dusty frames');
@@ -215,9 +224,15 @@ describe("the Scene in the GM's view (C15f)", () => {
     expect({ events: world.tables.events.length, requests: JSON.stringify(world.tables.requests) }).toEqual(before);
   });
 
-  it("rests Wren's group with the GM's Rest, logged as his, and Undo takes it back", async () => {
+  // Purpose (SB11, #1684; bridge answer 5): the view shows the caller's tile as Sam sees it; a tap answers nothing and says
+  // that only Sam can.
+  it("shows Sam's rest tile in the view, and its answer is Sam's alone", async () => {
     const t = await table({ split: true });
+    world.tables.campaigns.find((c) => c.id === t.campaign)!.settings = { caller: t.wren };
     world.signInAs(t.gm);
+    const called = await world.db.rpc('call_rest', { actor: t.moss });
+    if (called.error) throw new Error(called.error.message);
+    const before = JSON.stringify(world.tables.character_rests);
     render(
       <PlayerViewContext.Provider value={VIEW}>
         <ToastHost>
@@ -228,32 +243,16 @@ describe("the Scene in the GM's view (C15f)", () => {
             player={t.sam}
             tableView={{
               prompts: null,
-              body: (restButton) => (
-                <>
-                  <div data-testid="group-1">{restButton(1)}</div>
-                  <div data-testid="group-2">{restButton(2)}</div>
-                </>
-              ),
+              body: () => <PlayersRestTile onGone={() => undefined} />,
             }}
           />
         </ToastHost>
       </PlayerViewContext.Provider>,
     );
-    const user = userEvent.setup();
-    // Rest stands under Wren's group only: Sam has nobody in Ash's.
-    // (The strip draws its body again as its reads arrive: each look finds the group afresh.)
-    const rest = await waitFor(() => within(screen.getByTestId('group-1')).getByRole('button', { name: 'Rest' }), { timeout: 3000 });
-    expect(within(screen.getByTestId('group-2')).queryByRole('button', { name: 'Rest' })).toBeNull();
-    await user.click(rest);
-    expect(await screen.findByText('You called a rest for the group. Everyone answers Rest or Push on.')).toBeTruthy();
-    const restOf = (id: string) => world.tables.character_rests.find((r) => r.actor_id === id);
-    await waitFor(() => expect(restOf(t.wren)?.called_at).toBe(0));
-    expect(restOf(t.moss)?.called_at).toBe(0);
-    expect(restOf(t.ash)?.called_at ?? null).toBeNull();
-    const call = world.tables.events.find((e) => e.type === 'rest.call');
-    expect(call?.actor_user_id).toBe(t.gm);
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(restOf(t.wren)?.called_at ?? null).toBeNull());
+    const tile = within(await screen.findByRole('region', { name: 'Rest due' }));
+    await userEvent.setup().click(tile.getByRole('button', { name: 'Rest' }));
+    expect(await screen.findByRole('dialog', { name: 'Only Sam can answer here' })).toBeTruthy();
+    expect(JSON.stringify(world.tables.character_rests)).toBe(before);
   });
 
   it("shows hit points in the view's marching order as Sam sees them, and the GM's own as the GM's", async () => {

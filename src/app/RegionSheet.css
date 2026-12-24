@@ -36,8 +36,7 @@
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
-.region-sheet__name,
-.region-sheet__heading {
+.region-sheet__name {
   margin: 0;
   font-family: var(--font-heading);
   font-weight: var(--weight-heading);
@@ -46,18 +45,7 @@
   overflow-wrap: anywhere;
 }
 
-.region-sheet__heading {
-  color: var(--accent);
-}
-
-/* The heading and its eye on one line; the eye's 44 px reach into the gaps, so the rows stand as close as without it. */
-.region-sheet__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
+/* The eye's 44 px reach into the gaps round its heading, so the rows stand as close as without it. */
 .region-sheet__eye {
   display: inline-flex;
   flex: none;
@@ -69,23 +57,6 @@
 /* A level's short facts, at the reading size (rgs-1). */
 .region-sheet .place-facts__line {
   font-size: var(--text-20);
-}
-
-.region-sheet__piece {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-inline-size: 0;
-}
-
-/* The words fill the sheet's own width, tables with them. */
-.region-sheet .rule-text {
-  max-inline-size: none;
-}
-
-/* At the reading size a narrow column must not break a word in two: the table scrolls in its own box if it has to. */
-.region-sheet :is(.rule-text__table th, .rule-text__table td) {
-  overflow-wrap: break-word;
 }
 
 /* Their place while they are read. */

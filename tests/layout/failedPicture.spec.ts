@@ -99,7 +99,7 @@ for (const size of [
           const [head, failed, text, again] = await Promise.all([
             location.locator('.players-place__head').boundingBox(),
             location.locator('.place-picture-failed').boundingBox(),
-            location.locator('.players-place__pieces').boundingBox(),
+            location.locator('.book-rows').boundingBox(),
             location.getByRole('button', { name: 'Try again' }).boundingBox(),
           ]);
           expect(failed!.y).toBeGreaterThanOrEqual(head!.y + head!.height - 1);

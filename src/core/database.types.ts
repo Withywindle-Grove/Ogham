@@ -2914,6 +2914,7 @@ export type Database = {
       }
       group_places: {
         Row: {
+          came_at: string | null
           campaign_id: string
           created_at: string
           created_by: string | null
@@ -2923,10 +2924,12 @@ export type Database = {
           moved_on: boolean
           place_id: string | null
           shown: boolean
+          town_shown_at: string | null
           undone: boolean
           updated_at: string
         }
         Insert: {
+          came_at?: string | null
           campaign_id: string
           created_at?: string
           created_by?: string | null
@@ -2936,10 +2939,12 @@ export type Database = {
           moved_on?: boolean
           place_id?: string | null
           shown?: boolean
+          town_shown_at?: string | null
           undone?: boolean
           updated_at?: string
         }
         Update: {
+          came_at?: string | null
           campaign_id?: string
           created_at?: string
           created_by?: string | null
@@ -2949,6 +2954,7 @@ export type Database = {
           moved_on?: boolean
           place_id?: string | null
           shown?: boolean
+          town_shown_at?: string | null
           undone?: boolean
           updated_at?: string
         }
@@ -4990,6 +4996,7 @@ export type Database = {
           face: string
           id: string
           line_ids: string[]
+          list_length: number | null
           name: string
           names: string[]
           pack_id: string
@@ -4997,6 +5004,7 @@ export type Database = {
           property_ids: string[]
           source: string
           spot: number
+          twin: boolean
           updated_at: string
         }
         Insert: {
@@ -5005,6 +5013,7 @@ export type Database = {
           face: string
           id?: string
           line_ids?: string[]
+          list_length?: number | null
           name: string
           names?: string[]
           pack_id: string
@@ -5012,6 +5021,7 @@ export type Database = {
           property_ids?: string[]
           source: string
           spot: number
+          twin?: boolean
           updated_at?: string
         }
         Update: {
@@ -5020,6 +5030,7 @@ export type Database = {
           face?: string
           id?: string
           line_ids?: string[]
+          list_length?: number | null
           name?: string
           names?: string[]
           pack_id?: string
@@ -5027,6 +5038,7 @@ export type Database = {
           property_ids?: string[]
           source?: string
           spot?: number
+          twin?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -8472,6 +8484,7 @@ export type Database = {
         Args: { grid: string; shape?: string; sights?: Json; ties: Json; ways: Json }
         Returns: undefined
       }
+      send_doors_of_levels: { Args: { levels: Json }; Returns: string[] }
       send_level_view: {
         Args: { as_of: number; asset: string; grid: string; replaces: string }
         Returns: string[]
@@ -10039,6 +10052,15 @@ export type Database = {
         Returns: {
           event_id: string
           word: string
+        }[]
+      }
+      door_levels: {
+        Args: { campaign: string }
+        Returns: {
+          grid_id: string
+          pack_entry_id: string
+          pack_id: string
+          sent: boolean
         }[]
       }
       door_shape: { Args: { campaign: string; pack: string }; Returns: string }
@@ -12691,6 +12713,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      show_town_place: {
+        Args: { list: Json; seen_version: number; visit: string }
+        Returns: Json
       }
       show_town_place_piece: {
         Args: { piece: string; show_it: boolean; visit: string }

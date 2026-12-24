@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { BandTool, BandTools, dueWords, FactsRow, FoldButton, isDue, lastLineShifts, NextTurnButton, SceneBand, SessionButton } from './SceneBand.tsx';
-import { RestRule } from './RestPrompt.tsx';
 import { useSceneTopOpen } from './sceneTopOpen.ts';
 
 afterEach(cleanup);
@@ -302,15 +301,6 @@ describe("a fact's value and small line on one line each (tv-1 as corrected, mc-
     expect(rule(wide, '.scene-fact__value')).toMatch(/--fact-value:\s*var\(--text-24\);\s*--fact-value-smaller:\s*var\(--text-20\)/);
     expect(rule(wide, '.scene-fact--check .scene-fact__value')).toMatch(/--fact-value:\s*var\(--text-20\);\s*--fact-value-smaller:\s*var\(--text-16\)/);
     expect(rule(phone, '.scene-fact__value')).toMatch(/--fact-value:\s*var\(--text-16\);\s*--fact-value-smaller:\s*var\(--text-16\)/);
-  });
-});
-
-describe("the Rest fact's sheet (tv-1; the review of 883)", () => {
-  // Purpose: the Rest tile may cut its value and small line, so its sheet starts with them whole, then the rule.
-  it('heads the rule with the whole value', () => {
-    render(<RestRule head="Group 1 due. Group 2: in 3 turns. Group 3: in 5 turns." words={['Rest one turn in six.']} onClose={() => undefined} />);
-    const sheet = screen.getByRole('dialog', { name: 'Rest' });
-    expect(sheet.textContent).toContain('Group 1 due. Group 2: in 3 turns. Group 3: in 5 turns.Rest one turn in six.');
   });
 });
 

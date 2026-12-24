@@ -41,7 +41,8 @@ import { campaignUnits } from '../modules/expedition/play.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import type { FactLine, LightRuleLine } from '../modules/expedition/sceneTop.ts';
-import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
+import { LinkedNote } from './LinkedNote.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
 import { FactSheet } from './SceneBand.tsx';
 import { ListRow, RowList, StackedButton, WarningSign } from '../ui/parts.tsx';
 import type { EmberKind } from '../ui/Embers.tsx';
@@ -89,6 +90,8 @@ export interface CharacterLightView {
   options: LightOption[];
   lines: InventoryLine[];
   units: TimeUnits;
+  /** The campaign's settings, read here for the units: the player's "!" finds the caller in them with no read of its own (#1684). */
+  settings?: Record<string, unknown> | null;
   /** Fuel items left for this light (a holder's), and the fuel's name. */
   fuel: { left: number; name: string | null };
   /** A light type's unit ("turn") and length, for "4 turns left"; null when the setting rules don't have it. */
@@ -283,6 +286,7 @@ export function useCharacterLight({
     options,
     lines,
     units,
+    settings,
     fuel,
     unitOf: (typeId) => {
       const data = typeId ? lightTypes.get(typeId) : undefined;

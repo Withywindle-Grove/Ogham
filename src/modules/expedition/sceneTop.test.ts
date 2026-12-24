@@ -149,6 +149,14 @@ describe('the facts (S4)', () => {
     expect(restFact({ stepWord: 'turn', day: false, ruleWords: null, groups: [] })).toBeNull();
   });
 
+  // Purpose (SB8, #1670): where the GM switched Resting off nothing falls due, so the fact says so and counts nothing; a
+  // rest that was called there still shows.
+  it('says that resting is off here, but shows a called rest', () => {
+    const at = (open: boolean) => restFact({ stepWord: 'turn', day: false, ruleWords: '1 turn in 6.', off: true, groups: [{ group: 1, name: 'Group 1', open, stepsLeft: 4 }] });
+    expect(at(false)).toMatchObject({ value: 'Off here', sub: 'Resting is switched off for this place.', state: 'quiet' });
+    expect(at(true)).toMatchObject({ value: 'Rest due', state: 'due' });
+  });
+
   // Purpose: with a split party the rest fact names the group whose rest is due, or the group whose rest comes first.
   it('follows the rest of a split party', () => {
     const due = restFact({ stepWord: 'turn', day: false, ruleWords: null, groups: [{ group: 1, name: 'Group 1', open: true, stepsLeft: 0 }, { group: 2, name: 'Group 2', open: false, stepsLeft: 3 }] });
@@ -177,6 +185,12 @@ describe('the facts (S4)', () => {
     expect(noneCheckFact()).toMatchObject({ id: 'check', label: 'Encounter check', value: 'None here', sub: 'Its own rule.', die: null, state: 'quiet', warn: false });
   });
 
+  // Purpose (SB8; #1680's hand-off to #1670): where the GM's Encounters switch holds the check back, the words name the
+  // switch, not a rule of the place's own.
+  it('says when encounters are switched off there', () => {
+    expect(noneCheckFact(true)).toMatchObject({ id: 'check', value: 'Off here', sub: 'Encounters are switched off for this place.', die: null, state: 'quiet' });
+  });
+
   // Purpose (G-27 piece B): a player's tap on that tile reads the GM's words, with the place as the player knows it
   // (its whole name, which the tile leaves out): "None here. Worn steps' own rule."
   it('says whose rule it is in the pop-up, by the name the player knows', () => {
@@ -201,9 +215,9 @@ describe("the town's and downtime's top (S5)", () => {
     expect(TOWN_STEP_LABEL).toBe('Advance time');
   });
 
-  // Purpose: the part of the day says now and next, and its tap is said as Advance by; the date line's words end in a stop.
+  // Purpose: the part of the day says now and next, and its tap is said as Advance time; the date line's words end in a stop.
   it('says the part of the day and the next', () => {
-    expect(partOfDayFact('morning', 'afternoon')).toMatchObject({ id: 'part', label: 'Part of the day', value: 'Morning', sub: 'Afternoon comes next.', state: 'quiet', tap: 'Advance by' });
+    expect(partOfDayFact('morning', 'afternoon')).toMatchObject({ id: 'part', label: 'Part of the day', value: 'Morning', sub: 'Afternoon comes next.', state: 'quiet', tap: 'Advance time' });
     expect(partOfDayFact('night', 'morning')).toMatchObject({ value: 'Night', sub: 'Morning comes next.' });
     expect(partOfDayWords('afternoon')).toBe('Afternoon.');
   });

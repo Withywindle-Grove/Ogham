@@ -23,7 +23,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import type { Db } from '../core/supabase.ts';
 import { loadPackPlaces, type Place } from '../modules/expedition/placePlay.ts';
 import { PLACE_NAME_MAX } from '../modules/expedition/play.ts';
-import { childrenOf, countUnder, holdersOfLocations, isLocation, keyedName, nearHere, packsWithPlaces, parentOf, pickablePlaces, placeOf, rootsOf, searchPlaces, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { childrenOf, countUnder, holdersOfLocations, isLocation, keyedName, listedPlaces, nearHere, packsWithPlaces, parentOf, pickablePlaces, placeOf, rootsOf, searchPlaces, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { arrivalAreasFound, arrivalOf, departAreaOf, departLocationGroups, departOpenGroup, type ArrivalFound } from '../modules/expedition/sceneTop.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -74,13 +74,16 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
   const [open, setOpen] = useState<Set<string>>(() => new Set(initialOpen));
   const [more, setMore] = useState<Set<string>>(() => new Set());
   const field = useId();
-  const list = useMemo(() => (places && places !== 'error' ? places : []), [places]);
+  // Every place by its id (where the party is, Recently visited), and those a list to pick from has (#2078).
+  const all = useMemo(() => (places && places !== 'error' ? places : []), [places]);
+  const list = useMemo(() => listedPlaces(all), [all]);
   const packs = useMemo(() => packsWithPlaces(list), [list]);
-  const currentPack = current?.pack ? (placeOf(list, current.pack.packId, current.pack.entryId) ?? null) : null;
+  const currentPack = current?.pack ? (placeOf(all, current.pack.packId, current.pack.entryId) ?? null) : null;
   // The Areas and Regions that hold Locations: never a row to pick (p2p-2). The search reads only what can be picked.
   const holders = useMemo(() => holdersOfLocations(list), [list]);
   const pickable = useMemo(() => pickablePlaces(list, holders), [list, holders]);
-  const near = useMemo(() => nearHere(list, currentPack).filter((p) => !holders.has(p)), [list, currentPack, holders]);
+  const allHolders = useMemo(() => holdersOfLocations(all), [all]);
+  const near = useMemo(() => nearHere(all, currentPack).filter((p) => !allHolders.has(p)), [all, currentPack, allHolders]);
   const q = query.trim();
   const results = useMemo(() => (q ? searchPlaces(pickable, q) : []), [pickable, q]);
   // An Area found by its own name, as one row that arrives at its arrival place (EB2, elb-1; 69-3 B).
@@ -96,19 +99,19 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
   const rowOf = (p: PackPlace, extra: ReactNode = null, indent = 0) => {
     const key = `${p.packId}:${p.entryId}`;
     const holds = holders.has(p);
-    return <PlaceRow key={key} words={wordsFor(list, p)} here={isHere(p)} indent={indent} expanded={holds ? open.has(key) : undefined} onPick={() => (holds ? toggle(open, key, setOpen) : onPick({ kind: 'pack', place: p }))} extra={extra} />;
+    return <PlaceRow key={key} words={wordsFor(all, p)} here={isHere(p)} indent={indent} expanded={holds ? open.has(key) : undefined} onPick={() => (holds ? toggle(open, key, setOpen) : onPick({ kind: 'pack', place: p }))} extra={extra} />;
   };
   // One level of the tree: the places under `parent` (or a pack's roots), each with its fold button when it has places of its own.
   const level = (packId: string, parent: PackPlace | null, indent: number): ReactNode => {
-    const all = parent ? childrenOf(list, parent) : rootsOf(list, packId);
+    const here = parent ? childrenOf(list, parent) : rootsOf(list, packId);
     const key = parent ? `${parent.packId}:${parent.entryId}` : `pack:${packId}`;
-    const shown = more.has(key) ? all : all.slice(0, PAGE);
+    const shown = more.has(key) ? here : here.slice(0, PAGE);
     return (
       <>
         {shown.map((p) => {
           const under = countUnder(list, p);
           const folded = !open.has(`${p.packId}:${p.entryId}`);
-          const words = wordsFor(list, p);
+          const words = wordsFor(all, p);
           // Arrive on an Area that names an arrival place, folded or open (EB2, elb-1).
           const arrival = holders.has(p) ? arrivalOf(list, p) : null;
           return (
@@ -129,9 +132,9 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
             </div>
           );
         })}
-        {all.length > shown.length && (
+        {here.length > shown.length && (
           <button type="button" className="button-secondary button-secondary--small place-pick__more" style={{ marginLeft: `calc(var(--space-5) * ${indent})` }} onClick={() => toggle(more, key, setMore)}>
-            {`Show ${all.length - shown.length} more${all.every((p) => p.hex) ? ' hexes, by map number' : ''}`}
+            {`Show ${here.length - shown.length} more${here.every((p) => p.hex) ? ' hexes, by map number' : ''}`}
           </button>
         )}
       </>
@@ -147,8 +150,8 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
   );
   // Recently visited leaves out an Area or a Region the party stood at before, where its pack gives Locations.
   const holdsLocations = (p: Place) => {
-    const from = p.pack ? placeOf(list, p.pack.packId, p.pack.entryId) : undefined;
-    return from !== undefined && holders.has(from);
+    const from = p.pack ? placeOf(all, p.pack.packId, p.pack.entryId) : undefined;
+    return from !== undefined && allHolders.has(from);
   };
   const recentRows = recent.filter((p) => p.id !== current?.id && !holdsLocations(p));
 
@@ -180,7 +183,7 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
             <section aria-label="Recently visited">
               <h3 className="label">Recently visited</h3>
               {recentRows.map((p) => (
-                <PlaceRow key={p.id} words={placeWords(p, list)} extra={p.pack ? null : <span className="auth__meta place-pick__source">typed</span>} onPick={() => onPick({ kind: 'place', place: p })} />
+                <PlaceRow key={p.id} words={placeWords(p, all)} extra={p.pack ? null : <span className="auth__meta place-pick__source">typed</span>} onPick={() => onPick({ kind: 'place', place: p })} />
               ))}
             </section>
           )}
@@ -330,13 +333,14 @@ const FOUND_ROWS = 50;
  * one ticked. A search names each row's Area at its right (`departAreaOf`).
  */
 export function LocationsPickerBody({
-  places,
+  places: all,
   recent,
   picked,
   initialOpen,
   initialQuery = '',
   onPick,
 }: {
+  /** The packs' places; those not in play are in no list here (`listedPlaces`). */
   places: readonly PackPlace[];
   /** The campaign's places, newest first (Recently visited; the Area last played). */
   recent: readonly Place[];
@@ -346,8 +350,10 @@ export function LocationsPickerBody({
   initialQuery?: string;
   onPick: (picked: PickedPlace) => void;
 }) {
+  const places = useMemo(() => listedPlaces(all), [all]);
   const groups = useMemo(() => departLocationGroups(places), [places]);
   const holders = useMemo(() => holdersOfLocations(places), [places]);
+  const allHolders = useMemo(() => holdersOfLocations(all), [all]);
   const pickable = useMemo(() => pickablePlaces(places, holders), [places, holders]);
   const [open, setOpen] = useState<Set<string>>(() => {
     if (initialOpen) return new Set(initialOpen);
@@ -440,9 +446,9 @@ export function LocationsPickerBody({
   // A pack's tree, one level at a time: a place with places under it is a group that folds; any other is a row.
   const level = (packId: string, parent: PackPlace | null, depth: number): ReactNode => {
     // Every level in the order of places the party can go to (#821, `inPlaceOrder`): by number, then by name, the hexes last.
-    const all = parent ? childrenOf(places, parent) : rootsOf(places, packId);
+    const here = parent ? childrenOf(places, parent) : rootsOf(places, packId);
     const key = parent ? `${parent.packId}:${parent.entryId}` : `pack:${packId}`;
-    const shown = more.has(key) ? all : all.slice(0, PAGE);
+    const shown = more.has(key) ? here : here.slice(0, PAGE);
     return (
       <>
         {shown.map((p) => {
@@ -456,9 +462,9 @@ export function LocationsPickerBody({
             </section>
           );
         })}
-        {all.length > shown.length && (
+        {here.length > shown.length && (
           <button type="button" className="button-secondary button-secondary--small place-pick__more depart-pick__more" style={wordsIndent(depth)} onClick={() => toggle(more, key, setMore)}>
-            {`Show ${all.length - shown.length} more${all.every((p) => p.hex) ? ' hexes, by map number' : ''}`}
+            {`Show ${here.length - shown.length} more${here.every((p) => p.hex) ? ' hexes, by map number' : ''}`}
           </button>
         )}
       </>
@@ -480,9 +486,9 @@ export function LocationsPickerBody({
   );
   // Recently visited: the campaign's places, newest first; never an Area or a Region that holds Locations (p2p-2).
   const recentRows = recent.flatMap((p) => {
-    const from = p.pack ? placeOf(places, p.pack.packId, p.pack.entryId) : undefined;
-    if (from && holders.has(from)) return [];
-    if (from) return [packRow(from, departAreaOf(places, from), undefined, p.id)];
+    const from = p.pack ? placeOf(all, p.pack.packId, p.pack.entryId) : undefined;
+    if (from && allHolders.has(from)) return [];
+    if (from) return [packRow(from, departAreaOf(all, from), undefined, p.id)];
     return [row(p.id, p.name, false, () => onPick({ kind: 'place', place: p }), p.pack ? null : 'typed')];
   });
 
@@ -562,7 +568,7 @@ export function PlacePicker({
   db: Db;
   campaignId: string;
   title?: string;
-  /** A small line over the title (the Depart sheet's Where?: "Depart"). */
+  /** A small line over the title (the name of the sheet it opens from). */
   over?: string;
   recent: readonly Place[];
   current: Place | null;
@@ -570,7 +576,7 @@ export function PlacePicker({
   locations?: boolean;
   /** The Location already picked, ticked in the Locations' list. */
   picked?: PackPlace | null;
-  /** The pick, with the attached packs' places the picker read (Depart reads the picked place's Area from them, EB2). */
+  /** The pick, with the attached packs' places the picker read (Start expedition reads the picked place's Area from them, EB2). */
   onPick: (picked: PickedPlace, places: readonly PackPlace[]) => void;
   onClose: () => void;
 }) {
@@ -584,7 +590,7 @@ export function PlacePicker({
     };
   }, [db, campaignId]);
   // Depart's one view where an attached pack gives Locations; else today's picker (⚑ 6).
-  const hasLocations = useMemo(() => locations && places !== null && places !== 'error' && departLocationGroups(places).length > 0, [locations, places]);
+  const hasLocations = useMemo(() => locations && places !== null && places !== 'error' && departLocationGroups(listedPlaces(places)).length > 0, [locations, places]);
   const loading = locations && places === null && !offline;
   const pick = (picked: PickedPlace) => onPick(picked, places && places !== 'error' ? places : []);
   return (

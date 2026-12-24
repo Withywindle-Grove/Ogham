@@ -145,7 +145,7 @@ type PackLinkRow = {
 };
 
 /** The setting rules from their links and the GM's exceptions, top of the stack first: the one shape both reads give. */
-function packsOf(data: readonly PackLinkRow[], secrets: ReadonlyMap<string, Record<string, string>>): CampaignPack[] {
+export function packsOf(data: readonly PackLinkRow[], secrets: ReadonlyMap<string, Record<string, string>>): CampaignPack[] {
   return stackOrder(
     data.map((row) => ({
       id: row.id,
@@ -482,19 +482,30 @@ async function writePriorities(db: Db, changes: PriorityChange[]): Promise<Comma
   return ok(null);
 }
 
+/** A pack link as the rule sources read it, its pack's meta beside it. */
+interface SourceLink {
+  pack_id: string;
+  pack_name: string;
+  priority: number;
+  option_choices: unknown;
+  packs: { kind: string; extra_meta: Json; format_version: number } | null;
+}
+
 /**
  * The campaign's optional rules by pack, top of the stack first, with each pack's own choices: what the `ruleKey`
  * groups are worked out from (07: one choice per group). Null when they couldn't be read. Its read is an adapter: the
  * links with their packs' meta and the options feed the one builder (`ruleSourcesOf`, spec setting-in-play), so a pack
  * in chapters reads as one here too. A supplement's lists are built from the options read (what a clash reads).
+ * `joining`: a pack about to be attached, read as if its link were already there.
  */
-async function loadRuleSources(db: Db, campaignId: string): Promise<RuleSource[] | null> {
+async function loadRuleSources(db: Db, campaignId: string, joining: SourceLink): Promise<RuleSource[] | null> {
   const links = await db.from('campaign_packs').select('id, pack_id, priority, pack_name, option_choices, packs(kind, extra_meta, format_version)').eq('campaign_id', campaignId);
   if (links.error) return null;
-  const ids = links.data.map((row) => row.pack_id);
+  const all: SourceLink[] = [...links.data, joining];
+  const ids = all.map((row) => row.pack_id);
   const options = rowsOf(await readEntries(db, { packIds: ids, kinds: ['option'], hidden: true }));
   if (!options) return null;
-  const packs = links.data.map((row): RuleSourcePack => {
+  const packs = all.map((row): RuleSourcePack => {
     const meta = row.packs?.extra_meta;
     const prefers = storedPrefers(meta);
     return {
@@ -532,25 +543,34 @@ export interface NewChoice {
   topic: string;
 }
 
+const ALREADY_ATTACHED_WORDS = 'Those setting rules are already in this campaign.';
+/** The choices in use couldn't be read or saved, so the pack isn't attached (#1984). */
+export const CHOICES_NOT_KEPT_WORDS = "Couldn't keep the campaign's rule choices as they are, so the setting rules weren't added. Try again.";
+
 /**
- * After attaching a pack (07, `ruleKey`): for every group the new pack joins, the choice in use stays as it was,
- * pinned as the GM's pick when there was none, so the new rule changes nothing until the GM confirms it. Returns
- * the topics with a new choice to offer. A failed read returns none (the attach itself is done).
+ * Before a pack is attached (07, `ruleKey`): for every group the new pack joins, the choice in use stays as it was,
+ * pinned as the GM's pick when there was none, so the new rule changes nothing until the GM confirms it. Gives back
+ * the topics with a new choice to offer. Saved before the link is, and a read or a save that fails refuses: once
+ * attached, the new pack's rule would decide at once (#1984). A pin left by an attach that then failed names the pack
+ * that decides already.
  */
-async function keepChoicesOnAttach(db: Db, campaignId: string, packId: string): Promise<NewChoice[]> {
-  const [sources, settings] = await Promise.all([loadRuleSources(db, campaignId), loadSettings(db, campaignId)]);
-  if (!sources || !settings) return [];
+async function keepChoicesBeforeAttach(db: Db, campaignId: string, joining: SourceLink): Promise<CommandResult<NewChoice[]>> {
+  const [sources, settings] = await Promise.all([loadRuleSources(db, campaignId, joining), loadSettings(db, campaignId)]);
+  if (!sources || !settings) return failed(CHOICES_NOT_KEPT_WORDS);
   const picks = ruleGroupPicksOf(settings);
-  const without = sources.filter((s) => s.packId !== packId);
+  const without = sources.filter((s) => s.packId !== joining.pack_id);
   const before = ruleGroupsOf(without, picks);
-  const joined = ruleGroupsOf(sources, picks).filter((g) => g.offers.length > 1 && g.offers.some((o) => o.source.packId === packId));
+  const joined = ruleGroupsOf(sources, picks).filter((g) => g.offers.length > 1 && g.offers.some((o) => o.source.packId === joining.pack_id));
   let next = settings;
   for (const group of joined) {
     const standing = before.find((g) => g.ruleKey === group.ruleKey);
     if (standing && !group.picked) next = withRuleGroupPick(next, group.ruleKey, standing.winner.source.packId);
   }
-  if (next !== settings) await db.from('campaigns').update({ settings: next as Json }).eq('id', campaignId);
-  return joined.map((g) => ({ ruleKey: g.ruleKey, topic: g.topic }));
+  if (next !== settings) {
+    const saved = fromWrite(await db.from('campaigns').update({ settings: next as Json }).eq('id', campaignId).select('id'));
+    if (!saved.ok) return failed(CHOICES_NOT_KEPT_WORDS);
+  }
+  return ok(joined.map((g) => ({ ruleKey: g.ruleKey, topic: g.topic })));
 }
 
 /** The GM attaches setting rules from their own library; optional rules start at their defaults unless given. */
@@ -568,20 +588,24 @@ export const attachPack = defineCommand({
       if (!options) return failed("Couldn't read the optional rules. Try again.");
       choices = defaultChoices(readOptions(options.map((o) => ({ kind: 'option' as const, packEntryId: o.packEntryId, name: o.name, data: o.data }))));
     }
-    const [stack, pack] = await Promise.all([loadStack(db, input.campaignId), db.from('packs').select('kind').eq('id', input.packId).maybeSingle()]);
+    const [stack, pack] = await Promise.all([loadStack(db, input.campaignId), db.from('packs').select('name, kind, extra_meta, format_version').eq('id', input.packId).maybeSingle()]);
     if (typeof stack === 'string') return failed(stack);
-    // New rules go on top, under any homebrew at the top. Added first, so the log line names them.
+    if (pack.error) return failed(CHOICES_NOT_KEPT_WORDS);
+    if (stack.some((link) => link.packId === input.packId)) return failed(ALREADY_ATTACHED_WORDS);
+    // New rules go on top, under any homebrew at the top. Added before the others move, so the log line names them.
     const { priority, shift } = placeNewPack(stack, (pack.data?.kind ?? 'setting') as PackKind);
+    const kept = await keepChoicesBeforeAttach(db, input.campaignId, { pack_id: input.packId, pack_name: pack.data?.name ?? '', priority, option_choices: choices, packs: pack.data });
+    if (!kept.ok) return kept;
     const result = await db
       .from('campaign_packs')
       .insert({ campaign_id: input.campaignId, pack_id: input.packId, option_choices: choices as Json, priority })
       .select('id');
-    if (result.error?.code === '23505') return failed('Those setting rules are already in this campaign.');
+    if (result.error?.code === '23505') return failed(ALREADY_ATTACHED_WORDS);
     const saved = fromWrite(result);
     if (!saved.ok) return saved;
     const shifted = await writePriorities(db, shift);
     if (!shifted.ok) return shifted;
-    return ok({ id: saved.value.id, newChoices: await keepChoicesOnAttach(db, input.campaignId, input.packId) });
+    return ok({ id: saved.value.id, newChoices: kept.value });
   },
 });
 

@@ -169,6 +169,91 @@ describe('Memorise (MP-3; 84-C1, 84-P2)', () => {
     await waitFor(() => expect(play().chosen).toEqual([{ spell: 'reed-whisper', level: 1 }]));
   });
 
+  /** From now on no read of the Scene, which brings the play row, is answered: the row on screen stays as it is. */
+  function playReadsHeld() {
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => PromiseLike<unknown>;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args?: unknown) => {
+      const request = rpc(name, args);
+      if (name === 'scene_for_players') request.then = (() => new Promise(() => undefined)) as never;
+      return request;
+    }) as never);
+  }
+  /** Memorise with one Glimmer changed for one of `spell`. */
+  async function memoriseWith(user: ReturnType<typeof userEvent.setup>, spell: string, instead = 'Glimmer') {
+    const sheet = await openMemorise(user);
+    await user.click(sheet.getByRole('button', { name: `Less ${instead}` }));
+    await user.click(sheet.getByRole('button', { name: `More ${spell}` }));
+    await user.click(sheet.getByRole('button', { name: 'Memorise' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Memorise' })).toBeNull());
+  }
+  const glimmerAnd = (spell: string) => [{ spell: 'glimmer', level: 1 }, { spell, level: 1 }];
+
+  // Purpose (#1991, second pass): while the row read after a save is still on its way, Same as today, in the sheet and on
+  // the tab, knows the choice just saved and drops it.
+  it.each(['in the sheet', 'on the tab'])('3b. Same as today %s drops a choice just saved, though the row on screen holds none', async (where) => {
+    const user = await caster('arcane');
+    playReadsHeld();
+    await memoriseWith(user, 'Reed whisper');
+    await waitFor(() => expect(play().chosen).toEqual(glimmerAnd('reed-whisper')));
+    await waitFor(() => expect(within(rest()).getByRole('switch', { name: 'Same as today' }).getAttribute('aria-checked')).toBe('false'));
+    if (where === 'on the tab') await user.click(within(rest()).getByRole('switch', { name: 'Same as today' }));
+    else await user.click((await openMemorise(user)).getByRole('button', { name: 'Same as today' }));
+    await waitFor(() => expect(play().chosen).toBeNull());
+    await waitFor(() => expect(within(rest()).getByRole('switch', { name: 'Same as today' }).getAttribute('aria-checked')).toBe('true'));
+  });
+
+  // Purpose (#1991, second pass): the sheet opened again starts from the choice just saved, and Undo of the second choice
+  // puts the first one back, not what the row on screen held before both.
+  it('3c. Undo after two choices puts the first one back, though the row on screen holds neither', async () => {
+    const user = await caster('arcane');
+    playReadsHeld();
+    await memoriseWith(user, 'Reed whisper');
+    await memoriseWith(user, 'Unmake fear', 'Reed whisper');
+    await waitFor(() => expect(play().chosen).toEqual(glimmerAnd('unmake-fear')));
+    const undo = await screen.findAllByRole('button', { name: 'Undo' });
+    await user.click(undo.at(-1)!);
+    await waitFor(() => expect(play().chosen).toEqual(glimmerAnd('reed-whisper')));
+  });
+
+  // Purpose (#1991, review 11): a save that answers after its sheet was closed with ✕ leaves the sheet opened since, and
+  // what is picked there, alone: when it is kept, and when it is refused with the newer sheet's save waiting behind it.
+  it.each(['kept', 'refused, with the next one waiting'])('3d. a save answered after its sheet was closed, %s, does not close the sheet opened since', async (how) => {
+    const user = await caster('arcane');
+    const answers: (() => void)[] = [];
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { upsert: (row: unknown) => { select: (columns: string) => PromiseLike<unknown> } };
+      const upsert = query.upsert.bind(query);
+      if (table === 'character_play')
+        query.upsert = (row) => ({
+          select: (columns) =>
+            new Promise((done) => {
+              const refuse = how !== 'kept' && answers.length === 0;
+              answers.push(() => (refuse ? done({ data: null, error: { message: 'Failed to fetch' } }) : void upsert(row).select(columns).then(done)));
+            }),
+        });
+      return query;
+    }) as never);
+    let sheet = await openMemorise(user);
+    await user.click(sheet.getByRole('button', { name: 'Less Glimmer' }));
+    await user.click(sheet.getByRole('button', { name: 'Memorise' }));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    await user.click(sheet.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Memorise' })).toBeNull());
+    sheet = await openMemorise(user);
+    await user.click(sheet.getByRole('button', { name: 'More Reed whisper' }));
+    if (how !== 'kept') await user.click(sheet.getByRole('button', { name: 'Memorise' }));
+    answers[0]!();
+    if (how === 'kept') await screen.findByText('Chosen for your next rest');
+    else await waitFor(() => expect(answers).toHaveLength(2));
+    const still = within(screen.getByRole('dialog', { name: 'Memorise' }));
+    expect(within(still.getByRole('group', { name: 'Reed whisper' })).getByText('1')).toBeTruthy();
+    if (how === 'kept') return;
+    answers[1]!();
+    await waitFor(() => expect(play().chosen).toEqual(glimmerAnd('reed-whisper')));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Memorise' })).toBeNull());
+  });
+
   it('4. a class that takes each spell once refuses a second copy with a pop-up, never a disabled button', async () => {
     const user = await caster('arcane', { duplicates: false, prepared: [{ spell: 'glimmer', level: 1 }] });
     const sheet = await openMemorise(user);

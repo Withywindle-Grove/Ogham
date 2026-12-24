@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest';
 import type { CardLine } from './card.ts';
 import type { CampRow } from './campPlay.ts';
 import { timeUnits } from './clock.ts';
-import { FALLBACK_MODES, readExploration } from './modes.ts';
+import { FALLBACK_MODES, readExploration, type Mode } from './modes.ts';
+import { advanceSeconds } from './procedure.ts';
 import type { CheckResult } from './reminderPlay.ts';
 import type { RestFlow } from './restFlow.ts';
 import type { CharacterRest, Condition } from './statusPlay.ts';
-import { readsNightResults, stepPlan, type AdvanceOutcome, type AdvanceStep, type StepScene } from './stepPlan.ts';
+import { readsNightResults, stepPlan, type AdvanceOutcome, type AdvanceStep, type NightStep, type StepScene } from './stepPlan.ts';
 
 const units = timeUnits({ roundSeconds: 6, turnMinutes: 10, dayHours: 24 });
 const HOUR = 3600;
@@ -21,7 +22,7 @@ const NAMES: Record<string, string> = { ash: 'Ash', bram: 'Bram', cole: 'Cole' }
 
 const weary: Condition = { id: 'weary', name: 'Weary', icon: null, stacks: true, levels: null, defaultRounds: null, note: null };
 
-const flow = (group: number, members: string[], open: boolean): RestFlow => ({ group, members, from: 0, due: open, called: null, forced: false, open, stepsLeft: open ? 0 : 3, answered: 0 });
+const flow = (group: number, members: string[], open: boolean): RestFlow => ({ group, members, from: 0, due: open, called: null, forced: false, open, stepsLeft: open ? 0 : 3, answer: null });
 
 const restRow = (actorId: string, chosenAt: number | null): CharacterRest => ({
   id: `rest-${actorId}`,
@@ -107,6 +108,16 @@ describe('the step plan: an advance', () => {
     expect(plan.lines.rest[0]?.key).toBe('rested:3000');
   });
 
+  // Purpose (SB11; #1684): one answer for the group is one line for it: "the party" while there is one group, each
+  // group by its name after a split.
+  it('names the group, not each character, where all of it did the same', () => {
+    const rests = [restRow('ash', 3000), restRow('bram', 3000)];
+    const step = advance({ from: 3000, to: 3600 });
+    const words = (over: Partial<StepScene>) => planOf(stepPlan(scene({ rest: { every: HOUR }, restCondition: weary, rests, ...over }), step)).lines.rest.map((l) => l.name);
+    expect(words({ flows: [flow(1, ['ash', 'bram'], true)] })).toEqual(['Rest, the party rested']);
+    expect(words({ flows: [flow(1, ['ash', 'bram'], true), flow(2, ['cole'], true)] })).toEqual(['Rest, Group 1 rested, Group 2 pushed on']);
+  });
+
   // Purpose: a group that forced the march today and has no camp tonight has its rest applied by Next day, unanswered.
   it('a forced march with no camp applies that group rest at the new day, as pushed on', () => {
     const plan = planOf(
@@ -162,9 +173,9 @@ describe('the step plan: an advance', () => {
     expect('stop' in first && first.stop.map((l) => l.name)).toEqual(['Prowlers']);
     expect('stop' in first && first.asked).toEqual({ from: 0, camps: ['camp-1'] });
     expect('stop' in first && first.toast).toBe('The night check first, then Next day again');
-    // Advance by names itself, not its title.
-    const by = stepPlan(night, { ...step, command: 'advanceBy', title: 'Advance by 2 days' });
-    expect('stop' in by && by.toast).toBe('The night check first, then Advance by again');
+    // Advance time names itself, not its title.
+    const by = stepPlan(night, { ...step, command: 'advanceBy', title: '2 days' });
+    expect('stop' in by && by.toast).toBe('The night check first, then Advance time again');
     // The step after: asked on this device.
     const after = planOf(stepPlan({ ...night, nightAsked: { from: 0, camps: ['camp-1'] } }, step));
     expect(after.camps).toEqual(['camp-1']);
@@ -222,6 +233,59 @@ describe('the step plan: the town step', () => {
     const plan = stepPlan(scene({ mode: null, morningMode: dungeon }), { kind: 'town', from: 0, mode: dungeon });
     expect(plan?.command).toBe('advance');
     expect(plan?.seconds).toBe(600);
+  });
+});
+
+describe("the step plan: a group's night (SB26)", () => {
+  const night = (over: Partial<NightStep> = {}): NightStep => ({ kind: 'night', expedition: trip, from: 21 * HOUR, to: 30 * HOUR, schedules: [], info: new Map(), groups: [1], asleep: new Set([1]), summary: null, ...over });
+  const tithe = { id: 'tithe', name: 'Lantern tithe', kind: 'reminder' as const, anchor: 0, interval: DAY };
+  const prowl = { id: 'prowl', name: 'Prowlers', kind: 'check' as const, anchor: 0, interval: HOUR, encounterCheck: true };
+  /** Nine hours of a fen with a check in every two turns. */
+  const fen = readExploration([{ id: 'r', name: 'R', exploration: { modes: [{ id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, procedure: [{ id: 'wander', name: 'Bog lurkers', icon: 'encounter', kind: 'check', checkId: 'lurk' }], checks: [{ id: 'lurk', name: 'Bog lurkers', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] } }] }] } }]);
+  const passed = (mode: Mode) => advanceSeconds({ rules: { ...fen, modes: [mode] }, mode, units, startedAt: 0, now: 21 * HOUR, reminders: [tithe, prowl] }, 9 * HOUR);
+
+  // Purpose: the night is one move to its end, and the next rest is counted from the morning, not from the evening.
+  it('moves to its end, and counts the next rest from the morning', () => {
+    expect(stepPlan(scene({ rest: { every: HOUR } }), night())).toEqual({ to: 30 * HOUR, seconds: 9 * HOUR, nextDue: { at: 31 * HOUR, unit: 'turn', number: 187 }, readsTravelDays: false, town: null, lines: [] });
+    // A way of exploring with no rest rule has no next rest.
+    expect(stepPlan(scene(), night()).nextDue).toBeNull();
+  });
+
+  // Purpose: another group's turns may have moved the clock to the night's end already; the morning still counts the rest.
+  it('moves no time where the clock is at its end already', () => {
+    expect(stepPlan(scene({ rest: { every: HOUR } }), night({ from: 30 * HOUR }))).toMatchObject({ seconds: 0, nextDue: { at: 31 * HOUR }, town: null, lines: [] });
+  });
+
+  // Purpose (nrs-3): the night had its own check, so no encounter check falls due on the way; a reminder does.
+  it('puts the reminders on the card, and no encounter check', () => {
+    const dam = { ...prowl, id: 'dam', name: 'Look at the dam', interval: DAY, encounterCheck: false };
+    const step = night({ schedules: [tithe, prowl, dam], summary: passed(fen.modes[0]!) });
+    expect(stepPlan(scene(), step).lines.map((l) => l.name)).toEqual(['Lantern tithe', 'Look at the dam']);
+    // Two groups, and both asleep: the GM's check of the dam is still the GM's.
+    expect(stepPlan(scene(), { ...step, groups: [1, 2], asleep: new Set([1, 2]) }).lines.map((l) => l.name)).toEqual(['Lantern tithe', 'Look at the dam']);
+  });
+
+  // Purpose (SB26, "its own checks fall due"): the morning of one group passes hours for a group that is awake too, and
+  // that group has the checks of them that Advance time finds: the setting's, or the GM's own where the setting has none.
+  // The sleepers have none.
+  it('gives a group that is awake its own checks of the hours that pass', () => {
+    const checks = (mode: Mode) => stepPlan(scene({ mode }), night({ schedules: [tithe, prowl], groups: [1, 2], asleep: new Set([1]), summary: passed(mode) })).lines.map((l) => [l.name, l.count]);
+    expect(checks(fen.modes[0]!)).toEqual([['Bog lurkers, Group 2', 27], ['Lantern tithe', 1]]);
+    expect(checks(dungeon)).toEqual(expect.arrayContaining([['Lantern tithe', 1], ['Prowlers, Group 2', 9]]));
+  });
+
+  // Purpose (SB26): in a way of exploring that goes by days a night is not the rest day, so the morning names no new due
+  // point for it.
+  it('is not the rest day outdoors', () => {
+    expect(stepPlan(scene({ mode: wilderness, morningMode: wilderness, rest: { every: 6 * DAY } }), night()).nextDue).toBeNull();
+  });
+
+  // Purpose: a morning reached by a night is a morning: the town switches turn off, and in a way of exploring that goes
+  // by days the new day's travel starts.
+  it('starts the new day as any move past the morning does', () => {
+    const plan = stepPlan(scene({ mode: wilderness, morningMode: wilderness, switches: { outDay: true, activeNight: false } }), night());
+    expect(plan.readsTravelDays).toBe(true);
+    expect(plan.town?.name).toBe('Out and about ended, morning');
   });
 });
 

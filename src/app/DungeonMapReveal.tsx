@@ -17,9 +17,9 @@ export function PlayersViewSwitch({ on, onChange }: { on: boolean; onChange: (on
 }
 
 /** What players see of a level: their squares, the doors touching them, their markers. */
-export type PlayersSight = Pick<PlayersLevel, 'found' | 'squares' | 'doors' | 'markers'>;
+export type PlayersSight = Pick<PlayersLevel, 'found' | 'squares' | 'looks' | 'markers'>;
 /** A level players don't know: all of it dark. */
-const NOTHING_SEEN: PlayersSight = { found: false, squares: [], doors: [], markers: [] };
+const NOTHING_SEEN: PlayersSight = { found: false, squares: [], looks: [], markers: [] };
 
 /**
  * The level as players see it while Players' view is on (read as `group`): all dark when they don't know it (or the
