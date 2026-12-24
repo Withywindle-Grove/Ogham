@@ -33,6 +33,11 @@ const table = (title: string, columns: string[], row: string[]): RuleBlock => ({
 
 const STAT_LINE = 'Fen adder: armour 7, 1 hit die, bite 1d4';
 
+const ONE_RESULT = [{ min: 1, max: 4, result: 'A wet cloak' }];
+
+/** A table in the text with a title for players as the pack wrote it (#2092). */
+const titled = (id: string, title: string, playersTitle: unknown): Block => ({ id, table: { title, playerView: { title: playersTitle }, columns: ['d4', 'Thing'], rows: [['1-4', 'A wet cloak']] } });
+
 /** The tables of the pack the cases' `tableRef` blocks name. */
 export const BOOK_ROW_TABLES = [
   {
@@ -46,6 +51,13 @@ export const BOOK_ROW_TABLES = [
   },
   { id: 'reed-names', name: 'Reed names', die: 'd4', columns: ['First', 'Last'], rows: [{ min: 1, max: 4, cells: ['Adder', 'Fenwright'] }] },
   { id: 'reed-tides', name: 'Reed tides', kind: 'matrix', columns: ['By day', 'By night'], rows: [{ level: 'Ebb', results: ['Mud', 'Lights on the mud'] }] },
+  // With a name for players (#2092): one they can be given, and those they can't.
+  { id: 'reed-thefts', name: 'What the false ferryman stole', playerView: { name: ' In the [[place:cloak-nook|cloakroom]] ' }, die: 'd4', rows: ONE_RESULT },
+  { id: 'reed-thefts-blank', name: 'Reed lodgers', playerView: { name: ' ' }, die: 'd4', rows: ONE_RESULT },
+  { id: 'reed-thefts-odd', name: 'Traps of the false ferryman', playerView: { name: 7 }, die: 'd4', rows: ONE_RESULT },
+  { id: 'reed-thefts-kept', name: 'Lies of the false ferryman', playerView: { name: 'Under the ferry bench' }, gmOnly: ['playerView'], die: 'd4', rows: ONE_RESULT },
+  { id: 'reed-thefts-nameless', name: 'Debts of the false ferryman', gmOnly: ['name'], die: 'd4', rows: ONE_RESULT },
+  { id: 'reed-thefts-masked', name: 'Graves of the false ferryman', playerView: { name: 'By the ferry steps' }, gmOnly: ['name'], die: 'd4', rows: ONE_RESULT },
 ];
 
 /** What the pack writes of Wren for the GM alone. */
@@ -194,6 +206,19 @@ export const BOOK_ROW_CASES: BookRowCase[] = [
   { what: "a table by id: its name and the row's result alone", blocks: [{ id: 'finds', tableRef: 'reed-finds' }], rowId: 'finds', tableRow: 0, reads: table('Reed finds', [], ['A wet tin whistle']), hidden: ['drowned bell', 'reed-finds', 'truth', 'tin-whistle'] },
   { what: 'a table by id with cells', blocks: [{ id: 'names', tableRef: 'reed-names' }], rowId: 'names', tableRow: 0, reads: table('Reed names', ['First', 'Last'], ['Adder', 'Fenwright']) },
   { what: 'a matrix by id', blocks: [{ id: 'tides', tableRef: 'reed-tides' }], rowId: 'tides', tableRow: 0, reads: table('Reed tides', ['By day', 'By night'], ['Mud', 'Lights on the mud']) },
+  { what: 'a table with a title for players (its link mark plain): that title, never the printed one', blocks: [titled('thefts', 'What the drowned warden stole', ' In the [[place:peg-nook|peg room]] ')], rowId: 'thefts', tableRow: 0, reads: table('In the peg room', ['Thing'], ['A wet cloak']), hidden: ['drowned warden', 'peg-nook', 'playerView'] },
+  { what: 'a table whose title for players is blank: the printed title', blocks: [titled('thefts-blank', 'On the pegs', ' ')], rowId: 'thefts-blank', tableRow: 0, reads: table('On the pegs', ['Thing'], ['A wet cloak']) },
+  { what: 'a table whose title for players is null: the printed title', blocks: [titled('thefts-null', 'On the hooks', null)], rowId: 'thefts-null', tableRow: 0, reads: table('On the hooks', ['Thing'], ['A wet cloak']) },
+  { what: 'a table whose title for players is a number: no title, never the printed one', blocks: [titled('thefts-number', 'Traps of the drowned warden', 7)], rowId: 'thefts-number', tableRow: 0, reads: table('', ['Thing'], ['A wet cloak']), hidden: ['drowned warden'] },
+  { what: 'a table whose title for players is a list: no title', blocks: [titled('thefts-list', 'Lies of the drowned warden', ['In the loft'])], rowId: 'thefts-list', tableRow: 0, reads: table('', ['Thing'], ['A wet cloak']), hidden: ['drowned warden', 'In the loft'] },
+  { what: 'a table whose title for players has 201 characters: no title', blocks: [titled('thefts-long', 'Debts of the drowned warden', 'y'.repeat(201))], rowId: 'thefts-long', tableRow: 0, reads: table('', ['Thing'], ['A wet cloak']), hidden: ['drowned warden', 'y'.repeat(20)] },
+  { what: 'a table whose title for players has 200 characters: that title', blocks: [titled('thefts-full', 'Graves of the drowned warden', 'z'.repeat(200))], rowId: 'thefts-full', tableRow: 0, reads: table('z'.repeat(200), ['Thing'], ['A wet cloak']), hidden: ['drowned warden'] },
+  { what: 'a table by id with a name for players (its link mark plain): that name, never the printed one', blocks: [{ id: 'by-id', tableRef: 'reed-thefts' }], rowId: 'by-id', tableRow: 0, reads: table('In the cloakroom', [], ['A wet cloak']), hidden: ['false ferryman', 'cloak-nook', 'reed-thefts'] },
+  { what: 'a table by id with a blank name for players: the printed name', blocks: [{ id: 'by-id-blank', tableRef: 'reed-thefts-blank' }], rowId: 'by-id-blank', tableRow: 0, reads: table('Reed lodgers', [], ['A wet cloak']) },
+  { what: "a table by id whose name for players isn't words: no title", blocks: [{ id: 'by-id-odd', tableRef: 'reed-thefts-odd' }], rowId: 'by-id-odd', tableRow: 0, reads: table('', [], ['A wet cloak']), hidden: ['false ferryman'] },
+  { what: 'a table by id whose name for players the pack keeps for the GM: no title', blocks: [{ id: 'by-id-kept', tableRef: 'reed-thefts-kept' }], rowId: 'by-id-kept', tableRow: 0, reads: table('', [], ['A wet cloak']), hidden: ['false ferryman', 'Under the ferry bench'] },
+  { what: 'a table by id whose printed name the pack keeps for the GM, with none for players: no title', blocks: [{ id: 'by-id-nameless', tableRef: 'reed-thefts-nameless' }], rowId: 'by-id-nameless', tableRow: 0, reads: table('', [], ['A wet cloak']), hidden: ['false ferryman'] },
+  { what: 'a table by id whose printed name the pack keeps for the GM, with one for players: that name', blocks: [{ id: 'by-id-masked', tableRef: 'reed-thefts-masked' }], rowId: 'by-id-masked', tableRow: 0, reads: table('By the ferry steps', [], ['A wet cloak']), hidden: ['false ferryman'] },
   { what: 'a table with no row tapped', blocks: [], rowId: 'hazards', refused: 'Pick a row of the table first.' },
   { what: "a table's row past its end", blocks: [], rowId: 'hazards', tableRow: 2, refused: "That row isn't in the table any more." },
   { what: 'a table by id that no pack has', blocks: [{ id: 'lost-table', tableRef: 'no-such-table' }], rowId: 'lost-table', tableRow: 0, refused: "That row isn't in the table any more." },

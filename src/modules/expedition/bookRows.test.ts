@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { PackEntry } from '../library/packFile.ts';
 import { readPackFile } from '../library/packMarkdown.ts';
 import fixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
+import { bookCardTable, bookRowName } from './bookCard.ts';
 import { bookRowsOf } from './bookRows.ts';
 
 function imported(): PackEntry[] {
@@ -26,6 +27,31 @@ describe('the import keeps the marks on the place entry', () => {
     expect(blocks[0]).toEqual({ id: 'sl-arrive', aloud: true, p: 'Rain drums on a slate roof. A lantern swings over a bolted door.' });
     expect(blocks[3]!.tap).toEqual({ fight: ['sl-bog-lurker'] });
     expect((blocks[3]!.box as Record<string, unknown>[])[1]).toEqual({ statLine: "Bog lurker: armour 7, 2 hit dice, 1 bite, moves 30'", statBlockId: 'sl-bog-lurker' });
+  });
+});
+
+describe("a table's title for players (#2092)", () => {
+  // Purpose: the importer keeps both titles for players as written, says nothing of them, and the GM's card and a row's
+  // name in its eye still read the printed title.
+  it('is kept by the import, and the GM reads the printed title', () => {
+    const table = { title: 'What the drowned warden stole', playerView: { title: 'In the cloakroom' }, columns: ['d4', 'Thing'], rows: [['1-4', 'A wet cloak']] };
+    const pack = {
+      format: 'tabletop-pack',
+      formatVersion: 2,
+      meta: { id: 'titles', name: 'Titles', version: '1.0.0', kind: 'adventure' },
+      tables: [{ id: 'thefts', name: 'What the false ferryman stole', playerView: { name: 'Under the ferry bench' }, die: 'd4', rows: [{ min: 1, max: 4, result: 'A wet cloak' }] }],
+      locations: [{ id: 'hut', name: 'The hut', type: 'location', gm: { text: { blocks: [{ id: 'pegs', table }, { id: 'bench', tableRef: 'thefts' }] } } }],
+    };
+    const read = readPackFile('titles.pack.json', JSON.stringify(pack));
+    if (!read.ok) throw new Error(read.message);
+    expect(read.pack.warnings.filter((w) => /playerView|table/i.test(w))).toEqual([]);
+    const { entries } = read.pack;
+    expect((placeOf(entries, 'hut').gm as { text: { blocks: unknown[] } }).text.blocks[0]).toEqual({ id: 'pegs', table });
+    const thefts = entries.find((e) => e.kind === 'table')!;
+    expect([thefts.name, thefts.data.playerView]).toEqual(['What the false ferryman stole', { name: 'Under the ferry bench' }]);
+    const rows = bookRowsOf(placeOf(entries, 'hut'), entries);
+    expect(rows.map(({ block }) => bookCardTable(block, () => thefts)?.title)).toEqual(['What the drowned warden stole', 'What the false ferryman stole']);
+    expect(bookRowName(rows[0]!)).toBe('What the drowned warden stole');
   });
 });
 

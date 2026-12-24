@@ -24,14 +24,20 @@ const nameIn = (data: Row): unknown => (isObject(data.playerView) ? data.playerV
 /** Whether the pack keeps the whole person for the GM: any `gmOnly` but a list or `false`. */
 const personIsGms = (data: Row): boolean => 'gmOnly' in data && !Array.isArray(data.gmOnly) && data.gmOnly !== false;
 
-/** private.players_alias, of a person or a stat block: the pack's name for players; null when it wrote none, '' when players can't be given the one it wrote, or it wrote none and keeps the plain name for the GM. */
-export function playersAlias(tables: PersonTables, entry: Row | undefined, plain: (words: string) => string): string | null {
-  const hidden = nameIn(secretOf(tables, entry));
-  const words = hidden ?? nameIn(dataOf(entry));
-  if (words === undefined || words === null || (typeof words === 'string' && !words.trim())) return 'name' in secretOf(tables, entry) ? '' : null;
+/** Words a pack wrote for players in place of the printed ones: null when it wrote none, '' when they can't be used (not words, or over 200 characters). */
+export function wordsForPlayers(words: unknown, plain: (words: string) => string): string | null {
+  if (words === undefined || words === null || (typeof words === 'string' && !words.trim())) return null;
   const said = typeof words === 'string' ? plain(words).trim() : '';
   // In characters, as Postgres's length(): an emoji is one.
-  return hidden !== undefined || [...said].length > 200 ? '' : said;
+  return [...said].length > 200 ? '' : said;
+}
+
+/** private.players_alias, of a person, a stat block or a table: the pack's name for players; null when it wrote none, '' when players can't be given the one it wrote, or it wrote none and keeps the plain name for the GM. */
+export function playersAlias(tables: PersonTables, entry: Row | undefined, plain: (words: string) => string): string | null {
+  const hidden = nameIn(secretOf(tables, entry));
+  const said = wordsForPlayers(hidden ?? nameIn(dataOf(entry)), plain);
+  if (said === null) return 'name' in secretOf(tables, entry) ? '' : null;
+  return hidden !== undefined ? '' : said;
 }
 
 type Being = 'npc' | 'statBlock';
