@@ -35,7 +35,7 @@ export async function doStep(of: GearOf, group: OwedGroup, step: GearStep, first
   const same = { requestId: step.id };
   async function add(ref: string, qty: number, place: string): Promise<string | null> {
     const found = itemOf(ref);
-    if (!found) return `${ref.replace(/^=/, '')} isn't in the campaign's setting rules any more.`;
+    if (!found) return "That entry isn't in the pack any more.";
     const added = await within(
       runCommand(
         registry,
@@ -62,12 +62,12 @@ export async function doStep(of: GearOf, group: OwedGroup, step: GearStep, first
     return added.ok ? null : added.message;
   }
   // Sent before, here or by another device: the log says whether it was done, also when what it put in has gone since.
-  const doneBefore = async (): Promise<boolean | null> => {
-    const found = first ? null : await reading(loadRequestDone(db, step.id));
+  const doneBefore = async (neverSent: boolean): Promise<boolean | null> => {
+    const found = neverSent ? null : await reading(loadRequestDone(db, step.id));
     return found === null ? false : found.ok ? found.value.done : null;
   };
   if (step.kind === 'add' || step.kind === 'more' || step.kind === 'out') {
-    const before = await doneBefore();
+    const before = await doneBefore(first);
     if (before !== false) return before ? null : NO_ANSWER;
   }
   if (step.kind === 'add') return add(step.ref, step.qty, step.place);
@@ -96,6 +96,9 @@ export async function doStep(of: GearOf, group: OwedGroup, step: GearStep, first
     said = result.message;
     // Only a line that moved on is read again and tried again.
     if (result.reason !== 'stale') return said;
+    // What moved it on may be this same step, done by another device or by a send that landed late.
+    const landed = await doneBefore(false);
+    if (landed !== false) return landed ? null : NO_ANSWER;
   }
   return said;
 

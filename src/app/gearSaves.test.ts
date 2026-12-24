@@ -16,6 +16,7 @@ import { NO_ANSWER, TAP_LIMIT } from '../core/commandQueue.ts';
 import type { Db } from '../core/supabase.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { editCharacter } from '../modules/characters/commands.ts';
+import { changeCreation } from './creationRecord.ts';
 import { notBoughtWords } from './gearChanges.ts';
 import { owedOf,owing, packWith, withoutDone, type GearItem, type GearStep, type Rec } from './gearOwed.ts';
 import { changeGear, dropWaiting, finishGear, gearAtRest, gearClock, gearNow, openGear, owedSince, type GearChange, type GearEnd, type GearOf } from './gearSaves.ts';
@@ -168,6 +169,8 @@ describe('a buy', () => {
     expect(sent.filter((what) => what === 'save')).toHaveLength(1);
     await end();
     expect(await Promise.all(all)).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+    // The first, the two together, and the record without the pack work once it is done.
+    expect(sent.filter((what) => what === 'save')).toHaveLength(3);
     expect(goldOf(record())).toBe(4);
     expect(inPack().sort()).toEqual(['Bog sling', 'Mire lamp', 'Reed rope']);
     clean();
@@ -227,6 +230,33 @@ describe('a save that fails (cases 1, 3 and 8)', () => {
     expect(goldOf(record())).toBe(10);
     expect(inPack()).toEqual([]);
     clean();
+  });
+
+  it('a buy tapped again after it was told as failed is counted without the one that shows late', async () => {
+    await openGear(of);
+    faults = [{ what: 'save', how: 'late', after: TAP_LIMIT * 2.5 }, { what: 'save', how: 'dead' }];
+    const told = changeGear(of, buy('rope', 8));
+    await vi.advanceTimersByTimeAsync(TAP_LIMIT * 2.2);
+    expect((await told).ok).toBe(false);
+    // The first save lands only now; there is gold for one.
+    const again = changeGear(of, buy('rope', 8));
+    faults = [{ what: 'save', how: 'late', after: TAP_LIMIT * 0.6 }];
+    await end();
+    expect(await again).toEqual({ ok: true });
+    expect([goldOf(record()), inPack()]).toEqual([2, ['Reed rope']]);
+    clean();
+  });
+
+  it('a change that goes wrong in the app itself does not hold the ones after it', async () => {
+    await openGear(of);
+    let broken = true;
+    const told = changeGear(of, { make: (rec) => { if (broken) throw new Error('a fault'); return { record: rec }; } });
+    await vi.advanceTimersByTimeAsync(10);
+    broken = false;
+    expect((await told).ok).toBe(false);
+    const next = changeGear(of, buy('rope', 3));
+    await end();
+    expect([await next, inPack()]).toEqual([{ ok: true }, ['Reed rope']]);
   });
 
   it('a refused buy loses nothing that was there, and the next smaller change still goes through', async () => {
@@ -335,6 +365,25 @@ describe('the app closes, and another device (cases 6 and 7)', () => {
     clean();
   });
 
+  // The count of a line that is there already, changed by a step that both send: once more, or one less, in all.
+  it.each([['more', 3], ['out', 1]] as const)('two devices that finish the same %s step count it once', async (kind, qty) => {
+    const rope = buy('rope', 3);
+    void changeGear(of, rope);
+    await end();
+    const line = world.tables.inventory_lines.find((l) => l.id === rope.line)!;
+    line.qty = 2;
+    row().creation = owing(record(), { steps: [{ kind, id: crypto.randomUUID(), line: rope.line, qty: 1, ref: 'rope' } as GearStep] });
+    row().updated_at = '2026-12-24T01:00:00.000001+00:00';
+    const [one, two] = [device(), device()];
+    // Both ask the log and read the line before either changes it.
+    void openGear(one);
+    void openGear(two);
+    await end(one);
+    await end(two);
+    expect(world.tables.inventory_lines.find((l) => l.id === rope.line)?.qty).toBe(qty);
+    clean();
+  });
+
   it('spent some of the gold, and enough is left: both buys stand', async () => {
     const other = device();
     await openGear(of);
@@ -438,7 +487,7 @@ describe('leaving the step (cases 11 and 12)', () => {
   it('a thing whose pack was taken off says why each time, and keeps its price', async () => {
     void changeGear(of, buy('gone', 3));
     await end();
-    expect(await finishGearNow()).toBe("gone isn't in the campaign's setting rules any more.");
+    for (let time = 0; time < 2; time++) expect(await finishGearNow()).toBe("That entry isn't in the pack any more.");
     expect(goldOf(record())).toBe(7);
     // One that can't go in does not hold up the rest.
     void changeGear(of, buy('rope', 2));
@@ -484,6 +533,37 @@ describe('a save on the row as it was read', () => {
     expect(record()).toEqual({ rope: 1 });
     const other = { id: 'someone-else', roles: { [campaign]: 'player' } } as const;
     expect(editCharacter.allowed(other, editCharacter.target({ character: of.character, changes: { creation: {} }, seen: first }))).toBe(false);
+  });
+});
+
+describe('another step that writes the same record', () => {
+  // Purpose: it waits for what the Gear step has on its way, and a buy saved between its read and its write is kept: it
+  // reads again and makes its change on that record.
+  it('keeps a buy still on its way, and one saved between its read and its write', async () => {
+    await openGear(of);
+    faults = [{ what: 'save', how: 'late', after: 3000 }];
+    void changeGear(of, buy('rope', 3));
+    let meanwhile: Promise<GearEnd> | null = null;
+    const saved = changeCreation(of, (rec) => {
+      // Its own save is slow, so the buy's lands first.
+      if (!meanwhile) faults = [{ what: 'save', how: 'late', after: 500 }];
+      meanwhile ??= changeGear(of, buy('sling', 2));
+      return { ...rec, later: true };
+    });
+    await end();
+    expect([await meanwhile, await saved]).toMatchObject([{ ok: true }, { ok: true }]);
+    await end();
+    expect(boughtOf(record()).map((one) => one.ref)).toEqual(['rope', 'sling']);
+    expect(record().later).toBe(true);
+    expect(inPack().sort()).toEqual(['Bog sling', 'Reed rope']);
+    // The Gear goes on from the record as that step left it.
+    expect(gearNow(of, {}).later).toBe(true);
+  });
+
+  it('saves nothing when it changes nothing', async () => {
+    const before = row().updated_at;
+    expect(await changeCreation(of, () => null)).toEqual({ ok: true, value: { gold: 10 } });
+    expect(row().updated_at).toBe(before);
   });
 });
 

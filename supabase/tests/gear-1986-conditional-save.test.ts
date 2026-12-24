@@ -5,8 +5,14 @@
 //   2. Any change of the row moves the stamp, so a save from before it changes nothing.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createAppRegistry } from '../../src/app/commandRegistry.ts';
+import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
+import { loadRequestDone } from '../../src/core/events.ts';
+import type { Db } from '../../src/core/supabase.ts';
+import { addItem, removeItem, setItemQty } from '../../src/modules/inventory/inventory.ts';
 import { buildWorld, must, tearDownWorld, type World } from './world.ts';
 
+const registry = createAppRegistry();
 let world: World;
 /** Player A's second device: a connection of its own, signed in as the same person. */
 let tablet: SupabaseClient;
@@ -83,6 +89,23 @@ describe('a save from an old read', () => {
     const both = await Promise.all([world.playerA.db.from('inventory_lines').insert(line).select('id'), tablet.from('inventory_lines').insert(line).select('id')]);
     expect(both.map(({ error }) => error?.code ?? 'in').sort()).toEqual(['23505', 'in']);
     expect(must(await tablet.from('inventory_lines').select('id').eq('actor_id', id))).toHaveLength(1);
+  });
+
+  // Purpose (#1986): a step done by one device shows as done to the player's other device, by its request id, for each kind
+  // of step that puts a thing in, changes its count or takes it out; one never sent shows as not done.
+  it('the other device reads from the log that a step was done', async () => {
+    const id = await draft();
+    const user: CurrentUser = { id: world.playerA.id, roles: { [world.campaignId]: 'player' } };
+    const [db, other] = [world.playerA.db as unknown as Db, tablet as unknown as Db];
+    const carrier = { campaignId: world.campaignId, actorId: id, locationId: null, ownerUserId: world.playerA.id, archived: false };
+    const [put, more, out] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    const line = async () => ({ id: put, carrier, version: (must(await tablet.from('inventory_lines').select('version').eq('id', put).single()) as { version: number }).version });
+    const item = { libraryEntryId: null, name: 'Reed rope', category: 'gear', weightCoin: 10, slots: 1, stack: 1 };
+    expect(await runCommand(registry, db, user, addItem, { carrier, item, qty: 1, howGot: 'bought', cost: '1 gp', join: false }, { requestId: put })).toMatchObject({ ok: true });
+    expect(await runCommand(registry, db, user, setItemQty, { line: await line(), qty: 3 }, { requestId: more })).toMatchObject({ ok: true });
+    expect(await runCommand(registry, db, user, removeItem, { line: await line(), qty: 1, of: 3 }, { requestId: out })).toMatchObject({ ok: true });
+    for (const step of [put, more, out]) expect(await loadRequestDone(other, step)).toEqual({ done: true });
+    expect(await loadRequestDone(other, crypto.randomUUID())).toEqual({ done: false });
   });
 
   // Purpose (#1986): a record too big for the database is refused whole: what the player already had stays as it was.

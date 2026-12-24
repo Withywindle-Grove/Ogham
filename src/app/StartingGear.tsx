@@ -726,6 +726,8 @@ export function StartingGear({
         toldWhy.current = true;
         return failed(why, button);
       }
+      // The given gear or the garb wasn't saved: why was said as it failed.
+      if (stuck.current && !toldWhy.current) return void (toldWhy.current = true);
       const over = withGiven ? gearProblem({ left: newest.current.left(), show }) : null;
       if (over) return failed(over, button);
       const recorded = recordedMoney(gearNow(gear, creation));
@@ -1014,7 +1016,7 @@ export function StartingGear({
 
   // The pick table's sheet (cts-1, cts-5 a; frames TS2 to TS4): a tap MARKS a row (cs-15), a tap again marks it twice
   // (R3-8), − puts one back; nothing is taken until Take these, which closes the sheet with the toast and Undo. The ✕
-  // takes nothing and writes nothing. A take that fails keeps the sheet open with its marks (the problem line says why).
+  // takes nothing and writes nothing. A take that isn't saved is said, and nothing is taken.
   const pickSheet = (() => {
     const open = pickOpen ? gearPicks.find((g) => g.pick.tableId === pickOpen.tableId) : undefined;
     if (!pickOpen || !open) return null;

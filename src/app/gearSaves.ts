@@ -171,8 +171,19 @@ export async function finishGear(of: GearOf): Promise<string | null> {
  * the screen read it. Null when all is in, else why not.
  */
 export async function settleGear(of: GearOf, creation: unknown): Promise<string | null> {
-  const known = kept.get(storeOf(of))?.has(of.character.id) ?? false;
+  const known = kept.get(storeOf(of))?.get(of.character.id);
+  // Another device may have changed what is owed since it was read.
+  if (known) known.fresh = false;
   return known || owedOf(creation).length > 0 ? finishGear(of) : null;
+}
+/** Another part of creation saved the record: the Gear goes on from that one. `stamp`: its row's, when it is known. */
+export function gearSavedAs(of: Pick<GearOf, 'db' | 'user' | 'character'>, record: Rec, stamp?: string): void {
+  const ledger = kept.get(storeOf(of))?.get(of.character.id);
+  if (!ledger) return;
+  ledger.fresh = !ledger.running && stamp !== undefined;
+  if (ledger.running) return;
+  ledger.saved = { record, stamp: stamp ?? '' };
+  changed(ledger);
 }
 /** Before the record is read and written by another part of creation: what is on its way ends first. */
 export async function gearAtRest(of: Pick<GearOf, 'db' | 'user' | 'character'>): Promise<void> {
@@ -193,7 +204,11 @@ const toDo = (ledger: Ledger): ToDo[] =>
 const neverIn = (ledger: Ledger, line: string) => toDo(ledger).flatMap(({ step }) => (step.kind === 'add' && step.id === line ? [step] : []))[0];
 
 function start(ledger: Ledger): Promise<void> {
-  ledger.running ??= run(ledger);
+  ledger.running ??= run(ledger).catch(() => {
+    // A fault in here never holds the step: what waited ends unsaved.
+    ledger.running = null;
+    endAll(ledger, NO_ANSWER);
+  });
   return ledger.running;
 }
 async function run(ledger: Ledger): Promise<void> {
@@ -250,10 +265,12 @@ async function read(ledger: Ledger): Promise<boolean> {
   const { creation, stamp } = found.value;
   ledger.saved = { record: typeof creation === 'object' && creation !== null && !Array.isArray(creation) ? (creation as Rec) : {}, stamp };
   ledger.fresh = true;
-  // What was said not to be bought, and shows after all, goes back; one that never landed changes nothing.
+  // What was said not to be bought, and shows after all, goes back, before what is being saved; one that never landed
+  // changes nothing.
+  const first = ledger.sending.length > 0 ? ledger.sending : ledger.waiting;
   for (const takeBack of ledger.disowned.splice(0))
     if (!sameRecord(takeBack(ledger.saved.record), ledger.saved.record))
-      ledger.waiting.unshift({ change: { make: (record) => ({ record: takeBack(record) }) }, tell: (end) => void (!end.ok && ledger.disowned.push(takeBack)) });
+      first.unshift({ change: { make: (record) => ({ record: takeBack(record) }) }, tell: (end) => void (!end.ok && ledger.disowned.push(takeBack)) });
   changed(ledger);
   return true;
 }

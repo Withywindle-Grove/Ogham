@@ -54,7 +54,8 @@ import { pickedListOf, withSpellList } from '../modules/characters/spellListPick
 import { TraitListStep } from './TraitListStep.tsx';
 import { layoutHelp, layoutHints, notAskedAtCreation, ownedByTraitList, traitListsOf, pickedGearEntry, traitLookup, traitPickName, traitPicksOf, traitRequired, traitSteps, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
 import { gearOf } from './gearOf.ts';
-import { settleGear } from './gearSaves.ts';
+import { changeCreation } from './creationRecord.ts';
+import { gearSavedAs, settleGear } from './gearSaves.ts';
 import { saveToFinish } from './toFinish.ts';
 import { languageApprovals, languageDerived, languagesLine, languagesOfPlan, languagesPlan, languagesProblem, languagesStepExists, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { raceOrClassChanged, redoCreation } from '../modules/characters/redo.ts';
@@ -836,13 +837,9 @@ function CreateCharacterSteps({
 
   /**
    * The draft's creation record with its alignment approval (step "alignment") replaced by this one, if any, and the
-   * hit points' average flag set (`hpAverage`: true, false, or null to keep it); null when unchanged or unread.
+   * hit points' average flag set (`hpAverage`: true, false, or null to keep it); null when unchanged.
    */
-  async function draftCreationWith(id: string, special: readonly SpecialApproval[], hpAverage: boolean | null = null): Promise<Record<string, unknown> | null> {
-    const mine = await loadMyCharacters(db, campaign.id, user.id);
-    const saved = mine?.find((c) => c.id === id);
-    if (!saved) return null;
-    const record = asRecord(saved.creation);
+  function draftCreationWith(record: Record<string, unknown>, special: readonly SpecialApproval[], hpAverage: boolean | null = null): Record<string, unknown> | null {
     const was = Array.isArray(record.specialApprovals) ? (record.specialApprovals as SpecialApproval[]) : [];
     // Who they are owns the alignment's approval (cs-3); the patron's is the Patron step's (pt-10), kept as saved.
     const whos = (s: SpecialApproval) => s.step === 'alignment';
@@ -887,11 +884,11 @@ function CreateCharacterSteps({
     // Who they are changed from the review (cr-18): the draft is edited, then the review again.
     if (whoChange && draftRef) {
       // An alignment a soft limit leaves out is flagged for the GM (cs-3): the draft's record says so, or no longer does.
-      const creation = alignmentLimit || !kept ? await draftCreationWith(draftRef.id, special, kept ? null : hpLeftAverage) : null;
-      const edited = await runCommand(registry, db, user, editCharacter, {
-        character: draftRef,
-        changes: { name, level, hpMax: hpMax ?? null, hpCurrent: hpMax ?? null, backstory: backstory.trim(), fields: { ...hiddenValues(fieldInputs), ...fields.values }, editedFields, ...(creation ? { creation } : {}) },
-      });
+      const changes = { name, level, hpMax: hpMax ?? null, hpCurrent: hpMax ?? null, backstory: backstory.trim(), fields: { ...hiddenValues(fieldInputs), ...fields.values }, editedFields };
+      const edited =
+        alignmentLimit || !kept
+          ? await changeCreation({ db, user, character: draftRef }, (now) => draftCreationWith(now, special, kept ? null : hpLeftAverage), changes)
+          : await runCommand(registry, db, user, editCharacter, { character: draftRef, changes });
       if (edited.ok) {
         const problem = await applyPortrait(db, user, draftRef, portrait);
         if (problem) setSentNote(`The portrait didn't upload: ${problem} You can add it from your campaign page.`);
@@ -1303,8 +1300,8 @@ function CreateCharacterSteps({
         }}
         onSend={async (data) => {
           // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
-          const owed = setting && !gearTold.current ? await settleGear(gearOf(db, user, refOf(data.character), setting), data.character.creation) : null;
-          if (owed) {
+          const owed = setting ? await settleGear(gearOf(db, user, refOf(data.character), setting), data.character.creation) : null;
+          if (owed && !gearTold.current) {
             gearTold.current = true;
             stepFailed(owed);
             return false;
@@ -1862,6 +1859,7 @@ function CreateCharacterSteps({
       level: atLevel,
       fields,
     });
+    if (done.ok) gearSavedAs({ db, user, character: redo.ref }, asRecord(done.value.creation));
     // The patron changed alone (pt-6, pt-11; Francis's report, 2026-11-12): its garb follows it in the pack now, not
     // only when the Gear step next opens, which a change from the review never reaches. Change patron and Next with
     // the same patron runs it too: that is how a swap that failed is tried again (gs-5); with the garb already right
@@ -3123,8 +3121,8 @@ function CharacterReview({
     if (!fields.ok) return (setEditing('details'), toast({ text: fields.message }));
     setBusy(true);
     // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
-    const owed = setting && !gearTold.current ? await settleGear(gearOf(db, user, character, setting), character.creation) : null;
-    if (owed) {
+    const owed = setting ? await settleGear(gearOf(db, user, character, setting), character.creation) : null;
+    if (owed && !gearTold.current) {
       gearTold.current = true;
       setBusy(false);
       return failed(owed, button);

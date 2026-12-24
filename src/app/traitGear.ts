@@ -5,13 +5,15 @@
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCreationRecord } from '../core/characterSheet.ts';
 import type { Db } from '../core/supabase.ts';
-import { editCharacter, type CharacterRef } from '../modules/characters/commands.ts';
+import type { CharacterRef } from '../modules/characters/commands.ts';
 import { traitValues, type TraitEntry, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
 import { addItem, loadInventory, removeItem, type CarrierRef } from '../modules/inventory/inventory.ts';
 import { piecesOf } from '../modules/characters/startingGear.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { bundleOf, copyOf, oneOffCopy } from './itemCopy.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { changeCreation } from './creationRecord.ts';
+import type { Rec } from './gearOwed.ts';
 import { gearAtRest } from './gearSaves.ts';
 import { registry } from './services.ts';
 import { sameRolledSpell, withRolledSpell, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
@@ -46,9 +48,11 @@ async function takeBack(db: Db, user: CurrentUser, character: CharacterRef, gran
 
 /** `spell`: the spell rolled for the pick (bq3-18), null to take it off, left out to leave it as it is. */
 async function keep(db: Db, user: CurrentUser, character: CharacterRef, listId: string, granted: Granted, money = 0, spell?: RolledSpell | null): Promise<{ ok: true } | { ok: false; message: string }> {
-  const found = await loadCreationRecord(db, character.id);
-  if (!found) return { ok: false, message: "Couldn't save that. Check your connection and try again." };
-  const creation = spell === undefined ? (isRecord(found.creation) ? { ...found.creation } : {}) : withRolledSpell(isRecord(found.creation) ? found.creation : {}, listId, spell);
+  const saved = await changeCreation({ db, user, character }, (now) => keptOn(now, listId, granted, money, spell));
+  return saved.ok ? { ok: true } : { ok: false, message: saved.message };
+}
+function keptOn(now: Rec, listId: string, granted: Granted, money: number, spell?: RolledSpell | null): Rec {
+  const creation = spell === undefined ? { ...now } : withRolledSpell(now, listId, spell);
   const gear = isRecord(creation.traitGear) ? { ...creation.traitGear } : {};
   if (granted.length > 0) gear[listId] = granted;
   else delete gear[listId];
@@ -60,8 +64,7 @@ async function keep(db: Db, user: CurrentUser, character: CharacterRef, listId: 
   else delete coins[listId];
   if (Object.keys(coins).length > 0) creation.traitMoney = coins;
   else delete creation.traitMoney;
-  const saved = await runCommand(registry, db, user, editCharacter, { character, changes: { creation } });
-  return saved.ok ? { ok: true } : { ok: false, message: saved.message };
+  return creation;
 }
 
 /**

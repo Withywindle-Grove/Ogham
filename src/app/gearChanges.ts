@@ -22,13 +22,16 @@ const without = (record: Rec, key: string): Rec => Object.fromEntries(Object.ent
 /** Out of the pack, the last in first: what is in a bag before the bag. */
 const outs = (lines: Lines, idOf: IdOf): OwedGroup => ({ steps: [...lines].reverse().map(({ id, qty }) => ({ kind: 'out', id: idOf(`out ${id}`), line: id, qty })) });
 
+/** Which purchase it is: by its first line, or by its name when it put nothing in the pack. */
+const keyOf = (p: Purchase): string => p.lines[0]?.id ?? p.label;
+
 /** Puts a purchase back, its price refunded: all of it, or one of several (caf-1), and that only where it still holds as many. */
 export function putBack(asked: Purchase, one: boolean, dress: Dress): GearChange {
   const idOf = idsOnce();
   return {
     make: (record) => {
       const bought = purchasesOf(record.bought);
-      const found = bought.findLast((p) => p.lines[0]?.id === asked.lines[0]?.id);
+      const found = bought.findLast((p) => keyOf(p) === keyOf(asked));
       if (!found || (one && purchaseCount(found).count !== purchaseCount(asked).count)) return { record };
       const part = one ? takeOneOut(found) : { refund: found.price, lines: found.lines, left: null };
       return { record: dress(owing({ ...record, spentBase: Math.max(0, spentOf(record) - part.refund), bought: withoutEntry(bought, found, part.left) }, outs(part.lines, idOf))) };
@@ -39,13 +42,13 @@ export function putBack(asked: Purchase, one: boolean, dress: Dress): GearChange
 /** Takes or buys: its price, its line on the list and what goes in the pack. `leftOf`: the coin a record leaves. */
 export function take(purchase: Purchase, group: OwedGroup, dress: Dress, leftOf: (record: Rec) => number): GearChange {
   const back = putBack(purchase, false, dress);
-  const first = purchase.lines[0]?.id;
+  const first = keyOf(purchase);
   return {
     buy: { label: purchase.label, price: purchase.price },
     make: (record) => {
       const bought = purchasesOf(record.bought);
       // On the list, or put back again since with the pack work of both still to do.
-      if (bought.some((p) => p.lines[0]?.id === first) || owedOf(record).some((g) => g.steps.some((step) => step.id === first))) return { record };
+      if (bought.some((p) => keyOf(p) === first) || owedOf(record).some((g) => g.steps.some((step) => step.id === first))) return { record };
       const left = leftOf(dress(record));
       if (purchase.price > 0 && purchase.price > left) return { left };
       return { record: dress(owing({ ...record, spentBase: spentOf(record) + purchase.price, bought: [...bought, purchase] }, group)) };

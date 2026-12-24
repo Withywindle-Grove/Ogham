@@ -871,6 +871,29 @@ describe('Gear (cr-14)', () => {
     return go;
   }
 
+  // Purpose (#1986): given gear whose save is refused at Next too keeps the step: the words say why, and only the next tap
+  // goes on without it.
+  it('Next stays once when the given gear is not saved', async () => {
+    fenWorld({ options: { 'fen-market': 'off' } });
+    // Only a save with the given gear in it is refused; the step's own save goes through.
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { update: (v: { creation?: { givenGear?: unknown } }) => Failing };
+      const update = query.update.bind(query);
+      if (table === 'actors') query.update = (v) => (v.creation?.givenGear ? update(v).failing({ message: 'The record is full.' }) : update(v)) as Failing;
+      return query;
+    }) as never);
+    const user = openApp();
+    await toGear(user);
+    expect((await screen.findAllByText('The record is full.')).length).toBeGreaterThan(0);
+    await next(user);
+    await new Promise((done) => setTimeout(done, 100));
+    expect(heading()).toBe('Gear');
+    expect(tam().creation).not.toHaveProperty('gearDone');
+    await tapUntil(() => next(user), () => screen.queryAllByRole('button', { name: 'Send to the GM' }).length > 0);
+    expect(mineNames()).toEqual([]);
+  });
+
   // Purpose (#1986, its last review): Next tapped before the pack has been read waits for that read, so the step is never
   // left without the given gear.
   it('Next tapped before the pack is read still gives the given gear', async () => {
@@ -1049,7 +1072,9 @@ describe('Gear (cr-14)', () => {
     await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
     await waitFor(() => expect(shopLeft()).toBe('92 gp to spend'));
     await notTwice();
-    // Two more taps on the lantern: the second is the same buy tapped twice.
+    // Two more taps on the lantern: the second is the same buy tapped twice. The clock stands still, so that a slow machine
+    // doesn't make them two.
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now());
     await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
     await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
     await user.click(screen.getByRole('button', { name: 'Buy Dry rations, 1 gp' }));
@@ -1057,6 +1082,7 @@ describe('Gear (cr-14)', () => {
     expect(shopLeft()).toBe('83 gp to spend');
     // The second tap of a double tap on the card lands on the list under it: it buys nothing.
     await user.click(screen.getByRole('button', { name: 'Buy Storm lantern, 8 gp' }));
+    clock.mockRestore();
     go();
     const labels = () => (tam().creation as { bought?: { label: string }[] }).bought?.map((p) => p.label);
     await waitFor(() => expect(labels()).toEqual(['Storm lantern', 'Storm lantern', 'Dry rations']));

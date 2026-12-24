@@ -84,8 +84,8 @@ describe('redoRecord', () => {
   // Purpose (#1986): what the gear that goes still owed the pack is not put in any more; what the Given gear owes is, and a
   // scores-only change drops nothing.
   it('a race or class change drops what its gear still owed the pack, and keeps what the Given gear owes', () => {
-    const [kept, taken] = [['add', 'd', 'lamp', 1, 'carried'], ['add', 'a', 'rope', 1, 'carried']];
-    const was = { bought: [{ label: 'Rope', price: 1, lines: [{ id: 'a', qty: 1 }, { id: 'b', qty: 1 }] }], givenGear: [{ id: 'd', qty: 1 }], gearOwed: [{ cost: '1 gp', steps: [taken, ['hold', 'h', 'b', []]] }, { steps: [kept] }] };
+    const [kept, taken] = [['+', 'd', 'lamp', 1, 0], ['+', 'a', 'rope', 1, 0]];
+    const was = { bought: [{ label: 'Rope', price: 1, lines: [{ id: 'a', qty: 1 }, { id: 'b', qty: 1 }] }], givenGear: [{ id: 'd', qty: 1 }], gearOwed: [{ cost: '1 gp', steps: [taken, ['h', 'held', 'b']] }, { steps: [kept] }] };
     expect(redoRecord(was, witch, true).creation.gearOwed).toEqual([{ steps: [kept] }]);
     expect(redoRecord({ ...was, gearOwed: [was.gearOwed[0]] }, witch, true).creation).not.toHaveProperty('gearOwed');
     expect(redoRecord(was, warden, false).creation.gearOwed).toEqual(was.gearOwed);
