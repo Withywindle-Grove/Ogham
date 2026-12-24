@@ -1,8 +1,9 @@
 /* The single top row: back link left, Log and ⋯ right. Spans every column of a two-pane screen. It stays at the
    top as you scroll (2026-10-23); it slides away on a scroll down and comes back on a scroll up (#1461,
-   below). The screen's title below it scrolls away; the row itself never changes height, so the page doesn't jump.
+   below). The screen's title below it scrolls away; the page under it never jumps (the GM's folded Scene
+   header is lower than the whole one on a phone: topRowHeight.ts keeps the difference as a margin).
    Its background reaches the page's side margins so nothing shows beside it, and it
-   clears the iPhone's notch and status bar. TopRow.tsx keeps --top-row-h at its height for whatever sticks below
+   clears the iPhone's notch and status bar. topRowHeight.ts keeps --top-row-h at its height for whatever sticks below
    it. Nothing here may clip: the ⋯ menu and the log open from inside the row. */
 
 .top-row {

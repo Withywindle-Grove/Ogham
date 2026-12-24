@@ -19,7 +19,8 @@ import { useTitleCut } from './useTitleCut.ts';
 import type { FoldParts } from './headerFold.tsx';
 import { ScenePlace, type SceneHeader } from './sceneHeader.tsx';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
-import { awayLengths, useTopRowAway } from './topRowAway.ts';
+import { useTopRowAway } from './topRowAway.ts';
+import { useTopRowHeight } from './topRowHeight.ts';
 
 // The one row at the top of every screen but sign-in and Your campaigns (2026-10-23): a back link on the left, the GM's
 // Reference (open book, M5 gate B4), Log and ⋯ on the right (Log inside a campaign only). At a campaign screen's top
@@ -185,25 +186,8 @@ export function TopRow({
   const waiting = useWaitingPopUps();
   const waitingIds = alerts ?? (waiting?.all ?? []).map((item) => item.id);
   const away = useTopRowAway(row, scrollAway && !bare, waitingIds);
-  // Its height, for what sticks below it (the landscape tabs, Add item's search). It grows with the text size. Away
-  // (#1461), only what stays in view counts: the safe area's cover (awayLengths).
-  useEffect(() => {
-    const el = row.current;
-    if (!el || typeof ResizeObserver !== 'function') return;
-    const root = document.documentElement.style;
-    const measure = () => {
-      const lengths = awayLengths(el);
-      el.style.setProperty('--top-row-away-by', `${lengths.by}px`);
-      root.setProperty('--top-row-h', `${away ? lengths.stays : el.getBoundingClientRect().height}px`);
-    };
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    measure();
-    return () => {
-      watch.disconnect();
-      root.removeProperty('--top-row-h');
-    };
-  }, [away]);
+  const strip = Boolean(fold?.title);
+  useTopRowHeight(row, away, strip);
   const awayClass = away ? ' top-row--away' : '';
   if (bare) {
     return (
@@ -229,7 +213,6 @@ export function TopRow({
       )}
     </span>
   );
-  const strip = Boolean(fold?.title);
   if (menuBar || scene) {
     // The Scene's header, except while the GM's is folded to its strip (FB-6).
     const header = strip ? undefined : scene;
