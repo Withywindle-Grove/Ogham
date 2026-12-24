@@ -14,6 +14,16 @@
 //     any more, and the true name brings them to the line.
 //   A GM's recharge of a flask whose holder sees the count (left from before the fix) adds to that count; its roll is the
 //     GM's alone, and neither the line nor its log says the dice.
+//   The GM's Recharge prompt on an unidentified item starts from its entry's own dice, which its line does not hold (#2047).
+//   The GM's own sheet of an unidentified item still says what it does (its entry's `blurb`), once, also when the pack keeps
+//     that for the GM; the holder's sheet and the GM's view as the player do not (#2047).
+//   With its entry gone, the GM's sheet says what it does and its Recharge prompt has its dice, from what the line keeps for
+//     the GM (#2047).
+//   The GM's Recharge prompt starts empty where the pack keeps the dice for the GM (#2047).
+//   A recharge of an unidentified item whose holder sees the count adds to the count; its dice are on the GM's roll alone,
+//     not on the line (#2047).
+//   The GM's view as the player does not name the condition an unidentified weapon puts on someone; once it is told, the
+//     view does (#2047).
 //   A pack's own empty charges block, on an identified item, still takes its category's dice.
 //   The GM's own screens read the GM's copy's unit on that flask (#197's review P3; piece C): the eye row "Its doses",
 //   the GM's line "…, 2 doses left.", and the roll prompts "Doses".
@@ -220,6 +230,99 @@ describe('a count not set yet on an unidentified item is the GM’s (#1995)', ()
     render(<ChargesDialog {...(props as unknown as Parameters<typeof ChargesDialog>[0])} />);
     expect(await screen.findByText('Doses (3): enter the roll')).toBeTruthy();
     expect(screen.getByText('Only you see this count.')).toBeTruthy();
+  });
+
+  it('the GM’s Recharge prompt on an unidentified item starts from its entry’s dice, which its line does not hold (#2047)', async () => {
+    flaskLine();
+    world.tables.library_entries.find((e) => e.id === 'entry-salt-sleep')!.data = { ...FLASK, recharge: { amount: '2d7', every: 'day' } };
+    const user = await outsideAsGm();
+    await user.click(await screen.findByRole('button', { name: /^Draught of Salt Sleep/ }));
+    await user.click(await screen.findByRole('button', { name: /^Recharge/ }));
+    expect(await screen.findByDisplayValue('2d7')).toBeTruthy();
+  });
+
+  it('what an unidentified item does is on the GM’s own sheet, never on the holder’s nor in the GM’s view as the player (#2047)', async () => {
+    flaskLine();
+    world.tables.library_entries.find((e) => e.id === 'entry-salt-sleep')!.data = { ...FLASK, blurb: 'Sends its drinker to sleep.' };
+    let user = await outsideAsGm();
+    await user.click(await screen.findByRole('button', { name: /^Draught of Salt Sleep/ }));
+    expect(await screen.findByText('Sends its drinker to sleep.')).toBeTruthy();
+    cleanup();
+    user = await inViewAsGm();
+    await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
+    await screen.findByRole('region', { name: 'Grey flask' });
+    expect(screen.queryByText('Sends its drinker to sleep.')).toBeNull();
+    cleanup();
+    await atHandAsSam();
+    user = userEvent.setup();
+    await openTab(user, 'Pack');
+    await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
+    await screen.findByRole('region', { name: 'Grey flask' });
+    expect(screen.queryByText('Sends its drinker to sleep.')).toBeNull();
+  });
+
+  it('a line on what it does that the pack keeps for the GM is on the GM’s sheet once, with the hidden parts (#2047)', async () => {
+    flaskLine();
+    world.tables.library_entries.find((e) => e.id === 'entry-salt-sleep')!.data = { ...FLASK, blurb: 'Sends its drinker to sleep.', gmOnly: ['blurb'] };
+    const user = await outsideAsGm();
+    await user.click(await screen.findByRole('button', { name: /^Draught of Salt Sleep/ }));
+    const sheet = within(await screen.findByRole('region', { name: 'Draught of Salt Sleep' }));
+    expect(sheet.getAllByText('Sends its drinker to sleep.')).toHaveLength(1);
+    expect(within(sheet.getByRole('group', { name: 'Hidden from players' })).getByText('Sends its drinker to sleep.')).toBeTruthy();
+  });
+
+  it('with the entry gone, the GM’s sheet still says what it does and how it recharges, from what the line keeps for the GM (#2047)', async () => {
+    flaskLine();
+    world.tables.library_entries.splice(world.tables.library_entries.findIndex((e) => e.id === 'entry-salt-sleep'), 1);
+    world.tables.inventory_line_secrets.push({ id: 'line-flask', campaign_id: campaign, charges_total: null, spent: false, charges: FLASK.charges, kept: { blurb: 'Sends its drinker to sleep.', recharge: { amount: '2d7' } } });
+    const user = await outsideAsGm();
+    await user.click(await screen.findByRole('button', { name: /^Grey flask/ }));
+    expect(await screen.findByText('Sends its drinker to sleep.')).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: /^Recharge/ }));
+    expect(await screen.findByDisplayValue('2d7')).toBeTruthy();
+  });
+
+  it('the GM’s Recharge prompt does not start from dice the pack keeps for the GM, whose words a shown roll would give away (#2047)', async () => {
+    flaskLine({ revealed_fields: ['charges'] });
+    world.tables.library_entries.find((e) => e.id === 'entry-salt-sleep')!.data = { ...FLASK, recharge: { amount: '2d7' }, gmOnly: ['recharge'] };
+    const user = await outsideAsGm();
+    await user.click(await screen.findByRole('button', { name: /^Draught of Salt Sleep/ }));
+    await user.click(await screen.findByRole('button', { name: /^Recharge/ }));
+    expect((await screen.findByLabelText<HTMLInputElement>('Dice or a number')).value).toBe('');
+  });
+
+  it('a recharge of an unidentified item whose holder sees the count adds to it, and its dice stay the GM’s (#2047)', async () => {
+    flaskLine();
+    world.tables.library_entries.find((e) => e.id === 'entry-salt-sleep')!.data = { ...FLASK, recharge: { amount: '2d7', every: 'day' } };
+    const user = await outsideAsGm();
+    await user.click(await screen.findByRole('button', { name: /^Draught of Salt Sleep/ }));
+    await user.click(await screen.findByRole('button', { name: /^Recharge/ }));
+    const prompt = within(await screen.findByRole('dialog', { name: /^Recharge/ }));
+    await user.type(prompt.getByLabelText(/enter the roll$/), '5{Enter}');
+    const line = () => world.tables.inventory_lines.find((l) => l.id === 'line-flask')!;
+    await waitFor(() => expect(line().charges_left).toBe(7));
+    expect(line().last_roll).toBeNull();
+    expect(world.tables.rolls).toHaveLength(1);
+    expect(world.tables.rolls[0]).toMatchObject({ expression: '2d7', result: 5, gm_only: true });
+  });
+
+  it('what a weapon puts on someone is named in the GM’s view as the player only once the weapon is told (#2047)', async () => {
+    flaskLine({ category: 'weapon', equipped: true, item_data: { id: 'salt-sleep', category: 'weapon', slot: 'hand', weapon: { damage: '1d4' } }, charges_left: null, charges_used: 0 });
+    world.tables.library_entries.find((e) => e.id === 'entry-salt-sleep')!.data = { ...FLASK, category: 'weapon', charges: undefined, slot: 'hand', weapon: { damage: '1d4' }, applies: { conditionId: 'salt-doze' } };
+    world.tables.library_entries.push({ id: 'entry-salt-doze', pack_id: 'pack-fen', kind: 'condition', pack_entry_id: 'salt-doze', name: 'Salt doze', data: { id: 'salt-doze', name: 'Salt doze', notes: 'Asleep' } });
+    let user = await inViewAsGm();
+    await openTab(user, 'Player');
+    await user.click(await screen.findByRole('button', { name: 'Attack with Grey flask' }));
+    let sheet = await screen.findByRole('dialog');
+    expect(sheet.querySelector('.at-hand-sheet__inflicts')).toBeNull();
+    // Told whole, the line holds it again, and the view reads it from there.
+    cleanup();
+    Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-flask')!, { identified: true, item_data: { id: 'salt-sleep', category: 'weapon', slot: 'hand', weapon: { damage: '1d4' }, applies: { conditionId: 'salt-doze' } } });
+    user = await inViewAsGm();
+    await openTab(user, 'Player');
+    await user.click(await screen.findByRole('button', { name: 'Attack with Grey flask' }));
+    sheet = await screen.findByRole('dialog');
+    expect(sheet.querySelector('.at-hand-sheet__inflicts')?.textContent).toContain('Salt doze');
   });
 
   it('an empty block withholds the charges only on an item that is unidentified', () => {

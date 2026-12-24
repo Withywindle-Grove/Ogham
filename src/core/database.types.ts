@@ -2855,6 +2855,7 @@ export type Database = {
           charges: Json | null
           charges_total: number | null
           id: string
+          kept: Json | null
           last_roll: string | null
           spent: boolean
           value: Json | null
@@ -2864,6 +2865,7 @@ export type Database = {
           charges?: Json | null
           charges_total?: number | null
           id: string
+          kept?: Json | null
           last_roll?: string | null
           spent?: boolean
           value?: Json | null
@@ -2873,6 +2875,7 @@ export type Database = {
           charges?: Json | null
           charges_total?: number | null
           id?: string
+          kept?: Json | null
           last_roll?: string | null
           spent?: boolean
           value?: Json | null
@@ -8889,6 +8892,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      recharging_lines: { Args: { campaign: string }; Returns: Json }
       record_check: {
         Args: {
           campaign: string

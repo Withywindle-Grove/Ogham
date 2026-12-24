@@ -215,6 +215,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'hide_face_charges', timing: 'before' },
       { name: 'keep_campaign', timing: 'before' },
       { name: 'note_fizzle', timing: 'before' },
+      // #2047: so does one after a recharge by the item's own dice, on an item with no charges of its own.
+      { name: 'refuse_recharged_untell', timing: 'before' },
       // #1995: the Undo of a tell waits for the Undo of a count rolled since.
       { name: 'refuse_rolled_untell', timing: 'before' },
       { name: 'refuse_when_retired', timing: 'before' },

@@ -4,7 +4,9 @@
 // (K22a; MG-4 ⚑ 1, #1034). The copies, the trigger private.copy_item_details and what it calls, checked by the
 // function-lineage check (#1546):
 // mirrors: private.copy_item_details from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
-// mirrors: private.item_face_data from 20261226000420_fix_1995_face_charges.sql
+// mirrors: private.item_face_data from 20261226020620_fix_2047_face_parts.sql
+// mirrors: private.face_keys from 20261226020620_fix_2047_face_parts.sql
+// mirrors: private.late_parts from 20261226020620_fix_2047_face_parts.sql
 // mirrors: private.face_category from 20261219200000_pack10b_1034_1033_category_and_sent_back_word.sql
 // mirrors: private.is_magic from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql
 // mirrors: private.visible_part from 20261202150000_af_375_starts_unidentified.sql
@@ -43,9 +45,21 @@ function visiblePart(data: Row): Row {
   return out;
 }
 
+/** private.face_keys (…_fix_2047_face_parts.sql): the parts of an item its face may hold. */
+const FACE_KEYS: readonly string[] = [
+  ...['id', 'category', 'weightCoin', 'slots', 'stack', 'bundle', 'container', 'fixedWeightCoin', 'weightEmpty', 'weightFull', 'unencumbering', 'treasure', 'animal', 'vehicle'],
+  ...['looks', 'material', 'slot', 'hands', 'wornKind', 'weapon', 'armour', 'armourType', 'baseId', 'weaponTags', 'tags', 'qualities'],
+  ...['usableBy', 'shareable', 'availability', 'forSale', 'lightTypeId', 'fuelItemId', 'fuel', 'consumed', 'food'],
+  ...['fields', 'charges', 'truthPiece'],
+];
+
+/** private.late_parts (…_fix_2047_face_parts.sql): the readable parts that come once nothing of the item is hidden. */
+export const lateParts = (data: Row): Row =>
+  without(visiblePart(data), [...FACE_KEYS, 'name', 'bonus', 'cursed', 'properties', 'abilities', 'description', 'source', 'notes', 'appearsAs', 'noticed', 'unitName', 'pluralName', 'replaces', 'value', 'recharge']);
+
 /** private.item_face_data: what a line that starts unidentified carries of its item, nothing of its truth. */
 function itemFaceData(whole: Row): Row {
-  const face = without(visiblePart(whole), ['name', 'bonus', 'cursed', 'properties', 'abilities', 'description', 'source', 'notes', 'appearsAs', 'noticed', 'unitName', 'pluralName', 'replaces', 'value']);
+  const face = Object.fromEntries(Object.entries(visiblePart(whole)).filter(([key]) => FACE_KEYS.includes(key)));
   for (const block of ['weapon', 'armour']) if (isObject(face[block])) face[block] = without(face[block] as Row, ['magicBonus', 'bonusVs']);
   if (isObject(face.fields)) face.fields = without(face.fields, [...hiddenLabels(whole), ...factFields(whole).map((f) => f.label)]);
   if (isObject(face.charges)) face.charges = {};

@@ -7,7 +7,7 @@ import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { CharacterPlay } from '../modules/characters/playState.ts';
-import type { ChargeRules } from '../modules/inventory/charges.ts';
+import type { ChargeRules, HiddenCharges } from '../modules/inventory/charges.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import { mayChangeCarrier, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { atHandAction, groupPack, packGroupsWithTiny, withThe } from '../modules/inventory/packView.ts';
@@ -262,7 +262,7 @@ export function CarrierItems({
   /** The campaign's items (the GM's copy holds their hidden fields). */
   items: ResolvedEntry[];
   charges: ChargeRules;
-  hidden: Map<string, { total: number | null; spent: boolean }>;
+  hidden: Map<string, HiddenCharges>;
   /** The campaign's setting rules (for short names). */
   packs: CampaignPack[];
   carrier: NamedCarrier;
@@ -437,7 +437,13 @@ export function CarrierItems({
                   const rolls = weapon && atHand ? (weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, parts) ?? []) : [];
                   const range = atHand && weapon !== null ? attackRange(item, state?.engaged ? state.mode : null) : null;
                   const bearing = atHand ? attackRules(inMode, state?.engaged ? state.mode : null, [ruleNotes.get(line.id), problems.get(line.id)]) : [];
-                  const inflicts = atHand && weapon !== null ? inflictedBy(item, state?.engaged ? state.stack : null, conditions) : [];
+                  // What an item puts on someone is off its line until all of it is told (#2047): the GM's own sheet reads the
+                  // entry's (or what a line whose entry is gone keeps), for the weapon and its stack alike; the GM's view as the player, only what the line holds.
+                  const wasHidden = line.identified === false || (line.revealedFields ?? []).includes('name');
+                  const gms = isGm(user, campaign.id) && !inView;
+                  const weaponShown = inView && wasHidden ? { applies: line.details.applies } : gms ? { ...hidden.get(line.id)?.kept, ...item } : item;
+                  const stackShown = stack && gms ? { details: { ...hidden.get(stack.id)?.kept, ...stackEntry?.data, ...stack.details } } : stack;
+                  const inflicts = atHand && weapon !== null ? inflictedBy(weaponShown, stackShown, conditions) : [];
                   // The hidden figures read what was told (K22e): a told bonus is the player's, so no longer the GM's line.
                   const gmMagic = gmInView ? weaponMagic({ name: line.name, data: item, category: line.category, told: line.revealedFields ?? [] }, setting?.rulesSets ?? [], true, stack ? drawnAmmunition(setting, stack, stackEntry) : null) : null;
                   // What the player's own copies already show is no secret (audit fix 6): the weapon's line, the drawn stack's.

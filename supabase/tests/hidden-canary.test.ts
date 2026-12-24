@@ -302,6 +302,11 @@ function itemPack(count: number) {
         description: itemWords(i).description,
         properties: [{ name: itemWords(i).power }],
         charges: { initial: itemWords(i).charges },
+        // #2047: how it recharges is told with its charges; its line of what it does, and a part the app has no word
+        // for, with the copy.
+        recharge: { amount: itemWords(i).charges, every: 'day' },
+        blurb: itemWords(i).description,
+        fenLore: { words: [itemWords(i).description] },
         notes: itemWords(i).notes,
         gmOnly: ['notes', 'properties'],
       })),
