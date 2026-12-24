@@ -212,7 +212,7 @@ describe('links in an item’s notes (pp-10)', () => {
   it('an item’s entry (a shop row’s, Add item’s) draws them the same way, over what the reader’s setting holds', async () => {
     const pack = { packId: 'pack-fen', shortName: 'Fen Rules' };
     const lantern = { packId: 'pack-fen', kind: 'item', packEntryId: 'reed-lantern', name: 'Reed lantern', data: { notes: LANTERN_NOTES } };
-    const candle = { packId: 'pack-fen', kind: 'item', packEntryId: 'fen-candle', name: 'Fen candle', data: { description: 'A stub of rush and tallow.' } };
+    const candle = { packId: 'pack-fen', kind: 'item', packEntryId: 'fen-candle', name: 'Fen candle', data: { name: 'Fen candle', description: 'A stub of rush and tallow.' } };
     const lurker = { packId: 'pack-fen', kind: 'statBlock', packEntryId: 'bog-lurker', name: 'Bog lurker', data: { description: 'A thing of reeds and mud.' } };
     const paragraph = () => screen.getByText((_, el) => el?.tagName === 'P' && /^Burns a fen candle a night; a bog lurker shuns it\.$/.test(el.textContent ?? ''));
 

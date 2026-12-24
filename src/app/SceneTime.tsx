@@ -23,6 +23,7 @@
 // (useSticky) and links there when something is on it.
 import { partyMembersOf } from './partyMembers.ts';
 import { STORED_SEPARATOR } from '../core/storedWords.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import { possessive } from '../core/nameWords.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react';
 import { isGm, runCommand, type Command, type CurrentUser } from '../core/commands.ts';
@@ -858,11 +859,12 @@ export function SceneTime({
     };
   }, [db, campaign.id, expeditionId, onStore, gmOnStore, logVersion, version]);
   // A row's one-line description at every level (B2): its note, or the stat block's description it names.
+  // A block's description may be another pack's than the table's: its links are labels here (#2071).
   const statBlockLines = useMemo(() => {
     const map = new Map<string, string>();
     for (const e of setting?.all ?? []) {
       const said = e.kind === 'statBlock' ? (e.data as Record<string, unknown>).description : undefined;
-      if (typeof said === 'string' && said.trim()) map.set(e.packEntryId, said.trim());
+      if (typeof said === 'string' && said.trim()) map.set(e.packEntryId, plainLinks(said.trim()));
     }
     return map;
   }, [setting]);
@@ -892,7 +894,7 @@ export function SceneTime({
     // Only the tables in play: one an option or the campaign's allowed state switches off is offered nowhere (US 24, #322).
     for (const e of entriesInPlay(setting?.all ?? [])) {
       if (e.kind !== 'table') continue;
-      const read = readTable(e.packEntryId, e.name, e.data);
+      const read = readTable(e.packEntryId, e.name, e.data, e.packId);
       if (read) map.set(e.packEntryId, read);
     }
     // A row's stat block and next table may be in another attached pack (December 5a): resolved once, here.
@@ -1812,7 +1814,7 @@ export function SceneTime({
           refusal.failed(PLACE_GONE);
           return false;
         }
-        const made = await act(placeFromPack, { campaignId: campaign.id, entry, regionalTables: regionalTablesOfRulesSets(setting?.rulesSets ?? []) });
+        const made = await act(placeFromPack, { campaignId: campaign.id, entry, regionalTables: regionalTablesOfRulesSets(setting) });
         if (!made) return false;
         placeId = made.id;
       }
@@ -2462,7 +2464,7 @@ export function SceneTime({
         ].filter((f): f is Fact => f !== null);
   // The table library ("Table library ›", the only place a pin is set): in the band without an expedition, else at the foot of
   // the Encounter tables screen the band's row opens (the approval's fix 3, 2026-11-18).
-  const tablesLibrary = <TablesLibrary tables={tables} pinned={pins ? new Set(pinIds) : null} onPin={(id, on) => void pinNow(id, on)} describe={describeRow} terrain={groundNow} />;
+  const tablesLibrary = <TablesLibrary tables={tables} pinned={pins ? new Set(pinIds) : null} onPin={(id, on) => void pinNow(id, on)} describe={describeRow} terrain={groundNow} links={settingLinks} />;
   const bandCheck = bandFacts.find((f) => f.id === 'check') ?? null;
   const bandPart = bandFacts.find((f) => f.id === 'part') ?? null;
   // The Rest fact's whole words head its sheet (tv-1: the tile may cut them).
@@ -2946,7 +2948,7 @@ export function SceneTime({
       place: picked.kind === 'other' ? picked.name : null,
       placeId: picked.kind === 'place' ? picked.place.id : null,
       packEntry: entry,
-      regionalTables: regionalTablesOfRulesSets(setting?.rulesSets ?? []),
+      regionalTables: regionalTablesOfRulesSets(setting),
     });
     if (!started) {
       setHeldUntil(null);

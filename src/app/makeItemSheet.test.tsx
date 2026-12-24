@@ -16,6 +16,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { loadMadeRules } from './MadeThingSheet.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -150,6 +151,31 @@ describe('the make sheet (85-D1)', () => {
     expect((sheet().getByLabelText('Weight in coins') as HTMLInputElement).value).toBe('40');
     expect((sheet().getByLabelText('Value (optional)') as HTMLInputElement).value).toBe('3 herons');
     expect((sheet().getByLabelText('What it is') as HTMLTextAreaElement).value).toBe('Woven tight.');
+  });
+
+  // Purpose (#1988): in a campaign that chose descending armour class, where the setting names both ways, a made armour's
+  // class is copied from and kept under the descending figure, the one its sheet reads, and the GM's sheet for the made
+  // thing reads it back the same way.
+  it('with descending armour class chosen, a made armour’s class is copied, kept and read back as descending', async () => {
+    fenWorld();
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-fen-rules')!;
+    rules.data = { ...(rules.data as object), attack: { unarmouredAC: { ascending: 10, descending: 9 } } };
+    const both = ['ascending', 'descending'].map((id) => ({ id, name: id }));
+    world.tables.library_entries.push(
+      { id: 'entry-ac', pack_id: 'pack-fen', kind: 'option', pack_entry_id: 'fen-ac', name: 'Armour class', data: { id: 'fen-ac', name: 'Armour class', default: 'ascending', ruleKey: 'ac-style', choices: both } },
+      { id: 'entry-bog-iron', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'bog-iron', name: 'Bog-iron coat', data: { id: 'bog-iron', name: 'Bog-iron coat', category: 'armour', armour: { ac: 5, aac: 14 } } },
+    );
+    world.tables.campaign_packs.find((p) => p.id === 'link-fen')!.option_choices = { 'fen-ac': 'descending' };
+    const user = await openMake();
+    await user.click(sheet().getByRole('button', { name: 'Copy from an item in the lists' }));
+    const lists = within(await screen.findByRole('dialog', { name: 'Copy from an item in the lists' }));
+    await user.click(lists.getByRole('button', { name: 'Copy Bog-iron coat' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Copy from an item in the lists' })).toBeNull());
+    expect((sheet().getByLabelText('Armour class') as HTMLInputElement).value).toBe('5');
+    await user.click(sheet().getByRole('button', { name: 'Send to the GM' }));
+    await waitFor(() => expect(world.tables.inventory_lines).toHaveLength(1));
+    expect((world.tables.inventory_lines[0]!.item_data as { armour?: unknown }).armour).toEqual({ ac: 5 });
+    expect((await loadMadeRules(world.db, gm, String(world.tables.campaigns[0]!.id)))?.ascending).toBe(false);
   });
 
   it('with no name, Send stays a button, says what is wrong and writes nothing', async () => {

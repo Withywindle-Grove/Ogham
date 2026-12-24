@@ -201,6 +201,26 @@ export function readStoredPacks(userId: string, campaignId: string): Promise<Sto
   return serial(async (s) => ((await s.owner())?.userId === userId ? s.listPacks(userId, campaignId) : []), []);
 }
 
+/** How long a read of the setting rules waits for the device's store before it goes on without it (ms; #1987). */
+export const STORE_WAIT = 2000;
+
+/**
+ * What the device holds of a campaign's packs for this person: the device claimed for them, then their copies. Null
+ * when the store has not answered within STORE_WAIT (a browser's storage can hang without failing): the caller then
+ * reads the network and stores nothing.
+ */
+export function claimedPacks(userId: string, campaignId: string): Promise<StoredPack[] | null> {
+  return new Promise((done) => {
+    const timer = setTimeout(() => done(null), STORE_WAIT);
+    void claimDevice(userId)
+      .then(() => readStoredPacks(userId, campaignId))
+      .then((copies) => {
+        clearTimeout(timer);
+        done(copies);
+      });
+  });
+}
+
 /**
  * Stores a pack's entries exactly as the database sent them, for the person the store belongs to. A download that
  * finished after someone else claimed the device (or after sign-out) is thrown away.

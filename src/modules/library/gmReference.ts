@@ -22,6 +22,7 @@ import { sourceWords } from './sourceTitles.ts';
 import { categoryWord, rulesSetsLowestFirst } from './categoryWord.ts';
 import { describeEntry, labelOf, type Line } from './describe.ts';
 import { ENCOUNTER_RULE_PATHS, WORDS_KEYS } from './encounterRules.ts';
+import { plainLinks } from './linkMarks.ts';
 import type { PackEntry, PackKind } from './packFile.ts';
 import { isRuleTextBlocks, readRuleText, ruleTextParagraphs, ruleTextWords } from './ruleText.ts';
 import { pursuitWithoutParts } from './situational.ts';
@@ -324,10 +325,10 @@ export function buildReference(packs: readonly ReferencePackInput[], entries: re
   });
 }
 
-/** Every word an entry shows, for the search. */
+/** Every word an entry shows, for the search: a link's label, never its mark. */
 function textOf(entry: RefEntry): string {
   const flat = (lines: Line[]): string[] => lines.flatMap((line) => [line.label, line.value ?? '', ...flat(line.lines ?? [])]);
-  return [entry.heading, entry.group ?? '', ...entry.paragraphs, ...flat(entry.lines)].join(' ').toLowerCase();
+  return plainLinks([entry.heading, entry.group ?? '', ...entry.paragraphs, ...flat(entry.lines)].join(' ')).toLowerCase();
 }
 
 export interface RefHit {

@@ -1770,9 +1770,14 @@ describe('invites', () => {
     expect(one.getByText('Level 1, 2 a day. 2 chosen')).toBeTruthy();
     expect(world.tables.character_play[0]!.chosen).toEqual([{ spell: 'mire-lamp', level: 1 }, { spell: 'thorn-dart', level: 1 }]);
 
-    // The read fails too: − goes back to the last choice this screen saw saved (the fresh read above).
+    // The read fails too, the command's and the screen's own (the Scene's, which brings the row): − goes back to the last
+    // choice this screen saw saved (the fresh read above), and the tab under Prepare says that the server didn't answer.
     refuse.read = true;
+    const realRpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => unknown;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args?: unknown) => (name === 'scene_for_players' ? Promise.resolve(dropped) : realRpc(name, args))) as never);
+    expect(screen.queryByText('The server didn’t answer.')).toBeNull();
     await user.click(one.getByRole('button', { name: 'Less Thorn dart' }));
+    expect(await screen.findByText('The server didn’t answer.')).toBeTruthy();
     await vi.waitFor(() => expect(one.getByRole('group', { name: 'Thorn dart' }).textContent).toContain('1'));
     expect(one.getByText('Level 1, 2 a day. 2 chosen')).toBeTruthy();
   });
@@ -4498,6 +4503,23 @@ describe('deleting setting rules', () => {
     await gmPlayers(user);
     await openLog(user);
     expect(await screen.findByText('You deleted the setting rules River Rules from your library, so they’re no longer in this campaign.')).toBeTruthy();
+  });
+
+  // Purpose (#2017): a campaign keeps rows of its own that go with a pack of places (what was told, the switches, the
+  // mentors), so the warning names them, above the last line; the case above shows a pack without places doesn't.
+  it('a pack with places: the warning also names what the campaign keeps of its places', async () => {
+    const gm = gmWithRiverRules();
+    world.tables.library_entries.push({ id: 'entry-jetty', pack_id: 'pack-river', kind: 'location', pack_entry_id: 'old-jetty', name: 'The old jetty', data: { id: 'old-jetty', name: 'The old jetty' } });
+    const campaign = world.addCampaign('The Ash Barrows', gm);
+    world.tables.campaign_packs.push({ id: 'link-river', campaign_id: campaign, pack_id: 'pack-river', pack_name: 'River Rules', option_choices: {}, priority: 1 });
+    const user = openApp();
+    await openLibrary(user);
+    await deleteFromMenu(user);
+    const confirm = within(await screen.findByRole('group', { name: 'Delete River Rules' }));
+    expect(confirm.getAllByRole('listitem').map((li) => li.textContent).slice(-2)).toEqual([
+      'what the party was told of its places, your place rule switches, and its mentors',
+      'everything else in it',
+    ]);
   });
 
   it('Cancel leaves everything as it was', async () => {

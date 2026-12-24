@@ -21,7 +21,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { GM_ONLY_LABEL } from '../modules/expedition/personHolds.ts';
 import { leadWords } from '../modules/expedition/placeFacts.ts';
-import { keyedName, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { keyedName, listedInside, placeOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { inTownOrder, type TownPlace } from '../modules/expedition/town.ts';
 import { loadTownPlaceWords, type TownPlaceWords } from '../modules/expedition/townPlaceSheet.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -166,7 +166,7 @@ export function TownPlaceSheet({ db, campaignId, townName, packId, packPlaces, p
   const words = people === null ? null : read;
   const title = sheetTitle(here);
   const service = here.kind === 'town' && !entryId ? here.place : null;
-  const inside = entryId && packId ? inTownOrder(packPlaces.filter((p) => p.packId === packId && p.parentId === entryId), (p) => p.key, (p) => p.name) : [];
+  const inside = entryId && packId ? inTownOrder(packPlaces.filter((p) => p.packId === packId && p.parentId === entryId && listedInside(p, placeOf(packPlaces, packId, entryId))), (p) => p.key, (p) => p.name) : [];
   const picture = words && words !== 'failed' ? words.pictureAssetId : null;
   const back = path.length > 1 ? onBack : undefined;
   const withPeople = words !== null && people !== null && (people === 'failed' || people.length > 0);
