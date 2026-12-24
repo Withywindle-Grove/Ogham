@@ -124,10 +124,12 @@ const isOpen = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
 const shown = () => world.tables.place_row_shows.filter((s) => s.shown === true && !s.undone).map((s) => [s.group_number, s.row_id, s.table_row ?? null]);
 
 describe('the book’s words on the card', () => {
-  // Purpose (pfs-3): a fact longer than 1,000 characters is read from the stored book text, to its last words.
-  it('shows a fact of over 1,000 characters whole', async () => {
-    page(await atShed());
+  // Purpose (pfs-3): a fact longer than 1,000 characters is read from the stored book text, to its last words, and the
+  // place made from the pack has no GM notes, though a clue's GM fact is as long.
+  it('shows a fact of over 1,000 characters whole, and none of it is in the notes', async () => {
+    page(await atShed({ ...SHED, clues: [{ text: 'A tally of eels.', source: LONG_FACT }] }));
     expect(LONG_FACT.length).toBeGreaterThan(1000);
+    expect(world.tables.place_notes.map((n) => [n.traps, n.puzzles, n.encounters, n.treasure, n.doors].join(''))).toEqual(['']);
     expect((await screen.findByText(new RegExp(LAST_WORDS))).textContent).toBe(LONG_FACT);
   });
 

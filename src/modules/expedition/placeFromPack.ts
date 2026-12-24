@@ -153,14 +153,7 @@ export function chunksOf(value: string, max: number): string[] {
   return parts;
 }
 
-/**
- * Whether making a place from a pack writes the pack's lines into the place's notes (PF8, srp-11). True keeps today's
- * Scene as it is; the Scene build (loop 2 of the pack format, pfs-2) sets it to false, so it goes live with the new
- * Scene and the rebuilt packs.
- */
-export const PACK_NOTES_WRITTEN = true;
-
-/** How `composePackPlace` makes a place: `packNotes` false leaves the notes empty (PF8); left out, `PACK_NOTES_WRITTEN`. */
+/** How `composePackPlace` makes a place: `packNotes` true writes the pack's lines into the notes, as imports did before PF8 (only `placeRefresh.ts` asks, for a place made then). */
 export interface ComposeOptions {
   packNotes?: boolean;
 }
@@ -189,12 +182,12 @@ export function notesAcrossHeadings(lines: readonly string[]): { ok: true; notes
  * kind Other with its bold lead-in), each exit, each
  * person as described, each clue's text, each treasure's text, and each contents or hazards entry's `appearance`,
  * as pieces in that order; the GM's facts beside them (an exit's `to`, a person's NPC, a clue's page and what it
- * points to, a treasure's value and item, a creature's stat block and count, a hazard's trigger and effect). The GM
- * notes, the secrets, the creatures and hazards with no appearance, the quotes, the encounter check and the page go
- * into the notes, in the pack's order, split across the headings when long (⚑ 11), never cut.
+ * points to, a treasure's value and item, a creature's stat block and count, a hazard's trigger and effect).
  *
- * PF8 (srp-11, pfs-2): asked with `packNotes: false`, the notes are left empty under every heading: they hold the GM's
- * own words only, and the book's lines stay in the place's book text. The default is `PACK_NOTES_WRITTEN`.
+ * PF8 (srp-11, pfs-2, pfs-3): the notes are empty under every heading: they hold the GM's own words only, and the
+ * book's lines, a GM fact over `PIECE_GM_MAX` too, are read from the place's book text. Asked with `packNotes: true`,
+ * the GM notes, the secrets, the creatures and hazards with no appearance, the quotes, the encounter check and the
+ * page go into the notes, in the pack's order, split across the headings when long (⚑ 11), never cut.
  */
 export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<string, unknown>, options: ComposeOptions = {}): { ok: true; parts: PackPlaceParts } | { ok: false; message: string } {
   // A place is made from the part players may read (review of #848, I1): the place's details reach players (its number,
@@ -207,7 +200,7 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
   const noteLines: string[] = [];
   const gmFact = (given: string): string => {
     const value = plainLinks(given);
-    // Never cut: what the column can't hold goes to the notes whole.
+    // What the column can't hold stays whole in the book text (pfs-3), and goes to the notes where they are asked for.
     if (value.length > PIECE_GM_MAX) noteLines.push(value);
     return pieceFactOf(given);
   };
@@ -300,7 +293,7 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
   if (data.hiddenUntilSearched === true) lines.push('Hidden until searched.');
   if (text(data.source)) lines.push(`Source: ${text(data.source)}`);
   lines.push(...noteLines);
-  const notes = (options.packNotes ?? PACK_NOTES_WRITTEN) ? notesAcrossHeadings(lines.map(plainLinks)) : notesAcrossHeadings([]);
+  const notes = options.packNotes ? notesAcrossHeadings(lines.map(plainLinks)) : notesAcrossHeadings([]);
   if (!notes.ok) return notes;
 
   const type = text(data.type);

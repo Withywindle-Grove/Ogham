@@ -1,6 +1,6 @@
 // Reading ahead's page (plan scene-point-to-point B2; p2p-9). Invented places only. In plain words:
 //   * a Location the party was never at reads as a move there would make it: the pack's pieces in the pack's order,
-//     the lead words kept, the GM's facts beside them, none shown, and ids no command can find; its notes composed;
+//     the lead words kept, the GM's facts beside them, none shown, and ids no command can find; its notes empty (PF8);
 //   * a Location the campaign already has reads from the campaign's place: the GM's own pieces, none shown;
 //   * nothing is written by reading.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,7 +51,7 @@ describe('reading ahead’s page', () => {
     expect(read.place.id).toBe('ahead:pack-cove/gull-rock');
     expect(read.place.name).toBe('Gull Rock');
     expect(read.place.pack).toMatchObject({ packId: 'pack-cove', entryId: 'gull-rock', key: '4', type: 'location' });
-    expect(read.place.notes?.traps).toContain('The gulls rise if anyone climbs.');
+    expect(read.place.notes).toEqual({ traps: '', puzzles: '', encounters: '', treasure: '', doors: '' });
     expect(read.pieces.map((p) => [p.kind, p.lead ?? '', p.text])).toEqual([
       ['description', '', 'A white rock loud with gulls.'],
       ['other', 'Nests', 'Dozens, some still warm.'],

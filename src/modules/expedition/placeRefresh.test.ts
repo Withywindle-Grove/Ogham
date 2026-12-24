@@ -7,7 +7,8 @@
 //     composePackPlace splits it; a piece already shown keeps its words, and the place counts as kept (D-1 A);
 //   * across an Update: a removed entry's place is left as it is, a renamed one is found through the old-id map, a place
 //     made by hand is never a candidate; the count of places refreshed and the kept ones by name;
-//   * a place renamed by an earlier Update keeps following its entry (#382), and a file's own key order is not new words.
+//   * a place renamed by an earlier Update keeps following its entry (#382), and a file's own key order is not new words;
+//   * a place an older import made, with the pack's lines in its notes, still follows its pack, its notes with it (#1693).
 import { describe, expect, it } from 'vitest';
 import type { PackEntry } from '../library/packFile.ts';
 import { composePackPlace, type PackPlaceEntry } from './placeFromPack.ts';
@@ -31,9 +32,9 @@ const mill = (description: string, extra: Record<string, unknown> = {}): PackPla
 const OLD = mill('Black water laps at a rotted millwheel.');
 const NEW = mill('Black water laps at a broken millwheel; reeds choke the race.');
 
-/** The place the campaign holds, made from an entry exactly as composePackPlace made it (every piece unshown). */
-function madeFrom(entry: PackPlaceEntry, id = 'place-1'): StoredPackPlace {
-  const composed = composePackPlace(entry);
+/** The place the campaign holds, made from an entry exactly as composePackPlace made it (every piece unshown); `packNotes`: by an import from before the notes stopped. */
+function madeFrom(entry: PackPlaceEntry, id = 'place-1', packNotes = false): StoredPackPlace {
+  const composed = composePackPlace(entry, undefined, { packNotes });
   if (!composed.ok) throw new Error(composed.message);
   const { details, notes, pieces } = composed.parts;
   return {
@@ -136,9 +137,33 @@ describe('placeRefresh: one place against the old and the new entry', () => {
     expect(shrunk.keptShown).toBe(1);
   });
 
-  it('new words the composer cannot take leave the place as the GM has it', () => {
+  // Purpose (#1693): the lines an older import put in the notes are not the GM's edit, so his place takes the new words,
+  // and those lines become the new version's, never emptied; the next Update then knows them again.
+  it('a place whose notes an older import wrote still refreshes, its notes with it, one Update after another', () => {
+    const next = mill('Black water laps at a broken millwheel.', { gm: { notes: 'Wren the miller hides in the cellar.' } });
+    const result = placeRefresh(madeFrom(OLD, 'place-1', true), OLD, next);
+    if (result.outcome !== 'refresh') throw new Error(result.outcome);
+    expect(result.notes.traps).toBe('Wren the miller hides in the cellar.');
+    expect(placeRefresh({ ...madeFrom(next), notes: result.notes }, next, NEW).outcome).toBe('refresh');
+  });
+
+  // Purpose (#1693): new book lines that only the old notes held are new words for such a place, and none for one
+  // made since the notes stopped.
+  it('a change of the book’s GM lines alone reaches only the notes an older import wrote', () => {
+    const next = mill('Black water laps at a rotted millwheel.', { gm: { notes: 'Wren the miller has fled.' } });
+    expect(placeRefresh(madeFrom(OLD, 'place-1', true), OLD, next).outcome).toBe('refresh');
+    expect(placeRefresh(madeFrom(OLD), OLD, next)).toEqual({ outcome: 'unchanged' });
+  });
+
+  // Purpose (#1693): the GM's own line beside an older import's is an edit, as it was.
+  it('a line of the GM’s own under an older import’s keeps his place', () => {
+    const place = madeFrom(OLD, 'place-1', true);
+    expect(placeRefresh({ ...place, notes: { ...place.notes, traps: `${place.notes.traps}\nThe loft floor is rotten.` } }, OLD, NEW)).toEqual({ outcome: 'kept-edited' });
+  });
+
+  it('new words the composer cannot take leave a place whose notes an older import wrote as the GM has it', () => {
     const tooLong = mill('Black water.', { gm: { notes: 'x'.repeat(4000 * 5 + 1) } });
-    expect(placeRefresh(madeFrom(OLD), OLD, tooLong)).toEqual({ outcome: 'kept-edited' });
+    expect(placeRefresh(madeFrom(OLD, 'place-1', true), OLD, tooLong)).toEqual({ outcome: 'kept-edited' });
   });
 });
 
