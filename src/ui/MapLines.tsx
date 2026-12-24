@@ -5,6 +5,7 @@
 import type { Point } from '../modules/expedition/mapView.ts';
 import { markerName, type MapMarker } from './DungeonMapFrame.tsx';
 import { StepIcon } from './icons.tsx';
+import { discSize } from './mapMarks.ts';
 
 const pointsOf = (points: readonly Point[]) => points.map((p) => `${p.x},${p.y}`).join(' ');
 
@@ -40,13 +41,13 @@ export function TurnRings({ points, now, r, end = true, here = true, suggested =
   );
 }
 
-/** Whose line it is: their letter in a circle at its end. */
-export function LineOwner({ at, letter, r }: { at: Point | undefined; letter: string; r: number }) {
+/** Whose line it is: their letter in a circle at its end, as large as the map's other words (`words`, mapMarks.ts). */
+export function LineOwner({ at, letter, words }: { at: Point | undefined; letter: string; words: number }) {
   if (!at) return null;
   return (
     <g className="gm-map__caller">
-      <circle cx={at.x} cy={at.y} r={r} />
-      <text x={at.x} y={at.y} fontSize={14} textAnchor="middle" dominantBaseline="central">
+      <circle cx={at.x} cy={at.y} r={discSize(words)} />
+      <text x={at.x} y={at.y} fontSize={words} textAnchor="middle" dominantBaseline="central">
         {letter}
       </text>
     </g>

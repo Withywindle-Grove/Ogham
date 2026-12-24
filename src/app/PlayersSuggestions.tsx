@@ -172,12 +172,14 @@ export function PlayersSuggestions({ db, user, campaignId, group, people, caller
     },
     passOn: async (one) => {
       if (playerOnly.blocked('suggest') || sending.current || !caller) return;
-      if ((await run(passOnSceneSuggestion, { suggestion: one.suggestion, caller: refOf(caller) })).ok) await reload();
+      await run(passOnSceneSuggestion, { suggestion: one.suggestion, caller: refOf(caller) });
+      // Refused too: it may be over, and then its buttons go.
+      await reload();
     },
     notNow: putAway,
     takeBack: async (sent) => {
       if (playerOnly.blocked('suggest') || sending.current) return;
-      for (const suggestion of sent) if (!(await run(putAwaySceneSuggestion, { suggestion, caller: caller && isCaller ? refOf(caller) : null })).ok) return;
+      for (const suggestion of sent) if (!(await run(putAwaySceneSuggestion, { suggestion, caller: caller && isCaller ? refOf(caller) : null })).ok) break;
       await reload();
     },
   };

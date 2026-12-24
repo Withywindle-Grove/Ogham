@@ -42,6 +42,8 @@ function join(line: DrawnLine, to: Square, level: Pick<LineLevel, 'open' | 'wall
   // A slanted step past a wall's end is shut, though the finger went round it: by the square beside, where that is open.
   if (last[0] !== to[0] && last[1] !== to[1]) {
     const beside = ([[to[0], last[1]], [last[0], to[1]]] as Square[]).find((s) => canStep(level.open, last, s) && canStep(level.open, s, to));
+    // Two squares more than the longest path takes: it ends here.
+    if (beside && line.squares.length + 1 > PATH_MOST_SQUARES) return { ...line, stop: null, ended: true };
     if (beside) return { squares: [...line.squares, beside, to], stop: null, ended: line.squares.length + 2 > PATH_MOST_SQUARES };
   }
   return { ...line, stop: canStep(level.walls, last, to) ? 'door' : 'wall', ended: true };

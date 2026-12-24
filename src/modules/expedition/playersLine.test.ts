@@ -3,8 +3,8 @@
 //   * a wall that players see on both sides stops the line; the same wall with the dark beyond it does not;
 //   * a door they see shut stops it, in the light and into the dark; an open one lets it through; the map file's own mark
 //     of a door is never read;
-//   * a hidden door, which the read sends as wall, stops a line exactly as the wall beside it does, and in the dark not at
-//     all; a level shown whole (a found map) stops it only at a shut door;
+//   * one wall stops it at the same square in every row, and in the dark not at all; a level shown whole (a found map)
+//     stops it only at a shut door;
 //   * the words of the foot never say that a line stopped, and give no turns where a turn's distance is not known;
 //   * what is sent leaves the marker's square out and names only doors that players see.
 import { describe, expect, it } from 'vitest';
@@ -55,9 +55,9 @@ describe('what stops a player’s line', () => {
     }
   });
 
-  // Purpose (hard rule 5): the read sends a hidden door as the wall that players see there. The line's end must not tell
-  // the two apart: beside the hidden door in row 2 it ends as in row 4, where there is only wall, in the light and in the dark.
-  it('ends the same at a hidden door as at the wall beside it', () => {
+  // Purpose (hard rule 5): a wall ends the line at the same square in every row, in the light and in the dark, so no row
+  // can stand out. The read sends a hidden door as such a wall; playersBigMap.test.tsx draws at one, through that read.
+  it('ends the same in every row of one wall', () => {
     for (const squares of [columns(0, 8), columns(0, 4), columns(0, 2)]) {
       const [atDoor, atWall] = [2, 4].map((y) => drawn(level({ squares }), [1, y], [6, y]));
       expect(atDoor!.squares.map(([x]) => x)).toEqual(atWall!.squares.map(([x]) => x));

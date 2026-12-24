@@ -15,7 +15,7 @@ import { Dialog } from './Dialog.tsx';
 import { MapGround, middleOf, screenAt, useMapFrame, type MapGrid, type MapMarker } from './DungeonMapFrame.tsx';
 import { LevelTabs } from './LevelTabs.tsx';
 import { LineOwner, MarkerDisc, TurnLine, TurnRings } from './MapLines.tsx';
-import { discSize, ringSize, wordSize } from './mapMarks.ts';
+import { ringSize, wordSize } from './mapMarks.ts';
 import { FAILED_NOTE, MapWait, MapZoom, type MapSource } from './MapParts.tsx';
 import { useMarkerDrag } from './useMarkerDrag.tsx';
 import './GmDungeonMap.css';
@@ -90,7 +90,7 @@ export function BigMap({
                     <svg className="gm-map__marks" aria-hidden="true" focusable="false">
                       <TurnLine points={points} now={now} suggested={suggested} />
                       <TurnRings points={points} now={now} r={ringSize(squarePx)} end={!suggested} here={!(suggested && now === points.length - 1)} suggested={suggested} />
-                      {line?.letter != null && <LineOwner at={points.at(-1)} letter={line.letter} r={discSize(wordSize(squarePx))} />}
+                      {line?.letter != null && <LineOwner at={points.at(-1)} letter={line.letter} words={wordSize(squarePx)} />}
                     </svg>
                   )}
                   {ready && markers.map((m) => <MarkerDisc key={m.group} marker={m} at={screen(m.at)} own={m.group === group} drags={level && m.group === group ? PLAYERS_LINE_WORDS.drags : undefined} />)}
@@ -105,10 +105,14 @@ export function BigMap({
             )}
           </div>
         </div>
+        {/* Said by a screen reader as it changes: it stands here before there is a foot. */}
+        <p className="visually-hidden" role="status">
+          {foot?.words}
+        </p>
         {foot && (
           <div className="gm-map__foot">
             <div className="gm-map__words">
-              <p className="gm-map__feet" role="status">
+              <p className="gm-map__feet" aria-hidden="true">
                 {foot.words}
               </p>
             </div>

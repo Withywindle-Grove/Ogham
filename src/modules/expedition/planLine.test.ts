@@ -75,6 +75,15 @@ describe("the finger's own line", () => {
     expect(line.squares).toHaveLength(PATH_MOST_SQUARES + 1);
     expect([line.ended, line.stop]).toEqual([true, null]);
   });
+
+  // Purpose (review of #1794): a step round a wall's end adds two squares at once; with room for one alone the line ends
+  // before it, as the database refuses a path one square too long.
+  it('ends before a step round a corner that is too long', () => {
+    const before = (squares: number): DrawnLine => ({ squares: Array.from({ length: squares }, (): Square => [3, 3]), stop: null, ended: false });
+    const round = (line: DrawnLine) => drawOn(line, mid([3, 3]), mid([4, 4]), level());
+    expect(round(before(PATH_MOST_SQUARES - 1))).toMatchObject({ squares: { length: PATH_MOST_SQUARES + 1 }, stop: null, ended: true });
+    expect(round(before(PATH_MOST_SQUARES))).toMatchObject({ squares: { length: PATH_MOST_SQUARES }, stop: null, ended: true });
+  });
 });
 
 describe('what ends the line', () => {

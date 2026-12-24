@@ -41,7 +41,7 @@
   }
 
   .level-tabs[data-share] > .button-secondary {
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     min-inline-size: min-content;
     padding-inline: var(--space-2);
     white-space: normal;

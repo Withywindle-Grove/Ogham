@@ -68,7 +68,8 @@ afterEach(() => {
  * Sam plays Wren Ashby and Kit plays Ash Morrow; `caller` is the caller. The ground floor is 10 by 6 squares of 5 ft; the
  * party stands on [4, 1] and knows the squares of columns 2 to 6. A wall runs down column line 7, just past them, with a
  * hidden door in row 1; another down column line 3 has a door in row 1 that the map's file calls open and the group last
- * saw shut, and one in row 4 the other way round.
+ * saw shut, and one in row 4 the other way round. A short wall down column line 6, in the part they know, is plain wall in
+ * row 3 and a hidden door in row 4.
  */
 async function tower({ caller = 'wren' as 'wren' | 'ash' | null } = {}) {
   const gm = world.addPerson('priya@gull.example', 'Priya');
@@ -88,8 +89,8 @@ async function tower({ caller = 'wren' as 'wren' | 'ash' | null } = {}) {
   const down = (x: number, y: number) => ({ line: [[x, y], [x, y + 1]], squares: [[x - 1, y], [x, y]] });
   world.tables.level_grids.push({
     id: 'grid-ground', campaign_id: campaign, place_id: 'p-ground', asset_id: 'asset-ground', width: 10, height: 6, feet: 5, pixels: 100,
-    walls: [...[0, 2, 3, 4, 5].map((y) => down(7, y)), ...[0, 2, 3, 5].map((y) => down(3, y))],
-    doors: [{ ...down(7, 1), closed: true, secret: true }, { ...down(3, 1), closed: false }, { ...down(3, 4), closed: true }],
+    walls: [...[0, 2, 3, 4, 5].map((y) => down(7, y)), ...[0, 2, 3, 5].map((y) => down(3, y)), down(6, 3)],
+    doors: [{ ...down(7, 1), closed: true, secret: true }, { ...down(3, 1), closed: false }, { ...down(3, 4), closed: true }, { ...down(6, 4), closed: true, secret: true }],
     view_asset_id: null, replaced: false, undone: false, version: 1, created_at: '2026-12-17T01:00:00.000Z',
   });
   world.tables.level_door_ties.push({ grid_id: 'grid-ground', campaign_id: campaign, pack_id: null, ties: [], updated_at: '2026-12-17T09:00:00.000Z' });
@@ -236,6 +237,20 @@ describe('a player’s line (97-P31, 97-P32, 97-P34)', () => {
     expect(map.textContent).not.toMatch(/stop|wall|door/i);
   });
 
+  // Purpose (hard rule 5): between two squares that the group knows, a hidden door ends the line at the same square as the
+  // plain wall beside it, with the same words, and no door is drawn there.
+  it('ends at a hidden door as at the wall beside it', async () => {
+    const t = await tower();
+    open(t, 'kit');
+    const map = await openMap();
+    for (const row of [3, 4] as const) {
+      await drag(map, [[4, row], [6, row]]);
+      const ring = map.querySelector('.gm-map__ring')!;
+      expect([ring.getAttribute('cx'), foot()], `row ${row}`).toEqual(['550', `${(row - 1) * 5 + 5} ft`]);
+    }
+    expect(map.querySelectorAll('.big-map__over .door-mark')).toHaveLength(2);
+  });
+
   // Purpose (pts-34; found after #1793's review): the map's file says one thing of each door and the group last saw the
   // other: the group's look is drawn, and the hidden door is not there.
   it('draws each door as the group last saw it', async () => {
@@ -270,6 +285,52 @@ describe('a player’s line (97-P31, 97-P32, 97-P34)', () => {
     press('Suggest to Caller');
     expect(await screen.findByText("That path isn't on a map.")).toBeTruthy();
     expect([foot(), buttons()]).toEqual(['5 ft', ['Clear', 'Suggest to Caller']]);
+  });
+
+  // Purpose (review of #1794): on a slow connection the line never goes away between the tap and "Suggested to Caller",
+  // though a line of the log starts a second read that overtakes the first.
+  it('stays while it is sent and read again', async () => {
+    const t = await tower();
+    open(t, 'kit');
+    const map = await openMap();
+    await drag(map, [[5, 1]]);
+    const real = world.db.rpc.bind(world.db);
+    let reads = 0;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, ...rest: unknown[]) => {
+      const answer = (real as (...all: unknown[]) => PromiseLike<unknown>)(name, ...rest);
+      if (name !== 'scene_suggestions_now') return answer;
+      reads += 1;
+      const wait = reads * 60;
+      return new Promise((done) => setTimeout(done, wait)).then(() => answer);
+    }) as never);
+    const seen = new Set<string | null>();
+    const watch = new MutationObserver(() => seen.add(foot()));
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    press('Suggest to Caller');
+    await waitFor(() => expect(foot()).toBe('Suggested to Caller'));
+    watch.disconnect();
+    expect(reads).toBeGreaterThan(1);
+    expect(seen.has(null)).toBe(false);
+  });
+
+  // Purpose (review of #1794): a better line drawn before the answer comes is not lost when it does.
+  it('keeps a line drawn while the last one was on its way', async () => {
+    const t = await tower();
+    open(t, 'kit');
+    const map = await openMap();
+    await drag(map, [[5, 1]]);
+    const real = world.db.rpc.bind(world.db);
+    let answer: () => void = () => undefined;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, ...rest: unknown[]) => {
+      const run = () => (real as (...all: unknown[]) => PromiseLike<unknown>)(name, ...rest);
+      return name === 'send_scene_suggestion' ? new Promise<void>((done) => (answer = done)).then(run) : run();
+    }) as never);
+    press('Suggest to Caller');
+    await drag(map, [[4, 4]]);
+    await act(async () => answer());
+    await waitFor(() => expect(standing()).toMatchObject([{ path: [[5, 1]] }]));
+    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    expect([foot(), buttons()]).toEqual(['15 ft', ['Clear', 'Suggest to Caller']]);
   });
 
   // Purpose (the request count, #1690): a player's Scene reads no suggestion; the open map does.
@@ -351,6 +412,43 @@ describe('the caller’s side (97-P17, 97-P33, 97-P34)', () => {
     await waitFor(() => expect(foot()).toBe('Suggested to GM'));
     expect(letter()).toBe('W');
     expect(standing().map((s) => [s.actor_id, s.to_gm])).toEqual([[t.refs.kit.id, false], [t.refs.sam.id, true]]);
+  });
+
+  // Purpose (review of #1794): "Not now" comes under the finger that tapped Clear; the second tap of a double one must not
+  // put the player's line away.
+  it('takes a double tap on Clear for one', async () => {
+    const t = await tower();
+    await t.suggest('kit', [[5, 1]]);
+    open(t, 'sam');
+    await drag(await openFromTile(), [[4, 3]]);
+    press('Clear');
+    press('Not now');
+    expect([foot(), letter()]).toEqual(['5 ft', 'A']);
+    await act(async () => new Promise((done) => setTimeout(done, 520)));
+    press('Not now');
+    expect(foot()).toBeNull();
+    await waitFor(() => expect(world.tables.scene_suggestions_put_away).toHaveLength(1));
+  });
+
+  // Purpose: with a line of the caller's own at the GM, a tapped tile still shows the player's. Passed on, both are with the
+  // GM, and Take back takes both away. A keyboard on "Suggest to GM" stands on Take back then.
+  it('shows the tapped line before the one that the caller sent, and takes both back', async () => {
+    const t = await tower();
+    await t.suggest('sam', [[4, 2]]);
+    await t.suggest('kit', [[5, 1], [5, 2]]);
+    open(t, 'sam');
+    const map = await openFromTile();
+    await waitFor(() => expect([foot(), letter()]).toEqual(['10 ft', 'A']));
+    screen.getByRole('button', { name: 'Suggest to GM' }).focus();
+    press('Suggest to GM');
+    await waitFor(() => expect(foot()).toBe('Suggested to GM'));
+    expect(standing().map((s) => s.to_gm)).toEqual([true, true]);
+    expect(document.activeElement?.textContent).toBe('Take back');
+    expect(within(map).getByRole('status').textContent).toBe('Suggested to GM');
+    press('Take back');
+    await waitFor(() => expect(foot()).toBeNull());
+    expect(standing().map((s) => s.actor_id)).toEqual([t.refs.kit.id]);
+    expect(world.tables.scene_suggestions_put_away).toHaveLength(1);
   });
 
   // Purpose: the caller's map opened from its card shows no line that waits with them: the tile does that.

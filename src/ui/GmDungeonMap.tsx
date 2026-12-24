@@ -240,7 +240,7 @@ export function GmDungeonMap({
                         <TurnRings key={g} points={points} now={now} r={ring} end={!onStair} here={!(onStair && now === points.length - 1)} />
                       ))}
                       {led.map(({ points, letter }, i) => (
-                        <LineOwner key={i} at={points.at(-1)} letter={letter} r={disc} />
+                        <LineOwner key={i} at={points.at(-1)} letter={letter} words={words} />
                       ))}
                       {pickedBox && <DoorRing from={screen({ x: pickedBox.x0, y: pickedBox.y0 })} to={screen({ x: pickedBox.x1, y: pickedBox.y1 })} />}
                     </svg>

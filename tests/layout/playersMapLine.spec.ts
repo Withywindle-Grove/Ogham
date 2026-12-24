@@ -120,7 +120,16 @@ for (const size of SIZES) {
         const foot = map.locator('.gm-map__foot');
         await expect(foot.getByText('60 ft this turn, 20 ft next turn', { exact: true })).toBeVisible();
         await expect(foot.getByRole('button')).toHaveText(['✕Not now', 'Suggest to GM']);
-        await expect(map.locator('.gm-map__caller text')).toHaveText('B');
+        const letter = map.locator('.gm-map__caller text');
+        await expect(letter).toHaveText('B');
+        // It fills its circle as the frame draws it: larger than the smallest words where the squares are.
+        const letterPx = await letter.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+        expect(letterPx).toBeGreaterThanOrEqual(phone ? 14 : 20);
+        if (phone) {
+          // The levels share the whole of their line (97-Q14 to Q16).
+          const [track, last] = [await box(map.getByRole('group', { name: 'Levels' })), await box(map.getByRole('group', { name: 'Levels' }).getByRole('button').last())];
+          expect(track.x + track.width - (last.x + last.width)).toBeLessThanOrEqual(8);
+        }
         await pictured(page, shot('97-P33-callers-look', '97-Q16-callers-look'), 7);
         await foot.getByRole('button', { name: 'Suggest to GM' }).click();
         await expect(foot.getByText('Suggested to GM', { exact: true })).toBeVisible();

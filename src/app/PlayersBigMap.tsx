@@ -4,7 +4,7 @@
 //   * One line at a time: the one under the finger or just drawn; else the one whose tile the caller tapped; else what
 //     this person sent. What the GM plans never comes here.
 //   * What stands is read while the map is open (PlayersSuggestions.tsx), so a Scene opens with no request more.
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { BIG_MAP_WORDS, squaresWithin } from '../modules/expedition/bigMapWords.ts';
 import { dimRuns } from '../modules/expedition/bigMap.ts';
@@ -23,7 +23,20 @@ export interface TurnReach {
   distance: () => Promise<number | null>;
 }
 
+/** After Clear the caller's "Not now" stands under the same finger: for so long a tap on it is Clear's second one. */
+const AFTER_CLEAR_MS = 500;
+
 const same = (a: Square | undefined, b: Square | undefined) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
+
+/** A button of the foot; `main`: the accent's. */
+function Act({ main = false, icon, words, onTap }: { main?: boolean; icon: ReactNode; words: string; onTap: () => void }) {
+  return (
+    <button type="button" className={main ? 'button-primary' : 'button-secondary'} onClick={onTap}>
+      {icon}
+      {words}
+    </button>
+  );
+}
 
 export function PlayersBigMap({ db, campaignId, dungeon, group, turn, onOpened, onClose }: { db: Db; campaignId: string; dungeon: PlayersDungeon; group: number; turn: TurnReach | null; /** It stays open when what opened it, a tile's line, is over. */ onOpened: () => void; onClose: () => void }) {
   const view = useContext(PlayersSuggestionsContext)?.line ?? null;
@@ -33,6 +46,7 @@ export function PlayersBigMap({ db, campaignId, dungeon, group, turn, onOpened, 
   const { level } = shown;
   const copy = useCopyLink(db, campaignId, level.viewAssetId, playersReadKey(level));
   const marker = level.markers.find((m) => m.group === group)?.at;
+  const lineLevel = useMemo(() => playersLineLevel(level), [level]);
 
   const onOpen = view?.onOpen;
   useEffect(() => {
@@ -54,6 +68,7 @@ export function PlayersBigMap({ db, campaignId, dungeon, group, turn, onOpened, 
 
   const [drawing, setDrawing] = useState<readonly Square[] | null>(null);
   const [kept, setKept] = useState<{ grid: string; squares: readonly Square[] } | null>(null);
+  const cleared = useRef(-Infinity);
   const [sending, setSending] = useState(false);
   function onLine(line: DrawnLine | null, done: boolean) {
     setDrawing(line && !done ? line.squares : null);
@@ -76,33 +91,34 @@ export function PlayersBigMap({ db, campaignId, dungeon, group, turn, onOpened, 
     await run();
     setSending(false);
   }
-  const suggest = (onTap: () => void) => (
-    <button type="button" className="button-primary" onClick={onTap}>
-      <StepIcon name="travel" size={24} />
-      {PLAYERS_LINE_WORDS.suggestTo(view!.to)}
-    </button>
-  );
+  const clear = () => {
+    cleared.current = performance.now();
+    setKept(null);
+  };
+  const notNow = () => {
+    if (looked && performance.now() - cleared.current > AFTER_CLEAR_MS) view?.notNow(looked);
+  };
+  /** A line drawn while this one was on its way stays. */
+  const send = async (line: readonly Square[]) => {
+    if (await view!.send(lineAsk(level, line))) setKept((now) => (now?.squares === line ? null : now));
+  };
+  const bin = <Icon name="delete" size={24} />;
+  const goes = <StepIcon name="travel" size={24} />;
+  // Two places, whose buttons stay as their words change, so that a keyboard stays where it was.
   const acts = !view ? null : mine ? (
     <>
-      <button type="button" className="button-secondary" onClick={() => setKept(null)}>
-        <Icon name="delete" size={24} />
-        {BIG_MAP_WORDS.clear}
-      </button>
-      {suggest(() => void once(async () => (await view.send(lineAsk(level, mine))) && setKept(null)))}
+      <Act key="left" icon={bin} words={BIG_MAP_WORDS.clear} onTap={clear} />
+      <Act key="right" main icon={goes} words={PLAYERS_LINE_WORDS.suggestTo(view.to)} onTap={() => void once(() => send(mine))} />
     </>
   ) : asked && looked ? (
     <>
-      <button type="button" className="button-secondary" onClick={() => view.notNow(looked)}>
-        <span aria-hidden="true">✕</span>
-        {PLAYERS_LINE_WORDS.notNow}
-      </button>
-      {suggest(() => void once(() => view.passOn(looked)))}
+      <Act key="left" icon={<span aria-hidden="true">✕</span>} words={PLAYERS_LINE_WORDS.notNow} onTap={notNow} />
+      <Act key="right" main icon={goes} words={PLAYERS_LINE_WORDS.suggestTo(view.to)} onTap={() => void once(() => view.passOn(looked))} />
     </>
   ) : asked ? (
-    <button type="button" className="button-secondary" onClick={() => void once(() => view.takeBack(sent.filter((s) => s.path !== null)))}>
-      <Icon name="delete" size={24} />
-      {PLAYERS_LINE_WORDS.takeBack}
-    </button>
+    <>
+      <Act key="right" icon={bin} words={PLAYERS_LINE_WORDS.takeBack} onTap={() => void once(() => view.takeBack(sent.filter((s) => s.path !== null)))} />
+    </>
   ) : null;
   const words = !squares ? '' : !own && asked && !looked ? PLAYERS_LINE_WORDS.suggestedTo(asked.to === 'gm' ? 'GM' : 'Caller') : lineWords({ squares: squares.length - 1, squareFeet: level.feet, left, unit: turn?.unit ?? 'ft' });
 
@@ -124,7 +140,7 @@ export function PlayersBigMap({ db, campaignId, dungeon, group, turn, onOpened, 
         dim: level.found ? [] : dimRuns(level.width, level.height, level.squares),
         fog: 'dark',
       }}
-      level={view && marker ? playersLineLevel(level) : null}
+      level={view && marker ? lineLevel : null}
       markers={level.markers}
       group={group}
       line={squares && { squares, now: squaresWithin(left, level.feet), letter: own || !asked ? null : view!.letterOf(asked.actorId) }}
