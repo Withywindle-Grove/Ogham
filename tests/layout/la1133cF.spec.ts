@@ -388,11 +388,11 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
     });
 
-    // C-60: Travel with no ways on from here: one sentence, and no "Somewhere else" (#1681).
-    test('Travel with no ways on: one sentence', async ({ page }) => {
+    // C-60: Travel with no ways on from here: one sentence, and Somewhere else under it (#2177).
+    test('Travel with no ways on: one sentence and Somewhere else', async ({ page }) => {
       await page.goto('/layout.html?la1133c=moveon-none');
       await expect(page.getByText('No ways on from here in your packs.')).toBeVisible();
-      await expect(page.getByText(/Somewhere else/)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Somewhere else – no time passes' })).toBeVisible();
       await settled(page, 'move on none');
       await page.screenshot({ path: shot('move-on-none', size.width) });
       expect(await layoutProblems(page)).toEqual([]);

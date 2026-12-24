@@ -85,6 +85,7 @@ export function MoveOnWiring({
   onNoTime,
   onBlocked,
   onMoved,
+  onElsewhere,
 }: {
   db: Db;
   /** The GM, for Open the way's command and its Undo. */
@@ -109,6 +110,8 @@ export function MoveOnWiring({
   onBlocked: (words: string) => void;
   /** The move was sent through the strip (the sheet is closed by the caller). */
   onMoved?: () => void;
+  /** With no ways on, Somewhere else (#2177): the caller closes the sheet and opens the place picker. */
+  onElsewhere: () => void;
 }) {
   const show = useToast();
   const mover = useSceneMover();
@@ -218,6 +221,7 @@ export function MoveOnWiring({
       moveOf={(id, key) => wayMoveOf(read, id, key, check, method)}
       onMove={(id, key) => void go(id, key)}
       onAnswer={(id, key, yes) => (yes ? void go(id, key) : onClose())}
+      onElsewhere={onElsewhere}
       onEnd={read.wayOut ? () => void leave() : undefined}
       onOpenWay={(route, to) => void openTheWay(route, to)}
       onClose={onClose}
