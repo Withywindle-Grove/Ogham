@@ -631,11 +631,6 @@
       "count": 1
     }
   },
-  "src/ui/MoveOnParts.tsx": {
-    "tome/max-lines": {
-      "count": 1
-    }
-  },
   "src/ui/SortableList.test.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 6

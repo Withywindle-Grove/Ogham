@@ -1,6 +1,6 @@
 // What a way on says and does, from the GM's read (`loadMoveOn`, moveOnWays.ts; piece 5b-0 of
 // docs/plans/dec-7-5-place-page-and-map.md): the way a tap names, its check, its change of method and the words of its
-// step. The GM's rows are travelRows.ts's; `areaSections` is the players' (playersWays.ts). No reading here and no screen.
+// step. The GM's rows are travelRows.ts's. No reading here and no screen.
 
 import type { Barrier, RouteWay } from '../library/routes.ts';
 import { crossingOf, type ChainPlace } from './areas.ts';
@@ -11,34 +11,11 @@ import { WAY_WORDS } from './wayStates.ts';
 import { placeCheckOf } from './placeRules.ts';
 import { keyedName } from './placeTree.ts';
 
-/** One heading's rows (WT1): its key, the heading (null where the list has one section only), its rows in order. */
-export interface AreaSection<T> {
-  key: string | null;
-  heading: string | null;
-  rows: T[];
-}
-
-/**
- * Rows grouped under their Areas (WT1, ⚑ 8: "where two Areas mix, each Area's name stands over its rows"), their order
- * within each kept: rows of no Area first, then `first` (the Area the party stands in), the others in the order their
- * first row comes, `last` ("Elsewhere") last. One section only: it has no heading (WT1 C). Rows of no Area have none.
- */
-export function areaSections<T>(rows: readonly T[], keyOf: (row: T) => string | null, order: { first?: string | null; last?: string } = {}): AreaSection<T>[] {
-  const groups = new Map<string | null, T[]>();
-  for (const row of rows) {
-    const key = keyOf(row);
-    groups.set(key, [...(groups.get(key) ?? []), row]);
-  }
-  const rank = (key: string | null) => (key === null ? 0 : key === order.first ? 1 : key === order.last ? 3 : 2);
-  const sections = [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b));
-  return sections.map(([key, rows]) => ({ key, heading: sections.length > 1 ? key : null, rows }));
-}
-
 /**
  * A way's word on its button: the way's name as the pack writes it (4a, departure 4); a link that gives one amount and
  * names no way says Move, the sheet's own word for going.
  */
-export const wayWordOf = (way: Pick<RouteWay, 'name'>): string => way.name || 'Move';
+const wayWordOf = (way: Pick<RouteWay, 'name'>): string => way.name || 'Move';
 
 /** The name of the place a crossing passes, from the read; null without one. */
 export const throughNameOf = (read: MoveOnRead, through: string | null): string | null => (through ? (read.throughs.get(through)?.[0]?.name ?? null) : null);

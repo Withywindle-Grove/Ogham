@@ -1,158 +1,18 @@
-// Moving on between linked spots, as parts (plan dec-7-linked-spots-screens.md piece 4a; mc-36, mc-36a, mc-41, mc-41a,
-// mc-42, mc-42a, dp-4; mockup december/01 frames 11, 12, 13, F1, F2, F2b, H4 and its phone frame). Callbacks and props
-// only: no request is sent, no proposal is stored and no move is made here (piece 4b). Wired to no screen until the
-// redesigned place page (5b); shown in the gallery and on the layout page (`layout.html?moveOn=…`).
+// Moving on between linked spots, as parts (plan dec-7-linked-spots-screens.md piece 4a; mc-41, mc-41a, mc-42, mc-42a;
+// mockup december/01 frames 11, 12, 13, F2, F2b). Callbacks and props only: no request is sent and no move is made here.
+// Shown in the gallery and on the layout page (`layout.html?moveOn=…`).
 //
-// - `WayButton`: a way of moving, stacked: its picture where the app has one, else the generic way mark (B16; pf-25,
-//   ap-10; d5-11), the action word,
-//   its time; every one a list's size (mc-36a).
-// - `DestinationRow`: one destination, its ways as way buttons at the right; the players' (mc-36, mc-36a); the GM's
-//   rows are TravelSheet.tsx's (#1681). On a narrow row (a phone) the buttons take a line under the name, sharing its width (frame H4, phone).
-// - `AreaRows`: rows under their Areas' names where a list mixes Areas, "Elsewhere" for players (sf-9; WT1).
 // - `ObstacleBlock`: "Obstacle: <name>", on a slightly different tone (mc-41, mc-41a), the extra time and the book's note;
 //   variant **locked** (EB8; 69-10): "Locked: <name>" with the lock, the key and who carries it, the lock's note.
 // - `WayBody`: a way's step, for the GM's Travel (TravelSheet.tsx) and a proposal.
 // - `ProposalSheet`: a proposed way, the same sheet with who asked and the count beside the ✕ (F2, F2b; mc-42a).
 // - `CallerAskCard`: the caller's ask, open in Waiting for you (sl-1; 81-3 C): who asks, where and how, Not now and Move.
-import { Fragment, useId, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { WAY_WORDS } from '../modules/expedition/wayStates.ts';
-import { keyedName } from '../modules/expedition/placeTree.ts';
 import { Dialog } from './Dialog.tsx';
 import { DiceWords } from './dice.tsx';
-import { WAY_MARK, wayIconOf } from './iconSet.ts';
 import { Icon, StatusIcon, StepIcon } from './icons.tsx';
-import { StackedButton, WarningLine } from './parts.tsx';
 import './MoveOnParts.css';
-
-/** One way of moving to a destination, as its button says it. */
-export interface WayChoice {
-  /** The way's id on the link ("row"); unique within its row. */
-  key: string;
-  /** Its action word, as the pack names the way ("Rowing"). */
-  word: string;
-  /** Its time ("1 turn"). */
-  time: string;
-  /**
-   * The way's short id as the pack writes it ("row"): read for its picture where the pack names no icon (pf-25). A row
-   * that passes none shows no picture.
-   */
-  by?: string;
-  /** The icon the pack names for this way (pf-25); the GM's read only, no player is sent one. */
-  icon?: string;
-}
-
-/**
- * A way's button, stacked: its picture, the action word, its time, on three lines (ap-10; page 18, frame PL7), the
- * 2 px edge, every button in a list one size (mc-36a, frame H4). The picture is pf-25's (`wayIconOf`): the way's own
- * `icon`, else the one the app has for its `by`; a way with neither shows its word and time alone (plan
- * scene-point-to-point, B16). It is decoration: the label stays the way's word and its time. `pressed` (the way
- * proposed on a player's row): the Selected wash and a tick before the word, so the state never rests on colour alone,
- * and ", proposed" in its label. Not a toggle: no button carries aria-pressed (a tap proposes; taking it back is the
- * row's Cancel). Never disabled: what a tap does is the caller's.
- */
-export function WayButton({ way, destination, pressed, onTap }: { way: WayChoice; destination: string; pressed?: boolean; onTap: () => void }) {
-  const picture = wayIconOf({ by: way.by ?? '', icon: way.icon });
-  return (
-    <button type="button" className={pressed ? 'way-button way-button--proposed' : 'way-button'} aria-label={`${way.word}, ${way.time}, to ${destination}${pressed ? ', proposed' : ''}`} onClick={onTap}>
-      <span className="way-button__icon" aria-hidden="true">
-        {picture === WAY_MARK ? <StepIcon name="travel" size={24} /> : <Icon name={picture} size={24} />}
-      </span>
-      <span className="way-button__word">
-        {pressed && (
-          <span className="way-button__tick" aria-hidden="true">
-            <Icon name="tick" size={16} />
-          </span>
-        )}
-        {way.word}
-      </span>
-      <span className="way-button__time">{way.time}</span>
-    </button>
-  );
-}
-
-/**
- * A proposal standing on a player's row (01-07b, 01-08b): the caller's own, with Cancel, or another player's in the
- * group, named, with no Cancel (a prop only: who proposed is piece 4b's to read).
- */
-export type RowProposal = { wayKey: string; by: 'you'; onCancel: () => void } | { wayKey: string; by: string };
-
-/**
- * One destination (mc-36): its map number and name at the left (the pin before them), its ways as way buttons at the right. A row with a proposal standing is washed, the proposed way
- * ticked, and a line under it says whose proposal waits. Variant **fixed ways** (`fixedWays`; the players' Where to?,
- * page 44, PS3; sitting C of loop 4, C8): every way button one fixed width, its word at body size, never stretched to
- * share a phone's row; the way's word stays the pack's own ("Rowing").
- */
-export function DestinationRow({
-  number,
-  name,
-  ways,
-  onWay,
-  proposal,
-  fixedWays = false,
-}: {
-  /** The spot's number on the map's key ("2"), as the key writes it; none for a place without one. */
-  number?: string | null;
-  name: string;
-  ways: WayChoice[];
-  onWay: (key: string) => void;
-  proposal?: RowProposal | null;
-  /** The players' rows (PS3): each way button one fixed width, its word at body size. */
-  fixedWays?: boolean;
-}) {
-  // p2p-3: "3. The Breakwater", the number with its full stop, by the place page's own rule (`keyedName`): a name that
-  // already starts with its number isn't doubled, and a name that is only its number stays as it is (no number drawn).
-  const full = keyedName(number, name);
-  const numbered = !!number && full.startsWith(`${number}. `);
-  const rest = numbered ? full.slice(number.length + 2) : full;
-  return (
-    <div className={`destination-row${proposal ? ' destination-row--proposed' : ''}${fixedWays ? ' destination-row--fixed-ways' : ''}`} role="group" aria-label={full}>
-      <div className="destination-row__main">
-        <span className="destination-row__pin" aria-hidden="true">
-          <Icon name="pin" size={20} />
-        </span>
-        <span className="destination-row__text">
-          <span className="destination-row__name">
-            {numbered && <span className="destination-row__number">{`${number}.`}</span>}
-            {rest}
-          </span>
-        </span>
-        <span className="destination-row__ways">
-          {ways.map((way) => (
-            <WayButton key={way.key} way={way} destination={full} pressed={proposal ? proposal.wayKey === way.key : undefined} onTap={() => onWay(way.key)} />
-          ))}
-        </span>
-      </div>
-      {proposal && (
-        <div className="destination-row__proposed">
-          <p>{proposal.by === 'you' ? 'Proposed by you: waiting for your GM.' : `Proposed by ${proposal.by}.`}</p>
-          {'onCancel' in proposal && (
-            // ic-1 (P12): the icon at the left of the word (#1130), the app's cross in a circle as "Take it off" has it.
-            <StackedButton icon="cancel" label="Cancel" onClick={proposal.onCancel} />
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Rows under their Areas' headings (WT1, ⚑ 8): the rows in the order given, an Area's name (or "Elsewhere") over each
- * run of rows that carry it, in small capitals; rows with no `area` under none (one Area only: WT1 C). `level`: the
- * heading's level under its list's own heading (4 under "Where to?").
- */
-export function AreaRows<T extends { id: string; area?: string | null }>({ rows, level, children }: { rows: readonly T[]; level: 3 | 4; children: (row: T) => ReactNode }) {
-  const Heading = level === 3 ? 'h3' : 'h4';
-  return (
-    <>
-      {rows.map((row, i) => (
-        <Fragment key={row.id}>
-          {row.area && row.area !== rows[i - 1]?.area && <Heading className="move-sheet__area">{row.area}</Heading>}
-          {children(row)}
-        </Fragment>
-      ))}
-    </>
-  );
-}
 
 /** An obstacle on a way, as the GM's sheet shows it (mc-41, mc-41a): its name, its extra time and the book's note. */
 export interface ObstacleView {
@@ -309,8 +169,8 @@ export function WayBody({ move, askedBy, onAnswer, onBack, foot }: { move: WayMo
 
 /**
  * A proposed way, the sheet that opens by itself for the GM (F2, F2b; mc-42, mc-42a): "<Name> proposes" over the
- * title, the count beside the ✕ when several wait ("1 of 3", `queueCountWords`), the obstacle first if the way has
- * one, who asked, then the answer; Not now in the foot. The queue it works through is `MoveQueue` (moveOn.ts).
+ * title, the count beside the ✕ when several wait ("1 of 3"), the obstacle first if the way has
+ * one, who asked, then the answer; Not now in the foot.
  */
 export function ProposalSheet({
   id,
@@ -350,85 +210,6 @@ export function ProposalSheet({
         }
       />
     </Dialog>
-  );
-}
-
-/**
- * The players' list of destinations under "Where to?" (mc-36a), a row each; nothing at all when there are none. The
- * heading is a card's sub-heading in the book's faces, as "Activities" beside it (page 18, PL1; st-8).
- */
-export function WhereTo({ children, empty }: { children: ReactNode; empty: boolean }) {
-  const id = useId();
-  if (empty) return null;
-  return (
-    <section className="where-to" aria-labelledby={id}>
-      <h3 id={id} className="where-to__heading">
-        Where to?
-      </h3>
-      <div className="move-sheet__rows">{children}</div>
-    </section>
-  );
-}
-
-/** A proposed way waiting for the GM, as "Waiting for you" lists it (page 12, W1 to W3). */
-export interface WaitingProposal {
-  id: string;
-  /** Who proposed it ("Wren"). */
-  who: string;
-  /** Where to, as the GM's list names it ("the sea cave"). */
-  to: string;
-  /** The way and its time, as the GM's list says them ("Rowing, 2 turns"). */
-  way: string;
-  /** The way meets an obstacle: "An obstacle." with the warning sign (the sheet says which, before the GM answers). */
-  obstacle: boolean;
-}
-
-/**
- * Proposals that wait (page 12, W1 to W3; mc-42a): when the GM closes a proposal's sheet without answering, it waits
- * here, one card in "Waiting for you". One waiting: "<who> proposes: to <where>", then the way and its time and whether
- * it meets an obstacle. Several: "N ways proposed", each a numbered line in the order it came. One button, "Answer…",
- * reopens the sheet at the first of them (the queue's own order); the answer is never given on the card. The accent when
- * nothing else on the screen has it (`accent`). Nothing at all when none wait.
- */
-export function ProposalsWaiting({ proposals, accent = false, onAnswer }: { proposals: readonly WaitingProposal[]; accent?: boolean; onAnswer: () => void }) {
-  if (proposals.length === 0) return null;
-  const one = proposals.length === 1 ? proposals[0]! : null;
-  const title = one ? `${one.who} proposes: to ${one.to}` : `${proposals.length} ways proposed`;
-  const obstacle = (p: WaitingProposal) =>
-    p.obstacle && (
-      <>
-        {' '}
-        <WarningLine>An obstacle.</WarningLine>
-      </>
-    );
-  return (
-    <section className="proposals-waiting" aria-label={title}>
-      <Icon name="pin" size={20} />
-      <div className="proposals-waiting__body">
-        <h3 className="proposals-waiting__title">{title}</h3>
-        {one ? (
-          <p className="proposals-waiting__line">
-            {`${one.way}.`}
-            {obstacle(one)}
-          </p>
-        ) : (
-          <ol className="proposals-waiting__list">
-            {proposals.map((p) => (
-              <li key={p.id} className="proposals-waiting__line">
-                <strong>{`${p.who}:`}</strong>
-                {` to ${p.to}. ${p.way}.`}
-                {obstacle(p)}
-              </li>
-            ))}
-          </ol>
-        )}
-        <div className="proposals-waiting__foot">
-          <button type="button" className={accent ? 'button-primary' : 'button-secondary'} onClick={onAnswer}>
-            Answer
-          </button>
-        </div>
-      </div>
-    </section>
   );
 }
 

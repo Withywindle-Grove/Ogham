@@ -16,7 +16,7 @@
 //   * (I2, the lit light's Use at 88 px on its tile, went with the tile's Use, lsc-4);
 //   * the screens with stacked buttons in a fixed-width place carry the icon left, nothing cut, nothing sideways: the
 //     GM's encounter panel (Reroll and Resolve encounter, before and after a reveal), Make camp's sheet, the picture pop-up's foot, the
-//     reminder card's answers, the purse's accent that wraps, and Move on's Cancel (I3; Treasure here's foot is in giveSheet1672.spec.ts);
+//     reminder card's answers, and the purse's accent that wraps (I3; Treasure here's foot is in giveSheet1672.spec.ts);
 //   * Start downtime · Not yet, as the list, are each the row's width (nit 1).
 // The second review of #1130 (fix round 2) adds, in plain words:
 //   * widened from a phone to a tablet, Start downtime · Not yet stand side by side again (nit 4);
@@ -358,19 +358,6 @@ for (const scheme of ['light', 'dark'] as const) {
         const [card, box] = [(await sheet.boundingBox())!, (await go.boundingBox())!];
         expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
         await noSideways(page);
-      });
-
-      // Purpose (I3): Move on, a proposal the players sent: Cancel and Open the way, icons left.
-      test('Move on’s Cancel', async ({ page }) => {
-        await page.goto('/layout.html?moveOn=players');
-        await page.getByRole('region', { name: 'Where to?' }).waitFor();
-        const way = page.getByRole('group', { name: '2. The wreck' });
-        await expect(way.getByRole('button', { name: 'Cancel' })).toBeVisible();
-        await settle(page);
-        await page.screenshot({ path: shotPath('move-on-cancel', size.width, scheme), fullPage: true });
-        await expectIconLeft(way, 1);
-        await noSideways(page);
-        expect(await layoutProblems(page)).toEqual([]);
       });
     });
   }

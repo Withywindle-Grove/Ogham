@@ -8,7 +8,7 @@ import type { Barrier, Route } from '../library/routes.ts';
 import { loadWaysOn } from '../library/waysOn.ts';
 import { timeUnits } from './clock.ts';
 import { FALLBACK_MODES, pointToPoint } from './modes.ts';
-import { areaSections, wayMoveOf } from './moveOnRows.ts';
+import { wayMoveOf } from './moveOnRows.ts';
 import { loadReadablePlaceEntry } from './placePlay.ts';
 import { farEntryOf, loadMoveOnChecked } from './moveOnOpen.ts';
 import { loadMoveOn, moveBlocked, openRoutes, moveTime, SPLIT_PARTY_WORDS, stepUnitHere, stepUnitOfWays, waysFrom, type MoveOnRead } from './moveOnWays.ts';
@@ -120,28 +120,6 @@ describe('a way’s time in the campaign’s turns', () => {
   it('refuses no time and part of a turn', () => {
     expect(moveTime({ value: 0, unit: 'turn' }, 0, units)).toEqual({ refusal: expect.stringMatching(/at least 1 turn/) });
     expect(moveTime({ value: 3, unit: 'round' }, 0, units)).toEqual({ refusal: expect.stringMatching(/whole number of turns/) });
-  });
-});
-
-describe('rows under their Areas (sf-9; WT1)', () => {
-  // Purpose (⚑ 8; WT1): rows of no Area first, then the first-named Area, the others in the order their first row comes,
-  // the last-named last; each section keeps its rows' order; one section only has no heading.
-  it('orders the sections and heads them only where there are two or more', () => {
-    const rows = [
-      { id: 'a', k: 'beach' },
-      { id: 'b', k: null },
-      { id: 'c', k: 'out' },
-      { id: 'd', k: 'harbour' },
-      { id: 'e', k: 'beach' },
-    ];
-    const sections = areaSections(rows, (r) => r.k, { first: 'harbour', last: 'out' });
-    expect(sections.map((s) => [s.heading, s.rows.map((r) => r.id).join('')])).toEqual([
-      [null, 'b'],
-      ['harbour', 'd'],
-      ['beach', 'ae'],
-      ['out', 'c'],
-    ]);
-    expect(areaSections([{ k: 'harbour' }, { k: 'harbour' }], (r) => r.k).map((s) => s.heading)).toEqual([null]);
   });
 });
 

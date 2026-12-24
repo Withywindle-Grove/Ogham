@@ -1,10 +1,7 @@
-// Move on's ways take the button fill (#1118; la-1, la-2; page 79, 79-1 D, and 79-6 L2 for the light fill, Linen),
-// and what waits for the GM (Notices on the Scene since #1334; the Players tab) puts a made-up item's Edit, Send back
+// What waits for the GM (Notices on the Scene since #1334; the Players tab) puts a made-up item's Edit, Send back
 // and Approve in one group (#1121; la-4; 79-4 G2; since MG-3, #1033, 92-2's words and order), read in a real browser
 // at 375 and 1180 px, light and dark.
-// Purposes, in plain words:
-//   1. Every way button in the players' Where to? is filled with the button fill (Linen in light, Vellum in dark), as
-//      every other ordinary button is (the GM's Travel has rows, not way buttons, since #1681).
+// Purposes, in plain words (1, the fill of the way buttons, went with the buttons: #1693):
 //   2. The made-up item's Edit, Send back and Approve are one group: one height, one width, side by side, 44 px
 //      targets, the group as wide as its row (or the group's list, one under another, where the words don't fit).
 //      In the Scene's Notices pop-up (on a phone from its top row, #1336) and on the Players tab, where
@@ -31,20 +28,6 @@ async function openNotices(page: Page) {
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await page.getByRole('button', { name: /^Notices, \d+ waiting$/ }).click();
   return page.getByRole('dialog', { name: 'Notices' }).getByRole('group', { name: ITEM_GROUP });
-}
-
-/** The button fill as the browser writes it, and the fill of each element the locator finds. */
-async function fillsOf(page: Page, where: Locator) {
-  const buttonFill = await page.evaluate(() => {
-    const probe = document.createElement('span');
-    probe.style.backgroundColor = 'var(--button-fill)';
-    document.body.appendChild(probe);
-    const fill = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return fill;
-  });
-  const found = await where.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
-  return { buttonFill, found };
 }
 
 /**
@@ -134,21 +117,6 @@ for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.name} px, ${scheme}`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
-
-      // Purpose 1 and 4: every way button carries the button fill; the page passes the checks.
-      test('the players’ Where to?: every way button has the button fill', async ({ page }) => {
-        await page.goto('/layout.html?moveOn=players-other');
-        const list = page.getByRole('region', { name: 'Where to?' });
-        await list.waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        const { buttonFill, found } = await fillsOf(page, list.locator('.way-button'));
-        expect(buttonFill).not.toBe('rgba(0, 0, 0, 0)');
-        expect(found.length).toBeGreaterThan(1);
-        for (const fill of found) expect(fill).toBe(buttonFill);
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await page.screenshot({ path: `test-results/layout-screens/1118-way-fill-${size.name}-${scheme}.png` });
-      });
 
       // Purpose 2 and 4: the made-up item's three buttons are one group in the Scene's Notices (#1334).
       test("Notices: a made-up item's Edit, Send back and Approve are one group", async ({ page }) => {
