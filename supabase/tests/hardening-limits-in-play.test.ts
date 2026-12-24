@@ -30,7 +30,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../src/modules/library/packFile.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
-import { readTestProject } from './testProject.ts';
+import { isHosted, readTestProject } from './testProject.ts';
 import { buildWorld, must, PACK_BUCKET, tearDownWorld, type Person, type World } from './world.ts';
 
 const MOST = 120;
@@ -153,7 +153,8 @@ it('a pack over each limit is refused in the words the app shows for it, and not
     (error: Error) => error.message,
   );
   expect(await refused(pack(1, words(257 * 1024)))).toContain('"Reed 0" is too large to save. One entry can be at most 256 KB. Nothing was saved.');
-  expect(await refused(pack(110, words(245 * 1024)))).toContain('This pack is too large to save. A pack can be at most 25 MB. Nothing was saved.');
+  // Never on a hosted project: it sends more than 25 MB, which took the test project's database down (24 Dec 2026).
+  if (!isHosted()) expect(await refused(pack(110, words(245 * 1024)))).toContain('This pack is too large to save. A pack can be at most 25 MB. Nothing was saved.');
   expect(await refused(pack(20_001, ''))).toContain('This pack has too many entries to save. A pack can have at most 20,000. Nothing was saved.');
   expect(must(await world.admin.from('packs').select('id').eq('owner_user_id', gm.id).eq('name', 'Reed Almanac (too large)'))).toEqual([]);
 });

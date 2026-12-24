@@ -2,8 +2,8 @@
 // pack: 25 MB the whole pack, 20,000 entries, 256 KB one entry (Francis, 22 Dec 2026), a rules set apart, which only the
 // whole pack's limit holds (23 Dec 2026). Sizes are the database's own
 // (pg_column_size), so each test pads an entry's notes to land on a limit exactly; the padding is one letter repeated, so
-// a size taken after compression would pass far over the limit. CI's local database, or the TEST project; invented
-// content. Each test's purpose is its first comment line.
+// a size taken after compression would pass far over the limit. CI's local database, or the TEST project (there
+// without the whole pack's limit); invented content. Each test's purpose is its first comment line.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { jsonbBytes } from '../../scripts/pack-entry-size.mjs';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
@@ -13,6 +13,7 @@ import type { Db } from '../../src/core/supabase.ts';
 import { importPack } from '../../src/modules/library/library.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
+import { isHosted } from './testProject.ts';
 import { buildWorld, must, tearDownWorld, type World } from './world.ts';
 
 const MAX_PACK = 25 * 1024 * 1024;
@@ -177,7 +178,8 @@ describe('the limit on the number of entries (#1609)', () => {
   }, 120_000);
 });
 
-describe('the whole pack’s limit (#1609)', () => {
+// Never on a hosted project: each of these sends about 25 MB, and one took the test project's database down (24 Dec 2026).
+describe.skipIf(isHosted())('the whole pack’s limit (#1609)', () => {
   it('takes a pack of exactly 25 MB, updates it, and undoes that Update', async () => {
     // Purpose: a pack at the limit is not stuck there: an Update's own lists (`keep`), and the kept entries its Undo
     // writes back, are not counted as the file's.
