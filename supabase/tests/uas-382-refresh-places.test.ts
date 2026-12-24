@@ -114,6 +114,9 @@ beforeAll(async () => {
   for (const campaignId of [world.campaignId, world.otherCampaignId]) await ok(as(world.gm, attachPack, { campaignId, packId }));
   for (const id of ['sunken-mill', 'fen-lock', 'ferry-house', 'fenwick', 'reed-chapel']) placeId[id] = await make(world.campaignId, id);
 
+  // The mill's notes hold the pack's line, as an import wrote it before the notes stopped (#1693).
+  must(await world.admin.from('place_notes').update({ traps: SECRET }).eq('id', placeId['sunken-mill']!).select('id').single());
+
   // The GM edits the lock's notes.
   const lock = await ok(as(world.gm, placeFromPack, { campaignId: world.campaignId, entry: (await loadReadablePlaceEntry(asDb(world.gm), packId, 'fen-lock'))! }));
   await ok(as(world.gm, editPlace, { campaignId: world.campaignId, place: lock, notes: { doors: 'It opens at low water.' } }));
