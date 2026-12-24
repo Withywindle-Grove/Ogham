@@ -2,29 +2,29 @@ import { useState } from 'react';
 import { runCommand, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
+import { usesLabel } from '../../modules/characters/itemPowers.ts';
 import { movePin, pinToAtHand } from '../../modules/characters/pins.ts';
 import { saidWithRoll } from '../../modules/characters/skillOdds.ts';
 import { noPlayRow, PIN_LIMIT, PIN_LIMIT_WORDS, pinnedNames, pinnedTraits, traitsWithUsesOf, useAbility, type CharacterPlay, type LimitedAbility, type Pin, type PinKind } from '../../modules/characters/playState.ts';
-import { AbilityRollLine, RollFigure, rollRowValue } from '../../ui/AbilityRoll.tsx';
+import { ABILITY_ROLL_LINE, AbilityRollWords, RollFigure, rollRowValue } from '../../ui/AbilityRoll.tsx';
+import { tablesOf } from '../../modules/expedition/placeRules.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
 import { Embers } from '../../ui/Embers.tsx';
-import { ListRow, PinnedBox, PinnedName, PinStar, RowList, SourceLine, UseDots } from '../../ui/parts.tsx';
+import { ListRow, PinnedBox, PinnedName, PinStar, RowList, UseDots } from '../../ui/parts.tsx';
 import { moved, SortableList } from '../../ui/SortableList.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import { sayFailed, tappedButton } from '../../ui/onScreen.ts';
 import type { PinnableRow } from '../CharacterSheet.tsx';
 import type { characterFigures } from '../fromSetting.ts';
+import { LinkedEntry } from '../LinkedEntry.tsx';
 import { registry } from '../services.ts';
 import { SheetSection } from '../SheetSection.tsx';
 import { useTapGlow } from '../tapGlow.ts';
 
 /** A pin's toast, kept only for a first pin (`noPlayRow`): "Steady flame pinned to the top", "Steady flame unpinned". */
 const pinnedWords = (name: string, pinned: boolean) => (pinned ? `${name} pinned to the top` : `${name} unpinned`);
-
-/** One rules pop-up's ending: who says so. */
-const sourceLine = (source: string | null) => (source ? <SourceLine>From your setting: {source}</SourceLine> : null);
 
 /** The character's traits with uses: the class's and race's, then the picked trait-list entries' (G-213). */
 export function traitsWithUses(figures: ReturnType<typeof characterFigures>, level: number, more: readonly LimitedAbility[] = []): LimitedAbility[] {
@@ -142,6 +142,8 @@ export function PlayerTraits({
   play,
   onChanged,
   source,
+  packOf = () => null,
+  tables = [],
   more = [],
   pinnable = [],
 }: {
@@ -151,7 +153,12 @@ export function PlayerTraits({
   figures: ReturnType<typeof characterFigures>;
   play: CharacterPlay;
   onChanged: () => void;
-  source: (from: 'class' | 'race') => string | null;
+  /** The source line of an ability: the class's or the kindred's pack, and the ability's own page. */
+  source: (from: 'class' | 'race', page: string) => string | null;
+  /** The pack the class or the kindred is from: a link or a table its abilities name is looked for there first (72-B2). */
+  packOf?: (from: 'class' | 'race') => string | null;
+  /** The setting's entries, for a table an ability names by id (pp-9). */
+  tables?: Parameters<typeof tablesOf>[0];
   /** The picked trait-list entries' powers with uses (G-213; retest 4 T9): their dots too, after the class's and race's. */
   more?: readonly LimitedAbility[];
   /** The sheet's foot rows (`SheetParts.pinnable`): a pinned one without uses is drawn from these, opening its own pop-up. */
@@ -303,20 +310,34 @@ export function PlayerTraits({
     </div>
   );
 
+  // Its pop-up is the ability's entry in the book format (72-B2), as a row of the sheet's opens it: the words (set out
+  // block by block when the pack writes them so), its roll (53-2), its uses, the source and Got it. The uses
+  // are the dots alone, beside "Uses per day" (Francis, 2026-12-23): tap the embers to mark a use, the rings to give one back.
+  const ofBook = shown && (shown.a.from === 'class' || shown.a.from === 'race') ? shown.a.from : null;
+  const home = ofBook ? packOf(ofBook) : null;
   const sheet = shown && (
-    <Dialog label={shown.a.name} onClose={() => setOpen(null)} headAction={<PinStar pinned={pinnedNow(shown.a.name)} onToggle={() => void pin(shown.a.name, !pinnedNow(shown.a.name))} />}>
-      {shown.a.note ? <p className="reading">{shown.a.note}</p> : <p className="reading auth__meta">Your setting doesn't describe this ability.</p>}
-      {/* Its roll (plf-9; frame 53-2): the Roll line after the ability's words. */}
-      {shown.a.roll && <AbilityRollLine roll={shown.a.roll} />}
-      <p className="reading">
-        {shown.a.uses === 1 ? '1 use' : `${shown.a.uses} uses`}
-        {shown.a.refill ? `, back each ${shown.a.refill}.` : '. Your GM says when they come back.'}
-      </p>
-      {/* The dots stay here: tap a filled one to mark a use, a spent one to give it back (ruled 2026-10-26). */}
-      <UseDots name={shown.a.name} uses={shown.a.uses} spent={spentOf(shown.a)} onChange={(spent) => void mark(shown.a.name, spent, shown.a.uses)} />
-      {(shown.a.from === 'class' || shown.a.from === 'race') && sourceLine(source(shown.a.from))}
-      <PinMoves name={shown.a.name} live={shownOrder} onMove={(from, to) => void move(from, to)} />
-    </Dialog>
+    <LinkedEntry
+      db={db}
+      campaignId={character.campaignId}
+      home={home}
+      tableOf={tablesOf(tables, home)}
+      name={shown.a.name}
+      lead={shown.a.noteBlocks ?? shown.a.note}
+      // The app's own words, not the book's: quiet, as before.
+      {...(shown.a.noteBlocks || shown.a.note ? {} : { description: [<span key="none" className="auth__meta">{"Your setting doesn't describe this ability."}</span>] })}
+      headings={[
+        ...(shown.a.roll ? [{ label: 'Roll', content: <AbilityRollWords roll={shown.a.roll} />, lineClass: ABILITY_ROLL_LINE }] : []),
+        {
+          label: usesLabel(shown.a.refill),
+          content: <UseDots name={shown.a.name} uses={shown.a.uses} spent={spentOf(shown.a)} onChange={(spent) => void mark(shown.a.name, spent, shown.a.uses)} />,
+        },
+      ]}
+      source={(ofBook && source(ofBook, shown.a.page ?? '')) || ''}
+      extra={<PinMoves name={shown.a.name} live={shownOrder} onMove={(from, to) => void move(from, to)} />}
+      headAction={<PinStar pinned={pinnedNow(shown.a.name)} onToggle={() => void pin(shown.a.name, !pinnedNow(shown.a.name))} />}
+      onClose={() => setOpen(null)}
+      asSheet
+    />
   );
 
   return (

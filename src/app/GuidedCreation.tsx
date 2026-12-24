@@ -6,6 +6,7 @@
 // keeps every value; Next checks and says what's wrong, never disabled. The app never rolls: scores are rolled at
 // the table and typed in. What's chosen then fills "Who are they?" (Characters.tsx).
 import { packAndPage } from '../modules/library/sourceTitles.ts';
+import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { readSpread, spreadBlocks } from '../modules/library/spread.ts';
 import { SpreadReader } from '../ui/SpreadReader.tsx';
 import { entryByRef, stackOrder } from '../modules/library/stack.ts';
@@ -407,10 +408,10 @@ export function GuidedCreation({
   // is bold. No spread: undefined, and the entry is today's (fx2-28, B2).
   const spreadOf = (entry: ResolvedEntry) => {
     const spread = readSpread(entry.data);
-    if (!spread) return undefined;
+    const blocks = spread ? spreadBlocks(spread, tablesOf(setting.all, entry.packId ?? null)) : [];
+    if (!spread || blocks.length === 0) return undefined;
     const pack = setting.packs.find((p) => p.packId === entry.packId);
     const source = spread.sources.length > 0 ? packAndPage(pack?.shortName ?? pack?.name ?? '', spread.sources.join('; '), pack?.sourceTitles) : sourceOf(entry);
-    const blocks = spreadBlocks(spread);
     return (foot: ReactNode) => <SpreadReader key={entry.packEntryId} name={entry.name} blocks={blocks} source={source} foot={foot} />;
   };
   // "From Fen rules" under a race's or class's name, only when another pack has one of the same name (sn-1, plan dec-1 1d).

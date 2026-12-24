@@ -18,6 +18,7 @@ import type { AbilityRoll } from '../library/abilityRoll.ts';
 import { entryByRef, idsOfRef, resolveReplaced } from '../library/stack.ts';
 import { countsHeading, type CountsContext } from './countsLine.ts';
 import { savesOf } from './play.ts';
+import { tablesOf } from '../expedition/placeRules.ts';
 import { readSpread, spreadBlocks } from '../library/spread.ts';
 import type { RuleBlock } from '../library/ruleText.ts';
 
@@ -48,6 +49,8 @@ export interface ValueEntry {
   rolled?: string;
   /** An ability's one fixed chance (07 `roll`, plf-5): its pop-up's Roll line (plf-9); absent without one. */
   roll?: AbilityRoll;
+  /** What is left of a limited ability's uses: its pop-up's Uses line, embers beside its label ("Uses per day"; 72-B2). */
+  uses?: { left: number; spent: number; label: string };
   /**
    * A kindred's trait's or a picked trait-list entry's bonus hit points (07 `grantsTempHp`, ZS-T11), with the id kept as
    * their source: its entry offers "Take bonus hit points" after the Counts line (pp-28, pp-33; page 66). Absent on any
@@ -60,6 +63,8 @@ export interface ValueEntry {
    * B25); the pack it is from, for its links. Absent when the pack gives none: today's pop-up (fx2-28, B2).
    */
   spread?: { blocks: RuleBlock[]; source: string; packId: string | null };
+  /** The pack a trait's words are from, for the links and the tables they name (72-B2); absent for other entries. */
+  packId?: string;
 }
 
 /** What the entries are read from: the setting, and the character they're opened for. */
@@ -107,12 +112,13 @@ function withCounts(headings: EntryHeading[], counts: EntryHeading[]): EntryHead
 /** "Fen rules · p. 12": the pack's short name and the entry's page. */
 const sourceOf = (ctx: EntryContext, entry: ListedEntry) => packAndPage(ctx.packName(entry.packId), text(entry.data.source), ctx.packTitles?.(entry.packId));
 
-/** An entry's spread to open as pages (FX2-11a), or nothing: its after-level text is not shown without one (B5). */
+/** An entry's spread to open (FX2-11a), or nothing: its after-level text is not shown without one (B5). */
 const spreadOf = (ctx: EntryContext, entry: ListedEntry): Pick<ValueEntry, 'spread'> => {
   const spread = readSpread(entry.data);
-  if (!spread) return {};
+  const blocks = spread ? spreadBlocks(spread, tablesOf(ctx.all, entry.packId ?? null)) : [];
+  if (!spread || blocks.length === 0) return {};
   const source = spread.sources.length > 0 ? packAndPage(ctx.packName(entry.packId), spread.sources.join('; '), ctx.packTitles?.(entry.packId)) : sourceOf(ctx, entry);
-  return { spread: { blocks: spreadBlocks(spread), source, packId: entry.packId ?? null } };
+  return { spread: { blocks, source, packId: entry.packId ?? null } };
 };
 
 // A renamed entry's old id (a character's stored kindred or class) finds the entry now (`entryByRef`, #315).

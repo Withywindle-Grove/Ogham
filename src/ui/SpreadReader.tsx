@@ -7,21 +7,14 @@
 // creation's side panel beside the list (FX2-11b, #758): there the panel's head and foot stay in view the same way
 // (SpreadReader.css). The encounter rules are read in it too (es-3).
 import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { plainLinks, type LinkMark } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
-import { BookTable } from './creation.tsx';
-import { LinkInText } from './LinkInText.tsx';
+import { BookWords, type BookLinks } from './BookBlocks.tsx';
+import { BookTable } from './BookTable.tsx';
 import { RuleText } from './RuleText.tsx';
 import './SpreadReader.css';
 
 /** The source line under a book entry's words (cef-6): "From your setting’s rules: Fen Rules, p. 41.", a full stop added. */
 export const settingSourceLine = (source: string): string => `From your setting’s rules: ${source}${/[.!?]$/.test(source) ? '' : '.'}`;
-
-/** A link the caller can open, and what a tap does (the Link in text, pw-5). Without it every link is its label. */
-export interface SpreadLinks {
-  canOpen: (link: LinkMark) => boolean;
-  onOpen: (link: LinkMark) => void;
-}
 
 /** A level as a table's first cell gives it: "3", "1 to 4", "1-4", "1–4", "9+"; null for anything else. */
 function levelSpan(cell: string): [number, number] | null {
@@ -56,15 +49,9 @@ const headerLength = (blocks: readonly RuleBlock[]) => {
   return run > 1 ? run : 0;
 };
 
-/** Words with their link marks: a link the caller can open is a tap (the Link in text), else its label. */
-function Words({ text, links }: { text: string; links: SpreadLinks | undefined }) {
-  if (!links || !text.includes('[[')) return <>{plainLinks(text)}</>;
-  return <LinkInText text={text} canOpen={links.canOpen} onOpen={links.onOpen} />;
-}
-
 /** One block of the spread, drawn whole. */
-function Block({ block, level, links }: { block: RuleBlock; level: number | undefined; links: SpreadLinks | undefined }) {
-  const words = (text: string) => <Words text={text} links={links} />;
+function Block({ block, level, links }: { block: RuleBlock; level: number | undefined; links: BookLinks | undefined }) {
+  const words = (text: string) => <BookWords text={text} links={links} />;
   switch (block.kind) {
     case 'h':
       return <h3 className="book-subhead spread-reader__heading">{block.text}</h3>;
@@ -95,7 +82,7 @@ function Block({ block, level, links }: { block: RuleBlock; level: number | unde
     case 'source':
       return null;
     default:
-      // A boxed aside or a table named by id: the shared rule text draws it.
+      // A boxed aside: the shared rule text draws it. (A table named by id is a `table` by now: spread.ts.)
       return <RuleText text={{ blocks: [block] }} className="rule-text--book" />;
   }
 }
@@ -106,7 +93,7 @@ function Block({ block, level, links }: { block: RuleBlock; level: number | unde
  * creation), which stays in view. `level`: the character's, for its row in a level table (the Player tab;
  * not in creation).
  */
-export function SpreadReader({ name, blocks, source, foot, level, links }: { name: string; blocks: readonly RuleBlock[]; source: string; foot?: ReactNode; level?: number; links?: SpreadLinks }) {
+export function SpreadReader({ name, blocks, source, foot, level, links }: { name: string; blocks: readonly RuleBlock[]; source: string; foot?: ReactNode; level?: number; links?: BookLinks }) {
   const words = useRef<HTMLDivElement>(null);
   const header = headerLength(blocks);
 
@@ -147,7 +134,7 @@ export function SpreadReader({ name, blocks, source, foot, level, links }: { nam
                 <Fragment key={i}>
                   <span className="book-label">{b.lead}</span>
                   <span>
-                    <Words text={b.text} links={links} />
+                    <BookWords text={b.text} links={links} />
                   </span>
                 </Fragment>
               ) : null,

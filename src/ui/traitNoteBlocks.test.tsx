@@ -136,25 +136,27 @@ describe('elsewhere a note in blocks reads as words', () => {
 describe("the trait's entry sets a note in blocks block by block (C9)", () => {
   const entryOf = (note: unknown) => traitEntry(traitsOf(null, warden(note))[0]!, 'Reed rules');
 
-  // Purpose: in the book format (the Player tab's and the sheet's entries, creation's), each block is its own line:
-  // the paragraph, each bold lead-in starting its own paragraph, the list's items; then the labelled lines.
-  it('in the book format', () => {
+  // Purpose: in the book format (the Player tab's and the sheet's entries, creation's), each block takes the face the
+  // entry's own lines have (72-B2): the paragraph, each lead-in a labelled line, the list; then the entry's lines.
+  it('in the book format, in the book’s own faces', () => {
     const entry = entryOf(bannerNote());
     const { container } = render(
       <BookType>
         <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} headings={entry.headings} onClose={() => {}} asSheet preview />
       </BookType>,
     );
-    const text = container.querySelector('.rule-text--book')!;
-    expect([...text.querySelectorAll(':scope > p')].map((p) => p.textContent)).toEqual([
-      'A warden of the first two levels marches under another banner.',
-      'Hearth-right. A bed and a meal at any hall that flies one.',
+    expect([...container.querySelectorAll('.book-paragraph')].map((p) => p.textContent)).toEqual(['A warden of the first two levels marches under another banner.']);
+    // The text's two labelled lines, then the entry's own.
+    expect([...container.querySelectorAll('.book-line')].map((p) => p.textContent)).toEqual([
+      'Hearth-right A bed and a meal at any hall that flies one.',
       'A banner lost. Marches under another until it is won back.',
+      'From Your class, Lantern Warden',
+      'When At level 3',
     ]);
-    expect([...text.querySelectorAll('strong')].map((s) => s.textContent)).toEqual(['Hearth-right. ', 'A banner lost. ']);
-    expect([...text.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['No pay from its enemies.', 'No sworn companion left behind.']);
-    // The labelled lines follow the text, as before.
-    expect(text.compareDocumentPosition(container.querySelector('.book-line')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const list = container.querySelector('ul.book-list')!;
+    expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['No pay from its enemies.', 'No sworn companion left behind.']);
+    expect(list.compareDocumentPosition(screen.getByText('From')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector('.rule-text')).toBeNull();
     expect(container.textContent).not.toContain('[object Object]');
   });
 

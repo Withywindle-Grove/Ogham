@@ -17,7 +17,7 @@ Francis marked the empty strip at the left of page 1 on a picture (#2118), then 
 | onp-4 | **The encounter rules read the same way**: they use the same reader | Claude's reading of onp-1 |
 | onp-5 | **"Got it" goes from every pop-up that is only read,** where it does the same as the ✕. It stays where it does more (a call card, a find card: it marks them as seen; a card with no ✕), and a pop-up's other foot buttons stay ("Move points", "Go to …") | "Yes" (project chat, 02:11 UTC), asked if it should also go from the other pop-ups that are only read |
 
-**Approved.** Francis approved the picture of the built class pop-up (tablet and phone, at the top and at the end) on 24 December 2026, 02:20 UTC.
+**Approved.** Francis approved the picture of the built class pop-up (tablet and phone, at the top and at the end) on 24 December 2026, 02:20 UTC. He approved the picture of the pop-ups without "Got it" on 24 December 2026, 03:36 UTC.
 
 **What it costs.** Turning a tablet no longer keeps the line that was at the top in its place: the words wrap again under the same scroll position.
 
