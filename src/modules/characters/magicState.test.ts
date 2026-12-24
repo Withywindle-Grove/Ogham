@@ -185,7 +185,7 @@ describe('the first spells (fsr-1 to fsr-7; page 46)', () => {
   // Purpose: a character with no row yet reads as open, and their first choice is ready at once, nothing left chosen.
   it('10a. no row yet: open, and a choice becomes what is ready, with nothing left chosen for a rest', async () => {
     expect(firstSpellsOpen((await play())!)).toBe(true);
-    expect(await choose(two)).toMatchObject({ ok: true });
+    expect(await choose(two)).toMatchObject({ ok: true, value: { chosen: two, atOnce: true } });
     expect(await play()).toMatchObject({ prepared: two, chosen: null, restedOnce: false });
     expect(eventsOf('character.chooseSpells')).toHaveLength(1);
   });
@@ -202,7 +202,8 @@ describe('the first spells (fsr-1 to fsr-7; page 46)', () => {
     unrested(lamp);
     await runCommand(registry, world.db, as(sam), castSpell, spell());
     expect(firstSpellsOpen((await play())!)).toBe(false);
-    await choose(fog);
+    // The answer says where the list went (#1991).
+    expect(await choose(fog)).toMatchObject({ ok: true, value: { chosen: fog, atOnce: false } });
     expect(await play()).toMatchObject({ prepared: lamp, chosen: fog });
     await runCommand(registry, world.db, as(sam), uncastSpell, spell());
     expect(firstSpellsOpen((await play())!)).toBe(true);

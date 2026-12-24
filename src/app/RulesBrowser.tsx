@@ -6,6 +6,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { Db } from '../core/supabase.ts';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { categoryWord } from '../modules/library/categoryWord.ts';
+import { skillName } from '../modules/library/skillName.ts';
 import { describeEntry, hasFormula, sourceLine, type Line } from '../modules/library/describe.ts';
 import type { EntryKind, PackEntry } from '../modules/library/packFile.ts';
 import { NOT_IN_CAMPAIGN, notInCampaignWords } from '../modules/library/partRows.ts';
@@ -13,6 +14,8 @@ import { entryKey, resolveStack, type ResolvedEntry } from '../modules/library/s
 import { partOf } from '../modules/library/supplementParts.ts';
 import { layOutStatBlock, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { StatBlock, STAT_BLOCK_NAME } from './StatBlock.tsx';
+import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
+import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { tablesOf, type TableOf } from '../modules/expedition/placeRules.ts';
 import { RuleText } from '../ui/RuleText.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -147,15 +150,19 @@ export function RulesBrowser({
     for (const entry of given) if (!names.has(entry.packEntryId)) names.set(entry.packEntryId, entry.name);
     return (id: string) => names.get(id);
   }, [given]);
+  // The reader of a link's book entry over these setting rules (#2071). One pack's entries alone (the library) have none:
+  // a link there is its label.
+  const links = useMemo(() => (stack ? linkDetailsOf({ packs: stack, entries: entries.flatMap((e) => (e.packId ? [{ ...e, packId: e.packId }] : [])) }) : null), [stack, entries]);
   // An item's "Category" (fxl-5; SB-5): the shared rule (`categoryWord`) over the rules sets here, lowest first: in a
   // campaign the stack's, so the highest that names the category wins; in the Rules library the browsed pack's own.
-  const categoryOf = useMemo(() => {
+  // A kindred's skill targets (#2101) take each skill's name from the same rules sets.
+  const { categoryOf, skillOf } = useMemo(() => {
     const rank = (packId: string | undefined) => {
       const at = stack?.findIndex((pack) => pack.packId === packId) ?? -1;
       return at < 0 ? Number.MAX_SAFE_INTEGER : at;
     };
     const sets = given.filter((entry) => entry.kind === 'rulesSet').sort((a, b) => rank(b.packId) - rank(a.packId)).map((entry) => entry.data);
-    return (category: string) => categoryWord(category, sets);
+    return { categoryOf: (category: string) => categoryWord(category, sets), skillOf: (id: string) => skillName(id, sets) };
   }, [given, stack]);
   // One pack's entries without a stack (the library): its own name, short name and sources map, never "other setting rules".
   const single = !stack && pack ? pack : null;
@@ -195,7 +202,9 @@ export function RulesBrowser({
       notAllowed={(entry) => articleWords(entry, stack)}
       gm={gm}
       nameOf={nameOf}
+      links={links}
       categoryOf={categoryOf}
+      skillOf={skillOf}
       level={level}
       onLevel={setLevel}
       headingLevel={headingLevel}
@@ -260,7 +269,9 @@ function EntryDetail({
   notAllowed,
   gm,
   nameOf,
+  links,
   categoryOf,
+  skillOf,
   level,
   onLevel,
   headingLevel,
@@ -286,8 +297,12 @@ function EntryDetail({
   notAllowed: (entry: BrowsedEntry) => string;
   gm: boolean;
   nameOf: (id: string) => string | undefined;
+  /** The reader of a link's book entry (#2071); null: a link is its label. */
+  links: LinkDetails | null;
   /** An item category's word (fxl-5), for an item's "Category". */
   categoryOf: (category: string) => string;
+  /** An everyone's skill's name by its id (#2101), for a kindred's "Skill targets"; undefined where no rules set names it. */
+  skillOf: (id: string) => string | undefined;
   level: number;
   onLevel: (level: number) => void;
   headingLevel: 2 | 3;
@@ -315,7 +330,7 @@ function EntryDetail({
   // The stack's order isn't what decides against a version the campaign doesn't allow.
   const byOrder = !versions.some((version) => version.packId !== entry.packId && notAllowed(version));
   const formulas = hasFormula(shown);
-  const { notes, lines } = describeEntry(shown, nameOf, { gm, level: formulas ? level : undefined, categoryWord: categoryOf });
+  const { notes, lines } = describeEntry(shown, nameOf, { gm, level: formulas ? level : undefined, categoryWord: categoryOf, skillName: skillOf });
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
 
   const focusOnOpen = Boolean(onBack);
@@ -475,10 +490,10 @@ function EntryDetail({
         <>
           {notes.map((note) => (
             <p key={note} className="rules-browser__notes">
-              {note}
+              <LinkedNote text={note} home={shown.packId ?? null} links={links} />
             </p>
           ))}
-          {lines.length > 0 && <Lines lines={lines} tableOf={tableOf} />}
+          {lines.length > 0 && <Lines lines={lines} tableOf={tableOf} links={links} home={shown.packId ?? null} />}
           {sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId)) && <p className="auth__meta">{sourceLine(shown.data.source, shortName(shown.packId), nameOf, undefined, titlesOf(shown.packId))}</p>}
         </>
       )}
@@ -489,15 +504,16 @@ function EntryDetail({
 /**
  * An entry's details as label and value lines (also the Pack tab's item sheet). Variant `kv` (the item sheet, Design
  * on #552): each line a kv row, the label at the left and the value at the right edge ("Slot", "hand"), as the sheet's
- * How many row; a nested group still sits under its label.
+ * How many row; a nested group still sits under its label. A link in a value is the Link in text where `links` can open
+ * it (`home`: the entry's own pack), else its label (#2071).
  */
-export function Lines({ lines, kv = false, tableOf }: { lines: Line[]; kv?: boolean; tableOf?: TableOf }) {
+export function Lines({ lines, kv = false, tableOf, links, home = null }: { lines: Line[]; kv?: boolean; tableOf?: TableOf; links?: LinkDetails | null; home?: string | null }) {
   return (
     <dl className={kv ? 'rules-browser__lines rules-browser__lines--kv' : 'rules-browser__lines'}>
       {lines.map((line, index) => (
         <div key={`${line.label}-${index}`} className="rules-browser__line">
           <dt>{line.label}</dt>
-          <dd>{line.lines ? <Lines lines={line.lines} tableOf={tableOf} /> : line.text ? <LineText text={line.text} tableOf={tableOf} /> : line.value}</dd>
+          <dd>{line.lines ? <Lines lines={line.lines} tableOf={tableOf} links={links} home={home} /> : line.text ? <LineText text={line.text} tableOf={tableOf} links={links} home={home} /> : line.value && <LinkedNote text={line.value} home={home} links={links} />}</dd>
         </div>
       ))}
     </dl>
@@ -508,10 +524,14 @@ export function Lines({ lines, kv = false, tableOf }: { lines: Line[]; kv?: bool
  * A line's rule text in blocks (a spell's notes, a class ability's note): its other words, then its blocks set out as
  * the book does (RuleText), a table it names by id drawn there from `tableOf` (pp-9).
  */
-function LineText({ text, tableOf }: { text: NonNullable<Line['text']>; tableOf: TableOf | undefined }) {
+function LineText({ text, tableOf, links, home }: { text: NonNullable<Line['text']>; tableOf: TableOf | undefined; links: LinkDetails | null | undefined; home: string | null }) {
   return (
     <>
-      {text.rest && <p className="rules-browser__line-rest">{text.rest}</p>}
+      {text.rest && (
+        <p className="rules-browser__line-rest">
+          <LinkedNote text={text.rest} home={home} links={links} />
+        </p>
+      )}
       <RuleText text={text.blocks} tableOf={tableOf} />
     </>
   );
