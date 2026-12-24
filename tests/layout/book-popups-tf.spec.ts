@@ -3,12 +3,12 @@
 // src/testing/layoutP1Character.ts), in a real browser on a phone (375 px) and a tablet held sideways (1180 px), in
 // light and dark. Purposes, in plain words:
 //   1. A pop-up you only read (a save's) has the book's red heading, in its own case (cef-2), in the book label's colour at 4.5 to 1
-//      or more on the pop-up's ground, and ends with a plain "Got it" at the right, which closes it; its ✕ stays.
+//      or more on the pop-up's ground, and has no "Got it" and no foot (onp-5): its ✕ closes it.
 //   2. A pop-up you act in (Hit points) has the same red heading and keeps Set and Cancel, with no "Got it".
 //   3. A status's pop-up sets "Source" as the book's labelled line and has no "Only the GM changes the time left.".
 //   4. The Quiver has the red heading and its kind's name in the book's bold, with no "Got it"; the name starts at the
 //      row's left and the button ends at its right (M2o), not both centred in the middle of the row.
-//   5. On the tablet, the foot's Abilities or Traits row opens its list as a pop-up to read: "Got it" at its foot.
+//   5. On the tablet, the foot's Abilities or Traits row opens its list as a pop-up to read, with no foot.
 // Each: nothing runs past the screen, no target under 44 px, no text under 14 px (layoutProblems).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -43,18 +43,11 @@ async function heading(dialog: Locator) {
   });
 }
 
-/** "Got it" sits at the foot, at the right, after everything else in the card. */
-async function gotItAtFoot(dialog: Locator) {
-  const got = dialog.getByRole('button', { name: 'Got it' });
-  await expect(got).toBeVisible();
-  await expect(got).toHaveClass('button-secondary');
-  const at = await got.evaluate((button) => {
-    const card = button.closest('.dialog')!.getBoundingClientRect();
-    const b = button.getBoundingClientRect();
-    return { right: card.right - b.right, last: button.closest('.dialog__got-it') === button.closest('.dialog')!.lastElementChild };
-  });
-  expect(at.last).toBe(true);
-  expect(at.right).toBeLessThan(40);
+/** Only the ✕ closes a pop-up to read: no "Got it", no foot, and the ✕ is whole on the screen (onp-5). */
+async function closedByItsX(dialog: Locator) {
+  await expect(dialog.getByRole('button', { name: 'Got it' })).toHaveCount(0);
+  await expect(dialog.locator('.dialog__actions')).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport({ ratio: 1 });
 }
 
 for (const size of [
@@ -62,7 +55,7 @@ for (const size of [
   { name: 'tablet held sideways', width: 1180, height: 820 },
 ] as const) {
   for (const scheme of ['light', 'dark'] as const) {
-    test(`a save's pop-up reads in the book's format and ends with Got it (${size.name}, ${scheme})`, async ({ page }) => {
+    test(`a save's pop-up reads in the book's format and closes by its ✕ (${size.name}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme);
       const tile = page.getByRole('button', { name: /: where it comes from$/ }).filter({ hasText: 'Mire' }).first();
       await tile.scrollIntoViewIfNeeded();
@@ -75,10 +68,10 @@ for (const size of [
       expect(look.upper).toBe('none');
       expect(look.size).toBeGreaterThanOrEqual(20);
       expect(look.contrast).toBeGreaterThanOrEqual(4.5);
-      await gotItAtFoot(dialog);
+      await closedByItsX(dialog);
       expect(await layoutProblems(page)).toEqual([]);
       await dialog.screenshot({ path: `test-results/layout-screens/tf-c8-save-${size.width}-${scheme}.png` });
-      await dialog.getByRole('button', { name: 'Got it' }).click();
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
 
@@ -133,7 +126,7 @@ for (const size of [
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`on a tablet, the foot's list row opens a pop-up to read, with Got it (${scheme})`, async ({ page }) => {
+  test(`on a tablet, the foot's list row opens a pop-up to read, closed by its ✕ (${scheme})`, async ({ page }) => {
     await openPlayer(page, 1180, 820, scheme);
     const row = page.locator('.player__right .list-row').filter({ hasText: /^(Abilities|Traits)/ }).first();
     await row.scrollIntoViewIfNeeded();
@@ -142,7 +135,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const dialog = page.getByRole('dialog', { name });
     await expect(dialog).toBeVisible();
     expect((await heading(dialog)).book).toBe(true);
-    await gotItAtFoot(dialog);
+    await closedByItsX(dialog);
     expect(await layoutProblems(page)).toEqual([]);
     await dialog.screenshot({ path: `test-results/layout-screens/tf-c8-list-1180-${scheme}.png` });
   });

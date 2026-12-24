@@ -2488,11 +2488,6 @@ function CreateCharacterSteps({
         {breakdown && (
           <Dialog label={breakdown.title} onClose={() => setBreakdown(null)}>
             <Breakdown lines={breakdown.lines} />
-            <div className="dialog__actions">
-              <button type="button" className="button-primary" onClick={() => setBreakdown(null)}>
-                Got it
-              </button>
-            </div>
           </Dialog>
         )}
         {refusalTip}

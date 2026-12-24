@@ -139,7 +139,7 @@ describe('the spell’s sheet in the book format (RC-7; 84-F1)', () => {
     await user.click(within(notice).getByRole('button', { name: 'Once cast, it leaves your memory.' }));
     const once = await screen.findByRole('dialog', { name: 'Once cast' });
     expect(within(once).getByText('Once cast, it leaves your memory.')).toBeTruthy();
-    await user.click(within(once).getByRole('button', { name: 'Got it' }));
+    await user.click(within(once).getByRole('button', { name: 'Close' }));
     cleanup();
     world = createFakeDb();
     forgetCampaignSetting();

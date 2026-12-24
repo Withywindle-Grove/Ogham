@@ -239,15 +239,16 @@ describe('The head, Back and the rules (encounter steps, ET3)', () => {
   });
 
   // Purpose (es-3, 78-3): the link opens the rules over the sheet, titled "Encounters", with the words, their source
-  // line and Got it; Got it brings back the same sheet, focus on the link, nothing logged.
-  it('opens the rules over the sheet, and Got it returns to it with focus on the link', async () => {
+  // line and no Got it (onp-5); ✕ brings back the same sheet, focus on the link, nothing logged.
+  it('opens the rules over the sheet, and ✕ returns to it with focus on the link', async () => {
     const { user: tap } = runWithRules([SURPRISE, INITIATIVE]);
     await tap.click(within(runSheet()).getByRole('link', { name: 'Encounter: read the encounter rules' }));
     const rules = await screen.findByRole('dialog', { name: 'Encounters' });
     expect(within(rules).getByRole('heading', { name: 'Moving off' })).toBeTruthy();
     expect(within(rules).getByText('From your setting’s rules: Fen Almanac, pp. 40 to 41.')).toBeTruthy();
     expect(runSheet(/^Encounter, stage 1 of 2/)).toBeTruthy();
-    await tap.click(within(rules).getByRole('button', { name: 'Got it' }));
+    expect(within(rules).queryByRole('button', { name: 'Got it' })).toBeNull();
+    await tap.click(within(rules).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Encounters' })).toBeNull());
     expect(runSheet(/^Encounter, stage 1 of 2: Caught unawares$/)).toBeTruthy();
     expect(document.activeElement).toBe(within(runSheet()).getByRole('link', { name: 'Encounter: read the encounter rules' }));

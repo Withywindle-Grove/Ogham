@@ -49,7 +49,7 @@ for (const size of SIZES) {
 
     // Purpose (75-A2, as redrawn 17 Dec; #1330 D6): the tap opens the book pop-up: its words, the sources' table with
     // the sum in bold, the treasure not counted yet, the pack's words, its page behind ⓘ (44 px) as the ⓘ's name, and
-    // Got it (44 px) closing it.
+    // ✕ (44 px) closing it.
     test(`the Party XP pop-up (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
       await openPlayer(page, size.width, size.height, scheme, '1');
       await page.getByRole('button', { name: 'Party XP 55: open the sources' }).click();
@@ -64,12 +64,12 @@ for (const size of SIZES) {
       const source = pop.getByRole('button', { name: /^From your setting: .*p\. 31$/ });
       await expect(source).toBeVisible();
       expect((await source.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      const gotIt = pop.getByRole('button', { name: 'Got it' });
-      expect((await gotIt.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const close = pop.getByRole('button', { name: 'Close', exact: true });
+      expect((await close.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: `test-results/layout-screens/75-A2-party-xp-sources-${size.width}-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
-      await gotIt.click();
+      await close.click();
       await expect(pop).toBeHidden();
     });
   }

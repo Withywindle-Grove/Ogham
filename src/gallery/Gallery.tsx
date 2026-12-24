@@ -1066,11 +1066,6 @@ export function Gallery() {
       {reason && (
         <Dialog label="Not allowed" onClose={() => setReason(null)}>
           <p>{reason}</p>
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setReason(null)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
       {dialog && (
