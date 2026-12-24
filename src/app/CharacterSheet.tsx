@@ -90,7 +90,7 @@ import {
   explainLevel,
   skillRollOf,
 } from "../modules/characters/explain.ts";
-import { columnKinds } from "../modules/characters/modifierColumns.ts";
+import { scoreModifier } from "../modules/characters/modifierColumns.ts";
 import {
   classEntry,
   countsContext,
@@ -157,10 +157,6 @@ import {
 import { namesakeSource } from "../modules/library/namesakes.ts";
 import { BreakdownSheet } from "../ui/BreakdownSheet.tsx";
 import { DieGlyph, isDieSize } from "../ui/dice.tsx";
-import {
-  modifierCells,
-  signedNumber,
-} from "../modules/characters/modifierColumns.ts";
 import { ALIGNMENT_KEY } from "../core/alignments.ts";
 import {
   SaveTiles,
@@ -1754,47 +1750,13 @@ function SheetView({
         s.name !== "Hidden fields",
     )
     .flatMap((s) => s.rows);
-  // A score's modifier under its tile (D; Design's answer 5, 2026-11-07): the first modifier its row gives, and "+0"
-  // where it is nothing (tfr-3, 19 Nov 2026, which reversed dec-13 C15's "none"): a row of plain figures and words
-  // only, or no row for that score, reads "+0" too (Francis, 29 Nov 2026). A setting with no modifier table at all
-  // shows none (row C11). The breakdown names each.
-  const kinds = columnKinds(rulesSets);
-  const hasModifierTable = rulesSets.some(
-    (r) =>
-      !!r.abilityModifiers &&
-      typeof r.abilityModifiers === "object" &&
-      Object.keys(r.abilityModifiers).length > 0,
-  );
+  // A score's modifier under its tile (D; Design's answer 5, 2026-11-07), heard with its column's words ("+0 save
+  // bonus"); nothing in a setting with no modifier table (row C11). The breakdown names each.
   const modifierOf = (key: string): { shown: string; said: string } => {
-    if (!hasModifierTable) return { shown: "", said: "" };
-    const filled = figures.filled[`abilityModifiers.${key}`];
-    const row: Record<string, unknown> =
-      filled && typeof filled === "object" && !Array.isArray(filled)
-        ? (filled as Record<string, unknown>)
-        : {};
-    const first = modifierCells(row, kinds).find(
-      (c) => c.kind === "modifier" && typeof c.value === "number",
-    );
-    // A score that changes nothing reads "+0", on the Player tab and the full sheet's page alike (tfr-3; page M1), and
-    // is heard with its first modifier column's words, as the others are ("+0 save bonus").
-    if (!first) {
-      const zero = Object.keys(row).find(
-        (column) =>
-          column !== "range" &&
-          typeof row[column] === "number" &&
-          (kinds[column] ?? "modifier") === "modifier",
-      );
-      const shownZero = signedNumber(0);
-      return {
-        shown: shownZero,
-        said: zero ? `${shownZero} ${columnWords(zero)}` : shownZero,
-      };
-    }
-    const shownMod = signedNumber(first.value as number);
-    return {
-      shown: shownMod,
-      said: `${shownMod} ${columnWords(first.column)}`,
-    };
+    const modifier = scoreModifier(rulesSets, figures.filled[`abilityModifiers.${key}`]);
+    if (!modifier) return { shown: "", said: "" };
+    const { shown: figure, column } = modifier;
+    return { shown: figure, said: column ? `${figure} ${columnWords(column)}` : figure };
   };
   const scoreValue = (k: string) => {
     const field = abilityField(k);

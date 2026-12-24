@@ -23,6 +23,7 @@ import { useErrorToast } from '../ui/ToastHost.tsx';
 import { isWornSlot, roomLeft } from '../modules/inventory/packView.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
+import { forSale } from '../modules/library/forSale.ts';
 import { DestinationList, StockRow, type Destination } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { rememberPlace, startingPlace } from './lastPlace.ts';
@@ -30,13 +31,6 @@ import { ItemEntry } from './ItemEntry.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import { bundleOf, copyOf } from './itemCopy.ts';
 import { tappedButton } from '../ui/onScreen.ts';
-
-/** Whether a shop sells it (07, forSale): as the pack says, else everything but the magic categories. */
-export function forSale(entry: { data: Record<string, unknown> }): boolean {
-  if (typeof entry.data.forSale === 'boolean') return entry.data.forSale;
-  const category = typeof entry.data.category === 'string' ? entry.data.category : '';
-  return !/(^|-)magic(-|$)/.test(category);
-}
 
 /** "magic-misc" → "Magic misc" when the setting rules give no name. */
 const tidied = (id: string) => (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');

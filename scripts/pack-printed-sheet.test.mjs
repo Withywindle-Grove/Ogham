@@ -57,6 +57,25 @@ describe('the checker on a printed sheet', () => {
     expect(notesAfter(onChoices('lm-moons=on', undefined))).toHaveLength(1);
   });
 
+  // Purpose: a mark that nothing switches is on every character's sheet, so it is named; one under a choice or a way of
+  // counting load is not. Two marks in one place are fine when they never count together.
+  it('names a mark that nothing switches', () => {
+    const tick = (...marks) => (_f, _p, boxes) => boxes.push(...marks.map((over) => ({ page: 2, box: [600, 6000, 80, 80], mark: '×', ...over })));
+    expect(notesAfter(tick({}))).toEqual([`${AT} the box for the mark "×" at [600, 6000, 80, 80] on page 2 has no option and no loadBy, so it prints on every character's sheet.`]);
+    expect(notesAfter(tick({ option: 'lm-moons=on' }))).toEqual([]);
+    expect(notesAfter(tick({ loadBy: 'coin' }, { loadBy: ['slot', 'armour'] }))).toEqual([]);
+    expect(notesAfter(tick({ loadBy: 'coin' }, { loadBy: ['slot', 'coin'] }))[0]).toContain('lies on the box for the mark "×"');
+  });
+
+  // Purpose: a box that is lower than the smallest letters, or too narrow for its mark, is named; one that just holds it
+  // is not.
+  it('names a box too small for its mark', () => {
+    const small = (box, mark) => notesAfter((_f, _p, boxes) => boxes.push({ page: 2, box, mark, loadBy: 'coin' }));
+    expect(small([600, 6000, 60, 80], '×')).toEqual([]);
+    expect(small([600, 6000, 60, 79], '×')).toEqual([`${AT} the box for the mark "×" at [600, 6000, 60, 79] on page 2 is too small for its mark, which stands out of it: 8 points high, and 6 wide for each letter.`]);
+    expect(small([600, 6000, 119, 80], '××')).toHaveLength(1);
+  });
+
   // Purpose: a show that names nothing is named, with what it lacks: a word the app doesn't have, a key the pack's rules
   // don't name (a score, a coin, a skill), an armour class that is no number; in a box with several things too.
   it('names a show that names nothing', () => {

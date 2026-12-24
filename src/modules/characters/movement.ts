@@ -16,6 +16,8 @@ export interface MovementRow {
   label: string;
   value: string;
   lines: string[];
+  /** The unit at the end of `value`, where the rules give one ("ft per round"); none on a value typed by hand. */
+  unit?: string;
 }
 
 export interface Movement {
@@ -115,7 +117,7 @@ export function movementOf(input: {
       ...(hand ? [`${hand} is written on the sheet.`] : []),
       ...(f && figureSpeed !== null ? [handSpeed !== null ? `${handSpeed} is written on the sheet.` : `Speed ${speed}: ${why}.`, `${label}: ${f.formula.replace(/\*/g, '×')} = ${f.value}${f.unit ? ` ${f.unit}` : ''}${f.roundedDown ? ' (rounded down)' : ''}.`] : ['Your setting gives no number for this here.']),
     ];
-    return { key: `movement.${mode}`, label, value, lines };
+    return { key: `movement.${mode}`, label, value, lines, ...(hand === null && f?.unit ? { unit: f.unit } : {}) };
   };
   const rows: MovementRow[] = [];
   const used = new Set<string>();

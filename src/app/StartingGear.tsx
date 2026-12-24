@@ -77,7 +77,8 @@ import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/tr
 import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef, idsOfEntry, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
-import { AddItem, forSale } from './AddItem.tsx';
+import { AddItem } from './AddItem.tsx';
+import { forSale } from '../modules/library/forSale.ts';
 import { bundleOf, copyOf, oneOffCopy } from './itemCopy.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { equipCheckWith, loadEquipContext, type EquipContext } from './EquipWarning.tsx';

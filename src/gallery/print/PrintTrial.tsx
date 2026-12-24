@@ -1,15 +1,19 @@
-// The print trial (docs/specs/print-sheets.md, PRS1; #1975): does an app opened from the iPad's Home Screen reach a
-// printer? It takes the app's own way: each page drawn on a canvas at 300 dots an inch, made a JPEG, put in a PDF
-// (pagesPdf) and given to the device (giveFile). Only the two filled pages are pictures made beforehand: writing the
-// words is the next tickets' work. The sheet and the character are invented.
+// The print trial (docs/specs/print-sheets.md, PRS1 and PRS4; #1975, #1978): the app's own way from a character to the
+// paper, on an invented sheet. The words are put in the sheet's boxes (filledPages), drawn on its empty pages at 300
+// dots an inch (drawFilledPages), put in a PDF (pagesPdf) and given to the device (giveFile). It says how long that took
+// and how large the PDF is, so that an iPad can be asked too. The sheet and the character are invented.
 import { useEffect, useState } from 'react';
+import { drawFilledPage, letterMeasure, loadPrintedLetters } from '../../app/drawFilledPages.ts';
 import { giveFile, sharesFile, type Given } from '../../app/giveFile.ts';
-import { pagesPdf, type PageJpeg } from '../../app/pagesPdf.ts';
-import front from './low-marsh-filled-1.png';
-import back from './low-marsh-filled-2.png';
+import { type PageJpeg, pagesPdf } from '../../app/pagesPdf.ts';
+import { filledPages, type PrintedCharacter } from '../../modules/characters/filledPages.ts';
+import { brannoch, laden, lowMarshSheet } from '../../testing/printSheet/brannoch.ts';
+import back from '../../testing/printSheet/low-marsh-back.png';
+import portrait from '../../testing/printSheet/low-marsh-portrait.png';
+import front from '../../testing/printSheet/low-marsh-front.png';
 import './PrintTrial.css';
 
-const PAGES = [front, back];
+const EMPTY_PAGES: Record<string, string> = { 'low-marsh-front': front, 'low-marsh-back': back };
 
 /** What the page says after the button's tap. */
 const RESULT: Record<Given, string> = {
@@ -19,38 +23,45 @@ const RESULT: Record<Given, string> = {
   failed: 'The PDF could not be shared or downloaded.',
 };
 
-/** One page at a time, and its canvas emptied after, so that a tablet doesn't run out of memory. */
-async function pageJpeg(address: string): Promise<PageJpeg> {
+interface Made {
+  file: File;
+  /** The pages as pictures, to look at. */
+  pictures: string[];
+  seconds: number;
+}
+
+async function pictureAt(address: string): Promise<HTMLImageElement> {
   const picture = new Image();
   picture.src = address;
   await picture.decode();
-  const canvas = document.createElement('canvas');
-  canvas.width = picture.naturalWidth;
-  canvas.height = picture.naturalHeight;
-  canvas.getContext('2d')!.drawImage(picture, 0, 0);
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.85));
-  const { width, height } = canvas;
-  canvas.width = 0;
-  if (!blob) throw new Error('The page could not be made.');
-  return { jpeg: new Uint8Array(await blob.arrayBuffer()), width, height, paper: 'a4' };
+  return picture;
 }
 
-async function makePdf(): Promise<File> {
+/** The PDF of a character. One page at a time, so that a tablet doesn't run out of memory. */
+async function makePdf(character: PrintedCharacter): Promise<Made> {
+  const start = performance.now();
+  await loadPrintedLetters();
+  const face = await pictureAt(portrait);
   const pages: PageJpeg[] = [];
-  for (const address of PAGES) pages.push(await pageJpeg(address));
-  return new File([pagesPdf(pages)], 'Brannoch.pdf', { type: 'application/pdf' });
+  for (const page of filledPages(lowMarshSheet(), character, letterMeasure(), () => true)) {
+    pages.push(await drawFilledPage(page, page.imageId ? await pictureAt(EMPTY_PAGES[page.imageId]!) : null, face));
+  }
+  const file = new File([pagesPdf(pages)], `${character.name}.pdf`, { type: 'application/pdf' });
+  const seconds = (performance.now() - start) / 1000;
+  return { file, seconds, pictures: pages.map(({ jpeg }) => URL.createObjectURL(new Blob([jpeg as BlobPart], { type: 'image/jpeg' }))) };
 }
 
 const yesNo = (is: boolean) => (is ? 'yes' : 'no');
 
 export function PrintTrial() {
-  const [file, setFile] = useState<File | 'making' | 'failed'>('making');
+  const [made, setMade] = useState<Made | 'making' | 'failed'>('making');
   const [given, setGiven] = useState<Given | null>(null);
   useEffect(() => {
     let here = true;
-    makePdf().then(
-      (made) => here && setFile(made),
-      () => here && setFile('failed'),
+    // `?laden`: the same character with more things and words than its boxes hold, so with an extra page.
+    makePdf(new URLSearchParams(window.location.search).has('laden') ? laden : brannoch).then(
+      (pdf) => here && setMade(pdf),
+      () => here && setMade('failed'),
     );
     return () => {
       here = false;
@@ -66,26 +77,27 @@ export function PrintTrial() {
         <li>Open Print trial from the Home Screen.</li>
         <li>Tap Print or save, then Print.</li>
       </ol>
-      {file === 'making' && <p role="status">Making the pages</p>}
-      {file === 'failed' && <p role="alert">The pages could not be made. Close this page and open it again.</p>}
-      {file instanceof File && (
+      {made === 'making' && <p role="status">Making the pages</p>}
+      {made === 'failed' && <p role="alert">The pages could not be made. Close this page and open it again.</p>}
+      {typeof made === 'object' && (
         <>
-          <button type="button" className="button-primary" onClick={() => void giveFile(file).then(setGiven)}>
+          <button type="button" className="button-primary" onClick={() => void giveFile(made.file).then(setGiven)}>
             Print or save
           </button>
           <p role="status">{given && RESULT[given]}</p>
           <ul>
             <li>Opened from the Home Screen: {yesNo(window.matchMedia('(display-mode: standalone)').matches)}</li>
-            <li>The button opens the share sheet: {yesNo(sharesFile(file))}</li>
-            <li>Size of the PDF: {(file.size / 1_000_000).toFixed(1)} MB</li>
+            <li>The button opens the share sheet: {yesNo(sharesFile(made.file))}</li>
+            <li>Time to make the PDF: {made.seconds.toFixed(1)} seconds</li>
+            <li>Size of the PDF: {(made.file.size / 1_000_000).toFixed(1)} MB</li>
           </ul>
+          <div className="print-trial__pages">
+            {made.pictures.map((address, i) => (
+              <img key={address} src={address} alt={`Page ${i + 1} of ${made.pictures.length}, Brannoch's sheet`} />
+            ))}
+          </div>
         </>
       )}
-      <div className="print-trial__pages">
-        {PAGES.map((address, i) => (
-          <img key={address} src={address} alt={`Page ${i + 1} of ${PAGES.length}, Brannoch's sheet`} />
-        ))}
-      </div>
     </main>
   );
 }
