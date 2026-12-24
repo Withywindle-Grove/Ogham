@@ -1591,11 +1591,11 @@ describe('invites', () => {
     expect(await level.findByRole('button', { name: 'Glimmer, cast' })).toBeTruthy();
     expect(level.queryByRole('button', { name: 'Cast Glimmer' })).toBeNull();
     expect(level.getByText('Cast')).toBeTruthy();
-    // Its rules still open, without Cast: the way out is "Got it".
+    // Its rules still open, without Cast: the way out is the ✕.
     await user.click(level.getByRole('button', { name: 'Glimmer, cast' }));
     const spent = within(await screen.findByRole('dialog', { name: 'Glimmer' }));
     expect(spent.queryByRole('button', { name: 'Cast Glimmer' })).toBeNull();
-    await user.click(spent.getByRole('button', { name: 'Got it' }));
+    await user.click(spent.getByRole('button', { name: 'Close' }));
     // The log names the spell (piece A's Departure 5, filled by B): "You cast Glimmer for Reed", not "a level 1 spell".
     await openLog(user);
     expect((await screen.findAllByText(/You cast Glimmer for Reed/)).length).toBeGreaterThan(0);
@@ -1995,7 +1995,7 @@ describe('invites', () => {
   //   * its page is the last line, and Cast stays at its foot;
   //   * the tab's own content (Next rest, the spells) is in the book's faces, and so is the Pray sheet it opens (MP-4);
   //   * Prepare shows the spell book before its word with its chevron; Cast at the foot is the magic palm before its
-  //     word, and a spent spell's "Got it" the tick before its word (ic-2; at the left since #1130).
+  //     word (ic-2; at the left since #1130), and a spent spell has no foot, only its ✕ (onp-5).
   it('the Magic tab: the opened spell reads in the book’s format, its whole description set out as the pack gives it', async () => {
     const { me, campaign } = fillWorld();
     const warden = world.tables.library_entries.find((e) => e.pack_entry_id === 'lantern-warden')!;
@@ -2049,17 +2049,17 @@ describe('invites', () => {
     expect(spell.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['It sheds no heat.', 'It drifts with the caster.']);
     // The page last, and Cast at the foot.
     expect(spell.getByText('From your setting’s rules: Fen rules p. 7.')).toBeTruthy();
-    // Cast at the foot is the magic palm before its word (ic-2); once spent, the way out is the tick before "Got it".
+    // Cast at the foot is the magic palm before its word (ic-2); once spent, there is no foot, only the ✕ (onp-5).
     const footCast = spell.getByRole('button', { name: 'Cast Bog lantern' });
     expect(footCast.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['magic-palm'].d);
     expect(footCast.querySelector('span')!.textContent).toBe('Cast');
     await user.click(footCast);
     await vi.waitFor(() => expect(world.tables.character_play[0]!.spells_cast).toEqual({ '1:bog-lantern': 1 }));
     await user.click(await one.findByRole('button', { name: 'Bog lantern, cast' }));
-    const spent = within(await screen.findByRole('dialog', { name: 'Bog lantern' }));
-    const gotIt = spent.getByRole('button', { name: 'Got it' });
-    expect(gotIt.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['check-mark'].d);
-    expect(gotIt.querySelector('span')!.textContent).toBe('Got it');
+    const spent = await screen.findByRole('dialog', { name: 'Bog lantern' });
+    expect(within(spent).getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(within(spent).queryByRole('button', { name: 'Got it' })).toBeNull();
+    expect(spent.querySelector('.entry-panel__foot')).toBeNull();
   });
 
   // The Magic tab with messy data (the review of #787). Purposes, in plain words:
@@ -4880,7 +4880,7 @@ describe('stacking setting rules', () => {
     const about = within(screen.getByRole('dialog', { name: 'The order of the setting rules' }));
     expect(about.getByText('When two have the same entry, the higher one wins.')).toBeTruthy();
     expect(about.getByText('Press and hold a row to move it.')).toBeTruthy();
-    await user.click(about.getByRole('button', { name: 'Got it' }));
+    await user.click(about.getByRole('button', { name: 'Close' }));
     expect(await screen.findByRole('button', { name: /^Characters, / })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Character fields/ })).toBeNull();
   });
@@ -5505,7 +5505,7 @@ describe('the Pack tab (M4 step 4)', () => {
     await openTab(user, 'Player');
     await user.click(await screen.findByRole('button', { name: /Can't kindle/ }));
     expect(within(await screen.findByRole('dialog', { name: "Can't kindle" })).getByText('Plate stops divine casting.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
   });
 
   // The places an added thing can go (spec pack-tab-lists-and-rules, The readers): At hand, Carried loose, Worn only for

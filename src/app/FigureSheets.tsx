@@ -223,7 +223,7 @@ export function savesGeneralRule(rulesSets: readonly Record<string, unknown>[]):
 
 /**
  * The ⓘ's pop-up, in the book's format (the Breakdown sheet's, as a save's own sheet; 42-19's fourth drawing):
- * "Saves", the roll line with its die, the general rule in the pack's words, the source, "Got it". Focus goes back to
+ * "Saves", the roll line with its die, the general rule in the pack's words, the source. Focus goes back to
  * the ⓘ as it closes (the Dialog's own rule).
  */
 export function SavesRuleSheet({ general, source, onClose }: { general: { line: RollLine; rule: string }; source: string | null; onClose: () => void }) {
@@ -273,7 +273,7 @@ export function SkillSheet({
    * before the source, "Expertise 2 points. Every skill starts at 1-in-6; at best 4-in-6.".
    */
   expertise?: { label: string; words: string } | null;
-  /** The GM's view (ex-6): a plain Move points beside Got it, opening the step with − and + free. */
+  /** The GM's view (ex-6): a plain Move points at the foot, opening the step with − and + free. */
   onMovePoints?: () => void;
   onClose: () => void;
 }) {

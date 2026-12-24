@@ -244,14 +244,9 @@ export function CreationReview({
       {breakdown && (
         <Dialog label={breakdown.title} onClose={() => setBreakdown(null)}>
           <Breakdown lines={breakdown.lines} />
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setBreakdown(null)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
-      {entry && <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setEntry(null)} backLabel="Got it" asSheet />}
+      {entry && <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setEntry(null)} asSheet />}
       <ToFinishCard title={`To finish: ${n}. You can do ${n === 1 ? 'it' : 'these'} later, from your sheet`} action="Do it now" steps={built.toFinish} onOpen={(id) => onOpen(id, data)} />
     </CreationStep>
   );

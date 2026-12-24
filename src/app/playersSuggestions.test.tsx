@@ -460,7 +460,7 @@ describe("the GM's view of a player", () => {
     const tile = await screen.findByRole('group', { name: /^Ash Morrow: / });
     fireEvent.click(within(tile).getByRole('button', { name: /^Put away/ }));
     expect(await screen.findByRole('dialog', { name: 'Only Sam can put this away' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     fireEvent.click(within(tile).getByText('“Let’s rest.”'));
     fireEvent.click(await screen.findByRole('button', { name: 'Suggest to the GM' }));
     expect(await screen.findByRole('dialog', { name: 'Only Sam can suggest this' })).toBeTruthy();

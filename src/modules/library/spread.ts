@@ -1,9 +1,9 @@
 // A class's or a kindred's spread as the book prints it (fx2-18, fx2-19, fx2-23; spec fixes-loop-2, FX2-10, #751): the
 // reader of the two pack fields, `spread` (rule text in blocks, pf-18, in the book's order; the header block is the run
 // of `lead` blocks it opens with) and `afterLevel` (`[{ level, text }]`, the text that holds from that level, plain
-// words or blocks), and the blocks the pages are made from (spreadPages.ts). Pure; nothing here is a screen. The
+// words or blocks), and the blocks the reader draws. Pure; nothing here is a screen. The
 // checker's half is scripts/pack-spread.mjs. A table the spread names by id (`tableRef`) becomes a table written in place
-// (#2093), so the pages draw both alike.
+// (#2093), so the reader draws both alike.
 import type { TableOf } from '../expedition/placeRules.ts';
 import { wholeTable } from '../expedition/tables.ts';
 import { readRuleText, readWordsOrBlocks, type RuleBlock, type WordsOrBlocks } from './ruleText.ts';
@@ -67,13 +67,13 @@ function withNamedTables(blocks: readonly RuleBlock[], tableOf: TableOf): RuleBl
 }
 
 /**
- * The blocks the pages are made from, in reading order: the spread's, then each after-level text under its heading,
+ * The blocks the reader draws, in reading order: the spread's, then each after-level text under its heading,
  * in level order (B24). Plain after-level words are one paragraph. `tableOf` finds the tables the texts name by id
  * (`tablesOf` over the reader's setting); without it they draw nothing. An after-level text with nothing left to draw
- * loses its heading too. No blocks at all when the spread itself has nothing left: the entry then has no pages, and its
+ * loses its heading too. No blocks at all when the spread itself has nothing left: the entry then has no spread to open, and its
  * after-level text is not shown on its own (B5).
  */
-export function spreadPageBlocks(spread: Spread, tableOf: TableOf = () => null): RuleBlock[] {
+export function spreadBlocks(spread: Spread, tableOf: TableOf = () => null): RuleBlock[] {
   const own = withNamedTables(spread.blocks, tableOf);
   if (own.length === 0) return [];
   return [

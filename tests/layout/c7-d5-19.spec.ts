@@ -53,13 +53,13 @@ async function toGear(page: Page) {
   await page.getByRole('checkbox', { name: "Pick Warden's kit" }).click();
 }
 
-/** The Burden pop-up in its own form: the Sheet, in the book's format (red heading, "Got it"), as on the Player tab. */
+/** The Burden pop-up in its own form: the Sheet, in the book's format (red heading), as on the Player tab. */
 async function expectBurden(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveClass(/\bdialog--sheet\b/);
   await expect(dialog).toHaveClass(/\bdialog--book\b/);
-  await expect(dialog.getByRole('button', { name: 'Got it' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   await expect(dialog.getByRole('region', { name: 'Encumbrance by weight' })).toBeVisible();
   await expect(dialog.locator('.book-table__marked')).toHaveCount(1);
   await expect(page.locator('.pack__explain')).toHaveCount(0);

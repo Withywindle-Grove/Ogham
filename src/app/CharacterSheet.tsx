@@ -2830,7 +2830,7 @@ function SheetView({
     <>
       {body}
       {entry?.spread ? (
-        // A class's or kindred's spread, in pages (FX2-11a; 72-B6, B6b, P3): its own level's row bold.
+        // A class's or kindred's spread, on one page (FX2-11a; 72-B6, B6b, P3; #2118): its own level's row bold.
         <SpreadEntry
           db={linksFrom.db}
           campaignId={linksFrom.campaignId}
@@ -2893,7 +2893,6 @@ function SheetView({
           )}
           onChip={(id) => entryCtx && setEntry(classEntry(entryCtx, id))}
           onClose={() => setEntry(null)}
-          backLabel="Got it"
           asSheet
           // On the Player tab an ability's or a trait's entry carries the Pin star beside ✕ (row P4; page 26's fix 1),
           // and a pinned one's ends with the moves, "Order in At hand" (pg28-7; fx2-1 item 4, frame 72-B1).

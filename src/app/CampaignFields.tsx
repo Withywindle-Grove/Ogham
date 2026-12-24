@@ -129,11 +129,6 @@ function FieldInput({
       {open && help?.about && (
         <Dialog label={field.label} onClose={() => setOpen(false)}>
           <p className="reading">{help.about}</p>
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setOpen(false)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
     </div>

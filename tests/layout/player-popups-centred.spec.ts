@@ -129,7 +129,7 @@ test.describe('on a tablet held sideways (1180 × 820)', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // The Abilities list: an ability tapped in it opens over it, centred; closed with Got it, the list keeps its width.
+    // The Abilities list: an ability tapped in it opens over it, centred; closed with ✕, the list keeps its width.
     // (The stand-in's abilities carry no uses and no Pin star yet, row P4; a use is checked on the trait above.)
     const abilities = page.locator('.player__right .list-row').filter({ hasText: /^Abilities/ }).first();
     await abilities.scrollIntoViewIfNeeded();
@@ -140,7 +140,7 @@ test.describe('on a tablet held sideways (1180 × 820)', () => {
     await expect(page.getByRole('dialog')).toHaveCount(2);
     const entry = page.getByRole('dialog').last();
     await expectCentred(entry, 'an ability, from the list');
-    await entry.getByRole('button', { name: 'Got it' }).click();
+    await entry.getByRole('button', { name: 'Close', exact: true }).click();
     while ((await page.getByRole('dialog').count()) > 1) await page.keyboard.press('Escape');
     const listAfter = await boxOf(list);
     expect(listAfter.width, 'the Abilities list, an ability opened and closed').toBeCloseTo(listBefore.width, 0);

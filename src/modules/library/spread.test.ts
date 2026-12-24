@@ -1,7 +1,7 @@
 // A class's or a kindred's spread as the book prints it (fx2-18, fx2-19, fx2-23; FX2-10, #751): the fields' reader and
-// the blocks the pages are made from. Invented text only (hard rule 2).
+// the blocks the reader draws. Invented text only (hard rule 2).
 import { describe, expect, it } from 'vitest';
-import { readSpread, spreadPageBlocks } from './spread.ts';
+import { readSpread, spreadBlocks } from './spread.ts';
 
 const spread = {
   blocks: [
@@ -31,7 +31,7 @@ describe('the spread fields (FX2-10)', () => {
     expect(read?.afterLevel[1]?.text.blocks).not.toBeNull();
   });
 
-  // Purpose: without a spread there are no pages, and the after-level text is not shown on its own (B5).
+  // Purpose: without a spread there is nothing to read, and the after-level text is not shown on its own (B5).
   it('gives nothing without a spread, even when after-level text is given', () => {
     expect(readSpread({ afterLevel: [{ level: 5, text: 'The warden lights a lamp with a word.' }] })).toBeNull();
     expect(readSpread({ spread: { blocks: [] } })).toBeNull();
@@ -49,9 +49,9 @@ describe('the spread fields (FX2-10)', () => {
   });
 });
 
-describe('the blocks the pages are made from (B24)', () => {
-  // Purpose: the pages end with each after-level text, in level order, under "After reaching level N"; the spread's
-  // source is not one of the page's blocks (the foot reads it).
+describe('the blocks the reader draws (B24)', () => {
+  // Purpose: the words end with each after-level text, in level order, under "After reaching level N"; the spread's
+  // source is not one of the blocks (the reader's source line gives it).
   it('ends with each after-level text under its heading, in level order', () => {
     const read = readSpread({
       spread,
@@ -60,7 +60,7 @@ describe('the blocks the pages are made from (B24)', () => {
         { level: 5, text: 'The warden lights a lamp with a word.' },
       ],
     });
-    const blocks = spreadPageBlocks(read!);
+    const blocks = spreadBlocks(read!);
     expect(blocks.slice(4)).toEqual([
       { kind: 'h', text: 'After reaching level 5' },
       { kind: 'p', text: 'The warden lights a lamp with a word.' },

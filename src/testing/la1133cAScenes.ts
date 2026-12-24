@@ -11,6 +11,14 @@
 //             offers Setting rules' "New choice" card, its ⓘ beside the rule's words (R4-30)
 //   edit      an empty homebrew under the library's The Reed Zine, which has Rope, 50 ft, and an exception that uses
 //             River Rules' rope: an edit of the rope asks "Make your edit count?" both ways (R3-25, R3-26)
+//   load      The Reed Almanac, in the library only, counts load in slots, and the campaign in coins: adding it asks
+//             "Change how load counts?" (#2100; its own rule "Carrying" also offers coins)
+//   loadUnmet the same almanac, in the campaign already, its rule with no choice for coins: the rule's row chooses
+//             none and says how the campaign counts load (#2100); loadUnmetPair, the same with a two-state rule, and
+//             loadUnmetList with four choices behind one button
+//   loadTopic the almanac, deciding, and The Marsh Ledger answer one topic for load, and the campaign counts slots: a
+//             tap on the ledger's choice on the topic's card moves the pick and the load method (#2100);
+//             loadTopicUnmet, the same in a campaign that counts coins, for which the almanac has no choice
 import type { FakeWorld } from './fakeDb.ts';
 
 const HOME = 'pack-la1133ca-home';
@@ -90,6 +98,77 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
       name: 'Ferries run at night',
       data: { id: 'night-ferries', name: 'Ferries run at night', default: 'off', changeLater: 'allow', choices: [{ id: 'on', name: 'Yes' }, { id: 'off', name: 'No' }] },
     });
+    return;
+  }
+  if (scene === 'load' || scene.startsWith('loadTopic') || scene.startsWith('loadUnmet')) {
+    const topic = scene.startsWith('loadTopic');
+    const unmet = scene.startsWith('loadUnmet') || scene === 'loadTopicUnmet';
+    const none = { id: 'none', name: 'Not reckoned' };
+    const choices =
+      scene === 'loadUnmetPair'
+        ? [{ id: 'slots', name: 'On' }, { id: 'none', name: 'Off' }]
+        : scene === 'loadUnmetList'
+          ? [{ id: 'slots', name: 'Slots' }, none, { id: 'eye', name: 'By eye, as the keeper judges' }, { id: 'beasts', name: 'Beasts only' }]
+          : [{ id: 'slots', name: 'Slots' }, unmet ? none : { id: 'coins', name: 'Coin weight' }];
+    if (unmet || topic) tables.campaign_packs.push(link(campaign, ALMANAC, 'The Reed Almanac', 5));
+    tables.packs.push({ ...pack(gm, ALMANAC, 'The Reed Almanac', null), kind: 'setting' });
+    if (topic) {
+      const played = tables.campaigns.find((c) => c.id === campaign);
+      if (played) played.settings = { ...(played.settings as Record<string, unknown>), encumbrance: { mode: unmet ? 'coin' : 'slot' } };
+      tables.campaign_packs.push(link(campaign, LEDGER, 'The Marsh Ledger', 4));
+      tables.packs.push({ ...pack(gm, LEDGER, 'The Marsh Ledger', null), kind: 'setting' });
+      tables.library_entries.push(
+        {
+          id: 'entry-la1133ca-ledger-burden',
+          pack_id: LEDGER,
+          kind: 'option',
+          pack_entry_id: 'burden',
+          name: 'Burden',
+          data: { id: 'burden', name: 'Burden', ruleKey: 'encumbrance', default: 'coins', changeLater: 'allow', choices: [{ id: 'coins', name: 'Coin weight' }, none] },
+        },
+        {
+          id: 'entry-la1133ca-ledger-rules',
+          pack_id: LEDGER,
+          kind: 'rulesSet',
+          pack_entry_id: 'ledger-rules',
+          name: 'Ledger rules',
+          data: { id: 'ledger-rules', name: 'Ledger rules', encumbrance: { coin: { maxLoadCoin: 500 }, byOption: { 'burden=coins': { mode: 'coin' }, 'burden=none': { mode: 'none' } } } },
+        },
+      );
+    }
+    tables.library_entries.push(
+      {
+        id: 'entry-la1133ca-almanac-carrying',
+        pack_id: ALMANAC,
+        kind: 'option',
+        pack_entry_id: 'carrying',
+        name: 'Carrying',
+        data: {
+          id: 'carrying',
+          name: 'Carrying',
+          notes: 'How the reed folk reckon a burden.',
+          default: 'slots',
+          changeLater: 'warn',
+          ...(topic ? { ruleKey: 'encumbrance' } : {}),
+          choices,
+        },
+      },
+      {
+        id: 'entry-la1133ca-almanac-rules',
+        pack_id: ALMANAC,
+        kind: 'rulesSet',
+        pack_entry_id: 'almanac-rules',
+        name: 'Almanac rules',
+        data: {
+          id: 'almanac-rules',
+          name: 'Almanac rules',
+          encumbrance: {
+            slot: { baseSlots: 12, tiers: [{ label: 'Light', maxSlots: 6, effect: 'Full pace' }, { label: 'Laden', maxSlots: 12, effect: 'Slower' }] },
+            byOption: { 'carrying=slots': { mode: 'slot' }, 'carrying=coins': { mode: 'coin' }, 'carrying=none': { mode: 'none' }, 'carrying=eye': { mode: 'none' }, 'carrying=beasts': { mode: 'none' } },
+          },
+        },
+      },
+    );
     return;
   }
   if (scene === 'rival') {

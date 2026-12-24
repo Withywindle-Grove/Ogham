@@ -26,6 +26,8 @@ export type { LevelUpPicks } from './levelUpConfirm.ts';
 /** The data creation's pickers read for this level's choices (LU8). */
 export interface LevelUpPickers {
   traitList: (listId: string) => TraitList | undefined;
+  /** The picks the sheet holds from earlier levels, so a second choice is not taken again (#2107); left out, none. */
+  traitHeld?: (listId: string) => readonly TraitPick[];
   /** The spell picker's plan with only this level's Learned group; null without one. */
   spellPlan: FirstSpellsPlan | null;
   /** The spell picker's plan with only the new cantrips; null without. */
@@ -41,7 +43,7 @@ export function ChoicePicker({ choice, level, picks, pickers, onPicks, onClose }
   if (choice.kind === 'trait') {
     const list = pickers.traitList(choice.listId);
     if (!list) return <Missing name={choice.name} onClose={onClose} />;
-    return <TraitPicker list={list} chosen={picks.traits[choice.listId] ?? []} itemName={pickers.itemName} onDone={(chosen) => onPicks({ ...picks, traits: { ...picks.traits, [choice.listId]: chosen } })} onClose={onClose} />;
+    return <TraitPicker list={list} chosen={picks.traits[choice.listId] ?? []} held={pickers.traitHeld?.(choice.listId)} itemName={pickers.itemName} onDone={(chosen) => onPicks({ ...picks, traits: { ...picks.traits, [choice.listId]: chosen } })} onClose={onClose} />;
   }
   if (choice.kind === 'spell' || choice.kind === 'known') {
     const plan = choice.kind === 'spell' ? pickers.spellPlan : pickers.cantripPlan;
@@ -69,10 +71,11 @@ function PickerPopUp({ title, body, hint, onDone, onClose }: { title: string; bo
   );
 }
 
-function TraitPicker({ list, chosen, itemName, onDone, onClose }: { list: TraitList; chosen: TraitPick[]; itemName: (id: string) => string | undefined; onDone: (picks: TraitPick[]) => void; onClose: () => void }) {
+function TraitPicker({ list, chosen, held, itemName, onDone, onClose }: { list: TraitList; chosen: TraitPick[]; held?: readonly TraitPick[]; itemName: (id: string) => string | undefined; onDone: (picks: TraitPick[]) => void; onClose: () => void }) {
   const picker = useTraitListPicker({
     list,
     chosen,
+    held,
     itemName,
     onDone: async (picks) => {
       onDone(picks);
@@ -173,7 +176,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
     patron,
     itemName,
   });
-  const traitLists = traitListsOf(lists);
+  const traitLists = traitListsOf(setting.all);
   const book = new Set(Array.isArray(character.spellBook) ? character.spellBook.map(String) : []);
   const classEntryFound = entryByRef(setting.all, 'class', character.classRef);
   const learn = read.choices.find((c) => c.kind === 'spell');
