@@ -84,8 +84,8 @@ export function NewCampaign({
   /** The bundle the file being imported came in, when it is one (B14). */
   const bundle = useRef<ChosenBundle | undefined>(undefined);
   // Packs imported here from a file that was not a .zip, with the pictures that did not come (fxl-9; page 67,
-  // frame 67-9): each shows the warning row under its row until a .zip of it is read here, or this screen is left (SB-4).
-  const [leftBehind, setLeftBehind] = useState<Record<string, { pack: ReadPack; pictures: LeftPicture[] }>>({});
+  // frame 67-9), or in a .zip (`zip`) that lacks pages of its printed sheet (page 101, 101-11): each shows the warning row under its row until a .zip of it is read here, or this screen is left (SB-4).
+  const [leftBehind, setLeftBehind] = useState<Record<string, { pack: ReadPack; pictures: LeftPicture[]; zip: boolean }>>({});
   // The packs whose .zip did not bring every picture (#2015; page 103, 103-2): the row under each, and the sheet it opens.
   const notIn = useNotInPictures(db, user);
   // The name step's own problem, said in place under the field (step 1); every other step's goes by useRefusal.
@@ -266,13 +266,14 @@ export function NewCampaign({
     setBusy(true);
     const made = await runCommand(registry, db, user, importPack, { pack: importing });
     // A bundle's pictures are kept with the pack (B14); those that did not go in are named under its row (#2015).
-    if (made.ok && bundle.current) await bringPictures(made.value, importing, importing, bundle.current);
+    const zip = bundle.current;
+    const missing = made.ok && zip ? await bringPictures(made.value, importing, importing, zip) : [];
     setBusy(false);
     if (!made.ok) return failed(made.message, button);
     const packId = made.value;
     // A file that was not a .zip keeps no picture yet: those it names are left behind (SB-1).
-    const pictures = picturesLeftBehind(importing, new Set(), !!bundle.current);
-    if (pictures.length > 0) setLeftBehind((all) => ({ ...all, [packId]: { pack: importing, pictures } }));
+    const pictures = [...missing, ...picturesLeftBehind(importing, new Set(), !!zip)];
+    if (pictures.length > 0) setLeftBehind((all) => ({ ...all, [packId]: { pack: importing, pictures, zip: !!zip } }));
     const fresh = await loadLibrary(db, user.id);
     if (fresh) setLibrary(fresh);
     setEntries((all) => ({ ...all, [packId]: importing.entries }));
@@ -283,7 +284,7 @@ export function NewCampaign({
 
   /**
    * Keeps the .zip's `wanted` pictures with the pack just saved, and what did not go in for the row under it. Gives back
-   * the pages of its printed sheet that did not: the row that asks for the .zip is theirs (PRS2).
+   * the pages of its printed sheet that the .zip lacks: the row that asks for the .zip is theirs (PRS2).
    */
   async function bringPictures(packId: string, pack: ReadPack, wanted: ReadPack, zip: ChosenBundle): Promise<LeftPicture[]> {
     const saved = { id: packId, ownerUserId: user.id };
@@ -295,7 +296,7 @@ export function NewCampaign({
   /**
    * "Import the .zip…" under a pack imported without its pictures (fxl-9, SB-3): the .zip's pictures are kept with that
    * pack, its words not read in again, and the row goes. A picture that did not go in is named under the pack
-   * in its place (#2015); a page of the printed sheet has no name there, so the row stays for it (PRS2). A file that is
+   * in its place (#2015); for a page of the printed sheet that the .zip lacks, the row stays (PRS2). A file that is
    * not the pack's .zip is said in plain words, and the row stays.
    */
   async function importZip(packId: string, event: ChangeEvent<HTMLInputElement>) {
@@ -417,7 +418,7 @@ export function NewCampaign({
           onPick={(pack) => void pick(pack)}
           loadEntries={entriesOf}
           onImport={(event) => void readFile(event)}
-          leftBehind={Object.fromEntries(Object.entries(leftBehind).map(([id, left]) => [id, left.pictures.length]))}
+          leftBehind={Object.fromEntries(Object.entries(leftBehind).map(([id, { pictures, zip }]) => [id, { count: pictures.length, zip }]))}
           onImportZip={(packId, event) => void importZip(packId, event)}
           notIn={notIn.counts}
           onSeeNotIn={notIn.see}

@@ -13,7 +13,7 @@ import { downloadJson } from './download.ts';
 import { leftPages, oneAtATimeWords, picturesLeftBehind, readChosenPack, readPackZip, withReplacedNotes, updatePreview, type ChosenBundle, type ImportStep, type LeftPicture } from './packImport.ts';
 import { addPicked, importedWords, onlyPictures, savePackPictures, stillLostWords, tryLostAgain, type ImportedPack, type PackPictures, type SavedPack } from './importPictures.ts';
 import { ImportedPictures } from './ImportedPictures.tsx';
-import { loadKeptPictures } from '../modules/library/packPictures.ts';
+import { loadKeptPictures, packPictureName } from '../modules/library/packPictures.ts';
 import { ImportCard } from './ImportCard.tsx';
 import { PackPreview, type Preview } from './PackPreview.tsx';
 import { RulesBrowser, type BrowsedEntry } from './RulesBrowser.tsx';
@@ -42,9 +42,11 @@ interface Imported extends ImportedPack {
   file: string;
   /**
    * The Pictures left behind variant (fxl-9; page 67, frame 67-9): a file that was not a .zip, and the maps and the
-   * printed sheet's pages whose picture is not kept with the pack. A .zip imported first leaves none.
+   * printed sheet's pages whose picture is not kept with the pack. After a .zip, only the sheet's pages it lacks.
    */
   leftBehind: LeftPicture[];
+  /** The pack came in a .zip: the row speaks of the pages that .zip lacks (page 101, frame 101-11). */
+  zip: boolean;
   /**
    * The Update's own Undo, which the panel carries while it is open and hands to the toast it gives way to (fxl-12,
    * ⚑ C-3; page 67, 67-18, 67-19 B and C). Null after a first import, whose toast has no Undo either.
@@ -247,7 +249,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
     const brought = await savePackPictures(db, user, done.saved, onlyPictures(done.pack, [...done.leftBehind, ...(done.pack.art ?? []), ...done.out]), read.bundle);
     setBusy(false);
     setProblem(null);
-    // A page of the printed sheet that this .zip did not bring either keeps the row, and its button (PRS2).
+    // A page of the printed sheet that this .zip does not hold either keeps the row, and its button (PRS2).
     const leftBehind = leftPages(brought.missingSheet);
     const pictures = { found: [...done.found, ...brought.found], out: brought.out, leftBehind };
     if (brought.out.length > 0) return setCard({ ...done, file: read.bundle.name, bundle: read.bundle, ...pictures, sheet: true });
@@ -384,8 +386,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       saved = { id: result.value, ownerUserId: user.id };
     }
     let pictures: PackPictures = { found: [], out: [] };
-    // A .zip that lacks a page of the printed sheet shows no row yet: its own words are PRS5's (101-11; #1979).
-    let leftBehind: LeftPicture[] = [];
+    let leftBehind: LeftPicture[];
     if (bundle) {
       // The bundle's pictures are kept with the pack, the card counting its maps; any not in, the sheet names it.
       const maps = saving.pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap).length;
@@ -393,6 +394,9 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       pictures = await savePackPictures(db, user, saved, saving.pack, bundle, undefined, (count, of) =>
         setCard((now) => (now?.state === 'running' ? { ...now, step: { kind: 'maps', done: count, of } } : now)),
       );
+      // The sheet's pages the .zip lacks (101-11), but for those an Update finds kept with the pack from before (SB-2).
+      const kept = updated && pictures.missingSheet ? await loadKeptPictures(db, saved.id) : new Set<string>();
+      leftBehind = kept ? leftPages(pictures.missingSheet).filter((page) => !kept.has(packPictureName(page))) : [];
     } else {
       // A file that was not a .zip: the maps whose picture is not kept with the pack are named at the card's top (fxl-9,
       // B3). A fresh import keeps nothing yet; an Update counts only the maps with none kept (SB-2), and a read of those
@@ -403,7 +407,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
       leftBehind = kept ? picturesLeftBehind(saving.pack, kept, false) : [];
     }
     setBusy(false);
-    setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle: pictures.out.length > 0 ? bundle : null, leftBehind, undo, sheet: pictures.out.length > 0 });
+    setCard({ state: 'done', saved, name, updated, file: bundle?.name ?? fileName, pack: saving.pack, ...pictures, bundle: pictures.out.length > 0 ? bundle : null, leftBehind, zip: bundle !== null, undo, sheet: pictures.out.length > 0 });
     setBundle(null);
     setVersion((v) => v + 1);
 

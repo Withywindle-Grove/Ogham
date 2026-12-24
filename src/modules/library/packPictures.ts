@@ -32,6 +32,23 @@ export async function loadKeptPictures(db: Db, packId: string): Promise<Set<stri
   return listed.error || !listed.data ? null : new Set(listed.data.map((file) => file.name));
 }
 
+/**
+ * When each page of the pack's printed sheet that is in the store was last saved, by its image's id; null when that
+ * can't be read. A player reads those that the pack names now, and no other picture (PRS3).
+ */
+export async function loadSheetPageSaves(db: Db, packId: string): Promise<Map<string, string> | null> {
+  const start = sheetPictureName('');
+  const listed = await db.storage.from(PACK_FILES_BUCKET).list(packId, { limit: 1000, search: start });
+  if (listed.error || !listed.data) return null;
+  return new Map(listed.data.flatMap(({ name, updated_at }) => (name.startsWith(start) ? [[name.slice(start.length), updated_at ?? '']] : [])));
+}
+
+/** One page of the pack's printed sheet as saved then; null when it can't be read. Past the store's own cache, as loadPackPicture (#769). */
+export async function loadSheetPage(db: Db, packId: string, imageId: string, savedAt: string): Promise<Blob | null> {
+  const { data, error } = await db.storage.from(PACK_FILES_BUCKET).download(packPicturePath(packId, sheetPictureName(imageId)), { cacheNonce: savedAt || String(Date.now()) });
+  return error ? null : data;
+}
+
 /** A picture lost on the way, each try used up: another try later may work, unlike a refusal. */
 export const PICTURE_LOST = "Couldn't save the picture. Check your connection and try again.";
 

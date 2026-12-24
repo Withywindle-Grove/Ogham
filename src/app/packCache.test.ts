@@ -15,7 +15,7 @@ import { memoryPackStore, type MemoryPackStore } from '../testing/memoryPackStor
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries, loadCampaignSetting } from './campaignSetting.ts';
-import { CACHE_FORMAT, CAMPAIGNS_KEPT, claimDevice, deviceCopy, deviceOwner, keepOnlyCampaigns, releaseDevice, storeCampaign, storeSettled, useCopyStore, usePackStore } from './packCache.ts';
+import { CACHE_FORMAT, CAMPAIGNS_KEPT, claimDevice, deviceCopy, deviceOwner, keepOnlyCampaigns, readSheetPages, releaseDevice, storeCampaign, storeSettled, storeSheetPage, useCopyStore, usePackStore } from './packCache.ts';
 import type { CopiedSlice } from '../core/storeCopy.ts';
 import { memoryStoreCopy, type MemoryStoreCopy } from '../testing/memoryStoreCopy.ts';
 import { CampaignRules } from './RulesBrowser.tsx';
@@ -259,6 +259,67 @@ describe('condition 2: the copy drops when the packs change, the person changes,
     const kept = [...store.state.campaigns.keys()].sort();
     expect(kept.length).toBe(CAMPAIGNS_KEPT);
     expect(kept).not.toContain(`${gm}|campaign-0`);
+  });
+});
+
+describe('a printed sheet’s empty pages go with the pack’s copy (PRS5, #1979)', () => {
+  const page = (userId: string, imageId = 'low-marsh-front', packId = 'pack-mire') => ({ userId, campaignId, packId, imageId, contentRev: 0, savedAt: 'save-1', jpeg: new ArrayBuffer(4) });
+  const kept = async (userId = gm) => (await readSheetPages(userId, campaignId, 'pack-mire')).map(({ imageId }) => imageId);
+
+  // Purpose: a page is read back for the person who printed, and for nobody else on the same tablet.
+  it('are read and written only for the person the device belongs to', async () => {
+    await load();
+    await storeSheetPage(page(gm));
+    expect(await kept()).toEqual(['low-marsh-front']);
+    expect(await kept(player)).toEqual([]);
+    await storeSheetPage(page(player, 'low-marsh-back'));
+    expect([...store.state.sheetPages.values()].map(({ userId }) => userId)).toEqual([gm]);
+    world.signInAs(player);
+    await claimDevice(player);
+    expect(store.state.sheetPages.size).toBe(0);
+  });
+
+  // Purpose: a page of a pack that the campaign does not list has nothing it would go away with, so it is not kept.
+  it('are kept only for a pack that the campaign lists', async () => {
+    await storeSheetPage(page(gm));
+    await load();
+    await storeSheetPage(page(gm, 'low-marsh-front', 'pack-other'));
+    expect(store.state.sheetPages.size).toBe(0);
+  });
+
+  // Purpose: a pack taken off the campaign takes its sheet's pages with it, also when its entries were never kept here;
+  // the other pack's pages stay.
+  it('go when the pack is taken off the campaign', async () => {
+    addPack('pack-fen', 'Fen Rules', [{ id: 'fen-boat', kind: 'item', name: 'Fen boat' }]);
+    await load();
+    await storeSheetPage(page(gm));
+    await storeSheetPage(page(gm, 'fen-front', 'pack-fen'));
+    store.state.packs.clear();
+    world.tables.campaign_packs = world.tables.campaign_packs.filter((link) => link.pack_id !== 'pack-mire');
+    forgetCampaignSetting(campaignId);
+    await load();
+    expect([...store.state.sheetPages.values()].map(({ imageId }) => imageId)).toEqual(['fen-front']);
+  });
+
+  // Purpose: they go at sign-out, and with a campaign that is no longer listed.
+  it('go at sign-out, and with their campaign', async () => {
+    await load();
+    await storeSheetPage(page(gm));
+    await keepOnlyCampaigns(gm, []);
+    expect(store.state.sheetPages.size).toBe(0);
+    forgetCampaignSetting(campaignId);
+    await load();
+    await storeSheetPage(page(gm));
+    expect(store.state.sheetPages.size).toBe(1);
+    await releaseDevice();
+    expect(store.state.sheetPages.size).toBe(0);
+  });
+
+  // Purpose: a device that refuses storage gives no page and no fault: the print asks the store again.
+  it('are simply not there on a device that refuses storage', async () => {
+    store.broken = true;
+    await expect(storeSheetPage(page(gm))).resolves.toBeUndefined();
+    expect(await kept()).toEqual([]);
   });
 });
 

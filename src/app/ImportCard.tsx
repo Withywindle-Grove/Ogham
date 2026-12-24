@@ -9,7 +9,7 @@ import { PicturesLeftBehindRow } from './PicturesLeftBehind.tsx';
 /** What the card shows: the import running, done, or failed with what to do. */
 export type ImportCardState =
   | { state: 'running'; name: string; updated: boolean; step: ImportStep }
-  | { state: 'done'; name: string; updated: boolean; pack: ReadPack; leftBehind: readonly LeftPicture[]; canUndo: boolean }
+  | { state: 'done'; name: string; updated: boolean; pack: ReadPack; leftBehind: readonly LeftPicture[]; zip: boolean; canUndo: boolean }
   | { state: 'failed'; name: string; updated: boolean; message: string };
 
 /**
@@ -73,7 +73,7 @@ export function ImportCard({
         <>
           {(left || card.canUndo) && (
             <div className="import-card__top">
-              {left && <PicturesLeftBehindRow count={card.leftBehind.length} />}
+              {left && <PicturesLeftBehindRow count={card.leftBehind.length} zip={card.zip} />}
               <div className="import-card__top-foot">
                 {card.canUndo && (
                   <button type="button" className="button-secondary button-secondary--small" onClick={onUndo}>

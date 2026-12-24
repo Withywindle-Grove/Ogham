@@ -1,0 +1,82 @@
+/* The Print pop-up (page 101, 101-5 to 101-10; on a phone 101-P2 to 101-P7). Two pages stand side by side at 332 px each;
+   more slide sideways, with the next one cut at the pop-up's edge. */
+.print-sheet {
+  --print-page: 332px;
+  --print-between: calc(var(--space-4) + var(--space-1));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  /* As wide in every state, so the pop-up stays where it is when the pages come or fail. */
+  inline-size: calc(2 * var(--print-page) + var(--print-between));
+  max-inline-size: 100%;
+}
+
+/* To the pop-up's edges, over its padding: a page cut there shows that there is more. */
+.print-sheet__pages {
+  display: flex;
+  gap: var(--print-between);
+  margin-inline: calc(0px - var(--pad));
+  padding-inline: var(--pad);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--pad);
+}
+
+.print-sheet__pages--making {
+  overflow-x: hidden;
+}
+
+/* The paper is white in the dark theme too: the picture is the paper itself. */
+.print-sheet__page {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: var(--print-page);
+  border: var(--line-hair) solid var(--control);
+  scroll-snap-align: start;
+}
+
+.print-sheet__page--a4 {
+  aspect-ratio: 5953 / 8419;
+}
+
+.print-sheet__page--letter {
+  aspect-ratio: 6120 / 7920;
+}
+
+.print-sheet__pages--making > .print-sheet__page {
+  border-color: var(--rule);
+  background: var(--surface);
+}
+
+.print-sheet__words {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.print-sheet__knows {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Three pages or more: narrower, so that the third shows at the edge. */
+@media (min-width: 700px) {
+  .print-sheet__pages--many {
+    --print-page: 300px;
+  }
+}
+
+@media (max-width: 699px) {
+  .print-sheet {
+    --print-page: 75vw;
+    --print-between: var(--space-3);
+    inline-size: auto;
+  }
+
+  /* One button, the pop-up's width, with the GM's line over it (101-P2, 101-P5). */
+  .dialog__actions.print-sheet__foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    gap: var(--space-4);
+  }
+}

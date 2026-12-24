@@ -43,6 +43,8 @@ export function useNotInPictures(db: Db, user: CurrentUser): { counts: Record<st
     if (pictures.out.length > 0) return;
     // Another pack's sheet may be open by now: it stays.
     setSeen((id) => (id === now.saved.id ? null : id));
+    // The row for pages of the printed sheet that the .zip lacks still stands: not all in yet, so no toast.
+    if (now.missingSheet) return;
     toast({ text: importedWords(now.pack.meta.name, pictures.found.length) });
   }
 

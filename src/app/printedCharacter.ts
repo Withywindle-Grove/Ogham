@@ -36,8 +36,8 @@ import { isWeaponCategory } from '../modules/inventory/equipWarnings.ts';
 import { type InventoryLine, loadInventory, loadInventorySettings } from '../modules/inventory/inventory.ts';
 import { carrierLines, carrierLoad, isContainer, isTiny, rowWeight, shownName, sparkShown, wornText } from '../modules/inventory/packView.ts';
 import { asPlayerSees } from '../modules/inventory/playerFace.ts';
-import { type Coins, loadPurse } from '../modules/inventory/purse.ts';
-import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
+import { type Coins, readPurse } from '../modules/inventory/purse.ts';
+import { readTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { loadKnownItems } from '../modules/library/campaignPacks.ts';
 import { entriesInPlay, fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import { entriesAsPlayersRead } from '../modules/library/playersEntries.ts';
@@ -72,7 +72,7 @@ export interface PrintReads {
 
 /** Everything that the printed sheet is made from, or null when a part of it could not be read. */
 export async function loadPrintReads(db: Db, userId: string, characterId: string): Promise<PrintReads | null> {
-  const character = await loadCharacterSheet(db, characterId);
+  const character = await loadCharacterSheet(db, characterId, true);
   if (!character) return null;
   const { campaignId, companyId } = character;
   const [fieldDefs, companies, rules, knownItems, settings, play, inventory, packSettings, treasureSwitch, purse, light, clock, notes] = await Promise.all([
@@ -84,13 +84,13 @@ export async function loadPrintReads(db: Db, userId: string, characterId: string
     loadCharacterPlay(db, characterId),
     loadInventory(db, campaignId),
     loadInventorySettings(db, campaignId),
-    loadTreasureSwitch(db, characterId),
-    loadPurse(db, campaignId, characterId),
+    readTreasureSwitch(db, characterId),
+    readPurse(db, campaignId, characterId),
     loadLight(db, characterId),
     loadClockNow(db, campaignId),
     loadOpenNotesAbout(db, campaignId, characterId),
   ]);
-  if (!fieldDefs || !companies || !rules || !knownItems || !settings || !play || !inventory || !packSettings || light === 'error' || clock === null || !notes) return null;
+  if (!fieldDefs || !companies || !rules || !knownItems || !settings || !play || !inventory || !packSettings || treasureSwitch === 'error' || purse === 'error' || light === 'error' || clock === null || !notes) return null;
   const company = companies.find(({ id }) => id === companyId)?.name ?? '';
   return { character, fieldDefs, company, rules, knownItems, settings, play, lines: inventory.lines, mode: packSettings.mode, treasureSwitch, purse, light, clock, notes };
 }

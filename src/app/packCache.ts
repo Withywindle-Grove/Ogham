@@ -9,6 +9,7 @@
 //   * a copy is written only for the person the store belongs to at that moment (`storePack`): a download that
 //     finishes after the person changed is thrown away;
 //   * a new cache format (CACHE_FORMAT) deletes everything; so does sign-out (`releaseDevice`);
+//   * a printed sheet's empty pages (PRS5 of docs/specs/print-sheets.md) are kept beside the pack's copy and go with it;
 //   * a failed read or write (private browsing, storage full or refused, no IndexedDB) is ignored: the app runs on the
 //     downloaded copy, as before the cache.
 // Only packCacheDexie.ts imports Dexie, and only this file uses it (a source test pins both). Unit tests use
@@ -64,6 +65,19 @@ export interface StoredPack {
   entries: CampaignEntry[];
 }
 
+/** One empty page of a pack's printed sheet, kept after the first print (PRS5 of docs/specs/print-sheets.md). */
+export interface StoredSheetPage {
+  userId: string;
+  campaignId: string;
+  packId: string;
+  imageId: string;
+  /** The pack's content stamp it was printed under: with no connection, a page of another stamp is not this sheet's. */
+  contentRev: number;
+  /** The file's last save in the store: a page saved again since is downloaded again. */
+  savedAt: string;
+  jpeg: ArrayBuffer;
+}
+
 export interface Owner {
   userId: string;
   format: number;
@@ -78,7 +92,12 @@ export interface PackStore {
   listCampaigns(userId: string): Promise<StoredCampaign[]>;
   listPacks(userId: string, campaignId: string): Promise<StoredPack[]>;
   putPack(record: StoredPack): Promise<void>;
+  listSheetPages(userId: string, campaignId: string, packId: string): Promise<StoredSheetPage[]>;
+  putSheetPage(page: StoredSheetPage): Promise<void>;
+  dropSheetPage(userId: string, campaignId: string, packId: string, imageId: string): Promise<void>;
+  /** The pack's entries and its sheet's pages. */
   dropPack(userId: string, campaignId: string, packId: string): Promise<void>;
+  /** The campaign's small reads, its packs and their sheets' pages. */
   dropCampaign(userId: string, campaignId: string): Promise<void>;
   dropAll(): Promise<void>;
 }
@@ -92,6 +111,9 @@ const noStore: PackStore = {
   listCampaigns: async () => [],
   listPacks: async () => [],
   putPack: async () => undefined,
+  listSheetPages: async () => [],
+  putSheetPage: async () => undefined,
+  dropSheetPage: async () => undefined,
   dropPack: async () => undefined,
   dropCampaign: async () => undefined,
   dropAll: async () => undefined,
@@ -230,12 +252,34 @@ export function storeCampaign(
       openedAt: now,
     });
     const attached = new Set(record.packs.map((p) => p.packId));
-    for (const copy of await s.listPacks(record.userId, record.campaignId)) {
-      if (!attached.has(copy.packId)) await s.dropPack(record.userId, record.campaignId, copy.packId);
-    }
+    // The packs listed before too: a pack whose entries were not kept can still have its sheet's pages here.
+    const held = new Set([...(before?.packs ?? []), ...(await s.listPacks(record.userId, record.campaignId))].map((p) => p.packId));
+    for (const packId of held) if (!attached.has(packId)) await s.dropPack(record.userId, record.campaignId, packId);
     const kept = (await s.listCampaigns(record.userId)).sort((a, b) => b.openedAt.localeCompare(a.openedAt));
     for (const old of kept.slice(CAMPAIGNS_KEPT)) await s.dropCampaign(record.userId, old.campaignId);
   }, undefined);
+}
+
+/** This person's kept pages of a pack's printed sheet, or none. */
+export function readSheetPages(userId: string, campaignId: string, packId: string): Promise<StoredSheetPage[]> {
+  return serial(async (s) => ((await s.owner())?.userId === userId ? s.listSheetPages(userId, campaignId, packId) : []), []);
+}
+
+/**
+ * Keeps one page of a pack's printed sheet, for the person the store belongs to and only while the campaign's kept packs
+ * list has the pack: so every page goes with that list, at sign-out, with the campaign and with the pack.
+ */
+export function storeSheetPage(page: StoredSheetPage): Promise<void> {
+  return serial(async (s) => {
+    if ((await s.owner())?.userId !== page.userId) return;
+    const campaign = await s.getCampaign(page.userId, page.campaignId);
+    if (campaign?.packs.some(({ packId }) => packId === page.packId)) await s.putSheetPage(page);
+  }, undefined);
+}
+
+/** Deletes a kept page that the pack's sheet no longer has. */
+export function dropSheetPage({ userId, campaignId, packId, imageId }: StoredSheetPage): Promise<void> {
+  return serial((s) => s.dropSheetPage(userId, campaignId, packId, imageId), undefined);
 }
 
 /** Stores a campaign's settings and calendar rows as read, beside its packs list (nothing without a packs list). */

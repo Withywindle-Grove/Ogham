@@ -112,7 +112,7 @@ export type LeftPicture = PackPicture & { kind: 'map' | 'sheet' };
  * The maps and the printed sheet's pages a pack names whose picture is not kept with it once the import ends (SB-1,
  * SB-2; a page since PRS2). A handout, an art picture or a crop is never here.
  * A fresh import keeps nothing yet (`kept` empty); an Update counts only those with no picture kept. A .zip brought its
- * own pictures, so it never leaves any behind here (a map missing from it is IM1b's; a page, `missingSheet`).
+ * own pictures, so it never leaves any behind here (a map missing from it is IM1b's; a page, `missingSheet`, 101-11).
  */
 export function picturesLeftBehind(pack: Pick<ReadPack, 'entries' | 'sheet'>, kept: ReadonlySet<string>, zip: boolean): LeftPicture[] {
   if (zip) return [];
@@ -128,6 +128,15 @@ export const leftBehindWords = (count: number): string => `${count === 1 ? '1 pi
 
 /** Quiet under it: where the pictures are. */
 export const LEFT_BEHIND_WHERE = "A .pack.json holds the pack's words only. Its pictures are in the pack's .zip: import that file to bring them.";
+
+/** The row after a .zip that lacks pages of the printed sheet (101-11): "1 page of the printed sheet is not in this .zip." */
+export const missingPagesWords = (count: number): string => `${count === 1 ? '1 page' : `${count} pages`} of the printed sheet ${count === 1 ? 'is' : 'are'} not in this .zip.`;
+
+/** Quiet under it: what waits for them, and what to do. */
+export const missingPagesWhere = (count: number): string =>
+  count === 1
+    ? 'Characters can be printed when it is there. Add the page to the .zip, then import it again.'
+    : 'Characters can be printed when they are there. Add the pages to the .zip, then import it again.';
 
 /**
  * A pack file picked where its .zip was asked for (fxl-11, ⚑ C-1 B; page 67, 67-17, 67-19 A): the button it was picked

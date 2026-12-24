@@ -6,9 +6,12 @@
 // the database's own copy rule (private.copy_item_details) makes an unidentified ring's face.
 import { expect } from 'vitest';
 import fen from '../../../scripts/fixtures/m5b-creation.fixture.json';
+import { forgetCampaignSetting } from '../../app/campaignSetting.ts';
+import { storeSettled, useCopyStore as setCopyStore, usePackStore as setPackStore } from '../../app/packCache.ts';
 import { asItsPlayerReads, loadPrintReads, printedCharacter, printedSheetOf } from '../../app/printedCharacter.ts';
+import { keepPrintedNotes, printReadsFromDevice } from '../../app/printFromDevice.ts';
 import { assignCompany } from '../../modules/characters/commands.ts';
-import { createCompany } from '../../core/campaignCommands.ts';
+import { campaignUnreached, createCompany } from '../../core/campaignCommands.ts';
 import { addNote } from '../../core/notes.ts';
 import { applySheetLayout, loadFieldDefinitions, updateField } from '../../modules/characters/fields.ts';
 import { type FilledPage, filledPages } from '../../modules/characters/filledPages.ts';
@@ -21,6 +24,9 @@ import { attachPack, loadCampaignEntries, loadKnownItems } from '../../modules/l
 import { importPack } from '../../modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import { entriesAsPlayersRead } from '../../modules/library/playersEntries.ts';
+import { memoryPackStore } from '../memoryPackStore.ts';
+import { memoryStoreCopy } from '../memoryStoreCopy.ts';
+import { behind, keepOnDevice } from '../printSheet/device.ts';
 import { HERON_FEVER, MAGIC_RING, SECRETS, STILLED_HERON_RING } from './inventedPack.ts';
 import { leaksIn, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
@@ -185,6 +191,44 @@ export const scenarios: Scenario[] = [
       expect(gm.character, `what the paper is made from (${ctx.side})`).toEqual(player.character);
       expect(gm.pages, `the paper itself (${ctx.side})`).toEqual(player.pages);
       expect(leaksIn(readText(gm.character) + wordsOf(gm.pages), ALL_SECRETS), `the GM's paper holds nothing hidden (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    says: "a player's device keeps enough of a character to print the same sheet with no connection, and keeps nothing for the GM",
+    mirrors,
+    async run(ctx) {
+      const made = await witchWithEverything(ctx);
+      const online = await print(ctx, 'playerA', made);
+      const copy = memoryStoreCopy();
+      setPackStore(memoryPackStore());
+      setCopyStore(copy);
+      forgetCampaignSetting();
+      try {
+        // As with the campaign's tabs open, then one print, whose notes the device keeps.
+        const fromDevice = (who: Who) =>
+          ctx.read(who, async (db, { id }) => {
+            await keepOnDevice(db, id, made.campaignId);
+            keepPrintedNotes(id, (await loadPrintReads(db, id, made.characterId))!);
+            await storeSettled();
+            const { db: silent, net } = behind(db);
+            net('offline');
+            forgetCampaignSetting();
+            return { unreached: [await campaignUnreached(db, made.campaignId), await campaignUnreached(silent, made.campaignId)], reads: await printReadsFromDevice(silent, id, made.campaignId, made.characterId) };
+          });
+        const player = await fromDevice('playerA');
+        expect(player.unreached, `which database gives no answer (${ctx.side})`).toEqual([false, true]);
+        if (!player.reads) throw new Error(`The player's device could not print (${ctx.side})`);
+        expect(printedCharacter(asItsPlayerReads(player.reads)), `the same words (${ctx.side})`).toEqual(online.character);
+        // A field that the GM hides leaves the forms and the paper; its value still reaches its owner's device (09a, 2026-10-20, "Hidden fields aren't secret").
+        const secrets = ALL_SECRETS.filter((words) => !HIDDEN_FIELD.includes(words));
+        expect(leaksIn(readText([...copy.records.values()]), secrets), `nothing else that is hidden is on the device (${ctx.side})`).toEqual([]);
+        expect((await fromDevice('gm')).reads, `the GM's device has no copy (${ctx.side})`).toBeNull();
+        expect([...copy.records.keys()].filter((key) => key.includes('printed_notes')), `nor the notes of a print (${ctx.side})`).toEqual([]);
+      } finally {
+        setPackStore(null);
+        setCopyStore(null);
+        forgetCampaignSetting();
+      }
     },
   },
   {
