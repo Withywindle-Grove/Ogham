@@ -1,5 +1,5 @@
 // The GM's Travel (#1681; docs/specs/scene-build.md, SB10 and SB16; page 97, frames 97-G26 and 97-H4), in a real browser
-// on the layout page (`?moveOn=frame`, `gm`, `asked`, `none`, `way-out`; src/gallery/TravelSpecimens.tsx) and over the
+// on the layout page (`?moveOn=frame`, `gm`, `asked`, `none`, `none-way-out`, `way-out`; src/gallery/TravelSpecimens.tsx) and over the
 // GM's Scene (`?as=gm&placePage=spot&ways=1`). What it checks, in plain words:
 //   1. No title is drawn: the ✕ stands at the right of the first row, level with it, and covers none of it. The pop-up is
 //      still named "Travel" for a screen reader.
@@ -7,7 +7,8 @@
 //      name in small capitals and its quiet words after it; a long name with 999 turns wraps inside its row.
 //   3. A locked way shows the door; a way not open yet is no tap, and has Open the way, a 44 px target.
 //   4. The way the caller asked for glows, alone, with the caller's circle at its right (SB16).
-//   5. With no ways on, one sentence; at a way out, End expedition is the last row; "Somewhere else" is nowhere.
+//   5. With no ways on, one sentence and Somewhere else under it (#2177), which opens the place picker over the Scene; at
+//      a way out, End expedition is the last row; "Somewhere else" is never beside a way.
 //   6. On a phone it comes from the foot, the full width and as tall as its rows; wider, it is a card.
 //   7. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820, the PC and 375 px, in light and dark.
@@ -106,11 +107,18 @@ for (const size of SIZES) {
       });
 
       // Purpose 5: the two ends of the list.
-      test('no ways on: one sentence; a way out: End expedition last', async ({ page }) => {
+      test('no ways on: one sentence and Somewhere else; a way out: End expedition last', async ({ page }) => {
         const none = await openTravel(page, 'none');
-        await expect(none.getByText('No ways on from here in your packs.')).toBeVisible();
-        await expect(none.locator('.travel-row')).toHaveCount(0);
+        const sentence = none.getByText('No ways on from here in your packs.');
+        await expect(sentence).toBeVisible();
+        await expect(none.locator('.travel-row')).toHaveText(['Somewhere else – no time passes']);
+        const [said, row] = await Promise.all([box(sentence), box(none.locator('.travel-row'))]);
+        expect(row.y).toBeGreaterThanOrEqual(said.y + said.height);
+        expect(row.height).toBeGreaterThanOrEqual(44);
         await shoot(page, `${frame}-none-${scheme}`);
+        const both = await openTravel(page, 'none-way-out');
+        await expect(both.locator('.travel-row')).toHaveText(['Somewhere else – no time passes', 'End expedition']);
+        await shoot(page, `${frame}-none-way-out-${scheme}`);
         const out = await openTravel(page, 'way-out');
         await expect(out.locator('.travel-row').last()).toHaveText('End expedition');
         await expect(page.getByText(/Somewhere else/)).toHaveCount(0);
@@ -129,6 +137,22 @@ for (const size of SIZES) {
         await expect(sheet.getByRole('button', { name: /^2\. The wreck/ }).first()).toBeVisible();
         await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
         await shoot(page, `${frame}-scene-${scheme}`);
+      });
+
+      // Purpose 5 in the app (#2177): the jetty with no ways on; Somewhere else over the Scene, then the picker in its place.
+      test('no ways on, over the GM’s Scene: Somewhere else opens the picker', async ({ page }) => {
+        await page.goto('/layout.html?as=gm&placePage=spot&session=running&kinds=p2p&areas=1&party=six&caller=1&check=none&bookRows=1');
+        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+        await expect(page.locator('.toast')).toHaveCount(0, { timeout: 15_000 });
+        await travelOn(page);
+        const sheet = page.getByRole('dialog', { name: 'Travel', exact: true });
+        const elsewhere = sheet.getByRole('button', { name: 'Somewhere else – no time passes' });
+        await expect(elsewhere).toBeVisible();
+        await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+        await shoot(page, `2177-A-${size.name}-${scheme}`);
+        await elsewhere.click();
+        await expect(page.getByRole('dialog', { name: 'Where now?' })).toBeVisible();
+        await expect(sheet).toHaveCount(0);
       });
 
       // The players' suggestions can't be read (SB16): a toast says so, the ways stand, and none glows.

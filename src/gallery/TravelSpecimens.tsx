@@ -1,5 +1,5 @@
 // The GM's Travel (#1681; docs/specs/scene-build.md, SB10, SB16; page 97, 97-G26) in the component gallery and on the
-// layout page (`?moveOn=gm`, `obstacle`, `way-out`, `none`, `asked` and the locks' states, through MoveOnSpecimens.tsx).
+// layout page (`?moveOn=gm`, `obstacle`, `way-out`, `none`, `none-way-out`, `asked` and the locks' states, through MoveOnSpecimens.tsx).
 // An invented harbour; the times come from the helper a screen uses. Nothing is sent and nothing moves.
 import type { ReactElement, ReactNode } from 'react';
 import { timeUnits } from '../modules/expedition/clock.ts';
@@ -67,6 +67,7 @@ function Travel({ rows, asked, step, wayOut = false, preview = true }: { rows: r
       onMove={nothing}
       onAnswer={nothing}
       onOpenWay={nothing}
+      onElsewhere={nothing}
       onEnd={wayOut ? nothing : undefined}
       onClose={nothing}
       opening={step ? { id: step.id, key: 'walk' } : null}
@@ -87,7 +88,7 @@ export function TravelSpecimens({ Specimen }: { Specimen: (props: { name: string
       <Specimen name="Travel: every kind of row, a long name, and End expedition last at a way out">
         <Travel rows={MANY} wayOut />
       </Specimen>
-      <Specimen name="Travel with no ways on from here">
+      <Specimen name="Travel with no ways on from here: Somewhere else (#2177)">
         <Travel rows={[]} />
       </Specimen>
       <Specimen name="A way with an obstacle the GM decides, the one way that opens a step (elb-6): the obstacle first, then Do they get through?">
@@ -109,7 +110,7 @@ export function TravelLayoutPage({ state }: { state: string }) {
   return (
     <main className="gallery__move-page">
       <h1>The jetty</h1>
-      <Travel rows={state === 'none' ? [] : state === 'frame' || state === 'asked' ? FRAME : MANY} asked={state === 'asked' ? ASKED : undefined} step={STEPS[state]} wayOut={state === 'way-out'} preview={false} />
+      <Travel rows={state === 'none' || state === 'none-way-out' ? [] : state === 'frame' || state === 'asked' ? FRAME : MANY} asked={state === 'asked' ? ASKED : undefined} step={STEPS[state]} wayOut={state === 'way-out' || state === 'none-way-out'} preview={false} />
     </main>
   );
 }

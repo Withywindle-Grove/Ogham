@@ -1347,6 +1347,31 @@ describe('the trail and reading ahead (SB5)', () => {
     expect(clock()).toEqual(before);
   });
 
+  // Purpose (#2177): at a pack's place with no ways on that sits in no other place, so with no trail to leave by, Travel's
+  // Somewhere else closes Travel and opens the picker, and the place picked there is the party's at once, with no time.
+  it('no ways on and no trail: Somewhere else opens the picker, and the party moves with no time passing', async () => {
+    const user = userEvent.setup();
+    const tower = { id: 'tallow-tower', name: 'The Tallow Tower', type: 'location', identity: 'A candle in every window.' };
+    world.tables.library_entries.push({ id: 'entry-tallow-tower', pack_id: 'pack-reed', kind: 'location', pack_entry_id: tower.id, name: tower.name, data: tower });
+    const { trip, row } = await partyAt(tower);
+    const clock = () => [world.tables.campaign_clocks, world.tables.expeditions].map((t) => JSON.stringify(t));
+    const before = clock();
+    const visits = world.tables.group_places.length;
+    render(<LivePage trip={trip} first={row} />);
+    expect(await screen.findByRole('heading', { name: 'The Tallow Tower', level: 2 })).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'Move on' }));
+    await user.click(await screen.findByRole('button', { name: 'Somewhere else – no time passes' }));
+    const picker = await screen.findByRole('dialog', { name: 'Where now?' });
+    expect(screen.queryByRole('navigation', { name: 'Where it sits' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Travel' })).toBeNull();
+    await user.type(within(picker).getByRole('textbox'), 'breakwater');
+    await user.click(await within(picker).findByRole('button', { name: /^3\. The Breakwater|^The Breakwater/ }));
+    expect(await screen.findByRole('heading', { name: '3. The Breakwater', level: 2 })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Where now?' })).toBeNull();
+    expect(world.tables.group_places).toHaveLength(visits + 1);
+    expect(clock()).toEqual(before);
+  });
+
   // Purpose (#1681, hard rule 10): a way with no time to a place this page's own list of the pack lacks moves nobody, and says why.
   it('a way with no time to a place the page’s list of the pack lacks says why, and nobody moves', async () => {
     const user = userEvent.setup();
