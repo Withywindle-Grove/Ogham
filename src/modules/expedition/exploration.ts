@@ -74,8 +74,6 @@ export interface VisitedPlace {
   at: number;
   placeId: string;
   name: string;
-  /** The place's number on the map ("12b"); null when it has none, or the pack keeps it for the GM. */
-  number: string | null;
   kind: string | null;
   /** The places it sits in that the group may know, outermost first. */
   above: PlaceAbove[];
@@ -91,7 +89,6 @@ export const readVisitedPlaces = (rows: readonly Record<string, unknown>[]): Vis
     at: r.at === undefined ? index + 1 : Number(r.at),
     placeId: String(r.place_id),
     name: String(r.place_name ?? ''),
-    number: wordOrNull(r.place_number),
     kind: wordOrNull(r.kind),
     above: (Array.isArray(r.above) ? (r.above as Record<string, unknown>[]) : []).map((a) => ({ at: Number(a.at), name: String(a.name ?? ''), kind: wordOrNull(a.kind) })),
   }));

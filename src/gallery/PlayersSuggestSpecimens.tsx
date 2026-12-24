@@ -17,7 +17,7 @@ const circle = (
   </span>
 );
 const way = (routeId: string, place: string, words: string): SuggestWayRow => ({ way: { routeId, by: 'walk' }, place, words });
-const WAYS = [way('market', '2. The fish market', '1 turn'), way('gate', 'Location 3', '1 turn'), way('road', '7. The fen road', '6 turns, in the Salt Fen')];
+const WAYS = [way('market', 'The fish market', '1 turn'), way('gate', 'Unexplored', '1 turn'), way('road', 'The fen road', '6 turns, in the Salt Fen')];
 const RULE: RestRule = { words: 'A party that walks for five turns stops for one, or each of them is weary until they rest a full turn.', source: 'p. 12' };
 // Four in the afternoon: dusk is 12 turns away, dawn 84.
 const WAITS = waitRows({ turn: 600, hour: 3600, day: 86400 }, 16 * 3600, { sunrise: 360, sunset: 1080 });

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimeUnits } from './clock.ts';
 import { readPlaceFacts } from './placeFacts.ts';
-import { bookFormat, knowledgeParts, knowledgeSections, notSharedLine, numbered, readPlaceCards, readSharedKnowledge, rulesByPlace, sharedCount, sharedLine, sharedStep, sharedWithLine, shareOf, type KnowledgeShare } from './placeKnowledge.ts';
+import { bookFormat, knowledgeParts, knowledgeSections, notSharedLine, readPlaceCards, readSharedKnowledge, rulesByPlace, sharedCount, sharedLine, sharedStep, sharedWithLine, shareOf, type KnowledgeShare } from './placeKnowledge.ts';
 
 const units = { turn: 600, round: 10, hour: 3600, day: 86400 } as unknown as TimeUnits;
 const turns = { startedAt: 3600, step: { value: 1, unit: 'turn' }, units };
@@ -164,7 +164,8 @@ describe("every place inside an Area has the Area's Knowledge (fxl-3; FX4)", () 
 });
 
 describe("a player's card, read", () => {
-  // Purpose: the read's rows become one card a group: the place's number and name, the trail top first, the Area's
+  // Purpose: the read's rows become one card a group: the place's name, with no map number even where an older answer
+  // still sends one (#2045), the trail top first, the Area's
   // heading only where the read sends it, the other known places in the read's order; a group with no 'here' row has
   // no card, so a stray row can't make one.
   it('builds one card a group from the rows', () => {
@@ -179,10 +180,10 @@ describe("a player's card, read", () => {
     ]);
     expect([...cards.keys()]).toEqual([1]);
     const card = cards.get(1)!;
-    expect(numbered(card.here)).toBe('1. The Jetty');
+    expect(card.here).toEqual({ placeId: 'q1', name: 'The Jetty' });
     expect(card.trail).toEqual(['Saltwick Island', 'The Drowned Harbour']);
     expect(card.area).toBe('The Drowned Harbour');
-    expect(card.known.map(numbered)).toEqual(['2. The Wreck', '3. The Breakwater']);
+    expect(card.known.map((k) => k.name)).toEqual(['The Wreck', 'The Breakwater']);
   });
 
   // Purpose (ppf-4): each known Location keeps the first piece the read sends for it, its second line; a row with none
@@ -196,12 +197,12 @@ describe("a player's card, read", () => {
     expect(card.known.map((k) => k.line)).toEqual(['A cog on her side on the bar.', '']);
   });
 
-  // Purpose: with no Area shown the card has no heading (no stand-in), and a place with no number reads its name alone.
-  it('keeps no heading for an Area never shown, and a name with no number as it is', () => {
+  // Purpose: with no Area shown the card has no heading (no stand-in).
+  it('keeps no heading for an Area never shown', () => {
     const card = readPlaceCards([{ group_number: 1, kind: 'here', at: 0, place_id: 'q1', key: '', name: 'Along the piles' }]).get(1)!;
     expect(card.area).toBeNull();
     expect(card.trail).toEqual([]);
-    expect(numbered(card.here)).toBe('Along the piles');
+    expect(card.here.name).toBe('Along the piles');
   });
 
   // Purpose: a shared section is read by the Knowledge sheet's own reader: plain words as paragraphs' words, blocks as

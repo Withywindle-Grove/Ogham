@@ -1393,12 +1393,12 @@ describe('the hidden-values canary (#1496)', () => {
     // The sweeps on the way read something at each place, for each player: a shown row, there or at a place before it.
     for (const place of ['the mill', 'the loft', 'the pit', 'the level']) for (const who of ['A', 'B']) expect(readsScene(onTheWay, '32', `player ${who} at ${place}`, 'function '), `player ${who} reads a shown row at ${place}`).toBe(true);
     // Of the level with the hidden door, shown and hidden again (#1791), each player reads the store's door alone, blocked,
-    // so shut, with no state; and the numbers of the two rooms entered, never the cistern's.
+    // so shut, with no state; and no room's number, of the two entered no more than of the cistern (#2045).
     for (const person of [world.playerA, world.playerB]) {
       const seen = await loadLevelForPlayers(asDb(person), sceneRun.gridId);
       expect(seen?.doors.map((door) => door.line)).toEqual([STORE_DOOR.line]);
       expect(seen?.looks).toEqual([{ line: STORE_DOOR.line, squares: STORE_DOOR.squares, open: false }]);
-      expect(seen?.rooms.map((room) => room.number).sort()).toEqual(['1', '2']);
+      expect((must(await person.db.rpc('level_for_players', { grid: sceneRun.gridId })) as { rooms: unknown }).rooms).toEqual([]);
     }
     // The two secret conditions: the GM reads the one a rule put on in the rule's record, and each, the bad night's too, in
     // what the GM keeps of a status on a character.

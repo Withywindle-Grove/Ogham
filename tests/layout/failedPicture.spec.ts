@@ -92,7 +92,7 @@ for (const size of [
       for (const ways of ['1', 'messy'] as const) {
         test(`the players' card (${ways === '1' ? 'the jetty' : 'long names'})`, async ({ page }) => {
           await openPlayersSpot(page, ways);
-          const location = page.getByRole('region', { name: 'Where you are: 1. The jetty' });
+          const location = page.getByRole('region', { name: 'Where you are: The jetty' });
           await expect(location.getByText(LINE)).toBeVisible();
           await expect(location.locator('.place-picture--small')).toHaveCount(0);
           await expect(location.locator('img')).toHaveCount(0);

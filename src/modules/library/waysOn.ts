@@ -21,8 +21,8 @@ export interface WayOn {
   /** Where it leads, once that place has been shown to the group; null: not yet explored. */
   to: { placeId: string; name: string } | null;
   /**
-   * The far place's map number as the pack writes it ("4"), for a place explored or one not yet explored in an Area the
-   * group knows; null where the place has none, and always null under `elsewhere` (it is not sent).
+   * The far place's map number as the pack writes it ("4"), for the GM's own line of a suggestion: players are sent none
+   * (sfm-3, #2045). Null where the place has none, and always null under `elsewhere`.
    */
   number: string | null;
   /** The way leads out of the Areas the group knows ("Elsewhere"): nothing of the far place or its Area is sent. */

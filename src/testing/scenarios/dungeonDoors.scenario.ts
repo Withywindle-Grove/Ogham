@@ -257,7 +257,8 @@ export const scenarios: Scenario[] = [
       const turn = async (part: Omit<TurnPart, 'group'>) => ctx.as('gm', advanceTime, { campaignId, clock: (await ctx.read('gm', (db) => loadScene(db, campaignId)))!.clock!, seconds: 600, plans: [{ group: 1, ...part }] });
       const seen = async (grid: string) => {
         const read = await ctx.read('playerA', (db) => loadLevelForPlayers(db, grid));
-        return read && [read.looks.map((d) => d.open), read.rooms.map((r) => r.number)];
+        const kept = await ctx.stored('group_sights', { grid_id: grid, undone: false });
+        return read && [read.looks.map((d) => d.open), kept.flatMap((s) => (s.rooms as { number: string }[]).map((r) => r.number))];
       };
       const store = { doors: [0], rooms: [{ number: '2', at: [3, 0] as Square }] };
       const cistern = { doors: [0], rooms: [{ number: '3', at: [5, 0] as Square }] };
@@ -280,14 +281,19 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: 'players read the numbers of the rooms their group entered, and neither the ties nor the sights themselves',
+    says: "a player's read of a level holds no room number, for a room their group entered and for one it did not, and neither the ties nor the sights themselves",
     mirrors: mirrors('public.level_for_players, and the policies of public.level_door_ties and public.group_sights'),
     async run(ctx) {
       const t = await tower(ctx, [ROAD, STORE_WAY, CISTERN_WAY]);
       const gridId = await keepMap(ctx, t, [STORE_DOOR, CISTERN_DOOR]);
       await sendTies(ctx, t);
       await walkIn(ctx, t, gridId, { doors: [0, 1], rooms: [{ number: '2', at: [4, 0] }, { number: '1', at: [1, 1] }] });
-      expect((await level(ctx, gridId)).rooms).toEqual([{ number: '1', at: [1, 1] }, { number: '2', at: [4, 0] }]);
+      // Rooms 1 and 2 were entered, room 3 (the cistern) was not. What was entered stays stored; none of it is sent (#2045).
+      const stored = (await ctx.stored('group_sights', { grid_id: gridId })).flatMap((s) => (s.rooms as { number: string }[]).map((r) => r.number));
+      expect(stored.sort(), `the rooms entered stay stored (${ctx.side})`).toEqual(['1', '2']);
+      const read = await sent(ctx, gridId);
+      expect(read.rooms, `no room (${ctx.side})`).toEqual([]);
+      expect(readText([read]), `no number anywhere in the read (${ctx.side})`).not.toMatch(/"(number|key)"/);
       for (const table of ['level_door_ties', 'group_sights'] as const) {
         expect((await ctx.stored(table, { grid_id: gridId })).length, `${table} is kept (${ctx.side})`).toBeGreaterThan(0);
         expect(await ctx.read('playerA', async (db) => (await db.from(table).select('*').eq('grid_id', gridId)).data), `${table} (${ctx.side})`).toEqual([]);

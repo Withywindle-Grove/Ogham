@@ -382,7 +382,7 @@ describe("the players' place card on the page (P4)", () => {
     expect((await runCommand(t.registry, world.db, t.users.gm, setKnowledgeShare, { campaignId: t.campaign, group: 1, packId: 'pack-reed', entryId: 'drowned-harbour', sectionAt: 0, share: true })).ok).toBe(true);
     const { container } = open(t, 'sam');
     // Once loaded (the loading bars give way to the page), the card's area holds the place's card.
-    const card = await screen.findByRole('region', { name: 'Where you are: 1. The Jetty' });
+    const card = await screen.findByRole('region', { name: 'Where you are: The Jetty' });
     expect(area(container, 'card').contains(card)).toBe(true);
     expect(within(card).getByRole('navigation').textContent).toContain('The Drowned Harbour');
     expect(card.querySelector('.book-rows')!.textContent).toBe('Black piles and a slick deck.');
@@ -409,17 +409,17 @@ describe("the players' place card on the page (P4)", () => {
     await t.showRow('piles');
     const { container } = open(t, 'sam');
     const user = userEvent.setup();
-    const here = await screen.findByRole('region', { name: 'Where you are: 1. The Jetty' });
+    const here = await screen.findByRole('region', { name: 'Where you are: The Jetty' });
     const events = world.tables.events.length;
     await user.click(within(here).getByRole('button', { name: 'The Drowned Harbour' }));
     const sheet = await screen.findByRole('dialog', { name: /Locations/ });
     expect(sheet.textContent).not.toContain('The Ledge');
     await user.click(within(sheet).getByRole('button', { name: /The Wreck/ }));
-    const again = await screen.findByRole('region', { name: 'Reading again: 2. The Wreck' });
+    const again = await screen.findByRole('region', { name: 'Reading again: The Wreck' });
     expect(again.querySelector('.book-rows')!.textContent).toBe('A cog on her side on the bar.');
     expect(container.textContent).not.toContain('tarred box');
     await user.click(within(again).getByRole('button', { name: 'Back to the Scene' }));
-    expect(await screen.findByRole('region', { name: 'Where you are: 1. The Jetty' })).toBeTruthy();
+    expect(await screen.findByRole('region', { name: 'Where you are: The Jetty' })).toBeTruthy();
     expect(world.tables.events).toHaveLength(events);
   });
 });

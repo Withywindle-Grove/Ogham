@@ -28,7 +28,7 @@ export interface PlayersDestination {
   id: string;
   /** Its players' name; for a far end not yet explored, "Unexplored" (sf-9, N3: the number stands before it). */
   name: string;
-  /** Its map number as the read sends it ("4"): drawn before the name, "4. Unexplored"; null without one. */
+  /** Its map number, drawn before the name; always null in the players' read since #2045 (sfm-3). */
   number: string | null;
   /** False: the far end hasn't been shown to the group ("N. Unexplored"; its way buttons name its ways, #1133 B, S1). */
   explored: boolean;

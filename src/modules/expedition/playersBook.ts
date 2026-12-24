@@ -114,17 +114,17 @@ export interface VisitedTree {
 export function visitedTreeOf(visited: readonly VisitedPlace[]): VisitedTree {
   const places = new Map<number, PackPlace>();
   const taken = new Set<string>();
-  const add = (at: number, id: string, name: string, type: string | null, key: string | null) => {
+  const add = (at: number, id: string, name: string, type: string | null) => {
     if (places.has(at)) return;
     // Two places above of one name, in one place, stay two.
     let entryId = id;
     while (taken.has(entryId)) entryId += ' again';
     taken.add(entryId);
-    places.set(at, { packId: '', packName: '', packKind: '', entryId, name, type: type ?? '', parentId: null, key, hex: null, settlement: false, terrain: null });
+    places.set(at, { packId: '', packName: '', packKind: '', entryId, name, type: type ?? '', parentId: null, key: null, hex: null, settlement: false, terrain: null });
   };
-  for (const v of visited) add(v.at, v.placeId, v.name, v.kind, v.number);
+  for (const v of visited) add(v.at, v.placeId, v.name, v.kind);
   for (const v of visited) {
-    v.above.forEach((a, i) => add(a.at, `above:${v.above.slice(0, i + 1).map((b) => b.name).join(' > ')}`, a.name, a.kind, null));
+    v.above.forEach((a, i) => add(a.at, `above:${v.above.slice(0, i + 1).map((b) => b.name).join(' > ')}`, a.name, a.kind));
     const chain = [...v.above.map((a) => a.at), v.at];
     chain.slice(1).forEach((at, i) => {
       places.get(at)!.parentId ??= places.get(chain[i]!)!.entryId;

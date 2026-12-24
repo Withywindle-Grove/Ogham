@@ -2,7 +2,7 @@
 // The tests, purpose first:
 //   - Wait: with no hours in the campaign's clock only "a turn" stands; with them the hour, dusk and dawn have their
 //     turns, and dusk and dawn have no number where the setting says nothing of the sun.
-//   - Travel: a place not explored is its map number and nothing more; the time is the group's way of exploring's; the
+//   - Travel: a place not explored is "Unexplored" and nothing more, and no row has a map number (#2045); the time is the group's way of exploring's; the
 //     rows stand in the order of the Scene's lists.
 //   - The words of the caller's tile and of the GM's line.
 import { describe, expect, it } from 'vitest';
@@ -57,17 +57,17 @@ describe('what a player may wait for', () => {
 });
 
 describe('the ways a player may suggest', () => {
-  // Purpose (97-P16; hard rule 5): a place not explored reads "Location 3"; one out of the Areas the group knows says
-  // no more than that; a place with no number says it is not explored.
-  it('says no more of a place than the group knows', () => {
+  // Purpose (97-P16; hard rule 5; #2045): a place not explored says no more than that, also where the data still holds its
+  // map number (a copy kept on the device); one out of the Areas the group knows is "Elsewhere"; no name has a number.
+  it('says no more of a place than the group knows, and no map number', () => {
     const rows = suggestWayRows([way('r1', { number: '3' }), way('r2', { elsewhere: true }), way('r3', {}), way('r4', { number: '2', to: place('The fish market') })], 1, 'dungeon', UNITS);
-    expect(rows.map((r) => r.place)).toEqual(['2. The fish market', 'Location 3', 'Elsewhere', 'Unexplored']);
+    expect(rows.map((r) => r.place)).toEqual(['Elsewhere', 'The fish market', 'Unexplored', 'Unexplored']);
   });
 
-  // Purpose: by map number as a number, then by name; only the group's own ways.
-  it('stands in the order of the Scene’s lists, the group’s own only', () => {
-    const rows = suggestWayRows([way('a', { number: '10' }), way('b', { number: '9' }), way('c', { to: place('The weir') }), way('d', { to: place('The barn') }), way('e', { number: '1', groupNumber: 2 })], 1, 'dungeon', UNITS);
-    expect(rows.map((r) => r.place)).toEqual(['Location 9', 'Location 10', 'The barn', 'The weir']);
+  // Purpose: by name, never by map number, whose order would tell it (#2045); only the group's own ways.
+  it('stands in the order of the names, the group’s own only', () => {
+    const rows = suggestWayRows([way('c', { number: '1', to: place('The weir') }), way('d', { number: '2', to: place('The barn') }), way('e', { to: place('The attic'), groupNumber: 2 })], 1, 'dungeon', UNITS);
+    expect(rows.map((r) => r.place)).toEqual(['The barn', 'The weir']);
   });
 
   // Purpose (SB16; #1661's `mode`): the time is the one for how the group explores; a way timed for another is not there.
@@ -81,8 +81,8 @@ describe('the ways a player may suggest', () => {
   it('gives a row to each way of moving', () => {
     const rows = suggestWayRows([way('r', { number: '2', to: place('The wreck'), ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }, { by: 'swim', name: 'Swimming', value: 3, unit: 'turn' }] })], 1, 'dungeon', UNITS);
     expect(rows).toEqual([
-      { way: { routeId: 'r', by: 'row' }, place: '2. The wreck', words: 'rowing, 1 turn' },
-      { way: { routeId: 'r', by: 'swim' }, place: '2. The wreck', words: 'swimming, 3 turns' },
+      { way: { routeId: 'r', by: 'row' }, place: 'The wreck', words: 'rowing, 1 turn' },
+      { way: { routeId: 'r', by: 'swim' }, place: 'The wreck', words: 'swimming, 3 turns' },
     ]);
   });
 
@@ -100,14 +100,15 @@ describe('the ways a player may suggest', () => {
   it('names the Area only where there is more than one', () => {
     const market = way('a', { number: '2', areaName: 'The Drowned Harbour' });
     expect(suggestWayRows([market], 1, 'dungeon', UNITS)[0]!.words).toBe('1 turn');
-    expect(suggestWayRows([market, way('b', { elsewhere: true })], 1, 'dungeon', UNITS).map((r) => r.words)).toEqual(['1 turn, in the Drowned Harbour', '1 turn']);
+    expect(suggestWayRows([market, way('b', { elsewhere: true })], 1, 'dungeon', UNITS).map((r) => r.words)).toEqual(['1 turn', '1 turn, in the Drowned Harbour']);
   });
 });
 
 describe('a suggestion’s words', () => {
   const ways = [way('market', { number: '2', to: place('2. The fish market') }), way('three', { number: '3' }), way('off', { elsewhere: true })];
 
-  // Purpose (97-P17, 97-G39): the caller reads the player's words, the GM what the party will do.
+  // Purpose (97-P17, 97-G39): the caller reads the player's words, the GM what the party will do. The ways here are the
+  // GM's, whose read alone has the map numbers (#2045); the test below has a player's.
   it.each([
     [{ ...said, rest: 'due' as const }, '“Let’s rest.”', 'Party will rest.'],
     [{ ...said, rest: 'morning' as const }, '“Let’s rest until morning.”', 'Party will rest until morning.'],
@@ -122,6 +123,11 @@ describe('a suggestion’s words', () => {
   ])('%o', (what, quote, line) => {
     expect(suggestionQuote(what, ways)).toBe(quote);
     expect(suggestionLine(what, ways)).toBe(line);
+  });
+
+  // Purpose (#2045): with a player's ways, which have no number, the caller's tile says no more than "not yet explored".
+  it('names no number in the caller’s tile', () => {
+    expect(suggestionQuote({ ...said, way: { routeId: 'three', by: '' } }, [way('three', {})])).toBe('“Let’s go to a place not yet explored.”');
   });
 
   // Purpose: with the party split, one way has a group at each end; the line names where the group that suggests it would

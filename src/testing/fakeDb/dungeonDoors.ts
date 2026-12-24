@@ -245,14 +245,13 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
     const hid = held ? new Set(doorsOf(level).keys()) : hidden(level);
     const touches = (piece: { squares?: unknown }) => (piece.squares as [number, number][]).some(([x, y]) => known.has(`${x},${y}`));
     const doors = doorsOf(level).flatMap((d, i) => (!hid.has(i) && touches(d) ? [{ d, i }] : []));
-    const rooms = new Map<string, unknown>();
-    for (const r of sightsOf(level, groups).flatMap((s) => s.rooms as { number: string; at: unknown }[])) if (!rooms.has(r.number)) rooms.set(r.number, r.at);
     return {
       held,
       walls: wallsJoined([...((level.walls as GridWall[] | undefined) ?? []), ...doorsOf(level).flatMap((d, i) => (hid.has(i) ? doorAsWalls(d, level) : []))].filter(touches)),
       doors: doors.filter(({ d }) => d.secret !== true).map(({ d }) => ({ line: d.line, squares: d.squares, closed: d.closed ?? true })),
       looks: tiesRow(level) ? doors.map(({ d, i }) => ({ line: d.line, squares: d.squares, open: lookOf(level, i, groups) ?? lookOf(level, i, [null]) ?? false })) : [],
-      rooms: [...rooms].map(([number, at]) => ({ number, at })).sort((a, b) => (a.number < b.number ? -1 : 1)),
+      // None: a room's number is the GM's (sfm-3, #2045).
+      rooms: [],
     };
   };
 

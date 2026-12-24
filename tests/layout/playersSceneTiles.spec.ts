@@ -112,7 +112,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       // of the book's words of it; no empty box stands beside it, and the tiles are there.
       test('before anything is shown', async ({ page }) => {
         await openScene(page, '&placePage=spot');
-        await expect(area(page, 'card').getByRole('heading', { name: '1. The jetty' })).toBeVisible();
+        await expect(area(page, 'card').getByRole('heading', { name: 'The jetty' })).toBeVisible();
         await expect(area(page, 'map')).toBeHidden();
         await expect(area(page, 'card').locator('.book-rows')).toHaveCount(0);
         await expect(page.locator('.players-page')).not.toContainText(/Black piles|mooring ring|weed/i);

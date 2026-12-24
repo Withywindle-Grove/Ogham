@@ -4,11 +4,11 @@
 // words only. What it checks, in plain words:
 //   * before anything of the place is shown, a player in the group reads no card and no knowledge, even a section the GM
 //     already shared;
-//   * once shown: the place's number and name, and the names of the Area and the Region it sits in (ppf-1: shown with a
+//   * once shown: the place's name, never its map number (#2045), and the names of the Area and the Region it sits in (ppf-1: shown with a
 //     Location inside them), as the trail, the card's heading and a shared section's place; never the name of an Area
 //     with no shown place inside it, nor its shared section; no Location the group was never shown (not its name, not
 //     its number);
-//   * a Location the group was shown comes with its number and its first shown piece (ppf-4), never a piece of it not
+//   * a Location the group was shown comes with its first shown piece (ppf-4) and no number, never a piece of it not
 //     shown;
 //   * knowledge: only a section the GM shared, its link marks as their labels (never an id); an unshared section's words
 //     never; taken back, gone at once; Undo brings it back; Undo of a first share takes it away;
@@ -22,7 +22,7 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { latestChange, undoChange } from '../../src/core/undo.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
-import { loadPlayersKnowledge, loadPlayersPlaceCards, numbered, setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
+import { loadPlayersKnowledge, loadPlayersPlaceCards, setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
 import { loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { attachPack, loadCampaignEntries } from '../../src/modules/library/campaignPacks.ts';
@@ -153,10 +153,10 @@ afterAll(async () => {
 }, 60_000);
 
 describe("the players' place card, as the database sends it (p4s-1, p4s-2)", () => {
-  // Purpose (pts-15, #1924): before anything of the jetty is shown, a player in the group reads its name and number, and
+  // Purpose (pts-15, #1924): before anything of the jetty is shown, a player in the group reads its name (no number, #2045), and
   // the section the GM shares as soon as it is shared; nothing of the places it sits in.
-  it('sends the name and number alone before the place is shown, and a section once it is shared', async () => {
-    expect(must(await world.playerA.db.rpc('place_card_for_players', { campaign: campaignId }))).toMatchObject([{ group_number: 1, kind: 'here', key: '1', name: 'The Jetty', line: null }]);
+  it('sends the name alone before the place is shown, and a section once it is shared', async () => {
+    expect(must(await world.playerA.db.rpc('place_card_for_players', { campaign: campaignId }))).toMatchObject([{ group_number: 1, kind: 'here', key: '', name: 'The Jetty', line: null }]);
     expect(must(await world.playerA.db.rpc('knowledge_for_players', { campaign: campaignId }))).toEqual([]);
     await share('the-jetty', 0, true);
     expect(must(await world.playerA.db.rpc('knowledge_for_players', { campaign: campaignId }))).toMatchObject([{ place_name: 'The Jetty', heading: 'What everyone knows' }]);
@@ -164,14 +164,14 @@ describe("the players' place card, as the database sends it (p4s-1, p4s-2)", () 
     for (const never of ['Drowned Harbour', 'Saltwick Island', SECRET]) expect(everything, never).not.toContain(never);
   });
 
-  // Purpose (ppf-1): once the jetty is shown, the player reads its number and name, the names of the Area and the Region
+  // Purpose (ppf-1): once the jetty is shown, the player reads its name, the names of the Area and the Region
   // it sits in (shown with their Location: the trail and the card's heading), and the section shared with the group, its
   // link mark as its label; never an id, never the other Area (no place inside it shown), never another Location, never
   // the unshared section's words.
-  it('sends the number, the name, the Area and Region shown with it and the shared section; nothing never shown', async () => {
+  it('sends the name, the Area and Region shown with it and the shared section; nothing never shown', async () => {
     await showHere();
     const card = (await loadPlayersPlaceCards(asDb(world.playerA), campaignId))!.get(1)!;
-    expect(numbered(card.here)).toBe('1. The Jetty');
+    expect(card.here.name).toBe('The Jetty');
     expect(card.trail).toEqual(['Saltwick Island', 'The Drowned Harbour']);
     expect(card.area).toBe('The Drowned Harbour');
     expect(card.known).toEqual([]);
@@ -220,14 +220,14 @@ describe("the players' place card, as the database sends it (p4s-1, p4s-2)", () 
     expect((await loadPlayersKnowledge(asDb(world.playerB), campaignId))!.map((k) => [k.placeName, k.section.heading])).toEqual(both.map((heading) => ['', heading]));
   });
 
-  // Purpose (p4s-1, ppf-4): a Location of the same Area the group has been shown comes with its number and its first
-  // shown piece as its line; a piece of it never shown never comes; one never shown (the Breakwater) sends nothing, not
+  // Purpose (p4s-1, ppf-4): a Location of the same Area the group has been shown comes with its name and its first
+  // shown piece as its line, and no number; a piece of it never shown never comes; one never shown (the Breakwater) sends nothing, not
   // its name nor its number; the other group, shown nothing, reads none of it but the sections shared.
   it('sends the other Locations the group was shown, each with its first shown piece; never one it was not', async () => {
     await goAndShow('the-wreck');
     await goAndShow('the-jetty');
     const card = (await loadPlayersPlaceCards(asDb(world.playerA), campaignId))!.get(1)!;
-    expect(card.known.map((k) => [numbered(k), k.line])).toEqual([['2. The Wreck', WRECK_SAYS]]);
+    expect(card.known.map((k) => [k.name, k.line])).toEqual([['The Wreck', WRECK_SAYS]]);
     const everything = await readAll(world.playerA);
     expect(everything).not.toContain(WRECK_HIDDEN);
     expect(everything).not.toContain('Breakwater');
@@ -256,7 +256,7 @@ describe("the players' place card, as the database sends it (p4s-1, p4s-2)", () 
     expect(wreck.pieces[0]!.shown).toBe(false);
     await goAndShowGroup2('the-breakwater');
     const card = (await loadPlayersPlaceCards(asDb(world.playerB), campaignId))!.get(2)!;
-    expect(card.known.map((k) => [numbered(k), k.line])).toEqual([['2. The Wreck', WRECK_HIDDEN]]);
+    expect(card.known.map((k) => [k.name, k.line])).toEqual([['The Wreck', WRECK_HIDDEN]]);
     expect(await readAll(world.playerB)).not.toContain(WRECK_SAYS);
     // The jetty's sections, each shared on one group's page (the third test), come under the place group 2 is at.
     const knowledge = (await loadPlayersKnowledge(asDb(world.playerB), campaignId))!;
@@ -298,7 +298,7 @@ describe("the players' place card, as the database sends it (p4s-1, p4s-2)", () 
     expect(must(await world.playerA.db.from('events').select('id').eq('campaign_id', campaignId).eq('type', 'placeKnowledge.share'))).toEqual([]);
   });
 
-  // Purpose: a pack taken off the campaign sends its shared Knowledge and its card (the number, the trail's names, the
+  // Purpose: a pack taken off the campaign sends its shared Knowledge and its card (the trail's names, the
   // known places and their lines) to no player, as the place's rules don't (review of P4; local review of the P4
   // fixes, 1). Last, as it detaches the pack.
   it("sends a detached pack's shared Knowledge and card to no player", async () => {
