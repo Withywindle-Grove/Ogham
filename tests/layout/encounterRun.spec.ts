@@ -348,7 +348,7 @@ for (const size of [
       }
 
       // Purpose (es-3; 78-3, 78-P3): "Encounter" opens the rules over the sheet, on one page that scrolls (#2118), titled
-      // "Encounters", with the source line at the end of the words and Got it in sight; on a phone it is the sheet from
+      // "Encounters", with the source line at the end of the words and no Got it (onp-5); on a phone it is the sheet from
       // the foot, the full width (78-P3, the driver's ruling on #856's ⚑ 1), and the centred card from 700 px; every
       // target 44 px; Escape brings back the same sheet, focus on the link, the run still open.
       test('the encounter rules over the sheet', async ({ page }) => {
@@ -360,15 +360,14 @@ for (const size of [
         await expect(rules).toBeVisible();
         await rules.evaluate((card) => Promise.all(card.getAnimations().map((a) => a.finished)));
         await expect(rules.getByText('From your setting’s rules: Fen Almanac, pp. 40 to 41.')).toBeVisible();
-        await expect(rules.getByRole('button', { name: 'Got it' })).toBeVisible();
         const form = await rules.evaluate((card) => {
           const r = card.getBoundingClientRect();
           return { sheet: card.classList.contains('dialog--sheet'), left: r.left, right: r.right, bottom: r.bottom };
         });
         expect(form.sheet).toBe(true);
-        // One page (#2118): the ✕ and Got it are its only buttons, both in sight at the top and at the end of the words.
-        await expect(rules.getByRole('button')).toHaveCount(2);
-        await expect(rules.getByRole('button', { name: 'Got it' })).toBeInViewport({ ratio: 1 });
+        // One page (#2118): the ✕ is its only button, in sight at the top and at the end of the words.
+        await expect(rules.getByRole('button')).toHaveCount(1);
+        await expect(rules.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
         if (size.width < 700) {
           expect(Math.round(form.bottom)).toBe(size.height);
           expect(Math.round(form.left)).toBe(0);
@@ -384,7 +383,6 @@ for (const size of [
         expect(await accessibilityProblems(page, '[role="dialog"][aria-label="Encounters"]')).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/encounter-run-rules-${size.width}-${scheme}.png` });
         await rules.evaluate((card) => card.scrollTo({ top: card.scrollHeight }));
-        await expect(rules.getByRole('button', { name: 'Got it' })).toBeInViewport({ ratio: 1 });
         await expect(rules.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
         await expect(rules.getByText('From your setting’s rules: Fen Almanac, pp. 40 to 41.')).toBeInViewport({ ratio: 1 });
         await page.keyboard.press('Escape');

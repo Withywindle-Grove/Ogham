@@ -243,7 +243,7 @@ describe('the full sheet (cs-7)', () => {
     const entry = within(await screen.findByRole('dialog', { name: /Second wind/ }));
     expect(entry.getByText('Breathes under water for a turn.')).toBeTruthy();
     expect(entry.getByText(/Your kindred, Bog folk/)).toBeTruthy();
-    await user.click(entry.getByRole('button', { name: 'Got it' }));
+    await user.click(entry.getByRole('button', { name: 'Close' }));
     // The Combat block is gone (plan A1): AC is a tile in the left column.
     await user.click(screen.getByRole('button', { name: /^Armour class .*: how it's worked out$/ }));
     expect(within(await screen.findByRole('dialog', { name: 'Armour class' })).getByText('Bog folk, unarmoured or light armour: +1')).toBeTruthy();

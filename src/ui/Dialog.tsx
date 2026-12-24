@@ -56,7 +56,7 @@ export const BookFacesScope = createContext(false);
  * The book's pop-ups (tfb-1, 2026-11-19; page M2, approved 2026-11-19): inside a scope that asks for it (the Player
  * tab), every pop-up takes the book's red heading (`book-heading`) and keeps its own buttons, the band of a pop-up you
  * act in (Hit points, Portrait, the Quiver, an item, a status, Notes, a blocked action). A pop-up you only read says
- * so with `reading` and ends with "Got it" too, inside the scope or out. The card carries `.dialog--book`.
+ * so with `reading`, inside the scope or out. The card carries `.dialog--book`.
  */
 export const BookPopUpScope = createContext(false);
 
@@ -341,12 +341,12 @@ export function Dialog({
   figure?: ReactNode;
   /**
    * Variant "Book, to read" (tfb-1, tfb-2, 2026-11-19; page M2 frames M2c to M2g): a pop-up you only read (a figure
-   * explained, the Abilities and Traits lists). The book's red heading, and at its foot "Got it" at the right, a plain
-   * button that closes it (tfb-2's exception to mc-43a and cs-27: the ✕ stays too). Wherever it opens.
+   * explained, the Abilities and Traits lists). The book's red heading, wherever it opens. The ✕ closes it:
+   * it has no "Got it" (onp-5, 2026-12-24, which replaces tfb-2).
    */
   reading?: boolean;
   /**
-   * A plain button before "Got it" in a reading pop-up's foot (G-208, ex-6; mockup december/29 X6: the GM's Move points
+   * A reading pop-up's one plain button, at its foot, at the right (G-208, ex-6; mockup december/29 X6: the GM's Move points
    * on a skill's sheet). Only with `reading`.
    */
   readingAction?: ReactNode;
@@ -395,8 +395,7 @@ export function Dialog({
   const centred = !full && !preview && !drawer && !picture && !table && !wide;
   const faces = useContext(BookFacesScope);
   const book = useContext(BookTypeScope) ? ' book-type' : faces ? ' book-faces' : '';
-  // The book's pop-ups (tfb-1): the red heading on a card (never the navigation drawer or a full screen's bar), and
-  // "Got it" at the foot of one to read (tfb-2).
+  // The book's pop-ups (tfb-1): the red heading on a card (never the navigation drawer or a full screen's bar).
   const bookPopUp = (useContext(BookPopUpScope) || reading) && !full && !drawer;
   const titled = (bookHeading || bookPopUp) && !plainTitle && !largeTitle;
   const bookCard = bookPopUp ? ' dialog--book' : '';
@@ -416,7 +415,7 @@ export function Dialog({
   const away = () => (leave.current ?? close.current)();
   // Whether the tap now under way began on the dimmed page (fix-tap-through).
   const downOutside = useRef(false);
-  const gotIt = reading && !full && !drawer ? <GotItFoot onClose={() => close.current()} action={readingAction} /> : null;
+  const readingFoot = reading && readingAction && !full && !drawer ? <div className="dialog__actions dialog__reading-foot">{readingAction}</div> : null;
 
   useEffect(() => {
     if (preview) return;
@@ -472,7 +471,7 @@ export function Dialog({
           {!noClose && <CloseButton onClose={onClose} />}
         </div>
         {!untitled && children}
-        {gotIt}
+        {readingFoot}
       </div>
     );
   }
@@ -576,25 +575,10 @@ export function Dialog({
           {!noClose && <CloseButton onClose={() => close.current()} />}
         </div>
         {!untitled && children}
-        {gotIt}
+        {readingFoot}
       </div>
     </div>,
     document.body,
-  );
-}
-
-/**
- * A reading pop-up's foot (tfb-2, 2026-11-19; page M2: "Got it" is the plain button, approved 2026-11-19): "Got it" at
- * the right over the foot's rule, as an entry from the book ends today. It closes the pop-up, as ✕ does.
- */
-export function GotItFoot({ onClose, action }: { onClose: () => void; /** A plain button before Got it (the GM's Move points). */ action?: ReactNode }) {
-  return (
-    <div className="dialog__actions dialog__got-it">
-      {action}
-      <button type="button" className="button-secondary" onClick={onClose}>
-        Got it
-      </button>
-    </div>
   );
 }
 

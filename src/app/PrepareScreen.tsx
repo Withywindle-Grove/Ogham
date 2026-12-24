@@ -243,15 +243,13 @@ export function PrepareScreen({
     >
       {shown && open && (
         // In the book's format (mm-12), as on the Magic tab: its head as the book writes a spell's, then its whole
-        // description and its page. Nothing to cast here, so its foot is Got it.
+        // description and its page. Nothing to cast here, so it has no foot.
         <EntryPanel
           name={shown.name}
           headings={facts.headingsOf(shown).filter((h) => h.label !== 'Rules')}
           extra={described && described.blocks.length > 0 ? <RuleText blocks={described.blocks} /> : undefined}
           source={described?.source ?? ''}
           onClose={() => setOpen(null)}
-          backLabel="Got it"
-          backIcon="check-mark"
           asSheet
         />
       )}

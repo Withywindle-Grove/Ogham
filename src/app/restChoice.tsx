@@ -178,15 +178,13 @@ export function useRestChoice({
   const described = shown ? facts.describe(shown) : null;
   const panel =
     shown && open ? (
-      // The spell in the book's format (mm-12), as Prepare opens it; nothing to cast here, so Got it.
+      // The spell in the book's format (mm-12), as Prepare opens it; nothing to cast here, so no foot.
       <EntryPanel
         name={shown.name}
         headings={facts.headingsOf(shown).filter((h) => h.label !== 'Rules')}
         extra={described && described.blocks.length > 0 ? <RuleText blocks={described.blocks} /> : undefined}
         source={described?.source ?? ''}
         onClose={() => setOpen(null)}
-        backLabel="Got it"
-        backIcon="check-mark"
         asSheet
       />
     ) : null;

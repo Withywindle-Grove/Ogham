@@ -1180,10 +1180,10 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
     await openTab(user, 'Scene');
     return user;
   }
-  /** The pop-up by its title; "Got it" puts it away. */
+  /** The pop-up by its title; ✕ puts it away. */
   async function readAndClose(user: User, title: string) {
     const pop = await screen.findByRole('dialog', { name: title });
-    await user.click(within(pop).getByRole('button', { name: 'Got it' }));
+    await user.click(within(pop).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
   }
 
@@ -1218,7 +1218,7 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
     const before = { events: world.tables.events.length, requests: JSON.stringify(world.tables.requests) };
     await user.click(within(await screen.findByRole('article', { name: 'Sent to the GM' })).getByRole('button', { name: 'Cancel' }));
     const cancel = await screen.findByRole('dialog', { name: 'Only Sam can take back this request' });
-    expect([...cancel.querySelectorAll('.dialog__got-it button')].map((b) => b.textContent)).toEqual(['Go to Waiting for you', 'Got it']);
+    expect([...cancel.querySelectorAll('.dialog__reading-foot button')].map((b) => b.textContent)).toEqual(['Go to Waiting for you']);
     await readAndClose(user, 'Only Sam can take back this request');
     for (const answer of ['Accept', 'Decline']) {
       await user.click(within(await screen.findByRole('article', { name: "The GM's answer" })).getByRole('button', { name: answer }));

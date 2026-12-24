@@ -72,12 +72,12 @@ describe('the spread on one page (#2118)', () => {
     expect(dialog.querySelector('.dialog__actions')).toBeNull();
   });
 
-  // Purpose: a caller's own button (Pick, the encounter rules' Got it) stands in the foot, the pop-up's last part, which
+  // Purpose: a caller's own button (Pick) stands in the foot, the pop-up's last part, which
   // is what keeps it in view.
   it("puts the caller's button in the foot, last", () => {
-    const dialog = open({ foot: <button type="button">Got it</button> });
+    const dialog = open({ foot: <button type="button">Pick</button> });
     expect(dialog.lastElementChild?.classList.contains('dialog__actions')).toBe(true);
-    expect(within(dialog.lastElementChild as HTMLElement).getByRole('button', { name: 'Got it' })).toBeTruthy();
+    expect(within(dialog.lastElementChild as HTMLElement).getByRole('button', { name: 'Pick' })).toBeTruthy();
   });
 
   // Purpose: the words take focus as the pop-up opens, not a link or a table that may be out of sight, so the arrow

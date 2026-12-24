@@ -51,8 +51,8 @@ function WorkingRowLine({ row, atTimes }: { row: WorkingRow; atTimes: boolean })
  * own number in it); "Modifiers", what a score changes (sv-2a, sv-2b); the parts as `Breakdown` draws them (rows, or
  * worked-out lines; the to-hit row); anything the figure adds (AC's Clear); the rule's lines in the pack's words, with
  * no heading and no row that opens a second sheet; the source line at the foot. No new arithmetic: every part comes
- * from the caller, worked out where it always was. In the book's format, a pop-up to read: the red heading and "Got it"
- * at the foot (tfb-1, tfb-2, 2026-11-19; page M2 frames M2c to M2f), on the Player tab and the full sheet's page alike.
+ * from the caller, worked out where it always was. In the book's format, a pop-up to read, with the red heading
+ * (tfb-1, 2026-11-19; page M2 frames M2c to M2f), on the Player tab and the full sheet's page alike.
  */
 export function BreakdownSheet({
   title,
@@ -117,7 +117,7 @@ export function BreakdownSheet({
   onClose: () => void;
   /** The gallery's open card in place. */
   preview?: boolean;
-  /** A plain button beside Got it (G-208, ex-6: the GM's Move points on a skill's sheet). */
+  /** The foot's one plain button (G-208, ex-6: the GM's Move points on a skill's sheet). */
   footAction?: ReactNode;
 }) {
   const hasParts = (rows?.length ?? 0) > 0 || (lines?.length ?? 0) > 0 || (toHit?.length ?? 0) > 0 || !!ending || !!empty;

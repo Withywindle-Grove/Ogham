@@ -2,3 +2,4 @@
 - 2026-12-24 — [ui] Creation's Class and Kindred steps and the encounter rules use the same reader, so they read the same way; Pick stays in view (onp-3, onp-4) — one reader, one behaviour (Claude's reading of "One page")
 - 2026-12-24 — [ui] The words of the Spread reader take focus as its pop-up opens (technical, Claude's) — focus would else go to the first link or table, which can now be out of sight below; the arrow keys scroll the words from the start
 - 2026-12-24 — [core] `SpreadPages` is `SpreadReader`, `spreadPageBlocks` is `spreadBlocks`, and `spreadPages.ts` (the page function) is gone with its tests (technical, Claude's) — nothing breaks into pages now
+- 2026-12-24 — [ui] "Got it" goes from every pop-up that is only read, where it did the same as ✕; it stays where it does more (call card, find card, a card with no ✕), and "Move points" and "Go to …" stay (onp-5; #2125); replaces tfb-2 — Francis, "Yes" — design/rulings/one-page-spread-2026-12-24.md

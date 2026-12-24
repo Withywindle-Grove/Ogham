@@ -122,11 +122,11 @@ describe('Who they are: Derived fields (cr-12, cr-23)', () => {
     await user.click(screen.getByRole('button', { name: 'Attack' }));
     // Purpose: a derived field opens the full sheet's breakdown (bq-2), not a general line.
     expect(within(await screen.findByRole('dialog', { name: 'Attack' })).getByText('Attack 19 for a Lantern Warden at level 1.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: 'Armour' }));
     // AC worked out at creation reads as the AC tile's pop-up, nothing worn yet.
     expect(within(await screen.findByRole('dialog', { name: 'Armour' })).getByText('Unarmoured: 10')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: 'Save vs mire' }));
     expect(within(await screen.findByRole('dialog', { name: 'Save vs mire' })).getByText('Save mire 12 for a Lantern Warden at level 1.')).toBeTruthy();
   });

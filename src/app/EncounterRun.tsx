@@ -8,7 +8,7 @@
 //     which skips the step (nothing logged, the next sheet; on the last, the run ends). The heading is the book's red
 //     name (cef-2; 78-1, 78-2: `Dialog`'s `bookHeading`, as the rules pop-up's). "Encounter" is a Link in text
 //     to the setting's encounter rules when it has any (`rules`), else plain words. The rules open over the sheet in the
-//     Spread reader (78-3, 78-P3), titled "Encounters", with their source line and Got it; Got it, ✕ or Escape bring back
+//     Spread reader (78-3, 78-P3), titled "Encounters", with their source line; ✕ or Escape bring back
 //     the same sheet, focus on the link, nothing answered.
 //   * ‹ Back is a plain button at the foot's left from the second sheet on (es-4), Next at its right where the sheet has
 //     one; the first sheet has none.

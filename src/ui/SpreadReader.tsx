@@ -102,8 +102,8 @@ function Block({ block, level, links }: { block: RuleBlock; level: number | unde
 
 /**
  * The spread on one page: the blocks (`spreadBlocks`, spread.ts), the source line at their end ("From your setting's
- * rules: Fen Almanac, pp. 18 to 19."), and `foot`, the caller's button where it has one (Pick in creation; Got it under
- * the encounter rules), which stays in view. `level`: the character's, for its row in a level table (the Player tab;
+ * rules: Fen Almanac, pp. 18 to 19."), and `foot`, the caller's button where it has one (Pick in
+ * creation), which stays in view. `level`: the character's, for its row in a level table (the Player tab;
  * not in creation).
  */
 export function SpreadReader({ name, blocks, source, foot, level, links }: { name: string; blocks: readonly RuleBlock[]; source: string; foot?: ReactNode; level?: number; links?: SpreadLinks }) {

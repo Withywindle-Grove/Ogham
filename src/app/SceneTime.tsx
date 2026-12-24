@@ -3093,9 +3093,6 @@ export function SceneTime({
             <SheetScope.Provider value={false}>
               <Dialog label="Pick a Location first" onClose={() => setNeedPlace(false)}>
                 <p className="reading">An expedition starts at a Location.</p>
-                <div className="dialog__actions">
-                  <StackedButton icon="check-mark" label="Got it" onClick={() => setNeedPlace(false)} />
-                </div>
               </Dialog>
             </SheetScope.Provider>
           )}

@@ -131,8 +131,7 @@ async function readPopUp(user: User, button: HTMLElement, title?: string): Promi
   await user.click(button);
   const dialog = await screen.findByRole('dialog', title ? { name: title } : {});
   const lines = linesOf(dialog);
-  // The full sheet's pop-ups have Got it; the Player screen's breakdown sheets close with their ✕.
-  await user.click(within(dialog).queryByRole('button', { name: 'Got it' }) ?? within(dialog).getByRole('button', { name: 'Close' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Close' }));
   return lines;
 }
 

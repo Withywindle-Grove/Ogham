@@ -330,11 +330,6 @@ export function PlayerTraits({
         <Dialog label="Hold to move" onClose={() => setAbout(false)}>
           <p className="reading">Hold a pinned one for half a second, then drag it up or down. The others make room.</p>
           <p className="reading">A tap opens it, as before.</p>
-          <div className="dialog__actions">
-            <button type="button" className="button-secondary" onClick={() => setAbout(false)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
       {blocked.sheet}
