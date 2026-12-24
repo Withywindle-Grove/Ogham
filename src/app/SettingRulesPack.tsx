@@ -64,6 +64,7 @@ export function SettingRulesPack({
   campaign,
   link,
   choices = link.optionChoices,
+  otherWay,
   entries,
   attached,
   own,
@@ -84,6 +85,8 @@ export function SettingRulesPack({
   link: CampaignPack;
   /** Its rules' choices as the campaign uses them (the load method's rule: #2100), else as stored. */
   choices?: Choices;
+  /** Its rules with no choice for the way the campaign counts load, and that way in words (#2100). */
+  otherWay?: { ruleIds: readonly string[]; words: string };
   /** Every entry in the campaign's setting rules. */
   entries: CampaignEntry[];
   /** Every pack in the campaign's setting rules (the homebrew offers their sheet layouts). */
@@ -159,7 +162,7 @@ export function SettingRulesPack({
               const chosen = madeChoice(choices, o) ?? o.defaultChoice;
               return (
                 <li key={o.id}>
-                  <span className="label">{o.name}</span> {o.choices.find((c) => c.id === chosen)?.name ?? chosen}
+                  <span className="label">{o.name}</span> {otherWay?.ruleIds.includes(o.id) ? otherWay.words : (o.choices.find((c) => c.id === chosen)?.name ?? chosen)}
                   {chosen !== o.defaultChoice && <span className="auth__meta">, changed from default</span>}
                 </li>
               );

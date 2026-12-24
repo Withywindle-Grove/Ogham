@@ -49,6 +49,9 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 
+/** A pack read from a file, whose add to the campaign the GM stopped. */
+const notAddedWords = (name: string) => `${name} was added to your library, not to this campaign.`;
+
 // GM: Campaign → Setting rules. The packs this campaign uses (newest on top, one SettingRulesPack each: its
 // optional rules, updating from a newer file, removing it from the campaign); adding more from your library or by
 // importing a file (SettingRulesAdd); browsing them and making homebrew. Updating shows what will change first;
@@ -193,6 +196,8 @@ export function SettingRules({
   async function addAsking(adding: Adding) {
     setBusy(true);
     setNotice(null);
+    // From a file, the pack is in the library by now: its preview is done with, and would hide the question.
+    setPreview(null);
     const [rows, now] = await Promise.all([loadCampaignPacksAndEntries(db, user.id, campaign.id), loadCampaignSettings(db, campaign.id)]);
     setBusy(false);
     // Unread, the app can't know whether to ask: nothing is added.
@@ -216,7 +221,11 @@ export function SettingRules({
       busy={busy}
       onChange={() => void finishAdd(askingLoad.adding, { change: true, mode: askingLoad.next, ruleKeys: askingLoad.ruleKeys })}
       onKeep={() => void finishAdd({ ...askingLoad.adding, choices: askingLoad.keepChoices }, { change: false, ruleKeys: askingLoad.ruleKeys })}
-      onClose={() => setAskingLoad(null)}
+      onClose={() => {
+        setAskingLoad(null);
+        // From a file with no optional rules, no step is left to go back to: say where the pack is.
+        if (askingLoad.adding.imported && !choosing) done(notAddedWords(askingLoad.adding.name));
+      }}
     />
   );
 
@@ -334,7 +343,7 @@ export function SettingRules({
           problem={problem}
           onChange={(choices) => setChoosing({ ...choosing, choices })}
           onAdd={() => void addAsking(choosing)}
-          onCancel={() => (choosing.imported ? done(`${choosing.name} was added to your library, not to this campaign.`) : setChoosing(null))}
+          onCancel={() => (choosing.imported ? done(notAddedWords(choosing.name)) : setChoosing(null))}
         />
         {loadPopUp}
       </>
@@ -354,15 +363,9 @@ export function SettingRules({
   // The sources from the one builder (spec setting-in-play), so a pack in chapters reads as one here too.
   const sources: RuleSource[] = Array.isArray(attached) ? ruleSourcesOf(attached, (packId) => entries.filter((e) => e.packId === packId)) : [];
   const offered = settings && newChoices.length > 0 ? ruleClashes(sources, ruleGroupPicksOf(settings)).filter((clash) => newChoices.some((c) => c.ruleKey === clash.ruleKey)) : [];
-  // Each pack's choices as the campaign uses them: the rule that names how load counts says the campaign's own way
-  // (#2100), named in words where the rule has no choice for it.
+  // Each pack's choices as the campaign uses them: the rule that names how load counts says the campaign's own way (#2100).
   const loadNow = encumbranceModeOf(settings);
   const used = settings ? loadInUse(sources, (packId) => entries.filter((e) => e.packId === packId), ruleGroupPicksOf(settings), loadNow) : null;
-  const choicesUsed = (packId: string): Choices | undefined => {
-    const source = used?.sources.find((s) => s.packId === packId);
-    const unmet = source?.rules.filter((r) => used?.unmet.includes(r.id)) ?? [];
-    return source && { ...source.choices, ...Object.fromEntries(unmet.map((r) => [r.id, ENCUMBRANCE_WORDS[loadNow].name])) };
-  };
   /**
    * Dragging a pack several places is that many one-step moves (each logged), then one reload. The pack shows in its
    * new place at once; should a save fail, the reload shows the order as saved (the steps before it stay) and the
@@ -562,7 +565,8 @@ export function SettingRules({
       user={user}
       campaign={campaign}
       link={link}
-      choices={choicesUsed(link.packId)}
+      choices={used?.sources.find((s) => s.packId === link.packId)?.choices}
+      otherWay={used ? { ruleIds: used.unmet, words: ENCUMBRANCE_WORDS[loadNow].name } : undefined}
       entries={entries}
       attached={all}
       own={library.find((p) => p.id === link.packId)}

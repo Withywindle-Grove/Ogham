@@ -14,11 +14,14 @@ const SIZES = [
 ];
 
 // Purpose: the row of a rule with no choice for the campaign's way of counting chooses none, says the way in words, and
-// fits (`load-row-<width>.png`).
-for (const size of SIZES) {
-  test(`a rule's row that says how the campaign counts load, ${size.width} px`, async ({ page }) => {
+// fits, in each of its forms: short choices, a two-state rule and a list behind one button
+// (`load-row-<form>-<width>-<theme>.png`; the list on a dark screen).
+for (const size of SIZES) for (const form of ['', 'Pair', 'List']) {
+  test(`a rule's row that says how the campaign counts load, ${form || 'Short'}, ${size.width} px`, async ({ page }) => {
+    const theme = form === 'List' ? 'dark' : 'light';
+    await page.emulateMedia({ colorScheme: theme });
     await page.setViewportSize(size);
-    await page.goto('/layout.html?as=gm&la1133cA=loadUnmet');
+    await page.goto(`/layout.html?as=gm&la1133cA=loadUnmet${form}`);
     await page.getByRole('button', { name: /The Drowned Marches/ }).click();
     await openTab(page, 'Rules');
     await page.getByRole('button', { name: /^Optional rules: The Reed Almanac/ }).click();
@@ -28,7 +31,7 @@ for (const size of SIZES) {
     await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     expect(await layoutProblems(page)).toEqual([]);
     expect(await accessibilityProblems(page)).toEqual([]);
-    await page.screenshot({ path: `test-results/layout-screens/load-row-${size.width}.png` });
+    await page.screenshot({ path: `test-results/layout-screens/load-row-${form || 'Short'}-${size.width}-${theme}.png` });
   });
 }
 

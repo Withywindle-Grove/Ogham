@@ -14,7 +14,8 @@
 //   load      The Reed Almanac, in the library only, counts load in slots, and the campaign in coins: adding it asks
 //             "Change how load counts?" (#2100; its own rule "Carrying" also offers coins)
 //   loadUnmet the same almanac, in the campaign already, its rule with no choice for coins: the rule's row chooses
-//             none and says how the campaign counts load (#2100)
+//             none and says how the campaign counts load (#2100); loadUnmetPair, the same with a two-state rule, and
+//             loadUnmetList with four choices behind one button
 import type { FakeWorld } from './fakeDb.ts';
 
 const HOME = 'pack-la1133ca-home';
@@ -96,8 +97,15 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
     });
     return;
   }
-  if (scene === 'load' || scene === 'loadUnmet') {
-    const unmet = scene === 'loadUnmet';
+  if (scene === 'load' || scene.startsWith('loadUnmet')) {
+    const unmet = scene !== 'load';
+    const none = { id: 'none', name: 'Not reckoned' };
+    const choices =
+      scene === 'loadUnmetPair'
+        ? [{ id: 'slots', name: 'On' }, { id: 'none', name: 'Off' }]
+        : scene === 'loadUnmetList'
+          ? [{ id: 'slots', name: 'Slots' }, none, { id: 'eye', name: 'By eye, as the keeper judges' }, { id: 'beasts', name: 'Beasts only' }]
+          : [{ id: 'slots', name: 'Slots' }, unmet ? none : { id: 'coins', name: 'Coin weight' }];
     if (unmet) tables.campaign_packs.push(link(campaign, ALMANAC, 'The Reed Almanac', 5));
     tables.packs.push({ ...pack(gm, ALMANAC, 'The Reed Almanac', null), kind: 'setting' });
     tables.library_entries.push(
@@ -113,7 +121,7 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
           notes: 'How the reed folk reckon a burden.',
           default: 'slots',
           changeLater: 'warn',
-          choices: [{ id: 'slots', name: 'Slots' }, unmet ? { id: 'none', name: 'Not reckoned' } : { id: 'coins', name: 'Coin weight' }],
+          choices,
         },
       },
       {
@@ -127,7 +135,7 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
           name: 'Almanac rules',
           encumbrance: {
             slot: { baseSlots: 12, tiers: [{ label: 'Light', maxSlots: 6, effect: 'Full pace' }, { label: 'Laden', maxSlots: 12, effect: 'Slower' }] },
-            byOption: { 'carrying=slots': { mode: 'slot' }, 'carrying=coins': { mode: 'coin' }, 'carrying=none': { mode: 'none' } },
+            byOption: { 'carrying=slots': { mode: 'slot' }, 'carrying=coins': { mode: 'coin' }, 'carrying=none': { mode: 'none' }, 'carrying=eye': { mode: 'none' }, 'carrying=beasts': { mode: 'none' } },
           },
         },
       },

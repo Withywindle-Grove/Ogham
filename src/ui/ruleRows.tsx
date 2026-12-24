@@ -214,7 +214,8 @@ export function RuleRow({
   const bookName = choices.find((c) => c.id === defaultChoice)?.name ?? defaultChoice;
   const changed = !decided && !chapter && current !== defaultChoice;
   // A two-state rule is the bare Switch beside its ⓘ (sp-14, tg-1); up to 3 short choices are segments (tf-3).
-  const pair = decided ? null : switchChoices(choices);
+  // None of its choices in use (#2100): a Switch would read as off, so a two-state rule draws segments, none chosen.
+  const pair = decided || !currentChoice ? null : switchChoices(choices);
   const labels = decided || pair || chapter === 'phone' ? null : segmentLabels(choices);
   let control: ReactNode = null;
   if (decided) control = <span className="rule-row__decided">{decided}</span>;

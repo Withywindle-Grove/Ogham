@@ -37,6 +37,7 @@ import {
   type PresetPlan,
   type RuleMove,
   type RuleSource,
+  choiceName,
 } from '../modules/library/ruleGroups.ts';
 import { stackOrder } from '../modules/library/stack.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
@@ -345,9 +346,16 @@ export function RulesForCampaign({
   async function changeOptions(plan: OptionsPlan, text: string, inPlace = false) {
     const done = await setOptions(plan.changes.map((c) => ({ linkId: c.linkId, update: (choices: Choices) => withMoved(choices, c.previous, c.next) })), plan.mode?.next);
     if (!done) return;
+    if (plan.pick) await pickPack(plan.pick.ruleKey, plan.pick.packId);
     if (inPlace && plan.moves.length <= 1 && !plan.mode) return quiet.saved();
-    toast({ text, onUndo: () => void setOptions(undoOf(done), plan.mode?.previous) });
+    const undo = async () => {
+      if ((await setOptions(undoOf(done), plan.mode?.previous)) && plan.pick) await pickPack(plan.pick.ruleKey, plan.pick.previous);
+    };
+    toast({ text, onUndo: () => void undo() });
   }
+
+  // Which pack's rule counts for a topic (07 `ruleKey`; logged as a settings change); null leaves it to the order.
+  const pickPack = (ruleKey: string, packId: string | null) => changeSettings((now) => withRuleGroupPick(now, ruleKey, packId));
 
   // The campaign's allowed state changed (C3, C05): saved at once, one rules.setOptions each, in the order tapped.
   const allowWith = (linkId: string, update: ChoicesUpdate): Promise<LinkSaved | null> => setOptions([{ linkId, update }], undefined).then((saved) => saved?.[0] ?? null);
@@ -485,23 +493,27 @@ export function RulesForCampaign({
   const planWords = (plan: OptionsPlan) =>
     [...plan.moves.map((m) => `${m.name}: ${m.to}`), ...(plan.mode ? [`Load method: ${ENCUMBRANCE_WORDS[plan.mode.next].name}`] : [])].join(', ');
 
-  function chooseOption(link: CampaignPack, option: OptionalRule, choiceId: string, button?: Element | null, picks = groupPicks) {
+  function chooseOption(link: CampaignPack, option: OptionalRule, choiceId: string, button?: Element | null, pick?: OptionsPlan['pick']) {
     const why = whyBlocked(option);
     if (why) return refuse(why, button);
     const choices = sources.find((s) => s.packId === link.packId)?.choices ?? link.optionChoices;
     const same = choiceId === choiceOf(option, choices);
-    const forLoad = loadUnmet.includes(option.id) || (picks !== groupPicks && loadSwitchesOf(loadStackOf(sources, entriesOf, picks)).includes(option.id));
-    if (busy || (same && !forLoad)) return;
+    const picks = pick ? { ...groupPicks, [pick.ruleKey]: pick.packId } : groupPicks;
+    const forLoad = loadUnmet.includes(option.id) || (pick !== undefined && loadSwitchesOf(loadStackOf(sources, entriesOf, picks)).includes(option.id));
+    if (busy || (same && !forLoad && !pick)) return;
     const next = { ...choices, [option.id]: choiceId };
     const changes = changesWith(sources, { [link.packId]: next });
     // The choice the pack has already, chosen so that the campaign counts load its way: only the load method moves.
-    const plan = planOf(changes.length > 0 ? changes : [{ packId: link.packId, previous: choices, next }], picks, forLoad);
-    if (changes.length === 0 && !plan.mode) return;
+    const plan: OptionsPlan = { ...planOf(changes.length > 0 ? changes : [{ packId: link.packId, previous: choices, next }], picks, forLoad), pick };
+    if (changes.length === 0 && !plan.mode) {
+      if (pick) void pickPack(pick.ruleKey, pick.packId);
+      return;
+    }
     // The rule chosen first in the words, then what moves with it.
     plan.moves.sort((a, b) => Number(b.ruleId === option.id) - Number(a.ruleId === option.id));
     // "Asks first" (warn), for the rule or any add-on it moves: the preview, then the change with Undo.
-    const warns = plan.moves.some((m) => sources.find((s) => s.packId === m.packId)?.rules.find((r) => r.id === m.ruleId)?.changeLater === 'warn');
-    const named = plan.moves.find((m) => m.ruleId === option.id)?.to ?? choiceId;
+    const warns = (plan.mode !== null && option.changeLater === 'warn') || plan.moves.some((m) => sources.find((s) => s.packId === m.packId)?.rules.find((r) => r.id === m.ruleId)?.changeLater === 'warn');
+    const named = plan.moves.find((m) => m.ruleId === option.id)?.to ?? choiceName(option, choiceId);
     if (warns) return setAsking({ option, choiceName: named, plan });
     void changeOptions(plan, planWords(plan), true);
   }
@@ -550,15 +562,14 @@ export function RulesForCampaign({
             packs={clash.offers.map((offer) => ({
               label: offer.source.shortName,
               choices: offer.rule.choices,
-              ticked: offer === clash.winner ? offer.choiceId : null,
+              ticked: offer === clash.winner && !loadUnmet.includes(offer.rule.id) ? offer.choiceId : null,
               onPick: (choiceId: string, button: Element) => {
                 const why = whyBlocked(offer.rule);
                 if (why) return refuse(why, button);
-                const picking = groupPicks[clash.ruleKey] !== offer.source.packId;
-                chooseOption(sources.find((s) => s.packId === offer.source.packId)!.link, offer.rule, choiceId, button, picking ? { ...groupPicks, [clash.ruleKey]: offer.source.packId } : groupPicks);
-                // That pack's rule now counts for the group (logged as a settings change); after the choice's own save,
-                // which may write the settings too (the load method).
-                if (picking) void saving.current.then(() => changeSettings((now) => withRuleGroupPick(now, clash.ruleKey, offer.source.packId)));
+                const previous = groupPicks[clash.ruleKey] ?? null;
+                // The pick waits for the choice's own save, or for the GM's yes where the rule asks first.
+                const pick = previous === offer.source.packId ? undefined : { ruleKey: clash.ruleKey, packId: offer.source.packId, previous };
+                chooseOption(sources.find((s) => s.packId === offer.source.packId)!.link, offer.rule, choiceId, button, pick);
               },
             }))}
           />
@@ -835,6 +846,8 @@ interface OptionsPlan {
   changes: { linkId: string; previous: Choices; next: Choices }[];
   moves: RuleMove[];
   mode: { previous: EncumbranceMode; next: EncumbranceMode } | null;
+  /** The pack whose rule counts for a topic from now on, chosen with the change on the topic's card. */
+  pick?: { ruleKey: string; packId: string; previous: string | null };
 }
 
 /**

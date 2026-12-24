@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadCurrentUser } from '../core/currentUser.ts';
 import { encumbranceModeOf, ruleGroupPicksOf } from '../core/campaignSettings.ts';
 import { SETTINGS_UNREAD_WORDS } from '../core/campaignSettingsChange.ts';
+import { runCommand } from '../core/commands.ts';
+import { detachPack, moveSettingRules } from '../modules/library/campaignPacks.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
@@ -149,6 +151,22 @@ describe('adding setting rules that count load another way (#2100)', () => {
     expect(screen.queryByRole('dialog', { name: TITLE })).toBeNull();
   });
 
+  // Purpose: a pack from a file with no optional rules asks too: its preview gives way to the question. ✕ says where
+  // the pack is; the pack is imported once.
+  it('asks for a pack imported from a file, and ✕ leaves it in the library only', async () => {
+    const tap = await open('packs');
+    const file = { format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Mire Rules', version: '1', kind: 'setting' }, rulesSets: [{ id: 'mire', name: 'Mire', encumbrance: { ...ALL_MODES, mode: 'slot' } }] };
+    await tap.upload(await screen.findByLabelText('Import a file'), new File([JSON.stringify(file)], 'mire.json', { type: 'application/json' }));
+    await tap.click(await screen.findByRole('button', { name: 'Save to your library' }));
+    const question = await screen.findByRole('dialog', { name: TITLE });
+    expect(question.textContent).toContain('Mire Rules: Slots.');
+    await tap.click(within(question).getByRole('button', { name: 'Close' }));
+    expect(await screen.findByText('Mire Rules was added to your library, not to this campaign.')).toBeTruthy();
+    expect(world.tables.packs.filter((p) => p.name === 'Mire Rules')).toHaveLength(1);
+    expect(world.tables.campaign_packs).toHaveLength(0);
+    expect(mode()).toBe('coin');
+  });
+
   // Purpose: with the campaign's settings unread the app can't know whether to ask, so it adds nothing and says so.
   it("adds nothing when the campaign's settings can't be read", async () => {
     almanac([SLOTS, COINS]);
@@ -213,6 +231,30 @@ describe('two packs with one topic for load (`ruleKey`)', () => {
     await waitFor(() => expect(ruleGroupPicksOf(settings())).toEqual({ encumbrance: 'fen' }));
     expect(mode()).toBe('coin');
   });
+
+  // Purpose: a rule that asks first still asks where the tap moves only the load method: nothing is saved, the pick
+  // included, until the GM's yes; Undo then puts both back.
+  it('a rule that asks first asks before the pick and the load method move, and Undo puts both back', async () => {
+    fen();
+    const burden = world.tables.library_entries.find((e) => e.pack_entry_id === 'burden')!;
+    burden.data = { ...(burden.data as Record<string, unknown>), changeLater: 'warn' };
+    almanac([SLOTS, COINS], { ruleKey: 'encumbrance' }, { choices: { carrying: 'slots' }, priority: 2 });
+    Object.assign(world.tables.campaigns.find((c) => c.id === campaignId)!, { settings: { encumbrance: { mode: 'slot' } } });
+    const tap = await open('rules');
+    await screen.findByText(/Optional rules: The Reed Almanac/);
+    await tap.click(screen.getByRole('button', { name: /^Encumbrance/i }));
+    await tap.click(within(screen.getByRole('group', { name: 'Fen Rules' })).getByRole('button', { name: /Coin weight/ }));
+    const ask = await screen.findByRole('dialog', { name: 'Change Burden?' });
+    expect(ask.textContent).toContain('The load method becomes Coin weight');
+    expect(mode()).toBe('slot');
+    expect(ruleGroupPicksOf(settings())).toEqual({});
+    await tap.click(within(ask).getByRole('button', { name: 'Change to Coin weight' }));
+    await waitFor(() => expect(ruleGroupPicksOf(settings())).toEqual({ encumbrance: 'fen' }));
+    expect(mode()).toBe('coin');
+    await tap.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(ruleGroupPicksOf(settings())).toEqual({}));
+    expect(mode()).toBe('slot');
+  });
 });
 
 describe("the rule's row says what the campaign uses (#2100)", () => {
@@ -246,6 +288,49 @@ describe("the rule's row says what the campaign uses (#2100)", () => {
     await tap.click(row().getByRole('button', { name: 'Slots' }));
     await waitFor(() => expect(mode()).toBe('slot'));
     await waitFor(() => expect(chosen(row())).toEqual(['Slots']));
+  });
+
+  // Purpose: the same where that rule asks first: the preview opens, and nothing moves before the yes.
+  it('asks first on such a row where the rule says so', async () => {
+    almanac([SLOTS, NONE], { changeLater: 'warn' }, { choices: { carrying: 'slots' }, priority: 1 });
+    const { tap, row } = await carryingRow();
+    await tap.click(row().getByRole('button', { name: 'Slots' }));
+    const ask = await screen.findByRole('dialog', { name: 'Change Carrying?' });
+    expect(mode()).toBe('coin');
+    await tap.click(within(ask).getByRole('button', { name: 'Change to Slots' }));
+    await waitFor(() => expect(mode()).toBe('slot'));
+  });
+
+  // Purpose: a two-state rule with no choice for the campaign's way draws no Switch, which would read as off, but its
+  // two choices with none chosen; a rule with many choices names the way on its button.
+  it('draws a two-state rule and a long list with none of their choices in use', async () => {
+    almanac([{ id: 'slots', name: 'On' }, { id: 'none', name: 'Off' }], {}, { choices: { carrying: 'slots' }, priority: 1 });
+    const pair = await carryingRow();
+    expect(pair.row().queryByRole('switch')).toBeNull();
+    expect(pair.row().getByRole('button', { name: 'On' })).toBeTruthy();
+    expect(chosen(pair.row())).toEqual([]);
+    const carrying = world.tables.library_entries.find((e) => e.pack_entry_id === 'carrying')!;
+    carrying.data = { ...(carrying.data as Record<string, unknown>), choices: [SLOTS, NONE, { id: 'a', name: 'By the armful' }, { id: 'b', name: 'By the barrow' }] };
+    // Those two set no way of their own and nothing else does, so the campaign's coins are in none of the four.
+    const list = await carryingRow();
+    expect(list.row().getByRole('button', { name: 'Carrying: Coin weight. Change' })).toBeTruthy();
+  });
+
+  // Purpose: the ticket's other two ways to the same state: a pack removed, and a pack moved over another. The campaign
+  // counts as before, and the row of the rule left deciding says that way.
+  it('says the campaign’s way after a pack above is removed or moved', async () => {
+    almanac([SLOTS, COINS], {}, { choices: { carrying: 'slots' }, priority: 1 });
+    pack('fen', 'Fen Rules', { choices: {}, priority: 2 });
+    entry('fen', 'rulesSet', 'fen-rules', { encumbrance: { ...ALL_MODES, mode: 'coin' } });
+    const user = (await loadCurrentUser(world.db))!;
+    const { createAppRegistry } = await import('./commandRegistry.ts');
+    const registry = createAppRegistry();
+    expect(await runCommand(registry, world.db, user, moveSettingRules, { campaignId, campaignPackId: 'link-reed', direction: 'up' })).toMatchObject({ ok: true });
+    expect(mode()).toBe('coin');
+    expect(chosen((await carryingRow()).row())).toEqual(['Coin weight']);
+    expect(await runCommand(registry, world.db, user, detachPack, { campaignId, campaignPackId: 'link-fen' })).toMatchObject({ ok: true });
+    expect(mode()).toBe('coin');
+    expect(chosen((await carryingRow()).row())).toEqual(['Coin weight']);
   });
 
   // Purpose: Setting rules' own read-only list of a pack's choices says the same.
