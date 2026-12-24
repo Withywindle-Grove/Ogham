@@ -2272,29 +2272,36 @@ export function SceneTime({
       }}
     />
   );
-  // Make camp's sheet (S2, T6b): only where the setting has two ways to camp (its quick-camp rule).
+  // Make camp's sheet (S2, T6b): only where the setting has two ways to camp (its quick-camp rule). No title (#1745).
   const campDialog = asking === 'camp' && campRule?.quick && (
     <SheetScope.Provider value>
-      <Dialog label="Make camp" over={bandHeadingNow} onClose={() => setAsking(null)}>
-        <StackedGroup>
-          <StackedButton
-            icon="camping-tent"
-            label="Make camp"
-            variant="primary"
-            onClick={() => {
-              setAsking(null);
-              void makeCamp(false);
-            }}
-          />
-          <StackedButton
-            icon="sleeping-bag"
-            label="Quick camp"
-            onClick={() => {
-              setAsking(null);
-              void makeCamp(true);
-            }}
-          />
-        </StackedGroup>
+      <Dialog
+        label="Make camp"
+        over={bandHeadingNow}
+        onClose={() => setAsking(null)}
+        firstRow={
+          <StackedGroup>
+            <StackedButton
+              icon="camping-tent"
+              label="Make camp"
+              variant="primary"
+              onClick={() => {
+                setAsking(null);
+                void makeCamp(false);
+              }}
+            />
+            <StackedButton
+              icon="sleeping-bag"
+              label="Quick camp"
+              onClick={() => {
+                setAsking(null);
+                void makeCamp(true);
+              }}
+            />
+          </StackedGroup>
+        }
+      >
+        {null}
       </Dialog>
     </SheetScope.Provider>
   );
@@ -3431,8 +3438,7 @@ function ToDayDialog({ today, onClose, onConfirm }: { today: number; onClose: ()
   const [day, setDay] = useState(String(today + 1));
   const [problem, setProblem] = useState<string | null>(null);
   return (
-    <Dialog label="To day…" onClose={onClose}>
-      <NumberField label="Day" value={day} onChange={setDay} />
+    <Dialog label="To day…" firstRow={<NumberField label="Day" value={day} onChange={setDay} />} onClose={onClose}>
       {problem && (
         <p className="form-error" role="alert">
           {problem}

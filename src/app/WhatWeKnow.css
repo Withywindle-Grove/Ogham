@@ -14,6 +14,11 @@
   color: var(--muted);
 }
 
+/* The heading the panel begins with (#1745): on the ✕'s row, its line level with the ✕'s middle. */
+.dialog__first-row > .known__heading {
+  padding-block-start: var(--space-2);
+}
+
 .known__place {
   display: flex;
   flex-direction: column;

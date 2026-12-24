@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // What we know (M5b step 3, build order 4; S4-4): the players' card and panel of what the GM has shown. Invented
-// places. A stand-in database answers the known_places call; it has no maps or handouts (shown_images).
+// places. A stand-in database answers the known_places call; it has no maps or handouts (shown_images) unless a test
+// gives them.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -14,11 +15,12 @@ vi.mock('./services.ts', async () => {
 
 afterEach(() => cleanup());
 
-function fakeDb(rows: Record<string, unknown>[]): Db {
+function fakeDb(rows: Record<string, unknown>[], images: Record<string, unknown>[] = []): Db {
   const chain: Record<string, unknown> = {};
   for (const m of ['select', 'eq', 'in', 'order']) chain[m] = () => chain;
   chain.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
-  return { rpc: async (name: string) => ({ data: name === 'shown_images' ? [] : rows, error: null }), from: () => chain } as unknown as Db;
+  const storage = { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }) }) };
+  return { rpc: async (name: string) => ({ data: name === 'shown_images' ? images : rows, error: null }), from: () => chain, storage } as unknown as Db;
 }
 
 describe('knownSummary', () => {
@@ -85,5 +87,26 @@ describe('the What we know card and panel', () => {
     expect(within(fold).getByText('Moss Landing')).toBeTruthy();
     expect(within(fold).queryByText('Reed Hollow')).toBeNull();
     expect(panel.getByText('Reed Hollow')).toBeTruthy();
+  });
+
+  // Purpose (#1745): the panel draws no title; its first heading stands on the ✕'s row, each heading is drawn once, and
+  // with only earlier places nothing stands beside the ✕, so no heading is put over the wrong things.
+  it('has no title: its first heading stands on the ✕’s row, once', async () => {
+    const now = { current: true, place_id: 'p2', place_name: 'Reed Hollow', piece_id: 'c', kind: 'read', body: 'A silent ring of stones.' };
+    const before = { current: false, place_id: 'p1', place_name: 'Moss Landing', piece_id: 'a', kind: 'read', body: 'A rotten pier.' };
+    const map = { id: 'm1', name: 'The fen map', kind: 'map' };
+    const cases = [
+      { rows: [now], images: [map], first: 'Places', headings: ['Places', 'Reed Hollow', 'Maps and handouts'] },
+      { rows: [], images: [map], first: 'Maps and handouts', headings: ['Maps and handouts'] },
+      { rows: [before], images: [map], first: '', headings: ['Moss Landing', 'Maps and handouts'] },
+    ];
+    for (const { rows, images, first, headings } of cases) {
+      render(<WhatWeKnow db={fakeDb(rows, images)} campaignId="camp" />);
+      await userEvent.setup().click(await screen.findByRole('button', { name: /^What we know: \d/ }));
+      const panel = await screen.findByRole('dialog', { name: 'What we know' });
+      expect(panel.querySelector('.dialog__first-row')!.textContent).toBe(first);
+      expect([...panel.querySelectorAll('h2, h3, h4')].map((h) => h.textContent)).toEqual(headings);
+      cleanup();
+    }
   });
 });

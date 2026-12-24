@@ -993,11 +993,16 @@ function SplitDialog({
   const mayMove = (m: Marcher) => mayChooseGroup(user, { id: m.id, campaignId, ownerUserId: m.ownerUserId });
   const ordered = [...marchers.filter(mayMove), ...marchers.filter((m) => !mayMove(m))];
   return (
-    <Dialog label="Split the party" onClose={onClose}>
-      <p className="groups__note">
-        {gm ? 'Pick a group for anyone.' : 'Pick a group for your characters.'} Everyone shares one clock; each group has its own marching order. A
-        character's hirelings go with them.
-      </p>
+    <Dialog
+      label="Split the party"
+      onClose={onClose}
+      firstRow={
+        <p className="groups__note">
+          {gm ? 'Pick a group for anyone.' : 'Pick a group for your characters.'} Everyone shares one clock; each group has its own marching order. A
+          character's hirelings go with them.
+        </p>
+      }
+    >
       <ul className="groups__list">
         {ordered.map((m) => {
           const at = groupOf(members, m.id);
