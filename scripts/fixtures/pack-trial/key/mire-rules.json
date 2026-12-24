@@ -1,0 +1,1363 @@
+{
+ "format": "tabletop-pack",
+ "formatVersion": 2,
+ "meta": {
+  "id": "mire-rules",
+  "name": "Mire Rules",
+  "shortName": "Mire",
+  "version": "1.0",
+  "kind": "setting",
+  "source": "An invented book, made to test the pack creator",
+  "pageOffset": 2,
+  "statBlockLayout": {
+   "descriptor": [],
+   "groups": [
+    [
+     [
+      "AC",
+      "HD",
+      "hp"
+     ],
+     [
+      "ATT",
+      "MV"
+     ],
+     [
+      "ML",
+      "XP"
+     ]
+    ]
+   ],
+   "hide": []
+  }
+ },
+ "rulesSets": [
+  {
+   "id": "mire-rules",
+   "name": "The rules of the mire",
+   "currency": [
+    {
+     "key": "cr",
+     "label": "Crown",
+     "unitName": "crown",
+     "pluralName": "crowns",
+     "valueInBase": 96,
+     "metal": "gold",
+     "countsForWeight": true
+    },
+    {
+     "key": "hn",
+     "label": "Heron",
+     "unitName": "heron",
+     "pluralName": "herons",
+     "valueInBase": 8,
+     "metal": "copper",
+     "countsForWeight": true
+    },
+    {
+     "key": "el",
+     "label": "Eel",
+     "unitName": "eel",
+     "pluralName": "eels",
+     "valueInBase": 1,
+     "metal": "silver",
+     "countsForWeight": true
+    }
+   ],
+   "itemCategories": [
+    {
+     "id": "gear",
+     "name": "Gear",
+     "order": 1
+    },
+    {
+     "id": "weapon",
+     "name": "Weapons",
+     "singular": "Weapon",
+     "order": 2
+    }
+   ],
+   "encumbrance": {
+    "mode": "slot",
+    "heading": "Load",
+    "slot": {
+     "baseSlots": 14,
+     "coinsPerSlot": 80,
+     "unit": {
+      "one": "slot",
+      "many": "slots"
+     },
+     "tiers": [
+      {
+       "label": "0 to 7",
+       "maxSlots": 7,
+       "effect": "Creeping 70 feet, Roaming 3 miles",
+       "movement": "70 feet"
+      },
+      {
+       "label": "8 to 11",
+       "maxSlots": 11,
+       "effect": "Creeping 50 feet, Roaming 2 miles",
+       "movement": "50 feet"
+      },
+      {
+       "label": "12 to 14",
+       "maxSlots": 14,
+       "effect": "Creeping 35 feet, Roaming 1 mile",
+       "movement": "35 feet"
+      }
+     ],
+     "overMax": "Nobody can carry more than 14 slots, however strong they are."
+    },
+    "source": "p. 1"
+   },
+   "time": {
+    "turnMinutes": 15
+   },
+   "initiative": {
+    "mode": "side",
+    "rangeMin": 1,
+    "rangeMax": 12,
+    "rerollEachRound": true,
+    "order": "high",
+    "ties": "simultaneous",
+    "source": "p. 4"
+   },
+   "morale": {
+    "roll": "1d12",
+    "breaksWhen": "above",
+    "triggers": [
+     {
+      "id": "half-fallen",
+      "event": "halfDown",
+      "scope": "group",
+      "name": "Half its side has fallen"
+     }
+    ],
+    "explain": "ML is its nerve: when half its side has fallen, roll 1d12, and on more than its ML it flees.",
+    "source": "p. 5"
+   },
+   "exploration": {
+    "playerReadable": true,
+    "modes": [
+     {
+      "id": "creep",
+      "name": "Creeping",
+      "step": {
+       "value": 1,
+       "unit": "turn"
+      },
+      "forArea": "dungeon",
+      "distanceUnit": "feet",
+      "distanceRoll": "2d10 * 5",
+      "note": "Cellars, mills, tunnels and tombs are explored by creeping. Play goes by the turn, and a turn is about a quarter of an hour. In one turn the party moves up to its creeping pace, looks about, and draws its map.",
+      "procedure": [
+       {
+        "id": "creep-comes-step",
+        "name": "Something comes",
+        "icon": "encounter",
+        "kind": "check",
+        "checkId": "creep-comes"
+       }
+      ],
+      "checks": [
+       {
+        "id": "creep-comes",
+        "name": "Something comes",
+        "every": {
+         "value": 3,
+         "unit": "turn"
+        },
+        "chance": {
+         "die": "d10",
+         "on": [
+          1
+         ]
+        },
+        "note": "After every third turn the referee rolls 1d10. On a 1, something comes."
+       }
+      ],
+      "movement": {
+       "kind": "perStep",
+       "formula": "speed",
+       "unit": "feet"
+      },
+      "rest": null,
+      "source": "p. 3"
+     },
+     {
+      "id": "roam",
+      "name": "Roaming",
+      "step": {
+       "value": 1,
+       "unit": "hour"
+      },
+      "distanceUnit": "yards",
+      "distanceRoll": "2d10 * 5",
+      "note": "Open country is crossed by roaming. Play goes by the hour. In one hour the party moves up to its roaming pace along a path, or half as far where there is none.",
+      "procedure": [
+       {
+        "id": "roam-comes-step",
+        "name": "Something comes",
+        "icon": "encounter",
+        "kind": "check",
+        "checkId": "roam-comes"
+       }
+      ],
+      "checks": [
+       {
+        "id": "roam-comes",
+        "name": "Something comes",
+        "every": {
+         "value": 4,
+         "unit": "hour"
+        },
+        "chance": {
+         "die": "d12",
+         "on": [
+          1,
+          2
+         ]
+        },
+        "note": "After every fourth hour the referee rolls 1d12. On a 1 or a 2, something comes."
+       }
+      ],
+      "movement": {
+       "note": "In one hour the party moves up to its roaming pace along a path, or half as far where there is none."
+      },
+      "rest": null,
+      "source": "p. 3"
+     }
+    ],
+    "playerActions": [
+     {
+      "id": "search",
+      "name": "Searching a patch of wall or floor",
+      "group": "Creeping",
+      "chance": {
+       "die": "d10",
+       "on": [
+        1,
+        2
+       ]
+      },
+      "text": "A person who does not move can do one other thing in the turn. Searching a patch of wall or floor 8 feet across is one such thing. It finds what is hidden there on a 2-in-10 chance.",
+      "source": "p. 3"
+     },
+     {
+      "id": "listen",
+      "name": "Put an ear to it",
+      "group": "Doors",
+      "chance": {
+       "die": "d8",
+       "on": [
+        1,
+        2
+       ]
+      },
+      "text": "A 2-in-8 chance to hear what is on the other side, if it makes any sound. The dead make none.",
+      "source": "p. 3"
+     },
+     {
+      "id": "force",
+      "name": "Shoulder it",
+      "group": "Doors",
+      "chance": {
+       "die": "d8",
+       "on": [
+        1,
+        2,
+        3
+       ]
+      },
+      "text": "A 3-in-8 chance to burst the door. Each try is loud, and whatever is behind the door is ready.",
+      "source": "p. 3"
+     },
+     {
+      "id": "pick-lock",
+      "name": "Work the lock",
+      "group": "Doors",
+      "chance": {
+       "die": "d10",
+       "on": [
+        1,
+        2,
+        3
+       ]
+      },
+      "text": "A 3-in-10 chance, only for a person with lock picks who was taught to use them. After a failure, the same person cannot try that lock again.",
+      "source": "p. 3"
+     },
+     {
+      "id": "spike",
+      "name": "Wedge it",
+      "group": "Doors",
+      "text": "Hammer an iron spike under the door and it stays as it is, open or shut. No roll is needed. An open door that is not wedged swings shut behind the party.",
+      "source": "p. 3"
+     }
+    ]
+   },
+   "encounterSequence": [
+    {
+     "id": "caught-unawares",
+     "kind": "surprise",
+     "name": "Caught unawares",
+     "text": "Each side that does not expect the other rolls 1d10. On a 1, 2 or 3 it is caught unawares, and does nothing for one round. When both sides are caught, they stare at each other for that round and then go on.",
+     "source": "p. 4"
+    },
+    {
+     "id": "how-far-off",
+     "kind": "distance",
+     "name": "How far off",
+     "text": "If the place does not settle the distance, roll 2d10 and multiply by 5. That is how many feet apart the two sides are when the first of them sees the other. Under the open sky, count it in yards.",
+     "source": "p. 4"
+    },
+    {
+     "id": "who-moves-first",
+     "kind": "initiative",
+     "name": "Who moves first",
+     "text": "Each side rolls 1d12. The higher roll moves first, and both sides roll again at the start of each round. On equal rolls, both sides move at once.",
+     "source": "p. 4"
+    },
+    {
+     "id": "what-they-do",
+     "kind": "actions",
+     "name": "What they do",
+     "text": "If the referee does not know how the others will take the meeting, one roll on the table decides it. Add 1 if the party speaks first and speaks fairly. Take 1 away if anyone in the party holds a drawn weapon.",
+     "tableId": "mood-of-strangers",
+     "source": "p. 4"
+    }
+   ],
+   "gmReference": [
+    {
+     "id": "coin-and-gear",
+     "title": "Coin and Gear",
+     "rulesFor": "gear",
+     "entries": [
+      {
+       "heading": "Coins",
+       "text": {
+        "blocks": [
+         {
+          "p": "Three coins pass from hand to hand along the mire. Prices in this book are given in crowns (cr), herons (hn) and eels (el)."
+         },
+         {
+          "table": {
+           "title": "Coins of the mire",
+           "columns": [
+            "Coin",
+            "Made of",
+            "Worth"
+           ],
+           "rows": [
+            [
+             "Crown",
+             "Gold",
+             "12 herons"
+            ],
+            [
+             "Heron",
+             "Copper",
+             "8 eels"
+            ],
+            [
+             "Eel",
+             "Silver",
+             "The least coin"
+            ]
+           ]
+          }
+         },
+         {
+          "p": "The heron is a broad copper coin with a bird on one face. It buys more than the eel, although the eel is silver, because an eel is clipped so thin that it bends between two fingers."
+         },
+         {
+          "p": "Most people of the mire never hold a crown. A ferryman who is paid with one will ask where it came from."
+         },
+         {
+          "h": "Changing coin"
+         },
+         {
+          "p": "A money changer works in every village with a landing stage. The changer keeps 1 heron from each crown changed, and nothing for smaller coins."
+         },
+         {
+          "h": "Selling what you find"
+         },
+         {
+          "p": "A trader pays half the listed price for sound gear, and nothing for gear that is wet through. Jewels, old plate and books have no listed price. For these a trader makes one offer, and does not make a second one on the same day."
+         }
+        ]
+       },
+       "source": "p. 1"
+      },
+      {
+       "heading": "What you can carry",
+       "text": {
+        "blocks": [
+         {
+          "p": "What you carry is counted in slots. The price list gives the slots of each thing. A thing with 0 slots is too small to count."
+         },
+         {
+          "p": "Eighty coins fill one slot, whatever they are made of. Fewer than eighty coins fill none."
+         },
+         {
+          "p": "Nobody can carry more than 14 slots, however strong they are. A heavy load also makes you slower, as the table shows. A party goes at the pace of its slowest member."
+         },
+         {
+          "table": {
+           "title": "Load and pace",
+           "columns": [
+            "Slots",
+            "Creeping",
+            "Roaming"
+           ],
+           "rows": [
+            [
+             "0 to 7",
+             "70 feet",
+             "3 miles"
+            ],
+            [
+             "8 to 11",
+             "50 feet",
+             "2 miles"
+            ],
+            [
+             "12 to 14",
+             "35 feet",
+             "1 mile"
+            ]
+           ]
+          }
+         },
+         {
+          "p": "The creeping pace is for one turn. The roaming pace is for one hour. Page 3 explains both."
+         },
+         {
+          "h": "Sharing a load"
+         },
+         {
+          "p": "Two people can carry one large thing between them. Each of them counts half its slots, rounded up. Neither of them can hold a light or a weapon while they do so."
+         }
+        ]
+       },
+       "source": "p. 1"
+      },
+      {
+       "heading": "Gear",
+       "text": {
+        "blocks": [
+         {
+          "p": "These are the prices in a village with a landing stage. Deeper in the mire, a trader asks for one heron more on each thing."
+         },
+         {
+          "table": {
+           "title": "Gear and prices",
+           "columns": [
+            "Item",
+            "Price",
+            "Slots"
+           ],
+           "rows": [
+            [
+             "Bedroll",
+             "4 hn",
+             "2"
+            ],
+            [
+             "Boots, waxed",
+             "9 hn",
+             "1"
+            ],
+            [
+             "Chalk, stick",
+             "1 el",
+             "0"
+            ],
+            [
+             "Crowbar",
+             "5 hn",
+             "1"
+            ],
+            [
+             "Grapnel",
+             "7 hn",
+             "1"
+            ],
+            [
+             "Iron spikes (8)",
+             "3 hn",
+             "1"
+            ],
+            [
+             "Lamp oil, flask",
+             "2 hn",
+             "1"
+            ],
+            [
+             "Lantern",
+             "2 cr",
+             "1"
+            ],
+            [
+             "Lock picks",
+             "3 cr",
+             "1"
+            ],
+            [
+             "Mirror, hand",
+             "1 cr",
+             "0"
+            ],
+            [
+             "Pole, 9 feet",
+             "1 hn",
+             "2"
+            ],
+            [
+             "Rations, one day",
+             "3 hn",
+             "1"
+            ],
+            [
+             "Rope, 40 feet",
+             "4 hn",
+             "2"
+            ],
+            [
+             "Sack",
+             "5 el",
+             "0"
+            ],
+            [
+             "Torches (5)",
+             "2 hn",
+             "1"
+            ],
+            [
+             "Waterskin",
+             "6 el",
+             "1"
+            ]
+           ]
+          }
+         },
+         {
+          "table": {
+           "title": "Weapons",
+           "columns": [
+            "Weapon",
+            "Price",
+            "Slots",
+            "Harm"
+           ],
+           "rows": [
+            [
+             "Boat hook",
+             "6 hn",
+             "2",
+             "1d8"
+            ],
+            [
+             "Club",
+             "1 hn",
+             "1",
+             "1d4"
+            ],
+            [
+             "Eel spear",
+             "8 hn",
+             "2",
+             "1d6+1"
+            ],
+            [
+             "Knife",
+             "3 hn",
+             "0",
+             "1d4"
+            ],
+            [
+             "Long blade",
+             "2 cr",
+             "1",
+             "1d8+1"
+            ],
+            [
+             "Sling",
+             "4 el",
+             "0",
+             "1d4"
+            ]
+           ]
+          }
+         },
+         {
+          "p": "The boat hook and the eel spear need both hands. The sling reaches 90 feet. A knife can be thrown 15 feet."
+         },
+         {
+          "h": "Notes on gear"
+         },
+         {
+          "lead": "Boots, waxed:",
+          "text": "They keep out water that is no deeper than the knee."
+         },
+         {
+          "lead": "Chalk:",
+          "text": "One stick makes about fifty marks. Marks made under water do not last."
+         },
+         {
+          "lead": "Crowbar:",
+          "text": "Needed to lift a flagstone or to open a nailed lid."
+         },
+         {
+          "lead": "Grapnel:",
+          "text": "It holds the weight of two people. Tie it to a rope before you throw it."
+         },
+         {
+          "lead": "Iron spikes:",
+          "text": "Sold eight to a bundle. The price and the slot are for the whole bundle. Hammering one in makes a noise that carries two rooms."
+         },
+         {
+          "lead": "Lamp oil:",
+          "text": "One flask fills a lantern once. Poured on a floor and lit, it burns for 2 rounds and does 1d6 harm to anyone who stands in it."
+         },
+         {
+          "lead": "Lantern:",
+          "text": "It has a shutter. Close the shutter and no night shows, but the oil still burns."
+         },
+         {
+          "lead": "Lock picks:",
+          "text": "Of no use to a person who was never taught to use them."
+         },
+         {
+          "lead": "Mirror:",
+          "text": "Held on a pole, it shows what is round a corner, if there is light there."
+         },
+         {
+          "lead": "Pole:",
+          "text": "For testing the depth of water and the floor ahead."
+         },
+         {
+          "lead": "Rations:",
+          "text": "Smoked eel and hard bread. They spoil after one hour under water."
+         },
+         {
+          "lead": "Rope:",
+          "text": "It holds four people when dry and three when wet."
+         },
+         {
+          "lead": "Torches:",
+          "text": "Sold five to a bundle. The price and the slot are for the whole bundle. A wet torch does not light."
+         },
+         {
+          "lead": "Waterskin:",
+          "text": "It holds enough for one person for one day. The water of the mire is not safe to drink until it has been boiled."
+         }
+        ]
+       },
+       "source": "p. 2"
+      }
+     ]
+    },
+    {
+     "id": "into-the-dark",
+     "title": "Into the Dark",
+     "rulesFor": "adventuring",
+     "entries": [
+      {
+       "heading": "Two ways to go",
+       "text": {
+        "blocks": [
+         {
+          "p": "A party goes in one of two ways. The place decides which: creeping under a roof or under the ground, roaming under the sky."
+         },
+         {
+          "p": "Some rules give a chance such as 2-in-8. Roll the second number as a die. The thing happens on the first number or less."
+         },
+         {
+          "h": "Creeping"
+         },
+         {
+          "p": "Cellars, mills, tunnels and tombs are explored by creeping. Play goes by the turn, and a turn is about a quarter of an hour. In one turn the party moves up to its creeping pace, looks about, and draws its map."
+         },
+         {
+          "p": "A person who does not move can do one other thing in the turn. Searching a patch of wall or floor 8 feet across is one such thing. It finds what is hidden there on a 2-in-10 chance."
+         },
+         {
+          "p": "After every third turn the referee rolls 1d10. On a 1, something comes."
+         },
+         {
+          "h": "Roaming"
+         },
+         {
+          "p": "Open country is crossed by roaming. Play goes by the hour. In one hour the party moves up to its roaming pace along a path, or half as far where there is none."
+         },
+         {
+          "p": "After every fourth hour the referee rolls 1d12. On a 1 or a 2, something comes."
+         }
+        ]
+       },
+       "source": "p. 3"
+      },
+      {
+       "heading": "Doors",
+       "text": {
+        "blocks": [
+         {
+          "p": "Doors in old places are swollen with damp. A shut door opens to a push only if somebody uses it often. Four things can be done at a door that does not open. Each takes one person one turn."
+         },
+         {
+          "lead": "Put an ear to it:",
+          "text": "A 2-in-8 chance to hear what is on the other side, if it makes any sound. The dead make none."
+         },
+         {
+          "lead": "Shoulder it:",
+          "text": "A 3-in-8 chance to burst the door. Each try is loud, and whatever is behind the door is ready."
+         },
+         {
+          "lead": "Work the lock:",
+          "text": "A 3-in-10 chance, only for a person with lock picks who was taught to use them. After a failure, the same person cannot try that lock again."
+         },
+         {
+          "lead": "Wedge it:",
+          "text": "Hammer an iron spike under the door and it stays as it is, open or shut. No roll is needed. An open door that is not wedged swings shut behind the party."
+         }
+        ]
+       },
+       "source": "p. 3"
+      },
+      {
+       "heading": "Light",
+       "text": {
+        "blocks": [
+         {
+          "p": "Nobody sees in the dark under the mire, and few of the things that live there need to."
+         },
+         {
+          "h": "Flame and oil"
+         },
+         {
+          "p": "One light serves everyone who stands within its reach. The table gives how far a light reaches and how long it burns."
+         },
+         {
+          "table": {
+           "title": "What a flame gives",
+           "columns": [
+            "Light",
+            "Reach",
+            "Burns for"
+           ],
+           "rows": [
+            [
+             "Torch",
+             "25 feet",
+             "5 turns"
+            ],
+            [
+             "Lantern",
+             "35 feet",
+             "16 turns"
+            ]
+           ]
+          }
+         },
+         {
+          "p": "A lantern burns for that long on one flask of oil. Lighting a torch from another flame takes no time. Lighting one with flint and steel takes a whole turn, and both hands. A burning torch can be thrown 20 feet, and it goes out where it lands on a 4-in-8 chance."
+         },
+         {
+          "h": "When the light fails"
+         },
+         {
+          "p": "Without a light, a party moves at half its creeping pace and cannot search, read or draw a map. Each person in the dark needs a hand on a wall, a rope or a friend. Anyone who lets go is lost until the light comes back."
+         },
+         {
+          "p": "Blows struck in the dark hit only on an even roll, whatever the total. A shot or a throw in the dark never hits."
+         },
+         {
+          "h": "What a light draws"
+         },
+         {
+          "p": "A light in a dark hall is seen from 200 feet away. While a party shows a light, it cannot take anyone unawares, unless the light comes from behind a closed door or a shutter."
+         },
+         {
+          "p": "Some creatures of the mire come to a light and others flee from it. Page 5 says which."
+         }
+        ]
+       },
+       "source": "pp. 3–4"
+      },
+      {
+       "heading": "Meeting others",
+       "text": {
+        "blocks": [
+         {
+          "p": "When the party meets somebody or something, take these four steps in order. Leave out a step when its answer is already plain."
+         },
+         {
+          "h": "Caught unawares"
+         },
+         {
+          "p": "Each side that does not expect the other rolls 1d10. On a 1, 2 or 3 it is caught unawares, and does nothing for one round. When both sides are caught, they stare at each other for that round and then go on."
+         },
+         {
+          "h": "How far off"
+         },
+         {
+          "p": "If the place does not settle the distance, roll 2d10 and multiply by 5. That is how many feet apart the two sides are when the first of them sees the other. Under the open sky, count it in yards."
+         },
+         {
+          "h": "Who moves first"
+         },
+         {
+          "p": "Each side rolls 1d12. The higher roll moves first, and both sides roll again at the start of each round. On equal rolls, both sides move at once."
+         },
+         {
+          "h": "What they do"
+         },
+         {
+          "p": "If the referee does not know how the others will take the meeting, one roll on the table decides it. Add 1 if the party speaks first and speaks fairly. Take 1 away if anyone in the party holds a drawn weapon."
+         },
+         {
+          "table": {
+           "title": "The mood of strangers",
+           "die": "d8",
+           "columns": [
+            "1d8",
+            "Mood",
+            "What it means"
+           ],
+           "rows": [
+            [
+             "1 or less",
+             "Furious",
+             "They attack at once."
+            ],
+            [
+             "2–4",
+             "Wary",
+             "They wait to see what the party does."
+            ],
+            [
+             "5–7",
+             "Civil",
+             "They talk, and may trade."
+            ],
+            [
+             "8 or more",
+             "Warm",
+             "They offer help or a warning."
+            ]
+           ]
+          }
+         },
+         {
+          "p": "A mood can change. Roll again when the party makes a real offer, gives a gift, or does harm. Creatures that cannot speak still have a mood, and food is an offer that most of them understand."
+         }
+        ]
+       },
+       "source": "p. 4"
+      }
+     ]
+    },
+    {
+     "id": "mire-creatures",
+     "title": "Mire Creatures",
+     "entries": [
+      {
+       "heading": "Mire Creatures",
+       "text": "Each creature has one line of figures. AC is what an attack must reach on 1d20. HD is its Hit Dice and HP its usual hit points. ATT is what it does in a round. MV is how far it moves in a round. ML is its nerve: when half its side has fallen, roll 1d12, and on more than its ML it flees. XP is what the party earns for defeating it.",
+       "source": "p. 5"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "bedroll",
+   "name": "Bedroll",
+   "category": "gear",
+   "value": {
+    "hn": 4
+   },
+   "slots": 2,
+   "forSale": true,
+   "source": "p. 2"
+  },
+  {
+   "id": "boots-waxed",
+   "name": "Boots, waxed",
+   "category": "gear",
+   "value": {
+    "hn": 9
+   },
+   "slots": 1,
+   "forSale": true,
+   "description": "They keep out water that is no deeper than the knee.",
+   "source": "p. 2"
+  },
+  {
+   "id": "chalk",
+   "name": "Chalk, stick",
+   "category": "gear",
+   "value": {
+    "el": 1
+   },
+   "slots": 0,
+   "forSale": true,
+   "description": "One stick makes about fifty marks. Marks made under water do not last.",
+   "source": "p. 2"
+  },
+  {
+   "id": "crowbar",
+   "name": "Crowbar",
+   "category": "gear",
+   "value": {
+    "hn": 5
+   },
+   "slots": 1,
+   "forSale": true,
+   "description": "Needed to lift a flagstone or to open a nailed lid.",
+   "source": "p. 2"
+  },
+  {
+   "id": "grapnel",
+   "name": "Grapnel",
+   "category": "gear",
+   "value": {
+    "hn": 7
+   },
+   "slots": 1,
+   "forSale": true,
+   "description": "It holds the weight of two people. Tie it to a rope before you throw it.",
+   "source": "p. 2"
+  },
+  {
+   "id": "iron-spikes",
+   "name": "Iron spikes (8)",
+   "category": "gear",
+   "value": {
+    "hn": 3
+   },
+   "slots": 1,
+   "forSale": true,
+   "bundle": 8,
+   "unitName": "Iron spike",
+   "description": "Sold eight to a bundle. The price and the slot are for the whole bundle. Hammering one in makes a noise that carries two rooms.",
+   "source": "p. 2"
+  },
+  {
+   "id": "lamp-oil",
+   "name": "Lamp oil, flask",
+   "category": "gear",
+   "value": {
+    "hn": 2
+   },
+   "slots": 1,
+   "forSale": true,
+   "description": "One flask fills a lantern once. Poured on a floor and lit, it burns for 2 rounds and does 1d6 harm to anyone who stands in it.",
+   "source": "p. 2"
+  },
+  {
+   "id": "lantern",
+   "name": "Lantern",
+   "category": "gear",
+   "value": {
+    "cr": 2
+   },
+   "slots": 1,
+   "forSale": true,
+   "lightTypeId": "lantern",
+   "description": "It has a shutter. Close the shutter and no night shows, but the oil still burns.",
+   "notes": "Misprint, kept as printed: the book says \"no night shows\". It may mean \"no light shows\".",
+   "gmOnly": [
+    "notes"
+   ],
+   "source": "p. 2"
+  },
+  {
+   "id": "lock-picks",
+   "name": "Lock picks",
+   "category": "gear",
+   "value": {
+    "cr": 3
+   },
+   "slots": 1,
+   "forSale": true,
+   "description": "Of no use to a person who was never taught to use them.",
+   "source": "p. 2"
+  },
+  {
+   "id": "mirror",
+   "name": "Mirror, hand",
+   "category": "gear",
+   "value": {
+    "cr": 1
+   },
+   "slots": 0,
+   "forSale": true,
+   "description": "Held on a pole, it shows what is round a corner, if there is light there.",
+   "source": "p. 2"
+  },
+  {
+   "id": "pole",
+   "name": "Pole, 9 feet",
+   "category": "gear",
+   "value": {
+    "hn": 1
+   },
+   "slots": 2,
+   "forSale": true,
+   "description": "For testing the depth of water and the floor ahead.",
+   "source": "p. 2"
+  },
+  {
+   "id": "rations",
+   "name": "Rations, one day",
+   "category": "gear",
+   "value": {
+    "hn": 3
+   },
+   "slots": 1,
+   "forSale": true,
+   "description": "Smoked eel and hard bread. They spoil after one hour under water.",
+   "source": "p. 2"
+  },
+  {
+   "id": "rope",
+   "name": "Rope, 40 feet",
+   "category": "gear",
+   "value": {
+    "hn": 4
+   },
+   "slots": 2,
+   "forSale": true,
+   "description": "It holds four people when dry and three when wet.",
+   "source": "p. 2"
+  },
+  {
+   "id": "sack",
+   "name": "Sack",
+   "category": "gear",
+   "value": {
+    "el": 5
+   },
+   "slots": 0,
+   "forSale": true,
+   "source": "p. 2"
+  },
+  {
+   "id": "torches",
+   "name": "Torches (5)",
+   "category": "gear",
+   "value": {
+    "hn": 2
+   },
+   "slots": 1,
+   "forSale": true,
+   "bundle": 5,
+   "unitName": "Torch",
+   "lightTypeId": "torch",
+   "description": "Sold five to a bundle. The price and the slot are for the whole bundle. A wet torch does not light.",
+   "source": "p. 2"
+  },
+  {
+   "id": "waterskin",
+   "name": "Waterskin",
+   "category": "gear",
+   "value": {
+    "el": 6
+   },
+   "slots": 1,
+   "forSale": true,
+   "description": "It holds enough for one person for one day. The water of the mire is not safe to drink until it has been boiled.",
+   "source": "p. 2"
+  },
+  {
+   "id": "boat-hook",
+   "name": "Boat hook",
+   "category": "weapon",
+   "value": {
+    "hn": 6
+   },
+   "slots": 2,
+   "forSale": true,
+   "slot": "hand",
+   "hands": 2,
+   "weapon": {
+    "damage": "1d8"
+   },
+   "description": "The boat hook and the eel spear need both hands.",
+   "source": "p. 2"
+  },
+  {
+   "id": "club",
+   "name": "Club",
+   "category": "weapon",
+   "value": {
+    "hn": 1
+   },
+   "slots": 1,
+   "forSale": true,
+   "slot": "hand",
+   "weapon": {
+    "damage": "1d4"
+   },
+   "source": "p. 2"
+  },
+  {
+   "id": "eel-spear",
+   "name": "Eel spear",
+   "category": "weapon",
+   "value": {
+    "hn": 8
+   },
+   "slots": 2,
+   "forSale": true,
+   "slot": "hand",
+   "hands": 2,
+   "weapon": {
+    "damage": "1d6+1"
+   },
+   "description": "The boat hook and the eel spear need both hands.",
+   "source": "p. 2"
+  },
+  {
+   "id": "knife",
+   "name": "Knife",
+   "category": "weapon",
+   "value": {
+    "hn": 3
+   },
+   "slots": 0,
+   "forSale": true,
+   "slot": "hand",
+   "weapon": {
+    "damage": "1d4",
+    "range": "15 feet"
+   },
+   "description": "A knife can be thrown 15 feet.",
+   "source": "p. 2"
+  },
+  {
+   "id": "long-blade",
+   "name": "Long blade",
+   "category": "weapon",
+   "value": {
+    "cr": 2
+   },
+   "slots": 1,
+   "forSale": true,
+   "slot": "hand",
+   "weapon": {
+    "damage": "1d8+1"
+   },
+   "source": "p. 2"
+  },
+  {
+   "id": "sling",
+   "name": "Sling",
+   "category": "weapon",
+   "value": {
+    "el": 4
+   },
+   "slots": 0,
+   "forSale": true,
+   "slot": "hand",
+   "weapon": {
+    "damage": "1d4",
+    "range": "90 feet"
+   },
+   "description": "The sling reaches 90 feet.",
+   "source": "p. 2"
+  }
+ ],
+ "lightTypes": [
+  {
+   "id": "torch",
+   "name": "Torch",
+   "duration": 5,
+   "unit": "turn",
+   "radius": "25 feet",
+   "consumed": true,
+   "notes": "Lighting a torch from another flame takes no time. Lighting one with flint and steel takes a whole turn, and both hands. A burning torch can be thrown 20 feet, and it goes out where it lands on a 4-in-8 chance.",
+   "source": "p. 3"
+  },
+  {
+   "id": "lantern",
+   "name": "Lantern",
+   "duration": 16,
+   "unit": "turn",
+   "radius": "35 feet",
+   "fuel": "lamp-oil",
+   "notes": "A lantern burns for that long on one flask of oil.",
+   "source": "p. 3"
+  }
+ ],
+ "tables": [
+  {
+   "id": "mood-of-strangers",
+   "name": "The mood of strangers",
+   "die": "d8",
+   "uses": [
+    "encounters.reaction"
+   ],
+   "group": "What they do",
+   "description": "How strangers take a meeting, on one roll.",
+   "rows": [
+    {
+     "min": 0,
+     "max": 1,
+     "result": "Furious",
+     "meaning": "They attack at once."
+    },
+    {
+     "min": 2,
+     "max": 4,
+     "result": "Wary",
+     "meaning": "They wait to see what the party does."
+    },
+    {
+     "min": 5,
+     "max": 7,
+     "result": "Civil",
+     "meaning": "They talk, and may trade."
+    },
+    {
+     "min": 8,
+     "max": 9,
+     "result": "Warm",
+     "meaning": "They offer help or a warning."
+    }
+   ],
+   "note": "A mood can change. Roll again when the party makes a real offer, gives a gift, or does harm. Creatures that cannot speak still have a mood, and food is an offer that most of them understand.",
+   "source": "p. 4"
+  },
+  {
+   "id": "wardens-satchel",
+   "name": "In the warden’s satchel",
+   "die": "d6",
+   "uses": [
+    "treasure"
+   ],
+   "group": "Lantern Warden",
+   "description": "What one warden carries in its satchel.",
+   "rows": [
+    {
+     "min": 1,
+     "max": 1,
+     "result": "Wet sand"
+    },
+    {
+     "min": 2,
+     "max": 2,
+     "result": "A ring of nine keys"
+    },
+    {
+     "min": 3,
+     "max": 3,
+     "result": "2d8 herons, green with age"
+    },
+    {
+     "min": 4,
+     "max": 4,
+     "result": "A flask of lamp oil",
+     "treasure": [
+      {
+       "text": "A flask of lamp oil",
+       "itemId": "lamp-oil",
+       "qty": 1
+      }
+     ]
+    },
+    {
+     "min": 5,
+     "max": 5,
+     "result": "A path map of the mire, 60 years old"
+    },
+    {
+     "min": 6,
+     "max": 6,
+     "result": "A letter, sealed, to somebody in the party"
+    }
+   ],
+   "source": "p. 5"
+  }
+ ],
+ "statBlocks": [
+  {
+   "id": "bog-lurker",
+   "name": "Bog lurker",
+   "hp": 16,
+   "hpAverage": 16,
+   "fields": {
+    "AC": "12",
+    "HD": "3",
+    "ATT": "1 × grasp (1d8+1)",
+    "MV": "45 feet",
+    "ML": "8",
+    "XP": "55"
+   },
+   "description": "A long grey thing, all arms, that lies under still water and waits. It takes hold of an ankle and pulls.",
+   "notes": "A person it has hit is held, and is under water from the next round. Getting free takes a whole round and a 3-in-8 chance. A friend who helps makes it 5-in-8.\nA lurker comes to a light. The signs that one is near are:\n– water that is still when the wind blows\n– no frogs, and no sound of frogs\n– a boot, a hat or an oar, floating alone",
+   "source": "p. 5"
+  },
+  {
+   "id": "lantern-warden",
+   "name": "Lantern Warden",
+   "hp": 27,
+   "hpAverage": 27,
+   "fields": {
+    "AC": "15",
+    "HD": "5",
+    "ATT": "1 × hook (1d10)",
+    "MV": "55 feet",
+    "ML": "11",
+    "XP": "140"
+   },
+   "description": "A tall figure in a drowned coat, with a lit lantern where its face should be. Long ago the wardens kept the paths of the mire. They still walk them.",
+   "notes": "A warden does not attack anyone who stays on a path and carries no light. It puts out every other flame within 25 feet when it comes near. It cannot be caught unawares.\nEach warden carries a satchel. Roll once for what is in it.",
+   "tables": {
+    "other": [
+     "wardens-satchel"
+    ]
+   },
+   "source": "p. 5"
+  },
+  {
+   "id": "reed-hound",
+   "name": "Reed hound",
+   "hp": 9,
+   "hpAverage": 9,
+   "fields": {
+    "AC": "13",
+    "HD": "2",
+    "ATT": "1 × bite (1d6)",
+    "MV": "85 feet",
+    "ML": "7",
+    "XP": "30"
+   },
+   "description": "A lean dog with a coat like dry reeds. Hounds hunt in packs of 1d4+2 and flee from a light.",
+   "notes": "A hound that has smelled a person can follow that person for three days, through water too.",
+   "source": "p. 5"
+  },
+  {
+   "id": "silt-crab",
+   "name": "Silt crab",
+   "hp": 6,
+   "hpAverage": 6,
+   "fields": {
+    "AC": "16",
+    "HD": "1",
+    "ATT": "3 × claw (1d4)",
+    "MV": "25 feet",
+    "ML": "9",
+    "XP": "15"
+   },
+   "description": "As wide as a cartwheel, and the colour of the mud it sits in. It does not care about light.",
+   "notes": "The crab strikes once with each of its two claws. It never leaves the mud for more than 10 rounds.\nMisprint, kept as printed: the line of figures gives 3 claws, the text says two.",
+   "source": "p. 5"
+  }
+ ]
+}

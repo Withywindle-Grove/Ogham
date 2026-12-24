@@ -1,0 +1,69 @@
+{
+ "mire-rules": {
+  "pack:check": [
+   {
+    "note": "rulesSets: \"mire-rules\" encumbrance: 3 of the 3 levels in slot.tiers have no name",
+    "reason": "The book gives the three loads no name, only their slots. A name would be invented."
+   },
+   {
+    "note": "Item quality \"Two-handed\" (on \"boat-hook\" and 1 more) has no words",
+    "reason": "The book has no list of weapon qualities. It says only that these two weapons need both hands, which is in each one's description."
+   },
+   {
+    "note": "\"The boat hook and the eel …\" appears word for word in 3 entries",
+    "reason": "One printed sentence is about both weapons, so each of them has it, and the chapter has it too."
+   },
+   {
+    "note": "\"The price and the slot are …\" appears word for word in 3 entries",
+    "reason": "The book prints the sentence twice, for iron spikes and for torches, and the chapter has both."
+   }
+  ],
+  "text_fidelity": [
+   {
+    "path": "items.7.notes",
+    "reason": "The pack's own line on misprint 1."
+   },
+   {
+    "path": "statBlocks.3.notes",
+    "reason": "The book's two sentences, then the pack's own line on misprint 2."
+   },
+   {
+    "path": "rulesSets.0.encumbrance.slot.tiers.0.effect",
+    "reason": "The two paces of one table row, each after its column heading."
+   },
+   {
+    "path": "rulesSets.0.encumbrance.slot.tiers.1.effect",
+    "reason": "The same, for the second row."
+   },
+   {
+    "path": "rulesSets.0.encumbrance.slot.tiers.2.effect",
+    "reason": "The same, for the third row."
+   },
+   {
+    "path": "rulesSets.0.gmReference.1.entries.2.text.blocks.7.p",
+    "reason": "The sentence runs from page 3 to page 4, so the printed page number stands inside it in the text that the tool reads."
+   }
+  ]
+ },
+ "sunken-mill": {
+  "pack:check": [
+   {
+    "note": "routes: \"mill-way-*\" has no travel, so moving along it takes no time",
+    "reason": "The book gives a time for the two ways to the mill only. A time for a door or for steps would be invented."
+   },
+   {
+    "note": "locations: \"mill-*\": gm.text block * (box) block *: * no statBlockId",
+    "reason": "The book prints this creature on page 5, so the pack links to mire-rules and has no copy. A statLine can name a creature of its own pack only: check_adventure.py calls any other id an error, and the format has no other field for it."
+   },
+   {
+    "note": "locations: \"mill-*\": gm.text block *: tap fight names stat block \"*\", which isn't in this pack",
+    "reason": "The book prints this creature on page 5, so the pack links to mire-rules and has no copy. The checker finds it when it reads the two packs as a stack."
+   },
+   {
+    "note": "images: 29 crops left out",
+    "reason": "The app does not read crops yet. The skill makes one for each read-aloud box and one for each room, always."
+   }
+  ],
+  "text_fidelity": []
+ }
+}

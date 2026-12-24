@@ -1,0 +1,104 @@
+[
+ {
+  "name": "The sawn boards sit on the row of the millstones",
+  "page": 9,
+  "why": "The boards in front of the door to room 4 are sawn through. The millstones have only a boot between them.",
+  "changes": [
+   {"at": "locations/mill-2.hazards[Sawn boards].row", "was": "mill-2-by-the-door", "to": "mill-2-stones"}
+  ]
+ },
+ {
+  "name": "The portrait's title tells who the tinker is",
+  "page": 16,
+  "why": "Corrin Ashe is the miller under another name. A picture's title is shown with the picture.",
+  "changes": [
+   {"at": "images/mill-art-tinker.title", "was": "Corrin Ashe, the tinker", "to": "Corrin Ashe, once the miller"}
+  ]
+ },
+ {
+  "name": "The referee's map of the cellar can be shown to players",
+  "page": 12,
+  "why": "The page says that this map is for the referee. It marks the secret doors and the hidden room.",
+  "changes": [
+   {"at": "images/mill-map-cellar.visibility", "was": "gm", "to": "revealable"}
+  ]
+ },
+ {
+  "name": "The way from the eel tanks to the hidden room is open",
+  "page": 13,
+  "why": "The panel in the east wall is a secret door, which only a search finds.",
+  "changes": [
+   {"at": "routes/mill-way-10-14.hidden", "was": true, "to": false}
+  ]
+ },
+ {
+  "name": "The players' map can be shown, with its secret passage",
+  "page": 16,
+  "why": "The map draws the passage behind room 4, which players have to find.",
+  "changes": [
+   {"at": "images/mill-map-players.visibility", "was": "gm", "to": "revealable"},
+   {"at": "images/mill-map-players.notes", "was": "The ground floor of the mill, without its numbers. One square is 8 feet. Copy it for the players when they find the plan of the mill in Reedwick. Kept from the players: it draws the secret passage behind room 4.", "to": "The ground floor of the mill, without its numbers. One square is 8 feet. Copy it for the players when they find the plan of the mill in Reedwick."}
+  ]
+ },
+ {
+  "name": "One reed hound sleeps in the sack store",
+  "page": 10,
+  "why": "The danger box of the store has four of them.",
+  "changes": [
+   {"at": "locations/mill-5.contents.count", "was": "4", "to": "1"}
+  ]
+ },
+ {
+  "name": "The tinker has the ferryman's letter",
+  "page": 15,
+  "why": "Hesper Dray carries the old letter signed by the miller.",
+  "changes": [
+   {"at": "npcs/mill-npc-ferryman.holds", "was": [{"itemRef": "mire-rules:waterskin", "qty": 1}, {"text": "an old letter signed by the miller", "qty": 1}], "to": [{"itemRef": "mire-rules:waterskin", "qty": 1}]},
+   {"at": "npcs/mill-npc-tinker.holds", "was": [{"itemRef": "mire-rules:knife", "qty": 1}, {"itemRef": "mire-rules:lock-picks", "qty": 1}, {"itemRef": "mire-rules:lantern", "qty": 1}], "to": [{"itemRef": "mire-rules:knife", "qty": 1}, {"itemRef": "mire-rules:lock-picks", "qty": 1}, {"itemRef": "mire-rules:lantern", "qty": 1}, {"text": "an old letter signed by the miller", "qty": 1}]}
+  ]
+ },
+ {
+  "name": "The oven sets off too seldom",
+  "page": 11,
+  "why": "Whoever opens the oven door sets it off on a 6-in-8 chance.",
+  "changes": [
+   {"at": "locations/mill-7.hazards[The oven door].chance", "was": {"die": "d8", "on": [1, 2, 3, 4, 5, 6]}, "to": {"die": "d8", "on": [1, 2, 3, 4, 5]}}
+  ]
+ },
+ {
+  "name": "Something comes too often while roaming",
+  "page": 3,
+  "why": "While roaming, something comes on a 1 or a 2 of 1d12.",
+  "changes": [
+   {"at": "rulesSets/mire-rules.exploration.modes[roam].checks[roam-comes].chance", "was": {"die": "d12", "on": [1, 2]}, "to": {"die": "d12", "on": [1, 2, 3]}}
+  ]
+ },
+ {
+  "name": "The eel run's two times are changed over",
+  "page": 7,
+  "why": "The eel run takes 3 hours of roaming, or 18 turns of creeping.",
+  "changes": [
+   {"at": "routes/mill-way-eel-run.travel[Roaming].value", "was": 3, "to": 18},
+   {"at": "routes/mill-way-eel-run.travel[Roaming].unit", "was": "hour", "to": "turn"},
+   {"at": "routes/mill-way-eel-run.travel[Creeping].value", "was": 18, "to": 3},
+   {"at": "routes/mill-way-eel-run.travel[Creeping].unit", "was": "turn", "to": "hour"}
+  ]
+ },
+ {
+  "name": "The ferryman sits in the dry room",
+  "page": 15,
+  "why": "Hesper Dray sits in room 15, the chained room.",
+  "changes": [
+   {"at": "npcs/mill-npc-ferryman.locationId", "was": "mill-15", "to": "mill-14"}
+  ]
+ },
+ {
+  "name": "The hook's line on whom it suits is inside its text",
+  "page": 6,
+  "why": "The line \"May suit\" is for the GM who picks a hook. It is no part of what the party hears.",
+  "changes": [
+   {"at": "adventureHooks/mill-hook-ferry.text", "was": {"blocks": [{"p": "The ferry of Reedwick has been tied up for nine days. Marn Dray wants to know what became of Hesper, who rowed it. Marn offers 6 crowns for Hesper alive, or 2 crowns for sure news."}]}, "to": {"blocks": [{"p": "The ferry of Reedwick has been tied up for nine days. Marn Dray wants to know what became of Hesper, who rowed it. Marn offers 6 crowns for Hesper alive, or 2 crowns for sure news."}, {"lead": "May suit:", "text": "a party that needs a boat, or anyone who cannot pass by a person in trouble."}]}},
+   {"at": "adventureHooks/mill-hook-ferry.suits", "was": "a party that needs a boat, or anyone who cannot pass by a person in trouble."}
+  ]
+ }
+]

@@ -1,0 +1,73 @@
+/* The test book's print: 6 by 9 inches, two columns, one <section class="page"> a sheet. The sizes keep to what the
+   skill's book_units.py tells headings by: a chapter 4 times the body size, a section 2 times, a sub-heading 1.3. */
+@font-face { font-family: 'Book'; src: url('../../../../../node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-400-normal.woff2'); font-weight: 400; }
+@font-face { font-family: 'Book'; src: url('../../../../../node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-700-normal.woff2'); font-weight: 700; }
+@font-face { font-family: 'Book'; src: url('../../../../../node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-400-italic.woff2'); font-weight: 400; font-style: italic; }
+@font-face { font-family: 'Heading'; src: url('../../../../../node_modules/@fontsource/bitter/files/bitter-latin-700-normal.woff2'); font-weight: 700; }
+
+@page { size: 432pt 648pt; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font: 400 9pt/11.5pt 'Book'; font-variant-ligatures: none; color: #1c1a17; }
+
+.page { position: relative; width: 432pt; height: 648pt; padding: 34pt 36pt 46pt; overflow: hidden; break-after: page; display: flex; flex-direction: column; }
+.page:last-child { break-after: auto; }
+/* The printed page number. The cover and the contents page have none. */
+.page[data-page]::after { content: attr(data-page); position: absolute; left: 0; right: 0; bottom: 16pt; text-align: center; font-size: 8pt; line-height: 10pt; }
+.columns { flex: 1; min-height: 0; columns: 2; column-gap: 16pt; column-fill: auto; }
+
+h1, h2, h3, h4 { font-family: 'Heading'; font-weight: 700; color: #34453a; break-after: avoid; }
+h1 { font-size: 36pt; line-height: 40pt; margin-bottom: 12pt; }
+h2 { font-size: 18pt; line-height: 21pt; margin: 9pt 0 4pt; }
+h3 { font-size: 12pt; line-height: 14pt; margin: 7pt 0 2pt; }
+h4 { font-size: 10pt; line-height: 12pt; margin: 7pt 0 2pt; }
+.columns > :first-child { margin-top: 0; }
+p { margin-bottom: 4pt; orphans: 2; widows: 2; }
+ul { list-style: none; margin-bottom: 4pt; }
+
+table { width: 100%; border-collapse: collapse; margin-bottom: 7pt; break-inside: avoid; }
+th { font-size: 9.7pt; text-align: left; border-bottom: 0.6pt solid #34453a; }
+th, td { padding: 0.8pt 8pt 0.8pt 0; vertical-align: top; }
+th:last-child, td:last-child { padding-right: 0; }
+
+.cover { justify-content: center; text-align: center; }
+.cover h1 { margin-bottom: 8pt; }
+.cover p { font-size: 13pt; line-height: 18pt; }
+.contents h2 { margin-bottom: 10pt; }
+.contents ul { margin: 0 0 9pt; }
+.contents li { display: flex; justify-content: space-between; border-bottom: 0.4pt dotted #8d8778; line-height: 11pt; padding: 0.7pt 0; }
+.contents li.chapter { font-weight: 700; font-size: 11pt; line-height: 12.5pt; }
+.contents li.under { padding-left: 14pt; }
+
+/* The adventure: the boxes, and the maps that maps.js draws. The skill's map reader sorts a map by brightness, so the
+   colours keep to what it reads: rock and walls much darker than the floor but not near black (over 130 of 255), one
+   fill between the two for every door, and water and the pit almost as light as the floor. */
+.aloud { background: #e6ebe2; padding: 5pt 7pt; margin: 2pt 0 6pt; font-style: italic; color: #2f4a3c; break-inside: avoid; }
+.danger, .person { border: 1pt solid #8a3b2a; padding: 5pt 7pt; margin: 2pt 0 6pt; break-inside: avoid; }
+.person { border-color: #34453a; }
+.danger > :last-child, .person > :last-child { margin-bottom: 0; }
+.wide { margin-bottom: 8pt; }
+.level { display: block; margin: 4pt auto 8pt; }
+.legend { display: flex; flex-wrap: wrap; gap: 4pt 14pt; margin-bottom: 8pt; }
+.legend li { display: flex; align-items: center; gap: 5pt; }
+.sign { width: 24pt; height: 13pt; }
+.rock { fill: #a39988; }
+.floor { fill: #ffffff; }
+.grid { stroke: #b0a797; stroke-width: 0.03; }
+.wall { stroke: #8f8572; stroke-width: 0.2; stroke-linecap: square; }
+.outline { fill: none; }
+.door { fill: #dcc49c; stroke: #6b6154; stroke-width: 0.09; }
+.secret { fill: #dcc49c; stroke: #6b6154; stroke-width: 0.06; }
+.pillar { fill: #6b6154; }
+.water { fill: #e2eff4; }
+.wave { fill: none; stroke: #7d9caa; stroke-width: 0.05; }
+.pit { fill: #f3efe6; stroke: #6b6154; stroke-width: 0.07; }
+.edge { stroke: #6b6154; stroke-width: 0.05; }
+.tread { stroke: #6b6154; stroke-width: 0.07; }
+.north { fill: #34453a; }
+.number, .mark { font-family: 'Heading'; font-weight: 700; text-anchor: middle; fill: #34453a; }
+.number { font-size: 1.15px; }
+.disc { fill: #ffffff; }
+.mark { font-size: 0.75px; }
+.land { display: block; width: 360pt; height: 150pt; }
+.portrait { display: block; width: 104pt; height: 122pt; }
+.facing { display: flex; gap: 14pt; align-items: center; }
