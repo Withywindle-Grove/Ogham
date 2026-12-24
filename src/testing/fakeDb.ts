@@ -8,7 +8,6 @@ import { isRumoursTable as rumoursTable } from '../modules/library/rumours.ts';
 import { joinsAtOnce, partyLowest, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
 import type { Db } from '../core/supabase.ts';
 import { splitPackPicturePath } from '../core/files.ts';
-import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { Choices } from '../modules/library/options.ts';
 import { gmReferenceForPlayers, panelOpenToPlayers, PATRON_GM_FIELDS, playerFacingEntry, type EntryKind } from '../modules/library/packFile.ts';
 import { choicesReadThrough } from '../modules/library/renamedChoices.ts';
@@ -22,6 +21,7 @@ import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
 import { backFromStack, copyItemDetails, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable, openedByDowntime } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
+import { holdsMark, linksOpenToPlayers, linkTargets, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 
 type Row = Record<string, unknown>;
@@ -1745,19 +1745,14 @@ export function createFakeDb(): FakeWorld {
       return shown ? [{ group, assetId: String(shown.asset_id) }] : [];
     });
   };
-  // Every string in a value with its link marks as words (like private.plain_link_marks).
-  // Like private.plain_link_text (…_players_never_get_link_ids.sql): the app's plainLinks, then anything still starting
-  // a mark is dropped up to its `]]` or the next space, so no id is left.
   // As private.is_rumours_table (20261114220000_dec_12e_rumours.sql).
   // mirrors: private.is_rumours_table from 20261114220000_dec_12e_rumours.sql
   const isRumoursTable = (data: Row): boolean => {
     const uses = (value: unknown): unknown[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value : []);
     return [...uses(data.uses), ...uses(data.use)].includes('world.rumours') || data.kind === 'rumours';
   };
-  // A place's name as players read it goes through it too (#1302: …_fix_1302_place_names_plain.sql, part A, and
+  // A place's name as players read it goes through `plainText` too (#1302: …_fix_1302_place_names_plain.sql, part A, and
   // …_fix_1302b_more_place_names_plain.sql, part B); the GM's reads, and town_parts_for, keep the name as typed.
-  // mirrors: private.plain_link_text from 20261113200000_players_never_get_link_ids.sql
-  const plainText = (value: string): string => plainLinks(value).replace(/\[\[[A-Za-z]+:[^\]\s]*(\]\])?/g, '');
   // A place's or Area's activity as players get it (#915; fix round of PR 1056, finding 1): an entry keeps only
   // id, name, group, text, source and chance, so no other key a writer added reaches a player.
   const PLAYERS_ACTION_KEYS = ['id', 'name', 'group', 'text', 'source', 'chance'];
@@ -4235,6 +4230,8 @@ export function createFakeDb(): FakeWorld {
     m = /^(\d+)\s*\+$/.exec(said);
     return m ? [Number(m[1]), Number.MAX_SAFE_INTEGER] : null;
   };
+  // The row's words with each link mark as its label, cut after that (#2072).
+  // mirrors: private.weather_reading from 20261226020817_fix_2103_link_marks_for_players.sql
   const weatherRead = (campaign: unknown, tableId: unknown, roll: unknown): { result: string; tags: string[] } | string => {
     const said = String(roll ?? '').replace(/\s+/g, '');
     if (!said) return 'Type what the dice showed.';
@@ -4249,8 +4246,8 @@ export function createFakeDb(): FakeWorld {
         const range = typeof r.min === 'number' ? ([r.min, typeof r.max === 'number' ? r.max : r.min] as [number, number]) : (rangeOfSpec(r.roll) ?? rangeOfSpec(r.level) ?? (String(r.key ?? '').includes('/') ? null : rangeOfSpec(r.key)));
         hit = !!range && n >= range[0] && n <= range[1];
       }
-      const result = [r.result, r.value, Array.isArray(r.results) ? r.results[0] : undefined].map((v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '')).find(Boolean);
-      if (hit && result) return { result, tags: Array.isArray(r.tags) ? (r.tags as unknown[]).filter((t): t is string => typeof t === 'string') : [] };
+      const result = [r.result, r.value, Array.isArray(r.results) ? r.results[0] : undefined].map((v) => (typeof v === 'string' || typeof v === 'number' ? playerLinkText(String(v), []).trim() : '')).find(Boolean);
+      if (hit && result) return { result: result.slice(0, 1000), tags: Array.isArray(r.tags) ? (r.tags as unknown[]).filter((t): t is string => typeof t === 'string') : [] };
     }
     return `No row of the weather table has ${said}. Check the roll.`;
   };
@@ -6493,7 +6490,7 @@ export function createFakeDb(): FakeWorld {
     // Like the database (ruled 2026-10-29, A4): the GM gets every exception as stored; a player only those for entries of
     // the pack a player may read, by the entry's own name, empty for an item that starts unidentified (the stand-in
     // doesn't model which items and patches a player may read).
-    // mirrors: public.campaign_exceptions from 20261225170000_audit_82_exceptions_follow_the_entry.sql
+    // mirrors: public.campaign_exceptions from 20261226020817_fix_2103_link_marks_for_players.sql
     campaign_exceptions: ({ campaign }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       withSecretsRows();
@@ -6508,7 +6505,7 @@ export function createFakeDb(): FakeWorld {
             const data = (entry?.data ?? {}) as Row;
             if (!entry || !playerFacingEntry(entry.kind as EntryKind, data)) return [];
             const whole = { ...data, ...((tables.library_entry_secrets.find((x) => x.id === entry.id)?.data ?? {}) as Row) };
-            return [[key, entry.kind === 'item' && startsUnidentified(whole, unidentified) ? '' : entry.name]];
+            return [[key, entry.kind === 'item' && startsUnidentified(whole, unidentified) ? '' : playerLinkText(String(entry.name), [])]];
           }),
         );
       };
@@ -6521,12 +6518,20 @@ export function createFakeDb(): FakeWorld {
     // reader may see them in THIS campaign: the GM all of them; another member the player-facing ones (a patch's
     // items judged by this campaign's packs alone) and the tables a pack opens; nobody else anything. The readable
     // part only. (The fake doesn't model which items a campaign has opened: a member reads every item of its packs.)
+    // A player's rows follow the rule for link marks (#2103); the face of an item that starts unidentified isn't made here.
+    // mirrors: private.library_read from 20261226020817_fix_2103_link_marks_for_players.sql
     campaign_library: ({ campaign, packs, after_id, page_size }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       const gm = isGmOf(campaign);
       // closeItemsUntilKnown: a player reads an item only once the party has held it (ST2, #1199).
-      const closed = (e: Row) =>
-        !gm && e.kind === 'item' && closedItemCampaigns.has(String(campaign)) && !tables.known_items.some((k) => k.campaign_id === campaign && k.item_id === e.pack_entry_id);
+      const itemOpen = (id: unknown) => !closedItemCampaigns.has(String(campaign)) || tables.known_items.some((k) => k.campaign_id === campaign && k.item_id === id);
+      const closed = (e: Row) => !gm && e.kind === 'item' && !itemOpen(e.pack_entry_id);
+      // The row as the reader gets it: its own data, unless a player reads one with a mark.
+      const asRead = (e: Row): Row => {
+        if (gm || !(holdsMark(e.data) || holdsMark(e.name))) return e;
+        const open = linksOpenToPlayers(tables, campaign, linkTargets(JSON.stringify(e.data)), itemOpen, unidentifiedCategories(tables, campaign));
+        return { ...e, name: playerLinkText(String(e.name), []), data: playerLinkMarks(e.data, open) };
+      };
       const attached = tables.campaign_packs
         .filter((cp) => cp.campaign_id === campaign && (!Array.isArray(packs) || packs.includes(cp.pack_id)))
         .map((cp) => cp.pack_id);
@@ -6549,12 +6554,14 @@ export function createFakeDb(): FakeWorld {
           // A page by key: in id order, after `after_id`, at most `page_size` (1 to 1000).
           .sort((x, y) => (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0))
           .filter((e) => typeof after_id !== 'string' || String(e.id) > after_id)
-          .slice(0, Math.min(Math.max(typeof page_size === 'number' ? page_size : 1000, 1), 1000)),
+          .slice(0, Math.min(Math.max(typeof page_size === 'number' ? page_size : 1000, 1), 1000))
+          .map(asRead),
         error: null,
       };
     },
-    // Like the database (M5 calendar follow-ups): members read the calendars' readable part, with whether the GM's
-    // exception prefers each one.
+    // Like the database (M5 calendar follow-ups): members read the calendars' readable part, its words plain (#2103), with
+    // whether the GM's exception prefers each one.
+    // mirrors: public.campaign_calendars from 20261226020817_fix_2103_link_marks_for_players.sql
     campaign_calendars: ({ campaign }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       withSecretsRows();
@@ -6570,8 +6577,8 @@ export function createFakeDb(): FakeWorld {
                 id: e.id,
                 pack_id: e.pack_id,
                 pack_entry_id: e.pack_entry_id,
-                name: e.name,
-                data: structuredClone(e.data),
+                name: playerLinkText(String(e.name), []),
+                data: playerLinkMarks(structuredClone(e.data), []),
                 preferred: key in ((cp.overrides ?? {}) as Row) || key in ((secret?.overrides ?? {}) as Row),
               };
             }),
@@ -7376,6 +7383,7 @@ export function createFakeDb(): FakeWorld {
   // exceptions, the seen stamp, the entries of every pack the device does not hold under the same stamps (all pages),
   // the hidden parts of those entries this person may read, and the calendars. Made of the fake's own reads, not of
   // `db.rpc` and `db.from`, so a test watching those sees the one request the app sends.
+  // mirrors: public.campaign_rules from 20261226020817_fix_2103_link_marks_for_players.sql
   const campaignRules = async ({ campaign, held, known }: Row): Promise<Result> => {
     const read = async (query: PromiseLike<unknown>) => {
       const { data, error } = (await query) as Result;
@@ -7405,8 +7413,8 @@ export function createFakeDb(): FakeWorld {
         if (page.length < 1000) break;
         after = String(page[page.length - 1]!.id);
       }
-      // ST2, #1199: from the packs not sent, each item made known since the device's stamp and each patch naming one,
-      // as campaign_library lets this person read them.
+      // ST2, #1199: from the packs not sent, each item made known since the device's stamp, each patch naming one and each
+      // entry whose link mark names one, as campaign_library lets this person read them.
       const told: Row[] = [];
       if (typeof known === 'number' && known < knownRev) {
         const newItems = tables.known_items.filter((k) => k.campaign_id === id && Number(k.known_rev ?? 0) > known).map((k) => String(k.item_id));
@@ -7417,7 +7425,9 @@ export function createFakeDb(): FakeWorld {
             ...page.filter(
               (e) =>
                 (e.kind === 'item' && newItems.includes(String(e.pack_entry_id))) ||
-                (e.kind === 'patch' && patchItemIds((e.data ?? {}) as Row).some((item) => newItems.includes(item))),
+                (e.kind === 'patch' && patchItemIds((e.data ?? {}) as Row).some((item) => newItems.includes(item))) ||
+                // #2103: an entry whose mark names one was sent with its label until now.
+                linkTargets(JSON.stringify(e.data ?? {})).some((target) => newItems.some((item) => target === `item:${item}`)),
             ),
           );
           if (page.length < 1000) break;
@@ -8281,18 +8291,20 @@ class Query implements PromiseLike<Result> {
       this.tables.campaign_packs.some((cp) => cp.pack_id === packId && (gmOnly ? this.isGm(cp.campaign_id) : this.isMember(cp.campaign_id)));
     if (this.table === 'packs') rows = rows.filter((pack) => pack.owner_user_id === this.me() || usedIn(pack.id, false));
     if (this.table === 'library_entries') {
+      // Like the access rule (#2103): an entry with a link mark reaches a member only through campaign_library and campaign_rules.
+      const usedPlain = (entry: Row) => usedIn(entry.pack_id, false) && !holdsMark(entry.data) && !holdsMark(entry.name);
       rows = rows.filter(
         (entry) =>
           this.tables.packs.some((pack) => pack.id === entry.pack_id && pack.owner_user_id === this.me()) ||
           usedIn(entry.pack_id, true) ||
           // Like the access rule (fresh-session review of 2026-11-04; look-back review of #437): a patch on a GM-only
           // kind, on an item the reader can't read or on a field its target keeps GM-only is the GM's alone.
-          (usedIn(entry.pack_id, false) && playerFacingIn(this.tables, entry, (c) => this.isMember(c))) ||
+          (usedPlain(entry) && playerFacingIn(this.tables, entry, (c) => this.isMember(c))) ||
           // Like the access rule (fs-1, 2026-11-02): a table the pack marks `gmOnly: false` is every member's.
           // Never a rumours table, whatever its pack says (rm-3, …_dec_12e_rumours_gm_only.sql).
-          (usedIn(entry.pack_id, false) && entry.kind === 'table' && (entry.data as Row | undefined)?.gmOnly === false && !rumoursTable((entry.data ?? {}) as Record<string, unknown>)) ||
+          (usedPlain(entry) && entry.kind === 'table' && (entry.data as Row | undefined)?.gmOnly === false && !rumoursTable((entry.data ?? {}) as Record<string, unknown>)) ||
           // Like the access rule (LR-10, G-247): a GM reference panel not marked "gmOnly": true is every member's.
-          (usedIn(entry.pack_id, false) && entry.kind === 'gmReferencePanel' && panelOpenToPlayers(entry.data)),
+          (usedPlain(entry) && entry.kind === 'gmReferencePanel' && panelOpenToPlayers(entry.data)),
       );
       // Like the access rules: only the pack's owner changes or deletes its entries.
       if (this.patch || this.deleting) rows = rows.filter((entry) => this.tables.packs.some((pack) => pack.id === entry.pack_id && pack.owner_user_id === this.me()));
