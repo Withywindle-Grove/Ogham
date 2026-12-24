@@ -3,6 +3,6 @@
 - 2026-12-22 — [ui] A box's tap opens what stands behind it today: a danger box the encounter's steps with its creatures, a person's box her sheet or her entry, a hoard's box the find sheet, an item's box its entry, a rule's box the Rules sheet; one that names nothing says why — until #1672 to #1675 and #1678 build each sheet (#1671)
 - 2026-12-22 — [ui] The place's own picture stands on a row under the card — page 97 draws no place for it, and the GM still shows, changes and takes it off there (#1671, ⚑)
 - 2026-12-22 — [ui] The GM's Scene has no "Recently": the log is one tap away — spec SB3; the players' stays until their page's ticket (#1671)
-- 2026-12-22 — [technical] The eyes are read again when the log says that a book row was shown, hidden or undone (`useBookRowVersion`), not on every change — a Next turn reads nothing more (#1671)
-- 2026-12-22 — [technical] The layout page's places get a box for each creature, person, hoard and item they hold (`markPlace`, `src/testing/bookPlaces.ts`) — the find, person and Edit piece sheets are then checked through the door the GM taps (#1671)
+- 2026-12-22 — [core] The eyes are read again when the log says that a book row was shown, hidden or undone (`useBookRowVersion`), not on every change — a Next turn reads nothing more (#1671)
+- 2026-12-22 — [core] The layout page's places get a box for each creature, person, hoard and item they hold (`markPlace`, `src/testing/bookPlaces.ts`) — the find, person and Edit piece sheets are then checked through the door the GM taps (#1671)
 - 2026-12-22 — [ui] A refusal at a button wider than its pop-up points from the pop-up’s own middle — aimed at the button’s middle, the pointer stood outside the pop-up; the place card’s boxes are the first such buttons (92-8, #1671)

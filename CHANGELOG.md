@@ -5,6 +5,9 @@ What's new in Tome, newest first, in plain words. Each loop gets an entry when i
 ## Coming next
 
 - **A new Scene.** The GM's and the players' Scene are being rebuilt, with an encounter in fewer taps. In a dungeon, players say aloud what their characters do: Player Actions is gone, and Next turn is under Move on. The app no longer asks about a trap when the party enters: the GM taps the trap's name. A new pack writes nothing in a place's Notes, so they hold only the GM's own words.
+- **What players see after the update.** On the new Scene, a place your party visited before shows players no text until the GM opens an eye there. Nothing is deleted: the GM taps the eyes of the rows to show again.
+- **For the GM.** The place card holds the book's own words, each row with an eye, and its headings fold. Large tiles open what you need. Advance time also rolls time back. One Give sheet serves treasure and packs, and a night's rest takes a few taps. Timers, traps, doors and a status list each have their own small sheet.
+- **For players.** The card shows what the GM has shown, and you can read a place again. The caller can call a secret vote, anyone can suggest a rest, a wait or a way, and Quest keeps your hooks and rumours. A dungeon's map is blank and opens as you explore: no names and no numbers.
 
 ## December 2026
 

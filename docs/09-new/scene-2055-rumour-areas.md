@@ -1,4 +1,4 @@
-- 2026-12-23 — [scene] Rumours stand under the area directly above the place where they were heard, and a card names its own place, as 97-P11 draws — built so (Claude, #2055, the read #1969); this answers #1691's line "Rumours stand under the place where they were heard itself"
-- 2026-12-23 — [scene] A rumour in an area that the player knows, at a place that they do not, stands under the area with the day alone; a place with no area, or with one the player may not know, is a heading itself — built so (Claude, #2055): hard rule 5; no frame draws either
-- 2026-12-23 — [scene] An area and a place of the same name share one heading: a name is all that a player's device is sent — technical (Claude, #2055)
-- 2026-12-23 — [scene] The fold's "3 places, 3 rumours" counts the headings in it, areas and places alike — built so (Claude, #2055): the frame's words, kept
+- 2026-12-23 — [adventure] Rumours stand under the area directly above the place where they were heard, and a card names its own place, as 97-P11 draws — built so (Claude, #2055, the read #1969); this answers #1691's line "Rumours stand under the place where they were heard itself"
+- 2026-12-23 — [adventure] A rumour in an area that the player knows, at a place that they do not, stands under the area with the day alone; a place with no area, or with one the player may not know, is a heading itself — built so (Claude, #2055): hard rule 5; no frame draws either
+- 2026-12-23 — [adventure] An area and a place of the same name share one heading: a name is all that a player's device is sent — technical (Claude, #2055)
+- 2026-12-23 — [adventure] The fold's "3 places, 3 rumours" counts the headings in it, areas and places alike — built so (Claude, #2055): the frame's words, kept
