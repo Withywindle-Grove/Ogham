@@ -32,6 +32,10 @@ const RULES_TABLES = new Set(['library_entries', 'library_entry_secrets', 'campa
 // group_place_signals ticks when what a group's players can see of its place changes (they can't read hidden rows).
 // messages (M5b g4): a disappearing message makes no log line of the player's, so the ✉ count and the card follow the row.
 const LIVE_ROWS = ['group_place_signals', 'places', 'message_recipients', 'messages'] as const;
+// The GM's timer (#1687) on a channel of its own, for players alone: they read no line of it, and a small part of the
+// Scene reads it again, never the screens. Changes alone: the row is made once, with no timer in it, by the GM's first
+// tap, which may be a vote's pause. The GM hears its lines.
+const TIMER_ROWS = ['campaign_timers'] as const;
 // How long to wait after a log entry before reloading, so one action's several entries reload once (ms).
 const SETTLE = 400;
 
@@ -77,12 +81,12 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
     let timer: ReturnType<typeof setTimeout> | null = null;
     const tableTimers = new Map<keyof TableVersions, ReturnType<typeof setTimeout>>();
     // A line about some tables (or a change of a row followed below), this device's own included (its command's answer says nothing of which table it wrote).
+    const bumpTable = (name: keyof TableVersions) => {
+      clearTimeout(tableTimers.get(name));
+      tableTimers.set(name, setTimeout(() => setTableVersions((v) => ({ ...v, [name]: v[name] + 1 })), SETTLE));
+    };
     const bumpTables = (table: string) => {
-      for (const name of TABLE_VERSION_NAMES) {
-        if (!TABLE_VERSIONS[name].has(table)) continue;
-        clearTimeout(tableTimers.get(name));
-        tableTimers.set(name, setTimeout(() => setTableVersions((v) => ({ ...v, [name]: v[name] + 1 })), SETTLE));
-      }
+      for (const name of TABLE_VERSION_NAMES) if (TABLE_VERSIONS[name].has(table)) bumpTable(name);
     };
     const bump = () => {
       if (timer) clearTimeout(timer);
@@ -117,9 +121,11 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         bump();
       };
       const stopRows = watchRows(db, campaignId, LIVE_ROWS, heardRow, () => ready('rows'));
+      const stopTimer = player ? watchRows(db, campaignId, TIMER_ROWS, () => bumpTable('timer'), undefined, 'UPDATE') : noop;
       return () => {
         stopLog();
         stopRows();
+        stopTimer();
       };
     };
     // This device's own command has answered: reload at once, without the wait for its lines (ownWrites.ts). At once,
@@ -220,6 +226,11 @@ export function useTrapVersion(): number {
 /** Goes up by one after a log line about a vote of the Scene (called, ended or undone), or on coming back to the page. */
 export function useVotesVersion(): number {
   return useContext(Context)?.tableVersions.votes ?? 0;
+}
+
+/** Goes up by one after the GM's timer changed (started, held, let go on, stopped), or on coming back to the page. */
+export function useTimerVersion(): number {
+  return useContext(Context)?.tableVersions.timer ?? 0;
 }
 
 /**

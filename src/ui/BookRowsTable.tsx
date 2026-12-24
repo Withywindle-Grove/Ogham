@@ -5,7 +5,7 @@ import { DiceWords } from './dice.tsx';
 import './BookRows.css';
 
 /** A table: its name and die, then its rows, each with its eye where the GM may show it; `tap` opens its rows, or its trap. */
-export function BookTable({ table, eye, tap }: { table: BookCardTable; eye?: (at: number, name: string) => ReactNode; tap?: { label: string; open: (button: Element) => void } | undefined }) {
+export function BookRowsTable({ table, eye, tap }: { table: BookCardTable; eye?: (at: number, name: string) => ReactNode; tap?: { label: string; open: (button: Element) => void } | undefined }) {
   const { title, die, columns, rows, byRoll } = table;
   const heads = columns.slice(byRoll ? 1 : 0).some((c) => c.trim() !== '');
   const drawn = (

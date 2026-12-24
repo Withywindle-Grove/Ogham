@@ -144,6 +144,7 @@ import { applyNightRest, loadRestCharacters, NightRestSheet, REST_READ_FAILED, r
 import { endCardFor, endCardRows, healingWithSource, restLeftOut, restLine } from '../modules/expedition/endCard.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { GmSceneMenu, type GmSceneMenuRows } from './GmSceneMenu.tsx';
+import { useTimersDoor } from './gmTimers.tsx';
 import { GiveXp } from './GiveXp.tsx';
 import { HooksAndRumours } from './HooksAndRumours.tsx';
 import { campInfo } from './campView.ts';
@@ -542,6 +543,7 @@ export function SceneTime({
   const [rechargeItems, setRechargeItems] = useState<RechargeItem[]>([]);
   // Encounter tables, full screen (M5b step g3, B2): which opened them (a hit, or Explore's row), and the GM's pins
   // for this session (null until read).
+  const openTimers = useTimersDoor();
   const [tablesOpen, setTablesOpen] = useState<'hit' | 'explore' | null>(null);
   const [pins, setPins] = useState<TablePin[] | null>(null);
   // Everyone's lit lights (M5 step 7), named with their characters: they burn on the clock (the database burns them
@@ -2449,7 +2451,8 @@ export function SceneTime({
     // Grant XP: the GM's exception (lu-28, LU6; page 75, 75-G1).
     { id: 'xp', icon: 'crown', words: 'Give XP or a level', onTap: () => setAsking('giveXp') },
     // Advance time.
-    // Timers (SB19).
+    // Timers (SB19; #1687).
+    openTimers && { id: 'timers', icon: 'stopwatch', words: 'Timers', onTap: openTimers },
     // Split party.
     // Hooks and rumours (SB13).
     { id: 'hooks', icon: 'stabbed-note', words: 'Hooks and rumours', onTap: () => setAsking('hooks') },

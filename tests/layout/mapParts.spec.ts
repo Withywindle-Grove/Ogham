@@ -11,7 +11,6 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openTab } from './playerTabs.ts';
 
 async function openPopup(page: Page) {
   await page.getByRole('button', { name: /show the map whole/ }).click();
@@ -194,17 +193,12 @@ async function titleRow(card: ReturnType<Page['locator']>) {
   }).then(async (m) => ({ ...m, text: await title.textContent() }));
 }
 
-async function openPlayersScene(page: Page) {
-  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await openTab(page, 'Scene');
-}
-
 for (const size of [
   // The phone's card is the column's width: its first two words ("The Drowned…") fit beside the tools, so the rule keeps
-  // it there, cut. The players' page on a folded phone is too narrow even for those, so the title goes above (the
-  // GM's page draws the map tile, with no title: #1669).
-  { name: 'phone', width: 375, height: 812, url: '/layout.html?mapParts=longTitle', above: false },
-  { name: 'a folded phone, 280 px', width: 280, height: 1000, url: '/layout.html?as=player&placePage=spots&session=running&map=shown&mapTitle=long', above: true },
+  // it there, cut. A folded phone is too narrow even for those, so the title goes above. The card is drawn alone: the
+  // Scene's own maps have no title, the GM's since #1669 and the players' since #1952.
+  { name: 'phone', width: 375, height: 812, above: false },
+  { name: 'a folded phone, 280 px', width: 280, height: 1000, above: true },
 ] as const) {
   test.describe(`the map card's long title (${size.name})`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
@@ -213,8 +207,7 @@ for (const size of [
     // line above them, whole and wrapping, the tools at the right of their row.
     test(size.above ? 'a long title: a line of its own above the tools, whole, the tools at the right' : 'a long title: beside the tools, cut no shorter than its first two words', async ({ page }) => {
       await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
-      await page.goto(size.url);
-      if (size.url.includes('as=player')) await openPlayersScene(page);
+      await page.goto('/layout.html?mapParts=longTitle');
       const card = page.locator('.map-card').first();
       await expect(card.locator('.map-tools')).toBeVisible();
       await expect(card.locator('.map-tools--title-above')).toHaveCount(size.above ? 1 : 0);
@@ -234,8 +227,7 @@ for (const size of [
     // Purpose: whatever the title, beside the tools it is never cut shorter than its first two words.
     test('any title beside the tools shows at least its first two words', async ({ page }) => {
       await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
-      await page.goto(size.url.replace('longTitle', '1').replace('&mapTitle=long', ''));
-      if (size.url.includes('as=player')) await openPlayersScene(page);
+      await page.goto('/layout.html?mapParts=1');
       const card = page.locator('.map-card').first();
       await expect(card.locator('.map-tools')).toBeVisible();
       const m = await titleRow(card);

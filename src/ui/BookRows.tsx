@@ -18,7 +18,7 @@ import { linkParts, plainLinks } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
 import { pictureRow, smallCopy, type BookRowPictures } from './BookRowPictures.tsx';
 import { BookSection } from './BookSection.tsx';
-import { BookTable } from './BookTable.tsx';
+import { BookRowsTable } from './BookRowsTable.tsx';
 import { TextLink } from './LinkInText.tsx';
 import { EyeToggle } from './parts.tsx';
 import './BookRows.css';
@@ -134,7 +134,7 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, picture
     const rows = onTable && block.kind === 'tableRef' ? { label: `Open the table: ${drawn.title}`, open: (button: Element) => onTable(block.tableId, button) } : undefined;
     return (
       <div key={key} className="book-rows__box">
-        <BookTable table={drawn} eye={eye} tap={trap ? { label: `Open the trap: ${drawn.title}`, open: trap } : rows} />
+        <BookRowsTable table={drawn} eye={eye} tap={trap ? { label: `Open the trap: ${drawn.title}`, open: trap } : rows} />
       </div>
     );
   };
@@ -190,7 +190,7 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, picture
 export function BookPartWords<E extends NamedEntry>({ part, tableEntry }: { part: Pick<BookCardPart<E>, 'row' | 'under'>; tableEntry: (tableId: string) => TableEntry | null }) {
   const words = (row: BookRow<E>) => {
     const table = bookCardTable(row.block, tableEntry);
-    return table ? <BookTable table={table} /> : row.block.kind === 'box' ? <Box row={row} tableEntry={tableEntry} /> : <Block block={row.block} aloud={row.aloud} />;
+    return table ? <BookRowsTable table={table} /> : row.block.kind === 'box' ? <Box row={row} tableEntry={tableEntry} /> : <Block block={row.block} aloud={row.aloud} />;
   };
   return (
     <div className="book-rows">
@@ -319,7 +319,7 @@ function Box<E extends NamedEntry>({ row, tableEntry, onCreature, nameTap }: { r
     if (block.kind === 'statLine') return <StatLine key={i} block={own !== null && block.statBlockId === own ? { ...block, statBlockId: null } : block} {...(onCreature && { onCreature })} />;
     if (block.kind === 'table' || block.kind === 'tableRef') {
       const table = bookCardTable(block, tableEntry);
-      return table && <BookTable key={i} table={table} />;
+      return table && <BookRowsTable key={i} table={table} />;
     }
     if (i === 0 && leads) {
       if (named && block.kind === 'p')

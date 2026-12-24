@@ -5,7 +5,7 @@
 import { createContext } from 'react';
 import type { SceneVoteChoice, SceneVoteNow } from '../modules/expedition/sceneVotes.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
-import type { TimerClock } from '../ui/timerClock.ts';
+import { heldClock, type TimerClock } from '../ui/timerClock.ts';
 import { groupOf, type GroupOf } from '../core/partyGroups.ts';
 
 /** A vote as read, with its end by this device's clock. */
@@ -50,29 +50,11 @@ export interface PlayersVoteView {
 /** The player's vote round the Scene; null where the Scene has none (the GM's own, the GM's own character's). */
 export const PlayersVoteContext = createContext<PlayersVoteView | null>(null);
 
-/** A vote that stands while the GM holds its clock (#1666): open, with no end time. */
-const isPaused = (vote: { result: string | null; endsAt: string | null }): boolean => vote.result === null && vote.endsAt === null;
-
-// Two reads of one end differ by the network's time and the rounding to whole seconds. More than this and the device's
-// own clock was changed between them.
-const CLOCK_MOVED_MS = 5000;
-
-/**
- * A vote read at `at`, with its end by this device's clock. The database rounds up and the answer takes time, so each
- * read gives an end a little late: of two reads of the same end the earlier is the truer, and the clock never jumps back.
- */
+/** A vote read at `at`, with its end by this device's clock. One that has ended stands still. */
 export function heldVote(vote: SceneVoteNow, at: number, last: HeldVote | undefined): HeldVote {
   // A result never goes back: a read that began before it came is late.
   if (last && last.result !== null && vote.result === null) return last;
-  const { secondsLeft } = vote;
-  if (vote.result !== null || isPaused(vote)) return { ...vote, clock: { overAt: null, secondsLeft, readAt: at } };
-  const read = at + secondsLeft * 1000;
-  const before = last?.endsAt === vote.endsAt ? last.clock.overAt : null;
-  // An end that this device has passed while the database has not is wrong, however near: its clock ran ahead. In the
-  // last second the two may be the rounding alone, so the vote that is over here stays over.
-  const stands = before !== null && (before > at ? Math.abs(read - before) < CLOCK_MOVED_MS : secondsLeft <= 1);
-  const overAt = stands ? Math.min(read, before) : read;
-  return { ...vote, clock: { overAt, secondsLeft, readAt: at } };
+  return { ...vote, clock: heldClock(vote.result === null ? vote : { ...vote, endsAt: null }, at, last) };
 }
 
 /**

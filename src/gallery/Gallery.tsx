@@ -97,6 +97,7 @@ import { PlayersQuestSpecimens } from './PlayersQuestSpecimens.tsx';
 import { PlayersSuggestSpecimens } from './PlayersSuggestSpecimens.tsx';
 import { TrapPopUpSpecimens } from './TrapPopUpSpecimens.tsx';
 import { PlayersVoteSpecimens } from './PlayersVoteSpecimens.tsx';
+import { TimerSpecimens } from './TimerSpecimens.tsx';
 import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
@@ -1097,6 +1098,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (scene-build SB24, #1697; 97-G71 to 97-G74, 97-P36); new pictures. */}
       <Section id="trap-pop-up" title="The trap’s pop-up, and what it did">
         <TrapPopUpSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB19, #1687; 97-G49, 97-G50, 97-P26); new pictures. */}
+      <Section id="timers" title="The GM's timers: the sheet, the GM's tiles, a player's">
+        <TimerSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
