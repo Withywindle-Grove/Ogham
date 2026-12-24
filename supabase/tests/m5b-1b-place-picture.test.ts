@@ -17,6 +17,7 @@ import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { addPlacePicture, setPlacePicture } from '../../src/modules/expedition/placePicture.ts';
 import { addPiece, hideAllPieces, hidePiece, loadGroupPlaces, loadScenePlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { giveLooks, placeWithPack } from './hazardLooks.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -48,6 +49,7 @@ async function freshTable() {
   );
   const pc = (name: string, owner: Person) => ({ campaign_id: campaignId, kind: 'pc', name, owner_type: 'user', owner_user_id: owner.id, approval: 'approved', status: 'active', level: 1 });
   const [, moss] = must(await world.admin.from('actors').insert([pc('Reed the Ferrywarden', world.playerA), pc('Moss of the Bog Lights', world.playerB)]).select('id')) as { id: string }[];
+  await placeWithPack(world.admin, world.gm.id, campaignId, 'The Heron Jetty');
   const trip = await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon', place: 'The Heron Jetty' }));
   const visit = async (group = 1) => (await loadGroupPlaces(asDb(world.gm), campaignId, trip.id))!.get(group)!;
   const first = await visit();
@@ -55,7 +57,9 @@ async function freshTable() {
   // The GM's picture of the jetty, uploaded and made the place's picture (hidden), and one line players may be shown.
   const assetId = await upload();
   await ok(as(world.gm, setPlacePicture, { campaignId, place: first.place!, assetId }));
-  const piece = await ok(as(world.gm, addPiece, { campaignId, placeId: first.placeId!, kind: 'description', text: 'A rotten jetty over black water' }));
+  // The line is the look of a hazard here, a kind players read while they are at the place (#2019).
+  await giveLooks(world.admin, first.placeId!, ['A rotten jetty over black water']);
+  const piece = await ok(as(world.gm, addPiece, { campaignId, placeId: first.placeId!, kind: 'hazard', text: 'A rotten jetty over black water' }));
   const showPicture = async (group = 1) => ok(as(world.gm, showPiece, { campaignId, row: await visit(group), piece: { id: (await visit(group)).picture!.id } }));
   return { campaignId, visit, assetId, piece, upload, showPicture, place: first.place!, moss: { id: moss!.id, campaignId, ownerUserId: world.playerB.id } };
 }

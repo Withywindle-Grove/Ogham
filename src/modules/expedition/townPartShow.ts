@@ -1,8 +1,8 @@
 // The eye on a part of a place in town, as the GM's sheet taps it (loop 5b piece I, TC5; spec docs/specs/town-rest.md
 // "Piece I"; tri-2 and tri-4, docs/design/rulings/town-rest-i-2026-11-30.md). No new command and no migration: the tap
 // uses the built ones, each with its own log line, all the GM's alone.
-//   1. The place's row in "Places in town" is hidden: `town.showPlace` shows it (and the town with it, through its
-//      description, when players don't see the town yet), so the database's rule that a part never arrives ahead of its
+//   1. The place's row in "Places in town" is hidden: `town.showPlace` shows it (and opens the town with it when players
+//      don't see the town yet; the database decides, #2098), so the database's rule that a part never arrives ahead of its
 //      place holds, and the town's list holds the place's key (`private.town_part_of` needs it).
 //   2. The place was never made in the campaign (its pieces are read from the pack, `ahead:<n>`): `place.fromPack`
 //      makes it, with its pieces unshown, and the part is found again in the same place of the sheet's list.
@@ -32,10 +32,6 @@ export interface ShowTownPartInput {
   /** The part tapped: its id (`ahead:<n>` while the place is read from its pack) and its place in the sheet's list. */
   pieceId: string;
   index: number;
-  /** Players see the town now (a piece of it shown on the visit). */
-  townShown: boolean;
-  /** The town's description on the visit, which shows the town with its first place; null when it has none. */
-  townDescriptionId: string | null;
   /** The setting's regional tables: a place made by the tap keeps its region (#2085). */
   regionalTables?: Record<string, unknown>;
 }
@@ -76,13 +72,12 @@ async function madePiece(registry: CommandRegistry, db: Db, user: CurrentUser, i
 /** Show players one part of a place in town, in one tap (tri-2, tri-4). */
 export async function showTownPart(registry: CommandRegistry, db: Db, user: CurrentUser, input: ShowTownPartInput): Promise<ShowTownPartResult> {
   const rowOpened = !entryOf(input.town.town, input.entry).shown;
-  const withTown = rowOpened && !input.townShown;
-  if (withTown && !input.townDescriptionId) return { ok: false, message: `Players see ${input.town.name} once a piece of it is shown: add a Description to the place first.` };
+  let withTown = false;
   let row: ChangeTarget | null = null;
   if (rowOpened) {
-    const alsoShow = withTown && input.townDescriptionId ? { visitId: input.visitId, pieceId: input.townDescriptionId } : null;
-    const opened = await runCommand(registry, db, user, showTownPlace, { campaignId: input.campaignId, place: input.town, entry: input.entry, shown: true, alsoShow });
+    const opened = await runCommand(registry, db, user, showTownPlace, { campaignId: input.campaignId, place: input.town, entry: input.entry, shown: true, visitId: input.visitId });
     if (!opened.ok) return opened;
+    withTown = opened.value.townOpened;
     row = opened.target ?? null;
   }
   // A later step failed: the row goes back as it was, or the words say it stayed shown.

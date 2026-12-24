@@ -16,6 +16,7 @@ import { undoChange } from '../../src/core/undo.ts';
 import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
 import { addPiece, editPlace, loadGroupPlaces, loadMeeting, loadScenePlaces, setPlace, showPiece, together } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { giveLooks, placeWithPack } from './hazardLooks.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -71,6 +72,7 @@ afterAll(async () => {
 describe('a place per group (DG9, DG14)', () => {
   it("a player never receives a place that isn't shown, or another group's place, and never the GM's notes", async () => {
     const t = await freshTable();
+    await placeWithPack(world.admin, world.gm.id, t.campaignId, 'The Drowned Stair');
     const trip = await ok(as(world.gm, startExpedition, { campaignId: t.campaignId, mode: 'dungeon', place: 'The Drowned Stair' }));
     // Moss splits off to a group of their own (B's split): they start at the Drowned Stair too.
     const mossGroup = await ok(as(world.playerB, chooseGroup, { character: t.moss, group: null }));
@@ -87,9 +89,11 @@ describe('a place per group (DG9, DG14)', () => {
     // A piece shown to group 1 (M5b g2): player A (Reed's) gets it through their scene; player B (in group 2) doesn't;
     // nobody reads the place row itself any more (its description is a piece), nor the notes.
     const now = (await loadGroupPlaces(asDb(world.gm), t.campaignId, trip.id))!;
-    const pieceId = await ok(as(world.gm, addPiece, { campaignId: t.campaignId, placeId: place.id, kind: 'description', text: 'Black water laps at the steps.' }));
+    // The piece is the look of a hazard here: a kind players read while they are at the place (#2019).
+    await giveLooks(world.admin, place.id, ['Black water laps at the steps.']);
+    const pieceId = await ok(as(world.gm, addPiece, { campaignId: t.campaignId, placeId: place.id, kind: 'hazard', text: 'Black water laps at the steps.' }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row: now.get(1)!, piece: { id: pieceId } }));
-    expect((await loadScenePlaces(asDb(world.playerA), t.campaignId))?.get(1)).toEqual({ group: 1, name: 'The Drowned Stair', pieces: [{ id: pieceId, kind: 'description', text: 'Black water laps at the steps.' }], pictureAssetId: null, placeId: place.id });
+    expect((await loadScenePlaces(asDb(world.playerA), t.campaignId))?.get(1)).toEqual({ group: 1, name: 'The Drowned Stair', pieces: [{ id: pieceId, kind: 'other', text: 'Black water laps at the steps.' }], pictureAssetId: null, placeId: place.id });
     expect(await loadScenePlaces(asDb(world.playerB), t.campaignId)).toEqual(new Map());
     expect(await placesSeen(world.playerA, t.campaignId)).toEqual([]);
     expect(await placesSeen(world.playerB, t.campaignId)).toEqual([]);

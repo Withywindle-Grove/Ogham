@@ -85,7 +85,9 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
 const OWN_NAME = 'Gullwick Smugglers Quay';
 const PLAYERS_NAME = 'A fishing harbour';
 const DESCRIPTION = 'Gulls over tarred nets and a crooked jetty.';
-const SHOWN_PLACE = { key: 'service:tallow', name: 'The Tallow Chandler', group: 'shop' as const };
+/** How the pack's hazard here looks: the town's shown piece that players read while they are in it (#2019: the piece has its eye here; the description, as an old piece, has none). */
+const JETTY = 'The jetty planks are black with rot.';
+const SHOWN_PLACE ={ key: 'service:tallow', name: 'The Tallow Chandler', group: 'shop' as const };
 // The town's book side, the GM's alone (the watch is the location's `settlement.watch`, read on the GM's device).
 const BOOK_SIDE = /harbourmaster takes eel-silver|lamp in the bell tower|Gullwick book, page 31|Harbour troubles|Press-gang at the tide steps|wardens walk the quay|Brine-eye/;
 
@@ -105,6 +107,7 @@ const harbourPack = () => {
           type: 'site',
           settlement: { size: 'town', population: 300, watch: { text: 'Six wardens walk the quay at dusk.', leads: [{ lead: 'Captain', text: 'Old Brine-eye, who drinks.' }] } },
           playerView: { name: PLAYERS_NAME, text: DESCRIPTION },
+          hazards: [{ name: 'Rotten planks', appearance: JETTY }],
           gm: { notes: 'The harbourmaster takes eel-silver from every boat.', secrets: ['A lamp in the bell tower signals the night boats.'] },
           tables: ['harbour-troubles'],
           source: 'Gullwick book, page 31',
@@ -146,9 +149,9 @@ beforeAll(async () => {
   const trip = await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon', placeId: town.id }));
   await ok(as(world.playerB, chooseGroup, { character: { id: moss!.id, campaignId, ownerUserId: world.playerB.id }, group: null }));
 
-  // To group 1 only: the town's description, then one place in town.
+  // To group 1 only: the town's description and the look of its jetty, then one place in town.
   const visit = (await loadGroupPlaces(asDb(world.gm), campaignId, trip.id))!.get(1)!;
-  await ok(as(world.gm, showPiece, { campaignId, row: visit, piece: visit.pieces.find((p) => p.text === DESCRIPTION)! }));
+  for (const words of [DESCRIPTION, JETTY]) await ok(as(world.gm, showPiece, { campaignId, row: visit, piece: visit.pieces.find((p) => p.text === words)! }));
   await ok(as(world.gm, showTownPlace, { campaignId, place: visit.place!, entry: SHOWN_PLACE, shown: true }));
 }, 300_000);
 
@@ -162,11 +165,13 @@ const read = async (person: Person, fn: string, args: Record<string, unknown> = 
 
 describe("a place's own name never reaches a player (hard rule 5; tr-1; pn-1)", () => {
   // Purpose: the town and its shown piece do reach group 1's player by each road, so the two tests after this one
-  // fail on the name alone, not on an empty answer.
-  it('the setup: group 1 reads the town, its shown place and its description by each road', async () => {
+  // fail on the name alone, not on an empty answer. The town's old description has no eye there, so it is not read (#2019).
+  it('the setup: group 1 reads the town, its shown place and its one piece with an eye by each road', async () => {
     const towns = await read(world.playerA, 'scene_town');
     expect(towns.map((r) => r.name)).toEqual([SHOWN_PLACE.name]);
-    expect(JSON.stringify(await read(world.playerA, 'known_places'))).toContain(DESCRIPTION);
+    const known = JSON.stringify(await read(world.playerA, 'known_places'));
+    expect(known).toContain(JETTY);
+    expect(known).not.toContain(DESCRIPTION);
     expect((await read(world.playerA, 'scene_pieces')).map((r) => r.place_name)).toEqual([PLAYERS_NAME]);
   });
 
@@ -188,7 +193,7 @@ describe("a place's own name never reaches a player (hard rule 5; tr-1; pn-1)", 
 });
 
 describe('1. what is shown to one group, and another group (mc-15; 2c; scene_town)', () => {
-  // Purpose: what is shown to group 1 (the town's description and a place in town) reaches no player of group 2 in the
+  // Purpose: what is shown to group 1 (the town's pieces and a place in town) reaches no player of group 2 in the
   // same campaign and the same town, by any of the three reads; nothing at all reaches an outsider or another
   // campaign's player.
   it('reaches no player of another group, and nobody outside the campaign', async () => {
@@ -215,13 +220,13 @@ describe("2, 4. the town's book side: notes, secrets, page reference, check and 
     expect(gm).toContain('Press-gang at the tide steps');
   });
 
-  // Purpose: once the town's description is shown, the player gets its words alone: none of the book side by the
+  // Purpose: once a piece of the town with an eye there is shown, the player gets its words alone: none of the book side by the
   // town's reads or the log.
   it("reaches no player through the town's shown piece, the town's read or the log", async () => {
     for (const fn of ['scene_town', 'scene_pieces', 'known_places_campaign', 'known_places']) {
       expect(JSON.stringify(await read(world.playerA, fn)), fn).not.toMatch(BOOK_SIDE);
     }
-    expect(JSON.stringify(await read(world.playerA, 'scene_pieces'))).toContain(DESCRIPTION);
+    expect(JSON.stringify(await read(world.playerA, 'scene_pieces'))).toContain(JETTY);
     expect(JSON.stringify(must(await world.playerA.db.from('events').select('*').eq('campaign_id', campaignId)))).not.toMatch(BOOK_SIDE);
     expect(must(await world.playerA.db.from('place_notes').select('id').eq('campaign_id', campaignId))).toEqual([]);
   });

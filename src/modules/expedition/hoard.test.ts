@@ -10,7 +10,7 @@ import { sendOf } from './findSend.ts';
 import { hoardRows, rowTreasure, thingWorth, treasureValueOf, type HoardRow, type ThingRow } from './hoard.ts';
 import { thingPieceHoard, thingPieces, thingWords, type Hoard } from './hoard.ts';
 import { composePackPlace } from './placeFromPack.ts';
-import { showPiece } from './placePlay.ts';
+import { setPlace, showPiece } from './placePlay.ts';
 import { startExpedition } from './play.ts';
 
 const COINS: Denomination[] = [
@@ -141,7 +141,8 @@ describe("a hoard's rows from a Treasure piece (K16a)", () => {
 
 describe("a Treasure piece's value stays the GM's (pg-1, \"Value stays yours\")", () => {
   // Purpose: a place made from the pack keeps each treasure's value as the GM's; a player reads no place piece, and the
-  // shown treasure reaches them as its words alone, through the stand-in database's player read (scene_pieces).
+  // shown treasure reaches them as its words alone, through the stand-in database's player read of What we know
+  // (known_places_campaign), once the party has gone on: a treasure's piece has no eye where they are (#2019).
   it('nothing the players read carries the value', async () => {
     const world = createFakeDb();
     const registry = createAppRegistry();
@@ -163,11 +164,13 @@ describe("a Treasure piece's value stays the GM's (pg-1, \"Value stays yours\")"
     world.tables.place_pieces.push({ id: 'piece-opals', campaign_id: campaign, place_id: visit.place_id, kind: 'treasure', body: opals.body, position: 1, gm_value: opals.gm_value, gm_trigger: '', gm_stat_line: '', undone: false, version: 1 });
     const shown = await runCommand(registry, world.db, gm, showPiece, { campaignId: campaign, row: { id: String(visit.id) }, piece: { id: 'piece-opals' } });
     if (!shown.ok) throw new Error(shown.message);
+    const gone = await runCommand(registry, world.db, gm, setPlace, { campaignId: campaign, group: 1, name: 'The Reed Landing' });
+    if (!gone.ok) throw new Error(gone.message);
 
     world.signInAs(samId);
     const secret = /30 heron|moon-opal/;
     expect((await world.db.from('place_pieces').select('*')).data ?? []).toEqual([]);
-    const seen = (await world.db.rpc('scene_pieces', { campaign })).data as { body: string }[];
+    const seen = (await world.db.rpc('known_places_campaign', { campaign })).data as { body: string }[];
     expect(seen.map((s) => s.body)).toContain('Two moon opals');
     expect(JSON.stringify(seen)).not.toMatch(secret);
   });

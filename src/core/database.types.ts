@@ -2914,6 +2914,7 @@ export type Database = {
       }
       group_places: {
         Row: {
+          came_at: string | null
           campaign_id: string
           created_at: string
           created_by: string | null
@@ -2923,10 +2924,12 @@ export type Database = {
           moved_on: boolean
           place_id: string | null
           shown: boolean
+          town_shown_at: string | null
           undone: boolean
           updated_at: string
         }
         Insert: {
+          came_at?: string | null
           campaign_id: string
           created_at?: string
           created_by?: string | null
@@ -2936,10 +2939,12 @@ export type Database = {
           moved_on?: boolean
           place_id?: string | null
           shown?: boolean
+          town_shown_at?: string | null
           undone?: boolean
           updated_at?: string
         }
         Update: {
+          came_at?: string | null
           campaign_id?: string
           created_at?: string
           created_by?: string | null
@@ -2949,6 +2954,7 @@ export type Database = {
           moved_on?: boolean
           place_id?: string | null
           shown?: boolean
+          town_shown_at?: string | null
           undone?: boolean
           updated_at?: string
         }
@@ -12707,6 +12713,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      show_town_place: {
+        Args: { list: Json; seen_version: number; visit: string }
+        Returns: Json
       }
       show_town_place_piece: {
         Args: { piece: string; show_it: boolean; visit: string }

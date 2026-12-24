@@ -14,8 +14,8 @@ import { readText, type ScenarioContext, type Who } from './scenario.ts';
 const MIGRATION = 'supabase/migrations/20261223235000_reads_1924_new_eyes.sql';
 export const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/reads-1924-new-eyes.test.ts' });
 
-export function heronPack(locations: Row[]): ReadPack {
-  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'heron-stair', name: 'Heron stair', version: '1.0.0', kind: 'adventure' }, locations }));
+export function heronPack(locations: Row[], more: Row = {}): ReadPack {
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'heron-stair', name: 'Heron stair', version: '1.0.0', kind: 'adventure' }, locations, ...more }));
   if (!read.ok) throw new Error(read.message);
   return read.pack;
 }
@@ -48,15 +48,15 @@ export interface Heron {
   packId: string;
   wren: CharacterHandle;
   ash: CharacterHandle;
-  place(entryId: string, values?: { name?: string; players_name?: string; pack_key?: string; map_asset_id?: string }): Promise<PlaceHandle>;
+  place(entryId: string, values?: { name?: string; players_name?: string; pack_key?: string; map_asset_id?: string; safety?: string }): Promise<PlaceHandle>;
 }
 
-/** A campaign with the pack, Wren (Player A's) and Ash (Player B's), both in the party. */
-export async function atTheHeron(ctx: ScenarioContext, locations: Row[] = heron()): Promise<Heron> {
+/** A campaign with the pack (`more`: its other parts, such as routes), Wren (Player A's) and Ash (Player B's), both in the party. */
+export async function atTheHeron(ctx: ScenarioContext, locations: Row[] = heron(), more: Row = {}): Promise<Heron> {
   const campaign = await ctx.build.campaign();
   const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
   const ash = await ctx.build.character(campaign, { owner: 'playerB', name: 'Ash of the Reedmouth' });
-  const packId = await ctx.as('gm', importPack, { pack: heronPack(locations) });
+  const packId = await ctx.as('gm', importPack, { pack: heronPack(locations, more) });
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
   const place = (entryId: string, values = {}) => {
     const entry = locations.find((l) => l.id === entryId)!;

@@ -400,7 +400,8 @@ describe("a renamed town's list, as a player reads it (#465)", () => {
   // Purpose: hard rule 5 through the rename: a player of another group, at the town but not shown it, and a signed-in user
   // who isn't in the campaign, read nothing of the list group 1 reads.
   it('sends a player of another group, and a user outside the campaign, nothing of the list', async () => {
-    must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: expedition, group_number: 2, place_id: townId }).select('id'));
+    // Group 2 came to the town before it was shown to group 1: a town shown before a group comes there opens to it (gp-5, #2019).
+    must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: expedition, group_number: 2, place_id: townId, created_at: '2026-12-01T09:00:00Z' }).select('id'));
     for (const person of [world.playerB, world.outsider]) expect(must(await person.db.rpc('scene_town', { campaign: campaignId }))).toEqual([]);
     expect(await town()).toEqual(SEEN);
   });

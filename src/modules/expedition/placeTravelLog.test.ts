@@ -114,12 +114,15 @@ describe('place lines no test read before LW7', () => {
     expect(say([back])).toBe('Priya is back at The Moth Gallery with Group 3, 1 piece shown again.');
   });
 
-  // Purpose: the first place shown in a town shows the town with it; the line names both.
-  it('the first place shown in a town names the town too', () => {
+  // Purpose: the first place shown in a town opens the town with it; the line names both, an older line too, whose tap
+  // showed the town by a piece of it (before #2098).
+  it('the first place shown in a town names the town too, in an older line as well', () => {
     const request = { requestId: 'req-town' };
     const line = event('town.showPlace', { ...request, before: { town: {} }, after: { town: { 'service:stall': { name: 'The Tinker’s Stall', shown: true } } } });
     const townShow = event('town.showPlace', { ...request, targetTable: 'piece_shows', targetId: 'show-town', before: null, after: { shown: true } });
     expect(say([line, townShow])).toBe('Priya showed players The Moth Gallery and The Tinker’s Stall.');
+    const townOpened = event('town.showPlace', { ...request, targetTable: 'group_places', targetId: 'gp-1', before: { town_shown_at: null }, after: { town_shown_at: '2026-12-26T10:00:00Z' } });
+    expect(say([townOpened, line])).toBe('Priya showed players The Moth Gallery and The Tinker’s Stall.');
   });
 
   // Purpose: a place's rule switched by its eye or its check, each way, names the rule and the place; nameless, "a rule" of "a place".

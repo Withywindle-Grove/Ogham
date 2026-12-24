@@ -1,5 +1,8 @@
 // M5b step g2b: pieces after they're added (supabase/migrations/20261102320000_m5b_g2b_pieces_follow_up.sql; ruled
 // 2026-11-02, gp-1 … gp-6). TEST project only; invented places and characters.
+//   At the place where their group is, players read only the kinds of piece with an eye there, and a return visit shows
+//   only those again (#2019: the picture and the look of a hazard of the pack), so the pieces here are such looks;
+//   returnVisits.scenario.ts holds that rule itself.
 //   Editing a shown piece changes what the player's scene_pieces returns and nothing else about the room; Undo puts
 //   the old words back; players never read the edit's record; a save from an old copy is refused.
 //   A removed piece disappears from the player's query and from the GM's card; Undo brings both back with the same
@@ -23,6 +26,7 @@ import { undoChange } from '../../src/core/undo.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { addPiece, backAtPlace, editPiece, hidePiece, loadGroupPlaces, loadScenePlaces, removePiece, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { endExpedition, startExpedition } from '../../src/modules/expedition/play.ts';
+import { giveLooks, placeWithPack } from './hazardLooks.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -54,10 +58,14 @@ async function freshTable() {
   );
   const pc = (name: string, owner: Person) => ({ campaign_id: campaignId, kind: 'pc', name, owner_type: 'user', owner_user_id: owner.id, approval: 'approved', status: 'active', level: 1 });
   const [reed, moss] = must(await world.admin.from('actors').insert([pc('Reed the Ferrywarden', world.playerA), pc('Moss of the Bog Lights', world.playerB)]).select('id')) as { id: string }[];
+  const placeId = await placeWithPack(world.admin, world.gm.id, campaignId, 'The Chapter House');
   const trip = await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon', place: 'The Chapter House' }));
   const visit = async (group = 1) => (await loadGroupPlaces(asDb(world.gm), campaignId, trip.id))!.get(group)!;
-  const placeId = (await visit()).placeId!;
-  const add = (kind: 'description' | 'exit' | 'person' | 'clue' | 'treasure' | 'hazard', text: string) => ok(as(world.gm, addPiece, { campaignId, placeId, kind, text }));
+  /** Adds the look of a hazard the pack has here: a piece players read at the place where they are, once it is shown (#2019). */
+  const add = async (text: string) => {
+    await giveLooks(world.admin, placeId, [text]);
+    return ok(as(world.gm, addPiece, { campaignId, placeId, kind: 'hazard', text }));
+  };
   const pieceOf = async (id: string) => (await visit()).pieces.find((p) => p.id === id)!;
   const go = (name: string, group = 1) => ok(as(world.gm, setPlace, { campaignId, group, name }));
   return {
@@ -93,21 +101,23 @@ afterAll(async () => {
 describe('editing a piece (gp-1, gp-2)', () => {
   it("changes what the player's query returns and nothing else; Undo puts the old words back; the record is the GM's", async () => {
     const t = await freshTable();
-    const arch = await t.add('exit', 'An archway to the east');
-    const stairs = await t.add('exit', 'Stairs up, to the north');
+    const arch = await t.add('An archway to the east');
+    const stairs = await t.add('Stairs up, to the north');
     const row = await t.visit();
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: arch } }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: stairs } }));
     const before = await tick(t.campaignId);
     const showsBefore = must(await world.admin.from('piece_shows').select('id, shown, shown_at, undone').eq('group_place_id', row.id).order('shown_at'));
 
-    await ok(as(world.gm, editPiece, { campaignId: t.campaignId, piece: await t.pieceOf(arch), kind: 'clue', text: 'An archway to the east, dark beyond' }));
+    // The new words are the look of a hazard here too, so the edited piece keeps its eye.
+    await giveLooks(world.admin, t.placeId, ['An archway to the east, dark beyond']);
+    await ok(as(world.gm, editPiece, { campaignId: t.campaignId, piece: await t.pieceOf(arch), kind: 'hazard', text: 'An archway to the east, dark beyond' }));
     // The player sees the new words in the same place of the order; the signal ticked so their screen re-reads.
     expect(await texts(world.playerA, t.campaignId)).toEqual(['An archway to the east, dark beyond', 'Stairs up, to the north']);
     // What kind of thing the GM filed it under stays with the GM, by every road (#2042).
     expect((await scene(world.playerA, t.campaignId))!.get(1)!.pieces[0]!.kind).toBe('other');
     for (const road of ['scene_pieces', 'known_places_campaign', 'known_places']) expect((must(await world.playerA.db.rpc(road, { campaign: t.campaignId })) as { kind: string }[]).map((r) => r.kind), road).toEqual(['other', 'other']);
-    expect((await t.pieceOf(arch)).kind).toBe('clue');
+    expect((await t.pieceOf(arch)).kind).toBe('hazard');
     expect(await tick(t.campaignId)).toBe(before + 1);
     // No show row was touched; the piece's position stands; its version moved on.
     expect(must(await world.admin.from('piece_shows').select('id, shown, shown_at, undone').eq('group_place_id', row.id).order('shown_at'))).toEqual(showsBefore);
@@ -119,35 +129,37 @@ describe('editing a piece (gp-1, gp-2)', () => {
     expect([lines[0]!.level, lines[0]!.target_table, lines[0]!.before, lines[0]!.after]).toEqual([
       'verbose',
       'place_pieces',
-      { kind: 'exit', body: 'An archway to the east' },
-      { kind: 'clue', body: 'An archway to the east, dark beyond' },
+      { body: 'An archway to the east' },
+      { body: 'An archway to the east, dark beyond' },
     ]);
     expect(must(await world.playerA.db.from('events').select('id').eq('campaign_id', t.campaignId).eq('type', 'place.editPiece'))).toEqual([]);
 
     // Undo: the old words, still shown, still in their place.
     await ok(undo(world.gm, t.campaignId, lines[0]!.id as string));
     expect(await texts(world.playerA, t.campaignId)).toEqual(['An archway to the east', 'Stairs up, to the north']);
-    expect((await t.pieceOf(arch)).kind).toBe('exit');
   });
 
-  it('a save from an old copy is refused, and an empty text answers in a line', async () => {
+  it('an edit changes the kind too, and Undo puts it back; a save from an old copy is refused, and an empty text answers in a line', async () => {
     const t = await freshTable();
-    const arch = await t.add('exit', 'An archway to the east');
+    const arch = await t.add('An archway to the east');
     const stale = await t.pieceOf(arch);
     await ok(as(world.gm, editPiece, { campaignId: t.campaignId, piece: stale, kind: 'exit', text: 'An archway to the east, dark beyond' }));
+    expect((await t.pieceOf(arch)).kind).toBe('exit');
     const again = await as(world.gm, editPiece, { campaignId: t.campaignId, piece: stale, kind: 'exit', text: 'An archway to the east, bright' });
     expect(again.ok ? 'saved' : again.reason).toBe('stale');
     const empty = await as(world.gm, editPiece, { campaignId: t.campaignId, piece: await t.pieceOf(arch), kind: 'exit', text: '   ' });
     expect(empty.ok ? 'saved' : empty.message).toBe('Write what players will see.');
     expect((await t.pieceOf(arch)).text).toBe('An archway to the east, dark beyond');
+    await ok(undo(world.gm, t.campaignId, await latestEvent(t.campaignId, 'place.editPiece')));
+    expect((await t.pieceOf(arch)).kind).toBe('hazard');
   });
 });
 
 describe('removing a piece (gp-3)', () => {
   it("disappears from the player's query and the GM's card; Undo brings both back with the same shows; nothing is deleted", async () => {
     const t = await freshTable();
-    const arch = await t.add('exit', 'An archway to the east');
-    const stairs = await t.add('exit', 'Stairs up, to the north');
+    const arch = await t.add('An archway to the east');
+    const stairs = await t.add('Stairs up, to the north');
     const row = await t.visit();
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: stairs } }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: arch } }));
@@ -181,10 +193,10 @@ describe('removing a piece (gp-3)', () => {
 describe('coming back (gp-5)', () => {
   it('a return visit shows what was shown at the end of the last visit, in order; one Verbose line with Undo', async () => {
     const t = await freshTable();
-    const hall = await t.add('description', 'A low vaulted hall, knee-deep in black water');
-    const arch = await t.add('exit', 'An archway to the east');
-    const stairs = await t.add('exit', 'Stairs up, to the north');
-    const seal = await t.add('treasure', 'A silver seal under a loose flagstone');
+    const hall = await t.add('A low vaulted hall, knee-deep in black water');
+    const arch = await t.add('An archway to the east');
+    const stairs = await t.add('Stairs up, to the north');
+    const seal = await t.add('A silver seal under a loose flagstone');
     let row = await t.visit();
     for (const id of [stairs, hall, arch, seal]) await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id } }));
     // Before leaving: the stairs hidden again, the seal removed.
@@ -198,7 +210,7 @@ describe('coming back (gp-5)', () => {
     expect(await scene(world.playerA, t.campaignId)).toEqual(new Map());
     expect(await events(t.campaignId, 'place.backAt')).toEqual([]);
     // Added between visits: hidden on the return.
-    await t.add('clue', 'Wet footprints to the lectern');
+    await t.add('Wet footprints to the lectern');
 
     const back = await t.go('The Chapter House');
     expect(back.backShown).toBe(2);
@@ -230,8 +242,8 @@ describe('coming back (gp-5)', () => {
 
   it('a different group coming back (after a split) gets the same set; Undo of the move leaves the earlier visit as it was', async () => {
     const t = await freshTable();
-    const hall = await t.add('description', 'A low vaulted hall, knee-deep in black water');
-    const arch = await t.add('exit', 'An archway to the east');
+    const hall = await t.add('A low vaulted hall, knee-deep in black water');
+    const arch = await t.add('An archway to the east');
     const row = await t.visit();
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: arch } }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: hall } }));
@@ -255,9 +267,9 @@ describe('coming back (gp-5)', () => {
 describe('Start expedition at a known place (the g2b follow-up; gp-5 "any expedition")', () => {
   it("starting at a place visited before shows its last visit's shown pieces in one line of its own; Undo hides them and the expedition stands", async () => {
     const t = await freshTable();
-    const hall = await t.add('description', 'A low vaulted hall, knee-deep in black water');
-    const arch = await t.add('exit', 'An archway to the east');
-    await t.add('exit', 'Stairs up, to the north');
+    const hall = await t.add('A low vaulted hall, knee-deep in black water');
+    const arch = await t.add('An archway to the east');
+    await t.add('Stairs up, to the north');
     const row = await t.visit();
     for (const id of [arch, hall]) await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id } }));
     await ok(as(world.gm, endExpedition, { campaignId: t.campaignId, expedition: t.trip }));
@@ -281,7 +293,7 @@ describe('Start expedition at a known place (the g2b follow-up; gp-5 "any expedi
 
   it('starting at a place never visited shows nothing and writes no "back at" line', async () => {
     const t = await freshTable();
-    const arch = await t.add('exit', 'An archway to the east');
+    const arch = await t.add('An archway to the east');
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row: await t.visit(), piece: { id: arch } }));
     await ok(as(world.gm, endExpedition, { campaignId: t.campaignId, expedition: t.trip }));
     const fresh = await ok(as(world.gm, startExpedition, { campaignId: t.campaignId, mode: 'dungeon', place: 'The Bone Stair' }));
@@ -304,7 +316,7 @@ describe('retired and refused (gp-4, gp-6)', () => {
 
   it("players can't edit or remove a piece or bring back a visit's shows, as commands or straight to the database", async () => {
     const t = await freshTable();
-    const arch = await t.add('exit', 'An archway to the east');
+    const arch = await t.add('An archway to the east');
     const row = await t.visit();
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: arch } }));
     expect((await as(world.playerA, editPiece, { campaignId: t.campaignId, piece: { id: arch, version: 1 }, kind: 'clue', text: 'Sneaky' })).ok).toBe(false);

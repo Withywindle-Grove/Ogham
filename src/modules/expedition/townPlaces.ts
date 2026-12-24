@@ -43,9 +43,17 @@ async function madeKeyOf(db: Db, { campaignId, place, entry }: Change): Promise<
   return ok(made.find((key) => key === entry.key) ?? made[0] ?? null);
 }
 
-async function writeTown(db: Db, input: Change & { others?: readonly Change['entry'][] }, change: { shown?: boolean; open?: boolean }, madeKey: string | null = null): Promise<CommandResult<Place>> {
+/** The town's list as changed; `visitId`: the town opens with it, both or neither (public.show_town_place, #2098). */
+async function writeTown(db: Db, input: Change & { others?: readonly Change['entry'][] }, change: { shown?: boolean; open?: boolean }, madeKey: string | null = null, visitId: string | null = null): Promise<CommandResult<Place & { townOpened: boolean }>> {
   const first = withEntry(input.place.town, input.entry, change, madeKey);
   const town = (input.others ?? []).reduce<TownState>((state, entry) => withEntry(state, entry, change), first);
+  const asRead = (row: unknown): Place => ({ ...toPlace(row as Record<string, unknown>, null), notes: input.place.notes, notesVersion: input.place.notesVersion });
+  if (visitId) {
+    const { data, error } = await db.rpc('show_town_place', { visit: visitId, list: town as unknown as Json, seen_version: input.place.version });
+    if (error) return fromError(error);
+    const { town: row, opened } = data as { town: unknown; opened: boolean };
+    return ok({ ...asRead(row), townOpened: opened });
+  }
   const written = fromWrite(
     await db
       .from('places')
@@ -53,34 +61,31 @@ async function writeTown(db: Db, input: Change & { others?: readonly Change['ent
       .eq('id', input.place.id)
       .select(PLACE_COLUMNS),
   );
-  if (!written.ok) return written;
-  return ok({ ...toPlace(written.value as Record<string, unknown>, null), notes: input.place.notes, notesVersion: input.place.notesVersion });
+  return written.ok ? ok({ ...asRead(written.value), townOpened: false }) : written;
 }
 
 /**
  * Show players / Hide on a place in town (ST3): the GM's, for every group in this town. Players read the town only
  * once the place itself is shown to their group (a piece of it shown on the visit; review finding 2, ruled B), so
- * `alsoShow` names the visit and the description piece to show in the same tap: one request, one log line, one Undo.
+ * `visitId` names the group's visit: the town opens with this place when players don't see it yet, in the same write
+ * (#2098; the database decides, and its description stays closed). One log line, one Undo. The answer's `townOpened`
+ * says so.
  * `others` are more places changed the same way in the same write (Hide all, piece F; hx-2): still one log line, one
  * Undo (the town's list as it was).
  */
 export const showTownPlace = defineCommand({
   name: 'town.showPlace',
   describe: townPlaceSentence('shown'),
-  // Showing the first place in town shows the town too, its description piece's show row in the same request (M5b step 6c follow-up, review finding 2, ruled B); Undo marks it undone; the database lists it in public.undoable_makings.
+  // Showing the first place in town shows the town too, in the same request (M5b step 6c follow-up, review finding 2, ruled B); Undo closes both. 'making': until #2098 the town was shown by its description's show row, and Undo of such an older line marks that row undone; the database lists it in public.undoable_makings.
   undo: ['making'],
   log: 'verbose',
-  target: (input: Change & { shown: boolean; others?: readonly Change['entry'][]; alsoShow?: { visitId: string; pieceId: string } | null }) => ({ campaignId: input.campaignId }),
+  target: (input: Change & { shown: boolean; others?: readonly Change['entry'][]; visitId?: string | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (input) => townListRow(input),
   run: async (db, _user, input) => {
     const made = input.shown ? await madeKeyOf(db, input) : ok(null);
     if (!made.ok) return made;
-    if (input.shown && input.alsoShow) {
-      const { error } = await db.rpc('show_place_piece', { visit: input.alsoShow.visitId, piece: input.alsoShow.pieceId, show_it: true });
-      if (error) return fromError(error);
-    }
-    return writeTown(db, input, { shown: input.shown }, made.value);
+    return writeTown(db, input, { shown: input.shown }, made.value, input.shown ? (input.visitId ?? null) : null);
   },
 });
 

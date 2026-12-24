@@ -22,6 +22,7 @@ import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { addStatus, removeStatus, stepStatus, type NewStatus } from '../../src/modules/expedition/statusPlay.ts';
 import { enterWeather, loadWeather } from '../../src/modules/expedition/weatherPlay.ts';
 import { askRequests, withdrawRequest } from '../../src/modules/requests/requests.ts';
+import { giveLooks, placeWithPack } from './hazardLooks.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -98,7 +99,9 @@ const placesSeen = async (person: Person, campaignId: string) => must(await pers
 // Shows a group its place the M5b g2 way: a description piece, shown to that group (the place row itself is the GM's).
 const showAPiece = async (campaignId: string, expeditionId: string, group: number) => {
   const row = (await loadGroupPlaces(asDb(world.gm), campaignId, expeditionId))!.get(group)!;
-  const pieceId = await ok(as(world.gm, addPiece, { campaignId, placeId: row.place!.id, kind: 'description', text: 'Damp stone underfoot.' }));
+  // The look of a hazard here: a kind players read while they are at the place (#2019).
+  await giveLooks(world.admin, row.place!.id, ['Damp stone underfoot.']);
+  const pieceId = await ok(as(world.gm, addPiece, { campaignId, placeId: row.place!.id, kind: 'hazard', text: 'Damp stone underfoot.' }));
   await ok(as(world.gm, showPiece, { campaignId, row, piece: { id: pieceId } }));
 };
 const scenesSeen = async (person: Person, campaignId: string) => [...((await loadScenePlaces(asDb(person), campaignId))?.values() ?? [])].map((p) => p.name);
@@ -110,6 +113,7 @@ describe('1. a player joins only a group in the same place', () => {
     const t = await freshTable();
     const trip = await ok(as(world.gm, startExpedition, { campaignId: t.campaignId, mode: 'dungeon', place: 'The Long Barrow' }));
     const mossGroup = await ok(as(world.gm, chooseGroup, { character: t.moss, group: null }));
+    await placeWithPack(world.admin, world.gm.id, t.campaignId, 'The Bone Stair');
     await ok(as(world.gm, setPlace, { campaignId: t.campaignId, group: mossGroup, name: 'The Bone Stair' }));
     await showAPiece(t.campaignId, trip.id, mossGroup);
 
@@ -251,6 +255,7 @@ describe("7. a player's split, undone", () => {
 describe('8. a message or a shown place never reaches a player outside its group', () => {
   it("a message to Reed, and a place shown to group 1, never reach player B in group 2", async () => {
     const t = await freshTable();
+    await placeWithPack(world.admin, world.gm.id, t.campaignId, 'The Salt Cellar');
     const trip = await ok(as(world.gm, startExpedition, { campaignId: t.campaignId, mode: 'dungeon', place: 'The Salt Cellar' }));
     const mossGroup = await ok(as(world.gm, chooseGroup, { character: t.moss, group: null }));
     await ok(as(world.gm, setPlace, { campaignId: t.campaignId, group: mossGroup, name: 'The Echo Well' }));

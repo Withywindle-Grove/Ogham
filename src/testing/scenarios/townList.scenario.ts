@@ -3,7 +3,7 @@
 import { expect } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
 import { addPiece, PIECE_KINDS } from '../../modules/expedition/placePlay.ts';
-import { arrive, atTheHeron, everything, heron, share, show, showPieceThere, type Heron } from './heron.ts';
+import { arrive, atTheHeron, everything, heron, moveOn, share, show, showPieceThere, type Heron } from './heron.ts';
 import { readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { PlaceHandle, Row } from './sceneBuilder.ts';
 
@@ -81,14 +81,21 @@ export const scenarios: Scenario[] = [
     says: 'a piece shown to players comes with its words, and never with what kind of thing the GM filed it under: only that it is the description',
     mirrors: mirrors('private.told_piece_kind, public.scene_pieces, public.known_places_campaign'),
     async run(ctx) {
-      const h = await atTheHeron(ctx);
+      // The hazard's words are the look of one the pack has at the hut: the one piece of words players read while there (#2019).
+      const wordsOf = (kind: (typeof PIECE_KINDS)[number]) => `Words filed as number ${PIECE_KINDS.indexOf(kind)}.`;
+      const h = await atTheHeron(ctx, heron().map((l) => (l.id === 'hut' ? { ...l, hazards: [{ name: 'Wet net', appearance: wordsOf('hazard') }] } : l)));
       const hut = await h.place('hut');
       await arrive(ctx, hut);
-      for (const kind of PIECE_KINDS) await shownPiece(ctx, h, hut, kind, `Words filed as number ${PIECE_KINDS.indexOf(kind)}.`);
-      const told = PIECE_KINDS.map((kind, at) => [`Words filed as number ${at}.`, kind === 'description' ? 'description' : 'other']);
+      for (const kind of PIECE_KINDS) await shownPiece(ctx, h, hut, kind, wordsOf(kind));
       const piecesOf = async (read: Parameters<typeof rowsOf>[3], who: Who, asPlayer?: Who) => (await rowsOf(ctx, h, who, read, asPlayer)).map((r) => [r.body, r.kind]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-      for (const read of ['scene_pieces', 'known_places_campaign'] as const) expect(await piecesOf(read, 'playerA'), `${read} (${ctx.side})`).toEqual(told);
-      expect(await piecesOf('scene_pieces', 'gm', 'playerA'), `the GM as Player A (${ctx.side})`).toEqual(told);
+      const there = [[wordsOf('hazard'), 'other']];
+      expect(await piecesOf('scene_pieces', 'playerA'), `at the hut (${ctx.side})`).toEqual(there);
+      expect(await piecesOf('scene_pieces', 'gm', 'playerA'), `at the hut, the GM as Player A (${ctx.side})`).toEqual(there);
+      // Gone on: What we know has every piece of the hut.
+      await moveOn(ctx, h, await h.place('gate'), 1);
+      const told = PIECE_KINDS.map((kind) => [wordsOf(kind), kind === 'description' ? 'description' : 'other']).sort((a, b) => a[0]!.localeCompare(b[0]!));
+      expect(await piecesOf('known_places_campaign', 'playerA'), `What we know (${ctx.side})`).toEqual(told);
+      expect(await piecesOf('known_places_campaign', 'gm', 'playerA'), `What we know, the GM as Player A (${ctx.side})`).toEqual(told);
       // The GM's own pieces keep their kinds.
       expect((await ctx.stored('place_pieces', { place_id: hut.id })).map((p) => p.kind).sort(), `as stored (${ctx.side})`).toEqual([...PIECE_KINDS].sort());
     },
