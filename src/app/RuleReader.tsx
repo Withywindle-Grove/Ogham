@@ -30,7 +30,7 @@ const ONE_STEP = `not all and ${CREATION_SPLIT}`;
  * The reader on a campaign's own setting rules, which the page has read already, so it opens at once. `party`: whose
  * figures stand over a rule; read and drawn for the GM alone (pts-4). `own`: a player's character, whose chances stand there.
  */
-export function CampaignRuleReader({ db, userId, campaignId, gm, party, own, onClose }: { db: Db; userId: string; campaignId: string; gm: boolean; party?: readonly PartyMemberShown[]; own?: OwnCharacter | null; onClose: () => void }) {
+export function CampaignRuleReader({ db, userId, campaignId, gm, party, own, openAt, onClose }: { db: Db; userId: string; campaignId: string; gm: boolean; party?: readonly PartyMemberShown[]; own?: OwnCharacter | null; openAt?: string; onClose: () => void }) {
   const [setting, setSetting] = useState<CampaignSetting | null>();
   const epoch = useRulesEpoch(campaignId);
   useEffect(() => {
@@ -46,17 +46,23 @@ export function CampaignRuleReader({ db, userId, campaignId, gm, party, own, onC
     if (read) return <PartyFigures db={db} campaignId={campaignId} party={read} actions={actions} rulesSets={setting.rulesSets} stacked={stacked} />;
     return !gm && own ? <OwnChances db={db} campaignId={campaignId} own={own} actions={actions} rulesSets={setting.rulesSets} /> : null;
   };
-  return <RuleReader setting={setting} gm={gm} figures={figures} onClose={onClose} />;
+  return <RuleReader setting={setting} gm={gm} figures={figures} {...(openAt === undefined ? {} : { openAt })} onClose={onClose} />;
 }
 
-/** `setting` is undefined while it loads, null when it could not be loaded. `figures` stand over a rule's words. */
-export function RuleReader({ setting, gm, figures, onClose }: { setting: ChapterSetting | null | undefined; gm: boolean; figures?: (section: ChapterSection, stacked: boolean) => ReactNode; onClose: () => void }) {
+/** A page's key: its pack and its section. */
+export const readerKey = (pack: { packId: string }, section: { key: string }) => `${pack.packId}:${section.key}`;
+
+/**
+ * `setting` is undefined while it loads, null when it could not be loaded. `figures` stand over a rule's words. `openAt`:
+ * the page it opens at (`readerKey`), for a tap that names one rule.
+ */
+export function RuleReader({ setting, gm, figures, openAt, onClose }: { setting: ChapterSetting | null | undefined; gm: boolean; figures?: (section: ChapterSection, stacked: boolean) => ReactNode; openAt?: string; onClose: () => void }) {
   const all = useMemo(
-    () => (setting ? chapterFor(adventuringChapter, setting, gm) : []).flatMap((pack) => pack.sections.map((section) => ({ pack, section, key: `${pack.packId}:${section.key}` }))),
+    () => (setting ? chapterFor(adventuringChapter, setting, gm) : []).flatMap((pack) => pack.sections.map((section) => ({ pack, section, key: readerKey(pack, section) }))),
     [setting, gm],
   );
   const oneStep = useMedia(ONE_STEP);
-  const [at, setAt] = useState<string | null>(null);
+  const [at, setAt] = useState<string | null>(openAt ?? null);
   const picked = all.find((s) => s.key === at);
   // Beside the headings a page is always open, the first until one is picked; on a phone the headings come first.
   const shown = picked ?? (oneStep ? undefined : all[0]);

@@ -95,6 +95,7 @@ import { StackedButtonSpecimens } from './StackedButtonSpecimens.tsx';
 import { NoticeTileSpecimens } from './NoticeTileSpecimens.tsx';
 import { PlayersQuestSpecimens } from './PlayersQuestSpecimens.tsx';
 import { PlayersSuggestSpecimens } from './PlayersSuggestSpecimens.tsx';
+import { TrapPopUpSpecimens } from './TrapPopUpSpecimens.tsx';
 import { PlayersVoteSpecimens } from './PlayersVoteSpecimens.tsx';
 import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
@@ -1091,6 +1092,11 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (scene-build SB16, #1690; 97-P13 to 97-P17); new pictures. */}
       <Section id="players-suggest" title="A player's suggestions: Rest, Wait, Travel and the caller's tile">
         <PlayersSuggestSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB24, #1697; 97-G71 to 97-G74, 97-P36); new pictures. */}
+      <Section id="trap-pop-up" title="The trap’s pop-up, and what it did">
+        <TrapPopUpSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (
