@@ -170,7 +170,7 @@ export const sharedCount = (shared: number, of: number): string => `${shared} of
 
 // A player's card ------------------------------------------------------------------------------------------------------
 
-/** A place on a player's card: its campaign id, its number ('' for none) and its name as players know it. */
+/** A place on a player's card: its campaign id and its name as players know it, never its map number (#2045). */
 export interface KnownPlace {
   placeId: string;
   name: string;

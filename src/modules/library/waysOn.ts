@@ -54,10 +54,11 @@ function readWays(raw: unknown): RouteWay[] {
 
 /**
  * The ways on for the reader's groups in this campaign, by group; null when they couldn't be read. A group gets none
- * until something of the place it is in has been shown to it (ruled mc-28b, 2026-11-12).
+ * until something of the place it is in has been shown to it (ruled mc-28b, 2026-11-12). With `asPlayer` (the GM's view
+ * as a player) they are that player's, without the map numbers of the GM's own read (#2045).
  */
-export async function loadWaysOn(db: Db, campaignId: string): Promise<WayOn[] | null> {
-  const { data, error } = await db.rpc('campaign_ways_on', { campaign: campaignId });
+export async function loadWaysOn(db: Db, campaignId: string, asPlayer?: string): Promise<WayOn[] | null> {
+  const { data, error } = await db.rpc('campaign_ways_on', asPlayer ? { campaign: campaignId, as_player: asPlayer } : { campaign: campaignId });
   if (error || !data) return null;
   return readWaysOn(data);
 }

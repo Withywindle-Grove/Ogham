@@ -26,11 +26,11 @@ export interface PlayersWay {
 export interface PlayersDestination {
   /** The far end's place in this campaign; for a far end not yet explored, the route's row id (nothing names it). */
   id: string;
-  /** Its players' name; for a far end not yet explored, "Unexplored" (sf-9, N3: the number stands before it). */
+  /** Its players' name; for a far end not yet explored, "Unexplored" (sf-9, N3). */
   name: string;
   /** Its map number, drawn before the name; always null in the players' read since #2045 (sfm-3). */
   number: string | null;
-  /** False: the far end hasn't been shown to the group ("N. Unexplored"; its way buttons name its ways, #1133 B, S1). */
+  /** False: the far end hasn't been shown to the group ("Unexplored"; its way buttons name its ways, #1133 B, S1). */
   explored: boolean;
   /**
    * The heading the row stands under (WT1, ⚑ 8): its Area's players' name, or "Elsewhere"; null when the list has one
@@ -49,8 +49,8 @@ const ELSEWHERE_KEY = '\u0000elsewhere';
 /**
  * The rows of a group's Where to? (mc-36: one row a destination; sf-9, WT1): every way leading to one explored place is
  * a button on its row; a far end not yet explored can't be told from another, so each such link is a row of its own,
- * "N. Unexplored" or "Unexplored" with its way under it. Rows in number order, no number first, then 0, 1, 2 … 10, 11
- * (`byMapNumber`; unnumbered ones named first, by name, then those not explored). Where the ways lead into more than
+ * "Unexplored" with its way under it. The players' read sends no map number (#2045), so the named ones come first, by
+ * name, then those not explored (`byMapNumber`, for a number that an older copy still holds). Where the ways lead into more than
  * one Area, each row carries its heading (`area`): the Areas in the order their first row comes, "Elsewhere" last; a
  * row whose Area has no players' name first, under none. A link that gives no time has no button, and a row with none
  * is left out: there is nothing to choose on it.

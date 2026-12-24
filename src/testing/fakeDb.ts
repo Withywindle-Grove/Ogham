@@ -3026,7 +3026,7 @@ export function createFakeDb(): FakeWorld {
               placeShown(campaign, group, q.id),
           );
           const nameOf = (q: Row) => plainText(String(q.players_name || q.name));
-          known.sort((a, b) => nameOf(a).toLowerCase().localeCompare(nameOf(b).toLowerCase()));
+          known.sort((a, b) => nameOf(a).toLowerCase().localeCompare(nameOf(b).toLowerCase()) || String(a.id).localeCompare(String(b.id)));
           // Each with the first piece the group was shown there (ppf-4), never a picture.
           const lineOf = (q: Row) => {
             const visits = new Set(visitsOf(campaign, group, q.id).map((g) => g.id));

@@ -151,6 +151,9 @@ describe("the players' Scene on the campaign store (perf P2)", () => {
     expect(await screen.findByText(ROW)).toBeTruthy();
     expect(rpcs.count('scene_for_players')).toBe(0);
     expect(rpcs.spy).toHaveBeenCalledWith('place_card_for_players', { campaign: t.campaign, as_player: t.sam });
+    // The ways on too, never by the GM's own read, which has the map numbers (#2045).
+    expect(rpcs.spy).toHaveBeenCalledWith('campaign_ways_on', { campaign: t.campaign, as_player: t.sam });
+    expect(rpcs.spy).not.toHaveBeenCalledWith('campaign_ways_on', { campaign: t.campaign });
   });
 
   // Purpose (⚑ 6, pst-5): a refused read (Sam is no longer in the campaign) empties what the store held: the place's

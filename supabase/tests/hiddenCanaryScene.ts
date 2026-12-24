@@ -6,7 +6,8 @@
 //   * a value of a fixed list (a door's state, a region's switch, a way of exploring), or a row with no words: its id;
 //   * the squares of a suggested path: squares of one column that nobody walks (SUGGESTED);
 //   * how many of a treasure there are, and a creature's hit points: a number of nine digits (FEATHERS, LURKER_HP).
-// A level's read tells doors by where they stand and rooms by number, so S3 compares that answer as a whole.
+// A level's read tells doors by where they stand, so S3 compares that answer as a whole. It tells no room (#2045): the
+// number of a room entered is a mark of the fen's places ("Q7Y0015", hidden-canary.test.ts).
 // Every name is invented.
 import { showEntryPicture } from '../../src/app/showEntryPicture.ts';
 import type { createAppRegistry } from '../../src/app/commandRegistry.ts';
@@ -225,7 +226,7 @@ function scenePack(conditions: readonly SecretCondition[]) {
         { id: 'cm-moor', name: 'The moor', type: 'area' },
         { id: 'cm-tower', name: 'The Mill Tower', type: 'area' },
         { id: 'cm-ground', name: 'Ground floor', type: 'floor', parentId: 'cm-tower', vtt: { file: 'maps/ground.uvtt' } },
-        { id: 'cm-hall', name: 'Gate hall', type: 'room', parentId: 'cm-ground', key: '1' },
+        { id: 'cm-hall', name: 'Gate hall', type: 'room', parentId: 'cm-ground', key: 'Q7Y0015' },
         { id: 'cm-store', name: 'Store', type: 'room', parentId: 'cm-ground', key: '2' },
         { id: 'cm-cistern', name: 'Cistern', type: 'room', parentId: 'cm-ground', key: mark(22) },
       ],
@@ -331,7 +332,7 @@ export async function keepSceneSecrets({ world, registry, userOf, did, sweepHere
   if (!dungeon || dungeon === 'none') throw new Error("the level's doors were not read");
   for (const doors of doorsToSend(campaignId, dungeon)) await did(world.gm, sendDoors, doors);
   await did(world.gm, placeParty, { campaignId, group: 1, gridId, at: [0, 0] });
-  const sight = { doors: [0, 1], rooms: [{ number: '1', at: [1, 1] as Square }, { number: '2', at: [4, 0] as Square }] };
+  const sight = { doors: [0, 1], rooms: [{ number: 'Q7Y0015', at: [1, 1] as Square }, { number: '2', at: [4, 0] as Square }] };
   await did(world.gm, stepParty, { campaignId, group: 1, gridId, path: HALL_AND_STORE, sight });
   const door = await did(world.gm, setDoorState, { campaignId, packId, route: 'cm-store-way', label: `The ${mark(20)} door`, seen: 'locked', state: 'blocked' });
   rows.set(door.id, 19);

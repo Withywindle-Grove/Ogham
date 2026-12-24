@@ -18,7 +18,7 @@
 //   7. A trap whose hazard the GM showed, then hid again, reaches the player at Downtime, its row and its line (b).
 //   8. A trap answered on one visit and shown on a later visit to the same place reaches the player at Downtime (a).
 //   9. A trap whose hazard's show the GM undid stays hidden from the player after Downtime, its row and its line (c).
-//   10. At a place with no map key ("The pit", not "The pit in 3"), a shown trap's answer reaches the player at
+//   10. At a place with no map key (the trap card sends "The pit", not "The pit in 3"), a shown trap's answer reaches the player at
 //      Downtime too.
 //   11. The GM's Undo of a trap's answer still works.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -97,8 +97,9 @@ async function trapTable(opts: { key?: string | null; downtime?: boolean; then?:
   const blade = await hazard('A slot in the lintel, crusted with rust', 'A swinging blade', 2);
   const expedition = await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon', placeId }));
   const visit = (await loadGroupPlaces(asDb(world.gm), campaignId, expedition.id))!.get(1)!.id;
-  const trapName = key ? `The pit in ${key}` : 'The pit';
-  const answer = await answerTrap(campaignId, visit, 'hazard-0', trapName);
+  // The trap card sends the place's number with the name; the database keeps the name alone (#2045).
+  const trapName = 'The pit';
+  const answer = await answerTrap(campaignId, visit, 'hazard-0', key ? `${trapName} in ${key}` : trapName);
   await ok(as(world.gm, recordCheck, { campaignId, record: { checkKey: 'gm:listen', name: 'Listen for bog lurkers', source: 'gm' as const, outcome: 'miss' as const, modifiers: [] } }));
   await opts.then?.({ campaignId, expeditionId: expedition.id, placeId, visit, pit, blade, answer });
   if (opts.downtime !== false) {
@@ -154,7 +155,7 @@ describe('a trap whose hazard the GM never showed', () => {
 
   it('after Downtime, a player reads neither the answer nor the line of a trap that has no look to show', async () => {
     const lines = await linesAbout(world.playerA, t.campaignId, 'check_results', grate.id);
-    expect({ named: (await resultNames(world.playerA, t.campaignId)).includes('A falling grate in 3'), lines: lines.length }).toEqual({ named: false, lines: 0 });
+    expect({ named: (await resultNames(world.playerA, t.campaignId)).some((name) => name.startsWith('A falling grate')), lines: lines.length }).toEqual({ named: false, lines: 0 });
   });
 
   it('after Downtime, the GM reads its answer, its line and the note, and a plain check result reaches the player as before', async () => {

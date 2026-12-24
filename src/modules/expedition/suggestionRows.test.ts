@@ -106,15 +106,15 @@ describe('the ways a player may suggest', () => {
 describe('a suggestion’s words', () => {
   const ways = [way('market', { number: '2', to: place('2. The fish market') }), way('three', { number: '3' }), way('off', { elsewhere: true })];
 
-  // Purpose (97-P17, 97-G39): the caller reads the player's words, the GM what the party will do. The ways here are the
-  // GM's, whose read alone has the map numbers (#2045); the test below has a player's.
+  // Purpose (97-P17, 97-G39): the caller reads the player's words, the GM what the party will do. The ways here
+  // hold map numbers, as the GM's read does and a device's older copy may: only the GM's line says one (#2045).
   it.each([
     [{ ...said, rest: 'due' as const }, '“Let’s rest.”', 'Party will rest.'],
     [{ ...said, rest: 'morning' as const }, '“Let’s rest until morning.”', 'Party will rest until morning.'],
     [{ ...said, wait: 'turn' as const }, '“Let’s wait a turn.”', 'Party will wait a turn.'],
     [{ ...said, wait: 'dusk' as const }, '“Let’s wait until dusk.”', 'Party will wait until dusk.'],
     [{ ...said, way: { routeId: 'market', by: '' } }, '“Let’s go to the fish market.”', 'Party will travel to the fish market.'],
-    [{ ...said, way: { routeId: 'three', by: '' } }, '“Let’s go to Location 3.”', 'Party will travel to Location 3.'],
+    [{ ...said, way: { routeId: 'three', by: '' } }, '“Let’s go to a place not yet explored.”', 'Party will travel to Location 3.'],
     [{ ...said, way: { routeId: 'off', by: '' } }, '“Let’s go to a place not yet explored.”', 'Party will travel to a place not yet explored.'],
     // A way the reader's list no longer holds, and a line on the map alone.
     [{ ...said, way: { routeId: 'gone', by: '' } }, '“Let’s move on.”', 'Party will move on.'],
@@ -122,11 +122,6 @@ describe('a suggestion’s words', () => {
   ])('%o', (what, quote, line) => {
     expect(suggestionQuote(what, ways)).toBe(quote);
     expect(suggestionLine(what, ways)).toBe(line);
-  });
-
-  // Purpose (#2045): with a player's ways, which have no number, the caller's tile says no more than "not yet explored".
-  it('names no number in the caller’s tile', () => {
-    expect(suggestionQuote({ ...said, way: { routeId: 'three', by: '' } }, [way('three', {})])).toBe('“Let’s go to a place not yet explored.”');
   });
 
   // Purpose: with the party split, one way has a group at each end; the line names where the group that suggests it would

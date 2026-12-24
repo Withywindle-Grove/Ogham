@@ -101,14 +101,15 @@ export function suggestWayRows(ways: readonly WayOn[], group: number, mode: WayM
 
 /**
  * A way's far end inside a sentence, "the fish market" of "2. The fish market"; null where the ways don't list it. A way
- * with a group at each end is listed once for each, so it is the suggesting group's that counts. A number is there on the
- * GM's device only (#2045): "Location 3" in the GM's line, "a place not yet explored" in the caller's tile.
+ * with a group at each end is listed once for each, so it is the suggesting group's that counts. A place not
+ * explored is "Location 3" in the GM's line (`numbered`) and "a place not yet explored" in the caller's tile, also where
+ * the ways still hold its number: a device's copy from before #2045, or the GM's own read.
  */
-function placeInSentence(ways: readonly WayOn[], way: SuggestedWay, group: number): string | null {
+function placeInSentence(ways: readonly WayOn[], way: SuggestedWay, group: number, numbered: boolean): string | null {
   const link = ways.find((w) => w.routeId === way.routeId && w.groupNumber === group);
   if (!link) return null;
   if (link.to) return inSentence(nameWithoutKey(link.number ?? '', link.to.name) || link.to.name);
-  return link.number ? `Location ${link.number}` : 'a place not yet explored';
+  return numbered && link.number ? `Location ${link.number}` : 'a place not yet explored';
 }
 
 type Said = Pick<SceneSuggestion, 'group' | 'rest' | 'wait' | 'way'>;
@@ -117,18 +118,18 @@ const REST = { due: 'rest', morning: 'rest until morning' } as const;
 const WAIT = { turn: 'wait a turn', hour: 'wait an hour', dusk: 'wait until dusk', dawn: 'wait until dawn' } as const;
 
 /** What it says: "rest", "wait until dusk", or `go` with where; with only a line on the map, or a way not listed, `on`. */
-function doing(said: Said, ways: readonly WayOn[], go: string, on: string): string {
+function doing(said: Said, ways: readonly WayOn[], go: string, on: string, numbered: boolean): string {
   if (said.rest) return REST[said.rest];
   if (said.wait) return WAIT[said.wait];
-  const place = said.way && placeInSentence(ways, said.way, said.group);
+  const place = said.way && placeInSentence(ways, said.way, said.group, numbered);
   return place ? `${go} ${place}` : on;
 }
 
 /** The caller's tile (97-P17): “Let’s go to the fish market.” */
-export const suggestionQuote = (said: Said, ways: readonly WayOn[]): string => `“Let’s ${doing(said, ways, 'go to', 'move on')}.”`;
+export const suggestionQuote = (said: Said, ways: readonly WayOn[]): string => `“Let’s ${doing(said, ways, 'go to', 'move on', false)}.”`;
 
 /** The GM's line (97-G39): "Party will travel to the fish market." */
-export const suggestionLine = (said: Said, ways: readonly WayOn[]): string => `Party will ${doing(said, ways, 'travel to', 'move on')}.`;
+export const suggestionLine = (said: Said, ways: readonly WayOn[]): string => `Party will ${doing(said, ways, 'travel to', 'move on', true)}.`;
 
 export type SuggestKind = 'rest' | 'wait' | 'travel';
 
