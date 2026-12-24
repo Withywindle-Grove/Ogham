@@ -1290,6 +1290,11 @@ body:has(.creation-step__bar--app) .top-row {
   margin-block-start: var(--space-4);
 }
 
+/* A pick's second choice, under its row (#2107): clear of the next row. */
+.pick-choice {
+  margin-block-end: var(--space-4);
+}
+
 .pick-group__head {
   display: flex;
   flex-wrap: wrap;

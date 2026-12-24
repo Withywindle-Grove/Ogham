@@ -111,6 +111,16 @@ export function traitUnchanged(step: TraitStep, saved: readonly TraitPick[], pic
   return values(picks) === values(saved) && sameRolledSpell(creation, step.id, rolled);
 }
 
+/**
+ * True when the same entries are picked, with the same spell rolled, and what they gave is on the record: only a second
+ * choice (#2107) or the order changed. Then nothing is given again, so gear used or sold since does not come back.
+ */
+export function traitGearStands(step: TraitStep, saved: readonly TraitPick[], picks: readonly TraitPick[], creation: unknown, rolled: RolledSpell | null): boolean {
+  const entries = (all: readonly TraitPick[]) => all.map((p) => ('entryId' in p ? { entryId: p.entryId } : p));
+  const gave = isRecord(creation) && [creation.traitGear, creation.traitMoney].some((all) => isRecord(all) && Object.hasOwn(all, step.id));
+  return gave && traitUnchanged(step, entries(saved), entries(picks), creation, rolled);
+}
+
 /** Undo: what the list put in goes back out, and the record forgets it (the pick itself stays). */
 export async function undoTraitGear(db: Db, user: CurrentUser, character: CharacterRef, listId: string): Promise<{ ok: true } | { ok: false; message: string }> {
   const found = await loadCreationRecord(db, character.id);
