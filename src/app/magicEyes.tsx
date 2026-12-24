@@ -24,8 +24,8 @@ export interface MagicEyes {
   glowClass: (className: string, rowId: string) => string;
 }
 
-/** What names the item: where it is at a place, or the line someone carries. */
-export type MagicAt = { placeId: string; itemKey: string } | { lineId: string };
+/** What names the item: its key in the log and the place it is at (none: an encounter's, away from one), or the line someone carries. */
+export type MagicAt = { placeId?: string; itemKey: string } | { lineId: string };
 
 /** One item's eyes, read again after a change of any device of the GM's. `eyes` null: being read, unread, or no magic item with rows. */
 export function useMagicEyes({ db, user, campaignId, at, explain }: { db: Db; user: CurrentUser; campaignId: string; at: MagicAt | null; explain: Explain }): { eyes: MagicEyes | null; failed: boolean; retry: () => void } {
@@ -33,7 +33,7 @@ export function useMagicEyes({ db, user, campaignId, at, explain }: { db: Db; us
   const version = useMagicRowVersion();
   const [tries, setTries] = useState(0);
   const [read, setRead] = useState<{ here: string; found: { item: MagicItemRef; eyes: MagicItemEyes } | null; failed: boolean } | null>(null);
-  const here = !at ? '' : 'lineId' in at ? at.lineId : `${at.placeId}|${at.itemKey}`;
+  const here = !at ? '' : 'lineId' in at ? at.lineId : `${at.placeId ?? ''}|${at.itemKey}`;
   // An answer asked before a tap's own answer would show the eye as it was: only the newest read counts.
   const reads = useRef(0);
 

@@ -1,4 +1,5 @@
-/* The GM's Travel (#1681; page 97, frame 97-G26). Tokens only. */
+/* The GM's Travel (#1681; page 97, frame 97-G26), and the players' Wait and Travel, whose rows are the same (#1690;
+   97-P15, 97-P16). Tokens only. */
 .travel-sheet__rows {
   display: flex;
   flex-direction: column;
@@ -38,6 +39,14 @@ button.travel-row:active {
   display: flex;
   flex: none;
   color: var(--accent);
+}
+
+.travel-row__icon--gold {
+  color: var(--light-glow);
+}
+
+.travel-row__icon--brown {
+  color: var(--warning);
 }
 
 .travel-row__text {

@@ -475,7 +475,8 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
     expect(holds.missing).toBe(0);
     const [hair, dagger] = heldStates(holds, new Map(), HERONS);
     expect([hair!.name, heldGivable(hair!)]).toEqual(['A lock of hair', true]);
-    expect([dagger!.name, dagger!.magic]).toEqual(['A curved green dagger', magicItem]);
+    const sheet = { does: magicItem.text, rows: null, words: magicItem.text };
+    expect([dagger!.name, dagger!.magic]).toEqual(['A curved green dagger', { ...magicItem, sheet }]);
     expect(JSON.stringify(heldSendOf([hair!, dagger!]))).not.toMatch(/Reedwife|rusts|wet to the touch/);
     expect(heldSendOf([dagger!]).things).toEqual([{ name: 'A curved green dagger', qty: 1 }]);
   });

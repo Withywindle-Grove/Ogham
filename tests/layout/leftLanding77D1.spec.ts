@@ -4,7 +4,7 @@
 // the harbour's arrival place (the page's stand-in, as 77-D says). In a real browser at 1180 × 820, the PC (1440) and
 // 375, light and dark. Test pictures under test-results/layout-screens/77-D1-*.png, to be set beside the frames.
 // Purposes, in plain words:
-//   * once the party has left the arrival place, Move on's sheet lists 2. The wreck and 4. Unexplored, and no row for the
+//   * once the party has left the arrival place, Travel (#1690) lists the wreck and Location 4, and no row for the
 //     breakwater; the Area's card still names it (it is a place of the Area, only not a way on);
 //   * with no arrival place, the same visits leave the breakwater on the list (the rule takes only the landing);
 //   * nothing scrolls sideways, no text under 14 px, no tap target under 44 px, and axe finds no serious problem.
@@ -24,10 +24,11 @@ async function openScene(page: Page, arrival: boolean) {
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await openTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
-  // The players' ways are in Move on's sheet (SC2, #914), which took the place of the list on the Scene.
+  // The players' ways are in Travel, under Move on (#1690), a row each.
   await page.getByRole('button', { name: 'Move on' }).first().click();
+  await page.getByRole('button', { name: 'Travel' }).click();
   const where = page.getByRole('dialog').last();
-  await expect(where.getByRole('group', { name: '2. The wreck' })).toBeVisible();
+  await expect(where.getByRole('button', { name: /^2\. The wreck/ }).first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return where;
 }
@@ -37,11 +38,11 @@ for (const size of SIZES) {
     test.describe(`no way back to a landing place (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose: 77-D1. The arrival place the party has left is not on Where to?; the other ways stay, each a 44 px
+      // Purpose: 77-D1. The arrival place the party has left is not in Travel; the other ways stay, each a 44 px
       // button; the page passes the layout and accessibility checks.
-      test('Where to? without the arrival place the party has left', async ({ page }) => {
+      test('Travel without the arrival place the party has left', async ({ page }) => {
         const where = await openScene(page, true);
-        await expect(where.getByRole('group', { name: '4. Unexplored' })).toBeVisible();
+        await expect(where.getByRole('button', { name: /^Location 4/ })).toBeVisible();
         await expect(where.getByText(/breakwater/i)).toHaveCount(0);
         for (const button of await allOf(where.getByRole('button'), { atLeast: 1 })) {
           const box = (await button.boundingBox())!;
@@ -55,9 +56,9 @@ for (const size of SIZES) {
       });
 
       // Purpose: the rule takes only the landing. With no arrival place, the breakwater the party has left is listed.
-      test('Where to? keeps a place left when the Area has no arrival place', async ({ page }) => {
+      test('Travel keeps a place left when the Area has no arrival place', async ({ page }) => {
         const where = await openScene(page, false);
-        await expect(where.getByRole('group', { name: '3. The breakwater' })).toBeVisible();
+        await expect(where.getByRole('button', { name: /^3\. The breakwater/ })).toBeVisible();
       });
     });
   }

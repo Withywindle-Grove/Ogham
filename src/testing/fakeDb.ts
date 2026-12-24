@@ -17,7 +17,6 @@ import { stockDefault } from '../modules/requests/shopStock.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
 import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
-import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, mayReadAssetRow, type AssetReader } from './fakeDb/assets.ts';
 import { mapTitles } from './fakeDb/mapTitles.ts';
 import { beenThere, carryBookRows, putBookRowsAside, rowMoment, liveShow, rowWords, shownBookRows } from './fakeDb/bookRowShows.ts';
@@ -1944,14 +1943,18 @@ export function createFakeDb(): FakeWorld {
   // A pack's locations as the rename reader reads entries, each with its row.
   const locationsOf = (pack: unknown) =>
     tables.library_entries.filter((e) => e.pack_id === pack && e.kind === 'location').map((row) => ({ row, kind: 'location', packEntryId: String(row.pack_entry_id), data: (row.data ?? {}) as Row }));
-  // The old ids an entry lists in `replaces` (spec supplement-import, #315 part c), every one, as the SQL's made-place
-  // match takes them (…_supplement_315c_renamed_places.sql), read by the shared `idsOfEntry`.
-  const oldIdsOf = (entry: Row): string[] => idsOfEntry({ packEntryId: String(entry.pack_entry_id), data: entry.data }).slice(1);
+  // Whether an entry lists this old id in `replaces`, as written in the part players may read: as the SQL's made-place
+  // match and its private.location_now take one (…_supplement_315c_renamed_places.sql).
+  const listsOldId = (data: Row, id: unknown): boolean => Array.isArray(data.replaces) && data.replaces.includes(id);
   // A pack's location by a stored id, like private.location_now (…_supplement_315c_renamed_places.sql): the entry with
-  // that id, else the one entry whose `replaces` lists it (two claiming it: neither), by `resolveReplaced`.
+  // that id, else the one entry whose `replaces` lists it, as written in the part players may read (two: neither).
   // mirrors: private.location_now from 20261202180000_supplement_315c_renamed_places.sql
-  const fakeLocationNow = (pack: unknown, entryId: unknown): Row | undefined =>
-    typeof entryId === 'string' ? resolveReplaced(locationsOf(pack), 'location', entryId)?.row : undefined;
+  const fakeLocationNow = (pack: unknown, entryId: unknown): Row | undefined => {
+    if (typeof entryId !== 'string') return undefined;
+    const places = locationsOf(pack);
+    const claims = places.filter((place) => listsOldId(place.data, entryId));
+    return (places.find(({ row }) => row.pack_entry_id === entryId) ?? (claims.length === 1 ? claims[0] : undefined))?.row;
+  };
   // The id a stored id's entry has now; one nothing replaced, or two entries claim, as stored (…_renamed_place_reads_465.sql).
   const entryNow = (pack: unknown, entryId: unknown): unknown => fakeLocationNow(pack, entryId)?.pack_entry_id ?? entryId;
   // Of the places made from one entry, the one under its own id, else the oldest.
@@ -1959,13 +1962,16 @@ export function createFakeDb(): FakeWorld {
     [...places].sort((a, b) => Number(b.pack_entry_id === entryId) - Number(a.pack_entry_id === entryId) || String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')))[0];
   /** An id the pack wrote, without the blanks around it (private.stock_trim). */
   const trimId = (value: unknown): string => String(value ?? '').trim();
-  // A GM's switch on a place, read through a rename like the players' reads (…_switch_match_469.sql): one naming the
-  // entry's id or an old id it alone of the pack's places claims, the newest first.
+  // A GM's switch on a place, read through a rename like the players' reads (private.switch_names_place): one naming the
+  // entry's id, an old id it alone of the pack's places claims, by the whole entries, or one players find it by; the
+  // newest first.
   const switchOf = (campaign: unknown, pack: unknown, entry: Row, ruleId: unknown, which: string): Row | undefined => {
-    const old = oldIdsByEntry(locationsOf(pack)).get(`location/${String(entry.pack_entry_id)}`) ?? [];
+    const wholes = locationsOf(pack).map((place) => ({ ...place, data: wholeEntry(place.row) }));
+    const old = oldIdsByEntry(wholes).get(`location/${String(entry.pack_entry_id)}`) ?? [];
+    const names = (id: unknown) => id === entry.pack_entry_id || old.includes(String(id)) || fakeLocationNow(pack, id) === entry;
     return tables.place_rule_switches
       .map((s, at) => ({ s, at }))
-      .filter(({ s }) => s.campaign_id === campaign && s.pack_id === pack && (s.entry_id === entry.pack_entry_id || old.includes(String(s.entry_id))) && s.rule_id === ruleId && s.which === which && !s.undone)
+      .filter(({ s }) => s.campaign_id === campaign && s.pack_id === pack && s.rule_id === ruleId && s.which === which && !s.undone && names(s.entry_id))
       .sort((a, b) => String(b.s.updated_at ?? '').localeCompare(String(a.s.updated_at ?? '')) || b.at - a.at)[0]?.s;
   };
   // private.place_chain; with `whole`, private.place_chain_whole (#1957): each parent read from the whole entry, the part
@@ -2445,7 +2451,7 @@ export function createFakeDb(): FakeWorld {
       const entry = fakeLocationNow(pack, entry_id);
       if (!entry) return plain("That place isn't in an attached pack.");
       const live = tables.places.filter((p) => p.campaign_id === campaign && p.pack_id === pack && !p.undone);
-      const existing = live.find((p) => p.pack_entry_id === entry.pack_entry_id) ?? live.find((p) => oldIdsOf(entry).includes(String(p.pack_entry_id)));
+      const existing = live.find((p) => p.pack_entry_id === entry.pack_entry_id) ?? live.find((p) => listsOldId((entry.data ?? {}) as Row, p.pack_entry_id));
       if (existing) return copy(existing);
       const facts = (details ?? {}) as Row;
       const given = (notes ?? {}) as Row;

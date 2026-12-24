@@ -10,7 +10,7 @@ import { heldKey } from './findSend.ts';
 import { countsOf, heldLineId, heldTreasureOf, whole, type HeldTreasure } from './heldTreasure.ts';
 import { leftWorth, type ThingRow } from './hoard.ts';
 import type { RowUnits, Take } from './hoardUnits.ts';
-import { magicItemOf } from './placeFromPack.ts';
+import { heldMagicOf, type MagicOnSheet } from './magicOnSheet.ts';
 
 /** A library entry as the campaign's setting rules hold it (`CampaignEntry`): the fields read here. */
 export interface HoldsEntry {
@@ -48,9 +48,9 @@ export interface HeldThing {
   /**
    * The magic item's truth the line carries (F1's rest, #308: a held line's `magicItem`, as a treasure row's): its real
    * name, what it does and what the senses tell, the GM's like the person (the pack's `source` is not read). Present only
-   * when the line gives a name and words; never part of a send.
+   * when the line gives a name and words; never part of a send. `sheet`: as its own sheet says it, rows and all (#2090).
    */
-  magic?: { name: string; text: string; noticed: string };
+  magic?: { name: string; text: string; noticed: string; sheet: MagicOnSheet };
   /**
    * The plain name the book gives a magic item, where the line has its own words (`text`): it is sent under them, and her
    * row says them too (`name`), so the card, the Pack and the log say one name (#2075).
@@ -186,7 +186,7 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
       plain.add(itemKey);
     }
     const note = isObject(line) ? text(line.note) : '';
-    const magic = isObject(line) ? magicItemOf(line) : null;
+    const magic = isObject(line) ? heldMagicOf(line) : null;
     const bookName = magic && isObject(line) ? plainLinks(text(line.text)) : '';
     const bundle = isObject(found.data) && whole(found.data.bundle) && found.data.bundle > 1 ? found.data.bundle : 1;
     things.push({ key, itemId: id, name: bookName || text(found.name) || id, ...countsOf(isObject(line) ? line : {}, bundle), note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}), ...(bookName ? { bookName } : {}) });

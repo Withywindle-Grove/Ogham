@@ -2,14 +2,20 @@
 // rules as a player and a GM meet them are the shared scenarios of heldTwice.scenario.ts (src/testing/scenarios, run on
 // this database by scenarios.test.ts). Here: what only the real database can answer. A local stack or the TEST project;
 // invented names.
-//   Purpose: an Update of the pack that runs while the GM gives is stamped with its start, before the send. Its line in the
-//   log comes after the send, so a thing under its item's own name is not taken for the magic item its key names now: it
-//   has no eyes in the GM's Pack, and its owner reads nothing of that item. From a place's treasure and from a person.
+//   Purpose:
+//   1. An Update of the pack that runs while the GM gives is stamped with its start, before the send. Its line in the log
+//      comes after the send, so a thing under its item's own name is not taken for the magic item its key names now: it has
+//      no eyes in the GM's Pack, and its owner reads nothing of that item. From a place's treasure and from a person.
+//   2. The campaign's own homebrew can have a table with other treasure (a copy with a row less). What an encounter gave
+//      from it is not the thing the pack's own table has in that row, once the homebrew's is gone. (The stand-in does not
+//      stamp a pack when an entry of it is saved: docs/health/fakedb-drift.md.)
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type Command, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
+import { meetEncounter } from '../../src/modules/expedition/encounterPlay.ts';
+import { encounterRowKey } from '../../src/modules/expedition/encounterTreasure.ts';
 import { giveFind } from '../../src/modules/expedition/findSend.ts';
 import { loadCarriedMagicEyes, loadShownMagicRows, showMagicRow } from '../../src/modules/expedition/magicItemRows.ts';
 import { runSqlLater } from './sqlHold.mjs';
@@ -46,7 +52,34 @@ afterAll(async () => {
   await tearDownWorld(world);
 }, 60_000);
 
+/** The newest line of Wren's has no eyes in the GM's Pack, and the name shown of what the key names now is not on it. */
+async function expectNothingOf(itemKey: string): Promise<void> {
+  const line = (must(await world.admin.from('inventory_lines').select('id').eq('actor_id', world.wrenId).order('created_at', { ascending: false }).limit(1)) as { id: string }[])[0]!.id;
+  expect(await loadCarriedMagicEyes(asDb(world.gm), world.campaignId, line)).toBe('none');
+  await ok(world.gm, showMagicRow, { campaignId: world.campaignId, placeId: place, itemKey, rowId: '' });
+  expect((await loadShownMagicRows(asDb(world.playerA), world.campaignId))!.get(line)).toBeUndefined();
+}
+
+describe("a thing an encounter gave from the campaign's own homebrew table", () => {
+  // Purpose 2.
+  it("is not what the pack's own table has in that row, once the homebrew's is gone", async () => {
+    const item = await entry('item', 'sl-comb', { name: 'Comb', category: 'gear' });
+    const finds = (name: string) => ({ id: 'sl-finds', name: 'Finds', die: '1d4', rows: [{ min: 1, max: 4, result: 'A comb', treasure: [comb(name)] }] });
+    await entry('table', 'sl-finds', finds('Comb of the Heron'));
+    const home = must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: world.campaignId, name: 'Our homebrew', kind: 'homebrew' }).select('id').single()).id as string;
+    must(await world.admin.from('campaign_packs').insert({ campaign_id: world.campaignId, pack_id: home, option_choices: {}, priority: 90 }).select('id'));
+    const copy = must(await world.admin.from('library_entries').insert({ pack_id: home, kind: 'table', pack_entry_id: 'sl-finds', name: 'Finds', data: finds('Comb of Nine Tides') as never }).select('id').single()).id as string;
+    const met = await ok(world.gm, meetEncounter, { campaignId: world.campaignId, placeId: place, pieces: [{ npcId: 'sl-marda' }] });
+    const itemKey = encounterRowKey(String(met.id), 'sl-finds', 0, 0, 'thing');
+    await ok(world.gm, giveFind, { campaignId: world.campaignId, to: world.wrenId, placeId: place, things: [{ libraryEntryId: item, qty: 1 }], coins: {}, rows: [itemKey] });
+
+    must(await world.admin.from('library_entries').delete().eq('id', copy).select('id'));
+    await expectNothingOf(itemKey);
+  });
+});
+
 describe('a thing given while an Update of its pack runs', () => {
+  // Purpose 1.
   it.each(['0:thing', 'held:sl-marda:sl-comb'])('is not the magic item its key names after it (%s)', async (itemKey) => {
     must(await world.admin.from('library_entries').delete().eq('pack_id', pack).select('id'));
     const item = await entry('item', 'sl-comb', { name: 'Comb', category: 'gear' });
@@ -79,10 +112,6 @@ describe('a thing given while an Update of its pack runs', () => {
     const { updated_at } = must(await world.admin.from('packs').select('updated_at').eq('id', pack).single());
     expect(Date.parse(updated_at)).toBeLessThan(Date.parse(sent!.created_at));
     expect(logged!.seq).toBeGreaterThan(sent!.seq);
-
-    const line = (must(await world.admin.from('inventory_lines').select('id').eq('actor_id', world.wrenId).order('created_at', { ascending: false }).limit(1)) as { id: string }[])[0]!.id;
-    expect(await loadCarriedMagicEyes(asDb(world.gm), world.campaignId, line)).toBe('none');
-    await ok(world.gm, showMagicRow, { campaignId: world.campaignId, placeId: place, itemKey, rowId: '' });
-    expect((await loadShownMagicRows(asDb(world.playerA), world.campaignId))!.get(line)).toBeUndefined();
+    await expectNothingOf(itemKey);
   }, 60_000);
 });

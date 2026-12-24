@@ -36,7 +36,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import type { Check, Mode } from '../modules/expedition/modes.ts';
+import type { Mode } from '../modules/expedition/modes.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
@@ -59,6 +59,7 @@ import { PlaceMapPart } from './PlaceMap.tsx';
 import { TableListItem } from './EncounterTables.tsx';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { levelsAt } from '../modules/expedition/placeLevels.ts';
+import { GmSuggestions } from './GmSuggestions.tsx';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { PlacesSheet, PlaceTrail, ReadAheadBar } from './FindPlace.tsx';
 import { DungeonMap } from './DungeonMap.tsx';
@@ -85,15 +86,15 @@ import { GmTrapCard } from './TrapCard.tsx';
 import { usePlaceActions } from './placeActions.ts';
 import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
 import { EncounterSheet } from './EncounterSheet.tsx';
-import { EncounterTiles } from './EncounterTiles.tsx';
+import { EncounterStage } from './EncounterStage.tsx';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
-import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { TileGrid } from '../ui/TileGrid.tsx';
 import { GmPlayerActions } from './GmPlayerActions.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles, type CallerNow } from './GmScenePage.tsx';
-import { checkDueFor, useGmScenePage } from './gmScenePageNow.tsx';
+import { checkDueFor, ExploringOffer, useGmScenePage } from './gmScenePageNow.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
 import { GmHiddenHere } from './HiddenHere.tsx';
 import type { TurnActor } from './PlayerTurnActions.tsx';
@@ -150,8 +151,6 @@ export interface GmPlacePageProps {
   groupLabel: string | null;
   /** The group's current place (null: none yet in this expedition). */
   row: GroupPlace | null;
-  /** The mode's checks, for the switches on Region's Rules tab (#1680); read by nothing until then. */
-  checks: readonly Check[];
   /** The campaign's places named or picked before, newest first (the place picker's Recently visited). */
   recent: readonly Place[];
   regionalTables?: Record<string, unknown>;
@@ -174,6 +173,8 @@ export interface GmPlacePageProps {
   searching?: SearchParts | null;
   /** The expedition's method, which says how a place that isn't known is explored; null between expeditions. */
   mode?: Mode | null;
+  /** The group's way of exploring as the database says it, the GM's own choice in it (scn-12; #1680): null where it doesn't say, absent while not read. */
+  way?: WayOfExploring | null;
   /** The campaign's lengths of time, for the times on Travel's rows; null until its settings are read. */
   units: TimeUnits | null;
   /** The Caller tile: the party's characters and who is the caller. */
@@ -232,7 +233,7 @@ const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, 
 /** The pieces in the book's order (p2p-10): the description once, first (a long one the pack split keeps its parts in order), then the rest as they stand. */
 const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) => p.kind === 'description'), ...pieces.filter((p) => p.kind !== 'description')];
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, units, callerNow, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, way, units, callerNow, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
   const picture = row?.picture ?? null;
@@ -392,7 +393,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const placeChain = chains[chainKey] ?? NO_CHAIN;
   // The party's own place, whatever the card reads: in a Dungeon the Light tile takes the weather's place (SB6), and the
   // turn's parts stand on the page.
-  const exploring = mode === null ? null : wayOfExploring({ chain: chains[packKey] ?? NO_CHAIN, method: mode });
+  const exploring = mode === null ? (way ?? null) : wayOfExploring({ chain: chains[packKey] ?? NO_CHAIN, known: way, method: mode });
   const inTheDark = exploring === 'dungeon';
   // A change from Hidden here: the Scene reads again.
   const changed = onChanged;
@@ -610,14 +611,14 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     if (between) return blocked.explain(NOT_UNDER_WAY.title, NO_HITS_BETWEEN, button);
     if (place?.pack) setHitting({ placeId: place.id, entryId: placeChain[0]?.entryId ?? place.pack.entryId, rule });
   }
-  /** Starts the encounter with who a Danger box or a table's row names; false when it says why not. */
+  /** Opens the encounter panel with who a Danger box or a table's row names; false when it says why not. */
   function meetFoes(named: RowFoes, button: Element | null): boolean {
     return meetWho(foesToMeet(named), button);
   }
   function meetWho(foes: Meetable[], button: Element | null): boolean {
     if (between) blocked.explain(NOT_UNDER_WAY.title, NO_ENCOUNTERS_BETWEEN, button);
     else if (foes.length === 0) blocked.explain(NOT_IN_PACKS, '', button);
-    else meeting.meet(foes, button);
+    else meeting.meet(foes, button, false);
     return !between && foes.length > 0;
   }
   /** A table's rows (97-G34), from the card's words (`ahead` at a place read ahead) or from Tables, the party's. */
@@ -873,9 +874,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         marching={marching}
         card={
           <>
-            {/* A waiting encounter, its whole card a tile over the place's (F-059, #1362; SB7: the panel is above it). */}
-            <EncounterTiles />
-            {card}
+            {/* A waiting encounter's panel is over the place's card, which is shrunk under it (SB7, 97-G13; #1679). */}
+            <EncounterStage place={card} name={cardName || 'the place'} />
             {under}
           </>
         }
@@ -883,12 +883,15 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       />
       {finding && packPlaces && <PlacesSheet of={finding} places={packPlaces} partyAt={current} onRead={readAhead} onClose={() => setFinding(null)} />}
       {blocked.sheet}
-      {encounterOpen && <EncounterSheet group={group} here={here} onMeet={meeting.meet} onClose={() => setEncounterOpen(false)} />}
+      {encounterOpen && <EncounterSheet group={group} here={here} onMeet={(picked, button) => meeting.meet(picked, button, true)} onClose={() => setEncounterOpen(false)} />}
       {meeting.sheet}
       {editSheet}
       {bookEntry && <BookDetailPopUp detail={bookEntry} onClose={() => setBookEntry(null)} />}
+      {/* What the players suggest (SB16, #1690): a line of the GM's notices. */}
+      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} onTravel={travelOn} />}
       {/* The caller's ask (sl-1, #911; 81-3 C): an item of Notices, Move making the GM's move as built. */}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
+      <ExploringOffer now={!between && way === undefined ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), groupLabel }} />
       {hoards.sheets}
       {person.sheets}
       {creature && <CreatureSheet {...creature} onClose={() => setCreature(null)} />}

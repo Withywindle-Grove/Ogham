@@ -1,0 +1,68 @@
+/* Resolve encounter (page 97, 97-G20, 97-G21; #1679): the two tabs, then the one that is open. The foes' table keeps
+   FoesXp.css's rules; Additional XP is its last row, shaded whatever its place. */
+.resolve {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  inline-size: var(--popup-width-max); /* one width for both tabs, so the pop-up stands still as they change */
+  max-inline-size: 100%;
+  padding-block-end: var(--space-3);
+}
+
+/* The two tabs on the ✕'s line: equal halves, a line between them (97-G20), as the encounter sheet's switch. */
+.dialog__head:has(+ .resolve) {
+  align-items: center;
+}
+
+/* Taller than a title, so they keep the card's whole padding over them. */
+.dialog:not(.dialog--preview) > .dialog__head:has(+ .resolve),
+.dialog.dialog--preview > .dialog__head:has(+ .resolve) {
+  padding-block-start: var(--pad);
+}
+
+.dialog__head:has(+ .resolve) .button-row--switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+}
+
+.dialog__head:has(+ .resolve) .button-row--switch > button {
+  justify-content: center;
+  min-inline-size: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-family: inherit;
+}
+
+.dialog__head:has(+ .resolve) .button-row--switch > button + button {
+  border-inline-start: var(--line-hair) solid var(--control);
+}
+
+.dialog__head:has(+ .resolve) .button-row--switch > button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+.dialog__head:has(+ .resolve) .button-row--switch > button:focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
+.resolve__name {
+  font-weight: var(--weight-bold);
+}
+
+.resolve__treasure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resolve__table tbody tr:nth-child(even) td {
+  background: none;
+}
+
+.resolve__table tbody tr:last-child td {
+  background: var(--book-band);
+}

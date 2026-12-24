@@ -16,7 +16,7 @@ import { encounterKey, hitKey, revealKey, shownWordsKey } from '../modules/exped
 import { undoChange, undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { undoAnswered, whyNotUndone } from './undoWords.ts';
 import { bonusHpNow, setHp, splitHpChange } from '../modules/characters/hp.ts';
-import { addToPartyXp } from '../modules/characters/partyXp.ts';
+import { addToPartyXp, ENCOUNTER_FROM, loadEncounterXp } from '../modules/characters/partyXp.ts';
 import { itemPowersOf } from '../modules/characters/itemPowers.ts';
 import { loadHeldItems, type HeldItem } from '../modules/characters/restLoad.ts';
 import { useTapState, WAITING_AFTER, wentBackWords } from './tapShown.tsx';
@@ -25,6 +25,7 @@ import { daylightOf, daylightOn, isNight } from '../modules/expedition/daylight.
 import { lightNow } from '../modules/expedition/light.ts';
 import { ringFraction } from '../modules/expedition/statusLook.ts';
 import { useSceneCardListener, type CardChange } from './sceneCard.tsx';
+import { WAY_NAMES } from '../modules/expedition/wayOfExploring.ts';
 import { checkDueFor, GmSceneNowOffer, useGmScenePage, useOpenDueCheck, type EncounterNow } from './gmScenePageNow.tsx';
 import { CHECK_HELD, moveToastLine, NEXT_TURN_HELD, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
 import { SceneLightOffer } from './sceneLight.tsx';
@@ -173,7 +174,7 @@ import { SessionNumberSheet } from './SessionNumber.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
-import { whoIsInEncounter } from '../modules/expedition/encounterWho.ts';
+import { groupOfEncounter, whoIsInEncounter } from '../modules/expedition/encounterWho.ts';
 import { withRowLinks } from '../modules/expedition/rowLinks.ts';
 import { sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
@@ -182,6 +183,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { SetDateSheet, startWords, WhichSeason } from './CalendarStart.tsx';
 import { EncounterTables, TableRoll, TablesLibrary, tapToast, type TableTap } from './EncounterTables.tsx';
 import { EncounterLoop } from './EncounterCardRun.tsx';
+import type { XpToAdd } from './ResolveEncounter.tsx';
 import { metCardParts } from './placeMeet.ts';
 import { shortNameOf } from '../modules/expedition/encounterSequence.ts';
 import { weatherIconOf } from '../modules/expedition/weatherPlay.ts';
@@ -1534,27 +1536,48 @@ export function SceneTime({
    * "Revealed" tap ("GM's Done ends it", Scene sitting, 27 Nov), so none is left that the GM can no longer reach; the
    * toast's Undo brings back both the card and the reveal, with the same words.
    */
-  async function doneWaiting(card: WaitingCard, foes?: { amount: number; what: string }) {
+  async function doneWaiting(card: WaitingCard, { xp, said }: { xp?: XpToAdd; said?: true } = {}) {
     // A card made at a place (EN5) has no hit, and so no reveal.
     const shown = card.hit ? revealOf(card) : null;
     const done = await actOn(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
     if (!done) return;
     if (card.hit && hit?.result.id === card.hit.id) setHit(null);
     const taken = shown && (await takeBackNow(shown)) ? [shown] : [];
-    // Add N XP in Foes' XP (LU13, lu-35): the card closed as Done closes it, then one line of party XP, source foes; its
-    // toast's Undo takes the line out, and the card's own log line brings the card back. A line that can't be written
-    // falls through to the card's own toast, so its Undo stays on screen (review of #1049, nit 2).
-    if (foes) {
-      const added = await actOn(addToPartyXp, { campaignId: campaign.id, source: 'foes', amount: foes.amount, what: foes.what, from: { kind: 'encounter', ref: card.encounter.id } });
-      if (added) {
-        show({ text: `Added ${foes.amount.toLocaleString('en')} XP to party XP.`, onUndo: () => void undoNewest('xp.addToParty', added.on) });
-        return;
-      }
-    }
+    // Resolve's XP as the last thing done (#1679; lu-35): the card closed as Done closes it, then one line of party XP;
+    // its toast's Undo takes the line out, and the card's own log line brings the card back. A line that can't be
+    // written falls through to the card's own toast, so its Undo stays on screen (review of #1049, nit 2); that toast
+    // takes the place of the failure's, so it says that no XP went in. After the last
+    // treasure (`said`), the give's own toast stays, with its Undo.
+    if (said || (xp && (await addEncounterXp(card, xp)))) return;
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
+      ...(xp ? { warning: 'No XP was added.' } : {}),
       onUndo: () => void undoNewest('encounter.start', done.on, taken.length > 0 ? () => void showAgain(taken) : undefined),
     });
+  }
+
+  /** One line of an encounter's XP into party XP (source foes), with its toast; whether it is in. Never twice: another device may have added it. */
+  async function addEncounterXp(card: WaitingCard, xp: XpToAdd): Promise<boolean> {
+    const already = await loadEncounterXp(db, campaign.id, card.encounter.id);
+    if (typeof already === 'number') {
+      show({ text: `This encounter already gave ${already.toLocaleString('en')} XP to party XP. Nothing was added.` });
+      return true;
+    }
+    if (already === 'unread') {
+      refusal.failed("Couldn't load the XP this encounter gave. Nothing was added.");
+      return false;
+    }
+    const added = await actOn(addToPartyXp, { campaignId: campaign.id, source: 'foes', amount: xp.amount, what: xp.what, from: { kind: ENCOUNTER_FROM, ref: card.encounter.id } });
+    if (added) show({ text: `Added ${xp.amount.toLocaleString('en')} XP to party XP.`, onUndo: () => void undoNewest('xp.addToParty', added.on) });
+    return added !== null;
+  }
+
+  /** Where an encounter's treasure is given: the place it was met at, else the one its group is at now. */
+  function encounterPlaceOf(card: WaitingCard): string | null {
+    const visits = moveOnFrom?.visits ?? [];
+    if (card.encounter.placeId) return card.encounter.placeId;
+    const at = visits.find((v) => Number(v.group_number) === groupOfEncounter(card)) ?? (groupsInPlay.length > 1 ? undefined : visits[0]);
+    return at ? String(at.place_id) : null;
   }
 
   /**
@@ -2425,7 +2448,8 @@ export function SceneTime({
     // Timers (SB19).
     // Split party.
     // Hooks and rumours.
-    // The way of exploring (SB1), the last.
+    // The way of exploring (SB1), the last: always there (scn-12; 97-G46, #1680).
+    { id: 'exploration', icon: 'leather-boot', words: 'Exploration', ...(page?.exploring?.way ? { now: WAY_NAMES[page.exploring.way] } : {}), onTap: () => page?.setExploringOpen(true) },
   ];
   const menu = gm && (
     <MoreMenu label="Time options">
@@ -3430,11 +3454,14 @@ export function SceneTime({
               settings={settings}
               partyOf={(card) => whoIsInEncounter(groupsInPlay, card)}
               metPieces={(card) => metPartsOf(card).others}
+              placeOf={encounterPlaceOf}
+              onAddXp={(card, xp) => addEncounterXp(card, xp)}
+              onEnd={(card, last) => void doneWaiting(card, last)}
               refresh={`${logVersion}:${version}`}
             >
-              {(loopFor) => (
+              {(parts) => (
               <EncounterWaitingSource
-                loopFor={loopFor}
+                {...parts}
                 cards={waiting}
                 met={metCards}
                 metDetails={(card) => metPartsOf(card).details}
@@ -3442,7 +3469,6 @@ export function SceneTime({
                 statBlock={statBlockRef}
                 describe={describeRow}
                 onDone={(card) => void doneWaiting(card)}
-                onAddFoesXp={(card, amount, what) => void doneWaiting(card, { amount, what })}
                 onChange={(card, tap) => void changeRoll(card, tap)}
                 onShow={showWaiting}
                 shownFor={(card) => revealOf(card)?.words ?? null}

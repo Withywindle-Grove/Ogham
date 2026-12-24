@@ -23,16 +23,16 @@ async function open(page: Page, scheme: 'light' | 'dark', eb5: '1' | 'messy' = '
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&details=1&eb5=${eb5}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('button', { name: /^Start the encounter: Bar lurker/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Open the encounter: Bar lurker/ })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** The encounter's own card, once its first step is closed. */
+/** The encounter's own panel over the place's card, with Start encounter and no sheet of its run (97-G13; #1679). */
 async function metCard(page: Page) {
-  await expect(page.getByRole('dialog', { name: 'Surprise' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Urgent, 1 waiting' }).click();
-  return page.getByRole('dialog', { name: 'Urgent' }).locator('.waiting-encounter');
+  const panel = page.locator('.encounter-stage__panel .encounter-panel');
+  await expect(panel.getByRole('button', { name: 'Start encounter' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  return panel;
 }
 
 const shot = (page: Page, name: string, width: number, scheme: string) => page.screenshot({ path: `test-results/layout-screens/eb5-${name}-${width}-${scheme}.png`, fullPage: true });
@@ -49,12 +49,12 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await shot(page, '69-14B', size.width, scheme);
-        await page.getByRole('button', { name: /^Start the encounter: The loft/ }).click();
+        await page.getByRole('button', { name: /^Open the encounter: The loft/ }).click();
         await expect(page.getByText('That isn’t in your packs.')).toBeVisible();
         expect(await page.locator('body').innerText()).not.toMatch(IDS);
         await page.screenshot({ path: `test-results/layout-screens/eb5-not-in-packs-${size.width}-${scheme}.png` });
         await page.keyboard.press('Escape');
-        await page.getByRole('button', { name: 'Start the encounter: Bar lurker' }).click();
+        await page.getByRole('button', { name: 'Open the encounter: Bar lurker' }).click();
         const card = await metCard(page);
         await expect(card).toContainText('Bar lurker');
         expect(await layoutProblems(page)).toEqual([]);
@@ -65,7 +65,7 @@ for (const size of SIZES) {
         await open(page, scheme, 'messy');
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, '69-14D-messy', size.width, scheme);
-        await page.getByRole('button', { name: 'Start the encounter: Bar lurker of the Outer Sands and the Drowned Bell' }).click();
+        await page.getByRole('button', { name: 'Open the encounter: Bar lurker of the Outer Sands and the Drowned Bell' }).click();
         await expect(await metCard(page)).toContainText('Bar lurker of the Outer Sands and the Drowned Bell');
         expect(await layoutProblems(page)).toEqual([]);
       });

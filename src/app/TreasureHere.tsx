@@ -41,6 +41,21 @@ function TreasureWords({ name, about }: { name: string; about: ReactNode }) {
   );
 }
 
+/** A treasure as a row (97-G28; the encounter panel and Resolve too, 97-G81, 97-G21): its words open it, its hand gives it. */
+export function TreasureRow({ stack, info: { icon, about }, onOpen, onGive }: { stack: TreasureStack; info: TreasureInfo; onOpen: () => void; onGive: (button: Element) => void }) {
+  return (
+    <li className="treasure-row">
+      <button type="button" className="treasure-row__body" onClick={onOpen}>
+        <Icon name={icon} size={24} />
+        <TreasureWords name={capital(stackWords(stack))} about={about} />
+      </button>
+      <button type="button" className="treasure-row__give" aria-label={`Give ${stackWords(stack)}`} onClick={(event) => onGive(event.currentTarget)}>
+        <Icon name="open-palm" size={24} />
+      </button>
+    </li>
+  );
+}
+
 export function TreasureHere({
   stacks,
   infoOf,
@@ -85,36 +100,21 @@ export function TreasureHere({
       <div className="treasure-here" data-toast-above>
         {stacks.length > 0 && (
           <ul className="treasure-here__list" aria-label="Treasure" ref={list}>
-            {stacks.map((stack, at) => {
-              const { icon, about } = infoOf(stack);
-              const name = capital(stackWords(stack));
-              return (
-                <li key={stack.id} className="treasure-row">
-                  <button
-                    type="button"
-                    className="treasure-row__body"
-                    onClick={() => {
-                      last.current = at;
-                      onOpen(stack);
-                    }}
-                  >
-                    <Icon name={icon} size={24} />
-                    <TreasureWords name={name} about={about} />
-                  </button>
-                  <button
-                    type="button"
-                    className="treasure-row__give"
-                    aria-label={`Give ${stackWords(stack)}`}
-                    onClick={(event) => {
-                      last.current = at;
-                      onGive(stack, event.currentTarget);
-                    }}
-                  >
-                    <Icon name="open-palm" size={24} />
-                  </button>
-                </li>
-              );
-            })}
+            {stacks.map((stack, at) => (
+              <TreasureRow
+                key={stack.id}
+                stack={stack}
+                info={infoOf(stack)}
+                onOpen={() => {
+                  last.current = at;
+                  onOpen(stack);
+                }}
+                onGive={(button) => {
+                  last.current = at;
+                  onGive(stack, button);
+                }}
+              />
+            ))}
           </ul>
         )}
         {/* Not on 97-G28 (⚑ in #1672's status): what was sent, so Take it back keeps its place; and the piece's own words. */}

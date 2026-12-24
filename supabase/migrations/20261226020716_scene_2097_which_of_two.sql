@@ -2,15 +2,18 @@
 -- A send names what it gave by a key: a place's treasure by its place in the list, what a person holds by its item, and
 -- from #2097 on a second line of an item by its place in her list ("held:<person>:holds-2"). The book can change after
 -- the send, so a line is tied to the magic item its key names only when it surely is that one:
---   1. A line made from an item is tied when its name is the row's own words (a thing is given under them since #2075).
---      Under any other name (the item's own, or its look) its key alone tells, and only while the book is as it was at
---      the send: the pack was not saved since (packs.updated_at, stamped on every save of the pack or of its entries).
---      A line that has the words of another line of its item for its name is not this one, whatever the key says.
---      Of what a person holds, a line with an `itemId` names an item of her own pack, so the thing must be of that pack.
---      Her key finds her in the first pack that has her, so it tells only while no pack of the campaign was saved,
---      attached, detached or moved since; a choice of an option is no such change, nor is the campaign's own homebrew,
---      which has no people. Else none is tied, for it would be a guess; while the send can still be taken back, the GM can
---      give the thing again under the pack as it is now.
+--   1. A line is tied when its name is the row's own words and no other line of the list has them (a thing made from an
+--      item is given under them since #2075; there the other line must be of that item too).
+--      Under any other name (the item's own, or its look), and where two lines have the same words, its key alone tells,
+--      and only while the book is as it was at the send: the pack was not saved since (packs.updated_at, stamped on every
+--      save of the pack or of its entries). A line called by another line's words is not this one, whatever the key says.
+--      Of what a person holds, a line with an `itemId` names an item of her own pack, so the thing must be of that pack;
+--      a place's and a table's item is found in any pack.
+--      The key of what a person holds, or of a table's row that an encounter gives (#2090), finds the first pack that has
+--      it, so it tells only while no pack of the campaign was saved, attached, detached or moved since. A choice of an
+--      option is no such change, nor is the campaign's own homebrew for a person: it has none.
+--      Else none is tied, for it would be a guess; while the send can still be taken back, the GM can give the thing
+--      again under the pack as it is now.
 --   2. The words of a row are cut to 200 letters and then trimmed, as the app and public.give_find keep a line's name: a
 --      long line in words alone, cut just after a space, was tied to nothing (found in the review of #2073).
 -- What is tied already stays tied. Replaces private.tie_sent_magic, same argument and answer, copied whole from its newest
@@ -59,26 +62,29 @@ begin
       select d.*, row_number() over (order by d.seq) as nth, count(*) over () as of_it from made d
       where d.source_entry_id = w.item_id or (d.source_entry_id is null and d.name = w.words)
     ) got
+    -- Whether its name is the row's own words, and whether another line of the list would give the same name (1 above).
+    cross join lateral (
+      select w.words <> '' and got.name = w.words as own, exists (
+        select 1 from jsonb_array_elements(w.list) with ordinality o(value, ord)
+        where o.ord <> w.at + 1 and private.stock_trim(left(private.book_words(o.value -> 'text'), 200)) = got.name
+          and (got.source_entry_id is null
+            or w.item_id = coalesce(nullif(private.stock_trim(o.value ->> 'itemId'), ''), private.stock_trim(regexp_replace(o.value ->> 'itemRef', '^[^:]*:', ''))))) as twin
+    ) called
     where got.nth = w.nth and got.of_it = w.of_it
       and private.book_words(w.list -> w.at #> '{magicItem,name}') is not null
-      -- A thing that went by its words was matched by them; one made from an item, by the item alone (1 above).
-      and (got.source_entry_id is null or (
-        (w.source = 'place' or w.by_ref or got.source_pack_id = w.pack::text)
-        and ((w.words <> '' and got.name = w.words) or (
-          sent.created_at > (select p.updated_at from public.packs p where p.id = w.pack)
-          and not exists (
-            select 1 from jsonb_array_elements(w.list) o
-            where private.stock_trim(left(private.book_words(o.value -> 'text'), 200)) = got.name
-              and w.item_id = coalesce(nullif(private.stock_trim(o.value ->> 'itemId'), ''), private.stock_trim(regexp_replace(o.value ->> 'itemRef', '^[^:]*:', ''))))
-          and (w.source = 'place' or not exists (
-            select 1 from public.campaign_packs a join public.packs p on p.id = a.pack_id
-            where a.campaign_id = sent.campaign_id and p.campaign_id is null and p.updated_at >= sent.created_at))
-          -- An Update that ran while the GM gave is stamped with its start, before the send: its line in the log is after it.
-          and not exists (
-            select 1 from public.events c where c.campaign_id = sent.campaign_id and c.target_table = 'campaign_packs' and c.seq > sent.seq
-              and case when w.source = 'place'
-                then c.type = 'library.update' and c.target_id in (select a.id from public.campaign_packs a where a.campaign_id = sent.campaign_id and a.pack_id = w.pack)
-                else c.type not in ('rules.setOptions', 'rules.homebrew', 'homebrew.save') end)))))
+      and (got.source_entry_id is null or w.source not like 'npc:%' or w.by_ref or got.source_pack_id = w.pack::text)
+      and (called.own or not called.twin)
+      and ((called.own and not called.twin) or (
+        sent.created_at > (select p.updated_at from public.packs p where p.id = w.pack)
+        and (w.source = 'place' or not exists (
+          select 1 from public.campaign_packs a join public.packs p on p.id = a.pack_id
+          where a.campaign_id = sent.campaign_id and (p.campaign_id is null or w.source like 'table:%') and p.updated_at >= sent.created_at))
+        -- An Update that ran while the GM gave is stamped with its start, before the send: its line in the log is after it.
+        and not exists (
+          select 1 from public.events c where c.campaign_id = sent.campaign_id and c.target_table = 'campaign_packs' and c.seq > sent.seq
+            and case when w.source = 'place'
+              then c.type = 'library.update' and c.target_id in (select a.id from public.campaign_packs a where a.campaign_id = sent.campaign_id and a.pack_id = w.pack)
+              else c.type not in ('rules.setOptions', 'rules.homebrew', 'homebrew.save') end)))
     order by w.ord
   loop
     perform private.tie_magic_line(m.id, pair.line)

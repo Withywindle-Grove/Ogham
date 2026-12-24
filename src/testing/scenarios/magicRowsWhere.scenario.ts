@@ -3,13 +3,16 @@
 // place's book text. The rows themselves, the leak first, are in magicRows.scenario.ts. Every name is invented.
 import { expect } from 'vitest';
 import { hideBookRow, showBookRow } from '../../modules/expedition/bookRowShows.ts';
+import { meetEncounter } from '../../modules/expedition/encounterPlay.ts';
+import { encounterRowKey } from '../../modules/expedition/encounterTreasure.ts';
 import { giveFind } from '../../modules/expedition/findSend.ts';
 import { chooseGroup } from '../../modules/expedition/groupPlay.ts';
 import { showItemTruth } from '../../modules/expedition/itemTruth.ts';
-import { hideMagicRow, showMagicRow, tableKey, type MagicItemRef } from '../../modules/expedition/magicItemRows.ts';
+import { hideMagicRow, loadCarriedMagicEyes, showMagicRow, tableKey, type MagicItemRef } from '../../modules/expedition/magicItemRows.ts';
 import { moveItem, removeItem } from '../../modules/inventory/inventory.ts';
-import { updatePack } from '../../modules/library/library.ts';
-import { atTheLoft, bookWords, carrier, everything, eyes, FACE, hand, KEEN, LETTERS, lineOf, linesOf, loftPack, mirrors, reads, readsOf, RING, SLIVER } from './magicLoft.ts';
+import { attachPack } from '../../modules/library/campaignPacks.ts';
+import { importPack, updatePack } from '../../modules/library/library.ts';
+import { atTheLoft, bookWords, carrier, everything, eyes, FACE, findsPack, FOG_HORN, hand, keeperPack, KEEN, LETTERS, lineOf, linesOf, loftPack, mirrors, reads, readsOf, RING, SLIVER, type Loft } from './magicLoft.ts';
 import type { CharacterHandle, Row } from './sceneBuilder.ts';
 import { leaksIn, newestLine, readText, type Scenario, type Who } from './scenario.ts';
 
@@ -147,6 +150,130 @@ export const scenarios: Scenario[] = [
         await expect(ctx.as('gm', showMagicRow, { ...m.dagger, itemKey, rowId: '' }), `${itemKey} (${ctx.side})`).rejects.toThrow("That magic item isn't in the book any more.");
       const plain = await ctx.build.item(m.wren, { name: 'Coil of rope' });
       await expect(ctx.as('gm', showMagicRow, { campaignId: m.campaign.id, lineId: plain.id, rowId: '' })).rejects.toThrow("The book doesn't say what that thing is. Show it from the place it was found.");
+    },
+  },
+  {
+    // Purpose (#2090): an encounter's treasure is its table row's item. A row shown before the give reads on the line it
+    // becomes; a name shown after it, by the line or by the encounter's key, reads there too. A second encounter with the
+    // same row is the same item. No player reads its name before that, or gets anything by the encounter's key. The key of
+    // another campaign's encounter, of a row or a thing the table lacks, and of an id that is no encounter's point at nothing.
+    says: "a magic item of an encounter's treasure is shown row by row, before it is given and after, and another campaign's encounter shows nothing",
+    mirrors: { ...mirrors('private.magic_key'), rule: 'private.magic_key in supabase/migrations/20261226020602_scene_2090_encounter_magic.sql' },
+    async run(ctx) {
+      const m = await atTheLoft(ctx);
+      const meet = async (at: Loft) => String((await ctx.as('gm', meetEncounter, { campaignId: at.campaign.id, placeId: at.placeId, pieces: [{ npcId: 'sl-marda' }] })).id);
+      const flute = (encounter: string, row = 1, entry = 1): MagicItemRef => ({ campaignId: m.campaign.id, placeId: m.placeId, itemKey: encounterRowKey(encounter, 'sl-finds', row, entry, 'thing') });
+      const give = (item: MagicItemRef, to: CharacterHandle) =>
+        ctx.as('gm', giveFind, { campaignId: m.campaign.id, to: to.id, placeId: m.placeId, things: [{ name: 'A reed flute', qty: 1 }], coins: {}, rows: [{ key: item.itemKey!, qty: 1, of: 1 }] });
+      const first = flute(await meet(m));
+      const second = flute(await meet(m));
+      const hidden = { face: 'A reed flute', rows: [{ id: '', text: 'Flute of the Fen', shown: false }, { id: 'sl-calm', shown: false }] };
+      expect(await eyes(ctx, m, first), `its rows (${ctx.side})`).toMatchObject(hidden);
+      // Away from any place too.
+      expect(await eyes(ctx, m, { campaignId: m.campaign.id, itemKey: first.itemKey! })).toMatchObject(hidden);
+
+      await ctx.as('gm', showMagicRow, { ...first, rowId: 'sl-calm' });
+      await give(first, m.wren);
+      const [line] = await linesOf(ctx, m, 'A reed flute');
+      expect(await readsOf(ctx, 'playerB', m, line!), `shown before the give (${ctx.side})`).toEqual({ name: null, properties: [{ lead: '', text: 'It calms a beast.' }] });
+      expect(leaksIn(await everything(ctx, 'playerA', m), ['Flute of the Fen', 'of the Fen']), `its name is not (${ctx.side})`).toEqual([]);
+
+      await give(second, m.ash);
+      await ctx.as('gm', showMagicRow, { campaignId: m.campaign.id, lineId: line!, rowId: '' });
+      const both = await linesOf(ctx, m, 'A reed flute');
+      expect(both, `one line for each encounter (${ctx.side})`).toHaveLength(2);
+      for (const id of both) expect((await readsOf(ctx, 'playerA', m, id))?.name, `the same item (${ctx.side})`).toBe('Flute of the Fen');
+      expect(await eyes(ctx, m, second)).toMatchObject({ rows: [{ shown: true }, { shown: true }] });
+
+      // Hidden again by the encounter's key, the name goes from both lines; and it is shown again by it.
+      await ctx.as('gm', hideMagicRow, { ...first, rowId: '' });
+      for (const id of both) expect((await readsOf(ctx, 'playerA', m, id))?.name, `hidden by the encounter's key (${ctx.side})`).toBeNull();
+      await ctx.as('gm', showMagicRow, { ...first, rowId: '' });
+      expect((await readsOf(ctx, 'playerB', m, line!))?.name, `shown by the encounter's key (${ctx.side})`).toBe('Flute of the Fen');
+
+      // A player asks for the rows with the encounter's own key, and shows one: neither is theirs.
+      const asked = await ctx.read('playerA', async (db) => db.rpc('magic_item_rows', { campaign: m.campaign.id, the_place: m.placeId, item_key: second.itemKey! }));
+      expect(leaksIn(readText(asked), ['Flute', 'calms']), `a player's own question (${ctx.side})`).toEqual([]);
+      // Asked of the database itself: the command stops a player before it.
+      const tapped = await ctx.read('playerA', async (db) => db.rpc('show_magic_row', { campaign: m.campaign.id, the_place: m.placeId, item_key: second.itemKey!, magic_row: 'sl-calm', show_it: false }));
+      expect(tapped.error, `a player's tap (${ctx.side})`).not.toBeNull();
+
+      const other = await atTheLoft(ctx);
+      const theirs = await meet(other);
+      for (const item of [flute(theirs), flute('0c8f6b1e-3a55-4c1e-9d0c-7f4a3c2b1a00'), flute(first.itemKey!.split(':')[1]!, 1, 7), flute(first.itemKey!.split(':')[1]!, 9, 0), flute(first.itemKey!.split(':')[1]!, 1, 0)])
+        await expect(ctx.as('gm', showMagicRow, { ...item, rowId: '' }), `${item.itemKey} (${ctx.side})`).rejects.toThrow("That magic item isn't in the book any more.");
+    },
+  },
+  {
+    // Purpose (#2090, its review): a magic item of an encounter's treasure that is one of the setting's items, given
+    // before anything of it was shown, has its rows on the sheet of the line it became; one shown there reads for its
+    // holder. A line made from another item of the setting has none, and neither has this one while a second pack's table
+    // of that id, or one that took the id's place, gives another thing there: a tap would show players another's words.
+    says: "a magic item given first from an encounter has its rows on the line it became, and none where two tables give different things",
+    mirrors: { ...mirrors('private.magic_key, private.tie_sent_magic'), rule: 'private.magic_key in supabase/migrations/20261226020602_scene_2090_encounter_magic.sql' },
+    async run(ctx) {
+      const m = await atTheLoft(ctx);
+      const met = await ctx.as('gm', meetEncounter, { campaignId: m.campaign.id, placeId: m.placeId, pieces: [{ npcId: 'sl-marda' }] });
+      const itemKey = encounterRowKey(String(met.id), 'sl-finds', 1, 2, 'thing');
+      // As the panel sends a magic row: its setting's item, under the row's own words (`settingThing`, #2075).
+      const given = async (packEntryId: string, name: string) => {
+        const [entry] = await ctx.stored('library_entries', { pack_id: m.packId, pack_entry_id: packEntryId });
+        await ctx.as('gm', giveFind, { campaignId: m.campaign.id, to: m.wren.id, placeId: m.placeId, things: [{ libraryEntryId: String(entry!.id), qty: 1, name }], coins: {}, rows: [{ key: itemKey, qty: 1, of: 2 }] });
+        return (await linesOf(ctx, m, name))[0]!;
+      };
+      const carried = (line: string) => ctx.read('gm', (db) => loadCarriedMagicEyes(db, m.campaign.id, line));
+      const horn = await given('sl-tin-horn', String(FOG_HORN.text));
+      const found = await carried(horn);
+      expect(found, `its rows (${ctx.side})`).toMatchObject({ item: { itemKey, lineId: horn }, eyes: { rows: [{ id: '', text: 'Horn of the Long Fog', shown: false }, { id: 'sl-fog', shown: false }] } });
+      expect(await readsOf(ctx, 'playerA', m, horn), `nothing shown yet (${ctx.side})`).toBeUndefined();
+      const packId = await ctx.as('gm', importPack, { pack: findsPack(FOG_HORN) });
+      await ctx.as('gm', attachPack, { campaignId: m.campaign.id, packId });
+      expect(await carried(horn), `the same thing in a second pack's table (${ctx.side})`).toMatchObject({ item: { itemKey } });
+      const cursed: Row = { ...FOG_HORN, magicItem: { name: 'Horn of the Long Fog', properties: [{ id: 'sl-fog', text: 'It drowns whoever blows it.' }] } };
+      for (const table of [{ id: 'sl-finds' }, { id: 'sl-weir-finds', replaces: ['sl-finds'] }]) {
+        await ctx.as('gm', updatePack, { packId, ownerUserId: ctx.who('gm').userId, pack: findsPack(cursed, table) });
+        expect(await carried(horn), `another thing in the table ${table.id} (${ctx.side})`).toBe('none');
+      }
+      // The other thing, met later and shown, is not the one given before.
+      await ctx.as('gm', showMagicRow, { campaignId: m.campaign.id, itemKey: encounterRowKey(String(met.id), 'sl-weir-finds', 1, 2, 'thing'), rowId: 'sl-fog' });
+      expect(await readsOf(ctx, 'playerA', m, horn), `the other horn's words (${ctx.side})`).toBeUndefined();
+      await ctx.as('gm', updatePack, { packId, ownerUserId: ctx.who('gm').userId, pack: findsPack(FOG_HORN) });
+      await ctx.as('gm', showMagicRow, { ...(found as { item: MagicItemRef }).item, rowId: 'sl-fog' });
+      expect(await readsOf(ctx, 'playerA', m, horn), `its holder reads it (${ctx.side})`).toEqual({ name: null, properties: [{ lead: '', text: 'It calls the fog.' }] });
+
+      expect(await carried(await given('sl-rusty-key', 'Rusty key')), `another item (${ctx.side})`).toBe('none');
+    },
+  },
+  {
+    // Purpose (#2090, its review): a person's held thing has its rows while a second pack's person of that id holds the
+    // same thing, or does not hold it at all. It has none while that person, or one who took the id's place, holds a thing
+    // with other magic under the same item: the key does not say whose it was, and a tap would show another's words.
+    says: "a person's magic item has its rows while two packs agree on what they hold, and none where they don't",
+    mirrors: { ...mirrors('private.magic_key'), rule: 'private.magic_key in supabase/migrations/20261226020602_scene_2090_encounter_magic.sql' },
+    async run(ctx) {
+      const m = await atTheLoft(ctx);
+      const key: MagicItemRef = { ...m.dagger, itemKey: 'held:sl-marda:sl-rusty-key' };
+      const second: MagicItemRef = { ...m.dagger, itemKey: 'held:sl-marda:holds-2' };
+      const whistle: Row = { text: 'A tin whistle', value: { gp: 1 } };
+      const rusty = (text: string): Row => ({ itemId: 'sl-rusty-key', magicItem: { name: 'Key of Nine Tides', properties: [{ id: 'sl-turn', text }] } });
+      const same = rusty('It turns in any lock at high water.');
+      const rows = { face: 'Rusty key', rows: [{ text: 'Key of Nine Tides' }, { id: 'sl-turn' }] };
+      const packId = await ctx.as('gm', importPack, { pack: keeperPack([whistle, same]) });
+      await ctx.as('gm', attachPack, { campaignId: m.campaign.id, packId });
+      const now = (holds: Row[], person?: Row) => ctx.as('gm', updatePack, { packId, ownerUserId: ctx.who('gm').userId, pack: keeperPack(holds, person) });
+      for (const item of [key, second]) expect(await eyes(ctx, m, item), `the same thing, ${item.itemKey} (${ctx.side})`).toMatchObject(rows);
+      await now([whistle]);
+      for (const item of [key, second]) expect(await eyes(ctx, m, item), `a person without it, ${item.itemKey} (${ctx.side})`).toMatchObject(rows);
+
+      for (const person of [{ id: 'sl-marda' }, { id: 'sl-weir-marda', replaces: ['sl-marda'] }]) {
+        await now([whistle, rusty('It opens the flood gate.')], person);
+        for (const item of [key, second])
+          await expect(ctx.as('gm', showMagicRow, { ...item, rowId: 'sl-turn' }), `another thing held by ${person.id}, ${item.itemKey} (${ctx.side})`).rejects.toThrow("That magic item isn't in the book any more.");
+      }
+      // Her second line is another thing there, but the key that names the item still finds one thing.
+      await now([same, whistle]);
+      expect(await eyes(ctx, m, key), `in another order (${ctx.side})`).toMatchObject(rows);
+      await expect(ctx.as('gm', showMagicRow, { ...second, rowId: 'sl-turn' }), `her second line in another order (${ctx.side})`).rejects.toThrow("That magic item isn't in the book any more.");
     },
   },
   {

@@ -29,6 +29,7 @@ import {
   placeRulesOf,
   readPlaceRules,
   regionAllows,
+  regionSwitchPlace,
   rollsItsTable,
   switchOf,
   tablesOf,
@@ -106,6 +107,12 @@ describe("a place's rules (pf-12, pf-12d)", () => {
     expect(chainOf([loopA, loopB], 'pack-reed', 'loop-a').map((e) => e.entryId)).toEqual(['loop-a', 'loop-b']);
   });
 
+  // Purpose: a link with blanks around it is followed, as loadPlaceChain follows it: a cut chain would miss the switches of the places above (#2064).
+  it('run up through a link with blanks around it', () => {
+    const inner = entry('weir-house', 'The Weir House', { parentId: ' drowned-harbour ' });
+    expect(chainOf([...ALL, inner], 'pack-reed', 'weir-house').map((e) => e.entryId)).toEqual(['weir-house', 'drowned-harbour', 'saltwick-island']);
+  });
+
   it("are open to players unless the pack keeps them for the GM (never opened, rp-3); the GM's eye closes any other (mc-51)", () => {
     const chain = chainOf(ALL, 'pack-reed', 'the-jetty');
     const open = (switches: RuleSwitch[]) => placeRulesOf(chain, switches).map((r) => [r.rule.id, r.open]);
@@ -147,6 +154,23 @@ describe("a place's own check (rg-4, pf-12b, rg-5)", () => {
     expect(read([region('drowned-harbour', 'encounters', false), region('the-jetty', 'encounters', true)])).toEqual([true, 'the-jetty']);
     expect(read([region('the-jetty', 'encounters', false), region('drowned-harbour', 'encounters', true)])).toEqual([false, 'the-jetty']);
     expect(read([region('drowned-harbour', 'encounters', false)], 'resting')).toEqual([true, null]);
+  });
+
+  // Purpose (#1680; SB8, "the region or area the party is in"): a tap on a Region's switch is kept for the nearest Area or
+  // Region, though a wider one has the switch, and for a nearer place that has it already, since that one counts; with
+  // neither type in the chain it is the outermost place; each switch is its own.
+  it("keeps a tap on a Region's switch for the nearest Area or Region", () => {
+    const typed = (e: ChainEntry, type: string): ChainEntry => ({ ...e, data: { ...e.data, type } });
+    const chain = [typed(jetty, 'location'), typed(harbour, 'area'), typed(island, 'region')];
+    const region = (entryId: string, which: 'encounters' | 'resting') => sw(entryId, which, which, false);
+    const place = (places: ChainEntry[], switches: RuleSwitch[] = []) => regionSwitchPlace(places, switches, 'encounters')?.entryId ?? null;
+    expect(place(chain)).toBe('drowned-harbour');
+    expect(place([chain[0]!, chain[2]!])).toBe('saltwick-island');
+    expect(place(chain, [region('saltwick-island', 'encounters')])).toBe('drowned-harbour');
+    expect(place(chain, [region('the-jetty', 'encounters')])).toBe('the-jetty');
+    expect(place(chain, [region('the-jetty', 'resting')])).toBe('drowned-harbour');
+    expect(place([jetty, harbour])).toBe('drowned-harbour');
+    expect(place([])).toBeNull();
   });
 
   // Purpose (#1663; SB8): with encounters off the check in force is a "none" of the place whose switch it is, so nothing

@@ -11,6 +11,7 @@ import { loadInventory, type InventoryLine } from '../inventory/inventory.ts';
 import { loadCampaignPacks, type CampaignPack } from '../library/campaignPacks.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
+import { encounterRowNow, encounterRowOf } from './encounterItemId.ts';
 import { heldOfKey, loadSentPlaces } from './findSend.ts';
 import { storedName } from './hoardUnits.ts';
 import { foundAtOf, type FoundThing } from './itemTruth.ts';
@@ -105,8 +106,8 @@ const itemIdOf = (line: unknown): string => (isObject(line) ? text(line.itemId).
 const wordsOf = (line: unknown): string => (isObject(line) ? storedName(plainLinks(text(line.text))) : '');
 
 /**
- * Where a send's row stands in the pack as it is now: the pack, the list (a place's treasure, or a person's `holds`) and
- * the line; `packs`: all the campaign's packs. Null when it can't be read.
+ * Where a send's row stands in the pack as it is now: the pack, the list (a place's treasure, a person's
+ * `holds`, or all of a table's treasure) and the line; `packs`: all the campaign's packs. Null when it can't be read.
  */
 async function rowNow(db: Db, campaignId: string, { placeId, itemKey }: FoundThing): Promise<{ packId: string; packs: CampaignPack[]; list: unknown[]; row: unknown } | null> {
   const place = (await loadSentPlaces(db, [placeId]))?.get(placeId);
@@ -120,6 +121,11 @@ async function rowNow(db: Db, campaignId: string, { placeId, itemKey }: FoundThi
     return Array.isArray(treasure) ? { packId: place.packId, packs, list: treasure, row: (treasure as unknown[])[Number(at)] } : null;
   }
   const order = packs.map((p) => p.packId);
+  const met = encounterRowOf(itemKey);
+  if (met) {
+    const there = await encounterRowNow(db, order, met);
+    return there && { ...there, packs };
+  }
   const people = rowsOf(await readEntries(db, { packIds: order, kinds: ['npc'], fields: ['holds', 'replaces'], hidden: true })) ?? [];
   const person = personOf(people, held.personId, order, place?.packId ?? null);
   if (!Array.isArray(person?.data.holds)) return null;
@@ -132,23 +138,25 @@ async function rowNow(db: Db, campaignId: string, { placeId, itemKey }: FoundThi
  * Whether a line the GM sent is still the thing its row names: the database's own test, step by step
  * (private.tie_sent_magic, where the reasons stand; #2097).
  */
-async function stillThat(db: Db, campaignId: string, found: FoundThing, face: string): Promise<boolean> {
-  if (found.entryId === null) return found.name === storedName(face);
+async function stillThat(db: Db, campaignId: string, found: FoundThing): Promise<boolean> {
   const now = await rowNow(db, campaignId, found);
-  if (!now || !isObject(now.row) || itemIdOf(now.row) !== found.entryId) return false;
-  const onPerson = heldOfKey(found.itemKey) !== null;
+  if (!now || !isObject(now.row)) return false;
+  const itemId = itemIdOf(now.row);
+  const own = wordsOf(now.row) !== '' && wordsOf(now.row) === found.name;
+  if (found.entryId === null ? !own : found.entryId !== itemId) return false;
+  const inPlace = heldOfKey(found.itemKey) === null;
+  const inTable = encounterRowOf(found.itemKey) !== null;
   const byRef = text(now.row.itemId).trim() === '';
-  if (onPerson && !byRef && found.packId !== now.packId) return false;
-  const own = wordsOf(now.row);
-  if (own !== '' && own === found.name) return true;
-  if (now.list.some((line) => itemIdOf(line) === found.entryId && wordsOf(line) === found.name)) return false;
-  const books = now.packs.filter((p) => (onPerson ? !p.campaignHomebrew : p.packId === now.packId));
+  if (!inPlace && !inTable && found.entryId !== null && !byRef && found.packId !== now.packId) return false;
+  const twin = now.list.some((line) => line !== now.row && (found.entryId === null || itemIdOf(line) === itemId) && wordsOf(line) === found.name);
+  if (own !== twin) return own;
+  const books = now.packs.filter((p) => (inPlace ? p.packId === now.packId : !p.campaignHomebrew || inTable));
   const saved = await db.from('packs').select('id, updated_at').in('id', [now.packId, ...books.map((p) => p.packId)]);
   if (!saved.data?.length || saved.data.some((p) => Date.parse(p.updated_at) >= Date.parse(found.sentAt))) return false;
   const since = db.from('events').select('id').eq('campaign_id', campaignId).eq('target_table', 'campaign_packs').gt('seq', found.sentSeq);
-  const changed = await (onPerson
-    ? since.neq('type', 'rules.setOptions').neq('type', 'rules.homebrew').neq('type', 'homebrew.save')
-    : since.eq('type', 'library.update').in('target_id', books.map((p) => p.id))
+  const changed = await (inPlace
+    ? since.eq('type', 'library.update').in('target_id', books.map((p) => p.id))
+    : since.neq('type', 'rules.setOptions').neq('type', 'rules.homebrew').neq('type', 'homebrew.save')
   ).limit(1);
   return changed.data?.length === 0;
 }
@@ -169,7 +177,7 @@ export async function loadCarriedMagicEyes(db: Db, campaignId: string, lineId: s
   const item = { ...known, placeId: found.placeId, itemKey: found.itemKey };
   const there = await loadMagicItemEyes(db, item);
   if (there === null || there === 'none') return there;
-  return (await stillThat(db, campaignId, found, there.face)) ? { item, eyes: there } : 'none';
+  return (await stillThat(db, campaignId, found)) ? { item, eyes: there } : 'none';
 }
 
 /** What a reader knows of one magic item they may read: something of it is shown (the spark stands before its title). */

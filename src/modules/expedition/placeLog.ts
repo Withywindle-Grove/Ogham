@@ -10,6 +10,7 @@ import { groupName } from '../../core/partyGroups.ts';
 import { timeWords } from '../../core/timeWords.ts';
 import { readRuleText, ruleTextParagraphs } from '../library/ruleText.ts';
 import { ranOutWords } from './ranOutLog.ts';
+import { WAY_NAMES, type WayOfExploring } from './wayOfExploring.ts';
 
 /** The entry's main change, and its values before and after (an empty object for none). */
 const changeOf = (entry: LogEntry) => ({ main: entry.main, before: entry.main.before ?? {}, after: entry.main.after ?? {} });
@@ -239,7 +240,7 @@ export const regionSwitchSentence: LogSentence = (entry, { by }) => {
 export const chooseWaySentence: LogSentence = (entry, { by, names, named }) => {
   const row = entry.events.find((e) => e.targetTable === 'exploration_choices')?.after ?? changeOf(entry).after;
   const place = named(names.placeNames ?? new Map(), row.place_id, 'a place');
-  return by(typeof row.way === 'string' ? `set the way of exploring ${place} to ${row.way.charAt(0).toUpperCase()}${row.way.slice(1)}` : `set the way of exploring ${place} back to the book's`);
+  return by(typeof row.way === 'string' ? `set the way of exploring ${place} to ${WAY_NAMES[row.way as WayOfExploring] ?? row.way}` : `set the way of exploring ${place} back to the book's`);
 };
 
 // A section of a place's Knowledge shared, or taken back (P4, p4s-2): the GM's line alone; the section's heading and the

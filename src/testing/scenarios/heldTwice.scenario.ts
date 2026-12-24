@@ -2,15 +2,17 @@
 // its own rows, at the person and in the Pack it went to. The first line keeps the item's key, the second is named by its
 // place in the list ("holds-2"), as coin is. Every name is invented.
 import { expect } from 'vitest';
+import { meetEncounter } from '../../modules/expedition/encounterPlay.ts';
+import { encounterRowKey } from '../../modules/expedition/encounterTreasure.ts';
 import { giveFind } from '../../modules/expedition/findSend.ts';
 import { loadCarriedMagicEyes, showMagicRow } from '../../modules/expedition/magicItemRows.ts';
 import { heldSendOf } from '../../modules/expedition/personGive.ts';
-import { personHolds, type HeldThing, type HoldsEntry } from '../../modules/expedition/personHolds.ts';
-import { attachPack, moveSettingRules, setPackOptions } from '../../modules/library/campaignPacks.ts';
+import { personHolds, personOf, type HeldThing, type HoldsEntry } from '../../modules/expedition/personHolds.ts';
+import { attachPack, detachPack, setPackOptions } from '../../modules/library/campaignPacks.ts';
 import { saveHomebrewEntry } from '../../modules/library/homebrew.ts';
 import { importPack, updatePack } from '../../modules/library/library.ts';
 import type { ReadPack } from '../../modules/library/packFile.ts';
-import { atTheLoft, everything, eyes, GLOW, KEEN, LETTERS, loftPack, readsOf, type Loft } from './magicLoft.ts';
+import { atTheLoft, everything, eyes, findsPack, FOG_HORN, GLOW, KEEN, LETTERS, loftPack, readsOf, type Loft } from './magicLoft.ts';
 import type { Row } from './sceneBuilder.ts';
 import type { Scenario, ScenarioContext } from './scenario.ts';
 
@@ -29,7 +31,7 @@ function mardaHolds(holds: Row[], pack = loftPack()): ReadPack {
 async function withBothKeys(ctx: ScenarioContext): Promise<{ m: Loft; green: HeldThing; bone: HeldThing }> {
   const m = await atTheLoft(ctx, mardaHolds([held(GREEN), held(BONE)]));
   const entries = (await ctx.stored('library_entries', { pack_id: m.packId })).map((e): HoldsEntry => ({ packId: m.packId, kind: String(e.kind), packEntryId: String(e.pack_entry_id), name: String(e.name), data: e.data, entryId: String(e.id) }));
-  const [green, bone] = personHolds(entries.find((e) => e.packEntryId === 'sl-marda')!, entries, [m.packId])!.things;
+  const [green, bone] = personHolds(personOf(entries, 'sl-marda', [m.packId], null)!, entries, [m.packId])!.things;
   return { m, green: green!, bone: bone! };
 }
 
@@ -193,9 +195,9 @@ export const scenarios: Scenario[] = [
   },
   ...(
     [
-      ['itemId', 'itemId', 'moved', 'Rusty key'],
-      ['itemRef', 'itemRef', 'moved', 'Rusty key'],
-      ['itemRef', 'itemId', 'moved', 'Rusty key'],
+      ['itemId', 'itemId', 'detached', 'Rusty key'],
+      ['itemRef', 'itemRef', 'detached', 'Rusty key'],
+      ['itemRef', 'itemId', 'detached', 'Rusty key'],
       ['itemId', 'itemId', 'updated', 'Rusty key'],
       ['itemRef', 'itemRef', 'updated', 'Rusty key'],
       ['itemRef', 'itemId', 'updated', 'Rusty key'],
@@ -203,9 +205,9 @@ export const scenarios: Scenario[] = [
       ['itemRef', 'itemId', 'updated, a homebrew one', 'Rusty key'],
     ] as const
   ).map(([by, othersBy, how, name]): Scenario => ({
-    // Purpose: a person's key finds her in the first pack that has her. A thing is the line of that pack only when it came
-    // from it: a change of an option leaves it so, and a change of which pack has her first ends it, whether each pack names
-    // the item as its own (`itemId`) or as another pack's (`itemRef`).
+    // Purpose: two packs have a person and give her different things, so her key finds nothing (#2090). Once one of them has
+    // her no more, the key finds the other's thing: the one given before is not it, whether each pack names the item as its
+    // own (`itemId`) or as another pack's (`itemRef`).
     says: `a thing "${name}" a person gave from one pack (${by}) is no line of another pack that has her (${othersBy}), once her pack is ${how}`,
     mirrors,
     async run(ctx) {
@@ -232,17 +234,65 @@ export const scenarios: Scenario[] = [
       const itsPack = by === 'itemId' ? rolls : othersBy === 'itemId' ? ledger : m.packId;
       const libraryEntryId = await itemOf(ctx, { ...m, packId: itsPack }, 'sl-rusty-key');
       const line = await send(ctx, m, itemKey, name === GREEN.words ? { libraryEntryId, name } : { libraryEntryId });
-      const [link] = await ctx.stored('campaign_packs', { campaign_id: m.campaign.id, pack_id: ledger });
-      const campaignPackId = String(link!.id);
-      await ctx.as('gm', setPackOptions, { campaignId: m.campaign.id, campaignPackId, optionChoices: { 'high-water': 'on' } });
-      expect(await ctx.read('gm', (db) => loadCarriedMagicEyes(db, m.campaign.id, line)), `while the rolls come first (${ctx.side})`).toMatchObject({ eyes: { rows: [{ text: GREEN.real }, {}] } });
+      expect(await ctx.read('gm', (db) => loadCarriedMagicEyes(db, m.campaign.id, line)), `while both packs have her (${ctx.side})`).toBe('none');
 
-      if (how !== 'moved') await ctx.as('gm', updatePack, { packId: rolls, ownerUserId: ctx.who('gm').userId, pack: packOf('weir-rolls', GREEN, by, false) });
-      else await ctx.as('gm', moveSettingRules, { campaignId: m.campaign.id, campaignPackId, direction: 'up' });
-      expect(await eyes(ctx, m, { campaignId: m.campaign.id, placeId: m.placeId, itemKey }), `the ledger has her first now (${ctx.side})`).toMatchObject({ rows: [{ text: BONE.real }, {}] });
+      const [link] = await ctx.stored('campaign_packs', { campaign_id: m.campaign.id, pack_id: rolls });
+      if (how === 'detached') await ctx.as('gm', detachPack, { campaignId: m.campaign.id, campaignPackId: String(link!.id) });
+      else await ctx.as('gm', updatePack, { packId: rolls, ownerUserId: ctx.who('gm').userId, pack: packOf('weir-rolls', GREEN, by, false) });
+      expect(await eyes(ctx, m, { campaignId: m.campaign.id, placeId: m.placeId, itemKey }), `the ledger alone has her now (${ctx.side})`).toMatchObject({ rows: [{ text: BONE.real }, {}] });
       await expectNothingOf(ctx, m, line, itemKey);
     },
   })),
+  ...['Rusty key', null].map((item): Scenario => ({
+    // Purpose: two magic things that read alike (the same item and words, or the same words alone) are told apart by their
+    // place in the list alone: each has its own eyes while the pack is as it was, and none once a line stands above them.
+    says: `of two magic things that read alike (${item ?? 'words alone'}), each is its own while the pack stays as it was, and neither once it changed`,
+    mirrors,
+    async run(ctx) {
+      const alike = [GREEN, BONE].map((key): Row => ({ ...held({ ...key, words: 'A murky key' }), ...(item ? {} : { itemId: undefined }) }));
+      const m = await atTheLoft(ctx, loftPack(alike));
+      const thing = item ? { libraryEntryId: await itemOf(ctx, m, 'sl-rusty-key'), name: 'A murky key' } : { name: 'A murky key' };
+      const second = await send(ctx, m, '1:thing', thing);
+      expect(await ctx.read('gm', (db) => loadCarriedMagicEyes(db, m.campaign.id, second)), `before the update (${ctx.side})`).toMatchObject({ eyes: { rows: [{ text: BONE.real }, {}] } });
+      await update(ctx, m, loftPack([LETTERS, ...alike]));
+      expect(await eyes(ctx, m, { campaignId: m.campaign.id, placeId: m.placeId, itemKey: '1:thing' }), `the green key stands there now (${ctx.side})`).toMatchObject({ rows: [{ text: GREEN.real }, {}] });
+      await expectNothingOf(ctx, m, second, '1:thing');
+    },
+  })),
+  {
+    // Purpose: a place's treasure is of the place's own pack, so what happens to another pack of the campaign says nothing
+    // of it: a thing under its item's own name keeps its eyes, and the GM's show reaches it.
+    says: "a place's thing under its item's own name reads what the GM shows of it after another pack came and changed",
+    mirrors,
+    async run(ctx) {
+      const m = await atTheLoft(ctx, loftPack([held(GREEN)]));
+      const line = await send(ctx, m, '0:thing', { libraryEntryId: await itemOf(ctx, m, 'sl-rusty-key') });
+      const packId = await ctx.as('gm', importPack, { pack: findsPack(FOG_HORN) });
+      await ctx.as('gm', attachPack, { campaignId: m.campaign.id, packId });
+      await ctx.as('gm', updatePack, { packId, ownerUserId: ctx.who('gm').userId, pack: findsPack(LETTERS) });
+      expect(await ctx.read('gm', (db) => loadCarriedMagicEyes(db, m.campaign.id, line)), `its eyes in the Pack (${ctx.side})`).toMatchObject({ eyes: { rows: [{ text: GREEN.real }, {}] } });
+      await ctx.as('gm', showMagicRow, { campaignId: m.campaign.id, placeId: m.placeId, itemKey: '0:thing', rowId: '' });
+      expect((await readsOf(ctx, 'playerA', m, line))?.name, `the green key (${ctx.side})`).toBe(GREEN.real);
+    },
+  },
+  {
+    // Purpose: an encounter gives its table's row (#2090). Under its item's own name it has its eyes while the pack is as it
+    // was; once another magic horn stands in that row, it is not that one.
+    says: "a thing an encounter gave under its item's own name is not another magic thing its table's row gives after an update",
+    mirrors,
+    async run(ctx) {
+      const pack = loftPack();
+      const m = await atTheLoft(ctx, pack);
+      const met = await ctx.as('gm', meetEncounter, { campaignId: m.campaign.id, placeId: m.placeId, pieces: [{ npcId: 'sl-marda' }] });
+      const itemKey = encounterRowKey(String(met.id), 'sl-finds', 1, 2, 'thing');
+      const line = await send(ctx, m, itemKey, { libraryEntryId: await itemOf(ctx, m, 'sl-tin-horn') });
+      expect(await ctx.read('gm', (db) => loadCarriedMagicEyes(db, m.campaign.id, line)), `its eyes before the update (${ctx.side})`).toMatchObject({ eyes: { rows: [{ text: 'Horn of the Long Fog' }, {}] } });
+      const now = JSON.parse(JSON.stringify(pack).replaceAll('Horn of the Long Fog', 'Horn of the Low Tide')) as ReadPack;
+      await update(ctx, m, now);
+      expect(await eyes(ctx, m, { campaignId: m.campaign.id, placeId: m.placeId, itemKey }), `the row gives another horn now (${ctx.side})`).toMatchObject({ rows: [{ text: 'Horn of the Low Tide' }, {}] });
+      await expectNothingOf(ctx, m, line, itemKey);
+    },
+  },
   {
     // Purpose: a choice of a pack's option and the campaign's first homebrew entry change no line of the book, so a thing
     // under its item's own name is still told by its key: it has its eyes, and the GM's show reaches it.

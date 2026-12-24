@@ -2,8 +2,8 @@
 // 14:48 UTC; #1416; no mockup: approved from these pictures), in a real browser on the layout page's invented harbour
 // (`?as=gm&placePage=spot|spots`, `&session=running` or none yet; src/testing/layoutHarness.tsx). gpp-9's turn tile
 // across the card is checked in dungeonPlacePage.spec.ts. What it checks, in plain words:
-//   (gpp-7, the check's sentence behind an ⓘ under its switch, left the GM's page with its Rules sheet, #1742; the
-//   switch comes back with #1680.)
+//   (gpp-7, the check's sentence behind an ⓘ under its switch, left the GM's page with its Rules sheet, #1742;
+//   Region's Rules has the Encounters switch instead, #1680: gmRulesTiles.spec.ts.)
 //   1. gpp-12: during an expedition the band's ⋯ holds Procedure (and Weather or Rest where the setting has them), each
 //      a 44 px row with its icon at the left of its words; Procedure opens the place's strip in a pop-up, a step with
 //      words opening them over it.
