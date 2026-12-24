@@ -195,7 +195,7 @@ describe('a stat block', () => {
 });
 
 describe('an entry in the rules browser', () => {
-  const lantern = entry('item', 'reed-lantern', 'Reed lantern', { notes: 'A [[statBlock:bog-lurker|bog lurker]] shuns it; [[npc:old-tom|the ferryman]] sells it.' });
+  const lantern = entry('item', 'reed-lantern', 'Reed lantern', { name: 'Reed lantern', notes: 'A [[statBlock:bog-lurker|bog lurker]] shuns it; [[npc:old-tom|the ferryman]] sells it.' });
   const open = (name: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${name}`) }));
 
   it('draws the links of its notes and of a table’s lines that this person’s setting holds, and labels for the rest', async () => {

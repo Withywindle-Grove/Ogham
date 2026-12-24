@@ -18,6 +18,7 @@ import { describeEntry, sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { rangeOf, weaponModesOf, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import { categoryWord, rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
+import { isItemFace } from '../modules/library/itemFace.ts';
 import { magicBonus } from '../modules/library/itemFields.ts';
 import { entryByRef, ofKindByRef } from '../modules/library/settingInPlay.ts';
 import { startsUnidentified } from '../modules/characters/play.ts';
@@ -30,7 +31,7 @@ import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 /** A pack entry and the pack's own ways of laying it out, as the campaign's setting rules hold them. */
 export interface AtHandRead {
   packs: readonly { packId: string; shortName?: string; refId?: string | null; statBlockLayout?: StatBlockLayout | null; sourceTitles?: SourceTitles }[];
-  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown> }[];
+  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown>; face?: true }[];
 }
 /** The place's own pack entry: null for a place the GM made by hand. */
 export interface AtHandPlace {
@@ -266,17 +267,11 @@ export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | n
 }
 
 /**
- * Whether an item is one the party hasn't identified, as the database sends it to a player: its face carries no mark of
- * its own, but `private.item_face_data` always takes the entry's name and words out of its data, and an import always
- * writes the name there. So an item with none of them is taken for a face: a doubt closes the link.
- */
-const isFace = (e: { kind: string; data: Record<string, unknown> }) => e.kind === 'item' && !['name', 'description', 'notes'].some((key) => key in e.data);
-
-/**
  * The book entry a link mark names (pw-5, the Link in text), as the detail pop-up shows it: a creature, a named
  * character or a thing, found in the pack the link names (`home`, the text's own pack, for a link with no pack); null
- * for a link whose entry isn't there, for an item this person has only as its face (`isFace`: opened, it would say which
- * strange thing the named one is, hard rule 5), or a kind the pop-up can't show (a place, a table, a rule…).
+ * for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a rule…). Null too for an item
+ * this person's read sends as its face (unidentified or cursed; hard rule 5): the link's words name what the face hides,
+ * so opening it would tell them which thing they hold.
  */
 export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead): BookDetail | null {
   const pack = link.packId || home;
@@ -284,7 +279,8 @@ export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead
   const { byRef, lineOf } = bookReader(read, pack);
   const ref = `${link.kind}/${link.id}`;
   const found = byRef(ref);
-  return found?.packId === pack && !isFace(found) ? (lineOf(ref)?.detail ?? null) : null;
+  if (found?.packId !== pack || isItemFace(found)) return null;
+  return lineOf(ref)?.detail ?? null;
 }
 
 /**
