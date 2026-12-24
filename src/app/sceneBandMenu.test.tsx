@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
-// The GM's band ⋯ during an expedition (gpp-12, Francis's sitting C answer, 19 Dec 2026; #1416), clicked through
-// against the stand-in database. Invented setting rules and places only. What it checks, in plain words:
-//   * Weather opens the setting's Weather sheet, where the GM can enter the day's weather (the sheet that went with the
-//     band's Weather fact, gpp-5);
-//   * Rest opens the Rest pop-up the GM's Rest fact opened, with the rule's words;
-//   * after Next turn, while the rest the move brings waits for the Scene's read, the waiting tag stands on Rest and
-//     beside ⋯; when the read lands it goes;
-//   * Procedure opens the place's procedure strip in a pop-up, a step with words opening them; a step the pack keeps in
-//     its hidden part shows to the GM there and never reaches a player's device.
+// The GM's ⋯ menu during an expedition (gpp-12, Francis's sitting C answer, 19 Dec 2026; #1416; SB2 of
+// docs/specs/scene-build.md, #1670), clicked through against the stand-in database. Invented setting rules and places
+// only. What it checks, in plain words:
+//   * Rest opens a rest for the party at once; tapped again, it opens its answer, with the rule's words (#1684);
+//   * after Next turn, while the rest the move brings waits for the Scene's read, the waiting tag stands on Rest's row;
+//     when the read lands it goes;
+//   * there is no Procedure row; a procedure step the pack keeps in its hidden part never reaches a player's device.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -110,7 +108,7 @@ function gmScene(t: Table) {
 }
 
 const band = () => within(screen.getByRole('region', { name: 'Time' }));
-/** Opens the band's ⋯ and returns its panel. */
+/** Opens the ⋯ menu (beside the strip here, with no header round it) and returns its panel. */
 async function openMenu(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await band().findByRole('button', { name: 'Time options' }));
   return within(document.querySelector('.more-menu__panel') as HTMLElement);
@@ -130,33 +128,25 @@ function holdRpc(rpc: string): () => void {
   return release;
 }
 
-describe("the GM's band ⋯ during an expedition (gpp-12)", () => {
-  // Purpose: the ⋯'s Weather opens the setting's Weather sheet, where the GM enters the day's weather from its table.
-  it('Weather opens the Weather sheet, where the GM can enter the weather', async () => {
-    const t = await table();
-    const user = gmScene(t);
-    await screen.findByRole('heading', { name: /^Creeping, turn 1/ });
-    // The day's weather is read after the Scene: wait for it.
-    await act(async () => new Promise((done) => setTimeout(done, 500)));
-    await user.click((await openMenu(user)).getByRole('button', { name: 'Weather' }));
-    const sheet = within(await screen.findByRole('dialog', { name: /Weather$/ }));
-    await user.click(sheet.getByRole('radio', { name: /Drizzle/ }));
-    await waitFor(() => expect(world.tables.weather_rolls.filter((w) => !w.undone).map((w) => w.result)).toEqual(['Drizzle']));
-  });
-
-  // Purpose: the ⋯'s Rest opens the Rest pop-up the GM's Rest fact opened, with the rule's words.
-  it('Rest opens the Rest pop-up with the rule', async () => {
+describe("the GM's ⋯ menu during an expedition (gpp-12)", () => {
+  // Purpose (SB11, #1684): the ⋯'s Rest opens a rest for the party at once; tapped again, it opens the sheet to answer
+  // it, with the rule's words.
+  it('Rest opens a rest, and then its answer with the rule', async () => {
     const t = await table();
     const user = gmScene(t);
     await screen.findByRole('heading', { name: /^Creeping, turn 1/ });
     await user.click((await openMenu(user)).getByRole('button', { name: /^Rest/ }));
-    const rest = within(await screen.findByRole('dialog', { name: 'Rest' }));
+    expect(await screen.findByText('You called a rest')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await screen.findByRole('region', { name: 'Rest due' });
+    await user.click((await openMenu(user)).getByRole('button', { name: /^Rest/ }));
+    const rest = within(await screen.findByRole('dialog', { name: 'Rest is due' }));
     expect(rest.getByText(/Sit a turn in every three, or grow weary\./)).toBeTruthy();
   });
 
   // Purpose (DC4, pst-2): after Next turn, while the rest it brings waits for the Scene's read, the waiting tag stands
-  // on Rest and beside ⋯; once the read lands it goes from both.
-  it("Rest's waiting tag shows on its item and beside ⋯ after Next turn, and goes when the read lands", async () => {
+  // on Rest's row alone; once the read lands it goes.
+  it("Rest's waiting tag shows on its row after Next turn, and goes when the read lands", async () => {
     const t = await table();
     const user = gmScene(t);
     await screen.findByRole('heading', { name: /^Creeping, turn 1/ });
@@ -167,32 +157,23 @@ describe("the GM's band ⋯ during an expedition (gpp-12)", () => {
     await user.click(band().getByRole('button', { name: 'Next turn' }));
     await screen.findByRole('heading', { name: /^Creeping, turn 2/ });
     await act(async () => new Promise((done) => setTimeout(done, 1200)));
-    const beside = document.querySelector('.scene-band__menu-waiting .sync-tag--waiting');
-    expect(beside?.textContent).toBe('waiting');
     const menu = await openMenu(user);
     expect(menu.getByRole('button', { name: /^Rest/ }).querySelector('.sync-tag--waiting')).not.toBeNull();
     release();
     await waitFor(() => expect(document.querySelector('.sync-tag--waiting')).toBeNull(), { timeout: 3000 });
   });
 
-  // Purpose: the ⋯'s Procedure opens the place's procedure strip in a pop-up, the step the pack keeps hidden included
-  // (the GM's read); a step with words opens them. A player's read of the place never carries that step.
-  it("Procedure opens the place's strip in a pop-up, its hidden step the GM's alone", async () => {
+  // Purpose: the ⋯ has no Procedure row (SB2, #1670). A player's read of the place never carries the procedure step the
+  // pack keeps for the GM (hard rule 5).
+  it("has no Procedure, and the place's hidden step never reaches a player", async () => {
     const t = await table();
     const moved = await runCommand(registry, world.db, t.users.gm, setPlace, { campaignId: t.campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: LANDING.id, name: LANDING.name, data: LANDING } });
     if (!moved.ok) throw new Error(moved.message);
     const user = gmScene(t);
     await screen.findByRole('heading', { name: /^Creeping, turn 1/ });
-    // The band has no strip during an expedition (gpp-5): only the pop-up shows it.
+    // No strip during an expedition (gpp-5), and no row for it.
     expect(band().queryByRole('group', { name: 'Sequence of play' })).toBeNull();
-    await waitFor(async () => {
-      await user.click((await openMenu(user)).getByRole('button', { name: 'Procedure' }));
-      const popUp = within(await screen.findByRole('dialog', { name: 'Procedure' }));
-      expect(popUp.getByRole('group', { name: 'Sequence of play' })).toBeTruthy();
-      expect(popUp.getByRole('button', { name: `${HIDDEN_STEP}: read it` })).toBeTruthy();
-    });
-    await user.click(screen.getByRole('button', { name: `${HIDDEN_STEP}: read it` }));
-    expect(within(await screen.findByRole('dialog', { name: HIDDEN_STEP })).getByText('Count the lights on the far bank.')).toBeTruthy();
+    expect((await openMenu(user)).queryByRole('button', { name: 'Procedure' })).toBeNull();
     // Hard rule 5: the player's device never receives the hidden step, not its name nor its words.
     world.signInAs(t.sam);
     const read = await world.db.from('library_entries').select('data').eq('id', 'entry-reed-landing');

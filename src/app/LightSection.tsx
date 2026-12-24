@@ -89,6 +89,8 @@ export interface CharacterLightView {
   options: LightOption[];
   lines: InventoryLine[];
   units: TimeUnits;
+  /** The campaign's settings, read here for the units: the player's "!" finds the caller in them with no read of its own (#1684). */
+  settings?: Record<string, unknown> | null;
   /** Fuel items left for this light (a holder's), and the fuel's name. */
   fuel: { left: number; name: string | null };
   /** A light type's unit ("turn") and length, for "4 turns left"; null when the setting rules don't have it. */
@@ -283,6 +285,7 @@ export function useCharacterLight({
     options,
     lines,
     units,
+    settings,
     fuel,
     unitOf: (typeId) => {
       const data = typeId ? lightTypes.get(typeId) : undefined;

@@ -562,7 +562,7 @@ export function PlacePicker({
   db: Db;
   campaignId: string;
   title?: string;
-  /** A small line over the title (the Depart sheet's Where?: "Depart"). */
+  /** A small line over the title (the name of the sheet it opens from). */
   over?: string;
   recent: readonly Place[];
   current: Place | null;
@@ -570,7 +570,7 @@ export function PlacePicker({
   locations?: boolean;
   /** The Location already picked, ticked in the Locations' list. */
   picked?: PackPlace | null;
-  /** The pick, with the attached packs' places the picker read (Depart reads the picked place's Area from them, EB2). */
+  /** The pick, with the attached packs' places the picker read (Start expedition reads the picked place's Area from them, EB2). */
   onPick: (picked: PickedPlace, places: readonly PackPlace[]) => void;
   onClose: () => void;
 }) {

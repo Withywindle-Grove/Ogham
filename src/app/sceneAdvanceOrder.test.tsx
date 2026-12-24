@@ -7,7 +7,7 @@
 //      still out; the request itself goes once the read has answered, with the travel days in it.
 //   2. A travel morning that can't be read still moves the clock, and the toast says the day's travel didn't start: the
 //      one message a Next day keeps (pts-14).
-//   3. Undo puts the clock back first, then the travel days the card started after the step (Advance by's toast).
+//   3. Undo puts the clock back first, then the travel days the card started after the step (Advance time's toast).
 //   4. Undone from the Log, a Next day whose travel day the card started takes the clock back; that day keeps its own
 //      line and its own Undo there.
 //   5. A refusal: the time goes back, its reason shows from the button, and nothing goes on the card; a step the

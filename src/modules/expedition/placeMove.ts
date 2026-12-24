@@ -25,14 +25,14 @@ export interface MoveOnInput {
   campaignId: string;
   /** The campaign's place the link leads to (made first with place.fromPack when the campaign doesn't have it yet). */
   placeId: string;
-  /** How many turns the way takes, and the same in this campaign's seconds (as Advance by… sends them). */
+  /** How many turns the way takes, and the same in this campaign's seconds (as Advance time sends them). */
   turns: number;
   seconds: number;
   /** The copy of the clock this device has: a move from an older one is refused, and nothing moves. */
   clock: Clock;
   /** Null: a link with one amount and no named way. */
   way?: WayTaken | null;
-  /** As Advance by…: the open rest flows' answers to apply with the move. */
+  /** As Advance time: the open rest flows' answers to apply with the move. */
   rest?: Json | null;
   /** As the clock's commands (CS2, #1070): the move reaches the morning with a town switch on; both turn off with it. */
   resetTown?: boolean;

@@ -24,7 +24,7 @@
 //     after a reveal) keep each word and icon whole, on one row where they fit, else as the button group's list (nit 1).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { departStart } from './depart.ts';
+import { departStart, openDepart, timeOption } from './depart.ts';
 import { stepTile } from './gmTiles.ts';
 import { expectTab, openTab } from './playerTabs.ts';
 import { layoutProblems } from './checks.ts';
@@ -306,7 +306,7 @@ for (const scheme of ['light', 'dark'] as const) {
       test('Make camp’s sheet', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&daylight=1&marks=all&camp=quick');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await page.getByRole('button', { name: 'Make camp' }).first().click();
+        await timeOption(page, 'Camp');
         const sheet = page.getByRole('dialog', { name: 'Make camp' });
         await expect(sheet.getByRole('button', { name: 'Quick camp' })).toBeVisible();
         await settle(page);
@@ -338,7 +338,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
         await expectTab(page, 'Scene');
         await page.getByRole('button', { name: 'Start session' }).click();
-        await page.getByRole('button', { name: 'Depart' }).click();
+        await openDepart(page);
         await departStart(page);
         await (await stepTile(page)).click();
         await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
@@ -390,36 +390,8 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-// Purpose (I4): the scene band's quick action (Make camp; Encounter is a tile, #1669) carries its mark at the left of its
-// word from 1180 px, the band's one height; at 1024 px the mark stands alone, as before. Light and dark.
-for (const scheme of ['light', 'dark'] as const) {
-  for (const width of [1180, 1024] as const) {
-    test(`the scene band’s quick actions (${width} px, ${scheme})`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 820 });
-      await page.emulateMedia({ colorScheme: scheme });
-      await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4&daylight=1&marks=all');
-      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const tools = page.getByRole('group', { name: 'Quick actions' }).getByRole('button');
-      await expect(tools).toHaveCount(1);
-      await settle(page);
-      await page.locator('.scene-band').first().screenshot({ path: shotPath('scene-band', width, scheme) });
-      const facts = await tools.evaluateAll((els) =>
-        els.map((el) => {
-          const icon = el.querySelector('svg')!.getBoundingClientRect();
-          const word = el.querySelector<HTMLElement>('.scene-band__tool-word')!.getBoundingClientRect();
-          return { shown: word.height > 0, beside: word.left >= icon.right - 0.5, height: Math.round(el.getBoundingClientRect().height) };
-        }),
-      );
-      for (const f of facts) {
-        expect(f.shown).toBe(width >= 1180);
-        if (f.shown) expect(f.beside).toBe(true);
-        expect(f.height).toBe(52);
-      }
-      await noSideways(page);
-      expect(await layoutProblems(page)).toEqual([]);
-    });
-  }
-}
+// (I4, the scene band's quick actions with their marks at the left of their words, went with the band, #1670: Camp is a
+// row of the ⋯ menu, whose icons sceneMenu.spec.ts checks.)
 
 // Purpose (the second review of #1130, nit 1): at the Larger text on a landscape tablet (1180) and a portrait one
 // (1024), the GM's encounter panel's answers, before and after a reveal (Reroll and Resolve encounter; the reveal is the

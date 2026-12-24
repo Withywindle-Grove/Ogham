@@ -4,7 +4,7 @@
 // checks, in plain words:
 //   * during an expedition the card reads "Overview" with Safe and the cost of living, its last part is the watch's
 //     box, and a Tables row carries the table's mark with its name in the regular weight; Move on is the one accent;
-//   * between expeditions the same page stands, Move on is plain and the band's Depart is the one accent;
+//   * between expeditions the same page stands, Move on is plain, Start expedition is in ⋯ and nothing is the accent;
 //   * a long town name wraps inside the card; a hamlet shows no empty Overview, Tables or watch;
 //   * at 375 px and 1024 px, light and dark, and at 375 px with Larger text: nothing scrolls sideways, every tap is
 //     44 px, and axe finds no serious problem.
@@ -13,6 +13,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTimeOptions } from './depart.ts';
 import { rulesTile } from './gmTiles.ts';
 
 async function openTown(page: Page, when: 'under' | 'between', extra = '', larger = false) {
@@ -52,17 +53,19 @@ for (const size of [
         await shot(page, `under-${size.width}-${scheme}`);
       });
 
-      // Purpose: between expeditions the page stands where the party stayed; Move on is plain and opens its pop-up;
-      // the band's Depart is the one accent.
-      test('between expeditions: Move on plain and explained, Depart the accent', async ({ page }) => {
+      // Purpose (#1670): between expeditions the page stands where the party stayed; Move on is plain and opens its pop-up;
+      // Start expedition is a row of ⋯, so nothing on the page is the accent.
+      test('between expeditions: Move on plain and explained, Start expedition in ⋯, no accent', async ({ page }) => {
         await openTown(page, 'between');
         await expect(card(page).getByRole('group', { name: 'Overview' })).toBeVisible();
         const moveOn = page.getByRole('button', { name: 'Move on' });
         await expect(moveOn).not.toHaveClass(/raised-tile--accent/);
-        await expect(page.getByRole('button', { name: 'Depart' })).toHaveClass(/button-primary/);
-        await expect(page.locator('.button-primary:visible')).toHaveCount(1);
+        await expect(page.locator('.button-primary:visible, .raised-tile--accent:visible')).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         await shot(page, `between-${size.width}-${scheme}`);
+        await openTimeOptions(page);
+        await expect(page.getByRole('button', { name: 'Start expedition' })).toBeVisible();
+        await page.keyboard.press('Escape');
         await moveOn.click();
         const why = page.getByRole('dialog', { name: 'No expedition under way' });
         await expect(why).toBeVisible();

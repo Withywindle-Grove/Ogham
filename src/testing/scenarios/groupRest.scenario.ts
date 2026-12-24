@@ -127,6 +127,28 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    says: "the GM's ⋯ Rest: a rest called on the first of the group, whose answer goes back to waiting, asks for the whole group's; both undone in turn leave no rest (#1684)",
+    mirrors: mirrors('public.answer_group_rest, after public.call_rest and public.answer_rest'),
+    async run(ctx) {
+      const t = await atTheTable(ctx);
+      const wren = { id: t.wren.id, campaignId: t.campaign.id, ownerUserId: t.wren.ownerId };
+      const called = async () => (await ctx.stored('character_rests', { campaign_id: t.campaign.id })).filter((r) => r.called_at !== null).length;
+      const openRest = async () => {
+        await ctx.as('gm', callRest, { character: wren });
+        await ctx.as('gm', answerRest, { target: { campaignId: t.campaign.id, characters: [wren] }, answer: 'wait' });
+      };
+      await openRest();
+      expect([await called(), await answers(ctx, t)], `called for all, nobody answered (${ctx.side})`).toEqual([3, NOBODY]);
+      await undoNewest(ctx, 'gm', t, 'rest.answer');
+      await undoNewest(ctx, 'gm', t, 'rest.call');
+      expect([await called(), await answers(ctx, t)], `taken back whole (${ctx.side})`).toEqual([0, NOBODY]);
+
+      await openRest();
+      await ctx.as('playerA', answerGroupRest, forGroup(t, t.wren, 'push'));
+      expect(await answers(ctx, t)).toEqual(['pushing', 'pushing', 'pushing']);
+    },
+  },
+  {
     says: "the caller's one Undo puts back every answer it changed; another player can't undo it, nor the caller once they are one no longer, and the GM can",
     mirrors: mirrors('private.undo_group_rest and public.undo_request'),
     async run(ctx) {

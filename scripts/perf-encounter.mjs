@@ -1,6 +1,6 @@
 // The GM's encounter taps in the request counter's run (ST4, #1204; docs/specs/speed-table.md, ST4; spd-3): a hit's
-// card put on the GM's Scene, "Show players" and the take-back timed on it, a new reminder timed on the Reminders sheet
-// (#1237), and the ST4 commands the run does not time, each with why. Used by scripts/perf-run.mjs; the budgets and the gate are scripts/perf-count.mjs's.
+// card put on the GM's Scene, "Show players" and the take-back timed on it, a timer started from the Timers sheet
+// (#1687), and the ST4 commands the run does not time, each with why. Used by scripts/perf-run.mjs; the budgets and the gate are scripts/perf-count.mjs's.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { measure, openStep, SHOWN_LIMIT_MS, timeTap } from './perf-shown.mjs';
@@ -32,7 +32,8 @@ export const UNTIMED_TAPS = {
   'encounter.distance': 'moves on at the tap (#1238); as encounter.surprise',
   'encounter.initiative': 'moves on at the tap (#1238); as encounter.surprise',
   'encounter.reaction': 'moves on at the tap (#1238); as encounter.surprise',
-  'reminder.edit': 'shown at once on the GM’s slice (#1237); a change to the reminder the run makes would time the same sheet as reminder.add, which is timed',
+  'reminder.add': 'shown at once on the GM’s slice (#1237); its sheet has no way in from the GM’s Scene since #1670 (the Timers sheet stands there, and Start timer is timed in its place)',
+  'reminder.edit': 'shown at once on the GM’s slice (#1237); as reminder.add',
   'place.showItemTruth': 'not on the GM’s Scene: the hoard sheet of his place page, not on any slice',
 };
 
@@ -73,32 +74,26 @@ export async function timeEncounterTaps(page, card, quiet) {
   return shown;
 }
 
-/** The new reminder's words on the Reminders sheet (#1237): invented, hard rule 2. */
-export const REMINDER_LABEL = 'Trim the wicks';
-
 /**
- * A new reminder, timed (ST4, #1237; spd-3): "Make the reminder" until its row shows on the Reminders sheet, which only
- * the tap's result draws. A step the run cannot drive is said as not timed, with why, so the run's other counts stand.
+ * The Timers sheet's "Start timer", timed (#1687; in the place of ST4's new reminder, whose sheet has no way in since
+ * #1670): until the timer's tile shows on the Scene, which only the tap's result draws. A step the run cannot drive is
+ * said as not timed, with why, so the run's other counts stand.
  */
-export async function timeGmReminder(page, quiet) {
-  const step = { step: 'reminder', words: 'Make a reminder', kind: 'tap', device: 'gm', screen: 'gm-scene' };
+export async function timeGmTimer(page, quiet) {
+  const step = { step: 'timer', words: 'Start timer', kind: 'tap', device: 'gm', screen: 'gm-scene' };
   const limit = { timeout: SHOWN_LIMIT_MS };
   try {
     await page.getByRole('button', { name: 'Time options' }).click(limit);
-    await page.locator('.more-menu__panel').getByRole('button', { name: 'Reminders' }).click(limit);
-    const sheet = page.getByRole('dialog', { name: /Reminders$/ });
-    await sheet.getByRole('button', { name: '+ Reminder' }).click(limit);
-    const form = page.getByRole('dialog', { name: 'New reminder' });
-    await form.getByLabel('What to remember').fill(REMINDER_LABEL, limit);
-    const make = form.getByRole('button', { name: 'Make the reminder' });
-    const row = sheet.getByRole('button', { name: new RegExp(`^${REMINDER_LABEL}: `) });
-    // The row shows before the database answers (ST4), and the tap has no toast since #1342 (92-T: the sheet shows
-    // it): the run waits for the database's answer to the tap's request itself before it goes on.
-    const answered = page.waitForResponse((response) => response.url().includes('/rpc/add_reminder'), { timeout: 30_000 });
-    const shown = await timeTap(page, () => make.click(limit), [{ mark: row, step }]);
+    await page.locator('.more-menu__panel').getByRole('button', { name: 'Timers', exact: true }).click(limit);
+    const start = page.getByRole('dialog', { name: 'Timers' }).getByRole('button', { name: 'Start timer' });
+    const tile = page.locator('.players-notices').getByRole('group', { name: 'Timer', exact: true });
+    // The tile shows before the database answers: the run waits for the answer to the tap's request before it goes on.
+    const answered = page.waitForResponse((response) => response.url().includes('/rpc/start_timer'), { timeout: 30_000 });
+    // A tap that fails leaves this wait behind, with nobody to hear it end.
+    answered.catch(() => undefined);
+    const shown = await timeTap(page, () => start.click(limit), [{ mark: tile, step }]);
     await answered;
-    await page.keyboard.press('Escape');
-    await quiet('a reminder made');
+    await quiet('a timer started');
     return shown;
   } catch (error) {
     return [{ ...measure({ ...step, words: `${step.words} (not timed: ${String(error?.message ?? error).split('\n')[0]})` }, 0, null), untimed: true }];
@@ -160,7 +155,7 @@ export async function openEncounter(page, limit = 30_000) {
 
 /**
  * Puts the hit's card on the GM's Scene (his Next turn brings the read that shows it; the run opens its row under
- * "Waiting for you"), then times his taps on it, then a new reminder (#1237). A card that never shows leaves its two
+ * "Waiting for you"), then times his taps on it, then a timer started (#1687). A card that never shows leaves its two
  * steps not timed, said why; both are owed under #1270, so the gate reports them and does not fail on them
  * (scripts/perf-count.mjs, `OWED_STEPS`, `timeGate`); the run's counted phases are over by then.
  */
@@ -174,5 +169,5 @@ export async function timeGmEncounter(gm, world, quiet, dir) {
   const taps = missing
     ? ['reveal', 'take-back'].map((step) => ({ ...measure({ step, words: `${step === 'reveal' ? 'Show players' : 'Take a reveal back'} (not timed: the encounter card did not show)`, kind: 'tap', device: 'gm', screen: 'gm-scene' }, 0, null), untimed: true }))
     : await quiet('the encounter card showing').then(() => timeEncounterTaps(gm, card.first(), quiet));
-  return [...taps, ...(await timeGmReminder(gm, quiet))];
+  return [...taps, ...(await timeGmTimer(gm, quiet))];
 }

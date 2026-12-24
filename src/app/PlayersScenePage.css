@@ -296,33 +296,3 @@
   color: var(--ink);
   font-weight: var(--weight-bold);
 }
-
-/* Rest due (sl-2; 81-1 R): at the turn tile's foot, "▲ Rest due now" (its pop-up as the Rest line's) and the Rest
-   button with the tent, on one line; the button goes under the words where the tile is too narrow for both. */
-.players-facts__rest {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  border-block-start: var(--line-hair) solid var(--rule);
-}
-
-/* The row carries the line's rule across the tile, so its words keep none of their own. */
-.players-facts__rest > .players-facts__rest-due {
-  flex: 1 1 auto;
-  border-block-start: 0;
-}
-
-.players-facts__warn {
-  color: var(--warning);
-  vertical-align: middle;
-}
-
-.players-facts__warn > .warning-sign {
-  vertical-align: text-bottom;
-}
-
-.players-facts__rest-button {
-  flex: none;
-  gap: var(--space-2);
-}

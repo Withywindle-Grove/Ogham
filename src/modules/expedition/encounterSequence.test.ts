@@ -2,7 +2,7 @@
 // Every setting, creature, person, table and number here is invented.
 import { describe, expect, it } from 'vitest';
 import { readPackJson } from '../library/packFile.ts';
-import { distanceAfter, distanceModeOf, distanceOf, distanceRollsOf, encounterSequence, otherSideName, readDistanceRoll, type EncounterStep, type EncounterTable } from './encounterSequence.ts';
+import { distanceAfter, distanceModeOf, distanceOf, distanceRollsOf, encounterSequence, exploredAs, otherSideName, readDistanceRoll, type EncounterStep, type EncounterTable } from './encounterSequence.ts';
 import { pointToPoint, readMode, FALLBACK_MODES, type Mode } from './modes.ts';
 import type { WayOfExploring } from './wayOfExploring.ts';
 
@@ -252,6 +252,35 @@ describe('the distance when someone is surprised (es-1, ES1)', () => {
   it("carries the surprised roll's numbers on the distance step", () => {
     const step = read({ mode: wary() }).find((s) => s.kind === 'distance');
     expect(step?.kind === 'distance' && step.distance).toEqual({ unit: 'feet', average: 45, step: 10, whenSurprised: { average: 17, step: 5 } });
+  });
+});
+
+describe('the rest and camp of the way a place is explored (SB1, #1670)', () => {
+  const rested = (id: string, unit: string, every: number, camp?: object) =>
+    readMode({ id, name: id, step: { value: 1, unit }, rest: { every: { value: every, unit: `${unit}s` }, length: { value: 1, unit } }, ...(camp ? { camp } : {}) })!;
+  const delving = rested('delve', 'turn', 6);
+  const crossing = rested('cross', 'day', 7, { procedure: [{ id: 'fire', text: 'Light a fire.' }] });
+  const modes = [delving, crossing];
+
+  // Purpose: a Dungeon entered on a day's journey rests as the setting's turn-by-turn method says, and the step stays the
+  // journey's own; a method that suits the way is given back as it is.
+  it("takes the rest and camp of the way's own method, and keeps the step", () => {
+    expect(crossing.camp).not.toBeNull();
+    const inside = exploredAs(crossing, 'dungeon', null, modes);
+    expect([inside.rest, inside.camp, inside.step]).toEqual([delving.rest, null, crossing.step]);
+    const outside = exploredAs(delving, 'wilderness', null, modes);
+    expect([outside.rest, outside.camp?.procedure, outside.step]).toEqual([crossing.rest, crossing.camp?.procedure, delving.step]);
+    expect(exploredAs(crossing, 'wilderness', null, modes)).toBe(crossing);
+  });
+
+  // Purpose: point to point already reads the setting's method for its way, and a town keeps its own; a setting with no
+  // method for the way changes nothing.
+  it('leaves point to point, a town and a setting with no method for the way as they are', () => {
+    const p2p = pointToPoint(modes);
+    expect(exploredAs(p2p, 'dungeon', null, modes)).toBe(p2p);
+    const town = readMode({ id: 'town', name: 'About town', step: { value: 1, unit: 'partOfDay' } })!;
+    expect(exploredAs(town, 'dungeon', null, modes)).toBe(town);
+    expect(exploredAs(crossing, 'dungeon', null, [crossing])).toBe(crossing);
   });
 });
 

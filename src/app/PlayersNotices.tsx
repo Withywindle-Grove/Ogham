@@ -2,7 +2,7 @@
 // 2026-12-21): `PlayersNotices`, one glowing tile each above the place's card, and `NotificationsPopUps`, the menu under
 // the bar's Notices with a row for each one put away, and the hook or the rumour a row reads again. What they hold and
 // what a tap does is playersNotices.ts.
-// The pictures the GM shows the group stand first in the same box (SB4 "Pictures"; #1673; 97-P21): `PictureTile`.
+// The pictures the GM shows the group stand above the notices in the same box (SB4 "Pictures"; #1673; 97-P21): `PictureTile`.
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
@@ -13,6 +13,7 @@ import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { noticesWords } from './player/PlayerNotices.tsx';
 import { PictureFailed } from './PlaceCard.tsx';
+import { PlayersRestContext, PlayersRestTile } from './PlayersRestTile.tsx';
 import { PlayersVoteContext } from './playersVote.ts';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { SuggestionTiles } from './PlayersSuggestionTile.tsx';
@@ -164,8 +165,8 @@ export function PictureTile({ db, picture, onPutAway }: { db: Db; picture: Shown
 }
 
 /**
- * The tiles, where the players' page puts them: an open vote's first (97-P24), then the GM's timer
- * (97-P26), then what the players suggest to the caller (97-P17), then `group`'s pictures, then the notices;
+ * The tiles, where the players' page puts them: an open vote's first (97-P24), then a rest's (97-P19), then the GM's
+ * timer (97-P26), then what the players suggest to the caller (97-P17), then `group`'s pictures, then the notices;
  * nothing outside the contexts. The box stays in the page with no tile in it, without room, so a notice that arrives is
  * announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's Notices, which now
  * holds it.
@@ -179,7 +180,11 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
   const suggested = useContext(PlayersSuggestionsContext)?.asked.length;
   const count = (view?.open.length ?? 0) + pictures.length + (suggested ?? 0);
   const vote = useContext(PlayersVoteContext)?.vote?.held.id;
+  const rest = useContext(PlayersRestContext)?.asks.join();
   const timerClosed = useContext(PlayersTimerContext)?.closed;
+  const leaves = () => {
+    left.current = true;
+  };
   useLayoutEffect(() => {
     if (!left.current) return;
     left.current = false;
@@ -187,25 +192,14 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
     if (at && at !== document.body) return;
     const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? document.querySelector<HTMLElement>('.notices-button');
     next?.focus({ preventScroll: true });
-  }, [count, vote, timerClosed]);
+  }, [count, vote, rest, timerClosed]);
   if (!view && !shown && suggested === undefined) return null;
   return (
     <div ref={box} className="players-notices" aria-live="polite" aria-relevant="additions">
-      <PlayersVoteTile
-        onGone={() => {
-          left.current = true;
-        }}
-      />
-      <PlayersTimerTile
-        onClose={() => {
-          left.current = true;
-        }}
-      />
-      <SuggestionTiles
-        onGone={() => {
-          left.current = true;
-        }}
-      />
+      <PlayersVoteTile onGone={leaves} />
+      <PlayersRestTile onGone={leaves} />
+      <PlayersTimerTile onClose={leaves} />
+      <SuggestionTiles onGone={leaves} />
       {shown &&
         pictures.map((picture) => (
           <PictureTile

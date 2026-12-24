@@ -1,7 +1,7 @@
 // What happens when time moves on (docs/specs/scene-advance.md, SA2; #1640; ap6-4): one step of an expedition's clock,
 // from the tap to what it brought. It asks the step plan (stepPlan.ts), sends the clock's command or Move on, starts the
 // travel days with it, counts an arrival, and gives back the card's lines, the toasts' words and the one Undo. The rules
-// moved here unchanged from the Scene screen (`src/app/SceneTime.tsx`), whose Next turn, compact strip, Advance by and
+// moved here unchanged from the Scene screen (`src/app/SceneTime.tsx`), whose Next turn, compact strip, Advance time and
 // Move on call it and draw what it gives back. It draws nothing, holds no React state and shows no toast. It does not
 // know how a command is queued: the caller hands it "run this command".
 // Three things are handed in because they live in the app (`StepHandedIn`): the travel morning, the arrival's count and
@@ -51,7 +51,7 @@ export interface MoveOnStep {
   line: string;
 }
 
-/** Which step: the mode's main advance, the next part of the day, Advance by, or a Move on. */
+/** Which step: the mode's main advance, the next part of the day, Advance time, or a Move on. */
 export type StepAsked = 'advance' | 'partOfDay' | 'advanceBy' | { moveOn: MoveOnStep };
 
 /** The new day's travel, read at the time the step reaches. */

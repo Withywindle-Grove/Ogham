@@ -70,7 +70,7 @@ for (const width of [1180, 375] as const) {
       await checked(page, `1689-urgent-rest-${width}-light`, '[role="dialog"]');
       await urgent.getByRole('button', { name: 'Answer' }).click();
       await expect(urgent).toHaveCount(0);
-      await expect(page.locator('.players-facts__time')).toContainText('Rest due now');
+      await expect(page.getByRole('region', { name: 'Rest due' })).toBeVisible();
     });
   });
 }

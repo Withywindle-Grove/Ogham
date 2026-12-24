@@ -1,61 +1,51 @@
 // The town's and downtime's top (plan dec-9-the-whole-scene S5; page 16 T4, T5 and T6's Start sheet), in a real browser
 // on the layout page's invented quay (`?town=town|downtime`). What it checks, in plain words:
-//   * in town the step reads "Advance time" and is plain, "Depart" is the page's one accent, the date names the part of
-//     the day (in the Menu bar, or the band's top line on a phone, since #1385), and "Part of the day" stands with the
-//     step under the place's card (#1669), with no Light fact;
-//   * Depart opens Start expedition's sheet (#1695): Where alone until a place is picked, and Start as its accent;
-//   * in downtime "Next day" and "Depart" stand plain, nothing is the accent, and no fact shows (no weather yet);
-//   * Depart only while a session runs (p2p-4; page 24, DP2, approved 2026-11-18; B6): with no session yet (the layout
-//     page's new campaign, `?date=1`) the band shows Start alone, the accent; with the session paused (End session in
-//     ⋯), Resume alone, the accent;
+//   * in town the step reads "Advance time" and is plain, and "Part of the day" stands with it under the place's card
+//     (#1669), with no Light fact; the header says the session and the day, with the sun's place in the day (#1670);
+//   * the ⋯ menu's rows between expeditions, in order (#1670; 97-G2): Start expedition first, the town's or downtime's own last;
+//   * Start expedition opens its sheet (#1695): Where alone until a place is picked, and Start as its accent;
+//   * in downtime "Next day" stands plain, nothing is the accent, and no fact shows (no weather yet);
+//   * Start expedition only while a session runs (p2p-4; B6): with no session yet (the layout page's new campaign,
+//     `?date=1`) the Move on tile is Start, the accent; with the session paused (End session in ⋯) it is Resume (97-G40);
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, at 375, 680, 834 and 1024 px, in
-//     light and dark. Each test saves its picture, in a tall viewport so the band sits at the top.
+//     light and dark. Each test saves its picture, in a tall viewport so the header sits at the top.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
-import { openStart } from './depart.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openDepart, openTimeOptions, timeOption } from './depart.ts';
 
 async function openQuay(page: Page, town: 'town' | 'downtime') {
   await page.goto(`/layout.html?as=gm&town=${town}`);
   await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
-  await expect(page.getByRole('button', { name: 'Depart' })).toBeVisible();
-  // The page below the band has loaded (its loading rows gone), so the picture is the page at rest.
+  await expect(page.locator('.scene-page')).toBeVisible();
+  // The page has loaded (its loading rows gone), so the picture is the page at rest.
   await expect(page.locator('.skeleton')).toHaveCount(0);
-  // The band's buttons never cover the date (since #1385 in the Menu bar from 600 px, and on a phone in the small line
-  // at the band's top; gpp-3).
-  const date = await page.locator('.scene-bar__date').boundingBox();
-  for (const button of await allOf(page.locator('.scene-band__next'), { atLeast: 1 })) {
-    const box = (await button.boundingBox())!;
-    const apart = box.y >= date!.y + date!.height || box.y + box.height <= date!.y || box.x >= date!.x + date!.width || box.x + box.width <= date!.x;
-    expect(apart).toBe(true);
-  }
 }
 
-/** The visible accent buttons on the page (one accent a screen). */
-const accents = (page: Page) => page.locator('.button-primary:visible');
+/** The visible accents on the page (one accent a screen). */
+const accents = (page: Page) => page.locator('.button-primary:visible, .raised-tile--accent:visible');
 /** A town's time, under the place's card (#1669): the part of the day and the step. */
 const townTime = (page: Page) => page.locator('.scene-page__time');
-/** The band's buttons at its right (the actions and the menu). */
-const bandButtons = (page: Page) => page.locator('.scene-band__actions button:visible');
+/** The open ⋯ menu's rows. */
+const menuRows = (page: Page) => page.locator('.top-row__scene-menu .more-menu__section--items').first().getByRole('button');
 
 for (const width of [375, 680, 834, 1024] as const) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`the town's and downtime's top (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 1200 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose: in town, Advance time is plain, Depart the one accent, the part of the day named, and no Light fact.
+      // Purpose (#1670; 97-G40): in town, Advance time is plain and nothing is the accent; the header says the session with
+      // no turn and the day; the part of the day named, and no Light fact.
       test('in town', async ({ page }) => {
         await openQuay(page, 'town');
-        const band = page.getByRole('region', { name: 'Time' });
-        await expect(townTime(page).getByRole('button', { name: 'Advance time' })).toHaveClass(/button-secondary/);
-        await expect(band.getByRole('button', { name: 'Depart' })).toHaveClass(/button-primary/);
-        await expect(bandButtons(page)).toHaveCount(2);
-        await expect(accents(page)).toHaveCount(1);
-        // The part of the day beside the date: in the Menu bar, or the band's top line on a phone (gpp-3, #1385).
-        await expect(page.locator('.scene-bar__light')).toHaveText(/, Afternoon\.$/);
-        await expect(page.locator('.scene-bar__light')).toBeVisible();
+        // Exact: the part of the day's tile ends with "Advance time" too, what its tap opens (#1682).
+        await expect(townTime(page).getByRole('button', { name: 'Advance time', exact: true })).toHaveClass(/button-secondary/);
+        await expect(accents(page)).toHaveCount(0);
+        await expect(page.locator('.top-row .scene-bar__session')).toHaveText('Session 1');
+        await expect(page.locator('.top-row .scene-bar__date')).toHaveText('Day 2');
+        await expect(page.locator('.top-row .time-diagram')).toBeVisible();
         const facts = townTime(page).getByRole('group', { name: 'Scene facts' });
-        await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance by' })).toBeVisible();
+        await expect(facts.getByRole('button', { name: 'Part of the day: Afternoon. Night comes next. Advance time' })).toBeVisible();
         await expect(facts.locator('.scene-fact--light')).toHaveCount(0);
         // Its own width, never stretched (ap-8; T4).
         const area = (await page.locator('.scene-page__area[data-area="card"]').boundingBox())!;
@@ -66,44 +56,53 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (p2p-4; DP2): with no session yet, the band shows Start alone, the one accent, with no Depart beside it.
+      // Purpose (#1670; 97-G2): the menu's rows between expeditions stand in the spec's order, and the open menu fits the screen.
+      for (const [town, own] of [['town', ['Start downtime']], ['downtime', ['End downtime', '+1 week', 'To day']]] as const) {
+        test(`the menu in ${town}`, async ({ page }) => {
+          await openQuay(page, town);
+          await openTimeOptions(page);
+          await expect(menuRows(page)).toHaveText(['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration', ...own]);
+          await page.screenshot({ path: `test-results/layout-screens/town-menu-${town}-${width}-${scheme}.png` });
+          expect(await layoutProblems(page)).toEqual([]);
+          expect(await accessibilityProblems(page)).toEqual([]);
+        });
+      }
+
+      // Purpose (p2p-4; 97-G40): with no session yet, the Move on tile is Start, the one accent; the header names no
+      // session, and the menu has no Start expedition.
       test('no session yet', async ({ page }) => {
         await page.goto('/layout.html?as=gm&date=1');
         await page.getByRole('button', { name: /The Reckoning Mere/ }).click();
-        await expect(page.getByRole('heading', { name: 'No session yet' })).toBeVisible();
-        const band = page.getByRole('region', { name: 'Time' });
-        await expect(band.getByRole('button', { name: 'Start session' })).toHaveClass(/button-primary/);
-        await expect(page.getByRole('button', { name: 'Depart' })).toHaveCount(0);
-        await expect(bandButtons(page)).toHaveCount(2);
-        await expect(accents(page)).toHaveCount(1);
+        await expect(page.locator('.scene-page').getByRole('button', { name: 'Start session' })).toHaveText('Start');
+        await expect(page.locator('.scene-bar__session')).toHaveCount(0);
+        await expect(accents(page)).toHaveText(['Start']);
         await expect(page.locator('.skeleton')).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/town-no-session-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
+        await openTimeOptions(page);
+        await expect(menuRows(page).first()).toHaveText('Start session');
+        await expect(menuRows(page).filter({ hasText: 'Start expedition' })).toHaveCount(0);
       });
 
-      // Purpose (p2p-4; DP2): with the session paused in town, the band shows Resume alone, the one accent, with no
-      // Depart and no Advance time.
+      // Purpose (p2p-4; 97-G40): with the session paused in town, the Move on tile is Resume, the one accent, and no
+      // Advance time stands.
       test('a session paused in town', async ({ page }) => {
         await openQuay(page, 'town');
-        const band = page.getByRole('region', { name: 'Time' });
-        await band.getByRole('button', { name: 'Time options' }).click();
-        await page.getByRole('button', { name: 'End session' }).click();
-        await expect(band.getByRole('button', { name: 'Resume session' })).toHaveClass(/button-primary/);
-        await expect(page.getByRole('button', { name: 'Depart' })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Advance time' })).toHaveCount(0);
-        await expect(bandButtons(page)).toHaveCount(2);
-        await expect(accents(page)).toHaveCount(1);
+        await timeOption(page, 'End session');
+        await expect(page.locator('.scene-page').getByRole('button', { name: 'Resume session' })).toHaveText('Resume');
+        await expect(townTime(page).getByRole('button', { name: 'Advance time', exact: true })).toHaveCount(0);
+        await expect(accents(page)).toHaveText(['Resume']);
         await page.screenshot({ path: `test-results/layout-screens/town-paused-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (SB2, #1695): the town's top opens Start expedition's sheet: Where, no way of exploring before a place is
+      // Purpose (SB2, #1695): the town's ⋯ opens Start expedition's sheet: Where, no way of exploring before a place is
       // picked, and Start as its accent.
       test("Start expedition's sheet", async ({ page }) => {
         await openQuay(page, 'town');
-        const sheet = await openStart(page);
+        const sheet = await openDepart(page);
         await expect(sheet.getByRole('button', { name: 'Where: Pick a Location' })).toBeVisible();
         await expect(sheet.getByRole('group', { name: 'Way of exploring' })).toHaveCount(0);
         await expect(sheet.getByRole('button', { name: 'Start' })).toHaveClass(/button-primary/);
@@ -118,7 +117,7 @@ for (const width of [375, 680, 834, 1024] as const) {
       // picker), not a sheet within the sheet, and it fits.
       test('the place picker from Start expedition', async ({ page }) => {
         await openQuay(page, 'town');
-        await (await openStart(page)).getByRole('button', { name: /^Where: / }).click();
+        await (await openDepart(page)).getByRole('button', { name: /^Where: / }).click();
         await expect(page.getByRole('button', { name: /^Other: / })).toBeVisible();
         await expect(page.locator('.dialog--sheet')).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/town-depart-picker-${width}-${scheme}.png` });
@@ -126,12 +125,10 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose: in downtime, Next day and Depart are plain, nothing is the accent, and no fact shows.
+      // Purpose: in downtime, Next day is plain, nothing is the accent, and no fact shows.
       test('in downtime', async ({ page }) => {
         await openQuay(page, 'downtime');
-        const band = page.getByRole('region', { name: 'Time' });
         await expect(townTime(page).getByRole('button', { name: 'Next day' })).toHaveClass(/button-secondary/);
-        await expect(band.getByRole('button', { name: 'Depart' })).toHaveClass(/button-secondary/);
         await expect(accents(page)).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Scene facts' })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/downtime-top-${width}-${scheme}.png` });

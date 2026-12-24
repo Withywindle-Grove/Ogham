@@ -14,7 +14,7 @@
 import { describe, expect, it } from 'vitest';
 import { cardFrom, checkNowLines, perGroup } from './card.ts';
 import { timeUnits } from './clock.ts';
-import { darkMode, groupInDark, inDarkness, lightButtonWords } from './darkness.ts';
+import { groupInDark, lightButtonWords } from './darkness.ts';
 import { readLightType } from './light.ts';
 import { modeById, readCheck, readExploration } from './modes.ts';
 import { recentPlaces } from './play.ts';
@@ -147,13 +147,6 @@ describe('darkness (DG7, SB1)', () => {
   it('nowhere else is dark, nor is anything between expeditions', () => {
     expect((['wilderness', 'waterborne'] as const).map((way) => groupInDark({ ...base, way }))).toEqual([false, false]);
     expect(groupInDark({ ...base, underWay: false, way: null })).toBe(false);
-  });
-  // Purpose: the Scene's own questions, until #1670 moves them, go by the mode's pace (a dark mode, where the band hides
-  // the sun's line: ⚑ 1 on #958, "yes, b", 2026-11-18), and the old setting changes neither.
-  it('the Scene’s questions go by the pace and never by the old setting', () => {
-    expect([darkMode('turn', false), darkMode('day', true), darkMode(null, true)]).toEqual([true, false, false]);
-    const { underWay, group, litBy } = base;
-    expect((['turn', 'day', null] as const).map((pace) => inDarkness({ underWay, group, litBy, pace, travellingInDarkness: true }))).toEqual([true, false, false]);
   });
   it('the button names the light and how many are left', () => {
     const option = { line: { id: 'l', name: 'Rushlights', qty: 4, version: 1, needsFuel: false, fuelLeftSeconds: null }, type: readLightType({ id: 'rush', name: 'Rushlight', duration: 6, unit: 'turn' }, units)! };

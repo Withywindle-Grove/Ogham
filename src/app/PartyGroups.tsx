@@ -8,7 +8,7 @@
 //   Join up merges two groups (one tap with two groups, a pick with more): the GM, or a player while the groups are in
 //   the same place (places per group come later, so for now any player).
 // One clock for everyone: Next turn moves every group, and each group gets its own wandering checks (SceneTime).
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
@@ -46,7 +46,7 @@ import { loadPlayersTurnDistance, loadTravelView, loadTurnTravellers, terrainOf,
 import type { Traveller } from '../modules/expedition/travel.ts';
 import type { DungeonTurnParts, SearchParts } from './GmPlacePage.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles } from './GmScenePage.tsx';
-import { ExploringOffer, useGmScenePage, useGmScenePageStands } from './gmScenePageNow.tsx';
+import { ExploringOffer, useGmScenePage, useGmScenePageStands, useOfferSplit } from './gmScenePageNow.tsx';
 import { useSceneMover } from './sceneMove.tsx';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
@@ -54,7 +54,7 @@ import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay
 import type { CampEntry } from '../modules/expedition/camp.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
-import { callerOf, circleInitials } from './partyCircles.ts';
+import { callerOf, callersOf, circleInitials } from './partyCircles.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -92,7 +92,7 @@ import { entryByRef } from '../modules/library/stack.ts';
 const GROUPS_UNREAD = "Couldn't load the party's groups. Check your connection and try again.";
 
 /** A tile's tap with no expedition and no town: nothing to read or run yet. */
-const NOTHING_BETWEEN = 'This works once the party sets out: tap Depart.';
+const NOTHING_BETWEEN = 'This works during an expedition: open ⋯ and tap Start expedition.';
 
 interface Loaded {
   members: GroupOf;
@@ -252,7 +252,6 @@ export function PartyGroups({
   db,
   user,
   campaign,
-  restButton,
   dark,
   actor,
   lead,
@@ -265,8 +264,6 @@ export function PartyGroups({
   db: Db;
   user: CurrentUser;
   campaign: OpenCampaign;
-  /** The players' Rest button under a group's marching order (B5, B18), from the time strip's rest flow. */
-  restButton?: (group: number, tile?: boolean) => ReactNode;
   /** Whether a group is in darkness (no light lit in a dark mode), from the time strip: its tiles read "◑ No light". */
   dark?: (group: number) => boolean;
   /** The players' screen's own character (M5b step 3): what they may do; their activity buttons join Force march's group. */
@@ -328,6 +325,10 @@ export function PartyGroups({
   // The GM's own Scene shows every group; in his view as the player, the player's (C15f).
   const gm = isGm(user, campaign.id) && player === undefined;
   const me = player ?? user.id;
+  // Split party is the ⋯ menu's row (97-G2) while the party is whole; split, Change groups and Join up stand on the page.
+  const openSplit = useCallback(() => setSplitting(true), []);
+  const whole = loaded && loaded !== 'error' && loaded.marchers.length > 0 && !isSplit(groupsOf(loaded.members, loaded.marchers.map((m) => m.id)));
+  const splitInMenu = useOfferSplit(gm && whole ? openSplit : null);
   // Each group's way of exploring, the GM's choices in it (#1680), from the GM's Scene that the strip reads too; undefined
   // while it isn't read.
   const gmScene = useGmScene(db, gm ? user.id : null, campaign.id);
@@ -614,7 +615,7 @@ export function PartyGroups({
     />
   );
   // The caller is the campaign's setting (mc-76), one of the party's characters; their player alone asks.
-  const callerId = callerOf(settings, marchers.filter((m) => m.kind === 'pc' && !m.archived).map((m) => m.id));
+  const callerId = callerOf(settings, callersOf(marchers));
   const callerRow = marchers.find((m) => m.id === callerId);
   const callerPeopleRows = marchers.filter((m) => m.kind === 'pc' && !m.archived);
   const callerInitials = circleInitials(callerPeopleRows);
@@ -624,7 +625,7 @@ export function PartyGroups({
   // the party stayed, its town's parts under the card (GmTownParts).
   const groupActions = (
     <>
-      {marchers.length > 0 && (
+      {marchers.length > 0 && !(gm && splitInMenu && !split) && (
         <div className="groups__actions">
           {/* "Split party" with the parting arrows (ic-4, S17); split, the same button reads "Change groups". With Join up
               beside it, the two are one button group, each with its icon (la-4, #1121 held for the level-up loop; #1330). */}
@@ -864,13 +865,11 @@ export function PartyGroups({
         card={
           <>
             {placeCard}
-            {/* The time, with Rest while due (sl-2; 81-1 R), for the player's own group. */}
-            <PlayersSceneFacts view={pageFacts} rest={pageFacts?.restDue ? restButton?.(mine[0]?.number ?? n, true) : null} turn={turnActions} />
-            {/* A day's travel, its activities and its camp (M5b steps 1, 4), the day's Rest, and what we know (S4-4). */}
+            <PlayersSceneFacts view={pageFacts} turn={turnActions} />
+            {/* A day's travel, its activities and its camp (M5b steps 1, 4), and what we know (S4-4). */}
             {travel && (
               <div className="players-page__across groups__group">
                 {controlsOf(n)}
-                {restButton?.(n)}
                 <WhatWeKnow db={db} campaignId={campaign.id} asPlayer={readAs} storeUser={storeUser} />
               </div>
             )}

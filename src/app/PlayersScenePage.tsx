@@ -18,7 +18,7 @@ import { DiceWords } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import '../ui/TileGrid.css';
-import { SkeletonRows, WarningSign } from '../ui/parts.tsx';
+import { SkeletonRows } from '../ui/parts.tsx';
 import { RuleSheet } from './PlaceRules.tsx';
 import { PlayersNotices } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
@@ -113,10 +113,8 @@ export interface PlayersSceneFactsView {
   onOpen: (id: Fact['id']) => void;
   /** Said by the page while it shows, its loading too, so the band leaves its own row of facts out. */
   claim: (on: boolean) => void;
-  /** Rest (sl-2; 81-1 R): due for the player's group; otherwise the tile is as la-7 draws it. */
-  restDue?: boolean;
   /**
-   * A prompt in the slot over the page holds the screen's accent (a rest called, a request): the players' Move on goes
+   * A prompt in the slot over the page holds the screen's accent (a request): the players' Move on goes
    * plain (one accent a screen; review of PR 1056, finding 2).
    */
   slotAccent?: boolean;
@@ -134,19 +132,15 @@ const lineWords = (f: Fact): string => `${f.value}${f.sub ? `, ${f.sub.charAt(0)
 export const PlayersSceneFactsContext = createContext<PlayersSceneFactsView | null>(null);
 
 /**
- * The time tile, under the place's card until the header and Rest have their own tickets (#1670, #1684): the mode's name
- * over its count, then the facts the top row has no tile for, Rest and the Encounter check, as its lines. `rest`: the
- * Rest button (the Scene's `restButton(group, true)`), drawn while `restDue`. `turn`: the players' turn button (DT2,
- * #947), in a dungeon mode only.
+ * The time tile, under the place's card until the header has its own ticket (#1670): the mode's name over its count, then
+ * the facts the top row has no tile for, Rest and the Encounter check, as its lines. `turn`: the players' turn button
+ * (DT2, #947), in a dungeon mode only.
  */
-export function PlayersSceneFacts({ view, rest = null, turn = null }: { view: PlayersSceneFactsView | null; rest?: ReactNode; turn?: ReactNode }) {
+export function PlayersSceneFacts({ view, turn = null }: { view: PlayersSceneFactsView | null; turn?: ReactNode }) {
   if (!view) return null;
-  const { time, onOpen, restDue: due = false } = view;
-  const facts = view.facts.filter((f) => f.id !== 'weather' && f.id !== 'light');
-  if (!time && facts.length === 0) return null;
-  // While rest is due, its line becomes the warning sign, "Rest due now" and the Rest button, at the tile's foot (81-1 R).
-  const restDue = due && rest && time ? facts.find((f) => f.id === 'rest') : undefined;
-  const lines = facts.filter((f) => f !== restDue);
+  const { time, onOpen } = view;
+  const lines = view.facts.filter((f) => f.id !== 'weather' && f.id !== 'light');
+  if (!time && lines.length === 0) return null;
   return (
     <div role="group" aria-label="The time" className="players-facts tile-grid">
       {time ? (
@@ -160,18 +154,6 @@ export function PlayersSceneFacts({ view, rest = null, turn = null }: { view: Pl
               {f.id === 'check' ? <DiceWords>{lineWords(f)}</DiceWords> : lineWords(f)}
             </button>
           ))}
-          {restDue && (
-            <div className="players-facts__rest">
-              <button type="button" className="players-facts__line players-facts__rest-due" aria-label={factName(restDue)} onClick={() => onOpen(restDue.id)}>
-                {/* The warning sign, never a plain ▲ (06 rule 12), in the warning colour as 81-1 R draws it. */}
-                <span className="players-facts__warn">
-                  <WarningSign />
-                </span>{' '}
-                Rest due now
-              </button>
-              {rest}
-            </div>
-          )}
         </Tile>
       ) : (
         lines.map((f) => (

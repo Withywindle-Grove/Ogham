@@ -104,7 +104,7 @@ function page(t: Awaited<ReturnType<typeof table>>, opts: { dungeon?: DungeonTur
 
 /** A band that offers its mover, with a Next turn of its own to count. */
 function Band({ next }: { next: () => boolean }) {
-  const mover: SceneMover = { move: async () => false, leave: async () => false, next, encounterTables: () => ({ tables: new Map(), describe: () => null }), openCheckWithNoTable: () => false, rollEncounter: () => false, weather: () => undefined };
+  const mover: SceneMover = { move: async () => false, leave: async () => false, next, encounterTables: () => ({ tables: new Map(), describe: () => null }), openCheckWithNoTable: () => false, rollEncounter: () => false, weather: () => undefined, beginSession: () => undefined };
   useSceneMoverListener(mover, null);
   return null;
 }

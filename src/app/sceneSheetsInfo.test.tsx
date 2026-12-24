@@ -6,9 +6,8 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CardLine } from '../modules/expedition/card.ts';
-import type { RestFlow } from '../modules/expedition/restFlow.ts';
 import { HitPanel } from './ReminderCard.tsx';
-import { RestPanel, RestPrompt } from './RestPrompt.tsx';
+import { RestChoice } from './RestRule.tsx';
 import { REVEAL_GOES, RevealToPlayers } from './RevealToPlayers.tsx';
 
 afterEach(cleanup);
@@ -52,16 +51,17 @@ describe('#1133 group e: the Scene sheets', () => {
     expect(screen.getByText('Players see this result.')).toBeTruthy();
   });
 
-  // Purpose (C-9, C-10): the rest prompt's Rest and Push on, and the GM's Minimise, Everyone rests and No one rests,
-  // each draw their icon.
-  it('the rest prompt and panel: every button of a group draws its icon', () => {
-    render(<RestPrompt lines={[{ id: 'a', name: 'Wren', answer: 'waiting' }]} day={false} summary={null} called={null} onAnswer={noop} onRule={noop} />);
-    expect(iconOf(screen.getByRole('button', { name: 'Rest' }))).not.toBeNull();
-    expect(iconOf(screen.getByRole('button', { name: 'Push on' }))).not.toBeNull();
+  // Purpose (C-9; 97-P19, #1684): the two answers to a rest each draw their icon, Rest with the accent; once one is
+  // given (the GM's sheet), it has the accent and says it is the one.
+  it('the two answers to a rest: each draws its icon, and the given one says so', () => {
+    render(<RestChoice onAnswer={noop} />);
+    const [push, rest] = ['Push on', 'Rest'].map((name) => screen.getByRole('button', { name }));
+    for (const button of [push!, rest!]) expect(iconOf(button)).not.toBeNull();
+    expect([push!.className, rest!.className].map((c) => c.includes('button-primary'))).toEqual([false, true]);
     cleanup();
-    const flow = { answered: 0, members: ['a'] } as unknown as RestFlow;
-    render(<RestPanel flow={flow} lines={[{ id: 'a', name: 'Wren', answer: 'waiting' }]} group={null} day={false} called={null} onFlip={noop} onAll={noop} onMinimise={noop} onRule={noop} />);
-    for (const name of ['Minimise', 'Everyone rests', 'No one rests']) expect(iconOf(screen.getByRole('button', { name }))).not.toBeNull();
+    render(<RestChoice given="push" onAnswer={noop} />);
+    expect(screen.getByRole('button', { name: 'Push on', pressed: true }).className).toContain('button-primary');
+    expect(screen.getByRole('button', { name: 'Rest', pressed: false }).className).not.toContain('button-primary');
   });
 
   // Purpose (C-51): "Players get these words and nothing else." is gone from the Reveal pop-up's face and opens from

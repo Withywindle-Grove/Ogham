@@ -15,7 +15,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openStart } from './depart.ts';
+import { openDepart } from './depart.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -31,7 +31,7 @@ async function open(page: Page, area?: string, place?: string, flags = '') {
   await page.goto(`/layout.html?as=gm&town=town&places=isle${flags}`);
   await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
   await expect(page.locator('.skeleton')).toHaveCount(0);
-  const sheet = await openStart(page);
+  const sheet = await openDepart(page);
   if (area && place) {
     await sheet.getByRole('button', { name: 'Where: Pick a Location' }).click();
     const picker = page.getByRole('dialog', { name: /Where\?$/ });

@@ -307,7 +307,7 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   // Travelling in darkness: a crescent moon.
   darkness: <path d="M15.5 4a8 8 0 1 0 4.5 12A6.5 6.5 0 0 1 15.5 4z" />,
-  // Advance by…: two arrowheads forward over a clock's base line.
+  // Advance time (the ⋯ row): two arrowheads forward over a clock's base line.
   advance: (
     <>
       <path d="M4 7l6 5-6 5zM12 7l6 5-6 5z" />

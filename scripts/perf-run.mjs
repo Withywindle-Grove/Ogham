@@ -18,12 +18,13 @@ import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, 
 import { doorsFails } from './perf-doors.mjs';
 import { dungeonLines, dungeonResult, dungeonTaps } from './perf-dungeon.mjs';
 import { timeGmEncounter } from './perf-encounter.mjs';
-import { delayed, menu, openStep, startTrip, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
+import { delayed, menu, openStep, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
 import { readyToGive } from './perf-give.mjs';
 
 export { envFromStatus };
 import { timeRead } from './perf-read-time.mjs';
+import { departStart, openDepart } from '../tests/layout/depart.ts';
 import { openTab } from '../tests/layout/playerTabs.ts';
 
 const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
@@ -261,7 +262,8 @@ async function drive({ devices, quiet }, home, world) {
   // Not counted: the GM starts a session and an expedition, so Next turn is there.
   const setupAt = Date.now();
   await gm.getByRole('button', { name: 'Start session' }).click();
-  await startTrip(gm, PLACE);
+  await openDepart(gm);
+  await departStart(gm, PLACE);
   const nextTurn = await openStep(gm); // Move on's own tap is not counted
   await quiet('the expedition starting');
 

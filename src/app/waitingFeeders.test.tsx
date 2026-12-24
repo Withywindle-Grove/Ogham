@@ -221,9 +221,9 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await openWaiting(user, 'Rushlight: Wren’s goes out this turn');
   });
 
-  // Purpose (T2, ic-4): the rest due is an item "Rest is due" whose Answer carries the scroll and quill and opens the
-  // rest panel as a sheet, where a tap flips a character's answer; no rest panel stands in the page.
-  it('offers the rest as "Rest is due" with Answer (the scroll and quill), opening the rest panel as a sheet', async () => {
+  // Purpose (T2, ic-4; SB11, #1684): the rest due is an item "Rest is due" whose Answer carries the scroll and quill and
+  // opens the answer for the party as a sheet; none stands in the page.
+  it('offers the rest as "Rest is due" with Answer (the scroll and quill), opening the answer as a sheet', async () => {
     const t = await table();
     scene(t);
     const user = userEvent.setup();
@@ -233,19 +233,17 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await openWaiting(user, 'Rest is due');
     const answer = await panel().findByRole('button', { name: 'Answer, Rest is due' });
     expect(answer.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['scroll-quill'].d);
-    expect(document.querySelector('.rest-panel')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Rest due' })).toBeNull();
     await user.click(answer);
-    const sheet = within(await screen.findByRole('dialog', { name: 'Rest is due' }));
-    const rest = within(sheet.getByRole('region', { name: /^Rest due, 0 of 1 answered$/ }));
-    await user.click(rest.getByRole('button', { name: /^Wren: .*Tap to change$/ }));
-    expect(await sheet.findByRole('region', { name: 'Rest due, 1 of 1 answered' })).toBeTruthy();
-    expect(document.querySelectorAll('.rest-panel')).toHaveLength(1);
-    expect(document.querySelector('.rest-panel')!.closest('[role="dialog"]')).toBeTruthy();
+    const rest = within(within(await screen.findByRole('dialog', { name: 'Rest is due' })).getByRole('region', { name: 'Rest due' }));
+    await user.click(rest.getByRole('button', { name: 'Push on' }));
+    expect(await rest.findByText('The party pushes on when you tap Next turn.')).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Rest due' })).toHaveLength(1);
   });
 
-  // Purpose (#1505, Francis's game feedback, 20 Dec): once the GM has answered for everyone in the sheet, the rest is
-  // no longer an item waiting for the GM, though the sheet stays open until closed; Next turn still applies it.
-  it('takes "Rest is due" out of what waits once everyone has answered, and Next turn still applies it', async () => {
+  // Purpose (#1505, Francis's game feedback, 20 Dec): once the GM has answered in the sheet, the rest is no longer an
+  // item waiting for the GM, though the sheet stays open until closed; Next turn still applies it.
+  it('takes "Rest is due" out of what waits once it is answered, and Next turn still applies it', async () => {
     const t = await table();
     scene(t);
     const user = userEvent.setup();
@@ -254,9 +252,9 @@ describe('the feeders of Waiting for you (S8b)', () => {
     await openWaiting(user, 'Rest is due');
     await user.click(await panel().findByRole('button', { name: 'Answer, Rest is due' }));
     const dialog = await screen.findByRole('dialog', { name: 'Rest is due' });
-    await user.click(within(dialog).getByRole('button', { name: /^Wren: .*Tap to change$/ }));
-    // The sheet stays open with the answer in it, so the GM can still flip it.
-    expect(await within(dialog).findByRole('region', { name: 'Rest due, 1 of 1 answered' })).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Rest' }));
+    // The sheet stays open with the answer in it, so the GM can still change it.
+    expect(await within(dialog).findByRole('button', { name: 'Rest', pressed: true })).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: /^Close/ }));
     expect(await notWaiting(user, 'Rest is due')).toBe(true);
     await nextTurn(user, 5);

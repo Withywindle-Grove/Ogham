@@ -13,7 +13,7 @@
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { departStart, openStart, startSheet } from './depart.ts';
+import { departStart, openDepart, startSheet, timeOption } from './depart.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -33,10 +33,9 @@ for (const size of SIZES) {
         await page.goto('/layout.html?as=gm&endbonus=1');
         await page.getByRole('button', { name: /The Drowned Marches/ }).click();
         await page.getByRole('button', { name: 'Start session' }).click();
-        await openStart(page);
+        await openDepart(page);
         await departStart(page);
-        await page.getByRole('button', { name: 'Time options' }).click();
-        await page.getByRole('button', { name: 'End expedition' }).click();
+        await timeOption(page, 'End expedition');
         await page.getByRole('button', { name: 'Full rest' }).click();
         const card = page.getByRole('region', { name: 'Expedition ended' });
         await expect(card.getByText('Rest and day abilities are back.', { exact: false })).toBeVisible();
@@ -70,7 +69,7 @@ test('on a slow machine, Start expedition stays open while the groups and the ru
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
   await page.goto('/layout.html?as=gm&town=downtime&places=isle');
   await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
-  const sheet = await openStart(page);
+  const sheet = await openDepart(page);
   await sheet.getByRole('button', { name: 'Where: Pick a Location' }).click();
   await page.getByRole('dialog', { name: /Where\?$/ }).getByRole('button', { name: '2. The Wreck', exact: true }).click();
   await expect(sheet.getByRole('group', { name: 'Way of exploring' }).getByRole('button', { name: 'Wilderness' })).toHaveAttribute('aria-pressed', 'true');

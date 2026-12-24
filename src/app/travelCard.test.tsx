@@ -53,6 +53,12 @@ function table(options: { gettingLost?: 'open' | 'secret' } = {}) {
   return { gm, sam, campaign, wren, ash };
 }
 
+/** Names the campaign's caller, beside its other settings. */
+const makeCaller = (caller: string) => {
+  const campaign = world.tables.campaigns[0]!;
+  campaign.settings = { ...(campaign.settings as object), caller };
+};
+
 /** The invented wilderness rules, with load tiers whose movement sets the pace (115 ft is 11 points, 95 ft is 9). */
 function withRules(campaign: string, gm: string, terrain = true) {
   world.tables.packs.push({ id: 'pack-mire', owner_user_id: gm, campaign_id: null, name: 'Mirewalk Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
@@ -276,7 +282,7 @@ describe('The travel card (M5b step 1)', () => {
     expect(await travel.findByRole('button', { name: /^Strides 10 of 13/ })).toBeTruthy();
     // No rest is called and no rest prompt opens at the march: rest falls due in camp's Sleep step (ruled 2026-11-03).
     expect(world.tables.character_rests.filter((r) => r.called_at !== null)).toEqual([]);
-    expect(screen.queryByRole('region', { name: 'Rest day' })).toBeNull();
+    expect(screen.queryByRole('region', { name: /^(Rest due|Elect a caller)$/ })).toBeNull();
     expect(screen.queryByText('Rest due (forced march)')).toBeNull();
 
     await user.click(travel.getByRole('button', { name: 'Force march' }));
@@ -339,10 +345,11 @@ describe('The travel card (M5b step 1)', () => {
   });
 
   // Purpose: a group that forced the march today and is in camp tonight gets "Rest due (forced march)" in camp's Sleep
-  // step and the rest prompt asks Rest or Push on (ruled 2026-11-03, SC-4-3 A); a group that didn't march gets none;
-  // undoing the march takes it away again.
+  // step, and the caller's player the tile that asks Rest or Push on (ruled 2026-11-03, SC-4-3 A; SB11); a group that
+  // didn't march gets none; undoing the march takes it away again.
   it("a forced march makes rest due in camp's Sleep step, and its Undo takes it away", async () => {
     const { gm, sam, campaign, wren, ash } = table();
+    makeCaller(wren);
     withRules(campaign, gm);
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
     await openScene(gm, true);
@@ -357,17 +364,16 @@ describe('The travel card (M5b step 1)', () => {
     await screen.findByRole('region', { name: "The party's travel" });
     expect(await screen.findByText('Sleep')).toBeTruthy();
     expect(screen.queryByText('Rest due (forced march)')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Rest day' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Rest due' })).toBeNull();
 
-    // Forced march: the Sleep step says the rest is due, and the rest prompt asks.
+    // Forced march: the Sleep step says the rest is due, and the tile asks.
     await user.click((await card()).getByRole('button', { name: 'Force march' }));
     cleanup();
     await openScene(sam, false, /^Trekking/);
     await screen.findByText('Sleep');
-    const prompt = await screen.findByRole('region', { name: 'Rest day' });
-    expect(within(prompt).getByText('Rest due (forced march)')).toBeTruthy();
-    expect(within(prompt).getByRole('button', { name: 'Rest' })).toBeTruthy();
-    expect(screen.getAllByText('Rest due (forced march)')).toHaveLength(2);
+    const tile = await screen.findByRole('region', { name: 'Rest due' });
+    expect(within(tile).getByRole('button', { name: 'Rest' })).toBeTruthy();
+    expect(screen.getAllByText('Rest due (forced march)')).toHaveLength(1);
     cleanup();
 
     // The GM undoes the march: the forced count goes back, and with it the rest due.
@@ -379,7 +385,7 @@ describe('The travel card (M5b step 1)', () => {
     await screen.findByRole('region', { name: "The party's travel" });
     expect(await screen.findByText('Sleep')).toBeTruthy();
     expect(screen.queryByText('Rest due (forced march)')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Rest day' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Rest due' })).toBeNull();
     void user;
   });
 
@@ -530,10 +536,11 @@ describe('The travel card (M5b step 1)', () => {
     expect(Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds)).toBeGreaterThan(0);
   });
 
-  // Purpose: with a camp that evening, camp's Sleep step flow applies as before (an answered Rest rests; the one left
-  // unanswered pushes on); a group that didn't force the march gets nothing at Next day.
-  it("with a camp the Sleep step's answers apply; with no forced march Next day gives nothing", async () => {
+  // Purpose: with a camp that evening, the caller's one answer applies to the whole group at Next day (SB11: Rest, so
+  // nobody grows weary; the unanswered march is the test above); a group that didn't force the march gets nothing.
+  it("with a camp the caller's Rest applies to everyone; with no forced march Next day gives nothing", async () => {
     const { gm, sam, campaign, wren, ash } = table();
+    makeCaller(wren);
     withRules(campaign, gm);
     carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
     await openScene(gm, true);
@@ -549,7 +556,7 @@ describe('The travel card (M5b step 1)', () => {
     expect(world.tables.events.filter((e) => e.type === 'rest.applied')).toEqual([]);
     cleanup();
 
-    // Day 2: Sam forces the march, the group makes camp, and Sam answers Rest for Wren in the Sleep step's prompt.
+    // Day 2: Sam forces the march, the group makes camp, and Sam, whose Wren is the caller, answers Rest on the tile.
     const expeditionId = String(world.tables.expeditions[0]!.id);
     world.tables.camps.push({ id: 'camp-2', campaign_id: campaign, expedition_id: expeditionId, group_number: 1, day: 1, quick: false, fire_type_id: null, fire_name: null, fuel_item: null, applied_at: null, undone: false, created_by: gm });
     user = await openScene(sam, false, /^Trekking/);
@@ -557,16 +564,17 @@ describe('The travel card (M5b step 1)', () => {
     await waitFor(() => expect(rowOf()).toMatchObject({ forced: 1 }));
     cleanup();
     user = await openScene(sam, false, /^Trekking/);
-    const prompt = within(await screen.findByRole('region', { name: 'Rest day' }));
-    await user.click(prompt.getByRole('button', { name: 'Rest' }));
-    await waitFor(() => expect(world.tables.character_rests.find((r) => r.actor_id === wren)?.chosen_at).not.toBeNull());
+    const tile = within(await screen.findByRole('region', { name: 'Rest due' }));
+    await user.click(tile.getByRole('button', { name: 'Rest' }));
+    const restsOf = () => [wren, ash].map((id) => world.tables.character_rests.find((r) => r.actor_id === id));
+    await waitFor(() => expect(restsOf().map((r) => r != null && r.chosen_at !== null)).toEqual([true, true]));
     cleanup();
 
     user = await openScene(gm, true, /^Trekking, /);
     await card();
     await user.click(await nextStep('Next day'));
-    await waitFor(() => expect(wearyOn(ash)).toHaveLength(1));
-    expect(wearyOn(wren)).toEqual([]);
+    await waitFor(() => expect(restsOf().map((r) => r != null && r.rested_at !== null)).toEqual([true, true]));
+    expect([...wearyOn(wren), ...wearyOn(ash)]).toEqual([]);
   });
 
   // Purpose (#1133 C-11 to C-14, C-48; Francis's pick of 19 Dec 2026): the GM's travel buttons draw their icon at the

@@ -1,14 +1,13 @@
 // The session number set by hand (FX2-14, #755; fx2-2, fx2-25; page 72 of december, frames 72-G2 and 72-G3, approved
 // 2026-12-07), in a real browser on the layout page's invented quay in downtime (`?town=downtime`), its running session
 // numbered by `sessionNo` after sessions 1 to 3. What it checks, in plain words:
-//   1. 72-G2: "Session 4." in the GM's head is a button read aloud "Session 4. Change the number", underlined, 44 px
-//      tall; it opens "Session number" with 4 in the field, Set the one accent, and the next session's line; a number
+//   1. 72-G2: "Session 4" in the GM's header is a button read aloud "Session 4. Change the number", 44 px tall, with no
+//      underline (97-G2 draws plain words, #1670); it opens "Session number" with 4 in the field, Set the one accent, and the next session's line; a number
 //      used before adds that both stay; the pop-up stays inside the screen.
 //   2. A 0 entry: Set stays a button and its tap says why in a pop-up that fits the screen.
-//   3. 72-G3: Set changes the head to "Session 2.", with no toast (the head shows it, 92-T; #1342).
-//   4. Session 999: the head's link keeps to its line and its 44 px.
-//   5. On a phone the session line is in the small line at the band's top (gpp-3, 93-P8; #1385, replacing T8a's hidden
-//      line), its "Session 4." the link, 44 px tall, opening the pop-up. From 600 px the link is in the Menu bar.
+//   3. 72-G3: Set changes the header to "Session 2", with no toast (the header shows it, 92-T; #1342).
+//   4. Session 999: the header's tap keeps to its line and its 44 px.
+//   5. On a phone the session is in the header's second line (97-H1, #1670), 44 px tall, opening the pop-up.
 //   Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no serious
 //   accessibility problem; at 1180 × 820, the PC and 375 px, in light and dark.
 // Named pictures go to test-results/layout-screens for sitting C.
@@ -24,14 +23,14 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 
 /**
- * The quay's Scene in downtime, its running session numbered `n`. The band stands while the page's read is still out,
+ * The quay's Scene in downtime, its running session numbered `n`. The header stands while the page's read is still out,
  * then is drawn again once it lands (the marching order's still rows give way), so a box measured before that can be
  * null: wait for the read.
  */
 async function openScene(page: Page, n: number) {
   await page.goto(`/layout.html?as=gm&town=downtime&sessionNo=${n}`);
   await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
-  await expect(page.getByRole('button', { name: 'Depart' })).toBeVisible();
+  await expect(page.locator('.scene-page')).toBeVisible();
   await expect(page.getByRole('status', { name: 'Loading the marching order' })).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -52,11 +51,11 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
       if (size.name === 'phone') {
-        // Purpose 5 (gpp-3, 93-P8; #1385, which replaced T8a's hidden line): on a phone the session line is in the small
-        // line at the band's top, its "Session 4." the link, 44 px tall, opening the pop-up inside the screen.
-        test("the link in the band's top line on a phone", async ({ page }) => {
+        // Purpose 5 (97-H1; #1670): on a phone the session is in the header's second line, its "Session 4" the tap, 44 px
+        // tall, opening the pop-up inside the screen.
+        test("the tap in the header's second line on a phone", async ({ page }) => {
           await openScene(page, 4);
-          const link = page.getByRole('region', { name: 'Time' }).getByRole('button', { name: 'Session 4. Change the number' });
+          const link = page.locator('.top-row').getByRole('button', { name: 'Session 4. Change the number' });
           await expect(link).toBeVisible();
           expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
           await link.click();
@@ -68,13 +67,13 @@ for (const size of SIZES) {
         return;
       }
 
-      // Purpose 1 (72-G2): the link, its pop-up and its lines.
-      test('the link and its pop-up', async ({ page }) => {
+      // Purpose 1 (72-G2; 97-G2, #1670): the tap, plain as the frame's words, its pop-up and its lines.
+      test('the tap and its pop-up', async ({ page }) => {
         await openScene(page, 4);
         const link = page.getByRole('button', { name: 'Session 4. Change the number' });
-        await expect(link).toHaveText('Session 4.');
+        await expect(link).toHaveText('Session 4');
         expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        expect(await link.evaluate((el) => getComputedStyle(el).textDecorationLine)).toContain('underline');
+        expect(await link.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe('none');
         await link.click();
         const sheet = page.getByRole('dialog', { name: 'Session number' });
         await expect(sheet.getByRole('textbox', { name: 'Session number' })).toHaveValue('4');
@@ -125,7 +124,7 @@ for (const size of SIZES) {
       test('session 999', async ({ page }) => {
         await openScene(page, 999);
         const link = page.getByRole('button', { name: 'Session 999. Change the number' });
-        await expect(link).toHaveText('Session 999.');
+        await expect(link).toHaveText('Session 999');
         expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
         await page.screenshot({ path: `test-results/layout-screens/session-number-999-${size.name}-${scheme}.png` });

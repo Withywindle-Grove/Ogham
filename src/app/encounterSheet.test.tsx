@@ -69,7 +69,7 @@ async function scene(checks: Record<string, unknown>[] = [WANDER]) {
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await openTab(user, 'Scene');
   await user.click(await screen.findByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
+  await screen.findByText('Session 1');
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });
   return { user, campaign, gm };

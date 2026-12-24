@@ -1,6 +1,6 @@
 // Move on through the time strip (piece 5b-0, ruled by the lead 2026-11-14; pt-f2): the Move on sheet sits beside the
 // time strip (SceneTime), not inside it, but a move must run the strip's own advance, so that the checks and
-// reminders that fall due during the move, the open rest flows and the lights reach the card exactly as Advance by…
+// reminders that fall due during the move, the open rest flows and the lights reach the card exactly as Advance time
 // does, and then put the move's encounter check on the card (dec-4 piece d). The strip listens; Move on sends. As
 // sceneCard.tsx: without a listener (a players' screen, a test with the sheet alone) nothing is sent and the caller
 // says so.
@@ -104,6 +104,8 @@ export interface SceneMover {
    * why, from the tapped row).
    */
   rollEncounter: (group: number, tap: TableTap, from: string, row?: Element | null) => boolean;
+  /** The Move on tile while no session runs (97-G40): Start or Resume session, one tap. */
+  beginSession: () => void;
   /** The Weather tile (#1669): the weather's sheet. */
   weather: () => void;
 }

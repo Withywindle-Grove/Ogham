@@ -5,7 +5,8 @@
 //      Log) and has Reference then Parties under As the GM.
 //   2. Notices names what waits for the GM, and a tap opens the Notices pop-up with the waiting character's card under
 //      Players, its source line naming it (notices-for-the-gm); the GM stays on Scene.
-//   3. The name in the bar opens "Edit the campaign"; Save shows the new name in the bar and says "Campaign saved.".
+//   3. Off the Scene, whose bar has the session and the date (SB2, #1670), the name in the bar opens "Edit the
+//      campaign"; Save shows the new name in the bar and says "Campaign saved.".
 //   4. In the GM's view of a player, the drawer's Your campaigns goes back to Your campaigns, not to Players.
 //   5. With nothing waiting, Notices opens "Nothing waits for you." and the GM stays on Scene; ✕ closes it (#1257).
 //   6. When the players can't be read, the count is unknown: Notices opens its pop-up saying "Still reading what waits.",
@@ -27,7 +28,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { comeBack } from '../testing/comeBack.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { findRenameTap } from '../testing/gmBar.ts';
+import { findRenameTap, findScene } from '../testing/gmBar.ts';
 import { openSections, openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -66,7 +67,7 @@ async function openCampaign() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await findRenameTap('The Ash Barrows');
+  await findScene();
   return user;
 }
 
@@ -104,6 +105,7 @@ describe("the GM's Menu bar", () => {
   it('3. the name in the bar renames the campaign, with no toast', async () => {
     const { campaign } = table();
     const user = await openCampaign();
+    expect(document.querySelector('.top-row--menu-bar')?.textContent).not.toContain('The Ash Barrows');
     await user.click(await findRenameTap('The Ash Barrows'));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit the campaign' }));
     await user.clear(dialog.getByLabelText('Campaign name'));
@@ -149,7 +151,7 @@ describe("the GM's Menu bar", () => {
     const open = await screen.findByRole('button', { name: /The Ash Barrows/ });
     world.failTable('actors', 'The connection dropped.');
     await user.click(open);
-    await findRenameTap('The Ash Barrows');
+    await findScene();
     await user.click(screen.getByRole('button', { name: 'Notices' }));
     const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
     expect(popUp.getByRole('status').textContent).toBe('Still reading what waits.');
@@ -181,7 +183,7 @@ describe("the GM's Menu bar", () => {
     const open = await screen.findByRole('button', { name: /The Ash Barrows/ });
     world.failTable(failing, 'The connection dropped.');
     await user.click(open);
-    await findRenameTap('The Ash Barrows');
+    await findScene();
     await playersRead(user);
     await user.click(screen.getByRole('button', { name: 'Notices' }));
     const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
@@ -230,7 +232,7 @@ describe("the GM's Menu bar", () => {
     const open = await screen.findByRole('button', { name: /The Ash Barrows/ });
     world.failTable('actors', 'The connection dropped.');
     await user.click(open);
-    await findRenameTap('The Ash Barrows');
+    await findScene();
     await user.click(screen.getByRole('button', { name: /^Notices/ }));
     const popUp = within(await screen.findByRole('dialog', { name: 'Notices' }));
     expect(popUp.getByRole('status').textContent).toBe('Still reading what waits.');
@@ -251,7 +253,7 @@ describe("the GM's Menu bar", () => {
     const open = await screen.findByRole('button', { name: /The Ash Barrows/ });
     world.failTable('requests', 'The connection dropped.');
     await user.click(open);
-    await findRenameTap('The Ash Barrows');
+    await findScene();
     expect(await screen.findByRole('button', { name: 'Notices, 1 waiting' })).toBeTruthy();
   });
 });

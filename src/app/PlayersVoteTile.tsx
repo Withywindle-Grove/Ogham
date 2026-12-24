@@ -1,10 +1,11 @@
 // The open vote on the players' Scene (scene-build SB15; #1686; page 97, 97-P24, 97-P28, 97-P29, 97-Q11, approved
 // 2026-12-21): one glowing tile over the notices, with who asks, the clock, Yay, Nay and Abstain, and the runes. No
 // count and no voter's name is on it, because this device is never sent one (hard rule 5).
-import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useContext, useRef, type ReactNode } from 'react';
 import type { SceneVoteChoice } from '../modules/expedition/sceneVotes.ts';
 import { Icon } from '../ui/icons.tsx';
 import { Runes, TimerFigure, useSecondsLeft } from '../ui/RuneTimer.tsx';
+import { useLeftWithFocus } from './leftWithFocus.ts';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { PLAYERS_VOTE_WORDS, PlayersVoteContext, type PlayersVote, type PlayersVoteView } from './playersVote.ts';
 import { Mark } from './PlayersNotices.tsx';
@@ -40,17 +41,7 @@ export function VoteTile({ vote, cast, onGone }: { vote: PlayersVote; cast: Play
   const refusal = usePartRefusal();
   const playerOnly = usePlayerOnly();
   const tile = useRef<HTMLElement>(null);
-  const gone = useRef(onGone);
-  useLayoutEffect(() => {
-    gone.current = onGone;
-  });
-  useLayoutEffect(() => {
-    const at = tile.current;
-    // Before the tile leaves the page, while the focus is still in it.
-    return () => {
-      if (at?.contains(document.activeElement)) gone.current?.();
-    };
-  }, []);
+  useLeftWithFocus(tile, onGone);
   const title = vote.mine ? words.explain : words.calls(vote.caller);
 
   async function tap(choice: SceneVoteChoice) {

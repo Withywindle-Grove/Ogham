@@ -18,10 +18,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { chainDepth } from './perf-count.mjs';
+import { departStart, openDepart } from '../tests/layout/depart.ts';
 import { openTab } from '../tests/layout/playerTabs.ts';
 import { readyToGive } from './perf-give.mjs';
 import { CAMPAIGN, checkPerfProject, envFromStatus, GIVEN_ITEM, perfRunSteps, PLACE, PerfStop } from './perf-run.mjs';
-import { openStep, startTrip, turnTwo } from './perf-shown.mjs';
+import { openStep, turnTwo } from './perf-shown.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -165,7 +166,8 @@ try {
 
       // Not timed: the GM starts a session and an expedition (as perf-run does).
       await gm.getByRole('button', { name: 'Start session' }).click();
-      await startTrip(gm, PLACE);
+      await openDepart(gm);
+      await departStart(gm, PLACE);
       const nextTurn = await openStep(gm); // Move on's own tap is not timed
       await quiet('the expedition starting');
 

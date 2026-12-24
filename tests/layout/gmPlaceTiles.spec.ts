@@ -92,11 +92,12 @@ for (const size of SIZES) {
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose 3 (pp93-1; story 16): a mode that goes day by day (outdoors, its band reading "day 1") and a walk with a
+      // Purpose 3 (pp93-1; story 16): a mode that goes day by day (outdoors, the header reading "Day 1", no turn) and a walk with a
       // check of its own (the setting's "Wandering things"): no turn tile and no Checks here either way.
       test('day by day, with the walk’s own check: no turn tile, no Checks here', async ({ page }) => {
         await openPage(page, '&map=added&bare=1&check=none&daylight=1&outdoors=1&walkCheck=1');
-        await expect(page.locator('.scene-band__heading')).toContainText('Walking the fen, day 1');
+        await expect(page.locator('.scene-bar__day')).toHaveText('Day 1');
+        await expect(page.locator('.scene-bar__session')).not.toContainText('turn');
         const card = page.locator('.place-page__card');
         await expect(card.getByText('Checks here')).toHaveCount(0);
         await expect(card.getByText('Wandering things')).toHaveCount(0);

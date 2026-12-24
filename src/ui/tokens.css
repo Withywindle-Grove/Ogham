@@ -291,6 +291,7 @@
   --tile-icon-phone: calc(40px * var(--text-scale, 1));
   --time-diagram-height: 54px;
   --time-diagram-width: 440px; /* at its widest */
+  --scene-menu-width: 300px; /* the card of the Scene's ⋯ (97-G2) */
 }
 
 /* Colours, dark: when the device is dark and no manual light choice is set ... */

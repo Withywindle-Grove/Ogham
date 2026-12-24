@@ -30,7 +30,7 @@
   transition: transform var(--press-flash) ease-out;
 }
 
-.top-row > :not(.top-row__fold-band) {
+.top-row > * {
   transition: opacity var(--press-flash) ease-out;
 }
 
@@ -38,14 +38,14 @@
   transform: translateY(calc(-1 * var(--top-row-away-by, 0px)));
 }
 
-.top-row--away > :not(.top-row__fold-band) {
+.top-row--away > * {
   opacity: 0;
   pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .top-row,
-  .top-row > :not(.top-row__fold-band) {
+  .top-row > * {
     transition: none;
   }
 }
@@ -226,38 +226,6 @@ body:has(.creation-step__bar--app) .top-row__back {
   gap: var(--space-3);
 }
 
-/* The GM Scene's session line and date beside the groups (gpp-3; 93-22; SceneBarWords.tsx): one line each, cut with "…" past seven targets' width (four narrower than 1180 px), so the bar's
-   groups and the campaign's name keep their room. */
-.top-row__words {
-  display: block;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: calc(var(--tap) * 7);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.top-row__words .scene-bar__date:not(.scene-bar__date--tap) {
-  display: inline;
-}
-
-.top-row__words .icon {
-  vertical-align: middle;
-  margin-inline-end: var(--space-1);
-}
-
-/* The date stands a step further from the right group than the end's own gap (93-22). */
-.top-row__end > .top-row__words {
-  margin-inline-end: var(--space-2);
-}
-
-@media (max-width: 1179px) {
-  .top-row__words {
-    max-width: calc(var(--tap) * 4);
-  }
-}
-
 .top-row__group {
   display: inline-flex;
   flex: none;
@@ -286,12 +254,31 @@ body:has(.creation-step__bar--app) .top-row__back {
   display: none;
 }
 
-/* Outside a campaign's messaging (the gallery) Messages draws nothing: no empty ring. */
-/* The players' Scene's ⋯, put here by its page (#1683): the slot adds no box of its own. */
+/* The Scene's ⋯, put here by the Scene (the GM's) or its page (a player's, #1683): the slot adds no box of its own. */
 .top-row__scene-menu {
   display: contents;
 }
 
+/* Its card (97-G2, 97-H9, 97-P3): one width whatever the rows say, hung from the bar's right group rather than from ⋯
+   alone, so on a phone it stays inside the screen. */
+.top-row--scene .top-row__group--end {
+  position: relative;
+}
+
+.top-row__scene-menu .more-menu {
+  position: static;
+}
+
+.top-row__scene-menu .more-menu__panel {
+  width: var(--scene-menu-width);
+}
+
+/* ≡ and what follows it, where they stand in no group (DrawerStart): the pair adds no box. */
+.top-row__start-pair {
+  display: contents;
+}
+
+/* Outside a campaign's messaging (the gallery) Messages draws nothing: no empty ring. */
 .top-row__group:empty {
   display: none;
 }
@@ -336,10 +323,8 @@ span.top-row__title-tap {
   border-radius: var(--radius-pill);
 }
 
-/* The GM's header folded on Scene (FB-6, #1372; ff-4, ff-5; frames 94-4 to 94-6, 94-P2). The strip's Next turn stands in
-   the right group before the "!" (its slot adds no box of its own). The band comes back over the page, under the bar:
-   its holder clips only above its top edge, so the band slides down from under the bar and keeps its shadow; away, it
-   is hidden (and inert, headerFold.tsx). Reduced motion: no slide, the band just shows. */
+/* The GM's header folded on Scene (FB-6, #1372; ff-4, ff-5; frames 94-4, 94-P2). The strip's Next turn stands in
+   the right group before the "!" (its slot adds no box of its own). */
 .top-row__fold-next,
 .top-row__fold-next > .book-faces {
   display: contents;
@@ -353,41 +338,7 @@ span.top-row__title-tap {
   white-space: nowrap;
 }
 
-.top-row__fold-band {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  clip-path: inset(0 calc(-1 * var(--space-7)) calc(-1 * var(--space-7)) calc(-1 * var(--space-7)));
-  pointer-events: none;
-}
-
-.top-row__fold-band > * {
-  transform: translateY(-100%);
-  visibility: hidden;
-  transition:
-    transform var(--press-flash) ease-out,
-    visibility 0s linear var(--press-flash);
-}
-
-.top-row__fold-band--shown {
-  pointer-events: auto;
-}
-
-.top-row__fold-band--shown > * {
-  transform: none;
-  visibility: visible;
-  transition: transform var(--press-flash) ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .top-row__fold-band > *,
-  .top-row__fold-band--shown > * {
-    transition: none;
-  }
-}
-
-/* The phone's strip (94-P2): ≡, "Turn 1", Next turn, the "!" and ✉ on one line at 375 px. Next turn takes the body size
+/* The phone's strip (94-P2): ≡, "Turn 1", Next turn and the "!" on one line at 375 px. Next turn takes the body size
    and leaves its hourglass, so the turn keeps its words up to "Turn 999" (a departure from 94-P2, which has no "!"). */
 .top-row:not(.top-row--menu-bar) .top-row__fold-next .scene-band__next {
   padding-inline: var(--space-2);
@@ -401,10 +352,10 @@ span.top-row__title-tap {
 /* A tap on the bar's own buttons never scrolls the page (FB-6: the strip's Next turn). The page's scroll padding
    (base.css) keeps what it scrolls to below this row; the row's own buttons sit inside that padding, so focusing one
    scrolled the page up about 260 px. A negative margin of the row's height puts them back in view for that rule. What
-   hangs under the row (the Compact strip, the folded band) is already below it and keeps none. Not while the strip
+   hangs under the row (the Compact strip) is already below it and keeps none. Not while the strip
    shows: there the page has no scroll padding (below), and this margin would itself scroll the page up in WebKit. */
-html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below, .top-row__fold-band),
-html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below, .top-row__fold-band) * {
+html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below),
+html:not(:has(.top-row__fold-next)) .top-row > :not(.top-row__below) * {
   scroll-margin-top: calc(-1 * var(--top-row-h, 0px));
 }
 
@@ -417,4 +368,129 @@ html:has(.top-row__fold-next) {
 
 html:has(.top-row__fold-next) .gm__main :not(dialog, dialog *) {
   scroll-margin-top: var(--top-row-h, 0px);
+}
+
+/* Variant "Scene" (scene-build SB2; #1670; 97-G2, 97-H1, 97-P3): the two sides share what the diagram leaves, so it sits in
+   the middle; their words wrap in the room they have and are never cut. */
+.top-row--scene {
+  grid-template-columns: minmax(max-content, 1fr) minmax(var(--tap), var(--time-diagram-width)) minmax(max-content, 1fr);
+}
+
+.top-row__words {
+  flex: 0 1 auto;
+  max-inline-size: calc(var(--tap) * 5);
+}
+
+.top-row__words:empty {
+  display: none;
+}
+
+.top-row--scene .top-row__end {
+  gap: var(--space-3);
+}
+
+.top-row__words--date {
+  text-align: end;
+}
+
+.top-row__words--date .scene-bar__date {
+  text-align: end;
+}
+
+.top-row__diagram {
+  display: flex;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: var(--time-diagram-height);
+}
+
+.top-row__diagram--pill {
+  align-items: center;
+}
+
+/* The pill's sentence hangs under its middle here, not from its right edge. */
+.top-row__diagram--pill .catching-up-say {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+@media (min-width: 1180px) {
+  .top-row__words {
+    max-inline-size: calc(var(--tap) * 7);
+  }
+}
+
+/* Too narrow for one line (a phone, a small window; 97-H1): the groups and the diagram, then the session at the left and
+   the day at the right. The two sides give their parts to the row (`contents`), so the drawer's button stays the same one. */
+@media (max-width: 767px) {
+  .top-row--scene {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+
+  .top-row--scene > .top-row__lead,
+  .top-row--scene > .top-row__end {
+    display: contents;
+  }
+
+  .top-row--scene > .top-row__diagram {
+    order: 1;
+    flex: 1 1 0;
+  }
+
+  /* The pill keeps to the diagram's place between the two groups: its words take two lines. */
+  .top-row__diagram--pill .top-row__pill,
+  .top-row__diagram--pill .offline-pill {
+    max-inline-size: 100%;
+  }
+
+  .top-row__diagram--pill .offline-pill {
+    padding-inline: var(--space-2);
+    line-height: var(--line-heading);
+    white-space: normal;
+  }
+
+  .top-row--scene .top-row__group--end {
+    order: 2;
+  }
+
+  /* The end of the first line. */
+  .top-row--scene::after {
+    content: '';
+    order: 3;
+    flex: 0 0 100%;
+  }
+
+  .top-row--scene .top-row__words {
+    order: 4;
+    max-inline-size: 100%;
+  }
+
+  .top-row--scene .top-row__words--date {
+    order: 5;
+    margin-inline-start: auto;
+  }
+
+  .top-row--scene .scene-bar__session,
+  .top-row--scene .scene-bar__date {
+    display: inline-block;
+    font-size: var(--text-14);
+    line-height: var(--line-body);
+  }
+
+  /* A tap 44 px tall on a line of 22: it reaches over the room under the row. */
+  .top-row--scene .scene-bar__link,
+  .top-row--scene .scene-bar__date--tap {
+    display: inline-flex;
+    align-items: flex-start;
+    margin-block-end: calc(-1 * var(--space-5));
+  }
+
+  .top-row--scene > .top-row__below {
+    order: 6;
+    flex: 0 0 100%;
+  }
 }

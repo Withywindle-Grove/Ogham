@@ -95,7 +95,7 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   // The GM's band reads "No session yet" before the first session (st-2).
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
+  await screen.findByText('Session 1');
   await typePlace(user, 'The Drowned Stair', /^Where: /, await openDepart(user));
   await startExpedition(user);
   // The band's heading names the place and the count (st-1); the separate "Started at …" line is gone.
@@ -137,15 +137,15 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   await waitFor(() => expect(world.tables.check_results.map((r) => r.outcome)).toEqual(['miss']));
   expect(clock()).toBe(1200);
 
-  // Step 5. Rest falls due on the third turn: the GM's rest panel opens (B5), and the player is prompted.
+  // Step 5. Rest falls due on the third turn: the GM can answer it, and with no caller the player is told to elect one (SB11).
   await nextTurn(4);
-  // S8b (T2): the rest is an urgent item behind the "!" (notices-for-the-gm); its Answer opens the rest panel as a sheet.
+  // S8b (T2): the rest is an urgent item behind the "!" (notices-for-the-gm); its Answer opens the answer as a sheet.
   // Wait: the rest's item arrives a read after turn 4's heading, so on a busy machine the walk ran first.
   await waitFor(() => openWaiting(user, 'Rest is due'), { timeout: 5000 });
   await user.click(await screen.findByRole('button', { name: 'Answer, Rest is due' }));
-  expect(await screen.findByRole('region', { name: /^Rest due, 0 of \d+ answered$/ })).toBeTruthy();
-  user = await open(sam, false, 'Scene');
   expect(await screen.findByRole('region', { name: 'Rest due' })).toBeTruthy();
+  user = await open(sam, false, 'Scene');
+  expect(await screen.findByRole('region', { name: 'Elect a caller' })).toBeTruthy();
 
   // Step 6. Sam has no Something else and no Describe (A5): actions are narrated. The GM plays two more turns.
   expect(screen.queryByRole('button', { name: 'Something else' })).toBeNull();

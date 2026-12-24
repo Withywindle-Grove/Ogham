@@ -263,10 +263,11 @@ describe("the GM's phone", () => {
     expect(within(nav).getByRole('button', { name: 'Rules' }).getAttribute('aria-current')).toBe('page');
   });
 
-  // Purpose (#1336, frames 92-P5 and 92-P5r): the GM's phone top row is ≡, Notices, the campaign's name, the "!" and
-  // ✉, in that order, with no Reference in it; Reference is the first row of the drawer's As the GM and opens the
-  // reference; Notices counts what waits (Hollis, sent for approval) and opens the Notices pop-up as on a tablet.
-  it('carries Notices and the "!" in the Menu bar\'s order, and Reference moves into the drawer', async () => {
+  // Purpose (#1336, frames 92-P5 and 92-P5r; 97-H1, #1670): on the Scene the GM's phone top row is ≡, Notices, the time,
+  // the day, ⋯ and the "!", in that order, with no campaign name, no ✉ and no Reference in it; Reference is the first
+  // row of the drawer's As the GM and opens the reference; Notices counts what waits (Hollis, sent for approval) and
+  // opens the Notices pop-up as on a tablet.
+  it('carries Notices, the time, ⋯ and the "!" in the header\'s order, and Reference moves into the drawer', async () => {
     windowOf(375);
     const t = table();
     const user = await openAs(t.gm);
@@ -275,8 +276,10 @@ describe("the GM's phone", () => {
     const order = [...row.querySelectorAll<HTMLElement>('button, .top-row__title')].map((el) =>
       el.classList.contains('top-row__title') ? 'title' : (el.getAttribute('aria-label') ?? '').replace(/,.*$/, ''),
     );
-    expect(order).toEqual(['Menu', 'Notices', 'title', 'Urgent', 'Messages']);
-    expect(within(row).getByText(LONG)).toBeTruthy();
+    // The time diagram says its part of the day ("Night"), and the day's button says its own words.
+    expect(order).toEqual(['Menu', 'Notices', 'Night', '', 'Time options', 'Urgent']);
+    expect(within(row).getByRole('button', { name: /^Day 1/ })).toBeTruthy();
+    expect(within(row).queryByText(LONG)).toBeNull();
     expect(within(row).queryByRole('button', { name: 'Reference' })).toBeNull();
     await user.click(within(row).getByRole('button', { name: 'Menu' }));
     const drawer = await screen.findByRole('dialog', { name: LONG });

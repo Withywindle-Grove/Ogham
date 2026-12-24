@@ -11,7 +11,7 @@ import { readRuleText, type RuleText } from '../library/ruleText.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { methodOfArea, type AreaFields } from './areas.ts';
 import { isPartOfDay } from './clock.ts';
-import { isPointToPoint, settingModesFor, type Mode } from './modes.ts';
+import { campOf, isPointToPoint, settingModesFor, type Mode } from './modes.ts';
 import { readRow, rowLabel } from './tables.ts';
 import { wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
 
@@ -210,6 +210,19 @@ export function distanceModeOf(mode: Mode, way: WayOfExploring, area: Pick<AreaF
   const suited = settingModesFor(modes, way);
   const played = methodOfArea(area?.mode, modes);
   return suited.find((m) => m.id === played) ?? suited[0] ?? mode;
+}
+
+/**
+ * The expedition's method with the rest and camp rules of the way its place is explored (SB1; #1670): its own where it
+ * suits that way, else those of the setting's mode the distance reads (`distanceModeOf`). Its step stays its own. Point to
+ * point already keeps the setting's for its way (`pointToPoint`), and a town's method its town's. Pure.
+ */
+export function exploredAs(mode: Mode, way: WayOfExploring, area: Pick<AreaFields, 'mode'> | null, modes: readonly Mode[]): Mode {
+  if (isPointToPoint(mode) || isPartOfDay(mode.step.unit)) return mode;
+  const suited = distanceModeOf(mode, way, area, modes);
+  if (suited === mode) return mode;
+  const camp = campOf(suited, modes);
+  return { ...mode, rest: suited.rest, camp: camp && { ...camp, sameAs: null } };
 }
 
 /** One step as the sheets read it; null when it has nothing to show. */
