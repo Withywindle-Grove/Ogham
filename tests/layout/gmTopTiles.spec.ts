@@ -5,6 +5,7 @@
 //     named, the one now ringed; Notes is one writing box the width of its sheet, and the words are saved as typed;
 //   * the weather's tile asks for the roll while it is due, whole words, glowing; its sheet is the table, the head's
 //     columns over the rows', a long name wrapping in its column; once rolled the sheet is the rule and Change weather;
+//   * on a phone, at 375 and 360 px, no word of the weather's table breaks inside (#2108);
 //   * GM notes lists places, a long name whole and a long first line in two lines;
 //   * no sheet draws a title; nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no
 //     serious problem.
@@ -194,4 +195,67 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       });
     });
   }
+}
+
+/** Each word of a list's texts that stands on more than one line, so it breaks inside the word. */
+const brokenWords = (texts: Locator) =>
+  texts.evaluateAll((all) =>
+    all.flatMap((el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const broken: string[] = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (const word of (node.textContent ?? '').matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          if (new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size > 1) broken.push(word[0]);
+        }
+      }
+      return broken;
+    }),
+  );
+
+for (const width of [375, 360] as const) {
+  test.describe(`the GM's weather table on a phone (${width} px)`, () => {
+    test.use({ viewport: { width, height: 820 }, colorScheme: 'light', reducedMotion: 'reduce' });
+
+    // Purpose (#2108): on a phone a long weather name of one word stands on one line, as a plain row and as the picked,
+    // bold one; no word of an effect or a head breaks either, and each head stands over its column, clear of the next.
+    test('Weather: no word breaks inside', async ({ page }) => {
+      await openScene(page, '&sky=messy');
+      const popUp = sheet(page, 'Weather');
+      const storm = popUp.getByRole('radio', { name: /Thunderstorm/ });
+      const table = popUp.locator('.book-tap-table');
+      const [name, effect] = [table.locator('.option-row__name'), table.locator('.option-row__summary')];
+      const heads = table.locator('.book-tap-head__die ~ span');
+      const whole = async () => {
+        await expect(name).toHaveCount(5);
+        await expect(effect).toHaveCount(5);
+        await expect(heads).toHaveText(['Weather', 'Effect']);
+        for (const texts of [name, effect, heads]) expect(await brokenWords(texts)).toEqual([]);
+        const [first, second] = [await box(heads.nth(0)), await box(heads.nth(1))];
+        expect(first.x + first.width).toBeLessThan(second.x);
+        expect(await heads.nth(0).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        for (let row = 0; row < 5; row += 1) {
+          expect(Math.abs(first.x - (await box(name.nth(row))).x)).toBeLessThanOrEqual(2);
+          expect(Math.abs(second.x - (await box(effect.nth(row))).x)).toBeLessThanOrEqual(2);
+        }
+        await clean(page);
+      };
+
+      await tile(page, /^Weather: Freezing fog/).click();
+      await popUp.getByRole('button', { name: 'Change weather' }).click();
+      await expect(storm).not.toBeChecked();
+      await page.screenshot({ path: `test-results/layout-screens/gm-top-weather-long-word-${width}-light.png` });
+      await whole();
+
+      await storm.click();
+      await expect(popUp).toHaveCount(0);
+      await tile(page, 'Weather: Thunderstorm').click();
+      await popUp.getByRole('button', { name: 'Change weather' }).click();
+      await expect(storm).toBeChecked();
+      await page.screenshot({ path: `test-results/layout-screens/gm-top-weather-long-word-picked-${width}-light.png` });
+      await whole();
+    });
+  });
 }

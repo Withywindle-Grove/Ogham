@@ -1,7 +1,7 @@
 // What the GM's top tiles read (#1677), for the layout page (tests/layout/gmTopTiles.spec.ts). Invented words only.
 //   &sky=due|in|session|messy  with &outdoors=1 and &daylight=1: the setting's weather table (page 97, 97-G8 to 97-G10):
 //       `due` today's roll still to make, `in` drizzle rolled, `session` drizzle rolled before this session began,
-//       `messy` long names and a long effect, rolled
+//       `messy` a long name, rolled, with a long effect, and a long name of one word (#2108)
 //   &gmNotes=1  places with the GM's notes, one with a long name and a long first line
 import type { FakeWorld } from './fakeDb.ts';
 
@@ -25,7 +25,7 @@ const TAGS = {
 /** Call it once the expedition has started; `rules` the setting's rules set. */
 export function harbourSky(world: FakeWorld, campaign: string, expedition: string, rules: Record<string, unknown>, sky: string) {
   const messy = sky === 'messy';
-  const rows = messy ? ROWS.map((row) => (row.roll === '5' ? { ...row, roll: '5-6', result: MESSY, tags: Object.keys(TAGS) } : row)).slice(0, 5) : ROWS;
+  const rows = messy ? [...ROWS.slice(0, 3), { ...ROWS[3]!, result: 'Thunderstorm' }, { roll: '5-6', result: MESSY, tags: Object.keys(TAGS) }] : ROWS;
   world.tables.library_entries.push({ id: 'entry-harbour-sky', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'harbour-sky', name: 'Harbour sky', data: { id: 'harbour-sky', name: 'Harbour sky', die: '1d6', rows } });
   rules.weather = { tables: { any: 'harbour-sky' }, tags: TAGS };
   if (sky === 'due') return;
