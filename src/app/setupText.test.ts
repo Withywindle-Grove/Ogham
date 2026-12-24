@@ -112,6 +112,19 @@ describe('setupText', () => {
     expect(text).toContain('- Item counts (Zine): On\n');
   });
 
+  // Purpose: a rule none of whose choices the campaign uses for load (#2100) reads as its row on the Rules tab does: the
+  // campaign's way, among the changed rules though its stored choice is the book's; the other pack's rule points at no
+  // choice of it.
+  it("says how the campaign counts load on a rule that has no choice for it", () => {
+    const reed = { ...rule('carrying', 'Carrying', ['Slots', 'Not reckoned'], 'slots'), ruleKey: 'encumbrance' };
+    const fen = { ...rule('burden', 'Burden', ['Coin weight', 'Not reckoned'], 'coin-weight'), ruleKey: 'encumbrance' };
+    const sources = [source('Reed', [reed]), source('Fen', [fen])];
+    const text = setupText({ campaignName: 'Fen', packs: [], appGroups: [], fixedLevel: 1, sources, clashes: ruleClashes(sources), otherWay: { ruleIds: ['carrying'], words: 'Coin weight' } });
+    expect(text).toContain('Optional rules changed from the book\n- Carrying (Reed): Coin weight\n');
+    expect(text).toContain('Optional rules as the book has them\n- Burden (Fen): Coin weight (decided above: nothing picked yet)\n');
+    expect(text.match(/Carrying/g)).toHaveLength(1);
+  });
+
   it('leaves out the version for a pack that has none', () => {
     const text = setupText({ campaignName: 'Fen', packs: [{ name: 'Fen homebrew', version: '' }], appGroups: [], fixedLevel: 1, sources: [] });
     expect(text).toContain('Setting rules\n- Fen homebrew\n');

@@ -151,10 +151,12 @@ describe('adding setting rules that count load another way (#2100)', () => {
     expect(screen.queryByRole('dialog', { name: TITLE })).toBeNull();
   });
 
-  /** Setting rules, Mire Rules picked from a file (load in slots, no optional rules), one tap before it is saved. */
-  async function pickMire() {
+  const IN_LIBRARY = 'Mire Rules was added to your library, not to this campaign. Try again with "From your library".';
+  /** Setting rules, Mire Rules picked from a file (load in slots, no optional rules unless given), one tap before it is
+   *  saved. */
+  async function pickMire(options: Record<string, unknown>[] = []) {
     const tap = await open('packs');
-    const file = { format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Mire Rules', version: '1', kind: 'setting' }, rulesSets: [{ id: 'mire', name: 'Mire', encumbrance: { ...ALL_MODES, mode: 'slot' } }] };
+    const file = { format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Mire Rules', version: '1', kind: 'setting' }, rulesSets: [{ id: 'mire', name: 'Mire', encumbrance: { ...ALL_MODES, mode: 'slot' } }], ...(options.length > 0 ? { options } : {}) };
     await tap.upload(await screen.findByLabelText('Import a file'), new File([JSON.stringify(file)], 'mire.json', { type: 'application/json' }));
     await screen.findByRole('button', { name: 'Save to your library' });
     return tap;
@@ -167,6 +169,20 @@ describe('adding setting rules that count load another way (#2100)', () => {
       then: (answer: (result: unknown) => unknown) => answer({ data: null, error: { message: 'Failed to fetch' } }),
     };
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaigns' ? unread : from(table as never))) as unknown as typeof world.db.from);
+  }
+
+  /** Every add of a pack to a campaign fails, as with no connection; reads go on. */
+  function addFails() {
+    const from = world.db.from.bind(world.db);
+    const failed: Record<string, unknown> = {
+      ...Object.fromEntries(['select', 'eq', 'maybeSingle', 'single'].map((step) => [step, () => failed])),
+      then: (answer: (result: unknown) => unknown) => answer({ data: null, error: { message: 'Failed to fetch' } }),
+    };
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const rows = from(table as never) as unknown as Record<string, unknown>;
+      if (table !== 'campaign_packs') return rows;
+      return new Proxy(rows, { get: (target, key) => (key === 'insert' ? () => failed : Reflect.get(target, key, target)) });
+    }) as unknown as typeof world.db.from);
   }
 
   // Purpose: both answers work for a pack from a file: it joins the campaign once, and load moves only on Change.
@@ -188,10 +204,41 @@ describe('adding setting rules that count load another way (#2100)', () => {
     const tap = await pickMire();
     campaignUnread();
     await tap.click(screen.getByRole('button', { name: 'Save to your library' }));
-    expect(await screen.findByText(`Mire Rules was added to your library, not to this campaign. ${SETTINGS_UNREAD_WORDS}`)).toBeTruthy();
+    expect(await screen.findByText(`Couldn't read this campaign's rules. ${IN_LIBRARY}`)).toBeTruthy();
     expect(world.tables.campaign_packs).toHaveLength(0);
     await tap.click(screen.getByRole('button', { name: 'From your library' }));
     expect(await screen.findByRole('button', { name: 'Add Mire Rules to this campaign' })).toBeTruthy();
+  });
+
+  // Purpose: the same when the GM has answered and the add itself fails.
+  it('says a pack from a file is in the library when the add fails after the answer', async () => {
+    const tap = await pickMire();
+    await tap.click(screen.getByRole('button', { name: 'Save to your library' }));
+    const keep = await screen.findByRole('button', { name: 'Keep Coin weight' });
+    addFails();
+    await tap.click(keep);
+    expect(await screen.findByText((words) => words.endsWith(IN_LIBRARY))).toBeTruthy();
+    expect(world.tables.campaign_packs).toHaveLength(0);
+    await tap.click(screen.getByRole('button', { name: 'From your library' }));
+    expect(await screen.findByRole('button', { name: 'Add Mire Rules to this campaign' })).toBeTruthy();
+  });
+
+  // Purpose: a pack from a file with optional rules still has its step open when the add fails, so the GM tries again
+  // there and the words don't send them to the library.
+  it('leaves the optional rules step open to try again when the add of a pack from a file fails', async () => {
+    const tap = await pickMire([{ id: 'songs', name: 'Songs', default: 'off', choices: [{ id: 'off', name: 'Quiet' }, { id: 'loud', name: 'Loud' }] }]);
+    await tap.click(screen.getByRole('button', { name: 'Save to your library' }));
+    await tap.click(await screen.findByRole('button', { name: 'Add to this campaign' }));
+    const keep = await screen.findByRole('button', { name: 'Keep Coin weight' });
+    addFails();
+    await tap.click(keep);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText((words) => words.includes(IN_LIBRARY))).toBeNull();
+    vi.restoreAllMocks();
+    await tap.click(screen.getByRole('button', { name: 'Add to this campaign' }));
+    await tap.click(await screen.findByRole('button', { name: 'Keep Coin weight' }));
+    await waitFor(() => expect(world.tables.campaign_packs).toHaveLength(1));
+    expect(world.tables.packs.filter((p) => p.name === 'Mire Rules')).toHaveLength(1);
   });
 
   // Purpose: a pack from a file with no optional rules asks too: its preview gives way to the question. ✕ says where
@@ -315,13 +362,14 @@ describe('two packs with one topic for load (`ruleKey`)', () => {
   });
 
   // Purpose: where the pack that decides has no choice for the campaign's way, its card ticks none of its choices, and
-  // the other pack's row names the campaign's way, not the deciding pack's stored choice.
+  // the other pack's row says the same as the card, not the deciding pack's stored choice.
   it('ticks no choice of a deciding pack that has none for the way the campaign counts', async () => {
     fen();
     almanac([SLOTS, NONE], { ruleKey: 'encumbrance' }, { choices: { carrying: 'slots' }, priority: 2 });
     const tap = await open('rules');
     await tap.click(await screen.findByRole('button', { name: /^Optional rules: Fen Rules/ }));
-    expect(screen.getByText('Decided above: The Reed Almanac, Coin weight')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Encumbrance, nothing picked yet' })).toBeTruthy();
+    expect(screen.getByText('Decided above: nothing picked yet')).toBeTruthy();
     // With nothing ticked the card stands open from the start.
     expect(chosen(within(await screen.findByRole('group', { name: 'The Reed Almanac' })))).toEqual([]);
   });

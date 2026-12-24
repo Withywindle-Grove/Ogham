@@ -541,7 +541,7 @@ export function RulesForCampaign({
       choices={own.choices ?? option.choices}
       current={loadUnmet.includes(option.id) ? ENCUMBRANCE_WORDS[campaignLoad].name : choiceOf(option, source.choices)}
       defaultChoice={own.defaultChoice ?? option.defaultChoice}
-      decided={decidedAbove(clashes, source.packId, option, (winner) => (loadUnmet.includes(winner.id) ? ENCUMBRANCE_WORDS[campaignLoad].name : undefined))}
+      decided={decidedAbove(clashes, source.packId, option, loadUnmet)}
       manual={option.manual}
       chapter={own.chapter}
       pageAndWhen={pageAndWhen(option)}
@@ -718,6 +718,7 @@ export function RulesForCampaign({
       fixedLevel: startLevelFixedOf(settings),
       sources: shown,
       clashes,
+      otherWay: { ruleIds: loadUnmet, words: ENCUMBRANCE_WORDS[campaignLoad].name },
     });
     if (await copyText(text)) toast({ text: 'Set-up copied' });
     else setByHand(text);

@@ -202,7 +202,7 @@ export function SettingRules({
     setBusy(false);
     // Unread, the app can't know whether to ask: nothing is added.
     if (!rows || !now) {
-      setProblem(SETTINGS_UNREAD_WORDS);
+      setProblem(adding.imported && !choosing ? "Couldn't read this campaign's rules." : SETTINGS_UNREAD_WORDS);
       return keptInLibrary(adding);
     }
     const question = loadQuestion(rows.packs, rows.entries, adding, encumbranceModeOf(now));
@@ -224,7 +224,7 @@ export function SettingRules({
    *  no step left to try from, the words say where the pack is. Imported again, it would be there twice. */
   function keptInLibrary({ name, imported }: Pick<Adding, 'name' | 'imported'>) {
     if (!imported) return;
-    if (!choosing) setProblem((why) => [notAddedWords(name), why].filter(Boolean).join(' '));
+    if (!choosing) setProblem((why) => [why, notAddedWords(name), 'Try again with "From your library".'].filter(Boolean).join(' '));
     setVersion((v) => v + 1);
   }
   const loadPopUp = askingLoad && (

@@ -17,7 +17,8 @@
 //             none and says how the campaign counts load (#2100); loadUnmetPair, the same with a two-state rule, and
 //             loadUnmetList with four choices behind one button
 //   loadTopic the almanac, deciding, and The Marsh Ledger answer one topic for load, and the campaign counts slots: a
-//             tap on the ledger's choice on the topic's card moves the pick and the load method (#2100)
+//             tap on the ledger's choice on the topic's card moves the pick and the load method (#2100);
+//             loadTopicUnmet, the same in a campaign that counts coins, for which the almanac has no choice
 import type { FakeWorld } from './fakeDb.ts';
 
 const HOME = 'pack-la1133ca-home';
@@ -99,9 +100,9 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
     });
     return;
   }
-  if (scene === 'load' || scene === 'loadTopic' || scene.startsWith('loadUnmet')) {
-    const topic = scene === 'loadTopic';
-    const unmet = scene.startsWith('loadUnmet');
+  if (scene === 'load' || scene.startsWith('loadTopic') || scene.startsWith('loadUnmet')) {
+    const topic = scene.startsWith('loadTopic');
+    const unmet = scene.startsWith('loadUnmet') || scene === 'loadTopicUnmet';
     const none = { id: 'none', name: 'Not reckoned' };
     const choices =
       scene === 'loadUnmetPair'
@@ -113,7 +114,7 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
     tables.packs.push({ ...pack(gm, ALMANAC, 'The Reed Almanac', null), kind: 'setting' });
     if (topic) {
       const played = tables.campaigns.find((c) => c.id === campaign);
-      if (played) played.settings = { ...(played.settings as Record<string, unknown>), encumbrance: { mode: 'slot' } };
+      if (played) played.settings = { ...(played.settings as Record<string, unknown>), encumbrance: { mode: unmet ? 'coin' : 'slot' } };
       tables.campaign_packs.push(link(campaign, LEDGER, 'The Marsh Ledger', 4));
       tables.packs.push({ ...pack(gm, LEDGER, 'The Marsh Ledger', null), kind: 'setting' });
       tables.library_entries.push(

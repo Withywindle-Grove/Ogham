@@ -75,6 +75,28 @@ for (const size of SIZES) {
   });
 }
 
+// Purpose: where the deciding pack has no choice for the campaign's way, the topic's line and the other pack's row say the
+// same, "nothing picked yet", and the deciding pack's row says the way (`load-topic-unmet-<width>-light.png`).
+for (const size of SIZES) {
+  test(`the topic's card where the deciding pack has no choice for the campaign's way, ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/layout.html?as=gm&la1133cA=loadTopicUnmet');
+    await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+    await openTab(page, 'Rules');
+    const topic = page.getByRole('button', { name: 'Encumbrance, nothing picked yet' });
+    await expect(topic).toHaveAttribute('aria-expanded', 'true');
+    // One group at a time: on a phone, opening one closes the other.
+    await page.getByRole('button', { name: /^Optional rules: The Reed Almanac/ }).click();
+    await expect(page.getByText(/This campaign counts load another way: Coin weight/)).toBeVisible();
+    await page.getByRole('button', { name: /^Optional rules: The Marsh Ledger/ }).click();
+    await expect(page.getByText('Decided above: nothing picked yet')).toBeVisible();
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await topic.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await page.screenshot({ path: `test-results/layout-screens/load-topic-unmet-${size.width}-light.png` });
+  });
+}
+
 for (const size of SIZES) {
   for (const theme of ['light', 'dark'] as const) {
     test(`the question about load, ${size.width} px, ${theme}`, async ({ page }) => {
