@@ -4,10 +4,10 @@ import { DiceWords } from './dice.tsx';
 
 /**
  * A table of a place's book text (`BookRows`): its name and die, then its rows, each with its eye where the GM may show
- * it; `onTap` opens its rows. `stop`: a keyboard reaches the table to scroll it, for one that holds no button (the
+ * it; `tap` opens its rows, or its trap. `stop`: a keyboard reaches the table to scroll it, for one that holds no button (the
  * players' look). Its look is in BookRows.css.
  */
-export function BookRowsTable({ table, eye, onTap, stop = false }: { table: BookCardTable; eye?: (at: number, name: string) => ReactNode; onTap?: (button: Element) => void; stop?: boolean }) {
+export function BookRowsTable({ table, eye, tap, stop = false }: { table: BookCardTable; eye?: (at: number, name: string) => ReactNode; tap?: { label: string; open: (button: Element) => void } | undefined; stop?: boolean }) {
   const { title, die, columns, rows, byRoll } = table;
   const heads = columns.slice(byRoll ? 1 : 0).some((c) => c.trim() !== '');
   const drawn = (
@@ -52,9 +52,9 @@ export function BookRowsTable({ table, eye, onTap, stop = false }: { table: Book
   );
   return (
     <div className="book-rows__table-wrap" {...(stop ? { role: 'region', 'aria-label': title || 'Table', tabIndex: 0 } : {})}>
-      {onTap ? (
+      {tap ? (
         <div className="book-rows__table-tap">
-          <button type="button" className="book-rows__tap" aria-label={`Open the table: ${title}`} onClick={(event) => onTap(event.currentTarget)} />
+          <button type="button" className="book-rows__tap" aria-label={tap.label} onClick={(event) => tap.open(event.currentTarget)} />
           {drawn}
         </div>
       ) : (

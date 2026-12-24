@@ -162,6 +162,9 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       // SB5 (2026-12-21; page 97, 97-G1 and 97-G35, approved 2026-12-21; #1676): each place up the trail over a place's
       // name is a link that opens the places inside it: going somewhere.
       ['.place-trail__link', "a place up the trail, opening the places inside it (SB5, 97-G1)"],
+      // SB24 (trp-3, Francis, 2026-12-22; page 97, drawn in 97-G70; #1697): a trap's name in a place's book text keeps
+      // the book's bold and underline, and a tap on it opens the trap's pop-up: going somewhere.
+      ['.book-rows__trap', "a trap's name in the book text of a place, opening the trap's pop-up (trp-3, 97-G70)"],
     ]);
     const underlined = css.flatMap(([path, text]) =>
       [...text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)]

@@ -107,7 +107,14 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
   37: { what: 'how many of a treasure there are, a part of it given (#1659)', told: [], gm: 'table events, column after' },
   // Told to both players: proof that the reads of a picture and of a magic item's properties answer.
   38: { what: 'the words of a shown picture (#1664)', told: ['A', 'B'], tells: 'function shown_pictures', gm: 'table picture_shows, column alt' },
-  39: { what: "a magic item's property shown and left shown (#1665)", told: ['A', 'B'], tells: 'function magic_rows_shown', gm: 'table magic_row_shows, column words' },
+  // Told by the players' one read too (#1953).
+  39: {
+    what: "a magic item's property shown and left shown (#1665)",
+    told: ['A', 'B'],
+    tells: 'function magic_rows_shown',
+    by: ['function magic_rows_shown', 'function scene_for_players, part magic_rows_shown'],
+    gm: 'table magic_row_shows, column words',
+  },
 };
 /** How many feathers lie in the mill: nine digits, as a number can hold no mark (secret 37). */
 const FEATHERS = 990_000_037;

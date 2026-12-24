@@ -75,7 +75,7 @@ describe("the players' place card", () => {
     const card = theCard();
     expect([...card.querySelectorAll('.book-rows__entry')].map((name) => name.parentElement!.textContent)).toEqual(['Odo Marsh – A tired smuggler.', 'Tide crab']);
     expect(card.querySelector('.book-rows__descriptor')!.textContent).toBe(' – A tired smuggler.');
-    expect([...card.querySelectorAll('strong:not(.book-rows__name)')].map((title) => title.textContent)).toEqual(['Ferryman. ', 'Slick planks. ', 'Rotten board. ']);
+    expect([...card.querySelectorAll('strong:not(.book-rows__name)')].map((title) => title.textContent)).toEqual(['Ferryman.', 'Slick planks.', 'Rotten board.']);
     expect(within(card).queryByRole('heading', { name: 'Tide crab' })).toBeNull();
   });
 
