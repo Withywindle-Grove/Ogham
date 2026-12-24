@@ -81,7 +81,6 @@ const bodies = async (person: Person) => (must(await person.db.rpc('scene_town_p
 /** The sheet's tap on the first part of a place in town, as GmTownParts makes it. */
 async function tap(id: string, name: string, key: string, index = 0) {
   const visit = await visitNow();
-  const description = visit.pieces.find((p) => p.kind === 'description') ?? null;
   const words = await loadTownPlaceWords(asDb(world.gm), campaignId, packId, id, visit.id);
   return showTownPart(registry, asDb(world.gm), await userOf(world.gm), {
     campaignId,
@@ -91,8 +90,6 @@ async function tap(id: string, name: string, key: string, index = 0) {
     packId,
     pieceId: words!.pieces[index]!.id,
     index,
-    townShown: visit.pieces.some((p) => p.shown),
-    townDescriptionId: description?.id ?? null,
   });
 }
 
@@ -148,6 +145,8 @@ describe('piece I: a place made from its pack, then shown by the sheet’s eye (
     const chapel = must(await world.admin.from('places').select('id, pack_parent_id').eq('campaign_id', campaignId).eq('pack_entry_id', 'tide-chapel').eq('undone', false));
     expect(chapel.map((p) => p.pack_parent_id)).toEqual(['gullwick']);
     expect(await bodies(world.playerA)).toEqual([CHAPEL_DESCRIPTION]);
+    // The town opened, and none of its own pieces with it (#2098).
+    expect((await visitNow()).pieces.map((p) => p.shown)).toEqual([false]);
     expect(await bodies(world.playerB)).toEqual([]);
     expect(await bodies(world.outsider)).toEqual([]);
     expect(await bodies(world.newcomer)).toEqual([]);

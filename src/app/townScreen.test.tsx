@@ -251,11 +251,11 @@ describe('the town screen (M5b step 6c)', () => {
     await setOut(user, 'Quay Gate');
     addDescription();
     await markSafe();
-    // The first place shown shows the town with it (its description): one line of two changes.
+    // The first place shown opens the town with it, not its description (#2098): one line of two changes.
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }));
     await screen.findByText('Shown: Quay Gate and The Tinker’s Stall');
     expect(events('town.showPlace').map((e) => e.level)).toEqual(['verbose', 'verbose']);
-    expect(descriptionShows()).toHaveLength(1);
+    expect(descriptionShows()).toHaveLength(0);
     await closePlace(user, 'The Pelt Buyer');
     await waitFor(() => expect(events('town.openPlace')).toHaveLength(1));
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Pelt Buyer' }));
@@ -316,34 +316,25 @@ describe('the town screen (M5b step 6c)', () => {
     expect(within(line).getByText('The Lantern Rest')).toBeTruthy();
   });
 
-  // Purpose (review finding 2, ruled B): players read a town only once the place itself is shown. The first Show
-  // players in a town they don't see yet shows the town (its description piece) in the same tap, as one log line with
-  // one Undo that hides both; with no description to show, the tap explains and changes nothing; an entry marked shown
-  // in a town that isn't never reaches a player's device.
-  it('the first place shown shows the town with it, one line and one Undo; without a description it explains', async () => {
+  // Purpose (review finding 2, ruled B; #2098): players read a town only once the place itself is shown. The first Show
+  // players in a town they don't see yet opens the town in the same tap, also a town with no description, as one log
+  // line with one Undo that closes both; an entry marked shown in a town that isn't never reaches a player's device.
+  it('the first place shown opens the town with it, a town with no description too; one line and one Undo', async () => {
     const { gm, sam, campaign } = table();
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     await markSafe();
-    // No description yet: nothing to show the town with.
-    await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }));
-    await screen.findByText('Players see Quay Gate once a piece of it is shown: add a Description to the place first.');
-    expect(events('town.showPlace')).toHaveLength(0);
-    expect(placeRow().town ?? {}).toEqual({});
-
-    addDescription();
-    // Any change re-reads the place (the card now knows the piece): Closed on the buyer.
-    await closePlace(user, 'The Pelt Buyer');
-    await waitFor(() => expect(events('town.openPlace')).toHaveLength(1));
+    const townOpen = () => world.tables.group_places.some((g) => g.place_id === placeRow().id && !!g.town_shown_at);
+    expect(townOpen()).toBe(false);
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }));
     const toast = (await screen.findByText('Shown: Quay Gate and The Tinker’s Stall')).closest('.toast') as HTMLElement;
     const shows = events('town.showPlace');
     expect(new Set(shows.map((e) => e.request_id)).size).toBe(1);
-    expect(shows.map((e) => e.target_table).sort()).toEqual(['piece_shows', 'places']);
-    expect(descriptionShows()).toHaveLength(1);
-    // One Undo hides both.
+    expect(shows.map((e) => e.target_table).sort()).toEqual(['group_places', 'places']);
+    expect(townOpen()).toBe(true);
+    // One Undo closes both.
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(descriptionShows()).toHaveLength(0));
+    await waitFor(() => expect(townOpen()).toBe(false));
     expect((placeRow().town as Record<string, { shown: boolean }>)['service:buy-gear']?.shown ?? false).toBe(false);
     await waitFor(() => expect(eyes(true)).toHaveLength(0));
     expect(eyes()).toHaveLength(3);

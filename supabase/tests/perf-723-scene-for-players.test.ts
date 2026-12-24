@@ -47,7 +47,8 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
 }
 
 // The jetty's words (Wren's group) and the town's (Ash's group): each must stay with its own group. The chapel's own
-// piece is read by scene_town_pieces, a part of this answer since P3c (#733).
+// piece is read by scene_town_pieces, a part of this answer since P3c (#733). The first words of each are a piece with an
+// eye where its group is (#2019): the look of the jetty's hazard, and the words kept with the town's picture.
 const JETTY = ['Black piles and a slick deck.', 'The harbour silted in a single winter.', 'Falling into the harbour', 'The harbour chart'] as const;
 /** The jetty's Knowledge the GM shared: everyone's in the campaign (Francis, 2026-12-23). */
 const SHARED = JETTY[1];
@@ -70,7 +71,8 @@ const harbourPack = () => {
           type: 'area',
           key: '1',
           parentId: 'drowned-harbour',
-          playerView: { text: JETTY[0] },
+          playerView: { text: 'Tarred boards over black water.' },
+          hazards: [{ name: 'The slick deck', appearance: JETTY[0] }],
           gm: { text: { blocks: [{ id: 'planks', p: 'The planks are slick with weed.' }] }, sections: [{ heading: 'What everyone knows', text: JETTY[1] }] },
           rules: [{ id: 'falling-in', name: JETTY[2], text: 'A character in the water is cold at once.' }],
           encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] } },
@@ -141,7 +143,7 @@ beforeAll(async () => {
   // Player B's Ash goes to a travel group of its own.
   await ok(as(world.playerB, chooseGroup, { character: { id: world.ashId, campaignId, ownerUserId: world.playerB.id }, group: null }));
 
-  // Group 1, Wren's: the jetty, its first piece and its picture shown, a section shared, the harbour's map shared.
+  // Group 1, Wren's: the jetty, its hazard's look and its picture shown, a section shared, the harbour's map shared.
   const found = ((await loadCampaignEntries(asDb(world.gm), campaignId)) ?? []).find((e) => e.kind === 'location' && e.packId === packId && e.packEntryId === 'the-jetty');
   if (!found) throw new Error('no jetty');
   await ok(as(world.gm, setPlace, { campaignId, group: 1, name: '', packEntry: { packId, packEntryId: 'the-jetty', name: found.name, data: found.data as Record<string, unknown> } }));
@@ -166,7 +168,7 @@ beforeAll(async () => {
     town: { 'place:chapel': { name: TOWN[1], kind: 'other', shown: true, open: true } },
   });
   const chapel = await place({ name: 'The Lantern Chapel', players_name: TOWN[1], pack_id: townPack, pack_entry_id: 'chapel', pack_parent_id: 'fenwick' });
-  const townPiece = await piece(town, 'description', TOWN[0]);
+  const townPiece = await piece(town, 'picture', TOWN[0], { asset_id: await asset('place', 'The clock tower', 'gm') });
   const chapelPiece = await piece(chapel, 'description', CHAPEL_PIECE);
   const chapelPicture = await piece(chapel, 'picture', 'A picture', { asset_id: await asset('place', 'The chapel door', 'gm'), position: -1 });
   const visit = must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: tripId, group_number: 2, place_id: town }).select('id').single()).id as string;

@@ -168,7 +168,8 @@ describe('Where? (DG1)', () => {
     world.tables.places.push({ id: 'moth', campaign_id: campaign, name: 'The Moth Gallery', description: '', version: 1, undone: false });
     world.tables.place_notes.push({ id: 'moth', campaign_id: campaign, traps: '', puzzles: '', encounters: '', treasure: '', doors: '', version: 1 });
     world.tables.group_places.push({ id: 'old-visit', campaign_id: campaign, expedition_id: 'old-trip', group_number: 1, place_id: 'moth', shown: false, moved_on: false, undone: false, created_at: '2026-11-01T12:00:00Z' });
-    world.tables.place_pieces.push({ id: 'drain', campaign_id: campaign, place_id: 'moth', kind: 'exit', body: 'A drain gurgles underfoot', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
+    // Its picture: a piece the GM still has an eye for, so it comes back (#2019).
+    world.tables.place_pieces.push({ id: 'drain', campaign_id: campaign, place_id: 'moth', kind: 'picture', body: 'A picture', asset_id: 'asset-moth', position: -1, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
     world.tables.piece_shows.push({ id: 'show-drain', campaign_id: campaign, group_place_id: 'old-visit', piece_id: 'drain', group_number: 1, shown: true, shown_at: '2026-11-01T12:01:00Z', undone: false });
     const user = await openGm(gm);
     await typePlace(user, 'The Moth Gallery', /^Where: /, await openDepart(user));

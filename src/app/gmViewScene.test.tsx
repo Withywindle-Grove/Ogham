@@ -189,7 +189,7 @@ describe("the Scene in the GM's view (C15f)", () => {
     const t = await table({ split: true, shownTo: 1 });
     const read = async (who: string, as?: string) => {
       world.signInAs(who);
-      return JSON.stringify((await world.db.rpc('scene_pieces' as never, (as ? { campaign: t.campaign, as_player: as } : { campaign: t.campaign }) as never)).data);
+      return JSON.stringify((await world.db.rpc('scene_place_rows' as never, (as ? { campaign: t.campaign, as_player: as } : { campaign: t.campaign }) as never)).data);
     };
     const sams = await read(t.sam);
     expect(sams).toContain('Dusty frames');

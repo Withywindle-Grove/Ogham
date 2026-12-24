@@ -170,9 +170,10 @@ describe('the other player-tab readers on the campaign store (P3c)', () => {
     expect(reads.from('requests')).toBe(reads.rpc('scene_for_players'));
   });
 
-  // Purpose 2b: on a player's own Scene, What we know takes its places from the store: a place the GM shows reaches the
-  // card with the tick, and the known places are never read on their own.
-  it('lists What we know’s places from the store, a shown place arriving with the tick', async () => {
+  // Purpose 2b: on a player's own Scene, What we know takes its places from the store: a place the GM showed reaches the
+  // card with the tick that says the group has left it (#2019: at the place itself, only a picture or a hazard counts),
+  // and the known places are never read on their own.
+  it('lists What we know’s places from the store, a shown place arriving with the tick once the group leaves it', async () => {
     await table();
     const user = { id: sam, roles: { [campaign]: 'player' } } as CurrentUser;
     const registry = createAppRegistry();
@@ -196,6 +197,7 @@ describe('the other player-tab readers on the campaign store (P3c)', () => {
     const row = await rowNow();
     await act(async () => {
       expect((await runCommand(registry, world.db, gmUser, showPiece, { campaignId: campaign, row, piece: row.pieces[0]! })).ok).toBe(true);
+      expect((await runCommand(registry, world.db, gmUser, setPlace, { campaignId: campaign, group: 1, name: 'The Eel Stair', placeId: null, packEntry: null })).ok).toBe(true);
     });
     world.signInAs(sam);
     expect(await screen.findByRole('button', { name: 'What we know: 1 place' })).toBeTruthy();

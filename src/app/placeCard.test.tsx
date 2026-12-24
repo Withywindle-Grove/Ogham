@@ -437,6 +437,11 @@ describe('showing pieces, clicked through (B1)', () => {
   // no "The party is at" toast, but "2 pieces shown again" with Undo, as Depart says it (the players' side can't be seen).
   it('Where now? back to a place visited before brings back what was shown, and says "2 pieces shown again"', async () => {
     const { world, campaign, user } = table();
+    // The pieces are the looks of the gallery's hazards in its pack: only those (and the picture) come back (#2019).
+    const pieces = world.tables.place_pieces;
+    for (const p of pieces) p.kind = 'hazard';
+    world.tables.library_entries.push({ id: 'entry-moth', pack_id: 'pack-moth', kind: 'location', pack_entry_id: 'moth-gallery', name: 'The Moth Gallery', data: { id: 'moth-gallery', hazards: pieces.map((p) => ({ name: `Hazard ${String(p.id)}`, appearance: p.body })) } });
+    Object.assign(world.tables.places.find((p) => p.id === 'moth')!, { pack_id: 'pack-moth', pack_entry_id: 'moth-gallery' });
     render(
       <ToastHost>
         <Live db={world.db} user={user} campaignId={campaign} />

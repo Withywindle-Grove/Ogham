@@ -2266,7 +2266,6 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
     const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
     for (const index of [0, 1]) {
       const fresh = (await loadGroupPlaces(world.db, campaign, String(trip.id)))!.get(1)!;
-      const description = fresh.pieces.find((p) => p.kind === 'description') ?? null;
       const entry = { key: 'place:town-place-1', name: townPlaceNames[0]!, group: 'other' as const, words: townPlaceLines[0]!, note: '', mapNumber: '1' };
       const made = world.tables.places.find((p) => p.pack_entry_id === 'town-place-1' && !p.undone);
       const pieces = made ? world.tables.place_pieces.filter((pc) => pc.place_id === made.id && pc.kind !== 'picture' && !pc.undone).sort((a, b) => Number(a.position) - Number(b.position)) : [];
@@ -2278,8 +2277,6 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
         packId: 'pack-river',
         pieceId: pieces[index] ? String(pieces[index].id) : `ahead:${index}`,
         index,
-        townShown: fresh.pieces.some((p) => p.shown),
-        townDescriptionId: description?.id ?? null,
       });
     }
   }

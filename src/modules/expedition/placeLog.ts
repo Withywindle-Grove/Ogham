@@ -164,8 +164,9 @@ export const townPlaceSentence =
     const key = changed[0];
     const what = (key && now[key]?.name) || 'a place in town';
     const on = key ? now[key]?.[field] === true : true;
-    // The first show in a town players didn't see yet showed the town with it (its description piece, same request).
-    const withTown = field === 'shown' && entry.events.some((e) => e.targetTable === 'piece_shows');
+    // The first show in a town players didn't see yet showed the town with it, in the same request: the visit's row
+    // (#2098), or in an older line its description's show.
+    const withTown = field === 'shown' && entry.events.some((e) => e.targetTable === 'group_places' || e.targetTable === 'piece_shows');
     if (field === 'shown') return by(on ? (withTown ? `showed players ${place} and ${what}` : `showed players ${what} in ${place}`) : `hid ${what} in ${place} from players`);
     return by(on ? `opened ${what} in ${place}` : `closed ${what} in ${place}`);
   };

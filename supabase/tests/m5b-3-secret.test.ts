@@ -20,6 +20,7 @@ import { addPiece, hidePiece, loadGroupPlaces, loadShownPlaces, setPlace, showPi
 import { endExpedition, loadScene, startExpedition } from '../../src/modules/expedition/play.ts';
 import { loadTravelGroups, startTravelDay } from '../../src/modules/expedition/travelPlay.ts';
 import { answerRequest, loadRequests, sendRequest, type Request } from '../../src/modules/requests/requests.ts';
+import { giveLooks, placeWithPack } from './hazardLooks.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -150,13 +151,16 @@ describe('What we know (S4-4)', () => {
     const t = await freshTrail();
     // Moss goes to a group of their own; group 1 (Reed) is shown a piece of The Drowned Stair.
     const mossGroup = await ok(as(world.playerB, chooseGroup, { character: { id: t.moss, campaignId: t.campaignId, ownerUserId: world.playerB.id }, group: null }));
+    for (const name of ['The Drowned Stair', 'The Moth Gallery']) await placeWithPack(world.admin, world.gm.id, t.campaignId, name);
     await ok(as(world.gm, setPlace, { campaignId: t.campaignId, group: 1, name: 'The Drowned Stair' }));
     let rows = (await loadGroupPlaces(asDb(world.gm), t.campaignId, t.expeditionId))!;
     const stair = rows.get(1)!;
-    const stairPiece = await ok(as(world.gm, addPiece, { campaignId: t.campaignId, placeId: stair.placeId!, kind: 'description', text: 'Black water laps at the steps.' }));
+    // The pieces here are the looks of hazards: the kind players read of the place where they are (#2019).
+    await giveLooks(world.admin, stair.placeId!, ['Black water laps at the steps.']);
+    const stairPiece = await ok(as(world.gm, addPiece, { campaignId: t.campaignId, placeId: stair.placeId!, kind: 'hazard', text: 'Black water laps at the steps.' }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row: stair, piece: { id: stairPiece } }));
     const none = { current: [], earlier: [] };
-    expect(await loadShownPlaces(asDb(world.playerA), t.campaignId)).toEqual({ current: [{ placeId: stair.placeId, name: 'The Drowned Stair', pieces: [{ id: stairPiece, kind: 'description', text: 'Black water laps at the steps.' }] }], earlier: [] });
+    expect(await loadShownPlaces(asDb(world.playerA), t.campaignId)).toEqual({ current: [{ placeId: stair.placeId, name: 'The Drowned Stair', pieces: [{ id: stairPiece, kind: 'other', text: 'Black water laps at the steps.' }] }], earlier: [] });
     expect(await loadShownPlaces(asDb(world.playerB), t.campaignId)).toEqual(none);
     expect(await loadShownPlaces(asDb(world.outsider), t.campaignId)).toEqual(none);
 
@@ -164,7 +168,8 @@ describe('What we know (S4-4)', () => {
     await ok(as(world.gm, setPlace, { campaignId: t.campaignId, group: 1, name: 'The Moth Gallery' }));
     rows = (await loadGroupPlaces(asDb(world.gm), t.campaignId, t.expeditionId))!;
     const gallery = rows.get(1)!;
-    const galleryPiece = await ok(as(world.gm, addPiece, { campaignId: t.campaignId, placeId: gallery.placeId!, kind: 'clue', text: 'Wings everywhere, none alive.' }));
+    await giveLooks(world.admin, gallery.placeId!, ['Wings everywhere, none alive.']);
+    const galleryPiece = await ok(as(world.gm, addPiece, { campaignId: t.campaignId, placeId: gallery.placeId!, kind: 'hazard', text: 'Wings everywhere, none alive.' }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row: gallery, piece: { id: galleryPiece } }));
     expect((await loadShownPlaces(asDb(world.playerA), t.campaignId))?.current.map((p) => [p.name, p.pieces.length])).toEqual([
       ['The Drowned Stair', 1],
@@ -184,7 +189,7 @@ describe('What we know (S4-4)', () => {
     const scene = await loadScene(asDb(world.gm), t.campaignId);
     await ok(as(world.gm, endExpedition, { campaignId: t.campaignId, expedition: scene!.expedition! }));
     await ok(as(world.gm, startExpedition, { campaignId: t.campaignId, mode: 'wilderness', place: 'The Mist Road' }));
-    expect((await loadShownPlaces(asDb(world.playerA), t.campaignId))).toEqual({ current: [], earlier: [{ placeId: stair.placeId, name: 'The Drowned Stair', pieces: [{ id: stairPiece, kind: 'description', text: 'Black water laps at the steps.' }] }] });
+    expect((await loadShownPlaces(asDb(world.playerA), t.campaignId))).toEqual({ current: [], earlier: [{ placeId: stair.placeId, name: 'The Drowned Stair', pieces: [{ id: stairPiece, kind: 'other', text: 'Black water laps at the steps.' }] }] });
     await ok(as(world.gm, setPlace, { campaignId: t.campaignId, group: 1, name: 'The Drowned Stair' }));
     const back = (await loadGroupPlaces(asDb(world.gm), t.campaignId, (await loadScene(asDb(world.gm), t.campaignId))!.expedition!.id))!.get(1)!;
     expect(back.placeId).toBe(stair.placeId);
