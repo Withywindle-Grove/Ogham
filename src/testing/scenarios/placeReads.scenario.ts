@@ -41,7 +41,7 @@ export const scenarios: Scenario[] = [
       // Arrival: the gate, with rows, rules, a check, sections and places above it, reads as the hut would, which has none.
       const arrived = await everything(ctx, 'playerA', h);
       expect(cardKinds(arrived), `the name alone (${ctx.side})`).toEqual([['here', 'The Reed Gate']]);
-      expect(arrived.place_card_for_players[0], `with its number (${ctx.side})`).toMatchObject({ place_id: gate.id, key: '1' });
+      expect(arrived.place_card_for_players[0], `with no number (${ctx.side})`).toMatchObject({ place_id: gate.id, key: '' });
       expect(arrived.map_for_players, `its shared map waits too (${ctx.side})`).toEqual([]);
       expect(leaksIn(arrived.all, [...SHRINE, ...GATE_ROWS, ...RULES, ...KNOWLEDGE, ...ELSEWHERE, cellar.id, crypt.id, hut.id]), `nothing else on arrival (${ctx.side})`).toEqual([]);
       const b = await everything(ctx, 'playerB', h);
@@ -56,7 +56,7 @@ export const scenarios: Scenario[] = [
           .map((name) => readText(reads[name]))
           .concat(readText(reads.visited_place_names.filter((r) => r.place_id === placeId).map((r) => ({ ...r, at: 0 }))))
           .join('\n');
-      expect(shape(atHut, hut.id).replaceAll(hut.id, gateId).replaceAll('The Eel Hut', 'The Reed Gate').replaceAll('"4"', '"1"'), `a place with nothing to hide reads the same (${ctx.side})`).toBe(shape(arrived, gateId));
+      expect(shape(atHut, hut.id).replaceAll(hut.id, gateId).replaceAll('The Eel Hut', 'The Reed Gate'), `a place with nothing to hide reads the same (${ctx.side})`).toBe(shape(arrived, gateId));
 
       // One row shown at the gate, the party back there: what counts as shown comes, and no more.
       await arrive(ctx, gate);
@@ -216,8 +216,8 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "the places visited come with their number, kind and the places above them whose names players may know, tied by the answer's own numbers; an unknown place above is not told in any way",
-    mirrors: mirrors('public.visited_place_names, private.place_number'),
+    says: "the places visited come with no map number, with their kind and the places above them whose names players may know, tied by the answer's own count; an unknown place above is not told in any way",
+    mirrors: mirrors('public.visited_place_names'),
     async run(ctx) {
       const h = await atTheHeron(ctx);
       const other = await apart(ctx, h);
@@ -225,9 +225,9 @@ export const scenarios: Scenario[] = [
       const typed = await ctx.build.place(h.campaign, { name: 'A ferry step' });
       for (const place of [gate, hut, cellar, typed]) await arrive(ctx, place);
       const list = async (who: Who = 'playerA') => (await everything(ctx, who, h)).visited_place_names.map((r) => told(r, ['group_number', 'place_id']));
-      const gateRow = { at: 1, place_name: 'The Reed Gate', place_number: '1', kind: 'location' };
-      const hutRow = { at: 2, place_name: 'The Eel Hut', place_number: '4', kind: 'location', above: [] };
-      const cellarRow = { at: 3, place_name: 'The Bell Cellar', place_number: '2', kind: 'location' };
+      const gateRow = { at: 1, place_name: 'The Reed Gate', place_number: null, kind: 'location' };
+      const hutRow = { at: 2, place_name: 'The Eel Hut', place_number: null, kind: 'location', above: [] };
+      const cellarRow = { at: 3, place_name: 'The Bell Cellar', place_number: null, kind: 'location' };
       const typedRow = { at: 4, place_name: 'A ferry step', place_number: null, kind: null, above: [] };
       expect(await list(), `nothing shown (${ctx.side})`).toEqual([{ ...gateRow, above: [] }, hutRow, { ...cellarRow, above: [] }, typedRow]);
 
@@ -257,8 +257,8 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "a renamed place keeps its place in every read, a number the pack keeps for the GM is never sent, and a pack no longer attached sends a visited place's name, the rows already shown and the shared map alone",
-    mirrors: mirrors('public.visited_place_names, public.place_card_for_players, private.place_number'),
+    says: "a renamed place keeps its place in every read, no map number is sent for an open place or for one whose number the pack keeps for the GM, and a pack no longer attached sends a visited place's name, the rows already shown and the shared map alone",
+    mirrors: mirrors('public.visited_place_names, public.place_card_for_players'),
     async run(ctx) {
       const h = await atTheHeron(ctx, heron().map((l) => (l.id === 'cellar' ? { ...l, gmOnly: ['key'] } : l)));
       const [gate, cellar] = [await mappedGate(ctx, h), await h.place('cellar')];
@@ -278,7 +278,7 @@ export const scenarios: Scenario[] = [
       await show(ctx, h, cellar, 'bell');
       const hidden = await everything(ctx, 'playerA', h);
       expect(hidden.place_card_for_players.find((r) => r.kind === 'here'), `no number on the card (${ctx.side})`).toMatchObject({ name: 'The Bell Cellar', key: '' });
-      expect(hidden.visited_place_names.map((r) => [r.place_name, r.place_number]), `nor in the list (${ctx.side})`).toEqual([['The Reed Gate', '1'], ['The Bell Cellar', null]]);
+      expect(hidden.visited_place_names.map((r) => [r.place_name, r.place_number]), `nor in the list (${ctx.side})`).toEqual([['The Reed Gate', null], ['The Bell Cellar', null]]);
       await arrive(ctx, gate);
       const beside = await everything(ctx, 'playerA', h);
       expect(beside.place_card_for_players.find((r) => r.kind === 'known'), `nor beside the gate (${ctx.side})`).toMatchObject({ name: 'The Bell Cellar', key: '' });

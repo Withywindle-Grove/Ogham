@@ -112,12 +112,12 @@ describe("the players' reads of a place, in the database", () => {
     expect(await card()).toEqual(OPEN);
   });
 
-  it('tells no number of a place whose entry is gone from its pack', async () => {
+  it('tells no map number of a place, whether its entry is in its pack or gone from it (#2045)', async () => {
     const now = await trip();
     await visit(region, now);
     await visit(await place('lost-lock', 'The Lost Lock'), now);
     const numbers = (must(await world.playerA.db.rpc('visited_place_names', { campaign: world.campaignId })) as Row[]).map((r) => [r.place_name, r.place_number]);
-    expect(numbers).toEqual([['The Low Sluice', '7'], ['The Lost Lock', null]]);
+    expect(numbers).toEqual([['The Low Sluice', null], ['The Lost Lock', null]]);
     const here = (must(await world.playerA.db.rpc('place_card_for_players', { campaign: world.campaignId })) as Row[]).find((r) => r.kind === 'here');
     expect(here).toMatchObject({ name: 'The Lost Lock', key: '' });
   });

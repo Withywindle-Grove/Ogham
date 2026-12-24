@@ -915,7 +915,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (plan dec-7 piece 5a, 2026-11-13); new pictures for Design. */}
-      <Section id="map-parts" title="The map: its card and its pop-up">
+      <Section id="map-parts" title="The map: its tile and its pop-up">
         <MapPartsSpecimens Specimen={Specimen} />
       </Section>
 
@@ -983,7 +983,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (plan dec-7 piece 6a, 2026-11-14); new pictures for Design. */}
-      <Section id="knowledge" title="A place’s Knowledge: the facts and the folded sections">
+      <Section id="knowledge" title="Region’s Knowledge: each place’s facts and headed sections, with their eyes">
         <KnowledgeSpecimens Specimen={Specimen} />
       </Section>
 
@@ -1003,13 +1003,12 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (plan dec-9-the-players-scene P4): new pictures for Francis. */}
-      <Section id="players-place-card" title="The players' place card: the Location, the Area, the GM's eyes on Knowledge">
+      <Section id="players-place-card" title="The players' place card">
         <PlayersPlaceCardSpecimens Specimen={Specimen} />
       </Section>
 
-      {/* Last, so the sections above keep their pictures (plan dec-9-the-players-scene P7; page 40, approved 2026-11-24):
-          new pictures for Francis (phone and dark approved from them, p7-8). */}
-      <Section id="call-card" title="The call card: a call or a rumour reaching a player, folded after Got it">
+      {/* The section keeps its place and id; its pictures are new with #1693, for Francis. */}
+      <Section id="call-card" title="The revealed encounter's card, in the players' prompt slot">
         <CallCardSpecimens Specimen={Specimen} />
       </Section>
 
@@ -1114,11 +1113,6 @@ export function Gallery() {
       {reason && (
         <Dialog label="Not allowed" onClose={() => setReason(null)}>
           <p>{reason}</p>
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setReason(null)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
       {dialog && (

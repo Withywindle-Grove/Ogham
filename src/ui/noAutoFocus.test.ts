@@ -94,20 +94,12 @@ const FOCUS_CALLS: Record<string, number> = {
   // After a person's coin leaves her list (EB4, #801; page 74, finding 11): the row after it, else "Edit the piece's
   // words"; both buttons, never a field.
   '/src/app/PersonSheetView.tsx': 1,
-  // After "Got it" folds a call (P7, impeccable audit finding 1): the next card's "Got it", else the folded row; both
-  // buttons, never a field. And after the find card's "Got it" in the calls' place (K18d), where focus fell to the page:
-  // the waiting call's "Got it", a button, never a field.
-  '/src/app/CallCard.tsx': 2,
-  // A Knowledge section folded or unfolded by a tap (sf-13, KN1; KnowledgeFold): from its row to its "Fold" chevron and
-  // back, both buttons, only after the tap, never on open and never a field.
-  '/src/app/PlaceFacts.tsx': 1,
+  // After the find card's "Got it" in the prompt slot (K18d), where focus fell to the page: the first notice tile's "Got
+  // it" (#1689), a button, never a field.
+  '/src/app/CallCard.tsx': 1,
   // A step into a place inside, or Back (town-rest piece G): the wide sheet's card itself, never a field, only after
   // the tap (the row tapped has gone).
   '/src/app/TownPlaceSheet.tsx': 1,
-  // A Treasure piece's Give… and its arrow swap places when the last thing goes or comes back (fxl-1, FX2 #656): the
-  // row's new button (Give… or the arrow, both buttons), only when focus has fallen to the page after the swap or after
-  // the find sheet closes; never on open and never a text field.
-  '/src/app/PlaceCard.tsx': 1,
   // The marching order's list (97-P4, #1656): the arrow just tapped keeps the focus as its row moves, a button, only
   // after the tap, never on open and never a field.
   '/src/app/MarchingOrderList.tsx': 1,

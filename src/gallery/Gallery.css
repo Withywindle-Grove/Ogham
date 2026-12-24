@@ -340,12 +340,6 @@
   margin: 0;
 }
 
-.gallery__move-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
 /* lv-1's section shows the trait step's "What you rolled" field, which the app sizes from SignIn.css and
    Characters.css; the gallery loads neither (loading them would move other sections' pictures). The same rules,
    for this one section only, and for the Weather sheet's number box (S10) and "Roll…"'s "Go to number" (sf-5) likewise. */

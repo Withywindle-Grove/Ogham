@@ -207,7 +207,7 @@ const TIDE: PlayersRule = { group: 1, placeName: 'The jetty', name: 'The tide', 
 describe("the players' place card (ST5; #1688)", () => {
   /** The card at one place, with these rows and rules shown. */
   const cardWith = (rows: ShownBookRow[], rules: PlayersRule[] = [], placeId = 'jetty') => (
-    <PlayersPlaceCard here={{ placeId, key: '1', name: 'The jetty' }} bookRows={[{ group: 1, placeId, placeName: 'The jetty', rows }]} visited={[]} knowledge={[]} rules={rules} />
+    <PlayersPlaceCard here={{ placeId, name: 'The jetty' }} bookRows={[{ group: 1, placeId, placeName: 'The jetty', rows }]} visited={[]} knowledge={[]} rules={rules} />
   );
   const glows = (words: string) => screen.getByText(words).closest(`.${REVEAL_GLOW}`) !== null;
 

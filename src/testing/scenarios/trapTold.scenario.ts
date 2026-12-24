@@ -169,14 +169,14 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "a trap's answer is told by the trap's name, with the place's number only where players may read that number; one recorded while it was open keeps its name and is told as before",
-    mirrors: { rule: "private.trap_answer_name, private.keep_trap_row, private.trap_revealed (the migration of #2070)", test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m1b-1668-trap-told.test.ts' },
+    says: "a trap's answer is told by the trap's name, never with the place's number, whether the pack keeps that number for the GM or not",
+    mirrors: { rule: "private.trap_answer_name (the migration of #2045), private.keep_trap_row, private.trap_revealed (the migration of #2070)", test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m1b-1668-trap-told.test.ts' },
     async run(ctx) {
       const named = async (who: Who, id: string) => ctx.read(who, async (db) => ((await db.from('check_results').select('name').eq('id', id)).data ?? []).map((r) => ({ name: r.name })));
       const c = await atTheChapel(ctx, chapelPack([FLAGSTONE, NET], '1.0.0', false, { key: '3' }));
       const open = await answer(ctx, c, 0, 'The mud pit');
       await ctx.as('gm', showBookRow, row(c, 'flagstone'));
-      expect(await named('playerA', open.id), `an open number (${ctx.side})`).toEqual([{ name: 'The mud pit in 3' }]);
+      expect(await named('playerA', open.id), `an open number (${ctx.side})`).toEqual([{ name: 'The mud pit' }]);
 
       // The pack keeps the number for the GM from now on; the trap card still sends it with the answer.
       await ctx.as('gm', updatePack, { packId: c.packId, ownerUserId: ctx.who('gm').userId, pack: chapelPack([FLAGSTONE, NET], '1.1.0', false, { key: '3', gmOnly: ['key'] }) });
@@ -188,7 +188,6 @@ export const scenarios: Scenario[] = [
       const { events } = await logRead(ctx, 'playerA', c.campaign.id);
       expect(readText(events.filter((e) => e.id === line)), `its log line (${ctx.side})`).not.toContain('net in 3');
       expect(await both(ctx, c, open.id), `the one before (${ctx.side})`).toEqual([YES, NO]);
-      expect(await named('playerA', open.id), `the one before keeps its name (${ctx.side})`).toEqual([{ name: 'The mud pit in 3' }]);
     },
   },
   {

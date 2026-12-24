@@ -83,9 +83,9 @@ describe('an entry in the book format, inside creation (S3)', () => {
     expect(within(sheet()).getByRole('button', { name: 'Picked Lantern Warden' }).textContent).toBe('Picked ✓');
   });
 
-  it('an entry opened only to read has "Back to <entry>" at its top as a quiet link; another way out stays at the foot', async () => {
+  it('an entry opened only to read has "Back to <entry>" at its top as a quiet link; with no other entry behind it, only its ✕', async () => {
     // Purpose: C3: a class read from a kindred's chip has its way back at the top, a plain link (fl-1 allows "Back to");
-    // the review's "Got it" is not a way back, so it keeps its place at the foot (#738's review).
+    // an entry opened from a screen (the review's) has no foot and no "Got it" (onp-5).
     const closed: string[] = [];
     const { unmount } = render(<BookType>{entry({ onPick: undefined, backTo: 'Stone kin', onClose: () => closed.push('back') })}</BookType>);
     const back = within(sheet()).getByRole('button', { name: 'Back to Stone kin' });
@@ -95,10 +95,10 @@ describe('an entry in the book format, inside creation (S3)', () => {
     back.click();
     expect(closed).toEqual(['back']);
     unmount();
-    render(<BookType>{entry({ onPick: undefined, backLabel: 'Got it' })}</BookType>);
-    const got = within(sheet()).getByRole('button', { name: 'Got it' });
-    expect(got.className).not.toContain('book-back');
-    expect(got.closest('.entry-panel__foot')).not.toBeNull();
+    render(<BookType>{entry({ onPick: undefined })}</BookType>);
+    expect(within(sheet()).getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(within(sheet()).queryByRole('button', { name: 'Got it' })).toBeNull();
+    expect(sheet().querySelector('.entry-panel__foot')).toBeNull();
   });
 
   it('drawn in place (the gallery), a read-only entry still has its way back at its top', () => {

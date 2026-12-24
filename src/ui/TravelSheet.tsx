@@ -90,7 +90,7 @@ export function TravelSheet({
     return (
       // A key per step: the list and each step are separate pop-ups to the Dialog, so its focus and Tab trap start again.
       <SheetScope.Provider key={`${step.id}:${step.key}`} value>
-        <Dialog label={move.title} over="Travel" onClose={onClose} preview={preview}>
+        <Dialog label={move.title} over="Travel" firstRow={<h2 className="dialog__title">{move.title}</h2>} onClose={onClose} preview={preview}>
           <WayBody move={move} onAnswer={(yes) => onAnswer(step.id, step.key, yes)} onBack={() => setStep(null)} />
         </Dialog>
       </SheetScope.Provider>

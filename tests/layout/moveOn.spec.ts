@@ -1,13 +1,11 @@
-// Moving on, as parts (December dec-7 piece 4a; mc-36, mc-36a, mc-41, mc-41a, mc-42, mc-42a), in a real browser on the
-// layout page (`?moveOn=obstacle`, `proposal`, `proposal-plain`, `players`, `players-other`, `queue`; the GM's list is
-// Travel since #1681, travelSheet.spec.ts). What it checks, in plain words:
-//   * every way button is at least 44 px each way, the buttons of a row 8 px apart and all one size (width and height);
-//   * on a tablet a row's buttons sit at the right of its name, on one line; on a phone they take a line under it;
+// Moving on, as parts (December dec-7 piece 4a; mc-41, mc-41a, mc-42, mc-42a), in a real browser on the layout page
+// (`?moveOn=obstacle`, `proposal`, `proposal-plain`; the GM's list is Travel since #1681, travelSheet.spec.ts). What it
+// checks, in plain words:
 //   * Yes and No sit side by side, equal; the obstacle block comes before the sheet's short lines;
 //   * the step of a way the GM decides (sf-15, PU1; the only step left since sl-9) is centred on a tablet and a sheet
 //     from the foot on a phone, Back alone at its foot's left; a plain way has no step (moveOnOneTap.spec.ts);
 //   * nothing scrolls sideways and axe finds no serious problem, in light and dark, on every state of the page.
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
@@ -19,22 +17,6 @@ const box = async (l: Locator) => {
 
 /** The pop-up at rest: a way's step is a sheet that slides up on a phone (200 ms), measured once it has stopped. */
 const settled = (dialog: Locator) => dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-
-/** Every way button in a row: 44 px or more, one size, 8 apart, on one line. */
-async function rowButtons(page: Page, rowName: string) {
-  const row = page.getByRole('group', { name: rowName });
-  const buttons = await row.locator('.way-button').all();
-  const boxes = await Promise.all(buttons.map(box));
-  for (const b of boxes) {
-    expect(b.height).toBeGreaterThanOrEqual(44);
-    expect(b.width).toBeGreaterThanOrEqual(44);
-    expect(Math.abs(b.height - boxes[0]!.height)).toBeLessThan(1);
-    expect(Math.abs(b.width - boxes[0]!.width)).toBeLessThan(1);
-    expect(Math.abs(b.y - boxes[0]!.y)).toBeLessThan(1);
-  }
-  for (let i = 1; i < boxes.length; i += 1) expect(Math.round(boxes[i]!.x - (boxes[i - 1]!.x + boxes[i - 1]!.width))).toBeGreaterThanOrEqual(8);
-  return { row, boxes };
-}
 
 for (const size of [
   { name: 'phone', width: 375, height: 812 },
@@ -108,39 +90,10 @@ for (const size of [
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (review of #755): every other state of the layout page passes the layout and accessibility checks too:
-      // a proposal with no obstacle, another's proposal on the players' rows, and the queue with a proposal open over the
-      // page.
-      test('the other states: layout and accessibility', async ({ page }) => {
+      // Purpose (review of #755): a proposal with no obstacle passes the layout and accessibility checks too.
+      test('a proposed way with no obstacle: layout and accessibility', async ({ page }) => {
         await page.goto('/layout.html?moveOn=proposal-plain');
         await page.getByRole('dialog', { name: 'Ash proposes: Rowing to 2. The wreck' }).waitFor();
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await page.goto('/layout.html?moveOn=players-other');
-        await page.getByText('Proposed by Wren.').waitFor();
-        await rowButtons(page, '2. The wreck');
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await page.goto('/layout.html?moveOn=queue');
-        // The page has drawn before it is checked (the re-review of #755).
-        await page.getByRole('button', { name: 'A proposal arrives' }).waitFor();
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await page.getByRole('button', { name: 'A proposal arrives' }).click();
-        await page.getByRole('dialog', { name: 'Wren proposes: Rowing to 5. The sea cave' }).waitFor();
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-      });
-
-      // Purpose: the players' Where to? rows, a proposal of theirs standing, pass the same checks.
-      test('the players’ Where to?', async ({ page }) => {
-        await page.goto('/layout.html?moveOn=players');
-        await page.getByRole('region', { name: 'Where to?' }).waitFor();
-        const { row, boxes } = await rowButtons(page, '2. The wreck');
-        const name = await box(row.locator('.destination-row__name'));
-        if (size.name === 'tablet') expect(boxes[0]!.x).toBeGreaterThan(name.x + name.width - 1);
-        else expect(boxes[0]!.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
-        await expect(page.getByRole('group', { name: '2. The wreck' }).getByRole('button', { name: 'Cancel' })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

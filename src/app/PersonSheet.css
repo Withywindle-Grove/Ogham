@@ -1,19 +1,4 @@
-/* dec5-gaps F (#192; page 50): what a person carries. Her Carries line on the piece, and her sheet, the find sheet in the
-   person's dress (`.hoard-sheet`, HoardSheet.css). Tokens only (hard rule 7). */
-
-/* The Carries line, under no label (fxl-2): quiet 14, "Carries:" in the ink and bold; it wraps under the row. */
-.person-carries {
-  display: block;
-  color: var(--muted);
-  font-size: var(--text-14);
-  line-height: var(--line-body);
-  overflow-wrap: break-word;
-}
-
-.person-carries strong {
-  color: var(--ink);
-  font-weight: var(--weight-bold);
-}
+/* dec5-gaps F (#192; page 50): a person's sheet and what they carry. Tokens only (hard rule 7). */
 
 /* What stands under the pack's box (97-G29); with nothing in it, no room. */
 .person-sheet {

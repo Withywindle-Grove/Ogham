@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
-// The Player tab's pop-ups in the book's format (tfb-1, tfb-2, 2026-11-19; plan test-feedback-2026-11-19 row C8; page
-// M2, approved 2026-11-19 with fixes: "Got it" is the plain button). Invented words. Purposes, in plain words:
-//   1. A pop-up you only read takes the book's red heading and ends with "Got it" at the right, a plain button that
-//      closes it; its ✕ stays.
-//   2. A pop-up you act in, opened from the Player tab, takes the red heading and keeps its own buttons, with no
-//      "Got it".
+// The Player tab's pop-ups in the book's format (tfb-1, 2026-11-19; plan test-feedback-2026-11-19 row C8; page M2,
+// approved 2026-11-19 with fixes; "Got it" gone from it, onp-5, 2026-12-24). Invented words. Purposes, in plain words:
+//   1. A pop-up you only read takes the book's red heading and has no "Got it" and no foot: its ✕, Escape and a tap
+//      outside close it. It opens with the focus on the card, so the keyboard can scroll it, and each way of closing it
+//      gives the focus back to what opened it.
+//   2. A pop-up you act in, opened from the Player tab, takes the red heading and keeps its own buttons.
 //   3. The same pop-up opened anywhere else keeps the Sheet's own heading: the book's pop-ups are the Player tab's.
 //   4. A figure's pop-up (the breakdown sheet) is a pop-up to read wherever it opens, the full sheet's page too.
 //   5. The red heading reads on the pop-up's ground at the figures measured: 5.35 to 1 in light (page M2), 6.10 to 1
 //      in dark (the rose brick, cef-11, page 70; both over 4.5).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BookPopUpScope, Dialog } from './Dialog.tsx';
 import { BreakdownSheet } from './BreakdownSheet.tsx';
@@ -50,7 +51,7 @@ const hitPoints = (onClose = () => {}) => (
 );
 
 describe('the book format of the Player tab’s pop-ups', () => {
-  it('a pop-up you only read has the red heading and ends with "Got it", which closes it', async () => {
+  it('a pop-up you only read has the red heading and no "Got it"; ✕, Escape and a tap outside close it', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(
@@ -60,14 +61,49 @@ describe('the book format of the Player tab’s pop-ups', () => {
     );
     const pop = screen.getByRole('dialog', { name: 'Weapon skills' });
     expect(within(pop).getByRole('heading', { name: 'Weapon skills' }).className).toContain('book-heading');
-    const got = within(pop).getByRole('button', { name: 'Got it' });
-    // The plain button (approved 2026-11-19), at the foot, after the words.
-    expect(got.className).toBe('button-secondary');
-    expect(got.closest('.dialog__actions')?.classList.contains('dialog__got-it')).toBe(true);
-    expect(pop.lastElementChild?.contains(got)).toBe(true);
-    expect(within(pop).getByRole('button', { name: 'Close' })).toBeTruthy();
-    await user.click(got);
+    expect(within(pop).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Close']);
+    expect(pop.querySelector('.dialog__actions')).toBeNull();
+    expect(document.activeElement).toBe(pop);
+    await user.click(within(pop).getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+    await user.keyboard('{Escape}');
+    expect(onClose).toHaveBeenCalledTimes(2);
+    await user.click(pop.parentElement!);
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it('a pop-up you only read gives the focus back to the button that opened it, closed by ✕, Escape or a tap outside', async () => {
+    const user = userEvent.setup();
+    function Opener() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Weapon skills
+          </button>
+          {open && (
+            <Dialog label="Weapon skills" onClose={() => setOpen(false)} reading>
+              <p>Reed spear.</p>
+            </Dialog>
+          )}
+        </>
+      );
+    }
+    render(<Opener />);
+    const opener = screen.getByRole('button', { name: 'Weapon skills' });
+    const ways = [
+      (pop: HTMLElement) => user.click(within(pop).getByRole('button', { name: 'Close' })),
+      () => user.keyboard('{Escape}'),
+      (pop: HTMLElement) => user.click(pop.parentElement!),
+    ];
+    for (const close of ways) {
+      await user.click(opener);
+      const pop = screen.getByRole('dialog', { name: 'Weapon skills' });
+      expect(document.activeElement).toBe(pop);
+      await close(pop);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(opener);
+    }
   });
 
   it('a pop-up you act in, from the Player tab, has the red heading and its own buttons, no "Got it"', () => {
@@ -90,7 +126,7 @@ describe('the book format of the Player tab’s pop-ups', () => {
     render(<BreakdownSheet title="Ward" figure="16" figureHead rule={['A save halves the wound.']} source="Fen sample" onClose={() => {}} />);
     const pop = screen.getByRole('dialog', { name: 'Ward' });
     expect(within(pop).getByRole('heading', { name: 'Ward' }).className).toContain('book-heading');
-    expect(within(pop).getByRole('button', { name: 'Got it' })).toBeTruthy();
+    expect(within(pop).queryByRole('button', { name: 'Got it' })).toBeNull();
     // The figure keeps its place beside the title (tfb-3).
     expect(pop.querySelector('.dialog__head .dialog__figure')?.textContent).toBe('16');
   });

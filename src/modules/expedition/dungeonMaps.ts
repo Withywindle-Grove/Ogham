@@ -349,8 +349,6 @@ export interface PlayersLevel {
   /** The doors as the reader's groups last saw them, open or shut, a found secret one included (pts-24, pts-34; #1791);
    *  none until the GM's device has sent the level's doors (map.sendDoors). */
   looks: { line: [number, number][]; squares: Square[]; open: boolean }[];
-  /** The number of each room the reader's groups entered, and the square it stands on (pts-26). */
-  rooms: { number: string; at: Square }[];
   /** The reader's own groups' markers on this level. */
   markers: { group: number; at: Square }[];
 }
@@ -379,7 +377,6 @@ export function readPlayersLevel(data: unknown): PlayersLevel | null {
     walls: pieces(data.walls).map((w) => ({ line: lineOf(w.line), squares: squaresOf(w.squares) })),
     doors: pieces(data.doors).map((d) => ({ line: lineOf(d.line), squares: squaresOf(d.squares), closed: d.closed !== false })),
     looks: pieces(data.looks).map((d) => ({ line: lineOf(d.line), squares: squaresOf(d.squares), open: d.open === true })),
-    rooms: pieces(data.rooms).flatMap((r) => squaresOf([r.at]).map((at) => ({ number: String(r.number), at }))),
     markers: pieces(data.markers).map((m) => ({ group: Number(m.group), at: [Number(m.col), Number(m.row)] as const })),
   };
 }

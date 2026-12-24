@@ -350,7 +350,6 @@ describe("the players' top (S15, T9a)", () => {
         .queryAllByRole('button')
         .filter((b) => b.className.includes('button-primary')).length,
     ).toBeLessThanOrEqual(1);
-    expect(screen.getByRole('region', { name: 'Time' }).querySelector('.scene-band .button-primary')).toBeNull();
   });
 });
 

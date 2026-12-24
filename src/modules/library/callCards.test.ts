@@ -1,13 +1,12 @@
 // The call to adventure reaching a player (P7; p7-1 to p7-13): the "Got it" mark run through the app's registry on the
 // stand-in database, which acts like supabase/migrations/20261124120000_p7_calls_seen.sql
-// (supabase/tests/p7-calls-seen.test.ts proves the real one); the card's heading; and what the slot shows. Invented
-// names only.
+// (supabase/tests/p7-calls-seen.test.ts proves the real one); and a call's heading. Invented names only.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames } from '../../core/events.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
-import { callHeading, callsInSlot, loadPlayerCalls, markCallSeen, type CallSend, type CallSendRef } from './callCards.ts';
+import { callHeading, loadPlayerCalls, markCallSeen, type CallSend, type CallSendRef } from './callCards.ts';
 
 const registry = createAppRegistry();
 let world: FakeWorld;
@@ -73,7 +72,7 @@ describe('Got it on a call, on the stand-in database (p7-1 to p7-3)', () => {
     expect(tessCalls.seen.size).toBe(0);
     // Tess never receives Sam's mark, even asking for it by name.
     expect((await world.db.from('calls_seen').select('send_id').eq('player_user_id', sam.id)).data).toEqual([]);
-    expect(callsInSlot(tessCalls.sends, tessCalls.seen).card?.id).toBe(toParty.id);
+    expect(tessCalls.sends.map((s) => s.id)).toContain(toParty.id);
   });
 
   // Purpose: the mark is a player's own: the GM is refused, and so is a player on a call sent to another's character.
@@ -155,31 +154,5 @@ describe('the card’s heading (p7-4)', () => {
     expect(callHeading(send('a', 't', { kind: 'rumour', actorId: 'w', actorName: 'Fenna of the Long Causeway below the Old Lantern' }))).toBe(
       'A rumour, for Fenna of the Long Causeway below the Old Lantern',
     );
-  });
-});
-
-describe('what the slot shows (p7-9, p7-11 to p7-13)', () => {
-  const three = [send('c', '2026-11-24T19:20:00Z'), send('a', '2026-11-24T19:00:00Z'), send('b', '2026-11-24T19:10:00Z')];
-
-  // Purpose: one card at a time, the oldest unseen first, "1 of 3" with three unseen.
-  it('shows the oldest unseen card with "1 of 3"', () => {
-    expect(callsInSlot(three, new Map())).toEqual({ card: three[1], count: '1 of 3', folded: [] });
-  });
-
-  // Purpose: after one "Got it" the count is of calls not yet seen ("1 of 2") and the seen one folds under the card.
-  it('counts what is left after a Got it, and folds the seen one', () => {
-    const shown = callsInSlot(three, new Map([['a', '2026-11-24T20:00:00Z']]));
-    expect(shown.card?.id).toBe('b');
-    expect(shown.count).toBe('1 of 2');
-    expect(shown.folded.map((s) => s.id)).toEqual(['a']);
-  });
-
-  // Purpose: one unseen call has no count; folded rows are newest fold first; none at all shows nothing.
-  it('drops the count for one, orders folds newest first, and shows nothing for none', () => {
-    const shown = callsInSlot(three, new Map([['a', '2026-11-24T20:00:00Z'], ['c', '2026-11-24T21:00:00Z']]));
-    expect(shown.card?.id).toBe('b');
-    expect(shown.count).toBeNull();
-    expect(shown.folded.map((s) => s.id)).toEqual(['c', 'a']);
-    expect(callsInSlot([], new Map())).toEqual({ card: null, count: null, folded: [] });
   });
 });

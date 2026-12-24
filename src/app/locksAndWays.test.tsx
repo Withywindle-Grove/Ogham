@@ -150,6 +150,9 @@ describe('A locked way (EB8, elb-6 A)', () => {
     expect(await wordsOf('7. The Strongroom')).toBe(LOCKED);
     await user.click(await travelLine('7. The Strongroom'));
     const step = within(await screen.findByRole('dialog', { name: 'Travel: Walk to 7. The Strongroom' }));
+    // The step says where the way goes, and not "Travel" again over it (#1745).
+    expect(step.getByRole('heading', { name: 'Walk to 7. The Strongroom' }).closest('.dialog__first-row')!.textContent).toBe('Walk to 7. The Strongroom');
+    expect(step.queryByText('Travel')).toBeNull();
     const block = within(step.getByRole('group', { name: 'Locked: the strongroom door' }));
     expect(block.getByText(/^Opens with the/).textContent).toBe('Opens with the Iron key. Wren carries it.');
     expect(block.getByText('Iron key').tagName).toBe('STRONG');

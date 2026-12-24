@@ -16,3 +16,4 @@
 - 2026-12-24 — [expedition] In a way of exploring that goes by turns, the count to the next rest starts from the later of the last rest and the last morning — built so (Claude, #2106): a party that slept outdoors and enters a dungeon is not asked to rest at once
 - 2026-12-24 — [expedition] While another group is awake, a group's Morning puts the awake group's checks of the hours it passes on the GM's card, as Advance time does — built so (Claude, #1805): SB26, "its own checks fall due"
 - 2026-12-24 — [ui] A refusal of an item in the ⋯ menu is always the centred pop-up, never the pop-up from the button — technical (Claude, #1805): the item leaves with its menu, and its reason could leave with it, unread
+- 2026-12-24 — [ui] Advance time tapped while a night is open keeps its sheet, with the reason at its button — technical (Claude, #1805): the sheet closed first, and the reason left with it, unread, at the next change of the screen

@@ -33,11 +33,6 @@ export function CompaniesAbout({ onClose }: { onClose: () => void }) {
         A party has a shared charter: how treasure is split and how votes go. You can play without one; the GM turns parties on in
         Rules for this campaign.
       </p>
-      <div className="dialog__actions">
-        <button type="button" className="button-primary" onClick={onClose}>
-          Got it
-        </button>
-      </div>
     </Dialog>
   );
 }

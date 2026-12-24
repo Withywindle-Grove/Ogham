@@ -22,7 +22,6 @@ import {
   checkWhenWords,
   checkNameOf,
   noCampHere,
-  noEncountersWords,
   oldIdsOf,
   ownCheckOf,
   placeCheckOf,
@@ -30,7 +29,6 @@ import {
   readPlaceRules,
   regionAllows,
   regionSwitchPlace,
-  rollsItsTable,
   switchOf,
   tablesOf,
   ruleButtonFromRead,
@@ -225,16 +223,6 @@ describe("a place's own check (rg-4, pf-12b, rg-5)", () => {
     expect([checkNameOf('', '  '), checkNameOf(' Gulls ', 'Encounters'), checkNameOf('', 'Encounters ')]).toEqual(['Encounter check', 'Gulls', 'Encounters']);
   });
 
-  // Purpose (B9; p2p-19): a check with a table and no chance is a roll on the table; one with a chance, one with no
-  // table, and one whose chance comes from the terrain are not.
-  it('is a roll on its table when it names a table and has no chance', () => {
-    const at = (check: Record<string, unknown>) => rollsItsTable(placeCheckOf([entry('x', 'X', { encounterCheck: check })], [])!.check);
-    expect(at({ tableId: 'harbour-encounters' })).toBe(true);
-    expect(at({ tableId: 'harbour-encounters', chance: { die: 'd6', on: [1] } })).toBe(false);
-    expect(at({})).toBe(false);
-    expect(at({ tableId: 'harbour-encounters', byTerrain: true })).toBe(false);
-  });
-
   // Purpose (G-27, dg-1, dg-2, dg-17 finding 6): a pack's "none" is a check that stands in for the setting's and never
   // comes due. It sits in the chain where a check sits: the nearest place decides, so it covers the places inside it,
   // a place inside with its own check decides for itself, and a "none" place inside a place whose check says
@@ -271,17 +259,13 @@ describe("a place's own check (rg-4, pf-12b, rg-5)", () => {
       expect(found.check.chance).toEqual({ die: 'd6', on: [1, 2] });
     });
 
-    // Purpose (dg-3, dg-17 findings 2 and 4; gpp-15): the card reads "No encounters here." with whose rule it is only,
-    // the pack's sentence behind an ⓘ and not in its line, with a sentence or without; switched off, "Encounters as
-    // usual here." and that the setting's check applies again.
-    it('is said on its card: on, whose rule it is, the pack’s sentence left to the ⓘ; off, encounters as usual', () => {
+    // Purpose (dg-3): the check keeps the pack's own sentence and whose it is; a stored switch turned off still puts it
+    // out of force.
+    it('keeps the pack’s sentence and its owner, and a stored switch still turns it off', () => {
       const on = placeCheckOf(chainOf(NONE, 'pack-reed', 'the-quay'), [])!;
-      expect(on.sentence).toBe('The harbour watch keeps the quay quiet.');
-      expect(noEncountersWords(on, "the setting's Wandering encounters")).toEqual({ title: 'No encounters here.', line: '1. The Quay’s own rule.' });
-      const bare = placeCheckOf([entry('the-docks', 'The Docks', { encounterCheck: { none: true } })], [])!;
-      expect(noEncountersWords(bare, "the setting's encounter check").line).toBe('The Docks’ own rule.');
+      expect([on.sentence, on.owner.name, on.inForce]).toEqual(['The harbour watch keeps the quay quiet.', '1. The Quay', true]);
       const off = placeCheckOf(chainOf(NONE, 'pack-reed', 'the-quay'), [sw('the-quay', 'encounterCheck', 'inForce', false)])!;
-      expect(noEncountersWords(off, "the setting's Wandering encounters")).toEqual({ title: 'Encounters as usual here.', line: "The setting's Wandering encounters applies here again, until you switch this back." });
+      expect([off.none, off.inForce]).toEqual([true, false]);
     });
 
     it('is no check at all when `none` isn’t true', () => {

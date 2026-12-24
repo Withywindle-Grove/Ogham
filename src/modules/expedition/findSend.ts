@@ -245,21 +245,6 @@ export function goneUnits(events: readonly LogEvent[], destroyed: readonly Destr
 }
 
 /**
- * "Sent to <Name>" (PK5), read from the log, never stored on the piece: for this place, each hoard row (by `rowKey`)
- * a send named, to whom (`to` null: the party stash) and by which line. The latest send of a row wins; a send that was
- * undone (any of its lines reversed) and another place's send mark nothing.
- */
-export function sentRows(events: readonly LogEvent[], placeId: string): Map<string, { to: string | null; eventId: string; seq: number }> {
-  const out = new Map<string, { to: string | null; eventId: string; seq: number }>();
-  for (const send of liveSends(events)) {
-    if (send.placeId !== placeId) continue;
-    // A held thing's key is the person's, not this place's hoard (sentHeld reads those).
-    for (const row of send.rows) if (!heldOfKey(row)) out.set(row, { to: send.to, eventId: send.eventId, seq: send.seq });
-  }
-  return out;
-}
-
-/**
  * The held things the GM's sends gave away (dec5-gaps E, #189; dg-12's technical pick: read from the log, no record
  * per person), by held key (`heldKey`), at every place: to whom (`to` null: the party stash), at which place, and by
  * which send (its first line, for Take it back, find.undo). The latest send of a key wins; a send that was undone
@@ -347,26 +332,4 @@ export async function loadSentPlaces(db: Db, ids: readonly string[]): Promise<Ma
   if (error || !data) return null;
   // The columns selected above, as the places table types them (the stand-in database's rows are untyped).
   return new Map((data as { id: string; name: string; pack_id: string | null; pack_entry_id: string | null }[]).map((p) => [p.id, { name: p.name, packId: p.pack_id, entryId: p.pack_entry_id }]));
-}
-
-/**
- * The coin a find put in a purse (K21, PK3), from the find's log lines this reader may read: the `find.give` line on
- * `purses`, each coin's amount after less before, where it grew. Only the purse's readers (the receiver's player and the
- * GM, or every member for the party stash; pu-9) get that line, so anyone else gets null: no amount ever reaches them
- * from here. A line undone, or one that undoes, counts for nothing. Null when the reader holds no such line.
- */
-export function findCoinOf(events: readonly LogEvent[]): Coins | null {
-  const undone = new Set(events.flatMap((e) => (e.revertsEventId ? [e.revertsEventId] : [])));
-  const lines = events.filter((e) => e.type === 'find.give' && e.targetTable === 'purses' && !e.revertsEventId && !undone.has(e.id));
-  if (lines.length === 0) return null;
-  const coins: Coins = {};
-  for (const line of lines) {
-    const before = isRecord(line.before) && isRecord(line.before.coins) ? line.before.coins : {};
-    const after = isRecord(line.after) && isRecord(line.after.coins) ? line.after.coins : {};
-    for (const [key, now] of Object.entries(after)) {
-      const was = typeof before[key] === 'number' ? (before[key] as number) : 0;
-      if (typeof now === 'number' && Number.isInteger(now) && Number.isInteger(was) && now > was) coins[key] = (coins[key] ?? 0) + (now - was);
-    }
-  }
-  return coins;
 }

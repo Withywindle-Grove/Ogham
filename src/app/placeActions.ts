@@ -1,12 +1,8 @@
-// What the GM does to the place a group is in, shared by today's place card (a town, until 5t) and the GM's place page
-// (dec-7 piece 5b): show and hide a piece, Hide all, + Piece, Edit piece, Remove this piece, go somewhere (place.set),
-// and save the place's own words (players' name, notes). Each through its command, at once; Undo is in the log. Moved
-// here from PlaceCard.tsx (5b), so both screens act the same way: build once, change once.
-// Toasts (page 92 part 2, nfg-7g, table 92-T): a piece's eye glows and its toast goes (92-6); Hide all, + Piece, Edit
-// piece and Where now? say themselves in place (92-7: no toast, the log's Undo); Remove this piece keeps its toast with
-// Undo (it leaves the view); a refusal known at once is a pop-up (from the tapped button where there is one, 92-8); a
-// command refused with the eye still on screen points at it; a refusal with no button left, and an Undo that failed,
-// keep the error toast.
+// What the GM does to the place a group is in, from the GM's place page: Edit piece, Remove this piece, and go somewhere
+// (place.set). Each through its command, at once; Undo is in the log.
+// Toasts (page 92 part 2, nfg-7g, table 92-T): Edit piece and Where now? say themselves in place (92-7: no toast, the
+// log's Undo); Remove this piece keeps its toast with Undo (it leaves the view); a refusal known at once is a pop-up (from
+// the tapped button where there is one, 92-8); a refusal with no button left, and an Undo that failed, keep the error toast.
 import { useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -16,27 +12,18 @@ import { groupArrived } from '../modules/expedition/arrival.ts';
 import { loadReadablePlaceEntry } from '../modules/expedition/placePlay.ts';
 import { PLACE_NAME_MAX, shownAgainWords } from '../modules/expedition/play.ts';
 import {
-  addPiece,
   editPiece,
-  editPlace,
-  hideAllPieces,
-  hidePiece,
   removePiece,
   setPlace,
-  showPiece,
-  shownCount,
-  type GroupPlace,
-  type NoteHeading,
   type Piece,
   type PieceKind,
 } from '../modules/expedition/placePlay.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import type { PickedPlace } from './PlacePicker.tsx';
-import { useTapGlow } from './tapGlow.ts';
 import { registry } from './services.ts';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
-import { sayFailed, tappedButton } from '../ui/onScreen.ts';
+import { tappedButton } from '../ui/onScreen.ts';
 
 /** A piece's words in a toast: its first 60 characters. */
 export function short(text: string): string {
@@ -50,7 +37,6 @@ export function usePlaceActions({
   campaign,
   group,
   groupLabel,
-  row,
   regionalTables,
   onChanged,
   explain,
@@ -60,18 +46,14 @@ export function usePlaceActions({
   campaign: OpenCampaign;
   group: number;
   groupLabel: string | null;
-  row: GroupPlace | null;
   regionalTables?: Record<string, unknown>;
   onChanged: () => void;
   /** The screen's blocked-action pop-up (`useBlockedSheet`'s `explain`): from `button` when given, else centred. */
   explain: (title: string, why: string, button?: Element | null) => void;
 }) {
   const show = useToast();
-  const { glow, glowClass } = useTapGlow();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Piece | null>(null);
-  const place = row?.place ?? null;
-  const pieces = row?.pieces ?? [];
   const who = groupLabel ?? 'the party';
 
   /**
@@ -83,58 +65,6 @@ export function usePlaceActions({
     onChanged();
     if (notUndone) show({ text: notUndone, error: true });
   };
-
-  /** A command refused: the pop-up from the tapped button while it is on the page, else the error toast (late, 92-10). */
-  const refused = (words: string, button?: Element | null) => (sayFailed(explain, show, words, button));
-
-  /** A piece's eye (`button`: the eye tapped): no toast, the eye glows once (92-6); a second tap hides it again. */
-  async function togglePiece(piece: Piece, button?: Element | null) {
-    if (!row || busy) return;
-    setBusy(true);
-    const command = piece.shown ? hidePiece : showPiece;
-    const result = await runCommand(registry, db, user, command, { campaignId: campaign.id, row, piece });
-    setBusy(false);
-    onChanged();
-    if (!result.ok) return refused(result.message, button);
-    glow(piece.id);
-  }
-
-  /**
-   * Hide all: every eye shuts in place and Hide all goes; its toast stays, with Undo (⚑ 4 of the review, kept: a log
-   * Undo behind Verbose alone was too far for a tap that hides a whole place from the players).
-   */
-  async function hideAll(button?: Element | null) {
-    if (!row || busy) return;
-    // The picture counts too (it's hidden by Hide all like a piece). Hide all is offered only while something is shown
-    // (hx-2), so nothing shown is no tap of anyone's: nothing to say.
-    if (shownCount(pieces) === 0 && !row.picture?.shown) return;
-    setBusy(true);
-    const result = await runCommand(registry, db, user, hideAllPieces, { campaignId: campaign.id, row });
-    setBusy(false);
-    onChanged();
-    if (!result.ok) return refused(result.message, button);
-    // One show Hide all hid (#711): Undo takes back this visit's Hide all, not another group's.
-    show({ text: `Hidden from ${who}: ${result.value.count === 1 ? '1 piece' : `${result.value.count} pieces`}`, onUndo: () => void undoNewest(hideAllPieces.name, result.target ?? null) });
-  }
-
-  async function add(kind: PieceKind, text: string): Promise<boolean> {
-    if (!place || busy) return false;
-    if (!text.trim()) {
-      explain('Write what players will see.', '', tappedButton());
-      return false;
-    }
-    const button = tappedButton();
-    setBusy(true);
-    const result = await runCommand(registry, db, user, addPiece, { campaignId: campaign.id, placeId: place.id, kind, text });
-    setBusy(false);
-    onChanged();
-    if (!result.ok) {
-      refused(result.message, button);
-      return false;
-    }
-    // No toast (92-7): the new piece stands in the list, hidden; its Undo is the log's.
-    return true;
-  }
 
   async function edit(piece: Piece, kind: PieceKind, text: string): Promise<boolean> {
     if (busy) return false;
@@ -227,12 +157,5 @@ export function usePlaceActions({
     return true;
   }
 
-  async function save(changes: { description?: string; playersName?: string; notes?: Partial<Record<NoteHeading, string>> }) {
-    if (!place) return;
-    const result = await runCommand(registry, db, user, editPlace, { campaignId: campaign.id, place, ...changes });
-    if (!result.ok) show({ text: result.message, error: true });
-    onChanged();
-  }
-
-  return { busy, editing, setEditing, who, undoNewest, togglePiece, hideAll, add, edit, remove, move, save, eyeGlow: (pieceId: string) => glowClass('', pieceId).trim() };
+  return { editing, setEditing, who, edit, remove, move };
 }

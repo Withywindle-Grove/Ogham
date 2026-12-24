@@ -136,9 +136,9 @@ describe('the Magic tab: one spell level (mm-1)', () => {
 // The Magic tab's buttons as icons with their word (ic-1, ic-2, mm-11). Invented spells. In plain words:
 //   * Cast on a ready spell's row is the shared stacked button: the magic palm at the left of the word (#1130), named for the spell;
 //   * a row with an action but no icon (Use, Fire) is drawn exactly as before: the small word button, no icon;
-//   * an opened entry's own act (Cast) and its way out ("Got it") take an icon at the left of their word when given one, and
-//     stay the plain word buttons without.
-describe('the Magic tab: Cast and Got it as icons with their word (ic-2)', () => {
+//   * an opened entry's own act (Cast) takes an icon at the left of its word when given one, and stays the plain word
+//     button without.
+describe('the Magic tab: Cast as an icon with its word (ic-2)', () => {
   const stacked = (button: HTMLElement, icon: keyof typeof ICON_SET, word: string) => {
     expect(button.classList.contains('stacked-button')).toBe(true);
     expect([...button.children].map((child) => child.tagName.toLowerCase())).toEqual(['svg', 'span']);
@@ -166,13 +166,10 @@ describe('the Magic tab: Cast and Got it as icons with their word (ic-2)', () =>
     expect(use.textContent).toBe('Use');
   });
 
-  it('puts an icon before the word of an entry’s act and its "Got it" when given one, and not without', () => {
+  it('puts an icon before the word of an entry’s act when given one, and not without', () => {
     const { unmount } = render(<EntryPanel name="Mire lamp" headings={[]} onClose={vi.fn()} action={{ label: 'Cast', spoken: 'Cast Mire lamp', icon: 'magic-palm', onAction: vi.fn() }} asSheet />);
     stacked(screen.getByRole('button', { name: 'Cast Mire lamp' }), 'magic-palm', 'Cast');
     unmount();
-    const second = render(<EntryPanel name="Mire lamp" headings={[]} onClose={vi.fn()} backLabel="Got it" backIcon="check-mark" asSheet />);
-    stacked(screen.getByRole('button', { name: 'Got it' }), 'check-mark', 'Got it');
-    second.unmount();
     render(<EntryPanel name="Mire lamp" headings={[]} onClose={vi.fn()} action={{ label: 'Cast', spoken: 'Cast Mire lamp', onAction: vi.fn() }} asSheet />);
     const plain = screen.getByRole('button', { name: 'Cast Mire lamp' });
     expect(plain.querySelector('svg')).toBeNull();

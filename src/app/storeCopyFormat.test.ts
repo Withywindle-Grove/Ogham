@@ -11,7 +11,6 @@ import type { Db } from '../core/supabase.ts';
 import { lightItemTitle } from '../modules/expedition/lightPlay.ts';
 import { readGmClock } from '../modules/expedition/play.ts';
 import { readSceneForGm } from '../modules/expedition/sceneForGm.ts';
-import { readTurnActions } from '../modules/expedition/turnActions.ts';
 import { readPackForPlayers } from '../modules/inventory/packForPlayers.ts';
 import { COPY_FORMAT } from './storeCopyDexie.ts';
 
@@ -42,18 +41,15 @@ describe("the device copy's format number", () => {
   it('stands beside the shape of every slice stored finished: raise COPY_FORMAT when one changes', async () => {
     const pack = { role: 'player', tick: 3, parts: { treasure_switches: [{ id: 'wren', carrying_treasure: true }], purses: [{ actor_id: 'wren', location_id: null, coins: { heron: 4 } }, { actor_id: null, location_id: 'stash', coins: { heron: 9 } }] } };
     const clock = { id: 'clock', campaign_id: 'camp-reed', seconds: 600, version: 2 };
-    const line = { id: 'turn', actor_id: 'wren', group_number: 1, clock_seconds: 600, place_id: 'jetty', action_id: 'other', action_name: 'Something else', words: 'Listens', closed: null, undone: false, created_by: 'kit' };
     const shapes = {
       pack_for_players: shapeOf(await valueOf(readPackForPlayers(answering(pack), 'camp-reed'))),
       gm_clock: shapeOf(await valueOf(readGmClock(answering(clock), 'camp-reed'))),
-      turn_actions: shapeOf(await valueOf(readTurnActions(answering([line]), 'camp-reed'))),
     };
     expect({ COPY_FORMAT, shapes }, 'A slice stored finished has a new shape: raise COPY_FORMAT (storeCopyDexie.ts), then bring this shape up to date.').toEqual({
       COPY_FORMAT: 2,
       shapes: {
         pack_for_players: { purses: { map: { heron: 'number' } }, role: 'string', stashCoins: { map: { heron: 'number' } }, treasure: { map: 'boolean' } },
         gm_clock: { clock: { campaignId: 'string', id: 'string', seconds: 'number', version: 'number' } },
-        turn_actions: [{ actionId: 'string', actionName: 'string', actorId: 'string', clockSeconds: 'number', group: 'number', id: 'string', placeId: 'string', setBy: 'string', words: 'string' }],
       },
     });
   });

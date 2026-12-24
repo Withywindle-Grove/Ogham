@@ -1,43 +1,16 @@
-// Moving on, as parts (plan dec-7-linked-spots-screens.md piece 4a; mc-36, mc-36a, mc-41, mc-41a, mc-42, mc-42a, dp-4;
-// mockup december/01 frames 11, 12, 13, F1, F2, F2b, H4) in the component gallery, and on the layout page
+// Moving on, as parts (plan dec-7-linked-spots-screens.md piece 4a; mc-41, mc-41a, mc-42, mc-42a;
+// mockup december/01 frames 11, 12, 13, F2, F2b) in the component gallery, and on the layout page
 // (`layout.html?moveOn=…`, src/testing/layoutHarness.tsx). An invented harbour of linked spots; its words come from
-// the pure helpers (src/modules/expedition/moveOn.ts) as a screen's would. No request is sent and nothing moves: the
-// callbacks only change this page's own state. Wired to no screen until the redesigned place page (5b). New pictures
-// for Design.
-import { useState, type ReactElement, type ReactNode } from 'react';
+// the pure helpers (src/modules/expedition/moveOn.ts) as a screen's would. No request is sent and nothing moves.
+import type { ReactElement, ReactNode } from 'react';
 import type { Barrier } from '../modules/library/routes.ts';
-import {
-  emptyMoveQueue,
-  moveCheckOf,
-  moveSheetClosed,
-  moveSheetReopened,
-  obstacleExtraWords,
-  obstacleNameOf,
-  otherSheetOpen,
-  placeNameOf,
-  proposalAnswered,
-  proposalArrives,
-  proposalNotNow,
-  proposalOpened,
-  queueCountWords,
-  shownProposal,
-  takesWords,
-  thenWords,
-  throughCheckOf,
-  waitingProposals,
-  wayTimeWords,
-  type MoveQueue,
-} from '../modules/expedition/moveOn.ts';
-import { chainOf, placeCheckOf, type ChainEntry } from '../modules/expedition/placeRules.ts';
+import { obstacleExtraWords, obstacleNameOf, takesWords, thenWords, throughCheckOf, type MoveCheck } from '../modules/expedition/moveOn.ts';
+import type { ChainEntry } from '../modules/expedition/placeRules.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
-import { Dialog } from '../ui/Dialog.tsx';
-import { AreaRows, CallerAskCard, DestinationRow, ProposalSheet, ProposalsWaiting, WhereTo, type RowProposal, type WayMove } from '../ui/MoveOnParts.tsx';
-import { ListRow, RowList } from '../ui/parts.tsx';
-import { EndExpeditionRow, RefreshFailedRow } from '../ui/WhereToParts.tsx';
-import { playersDestinationsOf, WHERE_TO_WORDS, type PlayersDestination } from '../modules/expedition/playersWays.ts';
+import { CallerAskCard, ProposalSheet, type WayMove } from '../ui/MoveOnParts.tsx';
+import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
 import { AdvanceTimeLayoutPage, AdvanceTimeSpecimens, isAdvanceTime } from './AdvanceTimeSpecimens.tsx';
 import { TravelLayoutPage, TravelSpecimens } from './TravelSpecimens.tsx';
-import type { WayOn } from '../modules/library/waysOn.ts';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
 
@@ -46,14 +19,9 @@ const PACK = 'pack-reed';
 const place = (entryId: string, name: string, data: Record<string, unknown> = {}): ChainEntry => ({ packId: PACK, entryId, name, data });
 const HARBOUR = place('harbour', 'The Drowned Harbour', { encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] }, tableId: 'harbour-encounters' } }); // words: names
 const BREAKWATER = place('breakwater', 'The breakwater', { parentId: 'harbour', encounterCheck: { chance: { die: 'd6', on: [1, 2] }, tableId: 'harbour-encounters' } });
-const JETTY = place('jetty', 'The jetty', { parentId: 'harbour' });
-const PLACES = [HARBOUR, BREAKWATER, JETTY];
-const CHECK = moveCheckOf(placeCheckOf(chainOf(PLACES, PACK, 'jetty'), []), null);
+const PLACES = [HARBOUR, BREAKWATER];
+const CHECK: MoveCheck = { name: 'Encounter check', chance: { die: 'd6', on: [1] } };
 const GAP: Barrier = { name: 'the breakwater’s gap', extraTurns: 2, needsApproval: true, through: 'breakwater', note: 'The gap takes a boat only at slack water; otherwise a roll you make.' };
-// No name and no place it passes: shown as "Obstacle" alone (pf-12f); not the GM's to decide (needsApproval false).
-const WEED: Barrier = { name: null, extraTurns: 1, needsApproval: false, through: null, note: 'The piles are slick with weed.' };
-/** An obstacle's name as the sheet shows it (pf-12f): its own, else its place's, else none. */
-const nameOf = (b: Barrier) => obstacleNameOf(b, placeNameOf(PLACES, PACK, b.through));
 
 interface Way {
   key: string;
@@ -69,27 +37,11 @@ interface Spot {
   ways: Way[];
 }
 
-const IN_HARBOUR = 'The Drowned Harbour'; // words: names
 const SPOTS: Spot[] = [
-  { id: 'wreck', number: '2', name: 'The wreck', ways: [{ key: 'row', word: 'Rowing', value: 1, unit: 'turn' }, { key: 'swim', word: 'Swimming', value: 3, unit: 'turn' }] },
-  { id: 'breakwater', number: '3', name: 'The breakwater', ways: [{ key: 'row', word: 'Rowing', value: 1, unit: 'turn' }] },
-  { id: 'shed', number: '4', name: 'The customs shed', ways: [{ key: 'piles', word: 'Along the piles', value: 2, unit: 'turn', barrier: WEED }] },
+  { id: 'wreck', number: '2', name: 'The wreck', ways: [{ key: 'row', word: 'Rowing', value: 1, unit: 'turn' }] },
   { id: 'cave', number: '5', name: 'The sea cave', ways: [{ key: 'row', word: 'Rowing', value: 2, unit: 'turn', barrier: GAP }] },
 ];
-const LONG: Spot = {
-  id: 'stair',
-  number: '6',
-  name: 'The Long Stair of the Drowned Customs House', // words: names
- 
-  ways: [
-    { key: 'climb', word: 'Climbing', value: 999, unit: 'turn' },
-    { key: 'row', word: 'Rowing', value: 1, unit: 'turn' },
-    { key: 'wade', word: 'Wading', value: 6, unit: 'turn' },
-  ],
-};
 
-// A specimen's way is keyed by its short id ("row"), which is also what its picture is read from (B16; pf-25).
-const choices = (spot: Spot) => spot.ways.map((w) => ({ key: w.key, word: w.word, time: wayTimeWords(w), by: w.key }));
 /** What one way's move does, in the sheet's words, as a screen would build it from the pure helpers. */
 function moveOf(spots: Spot[], id: string, key: string): WayMove {
   const spot = spots.find((s) => s.id === id)!;
@@ -100,55 +52,11 @@ function moveOf(spots: Spot[], id: string, key: string): WayMove {
     title: `${way.word} to ${keyedName(spot.number, spot.name)}`,
     takes: takesWords(way, barrier),
     then: thenWords(CHECK, through),
-    obstacle: barrier ? { name: nameOf(barrier), extra: obstacleExtraWords(barrier), note: barrier.note, needsApproval: barrier.needsApproval } : null,
+    obstacle: barrier ? { name: obstacleNameOf(barrier), extra: obstacleExtraWords(barrier), note: barrier.note, needsApproval: barrier.needsApproval } : null,
   };
 }
 
 const nothing = () => undefined;
-
-/** A player's Where to? list, as `playersDestinationsOf` gives it, the given proposal standing. */
-function PlayersRows({ proposal, rows }: { proposal?: { spot: string; way: string; by: string } | null; rows: PlayersDestination[] }) {
-  const [mine, setMine] = useState(proposal ?? null);
-  return (
-    <WhereTo empty={rows.length === 0}>
-      <AreaRows rows={rows} level={4}>
-        {(d) => {
-          const standing: RowProposal | null = mine && mine.spot === d.id ? (mine.by === 'you' ? { wayKey: mine.way, by: 'you', onCancel: () => setMine(null) } : { wayKey: mine.way, by: mine.by }) : null;
-          return <DestinationRow key={d.id} number={d.number} name={d.name} ways={d.ways} onWay={(key) => setMine({ spot: d.id, way: key, by: 'you' })} proposal={standing} />;
-        }}
-      </AreaRows>
-    </WhereTo>
-  );
-}
-
-// The players' rows, built from their read as a screen builds them (sf-9; WT1 B and C). An invented harbour.
-const travel = (key: string, word: string, value: number) => ({ by: key, name: word, value, unit: 'turn' });
-const wayOn = (routeId: string, to: WayOn['to'], number: string | null, ways: WayOn['ways'], areaName: string | null, elsewhere = false): WayOn => ({ groupNumber: 1, routeId, to, number, elsewhere, areaName, ways });
-const ROW = travel('row', 'Rowing', 1);
-const SWIM = travel('swim', 'Swimming', 3);
-// WT1 B: the ways lead into the harbour and into an Area the group doesn't know yet ("Elsewhere"); the hidden way isn't sent.
-const PLAYERS_TWO_AREAS = playersDestinationsOf(
-  [
-    wayOn('r-wreck', { placeId: 'wreck', name: 'The wreck' }, '2', [ROW, SWIM], IN_HARBOUR),
-    wayOn('r-breakwater', { placeId: 'breakwater', name: 'The breakwater' }, '3', [ROW], IN_HARBOUR),
-    wayOn('r-shed', null, '4', [ROW, SWIM], IN_HARBOUR),
-    wayOn('r-gate', null, '10', [ROW], IN_HARBOUR),
-    wayOn('r-landing', null, null, [ROW], null, true),
-  ],
-  1,
-);
-// WT1 C: one Area, so no heading; the last place has no map number.
-const PLAYERS_ONE_AREA = playersDestinationsOf(
-  [
-    wayOn('r-jetty', { placeId: 'jetty', name: 'The jetty' }, '1', [ROW, SWIM], IN_HARBOUR),
-    wayOn('r-two', null, '2', [ROW], IN_HARBOUR),
-    wayOn('r-three', null, '3', [travel('walk', 'Walking', 2)], IN_HARBOUR),
-    wayOn('r-steps', null, null, [travel('walk', 'Walking', 2)], IN_HARBOUR),
-  ],
-  1,
-);
-/** One explored spot as a player's row, under no heading. */
-const asPlayers = (spot: Spot): PlayersDestination => ({ id: spot.id, name: spot.name, number: spot.number, explored: true, area: null, ways: choices(spot) });
 
 export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
@@ -161,40 +69,9 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       <Specimen name="A proposed way with no obstacle: Do they go? Yes the accent; 2 of 3">
         <ProposalSheet id="p-ash" askedBy="Ash" move={moveOf(SPOTS, 'wreck', 'row')} count="2 of 3" onAnswer={nothing} onNotNow={nothing} onClose={nothing} preview />
       </Specimen>
-      <Specimen name="Where to? (players, WT1 B): two Areas, each its heading, Elsewhere last; N. Unexplored and Unexplored, the way under it; a tap proposes (here, this page only)">
-        <PlayersRows rows={PLAYERS_TWO_AREAS} />
-      </Specimen>
-      <Specimen name="Where to? (players, WT1 C): one Area, no heading; a place with no map number reads Unexplored">
-        <PlayersRows rows={PLAYERS_ONE_AREA} />
-      </Specimen>
-      <Specimen name="Where to? (players): proposed by you, with Cancel; proposed by another in the group; a long name with three ways">
-        <PlayersRows rows={[asPlayers(SPOTS[0]!)]} proposal={{ spot: 'wreck', way: 'row', by: 'you' }} />
-        <PlayersRows rows={[asPlayers(SPOTS[1]!)]} proposal={{ spot: 'breakwater', way: 'row', by: 'Wren' }} />
-        <PlayersRows rows={[asPlayers(LONG)]} />
-      </Specimen>
-      {/* A player's Where to? on the Scene (plan dec-9-the-players-scene P2; page 18, PL9; d5-2). */}
-      <Specimen name="Where to? (players, PL9; d5-2): a refresh that failed above the list it kept, Try again; End expedition last at a way out">
-        <WhereTo empty={false}>
-          <RefreshFailedRow words={WHERE_TO_WORDS.stale('turn 13')} onRetry={nothing} />
-          <DestinationRow name="The wreck" ways={choices(SPOTS[0]!)} onWay={nothing} />
-          <EndExpeditionRow onOpen={nothing} />
-        </WhereTo>
-      </Specimen>
-      {/* Page 12, W1 to W3 (5b): proposals that wait, one card in Notices (notices-for-the-gm, #1334: no accent inside
-          the pop-up). Nothing feeds it yet (players can't propose until Moving on's second half), so it is shown here
-          only. */}
-      <Specimen name="Proposals that wait (page 12, W1): one, with an obstacle; Answer plain, as in Notices">
-        <ProposalsWaiting proposals={[{ id: 'w', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true }]} onAnswer={() => undefined} />
-      </Specimen>
-      <Specimen name="Proposals that wait (W1, W3): three, first in first out, a long name; Answer plain beside another waiting card">
-        <ProposalsWaiting
-          proposals={[
-            { id: 'w', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true },
-            { id: 'a', who: 'Ash', to: 'the wreck', way: 'Rowing, 1 turn', obstacle: false },
-            { id: 'b', who: 'Bram, who keeps the long stair down to the drowned customs house', to: 'the breakwater', way: 'Swimming, 999 turns', obstacle: false },
-          ]}
-          onAnswer={() => undefined}
-        />
+      {/* A read that failed (page 18, PL9). */}
+      <Specimen name="A read that failed (PL9): the warning sign, the words, Try again">
+        <RefreshFailedRow words="The ways didn’t refresh. These are as they were at turn 13." onRetry={nothing} />
       </Specimen>
       {/* Page 81, 81-3 C (sl-1, #911): the caller's ask, an item of Notices (notices-for-the-gm, #1334: no accent inside
           the pop-up). */}
@@ -210,105 +87,11 @@ export function MoveOnSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
 
 // ---- The layout page (`?moveOn=…`) ----
 
-interface Proposal {
-  id: string;
-  by: string;
-  spot: string;
-  way: string;
-}
-const ARRIVALS: Proposal[] = [
-  { id: 'p1', by: 'Wren', spot: 'cave', way: 'row' },
-  { id: 'p2', by: 'Ash', spot: 'wreck', way: 'row' },
-  { id: 'p3', by: 'Tam', spot: 'breakwater', way: 'row' },
-];
-
 /**
- * The queue worked by hand (`?moveOn=queue`): "A proposal arrives" brings the next invented one; "Open another sheet"
- * opens an unrelated sheet, so an arrival joins the queue under it (dp-4). The waiting rows open a proposal from where
- * it waits. The state is the pure `MoveQueue`; nothing is sent.
- */
-function QueuePage() {
-  const [q, setQ] = useState<MoveQueue<Proposal>>(emptyMoveQueue());
-  const [next, setNext] = useState(0);
-  const [other, setOther] = useState(false);
-  const shown = shownProposal(q);
-  const arrive = () => {
-    const p = ARRIVALS[next % ARRIVALS.length]!;
-    setQ((s) => proposalArrives(s, { ...p, id: `${p.id}-${next}` }));
-    setNext((n) => n + 1);
-  };
-  const setOtherOpen = (open: boolean) => {
-    setOther(open);
-    setQ((s) => otherSheetOpen(s, open));
-  };
-  const waiting = waitingProposals(q);
-  return (
-    <main className="gallery__move-page">
-      <h1>The jetty</h1>
-      <div className="gallery__move-tools">
-        <button type="button" className="button-secondary" onClick={arrive}>
-          A proposal arrives
-        </button>
-        <button type="button" className="button-secondary" onClick={() => setOtherOpen(true)}>
-          Open another sheet
-        </button>
-      </div>
-      <h2 className="label">Waiting for you</h2>
-      {waiting.length === 0 ? (
-        <p>Nothing waiting.</p>
-      ) : (
-        <RowList label="Waiting for you">
-          {waiting.map((p) => {
-            const spot = SPOTS.find((s) => s.id === p.spot)!;
-            const way = spot.ways.find((w) => w.key === p.way)!;
-            return <ListRow key={p.id} title={`${p.by} proposes: to ${spot.name.replace(/^The /, 'the ')}`} sub={`${way.word}, ${wayTimeWords(way)}.`} onOpen={() => setQ((s) => proposalOpened(s, p.id))} />;
-          })}
-        </RowList>
-      )}
-      {!shown && waiting.length > 0 && (
-        // A stand-in for the waiting card's tap (the card itself is 5b's to place): the sheet opens at the first.
-        <button type="button" className="button-secondary" onClick={() => setQ((s) => moveSheetReopened(s))}>
-          Open the waiting proposals
-        </button>
-      )}
-      {shown && (
-        <ProposalSheet
-          id={shown.proposal.id}
-          askedBy={shown.proposal.by}
-          move={moveOf(SPOTS, shown.proposal.spot, shown.proposal.way)}
-          count={queueCountWords(shown)}
-          onAnswer={() => setQ((s) => proposalAnswered(s, shown.proposal.id))}
-          onNotNow={() => setQ((s) => proposalNotNow(s, shown.proposal.id))}
-          onClose={() => setQ((s) => moveSheetClosed(s))}
-        />
-      )}
-      {other && (
-        <Dialog label="Another sheet" onClose={() => setOtherOpen(false)}>
-          <p>Something else the GM has open. A proposal that arrives now waits until this closes.</p>
-          <button type="button" className="button-secondary" onClick={arrive}>
-            A proposal arrives
-          </button>
-        </Dialog>
-      )}
-    </main>
-  );
-}
-
-/**
- * The layout page's Moving on (`?moveOn=proposal`, `proposal-plain`, `players`, `players-other`, `queue`, and the GM's
- * Travel, TravelSpecimens.tsx, and Advance time, AdvanceTimeSpecimens.tsx): each part over or on a plain page, for the layout checks and the pictures of the parts.
+ * The layout page's Moving on (`?moveOn=proposal`, `proposal-plain`, the GM's Travel, TravelSpecimens.tsx, and Advance
+ * time, AdvanceTimeSpecimens.tsx): each part over a plain page, for the layout checks and the pictures of the parts.
  */
 export function MoveOnLayoutPage({ state }: { state: string }) {
-  if (state === 'queue') return <QueuePage />;
-  if (state === 'players' || state === 'players-other') {
-    const by = state === 'players' ? 'you' : 'Wren';
-    return (
-      <main className="gallery__move-page">
-        <h1>The jetty</h1>
-        <PlayersRows rows={[...PLAYERS_TWO_AREAS.slice(0, -1), { ...asPlayers(LONG), area: IN_HARBOUR }, ...PLAYERS_TWO_AREAS.slice(-1)]} proposal={{ spot: 'wreck', way: 'row', by }} />
-      </main>
-    );
-  }
   if (isAdvanceTime(state)) return <AdvanceTimeLayoutPage state={state} />;
   // The GM's Travel, every other state.
   if (state !== 'proposal' && state !== 'proposal-plain') return <TravelLayoutPage state={state} />;

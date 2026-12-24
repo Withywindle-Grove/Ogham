@@ -1,16 +1,14 @@
 // Places from packs in the gallery (M8b slice 0, pull request 2; mockup design/mockups/places/01-place-picker.html):
 // the picker's content (the sections, a pack's group unfolded two levels), its search with shared names, its empty
-// state, and the place card's lines from a pack. Invented places only; nothing here writes.
+// state, and the parts that draw a place's facts, watch and headed prose from its pack. Invented places only; nothing
+// here writes. The old place card's specimens went with the card (#1693).
 import type { ReactElement, ReactNode } from 'react';
-import { Icon } from '../ui/icons.tsx';
 import { PlacePickerBody } from '../app/PlacePicker.tsx';
-import { NoteLines, PlaceFactLines, PlaceFactsBody, PlaceIdentity } from '../app/PlaceFacts.tsx';
-import { PlaceLine } from '../app/PlaceCard.tsx';
+import { PlaceFactLines, PlaceWatchBox, SectionWords } from '../app/PlaceFacts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
-import { ruleBlocks, type PlayersRule } from '../modules/expedition/placeRules.ts';
+import { ruleBlocks } from '../modules/expedition/placeRules.ts';
 import { readPlaceFacts } from '../modules/expedition/placeFacts.ts';
-import type { Place, ScenePlace } from '../modules/expedition/placePlay.ts';
-import { readTable, type ReadTable } from '../modules/expedition/tables.ts';
+import type { Place } from '../modules/expedition/placePlay.ts';
 import type { PackPlace } from '../modules/expedition/placeTree.ts';
 
 const fen = (entryId: string, name: string, type: string, parentId: string | null, extra: Partial<PackPlace> = {}): PackPlace => ({
@@ -85,12 +83,7 @@ const REEDMOUTH = readPlaceFacts({
   },
   settlement: { size: 'town', watch: { text: 'Six Wardens with poles and nets.', leads: [{ lead: 'Arrival on the scene', text: '2d6 rounds after a cry is raised.' }], statBlockId: 'heron-warden' } }, // words: names
 });
-const table = (id: string, name: string, die: string): ReadTable => readTable(id, name, { die, rows: [{ min: 1, max: 6, result: 'A funeral, bound for the graveyard' }] })!;
-const TOWN_TABLES = new Map<string, ReadTable>([
-  ['town-day', table('town-day', 'Encounters in town, by day', 'd6')],
-  ['reed-rumours', table('reed-rumours', 'Reedmere rumours', 'd20')], // words: names
-]);
-// A place's rule open to players (dec-7 piece 3, 02-20 and 02-22): its button on the place line, and its words.
+// A place's rule in the book's words (dec-7 piece 3, 02-22).
 const FALLING_IN = ruleBlocks({
   blocks: [
     { p: 'A character in the harbour’s water is cold at once and in danger within the turn.' },
@@ -102,24 +95,6 @@ const FALLING_IN = ruleBlocks({
     { source: 'From your adventure: The Reed Marches, p. 40.' },
   ],
 });
-// dec-7 piece 2 (pf-12e): an icon of the set, alone, beside a button whose words name no icon (the generic mark).
-const HARBOUR_RULES: PlayersRule[] = [
-  { group: 1, placeName: '1 The jetty', name: 'Falling into the harbour', blocks: FALLING_IN, button: { icon: 'water-splash', words: 'Someone fell in' } }, // words: names
-  { group: 1, placeName: '1 The jetty', name: 'Rowing and swimming', blocks: [], button: 'Someone is swimming' }, // words: names
-];
-const AT_THE_JETTY: ScenePlace = { group: 1, name: '1 The jetty', pieces: [{ id: 'j', kind: 'description', text: 'Black piles, a mooring ring, weed to the waterline.' }], pictureAssetId: null }; // words: names
-
-const SHOWN_INN: ScenePlace = {
-  group: 1,
-  name: 'The Eel and Lantern', // words: names
-  pieces: [
-    { id: 'a', kind: 'description', text: 'Three storeys of tarred timber leaning over the quay.' },
-    { id: 'b', kind: 'other', lead: 'Sign', text: 'A brass lantern with an eel coiled round it, both green with age.' },
-    { id: 'c', kind: 'other', lead: 'Common room', text: 'Low beams, a long hearth, eel pies and small beer at every table.' },
-  ],
-  pictureAssetId: null,
-};
-
 export function PlacesSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {
   return (
     <>
@@ -140,61 +115,18 @@ export function PlacesSpecimens({ Specimen }: { Specimen: (props: { name: string
         <PlacePickerBody places={null} recent={[]} current={null} onPick={none} />
         <PlacePickerBody places={null} recent={[]} current={null} offline onPick={none} />
       </Specimen>
-      <Specimen name="Place card lines from a pack: no Players see and no Rename (p2p-11); Part of (icon, no ›); Here: N places folded; Change place with the pin">
-        <div className="place-card">
-          <div className="place-card__head">
-            <h3 className="place-card__name">Heron Isle (Hex), 0412</h3> {/* words: names */}
-            <p className="place-card__state">Fen Marches, marsh, 0 of 5 pieces shown</p>
+      <Specimen name="A town from its pack (2c): the facts as bold lead-ins, its headed prose in the book's words, the watch in its box">
+        <PlaceFactLines facts={REEDMOUTH} />
+        {REEDMOUTH.sections.map((section) => (
+          <div key={section.heading}>
+            <h4 className="label">{section.heading}</h4>
+            <SectionWords section={section} />
           </div>
-          <div className="place-card__related">
-            <button type="button" className="button-secondary place-pick__row" onClick={none}>
-              <Icon name="within" size={20} />
-              <span className="place-pick__words">Part of The Long Fen (Region)</span> {/* words: names */}
-            </button>
-            <div className="place-pick__group">
-              <div className="place-pick__group-head">
-                <Icon name="inside" size={20} />
-                <div className="place-pick__group-words">
-                  <span>Here: 3 places</span>
-                </div>
-                <button type="button" className="button-secondary place-pick__fold" aria-expanded={false} aria-label="Show the places here" onClick={none}>
-                  <Icon name="plus" size={20} />
-                </button>
-              </div>
-            </div>
-          </div>
-          <div className="place-card__actions">
-            <button type="button" className="button-secondary" onClick={none}>
-              Hide all
-            </button>
-            <button type="button" className="button-secondary" onClick={none}>
-              <Icon name="pin" size={20} />
-              Change place
-            </button>
-          </div>
-        </div>
+        ))}
+        {REEDMOUTH.watch && <PlaceWatchBox watch={REEDMOUTH.watch} fightsAs="Heron warden" />}
       </Specimen>
-      <Specimen name="A town from its pack (2c): identity under the name, the facts as bold lead-ins, About the town folded by heading, its tables as rows, the watch in its box">
-        <div className="place-card">
-          <div className="place-card__head">
-            <h3 className="place-card__name">Reedmouth</h3> {/* words: names */}
-            <PlaceIdentity identity={REEDMOUTH.identity} />
-          </div>
-          <PlaceFactLines facts={REEDMOUTH} />
-          <PlaceFactsBody facts={REEDMOUTH} town tables={TOWN_TABLES} watchFightsAs="Heron warden" onOpenTable={none} />
-        </div>
-      </Specimen>
-      <Specimen name="A place's notes as the pack carries them today (2c, the fallback): a label-and-colon line set as a bold lead-in; a player's place with its shown aspects, each lead-in bold">
-        <div className="place-card">
-          <NoteLines notes={'Ruler: Warden Halewyn, for the Heron Wardens (p. 64).\nReedmouth sits where the Reedmere empties into the fen.\nArrival on the scene: 2d6 rounds after a cry is raised.'} />
-        </div>
-        <PlaceLine place={SHOWN_INN} />
-      </Specimen>
-      <Specimen name="A place's rules for players (dec-7 piece 3): the open rules' buttons at the foot of the place line, an icon of the set alone beside the generic mark with its words (piece 2); the rule in the book's words, its list, its boxed aside (frame 7b), its table and source">
-        <PlaceLine place={AT_THE_JETTY} rules={HARBOUR_RULES} />
-        <div className="place-card">
-          <RuleText blocks={FALLING_IN} />
-        </div>
+      <Specimen name="A place's rule in the book's words (dec-7 piece 3): its list, its boxed aside (frame 7b), its table and source">
+        <RuleText blocks={FALLING_IN} />
       </Specimen>
     </>
   );

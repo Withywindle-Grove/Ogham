@@ -69,8 +69,8 @@
 
 /* The button-like controls take the button's fill and its pressed fill too (la-3; page 79, 79-3): the stepper's − and
    + and the damage pad's steps (parts.css), the HP box's − and + (HpBox.css), the GM row's ⋯ (GmCampaign.css), a
-   table's pin (EncounterTables.css). Each sets --button-fill in its own rule; the press is here, in one place. The
-   Spread pages' round chevrons are secondary buttons. Rows, chips, fold rows and the bare ✕ keep their own look. */
+   table's pin (EncounterTables.css). Each sets --button-fill in its own rule; the press is here, in one place.
+   Rows, chips, fold rows and the bare ✕ keep their own look. */
 .stepper__step:active,
 .damage-pad__step:active,
 .hp-box__step:active,

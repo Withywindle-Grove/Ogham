@@ -29,9 +29,8 @@
 //   ?popupsFit=1 every form of the pop-up, with words too long for the screen, opened from the foot of a page taller
 //               than the screen (FX2-7, #748; frame 72-B3); tests/layout/popupsFit.spec.ts
 //   ?door=states|messy  a door's pop-up in its six states, or with a long key name (#1793; 97-G101), wired to no screen (src/gallery/DoorSpecimens.tsx)
-//   ?gmTurn=tile|sheet|ready|setfor|messy  the GM's Player Actions tile and sheet (DT2, #948; frames 82-1, 82-11), placed by #952 (src/gallery/GmTurnSpecimens.tsx)
 //   ?hiddenHere=list|shown|messy|none|button  the GM's Hidden here (DT3, #949; frame 82-3), placed by #952 (src/gallery/HiddenHereSpecimens.tsx)
-//   ?playerTurn=tile|ready|sheet|messy|icons  the players' Player Actions as parts (DT2, #947; frames 82-3, 82-13 C) (src/gallery/PlayerTurnSpecimens.tsx)
+//   ?playerTurn=tile|icons  the players' time tile and top row in a dungeon, and the weather's icons (src/gallery/PlayerTurnSpecimens.tsx)
 //   ?playersMap=plain|long|rock|doors  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
 //   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly  the GM's dungeon map (#1792; page
 //               97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
@@ -39,14 +38,13 @@
 //               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
 //   ?stepperLimit=camp|activity  a player's camp card or activity buttons alone, for their steppers' limits (#1474; src/testing/stepperLimitScenes.tsx)
-//   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
-//               screen: `loading` or `failed` for those frames, `longTitle` the card with a long title, `&open=1` opens the pop-up at once
+//   ?mapParts=1 the map tile and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
+//               screen: `loading` or `failed` for those frames, `&open=1` opens the pop-up at once
 //   ?moveOn=gm  Moving on as parts (dec-7 piece 4a), wired to no screen: `gm` the GM's list (a plain way has no step
 //               since sl-9: its tap moves), `frame` 97-G26's three rows, `asked` one glowing, `none`, `way-out` with End
 //               expedition, `obstacle` a way's step open on its obstacle, `locked`, `locked-none`,
 //               `locked-messy` a shut lock's step (EB8), `proposal` a proposed way (1 of 3), `proposal-plain`
-//               one with no obstacle (2 of 3), `players` Where to? with your proposal, `players-other` with another's,
-//               `queue` the proposals' queue worked by hand (MoveOnLayoutPage, src/gallery/MoveOnSpecimens.tsx)
+//               one with no obstacle (2 of 3) (MoveOnLayoutPage, src/gallery/MoveOnSpecimens.tsx)
 //   ?placePage=spots|spot|hand|none  the GM's place page (dec-7 piece 5b): see the block that builds it, below
 //   &hidden=kind:field,…  those fields kept in each entry's hidden part (#844); &unread=1 never kept at all; see below;
 //               tests/layout/gmHiddenFacts.spec.ts
@@ -66,10 +64,10 @@
 //               `window.__gmUndoesFind()`, the GM's send and its Undo while the page is open
 //               &longName=1 (K18c, page 51's 51-1): Wren's name made long, the card above it on a phone's Player tab
 //   ?placeCard=1 the players' place card (#1688) in the page's card area; `bare` nothing shown, `nameless` a section of a
-//               place not known, `new` at no place with a section shared, `messy` long names and 999; `gm` the GM's Knowledge sheet with its eyes
-//   ?knowledge=1 a place's Knowledge sheet open (dec-7 piece 6a), wired to no screen: `one` a lone section (open at
-//               the start, set out in blocks), `empty` a place with nothing written; sf-13 (KN1), with the eyes:
-//               `area` a Location with its own and its Area's, `alone` nothing of its own, `neither`, `long` long names
+//               place not known, `new` at no place with a section shared, `messy` long names and 999
+//   ?knowledge=1 the GM's Region sheet open on Knowledge (97-G68), its shares kept on the page: `one` a lone section
+//               (set out in blocks), `empty` a place with nothing written, `area` a Location with its own and its
+//               Area's, `alone` nothing of its own, `neither`, `long` long names
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../ui/fonts.css';
@@ -1482,9 +1480,12 @@ world.tables.check_results.push({
 });
 world.tables.waiting_encounters.push({ id: 'waiting-road', campaign_id: road.id, expedition_id: road.expedition, check_result_id: 'check-road-prowl', watch: null, state: 'waiting', started_at: null, dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: '2026-11-03T10:00:00Z' });
 world.tables.places.push({ id: 'place-heron-rise', campaign_id: road.id, name: 'Heron Rise', description: '', terrain_id: 'sedge', image_asset_id: null, version: 1, undone: false, created_by: gm, created_at: '2026-11-03T10:00:00Z', updated_at: '2026-11-03T10:00:00Z' });
+// The group was shown the hummock on an earlier visit, so What we know lists it: an old piece shown on the visit under way
+// is not sent to players (#2019).
+world.tables.group_places.push({ id: 'group-place-heron-before', campaign_id: road.id, expedition_id: road.expedition, group_number: 1, place_id: 'place-heron-rise', shown: true, moved_on: true, undone: false, created_at: '2026-11-03T09:00:00Z' });
 world.tables.group_places.push({ id: 'group-place-heron', campaign_id: road.id, expedition_id: road.expedition, group_number: 1, place_id: 'place-heron-rise', shown: true, moved_on: false, undone: false, created_at: '2026-11-03T10:00:00Z' });
 world.tables.place_pieces.push({ id: 'piece-heron', campaign_id: road.id, place_id: 'place-heron-rise', kind: 'description', body: 'A low hummock where grey herons stand in the shallows and watch the causeway.', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false, created_at: '2026-11-03T10:00:00Z' });
-world.tables.piece_shows.push({ id: 'show-heron', campaign_id: road.id, group_place_id: 'group-place-heron', piece_id: 'piece-heron', group_number: 1, shown: true, shown_at: '2026-11-03T10:01:00Z', undone: false });
+world.tables.piece_shows.push({ id: 'show-heron', campaign_id: road.id, group_place_id: 'group-place-heron-before', piece_id: 'piece-heron', group_number: 1, shown: true, shown_at: '2026-11-03T09:01:00Z', undone: false });
 
 const reedCamp = fenTrek('The Reed Camp', 20);
 world.tables.camps.push({ id: 'camp-reed', campaign_id: reedCamp.id, expedition_id: reedCamp.expedition, group_number: 1, day: 0, quick: false, fire_type_id: 'reed-fire', fire_name: 'Reed fire', fuel_item: 'reed-bundle', applied_at: null, created_by: gm, undone: false, version: 1, created_at: '2026-11-03T19:00:00Z', updated_at: '2026-11-03T19:00:00Z' });
@@ -1852,6 +1853,14 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
           },
     ),
   });
+  // With &foe=1 (#2107; G-207): the stone kin pick two backgrounds, and the causeway mason asks for a kind of foe under
+  // its pick, once for each take; the second background asks for one of the pack's weapon types. Only with the flag.
+  const withFoe = new URLSearchParams(window.location.search).get('foe') === '1';
+  const stoneKinWithFoe = (found: Record<string, unknown>): Record<string, unknown> => ({
+    ...found,
+    rolls: 2,
+    entries: ((found.entries ?? []) as Record<string, unknown>[]).map((e, i) => (e.id === 'causeway-mason' ? { ...e, choose: { label: 'Kind of foe', free: true } } : i === 1 ? { ...e, choose: { label: 'Weapon type', from: 'weaponTypes' } } : e)),
+  });
   // With &bare=1 (cef-9, CEF2a, #705; frame 70-F4): Deep croak has no words of its own, so its entry has nothing beyond
   // its row and the Languages step draws its row with no ⓘ. Only with the flag.
   const bareTongue = new URLSearchParams(window.location.search).get('bare') === '1';
@@ -1863,7 +1872,7 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   for (const source of [fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
-        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
+        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
   // With &marked=1 (CEF5, #708; FX7, fxb-1 to fxb-5): the Marsh Chaplain is marked for the methods it lists only
@@ -4796,9 +4805,7 @@ const popupsFit = new URLSearchParams(window.location.search).get('popupsFit');
 const door = new URLSearchParams(window.location.search).get('door');
 const turnTile = new URLSearchParams(window.location.search).get('turnTile');
 const playerTurn = new URLSearchParams(window.location.search).get('playerTurn');
-const gmTurn = new URLSearchParams(window.location.search).get('gmTurn');
 const hiddenHere = new URLSearchParams(window.location.search).get('hiddenHere');
-const trap = new URLSearchParams(window.location.search).get('trap');
 // #1133 C, group f: five sheets no other scene opens, drawn alone (src/testing/la1133cScenes.tsx).
 const la1133c = new URLSearchParams(window.location.search).get('la1133c');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
@@ -4831,15 +4838,6 @@ if (playersMap) {
       </main>
     </StrictMode>,
   );
-} else if (trap) {
-  // The trap card (DT5, #951): the GM's place page asks it on entering a place with a trap the pack gives a chance.
-  const { TrapLayoutPage } = await import('../gallery/TrapSpecimens.tsx');
-  await import('../gallery/Gallery.css');
-  createRoot(root).render(
-    <StrictMode>
-      <TrapLayoutPage state={trap} />
-    </StrictMode>,
-  );
 } else if (hiddenHere) {
   // The GM's Hidden here (DT3, #949): its pop-up and the button; the GM's place page in a dungeon (#952) places them.
   const { HiddenHereLayoutPage } = await import('../gallery/HiddenHereSpecimens.tsx');
@@ -4849,17 +4847,8 @@ if (playersMap) {
       <HiddenHereLayoutPage state={hiddenHere} />
     </StrictMode>,
   );
-} else if (gmTurn) {
-  // The GM's Player Actions (DT2, #948): the tile and its sheet; the GM's place page in a dungeon (#952) places them.
-  const { GmTurnLayoutPage } = await import('../gallery/GmTurnSpecimens.tsx');
-  await import('../gallery/Gallery.css');
-  createRoot(root).render(
-    <StrictMode>
-      <GmTurnLayoutPage state={gmTurn} />
-    </StrictMode>,
-  );
 } else if (playerTurn) {
-  // The players' Player Actions as parts (DT2, #947): the turn tile's button, its sheet and the weather icons.
+  // The players' time tile and top row in a dungeon, and the weather icons.
   const { PlayerTurnLayoutPage } = await import('../gallery/PlayerTurnSpecimens.tsx');
   await import('../gallery/Gallery.css');
   createRoot(root).render(
@@ -4877,7 +4866,7 @@ if (playersMap) {
     </StrictMode>,
   );
 } else if (door) {
-  // A door's pop-up alone (DT4, #950): no screen opens it until "Door…" in Player Actions or the door on the map.
+  // A door's pop-up alone (DT4, #950): the app opens it from the door on the map.
   const { DoorLayoutPage } = await import('../gallery/DoorSpecimens.tsx');
   await import('../gallery/Gallery.css');
   createRoot(root).render(
@@ -4970,7 +4959,7 @@ if (playersMap) {
     </StrictMode>,
   );
 } else if (knowledge) {
-  // A place's Knowledge alone (dec-7 piece 6a): no screen opens it until the place page (5b).
+  // The Region sheet's Knowledge tab alone (#1742), as the gallery draws it.
   const { KnowledgeLayoutPage } = await import('../gallery/KnowledgeSpecimens.tsx');
   await import('../gallery/Gallery.css');
   createRoot(root).render(

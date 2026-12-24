@@ -133,7 +133,7 @@ describe("adding a level's map file (82-7)", () => {
     await user.click(within(dialog).getByRole('button', { name: line }));
     const info = await screen.findByRole('dialog', { name: 'Use it as a picture' });
     expect(within(info).getByText(line)).toBeTruthy();
-    await user.click(within(info).getByRole('button', { name: 'Got it' }));
+    await user.click(within(info).getByRole('button', { name: 'Close' }));
     await user.click(within(dialog).getByRole('button', { name: 'Use it as a picture' }));
     await screen.findByText('Map added (hidden): Ground floor');
     expect(world.tables.places[0]?.map_asset_id).toBeTruthy();

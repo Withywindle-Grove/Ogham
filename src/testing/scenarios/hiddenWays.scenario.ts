@@ -1,7 +1,6 @@
 // Which ways of a pack are hidden (#2025; hard rule 5): one rule, `private.way_hidden`, for the players' ways on as for the
 // doors of a level. Every name is invented ("The Gull Tower").
 import { expect } from 'vitest';
-import { loadWayOut } from '../../modules/expedition/dungeonWayOut.ts';
 import { loadHiddenHere } from '../../modules/expedition/hiddenHere.ts';
 import { loadMoveOn } from '../../modules/expedition/moveOnWays.ts';
 import { openWay } from '../../modules/expedition/placeMove.ts';
@@ -52,10 +51,10 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: 'the GM’s Hidden here, Move on and the way out say of each way what the players are sent',
+    says: 'the GM’s Hidden here and Move on say of each way what the players are sent',
     mirrors,
     async run(ctx) {
-      // One way more leads out of the tower: marked only `secret`, so the party is at no way out until it is shown.
+      // One way more leads out of the tower: marked only `secret`, so Move on has it hidden until it is shown.
       const hatch = way('gt-hatch', { type: 'secret', to: 'gt-moor' });
       const t = await inTheHall(ctx, [...HIDDEN, hatch, ...PLAIN]);
       const campaignId = t.campaign.id;
@@ -68,13 +67,13 @@ export const scenarios: Scenario[] = [
             listed: here.routes.map((r) => r.routeId).sort(),
             shown: here.routes.filter((r) => r.shown).map((r) => r.routeId).sort(),
             open: move.ways.filter((w) => !w.route.hidden).map((w) => w.route.id).sort(),
-            out: (await loadWayOut(db, campaignId, t.expeditionId))?.kind,
+            out: move.ways.filter((w) => w.farEnd === 'gt-moor').map((w) => w.route.hidden),
           };
         });
       const all = idsOf([...HIDDEN, hatch]);
-      expect(await screens(), `nothing shown (${ctx.side})`).toEqual({ listed: all, shown: [], open: await sent(ctx, t), out: 'not' });
+      expect(await screens(), `nothing shown (${ctx.side})`).toEqual({ listed: all, shown: [], open: await sent(ctx, t), out: [true] });
       for (const id of all) await reveal(ctx, t, id, true);
-      expect(await screens(), `each shown (${ctx.side})`).toEqual({ listed: all, shown: all, open: await sent(ctx, t), out: 'at' });
+      expect(await screens(), `each shown (${ctx.side})`).toEqual({ listed: all, shown: all, open: await sent(ctx, t), out: [false] });
       expect(await sent(ctx, t)).toEqual(idsOf([...HIDDEN, hatch, ...PLAIN]));
     },
   },

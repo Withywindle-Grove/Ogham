@@ -18,7 +18,7 @@ export interface RouteWay {
   unit: string;
   /**
    * The icon the pack names for this way (pf-25), as written, trimmed: a name meant to be in the app's set. Absent
-   * when the pack names none (the way's `by` is then read; `wayIconOf`, ui/iconSet.ts). The GM's read only: what a
+   * when the pack names none. No screen draws it now: Travel's rows have footprints or a door. The GM's read only: what a
    * player's device is sent (`campaign_ways_on`) has by, name, value, unit and mode, and no icon.
    */
   icon?: string;

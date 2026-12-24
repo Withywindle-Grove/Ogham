@@ -124,11 +124,6 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       ['.time-strip__title-button', "a heading tapped to open the procedure (B5, B14): dotted, allowed by fl-5"],
       ['.campaign-heading__name', "a heading tapped to rename the campaign: dotted, allowed by fl-5"],
       ['.derived-fields__label', 'a derived field’s label that opens its explanation: a help line'],
-      // st-2 (2026-11-14, page 16 T3a, approved st-8): while the date is unset, the band's date line is itself the tap
-      // that sets it, drawn underlined ("Day 1. Set the date").
-      ['.scene-band__date-line--tap', "the band's unset date line, the tap that sets it (st-2, drawn on page 16 T3a)"],
-      // fx2-2 (2026-12-07, page 72, 72-G2): the GM's "Session 4." is a quiet link, underlined as "Set the date" is.
-      ['.scene-band__over-link', "the GM's session number, the tap that sets it (fx2-2, drawn on page 72, 72-G2)"],
       // gpp-3 (#1385; 93-18C, 93-22, 93-P8): the same two taps, moved out of the GM's band to the Menu bar (or the
       // band's top line on a phone), underlined as they were.
       ['.scene-bar__link', "the GM's session number in the Menu bar, the tap that sets it (fx2-2, gpp-3; 93-22)"],
@@ -149,10 +144,6 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       // S19 (ap-11, ic-2; page 16 T11): the end card's Undo, kept in its head until Done, is the app's Undo as the
       // toast draws it: the turned-back arrow and the underlined word.
       ['.end-card__undo', "the end card's Undo, the app's Undo as the toast's (ap-11, ic-2)"],
-      // p2p-10 (2026-11-18; page 23, LA1, approved 2026-11-18; plan scene-point-to-point B3): a word of a place's
-      // description that names another of its pieces is bold and underlined, in the book's format. Not a control: it
-      // sits inside the piece's own row.
-      ['.place-page__named', "a description's word naming another piece, bold and underlined (p2p-10, LA1)"],
       // p45-16 (2026-11-26; page 45, FD3 and FD3b, approved 2026-11-26): the find card's "and N more" goes somewhere
       // (the Pack at the new rows), underlined as a link is, with the row's chevron (fl-1 allows text that goes somewhere).
       ['.find-card__more-words', "the find card's “and N more”, opening the Pack at the new rows (p45-16, FD3b)"],

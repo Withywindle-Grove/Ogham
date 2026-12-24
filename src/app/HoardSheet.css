@@ -36,11 +36,6 @@
   overflow-wrap: break-word;
 }
 
-/* A thing's name on the hoard's sheet, in the book's bold (FD5, TR2; ⚑ 5 of #158, B, 28 Nov); the edit row stays plain. */
-.hoard-sheet__name {
-  font-weight: var(--weight-book-name);
-}
-
 /* A focused row wears the whole focus ring (impeccable audit 6): the sheet's scrolling body clips anything past its
    padding box, which cut the ring's sides off and left two full-width rules. The row's button reaches a step into the
    sheet's padding on each side, its words where they were, and the ring sits just inside it, rounded. */

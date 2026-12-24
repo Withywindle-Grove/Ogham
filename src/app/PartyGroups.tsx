@@ -74,7 +74,6 @@ import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeR
 import { useLastGoodRules } from './PlaceRules.tsx';
 import { PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage } from './PlayersScenePage.tsx';
 import { PlayersBottomTiles, PlayersTopTiles } from './PlayersSceneTiles.tsx';
-import { turnPartyOf } from './PlayerTurnActions.tsx';
 import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
@@ -341,7 +340,7 @@ export function PartyGroups({
   const gmWays = gmScene.value?.place.time?.exploring;
   // The players' reads are made as the player only when that is someone else (the GM's own character reads as him).
   const readAs = player !== undefined && player !== user.id ? player : undefined;
-  const ways = usePlayersWaysOn(db, campaign.id, !gm, storeUser);
+  const ways = usePlayersWaysOn(db, campaign.id, !gm, readAs, storeUser);
   // The players' place card (P4): the Area's card's read and what the GM has shared (a player's only).
   const placeCards = usePlayersPlaceCards(db, campaign.id, !gm, readAs, storeUser);
   // The players' map (P5): the shared map of the last place shown to each of a player's groups. Its read has no form
@@ -690,8 +689,6 @@ export function PartyGroups({
             perStep: tripMode.perStep,
             members: turnTravellers.get(n) ?? [],
             membersOf: (other) => turnTravellers.get(other) ?? [],
-            party: turnPartyOf(marchers, members, me, campaign.id).party,
-            placeName: (placeId) => [...places.values()].find((p) => p.place?.id === placeId)?.place?.name ?? null,
           }
         : null;
     return (

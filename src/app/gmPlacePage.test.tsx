@@ -18,9 +18,7 @@
 //   * while an encounter card waits, the page draws no "Waiting for you" and Move on keeps the accent (it waits behind
 //     the "!"; notices-for-the-gm, "Move on");
 //   * the page and the pop-ups it opens are drawn in the book's faces, and the faces' scope is not creation's (it changes
-//     no part's behaviour);
-//   * waiting proposals: one names who and where with the way and "An obstacle."; several are numbered under "N ways
-//     proposed"; one "Answer" button.
+//     no part's behaviour).
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useContext, useState } from 'react';
@@ -38,7 +36,6 @@ import { TEST_UNITS, travelRow } from '../testing/travel.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
 import { Icon, StepIcon } from '../ui/icons.tsx';
-import { ProposalsWaiting } from '../ui/MoveOnParts.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage, NO_REGION, numberedName } from './GmPlacePage.tsx';
@@ -738,38 +735,6 @@ describe('the book’s faces (po-3)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'A pop-up' });
     expect(dialog.closest('.book-faces')).toBeTruthy();
     expect(dialog.closest('.book-type')).toBeNull();
-  });
-});
-
-describe('proposals that wait (page 12)', () => {
-  it('one names who and where, the way, and An obstacle; several are numbered; one Answer button', async () => {
-    const user = userEvent.setup();
-    const answer = vi.fn();
-    const { rerender } = render(<ProposalsWaiting accent proposals={[{ id: 'a', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true }]} onAnswer={answer} />);
-    expect(screen.getByRole('heading', { name: 'Wren proposes: to the sea cave' })).toBeTruthy();
-    expect(screen.getByText('An obstacle.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Answer' }));
-    expect(answer).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Answer' }).className).toContain('button-primary');
-    rerender(
-      <ProposalsWaiting
-        proposals={[
-          { id: 'a', who: 'Wren', to: 'the sea cave', way: 'Rowing, 2 turns', obstacle: true },
-          { id: 'b', who: 'Ash', to: 'the wreck', way: 'Rowing, 1 turn', obstacle: false },
-          { id: 'c', who: 'Bram', to: 'the breakwater', way: 'Swimming, 999 turns', obstacle: false },
-        ]}
-        onAnswer={answer}
-      />,
-    );
-    expect(screen.getByRole('heading', { name: '3 ways proposed' })).toBeTruthy();
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.getAllByRole('button', { name: 'Answer' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Answer' }).className).toContain('button-secondary');
-  });
-
-  it('none waiting: nothing at all', () => {
-    const { container } = render(<ProposalsWaiting proposals={[]} onAnswer={() => undefined} />);
-    expect(container.textContent).toBe('');
   });
 });
 

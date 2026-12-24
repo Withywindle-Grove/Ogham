@@ -10,7 +10,7 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
-import { settingSourceLine } from '../ui/SpreadPages.tsx';
+import { settingSourceLine } from '../ui/SpreadReader.tsx';
 import { circleInitials } from './partyCircles.ts';
 
 // The two boxes' words as frame 97-G17 has them, approved.

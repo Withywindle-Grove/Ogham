@@ -1,26 +1,20 @@
-// Spec scene-pack, piece B (#205; sf-6b, ⚑ 9 "Home Two's fix"; page 44, DT1, DT2): what feeds the rule of piece A
-// (`linesAtHand`) for one place's card, from the pieces' GM facts and the place's pack entry. Seam 1, pure functions.
+// Spec scene-pack, piece B (#205; sf-6b, ⚑ 9 "Home Two's fix"; page 44, DT1, DT2): the detail row of a book entry, read
+// from the campaign's entries (`bookReader`). Seam 1, pure functions. (Which row stood under which piece, and in which
+// fold, went with the old place card, #1693: numbers 1 to 5.)
 // Invented names only (the Wreck, the Ferryman, Mud crab, Old Harl, Lamp oil, Eel). In plain words:
-//   1. A piece names a creature, a character or a thing by its pack id; a creature keeps the piece's count.
-//   2. A place the GM made by hand keeps its typed words ("asleep", "wolves ×3"): a word no pack knows is no row.
-//   3. The place's own pack names more: its creatures, its treasure's things and the people whose place it is; those no
-//      piece names stand in the fold, so no row is lost (DT1: Old Harl, whom no piece names).
-//   4. A character who uses the Ferryman's block gets the short row; one with a block of their own keeps their own line.
-//   5. Each row has a name, never a machine id; a thing the packs lack on a pack-made place says so.
+//   5. Each row has a name, never a machine id: an entry the packs lack, of a kind with no row, or with no name but its
+//      id, gives none.
 //   6. A link in a fact (pw-5) opens the book entry it names, from the pack it names; one not there, or of a kind the
 //      pop-up can't show, opens nothing, nor does an item sent as its face; for one read each entry is built once.
 //   7. An item's row (fxl-7): its weapon's Damage and Range, through the reader its sheet uses, the first mode's where
 //      the block has none (SB-6), then `description`, else `notes`; a range set out in bands is one figure, its bands'
 //      far ends and its unit (FX1 ⚑ 1, ruled 2026-12-06).
 //   8. An item's row says its bonus first (fx3-9; 77-G1): a bonus, a hidden bonus (cursed, or starting unidentified), none, "+999".
-//   9. The book fold (fx3-10; 77-H1; book mode's text since pp93-1, which has no folded line; bk-1, 2026-12-20): it keeps
-//      the book's words whole, even those a piece says, and the rows no piece names; with neither, no fold. The rule's
-//      own cases are in bookFold.test.ts.
+//   9. The card keeps the book's words whole, even those a piece says (bk-1, 2026-12-20; the card's rows since #1671).
 import { describe, expect, it } from 'vitest';
-import type { Piece } from '../modules/expedition/placePlay.ts';
+import { bookRowsOf } from '../modules/expedition/bookRows.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
-import { bookFoldOf } from './bookFold.ts';
-import { cardLinesAtHand, itemRowParts, linkDetail, linkDetailsOf, type AtHandRead } from './placeLinesAtHand.ts';
+import { bookReader, itemRowParts, linkDetail, linkDetailsOf, type AtHandRead } from './placeLinesAtHand.ts';
 
 const PACK = 'pack-reed';
 const entry = (kind: string, id: string, name: string, data: Record<string, unknown> = {}) => ({ packId: PACK, kind, packEntryId: id, name, data: { id, name, ...data } });
@@ -33,133 +27,30 @@ const harl = entry('npc', 'reed-old-harl', 'Old Harl', { role: 'a ferryman', loc
 const elsewhere = entry('npc', 'reed-mother-sedge', 'Mother Sedge', { locationId: 'customs-shed', statBlockId: 'reed-ferryman' });
 const read: AtHandRead = { packs: [{ packId: PACK, shortName: 'Reed', statBlockLayout: null }], entries: [ferryman, crab, eel, oil, ring, harl, elsewhere] };
 
-let n = 0;
-const piece = (kind: Piece['kind'], text: string, gm: Partial<Piece['gm']> = {}, shown = false): Piece => ({
-  id: `piece-${++n}`,
-  kind,
-  text,
-  shown,
-  shownAt: null,
-  gm: { value: '', trigger: '', statLine: '', ...gm },
-  version: 1,
-});
-// Frame DT1's place, "2. The Wreck": the description, Sailcloth (the Ferryman ×3), Hold (Mud crab ×4), the crate (Lamp
-// oil); the pack also lists an Eel no piece shows, the Bronze ring in a hoard, and Old Harl, who lives here.
-const wreckPieces = [
-  piece('description', 'A cog on her side on the bar.', {}, true),
-  piece('person', 'Three men sleep under a sailcloth.', { statLine: 'reed-ferryman ×3 (asleep)' }),
-  piece('person', 'Black water to the knee.', { statLine: 'reed-mud-crab ×4' }),
-  piece('treasure', 'Eight flasks of lamp oil, dry.', { value: 'Item: reed-lamp-oil' }, true),
-];
+// Frame DT1's place, "2. The Wreck": the Ferryman ×3, an Eel, and the Bronze ring in a hoard.
 const wreck = { packId: PACK, entryId: 'the-wreck', data: { contents: [{ statBlockId: 'reed-ferryman', count: 3, appearance: 'Three men' }, { statBlockId: 'reed-eel', count: 1 }], treasure: [{ text: 'Bronze ring', hoard: 'Ring', itemId: 'reed-bronze-ring' }] } };
 
-describe('1, 2. what a piece names', () => {
-  // One piece's rows on a card, read through `cardLinesAtHand` as the screen reads them.
-  const rowsOf = (gm: Partial<Piece['gm']>, place: typeof wreck | null) =>
-    cardLinesAtHand([piece('person', 'Someone stands here.', gm)], place, read).pieces[0]!.map((r) => [r.form, r.form === 'missing' ? r.words : r.name, r.count]);
+describe('5. a row has a name, never a machine id', () => {
+  const { lineOf } = bookReader(read, PACK);
 
-  // Purpose: a creature's piece names its stat block with the piece's count; a character and a thing are named alone.
-  it('reads a creature with its count, a character and a thing', () => {
-    expect(rowsOf({ statLine: 'reed-ferryman ×3 (asleep)' }, wreck)).toEqual([['full', 'Ferryman', '3']]);
-    expect(rowsOf({ statLine: 'reed-ferryman ×1d4' }, wreck)).toEqual([['full', 'Ferryman', '1d4']]);
-    expect(rowsOf({ statLine: 'NPC: reed-old-harl' }, wreck)).toEqual([['full', 'Old Harl', null]]);
-    expect(rowsOf({ value: '40 gp, Item: reed-lamp-oil' }, wreck)).toEqual([['full', 'Lamp oil', null]]);
-  });
-
-  // Purpose: on a place made by hand, a typed word no pack knows ("asleep", "wolves ×3") is no row, so the card never
-  // says "Not in your packs" over the GM's own words.
-  it("leaves a hand-made place's typed words alone", () => {
-    expect(rowsOf({ statLine: 'asleep' }, null)).toEqual([]);
-    expect(rowsOf({ statLine: 'wolves ×3' }, null)).toEqual([]);
-    expect(rowsOf({ statLine: 'NPC: someone' }, null)).toEqual([]);
-  });
-});
-
-describe('3, 4. where each line stands on the Wreck', () => {
-  const atHand = cardLinesAtHand(wreckPieces, wreck, read);
-
-  // Purpose: each piece carries the line it names, in full, with its count; the description carries none.
-  it('puts each named line on its piece', () => {
-    expect(atHand.pieces.map((rows) => rows.map((r) => [r.form, r.form === 'missing' ? r.words : r.name, r.count]))).toEqual([
-      [],
-      [['full', 'Ferryman', '3']],
-      [['full', 'Mud crab', '4']],
-      [['full', 'Lamp oil', null]],
-    ]);
-  });
-
-  // Purpose: the fold keeps what no piece names: the Eel, Old Harl (short: he uses the Ferryman's block, which already
-  // stands on Sailcloth) and the hoard's Bronze ring; a person who lives elsewhere is not on this card.
-  it('keeps the rest in the fold, Old Harl as the short row', () => {
-    expect(atHand.fold.statLines.map((r) => [r.form, r.form === 'missing' ? r.words : r.name])).toEqual([
-      ['full', 'Eel'],
-      ['short', 'Old Harl'],
-    ]);
-    const harlRow = atHand.fold.statLines[1]!;
-    expect(harlRow.form === 'short' && harlRow.words).toBe('Same stat line as the Ferryman.');
-    expect(atHand.fold.items.map((r) => r.form !== 'missing' && r.name)).toEqual(['Bronze ring']);
-  });
-
-  // Purpose: Old Harl's row says who he is and carries the block he uses; a thing's row carries its rule.
-  it('builds each detail from the pack entry', () => {
-    const harlRow = atHand.fold.statLines[1]!;
-    expect(harlRow.form !== 'missing' && harlRow.detail.kind).toBe('a ferryman');
-    expect(harlRow.form !== 'missing' && harlRow.detail.uses?.name).toBe('Ferryman');
-    const oilRow = atHand.pieces[3]![0]!;
-    expect(oilRow.form !== 'missing' && oilRow.detail.rule).toBe('One flask fills a lantern once.');
-  });
-
-  // Purpose: a character with a block of their own keeps their own full line (DT1 C).
-  it('keeps a character with a block of their own in full', () => {
+  // Purpose: a creature, a character (with the block they use, their own where they have one) and a thing each give a row
+  // by name, with who they are or its rule, and no words of a row carry an id.
+  it('builds each row from its entry, with no id in it', () => {
+    const rows = ['statBlock/reed-ferryman', 'statBlock/reed-mud-crab', 'npc/reed-old-harl', 'item/reed-lamp-oil'].map((ref) => lineOf(ref)!);
+    expect(rows.map((r) => [r.kind, r.name])).toEqual([['statBlock', 'Ferryman'], ['statBlock', 'Mud crab'], ['npc', 'Old Harl'], ['item', 'Lamp oil']]);
+    expect([rows[2]!.detail!.kind, rows[2]!.detail!.uses?.name, rows[3]!.detail!.rule]).toEqual(['a ferryman', 'Ferryman', 'One flask fills a lantern once.']);
+    expect(JSON.stringify(rows.map((r) => r.detail))).not.toMatch(/reed-/);
     const own = entry('statBlock', 'reed-old-harl-stats', 'Old Harl', { fields: { Level: '2' } });
     const ownHarl = { ...harl, data: { ...harl.data, statBlockId: 'reed-old-harl-stats' } };
-    const mine = cardLinesAtHand(wreckPieces, wreck, { ...read, entries: [ferryman, crab, eel, oil, ring, ownHarl, own] });
-    expect(mine.fold.statLines.map((r) => [r.form, r.form === 'missing' ? r.words : r.name])).toEqual([
-      ['full', 'Eel'],
-      ['full', 'Old Harl'],
-    ]);
+    expect(bookReader({ ...read, entries: [ferryman, ownHarl, own] }, PACK).lineOf('npc/reed-old-harl')!.detail!.uses?.name).toBe('Old Harl');
   });
 
-  // Purpose: the rows in equal the rows out, and no row carries a machine id.
-  it('drops no row and shows no id', () => {
-    const rows = [...atHand.pieces.flat(), ...atHand.fold.statLines, ...atHand.fold.items];
-    expect(rows).toHaveLength(6);
-    const words = rows.map((r) => (r.form === 'missing' ? r.words : `${r.name} ${r.form === 'short' ? r.words : ''} ${r.detail.kind ?? ''}`));
-    expect(words.join(' ')).not.toMatch(/reed-/);
-  });
-});
-
-describe("3b. a hoard's things (44-5 B: the Crate carries Lamp oil ×8)", () => {
-  // Purpose: a hoard's piece, led by the hoard's name, carries its things' rows with their counts, so they don't fall
-  // to the fold.
-  it("puts a hoard's things on the hoard's piece, with their counts", () => {
-    const crate = { ...piece('treasure', 'Eight flasks of lamp oil, dry.', {}), lead: 'Crate' };
-    const place = { packId: PACK, entryId: 'the-wreck', data: { hoards: [{ name: 'Crate', text: 'Eight flasks of lamp oil, dry.' }], treasure: [{ text: 'Lamp oil', qty: 8, hoard: 'Crate', itemId: 'reed-lamp-oil' }] } };
-    const atHand = cardLinesAtHand([crate], place, read);
-    expect(atHand.pieces[0]!.map((r) => [r.form, r.form === 'missing' ? r.words : r.name, r.count])).toEqual([['full', 'Lamp oil', '8']]);
-    expect(atHand.fold.items).toEqual([]);
-  });
-});
-
-describe('5. the edges', () => {
-  // Purpose: on a pack-made place, a creature the packs lack says so on its piece, never its id.
-  it("says a missing creature isn't in your packs", () => {
-    const lost = [piece('person', 'Something in the reeds.', { statLine: 'reed-no-such-beast ×2' })];
-    const atHand = cardLinesAtHand(lost, { ...wreck, data: {} }, read);
-    expect(atHand.pieces[0]).toEqual([{ form: 'missing', kind: 'statBlock', count: '2', words: 'Not in your packs: a creature' }]);
-  });
-
-  // Purpose: a place the GM made by hand (no pack) gives the fold nothing, and its typed words give no row.
-  it('reads nothing more on a hand-made place', () => {
-    const typed = [piece('person', 'Wolves at the treeline.', { statLine: 'wolves ×3' })];
-    const atHand = cardLinesAtHand(typed, null, read);
-    expect(atHand).toEqual({ pieces: [[]], fold: { statLines: [], items: [] } });
-  });
-
-  // Purpose: a place whose pieces name no line and whose pack names none has an empty fold and no quiet line.
-  it('gives an empty fold when nothing is named', () => {
-    const atHand = cardLinesAtHand([piece('description', 'Mud.')], { ...wreck, entryId: 'nowhere', data: {} }, read);
-    expect(atHand).toEqual({ pieces: [[]], fold: { statLines: [], items: [] } });
+  // Purpose: an entry the packs lack, a kind with no row (a table), and an entry named only by its id give no row.
+  it('gives no row for a missing entry, a kind with none, or a name that is only the id', () => {
+    const table = entry('table', 'reed-rumours', 'Rumours');
+    const nameless = entry('item', 'reed-thing', 'reed-thing');
+    const reader = bookReader({ ...read, entries: [...read.entries, table, nameless] }, PACK);
+    for (const ref of ['statBlock/reed-no-such-beast', 'table/reed-rumours', 'item/reed-thing']) expect(reader.lineOf(ref)).toBeNull();
   });
 });
 
@@ -285,25 +176,23 @@ describe("7. an item's row reads its figures, then its words (fxl-7, SB-6)", () 
     for (const weapon of [noUnit, backwards]) expect(itemRowParts(weapon).figures).toEqual([{ label: 'Damage', value: '1d8' }]);
   });
 
-  // Purpose: on the place card, an item that starts unidentified (its own `startsUnidentified`, or a minus bonus, a
+  // Purpose: at a place, an item that starts unidentified (its own `startsUnidentified`, or a minus bonus, a
   // curse) reads no bonus on its row; a plain magic one reads it.
-  it("hides the card row's bonus of an item that starts unidentified", () => {
+  it("hides the row's bonus of an item that starts unidentified", () => {
     const figuresOf = (data: Record<string, unknown>) => {
       const ring = entry('item', 'reed-ring', 'Reed ring', data);
-      const row = cardLinesAtHand([piece('treasure', 'A ring.', { value: 'Item: reed-ring' })], null, { ...read, entries: [...read.entries, ring] }).pieces[0]![0]!;
-      return row.form === 'missing' ? null : row.detail.figures;
+      return bookReader({ ...read, entries: [...read.entries, ring] }, PACK).lineOf('item/reed-ring')!.detail!.figures;
     };
     expect(figuresOf({ armour: { base: 1, magicBonus: 1 } })).toEqual([{ label: 'Bonus', value: '+1' }]);
     expect(figuresOf({ armour: { base: 1, magicBonus: 1 }, startsUnidentified: true })).toEqual([]);
     expect(figuresOf({ armour: { base: 1, magicBonus: -1 } })).toEqual([]);
   });
 
-  // Purpose: the place card's row is built the same way from the pack's item.
-  it("builds the card's item row with its figures", () => {
+  // Purpose: an entry's row is built the same way from the pack's item.
+  it("builds an item's row with its figures", () => {
     const fire = entry('item', 'reed-marsh-fire', 'Flask of marsh-fire', { weapon: { damage: '1d8' }, notes: 'Burns for two rounds.' });
-    const lines = cardLinesAtHand([piece('treasure', 'Six flasks.', { value: 'Item: reed-marsh-fire' })], null, { ...read, entries: [...read.entries, fire] });
-    const row = lines.pieces[0]![0]!;
-    expect(row.form !== 'missing' && [row.detail.figures, row.detail.rule]).toEqual([[{ label: 'Damage', value: '1d8' }], 'Burns for two rounds.']);
+    const { detail } = bookReader({ ...read, entries: [...read.entries, fire] }, PACK).lineOf('item/reed-marsh-fire')!;
+    expect([detail!.figures, detail!.rule]).toEqual([[{ label: 'Damage', value: '1d8' }], 'Burns for two rounds.']);
   });
 });
 
@@ -359,117 +248,77 @@ describe('9. an entry of the setting named from a place (EB5)', () => {
     ],
     entries: [lurker, flask, sedge, stranger, ferry],
   };
-  const shed = (contents: unknown[], treasure: unknown[] = []) => ({ packId: MILL, entryId: 'the-shed', data: { contents, treasure } });
-  const hold = (statLine: string) => piece('person', 'Black water to the knee.', { statLine });
-  const hpOf = (row: { form: string; detail?: unknown } | undefined) => {
-    const detail = row && row.form !== 'missing' ? (row.detail as { shown: { line: { label: string; value: string }[] } }) : null;
+  const { lineOf } = bookReader(millRead, MILL);
+  const hpOf = (ref: string, own?: (number | null)[]) => {
+    const detail = lineOf(ref, own)?.detail as { shown: { line: { label: string; value: string }[] } } | null | undefined;
     return detail?.shown.line.find((f) => f.label === 'Hit points')?.value ?? null;
   };
 
-  // Purpose: a contents line that names the setting's creature carries its Detail row on its piece, with its count, and
-  // the line's own hit points in the block's place.
-  it("gives a setting creature's row on its piece, with the line's own hit points", () => {
-    const place = shed([{ statBlockRef: 'saltwick:bog-lurker', count: 3, hp: 9, appearance: 'Black water to the knee.' }]);
-    const rows = cardLinesAtHand([hold('a creature ×3')], place, millRead).pieces[0]!;
-    expect(rows.map((r) => [r.form, r.form === 'missing' ? r.words : r.name, r.count])).toEqual([['full', 'Bog lurker', '3']]);
-    expect(hpOf(rows[0])).toBe('9');
+  // Purpose: the setting's creature gives its Detail row by its ref, with the line's own hit points in the block's place.
+  it("gives a setting creature's row, with the line's own hit points", () => {
+    expect(lineOf('statBlock/saltwick:bog-lurker')?.name).toBe('Bog lurker');
+    expect(hpOf('statBlock/saltwick:bog-lurker', [9])).toBe('9');
   });
 
-  // Purpose: a contents line's hit points of 0 and of 999 read whole; two lines with their own numbers are two full rows.
-  it('reads hit points of 0 and 999, each its own line', () => {
-    const place = shed([
-      { statBlockRef: 'saltwick:bog-lurker', count: 999, hp: 0 },
-      { statBlockRef: 'saltwick:bog-lurker', hp: 999 },
-    ]);
-    const fold = cardLinesAtHand([], place, millRead).fold.statLines;
-    expect(fold.filter((r) => r.kind === 'statBlock').map((r) => [r.form, hpOf(r)])).toEqual([
-      ['full', '0'],
-      ['full', '999'],
-    ]);
+  // Purpose: hit points of 0 and of 999 read whole; several creatures with their own numbers read each, one with none by
+  // the block's.
+  it('reads hit points of 0 and 999, and each creature’s own', () => {
+    expect(hpOf('statBlock/saltwick:bog-lurker', [0])).toBe('0');
+    expect(hpOf('statBlock/saltwick:bog-lurker', [999])).toBe('999');
+    expect(hpOf('statBlock/saltwick:bog-lurker', [0, null, 999])).toBe('0, 2d8 (9), 999');
   });
 
   // Purpose: with no `hp` of its own, the setting's block keeps its own hit points.
   it("keeps the block's own hit points where the line gives none", () => {
-    const fold = cardLinesAtHand([], shed([{ statBlockRef: 'saltwick:bog-lurker' }]), millRead).fold.statLines;
-    expect(hpOf(fold[0])).toBe('2d8 (9)');
+    expect(hpOf('statBlock/saltwick:bog-lurker')).toBe('2d8 (9)');
   });
 
   // Purpose: a same-pack creature's line with its own `hp` shows that number too.
   it("gives a same-pack creature's line its own hit points", () => {
-    const place = shed([{ statBlockId: 'mill-ferryman', count: 2, hp: 5, appearance: 'Black water to the knee.' }]);
-    const rows = cardLinesAtHand([hold('mill-ferryman ×2')], place, millRead).pieces[0]!;
-    expect(rows.map((r) => [r.form === 'missing' ? r.words : r.name, r.count, hpOf(r)])).toEqual([['Ferryman', '2', '5']]);
+    expect(hpOf('statBlock/mill-ferryman', [5])).toBe('5');
   });
 
   // Purpose: a person named from the setting shows her stat line, the setting's block, as an adventure's own person does.
   it("gives a person the setting's stat line", () => {
-    const fold = cardLinesAtHand([], shed([]), millRead).fold.statLines;
-    const her = fold.find((r) => r.form !== 'missing' && r.name === 'Mother Sedge');
-    expect(her && her.form !== 'missing' ? her.detail.uses?.name : null).toBe('Bog lurker');
+    expect(lineOf('npc/mother-sedge')?.detail?.uses?.name).toBe('Bog lurker');
   });
 
-  // Purpose: a find named from the setting shows the setting's item line on its piece, with its count.
+  // Purpose: a find named from the setting shows the setting's item line.
   it("gives a find the setting's item line", () => {
-    const place = shed([], [{ text: 'Eight flasks of lamp oil, dry.', itemRef: 'saltwick:oil-flask', qty: 8 }]);
-    const rows = cardLinesAtHand([piece('treasure', 'Eight flasks of lamp oil, dry.')], place, millRead).pieces[0]!;
-    expect(rows.map((r) => [r.form, r.form === 'missing' ? r.words : r.name, r.count])).toEqual([['full', 'Flask of lamp oil', '8']]);
+    expect(lineOf('item/saltwick:oil-flask')?.name).toBe('Flask of lamp oil');
   });
 
-  // Purpose: an entry of a pack not attached shows no row, on its piece, in the fold and as a person's block (69-14 D).
+  // Purpose: an entry of a pack not attached shows no row, by itself and as a person's block (69-14 D).
   it('shows no row for an entry of a pack not attached', () => {
-    const place = shed([{ statBlockRef: 'farshore:rag-nester', appearance: 'A nest of rags.' }], [{ text: 'A rag doll.', itemRef: 'farshore:rag-doll' }]);
-    const atHand = cardLinesAtHand([piece('person', 'A nest of rags.', { statLine: 'a creature' }), piece('treasure', 'A rag doll.')], place, millRead);
-    expect(atHand.pieces).toEqual([[], []]);
-    expect(atHand.fold.items).toEqual([]);
-    const them = atHand.fold.statLines.find((r) => r.form !== 'missing' && r.name === 'The stranger');
-    expect(them && them.form !== 'missing' ? them.detail.uses : 'no row').toBeNull();
-  });
-
-  // Purpose: the setting's creature named by a contents line and by a person is one line: printed once, then the short row.
-  it('prints the same setting block once', () => {
-    const place = shed([{ statBlockRef: 'saltwick:bog-lurker', appearance: 'Black water to the knee.' }]);
-    const atHand = cardLinesAtHand([hold('a creature')], place, millRead);
-    expect(atHand.pieces[0]!.map((r) => r.form)).toEqual(['full']);
-    expect(atHand.fold.statLines.find((r) => r.form !== 'missing' && r.name === 'Mother Sedge')?.form).toBe('short');
+    expect(lineOf('statBlock/farshore:rag-nester')).toBeNull();
+    expect(lineOf('item/farshore:rag-doll')).toBeNull();
+    expect(lineOf('npc/the-stranger')?.detail?.uses).toBeNull();
   });
 });
 
-describe('9. the book fold (fx3-10; page 77, 77-H1; bk-1)', () => {
-  const text = { blocks: [{ kind: 'p' as const, lead: '', text: 'A cog on her side on the bar.' }], firstLine: 'A cog on her side on the bar.' };
-  const { fold } = cardLinesAtHand(wreckPieces, wreck, read);
+describe('9. the book keeps every word (bk-1; #1671)', () => {
   // The book as the keep sets out a person: her paragraph, a sub-heading, then a list of her lines.
   const harlBook = {
     blocks: [
-      { kind: 'p' as const, lead: 'Figure', text: 'Old Harl, mending a net.' },
-      { kind: 'h' as const, text: 'What she says' },
-      { kind: 'list' as const, items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] },
-      { kind: 'h' as const, text: 'Below' },
-      { kind: 'p' as const, lead: 'Hull', text: 'Split open below the waterline.' },
-      { kind: 'source' as const, text: 'p. 4' },
+      { lead: 'Figure', text: 'Old Harl, mending a net.' },
+      { h: 'What she says' },
+      { list: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] },
+      { h: 'Below' },
+      { lead: 'Hull', text: 'Split open below the waterline.' },
+      { source: 'p. 4' },
     ],
-    firstLine: 'Old Harl, mending a net.',
   };
 
-  // Purpose: on the Wreck, whose pieces say the book's words, the fold keeps the book's words whole (bk-1, Francis
-  // 2026-12-20), then the Eel, Old Harl and the Bronze ring, in the order drawn.
-  it('keeps the book words whole and the rows no piece names', () => {
-    const book = bookFoldOf(text, fold);
-    expect(book?.words).toBe(text);
-    expect(book?.statLines.map((r) => r.form !== 'missing' && r.name)).toEqual(['Eel', 'Old Harl']);
-    expect(book?.items.map((r) => r.form !== 'missing' && r.name)).toEqual(['Bronze ring']);
-  });
-
-  // Purpose: every block of the book stays, in its order, heading, list and source included: nothing is dropped
-  // because a piece says it (bk-1, replacing #1299).
+  // Purpose: every block of the book's text is on the card, in its order, heading, list and source included: nothing is
+  // dropped because a piece says it (bk-1, Francis 2026-12-20).
   it('keeps every block of the book in its order', () => {
-    expect(bookFoldOf(harlBook, fold)?.words?.blocks).toEqual(harlBook.blocks);
-    expect(bookFoldOf(harlBook, null)).toEqual({ words: harlBook, statLines: [], items: [] });
-  });
-
-  // Purpose: with no book words and no rows, no fold is drawn; rows alone make one.
-  it('draws no fold with no words and no rows', () => {
-    expect(bookFoldOf(null, { statLines: [], items: [] })).toBeNull();
-    expect(bookFoldOf(null, null)).toBeNull();
-    expect(bookFoldOf(null, fold)?.statLines).toHaveLength(2);
+    expect(bookRowsOf({ ...wreck.data, gm: { text: harlBook } }, read.entries).map((row) => row.block)).toEqual([
+      { kind: 'lead', lead: 'Figure', text: 'Old Harl, mending a net.' },
+      { kind: 'h', text: 'What she says' },
+      { kind: 'list', items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'], numbered: false },
+      { kind: 'h', text: 'Below' },
+      { kind: 'lead', lead: 'Hull', text: 'Split open below the waterline.' },
+      { kind: 'source', text: 'p. 4' },
+    ]);
   });
 });

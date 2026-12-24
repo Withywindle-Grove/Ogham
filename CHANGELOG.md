@@ -4,10 +4,14 @@ What's new in Tome, newest first, in plain words. Each loop gets an entry when i
 
 ## Coming next
 
-- **A new Scene.** The GM's and the players' Scene are being rebuilt, with an encounter in fewer taps.
+- **A new Scene.** The GM's and the players' Scene are being rebuilt, with an encounter in fewer taps. In a dungeon, players say aloud what their characters do: Player Actions is gone, and Next turn is under Move on. The app no longer asks about a trap when the party enters: the GM taps the trap's name. A new pack writes nothing in a place's Notes, so they hold only the GM's own words.
+- **What players see after the update.** On the new Scene, a place your party visited before shows players no text until the GM opens an eye there. Nothing is deleted: the GM taps the eyes of the rows to show again.
+- **For the GM.** The place card holds the book's own words, each row with an eye, and its headings fold. Large tiles open what you need. Advance time also rolls time back. One Give sheet serves treasure and packs, and a night's rest takes a few taps. Timers, traps, doors and a status list each have their own small sheet.
+- **For players.** The card shows what the GM has shown, and you can read a place again. The caller can call a secret vote, anyone can suggest a rest, a wait or a way, and Quest keeps your hooks and rumours. A dungeon's map is blank and opens as you explore: no names and no numbers.
 
 ## December 2026
 
+- **Adding rules asks about load first.** When the GM adds setting rules that count what characters carry in another way, the app asks before it changes anything. The rule's row now always says the way the campaign really counts.
 - **Secrets stay with the GM.** The players' Log no longer names things that are still secret. Some older lines leave the players' Log, including a few harmless ones; the GM still reads them all and nothing is deleted. A note on a Log line is read only by those who can read that line. Whether a trap was sprung stays with the GM until the trap is shown. After a character is approved, only the GM can undo a finished To finish step. A level's last tap is refused if the level's needs stopped being met while the sheet was open. The Log opens faster.
 - **Secret rooms stay dark.** When the GM reveals a whole dungeon level, rooms that only a secret door leads to are left out. Reveal such a room when the party finds it. A level already shown stays as it is until you hide it and reveal it again.
 - **Time on the Scene, tidied inside.** The rules for what happens when time moves on now have a place and tests of their own. Nothing looks or works differently; it makes the new Scene safer to build.

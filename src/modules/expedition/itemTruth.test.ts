@@ -1,9 +1,9 @@
-// B15's eye on a magic item's piece, the GM's side: which lines it names. A name revealed is revealed to everyone
-// (Francis, 2026-11-21, replacing b15f-6), so the eye names the item wherever it went, whoever holds it and whichever
-// group they are in. The database's side: supabase/tests/p2p-b15-item-truth.test.ts (8 and 9).
+// B15's magic item, the GM's side: from a line someone holds back to the thing it was in the book, whoever holds it and
+// whichever group they are in. (Which lines the old card's eye named went with that card, #1693.) The database's side:
+// supabase/tests/p2p-b15-item-truth.test.ts (8 and 9).
 import { describe, expect, it } from 'vitest';
 import type { LogEvent } from '../../core/events.ts';
-import { foundAtOf, heldLinesOf } from './itemTruth.ts';
+import { foundAtOf } from './itemTruth.ts';
 
 const event = (id: string, request: string, extra: Partial<LogEvent> = {}): LogEvent => ({
   id, seq: Number(id.replace(/\D/g, '')), type: 'find.give', level: 'simple', actorUserId: 'gm', targetTable: 'inventory_lines', targetId: `line-${id}`, before: null, after: {}, fiat: false,
@@ -18,22 +18,28 @@ const events = [
   event('e3', 'r3', { reason: find(null) }),
 ];
 
-describe("a magic item's eye names the item wherever it went", () => {
-  // Purpose: the eye names every line the thing went to, a character's pack in either group and the party stash alike:
-  // once revealed, the name is everyone's, the party split or not.
-  it('names every line the thing went to, whoever holds it', () => {
-    expect(heldLinesOf(events, 'wreck', 2)).toEqual(['line-e1', 'line-e2', 'line-e3']);
+/** The thing in the book each line leads back to: its place and its row there; null where a line leads nowhere. */
+const leads = (from: readonly LogEvent[], lines: readonly string[]) =>
+  lines.map((line) => {
+    const found = foundAtOf(from, line);
+    return found && `${found.placeId} ${found.itemKey}`;
   });
 
-  // Purpose: a send that was undone, a send from another place and another thing row name nothing.
-  it('leaves out an undone send, another place and another thing', () => {
+describe('a line leads back to its magic item wherever it went', () => {
+  // Purpose: every line the thing went to leads back to it, a character's pack in either group and the party stash alike,
+  // the party split or not.
+  it('leads back from every line the thing went to, whoever holds it', () => {
+    expect(leads(events, ['line-e1', 'line-e2', 'line-e3'])).toEqual(['wreck 2:thing', 'wreck 2:thing', 'wreck 2:thing']);
+  });
+
+  // Purpose: a send that was undone leads nowhere; a send from another place leads to that place's thing.
+  it('leaves out an undone send, and keeps another place apart', () => {
     const more = [
       ...events,
       event('e4', 'r4', { type: 'find.give', targetId: null, revertsEventId: 'e2', requestId: 'r5' }),
       event('e6', 'r6', { reason: find('wren', 'cove') }),
     ];
-    expect(heldLinesOf(more, 'wreck', 2)).toEqual(['line-e1', 'line-e3']);
-    expect(heldLinesOf(events, 'wreck', 1)).toEqual([]);
+    expect(leads(more, ['line-e1', 'line-e2', 'line-e3', 'line-e6'])).toEqual(['wreck 2:thing', null, 'wreck 2:thing', 'cove 2:thing']);
   });
 
   // Purpose (#1674): from the line someone carries back to the thing in the book, for its eyes on the item's sheet; a
@@ -66,6 +72,5 @@ describe("a magic item's eye names the item wherever it went", () => {
     const rows = ['0:thing', '1:thing'];
     const sent = [event('e1', 'r1', { reason: JSON.stringify({ find: { to: 'wren', placeId: 'wreck', rows } }) })];
     expect(foundAtOf(sent, 'line-e1')).toBeNull();
-    expect(heldLinesOf(sent, 'wreck', 0)).toEqual([]);
   });
 });

@@ -175,8 +175,8 @@ describe('put away, counted and found again (2; 97-P23)', () => {
     const again = within(await screen.findByRole('dialog', { name: PARTY_HOOK }));
     expect(again.getByText('A bounty on the Bog lurker.')).toBeTruthy();
     expect(again.getByText('Ten silver a head')).toBeTruthy();
-    // Its own "Got it" only closes it: nothing is put away a second time.
-    await user.click(again.getByRole('button', { name: 'Got it' }));
+    // Its ✕ only closes it: nothing is put away a second time.
+    await user.click(again.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: PARTY_HOOK })).toBeNull();
     expect(world.tables.player_marks).toHaveLength(1);
   });

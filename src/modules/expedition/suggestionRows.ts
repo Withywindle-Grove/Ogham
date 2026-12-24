@@ -10,7 +10,7 @@ import { calendarStartOf, dateOnClock, monthsOf, startIndex, toSeconds, type Tim
 import { daylightOf, daylightOn, type Daylight } from './daylight.ts';
 import { inSentence, wayTimeWords } from './moveOn.ts';
 import { UNTIMED_WAY } from './moveOnWays.ts';
-import { inPlaceOrder, keyedName, nameWithoutKey } from './placeTree.ts';
+import { inPlaceOrder, nameWithoutKey } from './placeTree.ts';
 import { minuteOfDay } from './sceneReading.ts';
 import type { SceneSuggestion, SuggestedWay, WaitFor } from './sceneSuggestions.ts';
 import { lengthWords, NO_TIME_GIVEN, waysInMode } from './travelRows.ts';
@@ -58,14 +58,14 @@ export function waitRows(units: TimeUnits, now: number, sun: Daylight | null): W
 /** One way on, as a player's Travel lists it (97-P16). */
 export interface SuggestWayRow {
   way: SuggestedWay;
-  /** "2. The Fish Market"; "Location 3" while it is not explored. */
+  /** "The Fish Market"; "Unexplored" while it is not explored. No map number: it is the GM's (sfm-3, #2045). */
   place: string;
   /** "rowing, 1 turn, in the harbour". */
   words: string;
 }
 
-/** A far end not explored: its map number, else no more than that. "Elsewhere" is out of the Areas the group knows. */
-const unknownPlace = (link: WayOn) => (link.number ? `Location ${link.number}` : link.elsewhere ? 'Elsewhere' : 'Unexplored');
+/** A far end not explored, no more than that. "Elsewhere" is out of the Areas the group knows. */
+const unknownPlace = (link: WayOn) => (link.elsewhere ? 'Elsewhere' : 'Unexplored');
 
 /** A way's time in turns, as the frame counts it ("6 turns" of an hour); a day or more in its days and hours. */
 function timeIn(way: RouteWay, units: TimeUnits): string {
@@ -87,11 +87,11 @@ export function suggestWayRows(ways: readonly WayOn[], group: number, mode: WayM
   const areas = new Set(own.map((link) => (link.elsewhere ? '' : link.areaName)));
   const rows = own.flatMap((link) =>
     waysInMode(link, mode).map((way) => ({
-      key: link.number,
+      key: null,
       name: link.to?.name ?? unknownPlace(link),
       row: {
         way: { routeId: link.routeId, by: way.by },
-        place: link.to ? keyedName(link.number, link.to.name) : unknownPlace(link),
+        place: link.to?.name ?? unknownPlace(link),
         words: [way.name ? inLine(way.name) : null, way === UNTIMED_WAY ? NO_TIME_GIVEN : timeIn(way, units), areas.size > 1 && link.areaName ? `in ${inSentence(link.areaName)}` : null].filter(Boolean).join(', '),
       },
     })),
@@ -101,13 +101,15 @@ export function suggestWayRows(ways: readonly WayOn[], group: number, mode: WayM
 
 /**
  * A way's far end inside a sentence, "the fish market" of "2. The fish market"; null where the ways don't list it. A way
- * with a group at each end is listed once for each, so it is the suggesting group's that counts.
+ * with a group at each end is listed once for each, so it is the suggesting group's that counts. A place not
+ * explored is "Location 3" in the GM's line (`numbered`) and "a place not yet explored" in the caller's tile, also where
+ * the ways still hold its number: a device's copy from before #2045, or the GM's own read.
  */
-function placeInSentence(ways: readonly WayOn[], way: SuggestedWay, group: number): string | null {
+function placeInSentence(ways: readonly WayOn[], way: SuggestedWay, group: number, numbered: boolean): string | null {
   const link = ways.find((w) => w.routeId === way.routeId && w.groupNumber === group);
   if (!link) return null;
   if (link.to) return inSentence(nameWithoutKey(link.number ?? '', link.to.name) || link.to.name);
-  return link.number ? unknownPlace(link) : 'a place not yet explored';
+  return numbered && link.number ? `Location ${link.number}` : 'a place not yet explored';
 }
 
 type Said = Pick<SceneSuggestion, 'group' | 'rest' | 'wait' | 'way'>;
@@ -116,18 +118,18 @@ const REST = { due: 'rest', morning: 'rest until morning' } as const;
 const WAIT = { turn: 'wait a turn', hour: 'wait an hour', dusk: 'wait until dusk', dawn: 'wait until dawn' } as const;
 
 /** What it says: "rest", "wait until dusk", or `go` with where; with only a line on the map, or a way not listed, `on`. */
-function doing(said: Said, ways: readonly WayOn[], go: string, on: string): string {
+function doing(said: Said, ways: readonly WayOn[], go: string, on: string, numbered: boolean): string {
   if (said.rest) return REST[said.rest];
   if (said.wait) return WAIT[said.wait];
-  const place = said.way && placeInSentence(ways, said.way, said.group);
+  const place = said.way && placeInSentence(ways, said.way, said.group, numbered);
   return place ? `${go} ${place}` : on;
 }
 
 /** The caller's tile (97-P17): “Let’s go to the fish market.” */
-export const suggestionQuote = (said: Said, ways: readonly WayOn[]): string => `“Let’s ${doing(said, ways, 'go to', 'move on')}.”`;
+export const suggestionQuote = (said: Said, ways: readonly WayOn[]): string => `“Let’s ${doing(said, ways, 'go to', 'move on', false)}.”`;
 
 /** The GM's line (97-G39): "Party will travel to the fish market." */
-export const suggestionLine = (said: Said, ways: readonly WayOn[]): string => `Party will ${doing(said, ways, 'travel to', 'move on')}.`;
+export const suggestionLine = (said: Said, ways: readonly WayOn[]): string => `Party will ${doing(said, ways, 'travel to', 'move on', true)}.`;
 
 export type SuggestKind = 'rest' | 'wait' | 'travel';
 

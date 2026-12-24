@@ -1,11 +1,10 @@
 // What the GM did to a way, after a pack update renamed its route (#1822; hard rule 5). The leak comes first: a way the GM
-// hid stays hidden. Then the players' ways on, Hidden here, Move on, the way out and the big map must all say the same.
+// hid stays hidden. Then the players' ways on, Hidden here, Move on and the big map must all say the same.
 // Every name is invented ("The Gull Tower").
 import { expect } from 'vitest';
 import { loadBigMapLevels } from '../../modules/expedition/bigMap.ts';
 import { loadLevelForPlayers } from '../../modules/expedition/dungeonMaps.ts';
 import { setDoorState } from '../../modules/expedition/dungeonTurn.ts';
-import { loadWayOut } from '../../modules/expedition/dungeonWayOut.ts';
 import { loadHiddenHere } from '../../modules/expedition/hiddenHere.ts';
 import { loadMoveOn } from '../../modules/expedition/moveOnWays.ts';
 import { moveOn, openWay } from '../../modules/expedition/placeMove.ts';
@@ -77,8 +76,9 @@ export const scenarios: Scenario[] = [
     mirrors: mirrors('public.campaign_ways_on and private.way_shown'),
     async run(ctx) {
       const t = await inTheHall(ctx, [net('gt-old'), hatch('gt-old-hatch')]);
-      const wayOut = () => ctx.read('gm', (db) => loadWayOut(db, t.campaign.id, t.expeditionId));
-      expect(await wayOut(), `the hatch not shown (${ctx.side})`).toEqual({ kind: 'not' });
+      // The way out of the tower, as Move on has it: its id and whether it is hidden.
+      const wayOut = () => ctx.read('gm', async (db) => (await loadMoveOn(db, t.campaign.id, t.expeditionId))?.ways.filter((w) => w.farEnd === 'gt-moor').map((w) => [w.route.id, w.route.hidden]));
+      expect(await wayOut(), `the hatch not shown (${ctx.side})`).toEqual([['gt-old-hatch', true]]);
       await reveal(ctx, t, 'gt-old', true);
       await reveal(ctx, t, 'gt-old-hatch', true);
       const marks = await ctx.stored('way_reveals', { campaign_id: t.campaign.id });
@@ -86,7 +86,7 @@ export const scenarios: Scenario[] = [
       await update(ctx, t, [{ ...net('gt-net', [' gt-old ']), gmOnly: ['replaces'] }, hatch('gt-hatch', ['gt-old-hatch'])]);
       expect(await shownBy(ctx, t, 'gt-net'), ctx.side).toEqual(everywhere(true));
       expect(await sent(ctx, t), ctx.side).toEqual(['gt-hatch', 'gt-net']);
-      expect(await wayOut(), `the hatch shown (${ctx.side})`).toEqual({ kind: 'at', leadsTo: ['gt-moor'] });
+      expect(await wayOut(), `the hatch shown (${ctx.side})`).toEqual([['gt-hatch', false]]);
       const byId = (rows: Record<string, unknown>[]) => [...rows].sort((a, b) => String(a.id).localeCompare(String(b.id)));
       expect(byId(await ctx.stored('way_reveals', { campaign_id: t.campaign.id }))).toEqual(byId(marks));
     },

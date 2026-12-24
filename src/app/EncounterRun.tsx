@@ -28,7 +28,7 @@ import { stepWordsOf, type StepWords } from '../modules/expedition/encounterStep
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { ButtonRow } from '../ui/parts.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
-import { settingSourceLine } from '../ui/SpreadPages.tsx';
+import { settingSourceLine } from '../ui/SpreadReader.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { DistanceAnswer } from './EncounterDistance.tsx';
 import { NamedBox, ReactionAnswer, ReactionModifiers, type ReactionParty } from './EncounterReaction.tsx';

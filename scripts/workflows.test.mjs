@@ -209,30 +209,16 @@ describe('workflow files', () => {
     expect(text).toContain('result: ${{ steps.text.outputs.body }}')
   })
 
-  // 2026-11-02: the review runs once per pull request, not on every push, so a busy day can't use up the $40 cap;
-  // the "review" label asks for it again.
-  it('review.yml runs once per pull request and again only on the review label', () => {
+  // Purpose: the CI review is not automatic (Francis, 24 Dec 2026): only the "review" label starts it, so opening,
+  // undrafting, pushing and the "ready" label start no paid review.
+  it('review.yml starts only on the review label', () => {
     const text = readFileSync(join(dir, 'review.yml'), 'utf8')
-    const types = /types:\s*\[([^\]]*)\]/.exec(text)?.[1] ?? ''
-    expect(types).not.toContain('synchronize')
-    expect(types).toContain('labeled')
-    expect(text).toContain("github.event.label.name == 'review'")
-  })
-
-  // Retro of the kindred abilities line, finding 3: the undraft or open of a pull request that carries the "ready"
-  // label starts no paid review. Retro of fixes loop 2, finding 2 (choice B): adding "ready" starts one, drafts
-  // included, so the spec's pull request is read once before sitting C. Both jobs that start it hold both rules.
-  it('review.yml reviews once when ready is added, and not at the undraft of a ready pull request', () => {
-    const text = readFileSync(join(dir, 'review.yml'), 'utf8')
-    const onReady = "(github.event.action == 'labeled' && github.event.label.name == 'ready')"
-    const skip = "github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ready')"
+    expect(/types:\s*\[([^\]]*)\]/.exec(text)?.[1]).toBe('labeled')
     for (const job of ['pick', 'review']) {
       const block = (new RegExp(`\\n  ${job}:\\n[\\s\\S]*?\\n    runs-on:`).exec(text)?.[0] ?? '').replace(/\s+/g, ' ')
-      expect(block).toContain(onReady)
-      expect(block).toContain(skip)
-      // The ready review needs no undraft: the spec's pull request stays a draft until its merge.
-      expect(block).not.toMatch(/^[^(]*github\.event\.pull_request\.draft == false &&/)
+      expect(block).toContain("github.event.label.name == 'review'")
+      expect(block).not.toContain('ready')
+      expect(block).not.toContain('||')
     }
-    expect(text).toContain("github.event.label.name == 'ready') && 'run' || 'skip'")
   })
 })

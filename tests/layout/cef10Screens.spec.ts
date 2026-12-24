@@ -63,7 +63,7 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // G2 of page 70: a kindred opened from the Player tab, ending with Got it alone at the right, no rule over it.
+    // G2 of page 70: a kindred opened from the Player tab, to read: no Got it and no foot (onp-5).
     id: 'player-kindred-entry',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&p1=details', size, scheme);
@@ -75,11 +75,7 @@ const SCREENS: Screen[] = [
       await page.getByRole('button', { name: 'Kindred: Bog folk. Open' }).click();
       const entry = page.getByRole('dialog').last();
       await settle(page, entry);
-      const foot = await entry.locator('.entry-panel__foot, .dialog__got-it').last().evaluate((f) => ({
-        rule: getComputedStyle(f).borderTopStyle,
-        buttons: [...f.querySelectorAll('button')].map((b) => b.textContent),
-      }));
-      expect(foot).toEqual({ rule: 'none', buttons: ['Got it'] });
+      await expect(entry.locator('.entry-panel__foot, .dialog__actions')).toHaveCount(0);
       return entry;
     },
   },
@@ -100,12 +96,12 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // The knowledge sheet: a section opened, its place names as sub-headings.
+    // The Region sheet on its Knowledge tab (#1693, slice C): the place's facts, then its sections, all open.
     id: 'knowledge',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?knowledge=1', size, scheme);
-      const sheet = page.getByRole('dialog', { name: 'The Drowned Harbour: Knowledge' });
-      await sheet.getByText('What everyone knows', { exact: true }).click();
+      const sheet = page.getByRole('dialog', { name: 'Region' });
+      await expect(sheet.getByRole('heading', { name: 'What everyone knows', exact: true })).toBeVisible();
       await settle(page, sheet);
       return sheet;
     },

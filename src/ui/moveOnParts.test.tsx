@@ -1,22 +1,17 @@
 // @vitest-environment jsdom
-// Moving on, as parts (plan dec-7-linked-spots-screens.md piece 4a; mc-36, mc-36a, mc-41, mc-41a, mc-42, mc-42a, dp-4;
-// mockup december/01 frames 11, 12, 13, F1, F2, F2b). Callbacks and props only; an invented harbour.
+// Moving on, as parts (plan dec-7-linked-spots-screens.md piece 4a; mc-41, mc-41a, mc-42, mc-42a; mockup
+// december/01 frames 11, 12, 13, F2, F2b). Callbacks and props only; an invented harbour.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MoveOnLayoutPage } from '../gallery/MoveOnSpecimens.tsx';
 import { ICON_SET } from './iconSet.ts';
 import { StepIcon } from './icons.tsx';
 import type { TravelRow } from '../modules/expedition/travelRows.ts';
-import { AreaRows, CallerAskCard, DestinationRow, ObstacleBlock, ProposalSheet, WhereTo, type WayMove } from './MoveOnParts.tsx';
+import { CallerAskCard, ObstacleBlock, ProposalSheet, type WayMove } from './MoveOnParts.tsx';
 import { TravelSheet } from './TravelSheet.tsx';
 
 afterEach(cleanup);
 
-const WAYS = [
-  { key: 'row', word: 'Rowing', time: '1 turn' },
-  { key: 'swim', word: 'Swimming', time: '3 turns' },
-];
 const PLAIN: WayMove = { title: 'Rowing to 2. The wreck', takes: '1 turn.', then: 'Encounter check, 1 in 6.' };
 const GAP: WayMove = {
   title: 'Rowing to 5. The sea cave',
@@ -24,174 +19,6 @@ const GAP: WayMove = {
   then: 'Encounter check, with the breakwater’s chance: 2 in 6.',
   obstacle: { name: 'the breakwater’s gap', extra: '2 turns more.', note: 'The gap takes a boat only at slack water.', needsApproval: true },
 };
-
-describe('a destination row (mc-36, mc-36a)', () => {
-  // Purpose: each way is one stacked button, its word over its time, at the right of the row; a tap names that way.
-  it('shows each way as a stacked button and a tap names the way', async () => {
-    const onWay = vi.fn();
-    render(<DestinationRow number="2" name="The wreck" ways={WAYS} onWay={onWay} />);
-    const row = screen.getByRole('group', { name: '2. The wreck' });
-    const swim = within(row).getByRole('button', { name: 'Swimming, 3 turns, to 2. The wreck' });
-    expect(swim.querySelector('.way-button__word')?.textContent).toBe('Swimming');
-    expect(swim.querySelector('.way-button__time')?.textContent).toBe('3 turns');
-    await userEvent.click(swim);
-    expect(onWay).toHaveBeenCalledWith('swim');
-    // The GM's and a plain player's buttons aren't toggles.
-    expect(swim.hasAttribute('aria-pressed')).toBe(false);
-  });
-
-  // Purpose (p2p-3, 2026-11-18): a row's number reads with its full stop, "3. The breakwater", and a name that already
-  // starts with its number is not doubled; a row with no number is its name alone.
-  it('numbers a row as "3. The breakwater", once', () => {
-    const { unmount } = render(<DestinationRow number="3" name="3 The breakwater" ways={WAYS} onWay={vi.fn()} />);
-    const row = screen.getByRole('group', { name: '3. The breakwater' });
-    expect(row.querySelector('.destination-row__name')?.textContent).toBe('3.The breakwater');
-    expect(row.querySelector('.destination-row__number')?.textContent).toBe('3.');
-    unmount();
-    render(<DestinationRow number={null} name="The Anchorage" ways={WAYS} onWay={vi.fn()} />);
-    expect(screen.getByRole('group', { name: 'The Anchorage' }).querySelector('.destination-row__number')).toBeNull();
-  });
-
-  // Purpose (#1000's review): a row follows the place page's own rule: a key with letters reads "A2. The Vault", and a
-  // name that is only its number reads as that number alone, with no second number drawn ("3", never "3. 3").
-  it('keys a row by the place page’s rule, for a lettered key and a bare number', () => {
-    const { unmount } = render(<DestinationRow number="A2" name="The Vault" ways={WAYS} onWay={vi.fn()} />);
-    expect(screen.getByRole('group', { name: 'A2. The Vault' }).querySelector('.destination-row__number')?.textContent).toBe('A2.');
-    unmount();
-    render(<DestinationRow number="3" name="3" ways={WAYS} onWay={vi.fn()} />);
-    const row = screen.getByRole('group', { name: '3' });
-    expect(row.querySelector('.destination-row__number')).toBeNull();
-    expect(row.querySelector('.destination-row__name')?.textContent).toBe('3');
-  });
-
-  // Purpose (B16; pf-25, p2p-30): a way named row shows the crossed oars, swim the two fish, walk the leather boot and
-  // climb the climber (⚑ 11, ruled 2026-11-19), each on its own line above the word; the picture is decoration, so the
-  // button's label stays its word and time.
-  it('shows the oars on row, the two fish on swim, the boot on walk and the climber on climb, above the word', () => {
-    const ways = [
-      { key: 'r1|row', word: 'Row', time: '1 turn', by: 'row' },
-      { key: 'r1|swim', word: 'Swim', time: '3 turns', by: 'swim' },
-      { key: 'r2|walk', word: 'Walk', time: '2 turns', by: 'walk' },
-      { key: 'r3|climb', word: 'Climb', time: '4 turns', by: 'climb' },
-    ];
-    render(<DestinationRow number="2" name="The wreck" ways={ways} onWay={() => undefined} />);
-    const row = screen.getByRole('group', { name: '2. The wreck' });
-    const pictures: [string, keyof typeof ICON_SET][] = [
-      ['Row, 1 turn, to 2. The wreck', 'paddles'],
-      ['Swim, 3 turns, to 2. The wreck', 'double-fish'],
-      ['Walk, 2 turns, to 2. The wreck', 'leather-boot'],
-      ['Climb, 4 turns, to 2. The wreck', 'mountain-climbing'],
-    ];
-    for (const [label, icon] of pictures) {
-      const button = within(row).getByRole('button', { name: label });
-      const picture = button.querySelector('.way-button__icon')!;
-      expect(picture.querySelector('path')!.getAttribute('d'), label).toBe(ICON_SET[icon].d);
-      expect(picture.getAttribute('aria-hidden'), label).toBe('true');
-      // Three lines, in the approved order (ap-10; page 18, PL7): the picture, the word, the time.
-      expect([...button.children].map((child) => child.className), label).toEqual(['way-button__icon', 'way-button__word', 'way-button__time']);
-    }
-  });
-
-  // Purpose (pf-25): the icon a pack names for a way wins over the picture its short id would give.
-  it('shows a way’s own icon in place of the one its id reads', () => {
-    render(<DestinationRow name="The wreck" ways={[{ key: 'r1|row', word: 'Row', time: '1 turn', by: 'row', icon: 'water-splash' }]} onWay={() => undefined} />);
-    const picture = screen.getByRole('button', { name: 'Row, 1 turn, to The wreck' }).querySelector('.way-button__icon path')!;
-    expect(picture.getAttribute('d')).toBe(ICON_SET['water-splash'].d);
-  });
-
-  // Purpose (d5-11, ruled 2026-11-20; pf-25, page 18's PL7): a way the app has no picture for carries the generic way
-  // mark, the two pins beside Move on (the app's `travel` mark), above its word and its time, so every button in a row
-  // keeps one shape: an invented way, a link that names no way, a way given no id at all, and a way whose pack names an
-  // icon the set lacks. The mark is decoration: the button's label stays its word and time.
-  it('shows the generic way mark above an unknown way’s word', () => {
-    const ways = [
-      { key: 'r1|wade', word: 'Wade', time: '2 turns', by: 'wade' },
-      { key: 'r2|', word: 'Move', time: '1 turn', by: '' },
-      { key: 'r3|piles', word: 'Along the piles', time: '6 turns' },
-      { key: 'r4|row', word: 'Row', time: '1 turn', by: 'row', icon: 'lantern-moth' },
-    ];
-    const mark = render(<StepIcon name="travel" size={24} />).container.innerHTML;
-    cleanup();
-    render(<DestinationRow name="The wreck" ways={ways} onWay={() => undefined} />);
-    const buttons = within(screen.getByRole('group', { name: 'The wreck' })).getAllByRole('button');
-    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Wade, 2 turns, to The wreck',
-      'Move, 1 turn, to The wreck',
-      'Along the piles, 6 turns, to The wreck',
-      'Row, 1 turn, to The wreck',
-    ]);
-    for (const button of buttons) {
-      const label = button.getAttribute('aria-label') ?? '';
-      const picture = button.querySelector('.way-button__icon')!;
-      expect(picture.innerHTML, label).toBe(mark);
-      expect(picture.getAttribute('aria-hidden'), label).toBe('true');
-      expect([...button.children].map((child) => child.className), label).toEqual(['way-button__icon', 'way-button__word', 'way-button__time']);
-    }
-  });
-
-  // Purpose: a proposed way keeps its picture on top; the tick stays before its word, on the word's line (page 18, PL3).
-  it('keeps the picture on a proposed way, the tick before its word', () => {
-    render(<DestinationRow name="The wreck" ways={[{ key: 'row', word: 'Row', time: '1 turn', by: 'row' }]} onWay={() => undefined} proposal={{ wayKey: 'row', by: 'Ash' }} />);
-    const button = screen.getByRole('button', { name: 'Row, 1 turn, to The wreck, proposed' });
-    expect(button.querySelector('.way-button__icon path')!.getAttribute('d')).toBe(ICON_SET.paddles.d);
-    expect(button.querySelector('.way-button__word .way-button__tick')).not.toBeNull();
-    expect(button.querySelector('.way-button__icon .way-button__tick')).toBeNull();
-  });
-
-  // Purpose: the gallery's and the layout page's harbour shows the pictures as the app will: Rowing the oars,
-  // Swimming the two fish, Climbing the climber, and Wading the generic way mark (d5-11).
-  it('draws the pictures on the gallery’s rows', () => {
-    render(<MoveOnLayoutPage state="players" />);
-    const rowing = screen.getAllByRole('button', { name: /^Rowing, / })[0]!;
-    expect(rowing.querySelector('.way-button__icon path')!.getAttribute('d')).toBe(ICON_SET.paddles.d);
-    const swimming = screen.getAllByRole('button', { name: /^Swimming, / })[0]!;
-    expect(swimming.querySelector('.way-button__icon path')!.getAttribute('d')).toBe(ICON_SET['double-fish'].d);
-    const climbing = screen.getAllByRole('button', { name: /^Climbing, / })[0]!;
-    expect(climbing.querySelector('.way-button__icon path')!.getAttribute('d')).toBe(ICON_SET['mountain-climbing'].d);
-    const mark = render(<StepIcon name="travel" size={24} />).container.innerHTML;
-    expect(screen.getAllByRole('button', { name: /^Wading, / })[0]!.querySelector('.way-button__icon')!.innerHTML).toBe(mark);
-  });
-
-  // Purpose: the caller's own proposal washes the row, ticks its way and says it waits for the GM, with Cancel.
-  it('a proposal of yours: washed, ticked, waiting, with Cancel', async () => {
-    const onCancel = vi.fn();
-    render(<DestinationRow number="2" name="The wreck" ways={WAYS} onWay={() => undefined} proposal={{ wayKey: 'row', by: 'you', onCancel }} />);
-    const row = screen.getByRole('group', { name: '2. The wreck' });
-    expect(row.className).toContain('destination-row--proposed');
-    // The proposed way says so in its label and shows the tick; the others don't. No way button is a toggle (no
-    // aria-pressed on any, review of #755: one rule for all).
-    const rowing = within(row).getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck, proposed' });
-    expect(rowing.querySelector('.way-button__tick')).not.toBeNull();
-    expect(within(row).getByRole('button', { name: 'Swimming, 3 turns, to 2. The wreck' }).querySelector('.way-button__tick')).toBeNull();
-    expect(row.querySelectorAll('.way-button[aria-pressed]')).toHaveLength(0);
-    expect(within(row).getByText('Proposed by you: waiting for your GM.')).toBeTruthy();
-    await userEvent.click(within(row).getByRole('button', { name: 'Cancel' }));
-    expect(onCancel).toHaveBeenCalledOnce();
-  });
-
-  // Purpose: another player's proposal names them, with no Cancel (it isn't theirs to take back here).
-  it('a proposal by another: named, with no Cancel', () => {
-    render(<DestinationRow number="3" name="The breakwater" ways={[WAYS[0]!]} onWay={() => undefined} proposal={{ wayKey: 'row', by: 'Wren' }} />);
-    expect(screen.getByText('Proposed by Wren.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-  });
-
-  // Purpose: the players' list is headed "Where to?" and is absent when there is nowhere to go.
-  it('Where to? heads the players’ rows and is absent with none', () => {
-    const { rerender } = render(
-      <WhereTo empty={false}>
-        <DestinationRow name="The wreck" ways={WAYS} onWay={() => undefined} />
-      </WhereTo>,
-    );
-    expect(screen.getByRole('region', { name: 'Where to?' })).toBeTruthy();
-    rerender(
-      <WhereTo empty>
-        <span />
-      </WhereTo>,
-    );
-    expect(screen.queryByText('Where to?')).toBeNull();
-  });
-});
 
 describe('the obstacle block (mc-41, mc-41a)', () => {
   // Purpose: it is headed "Obstacle: <name>" ("Obstacle" alone without a name), then the extra time and the book's note.
@@ -403,27 +230,6 @@ describe('a proposed way’s sheet (F2, F2b; mc-42, mc-42a)', () => {
   });
 });
 
-describe('the queue worked on the layout page (dp-4)', () => {
-  // Purpose: a proposal arriving while another sheet is open doesn't cover it; it waits in the list and opens by itself
-  // when that sheet closes; a second arrival is counted, and answering opens the next.
-  it('waits under another sheet, then opens by itself, first in first out', async () => {
-    render(<MoveOnLayoutPage state="queue" />);
-    await userEvent.click(screen.getByRole('button', { name: 'Open another sheet' }));
-    const other = screen.getByRole('dialog', { name: 'Another sheet' });
-    await userEvent.click(within(other).getByRole('button', { name: 'A proposal arrives' }));
-    expect(screen.getByRole('dialog', { name: 'Another sheet' })).toBeTruthy();
-    expect(screen.queryByRole('dialog', { name: /proposes/ })).toBeNull();
-    expect(screen.getByRole('button', { name: /Wren proposes: to the sea cave/ })).toBeTruthy();
-    await userEvent.click(within(other).getByRole('button', { name: 'Close' }));
-    const first = screen.getByRole('dialog', { name: 'Wren proposes: Rowing to 5. The sea cave' });
-    expect(first.querySelector('.move-sheet__count')).toBeNull();
-    await userEvent.click(screen.getAllByRole('button', { name: 'A proposal arrives' })[0]!);
-    expect(within(screen.getByRole('dialog', { name: /Wren proposes/ })).getByText('1 of 2')).toBeTruthy();
-    await userEvent.click(within(screen.getByRole('dialog', { name: /Wren proposes/ })).getByRole('button', { name: 'Yes' }));
-    expect(screen.getByRole('dialog', { name: 'Ash proposes: Rowing to 2. The wreck' })).toBeTruthy();
-  });
-});
-
 describe("the caller's ask (#1133 C-19)", () => {
   // Purpose (#1133 C-19; Francis, 2026-12-19): the caller's card's Not now carries the cross and Move the footprints,
   // as Move on does, each at the left of its word.
@@ -437,93 +243,27 @@ describe("the caller's ask (#1133 C-19)", () => {
   });
 });
 
-describe('the focus through the queue (the re-review of #755)', () => {
-  // Purpose: after Yes, and after Not now, the next proposal's sheet opens as a pop-up of its own: the focus is inside
-  // it and starts again at its first control (not left on the old sheet's Not now), and Tab never leaves it.
-  it('keeps the focus inside the next proposal’s sheet after Yes and after Not now', async () => {
-    render(<MoveOnLayoutPage state="queue" />);
-    for (let i = 0; i < 3; i += 1) await userEvent.click(screen.getAllByRole('button', { name: 'A proposal arrives' })[0]!);
-    await userEvent.click(within(screen.getByRole('dialog', { name: /Wren proposes/ })).getByRole('button', { name: 'Yes' }));
+describe('the focus from one ask to the next (the re-review of #755)', () => {
+  // Purpose: when another ask takes the sheet's place, its sheet opens as a pop-up of its own: the focus is inside it and
+  // starts again at its first control (not left on the old sheet's Not now), and Tab never leaves it.
+  it('starts the focus again inside the next ask’s sheet', async () => {
+    const sheet = (id: string, askedBy: string) => <ProposalSheet id={id} askedBy={askedBy} move={PLAIN} onAnswer={() => undefined} onNotNow={() => undefined} onClose={() => undefined} />;
+    const { rerender } = render(sheet('p-wren', 'Wren'));
+    await userEvent.click(within(screen.getByRole('dialog', { name: /Wren proposes/ })).getByRole('button', { name: 'Not now' }));
+    rerender(sheet('p-ash', 'Ash'));
     const ash = screen.getByRole('dialog', { name: /Ash proposes/ });
-    expect(ash.contains(document.activeElement)).toBe(true);
-    await userEvent.tab();
-    expect(ash.contains(document.activeElement)).toBe(true);
-    await userEvent.click(within(ash).getByRole('button', { name: 'Not now' }));
-    const tam = screen.getByRole('dialog', { name: /Tam proposes/ });
-    expect(tam.contains(document.activeElement)).toBe(true);
-    expect(document.activeElement).toBe(within(tam).getByRole('button', { name: 'Yes' }));
-  });
-});
-
-describe('the rulings of 2026-11-13 on the layout page', () => {
-  // Purpose: the ✕ answers nothing and hides nothing: the proposals still wait, and the waiting card's tap (a stand-in
-  // here) opens the sheet again at the first.
-  it('the ✕ leaves the proposals waiting; the waiting card reopens at the first', async () => {
-    render(<MoveOnLayoutPage state="queue" />);
-    const arrives = () => userEvent.click(screen.getAllByRole('button', { name: 'A proposal arrives' })[0]!);
-    await arrives();
-    await arrives();
-    await userEvent.click(within(screen.getByRole('dialog', { name: /Wren proposes/ })).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getAllByRole('button', { name: /proposes: to/ })).toHaveLength(2);
-    await userEvent.click(screen.getByRole('button', { name: 'Open the waiting proposals' }));
-    expect(within(screen.getByRole('dialog', { name: /Wren proposes/ })).getByText('1 of 2')).toBeTruthy();
-  });
-
-  // Purpose: another player's proposal shows on a player's rows, named, with no Cancel.
-  it('another’s proposal on the players’ rows', () => {
-    render(<MoveOnLayoutPage state="players-other" />);
-    expect(screen.getByText('Proposed by Wren.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-  });
-});
-
-describe('the players’ headings (sf-9; page 44, WT1)', () => {
-  const rows = [
-    { id: 'wreck', area: 'The Drowned Harbour' },
-    { id: 'shed', area: 'The Drowned Harbour' },
-    { id: 'landing', area: 'The Shingle Beach' },
-  ];
-
-  // Purpose (⚑ 8; WT1 A): where the rows mix Areas, each Area's name stands once over its own rows, in order.
-  it('stands each Area’s name over its rows, once', () => {
-    render(<AreaRows rows={rows} level={3}>{(row) => <p className="destination-row">{row.id}</p>}</AreaRows>);
-    const order = [...document.querySelectorAll('.move-sheet__area, .destination-row')].map((el) => (el.classList.contains('move-sheet__area') ? `# ${el.textContent}` : el.textContent));
-    expect(order).toEqual(['# The Drowned Harbour', 'wreck', 'shed', '# The Shingle Beach', 'landing']);
-    expect(screen.getByRole('heading', { name: 'The Shingle Beach', level: 3 })).toBeTruthy();
-  });
-
-  // Purpose (WT1 C): rows with no Area to name stand under no heading.
-  it('draws no heading where the rows carry none', () => {
-    render(<AreaRows rows={rows.map((row) => ({ ...row, area: null }))} level={3}>{(row) => <p>{row.id}</p>}</AreaRows>);
-    expect(document.querySelector('.move-sheet__area')).toBeNull();
-  });
-
-  // Purpose (sf-9; WT1 B): the players' list as the layout page draws it: "The Drowned Harbour" over its rows, then
-  // "Elsewhere" over a row with no number; "4. Unexplored" with no line under it, its way buttons naming its ways
-  // (#1133 B, S1); the headings under "Where to?".
-  it('draws the players’ rows under their headings, Elsewhere last', () => {
-    render(<MoveOnLayoutPage state="players" />);
-    const where = screen.getByRole('region', { name: 'Where to?' });
-    expect(within(where).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['The Drowned Harbour', 'Elsewhere']);
-    const four = within(where).getByRole('group', { name: '4. Unexplored' });
-    expect(within(four).queryByText('Rowing or swimming.')).toBeNull();
-    expect(four.querySelector('.destination-row__sub')).toBeNull();
-    const rows = [...where.querySelectorAll('.destination-row')];
-    expect(rows[rows.length - 1]!.getAttribute('aria-label')).toBe('Unexplored');
-    expect(within(rows[rows.length - 1] as HTMLElement).queryByText('Rowing.')).toBeNull();
+    expect(document.activeElement).toBe(within(ash).getByRole('button', { name: 'Yes' }));
+    for (let i = 0; i < 4; i += 1) {
+      await userEvent.tab();
+      expect(ash.contains(document.activeElement)).toBe(true);
+    }
   });
 });
 
 describe('no part is ever disabled', () => {
   // Purpose: every button in every part can be pressed (a blocked action explains itself; it is never greyed).
   it('has no disabled button', () => {
-    render(
-      <>
-        <DestinationRow name="The wreck" ways={WAYS} onWay={() => undefined} proposal={{ wayKey: 'row', by: 'you', onCancel: () => undefined }} />
-        <ProposalSheet id="p-wren" askedBy="Wren" move={GAP} count="1 of 3" onAnswer={() => undefined} onNotNow={() => undefined} onClose={() => undefined} />
-      </>,
-    );
+    render(<ProposalSheet id="p-wren" askedBy="Wren" move={GAP} count="1 of 3" onAnswer={() => undefined} onNotNow={() => undefined} onClose={() => undefined} />);
     expect(document.querySelectorAll('button[disabled], [aria-disabled="true"]')).toHaveLength(0);
   });
 });

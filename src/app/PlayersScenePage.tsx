@@ -127,10 +127,9 @@ export const PlayersSceneFactsContext = createContext<PlayersSceneFactsView | nu
 
 /**
  * The time tile, under the place's card until the header has its own ticket (#1670): the mode's name over its count, then
- * the facts the top row has no tile for, Rest and the Encounter check, as its lines. `turn`: the players' turn button
- * (DT2, #947), which no Scene gives since #1688; it goes with Player Actions (#1693).
+ * the facts the top row has no tile for, Rest and the Encounter check, as its lines.
  */
-export function PlayersSceneFacts({ view, turn = null }: { view: PlayersSceneFactsView | null; turn?: ReactNode }) {
+export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null }) {
   if (!view) return null;
   const { time, onOpen } = view;
   const lines = view.facts.filter((f) => f.id !== 'weather' && f.id !== 'light');
@@ -139,7 +138,6 @@ export function PlayersSceneFacts({ view, turn = null }: { view: PlayersSceneFac
     <div role="group" aria-label="The time" className="players-facts tile-grid">
       {time ? (
         <Tile cols={4} phone="full" label={time.label} figure={time.figure} className="players-facts__time">
-          {turn}
           {lines.map((f) => (
             <button key={f.id} type="button" className="players-facts__line" aria-label={factName(f)} onClick={() => onOpen(f.id)}>
               <span className="players-facts__line-label">{f.label}:</span>{' '}

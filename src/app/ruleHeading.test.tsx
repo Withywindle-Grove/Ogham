@@ -188,7 +188,7 @@ describe("the class's skills note under the Skills heading", () => {
 // The save notes (l5b-6; spec town-rest, piece M; frames 42-29, 42-28's third picture, 42-19's fourth drawing, 42-19
 // and 42-20 of december/42, approved 2026-11-25). Invented rules, saves and words only.
 //   Purpose: the Saves roll line ends with an ⓘ that opens the general rule once (the roll line, the pack's `saveRule`,
-//   the source, "Got it"), focus coming back to it; a save's sheet opens with the save's own line in the pack's words
+//   the source), focus coming back to it; a save's sheet opens with the save's own line in the pack's words
 //   and no longer says the general rule; with no roll line there is no ⓘ and each sheet keeps the rule; with a roll line
 //   and no general rule there is no ⓘ (ruling 10), so no modifier is ever shown as the rule; the tile's number is as
 //   before; the full sheet's page and the GM's view of it show the same.
@@ -262,7 +262,7 @@ describe('the save notes (l5b-6)', () => {
     expect(pop.getByText(ROLL)).toBeTruthy();
     expect(pop.getByText(RULE)).toBeTruthy();
     expect(pop.getByText('From your setting: Fen sample')).toBeTruthy();
-    await user.click(pop.getByRole('button', { name: 'Got it' }));
+    await user.click(pop.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Saves' })).toBeNull();
     expect(document.activeElement).toBe(info);
   }
@@ -278,7 +278,7 @@ describe('the save notes (l5b-6)', () => {
     expect(sheet.querySelector('.dialog__figure')?.textContent).toBe('12');
     expect(sheet.querySelector('.breakdown-sheet')!.firstElementChild?.textContent).toBe(OWN);
     expect(within(sheet).queryAllByText(RULE)).toHaveLength(withRule ? 1 : 0);
-    await user.click(within(sheet).getByRole('button', { name: 'Got it' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }));
   }
 
   it("on the Player tab: the ⓘ opens the general rule once; a save's sheet opens with its own line and not the rule", async () => {

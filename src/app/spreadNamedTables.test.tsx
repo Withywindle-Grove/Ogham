@@ -3,7 +3,7 @@
 // table written in the spread does. The two places that draw a spread, rendered over an invented setting read by the
 // setting reader, on the stand-in database: the Player tab's Details, and creation's entry. Invented names only (hard
 // rule 2). Purposes:
-//   In a player's Details, the class's pages draw the table their spread names, between the words before and after it,
+//   In a player's Details, the class's words draw the table their spread names, between the words before and after it,
 //   titled with the table's name, its die over the rows' ranges.
 //   A table named inside a box of the spread draws inside that box.
 //   A table named in the after-level text draws under its "After reaching level" heading.
@@ -93,11 +93,8 @@ async function openCampaign(who: string) {
   return user;
 }
 
-/** The spread's page as shown (the copy measured out of sight left out). */
-const page = (frame: HTMLElement) => frame.querySelector<HTMLElement>('.spread-pages__column > .spread-pages__stack')!;
-
-/** The page's blocks in order: a table as its title and rows ("Title: head / row / row"), a box in brackets, else the words. */
-const blocksOf = (frame: HTMLElement) => [...page(frame).children].map(said);
+/** The spread's blocks in order, the header first where it has one: a table as its title and rows ("Title: head / row / row"), a box in brackets, else the words. */
+const blocksOf = (frame: HTMLElement) => [...frame.querySelectorAll('.spread-reader__header, .spread-reader__block')].map(said);
 function said(block: Element): string {
   const table = block.querySelector('table');
   const box = block.querySelector('.rule-text__box');
@@ -140,7 +137,7 @@ async function bogFolkInCreation() {
 }
 
 describe('a table a class’s or kindred’s spread names by id (#2093)', () => {
-  it('draws where it stands in the class’s pages, from the Player tab’s Details', async () => {
+  it('draws where it stands in the class’s words, from the Player tab’s Details', async () => {
     const blocks = blocksOf(await wardenInDetails());
     const before = blocks.indexOf('A warden never walks without a lamp.');
     expect(before).toBeGreaterThan(-1);

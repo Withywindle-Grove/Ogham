@@ -4,4 +4,4 @@
 - 2026-12-22 — [ui] The rows of what was sent (with Take it back) and "Edit the piece's words" stand under the boxes of Treasure here, though the frame draws neither — both were in the sheet it replaces, and neither has another place yet (#1672)
 - 2026-12-22 — [ui] Someone else takes one treasure at a time: Send all from a person's sheet does not offer it — each gift outside the party is its own change with its own Undo (#1672, #1732)
 - 2026-12-22 — [ui] Drop and Move keep the stacked foot of page 96; only Give takes page 97's pair of buttons, with no Not now — page 97 is the newer approval and draws Give alone (#1672)
-- 2026-12-22 — [tech] The words and sends of giving a person's things moved from `personHolds.ts` to `personGive.ts`, and the toasts of both givers to `giveToasts.tsx` — both files had passed 400 lines (cs-10, #1672)
+- 2026-12-22 — [core] The words and sends of giving a person's things moved from `personHolds.ts` to `personGive.ts`, and the toasts of both givers to `giveToasts.tsx` — both files had passed 400 lines (cs-10, #1672)

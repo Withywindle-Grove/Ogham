@@ -170,9 +170,6 @@ export interface PicturePiece {
   shownAt: string | null;
 }
 
-/** How many of the pieces this group's players see (the card's "N of M pieces shown"). */
-export const shownCount = (pieces: readonly Piece[]): number => pieces.filter((p) => p.shown).length;
-
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 /** A pack's raw place `type`, its blanks trimmed as the database's readers trim it (`btrim` before `private.place_type`). */
 const rawType = (value: unknown) => (typeof value === 'string' ? value.trim() : value);

@@ -128,9 +128,8 @@ import { PlayersRestContext, type PlayersRestView } from './PlayersRestTile.tsx'
 import { NIGHT_WORDS, restAnswerWords } from './restWords.ts';
 import { PromptSlot } from './PromptSlot.tsx';
 import { PlayersSceneFactsContext, stepFigure } from './PlayersScenePage.tsx';
-import { CallsInPromptSlot, RevealedCard } from './CallCard.tsx';
+import { FindInPromptSlot, RevealedCard } from './CallCard.tsx';
 import { useRevealedWords } from './useRevealedWords.ts';
-import { usePlayerCalls } from './usePlayerCalls.ts';
 import { useSceneFinds } from './SceneFinds.tsx';
 import { groupInDark } from '../modules/expedition/darkness.ts';
 import { loadTownSwitches, setActiveNight, setOutDay } from '../modules/expedition/townPlay.ts';
@@ -584,15 +583,12 @@ export function SceneTime({
   const weather = useWeather(db, user, campaign.id, gmOnStore ? 0 : version, onStore ? storeTime : gmOnStore ? gmWeather : undefined);
   const weatherFold = useWeatherFold(weather.view);
   const [weatherOpen, setWeatherOpen] = useState(false);
-  // The calls to adventure and rumours sent to this player (P7; page 40): read again with the log, last in the slot;
-  // read only while the players' slot is drawn (its table view, once the time has loaded).
-  const playerCalls = usePlayerCalls(db, user, campaign.id, !gm && !compact && !!tableView && scene !== null && scene !== 'error', logVersion + version, storeTime?.calls);
-  // K18d: the find card for the player's own active character, in the calls' place (p45-3, p45-23). None in the GM's
+  // K18d: the find card for the player's own active character, last in the slot (p45-3, p45-23). None in the GM's
   // view of a player's Scene (⚑ F5's lean, as on the Pack).
   const findsFor = gm || compact || !tableView || player !== undefined ? null : (marchers.find((m) => m.kind === 'pc' && m.ownerUserId === user.id)?.id ?? null);
   const findCard = useSceneFinds({ db, user, campaignId: campaign.id, characterId: findsFor, onOpenPack });
   // The encounter results the GM revealed (sf-7b; EN5): the words alone, a card each in the slot until "Got it" puts it
-  // away on this device (sf-23); read, like the calls, only while the players' slot is drawn.
+  // away on this device (sf-23); read only while the players' slot is drawn.
   const revealed = useRevealedWords(db, campaign.id, !gm && !compact && !!tableView && scene !== null && scene !== 'error', logVersion + version, storeTime?.revealed);
   const revealedGotIt = (id: string) => {
     revealed.gotIt(id);
@@ -1442,8 +1438,9 @@ export function SceneTime({
 
   /** Advance time, above zero: a normal advance during an expedition; else the plain jump, with the reminders it passed. */
   function advanceFor(value: number, unit: AdvanceUnit) {
-    setAsking(null);
+    // Held, the sheet stays: the reason stands at its button, and would go with it.
     if (heldByNight()) return;
+    setAsking(null);
     const words = amountWords(value, unit);
     if (expedition && mode) void withSeason((engine) => advanceBy(engine, { value, unit }), words, 'advanceBy');
     else void downtime(value * units[unit]!, words, inDowntime ? passDowntime : advanceTimeBy);
@@ -2567,7 +2564,7 @@ export function SceneTime({
   // tiles hold, so the clock and the session are never out of reach.
   const stripRow = !page?.stands && (
     <div ref={folding?.setFirst} className="time-strip__controls">
-      {sessionNow === 'running' && expedition && mode && <BandTool mark="encounter" icon={<UiIcon name={ENCOUNTER_MARK} size={24} />} onTap={() => !bandHeld && checkNowNow()} />}
+      {sessionNow === 'running' && expedition && mode && <BandTool label="Encounter check" icon={<UiIcon name={ENCOUNTER_MARK} size={24} />} onTap={() => !bandHeld && checkNowNow()} />}
       {sessionNow !== 'running' && <SessionButton resume={sessionNow !== 'none'} accent={owner === 'session'} onTap={() => !bandHeld && void beginSession()} />}
       {stepButton}
     </div>
@@ -2966,7 +2963,6 @@ export function SceneTime({
       user={user}
       view={weather.view}
       tables={tables}
-      over={[bandDate.words, bandDate.season].filter(Boolean).join(', ')}
       onChanged={weather.reload}
       onClose={() => setWeatherOpen(false)}
       onWhichSeason={
@@ -3080,7 +3076,7 @@ export function SceneTime({
       {!(pageFacts && factsInPage) && <FactsRow facts={bandFacts} onOpen={openFact} centred={!expedition} />}
       {!expedition && <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />}
       {stepOpen && <RuleSheet placeName="" name={stepOpen.name} blocks={blocksOfRead(stepOpen.text)} onClose={() => setStepOpen(null)} />}
-      {weatherOpen && <WeatherSheet db={db} user={user} view={weather.view} over={[bandDate.words, bandDate.season].filter(Boolean).join(', ')} onChanged={weather.reload} onClose={() => setWeatherOpen(false)} />}
+      {weatherOpen && <WeatherSheet db={db} user={user} view={weather.view} onChanged={weather.reload} onClose={() => setWeatherOpen(false)} />}
       {/* A player's tap on Light, Rest or the Encounter check (P10; page 18, PL8): the state, then the rule where the
           player's copy of the setting has its words. */}
       {lightAbout && (
@@ -3128,9 +3124,9 @@ export function SceneTime({
             <>
               {/* B18: the prompt slot, between the time band and the marching order (space reserved), newest on top
                   (SC-g6-4): the screen's prompts (a request, a message, No light), the weather;
-                  what is there when the screen opens keeps that order. The calls to adventure come last, always (p7-9); a
-                  find card takes their one place, one of the two at a time (K18d, p45-23). */}
-              <PromptSlot after={<CallsInPromptSlot calls={playerCalls.calls} onGotIt={playerCalls.gotIt} find={findCard} />} onAccent={setSlotAccent}>
+                  what is there when the screen opens keeps that order. A find card comes last, always (K18d, p45-23); a call to
+                  adventure is a tile over the place's card (#1689). */}
+              <PromptSlot after={<FindInPromptSlot find={findCard} />} onAccent={setSlotAccent}>
                 {tableView?.prompts}
                 {/* sf-7b (EN5): a revealed encounter result, under the top; the slot's own order puts a new one on top. */}
                 {revealed.cards.map((reveal) => (

@@ -132,8 +132,8 @@ describe('the way of exploring and the Region\'s switches, in the database', () 
     expect(must(await world.admin.from('library_entry_secrets').select('id').eq('pack_id', pack).eq('data->>exploration', 'waterborne'))).toHaveLength(1);
     const names = (await loadVisitedPlaces(asDb(world.playerA), world.campaignId))!;
     expect(names).toEqual([
-      { group: 1, at: 1, placeId: earlier, name: 'White pans', number: null, kind: null, above: [] },
-      { group: 1, at: 2, placeId: sluice, name: 'The Old Sluice', number: null, kind: 'location', above: [] },
+      { group: 1, at: 1, placeId: earlier, name: 'White pans', kind: null, above: [] },
+      { group: 1, at: 2, placeId: sluice, name: 'The Old Sluice', kind: 'location', above: [] },
     ]);
     expect([...(await loadGroupWays(asDb(world.playerA), world.campaignId))!]).toEqual([[1, 'waterborne']]);
     const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })) as { parts: Row };

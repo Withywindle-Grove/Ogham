@@ -61,7 +61,7 @@ export function WeatherSheetSpecimens({ Specimen }: { Specimen: (props: { name: 
         <WeatherSheet db={NO_DB} user={GM} view={DUE} tables={TABLES} onChanged={nothing} onClose={nothing} preview />
       </Specimen>
       <Specimen name="The Weather sheet, a player's when the players roll it: the number box and Enter, its one accent; the table never drawn">
-        <WeatherSheet db={NO_DB} user={PLAYER} view={DUE} over="14 Reedmonth, spring" onChanged={nothing} onClose={nothing} preview />
+        <WeatherSheet db={NO_DB} user={PLAYER} view={DUE} onChanged={nothing} onClose={nothing} preview />
       </Specimen>
     </>
   );

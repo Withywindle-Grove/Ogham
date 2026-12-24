@@ -45,7 +45,7 @@ for (const width of [375, 1180] as const) {
       await gmViewScene(page);
       await page.getByRole('button', { name: 'Move on' }).click();
       await page.getByRole('button', { name: 'Travel' }).click();
-      await page.getByRole('dialog', { name: /^Travel/ }).getByRole('button', { name: /^2\. The wreck.*rowing/ }).click();
+      await page.getByRole('dialog', { name: /^Travel/ }).getByRole('button', { name: /^The wreck.*rowing/ }).click();
       const told = page.getByRole('dialog', { name: 'Only Sam can suggest this' });
       await expect(page.getByText(/Sent to/).and(page.locator('.toast'))).toHaveCount(0);
       await checked(page, told, `1690-gm-view-${width}-light`);

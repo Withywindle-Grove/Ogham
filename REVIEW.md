@@ -1,6 +1,6 @@
 # Review instructions
 
-Read by the `reviewer` agent (`.claude/agents/reviewer.md`) and by the automatic review in CI (P3, `docs/plans/process-sdlc-1.md`). The specs in `docs/` are the source of truth; read only the sections the diff touches. Review is read-only and comments only. **Who runs it, and when:** `.claude/README.md`, Review before a merge. For a pull request that draws a screen, the comment names the mockup or ruling its design pass compared against, since such a pull request may merge before Design's look (`docs/testing.md`, The component gallery).
+Read by the `reviewer` agent (`.claude/agents/reviewer.md`) and by the CI review, which runs only on the **review** label (P3, `docs/plans/process-sdlc-1.md`). The specs in `docs/` are the source of truth; read only the sections the diff touches. Review is read-only and comments only. **Who runs it, and when:** `.claude/README.md`, Review before a merge. For a pull request that draws a screen, the comment names the mockup or ruling its design pass compared against, since such a pull request may merge before Design's look (`docs/testing.md`, The component gallery).
 
 The loop's review (`code-review`, step 5) also reads `docs/12-coding-standards.md`: cite its rules by id (`cs-7`); they are judgement calls, and nits unless "What Important means here" applies.
 

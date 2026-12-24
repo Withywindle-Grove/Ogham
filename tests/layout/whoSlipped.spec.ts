@@ -123,7 +123,7 @@ for (const width of [1180, 375] as const) {
     expect(at.y + at.height).toBeLessThan(810);
     await shot(page, `rule-${width}-light`);
     expect(await layoutProblems(page)).toEqual([]);
-    await rule.getByRole('button', { name: 'Got it' }).click();
+    await rule.getByRole('button', { name: 'Close' }).click();
     await sheet.getByRole('button', { name: 'Mutt is in the water' }).click();
     await expect(page.locator('.toast', { hasText: 'Mutt is in the water.' }).getByRole('button', { name: 'Undo' })).toBeVisible();
     await expect(sheet).toHaveCount(0);
