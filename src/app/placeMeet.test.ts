@@ -131,7 +131,7 @@ describe('a creature’s own hit points at a place (#2010)', () => {
 
   // Purpose (chp-1, chp-2): two lines of one creature are one box in Location, with the sum and each creature's number,
   // and the encounter made from it keeps both.
-  it.fails('makes one box of two lines, and keeps each creature’s number', () => {
+  it('makes one box of two lines, and keeps each creature’s number', () => {
     const found = meetablesAt([], at([lurker({ count: 1, hp: 9 }), { statBlockId: 'mud-crab', count: 4 }, lurker({ count: 2, hp: 4 })]), lurkers);
     expect(found.map((m) => [m.name, m.count, m.meet])).toEqual([
       ['Bar lurker', '3', { statBlockId: 'bar-lurker', count: 3, hp: [9, 4, 4] }],
@@ -142,7 +142,7 @@ describe('a creature’s own hit points at a place (#2010)', () => {
 
   // Purpose: a pack's creature with an appearance is a piece of the place (the way every built pack writes it): the box
   // is made from the lines all the same, and stands where the first of its pieces does.
-  it.fails('makes the same box of the lines when they are pieces of the place', () => {
+  it('makes the same box of the lines when they are pieces of the place', () => {
     const first = { ...piece('person', 'bar-lurker ×1'), text: 'One at the ford.' };
     const crab = piece('person', 'mud-crab ×4');
     const second = { ...piece('person', 'bar-lurker ×2 (asleep)'), text: 'Two in the reeds.' };
@@ -156,7 +156,7 @@ describe('a creature’s own hit points at a place (#2010)', () => {
 
   // Purpose (chp-4): a line whose count is dice is a box of its own beside the summed one; each box has its own key, so
   // the GM can pick one or both.
-  it.fails('gives a line whose count is dice a box and a key of its own', () => {
+  it('gives a line whose count is dice a box and a key of its own', () => {
     const found = meetablesAt([], at([lurker({ count: 1, hp: 9 }), lurker({ count: '1d4', hp: 6 }), lurker({ count: 2, hp: 4 })]), lurkers);
     expect(found.map((m) => [m.count, m.meet.hp])).toEqual([['3', [9, 4, 4]], ['1d4', [6]]]);
     expect(new Set(found.map((m) => m.key)).size).toBe(2);
@@ -166,21 +166,21 @@ describe('a creature’s own hit points at a place (#2010)', () => {
 
   // Purpose (chp-3): a line with no number reads as the stat block's own hit points, once, as the block writes them; a
   // block that has none leaves the numbers alone.
-  it.fails('says the stat block’s own hit points once for a line with none', () => {
+  it('says the stat block’s own hit points once for a line with none', () => {
     const [met] = meetablesAt([], at([lurker({ count: 1, hp: 9 }), lurker({ count: 2 })]), lurkers);
     expect(hitPoints([met!.meet])).toEqual(['9, 2d8 (9)']);
     expect(hitPoints([{ statBlockId: 'mud-crab', count: 2, hp: [5, null] }])).toEqual(['5']);
   });
 
   // Purpose (chp-6): lines with no number at all show the stat block's hit points as before, and nothing is kept.
-  it.fails('shows lines with no number as before', () => {
+  it('shows lines with no number as before', () => {
     const [met] = meetablesAt([], at([lurker({ count: 1 }), lurker({ count: 2 })]), lurkers);
     expect(met!.meet).toEqual({ statBlockId: 'bar-lurker', count: 3 });
     expect(hitPoints([met!.meet])).toEqual(['2d8 (9)']);
   });
 
   // Purpose: a sum over 999 is more than an encounter keeps: the box says the sum, and the encounter has no count.
-  it.fails('leaves a sum over 999 off the encounter', () => {
+  it('leaves a sum over 999 off the encounter', () => {
     const [met] = meetablesAt([], at([lurker({ count: 999 }), lurker({ count: 1 })]), lurkers);
     expect([met!.count, met!.meet]).toEqual(['1000', { statBlockId: 'bar-lurker' }]);
   });

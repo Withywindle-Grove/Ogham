@@ -7,8 +7,8 @@
 // A place entry is the GM's, so nothing here reaches a player (hard rule 5): what the GM shows is the Scene build's.
 import { readRuleText, type RuleBlock } from '../library/ruleText.ts';
 import { ofKindByRef } from '../library/stack.ts';
+import { creaturesNamed, type CreaturesMet } from './placeCreatures.ts';
 import { readPlaceRules, type PlaceRule } from './placeRules.ts';
-import { settingRefOf } from './settingEntries.ts';
 
 /** What a `tap` may do, one key each (PF1). */
 export const TAP_KINDS = ['fight', 'npc', 'item', 'rule', 'hoard'] as const;
@@ -54,7 +54,7 @@ export const fightIds = (value: unknown): string[] => (typeof value === 'string'
 
 /** What a tap opens, resolved against the pack's entries; `entry`, `rule` or `found` say when it names nothing. */
 export type BookTap<E> =
-  | { kind: 'fight'; foes: { statBlockId: string; count: string; entry: E | null }[] }
+  | { kind: 'fight'; foes: (CreaturesMet & { entry: E | null })[] }
   | { kind: 'npc' | 'item'; id: string; entry: E | null }
   | { kind: 'rule'; id: string; rule: PlaceRule | null }
   | { kind: 'hoard'; name: string; found: boolean };
@@ -83,20 +83,6 @@ const named = <E extends Entry>(entries: readonly E[], kind: string, id: string)
     id,
   ) ?? null;
 
-/**
- * A stat block's count at the place: its `contents` line's `count` (07 §2), else 1. The line names it by `statBlockId`,
- * or by `statBlockRef` when it is a required pack's (07 ZS-T9); the adventure's own line first when both have the id.
- */
-export function countAt(place: Record<string, unknown>, statBlockId: string): string {
-  const lines = list(place.contents).flatMap((line) => {
-    const ref = settingRefOf(line, 'statBlock');
-    return ref?.id === statBlockId ? [{ line, pack: ref.pack }] : [];
-  });
-  const line = (lines.find((l) => l.pack === null) ?? lines[0])?.line;
-  const count = isObject(line) ? line.count : undefined;
-  return isWords(count) ? count.trim() : typeof count === 'number' && Number.isFinite(count) ? String(count) : '1';
-}
-
 /** Whether a treasure line of the place names this hoard (a hoard is the lines sharing its name, 07 §2). */
 const hasHoard = (place: Record<string, unknown>, name: string): boolean => list(place.treasure).some((t) => isObject(t) && isWords(t.hoard) && t.hoard.trim() === name);
 
@@ -104,7 +90,7 @@ function resolveTap<E extends Entry>(read: TapRead, place: Record<string, unknow
   if (!read.ok) return null;
   switch (read.kind) {
     case 'fight': {
-      const foes = fightIds(read.value).map((statBlockId) => ({ statBlockId, count: countAt(place, statBlockId), entry: named(entries, 'statBlock', statBlockId) }));
+      const foes = creaturesNamed(place.contents, fightIds(read.value)).map((met) => ({ ...met, entry: named(entries, 'statBlock', met.statBlockId) }));
       return foes.length > 0 ? { kind: 'fight', foes } : null;
     }
     case 'npc':

@@ -87,6 +87,9 @@ const words = (value: unknown): string => (typeof value === 'number' && Number.i
  */
 export const creatureWordsOf = (c: Record<string, unknown>): string => [text(c.statBlockId) || 'a creature', words(c.count) ? `×${words(c.count)}` : '', text(c.note) ? `(${text(c.note)})` : ''].filter(Boolean).join(' ');
 
+/** The words of the pieces a `contents` line makes: its appearance, in parts when it is long; none without one. */
+export const creatureLooksOf = (c: Record<string, unknown>): string[] => chunksOf(plainLinks(text(c.appearance)), PLACE_TEXT_MAX);
+
 /** A treasure's value as words ("40 gp, 7 cp"; coin keys as written, whole numbers; 07, ruled 2026-10-24). */
 export function valueWords(value: unknown): string {
   if (!isObject(value)) return '';

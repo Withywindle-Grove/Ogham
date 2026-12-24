@@ -81,14 +81,19 @@ const savesText = (saves: unknown): string | null =>
         .join(' ') || null
     : text(saves);
 
+/** A block's hit points as they read: "2d8 (9)", or the one of the two it gives; null with neither. */
+export function hitPointWords(data: Record<string, unknown>): string | null {
+  const hp = text(data.hp);
+  const average = text(data.hpAverage);
+  return hp && average ? `${hp} (${average})` : (hp ?? average);
+}
+
 /** The block's figures in the pack's own order, each with the name the layout calls it by ("hp" for hit points). */
 function figuresOf(data: Record<string, unknown>): (Figure & { key: string })[] {
   const out: (Figure & { key: string })[] = [];
   for (const [key, value] of Object.entries(data)) {
     if (key === 'hp' || (key === 'hpAverage' && data.hp === undefined)) {
-      const hp = text(data.hp);
-      const average = text(data.hpAverage);
-      const shown = hp && average ? `${hp} (${average})` : (hp ?? average);
+      const shown = hitPointWords(data);
       if (shown) out.push({ key: HP, label: HP_WORDS, value: shown });
     } else if (key === 'fields' && isRecord(value)) {
       for (const [label, field] of Object.entries(value)) {

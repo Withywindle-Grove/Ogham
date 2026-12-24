@@ -69,7 +69,7 @@ type NameTap = (name: ReactNode) => ReactNode;
 export function tapWords(tap: BookTap<NamedEntry>, title: string): string {
   switch (tap.kind) {
     case 'fight': {
-      const names = tap.foes.flatMap((foe) => (foe.entry ? [foe.entry.name] : []));
+      const names = [...new Set(tap.foes.flatMap((foe) => (foe.entry ? [foe.entry.name] : [])))];
       return `Open the encounter: ${names.length > 0 ? names.join(', ') : title}`;
     }
     case 'npc':

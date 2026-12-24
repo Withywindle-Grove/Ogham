@@ -208,7 +208,7 @@ describe('Start encounter from who is at the place', () => {
   // Purpose (#2010; chp-1, chp-5, chp-7): two lines of one creature, each with its own hit points. The Danger box meets all
   // three; the panel and Location say "×3" and "9, 4, 4" in one box each; the panel reads them from the encounter as it is
   // stored, so a pack changed after it does not change them.
-  it.fails('shows each creature’s own hit points in the panel and in Location', async () => {
+  it('shows each creature’s own hit points in the panel and in Location', async () => {
     const danger = { id: 'reeds', title: 'Danger', box: [{ p: 'Something moves in the reeds.' }], tap: { fight: ['bog-lurker'] } };
     const line = (count: number, hp: number, appearance: string) => ({ statBlockId: 'bog-lurker', count, hp, appearance });
     const t = await table({ playerView: { text: SHED_WORDS }, contents: [line(1, 9, 'One at the ford.'), line(2, 4, 'Two in the reeds.')], gm: { text: { blocks: [danger] } } });

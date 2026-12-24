@@ -13,6 +13,7 @@ import type { CheckLine } from './card.ts';
 import { ENCOUNTER_STEP_COMMANDS } from './encounterSteps.ts';
 import { toCheckResult, type CheckResult } from './reminderPlay.ts';
 import { encounterKey, type EncounterChange } from './encounterTaps.ts';
+import { MOST_MET } from './placeCreatures.ts';
 import { keyedName } from './placeTree.ts';
 import { rowLabel, type ReadTable, type TableRow } from './tables.ts';
 import { dismissEncounterSentence, meetEncounterSentence, queueEncounterSentence, startEncounterSentence } from './clockLog.ts';
@@ -36,8 +37,6 @@ export interface MeetPiece {
 
 // A dice count as the book writes it, the same shape as in public.meet_encounter: "1d4", "d6", "2d6+1", "1d4 × 10".
 const DICE_COUNT = /^([0-9]{0,2})d([0-9]{1,3})(?: ?([+−-]) ?([0-9]{1,3}))?(?: ?[×x*] ?([0-9]{1,3}))?$/i;
-/** The most a count on a card may be, a multiplied dice count's highest roll too. */
-const MOST_MET = 999;
 
 /** A dice count's parts: `many` dice of `sides`, `add` to their sum, and the sum `times` (null when it isn't multiplied). Null for other words. */
 export function diceCountOf(said: string): { many: number; sides: number; add: number; times: number | null } | null {

@@ -104,21 +104,21 @@ describe('a danger box and every line of its creature (#2010)', () => {
 
   // Purpose (chp-1, chp-2, chp-5): the box meets every line of its creature as one: the counts summed, a line with no
   // count as one creature, and each line's own hit points once for each of its creatures, in the pack's order.
-  it.fails('sums the lines, and gives each creature its own hit points', () => {
+  it('sums the lines, and gives each creature its own hit points', () => {
     expect(foes([lurker({ count: 1, hp: 9 }), { statBlockId: 'mud-crab', count: 5 }, lurker({ count: '2', hp: 4 })])).toEqual([{ statBlockId: 'bog-lurker', count: '3', hp: [9, 4, 4], entry: null }]);
     expect(foes([lurker({ hp: 9 }), lurker({ count: 2, hp: 0 })])).toEqual([{ statBlockId: 'bog-lurker', count: '3', hp: [9, 0, 0], entry: null }]);
   });
 
   // Purpose (chp-3): a line with no number, beside one that has one, stands once for the stat block's own (null),
   // however many it counts. (chp-6) With no number on any line there is none to give, and the counts are still summed.
-  it.fails('marks a line with no number once, and gives none where no line has one', () => {
+  it('marks a line with no number once, and gives none where no line has one', () => {
     expect(foes([lurker({ count: 1, hp: 9 }), lurker({ count: 2 })])).toEqual([{ statBlockId: 'bog-lurker', count: '3', hp: [9, null], entry: null }]);
     expect(foes([lurker({ count: 1 }), lurker({ count: 2 })])).toEqual([{ statBlockId: 'bog-lurker', count: '3', entry: null }]);
   });
 
   // Purpose (chp-4): a line whose count is dice, or no count the app can add, keeps a box of its own, its number once;
   // the lines that can be summed still are.
-  it.fails('keeps a line whose count is dice apart, its number once', () => {
+  it('keeps a line whose count is dice apart, its number once', () => {
     expect(foes([lurker({ count: 1, hp: 9 }), lurker({ count: '1d4', hp: 6 }), lurker({ count: 2, hp: 4 }), lurker({ count: 'a few' })])).toEqual([
       { statBlockId: 'bog-lurker', count: '3', hp: [9, 4, 4], entry: null },
       { statBlockId: 'bog-lurker', count: '1d4', hp: [6], entry: null },
@@ -128,12 +128,12 @@ describe('a danger box and every line of its creature (#2010)', () => {
 
   // Purpose: a sum over 999 is said as it is, and each line's number stands once: never a list of thousands from one
   // wrong count in a pack.
-  it.fails('gives each number once where the sum is over 999', () => {
+  it('gives each number once where the sum is over 999', () => {
     expect(foes([lurker({ count: 999, hp: 9 }), lurker({ count: 99999999, hp: 4 })])).toEqual([{ statBlockId: 'bog-lurker', count: '100000998', hp: [9, 4], entry: null }]);
   });
 
   // Purpose: a creature the box names twice is met once, with its lines.
-  it.fails('meets a creature named twice in one box once', () => {
+  it('meets a creature named twice in one box once', () => {
     expect(foes([lurker({ count: 2 })], ['bog-lurker', 'bog-lurker'])).toEqual([{ statBlockId: 'bog-lurker', count: '2', entry: null }]);
   });
 });

@@ -1,0 +1,96 @@
+// The creatures of a place, as an encounter meets them (#2010; docs/design/rulings/creature-hit-points-2026-12-23.md,
+// chp-1 to chp-6): the one reader of a place's `contents` lines for the danger boxes (`bookRowsOf`), the Encounter tile's
+// Location and a creature's own sheet (src/app/placeMeet.ts). It says which lines are met as one, their count and their
+// hit points. The place's own card keeps a row for each line (chp-7) and does not read it. Pure, and the GM's alone.
+import { contentsHpOf, settingRefOf } from './settingEntries.ts';
+
+/** The most a count in an encounter may be, a multiplied dice count's highest roll too. */
+export const MOST_MET = 999;
+
+/** What is met in one box: a creature, how many, and their own hit points. */
+export interface CreaturesMet {
+  statBlockId: string;
+  /** A whole number or dice, as the pack writes it ("3", "1d4"). */
+  count: string;
+  /** Each creature's own hit points (`MeetPiece.hp`); left out when no line gives one. */
+  hp?: (number | null)[];
+}
+
+/** One or more `contents` lines met as one. */
+export interface PlaceCreatures {
+  /** The stat block's id, in the place's own pack or, by a `statBlockRef`, in the one whose `meta.id` is `pack`. */
+  id: string;
+  pack: string | null;
+  /** The lines' `statBlockId` as written; null for a creature named by `statBlockRef` alone. */
+  ownId: string | null;
+  /** The count, or the lines' counts summed; null when the one line gives none. */
+  count: string | null;
+  hp?: (number | null)[];
+  /** Where its lines stand in `contents`. */
+  lines: number[];
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const words = (value: unknown): string | null => (typeof value === 'string' ? value.trim() || null : typeof value === 'number' && Number.isFinite(value) ? String(value) : null);
+
+interface Line extends Omit<PlaceCreatures, 'lines' | 'hp'> {
+  at: number;
+  hp: number | null;
+}
+
+/** How many a line adds to a sum: a whole number, or one with no count; null for dice and any other words (chp-4). */
+const addsUp = (count: string | null): number | null => (count === null ? 1 : /^\d+$/.test(count) && Number(count) > 0 ? Number(count) : null);
+
+function together(lines: readonly Line[]): PlaceCreatures {
+  const [first] = lines as [Line];
+  const sum = lines.reduce<number | null>((total, line) => (total === null ? null : ((n) => (n === null ? null : total + n))(addsUp(line.count))), 0);
+  // A number stands once for each creature of its line (chp-2); once where that can't be said (dice, or over the most met),
+  // and once for a line with none of its own (chp-3).
+  const each = sum !== null && sum <= MOST_MET;
+  const hp = lines.flatMap((line) => Array<number | null>(line.hp === null || !each ? 1 : addsUp(line.count)!).fill(line.hp));
+  return {
+    id: first.id,
+    pack: first.pack,
+    ownId: first.ownId,
+    count: lines.length === 1 ? first.count : String(sum),
+    ...(hp.some((n) => n !== null) ? { hp } : {}),
+    lines: lines.map((line) => line.at),
+  };
+}
+
+/**
+ * The creatures of a place's `contents`, in the pack's order: the lines that name one creature are met as one, with
+ * their counts summed (chp-1), but for a line whose count can't be summed, which stands alone (chp-4).
+ */
+export function creaturesOf(contents: unknown): PlaceCreatures[] {
+  const found: Line[][] = [];
+  const summed = new Map<string, Line[]>();
+  (Array.isArray(contents) ? contents : []).forEach((raw: unknown, at) => {
+    const ref = settingRefOf(raw, 'statBlock');
+    if (!ref || !isObject(raw)) return;
+    const line: Line = { at, id: ref.id, pack: ref.pack, ownId: words(raw.statBlockId), count: words(raw.count), hp: contentsHpOf(raw) };
+    const key = JSON.stringify([line.pack, line.id, line.ownId]);
+    const joins = addsUp(line.count) !== null;
+    const beside = joins ? summed.get(key) : undefined;
+    if (beside) return void beside.push(line);
+    const lines = [line];
+    found.push(lines);
+    if (joins) summed.set(key, lines);
+  });
+  return found.map(together);
+}
+
+/**
+ * Who a `fight` meets at the place, by the ids it names: every line of each creature (chp-5), once. A creature no line
+ * names is met alone. A line names it by `statBlockId`, or by `statBlockRef` when it is a required pack's (07 ZS-T9);
+ * where both have the id, the adventure's own.
+ */
+export function creaturesNamed(contents: unknown, ids: readonly string[]): CreaturesMet[] {
+  const here = creaturesOf(contents);
+  return [...new Set(ids)].flatMap((statBlockId): CreaturesMet[] => {
+    const lines = here.filter((c) => c.id === statBlockId);
+    const pack = lines.some((c) => c.pack === null) ? null : lines[0]?.pack;
+    const met = lines.filter((c) => c.pack === pack).map((c) => ({ statBlockId, count: c.count ?? '1', ...(c.hp && { hp: c.hp }) }));
+    return met.length > 0 ? met : [{ statBlockId, count: '1' }];
+  });
+}
