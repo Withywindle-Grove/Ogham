@@ -885,7 +885,7 @@ export function SceneTime({
     };
   };
   // A card made at a place (EN5): each piece met as its Detail row, and as the other side's name reads it.
-  const atHandRead = useMemo(() => (setting ? { packs: setting.packs, entries: setting.all } : null), [setting]);
+  const atHandRead = useMemo(() => (setting ? { packs: setting.packs, entries: setting.all, ownEntries: setting.ownEntries } : null), [setting]);
   const metPartsOf = (card: MetCard) => (atHandRead ? metCardParts(card.encounter.pieces ?? [], atHandRead) : { details: [], others: [] });
   const tables = useMemo(() => {
     const map = new Map<string, ReadTable>();

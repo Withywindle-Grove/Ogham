@@ -279,6 +279,16 @@ describe('what the XP tab asks of a card (foesXpAskOf)', () => {
     expect(asked.source).toBe('Fen Almanac, p. 31');
   });
 
+  // Purpose (#2126): an adventure and its setting may each have a creature with one id. A card that names its pack
+  // ("fen-rules:bank-heron") gives that pack's XP; one whose pack is not attached gives no row.
+  it('reads the XP of the pack a card names, where two packs share an id', () => {
+    const heron = (packId: string, name: string, xp: number) => ({ kind: 'statBlock', packId, packEntryId: 'bank-heron', name, data: { xp } });
+    const own = heron('pack-reed', 'Bank heron', 5);
+    const s = { packs: [{ packId: 'pack-reed', refId: 'reed-road' }, { packId: 'pack-fen', refId: 'fen-rules' }], rulesSets: [], all: [own], ownEntries: [own, heron('pack-fen', 'Giant heron', 80)] } as unknown as CampaignSetting;
+    const rows = foesXpAskOf(met([{ statBlockId: 'bank-heron', count: 1 }, { statBlockId: 'fen-rules:bank-heron', count: 2 }, { statBlockId: 'hill-rules:bank-heron', count: 3 }]), new Map(), s).rows;
+    expect(rows.map((r) => [r.name, r.each, r.count])).toEqual([['Bank heron', 5, 1], ['Giant heron', 80, 2]]);
+  });
+
   // Purpose: people alone, or a foe with no XP in the pack, still give a tab to work with: Additional XP.
   it('has no foes’ rows for people, and a row at no XP for a foe without any', () => {
     const s = setting({}, [{ id: 'sedge', name: 'Mother Sedge', data: {} }]);

@@ -258,6 +258,44 @@ describe('Start encounter from who is at the place', () => {
     expect(world.tables.waiting_encounters[1]!.pieces).toEqual([expect.objectContaining({ statBlockId: 'bog-lurker', count: '1d4' }), expect.objectContaining({ statBlockId: 'bog-lurker', count: '2d6' })]);
   });
 
+  // Purpose (#2126): the place's one creature is a required pack's, with a look of its own. Location has one box for it, with
+  // its count; it is met from there, and the panel shows its stat block.
+  it('meets a required pack’s creature from Location', async () => {
+    const t = await table({ playerView: { text: SHED_WORDS }, contents: [{ statBlockRef: 'hill-rules:cairn-hound', count: '2', appearance: 'Shapes among the stones.' }] });
+    world.tables.packs.push({ ...world.tables.packs.find((p) => p.id === 'pack-fen')!, id: 'pack-hill', name: 'Hill Rules', extra_meta: { id: 'hill-rules' } });
+    world.tables.library_entries.push({ id: 'entry-cairn-hound', pack_id: 'pack-hill', kind: 'statBlock', pack_entry_id: 'cairn-hound', name: 'Cairn hound', data: { id: 'cairn-hound', name: 'Cairn hound', hp: '3d8' } });
+    world.tables.campaign_packs.push({ ...world.tables.campaign_packs[0]!, id: 'link-hill', pack_id: 'pack-hill', pack_name: 'Hill Rules', priority: 2 });
+    const tap = scene(t);
+    const sheet = await location(tap);
+    const boxes = await sheet.findAllByRole('checkbox');
+    expect(boxes.map((b) => b.querySelector('strong')!.textContent)).toEqual(['Cairn hound ×2']);
+    await tap.click(boxes[0]!);
+    await tap.click(sheet.getByRole('button', { name: 'Start encounter' }));
+    await waitFor(() => expect(world.tables.waiting_encounters.map((w) => w.pieces)).toEqual([[expect.objectContaining({ statBlockId: 'cairn-hound', count: 2 })]]));
+    await firstSheet();
+    await tap.keyboard('{Escape}');
+    expect((await screen.findByRole('button', { name: 'Cairn hound ×2: read it' })).textContent).toContain('Hit points 3d8');
+  });
+
+  // Purpose (#2126): the place's own pack has a "bog-lurker" too. In either stack order the required pack's one is met from
+  // Location, its own stat block stands in the panel, and Resolve encounter counts its own XP.
+  it.each([['above', 2], ['below', 0]])('opens the required pack’s creature, and its XP, with its pack %s the place’s', async (_, priority) => {
+    const t = await table({ playerView: { text: SHED_WORDS }, contents: [{ statBlockRef: 'hill-rules:bog-lurker', count: 2, appearance: 'Shapes among the stones.' }] });
+    world.tables.packs.push({ ...world.tables.packs.find((p) => p.id === 'pack-fen')!, id: 'pack-hill', name: 'Hill Rules', extra_meta: { id: 'hill-rules' } });
+    world.tables.library_entries.push({ id: 'entry-hill-lurker', pack_id: 'pack-hill', kind: 'statBlock', pack_entry_id: 'bog-lurker', name: 'Hill lurker', data: { id: 'bog-lurker', name: 'Hill lurker', hp: '3d8', xp: 70 } });
+    world.tables.campaign_packs.push({ ...world.tables.campaign_packs[0]!, id: 'link-hill', pack_id: 'pack-hill', pack_name: 'Hill Rules', priority });
+    const tap = scene(t);
+    await meet(tap, /Hill lurker ×2/);
+    await waitFor(() => expect(world.tables.waiting_encounters.map((w) => w.pieces)).toEqual([[expect.objectContaining({ statBlockId: 'hill-rules:bog-lurker' })]]));
+    await tap.click(within(await firstSheet()).getByRole('button', { name: 'Foes' }));
+    await waitFor(() => expect(world.tables.encounter_answers.map((a) => a.other_name)).toEqual(['Hill lurker']));
+    await tap.keyboard('{Escape}');
+    await openWaiting(tap, 'Hill lurker ×2');
+    expect(card().textContent).toContain('Hit points 3d8');
+    await tap.click(await within(card()).findByRole('button', { name: 'Resolve encounter' }));
+    expect(await within(await screen.findByRole('dialog', { name: 'Resolve encounter' })).findByRole('button', { name: 'Add 140 XP' })).toBeTruthy();
+  });
+
   // Purpose (97-G12): two creatures there: a box each by name and count, and a pick writes nothing by itself, and a second
   // tap takes it off; both picked are met together and the answers name them "The others"; Resolve encounter ends it
   // and the place keeps its pieces as they were.
