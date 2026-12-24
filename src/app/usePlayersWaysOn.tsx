@@ -25,30 +25,30 @@ const NO_WAYS: readonly WayOn[] = Object.freeze([]);
  * The reader's ways on, so the list follows the GM. A failed read keeps the last good list (PL9: nothing is emptied and
  * nothing is guessed). Reads nothing when `enabled` is false (the GM, who has Move on). With `storeUser` (a player's
  * own Scene, perf P2) they come from the campaign store, read again on the campaign's tick; a refused read empties
- * them. Without it (the GM's view as a player, ⚑ 17) they are read here, again whenever the log moves.
+ * them. Without it (the GM's view as a player, ⚑ 17: `asPlayer`) they are read here, again whenever the log moves.
  */
-export function usePlayersWaysOn(db: Db, campaignId: string, enabled: boolean, storeUser: string | null = null): WaysRead {
+export function usePlayersWaysOn(db: Db, campaignId: string, enabled: boolean, asPlayer?: string, storeUser: string | null = null): WaysRead {
   const scene = usePlayersScene(db, enabled ? storeUser : null, campaignId);
-  const own = useWaysRead(db, campaignId, enabled && storeUser === null);
+  const own = useWaysRead(db, campaignId, enabled && storeUser === null, asPlayer);
   if (storeUser === null) return own;
   return { ways: scene.status === 'refused' ? NO_WAYS : (scene.value?.ways ?? null), failed: scene.failed, retry: scene.retry };
 }
 
 /** The ways on read on their own, when the Scene opens and again whenever the log moves (a piece shown, a move made). */
-function useWaysRead(db: Db, campaignId: string, enabled: boolean): WaysRead {
+function useWaysRead(db: Db, campaignId: string, enabled: boolean, asPlayer: string | undefined): WaysRead {
   const logVersion = useLogVersion();
   const [version, setVersion] = useState(0);
   const [read, setRead] = useState<{ ways: readonly WayOn[] | null; failed: boolean }>({ ways: null, failed: false });
   useEffect(() => {
     if (!enabled) return;
     let current = true;
-    void loadWaysOn(db, campaignId).then((ways) => {
+    void loadWaysOn(db, campaignId, asPlayer).then((ways) => {
       if (!current) return;
       setRead((was) => (ways ? { ways, failed: false } : { ways: was.ways, failed: true }));
     });
     return () => {
       current = false;
     };
-  }, [db, campaignId, enabled, logVersion, version]);
+  }, [db, campaignId, enabled, asPlayer, logVersion, version]);
   return { ...read, retry: () => setVersion((v) => v + 1) };
 }

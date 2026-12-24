@@ -23,8 +23,8 @@ afterEach(cleanup);
 const ISLAND = { at: 5, name: 'Saltwick Island', kind: 'region' };
 const HARBOUR = { at: 6, name: 'The Drowned Harbour', kind: 'area' };
 const CLIFFS = { at: 7, name: 'Gull Cliffs', kind: 'area' };
-const visit = (at: number, placeId: string, name: string, number: string, area = HARBOUR): VisitedPlace => ({ group: 1, at, placeId, name, number, kind: 'location', above: [ISLAND, area] });
-const VISITED = [visit(1, 'jetty', 'The jetty', '1'), visit(2, 'wreck', 'The wreck', '2'), visit(3, 'ledge', 'The ledge', '4', CLIFFS)];
+const visit = (at: number, placeId: string, name: string, area = HARBOUR): VisitedPlace => ({ group: 1, at, placeId, name, kind: 'location', above: [ISLAND, area] });
+const VISITED = [visit(1, 'jetty', 'The jetty'), visit(2, 'wreck', 'The wreck'), visit(3, 'ledge', 'The ledge', CLIFFS)];
 
 const place = (placeId: string, placeName: string, rows: ShownBookPlace['rows']): ShownBookPlace => ({ group: 1, placeId, placeName, rows });
 const JETTY = place('jetty', 'The jetty', [
@@ -37,9 +37,9 @@ const WRECK = place('wreck', 'The wreck', [{ showId: 'w', aloud: true, block: { 
 const shared = (id: string, placeName: string, heading: string, body: unknown) => ({ group_number: 1, share_id: id, place_name: placeName, heading, body, shared_clock: 0 });
 const rule = (name: string, placeName = 'The jetty'): PlayersRule => ({ group: 1, placeName, name, blocks: [{ kind: 'p', lead: '', text: `${name}: the book's words.` }], button: { icon: 'water-splash', words: 'Someone fell in' } });
 
-const HERE = { placeId: 'jetty', key: '1', name: 'The jetty' };
+const HERE = { placeId: 'jetty',name: 'The jetty' };
 const cardOf = (props: Partial<PlayersPlaceCardProps> = {}) => <PlayersPlaceCard here={HERE} bookRows={[JETTY, WRECK]} visited={VISITED} knowledge={[]} rules={[]} {...props} />;
-const theCard = () => screen.getByRole('region', { name: 'Where you are: 1. The jetty' });
+const theCard = () => screen.getByRole('region', { name: 'Where you are: The jetty' });
 
 describe("the players' place card", () => {
   // Purpose (97-P2; hard rule 5): the trail, the name and the rows shown of this place, a name of a shown row bold; no
@@ -47,7 +47,7 @@ describe("the players' place card", () => {
   it('draws the shown rows with no eye, no shaded box and nothing to tap', () => {
     render(cardOf());
     const card = theCard();
-    expect(within(card).getByRole('heading', { name: '1. The jetty' })).toBeTruthy();
+    expect(within(card).getByRole('heading', { name: 'The jetty' })).toBeTruthy();
     expect(card.querySelector('.book-rows__aloud')!.textContent).toContain('Black piles lean');
     expect(card.textContent).toContain('Slick planks. Anyone who runs here slides.');
     expect([...card.querySelectorAll('.book-rows__name')].map((n) => n.textContent)).toEqual(['ferryman']);
@@ -95,7 +95,7 @@ describe("the players' place card", () => {
 
   // Purpose: a place with nothing shown reads its name and nothing else: no empty box, no words that say more exists.
   it('reads its name alone with nothing shown', () => {
-    render(cardOf({ here: { placeId: 'stair', key: '', name: 'The cellar stair' }, bookRows: [], visited: [{ group: 1, at: 1, placeId: 'stair', name: 'The cellar stair', number: null, kind: null, above: [] }] }));
+    render(cardOf({ here: { placeId: 'stair',name: 'The cellar stair' }, bookRows: [], visited: [{ group: 1, at: 1, placeId: 'stair', name: 'The cellar stair',kind: null, above: [] }] }));
     const card = screen.getByRole('region', { name: 'Where you are: The cellar stair' });
     expect(card.textContent).toBe('The cellar stair');
     expect(card.querySelector('.book-rows')).toBeNull();
@@ -162,11 +162,11 @@ describe('browsing (97-P22, 97-Q10)', () => {
     const sheet = screen.getByRole('dialog', { name: /Locations/ });
     expect(rowsOf(sheet)).toEqual(['The jetty', 'The wreck']);
     await user.click(within(sheet).getByRole('button', { name: /The wreck/ }));
-    const card = screen.getByRole('region', { name: 'Reading again: 2. The wreck' });
+    const card = screen.getByRole('region', { name: 'Reading again: The wreck' });
     expect(card.textContent).toContain('A cog on her side on the bar.');
     expect(card.textContent).not.toMatch(/Black piles|the book's words|Places you know/);
     expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Back to the Scene', 'Saltwick Island', 'The Drowned Harbour']);
-    expect(within(card).getByRole('status').textContent).toBe('Reading again. The party is at 1. The jetty.');
+    expect(within(card).getByRole('status').textContent).toBe('Reading again. The party is at The jetty.');
     await user.click(within(card).getByRole('button', { name: 'Back to the Scene' }));
     expect(theCard().textContent).toContain('Black piles');
   });
@@ -182,15 +182,15 @@ describe('browsing (97-P22, 97-Q10)', () => {
     expect(rowsOf(sheet)).toEqual(['Gull Cliffs', 'The ledge', 'The Drowned Harbour']);
     await user.click(within(sheet).getByRole('button', { name: /The ledge/ }));
     // Nothing shown there: its name alone.
-    const card = screen.getByRole('region', { name: 'Reading again: 4. The ledge' });
+    const card = screen.getByRole('region', { name: 'Reading again: The ledge' });
     expect(card.querySelector('.book-rows')).toBeNull();
   });
 
   // Purpose: a floor with rooms that nobody visited holds a visited room: it is opened, never read as a place of its own.
   it('offers no words of a floor the party never stood on', async () => {
     const floor = { at: 8, name: 'The cellars', kind: 'floor' };
-    const room: VisitedPlace = { group: 1, at: 1, placeId: 'vault', name: 'The vault', number: '9', kind: 'room', above: [floor] };
-    render(cardOf({ here: { placeId: 'vault', key: '9', name: 'The vault' }, visited: [room] }));
+    const room: VisitedPlace = { group: 1, at: 1, placeId: 'vault', name: 'The vault',kind: 'room', above: [floor] };
+    render(cardOf({ here: { placeId: 'vault',name: 'The vault' }, visited: [room] }));
     await user.click(screen.getByRole('button', { name: 'The cellars' }));
     expect(rowsOf(screen.getByRole('dialog', { name: /Locations/ }))).toEqual(['The vault']);
   });
@@ -202,14 +202,14 @@ describe('browsing (97-P22, 97-Q10)', () => {
     await user.click(screen.getByRole('button', { name: 'Saltwick Island' }));
     await user.click(within(screen.getByRole('dialog', { name: /Areas/ })).getByRole('button', { name: /Gull Cliffs/ }));
     const [island, harbour, cliffs] = [ISLAND, HARBOUR, CLIFFS].map((p) => ({ ...p, at: p.at + 1 }));
-    const moved = [...VISITED.map((v) => ({ ...v, above: [island!, v.placeId === 'ledge' ? cliffs! : harbour!] })), { ...visit(5, 'nest', 'The nest', '5'), above: [island!, cliffs!] }];
-    rerender(cardOf({ here: { placeId: 'nest', key: '5', name: 'The nest' }, visited: moved }));
+    const moved = [...VISITED.map((v) => ({ ...v, above: [island!, v.placeId === 'ledge' ? cliffs! : harbour!] })), { ...visit(5, 'nest', 'The nest'), above: [island!, cliffs!] }];
+    rerender(cardOf({ here: { placeId: 'nest',name: 'The nest' }, visited: moved }));
     expect(rowsOf(screen.getByRole('dialog', { name: /Areas/ }))).toEqual(['Gull Cliffs', 'The ledge', 'The nest', 'The Drowned Harbour']);
   });
 
   // Purpose: a place with no place above it that the group knows (one the GM typed, say) has its name and no trail.
   it('has no trail where the group knows no place above', () => {
-    render(cardOf({ here: { placeId: 'camp', key: '', name: 'The camp' }, visited: [{ group: 1, at: 1, placeId: 'camp', name: 'The camp', number: null, kind: null, above: [] }] }));
+    render(cardOf({ here: { placeId: 'camp',name: 'The camp' }, visited: [{ group: 1, at: 1, placeId: 'camp', name: 'The camp',kind: null, above: [] }] }));
     expect(within(screen.getByRole('region', { name: 'Where you are: The camp' })).queryAllByRole('button')).toEqual([]);
   });
 
@@ -225,8 +225,8 @@ describe('browsing (97-P22, 97-Q10)', () => {
     await user.click(within(screen.getByRole('dialog', { name: /Locations/ })).getByRole('button', { name: /The jetty/ }));
     expect(theCard()).toBeTruthy();
     await readWreck();
-    rerender(cardOf({ here: { placeId: 'ledge', key: '4', name: 'The ledge' } }));
-    expect(screen.getByRole('region', { name: 'Where you are: 4. The ledge' })).toBeTruthy();
+    rerender(cardOf({ here: { placeId: 'ledge',name: 'The ledge' } }));
+    expect(screen.getByRole('region', { name: 'Where you are: The ledge' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back to the Scene' })).toBeNull();
   });
 });
@@ -242,11 +242,11 @@ describe("the shown picture on the card's head (ppf-6 c)", () => {
     const { rerender } = render(cardOf());
     expect(screen.queryByRole('button', { name: /picture/ })).toBeNull();
     rerender(cardOf({ picture: { db: files, campaignId: 'c1', assetId: 'asset-jetty' } }));
-    const button = await screen.findByRole('button', { name: 'Open the picture of 1. The jetty' });
+    const button = await screen.findByRole('button', { name: 'Open the picture of The jetty' });
     expect(button.classList.contains('place-picture--small')).toBe(true);
     expect(button.closest('.players-place__head')).toBeTruthy();
     await user.click(button);
-    expect(within(screen.getByRole('dialog', { name: 'The picture of 1. The jetty' })).getByRole('img').getAttribute('src')).toBe('https://files.example/c1/asset-jetty');
+    expect(within(screen.getByRole('dialog', { name: 'The picture of The jetty' })).getByRole('img').getAttribute('src')).toBe('https://files.example/c1/asset-jetty');
   });
 
   /** A file store whose link the test gives or refuses, and whose answer it can hold back (52-3's asking again). */
@@ -282,7 +282,7 @@ describe("the shown picture on the card's head (ppf-6 c)", () => {
     expect(again.classList.contains('button-primary')).toBe(false);
     store.give = true;
     await user.click(again);
-    expect(await within(card).findByRole('button', { name: 'Open the picture of 1. The jetty' })).toBeTruthy();
+    expect(await within(card).findByRole('button', { name: 'Open the picture of The jetty' })).toBeTruthy();
     expect(within(card).queryByText('The picture couldn’t load.')).toBeNull();
   });
 
@@ -295,7 +295,7 @@ describe("the shown picture on the card's head (ppf-6 c)", () => {
     store.give = true;
     render(cardOf({ picture: { db: files, campaignId: 'c1', assetId: 'asset-jetty' } }));
     const card = theCard();
-    const button = await within(card).findByRole('button', { name: 'Open the picture of 1. The jetty' });
+    const button = await within(card).findByRole('button', { name: 'Open the picture of The jetty' });
     fireEvent.error(button.querySelector('img')!);
     expect(await within(card).findByText('The picture couldn’t load.')).toBeTruthy();
     expect(card.querySelector('img')).toBeNull();
@@ -304,10 +304,10 @@ describe("the shown picture on the card's head (ppf-6 c)", () => {
     store.held = new Promise<void>((resolve) => (answer = resolve));
     await user.click(within(card).getByRole('button', { name: 'Try again' }));
     expect(within(card).queryByText('The picture couldn’t load.')).toBeNull();
-    expect(within(card).getByRole('img', { name: 'The picture of 1. The jetty, loading' })).toBeTruthy();
+    expect(within(card).getByRole('img', { name: 'The picture of The jetty, loading' })).toBeTruthy();
     answer();
     store.held = null;
-    const back = await within(card).findByRole('button', { name: 'Open the picture of 1. The jetty' });
+    const back = await within(card).findByRole('button', { name: 'Open the picture of The jetty' });
     fireEvent.error(back.querySelector('img')!);
     expect(await within(card).findByText('The picture couldn’t load.')).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Try again' })).toBeTruthy();

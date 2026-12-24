@@ -4,7 +4,7 @@
 // ids a route names). Tested on what the database sends a player (hard
 // rule 5). TEST project or CI's local database; invented packs, places and words. What it checks, in plain words:
 //   * after an Update renames every place of the pack, a player reads exactly what they read before it: the same ways
-//     on, names, numbers and Area; the same shared sections under the same places' names; the same numbers in the town;
+//     on, names and Area, and the GM the same numbers of them; the same shared sections under the same places' names; the same numbers in the town;
 //   * what was closed stays closed: a hidden way, a way that opens after a visit nobody made, an unexplored place's name,
 //     a number under "Elsewhere", a section taken back, a place in town the GM hides;
 //   * the same where the Update left the pack's routes naming a place by its old id;
@@ -125,10 +125,14 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
   let campaignId = '';
   let tripId = '';
 
-  const ways = async (person: Person = world.playerA) =>
-    ((await loadWaysOn(asDb(person), campaignId)) ?? [])
-      .map((w) => [w.to?.name ?? null, w.number, w.elsewhere ? 'elsewhere' : w.areaName])
+  /** A reader's ways on. No player is sent a map number (#2045), which each call checks; the one here is the GM's. */
+  const ways = async (person: Person = world.playerA) => {
+    const [read, forGm] = await Promise.all([person, world.gm].map(async (reader) => (await loadWaysOn(asDb(reader), campaignId)) ?? []));
+    expect(read!.filter((w) => w.number !== null)).toEqual([]);
+    return read!
+      .map((w) => [w.to?.name ?? null, forGm!.find((g) => g.routeId === w.routeId && g.groupNumber === w.groupNumber)!.number, w.elsewhere ? 'elsewhere' : w.areaName])
       .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  };
   const knowledge = async () => ((await loadPlayersKnowledge(asDb(world.playerA), campaignId)) ?? []).map((k) => `${k.placeName}: ${k.section.heading}`).sort();
   const share = (entryId: string, sectionAt: number, on: boolean) => ok(setKnowledgeShare, { campaignId, group: 1, packId, entryId, sectionAt, share: on });
   const undoNewest = async () => {
@@ -175,14 +179,14 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
     expect(must(await world.admin.from('library_entries').select('pack_entry_id').eq('pack_id', packId).eq('pack_entry_id', 'mill'))).toEqual([]);
   }, 300_000);
 
-  // Purpose: the ways on are the same after the Update: the explored weir by name and number, the loft (open since the
-  // weir was visited) by number alone, the cairn under "Elsewhere" with none; never the hidden way or the shut one.
+  // Purpose: the ways on are the same after the Update: the explored weir by name, the loft (open since the
+  // weir was visited) with none, the cairn under "Elsewhere"; the numbers of the first two for the GM only; never the hidden way or the shut one.
   it('keeps its ways on, and nothing more', async () => {
     expect(await ways()).toEqual(WAYS);
   });
 
   // Purpose: the same where the Update renamed the places but left its routes naming one by its old id: the place a way
-  // starts from, the one it leads to, or the one it opens after. The player keeps every way, name and number; the hidden
+  // starts from, the one it leads to, or the one it opens after. The player keeps every way and name, the GM every number; the hidden
   // way and the one nobody has opened stay closed.
   it.each<[string, Names[]]>([
     ['starts from', ['from']],

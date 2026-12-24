@@ -368,10 +368,21 @@ function twoAreas() {
   };
   type Sent = { group_number: number; route_id: string; to_place_id: string | null; to_name: string | null; to_number: string | null; elsewhere: boolean; to_area_name: string | null; ways: unknown };
   const sent = async () => ((await world.db.rpc('campaign_ways_on', { campaign })).data ?? []) as Sent[];
-  /** What a row says of its far end, by the route it is for. */
+  /**
+   * What a player's row says of its far end, by the route it is for. No row of a player holds a map number (#2045),
+   * which each call checks; `number` is the one the GM reads for that group.
+   */
   const farOf = async (routeId: string, group = 1) => {
-    const row = (await sent()).find((r) => r.route_id === routeId && r.group_number === group);
-    return row ? { place: row.to_place_id, name: row.to_name, number: row.to_number, elsewhere: row.elsewhere } : null;
+    const isIt = (r: Sent) => r.route_id === routeId && r.group_number === group;
+    const rows = await sent();
+    expect(rows.filter((r) => r.to_number !== null), 'a player is sent no map number').toEqual([]);
+    const row = rows.find(isIt);
+    if (!row) return null;
+    const reader = (await world.db.auth.getSession()).data.session!.user.id;
+    world.signInAs(gm);
+    const forGm = (await sent()).find(isIt);
+    world.signInAs(reader);
+    return { place: row.to_place_id, name: row.to_name, number: forGm!.to_number, elsewhere: row.elsewhere };
   };
   /** The Area's name a row carries, by the route it is for (#122's ⚑ 1); undefined when no row is sent for it. */
   const areaOf = async (routeId: string, group = 1) => (await sent()).find((r) => r.route_id === routeId && r.group_number === group)?.to_area_name;
@@ -394,9 +405,10 @@ describe("a way's map number, and Elsewhere (sf-9, sf-19)", () => {
   const unexplored = (number: string | null) => ({ place: null, name: null, number, elsewhere: false });
   const ELSEWHERE = { place: null, name: null, number: null, elsewhere: true };
 
-  // Purpose: a place not yet explored, in an Area the group knows (it stands in it), comes with its map number,
-  // trimmed, and no name; one with no map number comes with none; the hidden way is still absent.
-  it('an unexplored place in an Area the group knows comes with its number and no name', async () => {
+  // Purpose: a place not yet explored, in an Area the group knows (it stands in it), comes to a player with no name and
+  // no number (#2045), and to the GM with its map number, trimmed; one with no map number comes with none; the hidden
+  // way is still absent.
+  it('an unexplored place in an Area the group knows comes with no name, and its number for the GM only', async () => {
     const { world, player, to, sent, farOf } = twoAreas();
     world.signInAs(player);
     expect(await farOf(to.shed)).toEqual(unexplored('4'));
@@ -404,6 +416,16 @@ describe("a way's map number, and Elsewhere (sf-9, sf-19)", () => {
     expect(await farOf(to.flat)).toEqual(unexplored(null));
     expect((await sent()).map((r) => r.route_id)).not.toContain(to.gate);
     expect((await sent()).length).toBe(8);
+  });
+
+  // Purpose (#2045): the GM who reads as a player reads what that player does: no map number.
+  it('the GM who reads as a player is sent no map number', async () => {
+    const { world, gm, player, campaign } = twoAreas();
+    world.signInAs(gm);
+    const { data } = await world.db.rpc('campaign_ways_on', { campaign, as_player: player });
+    const numbers = (data as { to_number: string | null }[]).map((r) => r.to_number);
+    expect(numbers.length).toBeGreaterThan(0);
+    expect(numbers.filter((n) => n !== null)).toEqual([]);
   });
 
   // Purpose: a place in an Area the group has not been to comes with no number, no name and the elsewhere mark: the
@@ -417,13 +439,13 @@ describe("a way's map number, and Elsewhere (sf-9, sf-19)", () => {
     expect(landing).toEqual({ group_number: 1, route_id: to.landing, to_place_id: null, to_name: null, to_number: null, elsewhere: true, to_area_name: null, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }] });
     // The app's reader says the same in its own shape.
     expect(await loadWaysOn(asDb(world), campaign)).toContainEqual({ groupNumber: 1, routeId: to.landing, to: null, number: null, elsewhere: true, areaName: null, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }] });
-    expect(await loadWaysOn(asDb(world), campaign)).toContainEqual({ groupNumber: 1, routeId: to.shed, to: null, number: '4', elsewhere: false, areaName: null, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }] });
+    expect(await loadWaysOn(asDb(world), campaign)).toContainEqual({ groupNumber: 1, routeId: to.shed, to: null, number: null, elsewhere: false, areaName: null, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }] });
   });
 
   // Purpose: sf-19, "Once they have been there": after a visit to one place of an Area, with nothing of it shown, that
-  // Area's other places come with their numbers, and so does the place visited, still without a name; an undone visit
-  // counts for nothing, nor one of an undone expedition.
-  it('once the group has been at a place of an Area, shown or not, its places come with their numbers', async () => {
+  // Area's other places lead elsewhere no more, nor does the place visited, still without a name, and the GM reads their
+  // numbers; an undone visit counts for nothing, nor one of an undone expedition.
+  it('once the group has been at a place of an Area, shown or not, its places are elsewhere no more', async () => {
     const { world, player, to, beenAt, farOf } = twoAreas();
     world.signInAs(player);
     beenAt('place-dunes');
@@ -441,23 +463,24 @@ describe("a way's map number, and Elsewhere (sf-9, sf-19)", () => {
     expect(await farOf(to.landing)).toEqual(ELSEWHERE);
   });
 
-  // Purpose: an explored place comes with its number beside its players' name; a show taken back leaves the number
-  // (the group has been there) and takes the name.
-  it('an explored place comes with its number and its players’ name', async () => {
+  // Purpose: an explored place comes with its players' name, and its number for the GM only; a show taken back leaves the
+  // GM's number (the group has been there) and takes the name.
+  it('an explored place comes with its players’ name', async () => {
     const { world, player, campaign, to, beenAt, show, farOf } = twoAreas();
     world.signInAs(player);
     beenAt('place-mole');
     const visit = world.tables.group_places.find((v) => v.place_id === 'place-mole')!;
     show(String(visit.id), 1, 'place-mole');
     expect(await farOf(to.mole)).toEqual({ place: 'place-mole', name: 'A stone mole', number: '3', elsewhere: false });
-    expect((await loadWaysOn(asDb(world), campaign))?.find((w) => w.routeId === to.mole)).toMatchObject({ to: { placeId: 'place-mole', name: 'A stone mole' }, number: '3', elsewhere: false });
+    expect((await loadWaysOn(asDb(world), campaign))?.find((w) => w.routeId === to.mole)).toMatchObject({ to: { placeId: 'place-mole', name: 'A stone mole' }, number: null, elsewhere: false });
     world.tables.piece_shows.find((sh) => sh.group_place_id === visit.id)!.shown = false;
     expect(await farOf(to.mole)).toEqual(unexplored('3'));
   });
 
   // Purpose: what one group has earned is not another's. Ash's group stands at the cave too and has been shown it, but
-  // has never been to the strand: after group 1's visit there, Ash still gets no number for the strand's places.
-  it('another group’s player gets no number that group has not earned', async () => {
+  // has never been to the strand: after group 1's visit there, the strand's places still lead Ash elsewhere, and
+  // the GM reads no number of them for Ash's group.
+  it('another group’s ways lead elsewhere where that group has not been', async () => {
     const { world, player, other, campaign, ash, to, beenAt, visit, show, farOf, sent } = twoAreas();
     // A first read makes the stand-in's group rows (everyone in group 1), as in the test of the far end's name above.
     world.signInAs(player);
@@ -515,7 +538,7 @@ describe("a way's map number, and Elsewhere (sf-9, sf-19)", () => {
     beenAt('place-dunes');
     expect(await areaOf(to.landing)).toBe(STRAND_FOR_PLAYERS);
     expect(await areaOf(to.dunes)).toBe(STRAND_FOR_PLAYERS);
-    expect((await loadWaysOn(asDb(world), campaign))?.find((w) => w.routeId === to.landing)).toEqual({ groupNumber: 1, routeId: to.landing, to: null, number: '0', elsewhere: false, areaName: STRAND_FOR_PLAYERS, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }] });
+    expect((await loadWaysOn(asDb(world), campaign))?.find((w) => w.routeId === to.landing)).toEqual({ groupNumber: 1, routeId: to.landing, to: null, number: null, elsewhere: false, areaName: STRAND_FOR_PLAYERS, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }] });
     // The strand's own name (the GM's) is still nowhere.
     expect(JSON.stringify(await sent())).not.toContain(STRAND);
     world.signInAs(other);
@@ -574,7 +597,7 @@ describe("a way's map number, and Elsewhere (sf-9, sf-19)", () => {
     shed.data = { ...(shed.data as Record<string, unknown>), type: 'area', playerView: { name: 'A tarred shed' } };
     world.tables.places.find((p) => p.id === 'place-shed')!.players_name = 'A tarred shed';
     expect(await areaOf(to.cellar)).toBeNull();
-    // The group has stood in the shed, shown nothing of it: the cellar has its number, and the shed's name stays unsent.
+    // The group has stood in the shed, shown nothing of it: the cellar has its number (the GM's), and the shed's name stays unsent.
     beenAt('place-shed');
     expect(await farOf(to.cellar)).toEqual({ place: null, name: null, number: '4a', elsewhere: false });
     expect(await areaOf(to.cellar)).toBeNull();

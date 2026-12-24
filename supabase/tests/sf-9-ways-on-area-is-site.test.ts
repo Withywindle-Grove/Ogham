@@ -92,10 +92,17 @@ describe('the name sent on a visit alone is an Area’s, the pack’s `site`, ne
   const ways = async (person: Person) => must(await person.db.rpc('campaign_ways_on', { campaign })) as WayRow[];
   /** The raw answer and the app's reading of it, as text, to search for words that may not be there. */
   const sentTo = async (person: Person) => JSON.stringify(await ways(person)) + JSON.stringify(await loadWaysOn(asDb(person), campaign));
-  /** One route's row for a group (player A's unless named), as a reader gets it, without the route's own id and its ways. */
+  /**
+   * One route's row for a group (player A's unless named), as a player gets it, without the route's own id and its ways.
+   * No row of a player holds a map number (#2045), which each call checks; `number` is the one the GM reads.
+   */
   const rowOf = async (person: Person, routeId: string, group = mine) => {
-    const row = (await ways(person)).find((r) => r.route_id === routeId && r.group_number === group);
-    return row ? { place: row.to_place_id, name: row.to_name, number: row.to_number, elsewhere: row.elsewhere, area: row.to_area_name } : null;
+    const rows = await ways(person);
+    expect(rows.filter((r) => r.to_number !== null), 'a player is sent no map number').toEqual([]);
+    const row = rows.find((r) => r.route_id === routeId && r.group_number === group);
+    if (!row) return null;
+    const forGm = (await ways(world.gm)).find((r) => r.route_id === routeId && r.group_number === group);
+    return { place: row.to_place_id, name: row.to_name, number: forGm!.to_number, elsewhere: row.elsewhere, area: row.to_area_name };
   };
   const unexplored = (number: string, area: string | null) => ({ place: null, name: null, number, elsewhere: false, area });
   const rowIdOf = async (kind: string, entryId: string) =>
@@ -144,12 +151,12 @@ describe('the name sent on a visit alone is an Area’s, the pack’s `site`, ne
 
   it('after visits alone, a player is sent the visited Areas’ players’ names, and no Location’s name and no Area’s own', async () => {
     // Purpose: hard rule 5, on the leak reported on #122: having stood in a Location (the pack's "area") with nothing
-    // of it shown, a player gets its room's number and NOT the Location's name, neither the GM's nor the players';
+    // of it shown, a player gets the way to its room and NOT the Location's name, neither the GM's nor the players';
     // and a visited Area (the pack's "site") is named by its players' name, never its own. An Area nobody has been
     // to sends nothing at all: no number, no name, only that the way leads elsewhere.
     const rows = (await ways(world.playerA)).filter((r) => r.group_number === mine);
     expect(rows.map((r) => r.route_id).sort()).toEqual(Object.values(route).sort());
-    // The loft sits in the mill, a Location the group has stood in: its number, and no name over it.
+    // The loft sits in the mill, a Location the group has stood in: its number (the GM's), and no name over it.
     expect(await rowOf(world.playerA, route.loft)).toEqual(unexplored('2a', null));
     // The mill itself, visited and not shown: its number, no name of its own; it stands under the weir's players' name.
     expect(await rowOf(world.playerA, route.mill)).toEqual(unexplored('2', WEIR_PLAYERS_NAME));
@@ -165,7 +172,7 @@ describe('the name sent on a visit alone is an Area’s, the pack’s `site`, ne
     for (const word of [...NEVER_SENT, MILL_PLAYERS_NAME, millId, hutsId]) expect(raw, word).not.toContain(word);
     expect(JSON.stringify(rows)).not.toContain('"to_number":"9"');
     // The app's reader says the same in its own shape.
-    expect((await loadWaysOn(asDb(world.playerA), campaign))?.find((w) => w.routeId === route.loft && w.groupNumber === mine)).toEqual({ groupNumber: mine, routeId: route.loft, to: null, number: '2a', elsewhere: false, areaName: null, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }] });
+    expect((await loadWaysOn(asDb(world.playerA), campaign))?.find((w) => w.routeId === route.loft && w.groupNumber === mine)).toEqual({ groupNumber: mine, routeId: route.loft, to: null, number: null, elsewhere: false, areaName: null, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }] });
   });
 
   it('the GM’s answer is as narrow, and a group that never went to the fen reads its ways as Elsewhere', async () => {
@@ -191,7 +198,7 @@ describe('the name sent on a visit alone is an Area’s, the pack’s `site`, ne
 
   it('an Area whose `type` the pack files among its GM-only fields is not named on a visit', async () => {
     // Purpose: when in doubt, send less: the Area's type is read from the part of the entry every reader reads. Hidden,
-    // the fen is not plainly an Area: its places keep their numbers (the visit stands) and its name is not sent.
+    // the fen is not plainly an Area: its places keep their numbers for the GM (the visit stands) and its name is not sent.
     const fen = await rowIdOf('location', 'hw-fen');
     must(await world.gm.db.from('library_entries').update({ data: { ...FEN_ENTRY, gmOnly: ['type'] } }).eq('id', fen).select('id'));
     expect(await rowOf(world.playerA, route.stakes)).toEqual(unexplored('7', null));

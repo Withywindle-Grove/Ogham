@@ -201,13 +201,14 @@ describe('Travel to suggest (97-P16)', () => {
     expect(document.body.textContent).not.toMatch(/rowing|swimming|walking|clambering|wreck|customs|sea cave/i);
   });
 
-  // Purpose (SB16; hard rule 5): a row a way; a place not explored reads "Location 4"; the hidden way is nowhere.
+  // Purpose (SB16; hard rule 5): a row a way; a place not explored reads "Unexplored", and no row has a map number
+  // (#2045); the hidden way is nowhere.
   it('lists the ways once a piece is shown, never the hidden one', async () => {
     const t = await harbour();
     open(t, 'sam');
     const where = await sheet('Travel');
-    await waitFor(() => expect(rowsOf(where)).toEqual(['2. The wreck – rowing, 1 turn', '2. The wreck – swimming, 3 turns', 'Location 4 – walking, 2 turns']));
-    expect(document.body.textContent).not.toMatch(/customs|sea cave|clambering|Location 5/i);
+    await waitFor(() => expect(rowsOf(where)).toEqual(['The wreck – rowing, 1 turn', 'The wreck – swimming, 3 turns', 'Unexplored – walking, 2 turns']));
+    expect(document.body.textContent).not.toMatch(/customs|sea cave|clambering|Location \d/i);
   });
 });
 
@@ -287,7 +288,7 @@ describe('sending one', () => {
     const t = await harbour();
     open(t, 'kit');
     const where = await sheet('Travel');
-    const row = await within(where).findByRole('button', { name: /Location 4/ });
+    const row = await within(where).findByRole('button', { name: /Unexplored/ });
     world.tables.library_entries = world.tables.library_entries.filter((e) => e.pack_entry_id !== 'to-shed');
     fireEvent.click(row);
     expect(await screen.findByText("That way isn't open to your group.")).toBeTruthy();

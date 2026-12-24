@@ -184,17 +184,17 @@ describe('where the shared Knowledge stands', () => {
 describe('the places visited, as a tree', () => {
   const ISLAND = { at: 5, name: 'Saltwick Island', kind: 'region' };
   const HARBOUR = { at: 6, name: 'The Drowned Harbour', kind: 'area' };
-  const visit = (at: number, placeId: string, name: string, more: Partial<VisitedPlace> = {}): VisitedPlace => ({ group: 1, at, placeId, name, number: null, kind: 'location', above: [], ...more });
-  const tree = visitedTreeOf([visit(1, 'jetty', 'The jetty', { number: '1', above: [ISLAND, HARBOUR] }), visit(2, 'wreck', 'The wreck', { number: '10', above: [ISLAND, HARBOUR] }), visit(3, 'cellar', 'The cellar stair')]);
+  const visit = (at: number, placeId: string, name: string, more: Partial<VisitedPlace> = {}): VisitedPlace => ({ group: 1, at, placeId, name, kind: 'location', above: [], ...more });
+  const tree = visitedTreeOf([visit(1, 'wreck', 'The wreck', { above: [ISLAND, HARBOUR] }), visit(2, 'jetty', 'The jetty', { above: [ISLAND, HARBOUR] }), visit(3, 'cellar', 'The cellar stair')]);
 
-  // Purpose (97-P22): the trail of a place, and under each holder only the places visited, by map number.
+  // Purpose (97-P22): the trail of a place, and under each holder only the places visited, by name, with no map number (#2045).
   it('lists under a place only those visited', () => {
     const jetty = tree.placeOf('jetty')!;
     const [harbour, island] = ancestorsOf(tree.places, jetty);
     expect([harbour!.name, island!.name]).toEqual(['The Drowned Harbour', 'Saltwick Island']);
     expect(placesInside(tree.places, harbour!).map((x) => [x.key, x.name])).toEqual([
-      ['1', 'The jetty'],
-      ['10', 'The wreck'],
+      [null, 'The jetty'],
+      [null, 'The wreck'],
     ]);
     expect(placesInside(tree.places, island!).map((x) => x.name)).toEqual(['The Drowned Harbour']);
   });

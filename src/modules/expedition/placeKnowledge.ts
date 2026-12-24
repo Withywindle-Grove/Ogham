@@ -14,7 +14,7 @@ import type { Db } from '../../core/supabase.ts';
 import { clockShown, type Amount, type TimeUnits } from './clock.ts';
 import { readPlaceFacts, type PlaceFacts, type PlaceSection } from './placeFacts.ts';
 import type { ChainEntry, PlayersRule } from './placeRules.ts';
-import { isArea, keyedName } from './placeTree.ts';
+import { isArea } from './placeTree.ts';
 import { readsAs } from './placePlay.ts';
 import { placeOwnActions, type PlayerAction } from './playerActions.ts';
 import { knowledgeSentence } from './placeLog.ts';
@@ -170,10 +170,9 @@ export const sharedCount = (shared: number, of: number): string => `${shared} of
 
 // A player's card ------------------------------------------------------------------------------------------------------
 
-/** A place on a player's card: its campaign id, its number ('' for none) and its name as players know it. */
+/** A place on a player's card: its campaign id and its name as players know it, never its map number (#2045). */
 export interface KnownPlace {
   placeId: string;
-  key: string;
   name: string;
   /** A known Location's second line (ppf-4, PL1b): the first piece the group was shown there; '' for none. */
   line?: string;
@@ -187,7 +186,7 @@ export interface PlayersPlaceCard {
   trail: string[];
   /** The Area it sits in directly, when its name counts as shown: the right card's heading; null otherwise (no stand-in). */
   area: string | null;
-  /** The other places of its Area the group was shown, by number, each with its first shown piece (ppf-4). */
+  /** The other places of its Area the group was shown, by name, each with its first shown piece (ppf-4). */
   known: KnownPlace[];
   /**
    * The place's own activities, then its Area's (SC4, SC5; sl-8, sb-2), in the pack's order: the `activities` row the
@@ -196,9 +195,6 @@ export interface PlayersPlaceCard {
   activities: PlayerAction[];
 }
 
-/** A place's name with its number, "1. The Jetty" (p2p-3), by the place page's own rule. */
-export const numbered = (place: Pick<KnownPlace, 'key' | 'name'>): string => keyedName(place.key || null, place.name);
-
 /** The rows of public.place_card_for_players, by group. Pure. */
 export function readPlaceCards(rows: readonly Record<string, unknown>[]): Map<number, PlayersPlaceCard> {
   const out = new Map<number, PlayersPlaceCard>();
@@ -206,14 +202,14 @@ export function readPlaceCards(rows: readonly Record<string, unknown>[]): Map<nu
   for (const r of sorted) {
     if (r.kind !== 'here') continue;
     const group = Number(r.group_number);
-    out.set(group, { group, here: { placeId: text(r.place_id), key: text(r.key), name: text(r.name) }, trail: [], area: null, known: [], activities: [] });
+    out.set(group, { group, here: { placeId: text(r.place_id), name: text(r.name) }, trail: [], area: null, known: [], activities: [] });
   }
   for (const r of sorted) {
     const card = out.get(Number(r.group_number));
     if (!card) continue;
     if (r.kind === 'trail' && text(r.name)) card.trail.push(text(r.name));
     if (r.kind === 'area' && text(r.name)) card.area = text(r.name);
-    if (r.kind === 'known' && text(r.place_id)) card.known.push({ placeId: text(r.place_id), key: text(r.key), name: text(r.name), line: text(r.line) });
+    if (r.kind === 'known' && text(r.place_id)) card.known.push({ placeId: text(r.place_id), name: text(r.name), line: text(r.line) });
     if (r.kind === 'activities') card.activities = readActivitiesLine(r.line);
   }
   return out;

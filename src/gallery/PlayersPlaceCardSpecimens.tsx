@@ -23,8 +23,8 @@ const above = (area: string): VisitedPlace['above'] => [
   { at: 1, name: REGION, kind: 'region' },
   { at: 2, name: area, kind: 'area' },
 ];
-const visit = (at: number, placeId: string, number: string, name: string, area = AREA): VisitedPlace => ({ group: 1, at, placeId, name, number, kind: 'location', above: above(area) });
-const VISITED = [visit(3, 'jetty', '1', 'The Jetty'), visit(4, 'wreck', '2', 'The Wreck'), visit(5, 'breakwater', '3', 'The Breakwater')];
+const visit = (at: number, placeId: string, name: string, area = AREA): VisitedPlace => ({ group: 1, at, placeId, name, kind: 'location', above: above(area) });
+const VISITED = [visit(3, 'jetty', 'The Jetty'), visit(4, 'wreck', 'The Wreck'), visit(5, 'breakwater', 'The Breakwater')];
 
 const row = (showId: string, block: ShownBookRow['block'], aloud = false): ShownBookRow => ({ showId, aloud, block });
 const JETTY: ShownBookPlace = {
@@ -51,15 +51,15 @@ const KNOWN = readSharedKnowledge([
 const NAMELESS = readSharedKnowledge([{ group_number: 1, share_id: 's3', place_name: '', heading: 'The drowned bell', body: 'It rings on the ebb, for those the sea has kept.', shared_clock: 0 }]);
 const rule = (name: string, placeName = 'The Jetty'): PlayersRule => ({ group: 1, placeName, name, blocks: [{ kind: 'p', lead: '', text: 'A boat crosses in a turn; a swimmer takes three.' }], button: null });
 
-const HERE = { placeId: 'jetty', key: '1', name: 'The Jetty' };
+const HERE = { placeId: 'jetty', name: 'The Jetty' };
 /** Rows shown, two sections shared and two open rules (97-P2; rgs-2). */
 const SHOWN: PlayersPlaceCardProps = { here: HERE, bookRows: [JETTY, WRECK], visited: VISITED, knowledge: KNOWN, rules: [rule('Falling into the harbour'), rule('Weather on the island', REGION)] };
 /** On arrival: the trail and the name. */
 const BARE: PlayersPlaceCardProps = { here: HERE, bookRows: [], visited: VISITED, knowledge: [], rules: [] };
 const WITH_NAMELESS: PlayersPlaceCardProps = { ...SHOWN, rules: [], knowledge: [KNOWN[1]!, ...NAMELESS] };
-/** Long names, a three-figure number, a long trail, a long word. */
+/** Long names, a long trail, a long word. */
 const MESSY: PlayersPlaceCardProps = {
-  here: { placeId: 'stair', key: '999', name: LONG_NAME },
+  here: { placeId: 'stair', name: LONG_NAME },
   bookRows: [
     {
       group: 1,
@@ -72,7 +72,7 @@ const MESSY: PlayersPlaceCardProps = {
       ],
     },
   ],
-  visited: [visit(6, 'stair', '999', LONG_NAME, `${LONG_NAME}, below`)],
+  visited: [visit(6, 'stair', LONG_NAME, `${LONG_NAME}, below`)],
   knowledge: readSharedKnowledge([{ group_number: 1, share_id: 'm1', place_name: LONG_NAME, heading: LONG_NAME, body: 'The piles were driven by the old ferry guild.', shared_clock: 0 }]),
   rules: [rule('What the piles will bear when a boat is made fast to them in a rising sea', LONG_NAME)],
 };
@@ -85,7 +85,7 @@ const SHARING: KnowledgeSharing = { sharedLine: (s) => (s.at === 0 ? SHARED_LINE
 export function PlayersPlaceCardSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <BookFaces>
-      <Specimen name="The players' place card (97-P2; rgs-2): the trail, the numbered name, the rows shown, then the shared sections and the open rules, words whole">
+      <Specimen name="The players' place card (97-P2; rgs-2): the trail, the name, the rows shown, then the shared sections and the open rules, words whole">
         <PlayersPlaceCard {...SHOWN} />
       </Specimen>
       <Specimen name="On arrival, nothing shown: the trail and the name, no empty box">

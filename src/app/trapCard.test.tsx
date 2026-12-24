@@ -127,14 +127,14 @@ describe('the trap card (82-8)', () => {
     expect(within(card).getByText('Mud floods in')).toBeTruthy();
   });
 
-  // Purpose (story 45): Sprung is logged as the place's check result for this visit, with a toast, and the card asks no
-  // more on this visit, even read afresh.
+  // Purpose (story 45): Sprung is logged as the place's check result for this visit, without the place's number,
+  // which players would read there (#2045), with a toast, which only the GM reads, and the card asks no more on this visit, even read afresh.
   it('logs Sprung, and asks once per visit', async () => {
     const row = await visit();
     render(page(row));
     const card = await screen.findByRole('dialog', { name: /The sinking flagstone in 3/ });
     await userEvent.click(within(card).getByRole('button', { name: 'Sprung' }));
-    await waitFor(() => expect(results().map((r) => [r.check_key, r.outcome, r.source, r.name])).toEqual([['trap:visit-1:hazard-0', 'hit', 'location', 'The sinking flagstone in 3']]));
+    await waitFor(() => expect(results().map((r) => [r.check_key, r.outcome, r.source, r.name])).toEqual([['trap:visit-1:hazard-0', 'hit', 'location', 'The sinking flagstone']]));
     expect(world.tables.events.some((e) => e.type === 'check.record' && e.level === 'simple')).toBe(true);
     expect(await screen.findByText('Sprung: The sinking flagstone in 3')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

@@ -4,7 +4,7 @@
 // plain words:
 //   * Move on opens Rest, Wait and Travel under its row, three of one size on one line, their words whole;
 //   * Wait: each time a row; Rest: the setting's rule and the one accent button, which says who gets it; Travel: a row a
-//     way, a place not known by its number alone, a hidden way nowhere; before anything is shown, a line says so;
+//     way, a place not known as "Unexplored", no map number (#2045), a hidden way nowhere; before anything is shown, a line says so;
 //   * a row sends at one tap: the sheet closes and "Sent to …" has Undo;
 //   * the caller's tile has the player's words over the place's card, first on a phone; its tap opens the sheet, where
 //     the row glows with who asks, and one tap passes it on;
@@ -148,12 +148,12 @@ for (const size of [
         await clean(page);
       });
 
-      // Purpose (97-P16, 97-Q8; hard rule 5): Travel has a row a way, a place the group does not know by its number
-      // alone; a hidden way, and a place's name not known, are nowhere on the page.
+      // Purpose (97-P16, 97-Q8; hard rule 5): Travel has a row a way, a place the group does not know as
+      // "Unexplored" alone, with no map number (#2045); a hidden way, and a place's name not known, are nowhere on the page.
       test('Travel’s rows', async ({ page }) => {
         await openScene(page, '&caller=other&ways=1');
         const dialog = await sheet(page, 'Travel');
-        await expect(dialog.getByRole('button', { name: /^Location 4/ })).toBeVisible();
+        await expect(dialog.getByRole('button', { name: /^Unexplored/ })).toBeVisible();
         await rowsFit(dialog, 4);
         await expect(page.locator('body')).not.toContainText(/sea cave|customs shed/i);
         await shot(page, 'travel');
@@ -196,7 +196,7 @@ for (const size of [
         const dialog = page.getByRole('dialog', { name: 'Travel: suggest to the GM' });
         const marked = dialog.locator('.travel-row').filter({ hasText: 'Briar' });
         await expect(marked).toHaveCount(1);
-        await expect(marked).toContainText('2. The wreck – rowing, 1 turn');
+        await expect(marked).toContainText('The wreck – rowing, 1 turn');
         await rowsFit(dialog, 4);
         await shot(page, 'marked');
         await clean(page);

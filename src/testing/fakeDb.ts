@@ -3010,8 +3010,8 @@ export function createFakeDb(): FakeWorld {
         const place = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone);
         // A detached pack's place sends nothing (local review of the P4 fixes, 1).
         if (!visit || !place || (place.pack_id && !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === place.pack_id))) return [];
-        const out: Row[] = [{ group_number: group, kind: 'here', at: 0, place_id: place.id, key: placeNumber(place) ?? '', name: plainText(String(place.players_name || place.name)) }];
-        // On arrival the name and number alone (pts-15); the rest once something of the place is shown.
+        const out: Row[] = [{ group_number: group, kind: 'here', at: 0, place_id: place.id, key: '', name: plainText(String(place.players_name || place.name)) }];
+        // On arrival the name alone (pts-15; #2045); the rest once something of the place is shown.
         if (!place.pack_id || !placeShown(campaign, group, place.id)) return out;
         const above = fakeChain(place.pack_id, place.pack_entry_id).slice(1);
         const names = above.map((entry) => fakeKnownEntryName(campaign, group, place.pack_id, entry));
@@ -3025,8 +3025,8 @@ export function createFakeDb(): FakeWorld {
               q.campaign_id === campaign && !q.undone && q.pack_id === place.pack_id && String(q.pack_parent_id ?? '') === parent && q.id !== place.id && q.pack_entry_id !== place.pack_entry_id &&
               placeShown(campaign, group, q.id),
           );
-          const keyOf = (q: Row) => placeNumber(q) ?? '';
-          known.sort((a, b) => keyOf(a).length - keyOf(b).length || keyOf(a).localeCompare(keyOf(b)));
+          const nameOf = (q: Row) => plainText(String(q.players_name || q.name));
+          known.sort((a, b) => nameOf(a).toLowerCase().localeCompare(nameOf(b).toLowerCase()) || String(a.id).localeCompare(String(b.id)));
           // Each with the first piece the group was shown there (ppf-4), never a picture.
           const lineOf = (q: Row) => {
             const visits = new Set(visitsOf(campaign, group, q.id).map((g) => g.id));
@@ -3037,7 +3037,7 @@ export function createFakeDb(): FakeWorld {
               .find(Boolean);
             return first ? plainText(String(first.body)) : '';
           };
-          known.forEach((q, i) => out.push({ group_number: group, kind: 'known', at: i + 1, place_id: q.id, key: keyOf(q), name: plainText(String(q.players_name || q.name)), line: lineOf(q) }));
+          known.forEach((q, i) => out.push({ group_number: group, kind: 'known', at: i + 1, place_id: q.id, key: '', name: nameOf(q), line: lineOf(q) }));
         }
         // The place's own activities, then its Area's (#915, …_sl7_915_place_activities_for_players.sql): the nearest
         // Area above a place that is neither an Area nor a Region; each side only when it is a list with something in it.
@@ -5083,7 +5083,7 @@ export function createFakeDb(): FakeWorld {
         // a check recorded with Encounter check against when the camp was made (#619).
         created_at: new Date(Date.now() + nextId).toISOString(),
       };
-      row.name = trapAnswerName(tables, row, placeNumber) as string;
+      row.name = trapAnswerName(tables, row) as string;
       tables.check_results.push(row);
       keepTrapRow(tables, row);
       log('check_results', null, structuredClone(row), tag);
@@ -5433,7 +5433,7 @@ export function createFakeDb(): FakeWorld {
     // explored (the reader's groups') and revealed squares, the walls and doors touching one (never a secret door),
     // the reader's groups' markers, and the players' copy of the picture. A level shown whole sends no squares and no
     // walls, only that it is a found map (#1816); `fresh`: when the newest of the squares seen was first seen.
-    // mirrors: public.level_for_players from 20261223230000_rock_1816_found_map.sql
+    // mirrors: public.level_for_players from 20261226021424_scene_2045_no_room_numbers.sql
     level_for_players: ({ grid, party_group }) => {
       const level = tables.level_grids.find((g) => g.id === grid);
       if (!level || !gridKnown(level, party_group)) return { data: null, error: null };
@@ -6628,7 +6628,9 @@ export function createFakeDb(): FakeWorld {
     // that is only blanks is no name.
     // Each of the campaign's places is matched by the id its entry has now (…_renamed_place_reads_465.sql), and so are the
     // ids a route names (…_renamed_route_ends_465.sql).
-    campaign_ways_on: ({ campaign }) => {
+    // `to_number` is the GM's own, null for a player and where the GM reads as one (sfm-3, #2045).
+    // mirrors: public.campaign_ways_on from 20261226021424_scene_2045_no_room_numbers.sql
+    campaign_ways_on: ({ campaign, as_player }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       withGroupRows();
       const gm = isGmOf(campaign);
@@ -6746,7 +6748,7 @@ export function createFakeDb(): FakeWorld {
             known && farContainer !== '' && nameable
               ? plainText((typeof areaPlace?.players_name === 'string' && areaPlace.players_name.trim()) || (typeof packAreaName === 'string' && packAreaName.trim().slice(0, 200)) || '') || null
               : null;
-          rows.push({ group_number: group, route_id: r.id, to_place_id: far?.id ?? null, to_name: far ? plainText(String(far.players_name || far.name)) : null, ways, to_number: number, elsewhere: !known, to_area_name: areaName });
+          rows.push({ group_number: group, route_id: r.id, to_place_id: far?.id ?? null, to_name: far ? plainText(String(far.players_name || far.name)) : null, ways, to_number: gm && !as_player ? number : null, elsewhere: !known, to_area_name: areaName });
         }
       }
       rows.sort((a, b) => Number(a.group_number) - Number(b.group_number) || String(a.route_id).localeCompare(String(b.route_id)));

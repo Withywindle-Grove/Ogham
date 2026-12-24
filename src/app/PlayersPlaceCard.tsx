@@ -1,6 +1,6 @@
 // The players' place card (scene-build SB14, "The card" and "Browsing"; #1688; page 97, frames 97-P2 and 97-P22, approved
 // 2026-12-21 and 22, and the phone's 97-Q10 by Claude). Read-only: nothing here writes, and nothing on it moves the party.
-//   - The GM's card without what is hidden: the trail, the numbered name, the rows of the book's text shown to the group
+//   - The GM's card without what is hidden: the trail, the name with no map number (sfm-3), the rows of the book's text shown to the group
 //     (`PlayersBookRows`): no eye, no shaded box, nothing to tap. Nothing shown: the name alone, and no empty box.
 //   - Under them what the GM shares of Knowledge and the open rules (rgs-2), each its heading and the book's words whole:
 //     the place's own and those of the places it sits in. Sections of other places come last, under the place's name; one
@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { Db } from '../core/supabase.ts';
 import { loadShownBookRows, type ShownBookPlace, type ShownBookRow } from '../modules/expedition/bookRowShows.ts';
 import { loadVisitedPlaces, type VisitedPlace } from '../modules/expedition/exploration.ts';
-import { loadPlayersKnowledge, loadPlayersPlaceCards, numbered, type KnownPlace, type PlayersPlaceCard as CardRead, type SharedKnowledge } from '../modules/expedition/placeKnowledge.ts';
+import { loadPlayersKnowledge, loadPlayersPlaceCards, type KnownPlace, type PlayersPlaceCard as CardRead, type SharedKnowledge } from '../modules/expedition/placeKnowledge.ts';
 import type { PlayersRule } from '../modules/expedition/placeRules.ts';
 import { ancestorsOf, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { knowledgeAt, playersBookOf, visitedTreeOf } from '../modules/expedition/playersBook.ts';
@@ -59,7 +59,7 @@ export function PlayersPlaceCard({ here, bookRows, visited, knowledge, rules, pi
 
   const place = reading ?? current;
   const placeId = (reading && again?.placeId) || here?.placeId || '';
-  const name = reading ? numbered({ key: reading.key ?? '', name: reading.name }) : here ? numbered(here) : '';
+  const name = reading?.name ?? here?.name ?? '';
   const up = place ? ancestorsOf(tree.places, place) : [];
   const { here: shared, elsewhere } = knowledgeAt(reading ? [] : knowledge, [here?.name ?? '', ...up.map((p) => p.name)]);
   const rows = bookRows.find((p) => p.placeId === placeId)?.rows ?? NO_ROWS;
@@ -98,7 +98,7 @@ export function PlayersPlaceCard({ here, bookRows, visited, knowledge, rules, pi
   return (
     <PlayersTile className="players-place__tile">
       <section className="players-page__card players-place" aria-label={reading ? `Reading again: ${name}` : `Where you are: ${name}`}>
-        {reading && <ReadAheadBar partyAt={numbered(here)} onBack={() => setAgain(null)} />}
+        {reading && <ReadAheadBar partyAt={here.name} onBack={() => setAgain(null)} />}
         <PlaceTrail up={[...up].reverse()} onOpen={(at) => setFinding(at.entryId)} />
         <div className="players-place__head">
           <h3 className="players-place__name">{name}</h3>

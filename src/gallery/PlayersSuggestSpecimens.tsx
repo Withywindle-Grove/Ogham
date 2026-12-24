@@ -19,7 +19,7 @@ const circle = (
   </span>
 );
 const way = (routeId: string, place: string, words: string): SuggestWayRow => ({ way: { routeId, by: 'walk' }, place, words });
-const WAYS = [way('market', '2. The fish market', '1 turn'), way('gate', 'Location 3', '1 turn'), way('road', '7. The fen road', '6 turns, in the Salt Fen')];
+const WAYS = [way('market', 'The fish market', '1 turn'), way('gate', 'Unexplored', '1 turn'), way('road', 'The fen road', '6 turns, in the Salt Fen')];
 const RESTS: RestSheetChoice[] = [
   { length: 'due', name: 'One turn', words: '10 minutes', rule: { text: 'A party that walks for five turns stops for one, or each of them is weary until they rest a full turn.', home: null, links: null, source: 'p. 12' } },
   { length: 'morning', name: 'Until morning', words: '9 hours', rule: { name: 'A night’s rest', text: 'Whoever sleeps the night through wakes with 1 HP more and new spells. Whoever is woken is weary.', home: null, links: null, source: 'p. 14' } },

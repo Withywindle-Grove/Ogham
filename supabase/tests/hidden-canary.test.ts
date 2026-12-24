@@ -34,7 +34,9 @@
 //   (1 a row not shown, 2 its number kept for the GM, also in the answer of a trap told there (#2070), 3 a replaced encounter rule, 4 a rule for the GM, 5 the name of a
 //   place never visited, 6 the name of the Area above the two, 7 the number, kept for the GM, of a known place beside it,
 //   8 a section of its Knowledge never shared, 9 one shared and taken back, 10the number, kept for the GM, of a place on
-//   its players' town list (#2042), 11 the title of the known place's map, the GM's name of a place players know by another (#2037))
+//   its players' town list (#2042), 11 the title of the known place's map, the GM's name of a place players know by another (#2037),
+//   12 to 15 a map number that the pack keeps open (#2045): of a place visited, of a known place beside, of the far end of
+//   a way on, and of a room the party entered)
 // And the pictures of a place's text (#2043), one shown to the party, one not, and a diagram that no eye can show:
 //   what the shown one's words do not tell   "Q7J000#"            never
 //   (1 the place's name, 2 the shown picture's title, 3 the words of the picture not shown, 4 and 5 the diagram's title
@@ -914,7 +916,7 @@ async function sweepAs(person: Person, reader: string, into: Sweep) {
 }
 
 /** The place the plan was drawn at, one row of it shown; the known one beside it; two visited with nothing shown (#1924). */
-const fen = { cellar: '', ledge: '', nook: '', loft: '' };
+const fen = { cellar: '', ledge: '', sill: '', nook: '', loft: '' };
 /** Where the veiled one and the rider were met (#2058): players read two rows of it, one for each box. */
 let veiledPlace = '';
 let outcomes: Outcome[] = [];
@@ -966,12 +968,13 @@ async function planOnTheMap() {
           rules: [{ id: 'cellar-drip', name: 'The drip', text: 'It drips.', encounter: true }, LEDGE],
           hazards: [{ name: 'The loose step', trigger: 'Trodden on', row: 'step' }, HATCH],
         },
-        { id: 'fen-vault', name: 'The Fen Vault', type: 'location' },
+        { id: 'fen-vault', name: 'The Fen Vault', type: 'location', parentId: 'fen-deep', key: 'Q7Y0014' },
+        { id: 'fen-sill', name: 'The Fen Sill', type: 'location', parentId: 'fen-deep', key: 'Q7Y0013', gm: { text: { blocks: [{ id: 'silt', p: 'Silt on the sill.' }] } } },
         { id: 'fen-well', name: 'The Q7Y0005 Well', type: 'location', parentId: 'fen-deep', key: '3' },
         { id: 'fen-ledge', name: 'The Fen Ledge', type: 'location', parentId: 'fen-deep', key: 'Q7Y0007', gmOnly: ['key'], gm: { text: { blocks: [{ id: 'moss', p: 'Moss on the ledge.' }] } } },
         { id: 'fen-stall', name: 'The Fen Stall', type: 'building', parentId: 'fen-cellar', key: 'Q7Y0010', gmOnly: ['key'] },
         { id: 'fen-hush', name: 'The Q7Y0006 Hush', type: 'area' },
-        { id: 'fen-nook', name: 'The Fen Nook', type: 'location', parentId: 'fen-hush' },
+        { id: 'fen-nook', name: 'The Fen Nook', type: 'location', parentId: 'fen-hush', key: 'Q7Y0012' },
         { id: 'fen-loft', name: 'The Fen Loft', type: 'location', parentId: 'fen-hush' },
         // A place with a picture and a diagram (#2043); the party never comes here, and the picture is shown all the same.
         { id: 'fen-store', name: 'The Q7J0001 Store', type: 'location', gm: { text: { blocks: [{ picture: 'fen-art-lamps' }, { picture: 'fen-art-door' }, { picture: 'fen-crop-bins' }] } } },
@@ -999,11 +1002,14 @@ async function planOnTheMap() {
     return id;
   };
   // Two places of one Area visited with nothing shown: no read may tell what they sit in, or that they sit together (#1924).
-  fen.nook = await comeTo('The Fen Nook', { pack_entry_id: 'fen-nook', pack_parent_id: 'fen-hush' });
+  fen.nook = await comeTo('The Fen Nook', { pack_entry_id: 'fen-nook', pack_parent_id: 'fen-hush', pack_key: 'Q7Y0012' });
   fen.loft = await comeTo('The Fen Loft', { pack_entry_id: 'fen-loft', pack_parent_id: 'fen-hush' });
   // One row shown at the ledge, then one at the cellar: a shown place sends its rules, its trail and the known ledge.
   fen.ledge = await comeTo('The Fen Ledge', { pack_entry_id: 'fen-ledge', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0007' });
   await did(showBookRow, { campaignId, placeId: fen.ledge, group: 1, rowId: 'moss' });
+  // And one at the sill, whose number the pack keeps open: no read may tell that one either (#2045).
+  fen.sill = await comeTo('The Fen Sill', { pack_entry_id: 'fen-sill', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0013' });
+  await did(showBookRow, { campaignId, placeId: fen.sill, group: 1, rowId: 'silt' });
   const place = await comeTo('The Fen Cellar', { pack_entry_id: 'fen-cellar', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0002', map_asset_id: map });
   await did(showBookRow, { campaignId, placeId: place, group: 1, rowId: 'step' });
   fen.cellar = place;
@@ -1327,7 +1333,7 @@ describe('the hidden-values canary (#1496)', () => {
     // Each word the place doesn't show is there for the GM, and the place was shown while the players were swept: they
     // read its open row, its own encounter rule, the Area above it and the known ledge beside it, and of the two places with
     // nothing shown the name alone (#1924).
-    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) expect(gm.hits.some((h) => h.kind === 'Y' && h.index === index), `the GM reads Q7Y00${String(index).padStart(2, '0')}`).toBe(true);
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) expect(gm.hits.some((h) => h.kind === 'Y' && h.index === index), `the GM reads Q7Y00${String(index).padStart(2, '0')}`).toBe(true);
     // They read the answer of the cellar's trap by the trap's name alone (#2070).
     expect(must(await world.playerA.db.from('check_results').select('name').eq('campaign_id', world.campaignId).like('name', 'The loose step%'))).toEqual([{ name: 'The loose step' }]);
     // The players read the place on the town list with no number (#2042), and the map under their name of the place (#2037).
@@ -1339,10 +1345,10 @@ describe('the hidden-values canary (#1496)', () => {
     expect(gm.hits.some((h) => h.kind === 'J' && h.index === 2 && h.where === 'table picture_shows, column entry_name'), "the GM reads a shown picture's title in its record").toBe(true);
     expect(must(await world.playerA.db.rpc('shown_pictures', { campaign: world.campaignId }))).toMatchObject([{ group_number: 1, alt: PICTURE_ALT }]);
     const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })) as { parts: Record<string, { kind?: string; key?: string; name?: string; heading?: string; place_id?: string; above?: unknown }[]> };
-    expect(scene.parts.scene_place_rows!.map((r) => r.place_id).sort()).toEqual([fen.cellar, fen.ledge, ...Array<string>(4).fill(veiledPlace), ...sceneRun.places].sort());
+    expect(scene.parts.scene_place_rows!.map((r) => r.place_id).sort()).toEqual([fen.cellar, fen.ledge, fen.sill, ...Array<string>(4).fill(veiledPlace), ...sceneRun.places].sort());
     expect(scene.parts.place_rules_for_players!.map((r) => r.name)).toEqual(['The drip']);
     expect(scene.parts.knowledge_for_players!.map((r) => r.heading)).toEqual(['The old damp']);
-    expect(scene.parts.place_card_for_players!.filter((r) => r.kind === 'known')).toMatchObject([{ place_id: fen.ledge, name: 'The Fen Ledge', key: '' }]);
+    expect(scene.parts.place_card_for_players!.filter((r) => r.kind === 'known')).toMatchObject([{ place_id: fen.ledge, name: 'The Fen Ledge', key: '' }, { place_id: fen.sill, name: 'The Fen Sill', key: '' }]);
     const aboveOf = (id: string) => scene.parts.visited_place_names!.find((r) => r.place_id === id)?.above;
     expect(aboveOf(fen.cellar)).toMatchObject([{ name: 'The Fen Deep', kind: 'area' }]);
     for (const id of [fen.nook, fen.loft]) expect(aboveOf(id)).toEqual([]);
@@ -1353,6 +1359,8 @@ describe('the hidden-values canary (#1496)', () => {
     // The players are sent the ways on from the plan's place, the plain one alone (#2025).
     const waysOn = must(await world.playerA.db.rpc('campaign_ways_on', { campaign: world.campaignId })) as { ways: { name: string }[] }[];
     expect(waysOn.flatMap((w) => w.ways.map((one) => one.name))).toEqual([STEPS]);
+    // The GM's own read of that way has the far end's number, so the sweep looked for one that is there (#2045).
+    expect(gm.hits.some((h) => h.kind === 'Y' && h.index === 14 && h.where.startsWith('function campaign_ways_on')), 'the GM reads the number of a way’s far end').toBe(true);
     // The players read every hook sent (six, and five from the pack with no marks on its hooks; two more, the veiled one's
     // and the Scene's own, #1959) and four givers: the open one of each pack, from the pack with no marks the refused
     // person's name, whose role alone is hidden, and the veiled one by the name for players.
@@ -1393,12 +1401,12 @@ describe('the hidden-values canary (#1496)', () => {
     // The sweeps on the way read something at each place, for each player: a shown row, there or at a place before it.
     for (const place of ['the mill', 'the loft', 'the pit', 'the level']) for (const who of ['A', 'B']) expect(readsScene(onTheWay, '32', `player ${who} at ${place}`, 'function '), `player ${who} reads a shown row at ${place}`).toBe(true);
     // Of the level with the hidden door, shown and hidden again (#1791), each player reads the store's door alone, blocked,
-    // so shut, with no state; and the numbers of the two rooms entered, never the cistern's.
+    // so shut, with no state; and no room's number, of the two entered no more than of the cistern (#2045).
     for (const person of [world.playerA, world.playerB]) {
       const seen = await loadLevelForPlayers(asDb(person), sceneRun.gridId);
       expect(seen?.doors.map((door) => door.line)).toEqual([STORE_DOOR.line]);
       expect(seen?.looks).toEqual([{ line: STORE_DOOR.line, squares: STORE_DOOR.squares, open: false }]);
-      expect(seen?.rooms.map((room) => room.number).sort()).toEqual(['1', '2']);
+      expect((must(await person.db.rpc('level_for_players', { grid: sceneRun.gridId })) as { rooms: unknown }).rooms).toEqual([]);
     }
     // The two secret conditions: the GM reads the one a rule put on in the rule's record, and each, the bad night's too, in
     // what the GM keeps of a status on a character.

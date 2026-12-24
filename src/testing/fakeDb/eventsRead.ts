@@ -17,7 +17,7 @@
 // mirrors: private.trap_revealed from 20261226010315_scene_2070_trap_answer_name.sql
 // mirrors: private.trap_row_shown from 20261224020000_m1b_1668_trap_told.sql
 // mirrors: private.keep_trap_row from 20261226010315_scene_2070_trap_answer_name.sql
-// mirrors: private.trap_answer_name from 20261226010315_scene_2070_trap_answer_name.sql
+// mirrors: private.trap_answer_name from 20261226021424_scene_2045_no_room_numbers.sql
 // A spring's line waits for its row the same way (#1796), by a policy of its own: "events: a sprung trap waits for its row",
 // caught by src/testing/scenarios/trapAlert.scenario.ts.
 // mirrors: private.trap_line_told from 20261226010000_m12_1796_trap_state.sql
@@ -60,13 +60,12 @@ const trapTitle = (name: string, place: Row) => (trim(place.pack_key) ? `${name}
 const isNamed = (answer: unknown, name: string, place: Row) => [name, trapTitle(name, place)].includes(trim(answer));
 
 /**
- * Like private.trap_answer_name (#2070): the name a trap's answer is recorded under, without the place's number where
- * players may not read that number (`numberOf`, private.place_number).
+ * Like private.trap_answer_name (#2070, #2045): the name a trap's answer is recorded under, without the place's number.
  */
-export function trapAnswerName(tables: EventReadTables, result: Row, numberOf: (place: Row) => string | null): unknown {
+export function trapAnswerName(tables: EventReadTables, result: Row): unknown {
   const key = String(result.check_key);
   const place = key.startsWith('trap:') ? trapPlace(tables, result.campaign_id, key) : undefined;
-  const kept = place && trim(place.pack_key) !== '' && numberOf(place) === null ? ` in ${trim(place.pack_key)}` : null;
+  const kept = place && trim(place.pack_key) !== '' ? ` in ${trim(place.pack_key)}` : null;
   const name = trim(result.name);
   return kept && name.endsWith(kept) && name.length > kept.length ? name.slice(0, -kept.length).trim() : result.name;
 }
