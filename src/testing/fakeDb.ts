@@ -26,6 +26,7 @@ import { dungeonDoors, DUNGEON_DOOR_TABLES } from './fakeDb/dungeonDoors.ts';
 import { timerRpcs } from './fakeDb/timers.ts';
 import { SCENE_VOTE_TABLES, sceneVoteReadable, sceneVoteReaders, sceneVoteRpcs, sceneVoteUndoRefusal } from './fakeDb/sceneVotes.ts';
 import { callerOf, endSceneSuggestions, givenBack, SCENE_SUGGESTION_TABLES, sceneSuggestionLine, sceneSuggestionReadable, sceneSuggestionRpcs, sceneSuggestionUndoRefusal, type Ending } from './fakeDb/sceneSuggestions.ts';
+import { entryInPlay } from './fakeDb/entriesInPlay.ts';
 import { explorationRpcs } from './fakeDb/exploration.ts';
 import { groupVisits } from './fakeDb/groupRecord.ts';
 import { placeReads, toldPieceKind } from './fakeDb/placeReads.ts';
@@ -6614,6 +6615,9 @@ export function createFakeDb(): FakeWorld {
         // mc-28b and mc-28c (2026-11-12): no ways at all for a group until something of the place it is at now has
         // been shown to it, on this visit or an earlier one.
         if (!shownToGroup(here.id)) continue;
+        // #2086 (…_ways_2086_switched_off.sql): a place that is itself off in the campaign keeps all its ways.
+        const hereEntry = locationNow(tables, here.pack_id, here.pack_entry_id);
+        const hereOff = !!hereEntry && !entryInPlay(tables, campaign, hereEntry);
         for (const r of tables.library_entries) {
           if (r.pack_id !== here.pack_id || r.kind !== 'route') continue;
           const whole = { ...((r.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === r.id)?.data ?? {}) as Row) };
@@ -6656,13 +6660,17 @@ export function createFakeDb(): FakeWorld {
             tables.group_places.some((v) => v.campaign_id === campaign && v.place_id === p.id && Number(v.group_number) === group && !v.undone && v.moved_on === true),
           );
           if (farArea && end(farArea.arrivalId) === farEntry && leftByGroup) continue;
+          // #2086: neither a way that is off nor one to a place that is off; to a place the campaign has already, a way
+          // whose part alone is off stays.
+          const had = madeFrom(farEntry).length > 0;
+          // sf-9, sf-19: the far place as the pack has it, read here and never sent as written.
+          const farLocation = tables.library_entries.find((e) => e.pack_id === here.pack_id && e.kind === 'location' && e.pack_entry_id === farEntry);
+          if (!hereOff && !(entryInPlay(tables, campaign, r, had) && (had || !farLocation || entryInPlay(tables, campaign, farLocation)))) continue;
           const far = byOwnId(madeFrom(farEntry).filter((p) => shownToGroup(p.id)), farEntry);
           // mc-28a: how the way is travelled and how long it takes, the four fields alone, and the mode its time is for
           // (#1661). The route's reader also keeps a way's `icon` (pf-25), which the database does not send.
           // From the part players may read: a `travel` kept for the GM is not sent (#2025).
           const ways = routeWays(((r.data ?? {}) as Row).travel).map(({ by, name, value, unit, mode }) => ({ by, name, value, unit, ...(mode ? { mode } : {}) }));
-          // sf-9, sf-19: the far place as the pack has it, read here and never sent as written.
-          const farLocation = tables.library_entries.find((e) => e.pack_id === here.pack_id && e.kind === 'location' && e.pack_entry_id === farEntry);
           const containerOf = (entry: Row) => end((entry.data as Row | undefined)?.parentId);
           // Whether the pack hides where an entry sits: its GM-only part holds `parentId`.
           const hidesContainer = (entry: Row | undefined) => !!entry && 'parentId' in ((tables.library_entry_secrets.find((x) => x.id === entry.id)?.data ?? {}) as Row);

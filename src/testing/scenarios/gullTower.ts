@@ -54,19 +54,19 @@ export interface Tower {
   wren: CharacterHandle;
 }
 
-/** The tower's pack at a version, as the app reads its file. */
-export function towerPack(routes: Entry[], places: Entry[] = PLACES, version = '1.0.0'): ReadPack {
+/** The tower's pack at a version, as the app reads its file; `more`: other lists of the file (its parts, options, patches). */
+export function towerPack(routes: Entry[], places: Entry[] = PLACES, version = '1.0.0', more: Record<string, unknown> = {}): ReadPack {
   const items = [{ id: 'gt-key', name: 'Brass key', category: 'gear' }];
-  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'gull-tower', name: 'The Gull Tower', version, kind: 'adventure' }, locations: places, routes, items }));
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 4, meta: { id: 'gull-tower', name: 'The Gull Tower', version, kind: 'adventure' }, locations: places, routes, items, ...more }));
   if (!read.ok) throw new Error(read.message);
   return read.pack;
 }
 
 /** A campaign with the tower's pack and its ground floor's place; `groundId`: the id that place was made under. */
-export async function tower(ctx: ScenarioContext, routes: Entry[], { places = PLACES, groundId = 'gt-ground' } = {}): Promise<Tower> {
+export async function tower(ctx: ScenarioContext, routes: Entry[], { places = PLACES, groundId = 'gt-ground', more = {} as Record<string, unknown> } = {}): Promise<Tower> {
   const campaign = await ctx.build.campaign({ mode: 'adventure' });
   const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
-  const packId = await ctx.as('gm', importPack, { pack: towerPack(routes, places) });
+  const packId = await ctx.as('gm', importPack, { pack: towerPack(routes, places, undefined, more) });
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
   const ground = await ctx.build.place(campaign, { name: 'Ground floor', pack_id: packId, pack_entry_id: groundId });
   return { campaign, packId, ground, wren };
@@ -108,8 +108,8 @@ export interface Hall extends Tower {
 }
 
 /** The party in the hall, something of it shown to them (without that, players are sent no way on), the map kept. */
-export async function inTheHall(ctx: ScenarioContext, routes: Entry[]): Promise<Hall> {
-  const t = await tower(ctx, routes, { places: PLACES_WITH_LOOKS });
+export async function inTheHall(ctx: ScenarioContext, routes: Entry[], { places = PLACES_WITH_LOOKS, more = {} as Record<string, unknown> } = {}): Promise<Hall> {
+  const t = await tower(ctx, routes, { places, more });
   const campaignId = t.campaign.id;
   const hall = { ...(await placeOf(ctx, t, 'gt-hall')), campaignId, name: 'Gate hall' };
   const gridId = await keepMap(ctx, t, [STORE_DOOR]);
