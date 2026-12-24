@@ -29,10 +29,11 @@
 //   a square of the plan left      [473,306] to [476,306]         never (471 and 472 are walked, so the party's)
 //   the way at the plan's end      "stair-q7w0001"                never
 // And that place itself, with one row of its book text shown (#1924), so all a shown place sends is sent:
-//   what of it, of the places round it and of the Area above two visited with nothing shown is not told   "Q7Y000#"   never
-//   (1 a row not shown, 2 its number kept for the GM, 3 a replaced encounter rule, 4 a rule for the GM, 5 the name of a
+//   what of it, of the places round it and of the Area above two visited with nothing shown is not told   "Q7Y00##"   never
+//   (1 a row not shown, 2 its number kept for the GM, also in the answer of a trap told there (#2070), 3 a replaced encounter rule, 4 a rule for the GM, 5 the name of a
 //   place never visited, 6 the name of the Area above the two, 7 the number, kept for the GM, of a known place beside it,
-//   8 a section of its Knowledge never shared, 9 one shared and taken back)
+//   8 a section of its Knowledge never shared, 9 one shared and taken back, 10 the number, kept for the GM, of a place on
+//   its players' town list (#2042), 11 the title of the known place's map, the GM's name of a place players know by another (#2037))
 // And a way on from that place, marked by its type alone, `secret` (#2025), beside a plain one the players are sent:
 //   how the way goes               "Crawl Q7E0001"                never
 // And a rule of that place, kept by the book, that caught a player's character (#1911), once undone and once not:
@@ -906,11 +907,12 @@ async function planOnTheMap() {
             sections: [{ heading: 'The old damp', text: 'It has always dripped.' }, { heading: 'A tale kept', text: 'Q7Y0008 dug it.' }, { heading: 'A tale taken back', text: 'Q7Y0009 sealed it.' }],
           },
           rules: [{ id: 'cellar-drip', name: 'The drip', text: 'It drips.', encounter: true }, LEDGE],
-          hazards: [HATCH],
+          hazards: [{ name: 'The loose step', trigger: 'Trodden on', row: 'step' }, HATCH],
         },
         { id: 'fen-vault', name: 'The Fen Vault', type: 'location' },
         { id: 'fen-well', name: 'The Q7Y0005 Well', type: 'location', parentId: 'fen-deep', key: '3' },
         { id: 'fen-ledge', name: 'The Fen Ledge', type: 'location', parentId: 'fen-deep', key: 'Q7Y0007', gmOnly: ['key'], gm: { text: { blocks: [{ id: 'moss', p: 'Moss on the ledge.' }] } } },
+        { id: 'fen-stall', name: 'The Fen Stall', type: 'building', parentId: 'fen-cellar', key: 'Q7Y0010', gmOnly: ['key'] },
         { id: 'fen-hush', name: 'The Q7Y0006 Hush', type: 'area' },
         { id: 'fen-nook', name: 'The Fen Nook', type: 'location', parentId: 'fen-hush' },
         { id: 'fen-loft', name: 'The Fen Loft', type: 'location', parentId: 'fen-hush' },
@@ -941,12 +943,22 @@ async function planOnTheMap() {
   const place = await comeTo('The Fen Cellar', { pack_entry_id: 'fen-cellar', pack_parent_id: 'fen-deep', pack_key: 'Q7Y0002', map_asset_id: map });
   await did(showBookRow, { campaignId, placeId: place, group: 1, rowId: 'step' });
   fen.cellar = place;
+  // The ledge's map is shown, under a title that is the GM's name of a place players call something else (#2037).
+  must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Q7Y0011 Sump', players_name: 'The low room' }).select('id'));
+  const shown = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'The Q7Y0011 Sump', visibility: 'all' }).select('id').single()).id as string;
+  must(await world.admin.from('places').update({ map_asset_id: shown }).eq('id', fen.ledge).select('id'));
+  // The cellar has a players' town list with one place on it, made by the GM; the list is read once a piece is shown (#2042).
+  must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Fen Stall', pack_id: stairPackId, pack_entry_id: 'fen-stall', pack_parent_id: 'fen-cellar', pack_key: 'Q7Y0010' }).select('id'));
+  must(await world.admin.from('places').update({ safety: 'safe', town: { 'place:fen-stall': { name: 'The Fen Stall', kind: 'other', shown: true, open: true } } }).eq('id', place).select('id'));
+  const visit = must(await world.admin.from('group_places').select('id').eq('campaign_id', campaignId).eq('place_id', place).eq('moved_on', false).eq('undone', false).single()).id as string;
+  // A trap of the cellar whose row is shown, answered as the trap card names it, with the kept number (#2070).
+  await did(recordCheck, { campaignId, record: { checkKey: trapKey(visit, 'hazard-0'), name: 'The loose step in Q7Y0002', source: 'location', outcome: 'hit', modifiers: [], secret: false } });
+  // A piece of the cellar is shown too: without one, players are sent no way on and no town list (a book row alone does not
+  // count there).
+  const piece = must(await world.admin.from('place_pieces').insert({ campaign_id: campaignId, place_id: place, kind: 'clue', body: 'A dry shelf.' }).select('id').single()).id as string;
+  must(await world.admin.from('piece_shows').insert({ campaign_id: campaignId, group_place_id: visit, piece_id: piece, group_number: 1 }).select('id'));
   // Of its Knowledge one section is shared, one never, and one shared and taken back.
   for (const [sectionAt, share] of [[0, true], [2, true], [2, false]] as const) await did(setKnowledgeShare, { campaignId, group: 1, packId: stairPackId, entryId: 'fen-cellar', sectionAt, share });
-  // A piece of the cellar is shown too: without one, players are sent no way on (a book row alone does not count there).
-  const visit = must(await world.admin.from('group_places').select('id').eq('campaign_id', campaignId).eq('place_id', place).single()).id as string;
-  const piece = must(await world.admin.from('place_pieces').insert({ campaign_id: campaignId, place_id: place, kind: 'description', body: 'Peat water, ankle deep.' }).select('id').single()).id as string;
-  must(await world.admin.from('piece_shows').insert({ campaign_id: campaignId, group_place_id: visit, piece_id: piece, group_number: 1 }).select('id'));
   gridId = (await did(addLevelGrid, { campaignId, placeId: place, assetId: map, width: 500, height: 400, feet: 5, pixels: 10, walls: [], doors: [] })).id;
   await did(placeParty, { campaignId, group: 1, gridId, at: [470, 306] });
   await did(setGroupPlan, { campaignId, group: 1, gridId, path: PLAN, way: STAIR });
@@ -1206,7 +1218,12 @@ describe('the hidden-values canary (#1496)', () => {
     // Each word the place doesn't show is there for the GM, and the place was shown while the players were swept: they
     // read its open row, its own encounter rule, the Area above it and the known ledge beside it, and of the two places with
     // nothing shown the name alone (#1924).
-    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9]) expect(gm.hits.some((h) => h.kind === 'Y' && h.index === index), `the GM reads Q7Y000${index}`).toBe(true);
+    for (const index of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) expect(gm.hits.some((h) => h.kind === 'Y' && h.index === index), `the GM reads Q7Y00${String(index).padStart(2, '0')}`).toBe(true);
+    // They read the answer of the cellar's trap by the trap's name alone (#2070).
+    expect(must(await world.playerA.db.from('check_results').select('name').eq('campaign_id', world.campaignId).like('name', 'The loose step%'))).toEqual([{ name: 'The loose step' }]);
+    // The players read the place on the town list with no number (#2042), and the map under their name of the place (#2037).
+    expect(must(await world.playerA.db.rpc('scene_town', { campaign: world.campaignId }))).toMatchObject([{ name: 'The Fen Stall', map_number: null }]);
+    expect(must(await world.playerA.db.rpc('shown_images', { campaign: world.campaignId }))).toMatchObject([{ name: 'The Fen Ledge', kind: 'map' }]);
     const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })) as { parts: Record<string, { kind?: string; key?: string; name?: string; heading?: string; place_id?: string; above?: unknown }[]> };
     expect(scene.parts.scene_place_rows!.map((r) => r.place_id).sort()).toEqual([fen.cellar, fen.ledge, ...sceneRun.places].sort());
     expect(scene.parts.place_rules_for_players!.map((r) => r.name)).toEqual(['The drip']);

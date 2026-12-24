@@ -10,7 +10,8 @@ import { amountWords, priceWords, type Denomination } from '../inventory/coinWor
 import { rowOfHit, type WaitingCard } from './encounterPlay.ts';
 import { rowKey } from './findSend.ts';
 import { rowTreasure, type HoardRow, type ThingRow } from './hoard.ts';
-import { personHolds, personOf, type HeldThing, type HeldTreasure, type HoldsEntry } from './personHolds.ts';
+import type { HeldTreasure } from './heldTreasure.ts';
+import { personHolds, personOf, type HeldThing, type HoldsEntry } from './personHolds.ts';
 import { magicOnSheet, type MagicOnSheet } from './magicOnSheet.ts';
 import type { ReadTable } from './tables.ts';
 
@@ -61,7 +62,8 @@ const heldThingRow = (thing: HeldThing, entry: number): ThingRow => ({
 function heldTreasureRow(held: HeldTreasure, entry: number, setting: readonly Denomination[]): HoardRow | null {
   if (held.kind === 'lump') {
     const text = held.text || held.note || (held.worth ? priceWords(setting, held.worth) : '');
-    return text ? { kind: 'thing', entry, text, itemId: null, worth: held.worth, valuedAs: 'lot', qty: 1, magic: null, noticed: null } : null;
+    const { qty = 1, pieces, magic } = held;
+    return text ? { kind: 'thing', entry, text, itemId: null, worth: held.worth, valuedAs: held.valuedAs ?? 'lot', qty, ...(pieces === undefined ? {} : { pieces }), magic: magic?.name ?? null, noticed: magic?.noticed || null } : null;
   }
   const given = held.coins ?? {};
   const amounts = setting.flatMap((coin) => (Object.hasOwn(given, coin.key) ? [{ key: coin.key, amount: given[coin.key]!, words: amountWords(coin, given[coin.key]!)! }] : []));
@@ -99,7 +101,7 @@ export function encounterTreasure(card: WaitingCard, tables: ReadonlyMap<string,
       }
       for (const held of holds.treasure) {
         const row = heldTreasureRow(held, rows.length, read.coins);
-        if (row) add(row, held.key);
+        if (row) add(row, held.key, held.magic?.sheet);
       }
     }
   }

@@ -1,8 +1,9 @@
 // Foes' XP when an encounter card closes (the level-up loop, LU13, #1090; rulings lu-33 to lu-36; page 86, frames
 // 86-A2 and 86-A4, approved 2026-12-11). Pure: the foes on a card, one row a kind, with their XP each (`foesXpOf`), how
-// many (the card's count; a dice count at its average, rounded down, as dice entry A opens it), the sum, the words of the party XP line ("Bog lurker ×2"), and the pack's own words on which endings pay. No reads and no
-// commands here: Resolve encounter (`ResolveEncounter.tsx`, #1679) runs them.
-import { MEET_DICE_COUNT } from '../expedition/encounterPlay.ts';
+// many (the card's count; a dice count at its average, rounded down, as dice entry A opens it), the sum, the words of the
+// party XP line ("Bog lurker ×2"), and the pack's own words on which endings pay. No reads and no commands here: Resolve
+// encounter (`ResolveEncounter.tsx`, #1679) runs them.
+import { diceCountOf } from '../expedition/encounterPlay.ts';
 import { xpSourcesOf } from '../library/levelUpRules.ts';
 import { foesXpOf } from './partyXpRead.ts';
 
@@ -28,13 +29,10 @@ export interface FoeXpRow {
   dice: string | null;
 }
 
-/** The average of a dice count ("1d4" 2, "d6" 3, "2d6+1" 8), rounded down, never below 0; null for anything else. */
+/** The average of a dice count ("1d4" 2, "d6" 3, "2d6+1" 8, "1d4 × 10" 25), rounded down, never below 0; null for anything else. */
 export function diceAverage(dice: string): number | null {
-  const said = dice.trim();
-  if (!MEET_DICE_COUNT.test(said)) return null;
-  const [, n, sides, add] = /^([0-9]*)d([0-9]+)([+-][0-9]+)?$/i.exec(said)!;
-  const many = n ? Number(n) : 1;
-  return Math.max(0, Math.floor((many * (Number(sides) + 1)) / 2 + (add ? Number(add) : 0)));
+  const said = diceCountOf(dice);
+  return said && Math.max(0, Math.floor(((said.many * (said.sides + 1)) / 2 + said.add) * (said.times ?? 1)));
 }
 
 /**

@@ -5,6 +5,7 @@
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { garbItemIds, garbWordsById, patronKept, patronOf, topSpellLevel, type ClassListOf, type Patron } from '../modules/characters/patrons.ts';
 import { slotsOf } from '../modules/characters/playState.ts';
+import { characterListId, listChoicesOf } from '../modules/characters/spellListPick.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { settingFills } from './fromSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -60,11 +61,19 @@ export function patronGarbFor(
   return { id: patron.id, name: patron.name, itemIds: garbItemIds(patron, spellLevel), words: garbWordsById(patron, spellLevel) };
 }
 
-/** The spell list each attached class casts from (its `spellcasting.listId`), for the lead's ruling B: swaps reach the classes on the list `extends` names. */
-export function classListOf(setting: Pick<CampaignSetting, 'all'>): ClassListOf {
+/**
+ * The spell list each attached class casts from (its `spellcasting.listId`), for the lead's ruling B: swaps reach the
+ * classes on the list `extends` names. A class with a choice of lists (cl-4) counts as on the list this character
+ * casts from (the one it picked, else its own class's one list) when it offers that list (#673); else as on none.
+ */
+export function classListOf(setting: Pick<CampaignSetting, 'all'>, character: { classRef: string | null; creation: unknown }): ClassListOf {
+  const dataOf = (classId: string | null) => entryByRef(setting.all, 'class', classId)?.data;
+  const own = characterListId(dataOf(character.classRef), character.creation);
   return (classId) => {
-    const casting = entryByRef(setting.all, 'class', classId)?.data.spellcasting;
-    return isRecord(casting) && typeof casting.listId === 'string' && casting.listId.trim() ? casting.listId.trim() : undefined;
+    const data = dataOf(classId);
+    const choices = listChoicesOf(data);
+    if (choices.length === 0) return characterListId(data, null) || undefined;
+    return choices.includes(own) ? own : undefined;
   };
 }
 

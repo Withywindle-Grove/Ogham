@@ -103,6 +103,25 @@ describe('what an older show still tells', () => {
     expect([await told(world.playerA, id), await told(world.gm, id)]).toEqual([false, true]);
   });
 
+  // Purpose (#2070): with the place's number kept for the GM, the answer is recorded under the trap's name alone, and the
+  // look shown there still tells it.
+  it("an answer with no row at a place whose number the pack keeps for the GM, by the trap's name alone", async () => {
+    await afresh();
+    await hazards([{ name: PIT.name }]);
+    const [entry] = must(await world.admin.from('places').select('pack_id, pack_entry_id').eq('id', place)) as Row[];
+    const { id: entryId } = must(await world.admin.from('library_entries').select('id').eq('pack_id', String(entry!.pack_id)).eq('pack_entry_id', String(entry!.pack_entry_id)).eq('kind', 'location').single());
+    must(await world.admin.from('library_entry_secrets').insert({ id: entryId, pack_id: String(entry!.pack_id), data: { key: '3' } }).select('id'));
+    try {
+      const id = await answer(0);
+      expect(must(await world.gm.db.from('check_results').select('name').eq('id', id))).toEqual([{ name: PIT.name }]);
+      expect(await told(world.playerA, id)).toBe(false);
+      await lookShown();
+      expect(await told(world.playerA, id)).toBe(true);
+    } finally {
+      must(await world.admin.from('library_entry_secrets').delete().eq('id', entryId).select('id'));
+    }
+  });
+
   it('neither of two answers that share a key and a name, one with a row and one without, until each may be told', async () => {
     await afresh();
     await hazards([{ name: PIT.name }]);

@@ -70,7 +70,7 @@ export const setPlaceMap = defineCommand({
 /**
  * The map's eye (5m-3; mc-44a; set 1's frame 3): the GM shares the campaign's copy with the players (`shown`) or takes it
  * back. It sets the copy's own visibility, `all` or `gm`, under the read rules as they stand (an asset shown to `all`
- * is read by every member of the campaign, row and file); a logged change of the asset, so Undo puts the one before
+ * is read by every member of the campaign: its file, and its row while its title is one they are told, #2037); a logged change of the asset, so Undo puts the one before
  * back. A player's write matches no row, so the access rules refuse it; so does a map of another campaign than the one
  * named (the GM's check is on the campaign named).
  */

@@ -5,7 +5,7 @@ import { priceWords, type Denomination } from '../inventory/coinWords.ts';
 import type { LogEvent } from '../../core/events.ts';
 import { liveSends, rowKey } from './findSend.ts';
 import { leftOf, unitKey, type GoneUnits, type RowUnits, type Take } from './hoardUnits.ts';
-import { thingPieces, thingWorth, type CoinRow, type HoardRow, type ThingRow } from './hoard.ts';
+import { leftWorth, thingPieces, type CoinRow, type HoardRow, type ThingRow } from './hoard.ts';
 
 interface StackBase {
   id: string;
@@ -99,11 +99,8 @@ export function theStack(stack: GivableStack, n: number = stack.left): string {
  * lot's while all of it is here. Null when the pack gives none, or when part of a lot has gone: its worth isn't known.
  */
 export function stackWorth(stack: TreasureStack, coins: readonly Denomination[]): string | null {
-  if (stack.kind !== 'thing' || !stack.row.worth) return null;
-  const { row, units, left } = stack;
-  const whole = left === units.of;
-  if (!whole && (row.valuedAs === 'lot' || row.pieces !== undefined)) return null;
-  return priceWords(coins, whole ? thingWorth(row)! : thingWorth({ ...row, qty: left })!) || null;
+  const worth = stack.kind === 'thing' ? leftWorth(stack.row, stack.left) : null;
+  return worth && (priceWords(coins, worth) || null);
 }
 
 /** One live send from this place, in words: what went, to whom (null: the party stash), and its line, for Take it back. */

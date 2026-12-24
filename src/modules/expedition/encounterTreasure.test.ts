@@ -64,6 +64,16 @@ describe('what an encounter has to give (#1679)', () => {
     expect(encounterTreasure(met('reed-ferryman'), tables, read)!.magic.size).toBe(0);
   });
 
+  // Purpose (#2073, #2090): things in words that a person met carries keep how many, what each is worth and their magic
+  // here, as on the person's own sheet: with one alone the rest could not be given from the panel.
+  it('keeps the count, the worth and the magic of things a person carries in words', () => {
+    const holds = [{ text: 'A reed charm', qty: 3, value: { heron: 5 }, valueOf: 'each', magicItem: { name: 'Charm of the Ebb', text: 'Stills one ripple.' } }];
+    const found = encounterTreasure(met('sluice-keeper'), tables, { ...read, entries: [{ packId: 'fen', kind: 'npc', packEntryId: 'sluice-keeper', name: 'Tamsin', data: { holds } }] })!;
+    expect(found.rows).toMatchObject([{ kind: 'thing', text: 'A reed charm', qty: 3, worth: { heron: 5 }, valuedAs: 'each', magic: 'Charm of the Ebb' }]);
+    expect(found.magic.get('held:sluice-keeper:holds-1')?.does).toBe('Stills one ripple.');
+    expect(sendOf(found.rows, found.libraryIds, undefined, found.keyOf)).toEqual({ things: [{ name: 'A reed charm', qty: 3 }], coins: {}, rows: [{ key: 'held:sluice-keeper:holds-1', qty: 3, of: 3 }] });
+  });
+
   // Purpose: a row with no treasure, no row picked and people who carry nothing give null, so nothing more is read.
   it('is null with nothing to give', () => {
     expect(encounterTreasure(hit('4–6'), tables, read)).toBeNull();

@@ -8,6 +8,9 @@ import { isPointToPoint, type Mode } from './modes.ts';
 export const WAYS_OF_EXPLORING = ['dungeon', 'wilderness', 'waterborne'] as const;
 export type WayOfExploring = (typeof WAYS_OF_EXPLORING)[number];
 
+/** The ways by name (page 97, 97-G47). */
+export const WAY_NAMES: Readonly<Record<WayOfExploring, string>> = { dungeon: 'Dungeon', wilderness: 'Wilderness', waterborne: 'Waterborne' };
+
 /** A place entry's own mark; null when it has none, or none the app can read (pack:check refuses that one). */
 export function explorationMark(data: Record<string, unknown>): WayOfExploring | null {
   return WAYS_OF_EXPLORING.find((way) => way === data.exploration) ?? null;

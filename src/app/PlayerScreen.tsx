@@ -48,6 +48,8 @@ import { Darkness, useNoLight, type StoredDark } from './Darkness.tsx';
 import { PlayerUrgentDoor, playerUrgentItems, stepOf } from './player/PlayerUrgent.tsx';
 import { restWaitsFor } from './player/underWay.ts';
 import { NotificationsPopUps, type NotificationsAt } from './PlayersNotices.tsx';
+import { OwnCharacterContext, type OwnCharacter } from './ownChances.ts';
+import { circleInitials } from './partyCircles.ts';
 import { PlayersNoticesContext } from './playersNotices.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
 import { usePlayersNotices } from './usePlayersNotices.tsx';
@@ -846,6 +848,15 @@ export function PlayerScreen({
   const downAt = downAtOf(setting?.rulesSets ?? []);
   // In the GM's view the Scene is its player's (C15f, pg32-5): whose group, requests and Rest it shows.
   const scenePlayer = view ? (character.ownerUserId ?? user.id) : undefined;
+  // Whose chances stand over a rule in their Adventure (97-P35, #1691): these figures, so the Player tab's own.
+  const ownCharacter: OwnCharacter = {
+    id: character.id,
+    name: character.name,
+    initials: circleInitials([character]).get(character.id) ?? '?',
+    portraitAssetId: character.portraitAssetId,
+    figures: { level: character.level, classRef: character.classRef, raceRef: figures.chanceRaceRef, klass: figures.klass, race: figures.race, filled: figures.filled, bests: figures.bests },
+    abilityName: (key) => figures.abilityName(key).long,
+  };
   // The drawer's Sections (mpd-2; frame 89-D2): the tabs, the open one marked, the Pack's count in its words.
   const sections = <DrawerSections tabs={playerTabs(magic, packNew)} current={current} onSelect={select} />;
   const top = topRow(bar || (wide && current === 'player') ? nameKindredTitle(character.name, figures.shownRace, title) : character.name, sections);
@@ -1112,22 +1123,24 @@ export function PlayerScreen({
             <PlayersVoteContext.Provider value={onScene ? playersVote : null}>
               <PlayersPicturesContext.Provider value={onScene ? scenePictures.view : null}>
                 <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
-                  <SceneTime
-                    db={db}
-                    user={user}
-                    campaign={campaign}
-                    player={scenePlayer}
-                    onOpenPack={openPackAtNew}
-                    tableView={{
-                      prompts: [
-                        <PlayerRequests key="requests" db={db} user={user} campaign={campaign} setting={setting} player={scenePlayer} />,
-                        <MessageCard key="message" />,
-                        <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
-                      ],
-                      light: lightView,
-                      body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
-                    }}
-                  />
+                  <OwnCharacterContext.Provider value={ownCharacter}>
+                    <SceneTime
+                      db={db}
+                      user={user}
+                      campaign={campaign}
+                      player={scenePlayer}
+                      onOpenPack={openPackAtNew}
+                      tableView={{
+                        prompts: [
+                          <PlayerRequests key="requests" db={db} user={user} campaign={campaign} setting={setting} player={scenePlayer} />,
+                          <MessageCard key="message" />,
+                          <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
+                        ],
+                        light: lightView,
+                        body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
+                      }}
+                    />
+                  </OwnCharacterContext.Provider>
                 </PlayersNoticesContext.Provider>
               </PlayersPicturesContext.Provider>
             </PlayersVoteContext.Provider>

@@ -12727,6 +12727,14 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      shown_images: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          id: string
+          kind: string
+          name: string
+        }[]
+      }
       shown_mentors: {
         Args: { campaign: string }
         Returns: {

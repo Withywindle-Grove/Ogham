@@ -44,7 +44,7 @@ export function EncounterSheet({ group, here, onMeet, onClose }: EncounterSheetP
   return (
     <BookFacesScope.Provider value>
       <SheetScope.Provider value>
-        <Dialog label="Encounter" firstRow={<ButtonRow sides label="Start from" options={[...TABS]} value={tab} onChange={setTab} />} onClose={onClose}>
+        <Dialog label="Encounter" firstRow={<ButtonRow sides even label="Start from" options={[...TABS]} value={tab} onChange={setTab} />} onClose={onClose}>
           <div className="encounter-sheet book-faces">
             {tab === 'table' ? <FromTable group={group} onClose={onClose} /> : tab === 'location' ? <FromLocation here={here} onMeet={onMeet} onClose={onClose} /> : <NotBuilt />}
           </div>

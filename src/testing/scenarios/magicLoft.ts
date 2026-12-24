@@ -54,6 +54,10 @@ export function loftPack(treasure: Row[] = LOFT, blocks: Row[] = [BOX, RING_BOX]
       items: [
         { id: 'sl-rusty-key', name: 'Rusty key', category: 'gear', weightCoin: 1 },
         { id: 'sl-tin-horn', name: 'Tin horn', category: 'gear', weightCoin: 5 },
+        // A curse: it starts unidentified, so it goes by what it appears to be.
+        { id: 'sl-stick', name: 'Weeping stick', category: 'gear', cursed: true, appearsAs: 'A wet stick' },
+        // Sold in bundles, with words of its own for one and for more; many to a slot, so its lines join.
+        { id: 'sl-dart', name: 'Darts (6)', category: 'gear', weightCoin: 6, bundle: 6, stack: 20, unitName: 'dart', pluralName: 'darts' },
       ],
       npcs: [
         { id: 'sl-odo', name: 'Odo the eel-catcher', locationId: odo, holds: [named('A grey splinter'), HORN] },

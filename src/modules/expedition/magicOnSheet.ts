@@ -25,6 +25,13 @@ export function magicOnSheet(line: Record<string, unknown>): MagicOnSheet | null
   return { does, rows, words: rows ? plainLinks(text(own)) || plainLinks(text(noticed)) : does };
 }
 
+/** A held line's magic item (`HeldThing.magic`): its truth, and its own sheet's words; null as `magicItemOf` is. */
+export function heldMagicOf(line: Record<string, unknown>) {
+  const truth = magicItemOf(line);
+  const sheet = magicOnSheet(line);
+  return truth && sheet ? { ...truth, sheet } : null;
+}
+
 /**
  * Whether the database's rows are this item's (#2090): the campaign may have a table twice, and the sheet reads the one
  * by the campaign's order while the eyes read the place's own pack's. A row shown before keeps the words of then, so

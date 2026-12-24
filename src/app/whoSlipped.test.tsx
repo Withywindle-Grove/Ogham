@@ -80,7 +80,7 @@ async function atTheJetty(ruleHits: unknown = HITS, { between = false, condition
     <ToastHost>
       <CampaignLog db={world.db} user={gm()} campaignId={campaign}>
         <SceneWaitingProvider>
-          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={between ? null : trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={() => undefined} />
+          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={between ? null : trip} group={1} groupLabel={null} row={row} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={() => undefined} />
         </SceneWaitingProvider>
       </CampaignLog>
     </ToastHost>,

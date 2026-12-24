@@ -160,12 +160,12 @@ describe("The Distance sheet's unit from the way of exploring (SB1, EB3)", () =>
     { packId: 'pack-moor', entryId: 'shed', name: 'The Customs Shed', data: { type: 'location', parentId: 'the-area' } },
     { packId: 'pack-moor', entryId: 'the-area', name: 'The Grey Moor', data: { type: 'area', mode } },
   ];
-  const open = (mode: Mode = pointToPoint(modes)) =>
+  const open = (mode: Mode = pointToPoint(modes), played = setting) =>
     render(
       <ToastHost>
         <RunAskProvider>
           <Ask />
-          <Loop pieces={[SEDGE]} card={onTrip} setting={setting} mode={mode} />
+          <Loop pieces={[SEDGE]} card={onTrip} setting={played} mode={mode} />
         </RunAskProvider>
       </ToastHost>,
     );
@@ -201,5 +201,22 @@ describe("The Distance sheet's unit from the way of exploring (SB1, EB3)", () =>
     open(modes[0]);
     const plain = await screen.findByRole('dialog', { name: 'How far' });
     expect(within(plain).getByRole('textbox', { name: 'Distance in yards' })).toBeTruthy();
+  });
+
+  // Purpose (#2049; Francis, 2026-12-23): a street of a settlement opens at the town way's distance, and a cellar there
+  // that the pack marks a dungeon at the dungeon's.
+  it('reads the town way in a settlement, and feet in a cellar there', async () => {
+    const town = { id: 'town', name: 'About town', step: { value: 1, unit: 'partOfDay' }, distanceUnit: 'paces', distanceRoll: '1d4 * 5' };
+    const withTown = settingOfEntries([entryOf('rulesSet', { ...rules, exploration: { modes: [...rules.exploration.modes, town] } })]);
+    where.chain = inArea('settlement');
+    open(undefined, withTown);
+    const street = await screen.findByRole('dialog', { name: 'How far' });
+    expect((within(street).getByRole('textbox', { name: 'Distance in paces' }) as HTMLInputElement).value).toBe('12');
+    cleanup();
+    where.chain = inArea('settlement');
+    where.chain[0]!.data.exploration = 'dungeon';
+    open(undefined, withTown);
+    const cellar = await screen.findByRole('dialog', { name: 'How far' });
+    expect((within(cellar).getByRole('textbox', { name: 'Distance in feet' }) as HTMLInputElement).value).toBe('45');
   });
 });

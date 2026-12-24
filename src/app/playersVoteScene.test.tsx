@@ -329,13 +329,16 @@ describe('the GM’s clock (8; #1666)', () => {
     await waitFor(() => expect(theirs.queryByText('Paused')).toBeNull());
   });
 
-  // Purpose: a vote of 1 minute begins with every rune alight, not with a third of them.
+  // Purpose: a vote of 1 minute begins with its runes alight, not with a third of them, as runes of 3 minutes would show
+  // it (at most 8 of 24). A slow machine may see a few go out; half of them would be 30 seconds.
   it('the runes share out the length that the GM set', async () => {
-    await asGm(() => runCommand(registry, world.db, as(gm), setVoteLength, { campaignId: campaign, minutes: 1 }));
+    expect(await asGm(() => runCommand(registry, world.db, as(gm), setVoteLength, { campaignId: campaign, minutes: 1 }))).toMatchObject({ ok: true });
     await tessCalls();
     await openScene();
     await tile(THEIRS);
-    expect(document.querySelectorAll('.rune--out')).toHaveLength(0);
+    const runes = document.querySelectorAll('.rune__line').length;
+    expect(runes).toBeGreaterThan(0);
+    expect(document.querySelectorAll('.rune--out').length).toBeLessThan(runes / 2);
   });
 });
 

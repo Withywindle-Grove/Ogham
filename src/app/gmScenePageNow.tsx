@@ -6,6 +6,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import type { TerrainKey } from '../modules/expedition/tables.ts';
+import type { WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { urgencyOf } from '../modules/expedition/waitingModel.ts';
 import { useWaitingPopUps, useWaitingState } from './sceneWaiting.tsx';
 
@@ -34,9 +35,25 @@ export interface EncounterNow {
   check: { words: string; die: string | null } | null;
 }
 
+/** What the page says of the group shown, for the ⋯ menu's Exploration row (#1680; page 97, 97-G46). */
+export interface ExploringNow {
+  /** The campaign's place the group is at; null at none. */
+  placeId: string | null;
+  /** Null with no expedition under way. */
+  way: WayOfExploring | null;
+  /** "Group 2" when the party is split, else null. */
+  groupLabel: string | null;
+}
+
 interface Shared {
   now: GmSceneNow | null;
   setNow: (now: GmSceneNow | null) => void;
+  /** Null while the page, or the group's way, isn't read. */
+  exploring: ExploringNow | null;
+  setExploring: (now: ExploringNow | null) => void;
+  /** The Exploration row was tapped: its pop-up is open (Exploration.tsx). */
+  exploringOpen: boolean;
+  setExploringOpen: (open: boolean) => void;
   /** The page stands, its loading too, so nothing shows in the band first and then moves. */
   stands: boolean;
   setStands: (on: boolean) => void;
@@ -48,14 +65,16 @@ const PageContext = createContext<Shared | null>(null);
 
 export function GmScenePageProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState<GmSceneNow | null>(null);
+  const [exploring, setExploring] = useState<ExploringNow | null>(null);
+  const [exploringOpen, setExploringOpen] = useState(false);
   const [stands, setStands] = useState(false);
   const [timeSlot, setTimeSlot] = useState<HTMLElement | null>(null);
-  const shared = useMemo(() => ({ now, setNow, stands, setStands, timeSlot, setTimeSlot }), [now, stands, timeSlot]);
+  const shared = useMemo(() => ({ now, setNow, exploring, setExploring, exploringOpen, setExploringOpen, stands, setStands, timeSlot, setTimeSlot }), [now, exploring, exploringOpen, stands, timeSlot]);
   return <PageContext.Provider value={shared}>{children}</PageContext.Provider>;
 }
 
 /** The page's side and the strip's: what is shared now; null without the provider. */
-export function useGmScenePage(): Omit<Shared, 'setNow' | 'setStands'> | null {
+export function useGmScenePage(): Omit<Shared, 'setNow' | 'setExploring' | 'setStands'> | null {
   return useContext(PageContext);
 }
 
@@ -65,6 +84,15 @@ export function GmSceneNowOffer({ now }: { now: GmSceneNow | null }): null {
   const key = JSON.stringify(now);
   useEffect(() => setNow?.(JSON.parse(key) as GmSceneNow | null), [setNow, key]);
   useEffect(() => (setNow ? () => setNow(null) : undefined), [setNow]);
+  return null;
+}
+
+/** The page's offer to the ⋯ menu's Exploration row (#1680), as the strip's above. */
+export function ExploringOffer({ now }: { now: ExploringNow | null }): null {
+  const setExploring = useContext(PageContext)?.setExploring;
+  const key = JSON.stringify(now);
+  useEffect(() => setExploring?.(JSON.parse(key) as ExploringNow | null), [setExploring, key]);
+  useEffect(() => (setExploring ? () => setExploring(null) : undefined), [setExploring]);
   return null;
 }
 

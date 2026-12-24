@@ -1,10 +1,8 @@
 // The scene loop's pop-ups that had no built picture (review of PR 1056, finding 4; docs/specs/scene-loop.md SC2,
-// SC3; page 81, frames 81-3 B, 81-6 A and 81-6 B, approved 2026-12-09), in a real browser on the layout page's invented
-// harbour (?placePage=spot&ways=1). Sam plays Wren. What it checks, in plain words:
-//   * 81-3 B: Ash is the caller (&caller=other); Sam's tap on a way sends nothing and opens "Ash moves the party",
-//     "Move on" over it, with the sentence that the caller's tap tells the GM where the party wants to go;
-//   * no caller (sb-1): the tap sends nothing and opens "The GM chooses a caller";
-//   * the GM's view as a player (⚑ 17 of the GM's view): the tap sends nothing and opens "Only the caller asks";
+// SC3; page 81, frames 81-6 A and 81-6 B, approved 2026-12-09), in a real browser on the layout page's invented harbour
+// (?placePage=spot&ways=1). Sam plays Wren. 81-3 B went with the players' suggestions (#1690; sceneSuggest.spec.ts).
+// What it checks, in plain words:
+//   * the GM's view as a player (⚑ 17 of the GM's view): a way's tap sends nothing and opens "Only Sam can suggest this";
 //   * 81-6 A: Knowledge with nothing shared opens "Knowledge" over the place's name, and says nothing is shared yet;
 //   * 81-6 B: with two sections shared (&shared=2), Knowledge lists them;
 //   * the Caller tile in the GM's view as a player opens the circles to choose from;
@@ -36,14 +34,6 @@ async function gmViewScene(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** Taps Move on, then the wreck's rowing way. */
-async function tapAWay(page: Page) {
-  await page.getByRole('button', { name: 'Move on' }).click();
-  const where = page.getByRole('dialog', { name: /^Move on: .*[Ww]here to\?$/ });
-  await where.getByRole('group', { name: '2. The wreck' }).getByRole('button', { name: 'Rowing, 1 turn, to 2. The wreck' }).click();
-  await expect(where).toHaveCount(0);
-}
-
 /** The pop-up is whole on the screen, the page passes the checks, and its picture is saved. */
 async function checked(page: Page, dialog: Locator, name: string) {
   await expect(dialog).toBeVisible();
@@ -61,34 +51,15 @@ async function checked(page: Page, dialog: Locator, name: string) {
 for (const width of [375, 1180] as const) {
   test.describe(`the scene loop's pop-ups (${width} px, light)`, () => {
     test.use({ viewport: { width, height: width === 375 ? 812 : 820 }, colorScheme: 'light', reducedMotion: 'reduce' });
-
-    // Purpose (81-3 B; sl-1): another player's tap sends nothing and names the caller, who asks for the party.
-    test('81-3 B: another player taps a way', async ({ page }) => {
-      await playersScene(page, '&caller=other');
-      await tapAWay(page);
-      const told = page.getByRole('dialog', { name: 'Move on: Ash moves the party' });
-      await expect(told.getByText('Ash is the caller. Ash’s tap tells the GM where the party wants to go.')).toBeVisible();
-      await expect(page.getByText(/Asked the GM/)).toHaveCount(0);
-      await checked(page, told, `81-3-B-not-the-caller-${width}-light`);
-    });
-
-    // Purpose (sb-1): with no caller, a tap sends nothing and says the GM chooses one.
-    test('no caller: the GM chooses one', async ({ page }) => {
-      await playersScene(page, '');
-      await tapAWay(page);
-      const told = page.getByRole('dialog', { name: 'Move on: The GM chooses a caller' });
-      await expect(told.getByText("The caller's tap tells the GM where the party wants to go. Ask your GM to choose one.")).toBeVisible();
-      await expect(page.getByText(/Asked the GM/)).toHaveCount(0);
-      await checked(page, told, `81-3-no-caller-${width}-light`);
-    });
-
-    // Purpose (⚑ 17 of the GM's view): in the GM's view as a player a tap sends nothing and says only the caller asks.
-    test("the GM's view as a player: only the caller asks", async ({ page }) => {
+    // Purpose (⚑ 17 of the GM's view; #1690): in the GM's view as a player a way's tap sends nothing and says whose it is.
+    test("the GM's view as a player: only the player suggests", async ({ page }) => {
       await gmViewScene(page);
-      await tapAWay(page);
-      const told = page.getByRole('dialog', { name: 'Move on: Only the caller asks' });
-      await expect(told.getByText("The caller's own tap tells you where the party wants to go. In a player's view a tap sends nothing.")).toBeVisible();
-      await checked(page, told, `81-3-gm-view-${width}-light`);
+      await page.getByRole('button', { name: 'Move on' }).click();
+      await page.getByRole('button', { name: 'Travel' }).click();
+      await page.getByRole('dialog', { name: /^Travel/ }).getByRole('button', { name: /^2\. The wreck.*rowing/ }).click();
+      const told = page.getByRole('dialog', { name: 'Only Sam can suggest this' });
+      await expect(page.getByText(/Sent to/).and(page.locator('.toast'))).toHaveCount(0);
+      await checked(page, told, `1690-gm-view-${width}-light`);
     });
 
     // Purpose (81-6 A; sl-10): Knowledge with nothing shared opens, over the place's name, and says nothing is shared yet.

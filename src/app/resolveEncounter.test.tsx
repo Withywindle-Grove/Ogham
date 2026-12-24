@@ -530,7 +530,8 @@ describe("Resolve encounter on the GM's Scene", () => {
   });
 
   // Purpose (#2090, its review): a magic item that is one of the setting's items, given before anything of it was shown,
-  // has its eyes on its sheet in the party stash, and a row shown there is shown for that line.
+  // has its eyes on its sheet in the party stash, under the book's plain name (#2075), and a row shown there is shown for
+  // that line.
   it('gives a magic item handed out first its eyes in the party stash', async () => {
     const comb = { text: 'A shell comb', itemId: 'tide-comb', magicItem: { name: 'Comb of the Tides', properties: [{ id: 'calm', lead: 'Calm', text: 'It calms one wave.' }] } };
     const { gm, campaign, user, resolve } = await answered([comb, { text: 'Pearl buttons', qty: 3 }]);
@@ -545,8 +546,8 @@ describe("Resolve encounter on the GM's Scene", () => {
         <PackScreen db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } } as CurrentUser} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} carrierId={null} />
       </ToastHost>,
     );
-    await user.click(await screen.findByRole('button', { name: /^Shell comb/ }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Shell comb' }));
+    await user.click(await screen.findByRole('button', { name: /^A shell comb/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'A shell comb' }));
     await user.click(await sheet.findByRole('switch', { name: 'Show players: Calm' }));
     await waitFor(async () => expect((await loadShownMagicRows(world.db, campaign))?.get(String(line.id))).toEqual({ name: null, properties: [{ lead: 'Calm', text: 'It calms one wave.' }] }));
   });

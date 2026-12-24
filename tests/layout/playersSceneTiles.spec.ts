@@ -12,7 +12,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openCampaign(page: Page, extra: string) {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
@@ -69,7 +69,13 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
           expect(map.x).toBeGreaterThan(light.x + light.width);
         }
         await expect(area(page, 'top').locator('.raised-tile__word')).toHaveText(['No caller', 'Light']);
-        await expect(area(page, 'bottom').locator('.raised-tile__word')).toHaveText(['Adventure', 'Move on']);
+        await expect(area(page, 'bottom').locator('.raised-tile__word')).toHaveText(['Quest', 'Adventure', 'Move on']);
+        // Three of one size on one line (97-P1, 97-Q1).
+        const row = await Promise.all((await allOf(area(page, 'bottom').locator('.raised-tile'), { atLeast: 3 })).map(async (tile) => (await tile.boundingBox())!));
+        for (const tile of row) {
+          expect(Math.abs(tile.y - row[0]!.y)).toBeLessThanOrEqual(1);
+          expect(Math.abs(tile.width - row[0]!.width)).toBeLessThanOrEqual(1);
+        }
         await expect(area(page, 'card').getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();
         // The old look: no tinted box, no row of facts in the band.
         await expect(page.locator('.time-strip')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

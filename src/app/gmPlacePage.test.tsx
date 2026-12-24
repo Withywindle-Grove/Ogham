@@ -30,7 +30,6 @@ import { runCommand } from '../core/commands.ts';
 import { undoChange } from '../core/undo.ts';
 import { showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
-import type { Check } from '../modules/expedition/modes.ts';
 import { GM_ONLY_RULE_WHY } from '../modules/expedition/placeRules.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
@@ -45,7 +44,7 @@ import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage, NO_REGION, numberedName } from './GmPlacePage.tsx';
 import { NO_BOOK_TEXT } from './PlaceBook.tsx';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
-import { EYES_UNREAD } from './RegionSheet.tsx';
+import { EYES_UNREAD, RULES_UNREAD } from './RegionSheet.tsx';
 import { WaitingForYou, WaitingPanel } from './WaitingForYou.tsx';
 import { accentOwner, SceneWaitingProvider, useStripPaused, useWaitingPanel, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
 
@@ -165,22 +164,6 @@ async function at(where: 'harbour' | 'jetty' | 'typed' | 'bare-jetty') {
   return { trip, row: (await loadGroupPlaces(world.db, campaign, trip))!.get(1)! };
 }
 
-const SETTING_CHECK: Check = {
-  id: 'wandering',
-  name: 'Wandering encounters',
-  every: { value: 2, unit: 'turn' },
-  when: null,
-  chance: { die: 'd6', on: [1] },
-  byTerrain: false,
-  terrainChance: null,
-  onlyAt: null,
-  onHit: { tableId: 'river-wanderers', tableChoices: [], columns: [], regionTables: false, note: null },
-  modifiers: [],
-  secret: true,
-  alsoWhen: [],
-  note: null,
-};
-
 /** Encounters waiting, as the strip registers them in "Waiting for you" (S8a): Start is each one's first answer. */
 function lurkers(n: number): WaitingSourceItem[] {
   return Array.from({ length: n }, (_, i) => {
@@ -210,7 +193,6 @@ function page(trip: string, row: GroupPlace | null, opts: { waiting?: number; pa
           group={1}
           groupLabel={null}
           row={row}
-          checks={[SETTING_CHECK]}
           recent={[]}
           marching={<section aria-label="Marching order">Marching order</section>}
           units={TEST_UNITS}
@@ -384,7 +366,8 @@ describe('the GM’s place page', () => {
     await waitFor(async () => expect((await eye()).getAttribute('aria-checked')).toBe('false'));
     const written = () => world.tables.place_rule_switches.map((s) => [s.entry_id, s.rule_id, s.which, s.value]);
     expect(written()).toEqual([[HARBOUR.id, 'slack', 'eye', false]]);
-    expect(sheet.getAllByRole('switch')).toHaveLength(1);
+    // The Region's two switches (#1680), and one eye.
+    expect(sheet.getAllByRole('switch').map((s) => s.getAttribute('aria-label') ?? s.textContent)).toEqual(['Encounters', 'Resting', 'Shown to the players: Slack water']);
     await user.click(sheet.getByRole('button', { name: "The GM's alone: What the ferryman hides" }));
     expect(await screen.findByText(GM_ONLY_RULE_WHY)).toBeTruthy();
     expect(written()).toHaveLength(1);
@@ -400,6 +383,19 @@ describe('the GM’s place page', () => {
     expect(await sheet.findByText(EYES_UNREAD)).toBeTruthy();
     expect(sheet.queryAllByRole('switch')).toHaveLength(0);
     expect(sheet.getByText('Nobody crosses at slack water.')).toBeTruthy();
+  });
+
+  // Purpose (#1680; as the eyes): while the GM's switches can't be read, neither Encounters nor Resting is drawn, never one
+  // that says on by mistake; the rules' words still show.
+  it('Region draws no switch when the GM’s switches can’t be read, and says so', async () => {
+    withHarbourRules();
+    const { trip, row } = await at('harbour');
+    page(trip, row);
+    world.failTable('place_rule_switches', 'The connection dropped.');
+    const sheet = within(await openRegion('Rules'));
+    expect(await sheet.findByText(RULES_UNREAD)).toBeTruthy();
+    expect(sheet.queryAllByRole('switch')).toHaveLength(0);
+    expect(sheet.getByText('A boat drifts one spot a turn.')).toBeTruthy();
   });
 
   // Purpose (#711; page 92 part 2): the log's Undo on one section's share takes back its own section's share, not a
@@ -1196,6 +1192,67 @@ describe('the trail and reading ahead (SB5)', () => {
     expect(within(sheet).getByText('A character in the water is cold at once.')).toBeTruthy();
   });
 
+  // Purpose (SB8, 97-G24; #1680): Encounters and Resting stand on the Rules tab alone, on until the GM turns one off; a tap
+  // is kept for the party's Area, not the Location, with no toast, and leaves the other switch as it is; a second tap
+  // turns it on again, and the log's Undo takes the last tap back.
+  it('Region’s switches: a tap turns encounters off for the party’s Area, and Undo in the log takes it back', async () => {
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    page(trip, row);
+    let sheet = await openRegion();
+    await within(sheet).findByRole('switch', { name: 'Shown to the players: What the cove knows' });
+    expect(within(sheet).queryByRole('switch', { name: 'Encounters' })).toBeNull();
+    sheet = await openRegion('Rules');
+    const encounters = await within(sheet).findByRole('switch', { name: 'Encounters' });
+    const state = () => ['Encounters', 'Resting'].map((name) => within(sheet).getByRole('switch', { name }).getAttribute('aria-checked'));
+    const kept = () => world.tables.place_rule_switches.map((s) => [s.entry_id, s.which, s.value]);
+    expect(state()).toEqual(['true', 'true']);
+    expect(within(sheet).getAllByRole('group', { name: 'The Drowned Cove' })).toHaveLength(2);
+    await user.click(encounters);
+    await waitFor(() => expect(state()).toEqual(['false', 'true']));
+    expect(kept()).toEqual([['drowned-cove', 'encounters', false]]);
+    expect(document.querySelector('.toast')).toBeNull();
+    await user.click(encounters);
+    await waitFor(() => expect(state()).toEqual(['true', 'true']));
+    expect(kept()).toEqual([['drowned-cove', 'encounters', true]]);
+    await user.click(within(sheet).getByRole('switch', { name: 'Resting' }));
+    await waitFor(() => expect(state()).toEqual(['true', 'false']));
+    expect(await logUndoOf('place_rule_switches', world.tables.place_rule_switches[0]!.id)).toMatchObject({ ok: true });
+    expect(kept()[0]).toEqual(['drowned-cove', 'encounters', false]);
+  });
+
+  // Purpose (SB8; rgs-2's rule for reading ahead): reading a place of another Area ahead, a tap explains and keeps
+  // nothing; at a place of the party's own Area it works; between expeditions it works too (a safe village stays calm).
+  it('Region’s switches explain at an Area the party isn’t in, and work in its own and between expeditions', async () => {
+    const CLIFFS = { id: 'gull-cliffs', key: 'B', name: 'Gull Cliffs', type: 'area', parentId: 'saltwick', facts: [{ lead: 'Wind', text: 'Always from the sea.' }] };
+    const LEDGE = { id: 'the-ledge', key: '1', name: 'The Ledge', type: 'location', parentId: 'gull-cliffs' };
+    for (const data of [CLIFFS, LEDGE]) world.tables.library_entries.push({ id: `entry-${data.id}`, pack_id: 'pack-reed', kind: 'location', pack_entry_id: data.id, name: data.name, data });
+    const user = userEvent.setup();
+    const { trip, row } = await partyAt(ANCHORAGE);
+    page(trip, row);
+    const areas = await openSheet(user, 'Saltwick Island', 'Areas');
+    await user.click(within(areas).getByRole('button', { name: 'B Gull Cliffs' }));
+    await user.click(within(areas).getByRole('button', { name: '1 The Ledge' }));
+    await screen.findByRole('region', { name: 'Reading ahead: 1. The Ledge' });
+    let sheet = within(await openRegion('Rules'));
+    await user.click(await sheet.findByRole('switch', { name: 'Encounters' }));
+    const why = await screen.findByRole('dialog', { name: "The party isn't here" });
+    expect(world.tables.place_rule_switches).toEqual([]);
+    await user.click(within(why).getByRole('button', { name: /Close/ }));
+    await user.click(sheet.getByRole('button', { name: 'Close' }));
+    await user.click(await screen.findByRole('button', { name: 'Back to the Scene' }));
+    await readAheadAt(user, /^3 The Breakwater/);
+    await screen.findByRole('region', { name: 'Reading ahead: 3. The Breakwater' });
+    sheet = within(await openRegion('Rules'));
+    await user.click(await sheet.findByRole('switch', { name: 'Resting' }));
+    await waitFor(() => expect(world.tables.place_rule_switches.map((s) => [s.entry_id, s.which, s.value])).toEqual([['drowned-cove', 'resting', false]]));
+    cleanup();
+    render(<LivePage trip={trip} first={row} between />);
+    sheet = within(await openRegion('Rules'));
+    await user.click(await sheet.findByRole('switch', { name: 'Resting', checked: false }));
+    await waitFor(() => expect(world.tables.place_rule_switches.map((s) => s.value)).toEqual([true]));
+  });
+
   // Purpose (the local review of #1044, finding 1): while reading ahead the Calls sheet still reads, but sending a
   // call opens the pop-up and sends nothing.
   it('reading ahead, sending a call from the Calls sheet explains in the pop-up and sends nothing', async () => {
@@ -1270,7 +1327,6 @@ describe('the trail and reading ahead (SB5)', () => {
             group={1}
             groupLabel={groupLabel}
             row={row}
-            checks={[SETTING_CHECK]}
             recent={[]}
             units={units}
             callerNow={noCaller}
@@ -1410,7 +1466,6 @@ describe('the trail and reading ahead (SB5)', () => {
             group={1}
             groupLabel={null}
             row={moved.row}
-            checks={[SETTING_CHECK]}
             recent={[]}
             units={TEST_UNITS}
             callerNow={noCaller}
@@ -1437,12 +1492,13 @@ describe('the GM’s place page at a place with no encounters (G-27)', () => {
   }
 
   // Purpose (pp93-1; story 15; was dg-3, dg-17 finding 2 on the card): the card no longer says "No encounters here."
-  // with its switch, and neither does Region, which is to read (#1742); the switches there are #1680's.
-  it('no Checks here on the card, and no switch in Region', async () => {
+  // with its switch, and Region's Rules tab has the GM's two alone (#1680), on: the book's "none" is no switch of the GM's.
+  it('no Checks here on the card, and only the Region’s two switches, both on', async () => {
     const { trip, row } = await atQuay();
     page(trip, row);
     await openRegion('Rules');
-    expect(screen.queryAllByRole('switch')).toHaveLength(0);
+    await screen.findByRole('switch', { name: 'Resting' });
+    expect(screen.getAllByRole('switch').map((s) => [s.textContent, s.getAttribute('aria-checked')])).toEqual([['Encounters', 'true'], ['Resting', 'true']]);
     expect(screen.queryByText('Checks here')).toBeNull();
   });
 });

@@ -73,7 +73,7 @@ const screens: Screen[] = [
   },
   {
     // #1742 (97-G24): a level's rules, from the hidden part, on Region's Rules. The place's own check sentence stood here
-    // until the check's switch left the GM's page (it comes back with #1680).
+    // until the check's own switch left the GM's page (#1742; the Encounters switch, #1680, has no words of the book).
     picture: 'region-rules',
     title: "the GM's Region sheet at the jetty: the harbour's rule",
     url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:rules',

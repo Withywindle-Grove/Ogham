@@ -100,7 +100,6 @@ function page(trip: string | null, row: GroupPlace | null, rules: TownRules | nu
           group={1}
           groupLabel={null}
           row={row}
-          checks={[]}
           recent={[]}
           townRules={rules}
           town={<section aria-label="The town: stand-in">Places in town</section>}
