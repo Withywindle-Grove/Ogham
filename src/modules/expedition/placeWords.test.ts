@@ -14,11 +14,9 @@ import { runCommand } from '../../core/commands.ts';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { composePackPlace, placeFromPack } from './placeFromPack.ts';
-import { knowledgeParts } from './placeKnowledge.ts';
 import { forgetPackPlaces, loadPackPlaces, loadReadablePlaceEntry } from './placePlay.ts';
 import { loadPlaceChain } from './placeRules.ts';
 import { holdersOfLocations, isArea, isLocation, typeWord, wordsFor } from './placeTree.ts';
-import { readPlaceFacts } from './placeFacts.ts';
 
 let world: FakeWorld;
 let gmId: string;
@@ -89,7 +87,7 @@ describe('the place words, read by the pack’s version (lb-18, E-D2)', () => {
   });
 
   // Purpose: one place's entry and its chain carry the type in the new words, so the composer stores a version 3
-  // Location as `location` and a Location's Knowledge finds its Area in either version.
+  // Location as `location` and a Location's chain names its Area in either version.
   it('gives one place’s entry and its chain in the new words', async () => {
     for (const version of [3, 4] as const) {
       const packId = seedMirefen(version, version);
@@ -99,9 +97,7 @@ describe('the place words, read by the pack’s version (lb-18, E-D2)', () => {
       expect(composed?.ok && composed.parts.details.pack_type).toBe('location');
       const chain = (await loadPlaceChain(world.db, packId, 'weir-1')) ?? [];
       expect(chain.map((e) => e.data.type)).toEqual(['location', 'area', 'region']);
-      const parts = knowledgeParts(readPlaceFacts(chain[0]!.data), chain);
-      expect(parts.area?.entryId).toBe('eel-weirs');
-      expect(parts.reach).toBe('The Eel Weirs');
+      expect(chain.map((e) => [e.entryId, e.name])[1]).toEqual(['eel-weirs', 'The Eel Weirs']);
     }
   });
 

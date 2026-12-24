@@ -58,7 +58,7 @@ export interface CardRoll {
 }
 
 /**
- * A check that is a roll on its table (p2p-19; `rollsItsTable` in placeRules.ts, as a card line has it): a check with no
+ * A check that is a roll on its table (p2p-19): a check with no
  * chance, not ruled out, whose hit names a table. It has nothing to hit or miss and no modifier: one Roll….
  */
 export function rollsTable(line: CardLine): boolean {

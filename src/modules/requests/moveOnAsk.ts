@@ -19,11 +19,6 @@ export type MoveOnPrompt = {
 
 const MOVE_ON_KEYS = ['to', 'place', 'way', 'word', 'time', 'by'] as const;
 
-/** The ask's prompt from what the player tapped: the six fields, nothing more (a wider object passed in loses the rest). Pure. */
-export function moveOnPromptOf(ask: MoveOnPrompt): MoveOnPrompt {
-  return { to: ask.to, place: ask.place, way: ask.way, word: ask.word, time: ask.time, by: ask.by };
-}
-
 /** A stored `moveOn` prompt read back; null without the far end and the way. Pure. */
 export function readMoveOnPrompt(prompt: Record<string, unknown>): MoveOnPrompt | null {
   const read = Object.fromEntries(MOVE_ON_KEYS.map((k) => [k, typeof prompt[k] === 'string' ? prompt[k] : ''])) as unknown as MoveOnPrompt;

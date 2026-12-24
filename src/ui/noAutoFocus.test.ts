@@ -97,9 +97,6 @@ const FOCUS_CALLS: Record<string, number> = {
   // After the find card's "Got it" in the prompt slot (K18d), where focus fell to the page: the first notice tile's "Got
   // it" (#1689), a button, never a field.
   '/src/app/CallCard.tsx': 1,
-  // A Knowledge section folded or unfolded by a tap (sf-13, KN1; KnowledgeFold): from its row to its "Fold" chevron and
-  // back, both buttons, only after the tap, never on open and never a field.
-  '/src/app/PlaceFacts.tsx': 1,
   // A step into a place inside, or Back (town-rest piece G): the wide sheet's card itself, never a field, only after
   // the tap (the row tapped has gone).
   '/src/app/TownPlaceSheet.tsx': 1,

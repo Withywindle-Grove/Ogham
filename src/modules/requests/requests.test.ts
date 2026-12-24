@@ -1,7 +1,7 @@
 // Requests (M5 step 12): the escape roll's prompt and total, pure. Invented rules only.
 import { describe, expect, it } from 'vitest';
 import type { RolledExit } from '../expedition/dungeonExit.ts';
-import { moveOnPromptOf, readMoveOnPrompt } from './moveOnAsk.ts';
+import { readMoveOnPrompt } from './moveOnAsk.ts';
 import { escapePromptOf, escapeTotal, mine, readEscapePrompt, readSecretActivityPrompt, REQUEST_KINDS, type Request } from './requests.ts';
 
 const rule: RolledExit = {
@@ -78,14 +78,6 @@ describe("the caller's ask to move on", () => {
   // Purpose: moveOn is one of the closed list of request kinds, so a stored ask reads back as one.
   it('is in the closed list of request kinds', () => {
     expect(REQUEST_KINDS).toContain('moveOn');
-  });
-
-  // Purpose: the prompt carries the six fields the player read and nothing else, even when handed a wider object
-  // (hidden means hidden: a lock, the pack's ids or the GM's notes never ride along).
-  it('keeps only what the player read', () => {
-    const wider = { ...tapped, lock: 'the strongroom door', gmNote: 'A trap waits.' };
-    expect(moveOnPromptOf(wider)).toEqual(tapped);
-    expect(JSON.stringify(moveOnPromptOf(wider))).not.toContain('strongroom');
   });
 
   // Purpose: a stored prompt reads back whole, and one without the far end or the way is no ask.

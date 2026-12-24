@@ -28,7 +28,20 @@ type RegionTab = (typeof TABS)[number];
 export const EYES_UNREAD = 'Couldn’t read what the players see. Close this and try again.';
 export const RULES_UNREAD = 'Couldn’t read the switches or what the players see. Close this and try again.';
 
-export function RegionSheet({ levels, eyes, links, onClose }: { levels: readonly Level[]; eyes: RegionEyes; links?: FactLinks | undefined; onClose: () => void }) {
+export function RegionSheet({
+  levels,
+  eyes,
+  links,
+  onClose,
+  preview = false,
+}: {
+  levels: readonly Level[];
+  eyes: RegionEyes;
+  links?: FactLinks | undefined;
+  onClose: () => void;
+  /** Drawn in place, for the gallery. */
+  preview?: boolean;
+}) {
   const [tab, setTab] = useState<RegionTab>('Knowledge');
   const body = useRef<HTMLDivElement>(null);
   const turnTo = (next: RegionTab) => {
@@ -52,7 +65,7 @@ export function RegionSheet({ levels, eyes, links, onClose }: { levels: readonly
     <>
       <BookFacesScope.Provider value>
         <SheetScope.Provider value>
-          <Dialog label="Region" wide firstRow={tabs} onClose={onClose}>
+          <Dialog label="Region" wide firstRow={tabs} onClose={onClose} preview={preview}>
             <div ref={body} className="region-sheet">
               {(tab === 'Knowledge' ? eyes.sectionsUnread : eyes.rulesUnread) && <p className="auth__meta region-sheet__none">{tab === 'Knowledge' ? EYES_UNREAD : RULES_UNREAD}</p>}
               {tab === 'Knowledge' ? <Knowledge levels={knowledgeLevels(levels)} eyes={eyes} links={links} /> : <Rules levels={ruleLevels(levels)} eyes={eyes} />}
