@@ -1,12 +1,12 @@
-// A trait's words for the printed sheet (PRS4 of docs/specs/print-sheets.md): its text, and under it the rows of each
-// table in it, one plain line a row. On paper nobody can open a table, so each of them is written out, and whatever
-// can't be written has a line that says so.
+// A trait's words for the printed sheet (PRS4 of docs/specs/print-sheets.md): its text, a line for each block of it with
+// its bold words, and the rows of each table in it, one plain line a row. On paper nobody can open a table, so each of
+// them is written out, and whatever can't be written has a line that says so.
 import type { Trait } from '../modules/characters/bonuses.ts';
-import type { PrintedCharacter } from '../modules/characters/filledPages.ts';
+import type { PrintedCharacter, TraitLine } from '../modules/characters/filledPages.ts';
 import type { tableEntriesOf } from '../modules/expedition/placeRules.ts';
 import { pickColumns, readTable, resultOf, resultWords, rowLabel, rowText } from '../modules/expedition/tables.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
-import { type RuleBlock, ruleTextParagraphs } from '../modules/library/ruleText.ts';
+import type { RuleBlock } from '../modules/library/ruleText.ts';
 
 /** In the place of a table that the character's player may not read, or that no pack in play has. */
 export const NO_TABLE = 'A table belongs here. Ask your GM for it.';
@@ -23,25 +23,28 @@ function rowLine(cells: readonly string[]): string {
   return rest.length > 0 ? `${first}: ${rest.join('; ')}` : (first ?? '');
 }
 
+const plain = (text: string): TraitLine => ({ lead: '', text });
+const row = (text: string): TraitLine => ({ lead: '', text, row: true });
+
 /** The line over the rows: the title, then the columns' names; the die stands for a first one with no name. */
-function headLine(title: string, [first = '', ...rest]: readonly string[], die: string | null): string {
+function headLine(title: string, [first = '', ...rest]: readonly string[], die: string | null): TraitLine {
   const start = first.trim() || die;
-  const columns = start ? rowLine([start, ...rest]) : rest.filter((name) => name.trim()).join('; ');
-  return columns ? `${ended(title)} ${columns}`.trim() : title;
+  return { lead: title, text: start ? rowLine([start, ...rest]) : rest.filter((name) => name.trim()).join('; '), row: true };
 }
 
 /** A table that the trait names by its id, from its own entry: every row with its count and its note. */
-function namedTable(entry: { packEntryId: string; name: string; data: Record<string, unknown> }): string[] {
+function namedTable(entry: { packEntryId: string; name: string; data: Record<string, unknown> }): TraitLine[] {
   const table = readTable(entry.packEntryId, entry.name, entry.data);
-  if (!table) return [entry.name, SOMETHING_MISSING];
+  if (!table) return [headLine(entry.name, [], null), row(SOMETHING_MISSING)];
   const matrix = pickColumns(table);
-  const rows = table.rows.map((row) => {
-    const said = matrix.length > 0 ? matrix.map((column) => resultOf(table, row, column) ?? '') : [rowText(table, row, null)];
-    const line = resultWords(rowLine([rowLabel(row), ...said]), row.count);
-    return row.note ? `${ended(line)} ${row.note}` : line;
+  const rows = table.rows.map((read) => {
+    const { note } = read;
+    const said = matrix.length > 0 ? matrix.map((column) => resultOf(table, read, column) ?? '') : [rowText(table, read, null)];
+    const line = resultWords(rowLine([rowLabel(read), ...said]), read.count);
+    return note ? `${ended(line)} ${note}` : line;
   });
   const unread = Array.isArray(entry.data.rows) && entry.data.rows.length > table.rows.length;
-  return [headLine(table.name, ['', ...matrix], table.die), ...rows, ...(unread ? [SOMETHING_MISSING] : []), ...(table.note ? [table.note] : [])];
+  return [headLine(table.name, ['', ...matrix], table.die), ...[...rows, ...(unread ? [SOMETHING_MISSING] : []), ...(table.note ? [table.note] : [])].map(row)];
 }
 
 /** `tableOf`: a table's entry by its id. `isOff`: the campaign's options put that table out of play. */
@@ -50,18 +53,31 @@ export function traitWords(
   tableOf: ReturnType<typeof tableEntriesOf>,
   isOff: (tableId: string) => boolean = () => false,
 ): PrintedCharacter['traits'][number] {
-  const isTable = ({ kind }: RuleBlock) => kind === 'table' || kind === 'tableRef';
-  const blocks = ((noteBlocks ?? noteTables)?.blocks ?? []).flatMap((block): RuleBlock[] => (block.kind === 'box' ? [...(block.title ? [{ kind: 'p' as const, text: block.title }] : []), ...block.blocks] : [block]));
-  const words = (some: RuleBlock[]) => ruleTextParagraphs({ blocks: some });
-  const linesOf = (block: RuleBlock): string[] => {
-    if (block.kind === 'table') return [headLine(block.title, block.columns, block.die), ...block.rows.map(rowLine)];
-    if (block.kind !== 'tableRef') return words([block]);
-    const entry = tableOf(block.tableId);
-    return entry ? namedTable(entry) : isOff(block.tableId) ? [] : [NO_TABLE];
+  const linesOf = (block: RuleBlock): TraitLine[] => {
+    switch (block.kind) {
+      case 'h':
+        return [{ lead: block.text, text: '' }];
+      case 'lead':
+        return [{ lead: block.lead, text: block.text }];
+      case 'list':
+        return block.items.map((item, i) => plain(`${block.numbered ? `${i + 1}.` : '•'} ${item}`));
+      case 'table':
+        return [headLine(block.title, block.columns, block.die), ...block.rows.map((cells) => row(rowLine(cells)))];
+      case 'tableRef': {
+        const entry = tableOf(block.tableId);
+        return entry ? namedTable(entry) : isOff(block.tableId) ? [] : [row(NO_TABLE)];
+      }
+      case 'box':
+        return [{ lead: block.title ?? '', text: '' }, ...block.blocks.flatMap(linesOf)];
+      default:
+        return [plain(block.text)];
+    }
   };
-  const at = blocks.findIndex(isTable);
-  const lines = [...(at < 0 ? [] : blocks.slice(at).flatMap(linesOf)), ...(noteCut ? [SOMETHING_MISSING] : [])].map(plainLinks).filter((line) => line.trim());
-  // A note that has no words has the trait's short text, as on the screen.
-  const text = at < 0 || noteTables ? plainLinks(note) : words(blocks.slice(0, at)).join(' ');
-  return { name, text, ...(lines.length > 0 ? { lines } : {}) };
+  // Plain words have a line for each paragraph, as on the screen. A note that has no words has the trait's short text.
+  const own = noteBlocks ? noteBlocks.blocks.flatMap(linesOf) : [...note.split(/\n\s*\n/).map(plain), ...(noteTables?.blocks ?? []).flatMap(linesOf)];
+  const all = [...own, ...(noteCut ? [row(SOMETHING_MISSING)] : [])].map((line) => ({ ...line, lead: plainLinks(line.lead).trim(), text: plainLinks(line.text).trim() })).filter((line) => line.lead || line.text);
+  // The first words stand beside the trait's name; a list keeps its items under each other.
+  const beside = noteBlocks?.blocks[0]?.kind !== 'list' && all[0] && !all[0].lead && !all[0].row ? all[0].text : '';
+  const lines = beside ? all.slice(1) : all;
+  return { name, text: beside, ...(lines.length > 0 ? { lines } : {}) };
 }

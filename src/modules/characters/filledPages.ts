@@ -5,14 +5,12 @@
 // The rules (spec, PRS4): letters shrink to 8 points and no further. A single line that is still too long ends with "…".
 // A list that is still too long goes on to a plain extra page, and its last line says where. A thing carried is never
 // broken; a text is, where whole texts do not fit: it runs on into the next box of its list, and then to that page.
-import { joined, lead, linesOf, type Measure, type Paragraph, paragraph, type Piece, splitWords } from './brokenLines.ts';
+import { isHeading, lead, linesOf, type Measure, type Paragraph, paragraph, type Piece, splitWords } from './brokenLines.ts';
+import { contentsOf, type ThingKind } from './printedContents.ts';
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
-import { layoutKey } from '../library/optionGate.ts';
-import { isPrintedList, type Paper, PAPERS, type PrintedBox, type PrintedSheet, type ShownThing } from '../library/printedSheet.ts';
+import { isPrintedList, type Paper, PAPERS, type PrintedBox, type PrintedSheet } from '../library/printedSheet.ts';
 
-/** The kinds of thing a sheet can give a box of their own, the most particular first: a thing goes in one box only. */
-const KINDS = ['magicItems', 'treasure', 'weapons'] as const;
-export type ThingKind = (typeof KINDS)[number];
+export type { ThingKind };
 
 /** One thing carried, in the order the paper lists it. */
 export interface CarriedThing {
@@ -33,14 +31,21 @@ export interface PrintedSkill {
   roll: string;
 }
 
+/** One line of a trait: its bold words (a heading, a lead-in, a table's title), then the rest. `row`: of a table. */
+export interface TraitLine {
+  lead: string;
+  text: string;
+  row?: true;
+}
+
 /** What a paper may say of a character. Every word in it is one that the character's player reads. */
 export interface PrintedCharacter {
   name: string;
   /** Words and figures by what a box shows: "name", "scores.MUS", a field's key. Nothing for one the app doesn't know. */
   figures: Readonly<Record<string, string>>;
   skills: readonly PrintedSkill[];
-  /** Each trait's name and its text; `lines`: what stands under the text, each on a line of its own (a table's rows). */
-  traits: readonly { name: string; text: string; lines?: readonly string[] }[];
+  /** Each trait's name, the text beside it, and the lines under that. In a small box all but a table's rows may run on. */
+  traits: readonly { name: string; text: string; lines?: readonly TraitLine[] }[];
   languages: readonly string[];
   spells: readonly string[];
   spellsReady: readonly string[];
@@ -119,9 +124,10 @@ function placeLine(pieces: readonly Piece[], box: PrintedBox, most: number, meas
 
 /**
  * Paragraphs put in boxes at one size, from box to box, and what is left. The last box can keep a line free. `runOn`: a
- * text that a box has no room for starts there and goes on in the next one; a thing carried stays whole.
+ * text that a box has no room for starts there and goes on in the next one; a thing carried stays whole. `open`: each
+ * line of a text starts a new line.
  */
-function fillBoxes(boxes: readonly PrintedBox[], paragraphs: readonly Paragraph[], size: number, keepLine: boolean, showRight: boolean, measure: Measure, runOn = false) {
+function fillBoxes(boxes: readonly PrintedBox[], paragraphs: readonly Paragraph[], size: number, keepLine: boolean, showRight: boolean, measure: Measure, runOn = false, open = true) {
   const words: { box: PrintedBox; placed: PlacedWords[] }[] = [];
   let left = [...paragraphs];
   let end = 0;
@@ -135,11 +141,13 @@ function fillBoxes(boxes: readonly PrintedBox[], paragraphs: readonly Paragraph[
       const right = showRight ? next.right : '';
       const rightWidth = right ? measure(right, size, false) : 0;
       const width = place.width - 2 * LIST_EDGE;
-      const lines = linesOf(next.pieces, Math.max(width / 2, width - (right ? rightWidth + 6 : 0)), size, measure);
+      const lines = linesOf(next.pieces, Math.max(width / 2, width - (right ? rightWidth + 6 : 0)), size, measure, open);
       const fit = Math.floor((foot - top) / (size * LINE) + 1e-6);
       const breaks = next.breaks || (runOn && !next.whole);
       if (fit < lines.length && !(breaks && fit > 0)) break;
-      const taken = lines.slice(0, fit);
+      let taken = lines.slice(0, fit);
+      while (taken.length < lines.length && taken.length > 0 && isHeading(taken.at(-1)!)) taken = taken.slice(0, -1);
+      if (taken.length === 0) break;
       for (const line of taken) {
         const from = startOf(right ? 'left' : box.align, place, LIST_EDGE, line.width);
         const baseline = top + size * BASELINE;
@@ -213,16 +221,18 @@ export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, me
 
     if (names.length > 0 && names[0]!.lines === 'many') {
       const showRight = names[0]!.part === null;
-      let size = many(names[0]!, paragraphs, showRight, measure, names);
-      let filled = fillBoxes(names, paragraphs, size, false, showRight, measure);
-      // Whole texts first. Only when they do not fit does a long one run on.
-      const runOn = filled.left.length > 0;
-      if (runOn) {
-        size = many(names[0]!, paragraphs, showRight, measure, names, true);
-        filled = fillBoxes(names, paragraphs, size, false, showRight, measure, true);
+      // Whole texts first. Only when they do not fit does a long one go on in the next box, and its lines run on only
+      // where that brings all the words into the boxes.
+      const hasLines = paragraphs.some(({ pieces }) => pieces.some(({ starts }) => starts));
+      let size = SMALLEST;
+      let filled = fillBoxes(names, [], size, false, showRight, measure);
+      for (const [runOn, open] of [[false, true], [true, true], ...(hasLines ? [[false, false], [true, false]] : [])] as [boolean, boolean][]) {
+        size = many(names[0]!, paragraphs, showRight, measure, names, runOn, open);
+        filled = fillBoxes(names, paragraphs, size, false, showRight, measure, runOn, open);
+        if (filled.left.length === 0) break;
       }
       if (filled.left.length > 0) {
-        filled = fillBoxes(names, paragraphs, size, true, showRight, measure, runOn);
+        filled = fillBoxes(names, paragraphs, size, true, showRight, measure, true);
         const last = names.at(-1)!;
         const { left, end } = filled;
         ranOver(left, (page) => {
@@ -269,9 +279,9 @@ export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, me
 }
 
 /** The largest letters, down to the smallest, at which a list fits its boxes; the smallest when none does. */
-function many(box: PrintedBox, paragraphs: readonly Paragraph[], showRight: boolean, measure: Measure, boxes: readonly PrintedBox[] = [box], runOn = false): number {
+function many(box: PrintedBox, paragraphs: readonly Paragraph[], showRight: boolean, measure: Measure, boxes: readonly PrintedBox[] = [box], runOn = false, open = true): number {
   let size = Math.max(SMALLEST, box.size ?? LIST_SIZE);
-  while (size > SMALLEST && fillBoxes(boxes, paragraphs, size, false, showRight, measure, runOn).left.length > 0) size = Math.max(SMALLEST, size - 0.5);
+  while (size > SMALLEST && fillBoxes(boxes, paragraphs, size, false, showRight, measure, runOn, open).left.length > 0) size = Math.max(SMALLEST, size - 0.5);
   return size;
 }
 
@@ -286,61 +296,6 @@ const titleOf = (show: string) => {
   const words = show.replace(/([A-Z])/g, ' $1').toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
-
-/** What each box writes, from the character and from which boxes the sheet has. */
-function contentsOf(boxes: readonly PrintedBox[], character: PrintedCharacter) {
-  const shown = new Set(boxes.flatMap((box) => box.things.map((thing) => thing.show)));
-  // Each thing's one place: a box of its kind, the small things', where it is carried, or the other of the two.
-  const homes = new Map<string, CarriedThing[]>();
-  for (const thing of character.things) {
-    const wanted = [...KINDS.filter((kind) => thing.kinds.includes(kind)), ...(thing.small ? ['small'] : []), thing.place, 'stowed', 'worn'];
-    const home = wanted.find((place) => shown.has(place));
-    if (home) homes.set(home, [...(homes.get(home) ?? []), thing]);
-  }
-  const isThings = (show: string) => (KINDS as readonly string[]).includes(show) || ['small', 'worn', 'stowed'].includes(show);
-  // A field's figure is under the campaign's key for it, which "Use this sheet layout" may have made (layoutKey).
-  const figure = (thing: ShownThing): string => {
-    const words = [thing.show, ...(thing.with ? [thing.with] : [])].flatMap((show) => character.figures[show] || character.figures[layoutKey(show)] || []).join(', ');
-    const said = thing.only === 'number' ? (/(?:(?:^|\s)[+\-−])?\d+(?:[.,]\d+)*/.exec(words)?.[0].trim() ?? '') : words;
-    return thing.sign && /^\d[\d,]*%?$/.test(said) ? `+${said}` : said;
-  };
-
-  /** One thing of a box, as paragraphs. */
-  const listed = (thing: ShownThing): Paragraph[] => {
-    const { show, join } = thing;
-    if (isThings(show)) return (homes.get(show) ?? []).map(({ name, weight }) => paragraph(splitWords(name), { right: weight, whole: true }));
-    if (show === 'traits')
-      return character.traits.flatMap(({ name, text, lines = [] }) => {
-        const of = lead(name);
-        return [[...of, ...splitWords(text)], ...lines.map((line) => splitWords(line))].map((pieces) => paragraph(pieces, { of }));
-      });
-    if (show === 'notes') return character.notes.flatMap((note) => note.split('\n')).filter((line) => line.trim()).map((line) => paragraph(splitWords(line), { breaks: true }));
-    if (show === 'skills') {
-      const skills = character.skills.filter(({ code }) => !thing.except.includes(code));
-      const words = ({ name, roll }: PrintedSkill) => `${name} ${roll}`;
-      if (join === 'lines') return skills.map((skill) => paragraph(splitWords(words(skill))));
-      // A line for each kind of roll ("33%", "4 in 6"), its skills after each other.
-      const kinds = new Map<string, string[]>();
-      for (const skill of skills) kinds.set(skill.roll.replace(/\d+/g, '0'), [...(kinds.get(skill.roll.replace(/\d+/g, '0')) ?? []), words(skill)]);
-      return [...kinds.values()].map((names) => paragraph(joined(names), { breaks: true }));
-    }
-    if (show === 'languages' || show === 'spells' || show === 'spellsReady') {
-      const names = character[show];
-      if (names.length === 0) return [];
-      return join === 'commas' ? [paragraph(joined(names), { breaks: true })] : names.map((name) => paragraph(splitWords(name)));
-    }
-    const words = figure(thing);
-    return words ? [paragraph(splitWords(words), { breaks: true })] : [];
-  };
-  const paragraphs = (box: PrintedBox): Paragraph[] =>
-    box.things.flatMap((thing) => {
-      const [first, ...rest] = listed(thing);
-      if (!first || !thing.label) return first ? [first, ...rest] : [];
-      // The label and one paragraph stand on one line; over a list it has a line of its own.
-      return rest.length === 0 ? [{ ...first, pieces: [...lead(thing.label), ...first.pieces] }] : [paragraph(lead(thing.label), { heading: true }), first, ...rest];
-    });
-  return { figure, paragraphs, isThings };
-}
 
 /** Words from inside a trait: its name is not in them. */
 const isInside = (of: Paragraph['of'], pieces: readonly Piece[]): of is Piece[] => !!of?.length && !pieces.includes(of.at(-1)!);
@@ -378,8 +333,8 @@ function extraPages(name: string, over: readonly RanOver[], before: readonly Fil
       let said = false;
       for (const { pieces, right, of } of paragraphs) {
         const rightWidth = right ? measure(right, EXTRA.size, false) : 0;
-        for (const line of linesOf(pieces, right ? EXTRA.things - rightWidth - 8 : width, EXTRA.size, measure)) {
-          if (top + height > foot) {
+        for (const line of linesOf(pieces, right ? EXTRA.things - rightWidth - 8 : width, EXTRA.size, measure, true)) {
+          if (top + height * (isHeading(line) ? 2 : 1) > foot) {
             newPage();
             if (isInside(of, line.pieces)) pages.at(-1)!.words.push(...linesOf(of, width, EXTRA.size, measure)[0]!.words.map((w) => ({ text: w.text, bold: true, size: EXTRA.size, left: EXTRA.edge + w.left, baseline: (top += height) })));
           }

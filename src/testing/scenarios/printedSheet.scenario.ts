@@ -200,7 +200,7 @@ export const scenarios: Scenario[] = [
       expect(character).toMatchObject({
         figures: { name: 'Wren of the Reeds', class: 'Reed Witch', race: 'Stone kin', title: 'Witch', company: 'The Reedmouth Wardens', level: '3', hp: '5', hpMax: '9', xp: '2,650', xpNext: '4,800', xpBonus: '+10%', 'coin.gp': '14', ac: '6', acUnarmoured: '9', motto: 'The reeds remember.' },
         // Each row of the table that players read, and a line where the GM's own stands.
-        traits: [{ name: 'Reed sense', text: 'Hears what the reeds heard.', lines: ['First charms. d2', '1: Light and dark', '2: Mire grip', NO_TABLE] }],
+        traits: [{ name: 'Reed sense', text: 'Hears what the reeds heard.', lines: [{ lead: 'First charms', text: 'd2', row: true }, ...['1: Light and dark', '2: Mire grip', NO_TABLE].map((text) => ({ lead: '', text, row: true }))] }],
         languages: ['Fen common', 'Reedspeak'],
         spellsReady: ['Mire grip', 'Mire grip'],
         notes: ['Owes the ferryman two nights of light.', 'Keeps a dry wick in her hat.'],

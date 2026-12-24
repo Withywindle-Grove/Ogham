@@ -13,7 +13,7 @@
 // scripts/pack-ability-rolls.test.mjs.
 import { abilityRollChance, abilityRollOf, abilityRollProblems, facesOf } from '../src/modules/library/abilityRoll.ts';
 import { traitNoteWords } from '../src/modules/library/ruleText.ts';
-import { compareChance, onScale, successChance } from '../src/modules/library/skillChance.ts';
+import { classSkillScale, compareChance, onScale, successChance } from '../src/modules/library/skillChance.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -85,7 +85,8 @@ function uncomparedClassSkillNotes(file) {
       for (const code of codes) {
         classes.forEach((klass, c) => {
           const own = isObject(klass.skills) ? klass.skills : {};
-          const classScale = { die: own.die, rollMode: own.rollMode };
+          // The skill's own die where the class gives it one (`skills.dice`, F11), as the app reads it.
+          const classScale = classSkillScale(own, code);
           const rows = (Array.isArray(own.byLevel) ? own.byLevel : []).filter((row) => isObject(row) && row[code] !== undefined && row[code] !== null);
           const odd = rows.filter((row) => {
             const chance = successChance(row[code], classScale);
