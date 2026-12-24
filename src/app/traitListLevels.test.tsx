@@ -89,7 +89,7 @@ const tricks = () => (reed().fields as { tricks?: string }).tricks;
 describe('a trait list with set levels, at creation', () => {
   // Purpose: at level 5, a list with levels 1, 4 and 8 asks for two picks (levels 1 and 4), Next waits for both, and the
   // sheet field keeps both.
-  it.fails('a character made at level 5 picks one entry for each listed level reached', async () => {
+  it('a character made at level 5 picks one entry for each listed level reached', async () => {
     lampWorld(5);
     const user = await pastWho('Lantern Warden');
     await screen.findByRole('heading', { name: 'Lamp tricks' });
@@ -101,7 +101,7 @@ describe('a trait list with set levels, at creation', () => {
   });
 
   // Purpose: the list is for the classes it names; a character of another class is not asked, at any level.
-  it.fails('a character of a class the list does not name is not asked', async () => {
+  it('a character of a class the list does not name is not asked', async () => {
     lampWorld(5);
     await pastWho('Reed Smith');
     // The review comes straight after Who they are.
@@ -110,7 +110,7 @@ describe('a trait list with set levels, at creation', () => {
   });
 
   // Purpose: a character made below the first listed level has no pick yet; level-up asks when the level comes.
-  it.fails('a character made below the first listed level is not asked', async () => {
+  it('a character made below the first listed level is not asked', async () => {
     lampWorld(1, { atLevels: [4, 8], forClasses: ['lantern-warden'] });
     await pastWho('Lantern Warden');
     // The review comes straight after Who they are.
@@ -119,7 +119,7 @@ describe('a trait list with set levels, at creation', () => {
   });
 
   // Purpose: put off at creation, the To finish card asks for the same count, and keeps the pick a later level made.
-  it.fails('the To finish card asks for a pick for each listed level reached', async () => {
+  it('the To finish card asks for a pick for each listed level reached', async () => {
     const { me, campaign } = lampWorld(5);
     const id = world.addCharacter(campaign, 'Reed', { ownerId: me });
     Object.assign(world.tables.actors.find((a) => a.id === id)!, { level: 5, classes: [{ classRef: 'lantern-warden', level: 5, xp: 0 }], fields: { tricks: 'soot-hand' }, creation: { toFinish: ['lamp-tricks'] } });

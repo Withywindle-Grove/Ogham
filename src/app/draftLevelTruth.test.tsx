@@ -193,7 +193,7 @@ async function leavesNothing(go: (user: User) => Promise<void>) {
 
 describe("a level changed on Who they are and not saved: the draft's own level stays", () => {
   // Purpose: each way back to the review leaves nothing of the level that was not saved (`leavesNothing`).
-  it.fails.each(WAYS)('$way', async ({ go }) => leavesNothing(go));
+  it.each(WAYS)('$way', async ({ go }) => leavesNothing(go));
 
   // Purpose: the same for the walk back into the guided steps and forward again, which ends by saving the draft's choices.
   it('Back into the guided steps, then forward to the review', async () =>
@@ -206,7 +206,7 @@ describe("a level changed on Who they are and not saved: the draft's own level s
 describe('a draft opened again', () => {
   // Purpose: the campaign's starting level (1) read after the draft does not take the place of the draft's own (5): the
   // review shows the attack of level 5, and Who they are opens at 5.
-  it.fails("keeps its own level when the campaign's starting level is read last", async () => {
+  it("keeps its own level when the campaign's starting level is read last", async () => {
     const user = await toReview();
     await press(user, 'Save and leave');
     let letGo = () => {};

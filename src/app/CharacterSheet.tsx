@@ -1033,7 +1033,7 @@ export function CharacterSheet({
 
   // "To finish" in the notices box while it has a step (row C1, tfn-2): the card itself, whose rows open the steps.
   const finishNotice: SheetNotice[] =
-    finishCard && finishSteps({ creation: sheetOf.creation, classRef: sheetOf.classRef, raceRef: sheetOf.raceRef, fieldDefs, setting, level: sheetOf.level, weaponSkills: sheetOf.weaponSkills, expertise: sheetOf.expertise }).length > 0
+    finishCard && finishSteps({ creation: sheetOf.creation, classRef: sheetOf.classRef, raceRef: sheetOf.raceRef, fieldDefs, setting, level: sheetOf.level, weaponSkills: sheetOf.weaponSkills, expertise: sheetOf.expertise, fields: sheetOf.fields }).length > 0
       ? [{ key: "to-finish", title: "To finish", body: finishCard }]
       : [];
 
