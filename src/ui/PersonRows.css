@@ -27,6 +27,10 @@
   cursor: pointer;
 }
 
+.person-row--wide {
+  grid-column: 1 / -1;
+}
+
 .person-row:active {
   background: var(--tint);
 }

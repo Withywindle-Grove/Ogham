@@ -145,6 +145,7 @@ import { endCardFor, endCardRows, healingWithSource, restLeftOut, restLine } fro
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { GmSceneMenu, type GmSceneMenuRows } from './GmSceneMenu.tsx';
 import { GiveXp } from './GiveXp.tsx';
+import { HooksAndRumours } from './HooksAndRumours.tsx';
 import { campInfo } from './campView.ts';
 import { loadOpenCamps, openCamp, openCamps as openCampsIn, whyNoCamp } from '../modules/expedition/campPlay.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
@@ -363,7 +364,7 @@ export function SceneTime({
   // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
-  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | null>(null);
+  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | 'hooks' | null>(null);
   // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
   const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
@@ -2447,7 +2448,8 @@ export function SceneTime({
     // Advance time.
     // Timers (SB19).
     // Split party.
-    // Hooks and rumours.
+    // Hooks and rumours (SB13).
+    { id: 'hooks', icon: 'stabbed-note', words: 'Hooks and rumours', onTap: () => setAsking('hooks') },
     // The way of exploring (SB1), the last: always there (scn-12; 97-G46, #1680).
     { id: 'exploration', icon: 'leather-boot', words: 'Exploration', ...(page?.exploring?.way ? { now: WAY_NAMES[page.exploring.way] } : {}), onTap: () => page?.setExploringOpen(true) },
   ];
@@ -2990,6 +2992,7 @@ export function SceneTime({
       />
     </SheetScope.Provider>
   );
+  const hooksDialog = asking === 'hooks' && gm && <HooksAndRumours db={db} user={user} campaignId={campaign.id} units={units} at={placeHere?.entry} onClose={() => setAsking(null)} />;
   // The picked place on the sheet (DP1): its name, a Location's with its key ("1. The Jetty") and its Area under it.
   const whereShown = !wherePicked ? null : wherePicked.kind === 'pack' ? { name: keyedName(wherePicked.place.key, wherePicked.place.name), area: packPlaces ? departAreaName(packPlaces, wherePicked.place) : null } : { name: placeText, area: null };
   const departDialog = asking === 'depart' && gm && !expedition && (
@@ -3218,6 +3221,7 @@ export function SceneTime({
       {departDialog}
       {methodDialog}
       {giveXpDialog}
+      {hooksDialog}
       {weatherSheet}
       {dateSheet}
       {numberSheet}
