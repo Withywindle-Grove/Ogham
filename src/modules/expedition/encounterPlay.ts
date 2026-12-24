@@ -27,6 +27,11 @@ export interface MeetPiece {
   statBlockId?: string;
   npcId?: string;
   count?: number | string;
+  /**
+   * The creatures' own hit points at the place (#2010; chp-1 to chp-4), one for each, in the pack's order; null stands
+   * once for a line of the place that gives none: the stat block's own. Left out when no line gives one.
+   */
+  hp?: readonly (number | null)[];
 }
 
 // A dice count as the book writes it, the same shape as in public.meet_encounter: "1d4", "d6", "2d6+1", "1d4 × 10".

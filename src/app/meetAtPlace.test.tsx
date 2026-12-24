@@ -205,6 +205,30 @@ describe('Start encounter from who is at the place', () => {
     expect(await firstSheet()).toBeTruthy();
   });
 
+  // Purpose (#2010; chp-1, chp-5, chp-7): two lines of one creature, each with its own hit points. The Danger box meets all
+  // three; the panel and Location say "×3" and "9, 4, 4" in one box each; the panel reads them from the encounter as it is
+  // stored, so a pack changed after it does not change them.
+  it.fails('shows each creature’s own hit points in the panel and in Location', async () => {
+    const danger = { id: 'reeds', title: 'Danger', box: [{ p: 'Something moves in the reeds.' }], tap: { fight: ['bog-lurker'] } };
+    const line = (count: number, hp: number, appearance: string) => ({ statBlockId: 'bog-lurker', count, hp, appearance });
+    const t = await table({ playerView: { text: SHED_WORDS }, contents: [line(1, 9, 'One at the ford.'), line(2, 4, 'Two in the reeds.')], gm: { text: { blocks: [danger] } } });
+    const tap = scene(t);
+    const boxes = await (await location(tap)).findAllByRole('checkbox');
+    expect(boxes.map((b) => b.textContent)).toEqual([expect.stringMatching(/^Bog lurker ×3.*Hit points 9, 4, 4/)]);
+    await tap.click(screen.getByRole('button', { name: 'Close' }));
+    await tap.click(await screen.findByRole('button', { name: 'Open the encounter: Bog lurker' }));
+    await waitFor(() => expect(world.tables.waiting_encounters.map((w) => w.pieces)).toEqual([[{ statBlockId: 'bog-lurker', count: 3, hp: [9, 4, 4] }]]));
+    // The pack is updated, and the page opened again: its lines have other numbers now.
+    const shed = world.tables.library_entries.find((e) => e.pack_entry_id === 'customs-shed')!;
+    shed.data = { ...(shed.data as Record<string, unknown>), contents: [line(7, 1, 'Seven.')] };
+    cleanup();
+    forgetCampaignSetting();
+    forgetPackPlaces();
+    scene(t);
+    const box = await screen.findByRole('button', { name: 'Bog lurker ×3: read it' });
+    expect(box.textContent).toContain('Hit points 9, 4, 4');
+  });
+
   // Purpose (97-G12): two creatures there: a box each by name and count, and a pick writes nothing by itself, and a second
   // tap takes it off; both picked are met together and the answers name them "The others"; Resolve encounter ends it
   // and the place keeps its pieces as they were.
