@@ -37,20 +37,20 @@ async function skillTargetsRow(): Promise<string> {
 
 describe("a kindred's skill targets in the rules browser", () => {
   // Purpose: in the Rules library (one pack, no campaign) each skill reads by the name the pack's rules set gives it.
-  it.fails('in the Rules library: "Find mud traps 2", not "mud-trap 2"', async () => {
+  it('in the Rules library: "Find mud traps 2", not "mud-trap 2"', async () => {
     render(<RulesBrowser gm entries={[fenRules, bogFolk({ 'mud-trap': 2, hark: 3 })]} />);
     expect(await skillTargetsRow()).toBe('Find mud traps 2, Hark 3');
   });
 
   // Purpose: in a campaign the name is the highest rules set's that names the skill (the zine's "Spot mud traps"); a
   // skill only the lower set names keeps that set's name.
-  it.fails("in a campaign: the highest rules set's name for the skill", async () => {
+  it("in a campaign: the highest rules set's name for the skill", async () => {
     render(<RulesBrowser gm={false} stack={[zine, fen]} entries={[fenRules, zineRules, bogFolk({ 'mud-trap': 2, hark: 3 })]} />);
     expect(await skillTargetsRow()).toBe('Spot mud traps 2, Hark 3');
   });
 
   // Purpose: a target that holds only in a situation ({ value, when }) names its skill too.
-  it.fails('a target that holds in a situation names its skill', async () => {
+  it('a target that holds in a situation names its skill', async () => {
     render(<RulesBrowser gm entries={[fenRules, bogFolk({ 'mud-trap': { value: 3, when: 'wading' } })]} />);
     const row = await skillTargetsRow();
     expect(row).toContain('Find mud traps');
@@ -59,13 +59,13 @@ describe("a kindred's skill targets in the rules browser", () => {
   });
 
   // Purpose: the skill's name wins over an entry that has the same id (here a spell), which is another thing.
-  it.fails("a skill whose id is also a spell's reads the skill's name", async () => {
+  it("a skill whose id is also a spell's reads the skill's name", async () => {
     render(<RulesBrowser gm entries={[fenRules, entry('fen', 'spell', 'hark', 'Harken to the reeds'), bogFolk({ hark: 3 })]} />);
     expect(await skillTargetsRow()).toBe('Hark 3');
   });
 
   // Purpose: a skill no rules set names never takes the name of an entry that has the same id (here a spell).
-  it.fails("a skill no rules set names doesn't read as the spell with its id", async () => {
+  it("a skill no rules set names doesn't read as the spell with its id", async () => {
     render(<RulesBrowser gm entries={[fenRules, entry('fen', 'spell', 'reed-call', 'Call of the reeds'), bogFolk({ 'reed-call': 3 })]} />);
     expect(await skillTargetsRow()).toBe('reed-call 3');
   });
