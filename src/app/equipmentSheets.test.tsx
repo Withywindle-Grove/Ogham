@@ -221,6 +221,17 @@ describe('Equipment lists (85-G2)', () => {
     expect(weapons.getByRole('row', { name: /Reed bow/ }).textContent).toContain('Mire Zine');
   });
 
+  // Purpose: a rules set an option switches off names no type and gives no order (#1971): the types keep the setting's.
+  it('takes no type’s name from a rules set an option switches off', async () => {
+    gearWorld();
+    world.tables.library_entries.push(
+      entry('pack-zine', 'option', 'zine-words', 'Zine words', { default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] }),
+      entry('pack-zine', 'rulesSet', 'zine-rules', 'Zine rules', { option: 'zine-words', itemCategories: [{ id: 'gear', name: 'Oddments', order: 0 }] }),
+    );
+    await openSheet('Equipment lists');
+    expect(tableNames()).toEqual(['Weapons', 'Gear']);
+  });
+
   it('narrows by the search, the packs and the type, and says when nothing is found', async () => {
     gearWorld();
     const user = await openSheet('Equipment lists');

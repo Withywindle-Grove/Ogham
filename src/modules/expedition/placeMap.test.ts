@@ -5,7 +5,8 @@
 //   * a place made by hand has no map until one is tied to it, and then shows it under the copy's own name;
 //   * + Map's two commands: the GM uploads the copy (an asset of kind map, the GM's alone) and ties it to the place, in
 //     the log; Undo unties it and the place asks for the map again; a player reads nothing of the copy;
-//   * the tie takes only a map of the place's own campaign.
+//   * the tie takes only a map of the place's own campaign;
+//   * a map or a picture with no title is named as players read the place, as the place stands when it is added.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, STALE, STALE_CODE, type CurrentUser } from '../../core/commands.ts';
@@ -15,6 +16,9 @@ import { undoChange } from '../../core/undo.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { PackMap } from '../library/packMaps.ts';
 import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, resolvePlaceMap, setPlaceMap, shareEventOf, shareMap, type PlaceMapRow } from './placeMap.ts';
+import { mapCopyName } from './placeMapName.ts';
+import { addPlacePicture } from './placePicture.ts';
+import type { Place } from './placePlay.ts';
 
 const chart: PackMap = { id: 'harbour-chart', file: 'maps/harbour-chart.png', title: 'The harbour chart', alt: 'A silted harbour, its bar and five spots', locationIds: ['harbour', 'jetty'], source: 'p. 12' };
 const cave: PackMap = { id: 'cave-plan', file: 'maps/cave-plan.png', title: 'The sea cave', alt: 'A cave behind the breakwater', locationIds: ['sea-cave'], source: '' };
@@ -318,6 +322,178 @@ describe('+ Map: the copy uploaded and tied (fake database)', () => {
     if (!added.ok) throw new Error(added.message);
     await runCommand(registry, world.db, gm, setPlaceMap, { campaignId: campaign, place: bog, assetId: added.value });
     expect(await loadPlaceMap(world.db, campaign, bog)).toEqual({ kind: 'added', assetId: added.value, title: 'The bog camp', alt: 'The bog camp, the map' });
+  });
+});
+
+describe('a map or a picture with no title of its own is named as players read the place (pn-1, rp-11)', () => {
+  const vault = { name: "Lantern Warden's vault", playersName: 'An old cellar' };
+
+  // Purpose: the name a copy is given, in the order it is taken: the title, the players' name, the place's own name,
+  // then the plain words. A link's words stay and its code goes, wherever the name came from.
+  it.each([
+    ['its title, whatever the place is called', 'The harbour chart', vault, 'The harbour chart'],
+    ["the players' name where the title is only the place's own name", "[[location:sunken-vault|Lantern Warden's vault]]", vault, 'An old cellar'],
+    ["that title where players have no other name", 'The bog camp', { name: 'The bog camp', playersName: '' }, 'The bog camp'],
+    ['no part of a mark that is not whole', '', { name: 'The mill [[location:sunken-vault', playersName: '' }, 'The mill'],
+    ["the players' name before the place's own", '', vault, 'An old cellar'],
+    ["the place's own name where players have no other", ' ', { name: 'The bog camp', playersName: '' }, 'The bog camp'],
+    ["a link's words, not its code", '', { name: 'Below [[location:sunken-vault|the mill]]', playersName: '' }, 'Below the mill'],
+    ["a link's words in the players' name too", '', { name: 'Vault', playersName: '[[location:sunken-vault|Old mill]]' }, 'Old mill'],
+    ['plain words with no name at all', '', { name: ' ', playersName: '' }, 'A map'],
+  ])('%s', (_what, title, place, expected) => {
+    expect(mapCopyName(title, place)).toBe(expected);
+  });
+
+  // Purpose (#2016's second review): no title carries a place's own name where players have another for it: not among
+  // other words, not in other case or marks, not another place's (the longest name first). A name that is only part of
+  // a word stays, and so does one players know.
+  it.each([
+    ['among other words', "Lantern Warden's vault, the upper level", [], 'An old cellar, the upper level'],
+    ['in other case and marks', 'The LANTERN WARDEN’S  VAULT (upper)', [], 'The An old cellar (upper)'],
+    ["another place's", 'Ways to the Sunken Mill', [{ name: 'Sunken Mill', playersName: 'A ruin' }], 'Ways to the A ruin'],
+    ['the longest first', 'Mill cellar', [{ name: 'Mill', playersName: 'A ruin' }, { name: 'Mill cellar', playersName: 'A cold room' }], 'A cold room'],
+    ['once, though the name put in holds one too', 'Mill, by night', [{ name: 'Mill', playersName: 'The old mill' }, { name: 'Old mill', playersName: 'A ruin' }], 'The old mill, by night'],
+    ['after a line break, with its accent written apart', 'Ways\nto the Me\u0301re', [{ name: 'M\u00e9re', playersName: 'A pool' }], 'Ways\nto the A pool'],
+    // The last review: the ways one name can be written.
+    ['with a dotted capital I', 'Ways to İnnfen', [{ name: 'Innfen', playersName: 'A ruin' }], 'Ways to A ruin'],
+    ['without its accent', 'Ways to the Mere', [{ name: 'M\u00e9re', playersName: 'A pool' }], 'Ways to the A pool'],
+    ['after an emoji', '\u{1F3DA}\uFE0F Mill, by night', [{ name: 'Mill', playersName: 'A ruin' }], '\u{1F3DA}\uFE0F A ruin, by night'],
+    ['with a soft hyphen in it', 'The Sun\u00ADken Mill', [{ name: 'Sunken Mill', playersName: 'A ruin' }], 'The A ruin'],
+    ['without its article', 'Sunken Mill, by night', [{ name: 'The Sunken Mill', playersName: 'A ruin' }], 'A ruin, by night'],
+    ['with its article', 'Ways to the Sunken Mill', [{ name: 'The Sunken Mill', playersName: 'A ruin' }], 'Ways to A ruin'],
+    ["not without its article where that is a place's name players know", 'Mill, by night', [{ name: 'The Mill', playersName: 'A ruin' }, { name: 'Mill', playersName: '' }], 'Mill, by night'],
+    ['not inside a longer name players know', 'Mill cellar, by night', [{ name: 'Mill', playersName: 'A ruin' }, { name: 'Mill cellar', playersName: '' }], 'Mill cellar, by night'],
+    ['with "and" for "&"','Ways to the Rope and Anchor', [{ name: 'Rope & Anchor', playersName: 'An inn' }], 'Ways to the An inn'],
+    ['of marks alone','\u2020\u2020', [{ name: '\u2020\u2020', playersName: 'A grave' }], 'A grave'],
+    ['twice', 'Mill to Mill', [{ name: 'Mill', playersName: 'A ruin' }], 'A ruin to A ruin'],
+    ['part of a word', 'Windmills of the fen', [{ name: 'Mill', playersName: 'A ruin' }], 'Windmills of the fen'],
+    ['one players know', 'The bog camp, by night', [{ name: 'The bog camp', playersName: '' }], 'The bog camp, by night'],
+  ])('a title that holds a name: %s', (_what, title, others, expected) => {
+    expect(mapCopyName(title, vault, others)).toBe(expected);
+  });
+
+  let world: FakeWorld;
+  let gm: CurrentUser;
+  let campaign: string;
+  const registry = createAppRegistry();
+  const image = new Blob(['a sketch'], { type: 'image/jpeg' });
+  const placed = (names: { name: string; players_name: string }) => {
+    world.tables.places.push({ id: 'p-vault', campaign_id: campaign, description: '', pack_id: null, pack_entry_id: null, map_asset_id: null, version: 1, undone: false, ...names });
+  };
+  const nameOf = (id: string) => world.tables.assets.find((a) => a.id === id)?.name;
+
+  beforeEach(() => {
+    world = createFakeDb();
+    const gmId = world.addPerson('priya@lantern.example', 'Priya');
+    campaign = world.addCampaign('The Reed Marches', gmId);
+    world.signInAs(gmId);
+    gm = { id: gmId, roles: { [campaign]: 'gm' } };
+  });
+
+  // Purpose: the stored rows, which players may read once shown, carry the players' name as it stands at that moment,
+  // though the screen holds the place from before the GM gave it one.
+  it("the map's and the picture's stored names are the players' name as it is now", async () => {
+    placed({ name: vault.name, players_name: vault.playersName });
+    const held = { id: 'p-vault', name: vault.name, version: 1 } as Place;
+    const map = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: held, title: '', image });
+    const picture = await runCommand(registry, world.db, gm, addPlacePicture, { campaignId: campaign, place: held, image });
+    if (!map.ok || !picture.ok) throw new Error('not added');
+    expect(nameOf(map.value)).toBe('An old cellar');
+    expect(nameOf(picture.value)).toBe('An old cellar');
+  });
+
+  // Purpose (#2016's second review): a map its pack gives no title comes with its id for one, whoever adds it. Its copy is
+  // called after the one place it is the map of, wherever it was opened, and plainly when it is the map of several.
+  it.each([
+    ['the one place it is the map of, though it is added at another', ['vault'], 'An old cellar'],
+    ['nothing, when it is the map of several', ['vault', 'well'], 'A map'],
+  ])('a map with no title is called after %s', async (_what, locationIds, expected) => {
+    const place = { campaign_id: campaign, description: '', pack_id: 'pack-marsh', map_asset_id: null, version: 1, undone: false };
+    world.tables.places.push(
+      { ...place, id: 'p-vault', pack_entry_id: 'vault', name: vault.name, players_name: vault.playersName },
+      { ...place, id: 'p-well', pack_entry_id: 'well', name: 'The well', players_name: '' },
+    );
+    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: gm.id, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+    world.tables.library_entries.push({ id: 'e-plan', pack_id: 'pack-marsh', kind: 'map', pack_entry_id: 'plan-b', name: 'plan-b', data: { file: 'b.png', title: 'plan-b', alt: 'A plan', locationIds } });
+    const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: { id: 'p-well' } as Place, title: 'plan-b', image });
+    expect(added.ok && nameOf(added.value)).toBe(expected);
+  });
+
+  // Purpose (#2016's last review): the title of a pack's map is read against the pack's own places too. One the campaign
+  // has no row for yet goes by the pack's name for players; one it has a row for by the names on that row, the row in
+  // use before one taken back, also where the GM renamed it since.
+  it.each([
+    ['has no row yet', [], 'Ways to A ruin'],
+    ['has a row with another name for players', [{ name: 'The Sunken Mill', players_name: 'Old stones' }], 'Ways to Old stones'],
+    ['was renamed by the GM', [{ name: 'Fen house', players_name: '' }], 'Ways to Fen house'],
+    ['was renamed by the GM before an Update gave it a new id', [{ name: 'Fen house', players_name: '', pack_entry_id: 'old-mill' }], 'Ways to Fen house'],
+    ['was made by hand', [{ name: 'The Sunken Mill', players_name: 'Old stones', pack_id: null, pack_entry_id: null }], 'Ways to A ruin'],
+    ['was taken back and made again', [{ name: 'The Sunken Mill', players_name: 'Taken back', undone: true }, { name: 'The Sunken Mill', players_name: 'Old stones' }], 'Ways to Old stones'],
+  ])("a pack map's title naming a place that %s", async (_what, rows, expected) => {
+    const place = { campaign_id: campaign, description: '', pack_id: 'pack-marsh', map_asset_id: null, version: 1, undone: false };
+    world.tables.places.push({ ...place, id: 'p-well', pack_entry_id: 'well', name: 'The well', players_name: '' });
+    rows.forEach((row, i) => world.tables.places.push({ ...place, id: `p-mill-${i}`, pack_entry_id: 'mill', ...row }));
+    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: gm.id, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+    world.tables.library_entries.push(
+      { id: 'e-map', pack_id: 'pack-marsh', kind: 'map', pack_entry_id: 'ways', name: 'Ways to the Sunken Mill', data: { file: 'w.png', title: 'Ways to the Sunken Mill', alt: 'Ways', locationIds: ['well'] } },
+      { id: 'e-mill', pack_id: 'pack-marsh', kind: 'location', pack_entry_id: 'mill', name: 'The Sunken Mill', data: { replaces: ['old-mill'], playerView: { name: 'A ruin' } } },
+    );
+    const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: { id: 'p-well' } as Place, title: 'Ways to the Sunken Mill', image });
+    expect(added.ok && nameOf(added.value)).toBe(expected);
+  });
+
+  // Purpose (#2016's last review): a place of another pack of the campaign counts by its pack's name for it too, also when
+  // the GM renamed it or it has no row yet; a pack the campaign doesn't use counts for nothing.
+  it.each([
+    ['the GM renamed', [{ name: 'Fen house', players_name: 'A ruin' }], true, 'Ways to A ruin'],
+    ['has no row yet', [], true, 'Ways to A ruin'],
+    ['is of a pack not in the campaign', [], false, 'Ways to the Sunken Mill'],
+  ])("a pack map's title naming another pack's place that %s", async (_what, rows, used, expected) => {
+    const place = { campaign_id: campaign, description: '', map_asset_id: null, version: 1, undone: false };
+    world.tables.places.push({ ...place, id: 'p-well', pack_id: 'pack-marsh', pack_entry_id: 'well', name: 'The well', players_name: '' });
+    rows.forEach((row, i) => world.tables.places.push({ ...place, id: `p-mill-${i}`, pack_id: 'pack-core', pack_entry_id: 'mill', ...row }));
+    for (const id of ['pack-marsh', 'pack-core']) world.tables.packs.push({ id, owner_user_id: gm.id, campaign_id: null, name: id, version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+    if (used) world.tables.campaign_packs.push({ id: 'link-core', campaign_id: campaign, pack_id: 'pack-core', pack_name: 'pack-core', option_choices: {}, overrides: {}, priority: 1 });
+    world.tables.library_entries.push(
+      { id: 'e-map', pack_id: 'pack-marsh', kind: 'map', pack_entry_id: 'ways', name: 'Ways to the Sunken Mill', data: { file: 'w.png', title: 'Ways to the Sunken Mill', alt: 'Ways', locationIds: ['well'] } },
+      { id: 'e-mill', pack_id: 'pack-core', kind: 'location', pack_entry_id: 'mill', name: 'The Sunken Mill', data: { playerView: { name: 'A ruin' } } },
+    );
+    const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: { id: 'p-well' } as Place, title: 'Ways to the Sunken Mill', image });
+    expect(added.ok && nameOf(added.value)).toBe(expected);
+  });
+
+  // Purpose (#2016's last review): a title that the pack keeps for the GM counts as no title, so players never read it.
+  it('a title the pack keeps for the GM is not the name', async () => {
+    world.tables.places.push({ id: 'p-well', campaign_id: campaign, description: '', pack_id: 'pack-marsh', pack_entry_id: 'well', map_asset_id: null, version: 1, undone: false, name: 'The well', players_name: '' });
+    world.tables.packs.push({ id: 'pack-marsh', owner_user_id: gm.id, campaign_id: null, name: 'The Marsh', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '' });
+    world.tables.library_entries.push({ id: 'e-map', pack_id: 'pack-marsh', kind: 'map', pack_entry_id: 'crypt', name: 'The secret crypt', data: { gmOnly: ['title'], file: 'c.png', alt: 'A plan', locationIds: ['well'] } });
+    const added = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: { id: 'p-well' } as Place, title: 'The secret crypt', image });
+    expect(added.ok && nameOf(added.value)).toBe('The well');
+  });
+
+  // Purpose: a place with no name gives its picture the plain words.
+  it('a picture of a place with no name is "A place"', async () => {
+    placed({ name: '', players_name: '' });
+    const picture = await runCommand(registry, world.db, gm, addPlacePicture, { campaignId: campaign, place: { id: 'p-vault', name: '' } as Place, image });
+    expect(picture.ok && nameOf(picture.value)).toBe('A place');
+  });
+
+  // Purpose: when the place's names can't be read, nothing is stored under a name that wasn't checked.
+  it('adds nothing when the names cannot be read', async () => {
+    placed({ name: vault.name, players_name: vault.playersName });
+    world.failTable('places', 'The connection dropped.');
+    const place = { id: 'p-vault', name: vault.name } as Place;
+    expect(await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place, title: '', image })).toMatchObject({ ok: false });
+    expect(await runCommand(registry, world.db, gm, addPlacePicture, { campaignId: campaign, place, image })).toMatchObject({ ok: false });
+    expect(world.tables.assets).toHaveLength(0);
+  });
+
+  // Purpose: someone the database shows no place to (only the GM reads places) is refused as not allowed, not told to
+  // try again (supabase/tests/commands.test.ts asks this of the real database).
+  it('a place that gives no row is a refusal', async () => {
+    const place = { id: 'p-unseen', name: 'Vault' } as Place;
+    expect(await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place, title: 'A chart', image })).toMatchObject({ ok: false, reason: 'not-allowed' });
+    expect(await runCommand(registry, world.db, gm, addPlacePicture, { campaignId: campaign, place, image })).toMatchObject({ ok: false, reason: 'not-allowed' });
   });
 });
 

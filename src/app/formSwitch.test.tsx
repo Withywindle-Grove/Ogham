@@ -108,6 +108,61 @@ describe('the class form switch (eq-8)', () => {
     await waitFor(() => expect(within(screen.getByRole('group', { name: 'Form' })).getByRole('button', { name: 'Dawn phase ✓' }).getAttribute('aria-pressed')).toBe('true'));
   });
 
+  /** While `when()` holds, reads (`select`) or changes (`update`) of the pack's lines fail, changing nothing. */
+  function failLines(step: 'select' | 'update', when: (values?: Record<string, unknown>) => boolean) {
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as Record<string, (values?: Record<string, unknown>) => { failing: (error: { message: string }) => unknown }>;
+      if (table !== 'inventory_lines') return query;
+      const run = query[step]!.bind(query);
+      query[step] = (values) => (when(values) ? (run(values).failing({ message: 'The connection dropped.' }) as ReturnType<typeof run>) : run(values));
+      return query;
+    }) as never);
+  }
+
+  // Purpose (#1990): what the character wears can't be read, so the switch refuses and says so, and the form stays;
+  // read again, the same tap switches and takes the gear off.
+  it('with the pack unread the form is not changed, and the chip says why', async () => {
+    const t = table();
+    const user = await openSheet(t.sam);
+    const form = within(await screen.findByRole('group', { name: 'Form' }));
+    let broken = true;
+    failLines('select', () => broken);
+    await user.click(form.getByRole('button', { name: 'Dusk phase' }));
+    const said = await screen.findByText("Couldn't read what Wren carries. Check your connection and try again.");
+    expect(said.closest('.button-tip')).toBeTruthy();
+    expect(t.play()).toBeNull();
+    expect(t.lineOf('line-coat').equipped).toBe(true);
+    broken = false;
+    await user.keyboard('{Escape}');
+    await user.click(form.getByRole('button', { name: 'Dusk phase' }));
+    await waitFor(() => expect(t.play()?.form_id).toBe('dusk-phase'));
+    expect(t.lineOf('line-coat').equipped).toBe(false);
+  });
+
+  // Purpose (#1990): the gear comes off before the form changes: when the second piece doesn't come off, the form is as
+  // it was, and the same tap again takes off what is left and switches.
+  it('when one piece of gear doesn’t come off the form is not changed, and the next tap finishes', async () => {
+    const t = table();
+    // A second heavy piece, so that two come off.
+    world.tables.inventory_lines.push({ ...t.lineOf('line-coat'), id: 'line-helm', name: 'Iron helm' });
+    const user = await openSheet(t.sam);
+    const form = within(await screen.findByRole('group', { name: 'Form' }));
+    let sent = 0;
+    let broken = true;
+    failLines('update', () => broken && ++sent === 2);
+    await user.click(form.getByRole('button', { name: 'Dusk phase' }));
+    expect(await screen.findByText('The connection dropped.')).toBeTruthy();
+    expect(t.play()).toBeNull();
+    expect([t.lineOf('line-coat').equipped, t.lineOf('line-helm').equipped].sort()).toEqual([false, true]);
+    broken = false;
+    await user.keyboard('{Escape}');
+    await user.click(form.getByRole('button', { name: 'Dusk phase' }));
+    await waitFor(() => expect(t.play()?.form_id).toBe('dusk-phase'));
+    expect([t.lineOf('line-coat').equipped, t.lineOf('line-helm').equipped]).toEqual([false, false]);
+    expect(t.lineOf('line-knife').equipped).toBe(true);
+  });
+
   // Purpose: the GM switches any character's form from the sheet (View sheet); tapping the current form says it's
   // already that one in the pop-up from that chip, and nothing is written; a form that takes nothing off shows in the
   // chips with no toast (page 92 part 2, 92-7, 92-8).

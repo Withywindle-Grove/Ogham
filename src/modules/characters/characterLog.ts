@@ -150,17 +150,19 @@ export const setAcSentence: LogSentence = ({ main }, { by, character }) => {
   return by(`set ${possessive(character())} AC to ${shown(now)} by hand`);
 };
 
-export const setFormSentence: LogSentence = (entry, { by, character, listWords }) => {
-  const after = entry.main.after ?? {};
+export const setFormSentence: LogSentence = (entry, { by, names, named, listWords }) => {
   // A class form switched from the sheet (eq-8, ruled 2026-11-04); the gear the form can't use came off in the
-  // same change (the request's other events, on inventory lines).
-  const form = String(after.form_name ?? after.form_id ?? '') || 'the first form';
+  // same change, before it (#1990), so the request's first event is a line's: the form is read from its own event.
+  const play = entry.events.find((e) => e.targetTable === 'character_play');
   const cameOff = entry.events.filter((e) => e.targetTable === 'inventory_lines' && e.before?.equipped === true && e.after?.equipped === false);
   // The log keeps only what changed, so a line's name may be missing: then the count.
   const itemNames = cameOff.map((e) => e.after?.name ?? e.before?.name).filter((n): n is string => typeof n === 'string' && n !== '');
   const what = itemNames.length === cameOff.length ? listWords(itemNames) : cameOff.length === 1 ? '1 item' : `${cameOff.length} items`;
+  // The switch stopped before the form was saved: only the gear came off, said as any thing taken off is.
+  if (!play) return cameOff.length === 0 ? null : by(`took off ${what}`);
+  const form = String(play.after?.form_name ?? play.after?.form_id ?? '') || 'the first form';
   const off = cameOff.length === 0 ? '' : ` (${what} came off and ${cameOff.length === 1 ? 'is' : 'are'} carried)`;
-  return by(`switched ${character()} to ${form}${off}`);
+  return by(`switched ${named(names.characters, play.targetId, 'a character')} to ${form}${off}`);
 };
 
 export const useAbilitySentence: LogSentence = ({ main }, { by, character }) => {

@@ -186,10 +186,13 @@ describe('the whole pack’s limit (#1609)', () => {
     const id = must(await save(meta, entries)) as string;
     expect(await stored(id)).toHaveLength(entries.length);
 
-    // The Update leaves the last entry out, and something still uses it: it is kept, marked removed.
+    // The Update leaves the last entry out, and something still uses it: it is kept, marked removed. Another entry of the
+    // same size takes its place, so the file is at the limit again and the `keep` list alone would put it over.
     const last = entries.at(-1)!;
     const rest = entries.slice(0, -1);
-    const spare = reed(500);
+    const spare = padded(500, jsonbBytes(last));
+    expect(entries.reduce((sum, e) => sum + jsonbBytes(e), jsonbBytes(meta))).toBe(MAX_PACK);
+    expect(jsonbBytes(spare)).toBe(jsonbBytes(last));
     must(await save({ ...meta, version: '2', keep: [{ kind: 'item', pack_entry_id: last.pack_entry_id }] }, [...rest, spare], id));
     expect(await stored(id)).toContainEqual({ pack_entry_id: last.pack_entry_id, removed: true });
 

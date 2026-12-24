@@ -56,4 +56,14 @@ describe('the stand-in and a pack over a limit (#1609)', () => {
     expect((await save({ version: '2', ...kept }, [...full, extra], id)).error).toBeNull();
     expect(fake.tables.library_entries.filter((entry) => entry.removed).map((entry) => entry.pack_entry_id)).toEqual([extra.pack_entry_id]);
   });
+
+  // Purpose: a file that names one entry twice is refused with the database's code, new or over a stored pack, and leaves
+  // the pack as it was; two entries with one id of different kinds are not the same entry.
+  it('refuses an entry named twice', async () => {
+    expect((await save({}, [reed(1), reed(2), reed(1, 'again')])).error?.code).toBe('21000');
+    expect(fake.tables.packs).toEqual([]);
+    const id = (await save({}, [reed(1), reed(1, '', 'spell')])).data as string;
+    expect((await save({ version: '2' }, [reed(1), reed(1)], id)).error?.code).toBe('21000');
+    expect(fake.tables.packs.map((pack) => pack.version)).toEqual(['1']);
+  });
 });

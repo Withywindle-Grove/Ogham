@@ -18,12 +18,12 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
-import { backFromStack, copyItemDetails, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
+import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable, openedByDowntime } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { holdsMark, linksOpenToPlayers, linkTargets, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
-import { packTooLarge } from './fakeDb/packLimits.ts';
+import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
 
 type Row = Record<string, unknown>;
@@ -354,14 +354,16 @@ export function createFakeDb(): FakeWorld {
   const assetAt = (path: string) => tables.assets.find((a) => `${String(a.campaign_id)}/${String(a.id)}` === path);
   const isGmOf = (campaignId: unknown) =>
     tables.members.some((m) => m.campaign_id === campaignId && m.user_id === me() && m.base_role === 'gm');
-  // Like private.score_keys: the top attached rules set's abilities, each as written and as a field key.
+  // Like private.score_keys: the top attached rules set's abilities (one an option switches off left out, #1994), each as
+  // written and as a field key.
   const scoreKeysOf = (campaignId: unknown): string[] => {
+    const inForce = setsInForce(tables, campaignId);
     const sets = tables.campaign_packs
       .filter((cp) => cp.campaign_id === campaignId)
       .flatMap((cp) => {
         const pack = tables.packs.find((pk) => pk.id === cp.pack_id);
         return tables.library_entries
-          .filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet' && Array.isArray((e.data as Row | null)?.abilities) && ((e.data as Row).abilities as unknown[]).length > 0)
+          .filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet' && inForce.some((s) => s.packId === e.pack_id && s.packEntryId === String(e.pack_entry_id)) && Array.isArray((e.data as Row | null)?.abilities) && ((e.data as Row).abilities as unknown[]).length > 0)
           .map((e) => ({ homebrew: pack?.kind === 'homebrew' ? 1 : 0, priority: Number(cp.priority ?? 0), abilities: (e.data as Row).abilities as unknown[] }));
       })
       .sort((a, b) => b.homebrew - a.homebrew || b.priority - a.priority);
@@ -738,8 +740,8 @@ export function createFakeDb(): FakeWorld {
     const entries = args.entries as Row[];
     if (!user) return { data: null, error: { message: 'Sign in first.', code: '42501' } };
     if (!Array.isArray(entries) || entries.length === 0) return { data: null, error: { message: 'A pack needs at least one entry.' } };
-    const tooLarge = packTooLarge(meta, entries, Boolean(args.replace_pack_id));
-    if (tooLarge) return { data: null, error: tooLarge };
+    const refused = packRefused(meta, entries, Boolean(args.replace_pack_id));
+    if (refused) return { data: null, error: refused };
     const kinds = ['fieldTemplate', 'item', 'class', 'xpTable', 'rulesSet', 'condition', 'lightType', 'statBlock', 'table', 'calendar', 'option', 'race', 'spell', 'spellList', 'treasureType', 'startingKit', 'hook', 'traitList', 'gmReferencePanel', 'location', 'patch', 'patron', 'route', 'adventureHook', 'map', 'npc', 'shop'];
     if (entries.some((e) => !kinds.includes(String(e.kind)))) return { data: null, error: { message: 'invalid kind' } };
     const now = new Date().toISOString();
@@ -1086,6 +1088,27 @@ export function createFakeDb(): FakeWorld {
       if (!row && picked.type === lists.split && change.target_table === 'inventory_lines') return refused('None of it is left, so nothing can come back.');
       if (!row || Object.keys(after).some((key) => JSON.stringify(row[key]) !== JSON.stringify(after[key]))) {
         return refused("That's changed since. Undo the later change first.");
+      }
+      // Like private.refuse_rolled_untell (…_fix_1995_face_charges.sql): the Undo of a tell waits for the Undo of a count
+      // rolled since, which would else stay on the hidden line with its item's dice.
+      if (change.target_table === 'inventory_lines') {
+        const back: Row = { ...row, ...((change.before as Row) ?? {}) };
+        const block = (back.item_data as Row | undefined)?.charges;
+        if (
+          back.identified === false && isObject(block) && Object.keys(block).length === 0 &&
+          ((back.charges_hidden === true && row.charges_hidden !== true && ((back.charges_left ?? null) !== null || (back.last_roll ?? null) !== null)) ||
+            (row.identified !== false && (back.last_roll ?? null) !== null && !((back.revealed_fields as string[] | undefined) ?? []).includes('charges')))
+        ) {
+          return refused("That's changed since. Undo the later change first.");
+        }
+        // Like the trigger refuse_recharged_untell (…_fix_2047_face_parts.sql): so too for a recharge by the item's own dice.
+        const dice = isObject(row.item_data) && isObject(row.item_data.recharge) ? row.item_data.recharge.amount : undefined;
+        if (
+          back.identified === false && !((back.revealed_fields as string[] | undefined) ?? []).includes('charges') && dice !== undefined &&
+          !('recharge' in ((back.item_data as Row | undefined) ?? {})) && String(back.last_roll ?? '').startsWith(`${String(dice).trim()} → `)
+        ) {
+          return refused("That's changed since. Undo the later change first.");
+        }
       }
       // A request's answer goes back only while nothing later stands on it, such as the player's reply (TC13 piece B:
       // the GM's Undo refused once the player replied). Modelled on the later-change rule of private.undo_check_made
@@ -1499,6 +1522,7 @@ export function createFakeDb(): FakeWorld {
       | 'hook_sends'
       | 'shop_stock'
       | 'purses'
+      | 'inventory_line_secrets'
       | 'party_xp_lines',
     row: Row,
     patch: Row,
@@ -3388,21 +3412,6 @@ export function createFakeDb(): FakeWorld {
           .map(([coin, amount]) => `${Number.isInteger(amount) && Number(amount) >= 0 ? Number(amount).toLocaleString('en') : String(amount)} ${coin}`)
           .join(' ')
       : '';
-  // Like private.starts_unidentified (k22): a curse or a negative magic bonus, else the item's own startsUnidentified,
-  // else its category marked unidentified in a rules set of the campaign.
-  const startsUnidentifiedIn = (campaign: unknown, whole: Row): boolean => {
-    if (whole.cursed === true) return true;
-    if ([whole.weapon, whole.armour].some((b) => b !== null && typeof b === 'object' && typeof (b as Row).magicBonus === 'number' && Number((b as Row).magicBonus) < 0)) return true;
-    if (typeof whole.startsUnidentified === 'boolean') return whole.startsUnidentified;
-    return tables.campaign_packs
-      .filter((cp) => cp.campaign_id === campaign)
-      .some((cp) =>
-        tables.library_entries.some((e) => {
-          const cats = e.pack_id === cp.pack_id && e.kind === 'rulesSet' ? (e.data as Row | null)?.itemCategories : null;
-          return Array.isArray(cats) && (cats as Row[]).some((c) => c?.id === whole.category && c.unidentified === true);
-        }),
-      );
-  };
   // Like private.item_open_in (…_dec_hd2_ways_on_read.sql): the campaign has opened the item to its players: known to
   // the party, for sale by its readable part, listed in a starting kit, or named as a patron's holy garb.
   // mirrors: private.item_open_in from 20261111190000_dec_hd2_ways_on_read.sql
@@ -3423,7 +3432,7 @@ export function createFakeDb(): FakeWorld {
   // Like private.stock_price_for (…_pp1_value_off_face.sql, pp-3): the winning version's readable price in words; none
   // for a thing that starts unidentified in the campaign (its value is the GM's until its name is told).
   // mirrors: private.stock_price_for from 20261225180000_audit_6_75_83_shop_readers.sql
-  const stockPriceOf = (campaign: unknown, whole: Row): string => (startsUnidentifiedIn(campaign, whole) ? '' : priceWords(visiblePart(whole).value));
+  const stockPriceOf = (campaign: unknown, whole: Row): string => (startsUnidentified(whole, unidentifiedCategories(tables, campaign)) ? '' : priceWords(visiblePart(whole).value));
   // A group's town (M5b step 6e): its current visit's place in the newest expedition, when marked Safe or Hostile.
   function townPlaceOf(campaign: unknown, group: number): Row | undefined {
     const newest = tables.expeditions
@@ -4016,6 +4025,19 @@ export function createFakeDb(): FakeWorld {
     if ('category' in data) data.category = category;
     return category;
   };
+  /** Like private.gm_scene_part_recharging (…_fix_2047_face_parts.sql): an unidentified line's `recharge` is read from its entry (not one the pack keeps the GM's), else from what the GM keeps. */
+  const rechargingLines = (campaign: unknown): Row[] =>
+    (tables.inventory_lines as Row[])
+      .filter((l) => l.campaign_id === campaign)
+      .flatMap((l) => {
+        const data = (l.item_data as Row | null) ?? {};
+        if (isObject(data.recharge)) return [l];
+        if (l.identified !== false) return [];
+        const entry = entryOfLine(l);
+        const kept = tables.inventory_line_secrets.find((s) => s.id === l.id)?.kept;
+        const recharge = (entry ? visiblePart(wholeOfEntry(entry) ?? {}) : undefined)?.recharge ?? (isObject(kept) ? kept.recharge : undefined);
+        return isObject(recharge) ? [{ ...l, item_data: { ...data, recharge } }] : [];
+      });
   const k22Rpcs: Record<string, (args: Row, tag: Tag) => Result> = {
     tell_item: (args, tag) => {
       const l = tables.inventory_lines.find((x) => x.id === args.line);
@@ -4033,6 +4055,12 @@ export function createFakeDb(): FakeWorld {
       let told = asked.includes('everything') ? hidden : hidden.filter((h) => asked.includes(h));
       if (told.length === 0) return { data: 0, error: null };
       if (hidden.includes('magic') && !told.includes('magic')) told = ['magic', ...told];
+      // …_fix_1995_face_charges.sql: where the setting shows charges, the true name tells the count too, set or not.
+      const kept = tables.inventory_line_secrets.find((s) => s.id === l.id);
+      const total = kept?.charges_total ?? null;
+      const shownCharges = whole && isObject(visiblePart(whole).charges) ? (whole.charges as Row) : null;
+      const chargesOpen = shownCharges !== null && !chargesHiddenIn(tables, l.campaign_id);
+      if (chargesOpen && told.includes('name') && hidden.includes('charges') && !told.includes('charges')) told = [...told, 'charges'];
       const data: Row = { ...((l.item_data as Row) ?? {}) };
       const patch: Row = {};
       if (told.includes('name')) {
@@ -4062,22 +4090,32 @@ export function createFakeDb(): FakeWorld {
       }
       for (const t of told.filter((x) => x.startsWith('fields.'))) data.fields = { ...((data.fields as Row) ?? {}), [t.slice(7)]: (whole?.fields as Row)[t.slice(7)] };
       if (told.includes('charges')) {
-        const total = tables.inventory_line_secrets.find((s) => s.id === l.id)?.charges_total;
-        if (total === null || total === undefined) return raised('Set its charges first, then tell them.');
-        Object.assign(patch, { charges_hidden: false, charges_left: Math.max(0, Number(total) - Number(l.charges_used ?? 0)), spent_shown: false });
+        if (total === null && !chargesOpen) return raised('Set its charges first, then tell them.');
+        Object.assign(patch, { charges_hidden: false, charges_left: total === null ? null : Math.max(0, Number(total) - Number(l.charges_used ?? 0)), spent_shown: false });
       }
-      // dec5-gaps D (…_dec5_d_face_unit.sql, dg-7): a tell of the charges, or of the true name while the line's copy
-      // keeps its charges, brings the count's unit back from the entry.
+      // …_fix_1995_face_charges.sql: a tell of the charges, or of the true name, brings the entry's charges back whole;
+      // where the pack keeps them the GM's, a tell of the charges brings the count's unit alone.
       const wholeCharges = whole?.charges;
-      const ownCharges = data.charges && typeof data.charges === 'object' ? (data.charges as Row) : undefined;
-      if (wholeCharges && typeof wholeCharges === 'object' && (told.includes('charges') || (told.includes('name') && ownCharges))) {
-        const unit = Object.fromEntries(['unit', 'units'].filter((k) => (wholeCharges as Row)[k] != null).map((k) => [k, (wholeCharges as Row)[k]]));
-        if (Object.keys(unit).length > 0) data.charges = { ...(ownCharges ?? {}), ...unit };
+      if (shownCharges) {
+        if (told.includes('charges') || told.includes('name')) data.charges = shownCharges;
+      } else if (isObject(wholeCharges) && told.includes('charges')) {
+        const unit = Object.fromEntries(['unit', 'units'].filter((k) => wholeCharges[k] != null).map((k) => [k, wholeCharges[k]]));
+        if (Object.keys(unit).length > 0) data.charges = { ...(isObject(data.charges) ? data.charges : {}), ...unit };
+      } else if (!isObject(wholeCharges) && isObject(kept?.charges) && (told.includes('charges') || told.includes('name'))) {
+        // An entry that is gone, or has no charges any more: the line's own, kept for the GM, come back.
+        data.charges = kept.charges;
       }
+      // …_fix_2047_face_parts.sql: how it recharges comes the same way, unless the pack keeps it the GM's.
+      if (whole && 'recharge' in visiblePart(whole) && (told.includes('charges') || told.includes('name'))) data.recharge = whole.recharge;
+      // An entry that is gone: what the GM kept of it.
+      if (!whole && isObject(kept?.kept) && kept.kept.recharge !== undefined && told.includes('charges')) data.recharge = kept.kept.recharge;
       const revealed = [...((l.revealed_fields as string[] | undefined) ?? []), ...told.filter((t) => !((l.revealed_fields as string[] | undefined) ?? []).includes(t))];
       const after = { ...l, ...patch, item_data: data, revealed_fields: revealed };
       const left = facts(after);
       if (left.length === 0 && whole) for (const key of ['description', 'source']) if (key in whole) data[key] = whole[key];
+      // …_fix_2047_face_parts.sql: and every other part its face left out.
+      const wasFace = l.identified === false || ((l.revealed_fields as string[] | undefined) ?? []).includes('name');
+      if (left.length === 0 && whole && wasFace) Object.assign(data, lateParts(whole));
       // MG-4 ⚑ 1 (#1034): the true category once "magic" is told; the face's while it stays hidden.
       const category = shownCategory(data, trueCategoryOf(l), left);
       changeRow('inventory_lines', l, { ...patch, category, item_data: data, revealed_fields: revealed }, tag);
@@ -4093,7 +4131,7 @@ export function createFakeDb(): FakeWorld {
       changeRow('inventory_lines', l, { appears_as: appears, noticed, ...(l.identified === false ? { name: appears || singularOf(l.campaign_id, String(l.category ?? '')) } : {}) }, tag);
       return { data: null, error: null };
     },
-    // Like public.untell_item (MG-1, B3; MG-1b, B5; newest body …_pack10b_1066_hidden_facts_both_rules.sql), in short: the GM takes told facts
+    // Like public.untell_item (MG-1, B3; MG-1b, B5; newest body …_fix_1995_face_charges.sql), in short: the GM takes told facts
     // off the line ("everything": every told one; "magic": only the spark), and what each tell laid on the copy comes off it again (the
     // stand-in has no item face, so a key comes off unless the entry's visible part holds it). Not told: nothing changes.
     untell_item: (args, tag) => {
@@ -4107,6 +4145,8 @@ export function createFakeDb(): FakeWorld {
       const entry = entryOfLine(l);
       if (!entry) return raised("Its setting rules are gone, so what was told can't be hidden again.");
       const visible = (entry.data as Row) ?? {};
+      // …_fix_1995_face_charges.sql: where the setting shows charges, the count came with the true name, and goes with it.
+      if (hiding.includes('name') && told.includes('charges') && !hiding.includes('charges') && isObject(visible.charges) && !chargesHiddenIn(tables, l.campaign_id)) hiding.push('charges');
       const data: Row = { ...((l.item_data as Row) ?? {}) };
       const back = (key: string) => (key in visible ? (data[key] = visible[key]) : delete data[key]);
       const patch: Row = {};
@@ -4131,20 +4171,52 @@ export function createFakeDb(): FakeWorld {
         if ((data.abilities as unknown[]).length === 0) delete data.abilities;
       }
       for (const h of hiding.filter((x) => x.startsWith('fields.'))) if (data.fields && typeof data.fields === 'object') delete (data.fields as Row)[h.slice(7)];
-      if (hiding.includes('charges')) {
-        const total = tables.inventory_line_secrets.find((s) => s.id === l.id)?.charges_total;
-        Object.assign(patch, { charges_hidden: true, charges_left: null, ...(total != null && l.charges_left != null ? { charges_used: Math.max(0, Number(total) - Number(l.charges_left)) } : {}) });
-      }
       ['description', 'source', 'notes'].forEach(back);
       const revealedAfter = told.filter((f) => !hiding.includes(f));
+      // …_fix_1995_face_charges.sql: the charges go once neither they nor the true name are told; the block stays, empty.
+      // The count goes with them, and a count or a roll's words that only the line held are kept for the GM.
+      const wasFace = l.identified === false || told.includes('name');
+      const rechargeOff = 'recharge' in data && (hiding.includes('charges') || hiding.includes('name')) && !revealedAfter.includes('charges') && !revealedAfter.includes('name');
+      const chargesOff = isObject(data.charges) && (hiding.includes('charges') || hiding.includes('name')) && !revealedAfter.includes('charges') && !revealedAfter.includes('name');
+      if (chargesOff && !isObject(visible.charges) && !(wasFace && !isObject(wholeOfEntry(entry)?.charges))) delete data.charges;
+      else if (chargesOff && wasFace) data.charges = {};
+      // …_fix_2047_face_parts.sql: how it recharges goes the same way, on an item that started as its face.
+      if (wasFace && rechargeOff) delete data.recharge;
+      const rollOff = (chargesOff || rechargeOff) && (patch.identified ?? l.identified) === false;
+      const countBack = hiding.includes('charges') || (chargesOff && rollOff && (l.charges_left ?? null) === null);
+      // An entry with no charges any more: the line's own are kept for the GM, for a later tell.
+      const ownCharges = chargesOff && rollOff && !isObject(wholeOfEntry(entry)?.charges) && Object.keys((l.item_data as Row).charges as Row).length > 0 ? (l.item_data as Row).charges : null;
+      let kept = tables.inventory_line_secrets.find((s) => s.id === l.id);
+      if (countBack) {
+        const total = kept?.charges_total ?? l.charges_left ?? null;
+        Object.assign(patch, { charges_hidden: true, charges_left: null, ...(l.charges_left != null ? { charges_used: Math.max(0, Number(total) - Number(l.charges_left)) } : {}) });
+      }
+      if (rollOff) {
+        patch.last_roll = null;
+        // private.hide_charge_roll: the roll itself becomes the GM's, found by its words.
+        for (const r of tables.rolls) if (r.campaign_id === l.campaign_id && r.purpose === 'charges' && l.last_roll === `${String(r.expression)} → ${String(r.result)}`) r.gm_only = true;
+      }
+      if ((countBack && l.charges_left != null && kept?.charges_total == null) || (rollOff && l.last_roll != null) || ownCharges) {
+        if (!kept) tables.inventory_line_secrets.push((kept = { id: l.id, campaign_id: l.campaign_id, charges_total: null, spent: false, last_roll: null }));
+        changeRow('inventory_line_secrets', kept, {
+          ...(countBack ? { charges_total: kept.charges_total ?? l.charges_left ?? null } : {}),
+          ...(rollOff ? { last_roll: l.last_roll ?? kept.last_roll ?? null } : {}),
+          ...(ownCharges ? { charges: kept.charges ?? ownCharges } : {}),
+        }, tag);
+      }
       // MG-4 ⚑ 1 (#1034): "magic" hidden again puts the face's category back.
-      const category = shownCategory(data, trueCategory, lineFacts({ ...l, ...patch, item_data: data, revealed_fields: revealedAfter }, wholeOfEntry(entry)));
+      const left = lineFacts({ ...l, ...patch, item_data: data, revealed_fields: revealedAfter }, wholeOfEntry(entry));
+      const category = shownCategory(data, trueCategory, left);
+      // …_fix_2047_face_parts.sql: something hidden again (the shut spark not counted): every other part its face leaves out goes.
+      if (wasFace && left.some((f) => f !== 'magic')) for (const key of Object.keys(lateParts(data))) delete data[key];
       // …_pack10b_fix3_1034_face_word_and_hidden_lines.sql: with no "appears as", the hidden name is the word of the
       // category the line shows after the hide (the face's while "magic" is hidden).
       if (hiding.includes('name') && !String(l.appears_as ?? '')) patch.name = singularOf(l.campaign_id, category);
       changeRow('inventory_lines', l, { ...patch, category, item_data: data, revealed_fields: revealedAfter }, tag);
       return { data: hiding.length, error: null };
     },
+    // Like public.recharging_lines (…_fix_2047_face_parts.sql): the GM's own read of the lines that recharge on a timer.
+    recharging_lines: (args) => ({ data: isGmOf(args.campaign) ? structuredClone(rechargingLines(args.campaign)) : [], error: null }),
     // Like public.line_true_categories (MG-4 ⚑ 1, #1034): the GM's own read of the true category of each line whose copy
     // carries a face's category; anyone else gets no row.
     line_true_categories: (args) => {
@@ -7219,7 +7291,7 @@ export function createFakeDb(): FakeWorld {
       way_states: mine(tables.way_states as Row[])
         .filter((w) => !w.undone)
         .map((w) => ({ pack_id: w.pack_id, route_entry_id: w.route_entry_id, state: w.state })),
-      recharging: mine(tables.inventory_lines as Row[]).filter((l) => { const recharge = (l.item_data as Row | null)?.recharge; return !!recharge && typeof recharge === 'object' && !Array.isArray(recharge); }),
+      recharging: rechargingLines(campaign),
       weather_people: mine(tables.members as Row[]).map((m) => ({ user_id: m.user_id, base_role: m.base_role, display_name: (tables.profiles as Row[]).find((p) => p.id === m.user_id)?.display_name ?? null })),
       actor_classes: mine(tables.actors as Row[]).map((a) => ({ id: a.id, classes: a.classes })),
       who_went: mine(tables.actors as Row[]).filter((a) => went.has(String(a.id))),
@@ -8107,13 +8179,17 @@ class Query implements PromiseLike<Result> {
     this.tables.character_alignments = [...kept, { actor_id: row.id, campaign_id: row.campaign_id, owner_user_id: owner, alignment: value, created_at: was?.created_at ?? now, updated_at: now }];
   }
 
-  /** Like private.alignment_visible_to_all: the top attached rules set that says alignmentVisibility, "all" when none does. */
+  /**
+   * Like private.alignment_visible_to_all: the top attached rules set that says alignmentVisibility, one an option
+   * switches off left out (#1994); "all" when none does.
+   */
   private alignmentVisibleToAll(campaignId: unknown): boolean {
+    const inForce = setsInForce(this.tables, campaignId);
     const links = this.tables.campaign_packs.filter((cp) => cp.campaign_id === campaignId);
     const saying = links.flatMap((cp) => {
       const pack = this.tables.packs.find((p) => p.id === cp.pack_id);
       return this.tables.library_entries
-        .filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet' && e.data && typeof e.data === 'object' && 'alignmentVisibility' in (e.data as Row))
+        .filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet' && inForce.some((s) => s.packId === e.pack_id && s.packEntryId === String(e.pack_entry_id)) && e.data && typeof e.data === 'object' && 'alignmentVisibility' in (e.data as Row))
         .map((e) => ({ homebrew: pack?.kind === 'homebrew' ? 1 : 0, priority: Number(cp.priority ?? 0), value: (e.data as Row).alignmentVisibility }));
     });
     saying.sort((a, b) => b.homebrew - a.homebrew || b.priority - a.priority);
@@ -8811,7 +8887,8 @@ const LOGGED = [
 
 /**
  * Like private.down_at: the HP at which the campaign's setting marks a character Down, `death.at` of the top attached
- * rules set that says it (the homebrew, then the highest priority), its options applied (private.campaign_choices,
+ * rules set that says it (the homebrew, then the highest priority; one an option switches off left out, #1994), its
+ * options applied (private.campaign_choices,
  * 20261204030000): the choice its own pack stores, read through a rename; else that of the campaign's first option with
  * the id, by entry id: the choice stored there, then its default. Null when none says.
  */
@@ -8832,11 +8909,12 @@ function downAtIn(tables: FakeWorld['tables'], campaignId: unknown): number | nu
     const extending = typeof data.extends === 'string' && data.extends.trim() !== '';
     if (!inPlay.has(key)) inPlay.set(key, extending ? undefined : (stored[key] ?? data.default));
   }
+  const inForce = setsInForce(tables, campaignId);
   const saying = links
     .flatMap(({ cp, entries, stored }) => {
       const pack = tables.packs.find((p) => p.id === cp.pack_id);
       return entries
-        .filter((e) => e.kind === 'rulesSet')
+        .filter((e) => e.kind === 'rulesSet' && inForce.some((s) => s.packId === e.pack_id && s.packEntryId === String(e.pack_entry_id)))
         .map((e) => {
           const data = { ...((e.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === e.id)?.data ?? {}) as Row) };
           let death = data.death && typeof data.death === 'object' ? (data.death as Row) : {};

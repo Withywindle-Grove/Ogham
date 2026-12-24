@@ -10,14 +10,16 @@
 //   * every screen's sources come from the one builder and give one answer: the same rule clash, a pack in chapters
 //     read as one when a change hides an add-on, each rule's book by its title (SP4 #842);
 //   * the book view lists the entries the in-play view does (a switched-off part, an unpicked member, a cross-pack
-//     patch's removal), each with the pack's own fields (ap4-1, X3).
+//     patch's removal), each with the pack's own fields (ap4-1, X3);
+//   * an item sent as its face stays marked as one, whatever is laid over its data (#750, hard rule 5).
 import { describe, expect, it } from 'vitest';
+import { linkDetail } from '../../app/placeLinesAtHand.ts';
 import { campaignChoices } from '../../app/weaponSetup.ts';
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { entriesInPlay } from './optionGate.ts';
 import { changesWith, ruleClashes, type RuleSource } from './ruleGroups.ts';
 import { choicesIfStored, packChoiceOf } from './settingChoices.ts';
-import { attachedPacksOf, bookView, ownEntriesOf, ruleSourcesOf, settingInPlay, type RuleSourcePack } from './settingInPlay.ts';
+import { attachedPacksOf, bookView, ownEntriesOf, ruleSourcesOf, settingInPlay, withRulesSetsInForce, type RuleSourcePack } from './settingInPlay.ts';
 
 // As the app loads them: a link's and an entry's packId is the library row's id; other packs name a pack by its link's
 // metaId and refId.
@@ -153,6 +155,29 @@ describe('the setting in play: the book view (ap4-1)', () => {
   });
 });
 
+describe('the setting in play: an item sent as its face (#750)', () => {
+  // Purpose (hard rule 5): an item sent as its face (no name of its own in its data) keeps its mark when a patch gives
+  // that data a name, in the stack and in the pack's own copies, and a link to it opens nothing; an item sent whole has
+  // no mark, and its link opens.
+  it('keeps the mark under a patch that gives the data a name, so a link still opens nothing', () => {
+    const { packs, entries } = fixture({ zine: { 'mire-walk': 'on' } });
+    const whole = entry('fen-rules', 'item', 'reed-pole', 'Reed pole');
+    const face: CampaignEntry = { ...entry('fen-rules', 'item', 'ring-of-tides', 'Plain ring'), data: { id: 'ring-of-tides', appearsAs: 'Plain ring' } };
+    const patch = entry('moss-notes', 'patch', 'tide-names', 'Tide names', { byOption: 'reed-zine:mire-walk=on', match: { kind: 'item', ids: ['ring-of-tides'] }, change: { name: 'Ring of tides' } });
+    const setting = settingInPlay(packs, [...entries, whole, face, patch], null);
+    const sent = setting.all.find((e) => e.packEntryId === 'ring-of-tides')!;
+    // The patch is laid over: without the mark this row reads as a whole item.
+    expect(sent.data.name).toBe('Ring of tides');
+    for (const list of [setting.all, setting.ownEntries]) {
+      expect(list.find((e) => e.packEntryId === 'ring-of-tides')?.face).toBe(true);
+      expect(list.find((e) => e.packEntryId === 'reed-pole')?.face).toBeUndefined();
+    }
+    const opens = (id: string) => linkDetail({ kind: 'item', packId: '', id, label: id }, row('fen-rules'), { packs, entries: setting.all });
+    expect(opens('ring-of-tides')).toBeNull();
+    expect(opens('reed-pole')?.name).toBe('Reed pole');
+  });
+});
+
 describe('the setting in play: the settled choices', () => {
   // Purpose: a choice made under another pack's key reads the same through the settled choices as through the setting:
   // the item it gates is in play exactly when the choices say the zine's option is on.
@@ -261,6 +286,104 @@ describe('the attached packs from the packs picked at set-up (#905)', () => {
     expect(attached.find('row-fen-rules')?.name).toBe('Fen Rules');
     expect(attached.gate('row-reed-zine')).toEqual(settingInPlay(fixture().packs, fixture().entries, null).attached.gate('row-reed-zine'));
     expect(attached.gate('row-moss-notes')).toBeUndefined();
+  });
+});
+
+describe('the setting in play: the rules sets (#936)', () => {
+  // Purpose: a rules set an option switches off says nothing: it is not among the rules sets every screen reads (the
+  // encounter's steps among them), it is there again when the option is on, and its mark stays beside its pack.
+  it('leaves out a rules set an option switches off', () => {
+    const setting = (choice: string) =>
+      settingInPlay(
+        [link('fen-rules', 'Fen Rules', 1, { kind: 'setting' }), link('moss-notes', 'Moss Notes', 1, { optionChoices: { 'moss-steps': choice } })],
+        [
+          entry('fen-rules', 'rulesSet', 'fen-core', 'Fen core'),
+          entry('moss-notes', 'option', 'moss-steps', 'Moss steps', onOff('off')),
+          entry('moss-notes', 'rulesSet', 'moss-core', 'Moss core', { option: 'moss-steps=on' }),
+        ],
+        null,
+      );
+    const ids = (choice: string) => setting(choice).rulesSets.map((r) => r.id);
+    expect(ids('off')).toEqual(['fen-core']);
+    expect(ids('on')).toEqual(['fen-core', 'moss-core']);
+    expect(setting('off').rulesSetsByPack?.map((s) => [s.packId, !!s.optionOff])).toEqual([
+      ['row-fen-rules', false],
+      ['row-moss-notes', true],
+    ]);
+  });
+
+  // Purpose: a rules set an option switches off supplies nothing else either (#1971): no load rules and no pack named for
+  // them, no hidden charges, no item category, no tiny category. The lower pack's own then count, as with that set gone;
+  // with the option on, the set's count over them.
+  it('takes no load, charge or category rule from a rules set an option switches off', () => {
+    const lower = entry('fen-rules', 'rulesSet', 'fen-core', 'Fen core', {
+      encumbrance: { mode: 'coin', coin: { maxLoadCoin: 500 } },
+      itemCategories: [{ id: 'relic', name: 'Relics', order: 1 }],
+    });
+    const upper = entry('moss-notes', 'rulesSet', 'moss-core', 'Moss core', {
+      option: 'moss-steps=on',
+      encumbrance: { coin: { maxLoadCoin: 300 }, treasureCoin: { gem: 1 } },
+      magicItems: { charges: { hidden: true } },
+      itemCategories: [{ id: 'relic', name: 'Old things', order: 1, unencumbering: true }, { id: 'charm', name: 'Charms', order: 2 }],
+    });
+    const setting = (choice: string, more: CampaignEntry[] = [upper]) =>
+      settingInPlay(
+        [link('fen-rules', 'Fen Rules', 1, { kind: 'setting' }), link('moss-notes', 'Moss Notes', 1, { optionChoices: { 'moss-steps': choice } })],
+        [lower, entry('moss-notes', 'option', 'moss-steps', 'Moss steps', onOff('off')), ...more],
+        null,
+      );
+    const answers = (s: ReturnType<typeof setting>) => ({ load: s.encumbrance, from: s.encumbranceFrom, charges: s.charges, categories: [...s.itemCategories], tiny: [...(s.tinyCategories ?? [])] });
+    expect(answers(setting('off'))).toEqual(answers(setting('off', [])));
+    expect(answers(setting('off'))).toMatchObject({ load: { coin: { maxLoadCoin: 500 } }, from: ['Fen Rules'], charges: { hidden: false }, categories: [['relic', { name: 'Relics', order: 1 }]], tiny: [] });
+    expect(answers(setting('on'))).toMatchObject({
+      load: { coin: { maxLoadCoin: 300 } },
+      from: ['Moss Notes', 'Fen Rules'],
+      charges: { hidden: true },
+      categories: [['relic', { name: 'Old things', order: 1 }], ['charm', { name: 'Charms', order: 2 }]],
+      tiny: ['relic'],
+    });
+  });
+
+  // Purpose: a rules set an option switches off doesn't hide a lower pack's set of the same id (#1971): with the option off
+  // the lower one's rules count, as with the higher pack's set gone; with it on, the higher one stands in its place alone.
+  // The one switched off is still listed by pack, marked. A lower copy its own option switches off counts no more than it.
+  it('reads a lower pack’s rules set of the same id when an option switches the higher one off', () => {
+    const lower = (data: Record<string, unknown> = {}) =>
+      entry('fen-rules', 'rulesSet', 'core', 'Fen core', { ...data, magicItems: { charges: { hidden: true } }, itemCategories: [{ id: 'relic', name: 'Relics', order: 1 }] });
+    const upper = entry('moss-notes', 'rulesSet', 'core', 'Moss core', { option: 'moss-steps=on', itemCategories: [{ id: 'charm', name: 'Charms', order: 2 }] });
+    const setting = (choice: string, sets: CampaignEntry[]) =>
+      settingInPlay(
+        [link('fen-rules', 'Fen Rules', 1, { kind: 'setting' }), link('moss-notes', 'Moss Notes', 1, { optionChoices: { 'moss-steps': choice } })],
+        [entry('moss-notes', 'option', 'moss-steps', 'Moss steps', onOff('off')), ...sets],
+        null,
+      );
+    const answers = (s: ReturnType<typeof setting>) => ({ sets: s.rulesSets, charges: s.charges.hidden, categories: [...s.itemCategories.keys()] });
+    expect(answers(setting('off', [lower(), upper]))).toEqual(answers(setting('off', [lower()])));
+    expect(answers(setting('off', [lower(), upper]))).toMatchObject({ charges: true, categories: ['relic'] });
+    expect(setting('off', [lower(), upper]).rulesSetsByPack?.map((s) => [s.packId, !!s.optionOff])).toEqual([['row-fen-rules', false], ['row-moss-notes', true]]);
+    expect(answers(setting('on', [lower(), upper]))).toMatchObject({ charges: false, categories: ['charm'] });
+    expect(setting('off', [lower({ option: 'moss-steps=on' }), upper]).rulesSets).toEqual([]);
+  });
+
+  // Purpose: a screen that reads the raw entries leaves out the same rules sets as the setting in play does (#2048): one an
+  // option switches off, one a patch removes and one its pack no longer has; every other entry stays as it was read, in
+  // its order.
+  it('leaves out of the raw entries only the rules sets that give nothing', () => {
+    const packs = (choice: string) => [link('fen-rules', 'Fen Rules', 1, { kind: 'setting' }), link('moss-notes', 'Moss Notes', 1, { optionChoices: { 'moss-steps': choice } })];
+    const entries: CampaignEntry[] = [
+      entry('fen-rules', 'rulesSet', 'fen-core', 'Fen core'),
+      entry('fen-rules', 'rulesSet', 'fen-old', 'Fen old'),
+      { ...entry('fen-rules', 'rulesSet', 'fen-gone', 'Fen gone'), removed: true },
+      entry('fen-rules', 'item', 'reed-knife', 'Reed knife', { option: 'moss-steps=on' }),
+      entry('moss-notes', 'option', 'moss-steps', 'Moss steps', onOff('off')),
+      entry('moss-notes', 'rulesSet', 'moss-core', 'Moss core', { option: 'moss-steps=on' }),
+      entry('moss-notes', 'patch', 'no-old', 'No old rules', { byOption: 'moss-steps=off', match: { kind: 'rulesSet', ids: ['fen-old'] }, option: null }),
+    ];
+    const kept = (choice: string) => withRulesSetsInForce(packs(choice), entries);
+    expect(kept('off').map((e) => e.packEntryId)).toEqual(['fen-core', 'reed-knife', 'moss-steps', 'no-old']);
+    expect(kept('on').map((e) => e.packEntryId)).toEqual(['fen-core', 'fen-old', 'reed-knife', 'moss-steps', 'moss-core', 'no-old']);
+    for (const e of kept('off')) expect(entries).toContain(e);
+    for (const choice of ['off', 'on']) expect(kept(choice).filter((e) => e.kind === 'rulesSet').map((e) => e.packEntryId)).toEqual(settingInPlay(packs(choice), entries.filter((e) => !('removed' in e)), null).rulesSets.map((r) => r.id));
   });
 });
 

@@ -12,7 +12,7 @@ import { undoLatest } from '../core/undo.ts';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import type { Db } from '../core/supabase.ts';
 import type { CharacterPlay } from '../modules/characters/playState.ts';
-import { chargesOf, loadHiddenCharges } from '../modules/inventory/charges.ts';
+import { chargesOf, loadHiddenCharges, type HiddenCharges } from '../modules/inventory/charges.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitches, nextTreasureSwitch, setCarryingTreasure, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import {
@@ -83,7 +83,7 @@ export { homebrewItem } from './packHelpers.ts';
 interface Loaded {
   lines: InventoryLine[];
   /** The GM's hidden charge totals (empty for players: the database never sends them). */
-  hidden: Map<string, { total: number | null; spent: boolean }>;
+  hidden: Map<string, HiddenCharges>;
   carriers: NamedCarrier[];
   setting: CampaignSetting;
   mode: EncumbranceMode;
