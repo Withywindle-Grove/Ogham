@@ -1480,9 +1480,12 @@ world.tables.check_results.push({
 });
 world.tables.waiting_encounters.push({ id: 'waiting-road', campaign_id: road.id, expedition_id: road.expedition, check_result_id: 'check-road-prowl', watch: null, state: 'waiting', started_at: null, dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: '2026-11-03T10:00:00Z' });
 world.tables.places.push({ id: 'place-heron-rise', campaign_id: road.id, name: 'Heron Rise', description: '', terrain_id: 'sedge', image_asset_id: null, version: 1, undone: false, created_by: gm, created_at: '2026-11-03T10:00:00Z', updated_at: '2026-11-03T10:00:00Z' });
+// The group was shown the hummock on an earlier visit, so What we know lists it: an old piece shown on the visit under way
+// is not sent to players (#2019).
+world.tables.group_places.push({ id: 'group-place-heron-before', campaign_id: road.id, expedition_id: road.expedition, group_number: 1, place_id: 'place-heron-rise', shown: true, moved_on: true, undone: false, created_at: '2026-11-03T09:00:00Z' });
 world.tables.group_places.push({ id: 'group-place-heron', campaign_id: road.id, expedition_id: road.expedition, group_number: 1, place_id: 'place-heron-rise', shown: true, moved_on: false, undone: false, created_at: '2026-11-03T10:00:00Z' });
 world.tables.place_pieces.push({ id: 'piece-heron', campaign_id: road.id, place_id: 'place-heron-rise', kind: 'description', body: 'A low hummock where grey herons stand in the shallows and watch the causeway.', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false, created_at: '2026-11-03T10:00:00Z' });
-world.tables.piece_shows.push({ id: 'show-heron', campaign_id: road.id, group_place_id: 'group-place-heron', piece_id: 'piece-heron', group_number: 1, shown: true, shown_at: '2026-11-03T10:01:00Z', undone: false });
+world.tables.piece_shows.push({ id: 'show-heron', campaign_id: road.id, group_place_id: 'group-place-heron-before', piece_id: 'piece-heron', group_number: 1, shown: true, shown_at: '2026-11-03T09:01:00Z', undone: false });
 
 const reedCamp = fenTrek('The Reed Camp', 20);
 world.tables.camps.push({ id: 'camp-reed', campaign_id: reedCamp.id, expedition_id: reedCamp.expedition, group_number: 1, day: 0, quick: false, fire_type_id: 'reed-fire', fire_name: 'Reed fire', fuel_item: 'reed-bundle', applied_at: null, created_by: gm, undone: false, version: 1, created_at: '2026-11-03T19:00:00Z', updated_at: '2026-11-03T19:00:00Z' });

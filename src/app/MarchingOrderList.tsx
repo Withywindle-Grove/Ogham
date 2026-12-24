@@ -1,5 +1,5 @@
 // "Edit marching order" (SB12, #1656; page 97, frame 97-P4, approved 2026-12-21): the party's file as a list, front at
-// the top, each row its place, the character's circle and name, and up and down in one pill. The way to change the order
+// the top, no title (#1745: "Front" stands beside the ✕), each row its place, the character's circle and name, and up and down in one pill. The way to change the order
 // without a drag: a player's from ⋯, and everyone's by keyboard or screen reader. Each tap moves one place, at once; the
 // list stays open. The first row's up and the last row's down look unavailable (the frame) and say why on a tap, in a
 // line in the list (the line in a pop-up: never a pop-up on a pop-up).
@@ -70,8 +70,7 @@ export function MarchingOrderList({
 
   return (
     <SheetScope.Provider value>
-      <Dialog label="Marching order" onClose={onClose}>
-        <p className="marching-list__end">Front</p>
+      <Dialog label="Marching order" firstRow={<p className="marching-list__end">Front</p>} onClose={onClose}>
         <ol className="marching-list" aria-label="Marching order, front to rear">
           {marchers.map((m, at) => (
             <li key={m.id} className="marching-list__row">

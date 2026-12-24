@@ -64,7 +64,7 @@ function SceneAlone({ scene, db, gm, campaignId }: { scene: string; db: Db; gm: 
     return <HitPanel line={wanderingCheck} rowText={null} hidden={scene === 'hit-secret'} onReveal={nothing} onSend={nothing} onClose={nothing} accent />;
   }
   if (scene === 'weather-season' || scene === 'weather-noseason') {
-    return <WeatherSheet db={db} user={user} view={{ ...waitingWeather, campaignId } as WeatherView} tables={fenSky} over="14 Reedmonth" onChanged={nothing} onClose={nothing} {...(scene === 'weather-season' ? { onWhichSeason: nothing } : {})} />;
+    return <WeatherSheet db={db} user={user} view={{ ...waitingWeather, campaignId } as WeatherView} tables={fenSky} onChanged={nothing} onClose={nothing} {...(scene === 'weather-season' ? { onWhichSeason: nothing } : {})} />;
   }
   if (scene === 'escape-enter' || scene === 'escape-sent') {
     return <EscapeRollCard request={escapeRoll(scene === 'escape-sent')} onEnter={async () => undefined} />;

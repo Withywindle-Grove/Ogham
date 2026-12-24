@@ -39,7 +39,7 @@ export type HiddenHereState =
     };
 
 /**
- * The pop-up as drawn (82-3): words in, taps out. `counter` the party's place ("1. Gate hall"); `onRoute` and
+ * The pop-up as drawn (82-3), but with no title and no place over it (#1745): words in, taps out. `counter` the party's place ("1. Gate hall"); `onRoute` and
  * `onHazard` a tap on an eye (shown or hidden as it is now); `blockedHazard` the hazard whose eye was just tapped with
  * nothing to show, whose why stands under it (the line in a pop-up, 06 rule 4).
  */
@@ -66,7 +66,7 @@ export function HiddenHereSheet({
   // A sheet from the foot on a phone, a card from 700 px (the 375 px rules: a pop-up becomes a sheet).
   return (
     <SheetScope.Provider value>
-      <Dialog label={HIDDEN_HERE_WORDS.title} over={counter} onClose={onClose} preview={preview}>
+      <Dialog label={HIDDEN_HERE_WORDS.title} over={counter} firstRow={null} onClose={onClose} preview={preview}>
         {state.kind === 'reading' && <p role="status">{HIDDEN_HERE_WORDS.reading}</p>}
         {state.kind === 'failed' && <p role="alert">{HIDDEN_HERE_WORDS.notRead}</p>}
         {state.kind === 'read' && (

@@ -4,6 +4,7 @@
 // and Exploration, the way of exploring, came with #1680.) What it checks, in plain words:
 //   * each state has only the rows that work in it, in the spec's order: before the first session, paused on an
 //     expedition, a split party, in a settlement, in downtime; Exploration has the way as it is beside it, on an expedition;
+//     Rest stands on every expedition, with or without a rest rule (SB26, #1805);
 //   * each row is one line, an icon at the left of its words and a 44 px target, the card 300 px wide in every state
 //     (97-G2, 97-H9) and whole inside the window;
 //   * Rest says "waiting" at its row while the move's read is still out, and nothing beside ⋯ does (gpp-12, DC4);
@@ -19,10 +20,10 @@ const HARBOUR = /The Drowned Marches of the Lantern Coast/;
 const QUAY = /The Reedmouth Quay/;
 
 const STATES: { name: string; query: string; campaign: RegExp; rows: string[] }[] = [
-  { name: 'before the first session', query: 'placePage=spots', campaign: HARBOUR, rows: ['End expedition', 'Start session', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration Wilderness'] },
-  { name: 'paused on an expedition', query: 'placePage=spot&session=paused', campaign: HARBOUR, rows: ['End expedition', 'Resume session', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration Wilderness'] },
+  { name: 'before the first session', query: 'placePage=spots', campaign: HARBOUR, rows: ['End expedition', 'Start session', 'Rest', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration Wilderness'] },
+  { name: 'paused on an expedition', query: 'placePage=spot&session=paused', campaign: HARBOUR, rows: ['End expedition', 'Resume session', 'Rest', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration Wilderness'] },
   // Split already: no Split party, as the groups' own cards put them together again.
-  { name: 'a split party', query: 'placePage=spot&session=running&split=1', campaign: HARBOUR, rows: ['End expedition', 'End session', 'Grant XP', 'Advance time', 'Timers', 'Hooks and rumours', 'Exploration Wilderness'] },
+  { name: 'a split party', query: 'placePage=spot&session=running&split=1', campaign: HARBOUR, rows: ['End expedition', 'End session', 'Rest', 'Grant XP', 'Advance time', 'Timers', 'Hooks and rumours', 'Exploration Wilderness'] },
   { name: 'in a settlement', query: 'town=town', campaign: QUAY, rows: ['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration', 'Start downtime'] },
   { name: 'in downtime', query: 'town=downtime', campaign: QUAY, rows: ['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration', 'End downtime', '+1 week', 'To day'] },
 ];

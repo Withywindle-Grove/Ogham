@@ -2962,7 +2962,6 @@ export function SceneTime({
       user={user}
       view={weather.view}
       tables={tables}
-      over={[bandDate.words, bandDate.season].filter(Boolean).join(', ')}
       onChanged={weather.reload}
       onClose={() => setWeatherOpen(false)}
       onWhichSeason={
@@ -3076,7 +3075,7 @@ export function SceneTime({
       {!(pageFacts && factsInPage) && <FactsRow facts={bandFacts} onOpen={openFact} centred={!expedition} />}
       {!expedition && <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />}
       {stepOpen && <RuleSheet placeName="" name={stepOpen.name} blocks={blocksOfRead(stepOpen.text)} onClose={() => setStepOpen(null)} />}
-      {weatherOpen && <WeatherSheet db={db} user={user} view={weather.view} over={[bandDate.words, bandDate.season].filter(Boolean).join(', ')} onChanged={weather.reload} onClose={() => setWeatherOpen(false)} />}
+      {weatherOpen && <WeatherSheet db={db} user={user} view={weather.view} onChanged={weather.reload} onClose={() => setWeatherOpen(false)} />}
       {/* A player's tap on Light, Rest or the Encounter check (P10; page 18, PL8): the state, then the rule where the
           player's copy of the setting has its words. */}
       {lightAbout && (

@@ -64,7 +64,7 @@ const view = (kind: 'due' | 'in' | 'waiting', extra: Partial<Extract<WeatherView
 });
 
 function sheet(user: CurrentUser, shown: WeatherView, handed = tables()) {
-  render(<WeatherSheet db={untouched} user={user} view={shown} tables={handed} over="14 Reedmonth, spring" onChanged={() => {}} onClose={() => {}} />);
+  render(<WeatherSheet db={untouched} user={user} view={shown} tables={handed} onChanged={() => {}} onClose={() => {}} />);
   return within(screen.getByRole('dialog', { name: /Weather$/ }));
 }
 
@@ -106,7 +106,7 @@ describe('the Weather sheet (S10)', () => {
   it('no season yet: the line opens from an ⓘ beside Which season?, or beside the roll with none', () => {
     const words = 'No season yet: say which season it is, or pick the weather table for today.';
     const waiting = view('waiting', { now: { ...now, tableId: null, tableChoices: ['fen-sky'], season: null, waitingForSeason: true } });
-    render(<WeatherSheet db={untouched} user={gm} view={waiting} tables={tables()} over="14 Reedmonth" onChanged={() => {}} onClose={() => {}} onWhichSeason={() => {}} />);
+    render(<WeatherSheet db={untouched} user={gm} view={waiting} tables={tables()} onChanged={() => {}} onClose={() => {}} onWhichSeason={() => {}} />);
     let s = within(screen.getByRole('dialog', { name: /Weather$/ }));
     expect(s.queryByText(words)).toBeNull();
     const season = s.getByRole('button', { name: 'Which season?' });
@@ -181,6 +181,23 @@ describe('the Weather sheet (S10)', () => {
     expect(sheet(player, view('due', { rolledBy: 'gm' }), new Map()).getByText("The GM rolls today's weather.")).toBeTruthy();
     cleanup();
     expect(sheet(player, view('waiting'), new Map()).getByText('Waiting for the GM to set the season')).toBeTruthy();
+  });
+
+  // Purpose (#1745: no header repeats what was tapped): a player's sheet draws no title in any state; it begins on the
+  // ✕'s row with the weather's own name, or with who rolls, and is still named "Weather" for a screen reader.
+  it("a player's sheet has no title: its first line stands beside the ✕", () => {
+    const headOf = (shown: WeatherView) => {
+      cleanup();
+      const s = sheet(player, shown, new Map());
+      expect(s.queryByRole('heading')).toBeNull();
+      expect(s.queryByText('Weather')).toBeNull();
+      return s.getByRole('button', { name: 'Close' }).closest('.dialog__head')!.querySelector('.dialog__first-row')!.textContent;
+    };
+    expect(headOf(view('in', inDrizzle))).toBe('Drizzle.');
+    expect(headOf(view('due'))).toBe("Today's roll: yours");
+    expect(headOf(view('due', { rolledBy: 'gm' }))).toBe("The GM rolls today's weather.");
+    expect(headOf(view('waiting'))).toBe('Waiting for the GM to set the season');
+    expect(headOf({ kind: 'loading' } as WeatherView)).toBe("Loading today's weather…");
   });
 
   // Purpose (T6's words, the lead 2026-11-15): "Rolled by the GM." when the GM entered it, "Rolled by Sam." when a
