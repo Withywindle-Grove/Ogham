@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import { ancestorsOf, holdersOfLocations, nameWithoutKey, placesInside, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
-import { Dialog } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon, StepIcon } from '../ui/icons.tsx';
 import { PlaceRow, PlaceRows } from '../ui/PlaceRows.tsx';
 import './FindPlace.css';
@@ -70,9 +70,11 @@ export function PlacesSheet({ of, places, partyAt, readable, onRead, onClose }: 
   );
 
   return (
-    <Dialog label={title} over={bareName(of)} firstRow={<h2 className="dialog__title dialog__title--large">{title}</h2>} onClose={onClose}>
-      <div className="places-sheet">{rowsOf(of, 0)}</div>
-    </Dialog>
+    <SheetScope.Provider value>
+      <Dialog label={title} over={bareName(of)} firstRow={<h2 className="dialog__title dialog__title--large">{title}</h2>} onClose={onClose}>
+        <div className="places-sheet">{rowsOf(of, 0)}</div>
+      </Dialog>
+    </SheetScope.Provider>
   );
 }
 

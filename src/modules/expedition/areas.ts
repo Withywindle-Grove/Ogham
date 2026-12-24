@@ -112,6 +112,12 @@ export function chainAreaOf(chain: readonly ChainPlace[]): (AreaFields & { entry
   return null;
 }
 
+/**
+ * Whether a place chain is in a settlement by the pack's marks (07, Settlements): the place, or one it sits in, has a
+ * `settlement` block, or its nearest Area is played as one. Pure.
+ */
+export const chainInSettlement = (chain: readonly ChainPlace[]): boolean => chainAreaOf(chain)?.mode === 'settlement' || chain.some((place) => isRecord(place.data.settlement));
+
 /** A crossing's change of method: the method's id and the Area that plays it. */
 export interface Crossing {
   method: string;

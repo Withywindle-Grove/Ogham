@@ -129,16 +129,17 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // A player's Scene with Move on's sheet open (SC2, #914): the sheet's rows. The card's headings are in the accent, not
-    // the sub-heading's look (Headed piece, #1688).
-    id: 'where-to',
+    // A player's Scene with Travel open (#1690): the sheet's rows. The card's headings are in the accent, not the
+    // sub-heading's look (Headed piece, #1688).
+    id: 'players-travel',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&placePage=spot&session=running&ways=1', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await openTab(page, 'Scene');
       await page.getByRole('button', { name: 'Move on' }).first().click();
+      await page.getByRole('button', { name: 'Travel' }).click();
       const sheet = page.getByRole('dialog').last();
-      await expect(sheet.locator('.destination-row').first()).toBeVisible();
+      await expect(sheet.locator('.travel-row').first()).toBeVisible();
       await settle(page, sheet);
       return page.locator('body');
     },

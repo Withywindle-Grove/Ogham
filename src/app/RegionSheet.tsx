@@ -7,7 +7,7 @@
 //   - A level's short facts stand first under its name on Knowledge, with no heading and no eye (rgs-1).
 //   - The eye at the right end of each heading, on both tabs, shows that piece to the players (rgs-2, `useRegionEyes`): no
 //     count and no line. While what the players see is not read, no eye is drawn (never a shut one by mistake).
-//   - The Encounters and Resting switches are #1680's.
+//   - The Encounters and Resting switches stand first on Rules (97-G24; #1680), also where the book has no rule.
 // A place entry is the GM's, so this sheet is never a player's (hard rule 5).
 import { useRef, useState, type ReactNode } from 'react';
 import { knowledgeLevels, ruleLevels, type Level } from '../modules/expedition/placeLevels.ts';
@@ -16,7 +16,7 @@ import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { HeadedPiece } from '../ui/HeadedPiece.tsx';
-import { EyeToggle } from '../ui/parts.tsx';
+import { EyeToggle, Switch } from '../ui/parts.tsx';
 import { PlaceFactLines, SectionWords, type FactLinks } from './PlaceFacts.tsx';
 import type { PieceEye, RegionEyes } from './regionEyes.tsx';
 import './RegionSheet.css';
@@ -24,8 +24,9 @@ import './RegionSheet.css';
 const TABS = ['Knowledge', 'Rules'] as const;
 type RegionTab = (typeof TABS)[number];
 
-/** The line over a tab whose eyes could not be read. */
+/** The line over a tab whose eyes, on Rules the two switches too, could not be read. */
 export const EYES_UNREAD = 'Couldn’t read what the players see. Close this and try again.';
+export const RULES_UNREAD = 'Couldn’t read the switches or what the players see. Close this and try again.';
 
 export function RegionSheet({ levels, eyes, links, onClose }: { levels: readonly Level[]; eyes: RegionEyes; links?: FactLinks | undefined; onClose: () => void }) {
   const [tab, setTab] = useState<RegionTab>('Knowledge');
@@ -53,7 +54,7 @@ export function RegionSheet({ levels, eyes, links, onClose }: { levels: readonly
         <SheetScope.Provider value>
           <Dialog label="Region" wide firstRow={tabs} onClose={onClose}>
             <div ref={body} className="region-sheet">
-              {(tab === 'Knowledge' ? eyes.sectionsUnread : eyes.rulesUnread) && <p className="auth__meta region-sheet__none">{EYES_UNREAD}</p>}
+              {(tab === 'Knowledge' ? eyes.sectionsUnread : eyes.rulesUnread) && <p className="auth__meta region-sheet__none">{tab === 'Knowledge' ? EYES_UNREAD : RULES_UNREAD}</p>}
               {tab === 'Knowledge' ? <Knowledge levels={knowledgeLevels(levels)} eyes={eyes} links={links} /> : <Rules levels={ruleLevels(levels)} eyes={eyes} />}
             </div>
           </Dialog>
@@ -80,7 +81,51 @@ function Knowledge({ levels, eyes, links }: { levels: readonly Level[]; eyes: Re
 }
 
 function Rules({ levels, eyes }: { levels: readonly Level[]; eyes: RegionEyes }) {
-  if (levels.length === 0) return <Nothing>The book has no rules of its own for this region.</Nothing>;
+  return (
+    <>
+      <RegionSwitches eyes={eyes} />
+      {levels.length === 0 ? <Nothing>The book has no rules of its own for this region.</Nothing> : <RuleLevels levels={levels} eyes={eyes} />}
+    </>
+  );
+}
+
+const SWITCHES = [
+  { which: 'encounters', name: 'Encounters' },
+  { which: 'resting', name: 'Resting' },
+] as const;
+
+/**
+ * The two switches side by side (97-G24), each spoken with the place it is kept for. While they are read their place is
+ * kept, empty, so nothing under them moves; a failed read draws none.
+ */
+function RegionSwitches({ eyes }: { eyes: RegionEyes }) {
+  const drawn = SWITCHES.flatMap(({ which, name }) => {
+    const toggle = eyes.region(which);
+    return toggle ? [{ which, name, toggle }] : [];
+  });
+  if (eyes.switchesComing)
+    return (
+      <div className="region-sheet__switches region-sheet__switches--coming" aria-hidden="true">
+        {SWITCHES.map(({ which, name }) => (
+          <div key={which} className="region-sheet__switch">
+            <Switch boxed label={name} on={false} onChange={() => undefined} />
+          </div>
+        ))}
+      </div>
+    );
+  if (drawn.length === 0) return null;
+  return (
+    <div className="region-sheet__switches">
+      {drawn.map(({ which, name, toggle }) => (
+        <div key={which} role="group" aria-label={toggle.placeName} className={toggle.glowClass('region-sheet__switch')}>
+          <Switch boxed label={name} on={toggle.on} onChange={toggle.onTap} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RuleLevels({ levels, eyes }: { levels: readonly Level[]; eyes: RegionEyes }) {
   return levels.map((level, i) => (
     <LevelPart key={i} name={level.name}>
       {level.rules.map(({ rule }) => (

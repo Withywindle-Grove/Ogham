@@ -81,13 +81,16 @@ import type { PlayerTab } from './navTabs.ts';
 import { PlayerScreen } from './PlayerScreen.tsx';
 import { PlayerViewContext, type PlayerView, type WaitingTarget } from './playerView.ts';
 import { PartyGroups } from './PartyGroups.tsx';
+import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { SceneLightProvider } from './sceneLight.tsx';
+import { Exploration } from './Exploration.tsx';
 import { GmScenePageProvider } from './gmScenePageNow.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import type { SceneTopWords } from './SceneBarWords.tsx';
+import { GmNoticesProvider } from './gmNotices.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
@@ -630,6 +633,7 @@ export function GmCampaign({
     {/* The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549). */}
     <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows} settings={() => setSection('rules')}>
       <HeaderFoldProvider fold={fold}>
+      <GmNoticesProvider>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
@@ -680,6 +684,7 @@ export function GmCampaign({
             {/* A Move…'s checks (alsoWhen) go from the travel card to the time strip's card (build order 8). */}
             {/* Move on (5b-0) runs its moves through the time strip's advance; the GM's place page (5b) mounts it, and
                 its "Waiting for you" holds the strip's encounter cards (sceneWaiting.tsx). */}
+            <ScenePopUpScope.Provider value>
             <SceneCardProvider>
               <SceneMoveProvider>
                 <SceneLightProvider>
@@ -696,10 +701,12 @@ export function GmCampaign({
                     return marcher.kind === 'pc' && listed ? () => setViewing({ id: marcher.id, name: marcher.name, tab: 'player', from: 'Scene' }) : null;
                   }}
                 />
+                <Exploration db={db} user={user} campaignId={campaign.id} />
                 </GmScenePageProvider>
                 </SceneLightProvider>
               </SceneMoveProvider>
             </SceneCardProvider>
+            </ScenePopUpScope.Provider>
           </>
         ) : section === 'rules' ? (
           <>
@@ -855,6 +862,7 @@ export function GmCampaign({
       </div>
     </section>
           </BelowTopRowProvider>
+      </GmNoticesProvider>
       </HeaderFoldProvider>
     </GmMenu>
     </SceneWaitingProvider>

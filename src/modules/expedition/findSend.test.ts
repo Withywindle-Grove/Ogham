@@ -73,6 +73,16 @@ describe('what a hoard sends (K16a rows to K16b)', () => {
     expect(rows.map(rowKey)).toEqual(['0:coin', '1:coin', '2:thing', '3:thing']);
   });
 
+  // Purpose (#2075): a magic item that is one of the setting's goes with the plain name the book gives it, cut to what a
+  // line holds, and never its real name; an ordinary one goes by its item alone, and one the setting lacks by its words.
+  it('sends a magic item of the setting under the book’s plain name', () => {
+    const opals = rows[2] as Extract<HoardRow, { kind: 'thing' }>;
+    const things = (text: string, items = new Map([['moon-opal', 'entry-opal']])) => sendOf([{ ...opals, text, magic: 'Tears of the Ebb' }, { ...opals, entry: 5 }], items).things;
+    expect(things('Two milky stones')).toEqual([{ libraryEntryId: 'entry-opal', name: 'Two milky stones', qty: 1 }, { libraryEntryId: 'entry-opal', qty: 1 }]);
+    expect(things('m'.repeat(999))[0]).toEqual({ libraryEntryId: 'entry-opal', name: 'm'.repeat(200), qty: 1 });
+    expect(things('Two milky stones', new Map())[0]).toEqual({ name: 'Two milky stones', qty: 1 });
+  });
+
   // Purpose (#1659): a part of a stack sends that many and says of how many; never more than the row has; a row none of
   // which goes is left out; a coin row that holds no coin is named by its key alone.
   it('sends a part of each row', () => {

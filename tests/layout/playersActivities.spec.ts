@@ -1,22 +1,17 @@
-// The players' common activities (SC5 of docs/specs/scene-loop.md, #915; rulings sl-5 to sl-7; frame 81-5 of
-// docs/design/mockups/december/81-scene-loop-sitting-a.html, approved 2026-12-09), in a real browser on the layout page's
-// invented harbour with invented actions (?activities=1, =long, =blocks: the setting's common ones; &own=1: the jetty's
-// own, which the page draws nowhere since #1688). What it checks, in plain words:
-//   * the Adventure tile (#1683) opens one pop-up, "What anyone can do anywhere", the common activities grouped as the pack groups them,
-//     each a row of at least 44 px;
-//   * a row opens the activity's words over the pop-up, in the same form as the pop-up (CLAUDE.md: a pop-up opened from
-//     inside another keeps its own form), on top of it; closing them goes back to the list;
-//   * a rule the pack sets out in blocks (d5-16) is drawn block by block as 01-08j, with no button but the ✕;
-//   * before anything is shown Adventure is there too, and nothing of the place's own (d5-18);
+// A place's own activities on the players' Scene (#915, then #1688; 97-P2), in a real browser on the layout page's
+// invented harbour with invented actions (?activities=1: the setting's common ones; &own=1: the jetty's own). The page
+// lists none of either: the setting's rules are behind the Adventure tile (sceneQuest.spec.ts, #1691). What it checks, in
+// plain words:
+//   * before anything is shown Adventure is there, and nothing of the place's own (d5-18);
 //   * nothing scrolls sideways, no text is under 14 px, and axe finds no serious problem, at 375, 834 and 1024 px, in
 //     light and dark. Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-async function openScene(page: Page, state: 'spots' | 'spot', activities: '1' | 'long' | 'blocks' = '1', own: '' | '1' = '1') {
-  await page.goto(`/layout.html?as=player&placePage=${state}&session=running&activities=${activities}${own ? `&own=${own}` : ''}`);
+async function openScene(page: Page) {
+  await page.goto('/layout.html?as=player&placePage=spot&session=running&activities=1&own=1');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
   await openTab(page, 'Scene');
   await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
@@ -27,83 +22,10 @@ for (const width of [375, 834, 1024] as const) {
     test.describe(`the players' Activities (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 1000 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (SC5; 81-5; #1683): Adventure opens the common activities in one pop-up, grouped as the pack groups them, the
-      // one without rule text left out, each a row of at least 44 px.
-      test('the common activities', async ({ page }) => {
-        await openScene(page, 'spots', 'long');
-        await page.getByRole('button', { name: 'Adventure' }).click();
-        const popUp = page.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' });
-        await expect(popUp).toBeVisible();
-        await expect(popUp.getByRole('heading', { level: 4 })).toHaveText(['Searching', 'Doors']);
-        const doors = popUp.getByRole('region', { name: 'Doors' }).getByRole('button');
-        await expect(doors).toHaveText([/Listen/, /Force a door/, /Listen at the iron-bound door of the Drowned Customs House/]);
-        await expect(popUp.getByRole('button', { name: /Shout/ })).toHaveCount(0);
-        const popBox = await popUp.boundingBox();
-        for (const box of await Promise.all((await allOf(popUp.locator('.list-row'), { atLeast: 1 })).map((b) => b.boundingBox()))) {
-          expect(box!.height).toBeGreaterThanOrEqual(44);
-          expect(box!.x + box!.width).toBeLessThanOrEqual(popBox!.x + popBox!.width + 0.5);
-        }
-        await page.screenshot({ path: `test-results/layout-screens/players-common-activities-${width}-${scheme}.png`, fullPage: false });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
-      });
-
-      // Purpose (CLAUDE.md, a pop-up opened from inside another keeps its own form; 81-5): a row opens its words over
-      // the pop-up, in the pop-up's form and on top of it; closing them goes back to the list.
-      test('a common activity’s words over the pop-up', async ({ page }) => {
-        await openScene(page, 'spots');
-        await page.getByRole('button', { name: 'Adventure' }).click();
-        const popUp = page.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' });
-        await popUp.getByRole('button', { name: /Force a door/ }).click();
-        const sheet = page.getByRole('dialog', { name: 'Force a door' });
-        await expect(sheet.getByText('A stuck or barred door may be forced by one character at a time.')).toBeVisible();
-        await expect(sheet.getByText('From your setting: Fen Rules, p. 88')).toBeVisible();
-        // The same form as the pop-up under it (both cards, or both sheets), and on top: its middle is its own.
-        const sheetForm = await sheet.evaluate((el) => el.classList.contains('dialog--sheet'));
-        expect(sheetForm).toBe(await popUp.evaluate((el) => el.classList.contains('dialog--sheet')));
-        await expect
-          .poll(() =>
-            sheet.evaluate((el) => {
-              const r = el.getBoundingClientRect();
-              return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-            }),
-          )
-          .toBe(true);
-        await page.screenshot({ path: `test-results/layout-screens/players-common-activity-rule-${width}-${scheme}.png`, fullPage: false });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
-        await sheet.getByRole('button', { name: 'Close' }).click();
-        await expect(sheet).toBeHidden();
-        await expect(popUp).toBeVisible();
-      });
-
-      // Purpose (d5-16; 01-08j): a rule set out in blocks is drawn block by block on the same sheet: the roll line, the
-      // titled table with its headings and rows inside the sheet, the bold lead-in, the source last, nothing to tap but ✕.
-      test('an activity’s rule in blocks', async ({ page }) => {
-        await openScene(page, 'spots', 'blocks');
-        await page.getByRole('button', { name: 'Adventure' }).click();
-        await page.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' }).getByRole('button', { name: /Force a door/ }).click();
-        const sheet = page.getByRole('dialog', { name: 'Force a door' });
-        await expect(sheet.getByText('Roll a d6: the door opens on a 1 or a 2.')).toBeVisible();
-        const table = sheet.getByRole('table');
-        await expect(table.getByText('Modifiers')).toBeVisible();
-        await expect(table.getByRole('columnheader')).toHaveText(['When', 'The door opens on']);
-        await expect(table.getByRole('row')).toHaveCount(4);
-        await expect(sheet.locator('strong', { hasText: 'Time and noise' })).toBeVisible();
-        await expect(sheet.getByText('From your setting: Fen Rules, p. 88')).toBeVisible();
-        const [sheetBox, tableBox, sourceBox] = await Promise.all([sheet.boundingBox(), table.boundingBox(), sheet.getByText('From your setting: Fen Rules, p. 88').boundingBox()]);
-        expect(tableBox!.x + tableBox!.width).toBeLessThanOrEqual(sheetBox!.x + sheetBox!.width + 0.5);
-        expect(sourceBox!.y).toBeGreaterThan(tableBox!.y + tableBox!.height);
-        await expect(sheet.getByRole('button')).toHaveCount(1);
-        await page.screenshot({ path: `test-results/layout-screens/players-activity-rule-blocks-${width}-${scheme}.png`, fullPage: false });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
-      });
-
-      // Purpose (d5-18, 2026-11-20; #1683; #1688): before anything of the place is shown the Adventure tile stands with the
-      // common activities; the place's name is there, and none of its own activities, which the page never lists.
+      // Purpose (d5-18, 2026-11-20; #1683; #1688): before anything of the place is shown the Adventure tile stands; the
+      // place's name is there, and none of its own activities, which the page never lists.
       test('Adventure before anything is shown', async ({ page }) => {
-        await openScene(page, 'spot');
+        await openScene(page);
         await expect(page.getByRole('heading', { name: '1. The jetty' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Adventure' })).toBeVisible();
         await expect(page.getByRole('region', { name: 'Activities' })).toHaveCount(0);

@@ -10,6 +10,12 @@
   margin: 0;
 }
 
+/* Labelled lines 8 px apart (#870; page 70) where a part of the sheet stacks them in block flow, as the burden's levels
+   do: the rule above takes a line's own 8 px. A line that is the sheet's own child is spaced by the sheet's gap. */
+.breakdown-sheet > * > .book-line + .book-line {
+  margin-block-start: var(--space-2);
+}
+
 .breakdown-sheet__figure {
   font-weight: 700;
 }

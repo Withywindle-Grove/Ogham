@@ -10,6 +10,7 @@ import { groupName } from '../../core/partyGroups.ts';
 import { timeWords } from '../../core/timeWords.ts';
 import { readRuleText, ruleTextParagraphs } from '../library/ruleText.ts';
 import { ranOutWords } from './ranOutLog.ts';
+import { WAY_NAMES, type WayOfExploring } from './wayOfExploring.ts';
 
 /** The entry's main change, and its values before and after (an empty object for none). */
 const changeOf = (entry: LogEntry) => ({ main: entry.main, before: entry.main.before ?? {}, after: entry.main.after ?? {} });
@@ -239,17 +240,24 @@ export const regionSwitchSentence: LogSentence = (entry, { by }) => {
 export const chooseWaySentence: LogSentence = (entry, { by, names, named }) => {
   const row = entry.events.find((e) => e.targetTable === 'exploration_choices')?.after ?? changeOf(entry).after;
   const place = named(names.placeNames ?? new Map(), row.place_id, 'a place');
-  return by(typeof row.way === 'string' ? `set the way of exploring ${place} to ${row.way.charAt(0).toUpperCase()}${row.way.slice(1)}` : `set the way of exploring ${place} back to the book's`);
+  return by(typeof row.way === 'string' ? `set the way of exploring ${place} to ${WAY_NAMES[row.way as WayOfExploring] ?? row.way}` : `set the way of exploring ${place} back to the book's`);
 };
 
-// A section of a place's Knowledge shared, or taken back (P4, p4s-2): the GM's line alone. It is everyone's in the campaign
-// (Francis, 2026-12-23), so the line says "the party", split or not; the section's heading and the place by the pack's words (kept on the share's row).
-export const knowledgeSentence: LogSentence = (entry, { by }) => {
+// A section of a place's Knowledge shared, or taken back (P4, p4s-2): the GM's line alone; the section's heading and the
+// place by the pack's words (kept on the share's row).
+const knowledgeWords = (entry: Parameters<LogSentence>[0], whom: (row: Record<string, unknown>) => string): string => {
   const row = entry.events.find((e) => e.targetTable === 'knowledge_shares')?.after ?? changeOf(entry).after;
   const heading = typeof row.heading === 'string' && row.heading.trim() ? `“${row.heading.trim()}”` : 'a section';
   const place = typeof row.place_name === 'string' && row.place_name ? row.place_name : 'a place';
-  return by(row.shared === true ? `shared ${heading} of ${possessive(place)} knowledge with the party` : `took back ${heading} of ${possessive(place)} knowledge from the party`);
+  return row.shared === true ? `shared ${heading} of ${possessive(place)} knowledge with ${whom(row)}` : `took back ${heading} of ${possessive(place)} knowledge from ${whom(row)}`;
 };
+
+/** placeKnowledge.share: it reaches every player of the campaign, with the party or not (Francis, 2026-12-23). */
+export const knowledgeSentence: LogSentence = (entry, { by }) => by(knowledgeWords(entry, () => 'the players'));
+
+/** placeKnowledge.eye, retired by #1924: a share went to one group, and its lines still say to which. */
+export const groupKnowledgeSentence: LogSentence = (entry, { by }) =>
+  by(knowledgeWords(entry, (row) => (typeof row.group_number === 'number' && row.group_number !== 1 ? groupName(row.group_number) : 'the party')));
 
 export const editPlaceSentence: LogSentence = (entry, { by, names, named }) => {
   const id = entry.events.find((e) => e.targetTable === 'places' || e.targetTable === 'place_notes')?.targetId;

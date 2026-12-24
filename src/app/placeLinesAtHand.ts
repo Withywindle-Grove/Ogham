@@ -7,7 +7,7 @@
 // read on the GM's device from the campaign's entries, and never sent.
 import { useEffect, useMemo, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
-import { idsInFacts, isNamedKind, linesAtHand, type GmFacts, type HandLine, type LinesAtHand, type PieceRef } from '../modules/expedition/pieceNames.ts';
+import { countInLine, idsInFacts, isNamedKind, linesAtHand, type GmFacts, type HandLine, type LinesAtHand, type PieceRef } from '../modules/expedition/pieceNames.ts';
 import { hoardRows } from '../modules/expedition/hoard.ts';
 import { chunksOf, creatureWordsOf } from '../modules/expedition/placeFromPack.ts';
 import { PLACE_TEXT_MAX } from '../modules/expedition/placePlay.ts';
@@ -44,8 +44,6 @@ export type CardLines = LinesAtHand<BookDetail>;
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-// A creature's count after its id in the stored line: "reed-ferryman ×3 (asleep)" → "3"; "×1d4" → "1d4".
-const COUNT = /^\S+ ×(\S+)/;
 
 /**
  * A range set out in bands (G-219) as the row's one figure (FX1 ⚑ 1, ruled by Francis 2026-12-06, "Bands as one
@@ -100,7 +98,7 @@ function pieceRefsOf(gm: GmFacts, fromPack: boolean, known: (ref: string) => boo
   return idsInFacts(gm).flatMap((w): PieceRef[] => {
     const ref = `${w.kind}/${w.id}`;
     if (!fromPack && !known(ref)) return [];
-    return [{ ref, count: w.kind === 'statBlock' ? (COUNT.exec(gm.statLine)?.[1] ?? null) : null }];
+    return [{ ref, count: w.kind === 'statBlock' ? countInLine(gm.statLine) : null }];
   });
 }
 

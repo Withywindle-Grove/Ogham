@@ -8,9 +8,10 @@
 //   * a picture, a piece the GM typed with no stat block, and a name no attached pack has, count for nothing.
 // And the card made from them (65-7 C): each picked piece's Detail row and the other side's name. All read on the GM's
 // device from the campaign's entries (bookReader), never sent.
-import { MEET_DICE_COUNT, type MeetPiece } from '../modules/expedition/encounterPlay.ts';
+import { keptCount, type MeetPiece } from '../modules/expedition/encounterPlay.ts';
 import type { EncounterPiece } from '../modules/expedition/encounterSequence.ts';
-import { idsInFacts } from '../modules/expedition/pieceNames.ts';
+import { countAt } from '../modules/expedition/bookRows.ts';
+import { countInLine, idsInFacts } from '../modules/expedition/pieceNames.ts';
 import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
 import { bookReader, type AtHandPlace, type AtHandRead } from './placeLinesAtHand.ts';
 
@@ -27,21 +28,10 @@ export interface Meetable {
 
 /** The kinds of piece that are never met, whatever their GM facts name. */
 const NEVER_MET: ReadonlySet<PieceKind> = new Set(['description', 'treasure', 'hazard']);
-// A creature's count after its id in the stored line: "reed-ferryman ×3 (asleep)" → "3"; "×1d4" → "1d4".
-const COUNT = /^\S+ ×(\S+)/;
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-
-/** A count `encounter.meet` keeps: a whole number from 1 to 999, or a dice count as written ("1d4"; C2 "A"); else none. */
-function keptCount(count: string | null): number | string | undefined {
-  if (count === null) return undefined;
-  if (MEET_DICE_COUNT.test(count)) return count;
-  if (!/^\d+$/.test(count)) return undefined;
-  const n = Number(count);
-  return n >= 1 && n <= 999 ? n : undefined;
-}
 
 type MeetKind = 'statBlock' | 'npc';
 /** A Detail row's whole entry, as the place card's lines build it (the BookDetail of BookDetail.tsx). */
@@ -70,7 +60,7 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
     if (NEVER_MET.has(p.kind)) continue;
     for (const named of idsInFacts(p.gm)) {
       if (named.kind === 'item') continue;
-      add(named.kind, named.id, named.kind === 'statBlock' ? (COUNT.exec(p.gm.statLine)?.[1] ?? null) : null, p.id);
+      add(named.kind, named.id, named.kind === 'statBlock' ? countInLine(p.gm.statLine) : null, p.id);
     }
   }
   if (place) {
@@ -92,6 +82,14 @@ export function foesToMeet(foes: readonly { statBlockId: string; count: string; 
     const kept = keptCount(count);
     return [{ key: `statBlock/${id}`, name, count, meet: { statBlockId: id, ...(kept !== undefined ? { count: kept } : {}) }, other: { kind: 'statBlock' as const, id, name, data: entry.data } }];
   });
+}
+
+/** Who a creature's or a person's own sheet meets with Fight (#1673): that one, a creature with its count at the place. */
+export function entryToMeet(read: AtHandRead, home: string | null, place: Record<string, unknown>, kind: MeetKind, id: string): Meetable[] {
+  const entry = bookReader(read, home).byRef(`${kind}/${id}`);
+  if (kind === 'statBlock') return foesToMeet([{ statBlockId: id, count: countAt(place, id), entry }]);
+  const name = entry?.name.trim() ?? '';
+  return entry && name ? [{ key: `npc/${id}`, name, count: null, meet: { npcId: id }, other: { kind, id, name, data: entry.data } }] : [];
 }
 
 /**

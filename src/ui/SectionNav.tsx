@@ -1,7 +1,6 @@
-// A role's sections, the same everywhere (ruled 2026-10-23): the same sections, in the same order, with the same
-// icons on phone and tablet. A phone shows them as bottom tabs, a tablet in portrait as tabs at the top, a
-// tablet in landscape as the left column (the screen's grid places it there). Only the look changes with the
-// width, so the CSS does it all. A tab can carry a quiet count (the GM's "Waiting for you").
+// A role's sections as the phone's bottom tabs, upright or on its side (ruled 2026-10-23, 2026-10-24): the same
+// sections, in the same order, with the same icons as a tablet and a PC, whose tabs are the ≡ drawer's Sections
+// (`DrawerSections`, app/shellMenu.tsx; mpd-1). A tab can carry a quiet count (the GM's "Waiting for you").
 import { Icon, type IconName } from './icons.tsx';
 import './SectionNav.css';
 

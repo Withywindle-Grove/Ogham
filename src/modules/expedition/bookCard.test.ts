@@ -2,18 +2,19 @@
 // Invented places, creatures and words only. In plain words:
 //   * within one heading the rows stand in SB3's order: read aloud, the narrative, the danger, the place's rules, the
 //     people, the items, the tables; two rows of one kind keep the book's order;
-//   * a heading starts its own part: no row leaves its heading;
+//   * a heading starts its own section (#2038): no row leaves its heading, and what stands before the first is no section's;
+//   * a section counts its rows that players see: its own, the lists under them and each row of a table;
 //   * a list stands under the row it belongs to; after a box it stands next to it; first of all, on its own;
 //   * the page is at the foot;
 //   * a table's rows keep the number they have in the pack's own list, a row the app can't read counted too;
 //   * a row's eye is named by its term, its title or its first words.
 import { describe, expect, it } from 'vitest';
-import { bookCardOf, bookCardTable, bookRowName, type BookCard } from './bookCard.ts';
+import { allParts, bookCardOf, bookCardTable, bookRowName, shownIn, type BookCard } from './bookCard.ts';
 import { bookRowsOf } from './bookRows.ts';
 
 type Entry = { kind: string; packEntryId: string; name: string; data: Record<string, unknown> };
 const rowsOf = (...blocks: Record<string, unknown>[]) => bookRowsOf<Entry>({ gm: { text: { blocks } }, rules: [{ id: 'cold', name: 'Cold water', text: 'It bites.' }] }, []);
-const nameOf = (card: BookCard<Entry>) => card.parts.map((part) => [bookRowName(part.row), ...part.under.map((list) => bookRowName(list.row))].join(' > '));
+const nameOf = (card: BookCard<Entry>) => allParts(card).map((part) => [bookRowName(part.row), ...part.under.map((list) => bookRowName(list.row))].join(' > '));
 const box = (title: string, tap?: Record<string, unknown>) => ({ box: [{ p: 'Words.' }], title, ...(tap ? { tap } : {}) });
 const table = { table: { title: 'Drift', rows: [['1', 'Rope']], columns: ['d6', 'Found'] } };
 
@@ -49,6 +50,35 @@ describe('the order of a place’s rows', () => {
     const card = bookCardOf(rowsOf({ source: 'p. 12' }, { p: 'Words.' }));
     expect(card.sources).toEqual(['p. 12']);
     expect(nameOf(card)).toEqual(['Words.']);
+  });
+});
+
+describe('the sections a heading folds', () => {
+  const [before, hall, loft] = [{ p: 'Before.' }, { h: 'The hall' }, { h: 'The loft' }];
+
+  // Purpose (sfm-1): what stands before the first heading is outside every section, so it never folds; each heading
+  // holds what follows it, up to the next one, and a heading with nothing under it is still there.
+  it('holds what follows its heading, and nothing from before the first', () => {
+    const card = bookCardOf(rowsOf(before, hall, { p: 'In the hall.' }, { list: ['Nets'] }, loft, { source: 'p. 12' }));
+    expect(card.parts.map((part) => bookRowName(part.row))).toEqual(['Before.']);
+    expect(card.sections.map(({ heading, parts }) => [bookRowName(heading.row), parts.map((part) => [bookRowName(part.row), part.under.length])])).toEqual([
+      ['The hall', [['In the hall.', 1]]],
+      ['The loft', []],
+    ]);
+    expect(card.sources).toEqual(['p. 12']);
+  });
+
+  // Purpose (sfm-1, reading 2): the number beside a shut heading is how many of its rows players see: a row with an id,
+  // a list under one, and every shown row of a table, also of a table no attached pack has, because players still read
+  // it; never a danger box's, a row's of no id, or a row's of another section.
+  it('counts the rows that players see', () => {
+    const rows = rowsOf(hall, { id: 'desk', lead: 'Desk', text: 'Words.' }, { id: 'ink', list: ['Ink'] }, { p: 'No eye.' }, { id: 'never', ...box('Danger', { fight: ['lurker'] }) }, { id: 'drift', tableRef: 'tide' }, { id: 'lost', tableRef: 'no-such-table' });
+    const { parts } = bookCardOf(rows).sections[0]!;
+    const count = (shown: Record<string, number>) => shownIn(parts, (id) => shown[id] ?? 0);
+    expect(count({})).toBe(0);
+    expect(count({ desk: 1 })).toBe(1);
+    expect(count({ desk: 1, ink: 1, drift: 2, lost: 1 })).toBe(5);
+    expect(count({ never: 1, elsewhere: 1 })).toBe(0);
   });
 });
 

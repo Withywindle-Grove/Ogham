@@ -46,6 +46,17 @@
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
   --scrim: rgb(0 0 0 / 35%);
   --fog: #3b332b; /* the players' map's fog (82-2 P, 82-6; #959): the same in light and dark, it is painted on the map's picture */
+  /* What the GM's dungeon map draws over a map's picture (97-G60 to G64; #1792): the picture is the same in light and
+     dark, so these are too. */
+  --map-around: #9d9487; /* round the picture */
+  --map-mark: #28231d; /* a number, its circle, a door */
+  --map-mark-edge: #fffdf8; /* the light edge of a line, a marker and a circle: 3:1 on any ground */
+  --map-dim: rgb(0 0 0 / 28%); /* what players don't see */
+  --map-plan: #6e2a1f; /* the plan's part of this turn, and the markers */
+  --map-plan-rest: #6b655c; /* the part that waits for the turn after */
+  --map-guide: #8f5600; /* a player's line, a secret door */
+  --on-picture: #ffffff; /* the eye on a creature's picture (97-G32; #1673), with its dark halo: the same in light and dark, it stands on the picture */
+  --halo-picture: drop-shadow(0 0 1px rgb(0 0 0 / 90%)) drop-shadow(0 1px 3px rgb(0 0 0 / 70%));
   /* a level the app draws (crosshatch-maps CM2, #1861; page 98): the GM's ground is light, the players' dark in both themes */
   --map-ground: #f3ecdf;
   --map-hatch: #8b8172;
@@ -165,6 +176,11 @@
      class tile ("11 vs venom", "16 in the dark"), used by one rule only (`.stat-tile__at-times`, parts.css; a guard
      test holds it there). A role token, not a step of the scale: there is no --text-12. */
   --text-save-line: calc(12px * var(--text-scale, 1));
+  /* The Scene's drawn sizes between the steps (#1952; page 97): a phone's tile words (97-H1) and place's name (97-H1), and
+     the Weather sheet's lines (97-G8). Role tokens, each for the one thing it names. */
+  --text-tile-phone: calc(19px * var(--text-scale, 1));
+  --text-place-phone: calc(26px * var(--text-scale, 1));
+  --text-weather-line: calc(18px * var(--text-scale, 1));
   --line-body: 1.5;
   --line-heading: 1.2;
   --tracking-label: 0.04em; /* a small-capitals label's letter spacing: the Pack's group heads (PK1, ⚑ 20) */
@@ -262,6 +278,8 @@
   --tile-ring: 0 0 0 3px var(--page), 0 0 0 5px var(--ink);
   --tile-height: calc(120px * var(--text-scale, 1));
   --tile-height-phone: calc(92px * var(--text-scale, 1));
+  --map-tile-height: calc(256px * var(--text-scale, 1)); /* the players' map in two columns (97-P1; #1952) */
+  --map-tile-height-phone: calc(180px * var(--text-scale, 1)); /* a map tile on a phone (97-H2, 97-Q2) */
   --tile-icon: calc(56px * var(--text-scale, 1));
   --tile-icon-phone: calc(40px * var(--text-scale, 1));
   --time-diagram-height: 54px;

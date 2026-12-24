@@ -46,17 +46,23 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // Next turn reads nothing for it. `notices`: a player's put-away marks, and the hooks and rumours sent (#1689). `votes`: a vote called, ended
 // or undone (#1686); a ballot has no line, so none is heard. `bookRow`: what
 // the eyes of a place's book text read (#1671): a row shown or hidden, an Undo of either, and a character moved to
-// another group (the group's record is carried or put aside).
+// another group (the group's record is carried or put aside). `magicRow`: a magic item's row shown or hidden, or an Undo
+// of it (#1674); the GM's log alone has these lines. `pictures`: a creature's or a person's picture shown to a
+// group (#1673): the GM's show, hide or Undo; a player's put away; and for players, who get no line of a show, their
+// group's own signal, which Next turn never moves.
 const TABLE_VERSIONS = {
   xp: PARTY_XP_TABLES,
   level: new Set(LEVEL_TABLES),
   levelScene: new Set(LEVEL_TABLES.filter((table) => table !== 'campaign_clocks')),
-  notices: new Set(['player_marks', 'hook_sends', 'calls_seen']),
+  notices: new Set(['player_marks', 'hook_sends', 'calls_seen', 'hook_send_ends']),
   votes: new Set(['scene_votes']),
   bookRow: new Set(['place_row_shows', 'party_group_members']),
+  magicRow: new Set(['magic_row_shows']),
+  pictures: new Set(['picture_shows', 'picture_put_aways', 'party_group_members', 'group_place_signals']),
+  suggestions: new Set(['scene_suggestions', 'scene_suggestions_put_away']),
 } as const;
 type TableVersions = Record<keyof typeof TABLE_VERSIONS, number>;
-const FIRST_VERSIONS: TableVersions = { xp: 0, level: 0, levelScene: 0, notices: 0, votes: 0, bookRow: 0 };
+const FIRST_VERSIONS: TableVersions = { xp: 0, level: 0, levelScene: 0, notices: 0, votes: 0, bookRow: 0, magicRow: 0, pictures: 0, suggestions: 0 };
 const TABLE_VERSION_NAMES = Object.keys(TABLE_VERSIONS) as (keyof TableVersions)[];
 
 /** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
@@ -100,7 +106,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const tableTimers = new Map<keyof TableVersions, ReturnType<typeof setTimeout>>();
-    // A line about some tables, this device's own included (its command's answer says nothing of which table it wrote).
+    // A line about some tables (or a change of a row followed below), this device's own included (its command's answer says nothing of which table it wrote).
     const bumpTables = (table: string) => {
       for (const name of TABLE_VERSION_NAMES) {
         if (!TABLE_VERSIONS[name].has(table)) continue;
@@ -136,7 +142,11 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
         bump();
       }, () => ready('log'));
       // What reaches players without a log line of theirs (M5 step 11): a place shown or hidden, a burnt message.
-      const stopRows = watchRows(db, campaignId, LIVE_ROWS, bump, () => ready('rows'));
+      const heardRow = (table: string) => {
+        bumpTables(table);
+        bump();
+      };
+      const stopRows = watchRows(db, campaignId, LIVE_ROWS, heardRow, () => ready('rows'));
       return () => {
         stopLog();
         stopRows();
@@ -154,7 +164,7 @@ export function CampaignLog({ db, user, campaignId, children }: { db: Db; user: 
       // and the screens read again for them.
       void checkCampaignSetting(db, userId, campaignId).then((forgot) => forgot && setVersion((v) => v + 1));
       setVersion((v) => v + 1);
-      setTableVersions((v) => ({ xp: v.xp + 1, level: v.level + 1, levelScene: v.levelScene + 1, notices: v.notices + 1, votes: v.votes + 1, bookRow: v.bookRow + 1 }));
+      setTableVersions((v) => ({ xp: v.xp + 1, level: v.level + 1, levelScene: v.levelScene + 1, notices: v.notices + 1, votes: v.votes + 1, bookRow: v.bookRow + 1, magicRow: v.magicRow + 1, pictures: v.pictures + 1, suggestions: v.suggestions + 1 }));
     };
     const stop = listenAcrossReturns(listen, back);
     return () => {
@@ -187,6 +197,21 @@ export function usePartyXpVersion(): number {
 /** Goes up by one after a log line about a place's shown book rows or a group's members (from any device), or on coming back. */
 export function useBookRowVersion(): number {
   return useHeldWhileHidden(useContext(Context)?.tableVersions.bookRow ?? 0);
+}
+
+/** Goes up by one after a log line about a magic item's shown rows (from any device of the GM's), or on coming back. */
+export function useMagicRowVersion(): number {
+  return useHeldWhileHidden(useContext(Context)?.tableVersions.magicRow ?? 0);
+}
+
+/** Goes up by one after a picture shown to a group, hidden or put away (from any device), or on coming back to the page. */
+export function usePicturesVersion(): number {
+  return useHeldWhileHidden(useContext(Context)?.tableVersions.pictures ?? 0);
+}
+
+/** Goes up by one after a log line about a suggestion on the Scene (sent, passed on, put away), or on coming back to the page. */
+export function useSuggestionsVersion(): number {
+  return useHeldWhileHidden(useContext(Context)?.tableVersions.suggestions ?? 0);
 }
 
 /**

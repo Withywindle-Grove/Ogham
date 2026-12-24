@@ -23,9 +23,12 @@
 --   * public.visited_place_names gives each place's number, its kind and the places above it whose names the group may
 --     know, tied together by the answer's own numbers;
 --   * public.scene_for_players carries public.scene_place_rows as one more part.
--- Adds five private functions; replaces nine bodies, each from its newest definition, with the same signatures, settings
+-- Adds four private functions; replaces nine bodies, each from its newest definition, with the same signatures, settings
 -- and grants; drops public.visited_place_names and makes it again, with the same grants, because it answers more columns.
--- No table, column, trigger or policy changes; writes no row and deletes no data.
+-- The GM's eye on a section is placeKnowledge.share from here: the log lines of placeKnowledge.eye keep their words and
+-- their Undo. In the lists of command names the new one is written and the old one leaves public.logged_commands (an app
+-- still open from before logs a plain line, the GM's alone). No table, column, trigger or policy changes; no campaign's row
+-- is written and no data deleted.
 
 -- 1. What counts as shown, and what a place may say of itself ---------------------------------------------------------------
 
@@ -374,6 +377,11 @@ end;
 $$;
 revoke execute on function public.set_knowledge_share(uuid, integer, uuid, text, integer, boolean) from public, anon;
 grant execute on function public.set_knowledge_share(uuid, integer, uuid, text, integer, boolean) to authenticated, service_role;
+
+-- Its command: the GM's line, Simple, its first share a making for Undo, as placeKnowledge.eye (20261121230000).
+insert into public.undoable_makings (name) values ('placeKnowledge.share') on conflict do nothing;
+insert into public.logged_commands (name, level, gm_only) values ('placeKnowledge.share', 'simple', true);
+delete from public.logged_commands where name = 'placeKnowledge.eye';
 
 -- builds on: public.place_rules_for_players from 20261216210000_fix_1302b_more_place_names_plain.sql
 -- As there, by private.place_shown, and without the replaced encounter rules.

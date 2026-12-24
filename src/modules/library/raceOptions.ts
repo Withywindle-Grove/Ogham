@@ -8,7 +8,8 @@
 // the fields that choice changes. Read on the same path, first: `npcOnlyClasses` and `classMaxLevels` are replaced
 // (so `{}` lifts the race's class limits), `abilities` are added (by name, as optionalAbilities adds them); any other
 // field (`abilityModifiers` included) is merged as any entry's byOption is, a null one removed (bq2-1, 2026-11-03: any
-// of the race's fields; the shared reader, optionGate.ts, of-3). Then `optionalAbilities`.
+// of the race's fields; the shared reader, optionGate.ts, of-3). Then `optionalAbilities`. The setting reader applies
+// the attached packs' patches between the two (settingInPlay.ts), as 07 says: after the entry's own byOption (#674).
 import { mergeOver, specParts } from './optionGate.ts';
 import { entryOptionOn, type Choices } from './options.ts';
 
@@ -27,7 +28,7 @@ const addAbilities = (own: unknown, more: unknown[]): unknown[] => {
 };
 
 /** The race's data with each `byOption` entry whose choice the campaign made applied, in the file's order. */
-function withByOption(data: Record<string, unknown>, choices: Readonly<Choices>): Record<string, unknown> {
+export function raceByOption(data: Record<string, unknown>, choices: Readonly<Choices>): Record<string, unknown> {
   if (!isRecord(data.byOption)) return data;
   let next = data;
   for (const [key, change] of Object.entries(data.byOption)) {
@@ -43,9 +44,8 @@ function withByOption(data: Record<string, unknown>, choices: Readonly<Choices>)
   return next;
 }
 
-/** The race's data with its `byOption` and optional abilities applied for these choices; the same object when nothing applies. */
-export function raceInPlay(raw: Record<string, unknown>, choices: Readonly<Choices>): Record<string, unknown> {
-  const data = withByOption(raw, choices);
+/** The race's data with its optional abilities added when their option is on; the same object when nothing applies. */
+export function withOptionalAbilities(data: Record<string, unknown>, choices: Readonly<Choices>): Record<string, unknown> {
   const optional = data.optionalAbilities;
   if (!isRecord(optional) || typeof optional.whenOption !== 'string' || !optional.whenOption.trim()) return data;
   if (!entryOptionOn({ option: optional.whenOption }, choices)) return data;
@@ -61,6 +61,11 @@ export function raceInPlay(raw: Record<string, unknown>, choices: Readonly<Choic
   }
   if (Array.isArray(optional.abilities)) next.abilities = addAbilities(data.abilities, optional.abilities);
   return next;
+}
+
+/** The race's data with its `byOption` and optional abilities applied for these choices; the same object when nothing applies. */
+export function raceInPlay(raw: Record<string, unknown>, choices: Readonly<Choices>): Record<string, unknown> {
+  return withOptionalAbilities(raceByOption(raw, choices), choices);
 }
 
 /**
@@ -95,11 +100,14 @@ export function raceOptionNotes(entries: readonly (Entry & { packEntryId: string
   return notes;
 }
 
-/** The entries with each race's byOption and optional abilities applied for the campaign's choices; other entries as they were. */
-export function withRaceOptions<T extends Entry>(entries: readonly T[], choices: Readonly<Choices>): T[] {
+/**
+ * The entries with each race's byOption and optional abilities applied for the campaign's choices; other entries as
+ * they were. `read` is `withOptionalAbilities` for races whose byOption was read already (settingInPlay.ts).
+ */
+export function withRaceOptions<T extends Entry>(entries: readonly T[], choices: Readonly<Choices>, read: typeof raceInPlay = raceInPlay): T[] {
   return entries.map((entry) => {
     if (entry.kind !== 'race') return entry;
-    const data = raceInPlay(entry.data, choices);
+    const data = read(entry.data, choices);
     return data === entry.data ? entry : { ...entry, data };
   });
 }

@@ -1,5 +1,5 @@
-// The loft of a magic item's scenarios (#1665; magicRows.scenario.ts and magicRowsWhere.scenario.ts): the pack, the
-// campaign and the party there, a treasure row handed out, and what each person reads. Every name is invented.
+// The loft of a magic item's scenarios (#1665, #1960; magicRows, magicRowsWhere and magicRowsNamed.scenario.ts): the
+// pack, the campaign and the party there, a treasure row handed out, and what each person reads. Every name is invented.
 import { loadShownBookRows } from '../../modules/expedition/bookRowShows.ts';
 import { giveFind } from '../../modules/expedition/findSend.ts';
 import { loadMagicItemEyes, loadShownMagicRows, type MagicItemRef } from '../../modules/expedition/magicItemRows.ts';
@@ -25,22 +25,44 @@ export const LETTERS: Row = { text: 'Damp letters', qty: 3 };
 export const RING: Row = { text: 'A bone ring', magicItem: { name: 'Ring of the Heron Keeper', text: 'It sees in the dark.' } };
 const ARROWS: Row = { text: 'Reed arrows', qty: 12, magicItem: { name: 'Shafts of the Low Tide', properties: [{ id: 'sl-keen', text: 'They fly under water.' }] } };
 const LOFT = [DAGGER, LETTERS, RING, ARROWS];
+/** A property that says its item's own name, in its lead and its words, in another case and spacing: a no-break space too (#1960). */
+export const OWN_NAME = { id: 'sl-own', lead: 'sliver of the slate mere by water', text: 'The Sliver  of the SLATE\u00a0Mere glows near still water. No slivers of ice do.' };
+const named = (text: string): Row => ({ text, magicItem: { name: SLIVER, properties: [OWN_NAME] } });
+export const NAMED_DAGGER = named(FACE);
+/** A line that names its item by `itemRef` alone, with no words of its own (#1960). */
+export const HORN: Row = { itemRef: 'heronmere-loft:sl-tin-horn', magicItem: { name: 'Horn of the Ebb', properties: [{ id: 'sl-ebb', text: 'It calls the ebb.' }] } };
 
 const BOX: Row = { id: 'dagger-box', title: SLIVER, box: [{ p: 'The SLIVER of the  Slate Mere lies in the straw. No slivers of glass near it.' }] };
 const RING_BOX: Row = { id: 'ring-box', p: 'The Ring of the Heron Keeper hangs on a nail.' };
 
-export function loftPack(treasure: Row[] = LOFT, blocks: Row[] = [BOX, RING_BOX]): ReadPack {
+/** The loft's id in the pack and the ids it had before, and where the pack says Marda and Odo are (Odo: left out, nowhere). */
+interface LoftIds {
+  id: string;
+  replaces?: string[];
+  marda: string;
+  odo?: string;
+}
+
+export function loftPack(treasure: Row[] = LOFT, blocks: Row[] = [BOX, RING_BOX], { id, replaces, marda, odo }: LoftIds = { id: 'loft', marda: 'loft' }): ReadPack {
   const read = readPackJson(
     JSON.stringify({
       format: 'tabletop-pack',
       formatVersion: 2,
       meta: { id: 'heronmere-loft', name: 'The Heronmere Loft', version: '1.0.0', kind: 'adventure' },
-      items: [{ id: 'sl-rusty-key', name: 'Rusty key', category: 'gear', weightCoin: 1 }],
+      items: [
+        { id: 'sl-rusty-key', name: 'Rusty key', category: 'gear', weightCoin: 1 },
+        { id: 'sl-tin-horn', name: 'Tin horn', category: 'gear', weightCoin: 5 },
+        // A curse: it starts unidentified, so it goes by what it appears to be.
+        { id: 'sl-stick', name: 'Weeping stick', category: 'gear', cursed: true, appearsAs: 'A wet stick' },
+        // Sold in bundles, with words of its own for one and for more; many to a slot, so its lines join.
+        { id: 'sl-dart', name: 'Darts (6)', category: 'gear', weightCoin: 6, bundle: 6, stack: 20, unitName: 'dart', pluralName: 'darts' },
+      ],
       npcs: [
+        { id: 'sl-odo', name: 'Odo the eel-catcher', locationId: odo, holds: [named('A grey splinter'), HORN] },
         {
           id: 'sl-marda',
           name: 'Marda the weir-keeper',
-          locationId: 'loft',
+          locationId: marda,
           holds: [
             { text: 'A tin whistle', value: { gp: 1 } },
             { itemId: 'sl-rusty-key', magicItem: { name: 'Key of Nine Tides', properties: [{ id: 'sl-turn', text: 'It turns in any lock at high water.' }] } },
@@ -48,6 +70,7 @@ export function loftPack(treasure: Row[] = LOFT, blocks: Row[] = [BOX, RING_BOX]
         },
       ],
       tables: [
+        { id: 'sl-shelf', name: "The smith's shelf", die: '1d4', rows: [{ min: 1, max: 4, result: 'A blade', treasure: [named('A chipped blade')] }] },
         {
           id: 'sl-finds',
           name: 'Finds in the mud',
@@ -58,7 +81,7 @@ export function loftPack(treasure: Row[] = LOFT, blocks: Row[] = [BOX, RING_BOX]
           ],
         },
       ],
-      locations: [{ id: 'loft', name: 'The Loft', type: 'location', gm: { text: { blocks } }, treasure }],
+      locations: [{ id, replaces, name: 'The Loft', type: 'location', gm: { text: { blocks } }, treasure }],
     }),
   );
   if (!read.ok) throw new Error(read.message);

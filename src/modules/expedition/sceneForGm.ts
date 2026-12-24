@@ -22,6 +22,7 @@ import { partyInSettlement } from './sceneTop.ts';
 import { toStatusSecret, type StatusSecret } from './statusPlay.ts';
 import { toTablePin, type TablePin } from './tablePins.ts';
 import type { TownSwitches } from './townSwitches.ts';
+import { trapStatesOf, type TrapStates } from './trapState.ts';
 import { weatherPeopleOf } from './weatherPlay.ts';
 
 /** clockHasMoved's two database facts: an expedition started and not undone; a move of the clock not undone. */
@@ -79,6 +80,8 @@ export interface GmPlace {
   weatherPeople: Map<string, { name: string; gm: boolean }>;
   /** loadWhoWent's rows: the characters who went on the newest expedition (the summary picks them by its snapshot). */
   whoWent: Record<string, unknown>[];
+  /** The campaign's traps that are not armed (M12, #1796): read one with `trapStateOf`. */
+  trapStates: TrapStates;
 }
 
 /** Where the first group stands in an expedition: its place's pack entry (readPlaceRulesNow's first two reads). */
@@ -161,6 +164,7 @@ export function gmPlaceOf(parts: Record<string, unknown>, campaign: Record<strin
     statusSecrets: new Map(rowsOf(parts.status_secrets).map((r) => [String(r.id), toStatusSecret(r)])),
     weatherPeople: weatherPeopleOf(rowsOf(parts.weather_people) as { user_id: unknown; base_role: unknown; display_name: unknown }[]),
     whoWent: rowsOf(parts.who_went),
+    trapStates: trapStatesOf(rowsOf(parts.trap_states)),
   };
 }
 

@@ -170,6 +170,7 @@ export function ButtonRow<T extends string>({
   onChange,
   small = false,
   sides = false,
+  even = false,
   grid = false,
   tick = false,
   answers = false,
@@ -188,6 +189,8 @@ export function ButtonRow<T extends string>({
   small?: boolean;
   /** The two-sided switch (ds-1d): the sides joined, the chosen one marked by the selected wash, the accent edge and a bold name, no tick. */
   sides?: boolean;
+  /** Variant **even** (with `sides`; #1680; page 97, 97-G11 and 97-G47): the sides equal parts of the row's whole width, a line between them. */
+  even?: boolean;
   /**
    * Variant **grid** (fx2-24; page 72, 72-G1, P5): two equal columns of buttons 8 px apart, each 44 px tall or more, a
    * name wrapping inside its button; an odd last one alone at the left; the chosen one the selected wash, edge and a bold name.
@@ -238,7 +241,7 @@ export function ButtonRow<T extends string>({
     );
   }
   return (
-    <div className={`button-row${sides ? ' button-row--switch' : grid ? ' button-row--grid' : ''}`} role="group" aria-label={label}>
+    <div className={`button-row${sides ? ` button-row--switch${even ? ' button-row--even' : ''}` : grid ? ' button-row--grid' : ''}`} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
           {tick && value === o.value && <span aria-hidden="true">✓ </span>}
@@ -364,12 +367,13 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * where the row beside it already says what it turns (a light's lit or out).
  * Variant **favoured switch** (MP-6 #994; page 84, 84-N2b): on, the track glows gold (`--glow-favoured`), the patron's
  * favour; the GM's "Favoured" in the patron's pop-up.
+ * Variant **boxed switch** (#1680; page 97, 97-G24): the row in a box of its own, the name bold, for switches side by side.
  */
 export function Switch(
-  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
+  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean; boxed?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
 ) {
   const { on, onChange } = props;
-  const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}`;
+  const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}${props.boxed ? ' switch--boxed' : ''}`;
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={className} onClick={() => onChange(!on)}>
       {!props.bare && <span className="switch__name">{props.label}</span>}
@@ -2267,9 +2271,10 @@ export function StackedButton({
 }: {
   /**
    * An icon from the set, or one of the app's line icons where an approved frame draws one (Hide all's closed eye, B3);
-   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) beside the word.
+   * null where none is ruled yet, which draws the generic mark (sb-2, pf-12e) beside the word. Variant **word alone**:
+   * `none`, only where an approved frame draws the button with no icon (Try again, page 103, 103-1A).
    */
-  icon: IconName | SetIconName | null;
+  icon: IconName | SetIconName | 'none' | null;
   label: string;
   variant?: 'primary' | 'secondary';
   onClick?: () => void;
@@ -2302,7 +2307,7 @@ export function StackedButton({
   const classes = [variant === 'primary' ? 'button-primary' : 'button-secondary', 'stacked-button', wide && 'stacked-button--wide', beside && 'stacked-button--beside', className].filter(Boolean).join(' ');
   return (
     <button type={submit ? 'submit' : 'button'} className={classes} aria-label={ariaLabel} aria-haspopup={hasPopup} aria-pressed={pressed} aria-busy={busy} onClick={onClick}>
-      <Icon name={icon ?? GENERIC_MARK} size={24} />
+      {icon !== 'none' && <Icon name={icon ?? GENERIC_MARK} size={24} />}
       <span>{label}</span>
     </button>
   );

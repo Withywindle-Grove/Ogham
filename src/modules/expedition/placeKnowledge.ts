@@ -2,13 +2,13 @@
 // p4s-4 in docs/design/rulings/p4-sitting-2026-11-20.md; p2p-24; mc-35; rp-7). Data and words only; the screens are in
 // src/app/PlayersPlaceCard.tsx and src/app/KnowledgeSheet.tsx. The database decides what a player may read
 // (supabase/migrations/20261121230000_p4_players_place_card.sql): this file only shapes what it sends.
-//   * The GM's eye on a section of a place's Knowledge (placeKnowledge.eye): shared with one group, at once, logged, with
-//     Undo. The section's words are copied from the pack by the database, never sent by the app.
+//   * The GM's eye on a section of a place's Knowledge (placeKnowledge.share): shared with everyone in the campaign, at
+//     once, logged, with Undo. The section's words are copied from the pack by the database, never sent by the app.
 //   * A player's card (public.place_card_for_players): for each of their groups whose place is shown to them, the
 //     place's number and name, the places it sits in whose names count as shown (the trail, top first; ppf-1), and the
 //     other places of its Area the group was shown, each with its number and its first shown piece (ppf-4).
-//   * A player's "What everyone knows" (public.knowledge_for_players): the sections shared with their group of the place
-//     they're at, the places it sits in and the other places of its Area.
+//   * A player's "What everyone knows" (public.knowledge_for_players): the sections the GM shared, of the place a group is
+//     at, the places it sits in and the other places of its Area.
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { clockShown, type Amount, type TimeUnits } from './clock.ts';
@@ -23,7 +23,7 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ''
 
 // The GM's eye -------------------------------------------------------------------------------------------------------
 
-/** One section's share with one group, as the GM reads it (public.knowledge_shares). */
+/** One section's share, as the GM reads it (public.knowledge_shares); `group`: whose page it was shared on. */
 export interface KnowledgeShare {
   group: number;
   packId: string;
@@ -63,10 +63,10 @@ export function shareOf(shares: readonly KnowledgeShare[], at: { packId: string;
 /**
  * The GM's eye on a section of a place's Knowledge (p4s-2, mc-35): shared with everyone in the campaign, or taken back
  * from everyone; `group` is the group whose page the GM is on. Logged, with Undo. Its answer is the section's share row
- * (its id), what the toast's Undo is on (#711); null when nothing changed.
+ * (its id), what the toast's Undo is on (#711); null when there is none.
  */
 export const setKnowledgeShare = defineCommand({
-  name: 'placeKnowledge.eye',
+  name: 'placeKnowledge.share',
   describe: knowledgeSentence,
   // The GM's first share of a Knowledge section makes its row (P4, p4s-2); Undo marks it undone; sharing again or taking it back is an update and goes back the usual way; the database lists it in public.undoable_makings.
   undo: ['making'],
@@ -243,11 +243,11 @@ export async function loadPlayersPlaceCards(db: Db, campaignId: string, asPlayer
   return readPlaceCards((data ?? []) as Record<string, unknown>[]);
 }
 
-/** A section shared with a player's group (public.knowledge_for_players). */
+/** A section the GM shared, as a player's group reads it (public.knowledge_for_players). */
 export interface SharedKnowledge {
   group: number;
   id: string;
-  /** The place it is knowledge of, as players know it (the place they're at, for one they were never shown). */
+  /** The place it is knowledge of, as players know it: the place they're at where that holds it, else '' for one not known. */
   placeName: string;
   section: PlaceSection;
   sharedClock: number;

@@ -36,6 +36,8 @@ export interface ShowTownPartInput {
   townShown: boolean;
   /** The town's description on the visit, which shows the town with its first place; null when it has none. */
   townDescriptionId: string | null;
+  /** The setting's regional tables: a place made by the tap keeps its region (#2085). */
+  regionalTables?: Record<string, unknown>;
 }
 
 /**
@@ -63,7 +65,7 @@ async function madePiece(registry: CommandRegistry, db: Db, user: CurrentUser, i
   const entryId = input.entry.key.slice('place:'.length);
   const entry = await loadReadablePlaceEntry(db, input.packId, entryId);
   if (!entry) return { ok: false, message: `Couldn't read ${townPlaceName(input.entry)} from its pack. Check your connection and try again.` };
-  const made = await runCommand(registry, db, user, placeFromPack, { campaignId: input.campaignId, entry });
+  const made = await runCommand(registry, db, user, placeFromPack, { campaignId: input.campaignId, entry, regionalTables: input.regionalTables });
   if (!made.ok) return made;
   const words = await loadTownPlaceWords(db, input.campaignId, input.packId, entryId);
   const piece = words?.pieces[input.index];

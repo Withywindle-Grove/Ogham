@@ -33,8 +33,8 @@
 //   ?hiddenHere=list|shown|messy|none|button  the GM's Hidden here (DT3, #949; frame 82-3), placed by #952 (src/gallery/HiddenHereSpecimens.tsx)
 //   ?playerTurn=tile|ready|sheet|messy|icons  the players' Player Actions as parts (DT2, #947; frames 82-3, 82-13 C) (src/gallery/PlayerTurnSpecimens.tsx)
 //   ?playersMap=plain|long|rock  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
-//   ?bigMap=plain|past|split|long|large|nogrid|rock  the GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W,
-//               82-2 D, 82-2 K, 82-12), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
+//   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock  the GM's dungeon map (#1792; page
+//               97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
 //   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
 //               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
@@ -2118,7 +2118,7 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   // first place a picture (the layout spec serves the file); `&placePicture=fail`, one whose file never comes.
   const placesCount = query.has('townPlaces') ? Math.max(0, Math.min(40, Number(query.get('townPlaces')) || 0)) : null;
   // The Reed Market's stock (piece J, TC10; TW8, TW8j, TW8k), only with `&stock=3|60`: its own lines, as invented things
-  // of the setting. Three: a chance, a thing with no chance, the very long name at 999 crowns. Sixty: seven to decide
+  // of the setting. Three: a chance, a thing with no chance, the very long name at 12,500 crowns. Sixty: seven to decide
   // (one flipped in, one out), fifty always to be had, three sold only in a city. Without it the market lists nothing.
   const stockCount = query.get('stock') === '60' ? 60 : query.get('stock') === '3' ? 3 : 0;
   function townStock() {
@@ -2126,7 +2126,7 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
     const three = [
       { id: 'stock-rope', name: 'A coil of rope', value: { heron: 1 }, availability: { chance: '3-in-6' } },
       { id: 'stock-lantern', name: 'Brass lantern', value: { heron: 12 }, availability: { rarity: 'Uncommon' } },
-      { id: 'stock-long', name: LONG, value: { crown: 999 }, availability: { chance: '1-in-6' } },
+      { id: 'stock-long', name: LONG, value: { crown: 12500 }, availability: { chance: '1-in-6' } },
     ];
     const decide = ['Eel traps', 'Lamp oil', 'Spyglass', 'Tarred twine'].map((name, i) => ({ id: `stock-decide-${i}`, name, value: { heron: i + 2 }, availability: i === 0 ? 'Waterside towns only.' : { chance: `${i}-in-6` } }));
     const always = Array.from({ length: 50 }, (_, i) => ({ id: `stock-always-${i}`, name: `${['Bandages', 'Candles', 'Chalk', 'Dry rations'][i] ?? `Market thing ${i + 1}`}`, value: { bit: 2 }, availability: { chance: 'Always' } }));
@@ -2375,13 +2375,25 @@ if (p1Page && p1Head) {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
     (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
   }
-  // &notices=1|many (#1689; layoutPlayersNotices.ts); &notices=unread: as 1, and the player's marks can't be read (#1958).
+  // &notices=1|many, and &friend=timed with ?p1=timed (#1689, #1692; layoutPlayersNotices.ts); &notices=unread: as 1, and
+  // the player's marks can't be read (#1958).
   const noticesFlag = new URLSearchParams(window.location.search).get('notices');
   if (noticesFlag === '1' || noticesFlag === 'many' || noticesFlag === 'unread') {
     const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
     await (await import('./layoutPlayersNotices.ts')).addPlayersNotices(world, { gm, campaign: p1Campaign, flag: noticesFlag === 'many' ? 'many' : '1' });
     if (noticesFlag === 'unread') world.failTable('player_marks', 'Failed to fetch');
+    // &quest=1|many|unread beside it (#1691; layoutPlayersQuest.ts).
+    const questFlag = new URLSearchParams(window.location.search).get('quest');
+    if (questFlag === '1' || questFlag === 'many' || questFlag === 'unread') (await import('./layoutPlayersQuest.ts')).addPlayersQuest(world, { gm, player: sam, campaign: p1Campaign, character: p1Id, flag: questFlag === 'many' ? 'many' : '1' });
+    if (questFlag === 'unread') world.failTable('hook_send_ends', 'Failed to fetch');
   }
+  // &shownPicture=1|long (#1673; 97-P21; shownPictures.ts): a creature's picture shown to the character's group.
+  const shownPicture = new URLSearchParams(window.location.search).get('shownPicture');
+  if (shownPicture === '1' || shownPicture === 'long') {
+    const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
+    await (await import('./shownPictures.ts')).showPictures(world, { gm, campaign: p1Campaign, flag: shownPicture });
+  }
+  if (new URLSearchParams(window.location.search).get('friend') === 'timed') (await import('./layoutPlayersNotices.ts')).addTimedFriend(world, String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id));
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
@@ -2673,6 +2685,10 @@ if (p1Page && p1Head) {
 //                bundle (its Give… opens the count sheet, as the row sends ten pieces).
 //   &fx2=messy   with wreck (fixes loop FX2, #656; page 67): also a hoard with a 44-letter name beside its Give…, of
 //                iron nails ×999.
+//   &magicItem=1|messy  with wreck (#1674; page 97, 97-G30, 97-G31): also a dagger the pack marks with four rows, a name
+//                and three properties, and a plain lantern, each in a box of the book's words; `messy`: the dagger with a
+//                name of 60 letters and twelve properties, one of them long. &magicShown=1: Wren has the dagger, and its
+//                name and first two properties are shown (with ?as=player, her player's Pack).
 //   &carries=1|sent|all|before|messy|before-messy  with wreck (dec5-gaps F, #192; page 50): Mother Sedge on the wreck, carrying a
 //                Warden's lantern and an iron key (`1`, 50-1); `sent`: the lantern sent to Wren (50-1's sheet after a
 //                send, 50-2 D); `all`: the lantern to Wren and the key to the party stash (50-4 B, D); `before`: the
@@ -2838,15 +2854,13 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     ] as const) world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name } });
   }
   // &own=1 (SC5 of the scene loop, #915; frames 81-1, 81-P1): the harbour's own activities (where the party stands; a
-  // Region or an Area, so its own list only), as buttons under the Activities tile's heading; &own=long adds one named
-  // longer than a phone's tile. Invented.
+  // Region or an Area, so its own list only), which the players' Scene lists nowhere (#1688). Invented.
   const ownFlag = new URLSearchParams(window.location.search).get('own');
-  if (ownFlag === '1' || ownFlag === 'long') {
+  if (ownFlag === '1') {
     Object.assign(harbour, {
       playerActions: [
         { id: 'jetty-skiff', name: 'Haul up the skiff', text: 'Two of you, a turn; the skiff comes up dripping.' },
         { id: 'jetty-post', name: 'Climb the end post', text: 'Slick with weed; from the top you see the whole bar.', source: 'p. 38' },
-        ...(ownFlag === 'long' ? [{ id: 'jetty-long', name: 'Sound the depth under the jetty with the ferryman’s weighted line', text: 'A turn; the line says how deep.' }] : []),
       ],
     });
   }
@@ -2931,6 +2945,34 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       wreckData.hoards.push({ name: 'Quiver', text: 'A quiver of reed arrows, dry under an oilskin.' });
       wreckData.treasure.push({ text: 'A quiver of reed arrows', itemId: 'reed-arrow', qty: 1, hoard: 'Quiver' });
       world.tables.library_entries.push({ id: 'entry-reed-arrow', pack_id: 'pack-reed', kind: 'item', pack_entry_id: 'reed-arrow', name: 'Arrow', data: { id: 'reed-arrow', name: 'Arrow', category: 'gear', bundle: 10 } });
+    }
+    // &magicItem (#1674; page 97, 97-G30 and 97-G31): the frame's dagger with its rows, and its lantern. Invented.
+    const magicItem = new URLSearchParams(window.location.search).get('magicItem');
+    if (magicItem) {
+      const messy = magicItem === 'messy';
+      const long = 'Whoever holds it at low water hears the ferrymen of the Outer Bar call the count of the drowned, from 0 to 999, and may ask them one question before the tide turns. ';
+      const runes = Array.from({ length: 9 }, (_, at) => ({ id: `rune-${at}`, lead: `Rune ${at + 1}`, text: at === 0 ? long.repeat(2).trim() : 'It glows at the turn of the tide.' }));
+      (spots[1] as unknown as { treasure: unknown[] }).treasure.push(
+        {
+          text: messy ? 'Green glass dagger in a sharkskin sheath with a cracked bone clasp' : 'Green glass dagger',
+          itemId: 'reed-tideglass',
+          magicItem: {
+            name: messy ? 'Tideglass of the Nine Drowned Wardens and the Long Sedge Bell' : 'Tideglass dagger',
+            properties: [
+              { id: 'keen', lead: 'Keen', text: '+1 to hit and damage.' },
+              { id: 'gill-breath', lead: 'Gill-breath', text: 'Once a day, the holder breathes water for one turn.' },
+              { id: 'curse', lead: 'Curse', text: 'The holder can never swim. In deep water they sink like a stone.' },
+              ...(messy ? runes : []),
+            ],
+          },
+        },
+        { text: 'Drowned lantern', itemId: 'reed-drowned-lantern' },
+      );
+      for (const [id, name, description] of [
+        ['reed-tideglass', 'Glass dagger', 'A blade of cloudy green glass, cold to the touch.'],
+        ['reed-drowned-lantern', 'Drowned lantern', 'Burns under water for one hour a day. While lit, no one within 10 ft can drown.'],
+      ] as const)
+        world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind: 'item', pack_entry_id: id, name, data: { id, name, category: 'gear', description } });
     }
     // &fx2=messy (fixes loop FX2, #656; page 67, 67-11 B's overflow): a hoard whose name is 44 letters long beside its
     // Give…, of iron nails ×999. Invented.
@@ -3077,9 +3119,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       treasure: [],
     });
   }
-  // &bookRows=1|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `long` its messy one.
+  // &bookRows=1|folds|long with spot (#1671; 97-G1, 97-H2): the jetty's book text marked for the Scene; `folds` with headings (#2038; page 102), `long` its messy one.
   const bookRowsFlag = new URLSearchParams(window.location.search).get('bookRows');
-  if (bookRowsFlag === '1' || bookRowsFlag === 'long') {
+  if (bookRowsFlag === '1' || bookRowsFlag === 'folds' || bookRowsFlag === 'long') {
     const { place, entries } = BOOK_PLACES[bookRowsFlag];
     Object.assign(spots[0]!, place);
     // &caught=1|ten with bookRows=1 (#1912; 97-G33): Slick planks asks "Who slipped?" of the party and of a hireling and
@@ -3093,7 +3135,14 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     }
     // The sheet's failed read: from now on who is in which group can't be read, or can again.
     if (caught) (window as unknown as { __partyUnread: (on: boolean) => void }).__partyUnread = (on) => world.failTable('party_group_members', on ? 'Failed to fetch' : null);
-    for (const { kind, id, name, data } of entries) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+    // `rest` (#1954): as `1`, and the rule's condition lasts until a rest.
+    const untilRest = (kind: string) => (caught === 'rest' && kind === 'condition' ? { duration: { value: 1, unit: 'rest' } } : {});
+    for (const { kind, id, name, data } of entries) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data, ...untilRest(kind) } });
+    // The creature's picture, kept with the pack (#1673; 97-G32); `&picture=missing`: its file isn't there.
+    if (new URLSearchParams(window.location.search).get('picture') !== 'missing') {
+      world.signInAs(gm);
+      await world.db.storage.from('pack-files').upload('pack-reed/art-crab', await (await import('./shownPictures.ts')).crabPng());
+    }
   }
   const nameOf = (kind: string, id: string) => world.tables.library_entries.find((e) => e.kind === kind && e.pack_entry_id === id)?.name as string | undefined;
   for (const spot of spots) if (!(bookRowsFlag && spot === spots[0])) markPlace(spot, nameOf);
@@ -3191,26 +3240,14 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     world.tables.inventory_lines.push({ id: 'line-daylight-torch', campaign_id: campaign, actor_id: ash, location_id: null, name: 'Torches', category: 'light', qty: 3, stack: 10, approval: 'approved', item_data: { lightTypeId: 'torch' }, source_entry_id: null, version: 1 });
     await world.db.rpc('light_light' as never, { actor: ash, line: 'line-daylight-torch', light_type: 'torch', light_name: 'Torch', burn_seconds: 3600, warn_seconds: 600, consumed: true, fuel_item: null } as never);
   }
-  // &activities=1 (P6 of plan dec-9-the-players-scene; mc-45a; 01-08, 01-08j): the setting's common player actions,
-  // three with rule text (the last in two paragraphs, with a source) and one without, which is not listed.
-  // &activities=long: a fourth with a name longer than a phone's card, to wrap inside its button.
-  // &activities=blocks (d5-16; 01-08j): as =1, with Force a door's rule set out in pf-18's blocks as 01-08j draws it.
-  const activitiesFlag = new URLSearchParams(window.location.search).get('activities');
-  if (activitiesFlag === '1' || activitiesFlag === 'long' || activitiesFlag === 'blocks') {
-    const forceInBlocks = {
-      blocks: [
-        { p: 'A stuck or barred door may be forced by one character at a time.' },
-        { p: 'Roll a d6: the door opens on a 1 or a 2.' },
-        { table: { title: 'Modifiers', columns: ['When', 'The door opens on'], rows: [['With a crowbar', '1 to 3'], ['A second character helps', '1 to 3'], ['An iron-bound door', '1 only']] } },
-        { lead: 'Time and noise', text: 'Each try takes a turn and is loud.' },
-      ],
-    };
+  // &activities=1 (P6 of plan dec-9-the-players-scene; mc-45a): the setting's common player actions, three with rule text
+  // (the last in two paragraphs, with a source) and one without. The players' Scene lists none of them (#1688, #1691).
+  if (new URLSearchParams(window.location.search).get('activities') === '1') {
     const playerActions = [
       { id: 'search', name: 'Search', group: 'Searching', text: 'One character searches a part of the room for a turn.' },
       { id: 'listen', name: 'Listen', group: 'Doors', text: 'Hold still at a door and listen for what is behind it.' },
       { id: 'shout', name: 'Shout', group: 'Noise' },
-      { id: 'force', name: 'Force a door', group: 'Doors', text: activitiesFlag === 'blocks' ? forceInBlocks : 'A stuck or barred door may be forced by one character at a time.\n\nEach try takes a turn and is loud.', source: 'Fen Rules, p. 88' },
-      ...(activitiesFlag === 'long' ? [{ id: 'long', name: 'Listen at the iron-bound door of the Drowned Customs House', group: 'Doors', text: 'As Listen, but the iron muffles it.' }] : []),
+      { id: 'force', name: 'Force a door', group: 'Doors', text: 'A stuck or barred door may be forced by one character at a time.\n\nEach try takes a turn and is loud.', source: 'Fen Rules, p. 88' },
     ];
     world.tables.library_entries.push({ id: 'entry-fen-actions', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-actions', name: 'Fen actions', data: { id: 'fen-actions', name: 'Fen actions', exploration: { playerActions } } });
   }
@@ -3486,6 +3523,14 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         await runCommand(registry, world.db, asGm, showItemTruth, { campaignId: campaign, row, piece: truth, lines: [String(lantern.id)] });
       }
     }
+    // &magicItem=1|messy&magicShown=1 (#1674): the dagger given to Wren, its name and its first two properties shown.
+    if (new URLSearchParams(window.location.search).get('magicShown') && row?.place) {
+      const { giveFind } = await import('../modules/expedition/findSend.ts');
+      const { showMagicRow } = await import('../modules/expedition/magicItemRows.ts');
+      const entry = (wreck.treasure as { itemId?: string; text: string }[]).findIndex((t) => t.itemId === 'reed-tideglass');
+      await runCommand(registry, world.db, asGm, giveFind, { campaignId: campaign, to: wren, placeId: row.place.id, things: [{ libraryEntryId: 'entry-reed-tideglass', qty: 1 }], coins: {}, rows: [{ key: `${entry}:thing`, qty: 1, of: 1 }] });
+      for (const rowId of ['', 'keen', 'gill-breath']) await runCommand(registry, world.db, asGm, showMagicRow, { campaignId: campaign, placeId: row.place.id, itemKey: `${entry}:thing`, rowId });
+    }
     if ((carries === 'sent' || carries === 'all') && row?.place) await sendHeld(row.place.id, wren, 'reed-wardens-lantern');
     if (carries === 'all' && row?.place) await sendHeld(row.place.id, null, 'reed-iron-key');
     // &sf8=sent (page 44, TR1): the Bronze ring sent to Wren.
@@ -3677,6 +3722,27 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
         await runCommand(registry, world.db, asGm, answerInitiative, { ...step, answer: 'tie' });
       }
     }
+  }
+  // &give=1 with &encounter (#1679; page 97, 97-G81 and 97-G21): the row reads "Two tide crabs, hungry." and has treasure
+  // to give, and the setting has encounter rules for the open book: buttons, a magic comb, coins and a thing named at length. Invented names.
+  if (started.data && encounterFlag && new URLSearchParams(window.location.search).get('give') === '1') {
+    const lurker = world.tables.library_entries.find((e) => e.id === 'entry-reed-loop-lurker')!;
+    Object.assign(lurker, { name: 'Tide crab', data: { ...(lurker.data as Record<string, unknown>), name: 'Tide crab', description: 'A clicking shore scavenger.', xp: 10 } });
+    const harbour = world.tables.library_entries.find((e) => e.id === 'entry-reed-loop-harbour')!;
+    const data = harbour.data as { rows: Record<string, unknown>[] };
+    const treasure = [
+      { text: 'Pearl button', qty: 3, value: { heron: 2 } },
+      { text: 'Shell comb', magicItem: { name: 'Comb of the Slack Water', text: 'Calms one wave a day.', noticed: 'Cold to the touch.' } },
+      { text: '22 herons', coins: { heron: 22 } },
+      { text: 'A bundle of tallow candles wrapped in oilcloth for the Lantern Warden', qty: 999 },
+    ];
+    harbour.data = { ...data, rows: data.rows.map((r, i) => (i === 1 ? { ...r, result: 'Two tide crabs, hungry.', treasure } : r)) };
+    const check = world.tables.check_results.find((c) => c.id === 'check-reed-loop')!;
+    check.row_text = 'Encounters in the harbour: Two tide crabs, hungry.';
+    world.tables.library_entries.push({
+      id: 'entry-fen-encounter-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-encounter-rules', name: 'Fen encounters',
+      data: { id: 'fen-encounter-rules', name: 'Fen encounters', encounter: { text: 'Roll for surprise first, then how far off they are, who acts first and how they take to you.', source: 'p. 41' } },
+    });
   }
   // &foesXp=1|messy with &encounter=after (LU13, #1090; page 86, 86-A1 to A4, P1): the bog lurker gives 35 XP each, and
   // the setting's words on which endings pay, with their page; `messy` (86-A4): the lurkers at "1d4", 999 of a 45-letter
@@ -3925,6 +3991,10 @@ if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') wo
 // &vote=open|long|last|mine|ready|over|paused|result (#1686; layoutPlayersVote.ts).
 const voteFlag = new URLSearchParams(window.location.search).get('vote');
 if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(world, { campaign, sams: wren, flag: voteFlag });
+
+// &suggest=way|wait|rest|long|several (#1690; layoutPlayersSuggest.ts).
+const suggestFlag = new URLSearchParams(window.location.search).get('suggest');
+if (suggestFlag) await (await import('./layoutPlayersSuggest.ts')).addPlayersSuggestion(world, campaign, suggestFlag);
 
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
@@ -4322,6 +4392,8 @@ if (lr8 === 'messy') {
 // The GM's Rules tile, Region and Adventure with something to read (#1742), only with &region=1 or &region=messy.
 const regionFlag = new URLSearchParams(window.location.search).get('region');
 if (regionFlag === '1' || regionFlag === 'messy' || regionFlag === 'run') (await import('./layoutRegion.ts')).addRegion(world, regionFlag);
+// The setting's rules on a pursuit in Adventure (#1679), only with &pursuit=1.
+if (new URLSearchParams(window.location.search).get('pursuit') === '1') (await import('./layoutRegion.ts')).addPursuit(world);
 
 // Equipment rules and Equipment lists (LR-9, #1030; page 85, 85-G1, 85-G2, 85-P1), only with ?lr9=1: gear's rules in
 // both packs (the River's two pages, the Fen's one) and two weapons, so the lists hold a Weapons table across both
@@ -4442,6 +4514,7 @@ if (new URLSearchParams(window.location.search).get('railSigil') === '1') {
 //                  the rpcs in TAP_RPCS below) `hold` (never answer: waiting, then no answer at 10 s),
 //                  `refuse` (no right), `stale` (changed first) or `short` (the purse holds 8 herons). A check that
 //                  wants the page opened first sets `window.harnessTaps` later (`&taps=live`: none at first).
+//   &lost=<ids>    the pack pictures with these ids fail to upload while `window.harnessLost` names them (#2015).
 //   &actors=live   every read of `actors` fails ("Failed to fetch") once a check sets `window.harnessActors` to `fail`:
 //                  a sheet opened then shows its can't-read state (the GM's view, PR 1182 delta review, Important 3).
 // With none of them, the database itself, untouched.
@@ -4526,6 +4599,27 @@ function actorsFail(db: typeof world.db) {
   };
 }
 
+/**
+ * `&lost=<id>,<id>` (above): a pack's pictures with these ids don't reach Storage (#2015), answered at once with no
+ * second try, while `window.harnessLost` names them; `hold` there leaves every one on its way.
+ */
+function picturesLost(db: typeof world.db, first: string) {
+  const w = window as unknown as { harnessLost: string };
+  w.harnessLost = first;
+  const from = db.storage.from.bind(db.storage);
+  db.storage.from = (bucket) => {
+    const files = from(bucket);
+    const upload = files.upload.bind(files);
+    return Object.assign(files, {
+      upload: (...sent: Parameters<typeof upload>) => {
+        if (w.harnessLost === 'hold') return new Promise<never>(() => undefined);
+        const lost = w.harnessLost.split(',').includes(sent[0].split('/').pop()!);
+        return lost ? Promise.resolve({ data: null, error: { message: 'Bad Request', status: 400 } }) : upload(...sent);
+      },
+    });
+  };
+}
+
 function harnessDb(db: typeof world.db): typeof world.db {
   const params = new URLSearchParams(window.location.search);
   const send = params.get('send');
@@ -4554,6 +4648,7 @@ function harnessDb(db: typeof world.db): typeof world.db {
   if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (params.get('actors') === 'live') actorsFail(db);
+  if (params.get('lost')) picturesLost(db, params.get('lost')!);
   if (send !== 'refuse' && send !== 'offline' && !slow) return db;
   const commandOf = (headers: Headers | undefined) => {
     const value = headers?.get(EVENT_HEADER);

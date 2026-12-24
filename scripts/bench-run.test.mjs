@@ -24,6 +24,21 @@ const testEnv = {
 };
 const out = () => mkdtempSync(join(tmpdir(), 'bench-run-'));
 
+/** An invented bundle that names two maps and holds the picture of one. */
+async function mapsBundle() {
+  const image = (id) => ({ id, file: `images/${id}.png`, type: 'map', title: id, alt: 'A jetty in the reeds.', locationIds: ['reed-landing'] });
+  const pack = {
+    format: 'tabletop-pack',
+    formatVersion: 2,
+    meta: { id: 'bench-heron-isle', name: 'Heron Isle', kind: 'adventure' },
+    locations: [{ id: 'reed-landing', name: 'The Reed Landing' }],
+    images: [image('map-landing'), image('map-lost')],
+  };
+  const zip = join(out(), 'heron-isle.zip');
+  writeFileSync(zip, await makeZip({ 'heron-isle/heron-isle.pack.json': JSON.stringify(pack), 'heron-isle/images/map-landing.png': new Uint8Array([1, 2, 3]) }));
+  return zip;
+}
+
 /** Stand-ins for the run's steps, each noting its name when it runs, in order. */
 function recorder() {
   const calls = [];
@@ -45,11 +60,19 @@ function recorder() {
     },
     openBrowser: async (kind) => {
       calls.push(`open ${kind}`);
-      return { page: {}, refused: seen.refused ?? [], close: async () => calls.push('close the browser') };
+      const uploads = {
+        lines: async (named) => {
+          calls.push('say what became of the pictures');
+          seen.named = named;
+          return ['failed: map-landing: status 503'];
+        },
+      };
+      return { page: {}, refused: seen.refused ?? [], uploads, close: async () => calls.push('close the browser') };
     },
     runSteps: async (_page, input) => {
       calls.push('import, then open each screen');
       seen.input = input;
+      if (seen.stops) throw new Error(seen.stops);
       return { saved: input.screens.map((s) => `${input.out}/${s}.png`), notes: ['imported'], namedAs: seen.namedAs ?? null };
     },
   };
@@ -102,6 +125,35 @@ describe('a run, in order', () => {
     writeFileSync(zip, await makeZip({ 'invented/invented.pack.json': readFileSync(fixture, 'utf8'), 'invented/images/a.png': new Uint8Array([1, 2, 3]) }));
     const read = await readBenchFile(zip);
     expect(read).toMatchObject({ packName: 'Invented creation sample', bundle: true, file: { name: 'invented.zip', mimeType: 'application/zip' } });
+  });
+
+  // Purpose: a bundle's run says what became of each picture the pack names, told which of them the .zip holds (#2015).
+  it("says what became of a bundle's pictures", async () => {
+    const { steps, seen } = recorder();
+    const lines = [];
+    await run({ argv: [await mapsBundle(), '--out', out()], env: testEnv, log: (l) => lines.push(l), steps });
+    expect(seen.named).toEqual([
+      { id: 'map-landing', map: true, inBundle: true },
+      { id: 'map-lost', map: true, inBundle: false },
+    ]);
+    expect(lines).toContain('  failed: map-landing: status 503');
+  });
+
+  // Purpose: a run that stops part way still says what became of the pictures, before it stops with its own reason.
+  it('says it too when the run stops part way', async () => {
+    const { calls, steps, seen } = recorder();
+    seen.stops = 'a screen did not open';
+    const lines = [];
+    await expect(run({ argv: [await mapsBundle(), '--out', out()], env: testEnv, log: (l) => lines.push(l), steps })).rejects.toThrow('a screen did not open');
+    expect(lines).toContain('  failed: map-landing: status 503');
+    expect(calls.slice(-3)).toEqual(['say what became of the pictures', 'close the browser', 'stop the app']);
+  });
+
+  // Purpose: a pack file on its own holds no picture, so nothing is said of any.
+  it('says nothing of pictures for a pack file alone', async () => {
+    const { calls, steps } = recorder();
+    await run({ argv: [fixture, '--out', out()], env: testEnv, log: () => {}, steps });
+    expect(calls).not.toContain('say what became of the pictures');
   });
 
   // Purpose: a file the app can't read stops the run with the reason, before anything is served.

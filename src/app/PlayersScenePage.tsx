@@ -7,19 +7,17 @@
 // parts, a day's travel and camp. No frame draws them.
 //
 // The card is PlayersPlaceCard.tsx (#1688). A group at no place the players' reads name has `SomewhereNew` in its stead.
-import { createContext, useContext, useState, type ReactNode } from 'react';
-import { blocksOfRead, type RuleBlock } from '../modules/expedition/placeRules.ts';
-import { groupActions, type PlayerAction } from '../modules/expedition/playerActions.ts';
+import { createContext, useContext, type ReactNode } from 'react';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
 import { DiceWords } from '../ui/dice.tsx';
-import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import '../ui/TileGrid.css';
-import { ListRow, RowList, SkeletonRows, WarningSign } from '../ui/parts.tsx';
-import { RuleSheet } from './PlaceRules.tsx';
+import { SkeletonRows, WarningSign } from '../ui/parts.tsx';
 import { PlayersNotices } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
+import { PlayersSuggestionsContext } from './playersSuggestions.ts';
+import { PlayersPicturesContext } from './playersPictures.ts';
 import { FactTile, factName } from './SceneBand.tsx';
 import { useWide } from './useWide.ts';
 import './PlayersScenePage.css';
@@ -29,11 +27,15 @@ import './PlayersScenePage.css';
  * place's card with what stands under it, the map. The stylesheet places them on a wider screen. An empty area takes no
  * room. `card` and `map` are tile grids: what stands in them is a `PlayersTile`, or a row across (`players-page__across`).
  * The player's notices (#1689) come first on a phone (97-Q4), and stand over the place's card on anything wider (97-P1):
- * in two columns inside its area, so their height never stretches the right column's.
+ * in two columns inside its area, so their height never stretches the right column's. `group`: whose pictures stand
+ * first among them (#1673).
  */
-export function PlayersScenePage({ top, bottom, marching, card, map }: { top?: ReactNode; bottom?: ReactNode; marching?: ReactNode; card?: ReactNode; map?: ReactNode }) {
+export function PlayersScenePage({ group, top, bottom, marching, card, map }: { group?: number; top?: ReactNode; bottom?: ReactNode; marching?: ReactNode; card?: ReactNode; map?: ReactNode }) {
   const wide = useWide();
-  const notices = useContext(PlayersNoticesContext) && <PlayersNotices />;
+  const hasNotices = useContext(PlayersNoticesContext) !== null;
+  const hasPictures = useContext(PlayersPicturesContext) !== null;
+  const hasSuggestions = useContext(PlayersSuggestionsContext) !== null;
+  const notices = (hasNotices || hasPictures || hasSuggestions) && <PlayersNotices group={group} />;
   return (
     <BookFaces>
       <div className="players-page">
@@ -186,45 +188,6 @@ export function SomewhereNew({ children }: { children?: ReactNode }) {
       <p className="players-page__line">Your GM hasn’t described this place yet.</p>
       {children}
     </PlayersSceneCard>
-  );
-}
-
-/**
- * An activity's rule as the sheet draws it (01-08j): the pack's words, or its blocks one by one when the pack sets the
- * rule out in pf-18's blocks (d5-16), then its source as the setting's.
- */
-export function activityBlocks(action: PlayerAction): RuleBlock[] {
-  const source: RuleBlock[] = action.source ? [{ kind: 'source', text: `From your setting: ${action.source}` }] : [];
-  return [...blocksOfRead(action.blocks ?? action.text), ...source];
-}
-
-/**
- * The common activities' pop-up (81-5; sl-6, sl-7): "What anyone can do anywhere" under "Activities", the setting's
- * actions grouped as the pack groups them (`groupActions`), a row each that opens its words. The rule's sheet opened
- * from it keeps its own form over this one (a card, never a second sheet from the foot; CLAUDE.md).
- */
-export function CommonActivities({ actions, onClose }: { actions: readonly PlayerAction[]; onClose: () => void }) {
-  const [open, setOpen] = useState<PlayerAction | null>(null);
-  return (
-    <>
-      <Dialog wide over="Activities" label="What anyone can do anywhere" onClose={onClose}>
-        {groupActions(actions).map((group) => (
-          <section key={group.name} className="players-common__group" aria-label={group.name}>
-            <h4 className="players-common__group-name">{group.name}</h4>
-            <RowList>
-              {group.actions.map((action) => (
-                <ListRow key={action.id} title={action.name} onOpen={() => setOpen(action)} />
-              ))}
-            </RowList>
-          </section>
-        ))}
-      </Dialog>
-      {open && (
-        <SheetScope.Provider value={false}>
-          <RuleSheet placeName="" line="Activities" name={open.name} blocks={activityBlocks(open)} onClose={() => setOpen(null)} />
-        </SheetScope.Provider>
-      )}
-    </>
   );
 }
 

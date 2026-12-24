@@ -17,6 +17,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { LogSheet, useLevelVersion, useLogVersion, usePartyXpVersion, useSceneLevelVersion } from './campaignLog.tsx';
 import { useMedia, usePhone, useWide } from './useWide.ts';
 import { phoneTabs, playerTabs, type PlayerTab } from './navTabs.ts';
+import { useLinesAsShown } from './shownMagicRows.tsx';
 import { noteTab, tabRestored, tabToRestore } from './placeOnReload.ts';
 import { hasSpells, MagicTab } from './MagicTab.tsx';
 import { forgetCampaignSetting, loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
@@ -47,8 +48,12 @@ import { Darkness, useNoLight, type StoredDark } from './Darkness.tsx';
 import { PlayerUrgentDoor, playerUrgentItems, stepOf } from './player/PlayerUrgent.tsx';
 import { restWaitsFor } from './player/underWay.ts';
 import { NotificationsPopUps, type NotificationsAt } from './PlayersNotices.tsx';
+import { OwnCharacterContext, type OwnCharacter } from './ownChances.ts';
+import { circleInitials } from './partyCircles.ts';
 import { PlayersNoticesContext } from './playersNotices.ts';
+import { PlayersPicturesContext } from './playersPictures.ts';
 import { usePlayersNotices } from './usePlayersNotices.tsx';
+import { usePlayersPictures } from './usePlayersPictures.tsx';
 import { PLAYERS_VOTE_WORDS, PlayersVoteContext } from './playersVote.ts';
 import { usePlayersVote } from './usePlayersVote.tsx';
 import { useWeatherNotice, type HeldRoll } from './WeatherCard.tsx';
@@ -58,6 +63,7 @@ import { AskedRollForm, askedRollTitle, PlayerRequests, rollsAskedNow } from './
 import { fieldsInPlay, fieldsOffFor } from '../modules/library/optionGate.ts';
 import type { SheetPins, StoredSheet } from './CharacterSheet.tsx';
 import { BookType, useOnline } from '../ui/creation.tsx';
+import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHead.tsx';
 import { PlayerVitals } from './player/PlayerVitals.tsx';
 import { PlayerAtHand } from './player/PlayerAtHand.tsx';
@@ -173,7 +179,14 @@ export function PlayerScreen({
   const onStore = !view && !isGm(user, campaign.id);
   const fromStore = usePlayersScene(db, onStore ? user.id : null, campaign.id);
   const storeValue = onStore ? fromStore.value : null;
-  const shared = storeValue?.shared ?? null;
+  // The lines carry what the player was shown of a magic item (#1674), so every tab says the same name.
+  const sharedRead = storeValue?.shared ?? null;
+  const itemsTab = onStore && (tab === 'player' || tab === 'pack' || tab === 'magic') ? tab : null;
+  const linesShown = useLinesAsShown(db, campaign.id, itemsTab, sharedRead?.inventory?.lines ?? null);
+  const shared = useMemo(
+    () => (sharedRead?.inventory && linesShown && linesShown !== sharedRead.inventory.lines ? { ...sharedRead, inventory: { ...sharedRead.inventory, lines: linesShown } } : sharedRead),
+    [sharedRead, linesShown],
+  );
   const storeTime = storeValue?.time ?? null;
   const storeRetry = fromStore.retry;
   // The campaign's lines from the store (null until its first read); undefined off the store, where each reads its own.
@@ -593,6 +606,8 @@ export function PlayerScreen({
     level: level.tile,
     units: lightView.units,
   });
+  // The pictures shown to the player's group (#1673): the same player's.
+  const scenePictures = usePlayersPictures({ db, user, campaignId: campaign.id, playerId: view ? (character.ownerUserId ?? user.id) : user.id, active: onScene });
   const [notificationsAt, setNotificationsAt] = useState<NotificationsAt>(null);
   // The Player tab, its Notices sheet open.
   const openPlayerNotices = () => {
@@ -753,7 +768,13 @@ export function PlayerScreen({
   const lightRing = lightPopUp && (
     <SheetScope.Provider value>
       {/* Asked from the Scene (#1692), it is that page's sheet, in that page's faces. */}
-      {lightView.ring?.from === 'scene' ? <BookFacesScope.Provider value>{lightPopUp}</BookFacesScope.Provider> : <TabPopUps>{lightPopUp}</TabPopUps>}
+      {lightView.ring?.from === 'scene' ? (
+        <BookFacesScope.Provider value>
+          <ScenePopUpScope.Provider value>{lightPopUp}</ScenePopUpScope.Provider>
+        </BookFacesScope.Provider>
+      ) : (
+        <TabPopUps>{lightPopUp}</TabPopUps>
+      )}
     </SheetScope.Provider>
   );
 
@@ -827,6 +848,15 @@ export function PlayerScreen({
   const downAt = downAtOf(setting?.rulesSets ?? []);
   // In the GM's view the Scene is its player's (C15f, pg32-5): whose group, requests and Rest it shows.
   const scenePlayer = view ? (character.ownerUserId ?? user.id) : undefined;
+  // Whose chances stand over a rule in their Adventure (97-P35, #1691): these figures, so the Player tab's own.
+  const ownCharacter: OwnCharacter = {
+    id: character.id,
+    name: character.name,
+    initials: circleInitials([character]).get(character.id) ?? '?',
+    portraitAssetId: character.portraitAssetId,
+    figures: { level: character.level, classRef: character.classRef, raceRef: figures.chanceRaceRef, klass: figures.klass, race: figures.race, filled: figures.filled, bests: figures.bests },
+    abilityName: (key) => figures.abilityName(key).long,
+  };
   // The drawer's Sections (mpd-2; frame 89-D2): the tabs, the open one marked, the Pack's count in its words.
   const sections = <DrawerSections tabs={playerTabs(magic, packNew)} current={current} onSelect={select} />;
   const top = topRow(bar || (wide && current === 'player') ? nameKindredTitle(character.name, figures.shownRace, title) : character.name, sections);
@@ -948,11 +978,14 @@ export function PlayerScreen({
           words, in the Player tab's form wherever they open, as the light ring. */}
       {onScene && (
         <SheetScope.Provider value>
+          <ScenePopUpScope.Provider value>
           <TabPopUps>
             <NotificationsPopUps view={sceneNotices} at={notificationsAt} setAt={setNotificationsAt} others={otherNotices} onOthers={openPlayerNotices} />
             {level.popUp}
             {sceneNotices.sheet}
+            {scenePictures.sheet}
           </TabPopUps>
+          </ScenePopUpScope.Provider>
         </SheetScope.Provider>
       )}
       {wide && (readLine || openLine) && (
@@ -1082,33 +1115,39 @@ export function PlayerScreen({
         )}
         {drawn.has('scene') && (
           <KeptTab shown={current === 'scene' && !lineAlone}>
+            <ScenePopUpScope.Provider value>
             {/* The players' live table view (B18, M5 gate): the time band, the prompt slot (the rest prompt, a request,
                 a message from the GM: the silent card, B3; No light; the weather), the marching order as tiles with
                 Rest under it (their own group's after a split), then the place; then its few recent log lines. In the
                 GM's view (C15f, pg32-5; M3i) it is the player's Scene: their group, their requests, their Rest. */}
             <PlayersVoteContext.Provider value={onScene ? playersVote : null}>
-            <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
-              <SceneTime
-                db={db}
-                user={user}
-                campaign={campaign}
-                player={scenePlayer}
-                onOpenPack={openPackAtNew}
-                tableView={{
-                  prompts: [
-                    <PlayerRequests key="requests" db={db} user={user} campaign={campaign} setting={setting} player={scenePlayer} />,
-                    <MessageCard key="message" />,
-                    <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
-                  ],
-                  light: lightView,
-                  body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
-                }}
-              />
-            </PlayersNoticesContext.Provider>
+              <PlayersPicturesContext.Provider value={onScene ? scenePictures.view : null}>
+                <PlayersNoticesContext.Provider value={onScene ? sceneNotices : null}>
+                  <OwnCharacterContext.Provider value={ownCharacter}>
+                    <SceneTime
+                      db={db}
+                      user={user}
+                      campaign={campaign}
+                      player={scenePlayer}
+                      onOpenPack={openPackAtNew}
+                      tableView={{
+                        prompts: [
+                          <PlayerRequests key="requests" db={db} user={user} campaign={campaign} setting={setting} player={scenePlayer} />,
+                          <MessageCard key="message" />,
+                          <Darkness key="dark" db={db} campaignId={character.campaignId} characterId={character.id} setting={setting} light={lightView} refresh={onStore ? 0 : logVersion} stored={storedDark} />,
+                        ],
+                        light: lightView,
+                        body: (restButton, dark) => <PartyGroups db={db} user={user} campaign={campaign} restButton={restButton} dark={dark} actor={actorFacts} player={scenePlayer} errorLine={noAnswer} openTab={(marcher) => (marcher.id === character.id ? () => setTab('player') : null)} menuPlace={sceneMenu} light={lightView} />,
+                      }}
+                    />
+                  </OwnCharacterContext.Provider>
+                </PlayersNoticesContext.Provider>
+              </PlayersPicturesContext.Provider>
             </PlayersVoteContext.Provider>
             {/* In the GM's view of a player's Scene, no Recently lines: they would be his own log (⚑ 52, ruled 2026-11-24).
                 The view of his own character keeps them, as his own Scene does. */}
             {!view?.player && <LogView db={db} user={user} campaignId={character.campaignId} recent={RECENT_LINES} />}
+            </ScenePopUpScope.Provider>
           </KeptTab>
         )}
         {drawn.has('pack') && (

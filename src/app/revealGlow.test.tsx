@@ -239,7 +239,8 @@ function knownDb(rows: Record<string, unknown>[]): Db {
   const chain: Record<string, unknown> = {};
   for (const m of ['select', 'eq', 'in', 'order']) chain[m] = () => chain;
   chain.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
-  return { rpc: async () => ({ data: rows, error: null }), from: () => chain } as unknown as Db;
+  // It has no maps or handouts.
+  return { rpc: async (name: string) => ({ data: name === 'shown_images' ? [] : rows, error: null }), from: () => chain } as unknown as Db;
 }
 const PIER = { current: true, place_id: 'p1', place_name: 'Moss Landing', piece_id: 'a', kind: 'read', body: 'A rotten pier.' };
 const LANTERNS = { current: true, place_id: 'p1', place_name: 'Moss Landing', piece_id: 'b', kind: 'read', body: 'Lanterns hang low.' };

@@ -1,0 +1,10 @@
+/* The import's result (103-1A): its foot's buttons keep their widths, so with an Update's Undo beside "Add from a file"
+   and "Try again" the pair goes under it, still at the foot's end, where a phone's sheet is too narrow for all three. */
+.imported-pictures__foot {
+  flex-wrap: wrap;
+}
+
+.imported-pictures__foot > .stacked-group,
+.imported-pictures__foot > .stacked-button {
+  margin-inline-start: auto;
+}

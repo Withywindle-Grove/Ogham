@@ -12,12 +12,12 @@ export type ChapterSetting = Pick<CampaignSetting, 'packs' | 'all' | 'ownEntries
 
 /**
  * The chapter this reader may read: the GM every section; anyone else none the pack keeps for the GM (the database
- * never sends them, B7; left out here too, hard rule 5). A pack left with nothing is left out.
+ * never sends them, B7; left out here too, hard rule 5), and not Pursuit (gearRules.ts). A pack left with nothing is left out.
  */
 export function chapterFor(read: typeof adventuringChapter, setting: ChapterSetting, gm: boolean): ChapterPack[] {
   const sources = setting.ruleSources ?? ruleSourcesOf(setting.packs, (packId) => setting.all.filter((e) => e.packId === packId), (packId) => ownEntriesOf(setting, packId));
   return read(sources, (packId) => ownEntriesOf(setting, packId))
-    .map((pack) => ({ ...pack, sections: pack.sections.filter((s) => gm || !s.gmOnly) }))
+    .map((pack) => ({ ...pack, sections: pack.sections.filter((s) => gm || !(s.gmOnly || s.leftOut)) }))
     .filter((pack) => pack.sections.length > 0);
 }
 
@@ -45,7 +45,7 @@ export function RuleEntries({ setting, packId, section }: { setting: ChapterSett
   return section.entries.map((entry) => (
     <div key={entry.key}>
       {entry.heading && <h4 className="book-subhead">{entry.heading}</h4>}
-      <RuleText blocks={entryBlocks(entry, tableOf)} className="rule-text--book" scrolls />
+      <RuleText blocks={entryBlocks(entry, tableOf)} className="rule-text--book" />
     </div>
   ));
 }

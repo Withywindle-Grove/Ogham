@@ -8,13 +8,13 @@
 //     reads a mentor only once shown (hard rule 5).
 //   * level.confirm (the owner, or the GM; lu-25, lu-26): the level taken as the preview worked it out, with its record.
 //     Its Undo keeps the record (marked undone) and the training done (lu-31).
-// These are the commands' thin shells: each calls its database function. The readers, the screens and the log's words
-// are the later tickets' (LU9 to LU12). A command with a toast's Undo declares the row it wrote (`wrote`: level.give,
-// training.ask, training.allow, training.notYet), with its case in src/testing/answeredRows/; the rest add it with
-// their toast.
+// These are the commands' thin shells: each calls its database function. The gate reader's facts are read in
+// levelFacts.ts; the other readers, the screens and the log's words are the later tickets' (LU9 to LU12). A command
+// with a toast's Undo declares the row it wrote (`wrote`: level.give, training.ask, training.allow, training.notYet),
+// with its case in src/testing/answeredRows/; the rest add it with their toast.
 import { defineCommand, failed, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
-import type { Db } from '../../core/supabase.ts';
+import { purseResult, type CoinNames } from '../inventory/purse.ts';
 import { levelNotReady, picksWithGarb, type LevelConfirm } from './levelConfirm.ts';
 
 export type { LevelConfirm, LevelLeft } from './levelConfirm.ts';
@@ -230,42 +230,6 @@ export const giveLevel = defineCommand({
     ),
 });
 
-/** What the gate reader needs beyond the sheet (LU9): the character's given levels and trainings, the campaign's mode,
- * its switch for the time gate (04 `levelUpWhen`) and its clock. */
-export interface LevelFacts {
-  given: GivenLevel[];
-  trainings: Training[];
-  phase: 'adventure' | 'downtime';
-  levelUpWhen: 'downtime' | 'anyTime' | null;
-  /** The campaign clock (seconds); null with none yet. */
-  now: number | null;
-}
-
-/**
- * The gate reader's facts for one character (LU9, #831): four small reads, made only while the character has the XP
- * for a level or was given one (the Player tab's caller decides). Null when any can't be read.
- */
-export async function loadLevelFacts(db: Db, campaignId: string, actorId: string): Promise<LevelFacts | null> {
-  const [given, trainings, campaign, clock] = await Promise.all([
-    db.from('given_levels').select('*').eq('actor_id', actorId),
-    db.from('trainings').select('*').eq('actor_id', actorId),
-    db.from('campaigns').select('mode, settings').eq('id', campaignId).maybeSingle(),
-    db.from('campaign_clocks').select('seconds').eq('campaign_id', campaignId).maybeSingle(),
-  ]);
-  if (given.error || trainings.error || campaign.error || clock.error) return null;
-  const row: Record<string, unknown> = isRecord(campaign.data) ? campaign.data : {};
-  const settings = isRecord(row.settings) ? row.settings : {};
-  const when = settings.levelUpWhen;
-  return {
-    given: (given.data ?? []).filter(isRecord).map(toGivenLevel).filter((g) => !g.undone),
-    trainings: (trainings.data ?? []).filter(isRecord).map(toTraining).filter((t) => !t.undone),
-    // As the scene reads it (play.ts readScene): anything but an adventure is downtime.
-    phase: row.mode === 'adventure' ? 'adventure' : 'downtime',
-    levelUpWhen: when === 'downtime' || when === 'anyTime' ? when : null,
-    now: isRecord(clock.data) && typeof clock.data.seconds === 'number' ? clock.data.seconds : null,
-  };
-}
-
 /** What training.ask asks for. */
 export interface TrainingAsk {
   character: LevellingCharacter;
@@ -302,12 +266,19 @@ export const askTraining = defineCommand({
   wrote: (_input, training: Training) => ({ table: 'trainings', id: training.id }),
 });
 
-/** training.allow (lu-17): the GM allows it; the cost leaves the purse and the weeks start. */
+/**
+ * training.allow (lu-17): the GM allows it; the cost leaves the purse and the weeks start. A purse that can't pay is
+ * refused in the purse's words, its coin named from `names` ("Wren has 210 herons."; #1454).
+ */
 export const allowTraining = defineCommand({
   name: 'training.allow', describe: allowTrainingWords, // #1353
-  target: (input: { training: Pick<Training, 'id' | 'campaignId' | 'version'> }) => ({ campaignId: input.training.campaignId }),
+  target: (input: { training: Pick<Training, 'id' | 'campaignId' | 'version'>; names?: CoinNames }) => ({ campaignId: input.training.campaignId }),
   allowed: gmOnly,
-  run: (db, _user, input) => firstRow(db.rpc('allow_training', { training: input.training.id, seen_version: input.training.version }), toTraining),
+  run: async (db, _user, input) => {
+    const answer = await db.rpc('allow_training', { training: input.training.id, seen_version: input.training.version });
+    const paid = purseResult(answer.error, input.names);
+    return paid.ok ? firstRow(Promise.resolve(answer), toTraining) : paid;
+  },
   wrote: (input) => ({ table: 'trainings', id: input.training.id }),
 });
 

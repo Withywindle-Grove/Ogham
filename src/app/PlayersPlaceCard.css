@@ -31,6 +31,12 @@
   overflow-wrap: break-word;
 }
 
+@media (max-width: 599px) {
+  .players-place__name {
+    font-size: var(--text-place-phone); /* 97-H1 */
+  }
+}
+
 .players-place__tools {
   display: flex;
   flex: 0 1 auto;

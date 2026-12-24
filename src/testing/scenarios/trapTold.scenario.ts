@@ -27,14 +27,14 @@ const NET: Row = { name: 'The falling net', trigger: 'A cord pulled', row: 'net'
 const DAMP: Row = { name: 'The bad air', effect: 'Coughing' };
 
 /** The invented pack: a chapel whose text has a row for each trap, and its hazards in this order. */
-function chapelPack(hazards: Row[], version = '1.0.0', isPublic = false): ReadPack {
+function chapelPack(hazards: Row[], version = '1.0.0', isPublic = false, more: Row = {}): ReadPack {
   const blocks = [{ id: 'arrive', p: 'Reeds grow through the floor.' }, { id: 'flagstone', p: 'One flagstone sits low.' }, { id: 'net', p: 'A cord hangs by the door.' }];
   const read = readPackJson(
     JSON.stringify({
       format: 'tabletop-pack',
       formatVersion: 2,
       meta: { id: 'reed-chapel', name: 'The Reed Chapel', version, kind: 'adventure' },
-      locations: [{ id: 'chapel', name: 'The Reed Chapel', type: 'location', ...(isPublic ? { public: true } : {}), hazards, gm: { text: { blocks } } }],
+      locations: [{ id: 'chapel', name: 'The Reed Chapel', type: 'location', ...(isPublic ? { public: true } : {}), ...more, hazards, gm: { text: { blocks } } }],
     }),
   );
   if (!read.ok) throw new Error(read.message);
@@ -166,6 +166,29 @@ export const scenarios: Scenario[] = [
       expect(await both(ctx, c, air.id), `no row (${ctx.side})`).toEqual([NO, NO]);
       expect(await both(ctx, c, stale.id), `another hazard's name (${ctx.side})`).toEqual([NO, NO]);
       expect(await ctx.stored('trap_answer_rows', { campaign_id: c.campaign.id }), `nothing kept (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    says: "a trap's answer is told by the trap's name, with the place's number only where players may read that number; one recorded while it was open keeps its name and is told as before",
+    mirrors: { rule: "private.trap_answer_name, private.keep_trap_row, private.trap_revealed (the migration of #2070)", test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m1b-1668-trap-told.test.ts' },
+    async run(ctx) {
+      const named = async (who: Who, id: string) => ctx.read(who, async (db) => ((await db.from('check_results').select('name').eq('id', id)).data ?? []).map((r) => ({ name: r.name })));
+      const c = await atTheChapel(ctx, chapelPack([FLAGSTONE, NET], '1.0.0', false, { key: '3' }));
+      const open = await answer(ctx, c, 0, 'The mud pit');
+      await ctx.as('gm', showBookRow, row(c, 'flagstone'));
+      expect(await named('playerA', open.id), `an open number (${ctx.side})`).toEqual([{ name: 'The mud pit in 3' }]);
+
+      // The pack keeps the number for the GM from now on; the trap card still sends it with the answer.
+      await ctx.as('gm', updatePack, { packId: c.packId, ownerUserId: ctx.who('gm').userId, pack: chapelPack([FLAGSTONE, NET], '1.1.0', false, { key: '3', gmOnly: ['key'] }) });
+      await ctx.as('gm', showBookRow, row(c, 'net'));
+      const kept = await answer(ctx, c, 1, 'The falling net');
+      expect(await both(ctx, c, kept.id), `told by its row as any other (${ctx.side})`).toEqual([YES, NO]);
+      expect(await named('playerA', kept.id), `a number kept for the GM (${ctx.side})`).toEqual([{ name: 'The falling net' }]);
+      const line = await lineOf(ctx, c, 'check_results', kept.id, 'check.record');
+      const { events } = await logRead(ctx, 'playerA', c.campaign.id);
+      expect(readText(events.filter((e) => e.id === line)), `its log line (${ctx.side})`).not.toContain('net in 3');
+      expect(await both(ctx, c, open.id), `the one before (${ctx.side})`).toEqual([YES, NO]);
+      expect(await named('playerA', open.id), `the one before keeps its name (${ctx.side})`).toEqual([{ name: 'The mud pit in 3' }]);
     },
   },
   {

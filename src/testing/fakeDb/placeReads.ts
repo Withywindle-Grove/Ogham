@@ -4,14 +4,19 @@
 // Which rules carry the mark is the app's own reader's (`encounterRuleIds`), so only the database holds a second copy of
 // it, under the case table src/testing/encounterRuleCases.ts. Held to the database by
 // src/testing/scenarios/placeReads.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.place_shown from 20261223235000_reads_1924_new_eyes.sql
+// mirrors: private.place_shown from 20261226010125_fix_1956_split_shows.sql
 // mirrors: private.place_number from 20261223235000_reads_1924_new_eyes.sql
 // mirrors: private.encounter_marks from 20261223235000_reads_1924_new_eyes.sql
 // mirrors: public.visited_place_names from 20261223235000_reads_1924_new_eyes.sql
+// mirrors: private.told_piece_kind from 20261226010215_scene_2042_town_list.sql
 import { encounterRuleIds } from '../../modules/expedition/placeLevels.ts';
 import { placeTypeOf } from '../../modules/expedition/placeTree.ts';
+import { recordVisits } from './bookRowShows.ts';
 
 type Row = Record<string, unknown>;
+
+/** private.told_piece_kind (#2042): a shown piece's kind as players are told it: the description, the picture, or other. */
+export const toldPieceKind = (kind: unknown): string => (kind === 'description' || kind === 'picture' ? kind : 'other');
 
 export interface PlaceReadTables {
   places: Row[];
@@ -19,6 +24,7 @@ export interface PlaceReadTables {
   campaign_packs: Row[];
   library_entry_secrets: Row[];
   group_places: Row[];
+  expeditions: Row[];
   place_row_shows: Row[];
 }
 
@@ -41,12 +47,14 @@ export interface PlaceReadParts {
 
 export function placeReads(tables: PlaceReadTables, parts: PlaceReadParts) {
   const secretsOf = (entry: Row | undefined): Row => (entry && (tables.library_entry_secrets.find((s) => s.id === entry.id)?.data as Row | undefined)) ?? {};
-  /** private.place_shown: an old piece shown on a visit of its own, or a row of the book's text shown to it now. */
+  /** private.place_shown: an old piece shown on a visit of its own, or a row of the book's text shown to it now, there by a visit that counts for it. */
   const placeShown = (campaign: unknown, group: number, placeId: unknown): boolean => {
-    const mine = parts.visits(campaign, group, placeId);
+    const place = tables.places.find((p) => p.id === placeId && p.campaign_id === campaign);
     return (
-      mine.some((v) => parts.visitShown(v.id)) ||
-      (mine.length > 0 && tables.place_row_shows.some((s) => s.campaign_id === campaign && s.place_id === placeId && Number(s.group_number) === group && s.shown === true && !s.undone && !s.replaced))
+      parts.visits(campaign, group, placeId).some((v) => parts.visitShown(v.id)) ||
+      (!!place &&
+        recordVisits(tables, place, group).some((v) => v.place_id === placeId) &&
+        tables.place_row_shows.some((s) => s.campaign_id === campaign && s.place_id === placeId && Number(s.group_number) === group && s.shown === true && !s.undone && !s.replaced))
     );
   };
 

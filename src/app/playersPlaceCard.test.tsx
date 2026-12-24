@@ -79,6 +79,20 @@ describe("the players' place card", () => {
     expect(within(card).queryByRole('heading', { name: 'Tide crab' })).toBeNull();
   });
 
+  // Purpose (sfm-1 is the GM's; #1688): a heading shown to players folds nothing, so what the GM shows under it is read at
+  // once; it is no button, and nothing counts the rows shown.
+  it('never folds a heading', () => {
+    const shown: ShownBookPlace['rows'] = [
+      { showId: 'h', aloud: false, block: { kind: 'h', text: 'Under the deck' } },
+      { showId: 'u', aloud: false, block: { kind: 'p', text: 'A skiff rocks in the dark.' } },
+    ];
+    render(cardOf({ bookRows: [{ ...JETTY, rows: [...JETTY.rows, ...shown] }] }));
+    const card = theCard();
+    expect(within(card).getByRole('heading', { name: 'Under the deck' })).toBeTruthy();
+    expect(card.querySelector('.book-rows')!.lastElementChild!.textContent).toBe('A skiff rocks in the dark.');
+    expect(card.querySelector('[aria-expanded], .book-rows__fold, .book-rows__shown')).toBeNull();
+  });
+
   // Purpose: a place with nothing shown reads its name and nothing else: no empty box, no words that say more exists.
   it('reads its name alone with nothing shown', () => {
     render(cardOf({ here: { placeId: 'stair', key: '', name: 'The cellar stair' }, bookRows: [], visited: [{ group: 1, at: 1, placeId: 'stair', name: 'The cellar stair', number: null, kind: null, above: [] }] }));

@@ -36,7 +36,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import type { Check, Mode } from '../modules/expedition/modes.ts';
+import type { Mode } from '../modules/expedition/modes.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { readPlaceFacts } from '../modules/expedition/placeFacts.ts';
 import { readablePlaceEntry, type WholePlaceEntry } from '../modules/expedition/placeFromPack.ts';
@@ -59,9 +59,11 @@ import { PlaceMapPart } from './PlaceMap.tsx';
 import { TableListItem } from './EncounterTables.tsx';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { levelsAt } from '../modules/expedition/placeLevels.ts';
+import { GmSuggestions } from './GmSuggestions.tsx';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { PlacesSheet, PlaceTrail, ReadAheadBar } from './FindPlace.tsx';
-import { DungeonMap, useBigMapHere } from './DungeonMap.tsx';
+import { DungeonMap } from './DungeonMap.tsx';
+import { useBigMapHere } from './useBigMapHere.tsx';
 import { markAtRoom } from './DungeonMapWays.tsx';
 import { HeldPictures } from './HeldPictures.tsx';
 import { CallerAsks } from './CallerAsks.tsx';
@@ -70,11 +72,13 @@ import { personIdOf, usePersonThings } from './PersonSheet.tsx';
 import { AddPiece, PictureFailed, PictureSection, type DroppedWords } from './PlaceCard.tsx';
 import { PlaceBook, type BookEntry } from './PlaceBook.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
+import { CreatureSheet, type EntrySheetAt } from './EntrySheet.tsx';
+import { entryWordsOf, type EntryWords } from './entryWords.ts';
 import { LeadText, PlaceWatchBox } from './PlaceFacts.tsx';
 import { openedTable, PlaceTableSheet, type OpenedTable, type RowFoes } from './PlaceTableSheet.tsx';
 import { WhoSlippedSheet } from './WhoSlippedSheet.tsx';
 import { bookReader, useCardLines } from './placeLinesAtHand.ts';
-import { foesToMeet, meetablesAt } from './placeMeet.ts';
+import { entryToMeet, foesToMeet, meetablesAt, type Meetable } from './placeMeet.ts';
 import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { PlacePicker, type PickedPlace } from './PlacePicker.tsx';
@@ -82,15 +86,15 @@ import { GmTrapCard } from './TrapCard.tsx';
 import { usePlaceActions } from './placeActions.ts';
 import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
 import { EncounterSheet } from './EncounterSheet.tsx';
-import { EncounterTiles } from './EncounterTiles.tsx';
+import { EncounterStage } from './EncounterStage.tsx';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
-import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
+import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { TileGrid } from '../ui/TileGrid.tsx';
 import { GmPlayerActions } from './GmPlayerActions.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles, type CallerNow } from './GmScenePage.tsx';
-import { checkDueFor, useGmScenePage } from './gmScenePageNow.tsx';
+import { checkDueFor, ExploringOffer, useGmScenePage } from './gmScenePageNow.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
 import { GmHiddenHere } from './HiddenHere.tsx';
 import type { TurnActor } from './PlayerTurnActions.tsx';
@@ -125,6 +129,8 @@ export interface DungeonTurnParts extends SearchParts {
   perStep: PerStepMovement | null;
   /** The group's characters in play with their speeds (loadTurnTravellers). */
   members: readonly Traveller[];
+  /** Another group's, for the dungeon map of a split party. */
+  membersOf?: (group: number) => readonly Traveller[];
   /** Every character in play, for Player Actions (it keeps this group's). */
   party: readonly TurnActor[];
   /** A place's name by its campaign id, for a turn line's place. */
@@ -145,8 +151,6 @@ export interface GmPlacePageProps {
   groupLabel: string | null;
   /** The group's current place (null: none yet in this expedition). */
   row: GroupPlace | null;
-  /** The mode's checks, for the switches on Region's Rules tab (#1680); read by nothing until then. */
-  checks: readonly Check[];
   /** The campaign's places named or picked before, newest first (the place picker's Recently visited). */
   recent: readonly Place[];
   regionalTables?: Record<string, unknown>;
@@ -169,6 +173,8 @@ export interface GmPlacePageProps {
   searching?: SearchParts | null;
   /** The expedition's method, which says how a place that isn't known is explored; null between expeditions. */
   mode?: Mode | null;
+  /** The group's way of exploring as the database says it, the GM's own choice in it (scn-12; #1680): null where it doesn't say, absent while not read. */
+  way?: WayOfExploring | null;
   /** The campaign's lengths of time, for the times on Travel's rows; null until its settings are read. */
   units: TimeUnits | null;
   /** The Caller tile: the party's characters and who is the caller. */
@@ -227,7 +233,7 @@ const samePlace = (a: Pick<PackPlace, 'packId' | 'entryId'> | null | undefined, 
 /** The pieces in the book's order (p2p-10): the description once, first (a long one the pack split keeps its parts in order), then the rest as they stand. */
 const bookOrder = (pieces: readonly Piece[]): Piece[] => [...pieces.filter((p) => p.kind === 'description'), ...pieces.filter((p) => p.kind !== 'description')];
 
-export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, units, callerNow, onChanged }: GmPlacePageProps) {
+export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabel, row, recent, regionalTables, terrain = null, marching = null, turns = null, townRules = null, town = null, day = null, foot = null, dungeon = null, searching = dungeon, mode = null, way, units, callerNow, onChanged }: GmPlacePageProps) {
   const place = row?.place ?? null;
   const pieces = row?.pieces ?? [];
   const picture = row?.picture ?? null;
@@ -387,7 +393,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const placeChain = chains[chainKey] ?? NO_CHAIN;
   // The party's own place, whatever the card reads: in a Dungeon the Light tile takes the weather's place (SB6), and the
   // turn's parts stand on the page.
-  const exploring = mode === null ? null : wayOfExploring({ chain: chains[packKey] ?? NO_CHAIN, method: mode });
+  const exploring = mode === null ? (way ?? null) : wayOfExploring({ chain: chains[packKey] ?? NO_CHAIN, known: way, method: mode });
   const inTheDark = exploring === 'dungeon';
   // A change from Hidden here: the Scene reads again.
   const changed = onChanged;
@@ -416,7 +422,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   };
   // B15 (page 30; #1672): a hoard's box opens Treasure here; a magic item's eye also names the item wherever it is held.
   const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, turns, onEdit: editPiece, onChanged });
-  // dec5-gaps F (#192; page 50): a person's piece opens her sheet of things; her Carries line under the piece.
+  // A person's box, and a creature's stat line, open the sheet of that entry (#1673; 97-G29, 97-G32).
+  const [creature, setCreature] = useState<{ words: EntryWords; at: EntrySheetAt; onFight: (button: Element) => void } | null>(null);
   const person = usePersonThings({
     db,
     user,
@@ -424,14 +431,13 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     row,
     pieces,
     placePack: place?.pack?.packId ?? null,
-    placeName: place ? numberedName(current?.key ?? null, place.name) : '',
     turns,
     keyOf: (packId, entryId) => (packPlaces ? (placeOf(packPlaces, packId, entryId)?.key ?? null) : null),
     onEdit: editPiece,
     onChanged,
   });
   useEffect(() => {
-    now.current = { busy: editing !== null || hoards.isOpen || person.isOpen, pieces };
+    now.current = { busy: editing !== null || hoards.isOpen || person.isOpen || creature !== null, pieces };
   });
 
   const [regionOpen, setRegionOpen] = useState(false);
@@ -447,7 +453,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     open: regionOpen,
     refused: (owner, what) => (between && what === 'section' ? NOT_SHOWN_YET : reading && !partyIsIn(owner) ? NOT_HERE : null),
   });
-  // The creature, person or thing a box of the book's text opened.
+  // The thing a box of the book's text opened.
   const [bookEntry, setBookEntry] = useState<BookDetail | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
   const [elsewhere, setElsewhere] = useState(false);
@@ -456,10 +462,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   useHoldAccent(!between);
   const paused = useStripIsPaused();
   // One accent (st-2; notices-for-the-gm, "Move on", mc-27 as changed): Move on, whatever waits behind Notices and the
-  // "!" (no waiting item takes it), except while no session runs (Start or Resume session), while Treasure here, her sheet or Edit
+  // "!" (no waiting item takes it), except while no session runs (Start or Resume session), while Treasure here, a creature's or a person's sheet or Edit
   // piece is open (its own button, page 44, TR1's note), and in town between expeditions, where Move on can't act and
   // the band's Depart is the accent (piece E; TW1, ap-14's correction).
-  const moveOnAccent = !between && !paused && !editing && !hoards.isOpen && !person.isOpen;
+  const moveOnAccent = !between && !paused && !editing && !hoards.isOpen && !person.isOpen && !creature;
 
   const name = place ? numberedName(current?.key ?? null, place.name) : 'Where are we?';
   // The pieces in the book's order (p2p-10): not drawn on the card any more (#1671); who the party can meet, and a find or
@@ -483,7 +489,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // The big map (dungeon-maps DM4, #957): on a level that keeps a grid, the map tile and Move on open it.
   const { opens: bigHere, doorsSent } = useBigMapHere(db, user, campaign.id, place, inDungeon && !!row && !!expeditionId);
   const [bigOpen, setBigOpen] = useState(false);
-  const [mapEyeSlot, setMapEyeSlot] = useState<HTMLElement | null>(null);
 
   // The card's own place while reading ahead (B2): its name and its entry. The party's stand as they are for the tiles,
   // the map and the line that says where the party is.
@@ -500,7 +505,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // The place's map (S13): the page's map tile. It waits for the pack's places, so a spot finds the map of the place it
   // is in.
   const mapPart = place && (!place.pack || packPlaces) && (
-    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} {...(bigHere ? { onOpen: () => setBigOpen(true), eyeSlot: mapEyeSlot } : {})} />
+    <PlaceMapPart key={place.id} db={db} user={user} campaignId={campaign.id} place={place} upTrail={upTrail} nameOf={nameOf} keyOf={keyOf} {...(bigHere ? { onOpen: () => setBigOpen(true) } : {})} />
   );
 
   const spotsCard = spots.length > 0 && (
@@ -578,18 +583,18 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // What a box of the book's text opens until its own ticket (#1673 to #1675, #1678): what stands behind it today. Reading
   // ahead, a sheet that hands something out or starts an encounter says that the party isn't here; an entry still reads.
   const tapBox = (tap: BookTap<BookEntry>, button: Element) => {
-    const lineOf = (kind: 'npc' | 'item', id: string) => readBookEntry(kind, id, button);
     switch (tap.kind) {
       case 'fight': {
         if (reading) return notHere();
         return void meetFoes(tap.foes, button);
       }
-      case 'npc': {
-        const piece = reading ? undefined : pieces.find((p) => personIdOf(p) === tap.id && person.opens(p));
-        return piece ? person.open(piece) : lineOf('npc', tap.id);
+      case 'npc':
+        return openEntry('npc', tap.id, button);
+      case 'item': {
+        // Treasure still here is given or destroyed from its own sheet (#1674); any other item is read.
+        const open = reading ? null : hoards.itemNamed(tap.entry?.packEntryId ?? tap.id);
+        return open ? open() : readBookEntry(tap.id, button);
       }
-      case 'item':
-        return lineOf('item', tap.id);
       case 'rule':
         return openHits(tap.rule, button);
       case 'hoard': {
@@ -606,12 +611,14 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     if (between) return blocked.explain(NOT_UNDER_WAY.title, NO_HITS_BETWEEN, button);
     if (place?.pack) setHitting({ placeId: place.id, entryId: placeChain[0]?.entryId ?? place.pack.entryId, rule });
   }
-  /** Starts the encounter with who a Danger box or a table's row names; false when it says why not. */
+  /** Opens the encounter panel with who a Danger box or a table's row names; false when it says why not. */
   function meetFoes(named: RowFoes, button: Element | null): boolean {
-    const foes = foesToMeet(named);
+    return meetWho(foesToMeet(named), button);
+  }
+  function meetWho(foes: Meetable[], button: Element | null): boolean {
     if (between) blocked.explain(NOT_UNDER_WAY.title, NO_ENCOUNTERS_BETWEEN, button);
     else if (foes.length === 0) blocked.explain(NOT_IN_PACKS, '', button);
-    else meeting.meet(foes, button);
+    else meeting.meet(foes, button, false);
     return !between && foes.length > 0;
   }
   /** A table's rows (97-G34), from the card's words (`ahead` at a place read ahead) or from Tables, the party's. */
@@ -621,10 +628,27 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     if (opened) setOpenTable({ ...opened, ahead });
     else blocked.explain(NOT_IN_PACKS, '', button);
   }
-  /** An entry's own words, from the card's pack first; the pop-up from the box where no attached pack has it. */
-  function readBookEntry(kind: 'npc' | 'item' | 'statBlock', id: string, button: Element) {
+  /** A creature's or a person's sheet, from the card's pack first. Its Fight closes it, unless it says why not. */
+  function openEntry(kind: 'statBlock' | 'npc', id: string, button: Element) {
     if (!cardLines) return blocked.explain('Still reading the pack…', '', button);
-    const detail = bookReader(cardLines.read, linksPack).lineOf(`${kind}/${id}`)?.detail;
+    const words = entryWordsOf(cardLines.read, linksPack, kind, id);
+    const who = entryToMeet(cardLines.read, linksPack, cardEntry?.data ?? {}, kind, id);
+    if (!words) return blocked.explain(NOT_IN_PACKS, '', button);
+    const held = reading ? (from: Element | null) => blocked.explain(NOT_HERE.title, NOT_HERE.why, from) : null;
+    const eyeHeld = held ?? (between ? (from: Element | null) => blocked.explain(NOT_SHOWN_YET.title, NOT_SHOWN_YET.why, from) : null);
+    const at = { db, user, campaignId: campaign.id, group, explain: blocked.explain, held, eyeHeld };
+    const fight = (close: () => void) => (from: Element) => {
+      if (held) held(from);
+      else if (meetWho(who, from)) close();
+    };
+    if (kind === 'statBlock') return setCreature({ words, at, onFight: fight(() => setCreature(null)) });
+    const piece = reading ? null : (pieces.find((p) => personIdOf(p) === id) ?? null);
+    person.open({ words, piece, at, onFight: fight(person.close) });
+  }
+  /** An item's own words, from the card's pack first; the pop-up from the box where no attached pack has it. */
+  function readBookEntry(id: string, button: Element) {
+    if (!cardLines) return blocked.explain('Still reading the pack…', '', button);
+    const detail = bookReader(cardLines.read, linksPack).lineOf(`item/${id}`)?.detail;
     if (detail) setBookEntry(detail);
     else blocked.explain(NOT_IN_PACKS, '', button);
   }
@@ -640,7 +664,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       eyes={reading ? { blocked: notHere } : between || !place ? { blocked: notYet } : { placeId: place.id, group }}
       explain={blocked.explain}
       onTap={tapBox}
-      onCreature={(id, button) => readBookEntry('statBlock', id, button)}
+      onCreature={(id, button) => openEntry('statBlock', id, button)}
       onTable={(id, button) => openRows(id, !!reading, button)}
     />
   );
@@ -736,13 +760,15 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // Held with no session: the pop-up from Next turn while it is on the page (92-8), else centred (the band's sheet closed).
   const nextTurn = (event?: { currentTarget: Element }) => {
     const mover = sceneMover();
-    if (!mover) blocked.explain(NEXT_TURN_HELD, '', onScreen(event?.currentTarget) ? event.currentTarget : null);
-    else mover.next(event?.currentTarget);
+    if (mover) return mover.next(event?.currentTarget);
+    blocked.explain(NEXT_TURN_HELD, '', onScreen(event?.currentTarget) ? event.currentTarget : null);
+    return false;
   };
   // The turn tile with Familiar ground runs across the card's whole width, not half (gpp-9).
   const turnTiles = turn && !reading && turn.perStep && (
     <TileGrid label="The turn">
-      <GmTurnTile db={db} user={user} campaignId={campaign.id} group={group} modeName={turn.modeName} step={turn.step} perStep={turn.perStep} members={turn.members} turnAt={turn.turnAt} cols={4} />
+      {/* The map has the same Familiar ground switch: the tile reads its mark again once the map closes. */}
+      <GmTurnTile key={bigOpen ? 'map' : 'page'} db={db} user={user} campaignId={campaign.id} group={group} modeName={turn.modeName} step={turn.step} perStep={turn.perStep} members={turn.members} turnAt={turn.turnAt} cols={4} />
     </TileGrid>
   );
   const hiddenHere = searching && !between && !reading && row && place?.pack && (
@@ -848,9 +874,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         marching={marching}
         card={
           <>
-            {/* A waiting encounter, its whole card a tile over the place's (F-059, #1362; SB7: the panel is above it). */}
-            <EncounterTiles />
-            {card}
+            {/* A waiting encounter's panel is over the place's card, which is shrunk under it (SB7, 97-G13; #1679). */}
+            <EncounterStage place={card} name={cardName || 'the place'} />
             {under}
           </>
         }
@@ -858,14 +883,18 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       />
       {finding && packPlaces && <PlacesSheet of={finding} places={packPlaces} partyAt={current} onRead={readAhead} onClose={() => setFinding(null)} />}
       {blocked.sheet}
-      {encounterOpen && <EncounterSheet group={group} here={here} onMeet={meeting.meet} onClose={() => setEncounterOpen(false)} />}
+      {encounterOpen && <EncounterSheet group={group} here={here} onMeet={(picked, button) => meeting.meet(picked, button, true)} onClose={() => setEncounterOpen(false)} />}
       {meeting.sheet}
       {editSheet}
       {bookEntry && <BookDetailPopUp detail={bookEntry} onClose={() => setBookEntry(null)} />}
+      {/* What the players suggest (SB16, #1690): a line of the GM's notices. */}
+      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} onTravel={travelOn} />}
       {/* The caller's ask (sl-1, #911; 81-3 C): an item of Notices, Move making the GM's move as built. */}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
+      <ExploringOffer now={!between && way === undefined ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), groupLabel }} />
       {hoards.sheets}
       {person.sheets}
+      {creature && <CreatureSheet {...creature} onClose={() => setCreature(null)} />}
       {regionOpen && <RegionSheet levels={levelsAt(placeChain)} eyes={regionEyes} links={factLinks} onClose={() => setRegionOpen(false)} />}
       {openTable && <PlaceTableSheet db={db} user={user} campaignId={campaign.id} opened={openTable} held={openTable.ahead ? notHere : null} onFoes={meetFoes} explain={blocked.explain} onClose={() => setOpenTable(null)} />}
       {hitting && hitting.placeId === place?.id && !reading && !between && (
@@ -913,15 +942,14 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           group={group}
           perStep={dungeon.perStep}
           members={dungeon.members}
+          membersOf={dungeon.membersOf}
           turnAt={dungeon.turnAt}
           keyOf={keyOf}
-          tools={<span ref={setMapEyeSlot} />}
+          {...(strip?.step ? { nextLabel: strip.step } : {})}
+          onNextTurn={(button) => nextTurn({ currentTarget: button })}
           onClose={() => setBigOpen(false)}
           onChanged={changed}
-          onWays={() => {
-            setBigOpen(false);
-            openTravel();
-          }}
+          regionalTables={regionalTables}
         />
       )}
       {/* The players' pictures held back are made from here too (#1910); while the big map is open, it makes them. */}

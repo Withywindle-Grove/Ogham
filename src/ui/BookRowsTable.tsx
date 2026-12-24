@@ -1,0 +1,65 @@
+import type { ReactNode } from 'react';
+import type { BookCardTable } from '../modules/expedition/bookCard.ts';
+import { DiceWords } from './dice.tsx';
+
+/**
+ * A table of a place's book text (`BookRows`): its name and die, then its rows, each with its eye where the GM may show
+ * it; `onTap` opens its rows. `stop`: a keyboard reaches the table to scroll it, for one that holds no button (the
+ * players' look). Its look is in BookRows.css.
+ */
+export function BookRowsTable({ table, eye, onTap, stop = false }: { table: BookCardTable; eye?: (at: number, name: string) => ReactNode; onTap?: (button: Element) => void; stop?: boolean }) {
+  const { title, die, columns, rows, byRoll } = table;
+  const heads = columns.slice(byRoll ? 1 : 0).some((c) => c.trim() !== '');
+  const drawn = (
+    <table className={byRoll ? 'book-rows__table book-rows__table--by-roll' : 'book-rows__table'}>
+      {(title || die) && (
+        <caption>
+          {title && <span className="book-rows__entry">{title}</span>}
+          {die && (
+            <span className="book-rows__die">
+              <DiceWords>{die}</DiceWords>
+            </span>
+          )}
+        </caption>
+      )}
+      {heads && (
+        <thead>
+          <tr>
+            {columns.map((c, i) => (
+              <th key={i} scope="col">
+                {c}
+              </th>
+            ))}
+            {eye && (
+              <th scope="col">
+                <span className="visually-hidden">Shown to players</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+      )}
+      <tbody>
+        {rows.map(({ at, cells }) => (
+          <tr key={at}>
+            {cells.map((cell, i) => (
+              <td key={i}>{cell}</td>
+            ))}
+            {eye && <td className="book-rows__table-eye">{eye(at, `${title}, ${cells.join(', ')}`)}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return (
+    <div className="book-rows__table-wrap" {...(stop ? { role: 'region', 'aria-label': title || 'Table', tabIndex: 0 } : {})}>
+      {onTap ? (
+        <div className="book-rows__table-tap">
+          <button type="button" className="book-rows__tap" aria-label={`Open the table: ${title}`} onClick={(event) => onTap(event.currentTarget)} />
+          {drawn}
+        </div>
+      ) : (
+        drawn
+      )}
+    </div>
+  );
+}

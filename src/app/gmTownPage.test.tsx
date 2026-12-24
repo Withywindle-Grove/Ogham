@@ -100,7 +100,6 @@ function page(trip: string | null, row: GroupPlace | null, rules: TownRules | nu
           group={1}
           groupLabel={null}
           row={row}
-          checks={[]}
           recent={[]}
           townRules={rules}
           town={<section aria-label="The town: stand-in">Places in town</section>}
@@ -246,7 +245,7 @@ describe("the town on the GM's place page (piece E, TC1)", () => {
     const { row } = await inTown(REEDMOUTH, 'safe', true);
     page(null, row);
     const sheet = within(await openRegion());
-    await user.click(await sheet.findByRole('switch', { name: 'Shown to the party: The Wardens’ grip' }));
+    await user.click(await sheet.findByRole('switch', { name: 'Shown to the players: The Wardens’ grip' }));
     expect(await screen.findByRole('dialog', { name: NOT_SHOWN_YET.title })).toBeTruthy();
     expect(world.tables.knowledge_shares).toEqual([]);
   });

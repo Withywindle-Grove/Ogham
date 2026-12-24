@@ -120,15 +120,15 @@ describe("the players' Scene on the party's page (SB14)", () => {
     expect(container.textContent).not.toMatch(/Dusty frames|Somewhere new|hasn’t described/);
   });
 
-  // Purpose ("A tile with nothing behind it yet is not drawn"): with no facts and no rules to open, the rows hold the
-  // Caller and Move on alone, never Quest; with them, Caller, Weather, Light in 97-P1's order, and a tap on a fact's
-  // tile opens that fact.
+  // Purpose ("A tile with nothing behind it yet is not drawn"): with no facts, the rows hold the Caller, Adventure and
+  // Move on alone (Quest comes with the player's own screen: questSheet.test.tsx); with them, Caller, Weather, Light in
+  // 97-P1's order, and a tap on a fact's tile opens that fact.
   it('draws only the tiles with something behind them, and a fact’s tile opens the fact', async () => {
     const t = await table();
     const bare = open(t, 'sam');
     await screen.findByRole('heading', { name: PLACE });
     expect(tilesOf(area(bare.container, 'top'))).toEqual(['No caller']);
-    expect(tilesOf(area(bare.container, 'bottom'))).toEqual(['Move on']);
+    expect(tilesOf(area(bare.container, 'bottom'))).toEqual(['Adventure', 'Move on']);
     bare.unmount();
     const fact = (id: Fact['id'], label: string, value: string): Fact => ({ id, label, value, sub: null, state: 'quiet', warn: false, die: null });
     const onOpen = vi.fn();
@@ -215,7 +215,7 @@ describe("the players' Scene on the party's page (SB14)", () => {
     );
     expect(await screen.findByRole('heading', { name: 'Marching order' })).toBeTruthy();
     expect(tilesOf(area(container, 'top'))).toEqual(['No caller']);
-    expect(area(container, 'bottom').childElementCount).toBe(0);
+    expect(tilesOf(area(container, 'bottom'))).toEqual(['Adventure']);
     expect(screen.queryByRole('heading', { name: 'Somewhere new' })).toBeNull();
   });
 

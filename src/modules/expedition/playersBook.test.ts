@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RuleBlock } from '../library/ruleText.ts';
 import type { Json } from '../../core/database.types.ts';
+import { allParts } from './bookCard.ts';
 import { readShownBookRows, type ShownBookRow, type ShownBookRowSent } from './bookRowShows.ts';
 import type { VisitedPlace } from './exploration.ts';
 import { readSharedKnowledge } from './placeKnowledge.ts';
@@ -16,7 +17,7 @@ import { knowledgeAt, playersBookOf, visitedTreeOf } from './playersBook.ts';
 
 const row = (showId: string, block: RuleBlock, aloud = false): ShownBookRow => ({ showId, block, aloud });
 const p = (text: string): RuleBlock => ({ kind: 'p', text });
-const drawn = (rows: ShownBookRow[]) => playersBookOf(rows).card.parts.map(({ row: r }) => r.block);
+const drawn = (rows: ShownBookRow[]) => allParts(playersBookOf(rows).card).map(({ row: r }) => r.block);
 
 describe('the shown rows as the card sets them out', () => {
   // Purpose (hard rule 5): no row carries an id or a tap to the card, so no eye and no button can be drawn from it.
@@ -148,7 +149,7 @@ describe('the shown rows as the card sets them out', () => {
 
   // Purpose: nothing shown gives a card with nothing in it.
   it('is empty with nothing shown', () => {
-    expect(playersBookOf([])).toEqual({ card: { parts: [], sources: [] }, showIds: [], sparks: new Set() });
+    expect(playersBookOf([])).toEqual({ card: { parts: [], sections: [], sources: [] }, showIds: [], sparks: new Set() });
   });
 });
 

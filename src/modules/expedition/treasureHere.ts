@@ -5,7 +5,7 @@ import { priceWords, type Denomination } from '../inventory/coinWords.ts';
 import type { LogEvent } from '../../core/events.ts';
 import { liveSends, rowKey } from './findSend.ts';
 import { leftOf, unitKey, type GoneUnits, type RowUnits, type Take } from './hoardUnits.ts';
-import { thingPieces, thingWorth, type CoinRow, type HoardRow, type ThingRow } from './hoard.ts';
+import { leftWorth, thingPieces, type CoinRow, type HoardRow, type ThingRow } from './hoard.ts';
 
 interface StackBase {
   id: string;
@@ -34,11 +34,14 @@ export type GivableStack = ThingStack | CoinStack;
 
 const NOTHING_GONE: GoneUnits = { units: new Map(), whole: new Set() };
 
-/** The stacks of these rows, in the pack's order, each with what is left; one with none left is not here. */
-export function stacksLeft(rows: readonly HoardRow[], gone: GoneUnits, coins: readonly Denomination[]): TreasureStack[] {
+/**
+ * The stacks of these rows, in the pack's order, each with what is left; one with none left is not here. `keyOf` is a
+ * row's key in the log: a hoard's own (`rowKey`) unless said (an encounter's treasure, #1679).
+ */
+export function stacksLeft(rows: readonly HoardRow[], gone: GoneUnits, coins: readonly Denomination[], keyOf: (row: HoardRow) => string = rowKey): TreasureStack[] {
   const left = leftOf(gone);
   return rows.flatMap((row): TreasureStack[] => {
-    const key = rowKey(row);
+    const key = keyOf(row);
     if (row.kind === 'thing') {
       const of = thingPieces(row);
       const units = { key, qty: of, of };
@@ -60,7 +63,7 @@ export const takeOf = (stack: GivableStack, qty: number): Take => (units) => (un
 
 const lowerFirst = (text: string): string => (text ? text[0]!.toLowerCase() + text.slice(1) : text);
 /** A thing's own words inside a sentence: "A rag doll." reads "a rag doll". */
-const inSentence = (text: string): string => lowerFirst(text.replace(/\.$/, ''));
+export const inSentence = (text: string): string => lowerFirst(text.replace(/\.$/, ''));
 
 /**
  * Some of a stack in words, as the find toasts say it: "silver ring", "5 storm flasks", "34 herons". A bundle counts its
@@ -82,8 +85,13 @@ export function stackWords(stack: TreasureStack, n: number = stack.left): string
  */
 export function giveTitle(stack: GivableStack, n: number): string {
   if (stack.kind === 'thing' && stack.row.pieces !== undefined && stack.left > 1) return `Give ${n} from ${inSentence(stack.row.text)}`;
+  return `Give ${theStack(stack, n)}`;
+}
+
+/** Some of a stack as a sentence takes it: "the silver ring", "5 storm flasks", "a rag doll". */
+export function theStack(stack: GivableStack, n: number = stack.left): string {
   const said = stackWords(stack, n);
-  return /^(\d|an? |the |some )/i.test(said) ? `Give ${said}` : `Give the ${said}`;
+  return /^(\d|an? |the |some )/i.test(said) ? said : `the ${said}`;
 }
 
 /**
@@ -91,11 +99,8 @@ export function giveTitle(stack: GivableStack, n: number): string {
  * lot's while all of it is here. Null when the pack gives none, or when part of a lot has gone: its worth isn't known.
  */
 export function stackWorth(stack: TreasureStack, coins: readonly Denomination[]): string | null {
-  if (stack.kind !== 'thing' || !stack.row.worth) return null;
-  const { row, units, left } = stack;
-  const whole = left === units.of;
-  if (!whole && (row.valuedAs === 'lot' || row.pieces !== undefined)) return null;
-  return priceWords(coins, whole ? thingWorth(row)! : thingWorth({ ...row, qty: left })!) || null;
+  const worth = stack.kind === 'thing' ? leftWorth(stack.row, stack.left) : null;
+  return worth && (priceWords(coins, worth) || null);
 }
 
 /** One live send from this place, in words: what went, to whom (null: the party stash), and its line, for Take it back. */

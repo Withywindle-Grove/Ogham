@@ -13,13 +13,15 @@
 //      loadRegionNow gave them; an answer with none gives none.
 //   5. The party is in a settlement only when each group's newest visit stands in one (loadLastPlaces, fno-1).
 //   6. The parts both Scenes read are turned as the players' read turns them; the recharging lines keep only those
-//      that recharge; the secret timers, the people who enter the weather and who went are turned row by row.
+//      that recharge; the secret timers, the people who enter the weather and who went are turned row by row; a trap
+//      reads as its row says, and as armed with none (#1796).
 //   7. Move on starts from the slice's rows with no read of its own: the expedition's visits only, and the first
 //      group's place; a place that is not a pack's gives nothing.
 // Invented names only.
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
 import { gmCardOf, gmPlaceOf } from './sceneForGm.ts';
+import { trapStateOf } from './trapState.ts';
 import { moveOnStart } from './wayStates.ts';
 
 const visit = (group: number, place: string | null, at: string) => ({ id: `visit-${group}-${at}`, campaign_id: 'c', expedition_id: 'trip', group_number: group, place_id: place, shown: true, created_at: at });
@@ -118,6 +120,7 @@ describe("the GM's place, travel, rest and camp from his Scene's one read (ST3c,
         weather_people: [{ user_id: 'u-gm', base_role: 'gm', display_name: ' Priya ' }, { user_id: 'u-sam', base_role: 'player', display_name: null }],
         who_went: [{ id: 'wren', name: 'Wren', campaign_id: 'c' }],
         way_states: [{ pack_id: 'pack-reed', route_entry_id: 'route-1', state: 'opened' }],
+        trap_states: [{ place_id: 'place-jetty', row_id: 'plank', state: 'sprung' }],
       },
       {},
     );
@@ -128,6 +131,7 @@ describe("the GM's place, travel, rest and camp from his Scene's one read (ST3c,
     expect(Object.fromEntries(placed.weatherPeople)).toEqual({ 'u-gm': { name: 'Priya', gm: true }, 'u-sam': { name: 'Someone', gm: false } });
     expect(placed.whoWent.map((r) => r.id)).toEqual(['wren']);
     expect(placed.moveOnFrom.wayStates).toEqual([{ pack_id: 'pack-reed', route_entry_id: 'route-1', state: 'opened' }]);
+    expect(['plank', 'net'].map((row) => trapStateOf(placed.trapStates, 'place-jetty', row))).toEqual(['sprung', 'armed']);
   });
 
   // Purpose 7.

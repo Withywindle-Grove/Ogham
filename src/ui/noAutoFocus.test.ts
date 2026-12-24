@@ -76,6 +76,10 @@ const FOCUS_CALLS: Record<string, number> = {
   '/src/app/PlayersSceneTiles.tsx': 1,
   // After a notice is put away (#1689): the next tile's "Got it" or ✕, else the bar's Notices; buttons, never a field.
   '/src/app/PlayersNotices.tsx': 1,
+  // The same for a GM's notice (#1670): the next one's ✕, else the page's first tile; buttons, never a field.
+  '/src/app/gmNotices.tsx': 1,
+  // After a hook is archived (#1691): the next hook's box, else the fold; buttons, never a field.
+  '/src/app/QuestSheet.tsx': 1,
   // After a give that leaves things (Francis picked A, 24 Nov; #1672), the hand that took the given row's place, a
   // button, never a field. (Back to the hoard's box as its sheet closes is the Dialog's own rule now.)
   '/src/app/TreasureHere.tsx': 1,
@@ -102,6 +106,10 @@ const FOCUS_CALLS: Record<string, number> = {
   // The rule reader on a phone (#1742): the pop-up's card itself as the list turns to a page or back, since the button
   // tapped has gone; only after the tap, never on open and never a field (the reader holds none).
   '/src/app/RuleReader.tsx': 1,
+  // The encounter over the place's card (#1679): the panel or the card itself (both tabindex -1) after a swap's tap,
+  // whose button has gone; and the panel when an encounter puts the place's card, with the focus in it, out of reach.
+  // Never a field.
+  '/src/app/EncounterStage.tsx': 2,
 };
 
 describe('no keyboard on open (A4)', () => {

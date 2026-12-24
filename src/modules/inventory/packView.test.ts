@@ -186,6 +186,15 @@ describe('a row', () => {
       expect(markerOf(ring({ identified: true, revealedFields: ['name'] }), rules, { gm: true })).toBe('magic');
     });
 
+    // Purpose (#1674; scene-build SB4): a pack's magic item shown row by row has the spark from its first shown row,
+    // before its type's own mark; with none shown it looks plain.
+    it('shows the spark on an item with a row shown, whatever its type', () => {
+      const shown = line('Pearls', { category: 'gem', magicShown: [] });
+      expect(sparkShown(shown, false)).toBe(true);
+      expect(markerOf(shown, rules)).toBe('magic');
+      expect(markerOf(line('Pearls', { category: 'gem' }), rules)).toBe('treasure');
+    });
+
     // Purpose (review of PR 1060, finding 1, second delta finding 3, third delta finding 3; pt-25; Francis's ruling (b)
     // of 20 Dec): a player reads no type on a thing still hidden, whatever category its line carries (the face's "ring"
     // as the database sends it, or the true one), so a plain unidentified thing says none either; once "magic" is told,
