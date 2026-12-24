@@ -14,6 +14,8 @@ export interface TraitChip {
   uses: number;
   /** How many of them are spent (the Player screen's use dots, kept in the play state), at most `uses`: a ring each. */
   spent: number;
+  /** When its uses come back, in the pack's words ("day", "rest"); empty when it doesn't say, or without uses. */
+  refill: string;
   /** The uses in words, for the screen reader and the chip's name: "1 use a day". Empty without uses. */
   usesWords: string;
   drawback: boolean;
@@ -73,6 +75,7 @@ export function traitGroups(
       name: t.name,
       uses,
       spent: Math.max(0, Math.min(uses, ctx.usesSpent?.[t.name] ?? 0)),
+      refill: found?.refill ?? '',
       usesWords: usesWords(uses, found?.refill ?? ''),
       drawback: t.kind === 'disadvantage',
       laterLevel: t.fromLevel !== null && t.fromLevel > ctx.level ? t.fromLevel : null,
