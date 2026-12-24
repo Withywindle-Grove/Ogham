@@ -7,6 +7,7 @@
 // its `items`. A matrix's column is the GM's pick, or the terrain's own (encounterColumn). `rowText` is the one reader
 // of a row's words for every screen that shows one (fix-table-row-shapes). Anything a table writes oddly is left out,
 // never guessed. Pure.
+import { plainLinks } from '../library/linkMarks.ts';
 
 export interface TableRow {
   /** The range the roll falls in (inclusive); null when the row has none (a composite die's row uses `key`). */
@@ -77,6 +78,8 @@ export interface TerrainKey {
 export interface ReadTable {
   id: string;
   name: string;
+  /** The title the pack holds for players (07 `playerView.name`), which a check's record names the table by (#2155); absent when it holds none. */
+  playersName?: string;
   /** The die named ("d8", "d4/d10"); null for a lookup with no die. */
   die: string | null;
   /** A matrix's column labels (empty for a plain table). */
@@ -183,9 +186,11 @@ export function readTable(id: string, name: string, data: Record<string, unknown
   const rows = (Array.isArray(data.rows) ? data.rows : []).filter(isRecord).flatMap((r) => readRow(r) ?? []);
   if (rows.length === 0) return null;
   const die = text(data.die) ?? text(data.roll);
+  const forPlayers = isRecord(data.playerView) && typeof data.playerView.name === 'string' ? plainLinks(data.playerView.name).trim() : '';
   return {
     id,
     name,
+    ...(forPlayers ? { playersName: forPlayers } : {}),
     die,
     columns: Array.isArray(data.columns) ? data.columns.map((c) => text(c) ?? '').filter(Boolean) : [],
     rows,

@@ -127,7 +127,7 @@ import { setGroupPlan } from '../../src/modules/expedition/groupPlans.ts';
 import { setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
 import { setPlace } from '../../src/modules/expedition/placePlay.ts';
 import { advanceTime, endExpedition, loadScene, startDowntime, startExpedition } from '../../src/modules/expedition/play.ts';
-import { recordCheck } from '../../src/modules/expedition/reminderPlay.ts';
+import { recordCheck, setCheckRoll } from '../../src/modules/expedition/reminderPlay.ts';
 import { addStatus, hideStatusPart, loadStatuses, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
 import { trapKey } from '../../src/modules/expedition/traps.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
@@ -1069,6 +1069,9 @@ async function meetTheVeiledOne(): Promise<string> {
     await gm(answerSurprise, { campaignId, encounterId: String(card.id), run: 1, otherName, answer: 'others' });
   }
   await gm(addToPartyXp, { campaignId, source: 'foes', amount: 5, what: `${printed}, mounted ×2` });
+  // An open check under its table's name, and the row rolled on it (#2155): the GM's device sends the printed title.
+  const check = await gm(recordCheck, { campaignId, record: { checkKey: 'sluice-check', name: 'What Q7J0002 hid', source: 'location', outcome: 'hit', modifiers: [], secret: false } });
+  await gm(setCheckRoll, { campaignId, result: check, tableId: 'veiled-thefts', roll: '1–4', rowText: 'What Q7J0002 hid: A tin whistle' });
   return sluice;
 }
 
@@ -1289,6 +1292,8 @@ describe('the hidden-values canary (#1496)', () => {
     // The rows of the two tables did too, under their titles for players (#2092), and the GM reads the printed ones.
     for (const title of [VEILED, PEGS, BENCH]) expect(shownRows).toContain(title);
     expect(gm.hits.some((h) => h.kind === 'J' && h.index === 2), "the GM reads the tables' printed titles").toBe(true);
+    // So did the check recorded under one table's name, and its rolled row (#2155).
+    expect(must(await world.playerA.db.from('check_results').select('name, row_text').eq('campaign_id', world.campaignId).eq('check_key', 'sluice-check'))).toEqual([{ name: BENCH, row_text: `${BENCH}: A tin whistle` }]);
     expect((must(await world.playerA.db.rpc('shown_mentors', { campaign: world.campaignId })) as { name: string }[]).map((m) => m.name)).toEqual([VEILED]);
     expect(JSON.stringify(must(await world.playerA.db.from('events').select('after').eq('campaign_id', world.campaignId).eq('type', 'encounter.surprise')))).toContain(VEILED);
     expect(must(await world.playerA.db.from('party_xp_lines').select('what').eq('campaign_id', world.campaignId).eq('source', 'foes'))).toEqual([{ what: `${VEILED} ×2` }]);

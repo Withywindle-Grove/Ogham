@@ -1,6 +1,7 @@
 // The stand-in's copy of a person or a creature of a pack as players read them (#2058; spb-1, spb-2): the name for
-// players, a person's box, a creature's title, a mentor's name, an encounter's other side and the XP of foes. Held to the database by
-// src/testing/scenarios/personNames.scenario.ts and bookRowShows.scenario.ts. The copies, checked by the function-lineage check:
+// players, a person's box, a creature's title, a mentor's name, an encounter's other side, the XP of foes and a table's
+// title in a check's record (#2155). Held to the database by
+// src/testing/scenarios/personNames.scenario.ts, bookRowShows.scenario.ts and checkTitles.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.players_alias from 20261226010405_scene_2058_person_box.sql
 // mirrors: private.pack_being from 20261226010405_scene_2058_person_box.sql
 // mirrors: private.person_shown_name from 20261226010405_scene_2058_person_box.sql
@@ -8,6 +9,7 @@
 // mirrors: private.mentor_players_name from 20261226010405_scene_2058_person_box.sql
 // mirrors: private.encounter_players_name from 20261226010405_scene_2058_person_box.sql
 // mirrors: private.foes_players_names from 20261226010405_scene_2058_person_box.sql
+// mirrors: private.check_players_titles from 20261226021025_scene_2155_check_titles.sql
 type Row = Record<string, unknown>;
 
 export interface PersonTables {
@@ -39,6 +41,9 @@ export function playersAlias(tables: PersonTables, entry: Row | undefined, plain
   if (said === null) return 'name' in secretOf(tables, entry) ? '' : null;
   return hidden !== undefined ? '' : said;
 }
+
+/** A `playerView` that can't be used (#2092): not an object, or holding only the key of the other kind of table (`title` in a text, `name` in a pack). */
+export const misshapen = (view: unknown, key: 'title' | 'name'): boolean => view !== undefined && view !== null && (!isObject(view) || (!(key in view) && ('title' in view || 'name' in view)));
 
 type Being = 'npc' | 'statBlock';
 
@@ -143,4 +148,40 @@ export function foesForPlayers(tables: PersonTables & { campaign_packs: Row[] },
   }
   const letters = [...said];
   return letters.length > 200 ? `${letters.slice(0, 199).join('')}…` : said;
+}
+
+/** private.check_players_titles, one part of a check's record: each table's title at its start ("Abbey › Mortal: Pilgrims") as players read it; one that can't be used is left out. */
+function titlesForPlayers(tables: PersonTables & { campaign_packs: Row[] }, campaign: unknown, sent: string, whole: boolean, plain: (words: string) => string): string {
+  const attached = new Map(tables.campaign_packs.filter((c) => c.campaign_id === campaign).map((c) => [c.pack_id, Number(c.priority ?? 0)]));
+  const known = tables.library_entries
+    .filter((e) => attached.has(e.pack_id) && e.kind === 'table')
+    .flatMap((e) => {
+      const title = misshapen(dataOf(e).playerView, 'name') ? '' : playersAlias(tables, e, plain);
+      const names = [e.name, secretOf(tables, e).name].flatMap((name) => (typeof name === 'string' ? [name, name.trim(), plain(name).trim()] : []));
+      return names.filter(Boolean).map((printed) => ({ printed, title, priority: attached.get(e.pack_id)!, id: String(e.id) }));
+    })
+    .sort((a, b) => b.printed.length - a.printed.length || Number(a.title === null) - Number(b.title === null) || b.priority - a.priority || a.id.localeCompare(b.id));
+  const titles: string[] = [];
+  let rest = sent;
+  let changed = false;
+  for (let mark = ''; mark !== ': '; ) {
+    const one = known.find((t) => (whole ? rest === `${t.printed}: ` : rest.startsWith(`${t.printed} › `) || rest.startsWith(`${t.printed}: `)));
+    if (!one) break;
+    mark = rest.startsWith(`${one.printed}: `) ? ': ' : ' › ';
+    if (one.title !== '') titles.push(one.title ?? one.printed);
+    changed ||= one.title !== null;
+    rest = rest.slice(one.printed.length + mark.length);
+  }
+  if (!changed) return sent;
+  return titles.length > 0 ? `${titles.join(' › ')}: ${rest}` : rest;
+}
+
+/** private.check_players_titles, a check's name: its table's title as players read it, "Encounter check" where that can't be used; any other name as sent. */
+export function checkNameForPlayers(tables: PersonTables & { campaign_packs: Row[] }, campaign: unknown, sent: string, plain: (words: string) => string): string {
+  return titlesForPlayers(tables, campaign, `${sent.trim()}: `, true, plain).replace(/: $/, '') || 'Encounter check';
+}
+
+/** private.check_players_titles, a rolled row's words. */
+export function rowTextForPlayers(tables: PersonTables & { campaign_packs: Row[] }, campaign: unknown, sent: string | null, plain: (words: string) => string): string | null {
+  return sent && ([...titlesForPlayers(tables, campaign, sent, false, plain)].slice(0, 1000).join('') || null);
 }

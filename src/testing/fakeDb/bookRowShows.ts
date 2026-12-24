@@ -9,7 +9,7 @@
 // mirrors: public.show_place_row from 20261226010125_fix_1956_split_shows.sql
 // mirrors: public.scene_place_rows from 20261226010125_fix_1956_split_shows.sql
 import { readRuleText, type RuleBlock } from '../../modules/library/ruleText.ts';
-import { attachedPacks, creatureTitle, personForPlayers, playersAlias, wordsForPlayers } from './personNames.ts';
+import { attachedPacks, creatureTitle, misshapen, personForPlayers, playersAlias, wordsForPlayers } from './personNames.ts';
 
 type Row = Record<string, unknown>;
 
@@ -78,9 +78,6 @@ function kept(block: RuleBlock, plain: (words: string) => string): Row {
       return { ...(block.title ? { title: say(block.title) } : {}), box: block.blocks.map((b) => kept(b, plain)) };
   }
 }
-
-/** Whether a table's `playerView` can't be used: not an object, or only the key of the other kind of table. */
-const misshapen = (view: unknown, key: 'title' | 'name'): boolean => view !== undefined && view !== null && (!isObject(view) || (!(key in view) && ('title' in view || 'name' in view)));
 
 /** One table row after its table's title for players (#2092; else the printed one), or null: no die, no roll column, no range. `raw`: the block as the pack wrote it. */
 function tappedWords(tables: BookRowTables, place: Row, raw: Row, block: Extract<RuleBlock, { kind: 'table' | 'tableRef' }>, tapped: number, plain: (words: string) => string): { title: string; columns: string[]; cells: string[] } | null {

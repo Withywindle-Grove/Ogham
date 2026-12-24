@@ -33,7 +33,7 @@ import { groupNightRpcs, isNightResult, nightUndoRefusal } from './fakeDb/groupN
 import { harmSteps, ruleHitRpcs } from './fakeDb/ruleHits.ts';
 import { TRAP_TABLES, trapRpcs, trapStatesPart, trapUndoRefusal } from './fakeDb/traps.ts';
 import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
-import { foesForPlayers, mentorName, otherSideForPlayers } from './fakeDb/personNames.ts';
+import { checkNameForPlayers, foesForPlayers, mentorName, otherSideForPlayers, rowTextForPlayers } from './fakeDb/personNames.ts';
 import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } from './fakeDb/sentHooks.ts';
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { carryPictures, copyReady, entryPicture, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
@@ -4965,7 +4965,7 @@ export function createFakeDb(): FakeWorld {
         campaign_id: args.campaign,
         expedition_id: tables.expeditions.find((x) => x.campaign_id === args.campaign && x.ended_at === null && !x.undone)?.id ?? null,
         check_key: String(args.check_key),
-        name: String(args.name).trim(),
+        name: checkNameForPlayers(tables, args.campaign, String(args.name), plainText),
         source: args.source ?? 'mode',
         outcome: args.outcome,
         at_seconds: clockNow(args.campaign),
@@ -5006,7 +5006,7 @@ export function createFakeDb(): FakeWorld {
       if (row.outcome !== 'hit') return plain('Only a hit rolls a table.');
       if (repeated(tag, row.id)) return copy(row);
       if (isStale(row, seen_version)) return staleResult;
-      changeRow('check_results', row, { table_id: trimmed(table_id), roll: trimmed(roll), row_text: trimmed(row_text) }, tag);
+      changeRow('check_results', row, { table_id: trimmed(table_id), roll: trimmed(roll), row_text: rowTextForPlayers(tables, row.campaign_id, trimmed(row_text), plainText) }, tag);
       return copy(row);
     },
     // A reveal's words (sf-7a), like supabase/migrations/20261126200000_sf_7a_reveal_words.sql: the GM shows the players
