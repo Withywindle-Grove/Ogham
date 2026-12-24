@@ -204,7 +204,11 @@ export function ButtonRow<T extends string>({
    * vertical list**, one answer under another the row's whole width, a long name wrapping (B19). Measured in the row.
    */
   answers?: boolean;
-  /** Variant **joined answers** (with `answers`; the encounter's sheets, #1678; page 97, 97-G14 and 97-G16): the answers one pill, a line between. */
+  /**
+   * Variant **joined answers** (with `answers`; the encounter's sheets, #1678; page 97, 97-G14 and 97-G16): the answers one
+   * pill, a line between. Without `answers`, **joined choice** (Start expedition's Way of exploring, #1695; 97-G55): the same
+   * pill for a choice, the chosen one the selected wash, a 2 px edge and a bold name; the vertical list where a name does not fit.
+   */
   joined?: boolean;
   /**
    * Variant **reaction rows** (with `answers`; the encounter's Reaction sheet, EN3b; page 97, 97-G17, #1678): always the
@@ -212,7 +216,7 @@ export function ButtonRow<T extends string>({
    */
   reaction?: boolean;
 }) {
-  const [listRef, measuredList] = useAnswerList(answers && !reaction, options.map((o) => o.label).join('\u0000'));
+  const [listRef, measuredList] = useAnswerList((answers || joined) && !reaction, options.map((o) => o.label).join('\u0000'));
   const list = measuredList || reaction;
   if (answers && reaction) {
     return (
@@ -229,11 +233,11 @@ export function ButtonRow<T extends string>({
       </div>
     );
   }
-  if (answers) {
+  if (answers || joined) {
     return (
       <div ref={listRef} className={`button-row button-row--answers${joined ? ' button-row--joined' : ''}${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
         {options.map((o) => (
-          <button key={o.value} type="button" className="button-secondary" onClick={() => onChange(o.value)}>
+          <button key={o.value} type="button" className="button-secondary" aria-pressed={answers ? undefined : value === o.value} onClick={() => onChange(o.value)}>
             {o.label}
           </button>
         ))}
@@ -1380,7 +1384,7 @@ export function ChoiceCard({ title, summary, onChoose }: { title: string; summar
  * and a quiet summary under it, the whole card one tap target. On a phone the › sits at the card's right edge, centred
  * (long names wrap in the text column); from 600 px it follows the summary. `label` is what a screen reader hears.
  */
-export function OpenCard({ title, summary, label, onOpen, icon, className }: { title: string; summary: string; label: string; onOpen: () => void; icon?: IconName; /** A class added to the card (the reveal glow, spd-4). */ className?: string }) {
+export function OpenCard({ title, summary, label, onOpen, icon, className }: { title: string; summary: string; label: string; onOpen: () => void; icon?: IconName | SetIconName; /** A class added to the card (the reveal glow, spd-4). */ className?: string }) {
   // The **icon** variant (the players' place card's rows, P4; frames PR4 and PL1b): the icon at the left, the title in the
   // heading type, the chevron at the right edge at every width.
   return (
@@ -1899,30 +1903,39 @@ export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string
 }
 
 /**
- * Use dots for a limited-use power (ruled 2026-10-26): one mark per use, an ember while it's left, a cold ring once
- * spent (lsc-b3: the plain `Embers`, the app's one uses mark, lsc-6). Tap an ember to mark a use; tap a ring to give it
- * back. Each mark is a 44 px target; the words say what's left.
+ * Use dots for a limited-use power (ruled 2026-10-26; one line and close together, Francis, 2026-12-23): the uses as the
+ * app's one uses mark (plain `Embers`, lsc-6), an ember a use left, a cold ring a use spent, past five "×N" of each. The
+ * embers together are one 44 px button that marks a use; the rings together are another that gives one back: so the marks
+ * stand as close as on a row, and each target keeps its size. No count in words on screen: a screen reader hears it.
  */
 export function UseDots({ name, uses, spent, onChange }: { name: string; uses: number; spent: number; onChange: (spent: number) => void }) {
   const left = Math.max(0, uses - spent);
+  const cold = uses - left;
+  const group = useRef<HTMLSpanElement>(null);
+  const tapped = useRef<HTMLButtonElement | null>(null);
+  // The last ember's (or ring's) button goes with it: a keyboard's place that went with that button moves to the one
+  // left. Someone who has moved on meanwhile (the change waits for the server) keeps their place.
+  useEffect(() => {
+    if (tapped.current && !tapped.current.isConnected && document.activeElement === document.body) group.current?.querySelector('button')?.focus();
+    tapped.current = null;
+  }, [left]);
+  const change = (button: HTMLButtonElement, next: number) => {
+    tapped.current = button;
+    onChange(next);
+  };
   return (
-    <div className="use-dots" role="group" aria-label={`${name}: ${left} of ${uses} left`}>
-      {Array.from({ length: uses }, (_, i) => {
-        const isLeft = i < left;
-        return (
-          <button
-            key={i}
-            type="button"
-            className={isLeft ? 'use-dots__dot' : 'use-dots__dot use-dots__dot--spent'}
-            aria-label={isLeft ? `Use ${name}` : `Give back a use of ${name}`}
-            onClick={() => onChange(isLeft ? spent + 1 : spent - 1)}
-          >
-            <Embers left={isLeft ? 1 : 0} spent={isLeft ? 0 : 1} kind="plain" />
-          </button>
-        );
-      })}
-      <span className="use-dots__left">{left === 0 ? 'None left' : `${left} left`}</span>
-    </div>
+    <span ref={group} className="use-dots" role="group" aria-label={`${name}: ${left} of ${uses} left`}>
+      {left > 0 && (
+        <button type="button" className="use-dots__left" aria-label={`Use ${name}`} onClick={(e) => change(e.currentTarget, spent + 1)}>
+          <Embers left={left} spent={0} of={uses} kind="plain" />
+        </button>
+      )}
+      {cold > 0 && (
+        <button type="button" className="use-dots__spent" aria-label={`Give back a use of ${name}`} onClick={(e) => change(e.currentTarget, spent - 1)}>
+          <Embers left={0} spent={cold} of={uses} kind="plain" />
+        </button>
+      )}
+    </span>
   );
 }
 

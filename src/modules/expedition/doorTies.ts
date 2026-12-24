@@ -15,6 +15,7 @@ import type { GridDoor } from './dungeonMaps.ts';
 import { levelOf, type LevelPlace } from './levelFile.ts';
 import { doorOfRoute, readDoorPoint } from './levelMap.ts';
 import { isHiddenWay } from './packWays.ts';
+import { wayType } from '../library/routes.ts';
 import type { SquarePoint } from './vttReader.ts';
 
 /** A door of a level tied to a way: the door's number in the grid's doors, and the way's id in the pack. */
@@ -23,7 +24,8 @@ export interface DoorTie {
   route: string;
   /** The pack hides the way, found since or not. */
   hidden: boolean;
-  /** The way gives no point on this level, so this door may not be its own: the device's alone, never sent. */
+  /** The way gives no point on this level, so this door may not be its own: it only holds the door back from players, and
+   *  gives it no state (`wayOfDoor`). */
   guess?: true;
 }
 
@@ -65,7 +67,7 @@ export function doorTies(doors: readonly GridDoor[], levelId: string, places: Re
   const here = routes.flatMap(({ packEntryId: route, data }) => {
     const hidden = isHiddenWay(data);
     const on = reads(data, hidden);
-    return on ? [{ route, hidden, isDoor: data.type === 'door' || data.type === 'secret' || data.door != null, point: on.point ? readDoorPoint(data.door) : null }] : [];
+    return on ? [{ route, hidden, isDoor: ['door', 'secret'].includes(wayType(data)) || data.door != null, point: on.point ? readDoorPoint(data.door) : null }] : [];
   });
   const plain = new Set<number>();
   const ties = here.flatMap(({ route, hidden, point }): DoorTie[] => {

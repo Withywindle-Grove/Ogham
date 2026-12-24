@@ -265,9 +265,21 @@ export async function loadPlaceTie(db: Db, placeId: string): Promise<{ version: 
 export async function loadPackPicture(db: Db, path: string): Promise<Blob | null> {
   const { folder, name } = splitPackPicturePath(path);
   const listed = await db.storage.from(PACK_FILES_BUCKET).list(folder, { search: name });
-  const savedAt = listed.data?.find((file) => file.name === name)?.updated_at;
+  return downloadPackPicture(db, path, listed.data?.find((file) => file.name === name)?.updated_at);
+}
+
+async function downloadPackPicture(db: Db, path: string, savedAt: string | null | undefined): Promise<Blob | null> {
   const { data, error } = await db.storage.from(PACK_FILES_BUCKET).download(path, { cacheNonce: savedAt ?? String(Date.now()) });
   return error ? null : data;
+}
+
+/** The same, told apart: a picture the pack doesn't hold is `missing`, one that couldn't be read is `failed` (#2043). */
+export async function readPackPicture(db: Db, path: string): Promise<Blob | 'missing' | 'failed'> {
+  const { folder, name } = splitPackPicturePath(path);
+  const listed = await db.storage.from(PACK_FILES_BUCKET).list(folder, { search: name });
+  if (listed.error || !listed.data) return 'failed';
+  const file = listed.data.find((one) => one.name === name);
+  return file ? ((await downloadPackPicture(db, path, file.updated_at)) ?? 'failed') : 'missing';
 }
 
 /** The map a group's players see (P5): the campaign's copy, shown to them, of the last place shown to the group. */

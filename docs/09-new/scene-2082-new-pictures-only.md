@@ -1,0 +1,3 @@
+- 2026-12-23 — [perm] A pack's file is shown to players only where it came in as a picture (`art`), not as a map or a diagram, whatever its image is in a later version; the database keeps the rule for a place's, a creature's and a person's picture, also after an Undo — technical (Claude, #2082; hard rule 5)
+- 2026-12-23 — [data] Each file of a pack is kept with what its image is (`imageType`); a file from before this counts as a picture unless its image is or was a map or a diagram — technical (Claude, #2082)
+- 2026-12-23 — [ui] A tap on the eye of a picture that is not in says "The pack has no picture to show here yet. Import its .zip again in the Rules library." (before: "There's no picture of that to show.") — proposed (Claude, #2082), for Francis at sitting C

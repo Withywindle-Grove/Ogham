@@ -25,6 +25,7 @@ import { choicesWithPackKeys, choiceWords } from './settingChoices.ts';
 import { entryKey, resolveStack, stackOrder, type ResolvedEntry } from './stack.ts';
 import { partOff } from './supplementParts.ts';
 import { pickOff } from './supplementGroups.ts';
+import { withFacesMarked } from './itemFace.ts';
 import { titledData } from './sourceTitles.ts';
 
 // The module's whole interface in one place: the readers it settles the choices with, and the attached packs' value.
@@ -156,7 +157,9 @@ export function bookView<T extends CampaignEntry>(packs: CampaignPack[], entries
  * audit against the real packs read a stack the same way. With the setting, the settled choices, the attached packs
  * and the rule sources (spec setting-in-play).
  */
-export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], settings: Record<string, unknown> | null): SettingInPlay {
+export function settingInPlay(packs: CampaignPack[], sent: CampaignEntry[], settings: Record<string, unknown> | null): SettingInPlay {
+  // An item sent as its face is marked first, before anything below is laid over its data (hard rule 5).
+  const entries = withFacesMarked(sent);
   // The campaign's allowed parts and pick-many members (campaignAllowed.ts; sp-8, sp-11, sp-3): one gate per pack, since
   // part and member ids are each pack's own. An entry its gate keeps out is marked off below, with the reserved key that
   // keeps it out ("$part:<id>", "$pick:<id>"), and kept, so a character who has it still reads it (sp-5). A copy kept

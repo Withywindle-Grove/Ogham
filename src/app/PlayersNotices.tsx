@@ -17,6 +17,7 @@ import { PlayersVoteContext } from './playersVote.ts';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { SuggestionTiles } from './PlayersSuggestionTile.tsx';
 import { PlayersVoteTile } from './PlayersVoteTile.tsx';
+import { PlayersTimerContext, PlayersTimerTile } from './PlayersTimerTile.tsx';
 import { PlayersNoticesContext, type PlayersNotice, type PlayersNoticesView, type ToldWords } from './playersNotices.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
 import '../ui/RaisedTile.css';
@@ -163,8 +164,8 @@ export function PictureTile({ db, picture, onPutAway }: { db: Db; picture: Shown
 }
 
 /**
- * The tiles, where the players' page puts them: an open vote's first (97-P24), then what the players
- * suggest to the caller (97-P17), then `group`'s pictures, then the notices;
+ * The tiles, where the players' page puts them: an open vote's first (97-P24), then the GM's timer
+ * (97-P26), then what the players suggest to the caller (97-P17), then `group`'s pictures, then the notices;
  * nothing outside the contexts. The box stays in the page with no tile in it, without room, so a notice that arrives is
  * announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's Notices, which now
  * holds it.
@@ -178,6 +179,7 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
   const suggested = useContext(PlayersSuggestionsContext)?.asked.length;
   const count = (view?.open.length ?? 0) + pictures.length + (suggested ?? 0);
   const vote = useContext(PlayersVoteContext)?.vote?.held.id;
+  const timerClosed = useContext(PlayersTimerContext)?.closed;
   useLayoutEffect(() => {
     if (!left.current) return;
     left.current = false;
@@ -185,12 +187,17 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
     if (at && at !== document.body) return;
     const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? document.querySelector<HTMLElement>('.notices-button');
     next?.focus({ preventScroll: true });
-  }, [count, vote]);
+  }, [count, vote, timerClosed]);
   if (!view && !shown && suggested === undefined) return null;
   return (
     <div ref={box} className="players-notices" aria-live="polite" aria-relevant="additions">
       <PlayersVoteTile
         onGone={() => {
+          left.current = true;
+        }}
+      />
+      <PlayersTimerTile
+        onClose={() => {
           left.current = true;
         }}
       />

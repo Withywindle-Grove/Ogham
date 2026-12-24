@@ -5,12 +5,13 @@
 //   * a heading starts its own section (#2038): no row leaves its heading, and what stands before the first is no section's;
 //   * a section counts its rows that players see: its own, the lists under them and each row of a table;
 //   * a list stands under the row it belongs to; after a box it stands next to it; first of all, on its own;
+//   * a picture (#2043) belongs to the part of the text it stands in, and is drawn only as the import kept it;
 //   * the page is at the foot;
 //   * a table's rows keep the number they have in the pack's own list, a row the app can't read counted too;
 //   * a row's eye is named by its term, its title or its first words.
 import { describe, expect, it } from 'vitest';
-import { allParts, bookCardOf, bookCardTable, bookRowName, shownIn, type BookCard } from './bookCard.ts';
-import { bookRowsOf } from './bookRows.ts';
+import { allParts, bookCardOf, bookCardTable, bookRowName, mayShow, shownIn, type BookCard } from './bookCard.ts';
+import { bookPicturesOf, bookRowsOf } from './bookRows.ts';
 
 type Entry = { kind: string; packEntryId: string; name: string; data: Record<string, unknown> };
 const rowsOf = (...blocks: Record<string, unknown>[]) => bookRowsOf<Entry>({ gm: { text: { blocks } }, rules: [{ id: 'cold', name: 'Cold water', text: 'It bites.' }] }, []);
@@ -79,6 +80,42 @@ describe('the sections a heading folds', () => {
     expect(count({ desk: 1 })).toBe(1);
     expect(count({ desk: 1, ink: 1, drift: 2, lost: 1 })).toBe(5);
     expect(count({ never: 1, elsewhere: 1 })).toBe(0);
+  });
+});
+
+describe('the pictures of the text', () => {
+  const kept = (id: string, type = 'art', alt = 'Words for it.') => ({ id, type, alt, title: '' });
+  const place = (bookPictures: unknown, ...blocks: Record<string, unknown>[]) => ({ gm: { text: { blocks } }, bookPictures });
+  const cardOf = (at: Record<string, unknown>) => bookCardOf(bookRowsOf<Entry>(at, []), bookPicturesOf(at));
+  const ids = (pictures: { id: string }[]) => pictures.map((p) => p.id);
+
+  // Purpose (sfm-1, #2043): a picture goes with the heading it stands under, wherever it stands there, in the book's
+  // order; a heading that the reader leaves out (no words) counts for the pictures as little as it does for the words.
+  it('stand in the part of the text the book prints them in', () => {
+    const card = cardOf(
+      place([kept('tower'), kept('hall'), kept('plan', 'crop'), kept('loft')], { picture: 'tower' }, { p: 'Before.' }, { h: 'The hall' }, { p: 'In the hall.' }, { picture: 'plan' }, { h: ' ' }, { picture: 'hall' }, { h: 'The loft' }, { picture: 'loft' }),
+    );
+    expect(ids(card.pictures)).toEqual(['tower']);
+    expect(card.sections.map((section) => [bookRowName(section.heading.row), ids(section.pictures)])).toEqual([
+      ['The hall', ['plan', 'hall']],
+      ['The loft', ['loft']],
+    ]);
+  });
+
+  // Purpose: what the import didn't keep is known as such, so nothing is drawn for it: no words for the picture, another
+  // type, an id with a slash, or no `bookPictures` at all (an old pack's place, or a picture the pack lost). A block
+  // that has words too is those words, as for every reader.
+  it('are drawn only as the import kept them', () => {
+    const blocks = ['good', 'wordless', 'plan', '../good', 'gone'].map((picture) => ({ picture }));
+    const at = place([kept('good'), kept('wordless', 'art', ' '), kept('plan', 'map'), kept('../good')], ...blocks, { p: 'Words.', picture: 'good' });
+    expect(bookPicturesOf(at).map(({ id, kept: found }) => [id, found?.type ?? null])).toEqual([['good', 'art'], ['wordless', null], ['plan', null], ['../good', null], ['gone', null]]);
+    expect(bookPicturesOf(place('good', { picture: 'good' }))).toEqual([{ id: 'good', kept: null, heading: 0 }]);
+    expect(bookPicturesOf({ gm: { text: 'A damp hut.' } })).toEqual([]);
+  });
+
+  // Purpose (hard rule 5): only a crop is never the players'.
+  it('may be shown, but for a crop', () => {
+    expect(bookPicturesOf(place([kept('hall'), kept('plan', 'crop')], { picture: 'hall' }, { picture: 'plan' }, { picture: 'gone' })).map(mayShow)).toEqual([true, false, true]);
   });
 });
 

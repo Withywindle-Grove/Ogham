@@ -170,6 +170,11 @@ describe('K22a: the face, held by the database', () => {
       expect(reads.lines.find((l) => l.id === bow.id)).toMatchObject({ name: 'Bow', identified: false });
       const libraryRing = reads.library.find((e) => e.packEntryId === 'bronze-ring');
       expect(libraryRing).toMatchObject({ name: 'Bronze ring', data: { appearsAs: 'Bronze ring', noticed: NOTICED } });
+      // A face's data has no name of its own, and a plain item's has: the app tells a face by it, so that a link never
+      // opens one (`linkDetail`, src/app/placeLinesAtHand.ts).
+      expect(libraryRing?.data).not.toHaveProperty('name');
+      expect(reads.library.find((e) => e.packEntryId === 'sorrow-blade')?.data).not.toHaveProperty('name');
+      expect(reads.library.find((e) => e.packEntryId === 'arrows')?.data).toHaveProperty('name', 'Arrows');
       // A plain select gets no row of an unidentified entry at all (its face comes through the library).
       expect(reads.plain.map((r) => r.pack_entry_id)).not.toContain('bronze-ring');
     }

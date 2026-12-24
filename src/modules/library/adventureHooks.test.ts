@@ -314,12 +314,12 @@ describe("a hook's book words, its may-suit line and its giver in words (PF7, #1
     expect(ferry.textBlocks).toBeUndefined();
   });
 
-  // Purpose: a giver the pack names in words is the hook's giver (name, role, and its place as the GM reads it); with
-  // a giverNpcId the person is the giver and the pack's giver is not read.
+  // Purpose: a giver the pack names in words is the hook's giver (name, role, and its place as the GM reads it, with that
+  // place's id); with a giverNpcId the person is the giver and the pack's giver is not read.
   it('reads giver for a hook with no person, and not beside a giverNpcId', () => {
-    expect(readStoredHook(hookEntry('sl-ferry-call')).giver).toEqual({ name: 'Old Moss', role: 'ferryman', place: '0 Arrival' });
+    expect(readStoredHook(hookEntry('sl-ferry-call')).giver).toEqual({ name: 'Old Moss', role: 'ferryman', place: '0 Arrival', placeId: 'sl-arrival' });
     expect(readStoredHook(hookEntry('sl-both-givers')).giver).toEqual({ name: 'Wren', role: 'Lantern warden', place: '0 Arrival' });
-    expect(readStoredHook(hookEntry('sl-far-giver')).giver).toEqual({ name: 'Tam', role: '', place: '' });
+    expect(readStoredHook(hookEntry('sl-far-giver')).giver).toEqual({ name: 'Tam', role: '', place: '', placeId: 'sl-nowhere' });
     expect(readStoredHook(hookEntry('sl-nameless-giver')).giver).toBeNull();
   });
 

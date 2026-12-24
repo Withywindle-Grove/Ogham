@@ -374,7 +374,7 @@ describe('Encounter waiting (M5b step 2)', () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openScene(gm, true);
-    await typePlace(user, 'Quay Gate', /^Where\?:/, await openDepart(user));
+    await typePlace(user, 'Quay Gate', /^Where: /, await openDepart(user));
     // Marked Safe straight after the start (a town before the ruling), so the next reload shows the town.
     await hitAndRoll(user, () => {
       for (const p of world.tables.places) p.safety = 'safe';

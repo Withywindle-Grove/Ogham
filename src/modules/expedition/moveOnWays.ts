@@ -15,7 +15,7 @@ import { toSeconds, type TimeUnits } from './clock.ts';
 import { leftLandingsOf, loadLeftPlaces } from './leftLandings.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
-import { plainlyOpen } from './packWays.ts';
+import { packHidesWay } from './packWays.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
 import { loadRouteIds } from './renamedWays.ts';
 import { doorLetsThrough, doorStateOf, loadDoorStates } from './doors.ts';
@@ -259,7 +259,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const shut = (route: Route) => !!route.locked && !doorLetsThrough(doorStateOf(route, doors.get(route.id) ?? null, states.open.has(route.id)));
   const closed = (route: Route) => !!route.onlyAfter && !states.opened.has(route.id);
   const read = whole.flatMap((r) => {
-    const route = asRevealed(readRoute(r.packEntryId, { ...r.data, hidden: !plainlyOpen(r.data) }), reveals);
+    const route = asRevealed(readRoute(r.packEntryId, { ...r.data, hidden: packHidesWay(r.data) }), reveals);
     const barrier = readBarrier(r.data.barrier, 'gm');
     return route ? [{ route, barrier: shut(route) ? obstacleOf(route, barrier) : barrier }] : [];
   });

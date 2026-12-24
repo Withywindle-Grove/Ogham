@@ -1,5 +1,6 @@
 // The GM's device tells the database which door of each level of a dungeon is which way of the pack (map.sendDoors; SB21,
-// #1791, #1802): when a map file is added, when the GM's place page stands on the level, and when the GM opens its map.
+// #1791, #1802): when a map file is added, when the GM's place page stands on the level, when the GM opens its map, and
+// for every dungeon when the GM's campaign opens and after a pack update (CampaignDoors.tsx, #1961).
 // Until then players are sent no door and no painted copy of a level with a hidden way they have not found.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';

@@ -106,7 +106,9 @@ describe("the band's hold outlasts an older town read (st-11)", () => {
     await waitFor(() => expect(gate.waiting.length).toBeGreaterThan(0));
 
     await user.click(band().getByRole('button', { name: 'Depart' }));
-    await typePlace(user, 'Bog Ford', /^Where\?:/, within(screen.getByRole('dialog', { name: /Depart$/ })));
+    await typePlace(user, 'Bog Ford', /^Where: /, within(screen.getByRole('dialog', { name: 'Start expedition' })));
+    const sheet = within(screen.getByRole('dialog', { name: 'Start expedition' }));
+    await sheet.findByRole('group', { name: 'Way of exploring' });
     // The town reads begun before Start land the moment Start's command writes its event; the reload after Start waits.
     const events = world.tables.events;
     const push = events.push.bind(events);
@@ -116,7 +118,7 @@ describe("the band's hold outlasts an older town read (st-11)", () => {
       return n;
     };
     const before = events.length;
-    fireEvent.click(within(screen.getByRole('dialog', { name: /Depart$/ })).getByRole('button', { name: 'Start' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Start' }));
     // Start's command is done (its event written, which let every waiting read go), and its reload has begun since
     // (and waits): the town's top still shows.
     await waitFor(() => expect(events.slice(before).map((e) => String(e.type))).toContain('expedition.start'));

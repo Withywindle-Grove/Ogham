@@ -70,9 +70,8 @@ export interface LevelNow {
 export function levelNow(level: BigMapLevel, packDoors: BigMapLevels['packDoors'], kept: DoorsKept): LevelNow | null {
   if (!level.grid) return null;
   const row = level.grid;
-  const standing = (ties: BigMapLevel['ties'], shut: ReadonlySet<number>): LevelGridRow => ({ ...row, doors: doorsNow(row.doors, openDoors({ grid: row, ties }, packDoors, kept), shut) });
-  // A door that only may be a way's own takes no state from it for the marker: one locked way would shut every such door.
-  const grid = standing(level.ties.filter((t) => !t.guess), level.walled);
-  const lit = standing(level.ties, level.unfound);
+  const open = openDoors(level, packDoors, kept);
+  const grid = { ...row, doors: doorsNow(row.doors, open, level.walled) };
+  const lit = { ...row, doors: doorsNow(row.doors, open, level.unfound) };
   return { grid, open: sightGrid(grid), walls: walkGrid(grid, level.walled), light: { grid: lit, open: sightGrid(lit) } };
 }

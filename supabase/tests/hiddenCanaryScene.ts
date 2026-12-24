@@ -282,7 +282,7 @@ export async function keepSceneSecrets({ world, registry, userOf, did, sweepHere
   await did(world.gm, meetEncounter, { campaignId, placeId: mill, pieces: [{ statBlockId: LURKER, count: 1, hp: [LURKER_HP] }] });
 
   // A creature's picture shown to the party (M3), as the GM's eye does it.
-  await did(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: `art-${idMark(9)}`, image: new Blob(['the lurker'], { type: 'image/png' }) });
+  await did(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, type: 'art', mapId: `art-${idMark(9)}`, image: new Blob(['the lurker'], { type: 'image/png' }) });
   const eye = await showEntryPicture(registry, db, await userOf(world.gm), { campaignId, group: 1, entry: { packId, kind: 'statBlock', entryId: LURKER } });
   if (!eye.ok || !eye.value) throw new Error(`the picture was not shown: ${eye.ok ? 'shown already' : eye.message}`);
 

@@ -3,6 +3,7 @@
 // alternative text, though the GM's device has already uploaded the copy; after it, only that group's players do. The
 // rest: which pictures may be shown, what the eye does twice, and Undo. Every name is invented (pictureFen.ts).
 import { expect } from 'vitest';
+import { PICTURE_NOT_IN } from '../../app/showEntryPicture.ts';
 import { chooseGroup } from '../../modules/expedition/groupPlay.ts';
 import { addPictureCopy, hidePicture, loadPictureEye, putPictureAway, showPicture } from '../../modules/expedition/pictureShows.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
@@ -105,14 +106,14 @@ export const scenarios: Scenario[] = [
       const spare = await ctx.as('gm', addPictureCopy, { campaignId: f.campaign.id, image: PNG('anything') });
       for (const id of ['reed-hag', 'mott', 'map-eater', 'lost-one', 'nobody']) {
         expect((await eye(id))?.picture, `${id} has no eye (${ctx.side})`).toBeNull();
-        expect(refusal(await tapShow(ctx, f.picture(id))), `${id}, through the app (${ctx.side})`).toBe(NO_PICTURE);
+        expect(refusal(await tapShow(ctx, f.picture(id))), `${id}, through the app (${ctx.side})`).toBe(PICTURE_NOT_IN);
         expect(refusal(await run(ctx, 'gm', showPicture, { ...f.picture(id), copyId: spare })), `${id}, straight to the database (${ctx.side})`).toBe(NO_PICTURE);
       }
       expect(await ctx.stored('picture_shows', { campaign_id: f.campaign.id })).toEqual([]);
       // A campaign that doesn't use the pack shows nothing of it.
       const elsewhere = await ctx.build.campaign({ name: 'The Dry Delve' });
       await ctx.build.character(elsewhere, { owner: 'playerA' });
-      expect(refusal(await tapShow(ctx, { ...f.picture(), campaignId: elsewhere.id })), `a pack not in the campaign (${ctx.side})`).toBe(NO_PICTURE);
+      expect(refusal(await tapShow(ctx, { ...f.picture(), campaignId: elsewhere.id })), `a pack not in the campaign (${ctx.side})`).toBe(PICTURE_NOT_IN);
     },
   },
   {
