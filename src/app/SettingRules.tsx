@@ -201,7 +201,10 @@ export function SettingRules({
     const [rows, now] = await Promise.all([loadCampaignPacksAndEntries(db, user.id, campaign.id), loadCampaignSettings(db, campaign.id)]);
     setBusy(false);
     // Unread, the app can't know whether to ask: nothing is added.
-    if (!rows || !now) return setProblem(SETTINGS_UNREAD_WORDS);
+    if (!rows || !now) {
+      setProblem(SETTINGS_UNREAD_WORDS);
+      return keptInLibrary(adding);
+    }
     const question = loadQuestion(rows.packs, rows.entries, adding, encumbranceModeOf(now));
     if (question) return setAskingLoad(question);
     await finishAdd(adding);
@@ -214,6 +217,15 @@ export function SettingRules({
     // of sight, so the toast stays.
     const added = await run(attach(packId, choices, load), imported ? `${name} was added to your library and this campaign.` : null);
     if (added) await offerLayout(packId, name, found);
+    else if (imported) keptInLibrary({ name, imported });
+  }
+
+  /** Not added to the campaign: a pack from a file is in the library all the same, so its list is read again and, with
+   *  no step left to try from, the words say where the pack is. Imported again, it would be there twice. */
+  function keptInLibrary({ name, imported }: Pick<Adding, 'name' | 'imported'>) {
+    if (!imported) return;
+    if (!choosing) setProblem((why) => [notAddedWords(name), why].filter(Boolean).join(' '));
+    setVersion((v) => v + 1);
   }
   const loadPopUp = askingLoad && (
     <LoadQuestionDialog

@@ -169,10 +169,11 @@ const lostGroup = (groups: readonly RuleGroup[], packId: string, rule: OptionalR
   return group && group.winner.source.packId !== packId && group.offers.some((o) => o.source.packId === packId && o.rule.id === rule.id) ? group : null;
 };
 
-/** "Decided above · Zine · Item counts" for a rule another pack decides, else undefined (the row's own buttons). */
-export function decidedAbove(groups: readonly RuleGroup[], packId: string, rule: OptionalRule): string | undefined {
+/** "Decided above · Zine · Item counts" for a rule another pack decides, else undefined (the row's own buttons).
+ *  `inUse`: what counts instead of the winner's own choice, where the campaign uses none of its choices (#2100). */
+export function decidedAbove(groups: readonly RuleGroup[], packId: string, rule: OptionalRule, inUse?: (winner: OptionalRule) => string | undefined): string | undefined {
   const lost = lostGroup(groups, packId, rule);
-  return lost ? `Decided above: ${lost.winner.source.shortName}, ${lost.winner.choiceName}` : undefined;
+  return lost ? `Decided above: ${lost.winner.source.shortName}, ${inUse?.(lost.winner.rule) ?? lost.winner.choiceName}` : undefined;
 }
 
 /** The picked packs as they will stack once attached in pick order: top first (homebrew on top, the last picked highest). */

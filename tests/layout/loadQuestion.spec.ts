@@ -35,6 +35,46 @@ for (const size of SIZES) for (const form of ['', 'Pair', 'List']) {
   });
 }
 
+// Purpose: Setting rules' read-only list of such a rule says the campaign's way and that it is not the default, and fits
+// (`load-list-<width>-light.png`).
+for (const size of SIZES) {
+  test(`the pack's own list says how the campaign counts load, ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/layout.html?as=gm&la1133cA=loadUnmet');
+    await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+    await openTab(page, 'Rules');
+    // The rows of Rules for this campaign start with "Optional rules:"; the pack's own button does not.
+    await page.locator('.setting-rules').getByRole('button', { name: /^Optional rules(?!:)/ }).first().click();
+    const list = page.getByRole('group', { name: 'Optional rules for The Reed Almanac' });
+    await expect(list.getByText(/Coin weight, changed from default/)).toBeVisible();
+    await list.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await page.screenshot({ path: `test-results/layout-screens/load-list-${size.width}-light.png` });
+  });
+}
+
+// Purpose: two packs answer one topic for load. One tap on the other pack's choice moves the ✓ and the load method, and
+// the toast says the method (`load-topic-<before|after>-<width>-light.png`).
+for (const size of SIZES) {
+  test(`one tap on the topic's card moves the load method, ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/layout.html?as=gm&la1133cA=loadTopic');
+    await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+    await openTab(page, 'Rules');
+    await page.getByRole('button', { name: /^Encumbrance, / }).click();
+    const ledger = page.getByRole('group', { name: 'The Marsh Ledger', exact: true });
+    await ledger.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `test-results/layout-screens/load-topic-before-${size.width}-light.png` });
+    await ledger.getByRole('button', { name: /Coin weight/ }).click();
+    await expect(page.getByText(/Load method: Coin weight/)).toBeVisible();
+    await expect(ledger.locator('[aria-pressed="true"]')).toHaveCount(1);
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await page.screenshot({ path: `test-results/layout-screens/load-topic-after-${size.width}-light.png` });
+  });
+}
+
 for (const size of SIZES) {
   for (const theme of ['light', 'dark'] as const) {
     test(`the question about load, ${size.width} px, ${theme}`, async ({ page }) => {

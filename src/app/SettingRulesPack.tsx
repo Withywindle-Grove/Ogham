@@ -160,10 +160,11 @@ export function SettingRulesPack({
             {options.map((o) => {
               // Read through a rename (renamedChoices.ts, ticket #315): an old id's choice counts, the new id first.
               const chosen = madeChoice(choices, o) ?? o.defaultChoice;
+              const unmet = otherWay?.ruleIds.includes(o.id);
               return (
                 <li key={o.id}>
-                  <span className="label">{o.name}</span> {otherWay?.ruleIds.includes(o.id) ? otherWay.words : (o.choices.find((c) => c.id === chosen)?.name ?? chosen)}
-                  {chosen !== o.defaultChoice && <span className="auth__meta">, changed from default</span>}
+                  <span className="label">{o.name}</span> {unmet ? otherWay?.words : (o.choices.find((c) => c.id === chosen)?.name ?? chosen)}
+                  {(unmet || chosen !== o.defaultChoice) && <span className="auth__meta">, changed from default</span>}
                 </li>
               );
             })}

@@ -541,7 +541,7 @@ export function RulesForCampaign({
       choices={own.choices ?? option.choices}
       current={loadUnmet.includes(option.id) ? ENCUMBRANCE_WORDS[campaignLoad].name : choiceOf(option, source.choices)}
       defaultChoice={own.defaultChoice ?? option.defaultChoice}
-      decided={decidedAbove(clashes, source.packId, option)}
+      decided={decidedAbove(clashes, source.packId, option, (winner) => (loadUnmet.includes(winner.id) ? ENCUMBRANCE_WORDS[campaignLoad].name : undefined))}
       manual={option.manual}
       chapter={own.chapter}
       pageAndWhen={pageAndWhen(option)}

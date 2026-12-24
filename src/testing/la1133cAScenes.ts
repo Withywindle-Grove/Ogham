@@ -16,6 +16,8 @@
 //   loadUnmet the same almanac, in the campaign already, its rule with no choice for coins: the rule's row chooses
 //             none and says how the campaign counts load (#2100); loadUnmetPair, the same with a two-state rule, and
 //             loadUnmetList with four choices behind one button
+//   loadTopic the almanac, deciding, and The Marsh Ledger answer one topic for load, and the campaign counts slots: a
+//             tap on the ledger's choice on the topic's card moves the pick and the load method (#2100)
 import type { FakeWorld } from './fakeDb.ts';
 
 const HOME = 'pack-la1133ca-home';
@@ -97,8 +99,9 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
     });
     return;
   }
-  if (scene === 'load' || scene.startsWith('loadUnmet')) {
-    const unmet = scene !== 'load';
+  if (scene === 'load' || scene === 'loadTopic' || scene.startsWith('loadUnmet')) {
+    const topic = scene === 'loadTopic';
+    const unmet = scene.startsWith('loadUnmet');
     const none = { id: 'none', name: 'Not reckoned' };
     const choices =
       scene === 'loadUnmetPair'
@@ -106,8 +109,32 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
         : scene === 'loadUnmetList'
           ? [{ id: 'slots', name: 'Slots' }, none, { id: 'eye', name: 'By eye, as the keeper judges' }, { id: 'beasts', name: 'Beasts only' }]
           : [{ id: 'slots', name: 'Slots' }, unmet ? none : { id: 'coins', name: 'Coin weight' }];
-    if (unmet) tables.campaign_packs.push(link(campaign, ALMANAC, 'The Reed Almanac', 5));
+    if (unmet || topic) tables.campaign_packs.push(link(campaign, ALMANAC, 'The Reed Almanac', 5));
     tables.packs.push({ ...pack(gm, ALMANAC, 'The Reed Almanac', null), kind: 'setting' });
+    if (topic) {
+      const played = tables.campaigns.find((c) => c.id === campaign);
+      if (played) played.settings = { ...(played.settings as Record<string, unknown>), encumbrance: { mode: 'slot' } };
+      tables.campaign_packs.push(link(campaign, LEDGER, 'The Marsh Ledger', 4));
+      tables.packs.push({ ...pack(gm, LEDGER, 'The Marsh Ledger', null), kind: 'setting' });
+      tables.library_entries.push(
+        {
+          id: 'entry-la1133ca-ledger-burden',
+          pack_id: LEDGER,
+          kind: 'option',
+          pack_entry_id: 'burden',
+          name: 'Burden',
+          data: { id: 'burden', name: 'Burden', ruleKey: 'encumbrance', default: 'coins', changeLater: 'allow', choices: [{ id: 'coins', name: 'Coin weight' }, none] },
+        },
+        {
+          id: 'entry-la1133ca-ledger-rules',
+          pack_id: LEDGER,
+          kind: 'rulesSet',
+          pack_entry_id: 'ledger-rules',
+          name: 'Ledger rules',
+          data: { id: 'ledger-rules', name: 'Ledger rules', encumbrance: { coin: { maxLoadCoin: 500 }, byOption: { 'burden=coins': { mode: 'coin' }, 'burden=none': { mode: 'none' } } } },
+        },
+      );
+    }
     tables.library_entries.push(
       {
         id: 'entry-la1133ca-almanac-carrying',
@@ -121,6 +148,7 @@ export function addLa1133cAScene(world: FakeWorld, { gm, campaign }: { gm: strin
           notes: 'How the reed folk reckon a burden.',
           default: 'slots',
           changeLater: 'warn',
+          ...(topic ? { ruleKey: 'encumbrance' } : {}),
           choices,
         },
       },

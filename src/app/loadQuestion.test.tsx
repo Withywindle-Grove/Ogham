@@ -151,13 +151,54 @@ describe('adding setting rules that count load another way (#2100)', () => {
     expect(screen.queryByRole('dialog', { name: TITLE })).toBeNull();
   });
 
-  // Purpose: a pack from a file with no optional rules asks too: its preview gives way to the question. ✕ says where
-  // the pack is; the pack is imported once.
-  it('asks for a pack imported from a file, and ✕ leaves it in the library only', async () => {
+  /** Setting rules, Mire Rules picked from a file (load in slots, no optional rules), one tap before it is saved. */
+  async function pickMire() {
     const tap = await open('packs');
     const file = { format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Mire Rules', version: '1', kind: 'setting' }, rulesSets: [{ id: 'mire', name: 'Mire', encumbrance: { ...ALL_MODES, mode: 'slot' } }] };
     await tap.upload(await screen.findByLabelText('Import a file'), new File([JSON.stringify(file)], 'mire.json', { type: 'application/json' }));
-    await tap.click(await screen.findByRole('button', { name: 'Save to your library' }));
+    await screen.findByRole('button', { name: 'Save to your library' });
+    return tap;
+  }
+  /** Every read of the campaign itself fails, as with no connection. */
+  function campaignUnread() {
+    const from = world.db.from.bind(world.db);
+    const unread: Record<string, unknown> = {
+      ...Object.fromEntries(['select', 'eq', 'maybeSingle', 'single'].map((step) => [step, () => unread])),
+      then: (answer: (result: unknown) => unknown) => answer({ data: null, error: { message: 'Failed to fetch' } }),
+    };
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaigns' ? unread : from(table as never))) as unknown as typeof world.db.from);
+  }
+
+  // Purpose: both answers work for a pack from a file: it joins the campaign once, and load moves only on Change.
+  it.each([
+    { answer: 'Change to Slots', then: 'slot' },
+    { answer: 'Keep Coin weight', then: 'coin' },
+  ])('adds a pack from a file on "$answer"', async ({ answer, then }) => {
+    const tap = await pickMire();
+    await tap.click(screen.getByRole('button', { name: 'Save to your library' }));
+    await tap.click(await screen.findByRole('button', { name: answer }));
+    await waitFor(() => expect(world.tables.campaign_packs).toHaveLength(1));
+    await waitFor(() => expect(mode()).toBe(then));
+    expect(world.tables.packs.filter((p) => p.name === 'Mire Rules')).toHaveLength(1);
+  });
+
+  // Purpose: when the app can't ask about a pack from a file, the pack is in the library all the same: the words say so
+  // and "From your library" offers it, so the GM doesn't import it twice.
+  it("says a pack from a file is in the library when the campaign's settings can't be read", async () => {
+    const tap = await pickMire();
+    campaignUnread();
+    await tap.click(screen.getByRole('button', { name: 'Save to your library' }));
+    expect(await screen.findByText(`Mire Rules was added to your library, not to this campaign. ${SETTINGS_UNREAD_WORDS}`)).toBeTruthy();
+    expect(world.tables.campaign_packs).toHaveLength(0);
+    await tap.click(screen.getByRole('button', { name: 'From your library' }));
+    expect(await screen.findByRole('button', { name: 'Add Mire Rules to this campaign' })).toBeTruthy();
+  });
+
+  // Purpose: a pack from a file with no optional rules asks too: its preview gives way to the question. ✕ says where
+  // the pack is; the pack is imported once.
+  it('asks for a pack imported from a file, and ✕ leaves it in the library only', async () => {
+    const tap = await pickMire();
+    await tap.click(screen.getByRole('button', { name: 'Save to your library' }));
     const question = await screen.findByRole('dialog', { name: TITLE });
     expect(question.textContent).toContain('Mire Rules: Slots.');
     await tap.click(within(question).getByRole('button', { name: 'Close' }));
@@ -174,12 +215,7 @@ describe('adding setting rules that count load another way (#2100)', () => {
     await tap.click(await screen.findByRole('button', { name: 'From your library' }));
     await tap.click(await screen.findByRole('button', { name: 'Add The Reed Almanac to this campaign' }));
     const add = await screen.findByRole('button', { name: 'Add to this campaign' });
-    const from = world.db.from.bind(world.db);
-    const unread: Record<string, unknown> = {
-      ...Object.fromEntries(['select', 'eq', 'maybeSingle', 'single'].map((step) => [step, () => unread])),
-      then: (answer: (result: unknown) => unknown) => answer({ data: null, error: { message: 'Failed to fetch' } }),
-    };
-    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => (table === 'campaigns' ? unread : from(table as never))) as unknown as typeof world.db.from);
+    campaignUnread();
     await tap.click(add);
     expect(await screen.findByText(SETTINGS_UNREAD_WORDS)).toBeTruthy();
     expect(reedLink()).toBeUndefined();
@@ -254,6 +290,40 @@ describe('two packs with one topic for load (`ruleKey`)', () => {
     await tap.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(ruleGroupPicksOf(settings())).toEqual({}));
     expect(mode()).toBe('slot');
+  });
+
+  // Purpose: the same where the tap also changes that pack's own choice: "Not now" leaves the pick, the choice and the
+  // load method as they were, and nothing is logged.
+  it('"Not now" on a different choice of a rule that asks first saves nothing, the pick included', async () => {
+    fen();
+    const burden = world.tables.library_entries.find((e) => e.pack_entry_id === 'burden')!;
+    burden.data = { ...(burden.data as Record<string, unknown>), changeLater: 'warn' };
+    almanac([SLOTS, COINS], { ruleKey: 'encumbrance' }, { choices: { carrying: 'slots' }, priority: 2 });
+    Object.assign(world.tables.campaigns.find((c) => c.id === campaignId)!, { settings: { encumbrance: { mode: 'slot' } } });
+    const tap = await open('rules');
+    await screen.findByText(/Optional rules: The Reed Almanac/);
+    await tap.click(screen.getByRole('button', { name: /^Encumbrance/i }));
+    const events = world.tables.events.length;
+    await tap.click(within(screen.getByRole('group', { name: 'Fen Rules' })).getByRole('button', { name: /Not reckoned/ }));
+    const ask = await screen.findByRole('dialog', { name: 'Change Burden?' });
+    await tap.click(within(ask).getByRole('button', { name: 'Not now' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Change Burden?' })).toBeNull());
+    expect(ruleGroupPicksOf(settings())).toEqual({});
+    expect(world.tables.campaign_packs.find((l) => l.pack_id === 'fen')!.option_choices).toEqual({});
+    expect(mode()).toBe('slot');
+    expect(world.tables.events).toHaveLength(events);
+  });
+
+  // Purpose: where the pack that decides has no choice for the campaign's way, its card ticks none of its choices, and
+  // the other pack's row names the campaign's way, not the deciding pack's stored choice.
+  it('ticks no choice of a deciding pack that has none for the way the campaign counts', async () => {
+    fen();
+    almanac([SLOTS, NONE], { ruleKey: 'encumbrance' }, { choices: { carrying: 'slots' }, priority: 2 });
+    const tap = await open('rules');
+    await tap.click(await screen.findByRole('button', { name: /^Optional rules: Fen Rules/ }));
+    expect(screen.getByText('Decided above: The Reed Almanac, Coin weight')).toBeTruthy();
+    // With nothing ticked the card stands open from the start.
+    expect(chosen(within(await screen.findByRole('group', { name: 'The Reed Almanac' })))).toEqual([]);
   });
 });
 
@@ -341,6 +411,16 @@ describe("the rule's row says what the campaign uses (#2100)", () => {
     const list = await screen.findByRole('group', { name: 'Optional rules for The Reed Almanac' });
     expect(list.textContent).toContain('Coin weight');
     expect(list.textContent).not.toContain('Slots');
+  });
+
+  // Purpose: that list names the way in words too where the rule has no choice for it, and says it is not the pack's
+  // default, as the row in Rules for this campaign does.
+  it("names the way in the pack's list where the rule has no choice for it", async () => {
+    almanac([SLOTS, NONE], {}, { choices: { carrying: 'slots' }, priority: 1 });
+    const tap = await open('packs');
+    await tap.click(await screen.findByRole('button', { name: /^Optional rules/ }));
+    const list = await screen.findByRole('group', { name: 'Optional rules for The Reed Almanac' });
+    expect(list.textContent).toContain('Carrying Coin weight, changed from default');
   });
 
   // Purpose: another rule changed on a pack whose stored choice differs leaves the way load counts alone.

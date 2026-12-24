@@ -34,6 +34,7 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 - **#540 needs its own design sitting and spec** (ds4-10, ds4-10b: a rules area a campaign can switch off or replace with another pack's). To carry in: how entries that are not options name their rules area.
 
 **Left open in December**
+- ⚑ **A row of the app's own for how load counts** (#2100). A setting rules pack that sets the load method with no optional rule, a rule locked once the campaign starts, and a pack removed after "Change" leave no row that changes it: the GM removes the pack and adds it again. A row of the app's own would be a new feature.
 - ⚑ **The look of an unavailable button** (hr10-1, 8a and 8b; `design/rulings/hard-rule-10-reopened-2026-12-10.md`): 8a, a fainter fill or edge, a lock or ⊘ mark, or both, in light and dark, its label kept at 4.5 to 1. 8b, buttons only, or rows and options too? Needs a mockup.
 - ⚑ **What a rule link opens** (#789, `09` 2026-12-08): a rule's cross-reference in a class's or kindred's text stays plain words until rules have ids.
 - ⚑ **Where a class table's footnote shows** (#562, `09` 2026-12-08): from a level with `conModifierApplies: false` the hit points leave out the CON modifier, and no screen shows the book's footnote.
