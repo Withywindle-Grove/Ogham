@@ -50,9 +50,9 @@ export function markedOff(places: readonly PackPlace[], rows: readonly WholeEntr
  * stands in a place that is off keeps all its ways. `rows`: the place itself, the far ends and the routes, all of the
  * place's pack. What the campaign switched on is read only where one of them names a part or an option, so Move on asks
  * for nothing more in any other pack; a patch that takes out an entry that names neither is not seen here. Null when
- * that read fails.
+ * that read fails. `kept`: a route that stays whatever is off, because the players have it already.
  */
-export async function waysInPlay<T extends { route: { id: string }; farEnd: string }>(db: Db, campaignId: string, ways: readonly T[], here: { packId: string; entryId: string }, rows: readonly (EntryRow | WholeEntryRow)[], has: (entryId: string) => boolean): Promise<T[] | null> {
+export async function waysInPlay<T extends { route: { id: string }; farEnd: string }>(db: Db, campaignId: string, ways: readonly T[], here: { packId: string; entryId: string }, rows: readonly (EntryRow | WholeEntryRow)[], has: (entryId: string) => boolean, kept: (routeId: string) => boolean): Promise<T[] | null> {
   const ids = new Set([here.entryId, ...ways.flatMap((w) => [w.farEnd, w.route.id])]);
   const gated = rows.filter((r) => ids.has(r.packEntryId) && (r.removed || r.data.part || r.data.option || r.data.onlyWithOption));
   if (gated.length === 0) return [...ways];
@@ -68,7 +68,7 @@ export async function waysInPlay<T extends { route: { id: string }; farEnd: stri
   // Off whatever its part: by its own option, or taken out of the pack.
   const isGone = offOf(entries.map((e) => ({ ...e, data: { ...e.data, part: undefined } })));
   if (isOff('location', here.entryId)) return [...ways];
-  return ways.filter(({ route, farEnd }) => (has(farEnd) ? !isGone('route', route.id) : !isOff('route', route.id) && !isOff('location', farEnd)));
+  return ways.filter(({ route, farEnd }) => kept(route.id) || (has(farEnd) ? !isGone('route', route.id) : !isOff('route', route.id) && !isOff('location', farEnd)));
 }
 
 /**
