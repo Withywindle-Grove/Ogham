@@ -19,10 +19,11 @@ import type { DrawnLine } from '../modules/expedition/planLine.ts';
 import { BIG_MAP_WORDS } from '../modules/expedition/bigMapWords.ts';
 import { ButtonGroup } from './ButtonGroup.tsx';
 import { Dialog } from './Dialog.tsx';
-import { lookOf, MapGround, markerName, middleOf, screenAt, useMapFrame, type MapGrid, type MapMarker } from './DungeonMapFrame.tsx';
-import { Icon, StepIcon } from './icons.tsx';
+import { lookOf, MapGround, middleOf, screenAt, useMapFrame, type MapGrid, type MapMarker } from './DungeonMapFrame.tsx';
+import { Icon } from './icons.tsx';
 import { LevelTabs } from './LevelTabs.tsx';
-import { beside, calloutSpot, discSize, numberSpot, wordSize, type Mark } from './mapMarks.ts';
+import { EdgedLine, LineOwner, MarkerDisc, TurnLine, TurnRings } from './MapLines.tsx';
+import { beside, calloutSpot, discSize, numberSpot, ringSize, wordSize, type Mark } from './mapMarks.ts';
 import { DoorButtons, DoorRing, RING_REACH, useLift, type MapDoors } from './MapDoors.tsx';
 import { FAILED_NOTE, MapWait, MapZoom, type MapSource } from './MapParts.tsx';
 import { EyeToggle } from './parts.tsx';
@@ -71,19 +72,6 @@ function EyeButton({ eye }: { eye: MapEye }) {
     <span ref={ref} className={eye.className ?? 'gm-map__eye'}>
       <EyeToggle label={eye.label} shown={eye.shown} onChange={() => eye.onTap(ref.current?.querySelector('button') ?? null)} />
     </span>
-  );
-}
-
-const pointsOf = (points: readonly Point[]) => points.map((p) => `${p.x},${p.y}`).join(' ');
-
-/** A line with the light edge that parts it from any ground. */
-function EdgedLine({ points, className }: { points: readonly Point[]; className: string }) {
-  if (points.length < 2) return null;
-  return (
-    <g className={`gm-map__line ${className}`}>
-      <polyline className="gm-map__line-edge" points={pointsOf(points)} />
-      <polyline className="gm-map__line-ink" points={pointsOf(points)} />
-    </g>
   );
 }
 
@@ -180,7 +168,7 @@ export function GmDungeonMap({
   const line = (squares: readonly Square[]) => squares.map((s) => screen(middleOf(s)));
   const words = wordSize(squarePx);
   const disc = discSize(words);
-  const ring = Math.max(5, Math.min(9, squarePx * 0.32));
+  const ring = ringSize(squarePx);
   const drawn = plans.map((plan) => ({ ...plan, points: line(plan.squares), now: Math.min(plan.now, plan.squares.length - 1) }));
   // A guide runs beside the plan, so that both show where they share their squares.
   const led = guides.map((guide) => ({ ...guide, points: beside(line(guide.squares), drawn.length > 0 ? -5 : 0) }));
@@ -230,10 +218,7 @@ export function GmDungeonMap({
                         <EdgedLine key={i} points={points} className="gm-map__line--guide" />
                       ))}
                       {drawn.map(({ group: g, points, now }) => (
-                        <g key={g}>
-                          <EdgedLine points={points.slice(now)} className="gm-map__line--rest" />
-                          <EdgedLine points={points.slice(0, now + 1)} className="gm-map__line--now" />
-                        </g>
+                        <TurnLine key={g} points={points} now={now} />
                       ))}
                       {secrets.map(({ i, x, y }) => (
                         <text key={i} className="gm-map__secret" x={x} y={y} fontSize={words} textAnchor="middle">
@@ -251,26 +236,12 @@ export function GmDungeonMap({
                           </g>
                         ) : null;
                       })}
-                      {drawn.map(({ group: g, points, now, stair: onStair }) => {
-                        const last = points.length - 1;
-                        return (
-                          <g key={g}>
-                            {last > now && !onStair && <circle className="gm-map__ring gm-map__ring--rest" cx={points[last]!.x} cy={points[last]!.y} r={ring} />}
-                            {now > 0 && !(onStair && now === last) && <circle className="gm-map__ring" cx={points[now]!.x} cy={points[now]!.y} r={ring} />}
-                          </g>
-                        );
-                      })}
-                      {led.map(({ points, letter }, i) => {
-                        const at = points[points.length - 1];
-                        return at ? (
-                          <g key={i} className="gm-map__caller">
-                            <circle cx={at.x} cy={at.y} r={disc} />
-                            <text x={at.x} y={at.y} fontSize={14} textAnchor="middle" dominantBaseline="central">
-                              {letter}
-                            </text>
-                          </g>
-                        ) : null;
-                      })}
+                      {drawn.map(({ group: g, points, now, stair: onStair }) => (
+                        <TurnRings key={g} points={points} now={now} r={ring} end={!onStair} here={!(onStair && now === points.length - 1)} />
+                      ))}
+                      {led.map(({ points, letter }, i) => (
+                        <LineOwner key={i} at={points.at(-1)} letter={letter} r={disc} />
+                      ))}
                       {pickedBox && <DoorRing from={screen({ x: pickedBox.x0, y: pickedBox.y0 })} to={screen({ x: pickedBox.x1, y: pickedBox.y1 })} />}
                     </svg>
                   )}
@@ -278,20 +249,7 @@ export function GmDungeonMap({
                   {ready &&
                     markers.map((m) => {
                       const up = carried?.group === m.group;
-                      const at = screen(middleOf(up ? carried.to : m.at));
-                      return (
-                        <span
-                          key={m.group}
-                          data-group={m.group}
-                          role="img"
-                          aria-label={level ? `${markerName(m.group)}: drag it to draw a plan` : markerName(m.group)}
-                          className={`gm-map__marker${m.group === group ? ' gm-map__marker--own' : ''}${up ? ' gm-map__marker--up' : ''}`}
-                          style={{ insetInlineStart: at.x, insetBlockStart: at.y }}
-                        >
-                          <StepIcon name="travel" size={20} />
-                          {m.group > 1 && <b className="big-map__marker-number">{m.group}</b>}
-                        </span>
-                      );
+                      return <MarkerDisc key={m.group} marker={m} at={screen(middleOf(up ? carried.to : m.at))} own={m.group === group} up={up} drags={level ? 'drag it to draw a plan' : undefined} />;
                     })}
                 </div>
                 {shown === 'loading' && <MapWait load="loading" onRetry={retry} failedNote={FAILED_NOTE} />}

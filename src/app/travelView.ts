@@ -7,7 +7,8 @@ import { TRAVEL_PLACE_WORDS } from '../core/travelWords.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { calendarStartOf, dateOnClock, elapsedSteps, monthsOf, startIndex } from '../modules/expedition/clock.ts';
-import { FALLBACK_MODES, modeById, readExploration, type ExplorationRules, type Mode, type Terrain } from '../modules/expedition/modes.ts';
+import { FALLBACK_MODES, modeById, readExploration, type ExplorationRules, type Mode, type PerStepMovement, type Terrain } from '../modules/expedition/modes.ts';
+import { turnDistance } from '../modules/expedition/turnDistance.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { campaignUnits, type SceneState, type TravelDayStart } from '../modules/expedition/play.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
@@ -144,6 +145,26 @@ export async function loadTurnTravellers(
   const banded = mode === 'slot' ? await bandSpeeds(db, campaignId, setting.encumbrance, marchers, viewer) : null;
   const tiers = banded ? null : await loadLoadTiers(db, marchers.map((m) => m.id));
   return groupTravellers(marchers, members, (m) => (banded ? (banded.get(m.id) ?? null) : speedFromTier(setting.encumbrance, mode, tiers?.get(m.id) ?? null)));
+}
+
+/**
+ * How far a group goes in a turn, on a player's device (scene-build SB23; #1794). Null where this device may not know
+ * the speed of everyone in the group: the slowest sets the pace, and a wrong figure is worse than none. Familiar ground
+ * is the GM's mark, which players don't read, so it doesn't count here.
+ */
+export async function loadPlayersTurnDistance(
+  db: Db,
+  campaignId: string,
+  setting: CampaignSetting,
+  settings: Record<string, Json | undefined>,
+  members: GroupOf,
+  marchers: readonly Marcher[],
+  of: { perStep: PerStepMovement; group: number; userId: string },
+): Promise<number | null> {
+  const here = (await loadTurnTravellers(db, campaignId, setting, settings, members, marchers, { userId: of.userId, gm: false })).get(of.group) ?? [];
+  if (here.some((t) => t.speed === null)) return null;
+  const distance = turnDistance(of.perStep, here, false);
+  return distance?.kind === 'figure' ? distance.distance : null;
 }
 
 /** The expedition's day (0 its first) the clock is in at `seconds`. */

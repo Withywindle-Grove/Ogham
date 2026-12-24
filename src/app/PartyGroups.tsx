@@ -41,7 +41,7 @@ import { isPartOfDay, type TimeUnits } from '../modules/expedition/clock.ts';
 import { TravelCard } from './TravelCard.tsx';
 import { ActivityButtons, offeredActivities, yieldItemOf } from './ActivityButtons.tsx';
 import type { ActorFacts } from '../modules/expedition/activities.ts';
-import { loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from './travelView.ts';
+import { loadPlayersTurnDistance, loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from './travelView.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import type { DungeonTurnParts, SearchParts } from './GmPlacePage.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles } from './GmScenePage.tsx';
@@ -801,9 +801,17 @@ export function PartyGroups({
     // (the GM's view as another player): nothing.
     const map = playersMaps.maps?.get(n);
     const dungeon = dungeons?.get(n);
+    const perStep = tripMode?.perStep;
     const mapCard =
       mapsUnread || !expedition ? null : dungeon ? (
-        <PlayersDungeonCard db={db} campaignId={campaign.id} dungeon={dungeon} label="The map" who={split ? groupName(n) : 'The party'} where={here && shownHere ? here.name : null} />
+        <PlayersDungeonCard
+          db={db}
+          campaignId={campaign.id}
+          dungeon={dungeon}
+          group={n}
+          label="The map"
+          turn={perStep && setting && settings && members ? { unit: perStep.unit, distance: () => loadPlayersTurnDistance(db, campaign.id, setting, settings, members, marchers, { perStep, group: n, userId: me }) } : null}
+        />
       ) : map ? (
         <PlayersMapCard db={db} campaignId={campaign.id} map={map} label="The map" />
       ) : playersMaps.maps || (playersMaps.failed && errorLine) ? null : (
@@ -908,6 +916,7 @@ export function PartyGroups({
         now={now}
         sun={setting ? sunToday(setting, settings?.calendarStart, now, units) : null}
         rest={restRuleOf(tripMode)}
+        mapGrids={dungeon?.levels.map((l) => l.level.gridId)}
         lineAbove={errorLine}
       >
         {page}

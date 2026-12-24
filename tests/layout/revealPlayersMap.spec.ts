@@ -5,8 +5,8 @@
 //      toast. A tap on the eye of a room that the party explored changes nothing, and a pop-up says why.
 //   2. The Players' view switch draws the map as players see it: the rest dark, no number, no S, no plan; the foot says
 //      how to move the party again.
-//   3. 82-6: the players' map card opens the players' map: the levels they know as buttons, the fog dark, the marker,
-//      no key, where the party is in the foot.
+//   3. 97-P31: the players' map card opens the players' map: the levels they know as buttons, the fog dark, the marker,
+//      no key and no foot (a line to suggest: playersMapLine.spec.ts).
 //   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820 and 375 px, light and dark; a long level name and a long place.
 //   5. #1785 (pts-22): the eye at the top shows the whole level but for the room behind the unfound secret door. On a
@@ -118,13 +118,13 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/1792-players-view-${size.name}-${scheme}.png` });
       });
 
-      // Purpose 3 (82-6): the players' map.
+      // Purpose 3 (97-P31, 97-Q14): the players' map, with no line on it.
       for (const state of ['plain', 'long'] as const) {
-        test(`82-6: the players' map (${state})`, async ({ page }) => {
+        test(`97-P31: the players' map (${state})`, async ({ page }) => {
           await openPlayers(page, state);
           const card = page.getByRole('button', { name: /the map: show the map whole/ });
           await card.click();
-          const dialog = page.getByRole('dialog');
+          const dialog = page.getByRole('dialog', { name: 'Dungeon map' });
           const levels = dialog.getByRole('group', { name: 'Levels' });
           await expect(levels.getByRole('button')).toHaveCount(2);
           // Players were never shown these levels' places, so they read "Level N" (dmr-7; review of PR 972, finding 3).
@@ -132,10 +132,10 @@ for (const size of SIZES) {
           await expect(dialog.locator('.big-map__dim--dark')).toHaveCount(1);
           await expect(dialog.getByRole('img', { name: 'The party’s marker' })).toBeVisible();
           await expect(dialog.getByRole('button', { name: 'Key' })).toHaveCount(0);
-          await expect(dialog.getByText(/^The party: /)).toBeVisible();
+          await expect(dialog.locator('.gm-map__foot')).toHaveCount(0);
           for (const target of await allOf(dialog.getByRole('button'), { atLeast: 4 })) expect((await box(target)).height).toBeGreaterThanOrEqual(44);
           await checked(page);
-          const name = state === 'long' ? 'players-map-long' : '82-6-players-map';
+          const name = state === 'long' ? 'players-map-long' : size.name === 'phone' ? '97-Q14-players-map' : '97-P31-players-map';
           await page.screenshot({ path: `test-results/layout-screens/${name}-${size.name}-${scheme}.png` });
         });
       }

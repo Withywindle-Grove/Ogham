@@ -1,13 +1,13 @@
-// A finger on the GM's map of a dungeon level (spec scene-build, SB20; pts-9 to pts-12; #1792). A drag from a marker draws
+// A finger on the map of a dungeon level, the GM's or the players' (spec scene-build, SB20 and SB23; pts-9 to pts-12;
+// #1792, #1794). A player's draws and moves the map, and no more. A drag from a marker draws
 // its plan: the finger's own line (planLine.ts), and the marker stays. A marker held still first is carried, and put down
 // where it is let go. A drag elsewhere moves the map; a tap goes to `onTap` when zoomed in. A tap on a door opens its
 // pop-up at any zoom (SB21; #1793). A marker's tap area, and a door's, is 44 px at any zoom; where two meet, the nearer one
 // wins, and a door goes before the square under the finger.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import type { LevelNow } from '../modules/expedition/doorsStanding.ts';
 import type { Square } from '../modules/expedition/dungeonMaps.ts';
 import { TAP_MAX_DISTANCE, type Point } from '../modules/expedition/mapView.ts';
-import { drawOn, letGo, lineFrom, type DrawnLine } from '../modules/expedition/planLine.ts';
+import { drawOn, letGo, lineFrom, type DrawnLine, type LineLevel } from '../modules/expedition/planLine.ts';
 import { gridPoint, middleOf, screenAt, squareAt, type MapFrame, type MapGrid, type MapMarker } from './DungeonMapFrame.tsx';
 
 /** How long a marker is held still before a drag puts it down anywhere (82-9) rather than drawing its plan. */
@@ -41,7 +41,7 @@ export function useMarkerDrag({
   frame: MapFrame;
   grid: Pick<MapGrid, 'width' | 'height' | 'pixels' | 'doors'> | null;
   /** Null: nothing is drawn or put down. */
-  level: LevelNow | null;
+  level: LineLevel | null;
   markers: readonly MapMarker[];
   /** The line under the finger, and once more when it lets go (`done`); null: the drag was taken back. */
   onLine?: (group: number, line: DrawnLine | null, done: boolean) => void;

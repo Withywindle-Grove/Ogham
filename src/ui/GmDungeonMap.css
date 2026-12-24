@@ -1,5 +1,6 @@
-/* The GM's map of a dungeon level (page 97, 97-G60 to G64, G100, G103, 97-H21 to H25, H50, H52; #1792). Over the
-   picture the --map- tokens, the same in light and dark; round it the pop-up's own. */
+/* The GM's map of a dungeon level (page 97, 97-G60 to G64, G100, G103, 97-H21 to H25, H50, H52; #1792), and the players'
+   (`--players`, 97-P31 to P34, 97-Q14 to Q16; #1794). Over the picture the --map- tokens, the same in light and dark;
+   round it the pop-up's own. */
 .gm-map {
   display: flex;
   flex: 1;
@@ -62,6 +63,10 @@
   fill: var(--map-mark-edge);
   stroke: var(--map-plan);
   stroke-width: 3px;
+}
+
+.gm-map__ring--suggested {
+  stroke: var(--map-guide);
 }
 
 .gm-map__ring--rest {
@@ -273,8 +278,25 @@
   padding-inline: var(--space-3);
 }
 
-.gm-map__acts > .gm-map__next:only-child {
+.gm-map__acts > button:only-child {
   flex-grow: 0;
+}
+
+/* The players' map: the dark goes on to the frame's edge, and the buttons are as wide as their words, side by side on one
+   line where there is room. */
+.gm-map--players .gm-map__frame {
+  background: var(--fog);
+}
+
+.gm-map--players .gm-map__acts {
+  display: grid;
+  grid-auto-flow: column;
+  inline-size: auto;
+  max-inline-size: 100%;
+}
+
+.gm-map--players .gm-map__acts > button {
+  min-inline-size: calc(var(--sheet-side-column) / 2);
 }
 
 /* A level that keeps no grid yet: one line in the map's place. */
@@ -357,5 +379,39 @@
   .gm-map__zoom .button-secondary {
     min-inline-size: var(--tap-step);
     min-block-size: var(--tap-step);
+  }
+
+  /* The players' map has no key: the map keeps its size, and the sheet grows with the foot (97-Q14, 97-Q15). */
+  .dialog--picture:not(.dialog--preview):has(> .gm-map--players) {
+    height: auto;
+    max-height: 90dvh;
+  }
+
+  .gm-map--players > .gm-map__scroll {
+    flex: 0 1 auto;
+    overflow: hidden;
+    container-type: normal;
+  }
+
+  .gm-map--players .gm-map__stage {
+    block-size: min(112vw, 52dvh);
+  }
+
+  .gm-map--players > .gm-map__foot {
+    border: 0;
+  }
+
+  .gm-map--players .gm-map__acts {
+    justify-content: stretch;
+    inline-size: 100%;
+  }
+
+  .gm-map--players .gm-map__acts > button {
+    min-inline-size: 0;
+  }
+
+  .gm-map--players .gm-map__acts > button:only-child {
+    min-inline-size: 50%;
+    justify-self: end;
   }
 }

@@ -20,9 +20,9 @@
 //   ways   82-5, 82-9 (#960): stairs in room 4 (square 21, 8) up to the upper hall and down to the cellar, both of
 //          which keep a grid here; the party in the corridor (the spec drags it onto the stairs, or holds it to put it
 //          anywhere, or taps the cellar where it has no marker). `long` has the stairs too, up to a long-named level.
-// The players' map (`?playersMap=plain|long|doors`, #959, frame 82-6): the same tower with the players' copy of the ground
-// floor and of the cellar (revealed whole), as the party's group sees it; the spec taps the card to open it. Reveal
-// (82-4) and the Players' view (82-2 P) open from the big map's head and foot (the spec taps them).
+// The players' map (`?playersMap=plain|long|doors`, #959, 97-P31): the same tower with the players' copy of the ground
+// floor and of the cellar (revealed whole), as the party's group sees it; the spec taps the card to open it. With a line to
+// suggest (`line`, `asked`, #1794): playersLineLayout.tsx.
 import type { CurrentUser } from '../core/commands.ts';
 import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
@@ -224,6 +224,13 @@ export async function openPlayersMap(world: FakeWorld, gm: string, campaign: str
   const { loadPlayersDungeons } = await import('../modules/expedition/playersMap.ts');
   const { ground } = await seedGullTower(world, gm, campaign, state);
   const { width, height } = bigMapSize(state);
+  // `line` and `asked` (#1794): the party in the corridor of the frames' ground floor, for a player and for the caller.
+  const { drawPlayersLine, LINE_STATES, seedCaller } = await import('./playersLineLayout.tsx');
+  const line = LINE_STATES.some((s) => s === state);
+  if (line) {
+    await drawTheFrames(world, gm, campaign, 'noplan', db);
+    seedCaller(world, campaign);
+  }
   // Its map file was added after the cellar's: the players' level buttons come in that order.
   world.tables.level_grids.find((g) => g.id === 'grid-gull-ground')!.created_at = '2026-12-17T09:30:00.000Z';
   // The cellar: a level with a grid, revealed whole (a found map).
@@ -236,7 +243,8 @@ export async function openPlayersMap(world: FakeWorld, gm: string, campaign: str
   if (state === 'doors') {
     const grid = world.tables.level_grids.find((g) => g.id === 'grid-gull-ground')!;
     const double = (x: number, y: number, closed: boolean) => ({ line: [[x, y], [x + 2, y]], squares: [[x, y - 1], [x + 1, y - 1], [x, y], [x + 1, y]], closed });
-    grid.doors = [...(grid.doors as unknown[]).slice(0, 3), double(16, 10, true), double(17, 8, false)];
+    // Door 4 is shut in the map's file and was opened since: the players' map draws what the party saw (#1794).
+    grid.doors = [...(grid.doors as unknown[]).slice(0, 3), double(16, 10, true), double(17, 8, true)];
     for (const number of [2, 3])
       world.tables.door_states.push({ id: `gull-door-${number}`, campaign_id: campaign, pack_id: null, route_entry_id: null, grid_id: 'grid-gull-ground', door_number: number, state: 'stuck', undone: false, version: 1 });
     const looks = [[1, true], [2, false], [3, false], [4, true]].map(([door, open]) => ({ door, open }));
@@ -265,6 +273,6 @@ export async function openPlayersMap(world: FakeWorld, gm: string, campaign: str
   if (!looked) throw new Error('The dungeon’s doors were not sent.');
   const dungeon = (await loadPlayersDungeons(db, campaign, 1))?.get(1);
   if (!dungeon) throw new Error('The players read no dungeon.');
-  const where = state === 'long' ? 'The long corridor east of the gate hall, past the flooded cistern' : 'Corridor east of the gate hall'; // words: names
-  return createElement(PlayersDungeonCard, { db, campaignId: campaign, dungeon, label: 'The map', who: 'The party', where });
+  if (line) return drawPlayersLine(world, campaign, state, db, dungeon);
+  return createElement(PlayersDungeonCard, { db, campaignId: campaign, dungeon, group: 1, label: 'The map' });
 }

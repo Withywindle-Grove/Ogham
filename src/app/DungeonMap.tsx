@@ -25,6 +25,7 @@ import { clearGroupPlan, setGroupPlan, type GroupPlan } from '../modules/expedit
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import type { DrawnLine } from '../modules/expedition/planLine.ts';
+import { playersDoors } from '../modules/expedition/playersLine.ts';
 import { putAwaySceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { turnDistance } from '../modules/expedition/turnDistance.ts';
@@ -338,7 +339,7 @@ export function DungeonMap({
                   width: grid.width,
                   height: grid.height,
                   pixels: grid.pixels,
-                  doors: seen.doors,
+                  doors: playersDoors(seen),
                   unfound: new Set<number>(),
                   painted: picture?.src ? undefined : { doors: grid.doors.filter((_, i) => unfound.has(i)), grid },
                   rooms: [],

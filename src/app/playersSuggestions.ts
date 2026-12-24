@@ -3,7 +3,9 @@
 // tiles by it (PlayersSceneTiles.tsx), and the notices draw the caller's tiles from it (PlayersSuggestionTile.tsx).
 import { createContext, type ReactNode } from 'react';
 import type { SceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
+import type { LineTo } from '../modules/expedition/playersLine.ts';
 import type { SuggestKind } from '../modules/expedition/suggestionRows.ts';
+import type { PathAsk } from '../modules/requests/moveOnAsk.ts';
 
 /** A suggestion with the caller: who made it, and its words. */
 export interface AskedOfCaller {
@@ -15,6 +17,30 @@ export interface AskedOfCaller {
   words: string;
 }
 
+/** What the open dungeon map needs of the suggestions (SB23; #1794; PlayersBigMap.tsx). */
+export interface PlayersLineView {
+  /** Who gets a line sent from here. */
+  to: LineTo;
+  isCaller: boolean;
+  /** What stands that this person may read, the newest first; none but the caller's while no map is open. */
+  standing: readonly SceneSuggestion[];
+  /** The map opened, or closed. */
+  onOpen: (open: boolean) => void;
+  /** The line whose tile the caller tapped, while it stands. */
+  looked: AskedOfCaller | null;
+  endLook: () => void;
+  /** The letter in the circle of the character who suggests. */
+  letterOf: (actorId: string) => string;
+  /** Sends a line. True when it was sent; the map says so itself, with no toast. */
+  send: (path: PathAsk) => Promise<boolean>;
+  /** The caller passes a player's line on to the GM. */
+  passOn: (asked: AskedOfCaller) => Promise<void>;
+  /** The caller drops it from their own view. */
+  notNow: (asked: AskedOfCaller) => void;
+  /** Ends what this person sent, or takes back what they passed on. */
+  takeBack: (sent: readonly SceneSuggestion[]) => Promise<void>;
+}
+
 export interface PlayersSuggestionsView {
   /** Move on's three small tiles show. */
   choosing: boolean;
@@ -23,10 +49,11 @@ export interface PlayersSuggestionsView {
   open: (kind: SuggestKind) => void;
   /** What stands with this Scene's player as the caller, the newest first; none for anyone else. */
   asked: readonly AskedOfCaller[];
-  /** The caller's tap on one: the same sheet, with its row marked. */
+  /** The caller's tap on one: the same sheet, with its row marked; for a line on a level they know, the dungeon map. */
   look: (asked: AskedOfCaller) => void;
   /** ✕. True when it goes; false where it is not this person's to put away. */
   putAway: (asked: AskedOfCaller) => boolean;
+  line: PlayersLineView;
 }
 
 /** Null where nothing can be suggested: outside an expedition. */
