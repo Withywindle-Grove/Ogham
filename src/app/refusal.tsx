@@ -36,7 +36,10 @@ export function usePartRefusal(): Refusal {
     document.addEventListener('click', forget, true);
     return () => document.removeEventListener('click', forget, true);
   }, []);
-  const tappedOnScreen = () => (onScreen(tapped.current) ? tapped.current : null);
+  // An item of the ⋯ leaves with its menu as it is tapped, so it holds no pop-up: the reason would go with it, unread
+  // (#1805). One that stays, a pressed button, does.
+  const leaving = (button: Element) => button.closest('.more-menu__panel') !== null && !button.hasAttribute('aria-pressed');
+  const tappedOnScreen = () => (onScreen(tapped.current) && !leaving(tapped.current) ? tapped.current : null);
   return {
     sheet: blocked.sheet,
     heard: (event) => {

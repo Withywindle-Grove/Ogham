@@ -106,6 +106,8 @@ export interface StepAdvance {
   skippedHooks: readonly string[];
   /** The groups' numbers, for the checks each group rolls. */
   groupNumbers: readonly number[];
+  /** The groups whose night is open (SB26): they roll no check, and no plan of theirs is carried out. */
+  asleep?: ReadonlySet<number>;
   /** The campaign's ways of exploring, for a crossing's. */
   modes: readonly Mode[];
   /** The engine as Encounter check reads it at a time, for a Move on's own check. */
@@ -169,7 +171,7 @@ export async function advanceStep(a: StepAdvance): Promise<StepAdvanced> {
         })
       : null;
   const daysRead = morningRead?.then((found) => found?.starts() ?? []);
-  const plansRead = carriesOutPlans(a) ? loadTurnParts(db, { campaignId, seconds: clock.seconds, perStep: scene.mode?.perStep ?? null, reads: async () => (await handedIn.travelMorning?.(clock.seconds))?.turn ?? null }) : null;
+  const plansRead = carriesOutPlans(a) ? loadTurnParts(db, { campaignId, asleep: a.asleep, seconds: clock.seconds, perStep: scene.mode?.perStep ?? null, reads: async () => (await handedIn.travelMorning?.(clock.seconds))?.turn ?? null }) : null;
 
   // Next turn, the Scene's own (pts-14): it says nothing but what went wrong; the band shows the time at the tap (dc-3).
   const quiet = a.step === 'advance' && !a.compact;
@@ -221,7 +223,7 @@ function askedOfPlan(a: StepAdvance, summary: ProcedureSummary, expedition: Expe
     to: summary.to,
     command: typeof a.step === 'string' ? a.step : 'moveOn',
     title: a.title,
-    lines: perGroup(cardFrom(summary, { info: a.scheduleInfo, mode, units, startedAt: expedition.startedAt, skippedHooks: a.skippedHooks }), a.groupNumbers),
+    lines: perGroup(cardFrom(summary, { info: a.scheduleInfo, mode, units, startedAt: expedition.startedAt, skippedHooks: a.skippedHooks }), a.groupNumbers, a.asleep),
     method: method ? (modeById(a.modes, method.id) ?? modeById(FALLBACK_MODES, method.id) ?? null) : null,
   };
 }
@@ -277,5 +279,5 @@ function moveChecks(a: StepAdvance, { throughCheck, intoNone }: MoveOnStep, at: 
   };
   const engine = throughCheck ? passing(throughCheck) : here;
   const { mode, units } = a.scene;
-  return perGroup(checkNowLines(checkNow(engine), { info: a.scheduleInfo, mode, units, startedAt: expedition.startedAt }), a.groupNumbers);
+  return perGroup(checkNowLines(checkNow(engine), { info: a.scheduleInfo, mode, units, startedAt: expedition.startedAt }), a.groupNumbers, a.asleep);
 }

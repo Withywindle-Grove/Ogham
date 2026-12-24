@@ -238,6 +238,26 @@ describe('a step of time with plans', () => {
     expect(data).toMatchObject([{ path: [[8, 1]], way: 'gt-stair' }]);
   });
 
+  // Purpose (SB26, #1805): a group whose night is open does not walk while the other plays on: its marker and its whole
+  // plan stay; with nobody else's plan standing the turn reads nothing of the app for it.
+  it("leaves a sleeping group's plan where it is", async () => {
+    const t = await tower(true);
+    await plan(t, 1, row(8, 2));
+    await plan(t, 2, [[8, 2]]);
+    const turnWith = async (asleep: number[]) => {
+      const { advance } = await stepAsker(world, t).asking({});
+      const { advanceStep } = await import('./stepAdvance.ts');
+      const morning = reads();
+      const got = await advanceStep({ ...advance, asleep: new Set(asleep), handedIn: { ...advance.handedIn, travelMorning: morning } });
+      return { result: got.result, asked: morning.mock.calls.length };
+    };
+    expect(await turnWith([1])).toEqual({ result: 'moved', asked: 1 });
+    expect([marker(1), marker(2), t.clock()]).toEqual([[9, 1], [8, 2], TURN]);
+    expect(await planned(t)).toEqual({ 1: 7 });
+    expect(await turnWith([1])).toEqual({ result: 'moved', asked: 0 });
+    expect([marker(1), await planned(t), t.clock()]).toEqual([[9, 1], { 1: 7 }, 2 * TURN]);
+  });
+
   // Purpose (#2085): the room a plan ends in, never made before, is made with the region its check names, by the regional
   // tables the app reads from the setting; the turn is asked with the app's own reads, none handed in.
   it('makes the room the plan ends in with its region', async () => {

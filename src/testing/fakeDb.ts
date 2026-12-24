@@ -4104,8 +4104,9 @@ export function createFakeDb(): FakeWorld {
   // Like the database (20261102330000_m5b_g6_rest_flow.sql): Next turn applies the open flows' answers. Resting
   // counts as rest (the rest condition ends); Push on and unanswered get the condition, stacked, and owe a rest; the
   // countdown restarts for everyone in the flow. Logged rest.applied (Simple) in the move's request.
-  // `night` (M13 of the Scene build): a night's end; everyone in it has rested, whatever they answered.
-  // mirrors: private.apply_rest_flow from 20261223210000_m13_1804_group_nights.sql
+  // `night` (M13 of the Scene build): a night's end; everyone in it has rested, whatever they answered. One that names no
+  // next rest leaves the countdown as it is, with a called rest and its answer (#2106).
+  // mirrors: private.apply_rest_flow from 20261226020909_scene_2106_night_keeps_rest_day.sql
   const applyRests = (campaign: unknown, from: number, rest: unknown, tag: Tag, night = false) => {
     withRestRows();
     if (!rest || typeof rest !== 'object' || !Array.isArray((rest as Row).actors)) return;
@@ -4127,9 +4128,10 @@ export function createFakeDb(): FakeWorld {
         restTag,
       );
     }
+    const countdown = night && !nextDue ? {} : { chosen_at: null, pushing_at: null, called_at: null, called_by: null, period_from: from, next_due: nextDue };
     for (const r of rows) {
       if (r.chosen_at !== null || night) {
-        changeRow('character_rests', r, { rested_at: from, chosen_at: null, pushing_at: null, pushed_on_at: null, period_from: from, called_at: null, called_by: null, next_due: nextDue }, restTag);
+        changeRow('character_rests', r, { rested_at: from, pushed_on_at: null, ...countdown }, restTag);
         endSuggestions(campaign, groupNumberOf(r.actor_id), 'rested', restTag);
         for (const st of tables.character_statuses) {
           if (st.actor_id === r.actor_id && (st.source === 'rest' || st.until_rest === true) && st.ended_at === null && !st.undone) changeRow('character_statuses', st, { ended_at: from, end_reason: 'rested' }, restTag);

@@ -4,7 +4,8 @@
 //   - The caller's player answers for everyone in one tap, and the GM reads whose answer it is and a notice of it.
 //   - The other players are asked nothing; with no caller they are told to elect one, and a caller named then is asked.
 //   - The GM's answer, given beside the caller's, and its Undo.
-//   - ⋯ Rest opens a rest for every group with the clock still and nobody's answer given; its Undo takes it back whole.
+//   - ⋯ Rest, "One turn" in its sheet, opens a rest for every group with the clock still and nobody's answer given; its
+//     Undo takes it back whole.
 //   - A split party: each group's answer is its own.
 //   - Resting switched off where the party is: nothing falls due, and ⋯ Rest still works.
 //   - Next turn applies the answer, or Push on where there is none, and the Log's Undo reverses it.
@@ -131,6 +132,10 @@ const due = async () => within(await screen.findByRole('region', { name: 'Rest d
 const tapRest = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole('button', { name: 'Time options' }));
   await user.click(within(document.querySelector<HTMLElement>('.more-menu__panel')!).getByRole('button', { name: 'Rest' }));
+  // The Rest sheet opens on the shorter rest (SB26, #1805); the night is gmNight.test.tsx's.
+  const sheet = within(await screen.findByRole('dialog', { name: 'Rest' }));
+  expect(sheet.getByRole<HTMLInputElement>('radio', { name: /^One turn/ }).checked).toBe(true);
+  await user.click(sheet.getByRole('button', { name: 'Rest' }));
 };
 /** The players' Rest line, which a player's screen shows once its reads are in. */
 const settledPlayer = () => screen.findByRole('button', { name: /^Rest:/ });
@@ -234,7 +239,7 @@ describe("the GM's side", () => {
     await waitFor(() => expect(answers(t)).toEqual(all(null)));
   });
 
-  // Purpose (SB11, SB26): ⋯ Rest opens a rest for everyone before it is due. The clock stays, nobody's answer is given
+  // Purpose (SB11, SB26): ⋯ Rest, One turn, opens a rest for everyone before it is due. The clock stays, nobody's answer is given
   // (the database answers for the one it is called on), a second tap opens the answer, not a second rest, and one Undo
   // takes the call back whole.
   it('⋯ Rest opens the rest with the clock still and no answer given; Undo takes it back', async () => {

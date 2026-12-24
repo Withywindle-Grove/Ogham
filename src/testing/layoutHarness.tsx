@@ -1283,7 +1283,7 @@ world.tables.status_secrets.push({ id: 'status-sight', campaign_id: campaign, en
 // with an expedition under way two turns in. Sam plays Bram there; Jo's Tamsin hasn't rested.
 const causeway = world.addCampaign('The Weary Causeway', gm);
 const bram = world.addCharacter(causeway, 'Bram the Lamplighter of the Lower Sluices', { ownerId: sam });
-world.addCharacter(causeway, 'Tamsin', { ownerId: jo });
+const causewayTamsin = world.addCharacter(causeway, 'Tamsin', { ownerId: jo });
 world.addMember(causeway, sam, 'player', bram);
 world.addMember(causeway, jo, 'player');
 world.tables.packs.push({ id: 'pack-causeway', owner_user_id: gm, campaign_id: null, name: 'Causeway Rules', version: '1', kind: 'setting', format_version: 2, source: 'Invented for layout checks', notes: '', updated_at: '2026-10-31T12:00:00Z' });
@@ -4022,6 +4022,10 @@ if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(worl
 // &suggest=way|wait|rest|long|several (#1690; layoutPlayersSuggest.ts).
 const suggestFlag = new URLSearchParams(window.location.search).get('suggest');
 if (suggestFlag) await (await import('./layoutPlayersSuggest.ts')).addPlayersSuggestion(world, campaign, suggestFlag);
+
+// &night=1|rolls|asked|line|long (#1805; layoutNight.ts): an evening on the Weary Causeway.
+const nightFlag = new URLSearchParams(window.location.search).get('night');
+if (nightFlag) await (await import('./layoutNight.ts')).addNight(world, { campaign: causeway, caller: bram, asks: causewayTamsin, askedBy: jo, flag: nightFlag });
 
 // &hooksRumours=1|messy|none|unread (#1685; layoutHooksRumours.ts).
 const hooksRumours = new URLSearchParams(window.location.search).get('hooksRumours');

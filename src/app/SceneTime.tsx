@@ -60,6 +60,7 @@ import { undoClockMove } from '../modules/expedition/clockUndo.ts';
 import { timeWords as amountWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import { loadClockMoves, rollBack, rollBackPlan, rolledBackWords, ROLL_BACK_WORDS } from '../modules/expedition/rollBack.ts';
 import { advanceStep, type StepAsked, type StepUndoChain } from '../modules/expedition/stepAdvance.ts';
+import { TRAVEL_UNREAD } from '../modules/expedition/stepSaid.ts';
 import { campaignDay, expeditionDay, minuteOfDay, sceneReading } from '../modules/expedition/sceneReading.ts';
 import { readTable, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { pinTable, readTableByHand, unpinTable, type TablePin } from '../modules/expedition/tablePins.ts';
@@ -114,11 +115,17 @@ import { durationChoices, loadRests, restNow, restRuleWords, statusEffects, type
 import { answerGroupRest, answerRest, callerIn, callRest, pushedOn, restAsksOf, restAwaitsAnswer, restFlowsNow, type GroupAnswer, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { answeringCaller } from './partyCircles.ts';
+import { breakNight, endNight, putNightAway, startNight, type GroupNight, type NightResult } from '../modules/expedition/groupNights.ts';
+import { nightCheckWords, nightEnd } from '../modules/expedition/nightRules.ts';
+import type { RestLength } from '../modules/expedition/sceneSuggestions.ts';
+import { GmNight } from './GmNight.tsx';
+import { nightRuleFor, restRuleText, restSheetChoices, studyMinutes, type RestSheetFacts } from './nightView.ts';
+import { RestLengthSheet } from './RestLengthSheet.tsx';
+import { useGroupNights } from './useGroupNights.tsx';
 import { GmNoticeSource } from './gmNotices.tsx';
 import { GmRestAnswers, GmRestFirstLine, restNotices, restWaitsForWords } from './GmRest.tsx';
 import { PlayersRestContext, type PlayersRestView } from './PlayersRestTile.tsx';
-import type { RestRuleText } from './RestRule.tsx';
-import { restAnswerWords } from './restWords.ts';
+import { NIGHT_WORDS, restAnswerWords } from './restWords.ts';
 import { PromptSlot } from './PromptSlot.tsx';
 import { PlayersSceneFactsContext, stepFigure } from './PlayersScenePage.tsx';
 import { CallsInPromptSlot, RevealedCard } from './CallCard.tsx';
@@ -131,7 +138,7 @@ import { ACTIVE_NIGHT, afterFlip, OUT_DAY, runsNow, switchesLine, SWITCHES_OFF, 
 import { useStatusBook } from './Statuses.tsx';
 import { gmSceneReads, useGmClock, useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { clockMovedOf, type GmCard, type GmPlace } from '../modules/expedition/sceneForGm.ts';
-import { advanceBy, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
+import { advanceBy, advanceSeconds, checkNow, encounterCheckOf, hourTrackNow, needsSeason, nextStep, stepSeconds, type Expedition as Running } from '../modules/expedition/procedure.ts';
 import { AdvanceTimeSheet, type AdvanceUnit } from '../ui/AdvanceTimeSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
@@ -563,6 +570,8 @@ export function SceneTime({
   const members = sliceTime ? sliceTime.members : ownMembers;
   // The GM's answer to a rest as a sheet: the "!" item's Answer (S8b) and ⋯ Rest open it.
   const [restSheet, setRestSheet] = useState(false);
+  /** The GM's Rest sheet (97-G98; #1805): how long, before anything starts. `start`: the length a suggestion asks for. */
+  const [restLengths, setRestLengths] = useState<{ start: RestLength | null } | null>(null);
   // The GM's rest notices closed on this device (97-G39).
   const [restNoticesClosed, setRestNoticesClosed] = useSticky<string[]>(sticky('restNoticesClosed'), []);
   // Whether "Waiting for you" holds what waits (the GM's place page, or one loading).
@@ -597,6 +606,8 @@ export function SceneTime({
   };
 
   const underWay = scene !== null && scene !== 'error' && scene.expedition !== null;
+  // The groups' open nights (SB26, #1805): on the compact strip too, whose Next turn waits for them.
+  const { nights, put: putNight } = useGroupNights(db, campaign.id, gm && underWay);
   const expeditionId = scene !== null && scene !== 'error' ? (scene.expedition?.id ?? null) : null;
   const startPlace = startPlaceOf && startPlaceOf.trip === expeditionId ? startPlaceOf.place : null;
   // On the store (perf P3a): its last answer's, during an expedition only, as the players' own read below.
@@ -1125,22 +1136,33 @@ export function SceneTime({
   // Rest (SB11): the rule now of the way the place is explored (SB1), the pack's condition for Push on, the rule in the
   // pack's words, and one flow per group in play: due when its countdown runs out, or called from the GM's ⋯.
   const rest = expedition && mode ? restNow(mode, units, expedition.startedAt, now, perStep, way) : null;
+  const restConditionFound = rest?.condition && statusBook && statusBook !== 'error' ? statusBook.conditions.find((c) => c.id === rest.condition) : undefined;
   const restCondition = (() => {
     const id = rest?.condition ?? null;
     if (!id) return null;
-    const found = statusBook && statusBook !== 'error' ? statusBook.conditions.find((c) => c.id === id) : undefined;
-    return found ?? { id, name: id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, ' '), icon: null, stacks: false, levels: null, defaultRounds: null, note: null };
+    return restConditionFound ?? { id, name: id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, ' '), icon: null, stacks: false, levels: null, defaultRounds: null, note: null };
   })();
-  const restWords = mode ? restRuleWords(mode, restCondition?.name ?? null) : [];
+  // A condition this person's setting lacks may be the GM's secret: a player's words leave it out, its id too.
+  const restConditionName = (gm ? restCondition : restConditionFound)?.name ?? null;
+  const restWords = mode ? restRuleWords(mode, restConditionName) : [];
   const restDay = way !== null && way !== 'dungeon';
   const groupsInPlay = members ? groupsOf(members, marchers.map((m) => m.id)) : [{ number: 1, ids: marchers.map((m) => m.id) }];
+  // A group whose night is open sleeps through what the other groups do (SB26): no rest, no check and no plan of its own.
+  const asleep: ReadonlySet<number> = new Set(nights.keys());
   const flows: RestFlow[] = expedition
-    ? restFlowsNow({ mode, way, units, startedAt: expedition.startedAt, now, groups: groupsInPlay, rests, travel: travelRows?.values() ?? [], camps: (openCamps ?? []).map((c) => c.camp), restingOff })
+    ? restFlowsNow({ mode, way, units, startedAt: expedition.startedAt, now, groups: groupsInPlay, rests, travel: travelRows?.values() ?? [], camps: (openCamps ?? []).map((c) => c.camp), restingOff, asleep })
     : [];
   const mineIds = marchers.filter((m) => m.ownerUserId === me).map((m) => m.id);
   const myFlows = gm ? flows : flows.filter((f) => f.members.some((id) => mineIds.includes(id)));
   const splitFlows = flows.length > 1;
   const restOf = (id: string) => rests.find((r) => r.actorId === id);
+  // The group whose page shows, and its open night (SB26, #1805). While it sleeps nothing moves it, and the tap says why.
+  const nightGroup = page?.group ?? groupsInPlay[0]?.number ?? 1;
+  const nightHere = expedition ? nights.get(nightGroup) : undefined;
+  const heldByNight = (): boolean => {
+    if (nightHere) refusal.refuse(NIGHT_WORDS.open);
+    return nightHere !== undefined;
+  };
   const statusSecrets = statusBook && statusBook !== 'error' ? statusBook.secrets : new Map();
   // Where the party is (the first group's travel row, as ga-2's groundNow reads it): its terrain feeds the checks the
   // way the travel card's Move… does (gate walk, the night encounter, 2026-11-10). No row: no terrain. The route
@@ -1289,6 +1311,12 @@ export function SceneTime({
     };
   }
 
+  /** The travel days a move to `at` starts; null while what they are read from is not loaded. */
+  const travelMorning =
+    setting && settings && members && clock
+      ? (at: number) => loadTravelMorning(db, campaign.id, { clock: { ...clock, seconds: at }, session, expedition, seasonNotNow: seasonDeclined }, setting, settings as Record<string, Json | undefined>, members, marchers, { userId: me, gm })
+      : null;
+
   /**
    * One step of the expedition's clock (Next turn, the compact strip, Advance time, Move on): the module works it out and
    * sends it (`advanceStep`); here the time shows at the tap, the command is queued, and what came back is drawn. True
@@ -1314,6 +1342,7 @@ export function SceneTime({
       scheduleInfo,
       skippedHooks: hooks.skipped,
       groupNumbers,
+      asleep,
       modes: exploration.modes,
       checkEngine: (at) => checkEngine(running(), at),
       card,
@@ -1322,10 +1351,7 @@ export function SceneTime({
       popUps: gm && !compact && panelOn,
       season: season?.words ?? null,
       handedIn: {
-        travelMorning:
-          setting && settings && members && clock
-            ? (at) => loadTravelMorning(db, campaign.id, { clock: { ...clock, seconds: at }, session, expedition, seasonNotNow: seasonDeclined }, setting, settings as Record<string, Json | undefined>, members, marchers, { userId: me, gm })
-            : null,
+        travelMorning,
         count: countTreasureOnArrival,
         stepUnread: STEP_UNREAD,
       },
@@ -1417,6 +1443,7 @@ export function SceneTime({
   /** Advance time, above zero: a normal advance during an expedition; else the plain jump, with the reminders it passed. */
   function advanceFor(value: number, unit: AdvanceUnit) {
     setAsking(null);
+    if (heldByNight()) return;
     const words = amountWords(value, unit);
     if (expedition && mode) void withSeason((engine) => advanceBy(engine, { value, unit }), words, 'advanceBy');
     else void downtime(value * units[unit]!, words, inDowntime ? passDowntime : advanceTimeBy);
@@ -1721,12 +1748,11 @@ export function SceneTime({
     if (done) show({ text: restAnswerWords(splitFlows ? groupName(flow.group) : 'The party', answer), onUndo: () => void undoNewest('rest.answerGroup', done.on) });
   }
   /**
-   * The GM's ⋯ Rest: "One turn" of SB26, for every group in play (SB11: who rests is always everyone). It opens the rest
+   * The Rest sheet's shorter rest (SB26), for every group in play (SB11: who rests is always everyone). It opens the rest
    * and asks for the answer; the clock stays. With a rest open for everyone it opens that answer.
-   * #1805 puts its Rest sheet first here: "One turn" then calls this, and "Until morning" is its own.
    */
   async function openRest() {
-    const closed = flows.filter((f) => !f.open);
+    const closed = flows.filter((f) => !f.open && !f.asleep);
     if (closed.length === 0) return setRestSheet(true);
     // The database answers Rest for the character a rest is called on, so that answer is taken back: nobody has answered.
     const made: { type: string; on: ChangeTarget | null }[] = [];
@@ -1745,22 +1771,70 @@ export function SceneTime({
     if (made.length > 0) show({ text: 'You called a rest', onUndo: () => undoInTurn(made) });
   }
 
+  /** What the Rest sheet and the night read of the setting, for a group. */
+  const restFacts = (group: number): RestSheetFacts & { group: Marcher[] } => ({ setting, mode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupsInPlay.find((g) => g.number === group)?.ids.includes(m.id)), links: settingLinks });
+  /**
+   * "Until morning" (SB26, #1805): the group's night opens, its end fixed now; the clock stays. The camp has a night of
+   * its own, so with one open for the group this explains that.
+   */
+  async function startTheNight(group: number) {
+    if (nights.has(group)) return refusal.refuse(NIGHT_WORDS.open);
+    if ((openCamps ?? []).some((c) => c.camp.group === group)) return refusal.refuse(NIGHT_WORDS.camp.title, NIGHT_WORDS.camp.why);
+    const started = await act(startNight, { campaignId: campaign.id, group, endsAt: nightEnd(now, units, studyMinutes(setting, restFacts(group).group)) });
+    if (started) putNight(group, started);
+  }
+  /** An encounter broke the night: the tile stays for the morning, and the Encounter tile's own tap follows. */
+  async function encounterAtNight(night: GroupNight) {
+    const broken = await act(breakNight, { campaignId: campaign.id, nightId: night.id });
+    if (!broken) return;
+    putNight(night.group, broken);
+    page?.openEncounter();
+  }
+  async function putTheNightAway(night: GroupNight) {
+    if (await act(putNightAway, { campaignId: campaign.id, nightId: night.id })) putNight(night.group, null);
+  }
+  /**
+   * The morning (SB26): the clock to the night's end with what each one gets, one change with one Undo. No toast (pts-14):
+   * the band shows the morning. What fell due on the way joins the card.
+   */
+  async function endTheNight(night: GroupNight, results: NightResult[]) {
+    if (!clock || !expedition) return;
+    const to = Math.max(now, night.endsAt);
+    const engine = running();
+    const summary = engine && advanceSeconds(engine, to - now);
+    const plan = stepPlan({ ...stepScene(), nightResults: [] }, { kind: 'night', expedition, from: now, to, schedules, info: scheduleInfo, groups: groupNumbers, asleep, summary });
+    let travelUnread = false;
+    const days = plan.readsTravelDays
+      ? travelMorning?.(plan.to).then(
+          (found) => found?.starts() ?? [],
+          () => {
+            travelUnread = true;
+            return [];
+          },
+        )
+      : undefined;
+    const ended = await act(endNight, { campaignId: campaign.id, nightId: night.id, clock, results, nextDue: plan.nextDue, resetTown: plan.town !== null, ...(days ? { days } : {}) });
+    if (!ended) return;
+    putNight(night.group, null);
+    const lines = [...plan.lines, ...townOff(plan.town)];
+    if (lines.length > 0) addToCard(lines, 'Morning', plan.to, false);
+    else if (plan.seconds > 0) keepSteps([...stepsNow.current, { at: plan.to, lines: [] }]);
+    if (travelUnread) show({ text: TRAVEL_UNREAD, error: true });
+  }
+  /** The Rest sheet's button. */
+  const goToRest = (length: RestLength) => {
+    setRestLengths(null);
+    if (length === 'due') void openRest();
+    else void startTheNight(nightGroup);
+  };
+
   const openFlows = flows.filter((f) => f.open);
   // A rest applied or taken back closes its sheet, so the next one does not open it by itself.
   if (restSheet && openFlows.length === 0) setRestSheet(false);
   const waitingFlows = flows.filter(restAwaitsAnswer);
   const restWaitsWords = (flow: RestFlow) => restWaitsForWords(flow, caller, nameOf, splitFlows);
   /** The rest rule as the pack writes it, its marks and its page; without a note, the app's plain line. */
-  const restRule: RestRuleText | null =
-    mode?.rest && restWords[0]
-      ? {
-          text: restWords[0],
-          home: setting?.rulesSetsByPack?.findLast((set) => readExploration([set.rules]).modes.some((m) => m.id === mode.id))?.packId ?? null,
-          links: settingLinks,
-          source: mode.rest.source ?? null,
-          plain: !mode.rest.note,
-        }
-      : null;
+  const restRule = restRuleText(setting, mode, settingLinks, restConditionName);
   const restAnswerParts = { rule: restRule, waitsFor: restWaitsWords, split: splitFlows, step: mode ? advanceLabel(mode, units) : 'Next turn' };
   /** The rest on the players' Scene: what it asks of this player (97-P19, 97-P20). */
   const playersRest: PlayersRestView | null = gm
@@ -1829,7 +1903,7 @@ export function SceneTime({
   const moveCheck: MoveCheck | null = moveCheckFirst && moveCheckFirst.kind === 'check' ? { name: moveCheckFirst.name, chance: moveCheckFirst.chance, ...(moveRoll ? { roll: moveRoll } : {}) } : null;
   const mover: SceneMover = {
     move: async (request) => {
-      if (busy.current) return false;
+      if (busy.current || heldByNight()) return false;
       const time = moveTime(request.time, request.extraTurns, units);
       if ('refusal' in time) {
         refusal.refuse(time.refusal);
@@ -1863,7 +1937,7 @@ export function SceneTime({
         refusal.refuse(STILL_SAVING);
         return false;
       }
-      return endWithToast();
+      return heldByNight() ? false : endWithToast();
     },
     // Next turn from the place page (DT2, DT6; #952): only while a session runs and nothing holds the band; else it says why.
     next: (button) => {
@@ -1876,6 +1950,7 @@ export function SceneTime({
         refusal.refuse(STILL_SAVING);
         return false;
       }
+      if (heldByNight()) return false;
       advanceNow();
       return true;
     },
@@ -1901,6 +1976,11 @@ export function SceneTime({
       if (!bandHeld) void beginSession();
     },
     weather: () => setWeatherOpen(true),
+    rest: (group, length) => {
+      if (heldByNight()) return;
+      if (length === 'morning') void startTheNight(group);
+      else setRestLengths({ start: length });
+    },
   };
 
   /** The encounter check due that the Encounter tile's sheet shows and a tapped row answers: one with a table first. `group` null: whichever group's. */
@@ -2122,6 +2202,7 @@ export function SceneTime({
 
   /** The tent (S2): Make camp's sheet where the setting has Quick camp; else it makes camp at once, with Undo. */
   function campTap() {
+    if (heldByNight()) return;
     if (!perStep) {
       setWhyBlocked({ title: 'Make camp', words: "This mode's step can't be read, so the camp's night can't be placed. Check its setting rules." });
       return setAsking('why');
@@ -2286,7 +2367,7 @@ export function SceneTime({
         <MainAdvance
           label={advanceLabel(mode, units)}
           quiet
-          onTap={() => void withSeason((engine) => nextStep(engine), advanceLabel(mode, units), 'advance')}
+          onTap={() => !heldByNight() && void withSeason((engine) => nextStep(engine), advanceLabel(mode, units), 'advance')}
         />
         {pips && <HourTrack pips={pips} stepWord={stepWord.charAt(0).toUpperCase() + stepWord.slice(1)} />}
         {waiting > 0 && onOpenScene && (
@@ -2431,15 +2512,15 @@ export function SceneTime({
   // Last, the settlement's and downtime's own rows, until their loop: Start and End downtime, +1 week, To day, and a town
   // switch the page doesn't draw.
   const menuRows: GmSceneMenuRows = [
-    !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', onTap: () => void endWithToast() },
+    !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', onTap: () => !heldByNight() && void endWithToast() },
     // Only while a session runs (p2p-4), and not over the end's own card.
     sessionNow === 'running' && (inTown || inDowntime) && !ended && { id: 'depart', icon: 'journey', words: DEPART_LABEL, onTap: () => !bandHeld && setAsking('depart') },
     session
       ? // No toast: the Move on tile offers Resume (92-7); the Undo is in the log.
         { id: 'session', icon: 'power-button', words: 'End session', onTap: () => void actOn(endSession, { campaignId: campaign.id, session }) }
       : { id: 'session', icon: 'campfire', words: sessionNow === 'none' ? 'Start session' : 'Resume session', onTap: () => !bandHeld && void beginSession() },
-    // Rest: on an expedition only, where the mode has a rest rule (SB11, #1684), waiting while the move's read is out (DC4).
-    !!expedition && !!bandRest && { id: 'rest', icon: 'night-sleep', words: 'Rest', onTap: () => void openRest(), waiting: restWaiting },
+    // Rest: on an expedition only; its sheet asks how long (SB26, #1805). It waits while the move's read is out (DC4).
+    !!expedition && { id: 'rest', icon: 'night-sleep', words: 'Rest', onTap: () => !heldByNight() && setRestLengths({ start: null }), waiting: restWaiting },
     sessionNow === 'running' && !!campRule && { id: 'camp', icon: 'camping-tent', words: 'Camp', onTap: () => !bandHeld && campTap() },
     // The GM's exception (lu-28, LU6).
     { id: 'xp', icon: 'crown', words: 'Grant XP', onTap: () => setAsking('giveXp') },
@@ -2447,7 +2528,7 @@ export function SceneTime({
     { id: 'advance', icon: 'hourglass', words: 'Advance time', onTap: () => setAsking('by') },
     // Timers (SB19; #1687).
     openTimers && { id: 'timers', icon: 'stopwatch', words: 'Timers', onTap: openTimers },
-    !!page?.split && { id: 'split', icon: 'marching', words: 'Split party', onTap: page.split },
+    !!page?.split && { id: 'split', icon: 'marching', words: 'Split party', onTap: () => !heldByNight() && page.split?.() },
     // Hooks and rumours (SB13).
     { id: 'hooks', icon: 'stabbed-note', words: 'Hooks and rumours', onTap: () => setAsking('hooks') },
     // The way of exploring (SB1), the last of the spec's rows: always there (scn-12; 97-G46, #1680).
@@ -2474,7 +2555,7 @@ export function SceneTime({
   // The one step: the folded strip's (FB-6; 94-4); on the GM's page Move on's, or under the card in a town (#1669).
   const stepButton = (
     <>
-      {sessionNow === 'running' && expedition && mode && <NextTurnButton label={advanceLabel(mode, units)} accent={false} onTap={() => !bandHeld && !unitHeld && advanceNow()} />}
+      {sessionNow === 'running' && expedition && mode && <NextTurnButton label={advanceLabel(mode, units)} accent={false} onTap={() => !bandHeld && !unitHeld && !heldByNight() && advanceNow()} />}
       {/* In town (T4) the step reads "Advance time" whatever its length (ic-5); the mode's own words stay for the log. */}
       {sessionNow === 'running' && inTown && !ended && <NextTurnButton label={TOWN_STEP_LABEL} accent={false} onTap={() => !bandHeld && void stepInTown()} />}
       {/* Downtime (page 16, T5): "Next day", no accent; +1 week and To day… are in ⋯. Downtime's top is a placeholder
@@ -2604,6 +2685,18 @@ export function SceneTime({
     const chance = checkChanceWords(odds);
     return { words: chance ? `${chance}, ${when.charAt(0).toLowerCase()}${when.slice(1)}.` : `${when}.`, die: odds?.die ?? null };
   }
+
+  /**
+   * The place's check for a whole night (nrs-3): the one its hours roll, with the odds the Encounter tile has. Null with
+   * encounters off where the party is, with no check by night, or with one that has no odds.
+   */
+  function nightCheck(): string | null {
+    const base = noneHere ? null : running();
+    const asked = base && checkNow({ ...base, situation: { ...base.situation, night: true } }).prompts.find((p) => p.kind === 'check');
+    return nightCheckWords(asked?.kind === 'check' ? asked.chance : null);
+  }
+  // One glow: while the group has an encounter open, its night's tile waits (SB26).
+  const nightWaits = nightHere !== undefined && [...(waiting ?? []), ...(metCards ?? [])].some((card) => whoIsInEncounter(groupsInPlay, card).some((id) => groupsInPlay.find((g) => g.number === nightGroup)?.ids.includes(id)));
 
   const cardItemsShown = cardShown;
   // The Encounter tile's glow (SB7, #1678): the encounter checks due. The narrowest rule decides: with encounters off where
@@ -2947,6 +3040,7 @@ export function SceneTime({
           checks: checksDue,
           session: sessionNow === 'running' ? null : sessionNow === 'none' ? 'start' : 'resume',
           encounter: encounterNow(),
+          nights: expedition ? [...nights.keys()] : [],
         }}
       />
       {stripRow}
@@ -3087,6 +3181,35 @@ export function SceneTime({
               .filter((n) => (page?.group == null || n.group === page.group) && !restNoticesClosed.includes(n.id))
               .map((n) => ({ ...n, onClose: () => setRestNoticesClosed((ids) => [...ids.filter((id) => restNoticesAll.some((now) => now.id === id)), n.id]) }))}
           />
+          {gm && nightHere && !nightWaits && setting && (
+            <GmNight
+              key={nightHere.id}
+              db={db}
+              campaignId={campaign.id}
+              setting={setting}
+              now={{
+                night: nightHere,
+                split: splitFlows,
+                group: restFacts(nightGroup).group,
+                rule: nightRuleFor(restFacts(nightGroup)),
+                check: nightCheck(),
+                onEncounter: () => void encounterAtNight(nightHere),
+                onPutAway: () => void putTheNightAway(nightHere),
+                onMorning: (results) => void endTheNight(nightHere, results),
+                onUnread: () => refusal.failed(NIGHT_WORDS.unread),
+              }}
+            />
+          )}
+          {gm && restLengths && expedition && (
+            <RestLengthSheet
+              choices={restSheetChoices(restFacts(nightGroup))}
+              start={restLengths.start}
+              button="Rest"
+              countdown={bandRest && restSheetLines(bandRest, mode?.rest ? restEveryWords(mode.rest) : null).map((l) => `${l.label} ${l.words}`).join(' ')}
+              onGo={goToRest}
+              onClose={() => setRestLengths(null)}
+            />
+          )}
           {gm && restSheet && openFlows.length > 0 && (
             <Dialog label="Rest is due" firstRow={<GmRestFirstLine flow={openFlows[0]!} {...restAnswerParts} />} onClose={() => setRestSheet(false)}>
               <GmRestAnswers inSheet flows={openFlows} {...restAnswerParts} onAnswer={(flow, answer) => void answerRestFor(flow, answer)} />

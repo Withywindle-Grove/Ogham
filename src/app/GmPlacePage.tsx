@@ -33,7 +33,7 @@
 // "Overview" after the calls line, Safe or Hostile and the cost of living; "About the town" is in Region; the watch's box, reused from the place facts, is the card's last part. Between expeditions Move on and
 // every eye open their pop-up and write nothing, and Move on never holds the accent. The
 // town's Places in town, Things to do and Safety and encounters stand in the card through `town` (piece F, GmTownParts).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
@@ -93,7 +93,8 @@ import type { Traveller } from '../modules/expedition/travel.ts';
 import { TileGrid } from '../ui/TileGrid.tsx';
 import { GmPlayerActions } from './GmPlayerActions.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles, type CallerNow } from './GmScenePage.tsx';
-import { checkDueFor, ExploringOffer, useGmScenePage, useGmScenePageGroup } from './gmScenePageNow.tsx';
+import { NIGHT_WORDS } from './restWords.ts';
+import { checkDueFor, ExploringOffer, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup } from './gmScenePageNow.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
 import { GmHiddenHere } from './HiddenHere.tsx';
 import type { TurnActor } from './PlayerTurnActions.tsx';
@@ -502,7 +503,9 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   // With no units read, a way's time can't be said: it says so, never a tap with no answer.
   const openTravel = () => (units ? setMoveOpen(true) : blocked.explain("The campaign's rules can't be read just now. Try again in a moment.", ''));
-  const travelOn = () => (between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : place?.pack ? openTravel() : setElsewhere(true));
+  const strip = useGmScenePage()?.now ?? null;
+  const night = strip?.nights.includes(group) === true;
+  const travelOn = () => (night ? blocked.explain(NIGHT_WORDS.open, '') : between ? blocked.explain(NOT_UNDER_WAY.title, NOT_UNDER_WAY.why) : bigHere ? setBigOpen(true) : place?.pack ? openTravel() : setElsewhere(true));
   // The place's map (S13): the page's map tile. It waits for the pack's places, so a spot finds the map of the place it
   // is in.
   const mapPart = place && (!place.pack || packPlaces) && (
@@ -798,8 +801,11 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     </TileGrid>
   );
 
-  const strip = useGmScenePage()?.now ?? null;
   useGmScenePageGroup(group);
+  const openEncounter = useCallback(() => {
+    if (!sceneMover()?.openCheckWithNoTable(group)) setEncounterOpen(true);
+  }, [sceneMover, group]);
+  useGmScenePageEncounter(openEncounter);
   const checkDue = !between && checkDueFor(strip?.checks ?? [], group) !== null;
   const top = (
     <GmTopTiles
@@ -817,7 +823,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       weather={strip?.weather ?? null}
       onWeather={() => sceneMover()?.weather()}
       checkDue={checkDue}
-      onEncounter={(tile) => (between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : sceneMover()?.openCheckWithNoTable(group) || setEncounterOpen(true))}
+      onEncounter={(tile) => (between ? blocked.explain(NOT_UNDER_WAY.title, NO_CHECKS_BETWEEN, tile) : openEncounter())}
     />
   );
   const bottom = (
@@ -891,7 +897,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {editSheet}
       {bookEntry && <BookDetailPopUp detail={bookEntry} onClose={() => setBookEntry(null)} />}
       {/* What the players suggest (SB16, #1690): a line of the GM's notices. */}
-      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} onTravel={travelOn} />}
+      {expeditionId && <GmSuggestions db={db} user={user} campaignId={campaign.id} group={group} night={night} onTravel={travelOn} onRest={(length) => sceneMover()?.rest(group, length)} />}
       {/* The caller's ask (sl-1, #911; 81-3 C): an item of Notices, Move making the GM's move as built. */}
       <CallerAsks db={db} user={user} campaignId={campaign.id} expeditionId={expeditionId} group={group} />
       <ExploringOffer now={!between && way === undefined ? null : { placeId: place?.id ?? null, way: between ? null : (exploring ?? 'wilderness'), groupLabel }} />

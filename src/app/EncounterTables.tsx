@@ -26,7 +26,8 @@ import { DiceWords, RollRow, dieOf } from '../ui/dice.tsx';
 import { Chip } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { searchDone } from '../ui/searchDone.ts';
-import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
+import { LinkedNote } from './LinkedNote.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
 import './SceneExplore.css';
 import './EncounterTables.css';
 

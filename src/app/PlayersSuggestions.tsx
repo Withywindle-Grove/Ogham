@@ -12,13 +12,14 @@ import type { CharacterRef } from '../modules/characters/commands.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { Daylight } from '../modules/expedition/daylight.ts';
 import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion, type Suggested } from '../modules/expedition/sceneSuggestions.ts';
-import { kindOf, suggestionQuote, suggestWayRows, waitRows, type RestRule, type SuggestKind } from '../modules/expedition/suggestionRows.ts';
+import { kindOf, suggestionQuote, suggestWayRows, waitRows, type SuggestKind } from '../modules/expedition/suggestionRows.ts';
 import type { WayMode } from '../modules/library/routes.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
 import { PlayersSuggestionsContext, SUGGEST_WORDS, type AskedOfCaller, type PlayersLineView, type PlayersSuggestionsView } from './playersSuggestions.ts';
+import type { RestSheetChoice } from './nightView.ts';
 import { Portrait } from './Portrait.tsx';
 import { registry } from './services.ts';
 import { SuggestSheet } from './SuggestSheets.tsx';
@@ -54,7 +55,8 @@ export interface PlayersSuggestionsProps {
   units: TimeUnits;
   now: number;
   sun: Daylight | null;
-  rest: RestRule | null;
+  /** How long the group may rest, worked out as the sheet opens. */
+  rests: () => readonly RestSheetChoice[];
   /** The dungeon levels whose map this person can open, by their grids: a line on one opens it (SB23; #1794). */
   mapGrids?: readonly string[];
   /** The screen's Error line shows over the Scene: the failed read's row is left out (P8 #731 ⚑2). */
@@ -62,7 +64,7 @@ export interface PlayersSuggestionsProps {
   children: ReactNode;
 }
 
-export function PlayersSuggestions({ db, user, campaignId, group, people, caller, suggestsAs, viewed, read, mode, units, now, sun, rest, mapGrids = [], lineAbove = false, children }: PlayersSuggestionsProps) {
+export function PlayersSuggestions({ db, user, campaignId, group, people, caller, suggestsAs, viewed, read, mode, units, now, sun, rests, mapGrids = [], lineAbove = false, children }: PlayersSuggestionsProps) {
   const show = useToast();
   const playerOnly = usePlayerOnly();
   const blocked = useBlockedSheet();
@@ -206,7 +208,7 @@ export function PlayersSuggestions({ db, user, campaignId, group, people, caller
         <SuggestSheet
           kind={open.kind}
           to={to}
-          rest={rest}
+          rests={open.kind === 'rest' ? rests() : []}
           waits={waitRows(units, now, sun)}
           ways={read.ways && suggestWayRows(read.ways, group, mode, units)}
           waysFailed={failed ? <RefreshFailedRow words={read.ways ? SUGGEST_WORDS.stale : SUGGEST_WORDS.unread} onRetry={read.retry} /> : null}

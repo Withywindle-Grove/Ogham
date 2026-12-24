@@ -397,17 +397,17 @@ describe("the tent, the ⋯ menu's Camp (S2; #1670)", () => {
 
 describe('the ⋯ menu (S3; #1670, SB2)', () => {
   // Purpose (SB2): on an expedition by the day the menu holds the spec's rows in the spec's order, each its icon and
-  // its words alone, with the way as it is beside Exploration (scn-12; #1680). This setting has no rest rule, so no Rest;
-  // Camp stands in Rest's place. The rows that left it (Encounter tables, Procedure, Travelling in darkness, Exploration
-  // method, Advance by, Reminders) are gone.
+  // its words alone, with the way as it is beside Exploration (scn-12; #1680). Rest stands though this setting has no rest
+  // rule: a night can start all the same (SB26, #1805). Camp comes after it. The rows that left it (Encounter tables,
+  // Procedure, Travelling in darkness, Exploration method, Advance by, Reminders) are gone.
   it("lists the spec's rows in its order on an expedition, each with its icon", async () => {
     const t = table({ quick: true });
     await underWay(t.gm, t.campaign, 'road');
     const user = await openGm(t.gm);
     await nextStep(/^Next /);
     const panel = await openMenu(user);
-    // Timers is #1687's row, Hooks and rumours #1685's.
-    expect(menuWords(panel)).toEqual(['End expedition', 'End session', 'Camp', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration Wilderness']);
+    // Rest is #1805's row, Timers #1687's, Hooks and rumours #1685's.
+    expect(menuWords(panel)).toEqual(['End expedition', 'End session', 'Rest', 'Camp', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration Wilderness']);
     expect(within(panel).queryByRole('switch')).toBeNull();
     for (const b of panel.querySelectorAll('button')) expect(b.querySelector('svg')).toBeTruthy();
   });

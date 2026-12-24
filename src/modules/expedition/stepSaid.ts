@@ -19,7 +19,7 @@ export interface StepToast {
   undo: boolean;
 }
 
-const TRAVEL_UNREAD = "The day's travel didn't start: the travel couldn't be read.";
+export const TRAVEL_UNREAD = "The day's travel didn't start: the travel couldn't be read.";
 
 /**
  * When "Which season?" has just set the calendar's start for this step, its toast ("Today is …") would be replaced at

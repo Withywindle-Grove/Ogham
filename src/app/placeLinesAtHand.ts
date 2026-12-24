@@ -282,11 +282,14 @@ export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead
   return lineOf(ref)?.detail ?? null;
 }
 
+/** The book entry a link names, found in the link's pack, else `home` (the text's own pack); null when there is none. */
+export type LinkDetails = (link: LinkMark, home: string | null) => BookDetail | null;
+
 /**
  * `linkDetail` for one read, each link's entry built once and kept (keyed by its pack and its ref), so a re-render, a
  * link's `canOpen` and its tap look it up instead of scanning the campaign's entries again.
  */
-export function linkDetailsOf(read: AtHandRead): (link: LinkMark, home: string | null) => BookDetail | null {
+export function linkDetailsOf(read: AtHandRead): LinkDetails {
   const kept = new Map<string, BookDetail | null>();
   return (link, home) => {
     const key = `${link.packId || home || ''}\u0000${link.kind}/${link.id}`;
