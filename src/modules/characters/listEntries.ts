@@ -48,6 +48,8 @@ export interface ValueEntry {
   rolled?: string;
   /** An ability's one fixed chance (07 `roll`, plf-5): its pop-up's Roll line (plf-9); absent without one. */
   roll?: AbilityRoll;
+  /** What is left of a limited ability's uses: its pop-up's Uses line, embers beside its label ("Uses per day"; 72-B2). */
+  uses?: { left: number; spent: number; label: string };
   /**
    * A kindred's trait's or a picked trait-list entry's bonus hit points (07 `grantsTempHp`, ZS-T11), with the id kept as
    * their source: its entry offers "Take bonus hit points" after the Counts line (pp-28, pp-33; page 66). Absent on any
@@ -60,6 +62,8 @@ export interface ValueEntry {
    * B25); the pack it is from, for its links. Absent when the pack gives none: today's pop-up (fx2-28, B2).
    */
   spread?: { blocks: RuleBlock[]; source: string; packId: string | null };
+  /** The pack a trait's words are from, for the links and the tables they name (72-B2); absent for other entries. */
+  packId?: string;
 }
 
 /** What the entries are read from: the setting, and the character they're opened for. */

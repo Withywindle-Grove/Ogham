@@ -150,7 +150,8 @@ for (const scheme of ['light', 'dark'] as const) {
         await list(page).locator('.pinned-box--block').getByRole('button', { name: /^Lantern oath/ }).click();
         const sheet = page.getByRole('dialog', { name: 'Lantern oath' });
         const words = sheet.getByText('A Lantern Warden reads old weir-marks.');
-        const roll = sheet.locator('.book-line--part');
+        // Its Uses line is a labelled part too (#750), so the Roll line is found by its label.
+        const roll = sheet.locator('.book-line--part', { has: page.locator('.book-label', { hasText: /^Roll$/ }) });
         await expect(roll.locator('.roll-row')).toHaveText('Roll d100: 35 or lower succeeds.');
         expect(await words.evaluate((el, other) => !!(el.compareDocumentPosition(other!) & Node.DOCUMENT_POSITION_FOLLOWING), await roll.elementHandle())).toBe(true);
         await sheet.screenshot({ path: `test-results/layout-screens/53-2-popup-block-${size.name}-${scheme}.png` });

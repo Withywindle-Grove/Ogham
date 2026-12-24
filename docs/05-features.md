@@ -300,7 +300,7 @@ Casting and choosing spells take as few taps as possible. The specs: `specs/magi
 
 Ruled 2026-10-28 (M7-5); the section and its dots come from the Player screen ruling (2026-10-26).
 
-- Each limited-use power from the class or race shows its uses as dots: tap a dot when it's used, a spent one to give it back. The name opens the rules.
+- Each limited-use power from the class or race shows its uses as dots. The name opens the rules: its entry in the book format, with a line "Uses per day" (or per rest, fight, week; 06, Entry, book format; #750) and the dots beside it, no other words (Francis, 2026-12-23). Tap the glowing dots when one is used, the spent ones to give one back.
 - **Getting uses back:** each ability's `uses.per` (07) is **day**, **rest**, **fight** or **week**. Rest and day uses come back with "A night's rest" (Spells, Getting magic back). Planned, not built: fight uses at **End fight**; week uses when downtime passes a week; the GM refreshing any ability from the character's ⋯ (logged). Nobody tracks resets by hand.
 - **Factor hooks:** planned, not built (`11` G-242): the import checks them and nothing applies them. Share party XP takes its bonuses from the prime requisite and the kindred's and traits' XP bonuses (XP and levels).
 

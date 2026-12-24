@@ -666,6 +666,14 @@ body:has(.creation-step__bar--app) .top-row {
   gap: var(--space-1);
 }
 
+/* The value beside its label on one line (an ability's uses and their dots). */
+.entry-panel__row--beside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
 /* A kit's rolled picks in its entry (retest 2): the heading as the entry's small caps, then one row per roll, its
    Roll row and what it gave at the left, its own Change at the right. */
 .rolled-picks {
