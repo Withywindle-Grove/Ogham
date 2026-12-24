@@ -1,5 +1,5 @@
-/* Scene's explore parts (M5 step 6): the reminder card and a hit's table, the hour track, the procedure strip and
-   list, the encounter table and the reminders. Tokens only. */
+/* Scene's explore parts (M5 step 6): the reminder card and a hit's table, the hour track, the procedure strip, the
+   encounter table and the players' reminders. Tokens only. */
 
 .scene-card,
 .encounter-table,
@@ -29,8 +29,7 @@
 
 .scene-card__lines,
 .scene-card__modifiers,
-.scene-reminders__list,
-.procedure-list {
+.scene-reminders__list {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -107,8 +106,7 @@
 .scene-card__buttons > button,
 .scene-card__foot > button,
 .table-roll__row > button,
-.encounter-table > button,
-.scene-reminders > button {
+.encounter-table > button {
   min-height: var(--tap);
 }
 
@@ -357,40 +355,10 @@
   }
 }
 
-.procedure-list {
-  gap: var(--space-3);
-}
-
-.procedure-list__step {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.procedure-list__words {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.procedure-list__name {
-  font-size: var(--text-16);
-  line-height: var(--line-body);
-  font-weight: var(--weight-heading);
-  overflow-wrap: anywhere;
-}
-
-.procedure-list__recorded {
-  font-size: var(--text-14);
-  line-height: var(--line-body);
-  overflow-wrap: anywhere;
-}
-
 .scene-reminders__list {
   gap: var(--space-1);
 }
 
-.scene-reminders__row,
 .scene-reminders__static {
   display: flex;
   flex-direction: column;
@@ -401,15 +369,6 @@
   padding: var(--space-2) 0;
   border-bottom: var(--row-rule);
   text-align: start;
-}
-
-.scene-reminders__row {
-  background: none;
-  border-inline: 0;
-  border-block-start: 0;
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
 }
 
 .scene-reminders__label {
@@ -429,16 +388,4 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-}
-
-/* The Reminders sheet (S10; page 16, T6): the rows to come, then the stacked + Reminder at the foot's start. Inside
-   the sheet it carries no rule or space above it. */
-.scene-reminders--sheet {
-  padding-top: 0;
-  border-top: none;
-}
-
-.scene-reminders__foot {
-  display: flex;
-  justify-content: flex-start;
 }

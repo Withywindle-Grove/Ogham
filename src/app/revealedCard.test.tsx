@@ -7,7 +7,6 @@
 //     device still shows it (sf-23);
 //   * with the device's storage blocked, "Got it" still puts the card away while the Scene is open;
 //   * a reveal shown while the Scene is open arrives without reloading, and one taken back goes;
-//   * the card shows whatever the device remembers of the top's fold (the slot is not part of the fold);
 //   * after "Got it", focus moves to the next revealed card's "Got it";
 //   * the GM's Scene never draws the players' card.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -20,7 +19,6 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
-import { setSceneTopOpen } from './sceneTopOpen.ts';
 import { SceneTime } from './SceneTime.tsx';
 import { readRevealsGotIt } from './useRevealedWords.ts';
 
@@ -135,7 +133,7 @@ describe("the revealed result on the players' Scene (sf-7b, EN5)", () => {
     expect(await screen.findByRole('heading', { name: 'An encounter' })).toBeTruthy();
   });
 
-  // Purpose (offline-safe storage, as sceneTopOpen.ts): with the browser's storage blocked, "Got it" still puts the
+  // Purpose (offline-safe storage): with the browser's storage blocked, "Got it" still puts the
   // card away while the Scene stays open.
   it('with storage blocked, Got it still puts the card away', async () => {
     const t = table();
@@ -182,16 +180,6 @@ describe("the revealed result on the players' Scene (sf-7b, EN5)", () => {
     const gulls = await screen.findByText('Gulls, mobbing the boat.', {}, { timeout: 3000 });
     expect(gulls.closest('.call-card')!.classList.contains('reveal-glow')).toBe(true);
     expect(screen.getByText('Two grey shapes rise from the weed.').closest('.call-card')!.classList.contains('reveal-glow')).toBe(false);
-  });
-
-  // Purpose (EN5: "the card also shows if the top is folded, since the slot is not part of the fold"): whatever this
-  // device remembers of the top's fold, the card stands in the slot.
-  it('shows with the top folded', async () => {
-    const t = table();
-    await reveal(t, 'Two grey shapes rise from the weed.');
-    setSceneTopOpen(false);
-    scene(t, 'sam');
-    expect(await screen.findByRole('heading', { name: 'An encounter' })).toBeTruthy();
   });
 
   // Purpose (focus, as the call card's audit finding 1): after "Got it" the button goes with its card, so focus moves to

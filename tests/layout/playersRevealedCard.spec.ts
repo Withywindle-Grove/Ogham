@@ -4,7 +4,6 @@
 //   * the card stands in the players' prompt slot, inside the screen, under the top's band; its "Got it" is 44 px and
 //     plain (not the accent); the words keep their column beside "Got it", on a tablet and at 375 px (EN5 A, B);
 //   * a long reveal wraps inside the card, with nothing scrolling sideways;
-//   * with the device remembering a folded top, the card still stands (the slot is not part of the fold);
 //   * "Got it" puts the card away, and it stays away when the page opens again on this device;
 //   * no text under 14 px, every tap 44 px, axe finds no serious problem, at 375 and 1024 px, light and dark.
 // Each test saves its pictures (the built screen beside EN5 in the pull request).
@@ -59,15 +58,6 @@ for (const width of [375, 1024] as const) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         await card(page).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/players-revealed-card-long-${width}-${scheme}.png`, fullPage: true });
-        expect(await layoutProblems(page)).toEqual([]);
-      });
-
-      // Purpose (EN5: "the card also shows if the top is folded"): with the device remembering a folded top, the card
-      // still stands in the slot.
-      test('stands with the top folded', async ({ page }) => {
-        await page.addInitScript(() => localStorage.setItem('grimoire.sceneTopOpen', 'folded'));
-        await openScene(page);
-        await expect(card(page).getByRole('heading', { name: 'An encounter' })).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
       });
 

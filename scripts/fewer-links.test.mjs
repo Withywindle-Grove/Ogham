@@ -124,11 +124,6 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       ['.time-strip__title-button', "a heading tapped to open the procedure (B5, B14): dotted, allowed by fl-5"],
       ['.campaign-heading__name', "a heading tapped to rename the campaign: dotted, allowed by fl-5"],
       ['.derived-fields__label', 'a derived field’s label that opens its explanation: a help line'],
-      // st-2 (2026-11-14, page 16 T3a, approved st-8): while the date is unset, the band's date line is itself the tap
-      // that sets it, drawn underlined ("Day 1. Set the date").
-      ['.scene-band__date-line--tap', "the band's unset date line, the tap that sets it (st-2, drawn on page 16 T3a)"],
-      // fx2-2 (2026-12-07, page 72, 72-G2): the GM's "Session 4." is a quiet link, underlined as "Set the date" is.
-      ['.scene-band__over-link', "the GM's session number, the tap that sets it (fx2-2, drawn on page 72, 72-G2)"],
       // gpp-3 (#1385; 93-18C, 93-22, 93-P8): the same two taps, moved out of the GM's band to the Menu bar (or the
       // band's top line on a phone), underlined as they were.
       ['.scene-bar__link', "the GM's session number in the Menu bar, the tap that sets it (fx2-2, gpp-3; 93-22)"],
