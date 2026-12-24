@@ -13,7 +13,7 @@ import { loadCalendarRows, loadCampaignEntries, loadCampaignPacks, loadCampaignR
 import { onPackUpdated } from '../modules/library/packUpdated.ts';
 import { settingInPlay, type CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
-import { claimDevice, readStoredCampaign, readStoredPacks, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
+import { claimedPacks, readStoredCampaign, storeCampaign, storeCampaignExtras, storePack } from './packCache.ts';
 
 const kept = new Map<string, Promise<CampaignSetting | null>>();
 /**
@@ -42,6 +42,8 @@ export interface PacksAndEntries {
   knownRev?: number;
   /** The calendar rows this person may see, read with the rows (SB-2, #880; absent offline and outside a campaign's screens). */
   calendarRows?: CalendarRow[];
+  /** Set when the device's store did not answer in time (#1987): nothing of this read is stored, its settings neither. */
+  notStored?: true;
 }
 
 /**
@@ -102,9 +104,10 @@ export function patchedWithKnown(entries: readonly CampaignEntry[], known: reado
  * replaced it): nothing is stored, and it answers ABORTED.
  */
 async function readThroughStore(db: Db, userId: string, campaignId: string, signal: AbortSignal): Promise<PacksAndEntries | null | typeof ABORTED> {
-  await claimDevice(userId);
-  const copies = await readStoredPacks(userId, campaignId);
+  const stored = await claimedPacks(userId, campaignId);
   if (signal.aborted) return ABORTED;
+  // The store never answered: the device holds nothing for this read, and nothing of it is stored.
+  const copies = stored ?? [];
   const held = copies.map((copy) => ({ packId: copy.packId, contentRev: copy.contentRev, seenRev: copy.seenRev, knownRev: copy.knownRev ?? 0 }));
   // The database library answers a failed request with an error, not a throw; a throw (a stand-in, a bug) counts as
   // no answer, as it did for the stamp reads.
@@ -113,6 +116,7 @@ async function readThroughStore(db: Db, userId: string, campaignId: string, sign
   // The database refused the read, or gave up on it: nothing, as a failed library page gave.
   if (!rules) return null;
   if (rules === 'unreached') {
+    if (!stored) return null;
     // A read that never reached the database isn't "changed": the stored copy stays, and serves while it can't be reached.
     const campaign = await readStoredCampaign(userId, campaignId);
     if (!campaign || campaign.packs.some((pack) => !copies.some((copy) => copy.packId === pack.packId))) return null;
@@ -123,10 +127,11 @@ async function readThroughStore(db: Db, userId: string, campaignId: string, sign
   const current = (pack: CampaignPack) => copies.find((copy) => copy.packId === pack.packId && copy.contentRev === (pack.contentRev ?? 0) && copy.seenRev === seenRev);
   // Each pack not sent is one the device holds under the same stamps (the database compared the ones sent above).
   if (packs.some((pack) => !sent.includes(pack.packId) && !current(pack))) return null;
+  if (!stored) return { packs, entries: [...downloaded].sort(byEntryId), seenRev, knownRev, calendarRows, notStored: true };
   const savedAt = new Date().toISOString();
   // Stored as received, by pack, under the stamps of the same answer (one moment: the database read them together).
   // Not waited for: the screen gets its rows at once. The next read finds them all the same, because the device's
-  // store does one thing at a time and that read's first step (claimDevice) queues behind these writes.
+  // store does one thing at a time and that read's first step (claimedPacks) queues behind these writes.
   for (const packId of sent) {
     const pack = packs.find((p) => p.packId === packId);
     if (pack) void storePack({ userId, campaignId, packId, contentRev: pack.contentRev ?? 0, seenRev, knownRev, savedAt, entries: downloaded.filter((e) => e.packId === packId) });
@@ -200,6 +205,7 @@ export async function loadCampaignPacksAndEntries(db: Db, userId: string | null,
       ...(rows.seenRev !== undefined ? { seenRev: rows.seenRev } : {}),
       ...(rows.knownRev !== undefined ? { knownRev: rows.knownRev } : {}),
       ...(rows.calendarRows ? { calendarRows: rows.calendarRows } : {}),
+      ...(rows.notStored ? { notStored: true as const } : {}),
     }
   );
 }
@@ -231,7 +237,7 @@ export function loadCampaignSetting(db: Db, userId: string, campaignId: string):
     }
     // Replaced meanwhile (a forget, then a newer read): this read's settings are from before the change, and the newer
     // read stores its own (review of PR 906, finding 7).
-    if (kept.get(key) === loading) void storeCampaignExtras(userId, campaignId, { settings: settings ?? null, calendarRows });
+    if (!rows.notStored && kept.get(key) === loading) void storeCampaignExtras(userId, campaignId, { settings: settings ?? null, calendarRows });
     const withCalendars = withCalendarRows(rows.packs, rows.entries, calendarRows);
     return settingInPlay(withCalendars.packs, withCalendars.entries, settings ?? null);
   });

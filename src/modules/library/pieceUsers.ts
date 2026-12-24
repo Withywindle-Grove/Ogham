@@ -5,6 +5,7 @@
 // it." (three or more: "Wren, Pell and 3 more use it."), the piece's own row "Used by 2 characters", its topic row
 // "Ash-kin is off and used by 2 characters". The GM's screens only: a player sees nothing new (pt-13 stands).
 import type { Db } from '../../core/supabase.ts';
+import { allRows } from './allRows.ts';
 import { entryUses, type UsesCampaign, type UsesCharacter } from './entryUses.ts';
 import { partOf } from './supplementParts.ts';
 
@@ -69,9 +70,9 @@ export async function loadUsesWorld(db: Db, campaignId: string): Promise<UsesWor
   const [actors, play, lines] = await Promise.all([
     db.from('actors').select('id, campaign_id, name, status, classes, race_ref, spell_book, creation, fields, created_at').eq('campaign_id', campaignId).eq('kind', 'pc'),
     db.from('character_play').select('actor_id, prepared, chosen').eq('campaign_id', campaignId),
-    db.from('inventory_lines').select('actor_id, source_pack_id, source_entry_id').eq('campaign_id', campaignId),
+    allRows((from, to) => db.from('inventory_lines').select('id, actor_id, source_pack_id, source_entry_id').eq('campaign_id', campaignId).order('id').range(from, to)),
   ]);
-  if (actors.error || play.error || lines.error) return null;
+  if (actors.error || play.error || !lines) return null;
   const characters = [...actors.data]
     .filter((a) => a.status !== 'archived')
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
@@ -88,7 +89,7 @@ export async function loadUsesWorld(db: Db, campaignId: string): Promise<UsesWor
           play: row ? { prepared: row.prepared, chosen: row.chosen } : null,
           creation: a.creation,
           fields: a.fields,
-          items: lines.data.filter((l) => l.actor_id === a.id).map((l) => ({ sourcePackId: l.source_pack_id, sourceEntryId: l.source_entry_id })),
+          items: lines.filter((l) => l.actor_id === a.id).map((l) => ({ sourcePackId: l.source_pack_id, sourceEntryId: l.source_entry_id })),
         };
       },
     );

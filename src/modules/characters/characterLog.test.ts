@@ -97,6 +97,15 @@ describe('character lines in plain words', () => {
     expect(say(event('character.setForm', { ...play, before: { form_id: 'dusk-phase', form_name: 'Dusk phase' }, after: { form_id: null, form_name: null } }))).toBe('Priya switched Wren to the first form.');
   });
 
+  // Purpose (#1990): the gear comes off before the form is saved, so the request's first event is an item's: the line
+  // still names the character and the form. A switch that stopped before its form was saved says only what came off.
+  it('a form switch whose gear came off first reads the same, and one that stopped says what came off', () => {
+    const coat = event('character.setForm', { requestId: 'req-first', targetTable: 'inventory_lines', targetId: 'line-1', before: { equipped: true, name: 'Iron coat' }, after: { equipped: false, name: 'Iron coat' } });
+    const form = event('character.setForm', { requestId: 'req-first', targetTable: 'character_play', before: { form_id: null }, after: { form_id: 'dusk-phase', form_name: 'Dusk phase' } });
+    expect(say(coat, form)).toBe('Priya switched Wren to Dusk phase (Iron coat came off and is carried).');
+    expect(say(coat)).toBe('Priya took off Iron coat.');
+  });
+
   it('an AC set by hand says the number, and clearing it says what it was (ruled 2026-10-29)', () => {
     const play = { targetTable: 'character_play' };
     expect(say(event('character.setAc', { ...play, before: { ac_override: null }, after: { ac_override: -2 } }))).toBe("Priya set Wren’s AC to −2 by hand.");
