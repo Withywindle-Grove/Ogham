@@ -137,10 +137,6 @@ for (const { name, width, height } of [
       await page.keyboard.press('Escape');
       await page.goto('/layout.html?as=player&placePage=spots&session=running&map=shown');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      await openTab(page, 'Scene');
-      await page.getByRole('group', { name: 'The time' }).getByRole('button', { name: /^Encounter check:/ }).click();
-      expect(await spaceIn(sheet(page, 'Encounter check'))).toEqual(phone ? [16, 16, 16, 28] : [20, 24, 24, 24]);
-      await page.keyboard.press('Escape');
       await openTab(page, 'Player');
       await page.getByRole('button', { name: /^Hit points/ }).first().click();
       expect(await spaceIn(page.getByRole('dialog'))).toEqual([12, 12, 12, 12]);

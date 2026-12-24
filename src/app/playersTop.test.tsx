@@ -3,15 +3,13 @@
 // T9e, approved 2026-11-14), clicked through as a player against the stand-in database. Invented rules and places only.
 // What it checks, in plain words:
 //   * the players' top has no button and no menu (players don't move the clock), and on an expedition no procedure strip
-//     and no fold (SB2, #1670); its facts are the GM's facts, the weather as its word, never its table (not even the
-//     table's name);
+//     and no fold (SB2, #1670); the weather is its word, never its table (not even the table's name);
 //   * paused, today's words "Session paused, waiting for the GM" stand on the page, the heading has no turn count, and
 //     the facts stay as they were left (no "Show details" fold);
-//   * the heading names no place (la-14); before the place is shown to them the Encounter check is the last shown
-//     place's; a place never shown is never named, and the session line names no region;
-//   * the Encounter check is the shown place's own where it stands in (when it's rolled and its chance, never its
-//     table or note), the setting's when the GM switches the place's off, and without its chance when the player's
-//     copy of the rules set doesn't carry it;
+//   * on an expedition there is no time tile, so no Rest and no Encounter check (SB14, reading 9; #2178);
+//   * the heading names no place (la-14); a place never shown is never named, and the session line names no region;
+//   * the check a player is sent is the last shown place's own (when it's rolled and its chance, never its table or
+//     note), and none of it when the GM switches it off;
 //   * nothing on a player's top is the accent: one accent at most on the surface they act on (sa-1);
 //   * hidden means hidden on what the client receives: the reads the top uses never send the weather table, a place
 //     not shown or the place's check table and note (the database's own test: supabase/tests/dec-9-s15-players-top-
@@ -304,15 +302,14 @@ const time = () => within(screen.getByRole('region', { name: 'Time' }));
 const facts = async () => within(await screen.findByRole('group', { name: 'Scene facts' }));
 /** Waits until the players' page has taken the facts as its tiles (la-7, #902): the band's own row goes then, so a
  * fact found before that would be the band's, gone by the tap. */
-const pageFactsIn = () => waitFor(() => expect(document.querySelector('.players-facts')).not.toBeNull());
-/** A fact by its label: the weather and the light in the page's top row, the rest on its time tile (#1683). */
-const factNamed = async (label: string) =>
-  within(await screen.findByRole('group', { name: label === 'Weather' || label === 'Light' ? 'Scene facts' : 'The time' })).findByRole('button', { name: new RegExp(`^${label}:`) });
+const pageFactsIn = () => waitFor(() => expect(document.querySelector('.players-page [aria-label="Scene facts"]')).not.toBeNull());
+/** A fact by its label, in the page's top row (#1683): the weather or the light. */
+const factNamed = async (label: 'Weather' | 'Light') => within(await screen.findByRole('group', { name: 'Scene facts' })).findByRole('button', { name: new RegExp(`^${label}:`) });
 
 describe("the players' top (S15, T9a)", () => {
-  // Purpose: the players' top has no button and no menu, and the facts show as the GM sees them, the weather as its
-  // word: a player never gets the weather's table, not even its name.
-  it('has no button or menu; its facts are the GM’s, the weather a word and never its table', async () => {
+  // Purpose: the players' top has no button and no menu, and the weather shows as its word: a player never gets the
+  // weather's table, not even its name.
+  it('has no button or menu; the weather is a word and never its table', async () => {
     const { sam } = await table({ mode: 'wade' });
     await openScene(sam);
     expect(await screen.findByRole('heading', { name: /^Wading, day 1/ })).toBeTruthy();
@@ -320,9 +317,8 @@ describe("the players' top (S15, T9a)", () => {
       expect(time().queryByRole('button', { name })).toBeNull();
     }
     expect(time().queryByRole('group', { name: 'Quick actions' })).toBeNull();
-    // The same facts: the weather, the check as the setting gives it (every 2 days, 1 in 6).
+    // The weather as the GM sees it.
     expect((await factNamed('Weather')).getAttribute('aria-label')).toBe('Weather: To roll.');
-    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 days. 1 in 6');
     // The Weather fact opens the player's half of the Weather sheet (S10a, T6): a number box, the table never drawn.
     const user = userEvent.setup();
     await user.click(await factNamed('Weather'));
@@ -369,7 +365,7 @@ describe('paused, for a player (T9b, T9e)', () => {
     await openScene(sam);
     expect(await time().findByText('Session paused, waiting for the GM')).toBeTruthy();
     expect(time().getByRole('heading', { name: 'Creeping' })).toBeTruthy();
-    expect(await factNamed('Encounter check')).toBeTruthy();
+    expect(await factNamed('Light')).toBeTruthy();
     expect(time().queryByRole('button', { name: /Show details|Hide details/ })).toBeNull();
     expect(time().queryByRole('button', { name: 'Resume session' })).toBeNull();
   });
@@ -377,26 +373,28 @@ describe('paused, for a player (T9b, T9e)', () => {
 
 describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
   // Purpose: the heading never names a place, shown or not (la-14: the place's card carries it); before the place is
-  // shown the check is the setting's; once the jetty is shown the check is the harbour's own (on every move, 2 in 6);
-  // moved on to the grotto and not shown it, the check stays the jetty's.
-  it('names no place at the top, and the check follows the last one shown', async () => {
-    const { sam, moveTo } = await table();
+  // shown the player is sent no check of its own; once the jetty is shown they are sent the harbour's (on every move, 2
+  // in 6); moved on to the grotto and not shown it, the check sent stays the jetty's.
+  it('names no place at the top, and the check sent follows the last one shown', async () => {
+    const { sam, campaign, moveTo } = await table();
+    const jettys = [{ placeName: 'A jetty', eachMove: true, chance: { die: 'd6', on: [1, 2] } }];
     await moveTo(JETTY, false);
     await openScene(sam);
     expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
-    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6');
+    expect(await loadPlayersCheck(world.db, campaign)).toEqual([]);
     cleanup();
 
     await moveTo(JETTY, true);
     await openScene(sam);
     expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
-    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
+    expect(await loadPlayersCheck(world.db, campaign)).toMatchObject(jettys);
     cleanup();
 
     await moveTo(GROTTO, false);
     await openScene(sam);
     expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
-    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
+    expect(await loadPlayersCheck(world.db, campaign)).toMatchObject(jettys);
+    await pageFactsIn();
     // The header (#1670) says the session and the turn, and names no place: not the grotto, not the region, not the jetty.
     // The place's card names the grotto on arrival (#1688), and nothing of what stands there.
     expect(document.querySelector('.top-row .scene-bar__session')?.textContent).toBe('Session 1, turn 1');
@@ -407,8 +405,8 @@ describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
     for (const hidden of ['Encounters on the water', 'harbour-encounters', CHECK_NOTE, 'river-wanderers']) expect(text).not.toContain(hidden);
   });
 
-  // Purpose: the GM's switch is respected: with the harbour's check switched off, a player reads the setting's.
-  it('shows the setting’s check while the GM has the place’s switched off', async () => {
+  // Purpose: the GM's switch is respected: with the harbour's check switched off, a player is not sent it.
+  it('sends no check of the place’s while the GM has it switched off', async () => {
     const { gm, sam, campaign, moveTo } = await table();
     await moveTo(JETTY, true);
     world.signInAs(gm);
@@ -427,8 +425,8 @@ describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
       created_at: '2026-11-15T10:00:00Z',
       updated_at: '2026-11-15T10:00:00Z',
     });
-    await openScene(sam);
-    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6');
+    world.signInAs(sam);
+    expect(await loadPlayersCheck(world.db, campaign)).toEqual([]);
   });
 
   // Purpose: what the client receives for the top: the check's when and chance only, and the last shown place's
@@ -457,33 +455,21 @@ describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
 });
 
 describe('a place with no encounters, for a player (G-27 piece B, dg-3; page 48, 48-2 B)', () => {
-  // Purpose: a player at a shown place inside a "none" place reads "None here", "Its own rule." on the Encounter check
-  // tile, as the GM does; neither the pack's sentence nor the place's own (GM's) name reaches their screen.
-  it('reads “None here” while the place’s “none” is in force', async () => {
+  // Purpose: a player at a shown place inside a "none" place is sent the "none" by the name they know; neither the pack's
+  // sentence nor the place's own (GM's) name reaches their screen.
+  it('sends the “none” while it is in force, and never its words or the GM’s name', async () => {
     const { sam, campaign, moveTo } = await table();
     await moveTo(QUAY_STEPS, true);
     world.signInAs(sam);
     expect(await loadPlayersCheck(world.db, campaign)).toEqual([{ group: 1, placeName: 'Worn steps', eachMove: false, every: null, chance: null, none: true }]);
     await openScene(sam);
-    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: None here. Its own rule.');
+    await pageFactsIn();
     const text = document.body.textContent ?? '';
     for (const hidden of [QUAY_NOTE, '2 The quay steps']) expect(text).not.toContain(hidden);
   });
 
-  // Purpose: a tap on that tile says whose rule it is, by the name the player knows: "None here. Worn steps' own rule."
-  it('opens a pop-up that says whose rule it is', async () => {
-    const { sam, moveTo } = await table();
-    await moveTo(QUAY_STEPS, true);
-    const user = await openScene(sam);
-    await user.click(await factNamed('Encounter check'));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Encounter check' }));
-    expect(sheet.getByText('None here.')).toBeTruthy();
-    expect(sheet.getByText('Worn steps’ own rule.')).toBeTruthy();
-    expect(sheet.queryByText(/When\.|Chance\./)).toBeNull();
-  });
-
-  // Purpose: with the GM's switch off, the player reads the setting's check again (every 2 turns, 1 in 6).
-  it('reads the setting’s check while the GM has the “none” switched off', async () => {
+  // Purpose: with the GM's switch off, the player is sent no "none": the setting's check stands.
+  it('sends no “none” while the GM has it switched off', async () => {
     const { gm, sam, campaign, moveTo } = await table();
     await moveTo(QUAY_STEPS, true);
     world.tables.place_rule_switches.push({
@@ -503,29 +489,24 @@ describe('a place with no encounters, for a player (G-27 piece B, dg-3; page 48,
     });
     world.signInAs(sam);
     expect(await loadPlayersCheck(world.db, campaign)).toEqual([]);
-    await openScene(sam);
-    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6');
   });
 
-  // Purpose: before the quay steps are shown, the player still reads the check of the last place shown to them.
-  it('keeps the last shown place’s check until the steps are shown', async () => {
-    const { sam, moveTo } = await table();
+  // Purpose: before the quay steps are shown, the player is not sent that the place has a "none" of its own.
+  it('sends no “none” until the steps are shown', async () => {
+    const { sam, campaign, moveTo } = await table();
     await moveTo(QUAY_STEPS, false);
-    await openScene(sam);
-    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6');
+    world.signInAs(sam);
+    expect(await loadPlayersCheck(world.db, campaign)).toEqual([]);
   });
 });
 
 describe('a new expedition (#883’s review)', () => {
-  // Purpose: what was shown on one expedition never names the next one's place or check. Since P3a a player's own
-  // Scene reads them in the same answer as the expedition (the campaign store), so the two can no longer fail apart: a
-  // read with no answer keeps the whole last answer (pst-4), and the next answer names the new expedition alone.
+  // Purpose: what was shown on one expedition is never sent as the next one's place or check.
   it('forgets the last shown place and its check when the expedition changes', async () => {
     const { gm, sam, campaign, trip, moveTo, tag } = await table();
     await moveTo(JETTY, true);
-    await openScene(sam);
-    expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
-    expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
+    world.signInAs(sam);
+    expect(await loadPlayersCheck(world.db, campaign)).toMatchObject([{ placeName: 'A jetty', eachMove: true }]);
     const real = world.db.rpc.bind(world.db);
     // The GM ends that expedition and starts another.
     world.signInAs(gm);
@@ -533,10 +514,8 @@ describe('a new expedition (#883’s review)', () => {
     await real('end_expedition' as never, { expedition: trip, seen_version: Number(row.version) } as never).setHeader('x-grimoire-command', tag('expedition.end'));
     await real('start_expedition' as never, { campaign, mode_id: 'creep' } as never).setHeader('x-grimoire-command', tag('expedition.start'));
     world.signInAs(sam);
-    // Both expeditions read "Creeping, turn 1" (la-15: the heading never names the place), so wait for the new check.
-    await waitFor(async () => expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6'), { timeout: 3000 });
-    expect(screen.getByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
-    vi.restoreAllMocks();
+    expect(await loadPlayersCheck(world.db, campaign)).toEqual([]);
+    expect(await loadLastShownPlaces(world.db, campaign)).toEqual(new Map());
   });
 });
 
@@ -556,59 +535,21 @@ describe('the setting’s check where the player may not read it (the lead, 2026
 describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, PL8)", () => {
   const sheet = async (name: string | RegExp) => within(await screen.findByRole('dialog', { name }));
 
-  // Purpose: the Encounter check opens a pop-up with when it is rolled and its chance as labelled lines, then "The rule"
-  // in the pack's words with its page, where the setting opens its procedures to players; never the check's own note or
-  // its table.
-  it('opens the setting’s check with its rule, never its note or table', async () => {
-    const { sam } = await table({ rules: true });
-    const user = await openScene(sam);
-    await user.click(await factNamed('Encounter check'));
-    const pop = await sheet('Encounter check');
-    expect(pop.getByText('When.')).toBeTruthy();
-    expect(pop.getByText('Every 2 turns.')).toBeTruthy();
-    expect(pop.getByText('Chance.')).toBeTruthy();
-    expect(pop.getByRole('heading', { name: 'The rule' })).toBeTruthy();
-    expect(pop.getByText(STEP_WORDS)).toBeTruthy();
-    expect(pop.getByText('From your setting: Fen Rules, p. 40')).toBeTruthy();
-    expect(document.body.textContent).not.toContain(GM_CHECK_NOTE);
-    expect(document.body.textContent).not.toContain('river-wanderers');
-  });
-
-  // Purpose: where the setting keeps its procedures from players, the pop-up has the check's state alone: no rule.
-  it('shows the state alone where the procedures are not open to players', async () => {
-    const { sam } = await table();
-    const user = await openScene(sam);
-    await user.click(await factNamed('Encounter check'));
-    const pop = await sheet('Encounter check');
-    expect(pop.getByText('When.')).toBeTruthy();
-    expect(pop.queryByRole('heading', { name: 'The rule' })).toBeNull();
-  });
-
-  // Purpose: at a shown place whose own check stands in, the pop-up has its when and chance and no rule: its read sends
-  // nothing more, and its note never reaches the screen.
-  it('shows a shown place’s own check without a rule or its note', async () => {
-    const { sam, moveTo } = await table({ rules: true });
+  // Purpose (SB14, reading 9; 97-P1; #2178): on an expedition a player's Scene has no time tile, so no Rest and no
+  // Encounter check to tap, for the player and in the GM's view of them; the header says the turn and the day. The
+  // check's note and table are nowhere on the page.
+  it.each(['the player', 'the GM’s view of the player'])('has no time tile on an expedition; the header says the turn and the day: %s', async (who) => {
+    const { gm, sam, moveTo } = await table({ rules: true });
     await moveTo(JETTY, true);
-    const user = await openScene(sam);
-    await user.click(await factNamed('Encounter check'));
-    const pop = await sheet('Encounter check');
-    expect(pop.getByText('On every move.')).toBeTruthy();
-    expect(pop.queryByRole('heading', { name: 'The rule' })).toBeNull();
-    expect(document.body.textContent).not.toContain(CHECK_NOTE);
-  });
-
-  // Purpose: Rest opens a pop-up with when the next rest falls, then the pack's rest words and page under "The rule";
-  // the app's line on answering a rest is the prompt's business, not this pop-up's.
-  it('opens Rest with when the next falls and its rule', async () => {
-    const { sam } = await table({ rules: true });
-    const user = await openScene(sam);
-    await user.click(await factNamed('Rest'));
-    const pop = await sheet('Rest');
-    expect(pop.getByText('Next.')).toBeTruthy();
-    expect(pop.getByText(/^In \d+ turns?\.$/)).toBeTruthy();
-    expect(pop.getByText(REST_WORDS)).toBeTruthy();
-    expect(pop.getByText('From your setting: Fen Rules, p. 50')).toBeTruthy();
-    expect(pop.queryByText(/answer Rest or Push on/)).toBeNull();
+    if (who === 'the player') await openScene(sam);
+    else await openGmViewScene(gm);
+    await pageFactsIn();
+    expect(screen.queryByRole('group', { name: 'The time' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Rest|Encounter check):/ })).toBeNull();
+    const header = document.querySelector('.top-row')!;
+    expect(header.querySelector('.scene-bar__session')?.textContent).toBe('Session 1, turn 1');
+    expect(header.querySelector('.scene-bar__day')?.textContent).toBe('Day 1');
+    for (const hidden of [CHECK_NOTE, GM_CHECK_NOTE, 'river-wanderers', 'harbour-encounters']) expect(document.body.textContent).not.toContain(hidden);
   });
 
   const LIGHT_TILE = '.scene-fact--light';

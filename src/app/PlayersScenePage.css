@@ -228,7 +228,7 @@
   grid-column: 1 / -1;
 }
 
-/* Before a session runs the facts are the band's own fact buttons, each filling its tile (the button is the tile's edge
+/* The facts are the band's own fact buttons, each filling its tile (the button is the tile's edge
    and ground, so the tile adds none). */
 .players-facts > .tile.players-facts__fact {
   background: none;
@@ -238,30 +238,4 @@
 .players-facts__fact > .scene-fact {
   flex: 1;
   border-radius: var(--radius-card);
-}
-
-/* The time's other facts (Rest, the Encounter check) as its muted lines, each a tap of 44 px that opens its pop-up. */
-.players-facts__line {
-  display: block;
-  min-block-size: var(--tap);
-  padding: var(--space-2) 0;
-  border: 0;
-  border-block-start: var(--line-hair) solid var(--rule);
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-14);
-  line-height: var(--line-body);
-  text-align: start;
-  cursor: pointer;
-}
-
-.players-facts__line:focus-visible {
-  outline: var(--line-selected) solid var(--outline);
-  outline-offset: var(--line-selected);
-}
-
-.players-facts__line-label {
-  color: var(--ink);
-  font-weight: var(--weight-bold);
 }

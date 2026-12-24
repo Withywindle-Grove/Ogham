@@ -132,16 +132,15 @@ describe("the players' Scene on the party's page (SB14)", () => {
     bare.unmount();
     const fact = (id: Fact['id'], label: string, value: string): Fact => ({ id, label, value, sub: null, state: 'quiet', warn: false, die: null });
     const onOpen = vi.fn();
-    const { container } = open(t, 'sam', { view: { time: { label: 'Dungeon', figure: 'Turn 3' }, facts: [fact('light', 'Light', 'Rushlight'), fact('weather', 'Weather', 'Drizzle'), fact('check', 'Encounter check', 'Every 2 turns')], onOpen, claim: () => undefined } });
+    const { container } = open(t, 'sam', { view: { facts: [fact('light', 'Light', 'Rushlight'), fact('weather', 'Weather', 'Drizzle')], onOpen, claim: () => undefined } });
     await screen.findByRole('heading', { name: PLACE });
     const top = area(container, 'top');
     expect(tilesOf(top)).toEqual(['No caller', 'Drizzle', 'Light']);
     await userEvent.click(within(top).getByRole('button', { name: 'Light: Rushlight.' }));
     await userEvent.click(within(top).getByRole('button', { name: 'Weather: Drizzle.' }));
     expect(onOpen.mock.calls).toEqual([['light'], ['weather']]);
-    // The fact with no tile of its own is on the time tile, under the card, and the two are not said twice there.
-    const time = within(area(container, 'card')).getByRole('group', { name: 'The time' });
-    expect(within(time).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Encounter check: Every 2 turns.']);
+    // The two are not said again under the card: no time tile stands there (#2178).
+    expect(within(area(container, 'card')).queryByRole('group', { name: 'The time' })).toBeNull();
   });
 
   // Purpose (97-P1, 97-P5): the caller's whole name is on the tile; a player's tap opens Vote and Notes under the row,
@@ -181,7 +180,7 @@ describe("the players' Scene on the party's page (SB14)", () => {
   it('holds the facts from its first draw, and gives them back when the party can’t be read', async () => {
     const t = await table();
     const claim = vi.fn();
-    const view: PlayersSceneFactsView = { time: null, facts: [], onOpen: () => undefined, claim };
+    const view: PlayersSceneFactsView = { facts: [], onOpen: () => undefined, claim };
     const page = open(t, 'sam', { view });
     expect(screen.getByRole('status', { name: 'Loading where you are' })).toBeTruthy();
     expect(claim.mock.calls).toEqual([[true]]);
@@ -424,31 +423,26 @@ describe("the players' place card on the page (P4)", () => {
   });
 });
 
-describe('the time tile’s lines (la-7)', () => {
-  const view = (facts: Fact[]) => ({ time: { label: 'Dungeon', figure: 'Turn 16' }, facts, onOpen: vi.fn(), claim: vi.fn() });
+describe('the facts under the place’s card (la-7; #2178)', () => {
+  const view = (facts: Fact[]) => ({ facts, onOpen: vi.fn(), claim: vi.fn() });
+  const weather: Fact = { id: 'weather', label: 'Weather', value: 'Drizzle', sub: null, state: 'quiet', warn: false, die: null };
 
-  // Purpose (#1133 B, S2; Francis, 2026-12-17: "keep, needs [die icon]"): the Encounter check's line draws its die
-  // before "x in y"; the Rest line, with no chance in it, draws none.
-  it('draws the die before the Encounter check’s chance', () => {
-    const withChance: Fact[] = [
-      { id: 'rest', label: 'Rest', value: 'In 2 turns', sub: null, state: 'quiet', warn: false } as Fact,
-      { id: 'check', label: 'Encounter check', value: 'On every move', sub: '1 in 6', state: 'quiet', warn: false } as Fact,
-    ];
-    const { container } = render(<PlayersSceneFacts view={view(withChance)} />);
-    const lines = [...container.querySelectorAll<HTMLElement>('.players-facts__line')];
-    const check = lines.find((l) => l.textContent?.startsWith('Encounter check'))!;
-    expect(check.textContent).toContain('On every move, 1 in 6');
-    expect(check.querySelector('.die-glyph--d6')).toBeTruthy();
-    expect(lines.find((l) => l.textContent?.startsWith('Rest'))!.querySelector('.die-glyph')).toBeNull();
+  // Purpose (SB14, reading 9; 97-P1): with the weather and the light alone, as on an expedition, nothing stands there.
+  it('draws nothing when the top row holds every fact', () => {
+    const { container } = render(<PlayersSceneFacts view={view([weather])} />);
+    expect(container.childElementCount).toBe(0);
   });
 
-  // Purpose (SB11, #1684): the Rest line only counts; the answer has its own tile, so a due rest is one plain line here.
-  it('has the Rest line only, with no Rest button, while rest is due', () => {
-    const due = { id: 'rest', label: 'Rest', value: 'Rest due', sub: null, state: 'due', warn: false } as Fact;
-    const { container } = render(<PlayersSceneFacts view={view([due])} />);
-    const tile = within(container.querySelector<HTMLElement>('.players-facts__time')!);
-    expect(tile.getByRole('button', { name: /^Rest: Rest due/ })).toBeTruthy();
-    expect(tile.queryByRole('button', { name: 'Rest' })).toBeNull();
+  // Purpose (#1670, departure 9): the part of the day, which has no tile in the top row, stands there between
+  // expeditions, once, and its tap opens it.
+  it('draws the part of the day, and its tap opens it', async () => {
+    const part: Fact = { id: 'part', label: 'Part of the day', value: 'Morning', sub: 'Afternoon comes next.', state: 'quiet', warn: false, die: null };
+    const facts = view([weather, part]);
+    render(<PlayersSceneFacts view={facts} />);
+    const buttons = within(screen.getByRole('group', { name: 'The time' })).getAllByRole('button');
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Part of the day: Morning/)]);
+    await userEvent.click(buttons[0]!);
+    expect(facts.onOpen.mock.calls).toEqual([['part']]);
   });
 });
 

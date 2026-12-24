@@ -86,7 +86,7 @@ for (const size of [
             // The GM's band has no facts row during an expedition (gpp-5; 93-18C). On the players' page the facts stand
             // as the page's tiles instead (LA-T6, #902; 79-12), and playersSceneTiles.spec.ts holds the tiles.
             await expect(page.locator('.scene-facts')).toHaveCount(0);
-            if (who === 'player') await expect(page.locator('.players-facts')).toBeVisible();
+            if (who === 'player') await expect(page.locator('.players-page').getByRole('group', { name: 'Scene facts' })).toBeVisible();
             await page.screenshot({ path: `test-results/layout-screens/scene-quick-facts-${who}-${text}-${size.width}-${scheme}.png` });
             expect(await layoutProblems(page)).toEqual([]);
             expect(await accessibilityProblems(page)).toEqual([]);

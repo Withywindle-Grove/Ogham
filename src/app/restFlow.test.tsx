@@ -9,7 +9,7 @@
 //   - A split party: each group's answer is its own.
 //   - Resting switched off where the party is: nothing falls due, and ⋯ Rest still works.
 //   - Next turn applies the answer, or Push on where there is none, and the Log's Undo reverses it.
-//   - The pushed-on character's strip keeps "Rest due · you pushed on" until a later rest applies to them.
+//   - Who pushed on is kept until a later rest applies to them; the players' Scene has no Rest line (#2178).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -137,8 +137,6 @@ const tapRest = async (user: ReturnType<typeof userEvent.setup>) => {
   expect(sheet.getByRole<HTMLInputElement>('radio', { name: /^One turn/ }).checked).toBe(true);
   await user.click(sheet.getByRole('button', { name: 'Rest' }));
 };
-/** The players' Rest line, which a player's screen shows once its reads are in. */
-const settledPlayer = () => screen.findByRole('button', { name: /^Rest:/ });
 
 describe("the players' side (97-P19, 97-P20)", () => {
   // Purpose (SB11): one tap by the caller's player answers for the whole party; the rule stands under the answers in the
@@ -167,8 +165,13 @@ describe("the players' side (97-P19, 97-P20)", () => {
     const t = await table();
     await turns(t, 3);
     scene(t, 'jo');
-    await screen.findByRole('button', { name: /^Rest: Rest due\./ });
-    expect(screen.queryByRole('region', { name: /Rest due|Elect a caller/ })).toBeNull();
+    // Nothing on their screen says that its reads are in, so this waits the whole second in which a tile would come.
+    await expect(screen.findByRole('region', { name: /Rest due|Elect a caller/ })).rejects.toThrow();
+    // The same screen does ask once its player plays the caller.
+    world.signInAs(t.gm);
+    await world.db.from('campaigns').update({ settings: { caller: t.ash } }).eq('id', t.campaign);
+    world.signInAs(t.jo);
+    expect(await due()).toBeTruthy();
   });
 
   // Purpose (SB11, 97-P20): with no caller every player is told to elect one, with nothing to tap; once the GM names
@@ -447,9 +450,10 @@ describe("the GM's side", () => {
   });
 });
 
-describe("a player's Rest line after a rest (S15)", () => {
-  // Purpose: who pushed on reads it until a later rest applies to them.
-  it('keeps "Rest due, you pushed on" until the next rest', async () => {
+describe('who pushed on (S15)', () => {
+  // Purpose: that a character pushed on is kept until a later rest applies to them; their player's Scene has no Rest line
+  // for it (#2178; SB14, reading 9).
+  it('is kept until the next rest, with no Rest line for the player', async () => {
     const t = await table();
     await turns(t, 3);
     await answerAs(t, 'sam', 'push');
@@ -459,7 +463,7 @@ describe("a player's Rest line after a rest (S15)", () => {
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await waitFor(() => expect(restOf(t.ash).pushed_on_at).toBe(3 * TURN));
     scene(t, 'jo');
-    expect(await screen.findByRole('button', { name: 'Rest: Rest due. You pushed on.' })).toBeTruthy();
+    await expect(screen.findByRole('button', { name: /^Rest:/ })).rejects.toThrow();
 
     await turns(t, 2);
     await answerAs(t, 'sam', 'rest');
@@ -467,7 +471,5 @@ describe("a player's Rest line after a rest (S15)", () => {
     await screen.findByRole('group', { name: 'Party rests.' });
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await waitFor(() => expect(restOf(t.ash).pushed_on_at).toBeNull());
-    scene(t, 'jo');
-    expect((await settledPlayer()).getAttribute('aria-label')).toMatch(/^Rest: In 2 turns\./);
   });
 });
