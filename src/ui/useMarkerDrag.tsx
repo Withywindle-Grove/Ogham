@@ -1,8 +1,8 @@
 // A finger on the GM's map of a dungeon level (spec scene-build, SB20; pts-9 to pts-12; #1792). A drag from a marker draws
 // its plan: the finger's own line (planLine.ts), and the marker stays. A marker held still first is carried, and put down
 // where it is let go. A drag elsewhere moves the map; a tap goes to `onTap` when zoomed in. A tap on a door opens its
-// pop-up at any zoom (SB21; #1793). A marker's tap area, and a door's, is 44 px; where two meet, the nearer one wins. Where
-// a tap also means a square, a door takes less of the squares beside it.
+// pop-up at any zoom (SB21; #1793). A marker's tap area, and a door's, is 44 px at any zoom; where two meet, the nearer one
+// wins, and a door goes before the square under the finger.
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { LevelNow } from '../modules/expedition/doorsStanding.ts';
 import type { Square } from '../modules/expedition/dungeonMaps.ts';
@@ -14,9 +14,6 @@ import { gridPoint, middleOf, screenAt, squareAt, type MapFrame, type MapGrid, t
 export const HOLD_MS = 500;
 /** Half a tap's size: how far from its middle a marker, and from its line a door, still takes the finger. */
 const TAP_REACH = 22;
-
-/** The part of a square beside it that a door takes where a tap also means the square. */
-const DOOR_SHARE = 0.4;
 
 const clock = () => performance.now();
 
@@ -82,8 +79,8 @@ export function useMarkerDrag({
     return near[0]?.m ?? null;
   };
 
-  /** The door a tap at `point` means, if one is nearer than `reach` pixels. */
-  const doorNear = (point: Point, reach: number): number | null => {
+  /** The door a tap at `point` means, if one is no further than `reach` pixels. */
+  const doorNear = (point: Point, reach = TAP_REACH): number | null => {
     const squarePx = px * latest.current.view.scale;
     if (!onDoor || !grid || !(squarePx > 0)) return null;
     const near = grid.doors.map((door, i) => ({ i, far: fromDoor(inGrid(point), door.line) * squarePx })).sort((a, b) => a.far - b.far)[0];
@@ -161,10 +158,9 @@ export function useMarkerDrag({
       return;
     }
     if (cancelled || g.moved) return;
-    const squares = tapAnyZoom || !latest.current.fitted;
-    const door = doorNear(at, squares ? Math.min(TAP_REACH, DOOR_SHARE * px * latest.current.view.scale) : TAP_REACH);
+    const door = doorNear(at);
     if (door !== null) return onDoor?.(door);
-    if (!squares) return;
+    if (!tapAnyZoom && latest.current.fitted) return;
     const to = squareOf(at);
     if (to) onTap?.(to);
   };

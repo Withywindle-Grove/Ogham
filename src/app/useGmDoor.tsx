@@ -2,15 +2,16 @@
 // (src/ui/DoorPopUp.tsx), and what each button sends. A door the pack hides is Secret, and Reveal shows its way
 // (way.reveal); any other has one of five states (door.setState), kept by its way of the pack, or by its own number where
 // no way names it. It closes at once once the change is in; the log has the Undo. A refused tap leaves it open and says
-// why: the database asks for the key (Lock) and for the state the GM saw.
+// why: the database asks for the key (Lock) and for the state the GM saw. One that another device changed meanwhile
+// closes, for its buttons are no longer the door's. A door that players still can't know of after a Reveal says so.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { exploredOn } from '../modules/expedition/bigMap.ts';
-import { doorName, roomBeyond, roomsBeside, sightsAfter, waysToShow } from '../modules/expedition/doorChange.ts';
+import { doorName, roomBeyond, roomsBeside, sightsAfter, staysHidden, waysToShow, type StaysHidden } from '../modules/expedition/doorChange.ts';
 import { doorChanges, doorStandsOpen, type DoorIs } from '../modules/expedition/doors.ts';
 import { doorHere } from '../modules/expedition/doorsStanding.ts';
-import { revealWay, setDoorState } from '../modules/expedition/dungeonTurn.ts';
+import { DOOR_CHANGED_WORDS, revealWay, setDoorState } from '../modules/expedition/dungeonTurn.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import { loadKeysHeld, WAY_WORDS } from '../modules/expedition/wayStates.ts';
 import { DoorPopUp, DOOR_STATE_WORDS, type DoorAct, type DoorShown } from '../ui/DoorPopUp.tsx';
@@ -20,8 +21,18 @@ import type { PartyMemberShown } from './PartyFigures.tsx';
 import { registry } from './services.ts';
 import { SubjectRules } from './SubjectRules.tsx';
 
-/** Reveal on a door that no way of the pack says is its own. */
-const STAYS_SECRET = { title: 'This door stays secret', why: 'The adventure doesn’t say which way it is, so the app can’t show it to the players. To go through, hold the party’s marker and put it down on the other side.' } as const;
+const GO_THROUGH = 'To go through, hold the party’s marker and put it down on the other side.';
+
+/** Why players can't be told of a door, in the GM's words. `joins`: a hidden way's two places by name. */
+function whyHidden(reason: StaysHidden, joins: (way: string) => readonly string[]): string {
+  if (reason.why === 'open way') return `The map’s file marks it as secret, but the adventure has it as an open way, so there is nothing to reveal. ${GO_THROUGH}`;
+  if (reason.why === 'no way') return `The adventure doesn’t say which way it is, so the app can’t show it to the players. ${GO_THROUGH}`;
+  const [from, to] = joins(reason.ways[0]!);
+  const where = from && to ? ` between ${from} and ${to}` : from ? ` at ${from}` : '';
+  return reason.ways.length === 1
+    ? `The adventure also hides a way${where}, and doesn’t say which door is its own. It may be this one, so players aren’t told of it. Show that way too, in Hidden here at either place.`
+    : `The adventure also hides ${reason.ways.length} ways${where && `, one of them${where}`}, and doesn’t say which doors are theirs. This may be one, so players aren’t told of it. Show those ways too, in Hidden here at their places.`;
+}
 
 /** The level's doors as the map draws and taps them. */
 export interface GmDoors extends MapDoors {
@@ -47,7 +58,8 @@ export function useGmDoor({ db, user, campaignId, read, index, keyOf, party, exp
   const grid = level?.grid ?? null;
   const [tapped, setTapped] = useState<{ gridId: string; door: number } | null>(null);
   const [popUpTop, setPopUpTop] = useState<number | null>(null);
-  const busy = useRef(false);
+  /** The tap whose change is being sent. */
+  const sending = useRef<typeof tapped>(null);
   const here = read && level && grid ? grid.doors.map((_, i) => doorHere(level, read.levels.packDoors, read.doors, i)) : [];
   const nameOf = (number: string | null) => (level && keyOf(level.entryId).find((row) => row.number === number)?.name) || null;
   const named = (door: number) => (level ? doorName(roomsBeside(level, door).flatMap((number) => nameOf(number) ?? []), level.name) : '');
@@ -98,14 +110,24 @@ export function useGmDoor({ db, user, campaignId, read, index, keyOf, party, exp
   }
 
   async function act(what: DoorAct, button: Element) {
-    if (busy.current || !level || picked === null || !door) return;
-    if (what === 'reveal' && waysToShow(level, picked, dungeon.shownWays).length === 0) return explain(STAYS_SECRET.title, STAYS_SECRET.why, button);
-    const to = what === 'reveal' ? null : (changes.find((c) => c.id === what)?.to ?? null);
-    busy.current = true;
-    const wrong = await send(to);
-    busy.current = false;
-    if (wrong) explain(wrong, '', button);
-    else setTapped(null);
+    if (!level || picked === null || !door) return;
+    // A second tap on the same pop-up is an impatient one; on another door's, it gets an answer.
+    if (sending.current) return sending.current === tapped ? undefined : explain('The last door is still being saved', 'Tap again in a moment.', button);
+    const toShow = what === 'reveal' ? waysToShow(level, picked, dungeon.shownWays) : [];
+    const stays = what === 'reveal' ? staysHidden(level, picked, new Set([...dungeon.shownWays, ...toShow])) : null;
+    const whyStays = stays && whyHidden(stays, (way) => dungeon.packDoors.get(way)?.joins ?? []);
+    if (what === 'reveal' && toShow.length === 0) {
+      if (whyStays) explain('This door stays secret', whyStays, button);
+      return;
+    }
+    sending.current = tapped;
+    const wrong = await send(what === 'reveal' ? null : (changes.find((c) => c.id === what)?.to ?? null));
+    sending.current = null;
+    const stale = wrong === DOOR_CHANGED_WORDS;
+    // The pop-up may be another door's by now.
+    if (!wrong || stale) setTapped((now) => (now === tapped ? null : now));
+    if (wrong) explain(wrong, '', stale ? null : button);
+    else if (whyStays) explain('Players still can’t see this door', whyStays);
     changed();
   }
 

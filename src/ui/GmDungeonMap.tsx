@@ -162,7 +162,7 @@ export function GmDungeonMap({
   const squarePx = px * map.view.scale;
 
   // The tapped door, clear of its pop-up: nothing under it takes a tap meanwhile, so only what is drawn moves.
-  const doorBoxes = (grid?.doors ?? []).map((door, i) => doorBox(door.line, lookOf(grid!, i)));
+  const doorBoxes = (grid?.doors ?? []).map((door, i) => doorBox(door.line, lookOf(grid!, i), grid!.width));
   const pickedBox = taps?.picked == null ? null : (doorBoxes[taps.picked] ?? null);
   const lift = useLift({ frameRef, foot: pickedBox && map.view.y + pickedBox.y1 * squarePx + RING_REACH, popUpTop: taps?.popUpTop ?? null });
   const view = { ...map.view, y: map.view.y - lift };

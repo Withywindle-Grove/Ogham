@@ -21,8 +21,9 @@ export interface DoorLeaf {
 }
 
 /** A door's leaves; none for a line with no length. It hangs from its left end (upright, its top one) and swings up or,
- *  upright, to the right. */
-export function doorLeaves(line: GridDoor['line']): DoorLeaf[] {
+ *  upright, to the right; on the map's top or right edge the other way, so that it stays on the picture. `columns`: how
+ *  many squares wide the map is. */
+export function doorLeaves(line: GridDoor['line'], columns = Infinity): DoorLeaf[] {
   const [a, b] = [line[0], line[line.length - 1]];
   if (!a || !b) return [];
   const flat = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
@@ -31,7 +32,8 @@ export function doorLeaves(line: GridDoor['line']): DoorLeaf[] {
   if (!(length > 0)) return [];
   const along = { x: (far[0] - hinge[0]) / length, y: (far[1] - hinge[1]) / length };
   // Never `-0`, which a drawing would print.
-  const out = { x: along.y || 0, y: -along.x || 0 };
+  const inward = flat ? hinge[1] <= 0 : hinge[0] >= columns;
+  const out = inward ? { x: -along.y || 0, y: along.x || 0 } : { x: along.y || 0, y: -along.x || 0 };
   const from = { x: hinge[0], y: hinge[1] };
   if (length < TWO_LEAVES) return [{ hinge: from, along, out, length }];
   return [
@@ -48,10 +50,10 @@ export interface DoorBox {
   y1: number;
 }
 
-export function doorBox(line: GridDoor['line'], look: DoorLook): DoorBox | null {
+export function doorBox(line: GridDoor['line'], look: DoorLook, columns = Infinity): DoorBox | null {
   const half = DOOR_THICK / 2;
   const swings = look === 'open' || look === 'broken';
-  const points = doorLeaves(line).flatMap(({ hinge, along, out, length }) =>
+  const points = doorLeaves(line, columns).flatMap(({ hinge, along, out, length }) =>
     [0, length].flatMap((l) => [-half, swings ? length : half].map((o) => ({ x: hinge.x + along.x * l + out.x * o, y: hinge.y + along.y * l + out.y * o }))),
   );
   if (points.length === 0) return null;

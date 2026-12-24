@@ -88,7 +88,7 @@ export function useMapFrame({ source, onRetry, preview = false, below }: { sourc
     return () => watch?.disconnect();
   }, [setFrame, shown, below]);
 
-  useMapKeys(latest, !preview && shown === 'ready');
+  useMapKeys(latest, frameRef, !preview && shown === 'ready');
 
   // The wheel zooms about the pointer (not passive, so the page doesn't scroll under it).
   useEffect(() => {
@@ -146,7 +146,7 @@ export function MapGround({ source, frame, grid }: { source: MapSource; frame: M
           {grid.doors.map((door, i) => (lookOf(grid, i) === 'open' || lookOf(grid, i) === 'broken' ? <DoorGap key={i} line={door.line} pixels={px} squarePx={px * view.scale} /> : null))}
           <path className={grid.fog === 'dark' ? 'big-map__dim big-map__dim--dark' : 'big-map__dim'} d={grid.dim.map((r) => `M${r.x * px} ${r.y * px}h${r.length * px}v${px}h${-r.length * px}z`).join('')} />
           {grid.doors.map((door, i) => (
-            <DoorMark key={i} line={door.line} look={lookOf(grid, i)} pixels={px} squarePx={px * view.scale} />
+            <DoorMark key={i} line={door.line} look={lookOf(grid, i)} columns={grid.width} pixels={px} squarePx={px * view.scale} />
           ))}
         </svg>
       )}

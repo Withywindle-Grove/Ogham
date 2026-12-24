@@ -13,11 +13,14 @@
 //      key name wraps inside the pop-up.
 //   7. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820, the PC and 375 px, light and dark.
+//   8. 97-P31: the players' map draws a single and a double door, open and shut, by the same marks, and never the secret
+//      one; no door there takes a tap.
+//   9. A Reveal that still leaves the door hidden from players says which other way holds it, in words that all show.
 // Named pictures go to test-results/layout-screens, to be set beside the frames.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
-import { box, openGmMap, squareOnScreen } from './gmMap.ts';
+import { box, groundFloor, openGmMap, squareOnScreen } from './gmMap.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -154,6 +157,37 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/${phone ? '97-H51' : '97-G101'}-door-states-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose 8 (97-P31): the doors on the players' map. The phone too: the players' map stands there as well.
+      test("97-P31: single and double doors on the players' map", async ({ page }) => {
+        await page.route('https://files.example/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: groundFloor() }));
+        await page.goto('/layout.html?as=gm&playersMap=doors');
+        await page.getByRole('button', { name: /the map: show the map whole/ }).click();
+        const map = page.getByRole('dialog');
+        await expect(map.locator('.big-map__img')).toBeVisible();
+        // A double door has two leaves; the secret one is not there at all.
+        await expect(map.locator('.door-mark--open')).toHaveCount(2);
+        await expect(map.locator('.door-mark--open .door-mark__arc')).toHaveCount(3);
+        await expect(map.locator('.door-mark--shut')).toHaveCount(2);
+        await expect(map.locator('.door-mark--shut .door-mark__leaf')).toHaveCount(3);
+        await expect(map.locator('.door-mark')).toHaveCount(4);
+        await expect(map.locator('.gm-map__door')).toHaveCount(0);
+        await page.evaluate(() => document.fonts.ready);
+        await pictured(page, `97-P31-players-map-doors-${size.name}-${scheme}`);
+      });
+
+      // Purpose 9: the words of a Reveal that leaves the door hidden are long, and stand over the map once the pop-up is
+      // gone; every one of them must be read on a phone too.
+      test('a Reveal that leaves the door hidden says why', async ({ page }) => {
+        const sheet = await openGmMap(page, 'doors');
+        await sheet.getByRole('button', { name: /^The door between Gate hall and Cistern, secret$/ }).press('Enter');
+        await popUp(page, 'secret').getByRole('button', { name: 'Reveal' }).click();
+        const still = page.getByRole('dialog', { name: 'Players still can’t see this door' });
+        await expect(still.getByText(/The adventure also hides a way between 4\. Stair and 5\. Cistern/)).toBeVisible();
+        await expect(popUp(page, 'secret')).toHaveCount(0);
+        await settled(still);
+        await pictured(page, `97-G63-door-still-hidden-${size.name}-${scheme}`);
       });
 
       // Purpose 6: messy data.

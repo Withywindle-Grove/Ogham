@@ -10,10 +10,11 @@
 //     door by its rooms; what the party has in sight goes with it;
 //   * a locked door names its key and who carries it; Lock with nobody carrying it says why, and the pop-up stays;
 //   * a secret door offers Reveal alone, and is an open door once shown; one that the map's file alone calls secret says
-//     why it stays so;
+//     why it stays so, and one that another hidden way still keeps from players names that way;
 //   * a door that no way of the pack names keeps a state of its own; Unblock gives back the one under the block;
-//   * two quick taps make one change;
-//   * zoomed in, a tap beside a door is the square's; a tap on a marker is the door's where the door is nearer;
+//   * two quick taps make one change; a door changed on another device says so, and closes; a change that comes in late
+//     leaves the next door's pop-up open;
+//   * a door takes a tap within 22 px at any zoom, and zoomed in, one further off is the square's; a tap on a marker is the door's where the door is nearer;
 //   * the keyboard goes to each door by a button that names it, and comes back there; the Players' view has none;
 //   * the open book is there only where a pack has a rule on doors, and opens the reader at it.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -199,6 +200,43 @@ describe('a tap on a door (97-G63)', () => {
     expect(recorded()).toEqual([['gt-store-way', 'stuck']]);
   });
 
+  // Purpose: the GM's other device changed the door while the pop-up was open. The tap changes nothing, its buttons are no
+  // longer the door's, and the words must stay for the GM to read, not go with the button.
+  it('says that the door has changed since, and closes', async () => {
+    tap(await theMap(), ...AT.store);
+    const door = await popUp('locked');
+    storeIs('broken');
+    await userEvent.click(door.getByRole('button', { name: 'Unlock' }));
+    await screen.findByRole('dialog', { name: 'That door has changed since. Tap it again.' });
+    await closed();
+    await waitFor(() => expect(looks()[0]).toBe('broken'));
+    expect(screen.getByRole('dialog', { name: 'That door has changed since. Tap it again.' })).toBeTruthy();
+    expect(recorded()).toEqual([['gt-store-way', 'broken']]);
+  });
+
+  // Purpose: on a slow line the GM closes the pop-up and taps the next door. The first change, once kept, must not close
+  // the second door's pop-up; a tap there meanwhile says why nothing happens.
+  it('leaves another door’s pop-up open when an earlier change comes in', async () => {
+    const frame = await theMap();
+    const rpc = world.db.rpc.bind(world.db);
+    let letGo = () => undefined as void;
+    const wait = new Promise<void>((done) => (letGo = done));
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: never, args: never) => (name === 'set_door_state' ? wait.then(() => rpc(name, args)) : rpc(name, args))) as never);
+    tap(frame, ...AT.store);
+    const store = await popUp('locked');
+    fireEvent.click(store.getByRole('button', { name: 'Break' }));
+    await userEvent.click(store.getByRole('button', { name: 'Close' }));
+    await closed();
+    tap(frame, ...AT.plain);
+    await userEvent.click((await popUp('open')).getByRole('button', { name: 'Block' }));
+    await waitFor(() => expect(said()).toMatch(/^The last door is still being saved/));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    letGo();
+    await waitFor(() => expect(looks()[0]).toBe('broken'));
+    await popUp('open');
+    expect(recorded()).toEqual([['gt-store-way', 'broken']]);
+  });
+
   // Purpose: a slow line and an impatient finger must not break a door twice, or block what was just broken.
   it('makes one change of two quick taps', async () => {
     tap(await theMap(), ...AT.store);
@@ -254,8 +292,33 @@ describe('a secret door', () => {
     world.tables.level_grids[0]!.doors = [STORE, CELL, { ...PLAIN, secret: true }];
     tap(await theMap(), ...AT.plain);
     await userEvent.click((await popUp('secret')).getByRole('button', { name: 'Reveal' }));
-    await waitFor(() => expect(said()).toMatch(/^This door stays secret/));
+    await waitFor(() => expect(said()).toMatch(/The adventure doesn’t say which way it is/));
     expect(world.tables.way_reveals).toEqual([]);
+  });
+
+  // Purpose: the same mark on a door that the pack has as an open way. "The adventure doesn't say which way it is" would
+  // be false there.
+  it('says that there is nothing to reveal where the pack has the way as an open one', async () => {
+    world.tables.level_grids[0]!.doors = [{ ...STORE, secret: true }, CELL, PLAIN];
+    tap(await theMap(), ...AT.store);
+    await userEvent.click((await popUp('secret')).getByRole('button', { name: 'Reveal' }));
+    await waitFor(() => expect(said()).toMatch(/the adventure has it as an open way/));
+    expect(world.tables.way_reveals).toEqual([]);
+  });
+
+  // Purpose: the pack hides another way and gives it no point on the map, so any door may be its own and players are told
+  // of none. A Reveal that closed without a word would leave the GM believing that players see this one.
+  it('says which other hidden way still keeps a revealed door from players', async () => {
+    entry('route', 'gt-old-way', 'gt-old-way', { type: 'secret', hidden: true, from: 'gt-2', to: 'gt-3' });
+    tap(await theMap(), ...AT.cell);
+    await userEvent.click((await popUp('secret')).getByRole('button', { name: 'Reveal' }));
+    const still = await screen.findByRole('dialog', { name: 'Players still can’t see this door' });
+    expect(still.textContent).toContain('The adventure also hides a way between 2. Long store and 3. Cell, and doesn’t say which door is its own.');
+    expect(still.textContent).toContain('Show that way too, in Hidden here at either place.');
+    // Its own way is shown, and the door's pop-up is gone.
+    expect(world.tables.way_reveals.map((r) => r.route_entry_id)).toEqual(['gt-cell-way']);
+    await closed();
+    expect(world.tables.group_sights.at(-1)?.looks ?? []).not.toContainEqual({ door: 1, open: true });
   });
 });
 
@@ -278,6 +341,18 @@ describe('which door a tap means', () => {
       expect((data as unknown as { path: number[][] }[])[0]?.path).toEqual([[4, 1]]);
     });
     tap(frame, 490, 75);
+    await popUp('locked');
+  });
+
+  // Purpose (SB20): a door's tap area is 44 px on a small map too, where that is more than the square beside it; past it
+  // the square is the tap's. With no marker of the group here, a tap on a square means that square at Fit.
+  it('keeps the door’s 44 px where the squares are smaller than a finger', async () => {
+    Object.assign(world.tables.level_grids[0]!, { pixels: 40, doors: [STORE] });
+    world.tables.grid_moves.splice(0);
+    const frame = await theMap();
+    tap(frame, 224, 60);
+    expect(screen.queryByRole('dialog', { name: /^Door, / })).toBeNull();
+    tap(frame, 221, 60);
     await popUp('locked');
   });
 

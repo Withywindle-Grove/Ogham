@@ -19,9 +19,11 @@ export function DoorGap({ line, pixels, squarePx }: { line: GridDoor['line']; pi
   return <line className="door-mark__gap" x1={from[0] * pixels} y1={from[1] * pixels} x2={to[0] * pixels} y2={to[1] * pixels} strokeWidth={round((wideAt(squarePx)(8, 2.5) * pixels) / UNIT)} />;
 }
 
-export function DoorMark({ line, look, pixels, squarePx }: {
+export function DoorMark({ line, look, columns, pixels, squarePx }: {
   line: GridDoor['line'];
   look: DoorLook;
+  /** How many squares wide the map is. */
+  columns: number;
   /** The picture's pixels a square. */
   pixels: number;
   /** A square's size on the screen. */
@@ -31,7 +33,7 @@ export function DoorMark({ line, look, pixels, squarePx }: {
   const thick = wide(DOOR_THICK * UNIT, 5);
   return (
     <g className={`door-mark door-mark--${look}`}>
-      {doorLeaves(line).map(({ hinge, along, out, length }, i) => {
+      {doorLeaves(line, columns).map(({ hinge, along, out, length }, i) => {
         const k = pixels / UNIT;
         const long = round(length * UNIT);
         const leaf = round(long - 2);

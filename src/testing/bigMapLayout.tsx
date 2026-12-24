@@ -20,7 +20,7 @@
 //   ways   82-5, 82-9 (#960): stairs in room 4 (square 21, 8) up to the upper hall and down to the cellar, both of
 //          which keep a grid here; the party in the corridor (the spec drags it onto the stairs, or holds it to put it
 //          anywhere, or taps the cellar where it has no marker). `long` has the stairs too, up to a long-named level.
-// The players' map (`?playersMap=plain|long`, #959, frame 82-6): the same tower with the players' copy of the ground
+// The players' map (`?playersMap=plain|long|doors`, #959, frame 82-6): the same tower with the players' copy of the ground
 // floor and of the cellar (revealed whole), as the party's group sees it; the spec taps the card to open it. Reveal
 // (82-4) and the Players' view (82-2 P) open from the big map's head and foot (the spec taps them).
 import type { CurrentUser } from '../core/commands.ts';
@@ -150,13 +150,15 @@ async function drawTheFrames(world: FakeWorld, gm: string, campaign: string, sta
   // The doors to rooms 2 and 3 are stuck; the stair's too, but where the plan goes to the stair.
   for (const [number, from] of [[2, ''], [3, ''], [4, state === 'stair' ? 'open' : '']] as const)
     world.tables.door_states.push({ id: `gull-door-${number}`, campaign_id: campaign, pack_id: null, route_entry_id: null, grid_id: 'grid-gull-ground', door_number: number, state: from || 'stuck', undone: false, version: 1 });
-  // The store's door has a lock in the pack, and the pack has a rule on doors.
+  // The store's door has a lock in the pack, the pack has a rule on doors, and it hides a second way to the cistern with
+  // no point on the map: that one may be any door, so a Reveal of the cistern's own leaves it hidden from players.
   if (state === 'doors') {
     world.tables.door_states.splice(world.tables.door_states.findIndex((d) => d.id === 'gull-door-2'), 1);
     const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
       world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name, removed: false, data: { id, name, ...data } });
     entry('item', 'gull-key', 'Brass key', { category: 'gear' }); // words: names
     entry('route', 'gt-store-door', 'gt-store-door', { type: 'door', from: 'gt-1', to: 'gt-2', door: { x: 15.5, y: 8 }, locked: { keyItemId: 'gull-key' } });
+    entry('route', 'gt-old-way', 'gt-old-way', { type: 'secret', hidden: true, from: 'gt-4', to: 'gt-5' });
     entry('gmReferencePanel', 'gull-doors', 'Doors', { title: 'Doors', rulesFor: 'adventuring', entries: [{ heading: 'A stuck door', text: 'One of the party puts a shoulder to it, and the rest stand back.' }] });
   }
   // The party stands in the corridor, came in by the gate hall, and carries a light.
@@ -230,9 +232,19 @@ export async function openPlayersMap(world: FakeWorld, gm: string, campaign: str
   world.tables.level_grids.push({ id: 'grid-gull-cellar', campaign_id: campaign, place_id: 'p-gull-cellar', asset_id: 'asset-gull-cellar', width, height, feet: 5, pixels: BIG_MAP_PIXELS, walls: [], doors: [], replaced: false, undone: false, version: 1, created_at: '2026-12-17T09:00:00.000Z' });
   world.tables.grid_reveals.push({ id: 'gull-cellar-shown', campaign_id: campaign, grid_id: 'grid-gull-cellar', label: null, squares: Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)]), hidden: false, undone: false, version: 1 });
   // `rock` (#1816): the ground floor shown whole too, all but the cistern behind its secret door.
-  if (state === 'rock') {
-    const open = Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)]).filter(([x, y]) => !(x! >= 2 && x! < 7 && y! >= 2 && y! < 6));
-    world.tables.grid_reveals.push({ id: 'gull-ground-whole', campaign_id: campaign, grid_id: 'grid-gull-ground', label: `The whole ${ground}`, squares: open, whole: true, hidden: false, undone: false, version: 1 });
+  // `doors` (#1793; 97-P31): shown square by square, with a single and a double door, open and shut, that the party saw.
+  if (state === 'doors') {
+    const grid = world.tables.level_grids.find((g) => g.id === 'grid-gull-ground')!;
+    const double = (x: number, y: number, closed: boolean) => ({ line: [[x, y], [x + 2, y]], squares: [[x, y - 1], [x + 1, y - 1], [x, y], [x + 1, y]], closed });
+    grid.doors = [...(grid.doors as unknown[]).slice(0, 3), double(16, 10, true), double(17, 8, false)];
+    for (const number of [2, 3])
+      world.tables.door_states.push({ id: `gull-door-${number}`, campaign_id: campaign, pack_id: null, route_entry_id: null, grid_id: 'grid-gull-ground', door_number: number, state: 'stuck', undone: false, version: 1 });
+    const looks = [[1, true], [2, false], [3, false], [4, true]].map(([door, open]) => ({ door, open }));
+    world.tables.group_sights.push({ id: 'gull-sight', campaign_id: campaign, group_number: 1, grid_id: 'grid-gull-ground', looks, rooms: [], undone: false, version: 1, created_by: gm, created_at: '2026-12-17T10:02:00.000Z' });
+  }
+  if (state === 'rock' || state === 'doors') {
+    const open =Array.from({ length: width * height }, (_, i) => [i % width, Math.floor(i / width)]).filter(([x, y]) => !(x! >= 2 && x! < 7 && y! >= 2 && y! < 6));
+    world.tables.grid_reveals.push({ id: 'gull-ground-whole', campaign_id: campaign, grid_id: 'grid-gull-ground', label: `The whole ${ground}`, squares: open, whole: state === 'rock', hidden: false, undone: false, version: 1 });
   }
   for (const [level, name] of [['cellar', 'Cellar'], ['ground', ground]] as const) {
     // One copy a group (HO-2): the party's, tied to the level for group 1. Its file goes up before it is shown and tied:

@@ -1,7 +1,8 @@
 // A tap on a door of the GM's map, worked out before it is sent (doorChange.ts, and doorHere of doorsStanding.ts; SB21;
 // #1793). Every place is invented ("The Gull Tower"). In plain words:
 //   * a door is named in the log by the rooms beside it, never by a number;
-//   * a Reveal shows the door's own hidden ways not shown yet, never one that only may be its own;
+//   * a Reveal shows the door's own hidden ways not shown yet, never one that only may be its own, and what still keeps
+//     the door from players after it is known;
 //   * the room a found door leads to is the one nobody has set foot in;
 //   * a group has in sight the doors its light reaches as they stand after the change, each group by its own light, and
 //     only on the level it stands on;
@@ -9,7 +10,7 @@
 //   * a door goes by its way of the pack, else by its number, with the state under a block and the pack's lock.
 import { describe, expect, it } from 'vitest';
 import type { BigMapLevel, GridMoveRow } from './bigMap.ts';
-import { doorName, roomBeyond, roomsBeside, sightsAfter, waysToShow } from './doorChange.ts';
+import { doorName, roomBeyond, roomsBeside, sightsAfter, staysHidden, waysToShow } from './doorChange.ts';
 import { doorHere, type DoorsKept } from './doorsStanding.ts';
 import type { DoorTie } from './doorTies.ts';
 import type { GridDoor, GridWall } from './dungeonMaps.ts';
@@ -54,6 +55,23 @@ describe('what Reveal shows', () => {
     const ties = [tie('cell'), tie('shown'), tie('maybe', { guess: true }), tie('plain', { hidden: false }), tie('other', { door: 1 })];
     expect(waysToShow({ ties }, 0, new Set(['shown']))).toEqual(['cell']);
     expect(waysToShow({ ties: [tie('maybe', { guess: true })] }, 0, new Set())).toEqual([]);
+  });
+
+  // Purpose: a Reveal that leaves players without the door must say what still holds it, and never blame the adventure
+  // for a way it does name. The four answers, each where the next rule would give another.
+  it('says what still keeps the door from players', () => {
+    const tie = (route: string, more: Partial<DoorTie> = {}): DoorTie => ({ door: 0, route, hidden: true, ...more });
+    const secret = level().grid!;
+    secret.doors = [{ ...door(3), secret: true }, door(6)];
+    const maybe = [tie('maybe', { guess: true }), tie('perhaps', { guess: true })];
+    // Its own way is shown, and two others that may be this door are not: one of them, then neither.
+    expect(staysHidden(level({ ties: [tie('cell'), ...maybe] }), 0, new Set(['cell']))).toEqual({ why: 'held', ways: ['maybe', 'perhaps'] });
+    expect(staysHidden(level({ grid: secret, ties: maybe }), 0, new Set(['maybe']))).toEqual({ why: 'held', ways: ['perhaps'] });
+    expect(staysHidden(level({ grid: secret, ties: [tie('cell'), ...maybe] }), 0, new Set(['cell', 'maybe', 'perhaps']))).toBeNull();
+    // Secret in the map's file alone: the pack has its way as an open one, or has none for it.
+    expect(staysHidden(level({ grid: secret, ties: [tie('hall', { hidden: false })] }), 0, new Set())).toEqual({ why: 'open way' });
+    expect(staysHidden(level({ grid: secret, ties: [tie('other', { door: 1 })] }), 0, new Set())).toEqual({ why: 'no way' });
+    expect(staysHidden(level({ grid: secret }), 1, new Set())).toBeNull();
   });
 });
 

@@ -151,6 +151,9 @@ export interface DoorStateInput {
 
 const sightsOf = ({ sights }: { sights?: readonly GroupDoors[] }) => (sights ? { sights: asJson(sights) } : {});
 
+/** The database's refusal of a door that is no longer as the GM saw it. */
+export const DOOR_CHANGED_WORDS = 'That door has changed since. Tap it again.';
+
 /** door.setState: the GM's alone (the door's pop-up on the GM's map). */
 export const setDoorState = defineCommand({
   name: 'door.setState',
