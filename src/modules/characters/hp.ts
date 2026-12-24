@@ -215,11 +215,12 @@ export function stepHp(current: number, max: number | null, step: 1 | -1): numbe
 }
 
 /**
- * The HP at which the rules set marks a character Down (`death.at`, 07), from the top rules set that says; null when
- * none does (then the app never calls 0 "Down").
+ * The HP at which the rules set marks a character Down (`death.at`, 07), from the top rules set that says (the
+ * list is lowest first), as the database reads it (`private.down_at`); null when none does (then the app never calls 0
+ * "Down").
  */
 export function downAtOf(rulesSets: readonly Record<string, unknown>[]): number | null {
-  for (const set of rulesSets) {
+  for (const set of [...rulesSets].reverse()) {
     const death = set.death;
     if (death && typeof death === 'object' && !Array.isArray(death)) {
       const at = (death as Record<string, unknown>).at;

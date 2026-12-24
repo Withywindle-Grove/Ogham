@@ -18,6 +18,7 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList, SkeletonRows, StackedButton, WarningLine, WarningSign } from '../ui/parts.tsx';
 import { loadCampaignSetting } from './campaignSetting.ts';
+import { acStyleOf } from './fromSetting.ts';
 import { MakeItemFields } from './MakeItemSheet.tsx';
 import { Lines } from './RulesBrowser.tsx';
 import './MakeItemSheet.css';
@@ -26,7 +27,7 @@ import './MakeItemSheet.css';
 export async function loadMadeRules(db: Db, userId: string, campaignId: string): Promise<MakeRules | null> {
   const [setting, settings] = await Promise.all([loadCampaignSetting(db, userId, campaignId), loadCampaignSettings(db, campaignId)]);
   if (!setting || !settings) return null;
-  return { mode: encumbranceModeOf(settings), denominations: denominationsOf(setting.rulesSets), ascending: acDirection(setting.rulesSets) === 'ascending', categories: setting.itemCategories };
+  return { mode: encumbranceModeOf(settings), denominations: denominationsOf(setting.rulesSets), ascending: acDirection(setting.rulesSets, acStyleOf(setting)) === 'ascending', categories: setting.itemCategories };
 }
 
 /** Offline, a made thing's Approve and Send back wait, as Send (`PackAddItem`) and Divide do (MG-3; spec 10b, Offline). */

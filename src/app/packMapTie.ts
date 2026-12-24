@@ -19,7 +19,8 @@
 // copy, left untied part-way, is found the same way. Still open: two devices making their copies in the same second.
 import { runCommand, failed, ok, type CommandRegistry, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { addPlaceMap, loadPackPicture, loadPlaceTie, mapCopyName, setPlaceMap, untiedMapCopy } from '../modules/expedition/placeMap.ts';
+import { addPlaceMap, loadPackPicture, loadPlaceTie, setPlaceMap, untiedMapCopy } from '../modules/expedition/placeMap.ts';
+import { loadMapCopyName, PLAIN_MAP_NAME } from '../modules/expedition/placeMapName.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
 
 /** The pack's picture couldn't be fetched: nothing is added. */
@@ -42,7 +43,10 @@ export function tiePackMap(
   const already = running.get(key);
   if (already) return already;
   const run = (async (): Promise<CommandResult<string>> => {
-    let assetId = await untiedMapCopy(db, campaignId, mapCopyName(title, place.name));
+    // A copy left part-way is found by the name a copy is given now, the one players may read; any other is left alone,
+    // and so is one with the plain name: it may be another map's.
+    const named = await loadMapCopyName(db, campaignId, place.id, title);
+    let assetId = named.ok && named.value !== PLAIN_MAP_NAME ? await untiedMapCopy(db, campaignId, named.value) : null;
     if (!assetId) {
       const image = await loadPackPicture(db, packed);
       if (!image) return failed(PACK_PICTURE_UNREAD_WORDS);

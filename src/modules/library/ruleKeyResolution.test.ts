@@ -5,8 +5,9 @@
 //   * the loaded setting names the pinned pack as winner (picked), and the loser's rule reads the winner's choice
 //     (when it has one of that id);
 //   * the engine's reading of a group (acStyleOf) follows the winner, and follows a new GM pick;
+//   * an attach whose pin can't be read or saved is refused, and the pack in use still decides (#1984);
 //   * removing the pinned pack clears the pick and the next pack's choice counts.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { forgetCampaignSetting, loadCampaignSetting } from '../../app/campaignSetting.ts';
 import { choicesInPlay, groupChoice } from './settingInPlay.ts';
@@ -14,8 +15,8 @@ import { acStyleOf } from '../../app/fromSetting.ts';
 import { updateCampaign } from '../../core/campaignCommands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { runCommand, type Command, type CurrentUser } from '../../core/commands.ts';
-import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
-import { attachPack, detachPack } from './campaignPacks.ts';
+import { createFakeDb, type FailingRead, type FakeWorld } from '../../testing/fakeDb.ts';
+import { attachPack, CHOICES_NOT_KEPT_WORDS, detachPack } from './campaignPacks.ts';
 
 let world: FakeWorld;
 let gm: string;
@@ -75,6 +76,39 @@ describe('attaching a rival rule', () => {
     ]);
     // The homebrew is on top, yet the setting pack keeps deciding until the GM chooses.
     expect(settingsNow().ruleGroups).toEqual({ 'item-load': fenId, 'ac-style': fenId });
+  });
+});
+
+describe('attaching when the choices in use cannot be kept (#1984)', () => {
+  /** The campaign's settings fail to read, or to save, once Fen is in; everything else works. */
+  const breakSettings = (which: 'select' | 'update') => {
+    const from = world.db.from.bind(world.db) as unknown as (table: string) => Record<'select' | 'update', (...args: unknown[]) => FailingRead>;
+    const broken = (table: string) => {
+      const query = from(table);
+      if (table !== 'campaigns') return query;
+      const real = query[which].bind(query);
+      query[which] = (...args) => real(...args).failing({ message: 'The connection dropped.' });
+      return query;
+    };
+    vi.spyOn(world.db, 'from').mockImplementation(broken as unknown as typeof world.db.from);
+  };
+
+  // Purpose: the new pack goes on top, so unless the pack in use is pinned first its rule stops counting with no word
+  // said. When the pin can't be saved, or the settings can't be read to make it, the pack isn't attached and it says so.
+  it.each(['select', 'update'] as const)('refuses the attach when the settings %s fails, and the rule in use still counts', async (which) => {
+    await run(attachPack, { campaignId, packId: fenId });
+    breakSettings(which);
+    expect(await run(attachPack, { campaignId, packId: zineId })).toMatchObject({ ok: false, message: CHOICES_NOT_KEPT_WORDS });
+    vi.restoreAllMocks();
+    expect(world.tables.campaign_packs.map((l) => l.pack_id)).toEqual([fenId]);
+    expect(groupChoice(await load(), 'item-load')?.packId).toBe(fenId);
+  });
+
+  // Purpose: a pack that is in the campaign already is refused before anything is pinned.
+  it('a pack already attached is refused and pins nothing', async () => {
+    await run(attachPack, { campaignId, packId: fenId });
+    expect(await run(attachPack, { campaignId, packId: fenId })).toMatchObject({ ok: false, message: 'Those setting rules are already in this campaign.' });
+    expect(settingsNow().ruleGroups).toBeUndefined();
   });
 });
 
