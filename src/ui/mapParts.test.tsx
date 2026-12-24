@@ -5,6 +5,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Dialog } from './Dialog.tsx';
 import { firstTwoWords, MapCard, MapPopup, type MapSource } from './MapParts.tsx';
 
 // Purpose (#851, the lead): beside the tools a map's title is never cut shorter than its first two words; this is the
@@ -202,6 +203,24 @@ describe('the map pop-up (mc-43, mc-43a)', () => {
     expect(percent()).toBe('50%');
     fireEvent.keyDown(window, { key: '0' });
     expect(percent()).toBe('33%');
+  });
+
+  // Purpose: with a pop-up open over the map (a door's, a rule to read), the arrows are that pop-up's: the map behind it
+  // must not wander off.
+  it('leaves the keys to a pop-up over it', () => {
+    const map = (over: boolean) => (
+      <>
+        <MapPopup source={HARBOUR} place="The Drowned Harbour" onClose={() => undefined} />
+        {over && <Dialog label="A rule to read" onClose={() => undefined}>Words</Dialog>}
+      </>
+    );
+    const { rerender } = render(map(true));
+    loaded();
+    fireEvent.keyDown(window, { key: '+' });
+    expect(percent()).toBe('33%');
+    rerender(map(false));
+    fireEvent.keyDown(window, { key: '+' });
+    expect(percent()).toBe('50%');
   });
 
   // Purpose: the wheel zooms about the pointer (M5).

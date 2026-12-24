@@ -413,6 +413,18 @@
   }
 }
 
+/* At the foot (97-G63, 97-H24; #1793): over another pop-up, which stays bright; on a phone a hair rule parts the two. */
+.dialog__backdrop--foot {
+  align-items: flex-end;
+  background: transparent;
+}
+
+@media (max-width: 699px) {
+  .dialog__backdrop--foot > .dialog {
+    border-block-start: var(--line-hair) solid var(--rule);
+  }
+}
+
 /* Table (T4, retest 4): every table sheet (a describing table, names, the kit's rolls) on a tablet takes the screen's
    width up to the page's 1024 px, centred, so its rows never wrap as on a phone. On a phone it is the sheet from the
    bottom, as every sheet. */

@@ -299,13 +299,13 @@ describe('the sheet (97-G60)', () => {
     open();
     await loaded();
     await waitFor(() => expect(document.querySelectorAll('.gm-map__secret')).toHaveLength(1));
-    expect(document.querySelectorAll('.big-map__door--secret')).toHaveLength(1);
+    expect(document.querySelectorAll('.door-mark--secret')).toHaveLength(1);
     cleanup();
     world.tables.way_reveals.push({ id: 'reveal-1', campaign_id: campaign, pack_id: 'pack-gull', route_entry_id: 'gt-store-door', shown: true, undone: false, version: 1 });
     open();
     await loaded();
     await screen.findByRole('img', MARKER);
-    expect(document.querySelectorAll('.gm-map__secret, .big-map__door--secret')).toHaveLength(0);
+    expect(document.querySelectorAll('.gm-map__secret, .door-mark--secret')).toHaveLength(0);
   });
 
   // Purpose (#1961, B1): the pack says there is a hidden door and gives no point, so the app can't tell which door it is.
@@ -323,7 +323,7 @@ describe('the sheet (97-G60)', () => {
     open();
     const frame = await loaded();
     await waitFor(() => expect(world.tables.level_door_ties[0]?.ties).toEqual([{ door: 0, route: 'gt-store-door', hidden: true, ...(point ? {} : { guess: true }) }]));
-    expect(document.querySelectorAll('.big-map__door--secret')).toHaveLength(marked);
+    expect(document.querySelectorAll('.door-mark--secret')).toHaveLength(marked);
     expect(document.querySelectorAll('.gm-map__secret')).toHaveLength(marked);
     await drag(frame, [7, 3], [2, 3]);
     await waitFor(async () => expect((await plan())?.at(-1)).toEqual(ends));

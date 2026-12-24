@@ -437,7 +437,7 @@ describe("Players' view (82-2 P, story 34)", () => {
     const before = written();
     const view = open();
     await loaded();
-    const theGms = () => ['.big-map__door--secret', '.gm-map__secret', '.gm-map__room'].map((one) => document.querySelector(one) !== null);
+    const theGms = () => ['.door-mark--secret', '.gm-map__secret', '.gm-map__room'].map((one) => document.querySelector(one) !== null);
     expect(theGms()).toEqual([true, true, true]);
     await userEvent.click(screen.getByRole('switch', { name: 'Players’ view' }));
     await screen.findByText('Players’ view: switch it off to move the party.');

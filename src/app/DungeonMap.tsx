@@ -7,11 +7,11 @@
 //   * Next turn is the strip's own (`onNextTurn`): it carries out every group's plan with the clock's step
 //     (turnPlans.ts). The map closes once the clock has moved; a turn that did not go leaves it open.
 //   * Whether this map opens where the party stands is useBigMapHere.tsx's; put down anywhere is DungeonMapWays.tsx's; the
-//     eyes are mapEyes.tsx's; the close after a turn is useCloseAfterTurn.ts's; the Players' view is
-//     DungeonMapReveal.tsx's; the doors and the players' copies of each level (sb-1), sent from here, are useMapSends.ts's.
+//     eyes are mapEyes.tsx's; the close after a turn is useCloseAfterTurn.ts's; the Players' view is DungeonMapReveal.tsx's;
+//     the doors and the players' copies of each level (sb-1), sent from here, are useMapSends.ts's; a tap on a door is
+//     useGmDoor.tsx's.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { dimRuns, exploredOn, loadRevealed, markersOf, waysAt } from '../modules/expedition/bigMap.ts';
 import { BIG_MAP_WORDS, footWords, squaresWithin, type PlanStop } from '../modules/expedition/bigMapWords.ts';
@@ -25,6 +25,7 @@ import { clearGroupPlan, setGroupPlan, type GroupPlan } from '../modules/expedit
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import type { DrawnLine } from '../modules/expedition/planLine.ts';
+import { playersDoors } from '../modules/expedition/playersLine.ts';
 import { putAwaySceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { turnDistance } from '../modules/expedition/turnDistance.ts';
@@ -38,8 +39,11 @@ import { PlayersViewSwitch, usePlayersView } from './DungeonMapReveal.tsx';
 import { usePutDown } from './DungeonMapWays.tsx';
 import { TURN_TILE_WORDS } from './GmTurnTile.tsx';
 import { useLiveReveals, useMapEyes } from './mapEyes.tsx';
+import type { PartyMemberShown } from './PartyFigures.tsx';
 import { registry } from './services.ts';
 import { useCloseAfterTurn } from './useCloseAfterTurn.ts';
+import { useGmDoor } from './useGmDoor.tsx';
+import { useGridPicture } from './useGridPicture.ts';
 import { DOORS_FAILED_WORDS } from './useLevelDoors.ts';
 import { useMapSends } from './useMapSends.ts';
 import { COPY_FAILED_WORDS, type CopyMaker } from './usePlayersCopies.ts';
@@ -64,6 +68,7 @@ export function DungeonMap({
   members,
   membersOf = () => members,
   turnAt,
+  party = [],
   keyOf,
   nextLabel,
   onNextTurn,
@@ -85,6 +90,8 @@ export function DungeonMap({
   membersOf?: (group: number) => readonly Traveller[];
   /** The clock's seconds: the turn whose feet count. */
   turnAt: number;
+  /** Whose figures stand over the rule on doors. */
+  party?: readonly PartyMemberShown[];
   /** A level's key, by its pack entry id (mapKeyOf). */
   keyOf: (entryId: string) => readonly MapKeyRow[];
   /** The mode's own words for a turn. */
@@ -143,18 +150,7 @@ export function DungeonMap({
       live = false;
     };
   }, [db, grid, round, logVersion]);
-  const [link, setLink] = useState<{ assetId: string; src: string | null } | null>(null);
-  const [linkRound, setLinkRound] = useState(0);
-  const assetId = grid?.assetId ?? null;
-  useEffect(() => {
-    if (!assetId) return;
-    let live = true;
-    const path = assetPath(campaignId, assetId);
-    void fileLinks(db, [path]).then((links) => live && setLink({ assetId, src: links.get(path) ?? null }));
-    return () => {
-      live = false;
-    };
-  }, [db, campaignId, assetId, linkRound]);
+  const linked = useGridPicture(db, campaignId, grid?.assetId ?? null);
 
   const reads = `${round}:${logVersion}`;
   const reveals = loaded?.reveals ?? null;
@@ -166,6 +162,7 @@ export function DungeonMap({
   const now = useMemo(() => (loaded && level ? levelNow(level, loaded.levels.packDoors, loaded.doors) : null), [loaded, level]);
   const eyesRead = useLiveReveals(db, campaignId, reads);
   const eyes = useMapEyes({ db, user, campaignId, dungeon: loaded?.levels ?? null, index, reveals: eyesRead, moves: loaded?.moves ?? [], keyOf, explain: blocked.explain, onChanged: changed });
+  const gmDoor = useGmDoor({ db, user, campaignId, read: loaded, index, keyOf, party, explain: blocked.explain, changed });
   const busy = useRef(false);
   const putDown = usePutDown({ db, user, campaignId, group, levels: loaded?.levels ?? null, index, now, moves: loaded?.moves ?? [], radii: loaded?.radii ?? new Map(), busyRef: busy, changed, regionalTables });
 
@@ -314,7 +311,6 @@ export function DungeonMap({
       });
   }
 
-  const linked = link && link.assetId === assetId ? link : null;
   const explored = grid ? exploredOn(moves, grid.id) : [];
   const shownNow = revealed?.gridId === grid?.id ? (revealed?.value ?? []) : [];
   const notes = seen
@@ -335,7 +331,7 @@ export function DungeonMap({
           setDrawing(null);
         }}
         levelEye={eyes.level}
-        source={picture?.src ? { src: picture.src, alt: `${level.name}, the map` } : { src: linked?.src ?? null, alt: `${level.name}, the map`, failed: !!linked && !linked.src }}
+        source={picture?.src ? { src: picture.src, alt: `${level.name}, the map` } : { src: linked.src, alt: `${level.name}, the map`, failed: linked.failed }}
         emptyWords={grid ? undefined : BIG_MAP_WORDS.noGrid}
         grid={
           !grid || !now
@@ -345,14 +341,14 @@ export function DungeonMap({
                   width: grid.width,
                   height: grid.height,
                   pixels: grid.pixels,
-                  doors: seen.doors,
+                  doors: playersDoors(seen),
                   unfound: new Set<number>(),
                   painted: picture?.src ? undefined : { doors: grid.doors.filter((_, i) => unfound.has(i)), grid },
                   rooms: [],
                   dim: picture?.src ? [] : dimRuns(grid.width, grid.height, picture?.cleared ?? seen.squares),
                   fog: 'dark',
                 }
-              : { width: grid.width, height: grid.height, pixels: grid.pixels, doors: now.grid.doors, unfound: walled, rooms: level.rooms, dim: dimRuns(grid.width, grid.height, [...explored, ...shownNow]), fog: 'dim' }
+              : { width: grid.width, height: grid.height, pixels: grid.pixels, doors: now.grid.doors.map((d, i) => ({ ...d, broken: gmDoor.doors[i]?.shown === 'broken' })), unfound: walled, rooms: level.rooms, dim: dimRuns(grid.width, grid.height, [...explored, ...shownNow]), fog: 'dim' }
         }
         level={seen ? null : now}
         markers={seen ? seen.markers : markers}
@@ -363,6 +359,7 @@ export function DungeonMap({
         onLine={onLine}
         onPlace={(g, to) => void putDown(g, to)}
         onTap={seen ? undefined : onTap}
+        doors={seen ? null : gmDoor}
         tapAnyZoom={!own}
         keyRows={keyOf(level.entryId).map((row) => ({ ...row, eye: eyes.room(row.number) }))}
         switches={
@@ -379,11 +376,9 @@ export function DungeonMap({
         nextLabel={nextLabel}
         onNext={(button) => void next(button)}
         onClose={onClose}
-        onRetry={() => {
-          if (assetId) forgetFileLinks(assetPath(campaignId, assetId));
-          setLinkRound((n) => n + 1);
-        }}
+        onRetry={linked.again}
       />
+      {!seen && gmDoor.popUp}
       {blocked.sheet}
     </>
   );

@@ -10,7 +10,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import { listenAcrossReturns } from '../core/comingBack.ts';
-import { watchLog, watchRows, type LoggedChange } from '../core/events.ts';
+import { watchLog, watchRows } from '../core/events.ts';
 import { isOwnRequest, onOwnWrite } from '../core/ownWrites.ts';
 import type { Db } from '../core/supabase.ts';
 import { Icon } from '../ui/icons.tsx';
@@ -18,6 +18,7 @@ import { CloseButton } from '../ui/parts.tsx';
 import { useHeldWhileHidden } from '../ui/tabShown.ts';
 import { checkCampaignSetting, checkKnownItems, forgetCampaignSetting, mayMakeItemKnown } from './campaignSetting.ts';
 import { allUp, FIRST_VERSIONS, TABLE_VERSION_NAMES, TABLE_VERSIONS, type TableVersions } from './logTableCounts.ts';
+import { heardShareOf, type HeardShare } from './heardShares.ts';
 import { LogView } from './LogView.tsx';
 import './campaignLog.css';
 
@@ -38,20 +39,6 @@ const LIVE_ROWS = ['group_place_signals', 'places', 'message_recipients', 'messa
 const TIMER_ROWS = ['campaign_timers'] as const;
 // How long to wait after a log entry before reloading, so one action's several entries reload once (ms).
 const SETTLE = 400;
-
-/** A share-out record of a character, as its log line brought it (LU4, story 32): the player's "+N XP". */
-export interface HeardShare {
-  id: string;
-  actorId: string;
-  given: number;
-}
-
-/** A new xp_shares row in a log line (an insert holds the whole row), or null. */
-function heardShareOf(event: LoggedChange | undefined): HeardShare | null {
-  const row = event?.targetTable === 'xp_shares' && !event.before ? event.after : null;
-  if (!row || typeof row.id !== 'string' || typeof row.actor_id !== 'string' || typeof row.given !== 'number' || row.undone === true) return null;
-  return { id: row.id, actorId: row.actor_id, given: row.given };
-}
 
 type CampaignLogValue = {
   db: Db;

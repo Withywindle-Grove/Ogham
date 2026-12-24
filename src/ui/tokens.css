@@ -52,6 +52,7 @@
      dark, so these are too. */
   --map-around: #9d9487; /* round the picture */
   --map-mark: #28231d; /* a number, its circle, a door */
+  --map-door: #7d4f26; /* a door's wood (97-G101; #1793) */
   --map-mark-edge: #fffdf8; /* the light edge of a line, a marker and a circle: 3:1 on any ground */
   --map-dim: rgb(0 0 0 / 28%); /* what players don't see */
   --map-plan: #6e2a1f; /* the plan's part of this turn, and the markers */

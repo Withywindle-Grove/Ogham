@@ -2,10 +2,10 @@
 // on an expedition: it opens the sheets (SuggestSheets.tsx) and sends what they say. A suggestion goes to the caller, or
 // to the GM from the caller's own player and where the group has none; the database decides (sceneSuggestions.ts). For
 // the caller's player it reads what stands with them (useSuggestionsRead.tsx), for the tiles at the top of the notices,
-// and passes one on with one tap. It never moves the party. Nobody else reads anything here, so a Scene opens with no
-// request more.
-import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { runCommand, type Command, type CurrentUser } from '../core/commands.ts';
+// and passes one on with one tap. A line on the dungeon map goes the same way (SB23; #1794; PlayersBigMap.tsx). It never
+// moves the party. Nobody else reads anything here until they open the map, so a Scene opens with no request more.
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { runCommand, type Command, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import type { CharacterRef } from '../modules/characters/commands.ts';
@@ -18,7 +18,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { RefreshFailedRow } from '../ui/WhereToParts.tsx';
 import { usePlayerOnly } from './playerOnly.tsx';
-import { PlayersSuggestionsContext, SUGGEST_WORDS, type AskedOfCaller, type PlayersSuggestionsView } from './playersSuggestions.ts';
+import { PlayersSuggestionsContext, SUGGEST_WORDS, type AskedOfCaller, type PlayersLineView, type PlayersSuggestionsView } from './playersSuggestions.ts';
 import { Portrait } from './Portrait.tsx';
 import { registry } from './services.ts';
 import { SuggestSheet } from './SuggestSheets.tsx';
@@ -55,25 +55,31 @@ export interface PlayersSuggestionsProps {
   now: number;
   sun: Daylight | null;
   rest: RestRule | null;
+  /** The dungeon levels whose map this person can open, by their grids: a line on one opens it (SB23; #1794). */
+  mapGrids?: readonly string[];
   /** The screen's Error line shows over the Scene: the failed read's row is left out (P8 #731 ⚑2). */
   lineAbove?: boolean;
   children: ReactNode;
 }
 
-export function PlayersSuggestions({ db, user, campaignId, group, people, caller, suggestsAs, viewed, read, mode, units, now, sun, rest, lineAbove = false, children }: PlayersSuggestionsProps) {
+export function PlayersSuggestions({ db, user, campaignId, group, people, caller, suggestsAs, viewed, read, mode, units, now, sun, rest, mapGrids = [], lineAbove = false, children }: PlayersSuggestionsProps) {
   const show = useToast();
   const playerOnly = usePlayerOnly();
   const blocked = useBlockedSheet();
   const [choosing, setChoosing] = useState(false);
   const [open, setOpen] = useState<{ kind: SuggestKind; asked: AskedOfCaller | null } | null>(null);
   const sending = useRef(false);
+  // The dungeon map: whether it is open, and the line it was opened for.
+  const [mapOpen, setMapOpen] = useState(false);
+  const [lookedId, setLookedId] = useState<string | null>(null);
+  const onOpen = useCallback((on: boolean) => setMapOpen(on), []);
 
   const isCaller = caller !== null && caller.ownerUserId === (viewed ?? user.id);
-  const { standing, drop } = useSuggestionsRead(db, campaignId, isCaller, people.map((p) => p.id).join(' '));
+  const { standing, drop, reload } = useSuggestionsRead(db, campaignId, isCaller || mapOpen, people.map((p) => p.id).join(' '));
   // The caller's own goes to the GM at once, so what is with the caller is another player's.
   const asked = useMemo(
     () =>
-      standing
+      (isCaller ? standing : [])
         .filter((s) => s.to === 'caller' && s.group === group)
         .map((suggestion): AskedOfCaller => {
           const who = people.find((p) => p.id === suggestion.actorId);
@@ -85,22 +91,25 @@ export function PlayersSuggestions({ db, user, campaignId, group, people, caller
             words: suggestionQuote(suggestion, read.ways ?? []),
           };
         }),
-    [standing, group, people, read.ways, db, campaignId],
+    [isCaller, standing, group, people, read.ways, db, campaignId],
   );
   // A sheet opened from a suggestion that is over closes with its tile.
   if (open?.asked && !asked.some((a) => a.suggestion.id === open.asked!.suggestion.id)) setOpen(null);
   const to = caller && !isCaller ? caller.name : SUGGEST_WORDS.theGm;
   const refOf = (person: SuggestPerson): CharacterRef => ({ id: person.id, campaignId, ownerType: 'user', ownerUserId: person.ownerUserId, approval: 'approved', archived: false });
 
-  /** Runs one; done, its toast has the Undo. True when it was done. */
-  async function send<Input, Target>(command: Command<Input, Target, string>, input: Input, sentTo: string): Promise<boolean> {
+  /** Runs one; refused, a toast says why. */
+  async function run<Input, Target, Output>(command: Command<Input, Target, Output>, input: Input): Promise<CommandResult<Output>> {
     sending.current = true;
     const result = await runCommand(registry, db, user, command, input);
     sending.current = false;
-    if (!result.ok) {
-      show({ text: result.message, error: true });
-      return false;
-    }
+    if (!result.ok) show({ text: result.message, error: true });
+    return result;
+  }
+  /** The same, and its toast has the Undo. True when it was done. */
+  async function send<Input, Target>(command: Command<Input, Target, string>, input: Input, sentTo: string): Promise<boolean> {
+    const result = await run(command, input);
+    if (!result.ok) return false;
     const row = answeredRow(result);
     show({
       text: SUGGEST_WORDS.sentTo(sentTo),
@@ -113,6 +122,9 @@ export function PlayersSuggestions({ db, user, campaignId, group, people, caller
     return true;
   }
 
+  // The caller's player suggests as the caller, so that it goes to the GM whichever of their characters is open.
+  const as = isCaller ? caller : suggestsAs;
+
   async function onSend(what: Suggested | null) {
     const from = open?.asked ?? null;
     if (playerOnly.blocked('suggest')) return;
@@ -124,28 +136,66 @@ export function PlayersSuggestions({ db, user, campaignId, group, people, caller
       if (from && caller && (await send(passOnSceneSuggestion, { suggestion: from.suggestion, caller: refOf(caller) }, SUGGEST_WORDS.theGm))) drop(from.suggestion.id);
       return;
     }
-    // The caller's player suggests as the caller, so that it goes to the GM whichever of their characters is open.
-    const as = isCaller ? caller : suggestsAs;
     if (!as) return blocked.explain(SUGGEST_WORDS.notYou, SUGGEST_WORDS.notYouWhy);
     await send(sendSceneSuggestion, { character: refOf(as), what }, to);
   }
+
+  const putAway = (one: AskedOfCaller) => {
+    if (playerOnly.blocked('putNoticeAway')) return false;
+    const putBack = drop(one.suggestion.id);
+    void runCommand(registry, db, user, putAwaySceneSuggestion, { suggestion: one.suggestion, caller: caller && refOf(caller) }).then((result) => {
+      if (result.ok) return;
+      putBack();
+      show({ text: result.message, error: true });
+    });
+    return true;
+  };
+  // A line on the map (SB23; #1794). The map says who has it, and its Take back is the Undo, so no toast does.
+  const line: PlayersLineView = {
+    to: caller && !isCaller ? 'Caller' : 'GM',
+    isCaller,
+    standing,
+    onOpen,
+    looked: asked.find((a) => a.suggestion.id === lookedId) ?? null,
+    endLook: () => setLookedId(null),
+    letterOf: (id) => (people.find((p) => p.id === id)?.name ?? '').charAt(0).toLocaleUpperCase(),
+    send: async (path) => {
+      if (playerOnly.blocked('suggest') || sending.current) return false;
+      if (!as) {
+        blocked.explain(SUGGEST_WORDS.notYou, SUGGEST_WORDS.notYouWhy);
+        return false;
+      }
+      if (!(await run(sendSceneSuggestion, { character: refOf(as), what: { kind: 'travel', path } })).ok) return false;
+      await reload();
+      setLookedId(null);
+      return true;
+    },
+    passOn: async (one) => {
+      if (playerOnly.blocked('suggest') || sending.current || !caller) return;
+      await run(passOnSceneSuggestion, { suggestion: one.suggestion, caller: refOf(caller) });
+      // Refused too: it may be over, and then its buttons go.
+      await reload();
+    },
+    notNow: putAway,
+    takeBack: async (sent) => {
+      if (playerOnly.blocked('suggest') || sending.current) return;
+      for (const suggestion of sent) if (!(await run(putAwaySceneSuggestion, { suggestion, caller: caller && isCaller ? refOf(caller) : null })).ok) break;
+      await reload();
+    },
+  };
 
   const view: PlayersSuggestionsView = {
     choosing,
     setChoosing,
     open: (kind) => setOpen({ kind, asked: null }),
     asked,
-    look: (one) => setOpen({ kind: kindOf(one.suggestion), asked: one }),
-    putAway: (one) => {
-      if (playerOnly.blocked('putNoticeAway')) return false;
-      const putBack = drop(one.suggestion.id);
-      void runCommand(registry, db, user, putAwaySceneSuggestion, { suggestion: one.suggestion, caller: caller && refOf(caller) }).then((result) => {
-        if (result.ok) return;
-        putBack();
-        show({ text: result.message, error: true });
-      });
-      return true;
+    look: (one) => {
+      const { path, way } = one.suggestion;
+      if (path && !way && mapGrids.includes(path.grid)) setLookedId(one.suggestion.id);
+      else setOpen({ kind: kindOf(one.suggestion), asked: one });
     },
+    putAway,
+    line,
   };
   const from = open?.asked;
   const failed = read.failed && !lineAbove;

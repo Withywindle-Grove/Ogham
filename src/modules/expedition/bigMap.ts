@@ -18,7 +18,7 @@ import { inLevelOrder, levelOf } from './levelFile.ts';
 import { readRoute, type RouteLock } from '../library/routes.ts';
 import { levelFinder, levelLinks, type DungeonPlace, type LevelLink } from './levelLinks.ts';
 import { inRoom, readLevelMap, type LevelRoom } from './levelMap.ts';
-import { idNow, keptAsHidden, ROUTE_FIELDS, withEndsNow } from './packWays.ts';
+import { idNow, isHiddenWay, keptAsHidden, ROUTE_FIELDS, withEndsNow } from './packWays.ts';
 import { loadFormatVersions, withPlaceType } from './placePlay.ts';
 import { idsOf, loadLevelPlaces } from './renamedLevels.ts';
 import type { SquarePoint } from './vttReader.ts';
@@ -90,13 +90,18 @@ export interface BigMapLevels {
   hiddenWays: Record<string, unknown>;
   /** The pack's shape, read before the pack itself (`loadDoorShape`): sent with the ties too. */
   shape: string | null;
-  /** The lock or the stuck mark that the pack gives a way, by its id: what a door is until the GM changes it. */
+  /** What the pack says of a way that the map asks of it, by its id: its lock or stuck mark, what a door is until the GM
+   *  changes it; and of a hidden way, the places it joins. */
   packDoors: ReadonlyMap<string, PackDoor>;
+  /** The hidden ways the GM showed (way.reveal), by their ids now. */
+  shownWays: ReadonlySet<string>;
 }
 
 export interface PackDoor {
   locked?: RouteLock;
   stuck?: boolean;
+  /** A hidden way's two places by name, for the GM's screen alone; one the pack doesn't have is left out. */
+  joins?: string[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -211,10 +216,11 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
   const packDoors = new Map(
     routes.flatMap((row): [string, PackDoor][] => {
       const route = readRoute(row.packEntryId, row.data);
-      return route && (route.locked || route.stuck) ? [[route.id, { locked: route.locked, stuck: route.stuck }]] : [];
+      const joins = route && isHiddenWay(row.data) ? { joins: [route.from, route.to].flatMap((id) => byId.get(id)?.name ?? []) } : null;
+      return route && (route.locked || route.stuck || joins) ? [[route.id, { locked: route.locked, stuck: route.stuck, ...joins }]] : [];
     }),
   );
-  return { packId, entryId, dungeon: area?.name ?? '', links, packDoors, hiddenWays: hiddenWays(routes), shape, levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
+  return { packId, entryId, dungeon: area?.name ?? '', links, packDoors, shownWays: reveals, hiddenWays: hiddenWays(routes), shape, levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
 }
 
 /** A way to take from a square (DM7; 82-5): the far level, the square there, and whether it goes up or down. */

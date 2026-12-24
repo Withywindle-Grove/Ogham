@@ -92,11 +92,20 @@ export type IconName =
   | 'gem'
   // The Encounter tile's sheet (#1678; frames 97-G12, 97-G45): a wand for Ad-hoc, a small house for what isn't built yet.
   | 'wand'
-  | 'house'
   // A trap by its kind (trp-1; frames 97-G70 to 97-G75, 97-P36; #1697): a pit with its stakes, the mark of a room trap and of
   // the caught player's alert (a stand-in until its own picture comes); a jaw trap, where the pack marks no kind.
   | 'pit-trap'
-  | 'jaw-trap';
+  | 'jaw-trap'
+  // A door as it stands and what the GM does to it (SB21; frame 97-G101; #1793).
+  | 'door-open'
+  | 'door-locked'
+  | 'door-stuck'
+  | 'door-secret'
+  | 'door-blocked'
+  | 'door-broken'
+  | 'door-unlock'
+  | 'door-force'
+  | 'house';
 
 const PATHS: Record<IconName, ReactNode> = {
   // A paw print, filled: four toes and the pad.
@@ -160,6 +169,57 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M3 17a9 9 0 0 1 18 0z" />
       <path d="M5.5 11l2.8 2 .7-3.6L12 12l3-2.6.7 3.6 2.8-2" />
       <path d="M12 17v3M8 20h8" />
+    </>
+  ),
+  // A door in its frame: ajar; shut with a wedge; dashed (not found); crossed; cracked.
+  'door-open': (
+    <>
+      <path d="M4 21h16M6 21V4h8" />
+      <path d="M14 4l4 2.5V21M14 4v17" />
+    </>
+  ),
+  'door-stuck': (
+    <>
+      <path d="M6 21V4h12v17M4 21h16M14.5 12.5h.5" />
+      <path d="M9 21l3-4 3 4z" fill="currentColor" />
+    </>
+  ),
+  'door-secret': (
+    <>
+      <path d="M6 21V4h12v17" strokeDasharray="2.6 3.4" />
+      <path d="M4 21h16" />
+    </>
+  ),
+  'door-blocked': (
+    <>
+      <path d="M6 21V4h12v17M4 21h16" />
+      <path d="M9.5 9.5l5 5M14.5 9.5l-5 5" />
+    </>
+  ),
+  'door-broken': (
+    <>
+      <path d="M6 21V4h12v17M4 21h16" />
+      <path d="M13 4l-2 5 3 3-3 4 1 5" />
+    </>
+  ),
+  // An arrow into a door.
+  'door-force': (
+    <>
+      <path d="M14 21V4h6v17M12 21h10" />
+      <path d="M2 12h8M7 8.5l3.5 3.5L7 15.5" />
+    </>
+  ),
+  // A padlock with its keyhole, shut and open.
+  'door-locked': (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="1.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2" />
+    </>
+  ),
+  'door-unlock': (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="1.5" />
+      <path d="M8 11V8a4 4 0 0 1 7.5-2M12 15v2" />
     </>
   ),
   // A key lying on its side: the round bow at the left, the shaft and two teeth (82-2's Key).

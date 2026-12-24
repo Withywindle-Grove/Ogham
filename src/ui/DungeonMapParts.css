@@ -1,34 +1,5 @@
 /* A dungeon level's map (dungeon-maps DM9; frame 82-6 of december/82): the picture and what is drawn in its own pixels
-   for the GM's map and the players', and the players' map's own head and foot. The GM's: GmDungeonMap.css. */
-
-/* The head: the levels. */
-.big-map__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.big-map__levels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  min-inline-size: 0;
-}
-
-/* A long level name wraps its button, never cut (82-12). */
-.big-map__level {
-  min-block-size: var(--tap);
-  white-space: normal;
-  overflow-wrap: break-word;
-  text-align: start;
-}
-
-.big-map__level[aria-pressed='true'] {
-  border-color: var(--selected-edge);
-  background: var(--selected);
-}
+   for the GM's map and the players'. What stands round it and over it at one size: GmDungeonMap.css. */
 
 /* The frame: the map pop-up's picture frame; a drag on the map moves it, on a marker moves the marker. */
 .big-map__frame {
@@ -77,39 +48,7 @@
   fill: var(--map-dim);
 }
 
-.big-map__door path {
-  fill: none;
-  stroke: var(--map-mark);
-  stroke-width: var(--line-strong);
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.big-map__door--open path {
-  stroke: var(--map-plan-rest);
-}
-
-/* An unfound secret door: dashed, in the warning colour (DM9). */
-.big-map__door--secret path {
-  stroke: var(--map-guide);
-  stroke-dasharray: var(--space-1) var(--space-1);
-}
-
-/* A group's marker: a tap's size at any zoom, the accent's disc with the footprints; the second group's numbered. */
-.big-map__marker {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  inline-size: var(--tap);
-  block-size: var(--tap);
-  translate: -50% -50%;
-  border: var(--line-selected) solid var(--sheet);
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: var(--shadow-button);
-}
-
+/* A second group's number, on its marker. */
 .big-map__marker-number {
   position: absolute;
   inset-block-start: calc(-1 * var(--space-2));
@@ -122,23 +61,6 @@
   background: var(--sheet);
   color: var(--ink);
   font-size: var(--text-14);
-}
-
-/* The foot: the words at the left, then zoom and Fit. */
-.big-map__foot {
-  flex-wrap: wrap;
-}
-
-/* The words take the row; on a narrow screen (under about 18 words' width) they take it whole and Zoom and Fit wrap
-   under them, rather than squeezing the words into a column. */
-.big-map__words {
-  flex: 1 1 18em;
-  min-inline-size: 0;
-}
-
-.big-map__feet {
-  margin: 0;
-  font-weight: var(--weight-bold);
 }
 
 /* What players don't see, as they see it (82-2 P, 82-6; #959): the fog, solid. */

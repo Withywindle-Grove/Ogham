@@ -33,14 +33,14 @@ describe("one group's turn", () => {
   const grid = (id: string) => ({ id, placeId: `p-${id}`, assetId: `a-${id}`, width: 10, height: 4, feet: 10, pixels: 50, walls: [] as GridWall[], doors: [] as GridDoor[], viewAssetId: null });
   const level = (entryId: string, more: Partial<BigMapLevel>): BigMapLevel => ({ entryId, name: entryId, placeId: `p-${entryId}`, grid: null, rooms: [], ties: [], unfound: new Set(), walled: new Set(), ...more });
   const dungeon: BigMapLevels = {
-    packId: 'pack', entryId: 'ground', dungeon: 'The Gull Tower', at: 1, links: [], hiddenWays: {}, shape: null, packDoors: new Map(),
+    packId: 'pack', entryId: 'ground', dungeon: 'The Gull Tower', at: 1, links: [], hiddenWays: {}, shape: null, packDoors: new Map(), shownWays: new Set(),
     levels: [
       level('cellar', { grid: grid('g-cellar'), rooms: [{ key: '7', squares: [{ x0: 0, y0: 0, x1: 3, y1: 3 }], entryId: 'well' }] }),
       level('ground', { grid: { ...grid('g-ground'), walls: WALLS, doors: [DOOR] }, rooms: [{ key: '1', squares: [{ x0: 0, y0: 0, x1: 4, y1: 4 }], entryId: 'gate-hall' }] }),
     ],
     ways: [{ routeId: 'stair', from: { level: 1, square: [9, 1] }, to: { level: 0, square: [2, 2] }, oneWay: false }],
   };
-  const kept = (state?: 'locked' | 'open'): DoorsKept => ({ ways: new Map(), plain: new Map(state ? [['g-ground:0', state]] : []), letThrough: new Set() });
+  const kept = (state?: 'locked' | 'open'): DoorsKept => ({ ways: new Map(), plain: new Map(state ? [['g-ground:0', state]] : []), letThrough: new Set(), under: new Map() });
   const moves: GridMoveRow[] = [{ id: 'm', group_number: 1, grid_id: 'g-ground', kind: 'place', at: [6, 1], feet: 0, clock_seconds: 0, explored: [[6, 1]], undone: false }];
   const plan = (path: Square[], way: string | null = null): GroupPlan => ({ group: 1, gridId: 'g-ground', path, way });
   const turn = (more: Partial<Parameters<typeof turnOfPlan>[0]>) => turnOfPlan({ plan: plan(row(7, 9)), dungeon, doors: kept(), moves, left: 60, radii: [], ...more });

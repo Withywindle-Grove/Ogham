@@ -40,9 +40,12 @@ export async function squareOnScreen(page: Page, x: number, y: number) {
   return { x: img.x + (x + 0.5) * PX * scale, y: img.y + (y + 0.5) * PX * scale };
 }
 
+/** The marker on the players' map, where a drag draws a way to suggest (#1794). */
+export const playersMarker = (page: Page) => page.getByRole('img', { name: 'The party’s marker: drag it to draw a way to suggest' });
+
 /** Drags the party's marker over these squares' middles; `hold`: held still past the hold time first, so it is put down. */
-export async function dragMarker(page: Page, over: readonly (readonly [number, number])[], hold = false) {
-  const from = await box(partyMarker(page));
+export async function dragMarker(page: Page, over: readonly (readonly [number, number])[], hold = false, marker = partyMarker(page)) {
+  const from = await box(marker);
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   if (hold) await page.waitForTimeout(700);
