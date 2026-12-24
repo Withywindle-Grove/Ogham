@@ -8,6 +8,7 @@ import { otherSideName } from '../../modules/expedition/encounterSequence.ts';
 import { meetEncounter, type MeetPiece } from '../../modules/expedition/encounterPlay.ts';
 import { readSceneForPlayers } from '../../modules/expedition/sceneForPlayers.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
+import { readEntries } from '../../modules/library/entryRead.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { readPackJson } from '../../modules/library/packFile.ts';
 import { leaksIn, logRead, readText, type Scenario } from './scenario.ts';
@@ -60,12 +61,14 @@ export const scenarios: Scenario[] = [
       const secrets = ['lurkers-by-day-7q', 'lurkers-by-night-7q', String(DAY_HP), String(NIGHT_HP)];
       const everything = async (who: 'gm' | 'playerA' | 'outsider') =>
         readText(
-          await ctx.read(who, async (db) => ({
-            encounters: (await db.from('waiting_encounters').select('*').eq('campaign_id', campaign.id)).data ?? [],
-            entries: (await db.from('library_entries').select('*').eq('pack_id', packId)).data ?? [],
-            events: (await db.from('events').select('*').eq('campaign_id', campaign.id)).data ?? [],
-            scene: await readSceneForPlayers(db, campaign.id),
-          })),
+          await ctx.read(who, async (db) => {
+            const encounters = await db.from('waiting_encounters').select('*').eq('campaign_id', campaign.id);
+            const entries = await readEntries(db, { packIds: [packId], hidden: true });
+            const events = await db.from('events').select('*').eq('campaign_id', campaign.id);
+            // A read that failed would pass as one that tells nothing.
+            expect([encounters.error, events.error, entries.kind === 'couldNotRead'], `${who} (${ctx.side})`).toEqual([null, null, false]);
+            return { encounters: encounters.data, entries, events: events.data, scene: await readSceneForPlayers(db, campaign.id) };
+          }),
         ) + (await logRead(ctx, who, campaign.id)).all;
       expect(leaksIn(await everything('gm'), secrets), `the GM reads them all (${ctx.side})`).toEqual(secrets);
       for (const who of ['playerA', 'outsider'] as const) expect(leaksIn(await everything(who), secrets), `${who} (${ctx.side})`).toEqual([]);

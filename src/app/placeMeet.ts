@@ -15,7 +15,7 @@ import type { EncounterPiece } from '../modules/expedition/encounterSequence.ts'
 import { countInLine, idsInFacts } from '../modules/expedition/pieceNames.ts';
 import type { BookFoe } from '../modules/expedition/bookRows.ts';
 import { creaturesNamed, creaturesOf, type PlaceCreatures } from '../modules/expedition/placeCreatures.ts';
-import { creatureLooksOf, creatureWordsOf } from '../modules/expedition/placeFromPack.ts';
+import { creatureLooksOf, creatureWordsOf, pieceFactOf } from '../modules/expedition/placeFromPack.ts';
 import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
 import { bookReader, type AtHandPlace, type AtHandRead } from './placeLinesAtHand.ts';
 
@@ -61,15 +61,22 @@ function linesOfPieces(pieces: readonly Piece[], contents: readonly unknown[]): 
   const lineOf = new Map<string, number>();
   const taken = new Set<string>();
   const looks = contents.map((c) => (isObject(c) ? creatureLooksOf(c) : []));
+  const marked = new Set(creaturesOf(contents).flatMap((c) => (c.group === null ? [] : c.lines)));
   type Line = Record<string, unknown>;
-  const sameWords = (p: Piece, at: number) => looks[at]!.some((look, part) => look === p.text.trim() && !taken.has(`${at}/${part}`));
-  const sameStatLine = (p: Piece, c: Line) => creatureWordsOf(c) === p.gm.statLine.trim();
+  /** Which part of the line's look the piece says, of those no piece has yet; -1 for none. */
+  const partOf = (p: Piece, at: number) => looks[at]!.findIndex((look, part) => look === p.text.trim() && !taken.has(`${at}/${part}`));
+  const sameWords = (p: Piece, at: number) => partOf(p, at) >= 0;
+  const sameStatLine = (p: Piece, c: Line) => pieceFactOf(creatureWordsOf(c)) === p.gm.statLine.trim();
   const sameCreature = (p: Piece, c: Line) => idsInFacts(p.gm).some((n) => n.kind === 'statBlock' && n.id === text(c.statBlockId));
-  // The surest first: a piece as it was made, then one with its stat line changed, then one with its words changed.
+  /** Whether a part of the line's look still waits for its piece. */
+  const waits = (at: number) => [...lineOf.values()].filter((line) => line === at).length < looks[at]!.length;
+  // The surest first: a piece as it was made, then one with its stat line changed, then one with its words changed, then
+  // one with both changed, where the pack marks the line a group apart (#2096): the group would be listed a second time.
   const passes: ((p: Piece, c: Line, at: number) => boolean)[] = [
     (p, c, at) => sameStatLine(p, c) && sameWords(p, at),
     (p, c, at) => sameCreature(p, c) && sameWords(p, at),
-    (p, c, at) => sameCreature(p, c) && sameStatLine(p, c) && ![...lineOf.values()].includes(at),
+    (p, c, at) => sameCreature(p, c) && sameStatLine(p, c) && waits(at),
+    (p, c, at) => marked.has(at) && sameCreature(p, c) && waits(at),
   ];
   for (const madeFrom of passes) {
     for (const p of pieces) {
@@ -77,8 +84,8 @@ function linesOfPieces(pieces: readonly Piece[], contents: readonly unknown[]): 
       const at = contents.findIndex((c, i) => isObject(c) && madeFrom(p, c, i));
       const line = contents[at];
       if (!isObject(line)) continue;
+      taken.add(`${at}/${partOf(p, at)}`);
       lineOf.set(p.id, at);
-      taken.add(`${at}/${looks[at]!.indexOf(p.text.trim())}`);
       if (!sameStatLine(p, line)) lines[at] = { ...line, count: countInLine(p.gm.statLine), hp: null };
     }
   }

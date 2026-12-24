@@ -124,6 +124,13 @@ describe('groups of one creature that stand apart (#2096)', () => {
     ]);
   });
 
+  // Purpose: the app reads the mark on a creature's line only, so the same id on a line that names none takes nothing from
+  // the group; and a box that meets the adventure's own creature is not said to meet a required pack's with the same id.
+  it('reads the lines as the app does', () => {
+    expect(notes([{ id: 'by-day', note: 'an empty nest' }, DAY], ['by-day'])).toEqual([]);
+    expect(notes([lurker({ count: 1 }), { statBlockRef: 'fen:sl-bog-lurker', count: 2 }], ['sl-bog-lurker'])).toEqual([]);
+  });
+
   // Purpose: an id that is also a stat block's in the pack is named: a box here that names it meets the group.
   it('notes a group whose id is a stat block’s too', () => {
     expect(notes([lurker({ id: 'sl-reed-hag', count: 2 })], ['sl-reed-hag'])).toEqual([`${AT}: contents line 1: id "sl-reed-hag" is also a stat block's; a tap fight that names it in this place meets this group.`]);

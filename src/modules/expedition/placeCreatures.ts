@@ -44,8 +44,8 @@ interface Line extends Omit<PlaceCreatures, 'lines' | 'hp'> {
   hp: number | null;
 }
 
-/** How many a line adds to a sum: a whole number, or one with no count; null for dice and any other words (chp-4). */
-const addsUp = (count: string | null): number | null => (count === null ? 1 : /^\d+$/.test(count) && Number(count) > 0 ? Number(count) : null);
+/** How many a line adds to a sum: a whole number, or one with no count; null for dice, 0 and any other words (chp-4). */
+const addsUp = (count: string | null): number | null => (count === null ? 1 : /^\d{1,9}$/.test(count) && Number(count) > 0 ? Number(count) : null);
 
 function together(lines: readonly Line[]): PlaceCreatures {
   const [first] = lines as [Line];

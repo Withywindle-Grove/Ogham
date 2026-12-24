@@ -12,7 +12,7 @@
 import { isRuleTextBlocks, PICTURE_MARKER } from '../src/modules/library/ruleText.ts';
 import { ALOUD_ON, MARK_KEYS, ROW_ID, TAP_ON, TAP_KINDS, fightIds, isDangerTap, readTap } from '../src/modules/expedition/bookRows.ts';
 import { creaturesOf, MARK_ID } from '../src/modules/expedition/placeCreatures.ts';
-import { contentsHpOf } from '../src/modules/expedition/settingEntries.ts';
+import { contentsHpOf, settingRefOf } from '../src/modules/expedition/settingEntries.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -116,7 +116,8 @@ function groupNotes(place, statBlocks) {
   const notes = [];
   const seen = new Set();
   listOf(place.contents).forEach((line, i) => {
-    if (!isObject(line) || !('id' in line)) return;
+    // The app reads the mark on a creature's line only.
+    if (!isObject(line) || !('id' in line) || !settingRefOf(line, 'statBlock')) return;
     const id = isText(line.id) ? line.id.trim() : '';
     const which = `${at}: contents line ${i + 1}: id`;
     if (!MARK_ID.test(id)) notes.push(`${which} ${JSON.stringify(line.id)} should be lower-case letters, digits and dashes; the line marks no group.`);
@@ -137,7 +138,10 @@ function groupNotes(place, statBlocks) {
     }
   });
   for (const name of named) {
-    const alike = creatures.filter((c) => c.id === name && c.group === null).flatMap((c) => c.lines).filter((n) => contentsHpOf(place.contents[n]) === null).sort((a, b) => a - b).map((n) => n + 1);
+    const here = creatures.filter((c) => c.id === name);
+    // As `creaturesNamed` reads it: the adventure's own creature before a required pack's with the same id.
+    const pack = here.some((c) => c.pack === null) ? null : (here[0]?.pack ?? null);
+    const alike = here.filter((c) => c.pack === pack && c.group === null).flatMap((c) => c.lines).filter((n) => contentsHpOf(place.contents[n]) === null).sort((a, b) => a - b).map((n) => n + 1);
     if (alike.length > 1) notes.push(`${at}: contents lines ${alike.slice(0, -1).join(', ')} and ${alike.at(-1)} name stat block "${name}" with no id and no hp, and a danger box names it; they are met together. If they are never there together, give each an id.`);
   }
   return notes;

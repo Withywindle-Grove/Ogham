@@ -19,7 +19,7 @@ async function openLocation(page: Page, ownHp: string) {
   await page.getByRole('button', { name: 'Encounter', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Encounter' });
   await sheet.getByRole('button', { name: 'Location' }).click();
-  await expect(sheet.getByRole('checkbox', { name: /^Mud crab/ })).toBeVisible();
+  await expect(sheet.getByRole('checkbox', { name: /^Mud crab/ }).first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   return sheet;
 }
@@ -40,7 +40,7 @@ for (const { width, height } of [{ width: 1180, height: 820 }, { width: 375, hei
         const eels = sheet.getByRole('checkbox', { name: /^Eel/ });
         await expect(eels).toHaveCount(2);
         await crabs.scrollIntoViewIfNeeded();
-        await shot(page, 'chp-location');
+        await shot(page, '97-G12-own-hp');
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
         await crabs.click();
@@ -55,9 +55,33 @@ for (const { width, height } of [{ width: 1180, height: 820 }, { width: 375, hei
         await expect(boxes.nth(0)).toContainText('×3');
         await expect(boxes.nth(0)).toContainText('9, 4, 4');
         await boxes.nth(1).scrollIntoViewIfNeeded();
-        await shot(page, 'chp-panel');
+        await shot(page, '97-G13-own-hp');
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purposes 1 and 2 (chp-3, chp-4): an entry with no number gives the stat block's own hit points once; a dice count has
+      // a box of its own, its number once.
+      test('a creature with no number of its own, and a dice count', async ({ page }) => {
+        const sheet = await openLocation(page, 'mixed');
+        const crabs = sheet.getByRole('checkbox', { name: /^Mud crab/ });
+        await expect(crabs).toHaveCount(2);
+        await expect(crabs.nth(0)).toContainText('×3');
+        await expect(crabs.nth(0)).toContainText('9, 1d8 (3)');
+        await expect(crabs.nth(1)).toContainText(/, 1d4.*Hit points 6$/);
+        await crabs.nth(0).scrollIntoViewIfNeeded();
+        await shot(page, '97-G12-own-hp-mixed');
+        expect(await layoutProblems(page)).toEqual([]);
+        await crabs.nth(0).click();
+        await crabs.nth(1).click();
+        await sheet.getByRole('button', { name: 'Start encounter' }).click();
+        await page.keyboard.press('Escape');
+        const boxes = page.locator('.encounter-stage__panel .creature-box');
+        await expect(boxes).toHaveCount(2);
+        await expect(boxes.nth(0)).toContainText('9, 1d8 (3)');
+        await boxes.nth(1).scrollIntoViewIfNeeded();
+        await shot(page, '97-G13-own-hp-mixed');
+        expect(await layoutProblems(page)).toEqual([]);
       });
 
       // Purpose 3: 31 crabs, each with its number: the row wraps in its box, on the sheet and on the panel.
@@ -65,7 +89,7 @@ for (const { width, height } of [{ width: 1180, height: 820 }, { width: 375, hei
         const sheet = await openLocation(page, 'messy');
         const crabs = sheet.getByRole('checkbox', { name: /^Mud crab/ });
         await expect(crabs).toContainText('9, 104, 104');
-        await shot(page, 'chp-location-long');
+        await shot(page, '97-G12-own-hp-long');
         expect(await layoutProblems(page)).toEqual([]);
         await crabs.click();
         await sheet.getByRole('button', { name: 'Start encounter' }).click();
@@ -74,7 +98,7 @@ for (const { width, height } of [{ width: 1180, height: 820 }, { width: 375, hei
         await expect(box).toContainText('9, 104, 104');
         expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
         await box.scrollIntoViewIfNeeded();
-        await shot(page, 'chp-panel-long');
+        await shot(page, '97-G13-own-hp-long');
         expect(await layoutProblems(page)).toEqual([]);
       });
     });

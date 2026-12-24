@@ -187,6 +187,17 @@ describe('a creature’s own hit points at a place (#2010)', () => {
     expect([met!.count, met!.meet]).toEqual(['1000', { statBlockId: 'bar-lurker' }]);
   });
 
+  // Purpose: 999 is the most an encounter keeps; a count of 0, or one of more digits than any count, adds to no sum: its
+  // line stands apart and the encounter has no count for it.
+  it('keeps a sum of 999, and leaves a count that is none out of a sum', () => {
+    const [most] = meetablesAt([], at([lurker({ count: 998 }), lurker({ count: 1 })]), lurkers);
+    expect(most!.meet).toEqual({ statBlockId: 'bar-lurker', count: 999 });
+    for (const count of [0, '9'.repeat(23)]) {
+      const found = meetablesAt([], at([lurker({ count: 2 }), lurker({ count, hp: 4 })]), lurkers);
+      expect(found.map((m) => m.meet)).toEqual([{ statBlockId: 'bar-lurker', count: 2 }, { statBlockId: 'bar-lurker', hp: [4] }]);
+    }
+  });
+
   // Purpose: what the GM changed on a piece wins over the pack's line it was made from: a new count is met as typed, the
   // creature is offered once, and the line's own number goes with the count it was for, as on the place's card.
   it('reads a piece the GM changed as the GM wrote it', () => {
@@ -256,6 +267,53 @@ describe('two groups of one creature at a place (#2096)', () => {
       { piece: counted.id, statBlockId: 'mud-crab', count: 7 },
       { piece: worded.id, statBlockId: 'mud-crab', count: 3 },
     ]);
+  });
+
+  // Purpose: a group whose piece the GM rewrote whole, its words and its number, is listed once, as the GM wrote it.
+  it('lists a group once when the GM rewrote its piece', () => {
+    const contents = [crabs({ id: 'by-day', count: 2, hp: 5, appearance: 'By day.' }), crabs({ id: 'by-night', count: 3, hp: 6, appearance: 'By night.' })];
+    const day = { ...piece('person', 'mud-crab ×2'), text: 'By day.' };
+    const night = { ...piece('person', 'mud-crab ×4'), text: 'Four remain.' };
+    expect(meetablesAt([night, day], at(contents), read).map((m) => m.meet)).toEqual([
+      { piece: night.id, statBlockId: 'mud-crab', count: 4 },
+      { piece: day.id, statBlockId: 'mud-crab', count: 2, hp: [5, 5] },
+    ]);
+  });
+
+  // Purpose: a look of two pieces, the words of one changed: the group is still listed once.
+  it('lists a group with a long look once when the GM changes a part', () => {
+    const long = `${'Claws in the mud. '.repeat(260)}They wait.`;
+    const contents = [crabs({ id: 'by-day', count: 2, appearance: long }), crabs({ id: 'by-night', count: 3, appearance: 'By night.' })];
+    const parts = composePackPlace({ packId: 'pack-reed', packEntryId: 'the-jetty', name: 'The jetty', data: { contents } as never });
+    if (!parts.ok) throw new Error(parts.message);
+    const pieces = parts.parts.pieces.map((p, i) => ({ ...piece('person', p.gm_stat_line), text: i === 1 ? 'They sleep.' : p.body }));
+    expect(pieces).toHaveLength(3);
+    expect(meetablesAt(pieces, at(contents), read).map((m) => m.count)).toEqual(['2', '3']);
+  });
+
+  // Purpose: a piece still as it was made takes its own line before a changed one with the same words can, whatever their
+  // order: the day's number stays with the day's piece.
+  it('gives a line to the piece still as it was made first', () => {
+    const LOOK = 'Claws in the mud.';
+    const contents = [crabs({ id: 'by-day', count: 2, hp: 5, appearance: LOOK }), crabs({ id: 'by-night', count: 3, hp: 6, appearance: LOOK })];
+    const night = { ...piece('person', 'mud-crab ×7'), text: LOOK };
+    const day = { ...piece('person', 'mud-crab ×2'), text: LOOK };
+    expect(meetablesAt([night, day], at(contents), read).map((m) => m.meet)).toEqual([
+      { piece: night.id, statBlockId: 'mud-crab', count: 7 },
+      { piece: day.id, statBlockId: 'mud-crab', count: 2, hp: [5, 5] },
+    ]);
+  });
+
+  // Purpose: a note with a link's marks reads on the piece as its words; the line is that piece's still, with its number.
+  it('keeps the hit points of a line whose note has a link', () => {
+    const contents = [crabs({ count: 2, hp: 5, note: 'under [[place:pier|the pier]]', appearance: 'By day.' })];
+    const parts = composePackPlace({ packId: 'pack-reed', packEntryId: 'the-jetty', name: 'The jetty', data: { contents } as never });
+    if (!parts.ok) throw new Error(parts.message);
+    const [made] = parts.parts.pieces;
+    expect(made!.gm_stat_line).toBe('mud-crab ×2 (under the pier)');
+    // Its words changed, so only the stat line tells which line it was made from.
+    const worded = { ...piece('person', made!.gm_stat_line), text: 'By day, asleep.' };
+    expect(meetablesAt([worded], at(contents), read).map((m) => m.meet.hp)).toEqual([[5, 5]]);
   });
 
   // Purpose: marked lines never join, and the unmarked ones beside them still do.
