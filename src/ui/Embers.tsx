@@ -17,14 +17,15 @@ const EMBERS_ONE_BY_ONE = 5;
  * kind. The left ones first. Past five, one ember "×N" and one ring "×N". Hidden from a screen reader: the row's or
  * tile's words say what is left, or `said` does, a visually hidden line just before the marks where the words left the row
  * (lsc-6: "1 of 1 left, back each day"). `large`: the In memory today tile's size; a spell row's (and a pinned spell's)
- * small. The app's one mark for uses left and spent (lsc-6; 91-E1, 91-E2 colour A): its readers are `SpellLevel`'s
+ * small. `of`: the uses in all, where these marks are only a part of them (`UseDots`' two buttons), so both parts change
+ * to "×N" together. The app's one mark for uses left and spent (lsc-6; 91-E1, 91-E2 colour A): its readers are `SpellLevel`'s
  * rows, the In memory today tile, `PinnedSpells`, and in the plain kind the trait chips, `UseDots`, `PlayerTraits`'
  * rows, `MagicBlock`'s spells a day and `PinnedItemPowers`.
  */
-export function Embers({ left, spent, kind, size = 'small', said }: { left: number; spent: number; kind: EmberKind; size?: 'small' | 'large'; said?: string }) {
+export function Embers({ left, spent, kind, size = 'small', said, of }: { left: number; spent: number; kind: EmberKind; size?: 'small' | 'large'; said?: string; of?: number }) {
   const lit = Math.max(0, left);
   const cold = Math.max(0, spent);
-  const many = lit + cold > EMBERS_ONE_BY_ONE;
+  const many = (of ?? lit + cold) > EMBERS_ONE_BY_ONE;
   const ember = (key: string) => <span key={key} className="embers__ember" />;
   const ring = (key: string) => <span key={key} className="embers__spent" />;
   const marks = (

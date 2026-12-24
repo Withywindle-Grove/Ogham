@@ -81,7 +81,7 @@ function requiresOf(extraMeta: unknown): { requires?: string[] } {
  * newest version left it out while something here still used it, so it is kept, marked removed (#316): read by name,
  * offered nowhere (the stack marks it off, `resolveStack`).
  */
-export type CampaignEntry = PackEntry & { packId: string; entryId?: string; removed?: true };
+export type CampaignEntry = PackEntry & { packId: string; entryId?: string; removed?: true; /** An item sent as its face (`withFacesMarked`, itemFace.ts). */ face?: true };
 
 const asStrings = (value: unknown): Record<string, string> =>
   value && typeof value === 'object' && !Array.isArray(value)
