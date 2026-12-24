@@ -29,7 +29,7 @@ async function sectionsOf(page: Page) {
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   const about = await openRegion(page);
   const names = ['The Eel and Lantern', 'The ferry families', 'A brewing trouble', 'Older notes', 'Still to write'];
-  const piece = (name: string) => about.locator('.region-sheet__piece', { has: page.getByRole('heading', { name, exact: true }) });
+  const piece = (name: string) => about.locator('.headed-piece', { has: page.getByRole('heading', { name, exact: true }) });
   for (const name of names) await expect(piece(name)).toBeVisible();
   return { about, blocks: piece('The Eel and Lantern'), boxed: piece('The ferry families'), plain: piece('A brewing trouble'), empty: piece('Older notes'), unwritten: piece('Still to write') };
 }

@@ -8,6 +8,8 @@ import type { LevelRoom } from '../modules/expedition/levelMap.ts';
 export const wordSize = (squarePx: number) => Math.min(22, Math.max(14, squarePx * 0.62));
 /** The disc round a room's number, by its words' size. */
 export const discSize = (words: number) => words * 0.95;
+/** The ring at a line's end, by a square's size. */
+export const ringSize = (squarePx: number) => Math.max(5, Math.min(9, squarePx * 0.32));
 
 /** What a number keeps clear of: a disc, or a line's stretch. */
 export type Mark = { at: Point; r: number } | { from: Point; to: Point; r: number };

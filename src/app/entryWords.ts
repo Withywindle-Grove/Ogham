@@ -35,7 +35,7 @@ const plainBlock = (shown: StatBlockShown): StatBlockShown => ({
 });
 
 /** The entry of `kind` an id names, `home` searched first; null where no attached pack has it. */
-export function entryWordsOf(read: AtHandRead, home: string | null, kind: PicturedEntry['kind'], id: string): EntryWords | null {
+export function entryWordsOf(read: AtHandRead, home: string | null, kind: 'statBlock' | 'npc', id: string): EntryWords | null {
   const { byRef, lineOf } = bookReader(read, home);
   const found = byRef(`${kind}/${id}`);
   const detail = lineOf(`${kind}/${id}`)?.detail;

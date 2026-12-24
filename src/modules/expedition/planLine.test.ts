@@ -19,7 +19,7 @@ const wall = (y: number): GridWall => ({ line: [[4, y], [4, y + 1]], squares: [[
 const DOOR: GridDoor = { line: [[4, 1], [4, 2]], squares: [[3, 1], [4, 1]], closed: true, secret: false };
 
 function level(state: DoorState = 'locked', { unfound = false, width = 8, height = 6 } = {}) {
-  const kept: DoorsKept = { ways: new Map(), plain: new Map([['g:0', state]]), letThrough: new Set() };
+  const kept: DoorsKept = { ways: new Map(), plain: new Map([['g:0', state]]), letThrough: new Set(), under: new Map() };
   const grid = { id: 'g', placeId: 'p', assetId: 'a', width, height, feet: 10, pixels: 50, walls: [wall(0), wall(2), wall(3)], doors: [DOOR], viewAssetId: null };
   return levelNow({ entryId: 'e', name: 'The crypt', placeId: null, grid, rooms: [], ties: [], unfound: new Set(unfound ? [0] : []), walled: new Set(unfound ? [0] : []) }, new Map(), kept)!;
 }
@@ -74,6 +74,15 @@ describe("the finger's own line", () => {
     const line = drawn(long, [0, 5], [PATH_MOST_SQUARES + 10, 5]);
     expect(line.squares).toHaveLength(PATH_MOST_SQUARES + 1);
     expect([line.ended, line.stop]).toEqual([true, null]);
+  });
+
+  // Purpose (review of #1794): a step round a wall's end adds two squares at once; with room for one alone the line ends
+  // before it, as the database refuses a path one square too long.
+  it('ends before a step round a corner that is too long', () => {
+    const before = (squares: number): DrawnLine => ({ squares: Array.from({ length: squares }, (): Square => [3, 3]), stop: null, ended: false });
+    const round = (line: DrawnLine) => drawOn(line, mid([3, 3]), mid([4, 4]), level());
+    expect(round(before(PATH_MOST_SQUARES - 1))).toMatchObject({ squares: { length: PATH_MOST_SQUARES + 1 }, stop: null, ended: true });
+    expect(round(before(PATH_MOST_SQUARES))).toMatchObject({ squares: { length: PATH_MOST_SQUARES }, stop: null, ended: true });
   });
 });
 

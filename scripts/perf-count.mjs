@@ -231,8 +231,8 @@ export const TIMED_STEPS = [
   'next-turn.change.players-scene',
   'give.tap.pack-tab',
   ...['gm-scene', 'players-scene', 'player-tab', 'pack-tab'].map((screen) => `reopen.reopen.${screen}`),
-  // The GM's taps (ST4, #1204, #1237; scripts/perf-encounter.mjs): "Show players", a reveal taken back, a new reminder.
-  ...['reveal', 'take-back', 'reminder'].map((step) => `${step}.tap.gm-scene`),
+  // The GM's taps (ST4, #1204; #1687; scripts/perf-encounter.mjs): "Show players", a reveal taken back, a timer started.
+  ...['reveal', 'take-back', 'timer'].map((step) => `${step}.tap.gm-scene`),
 ];
 
 /**

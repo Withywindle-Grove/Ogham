@@ -36,6 +36,7 @@ describe('readHazards', () => {
       chance: { die: 'd6', on: [1, 2] },
       on: 'first',
       kind: null,
+      row: null,
       source: 'p. 4',
     });
   });

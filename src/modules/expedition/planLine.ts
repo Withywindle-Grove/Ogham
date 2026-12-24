@@ -1,11 +1,19 @@
-// The line a finger draws from a group's marker on the dungeon map (spec scene-build, SB20; pts-11, pts-12; #1792): its own
+// The line a finger draws from a group's marker on the dungeon map (spec scene-build, SB20 and SB23; pts-11, pts-12; #1792): its own
 // way, square by square, with no search for a way round. It ends for good at the first wall or shut door; the finger going
 // back one square takes the last one off. Pure: points and squares in the grid's own units.
 import type { PlanStop } from './bigMapWords.ts';
-import type { LevelNow } from './doorsStanding.ts';
 import type { Square } from './dungeonMaps.ts';
-import { canStep, PATH_MOST_SQUARES } from './gridPath.ts';
+import { canStep, PATH_MOST_SQUARES, type OpenGrid } from './gridPath.ts';
 import type { SquarePoint } from './vttReader.ts';
+
+/** A level as a finger's line meets it. */
+export interface LineLevel {
+  grid: { width: number; height: number };
+  /** Walls and shut doors shut it. */
+  open: OpenGrid;
+  /** The walls alone: tells a wall from a shut door. */
+  walls: OpenGrid;
+}
 
 export interface DrawnLine {
   /** The marker's square first. */
@@ -25,7 +33,7 @@ const STEP = 0.1;
 const same = (a: Square | undefined, b: Square) => a !== undefined && a[0] === b[0] && a[1] === b[1];
 
 /** The line with one more square, next to its last: joined, or ended there. */
-function join(line: DrawnLine, to: Square, level: Pick<LevelNow, 'open' | 'walls'>): DrawnLine {
+function join(line: DrawnLine, to: Square, level: Pick<LineLevel, 'open' | 'walls'>): DrawnLine {
   const last = line.squares[line.squares.length - 1]!;
   if (canStep(level.open, last, to)) {
     const squares = [...line.squares, to];
@@ -34,13 +42,15 @@ function join(line: DrawnLine, to: Square, level: Pick<LevelNow, 'open' | 'walls
   // A slanted step past a wall's end is shut, though the finger went round it: by the square beside, where that is open.
   if (last[0] !== to[0] && last[1] !== to[1]) {
     const beside = ([[to[0], last[1]], [last[0], to[1]]] as Square[]).find((s) => canStep(level.open, last, s) && canStep(level.open, s, to));
+    // Two squares more than the longest path takes: it ends here.
+    if (beside && line.squares.length + 1 > PATH_MOST_SQUARES) return { ...line, stop: null, ended: true };
     if (beside) return { squares: [...line.squares, beside, to], stop: null, ended: line.squares.length + 2 > PATH_MOST_SQUARES };
   }
   return { ...line, stop: canStep(level.walls, last, to) ? 'door' : 'wall', ended: true };
 }
 
 /** The line once the finger is at a point. `lifted`: the finger let go there, so the square under it joins. */
-function reach(line: DrawnLine, at: SquarePoint, level: Pick<LevelNow, 'open' | 'walls' | 'grid'>, lifted: boolean): DrawnLine {
+function reach(line: DrawnLine, at: SquarePoint, level: LineLevel, lifted: boolean): DrawnLine {
   const under: Square = [Math.floor(at.x), Math.floor(at.y)];
   if (under[0] < 0 || under[1] < 0 || under[0] >= level.grid.width || under[1] >= level.grid.height) return line;
   let now = line;
@@ -57,7 +67,7 @@ function reach(line: DrawnLine, at: SquarePoint, level: Pick<LevelNow, 'open' | 
 }
 
 /** The finger went from a point to a point. */
-export function drawOn(line: DrawnLine, from: SquarePoint, to: SquarePoint, level: Pick<LevelNow, 'open' | 'walls' | 'grid'>): DrawnLine {
+export function drawOn(line: DrawnLine, from: SquarePoint, to: SquarePoint, level: LineLevel): DrawnLine {
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / STEP));
   let now = line;
   for (let i = 1; i <= steps && !now.ended; i += 1) now = reach(now, { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps }, level, false);
@@ -65,4 +75,4 @@ export function drawOn(line: DrawnLine, from: SquarePoint, to: SquarePoint, leve
 }
 
 /** The finger let go at a point. */
-export const letGo = (line: DrawnLine, at: SquarePoint, level: Pick<LevelNow, 'open' | 'walls' | 'grid'>): DrawnLine => (line.ended ? line : reach(line, at, level, true));
+export const letGo = (line: DrawnLine, at: SquarePoint, level: LineLevel): DrawnLine => (line.ended ? line : reach(line, at, level, true));

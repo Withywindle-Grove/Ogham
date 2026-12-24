@@ -81,6 +81,8 @@ describe("the stand-in sends a place's name to players as words (#1302)", () => 
     world.addMember(town, sam, 'player', world.addCharacter(town, 'Bramble', { ownerId: sam }));
     const townStarted = (await world.db.rpc('start_expedition' as never, { campaign: town, mode_id: null } as never)) as unknown as { data: { id: string } | null };
     const at = '2026-12-16T12:00:00.000Z';
+    // The town's pack still has both places of its lines; neither has a name of its own for players.
+    for (const id of ['forge', 'well']) world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-town', kind: 'location', pack_entry_id: id, name: id, data: { id, parentId: 'fenwick' } });
     world.tables.places.push(
       {
         id: 'place-fenwick', campaign_id: town, name: 'Fenwick', players_name: marked('A market town'), pack_id: 'pack-town', pack_entry_id: 'fenwick', pack_parent_id: null, safety: 'safe', undone: false,

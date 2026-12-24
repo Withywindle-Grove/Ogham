@@ -17,21 +17,28 @@ export async function loadKeptPictures(db: Db, packId: string): Promise<Set<stri
   return listed.error || !listed.data ? null : new Set(listed.data.map((file) => file.name));
 }
 
+/**
+ * What an image is in the version its file came with: a map or a diagram (`crop`), which are the GM's, or a picture that
+ * may be shown to players. It goes with the file, so the database never takes an earlier version's map or diagram for a
+ * new version's picture, however late that file came in (private.entry_picture, #2082; hard rule 5).
+ */
+export type PackPictureType = 'map' | 'crop' | 'art';
+
 /** A picture lost on the way, each try used up: another try later may work, unlike a refusal. */
 export const PICTURE_LOST = "Couldn't save the picture. Check your connection and try again.";
 
 /**
- * Stores (or replaces) the picture of one of your own pack's maps. Not logged, as the import itself isn't. One lost on
+ * Stores (or replaces) one picture of your own pack, by its image's id (`mapId`), with what it is (`type`). Not logged, as the import itself isn't. One lost on
  * the way is sent again after a pause, a few times (#2015): the same picture at the same place, so twice does no harm.
  */
 export const addPackPicture = defineCommand({
   name: 'library.addPicture',
   log: 'none',
-  target: (input: { packId: string; ownerUserId: string; mapId: string; image: Blob }) => ({ ownerUserId: input.ownerUserId }),
+  target: (input: { packId: string; ownerUserId: string; mapId: string; type: PackPictureType; image: Blob }) => ({ ownerUserId: input.ownerUserId }),
   allowed: (user, target) => target.ownerUserId === user.id,
   run: async (db, _user, input): Promise<CommandResult<null>> => {
     const send = () =>
-      db.storage.from(PACK_FILES_BUCKET).upload(packPicturePath(input.packId, input.mapId), input.image, { upsert: true, contentType: input.image.type || 'image/jpeg' });
+      db.storage.from(PACK_FILES_BUCKET).upload(packPicturePath(input.packId, input.mapId), input.image, { upsert: true, contentType: input.image.type || 'image/jpeg', metadata: { imageType: input.type } });
     const error = await sendWithTries(send, input.image.size);
     // A refusal by the bucket's rules (not the pack's owner), or for the picture's type or size, says so; anything else is a plain "try again".
     if (storageRefused(error)) return notAllowed();

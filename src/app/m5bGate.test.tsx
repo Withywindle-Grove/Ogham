@@ -26,7 +26,7 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { LogView } from './LogView.tsx';
-import { startExpedition } from '../testing/depart.ts';
+import { startExpedition, timeOption } from '../testing/depart.ts';
 import { undoClockInLog } from '../testing/stepScene.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -70,8 +70,6 @@ async function open(who: string, gm: boolean) {
   return user;
 }
 
-/** S2/S3 (page 16, T6b): Make camp is an icon button in the band's Quick actions, not in ⋯. */
-const quick = async (name: string) => within(await screen.findByRole('group', { name: 'Quick actions' })).getByRole('button', { name });
 /** The toast saying `text` (the same words may also stand on a card). */
 const toast = async (text: string | RegExp) =>
   (await waitFor(() => {
@@ -119,8 +117,8 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   // 17. The GM starts a session and the expedition in the day-by-day mode; the travel card starts day 1 by itself.
   let user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
-  await startExpedition(user);
+  await screen.findByText('Session 1');
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(travelRow()).toMatchObject({ day: 0, total: 12, spent: 0, forced: 0, pace: 'foot' }));
   expect(await (await travelCard()).findByRole('button', { name: /^Leagues 12 of 12/ })).toBeTruthy();
@@ -202,7 +200,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
     await user.click(await screen.findByRole('button', { name: 'Time options' }));
     return within(document.querySelector('.more-menu__panel') as HTMLElement);
   };
-  await user.click(await quick('Make camp'));
+  await timeOption(user, 'Camp');
   // No toast: the camp's card shows the camp (92-7; #1342).
   await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
   await waitFor(() => expect(recent()).toMatch(/Sam did Cut reeds \(Reed\), 2 points, \d Reed bundle → Reed’s pack\./));
@@ -357,7 +355,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   // for both, and Jo is asked nothing (SB11). The watches: Reed 1st, Moss 2nd.
   world.tables.campaigns[0]!.settings = { ...(world.tables.campaigns[0]!.settings as object), caller: reed };
   user = await open(gm, true);
-  await user.click(await quick('Make camp'));
+  await timeOption(user, 'Camp');
   // No toast: the camp's card shows the camp (92-7; #1342).
   await waitFor(() => expect(live(world.tables.camps).filter((c) => c.day === 1)).toHaveLength(1));
   await waitFor(() => expect(recent()).toContain('Jo forced the march with the party: +6 points, rest due this evening.'));
@@ -395,7 +393,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   // queued is opened from its row; "Who is awake" (T2) opens its watches.
   await user.click((await openDue(user, 'Prowlers')).getByRole('button', { name: 'Hit, Prowlers' }));
   await readRow('Prowlers', 'check:mode:fen-prowl');
-  await openWaiting(user, 'Bog lurkers (1d4)');
+  await openWaiting(user, 'Bog lurkers');
   const waiting = within(await screen.findByRole('region', { name: 'Encounter waiting, Prowlers, Fen prowlers: Bog lurkers (1d4)' }));
   await user.click(waiting.getByRole('button', { name: 'Who is awake' }));
   expect(within(screen.getByRole('group', { name: 'Which watch?' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['1st: Reed', '2nd: Moss']);
@@ -412,7 +410,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   await waitFor(() => expect(live(world.tables.check_results).at(-1)).toMatchObject({ name: 'Prowlers, now', check_key: 'now:check:mode:fen-prowl', outcome: 'hit', row_text: 'Fen prowlers: Bog lurkers (1d4)' }));
   // The newer encounter, its watches asked the same way. Both are named by their row; the Urgent pop-up draws both
   // whole (notices-for-the-gm), so the newer one is the card named for the GM's own check.
-  await openWaiting(user, 'Bog lurkers (1d4)');
+  await openWaiting(user, 'Bog lurkers');
   const nowCard = within(await screen.findByRole('region', { name: 'Encounter waiting, Prowlers, now, Fen prowlers: Bog lurkers (1d4)' }));
   await user.click(nowCard.getByRole('button', { name: 'Who is awake' }));
   await user.click(within(screen.getByRole('group', { name: 'Which watch?' })).getByRole('button', { name: '1st: Reed' }));
@@ -488,8 +486,8 @@ it("an encounter check by terrain shows the odds of the party's ground", async (
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen sample', option_choices: {}, overrides: {}, priority: 1 });
   const user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
-  await startExpedition(user);
+  await screen.findByText('Session 1');
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(live(world.tables.travel_groups)).toHaveLength(1));
   // No ground yet: the check's own odds.
@@ -524,10 +522,10 @@ it('a night check answered from the Encounter tile is not due again at Next day'
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen sample', option_choices: {}, overrides: {}, priority: 1 });
   const user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
-  await startExpedition(user);
+  await screen.findByText('Session 1');
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
-  await user.click(await quick('Make camp'));
+  await timeOption(user, 'Camp');
   await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
   await user.click((await encounterSheet()).getByRole('radio', { name: /Bog lurkers/ }));
   await waitFor(() => expect(live(world.tables.check_results).map((r) => [r.check_key, r.outcome])).toEqual([['now:check:mode:fen-prowl', 'hit']]));
@@ -550,16 +548,16 @@ it("a check made from the Encounter tile at midday doesn't answer the night chec
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen sample', option_choices: {}, overrides: {}, priority: 1 });
   const user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
-  await startExpedition(user);
+  await screen.findByText('Session 1');
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await user.click((await encounterSheet()).getByRole('radio', { name: /Bog lurkers/ }));
   await waitFor(() => expect(live(world.tables.check_results)).toHaveLength(1));
   // No camp is made while an encounter waits: its Done closes it first.
-  await waitFor(() => openWaiting(user, 'Bog lurkers (1d4)'));
+  await waitFor(() => openWaiting(user, 'Bog lurkers'));
   await user.click(screen.getByRole('button', { name: 'Done' }));
   await closePopUp(user);
-  await user.click(await quick('Make camp'));
+  await timeOption(user, 'Camp');
   await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
   await user.click(await nextStep('Next day'));
   await toast('The night check first, then Next day again');
@@ -588,8 +586,8 @@ it("the Encounter sheet follows a move's Undo, and offers the terrain's table", 
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen sample', option_choices: {}, overrides: {}, priority: 1 });
   const user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
-  await startExpedition(user);
+  await screen.findByText('Session 1');
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(live(world.tables.travel_groups)).toHaveLength(1));
   const moveTo = async (terrain: RegExp) => {
@@ -645,8 +643,8 @@ it("a forced march on a day the GM started away from Scene still makes the force
 
   let user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
-  await startExpedition(user);
+  await screen.findByText('Session 1');
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(row()).toMatchObject({ day: 0, total: 12, spent: 0, forced: 0 }));
   // Day 1: a move beyond the day's points owes 11 tomorrow.
@@ -672,7 +670,7 @@ it("a forced march on a day the GM started away from Scene still makes the force
 
   // The GM makes camp that evening.
   user = await open(gm, true);
-  await user.click(await quick('Make camp'));
+  await timeOption(user, 'Camp');
   await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
   expect(live(world.tables.camps)[0]).toMatchObject({ day: 1 });
 
@@ -703,8 +701,8 @@ it("after Next day tapped away from Scene, a player's travel card shows the new 
 
   const user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
-  await startExpedition(user);
+  await screen.findByText('Session 1');
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(row()).toMatchObject({ day: 0, total: 12, spent: 0 }));
   // Day 1: a move of 5.

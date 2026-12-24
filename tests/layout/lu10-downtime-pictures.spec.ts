@@ -10,7 +10,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { departStart } from './depart.ts';
+import { departStart, openDepart } from './depart.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -114,7 +114,7 @@ for (const size of SIZES) {
         await opened(page, size.width, size.height, scheme, 'as=gm&share=training');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
         await page.getByRole('button', { name: 'Start session' }).click();
-        await page.getByRole('button', { name: 'Depart' }).click();
+        await openDepart(page);
         await departStart(page);
         await page.getByRole('button', { name: 'Time options' }).click();
         await page.getByRole('button', { name: 'End expedition' }).click();

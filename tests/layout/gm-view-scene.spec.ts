@@ -3,8 +3,8 @@
 // the review of #36), in a real browser on a phone (375 px) and a tablet held sideways (1180 px), in light and dark.
 // Purposes, in plain words:
 //   1. Scene on Wren in the view (layout.html?as=gm&placePage=spot&ways=1&activities=1&viewScene=1) is the players'
-//      Scene: the character's title in the Menu bar on a tablet (mpd-1), the band saying whose it is, the jetty's card
-//      with the players' Move on (#914), Activities, the marching order, and Sam’s waiting request in the prompt slot; no Recently log lines
+//      Scene: the time and no name in its header (97-P3, #1670), the line under it saying whose it is, the jetty's card
+//      with the players' Move on (#914), the marching order, and Sam’s waiting request in the prompt slot; no Recently log lines
 //      (⚑ 52, ruled 2026-11-24). No sideways scrolling,
 //      no text under 14 px, no small targets, no serious accessibility problem.
 //   2. The request's Cancel opens "Only Sam can take back this request": the sheet from the foot on a phone, centred on
@@ -77,9 +77,9 @@ for (const size of [
       await expect(page.getByRole('heading', { name: 'Marching order' })).toBeVisible();
       // No Recently log lines in the view of Sam's Scene (⚑ 52, ruled 2026-11-24).
       await expect(page.getByRole('region', { name: 'Recently' })).toHaveCount(0);
-      // On a tablet the Menu bar's middle holds the character's title on every tab (mpd-1, #1168; M3i's empty middle
-      // superseded); the band still says whose Scene it is.
-      if (size.width >= 600) await expect(page.locator('.top-row--menu-bar .top-row__title:not(:empty)')).toHaveCount(1);
+      // The Scene's header holds the time and no name (97-P3, #1670); the line under it still says whose Scene it is.
+      await expect(page.locator('.top-row').first().locator('.scene-bar__date')).toBeVisible();
+      await expect(page.locator('.top-row').first().locator('.top-row__title:not(:empty)')).toHaveCount(0);
       await page.screenshot({ path: `test-results/layout-screens/gm-view-scene-${size.width}-${scheme}.png`, fullPage: true });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);

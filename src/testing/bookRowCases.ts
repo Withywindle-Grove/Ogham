@@ -18,6 +18,8 @@ export interface BookRowCase {
   /** What the players read. */
   reads?: RuleBlock;
   aloud?: boolean;
+  /** The stored words say the title is an entry's name (`named`), for the look alone. */
+  named?: true;
   /** Or why it can't be shown. */
   refused?: string;
   /** Words of the case no player's read may ever hold. */
@@ -26,6 +28,7 @@ export interface BookRowCase {
 
 const GONE = "That row isn't in the book's text any more.";
 const DANGER = 'Players never see a Danger box.';
+const NOBODY = "The pack doesn't have this person, or keeps their name from players.";
 const table = (title: string, columns: string[], row: string[]): RuleBlock => ({ kind: 'table', title, die: null, columns, rows: [row] });
 
 const STAT_LINE = 'Fen adder: armour 7, 1 hit die, bite 1d4';
@@ -45,6 +48,41 @@ export const BOOK_ROW_TABLES = [
   { id: 'reed-tides', name: 'Reed tides', kind: 'matrix', columns: ['By day', 'By night'], rows: [{ level: 'Ebb', results: ['Mud', 'Lights on the mud'] }] },
 ];
 
+/** What the pack writes of Wren for the GM alone. */
+const PERSON_SECRETS = ['Tollman in hiding', 'the ferry gold', 'knows the bell rope'];
+
+/** The people of the pack the cases' `tap.npc` blocks name. */
+export const BOOK_ROW_PEOPLE = [
+  { id: 'npc-isolde', name: 'Isolde the drowned queen', playerView: { name: ' The [[item:reed-veil|veiled]] traveller ', description: 'She never lifts her veil.' } },
+  { id: 'npc-isolde-masked', name: 'Isolde of the sluice', playerView: { name: 'A sluice keeper' }, gmOnly: ['name'] },
+  { id: 'npc-isolde-blank', name: 'Pell Rushcutter', playerView: { name: ' ', description: 'Wet to the knees.' } },
+  { id: 'npc-isolde-odd', name: 'Isolde by number', playerView: { name: 7, description: 'Counts under her breath.' } },
+  { id: 'npc-isolde-kept', name: 'Isolde kept back', playerView: { name: 'A face at the window', description: 'Pale.' }, gmOnly: ['playerView'] },
+  { id: 'npc-isolde-long', name: 'Isolde at length', playerView: { name: 'x'.repeat(201) } },
+  {
+    id: 'npc-wren-entry',
+    name: 'Wren the [[place:lantern|lantern]] warden',
+    role: PERSON_SECRETS[0],
+    playerView: { description: 'A tall figure in a [[item:wet-coat|wet coat]].' },
+    gm: { wants: PERSON_SECRETS[1], secrets: [PERSON_SECRETS[2]] },
+  },
+  { id: 'npc-tib', name: 'Tib Reedcutter', playerView: { description: '  ' } },
+  { id: 'npc-odo', name: 'Odo Marsh', replaces: ['npc-odo-old'], playerView: { description: 'A sleepy ferryman.' } },
+  { id: 'npc-sedge', name: 'Mother Sedge', gmOnly: ['playerView'], playerView: { description: 'A face of river clay.' } },
+  { id: 'npc-hob', name: 'Hob of the Weir', gmOnly: ['name'], playerView: { description: 'A man in a hood.' } },
+  { id: 'npc-nan', name: 'Nan Tallow', gmOnly: true, playerView: { description: 'A woman in black.' } },
+];
+
+/** The creatures of the pack the cases' stat lines name. */
+export const BOOK_ROW_CREATURES = [
+  { id: 'sb-king', name: 'The drowned king', replaces: ['sb-king-old'], playerView: { name: 'A pale rider' }, hp: '9d8', fields: { Armour: '3' } },
+  { id: 'sb-prince', name: 'The drowned prince', playerView: { name: ['A rider'] }, hp: '3d8', fields: { Armour: '5' } },
+  { id: 'sb-hound', name: 'Weir hound', hp: '2d8', fields: { Armour: '7' } },
+];
+
+/** The traps of the place, each tied to the row that tells of it (07 §2, a hazard's `row`). */
+export const BOOK_ROW_HAZARDS = [{ name: 'Slate trap', appearance: 'Slates sit loose above the door.', row: 'snare' }, { name: 'False beggar', appearance: 'A beggar sits by the wheel.', row: 'beggar' }, { name: 'False heron', appearance: 'A heron in the reeds.', row: 'mimic' }, { name: 'Chest needle', appearance: 'A chest.', row: 'chest' }];
+
 export const BOOK_ROW_CASES: BookRowCase[] = [
   {
     what: 'a read-aloud paragraph, its link marks as plain words',
@@ -58,37 +96,69 @@ export const BOOK_ROW_CASES: BookRowCase[] = [
   { what: 'a numbered list', blocks: [{ id: 'pegs', list: ['A cloak', 'A coil of rope'], numbered: true }], rowId: 'pegs', reads: { kind: 'list', items: ['A cloak', 'A coil of rope'], numbered: true } },
   { what: 'a heading', blocks: [{ id: 'loft', h: 'The loft' }], rowId: 'loft', reads: { kind: 'h', text: 'The loft' } },
   {
-    what: "a person: the name, the words and the traits, never the stat line, its source or the entry's id",
+    what: "a person: the name and the pack's words for players (their link marks plain), and no word of the box: not its title, its first words, its traits, its table or its stat line",
     blocks: [
       {
         id: 'warden',
-        title: 'Wren, Lantern Warden',
+        title: 'Wren, spy of the third rank',
         tap: { npc: 'npc-wren-entry' },
-        box: [{ p: 'Tall, soaked, tired.' }, { statLine: 'Wren: armour 8, 2 hit dice', statBlockId: 'sb-wren' }, { lead: 'Wants', text: 'A dry night.' }, { list: ['Hums', 'Lies badly'] }, { source: 'p. 9' }],
+        box: [
+          { h: 'Behind the coat' },
+          { p: 'Tall, soaked, and paid by the tollmen.' },
+          { statLine: 'Wren: armour 8, 2 hit dice', statBlockId: 'sb-wren' },
+          { lead: 'Wants', text: 'A dry night.' },
+          { list: ['Hums', 'Lies badly'] },
+          { table: { title: 'What Wren sells', columns: ['Secret'], rows: [['The lower door']] } },
+          { source: 'p. 9' },
+        ],
       },
     ],
     rowId: 'warden',
-    reads: {
-      kind: 'box',
-      title: 'Wren, Lantern Warden',
-      blocks: [{ kind: 'p', text: 'Tall, soaked, tired.' }, { kind: 'lead', lead: 'Wants', text: 'A dry night.' }, { kind: 'list', items: ['Hums', 'Lies badly'], numbered: false }],
-    },
-    hidden: ['armour 8', 'sb-wren', 'npc-wren-entry', 'p. 9'],
+    named: true, reads: { kind: 'box', title: 'Wren the lantern warden', blocks: [{ kind: 'p', text: 'A tall figure in a wet coat.' }] },
+    hidden: ['third rank', 'Behind the coat', 'paid by the tollmen', 'armour 8', 'sb-wren', 'Wants', 'dry night', 'Lies badly', 'lower door', 'npc-wren-entry', 'p. 9', ...PERSON_SECRETS],
   },
+  { what: "a person's box marked as read-aloud text: the same, and not as read-aloud text", blocks: [{ id: 'warden-aloud', aloud: true, tap: { npc: 'npc-wren-entry' }, box: [{ p: 'A voice says the password.' }] }], rowId: 'warden-aloud', named: true, reads: { kind: 'box', title: 'Wren the lantern warden', blocks: [{ kind: 'p', text: 'A tall figure in a wet coat.' }] }, hidden: ['password'] },
+  { what: 'a person whose tap is badly written, with a second key', blocks: [{ id: 'warden-two', title: 'Wren in disguise', tap: { npc: ' npc-wren-entry ', rule: 'bar-the-door' }, box: [{ lead: 'Fears', text: 'The harbour watch.' }] }], rowId: 'warden-two', named: true, reads: { kind: 'box', title: 'Wren the lantern warden', blocks: [{ kind: 'p', text: 'A tall figure in a wet coat.' }] }, hidden: ['disguise', 'harbour watch'] },
+  { what: 'a person with no words for players: the name alone', blocks: [{ id: 'eeler', title: 'Tib, the false eeler', tap: { npc: 'npc-tib' }, box: [{ p: 'Tib is not an eeler.' }] }], rowId: 'eeler', named: true, reads: { kind: 'h', text: 'Tib Reedcutter' }, hidden: ['false eeler', 'not an eeler'] },
+  { what: "a person the pack gave a new id: found by the old one", blocks: [{ id: 'renamed', title: 'Odo, once a thief', tap: { npc: 'npc-odo-old' }, box: [{ p: 'He stole the bell.' }] }], rowId: 'renamed', named: true, reads: { kind: 'box', title: 'Odo Marsh', blocks: [{ kind: 'p', text: 'A sleepy ferryman.' }] }, hidden: ['once a thief', 'stole the bell'] },
+  { what: "a person whose words for players the pack keeps for the GM: the name alone", blocks: [{ id: 'masked', tap: { npc: 'npc-sedge' }, box: [{ p: 'She waits.' }] }], rowId: 'masked', named: true, reads: { kind: 'h', text: 'Mother Sedge' }, hidden: ['She waits', 'A face of river clay'] },
+  { what: "a person with a name for players (its link mark plain): that name, never the printed one", blocks: [{ id: 'veiled', title: 'Isolde the drowned queen', tap: { npc: 'npc-isolde' }, box: [{ p: 'Isolde waits.' }] }], rowId: 'veiled', named: true, reads: { kind: 'box', title: 'The veiled traveller', blocks: [{ kind: 'p', text: 'She never lifts her veil.' }] }, hidden: ['Isolde', 'reed-veil'] },
+  { what: "a person whose printed name the pack keeps for the GM, with a name for players: that name", blocks: [{ id: 'veiled-masked', tap: { npc: 'npc-isolde-masked' }, box: [{ p: 'Isolde waits.' }] }], rowId: 'veiled-masked', named: true, reads: { kind: 'h', text: 'A sluice keeper' }, hidden: ['Isolde'] },
+  { what: 'a person with a blank name for players: the plain name', blocks: [{ id: 'veiled-blank', tap: { npc: 'npc-isolde-blank' }, box: [{ p: 'Pell waits.' }] }], rowId: 'veiled-blank', named: true, reads: { kind: 'box', title: 'Pell Rushcutter', blocks: [{ kind: 'p', text: 'Wet to the knees.' }] }, hidden: ['Pell waits'] },
+  { what: "a person whose name for players isn't words: refused, never the printed name", blocks: [{ id: 'veiled-odd', tap: { npc: 'npc-isolde-odd' }, box: [{ p: 'Isolde waits.' }] }], rowId: 'veiled-odd', refused: NOBODY, hidden: ['Isolde'] },
+  { what: "a person whose name for players the pack keeps for the GM: refused, never the printed name", blocks: [{ id: 'veiled-kept', tap: { npc: 'npc-isolde-kept' }, box: [{ p: 'Isolde waits.' }] }], rowId: 'veiled-kept', refused: NOBODY, hidden: ['Isolde', 'A face at the window'] },
+  { what: 'a person whose name for players is too long: refused, never the printed name', blocks: [{ id: 'veiled-long', tap: { npc: 'npc-isolde-long' }, box: [{ p: 'Isolde waits.' }] }], rowId: 'veiled-long', refused: NOBODY, hidden: ['Isolde'] },
+  { what: 'a person whose name the pack keeps for the GM', blocks: [{ id: 'nameless-person', title: 'Hob of the Weir', tap: { npc: 'npc-hob' }, box: [{ p: 'Hob waits.' }] }], rowId: 'nameless-person', refused: NOBODY, hidden: ['Hob'] },
+  { what: 'a person the pack keeps whole for the GM', blocks: [{ id: 'secret-person', title: 'Nan Tallow', tap: { npc: 'npc-nan' }, box: [{ p: 'Nan waits.' }] }], rowId: 'secret-person', refused: NOBODY, hidden: ['Nan'] },
+  { what: "a person the pack doesn't have", blocks: [{ id: 'nobody', title: 'A stranger', tap: { npc: 'npc-nobody' }, box: [{ p: 'He sleeps here.' }] }], rowId: 'nobody', refused: NOBODY, hidden: ['A stranger', 'sleeps here'] },
+  { what: 'a person whose tap holds no id', blocks: [{ id: 'no-id', title: 'A lodger', tap: { npc: null }, box: [{ p: 'She owes rent.' }] }], rowId: 'no-id', refused: NOBODY, hidden: ['A lodger', 'owes rent'] },
   {
     what: 'a creature: the name and the words, never the stat line or what it does',
     blocks: [{ id: 'adder', title: 'Fen adder', box: [{ p: 'A coil of wet scales.' }, { statLine: STAT_LINE, statBlockId: 'sb-adder' }, { lead: 'Venom', text: 'Save or sleep.' }, { list: ['Strikes first'] }] }],
     rowId: 'adder',
+    named: true,
     reads: { kind: 'box', title: 'Fen adder', blocks: [{ kind: 'p', text: 'A coil of wet scales.' }] },
     hidden: [STAT_LINE, 'sb-adder', 'Venom', 'Save or sleep', 'Strikes first'],
   },
   {
     what: 'a creature with only a stat line under its name: the name alone',
-    blocks: [{ id: 'newt', title: 'Grey newt', box: [{ statLine: 'Grey newt: armour 9' }] }],
+    blocks: [{ id: 'newt', title: 'Grey newt', box: [{ statLine: 'Grey newt: armour 9', statBlockId: 'sb-newt' }] }],
     rowId: 'newt',
+    named: true,
     reads: { kind: 'h', text: 'Grey newt' },
     hidden: ['armour 9'],
   },
+  { what: "a creature with a name for players: that one for its title, by an old id too", blocks: [{ id: 'rider', title: 'The drowned king', box: [{ p: 'Reeds hang from his spurs.' }, { statLine: 'King: armour 3', statBlockId: 'sb-king-old' }] }], rowId: 'rider', named: true, reads: { kind: 'box', title: 'A pale rider', blocks: [{ kind: 'p', text: 'Reeds hang from his spurs.' }] }, hidden: ['drowned king', 'King'] },
+  { what: "a creature whose name for players can't be read: no title", blocks: [{ id: 'rider-odd', title: 'The drowned prince', box: [{ p: 'He drips.' }, { statLine: 'Prince: armour 5', statBlockId: 'sb-prince' }] }], rowId: 'rider-odd', reads: { kind: 'box', title: null, blocks: [{ kind: 'p', text: 'He drips.' }] }, hidden: ['drowned prince', 'Prince'] },
+  { what: "two creatures, one with a name for players: no title", blocks: [{ id: 'riders', title: 'The drowned king and his hound', box: [{ p: 'Hooves, and a bark.' }, { statLine: 'King: armour 3', statBlockId: 'sb-king' }, { statLine: 'Hound: armour 7', statBlockId: 'sb-hound' }] }], rowId: 'riders', reads: { kind: 'box', title: null, blocks: [{ kind: 'p', text: 'Hooves, and a bark.' }] }, hidden: ['drowned king', 'King', 'Hound:'] },
+  { what: "a creature with no name for players: the box's title", blocks: [{ id: 'hound', title: 'Weir hound', box: [{ p: 'It shakes itself.' }, { statLine: 'Hound: armour 7', statBlockId: 'sb-hound' }] }], rowId: 'hound', named: true, reads: { kind: 'box', title: 'Weir hound', blocks: [{ kind: 'p', text: 'It shakes itself.' }] }, hidden: ['Hound:'] },
+  { what: "an item's box: its words, its title marked as a name", blocks: [{ id: 'whistle', title: 'Tin whistle', tap: { item: 'tin-whistle' }, box: [{ p: 'Dented, and damp.' }] }], rowId: 'whistle', named: true, reads: { kind: 'box', title: 'Tin whistle', blocks: [{ kind: 'p', text: 'Dented, and damp.' }] }, hidden: ['tin-whistle'] },
+  { what: "a trap's box whose stat line names no creature: no mark, as a rule's box", blocks: [{ id: 'snare', title: 'Loose slates', box: [{ p: 'The slates shift.' }, { statLine: 'Falling slates: 1d6' }] }], rowId: 'snare', reads: { kind: 'box', title: 'Loose slates', blocks: [{ kind: 'p', text: 'The slates shift.' }] }, hidden: ['Falling slates', 'Slate trap'] },
+  { what: "a trap's box that names a creature: marked as any creature's, so its look tells nothing", blocks: [{ id: 'mimic', title: 'Reed heron', box: [{ p: 'It stands very still.' }, { statLine: 'Heron: armour 6', statBlockId: 'sb-heron' }] }], rowId: 'mimic', named: true, reads: { kind: 'box', title: 'Reed heron', blocks: [{ kind: 'p', text: 'It stands very still.' }] }, hidden: ['Heron: armour', 'False heron'] },
+  { what: "an item's box that is a trap's row: marked as any item's, so its look tells nothing", blocks: [{ id: 'chest', title: 'Tarred chest', tap: { item: 'tarred-chest' }, box: [{ p: 'It smells of fish.' }] }], rowId: 'chest', named: true, reads: { kind: 'box', title: 'Tarred chest', blocks: [{ kind: 'p', text: 'It smells of fish.' }] }, hidden: ['Chest needle'] },
+  { what: "a person's box that is a trap's row: the person, marked as any other, so their look tells nothing", blocks: [{ id: 'beggar', title: 'Pell, bait', tap: { npc: 'npc-isolde-blank' }, box: [{ p: 'Pell springs the net.' }] }], rowId: 'beggar', named: true, reads: { kind: 'box', title: 'Pell Rushcutter', blocks: [{ kind: 'p', text: 'Wet to the knees.' }] }, hidden: ['bait', 'springs the net', 'False beggar'] },
+  { what: "a rule's box with a stat line", blocks: [{ id: 'tide-rule', title: 'High water', tap: { rule: 'bar-the-door' }, box: [{ p: 'The mill floods.' }, { statLine: 'Flood: 1d4' }] }], rowId: 'tide-rule', reads: { kind: 'box', title: 'High water', blocks: [{ kind: 'p', text: 'The mill floods.' }] }, hidden: ['Flood: 1d4'] },
+  { what: "an item's box read aloud", blocks: [{ id: 'bell-aloud', aloud: true, title: 'A frayed bell rope', tap: { item: 'tin-whistle' }, box: [{ p: 'It is wet.' }] }], rowId: 'bell-aloud', aloud: true, reads: { kind: 'box', title: 'A frayed bell rope', blocks: [{ kind: 'p', text: 'It is wet.' }] } },
   { what: 'a box with neither name nor words players may read', blocks: [{ id: 'nameless', box: [{ statLine: 'Unnamed thing: armour 5' }] }], rowId: 'nameless', refused: 'That row has no words players may read.', hidden: ['armour 5'] },
   {
     what: 'a sidebar: its words, without a table inside it',

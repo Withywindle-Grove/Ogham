@@ -21,9 +21,10 @@ describe('the doors as the GM recorded them', () => {
     const kept = { campaign_id: t.campaign, undone: false, version: 1, updated_at: '2026-12-20T10:00:00.000Z' };
     const door = { ...kept, grid_id: null, door_number: null };
     world.tables.door_states.push(
-      { ...door, id: 'd1', pack_id: 'pack-gull', route_entry_id: 'gate-then', state: 'blocked' },
+      { ...door, id: 'd1', pack_id: 'pack-gull', route_entry_id: 'gate-then', state: 'blocked', under: 'locked' },
       { ...door, id: 'd2', pack_id: 'pack-other', route_entry_id: 'lock-then', state: 'stuck' },
       { ...door, id: 'd3', pack_id: null, route_entry_id: null, grid_id: 'grid-ground', door_number: 2, state: 'locked' },
+      { ...door, id: 'd4', pack_id: null, route_entry_id: null, grid_id: 'grid-ground', door_number: 3, state: 'blocked', under: 'stuck' },
     );
     world.tables.way_states.push({ ...kept, id: 'w1', pack_id: 'pack-gull', route_entry_id: 'lock-then', state: 'open' });
 
@@ -31,6 +32,8 @@ describe('the doors as the GM recorded them', () => {
     expect(doors.ways.get('gate-now')).toBe('blocked');
     expect(doors.ways.has('lock-now')).toBe(false);
     expect(doors.letThrough.has('lock-now')).toBe(true);
-    expect([...doors.plain]).toEqual([['grid-ground:2', 'locked']]);
+    expect([...doors.plain]).toEqual([['grid-ground:2', 'locked'], ['grid-ground:3', 'blocked']]);
+    // The state under a block, for Unblock (#1793), by the same keys.
+    expect([doors.under.get('gate-now'), doors.under.get('grid-ground:3'), doors.under.get('grid-ground:2')]).toEqual(['locked', 'stuck', undefined]);
   });
 });

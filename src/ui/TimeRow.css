@@ -8,7 +8,7 @@
   min-inline-size: 0;
 }
 
-.time-row > .stepper {
+:is(.time-row, .stepper-pill) > .stepper {
   flex: none;
   gap: 0;
   overflow: hidden;
@@ -16,12 +16,12 @@
   border-radius: var(--radius-sheet);
 }
 
-.time-row .stepper__step {
+:is(.time-row, .stepper-pill) .stepper__step {
   border: 0;
   border-radius: 0;
 }
 
-.time-row .stepper__value {
+:is(.time-row, .stepper-pill) .stepper__value {
   min-inline-size: var(--tap-step);
   font-family: var(--font-book-label);
   font-size: var(--text-20);
@@ -74,7 +74,7 @@
 }
 
 /* The group clips its corners, so the focus ring is drawn inside each button. */
-.time-row :is(.time-row__unit, .stepper__step):focus-visible {
+:is(.time-row, .stepper-pill) :is(.time-row__unit, .stepper__step):focus-visible {
   outline-offset: calc(0px - var(--space-1));
 }
 

@@ -10,7 +10,8 @@
 import { readRuleText, type RuleText } from '../library/ruleText.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { methodOfArea, type AreaFields } from './areas.ts';
-import { isPointToPoint, settingModesFor, type Mode } from './modes.ts';
+import { isPartOfDay } from './clock.ts';
+import { campOf, isPointToPoint, settingModesFor, type Mode } from './modes.ts';
 import { readRow, rowLabel } from './tables.ts';
 import { wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
 
@@ -190,17 +191,38 @@ export function distanceAfter(numbers: DistanceNumbers, surprise: string | null)
   return anyone && whenSurprised ? { unit, ...whenSurprised, surprisedRoll: true } : { unit, average, step, surprisedRoll: false };
 }
 
+/** A town way of the setting (a step of a part of the day, 07 Settlements) that gives a distance: its unit, its roll, or both. */
+const givesTownDistance = (mode: Mode) => isPartOfDay(mode.step.unit) && (!!mode.distanceUnit || readDistanceRoll(mode.distanceRoll) !== null);
+
 /**
- * The mode whose unit and roll the distance reads (SB1; EB3, elb-5). The setting's own mode in play, where it suits the
- * way of exploring. Else (Point to point, or a place explored another way) one of the setting's modes for that way: the
- * one the Area is played by (`methodOfArea`) where it is among them, else the first. With none, `mode`. `modes` are the
- * campaign's (`readExploration`). Pure.
+ * The mode whose unit and roll the distance reads (SB1; EB3, elb-5). In a settlement (`inTown`), outside a Dungeon there:
+ * the setting's town way, the one in play first, where it gives a distance (Francis, 2026-12-23, #2049). Else the
+ * setting's own mode in play, where it suits the way of exploring (in a settlement, a town way with no distance doesn't).
+ * Else (Point to point, or a place explored another way) one of the setting's modes for that way: the one the Area is
+ * played by (`methodOfArea`) where it is among them, else the first. With none, `mode`. `modes` are the campaign's
+ * (`readExploration`). Pure.
  */
-export function distanceModeOf(mode: Mode, way: WayOfExploring, area: Pick<AreaFields, 'mode'> | null, modes: readonly Mode[]): Mode {
-  if (!isPointToPoint(mode) && (mode.pace === 'turn') === (way === 'dungeon')) return mode;
+export function distanceModeOf(mode: Mode, way: WayOfExploring, area: Pick<AreaFields, 'mode'> | null, modes: readonly Mode[], inTown = false): Mode {
+  const town = inTown && way !== 'dungeon' ? [mode, ...modes].find(givesTownDistance) : undefined;
+  if (town) return town;
+  const emptyTownWay = inTown && isPartOfDay(mode.step.unit);
+  if (!isPointToPoint(mode) && !emptyTownWay && (mode.pace === 'turn') === (way === 'dungeon')) return mode;
   const suited = settingModesFor(modes, way);
   const played = methodOfArea(area?.mode, modes);
   return suited.find((m) => m.id === played) ?? suited[0] ?? mode;
+}
+
+/**
+ * The expedition's method with the rest and camp rules of the way its place is explored (SB1; #1670): its own where it
+ * suits that way, else those of the setting's mode the distance reads (`distanceModeOf`). Its step stays its own. Point to
+ * point already keeps the setting's for its way (`pointToPoint`), and a town's method its town's. Pure.
+ */
+export function exploredAs(mode: Mode, way: WayOfExploring, area: Pick<AreaFields, 'mode'> | null, modes: readonly Mode[]): Mode {
+  if (isPointToPoint(mode) || isPartOfDay(mode.step.unit)) return mode;
+  const suited = distanceModeOf(mode, way, area, modes);
+  if (suited === mode) return mode;
+  const camp = campOf(suited, modes);
+  return { ...mode, rest: suited.rest, camp: camp && { ...camp, sameAs: null } };
 }
 
 /** One step as the sheets read it; null when it has nothing to show. */

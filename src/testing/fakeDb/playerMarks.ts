@@ -2,9 +2,11 @@
 // build, #1658; …_m7_1658_put_away_archive_notes.sql). Held to the database by
 // src/testing/scenarios/playerMarks.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.keep_send_place from 20261223020000_m7_1658_put_away_archive_notes.sql
-// mirrors: public.send_places from 20261226010114_reads_1969_send_places.sql
+// mirrors: public.send_places from 20261226020625_fix_2077_place_in_doubt.sql
 // mirrors: private.mark_for_me from 20261226010000_m12_1796_trap_state.sql
 // mirrors: public.write_player_notes from 20261223020000_m7_1658_put_away_archive_notes.sql
+import { locationNow, type BookRowTables } from './bookRowShows.ts';
+
 type Row = Record<string, unknown>;
 
 export interface PlayerMarkTables {
@@ -62,7 +64,7 @@ export interface SendPlaceParts {
 }
 
 /** public.send_places. */
-export function sendPlaces(tables: PlayerMarkTables, campaign: unknown, reader: SendReader, parts: SendPlaceParts): Row[] {
+export function sendPlaces(tables: PlayerMarkTables & Pick<BookRowTables, 'library_entries' | 'library_entry_secrets'>, campaign: unknown, reader: SendReader, parts: SendPlaceParts): Row[] {
   const gm = reader.player === null;
   const placeName = (place: Row): unknown => (gm ? place.name : reader.groups.some((g) => parts.placeShown(campaign, g, place.id)) ? parts.plain(String(place.players_name || place.name)) : null);
   // The place directly above: the GM's own name of it, or the players' where a group that has been there may know it.
@@ -71,9 +73,8 @@ export function sendPlaces(tables: PlayerMarkTables, campaign: unknown, reader: 
     const area = parts.chain(place.pack_id, place.pack_entry_id, gm)[1];
     if (!area) return null;
     if (!gm) return [...reader.groups].sort((a, b) => a - b).filter((g) => parts.visits(campaign, g, place.id).length > 0).map((g) => parts.knownName(campaign, g, place.pack_id, area)).find(Boolean) ?? null;
-    const old = (area.data as Row | undefined)?.replaces;
     const made = tables.places
-      .filter((q) => q.campaign_id === campaign && q.pack_id === place.pack_id && !q.undone && (q.pack_entry_id === area.pack_entry_id || (Array.isArray(old) && old.includes(q.pack_entry_id))))
+      .filter((q) => q.campaign_id === campaign && q.pack_id === place.pack_id && !q.undone && locationNow(tables, place.pack_id, q.pack_entry_id) === area)
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(a.id).localeCompare(String(b.id)))[0];
     return made?.name ?? area.name;
   };

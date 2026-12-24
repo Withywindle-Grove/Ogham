@@ -1,0 +1,1 @@
+- 2026-12-24 — [ui] Below 600 px the weather table's name column has a width of its own (`--weather-name`, 120 px, "Thunderstorm" in bold) and the effect takes the rest, never under 64 px; the tablet's shares stay two to three (#2108) — a name broke inside the word at 375 px; equal shares leave 104 px at 360 px, and the bold name needs 112 (technical, Claude's)

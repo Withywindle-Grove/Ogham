@@ -1,0 +1,2 @@
+- 2026-12-23 — [data] What a player was shown of a magic item comes in the players' one read (`public.scene_for_players`, its part `magic_rows_shown`), laid over the lines once: the GM's tap reaches every open tab, and the Scene's card "New in your pack", at the next tick, with no request of its own. This ends the line of #1674 that says "Until #1953" — technical (Claude, #1953)
+- 2026-12-23 — [perm] The GM reading as a player gets no such part, as with the lines themselves: it would be his own answer, not the player's — technical (Claude, #1953), hard rule 5

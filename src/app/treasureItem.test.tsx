@@ -100,7 +100,7 @@ async function page(before?: (placeId: string) => Promise<unknown>): Promise<str
   render(
     <ToastHost>
       <SceneWaitingProvider>
-        <GmPlacePage db={world.db} user={gm()} campaign={openCampaign()} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={vi.fn()} />
+        <GmPlacePage db={world.db} user={gm()} campaign={openCampaign()} expeditionId={trip} group={1} groupLabel={null} row={row} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={vi.fn()} />
       </SceneWaitingProvider>
     </ToastHost>,
   );
@@ -281,13 +281,13 @@ describe('a magic item’s rows', () => {
 
   // Purpose: "wherever it is and whoever holds it" (SB4): handed out before anything of it was shown, the item has the
   // same rows on the GM's sheet of it in the holder's pack, and an eye there shows the row to its holder.
-  // Sent as the Give sheet sends a treasure that names a setting's item: it arrives under that item's name, so the name
-  // row says that one (review, finding 2).
+  // Sent as the Give sheet sends a treasure that names a setting's item: it arrives under the book's plain name, as the
+  // place's card has it (#2075), so the name row says that one.
   it('stands on the sheet of the item someone carries', async () => {
-    const opened = await carried([{ libraryEntryId: 'entry-tideglass', qty: 1 }], 'Glass dagger');
+    const opened = await carried([{ libraryEntryId: 'entry-tideglass', name: FACE, qty: 1 }], FACE);
     expect(await within(opened).findByRole('switch', { name: 'Show players: Name' })).toBeTruthy();
     expect(rows(opened)).toHaveLength(3);
-    expect(rows(opened)[0]).toBe('Name. Tideglass dagger. Until shown, players see glass dagger.');
+    expect(rows(opened)[0]).toBe('Name. Tideglass dagger. Until shown, players see green glass dagger.');
     await userEvent.click(eye(opened, 'Name'));
     const line = String(world.tables.inventory_lines[0]!.id);
     await waitFor(async () => expect((await loadShownMagicRows(world.db, campaign))?.get(line)).toEqual({ name: 'Tideglass dagger', properties: [] }));

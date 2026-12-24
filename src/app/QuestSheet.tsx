@@ -3,7 +3,7 @@
 //   - No title: the two tabs, each with its count, stand on the ✕'s line. It opens on Hooks.
 //   - A hook says whom it is for, its words, what it pays, who gave it, where and when. The box at its right archives it for
 //     this player alone; the archived ones and those the GM ended stand in the fold, where an ended one says so.
-//   - Rumours by the place where they were heard: the newest place open, the next one folded, the others in one fold.
+//   - Rumours by the area where they were heard (#2055): the newest area open, the next one folded, the others in one fold.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';

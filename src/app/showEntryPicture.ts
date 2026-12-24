@@ -7,12 +7,15 @@ import { addPictureCopy, loadPictureEye, showPicture, type PictureInput } from '
 import { loadPackPicture } from '../modules/expedition/placeMap.ts';
 import { PACK_PICTURE_UNREAD_WORDS } from './packMapTie.ts';
 
+/** The pack has none to show: its file never came in, or not since an Update made it a picture for players (#2082). The Rules library, because a campaign's own page takes a pack's words alone. */
+export const PICTURE_NOT_IN = 'The pack has no picture to show here yet. Import its .zip again in the Rules library.';
+
 /** Shows the entry's picture to the group. Its answer is the show, for the toast's Undo; null: it was shown already. */
 export async function showEntryPicture(registry: CommandRegistry, db: Db, user: CurrentUser, input: PictureInput): Promise<CommandResult<string | null>> {
   const eye = await loadPictureEye(db, input);
   if (!eye) return failed("Couldn't show the picture. Check your connection and try again.");
   if (eye.shown) return ok(null);
-  if (!eye.picture) return failed("There's no picture of that to show.");
+  if (!eye.picture) return failed(PICTURE_NOT_IN);
   const image = await loadPackPicture(db, eye.picture.path);
   if (!image) return failed(PACK_PICTURE_UNREAD_WORDS);
   const copy = await runCommand(registry, db, user, addPictureCopy, { campaignId: input.campaignId, image });

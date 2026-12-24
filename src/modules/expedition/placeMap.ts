@@ -14,25 +14,25 @@ import { assetPath, FILES_BUCKET, forgetFileLinks, PACK_FILES_BUCKET, packPictur
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { mapsForPlace, readStoredMap, type PackMap } from '../library/packMaps.ts';
+import { loadMapCopyName, MAP_NOT_SAVED_WORDS } from './placeMapName.ts';
 import type { Place } from './placePlay.ts';
 import { setMapSentence, shareMapSentence } from './placeLog.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
-/** The name the campaign's copy of a map is given (the pack map's title, else the place's name). */
-export const mapCopyName = (title: string, placeName: string): string => (title.trim() || placeName.trim() || 'A map').slice(0, 200);
-
 /** The map's copy: uploaded as the campaign's map asset, the GM's alone. Gives back the asset's id. */
 export const addPlaceMap = defineCommand({
   name: 'place.addMap',
   log: 'verbose',
-  target: (input: { campaignId: string; place: Pick<Place, 'id' | 'name'>; title: string; image: Blob }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; place: Pick<Place, 'id'>; title: string; image: Blob }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: async (db, _user, input): Promise<CommandResult<string>> => {
-    const name = mapCopyName(input.title, input.place.name);
+    // The names are read here, not taken from the caller's copy: a players' name given since would be missed.
+    const named = await loadMapCopyName(db, input.campaignId, input.place.id, input.title);
+    if (!named.ok) return named;
     // A refusal (not the GM) says so; anything else is a plain "try again".
-    const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'map', name, visibility: 'gm' }).select('id'));
-    if (!made.ok) return made.reason === 'not-allowed' ? made : failed("Couldn't save the map. Try again.");
+    const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'map', name: named.value, visibility: 'gm' }).select('id'));
+    if (!made.ok) return made.reason === 'not-allowed' ? made : failed(MAP_NOT_SAVED_WORDS);
     const assetId = String(made.value.id);
     const upload = await db.storage
       .from(FILES_BUCKET)
@@ -70,7 +70,7 @@ export const setPlaceMap = defineCommand({
 /**
  * The map's eye (5m-3; mc-44a; set 1's frame 3): the GM shares the campaign's copy with the players (`shown`) or takes it
  * back. It sets the copy's own visibility, `all` or `gm`, under the read rules as they stand (an asset shown to `all`
- * is read by every member of the campaign, row and file); a logged change of the asset, so Undo puts the one before
+ * is read by every member of the campaign: its file, and its row while its title is one they are told, #2037); a logged change of the asset, so Undo puts the one before
  * back. A player's write matches no row, so the access rules refuse it; so does a map of another campaign than the one
  * named (the GM's check is on the campaign named).
  */
@@ -265,9 +265,21 @@ export async function loadPlaceTie(db: Db, placeId: string): Promise<{ version: 
 export async function loadPackPicture(db: Db, path: string): Promise<Blob | null> {
   const { folder, name } = splitPackPicturePath(path);
   const listed = await db.storage.from(PACK_FILES_BUCKET).list(folder, { search: name });
-  const savedAt = listed.data?.find((file) => file.name === name)?.updated_at;
+  return downloadPackPicture(db, path, listed.data?.find((file) => file.name === name)?.updated_at);
+}
+
+async function downloadPackPicture(db: Db, path: string, savedAt: string | null | undefined): Promise<Blob | null> {
   const { data, error } = await db.storage.from(PACK_FILES_BUCKET).download(path, { cacheNonce: savedAt ?? String(Date.now()) });
   return error ? null : data;
+}
+
+/** The same, told apart: a picture the pack doesn't hold is `missing`, one that couldn't be read is `failed` (#2043). */
+export async function readPackPicture(db: Db, path: string): Promise<Blob | 'missing' | 'failed'> {
+  const { folder, name } = splitPackPicturePath(path);
+  const listed = await db.storage.from(PACK_FILES_BUCKET).list(folder, { search: name });
+  if (listed.error || !listed.data) return 'failed';
+  const file = listed.data.find((one) => one.name === name);
+  return file ? ((await downloadPackPicture(db, path, file.updated_at)) ?? 'failed') : 'missing';
 }
 
 /** The map a group's players see (P5): the campaign's copy, shown to them, of the last place shown to the group. */

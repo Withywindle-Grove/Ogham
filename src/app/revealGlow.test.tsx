@@ -11,15 +11,18 @@
 //     nothing glows for what was there at open, and nothing in the GM's view.
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import type { ShownBookRow } from '../modules/expedition/bookRowShows.ts';
+import type { PlayersRule } from '../modules/expedition/placeRules.ts';
 import { combineEncumbrance } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { ItemRow } from './ItemRow.tsx';
 import { PlayerViewContext } from './playerView.ts';
-import { ShownPiecesText } from './PlayersPlaceCard.tsx';
+import { PlayersPlaceCard } from './PlayersPlaceCard.tsx';
 import { REVEAL_GLOW, REVEAL_GLOW_MS, useRevealGlow } from './revealGlow.ts';
 import { WhatWeKnow } from './WhatWeKnow.tsx';
 
@@ -197,26 +200,37 @@ describe('an item told (ST5)', () => {
   });
 });
 
-const HARBOUR = { id: 'piece-harbour', kind: 'description', text: 'A silted harbour: black water and a dry bar.', lead: '' };
-const FERRY = { id: 'piece-ferry', kind: 'read', text: 'A ferryman watches from the far bank.', lead: 'Ferryman' };
+const HARBOUR: ShownBookRow = { showId: 'row-harbour', aloud: true, block: { kind: 'p', text: 'A silted harbour: black water and a dry bar.' } };
+const FERRY: ShownBookRow = { showId: 'row-ferry', aloud: false, block: { kind: 'p', text: 'A ferryman watches from the far bank.' } };
+const TIDE: PlayersRule = { group: 1, placeName: 'The jetty', name: 'The tide', blocks: [{ kind: 'p', lead: '', text: 'It turns at dusk.' }], button: null };
 
-describe("the Location's card (ST5)", () => {
-  // Purpose (spd-4, "a piece of a place shown"): a piece the GM shows while the card shows glows where it lands; the
-  // description there at open does not; in the GM's view as a player nothing glows.
-  it('glows a piece shown while the card shows, not the one there at open, nor in the GM view', () => {
-    const { rerender } = render(<ShownPiecesText pieces={[HARBOUR]} />);
-    rerender(<ShownPiecesText pieces={[HARBOUR, FERRY]} />);
-    expect(screen.getByText('A ferryman watches from the far bank.').closest('p')!.classList.contains(REVEAL_GLOW)).toBe(true);
-    expect(screen.getByText('A silted harbour: black water and a dry bar.').closest('p')!.classList.contains(REVEAL_GLOW)).toBe(false);
+describe("the players' place card (ST5; #1688)", () => {
+  /** The card at one place, with these rows and rules shown. */
+  const cardWith = (rows: ShownBookRow[], rules: PlayersRule[] = [], placeId = 'jetty') => (
+    <PlayersPlaceCard here={{ placeId, key: '1', name: 'The jetty' }} bookRows={[{ group: 1, placeId, placeName: 'The jetty', rows }]} visited={[]} knowledge={[]} rules={rules} />
+  );
+  const glows = (words: string) => screen.getByText(words).closest(`.${REVEAL_GLOW}`) !== null;
+
+  // Purpose (spd-4, "a piece of a place shown"): a row or a rule the GM shows while the card shows glows where it lands;
+  // the row there at open does not; in the GM's view as a player nothing glows.
+  it('glows a row and a rule shown while the card shows, not the row there at open, nor in the GM view', () => {
+    const { rerender } = render(cardWith([HARBOUR]));
+    rerender(cardWith([HARBOUR, FERRY], [TIDE]));
+    expect(glows('A ferryman watches from the far bank.')).toBe(true);
+    expect(glows('It turns at dusk.')).toBe(true);
+    expect(glows('A silted harbour: black water and a dry bar.')).toBe(false);
     cleanup();
-    const inView = (pieces: (typeof HARBOUR)[]) => (
-      <PlayerViewContext.Provider value={VIEW}>
-        <ShownPiecesText pieces={pieces} />
-      </PlayerViewContext.Provider>
-    );
-    const again = render(inView([HARBOUR]));
-    again.rerender(inView([HARBOUR, FERRY]));
-    expect(screen.getByText('A ferryman watches from the far bank.').closest('p')!.classList.contains(REVEAL_GLOW)).toBe(false);
+    const inView = (card: ReactElement) => <PlayerViewContext.Provider value={VIEW}>{card}</PlayerViewContext.Provider>;
+    const again = render(inView(cardWith([HARBOUR])));
+    again.rerender(inView(cardWith([HARBOUR, FERRY], [TIDE])));
+    expect(glows('A ferryman watches from the far bank.')).toBe(false);
+  });
+
+  // Purpose (spd-4): the party's move to another place is a new card: what is shown there already does not glow.
+  it('glows nothing on a move to another place', () => {
+    const { rerender } = render(cardWith([HARBOUR]));
+    rerender(cardWith([FERRY], [], 'far-bank'));
+    expect(glows('A ferryman watches from the far bank.')).toBe(false);
   });
 });
 
@@ -225,7 +239,8 @@ function knownDb(rows: Record<string, unknown>[]): Db {
   const chain: Record<string, unknown> = {};
   for (const m of ['select', 'eq', 'in', 'order']) chain[m] = () => chain;
   chain.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
-  return { rpc: async () => ({ data: rows, error: null }), from: () => chain } as unknown as Db;
+  // It has no maps or handouts.
+  return { rpc: async (name: string) => ({ data: name === 'shown_images' ? [] : rows, error: null }), from: () => chain } as unknown as Db;
 }
 const PIER = { current: true, place_id: 'p1', place_name: 'Moss Landing', piece_id: 'a', kind: 'read', body: 'A rotten pier.' };
 const LANTERNS = { current: true, place_id: 'p1', place_name: 'Moss Landing', piece_id: 'b', kind: 'read', body: 'Lanterns hang low.' };

@@ -12,10 +12,20 @@ import type { Db } from '../../core/supabase.ts';
 import { secondsAt } from '../inventory/stashHistory.ts';
 import { thingPieces, type Coins, type HoardRow } from './hoard.ts';
 import { giveFindSentence, undoFindSentence } from './findLog.ts';
-import { ALL, destroyTreasure, giveOutside, taken, unitKey, type DestroyedUnits, type GoneUnits, type RowUnits, type SentRow, type Take } from './hoardUnits.ts';
+import { ALL, destroyTreasure, giveOutside, storedName, taken, unitKey, type DestroyedUnits, type GoneUnits, type RowUnits, type SentRow, type Take } from './hoardUnits.ts';
 
-/** One thing to send: an item of the setting rules by its library entry, or a one-off by its words. */
-export type FindThing = { libraryEntryId: string; qty: number } | { name: string; qty: number };
+/**
+ * One thing to send: an item of the setting rules by its library entry, or a one-off by its words. A magic item that is
+ * one of the setting's goes with the plain name the book gives it (#2075), so it arrives under that name; the database
+ * leaves the name out when the item starts unidentified.
+ */
+export type FindThing = { libraryEntryId: string; name?: string; qty: number } | { name: string; qty: number };
+
+/** A thing of the setting as a send carries it; `bookName`: the book's plain name of a magic item, null for any other. */
+export function settingThing(libraryEntryId: string, bookName: string | null, qty: number): FindThing {
+  const name = bookName && storedName(bookName);
+  return name ? { libraryEntryId, name, qty } : { libraryEntryId, qty };
+}
 
 /** A hoard row's key in the log ("2:thing", "0:coin"): where it sits in the place's treasure list, and which row. */
 export const rowKey = (row: Pick<HoardRow, 'entry' | 'kind'>): string => `${row.entry}:${row.kind}`;
@@ -48,9 +58,9 @@ export function heldOfKey(key: string): { personId: string; itemId: string } | n
  * item id to the campaign's library entry id; else a one-off by its words, never dropped) in single pieces (KG-6), every coin row's coins added
  * together (a row read under pk-11 sends the coin it is read as, its `coins`), and the rows with their units for the
  * log. `take` says how many units of each go (M5, #1659): all of them unless said; `leftOf` for all that is left. A row
- * none of which goes is left out.
+ * none of which goes is left out. `keyOf` is a row's key in the log (`stacksLeft` takes the same).
  */
-export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string, string>, take: Take = ALL): { things: FindThing[]; coins: Coins; rows: SentRow[] } {
+export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string, string>, take: Take = ALL, keyOf: (row: HoardRow) => string = rowKey): { things: FindThing[]; coins: Coins; rows: SentRow[] } {
   const things: FindThing[] = [];
   const coins: Coins = {};
   const sent: SentRow[] = [];
@@ -60,11 +70,11 @@ export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string
       // As many single pieces as the pack counts (B15, p2p-28, b15f-1; KG-6, P-7: a bundle's `qty` times its `bundle`, or
       // its `units`); a magic item goes under its plain words, never its real name.
       const of = thingPieces(row);
-      const units = taken({ key: rowKey(row), qty: of, of }, take);
+      const units = taken({ key: keyOf(row), qty: of, of }, take);
       if (!units) continue;
-      things.push(entry ? { libraryEntryId: entry, qty: units.qty } : { name: row.text, qty: units.qty });
+      things.push(entry ? settingThing(entry, row.magic ? row.text : null, units.qty) : { name: row.text, qty: units.qty });
       sent.push(units);
-    } else sent.push(...coinUnits(rowKey(row), row.coins, coins, take));
+    } else sent.push(...coinUnits(keyOf(row), row.coins, coins, take));
   }
   return { things, coins, rows: sent };
 }
@@ -132,7 +142,7 @@ export const giveFind = defineCommand({
       campaign: input.campaignId,
       to_actor: input.to as string,
       place: input.placeId,
-      things: input.things as unknown as Json,
+      things: input.things.map((thing) => (thing.name !== undefined ? { ...thing, name: storedName(thing.name) } : thing)) as unknown as Json,
       coins: input.coins as unknown as Json,
       rows: input.rows as unknown as Json,
     });

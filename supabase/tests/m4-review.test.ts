@@ -205,6 +205,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'check_face', timing: 'before' },
       { name: 'check_inventory_line', timing: 'before' },
       { name: 'copy_item_details', timing: 'before' },
+      // #2075: a magic item keeps the book's name; after copy_item_details, which names the line by its item.
+      { name: 'copy_item_name', timing: 'before' },
       { name: 'guard_charges', timing: 'before' },
       { name: 'guard_lines_from_players', timing: 'before' },
       { name: 'keep_campaign', timing: 'before' },

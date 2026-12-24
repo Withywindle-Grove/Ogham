@@ -4,14 +4,14 @@
 import { expect } from 'vitest';
 import { loadBigMapLevels, loadGridMoves } from '../../modules/expedition/bigMap.ts';
 import { doorChanges, type DoorIs } from '../../modules/expedition/doors.ts';
-import { loadLevelForPlayers, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type GridDoor, type GridWall, type Square } from '../../modules/expedition/dungeonMaps.ts';
+import { loadLevelForPlayers, placeParty, revealGrid, stepParty, type GridDoor, type GridWall, type Square } from '../../modules/expedition/dungeonMaps.ts';
 import { revealWay, setDoorState } from '../../modules/expedition/dungeonTurn.ts';
 import { setGroupPlan, type TurnPart } from '../../modules/expedition/groupPlans.ts';
 import { sendDoors } from '../../modules/expedition/levelDoors.ts';
 import { levelFileGrid, loadLevelFile } from '../../modules/expedition/levelFile.ts';
 import { openSquares } from '../../modules/expedition/levelReach.ts';
 import { advanceTime, loadScene } from '../../modules/expedition/play.ts';
-import { CISTERN_DOOR, CISTERN_WAY, keepMap, PLACES, ROAD, sendTies, SIZE, STAIR, STORE_DOOR, STORE_WAY, tower, TUNNEL, upright, walkIn, WALLS, type Entry, type Tower } from './gullTower.ts';
+import { CISTERN_DOOR, CISTERN_WAY, keepMap, level, linesOf, PLACES, ROAD, sendCopy, sendTies, SIZE, STAIR, STORE_DOOR, STORE_WAY, tower, TUNNEL, upright, walkIn, WALLS, type Entry, type Tower } from './gullTower.ts';
 import { logRead, newestLine, readText, type Scenario, type ScenarioContext } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261223200000_m11_1791_dungeon_doors.sql';
@@ -33,8 +33,6 @@ async function sent(ctx: ScenarioContext, gridId: string): Promise<Record<string
   if (error || !data) throw new Error(`Player A reads no level: ${error?.message ?? 'nothing sent'}`);
   return { ...(data as Record<string, unknown>), grid: null, place: null, fresh: typeof (data as Record<string, unknown>).fresh };
 }
-const level = async (ctx: ScenarioContext, gridId: string) => (await ctx.read('playerA', (db) => loadLevelForPlayers(db, gridId)))!;
-const linesOf = (pieces: readonly { line: unknown }[]) => pieces.map((p) => JSON.stringify(p.line));
 
 /** The file's own words for the ground floor, as the VTT reader gives them. */
 const FILE: Parameters<typeof levelFileGrid>[0] = {
@@ -108,9 +106,7 @@ export const scenarios: Scenario[] = [
       const t = await tower(ctx, [ROAD, STORE_WAY, CISTERN_WAY]);
       const gridId = await keepMap(ctx, t, [STORE_DOOR, CISTERN_DOOR]);
       await walkIn(ctx, t, gridId);
-      const image = new Blob(['the ground floor, painted with the cistern’s door in it'], { type: 'image/png' });
-      const copy = await ctx.as('gm', sendLevelView, { campaignId: t.campaign.id, gridId, viewAssetId: null, name: 'Map', image });
-      await ctx.as('gm', setLevelView, { campaignId: t.campaign.id, gridId, group: 1, assetId: copy });
+      const copy = await sendCopy(ctx, t.campaign.id, gridId, 'the ground floor, painted with the cistern’s door in it');
       expect(readText(await sent(ctx, gridId))).not.toContain(copy);
       expect(await ctx.read('playerA', async (db) => (await db.from('assets').select('id').eq('id', copy)).data)).toEqual([]);
     },
@@ -184,9 +180,7 @@ export const scenarios: Scenario[] = [
       const gridId = await keepMap(ctx, t, [STORE_DOOR, CISTERN_DOOR]);
       await sendTies(ctx, t);
       await walkIn(ctx, t, gridId, { doors: [0, 1], rooms: [] });
-      const image = new Blob(['the ground floor'], { type: 'image/png' });
-      const copy = await ctx.as('gm', sendLevelView, { campaignId: t.campaign.id, gridId, viewAssetId: null, name: 'Map', image });
-      await ctx.as('gm', setLevelView, { campaignId: t.campaign.id, gridId, group: 1, assetId: copy });
+      const copy = await sendCopy(ctx, t.campaign.id, gridId, 'the ground floor');
       const seen = async () => {
         const read = await level(ctx, gridId);
         return { doors: linesOf(read.doors), looks: read.looks.map((d) => [JSON.stringify(d.line), d.open]), copy: read.viewAssetId === copy };

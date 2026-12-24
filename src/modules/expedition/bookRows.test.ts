@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { PackEntry } from '../library/packFile.ts';
 import { readPackFile } from '../library/packMarkdown.ts';
 import fixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
-import { bookRowsOf } from './bookRows.ts';
+import { bookRowsOf, sheetsOf } from './bookRows.ts';
 
 function imported(): PackEntry[] {
   const read = readPackFile('pack-format-for-the-scene.pack.json', fixture);
@@ -53,6 +53,55 @@ describe('the rows of a place whose marks are right', () => {
     const entries = imported();
     const box = bookRowsOf(placeOf(entries, 'sl-arrival'), entries)[3]!.block;
     expect(box.kind === 'box' && box.blocks[1]).toEqual({ kind: 'statLine', text: "Bog lurker: armour 7, 2 hit dice, 1 bite, moves 30'", statBlockId: 'sl-bog-lurker' });
+  });
+
+  // Purpose (#2083): the sheets a text opens, as its card draws them: the creature of a stat line in a box, the person of
+  // a tap, and not the person's own stat block, whose line in their box opens the person.
+  it('names whose sheet the text opens', () => {
+    const entries = imported();
+    expect(sheetsOf(bookRowsOf(placeOf(entries, 'sl-arrival'), entries))).toEqual([{ kind: 'statBlock', id: 'sl-bog-lurker' }, { kind: 'npc', id: 'sl-npc-wren' }]);
+    const odo = { kind: 'npc', packEntryId: 'odo', name: 'Odo', data: { statBlockId: 'mender' } };
+    const lines = [{ statLine: 'Odo: armour 9.', statBlockId: 'mender' }, { statLine: 'His dog: bites.', statBlockId: 'reed-dog' }];
+    const place = { gm: { text: { blocks: [{ box: lines, title: 'Odo', tap: { npc: 'odo' } }, { box: lines.slice(0, 1), title: 'A mender' }] } } };
+    expect(sheetsOf(bookRowsOf(place, [odo]))).toEqual([{ kind: 'npc', id: 'odo' }, { kind: 'statBlock', id: 'reed-dog' }, { kind: 'statBlock', id: 'mender' }]);
+  });
+});
+
+describe('the count of a danger box whose creature is of a pack the adventure requires', () => {
+  const counts = (contents: unknown[]) => {
+    const place = { contents, gm: { text: { blocks: [{ box: [{ p: 'Something shifts under the straw.' }], tap: { fight: ['bog-lurker'] } }] } } };
+    const tap = bookRowsOf(place, [])[0]!.tap;
+    return tap?.kind === 'fight' ? tap.foes.map((f) => f.count) : null;
+  };
+
+  // Purpose: a contents line that names the creature by `statBlockRef` ("<meta.id>:<id>", 07 ZS-T9) gives the danger box
+  // its count, a whole number or dice, as a line with `statBlockId` does; another creature's line gives none, so 1.
+  it('takes the count of the contents line that names it by statBlockRef', () => {
+    expect(counts([{ statBlockRef: 'fen-rules:eel-mother', count: 7 }, { statBlockRef: 'fen-rules:bog-lurker', count: 4 }])).toEqual(['4']);
+    expect(counts([{ statBlockRef: 'fen-rules:bog-lurker', count: '1d4' }])).toEqual(['1d4']);
+    expect(counts([{ statBlockRef: 'fen-rules:eel-mother', count: 7 }])).toEqual(['1']);
+  });
+
+  // Purpose: where the adventure's own creature and a required pack's have the same id, the tap's plain id is the
+  // adventure's own, so its line gives the count, whichever line comes first.
+  it("reads the adventure's own line before a required pack's with the same id", () => {
+    const own = { statBlockId: 'bog-lurker', count: 2 };
+    const linked = { statBlockRef: 'fen-rules:bog-lurker', count: 4 };
+    expect(counts([linked, own])).toEqual(['2']);
+    expect(counts([own, linked])).toEqual(['2']);
+  });
+
+  // Purpose: a line that gives both names is read by its `statBlockRef`, as everywhere a contents line is read, so its
+  // count is that creature's and not the other's.
+  it('reads a line that gives both names by its statBlockRef', () => {
+    expect(counts([{ statBlockId: 'bog-lurker', statBlockRef: 'fen-rules:eel-mother', count: 4 }])).toEqual(['1']);
+    expect(counts([{ statBlockId: 'eel-mother', statBlockRef: 'fen-rules:bog-lurker', count: 4 }])).toEqual(['4']);
+  });
+
+  // Purpose: spaces around either half of a ref do not lose the count, and a count of 0 stays 0, not 1.
+  it('reads a ref written with spaces, and a count of 0', () => {
+    expect(counts([{ statBlockRef: ' fen-rules : bog-lurker ', count: 4 }])).toEqual(['4']);
+    expect(counts([{ statBlockRef: 'fen-rules:bog-lurker', count: 0 }])).toEqual(['0']);
   });
 });
 

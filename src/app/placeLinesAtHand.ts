@@ -7,7 +7,7 @@
 // read on the GM's device from the campaign's entries, and never sent.
 import { useEffect, useMemo, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
-import { idsInFacts, isNamedKind, linesAtHand, type GmFacts, type HandLine, type LinesAtHand, type PieceRef } from '../modules/expedition/pieceNames.ts';
+import { countInLine, idsInFacts, isNamedKind, linesAtHand, type GmFacts, type HandLine, type LinesAtHand, type PieceRef } from '../modules/expedition/pieceNames.ts';
 import { hoardRows } from '../modules/expedition/hoard.ts';
 import { chunksOf, creatureWordsOf } from '../modules/expedition/placeFromPack.ts';
 import { PLACE_TEXT_MAX } from '../modules/expedition/placePlay.ts';
@@ -18,6 +18,7 @@ import { describeEntry, sourceLine } from '../modules/library/describe.ts';
 import { layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { rangeOf, weaponModesOf, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import { categoryWord, rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
+import { isItemFace } from '../modules/library/itemFace.ts';
 import { magicBonus } from '../modules/library/itemFields.ts';
 import { entryByRef, ofKindByRef } from '../modules/library/settingInPlay.ts';
 import { startsUnidentified } from '../modules/characters/play.ts';
@@ -30,7 +31,7 @@ import { useLogUserId, useLogVersion } from './campaignLog.tsx';
 /** A pack entry and the pack's own ways of laying it out, as the campaign's setting rules hold them. */
 export interface AtHandRead {
   packs: readonly { packId: string; shortName?: string; refId?: string | null; statBlockLayout?: StatBlockLayout | null; sourceTitles?: SourceTitles }[];
-  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown> }[];
+  entries: readonly { packId: string; kind: string; packEntryId: string; name: string; data: Record<string, unknown>; face?: true }[];
 }
 /** The place's own pack entry: null for a place the GM made by hand. */
 export interface AtHandPlace {
@@ -44,8 +45,6 @@ export type CardLines = LinesAtHand<BookDetail>;
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-// A creature's count after its id in the stored line: "reed-ferryman ×3 (asleep)" → "3"; "×1d4" → "1d4".
-const COUNT = /^\S+ ×(\S+)/;
 
 /**
  * A range set out in bands (G-219) as the row's one figure (FX1 ⚑ 1, ruled by Francis 2026-12-06, "Bands as one
@@ -100,7 +99,7 @@ function pieceRefsOf(gm: GmFacts, fromPack: boolean, known: (ref: string) => boo
   return idsInFacts(gm).flatMap((w): PieceRef[] => {
     const ref = `${w.kind}/${w.id}`;
     if (!fromPack && !known(ref)) return [];
-    return [{ ref, count: w.kind === 'statBlock' ? (COUNT.exec(gm.statLine)?.[1] ?? null) : null }];
+    return [{ ref, count: w.kind === 'statBlock' ? countInLine(gm.statLine) : null }];
   });
 }
 
@@ -268,14 +267,18 @@ export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | n
 /**
  * The book entry a link mark names (pw-5, the Link in text), as the detail pop-up shows it: a creature, a named
  * character or a thing, found in the pack the link names (`home`, the text's own pack, for a link with no pack); null
- * for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a rule…).
+ * for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a rule…). Null too for an item
+ * this person's read sends as its face (unidentified or cursed; hard rule 5): the link's words name what the face hides,
+ * so opening it would tell them which thing they hold.
  */
 export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead): BookDetail | null {
   const pack = link.packId || home;
   if (!pack || !link.id) return null;
   const { byRef, lineOf } = bookReader(read, pack);
   const ref = `${link.kind}/${link.id}`;
-  return byRef(ref)?.packId === pack ? (lineOf(ref)?.detail ?? null) : null;
+  const found = byRef(ref);
+  if (found?.packId !== pack || isItemFace(found)) return null;
+  return lineOf(ref)?.detail ?? null;
 }
 
 /** The book entry a link names, found in the link's pack, else `home` (the text's own pack); null when there is none. */

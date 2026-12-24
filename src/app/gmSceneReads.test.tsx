@@ -31,6 +31,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { setPlace } from '../modules/expedition/placePlay.ts';
+import { timeOption } from '../testing/depart.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { Root } from './App.tsx';
@@ -365,7 +366,7 @@ describe("the GM's encounter card reads from his Scene's slice (ST3b, #1202)", (
     await waitFor(() => expect(waitingTitles()).toContain('Bog lurkers rise from the weed'), { timeout: 3000 });
     await openWaiting(user, 'Bog lurkers rise from the weed');
     await settle();
-    const card = within(document.querySelector<HTMLElement>('.waiting-encounter')!);
+    const card = within(document.querySelector<HTMLElement>('.encounter-panel')!);
     await user.click(await card.findByRole('button', { name: 'Start encounter' }));
     const sheet = await screen.findByRole('dialog', { name: 'Surprise' });
     const reads = countReads();
@@ -481,8 +482,8 @@ describe("the GM's place, travel, rest and camp read from his Scene's slice (ST3
     names.splice(0, own);
     await settle();
     const afterMove = names.splice(0);
-    await user.click(await screen.findByRole('button', { name: 'Make camp' }));
-    // Make camp has no toast (the camp card shows it, #1342): wait for the camp.
+    await timeOption(user, 'Camp');
+    // Camp has no toast (the camp card shows it, #1342): wait for the camp.
     await waitFor(() => expect(world.tables.camps.some((c) => !c.undone)).toBe(true));
     await settle();
     const afterCamp = names.splice(0);

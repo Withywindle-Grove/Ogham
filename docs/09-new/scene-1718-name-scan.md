@@ -1,0 +1,2 @@
+- 2026-12-23 — [process] The private-names scan reads all of a pull request with more than 250 commits: the longer list comes from comparing the branch with its base, and the scan still fails when a commit is missing from it — it failed there before, because GitHub's own list stops at 250 (#1718 reached 258).
+- 2026-12-23 — [process] The private-names scan also reads the lines that a merge commit adds by itself, while its conflicts are solved — a name typed there and taken out later was in no diff that it read (found in the review of the line above).

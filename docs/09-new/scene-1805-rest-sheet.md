@@ -1,5 +1,5 @@
 - 2026-12-23 — [expedition] ⋯ Rest shows on every expedition, also with no rest rule in the setting: its sheet then offers "Until morning" alone — built so (Claude, #1805): SB26 gives such a party a night
-- 2026-12-23 — [expedition] Make camp and ⋯ Rest are held too while a group's night is open, with the same words as Next turn — built so (Claude, #1805): SB26 lists neither, and a camp's own night would heal the party twice
+- 2026-12-23 — [expedition] ⋯ Camp, ⋯ Rest and ⋯ Split party are held too while a group's night is open, with the same words as Next turn — built so (Claude, #1805): SB26 does not name these rows of the menu, and a camp's own night would heal the party twice
 - 2026-12-23 — [ui] The GM's Rest sheet keeps the countdown to the next rest under the shorter rest's rule — built so (Claude, #1805): the brief asks for it, 97-G98 does not draw it
 - 2026-12-23 — [ui] A Rest sheet opened from a player's suggestion has that player's circle on the length asked for — built so (Claude, #1805): no frame draws it; it replaces the circle before the rule (#1690)
 - 2026-12-23 — [expedition] The GM's line "Party will rest until morning." starts the night at one tap; the line for a shorter rest opens the GM's Rest sheet — built so (Claude, #1805): SB26 names the first; the second would open a rest for everyone, so the sheet stands between

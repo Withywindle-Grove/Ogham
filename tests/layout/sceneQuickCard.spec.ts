@@ -39,7 +39,7 @@ for (const size of [
       // words, and its tap says why; a long name wraps whole; no id is on the page.
       test('names, never ids', async ({ page }) => {
         await openJetty(page, '&ids=1');
-        for (const name of ['Open Silver-tipped arrows', 'Start the encounter: Bog lurker', 'Open Oswy the ferryman']) await expect(page.getByRole('button', { name })).toBeVisible();
+        for (const name of ['Open Silver-tipped arrows', 'Open the encounter: Bog lurker', 'Open Oswy the ferryman']) await expect(page.getByRole('button', { name })).toBeVisible();
         const long = page.locator('.book-rows__box').filter({ hasText: 'Lantern Warden’s hooked pole of the drowned customs house, with its spare wick' });
         await expect(long).toHaveCount(1);
         expect(await long.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

@@ -2,7 +2,8 @@
 // First the rule alone, on an invented tower; then a whole step of time on the stand-in database. In plain words:
 //   * a door stands as the GM recorded it, else as the pack marks it; the map file's own mark is not read;
 //   * a plan is walked as far as the turn's feet take it, or to a door shut since it was drawn; the rest is left;
-//   * a door that only may be a hidden way's own lets the marker through, and stops the light until the way is shown;
+//   * a door that only may be a hidden way's own stands as the GM recorded it, not as that way does: it lets the marker
+//     through, and stops the light until the way is shown;
 //   * a stair at its end takes one square more, and only when the whole plan was walked;
 //   * the place is the numbered room it ends in, else the level; a plan that moves nobody gives no part;
 //   * Next turn moves every group on one clock, and one Undo puts back the markers, the places and the plans; what is left
@@ -32,14 +33,14 @@ describe("one group's turn", () => {
   const grid = (id: string) => ({ id, placeId: `p-${id}`, assetId: `a-${id}`, width: 10, height: 4, feet: 10, pixels: 50, walls: [] as GridWall[], doors: [] as GridDoor[], viewAssetId: null });
   const level = (entryId: string, more: Partial<BigMapLevel>): BigMapLevel => ({ entryId, name: entryId, placeId: `p-${entryId}`, grid: null, rooms: [], ties: [], unfound: new Set(), walled: new Set(), ...more });
   const dungeon: BigMapLevels = {
-    packId: 'pack', entryId: 'ground', dungeon: 'The Gull Tower', at: 1, links: [], hiddenWays: {}, packDoors: new Map(),
+    packId: 'pack', entryId: 'ground', dungeon: 'The Gull Tower', at: 1, links: [], hiddenWays: {}, shape: null, packDoors: new Map(), shownWays: new Set(),
     levels: [
       level('cellar', { grid: grid('g-cellar'), rooms: [{ key: '7', squares: [{ x0: 0, y0: 0, x1: 3, y1: 3 }], entryId: 'well' }] }),
       level('ground', { grid: { ...grid('g-ground'), walls: WALLS, doors: [DOOR] }, rooms: [{ key: '1', squares: [{ x0: 0, y0: 0, x1: 4, y1: 4 }], entryId: 'gate-hall' }] }),
     ],
     ways: [{ routeId: 'stair', from: { level: 1, square: [9, 1] }, to: { level: 0, square: [2, 2] }, oneWay: false }],
   };
-  const kept = (state?: 'locked' | 'open'): DoorsKept => ({ ways: new Map(), plain: new Map(state ? [['g-ground:0', state]] : []), letThrough: new Set() });
+  const kept = (state?: 'locked' | 'open'): DoorsKept => ({ ways: new Map(), plain: new Map(state ? [['g-ground:0', state]] : []), letThrough: new Set(), under: new Map() });
   const moves: GridMoveRow[] = [{ id: 'm', group_number: 1, grid_id: 'g-ground', kind: 'place', at: [6, 1], feet: 0, clock_seconds: 0, explored: [[6, 1]], undone: false }];
   const plan = (path: Square[], way: string | null = null): GroupPlan => ({ group: 1, gridId: 'g-ground', path, way });
   const turn = (more: Partial<Parameters<typeof turnOfPlan>[0]>) => turnOfPlan({ plan: plan(row(7, 9)), dungeon, doors: kept(), moves, left: 60, radii: [], ...more });
@@ -79,6 +80,14 @@ describe("one group's turn", () => {
     expect(before?.part.explored).toEqual(expect.arrayContaining([[4, 1], [6, 0]]));
     expect(before?.part.doors).toEqual([0]);
     expect(behind(before)).toEqual([]);
+    // The way shown, and still locked: the door has a state of its own (#1955), so the marker and the light both pass. Then
+    // the GM locks that door: neither does.
+    const shown = { ...guess, unfound: new Set<number>() };
+    expect(turn({ ...on(shown), plan: plan(row(5, 2)) })?.part.walked).toEqual(row(5, 2));
+    expect(behind(turn({ ...on(shown), plan: plan(row(5, 4)) }))).toContainEqual([3, 1]);
+    const locked = turn({ ...on(shown), plan: plan(row(5, 2)), doors: kept('locked') });
+    expect(locked?.part.walked).toEqual(row(5, 4));
+    expect(behind(locked)).toEqual([]);
     // The same door with no hidden way about it: the light goes through.
     expect(behind(turn({ ...on({ ...ground, rooms: [] }), plan: plan(row(5, 4)) }))).toContainEqual([3, 1]);
     // Named by the way's point: the marker stops there too.
@@ -246,6 +255,19 @@ describe('a step of time with plans', () => {
     expect(await planned(t)).toEqual({ 1: 7 });
     expect(await turnWith([1])).toEqual({ result: 'moved', asked: 0 });
     expect([marker(1), await planned(t), t.clock()]).toEqual([[9, 1], { 1: 7 }, 2 * TURN]);
+  });
+
+  // Purpose (#2085): the room a plan ends in, never made before, is made with the region its check names, by the regional
+  // tables the app reads from the setting; the turn is asked with the app's own reads, none handed in.
+  it('makes the room the plan ends in with its region', async () => {
+    const t = await tower();
+    const dataOf = (id: string) => world.tables.library_entries.find((e) => e.pack_entry_id === id)!.data as Record<string, unknown>;
+    dataOf('fen-rules').wildEncounters = { regionalTables: { 'low-fen': 'enc-low-fen' } };
+    dataOf('gt-1').encounterCheck = { tableRef: 'fen:enc-low-fen' };
+    await plan(t, 1, row(8, 2));
+    const { got } = await stepAsker(world, t).ask();
+    expect([got.result, placeOf(1)]).toEqual(['moved', 'gt-1']);
+    expect(world.tables.places.find((p) => p.pack_entry_id === 'gt-1' && !p.undone)?.region_id).toBe('low-fen');
   });
 
   // Purpose (#1638): a slow count of what the group brought never holds the turn.

@@ -33,6 +33,8 @@ import { GmNoticesProvider, GmNoticeTiles } from './gmNotices.tsx';
 import { GmSuggestions } from './GmSuggestions.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { PlayerViewContext } from './playerView.ts';
+import { PlayersSuggestions } from './PlayersSuggestions.tsx';
+import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { usePlayersWaysOn, type WaysRead } from './usePlayersWaysOn.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -576,6 +578,39 @@ describe("Travel's read of the ways (PL9)", () => {
     if (rows === 1) expect(await screen.findByText(/didn’t refresh/)).toBeTruthy();
     else expect(screen.queryByText(/didn’t refresh/)).toBeNull();
     expect(screen.getByRole('button', { name: /rowing, 1 turn/ })).toBeTruthy();
+  });
+
+  /** Travel opened with this read of the ways, before any answer came; it needs no database. */
+  function travelWith(read: WaysRead) {
+    const nobody = { id: 'user-sam', roles: { 'campaign-1': 'player' } } as unknown as CurrentUser;
+    render(
+      <ToastHost>
+        <PlayersSuggestions db={{} as Db} user={nobody} campaignId="campaign-1" group={1} people={[]} caller={null} suggestsAs={null} read={read} mode="dungeon" units={{ turn: 600, hour: 3600, day: 86400 }} now={0} sun={null} rests={() => []}>
+          <PlayersSuggestionsContext.Consumer>{(view) => <button type="button" onClick={() => view!.open('travel')}>Open Travel</button>}</PlayersSuggestionsContext.Consumer>
+        </PlayersSuggestions>
+      </ToastHost>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open Travel' }));
+    return screen.getByRole('dialog', { name: /^Travel/ });
+  }
+
+  // Purpose (PL9): while the first read is out, still bars stand in the sheet, and it does not say that there is no way on.
+  it('shows still bars while the first read is out', () => {
+    const where = travelWith({ ways: null, failed: false, retry: () => undefined });
+    expect(within(where).getByRole('status', { name: 'Loading the ways' })).toBeTruthy();
+    expect(within(where).queryByText('No way on from here that you know of.')).toBeNull();
+  });
+
+  // Purpose (PL9): a failed first read says so with Try again, which reads again; no way is guessed, and it does not say
+  // that there is none.
+  it('says a failed first read with Try again', () => {
+    const retry = vi.fn();
+    const where = travelWith({ ways: null, failed: true, retry });
+    expect(within(where).getByText('The ways didn’t load.')).toBeTruthy();
+    expect(within(where).queryByText('No way on from here that you know of.')).toBeNull();
+    expect(within(where).queryByRole('status', { name: 'Loading the ways' })).toBeNull();
+    fireEvent.click(within(where).getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledOnce();
   });
 
   // Purpose (PL9): the read keeps its last good list when a later read fails, and reads again on Try again.

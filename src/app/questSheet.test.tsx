@@ -6,7 +6,7 @@
 //   3. an archive is this player's alone: the hook goes to the fold, and out of the notices; no other player's changes;
 //      Undo and a refused tap bring it back;
 //   4. a hook the GM ends goes to the fold while the sheet is open, and comes back when the GM undoes it;
-//   5. rumours stand by the place where they were heard, the newest place open; a place not shown to the player is not named;
+//   5. rumours stand by the area where they were heard, the newest area open; a place or an area not known is not named;
 //   6. nothing of another player's hook reaches the sheet; in the GM's view the archive is the player's own;
 //   7. with nothing given it says so, and what couldn't be read is said, never taken for nothing;
 //   8. the clock moving on reads nothing for the sheet;
@@ -256,32 +256,36 @@ describe('the GM ends a hook (4)', () => {
 });
 
 describe('the rumours (5; 97-P11)', () => {
-  // Purpose: the newest place stands open, newest first; the next one is folded under its name, the others in one fold.
-  // A card says the day alone, its place being the heading.
-  it('sorts them by the place where they were heard, the newest open', async () => {
+  // Purpose (#2055): two places of one area share its heading, the newest area open, newest first, and each card names its
+  // own place; the next one is folded under its name, the others in one fold.
+  it('sorts them by the area where they were heard, the newest open', async () => {
     await given();
     const user = await openQuest();
     await user.click(quest().getByRole('button', { name: 'Rumours, 14' }));
-    expect(heads()).toEqual(['The jetty, newest first', 'Saltwick Island', 'Older places']);
+    expect(heads()).toEqual(['Saltwick, newest first', 'Saltwick Island', 'Older places']);
     expect(cards()).toEqual(['Heard by the party: The customs men were', `Heard by ${P1_CHARACTER}: Old Sedge’s brother owes`]);
-    expect(origins(screen.getByRole('dialog', { name: 'Quest' }))).toEqual(['Day 4', 'Day 3']);
+    expect(origins(screen.getByRole('dialog', { name: 'Quest' }))).toEqual(['The Tarred Door, Day 4', 'The jetty, Day 3']);
     expect(quest().queryByRole('button', { name: /^Archive:/ })).toBeNull();
     await user.click(quest().getByRole('button', { name: '9 rumours' }));
     expect(cards()).toHaveLength(11);
+    // A place with no area above it is the heading itself, so its cards say the day alone.
+    expect(origins(screen.getByRole('dialog', { name: 'Quest' })).slice(2)).toEqual(Array(9).fill('Day 2'));
     await user.click(quest().getByRole('button', { name: '3 places, 3 rumours' }));
     expect(cards()).toHaveLength(14);
   });
 
-  // Purpose (hard rule 5): a rumour heard at a place the player has not been shown stands under "Place not known", and
-  // the place's name is nowhere on the screen.
-  it('does not name a place the player has not been shown', async () => {
+  // Purpose (hard rule 5; #2055): a place whose area the player may not know heads its own rumour; a place they were not
+  // shown, in an area they know, stands under the area with the day alone; with neither it is "Place not known". No name
+  // they may not know is anywhere on the screen.
+  it('names neither a place nor an area that the player may not know', async () => {
     await given();
     const user = await openQuest();
     await user.click(quest().getByRole('button', { name: 'Rumours, 14' }));
     await user.click(quest().getByRole('button', { name: '3 places, 3 rumours' }));
-    expect(heads().slice(3)).toEqual(['The tide mill', 'Place not known', 'The chapel of reeds']);
+    expect(heads().slice(3)).toEqual(['The tide mill', 'Place not known', 'The Reed Fens']);
+    expect(origins(screen.getByRole('dialog', { name: 'Quest' })).slice(2)).toEqual(['Day 1', 'Day 1', 'Day 1']);
     expect(document.body.textContent).toContain('A lamp was seen under the ice.');
-    expect(document.body.textContent).not.toContain('Lamplighter');
+    expect(document.body.textContent).not.toMatch(/Lamplighter|Sunken Quarter|Eel Reeve|candle crypt/);
   });
 });
 

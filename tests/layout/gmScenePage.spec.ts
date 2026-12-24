@@ -10,7 +10,7 @@
 //   * Rules (97-G67, #1742) and Move on open their small tiles, one row at a time;
 //   * a split party shows one group; a settlement and downtime keep their parts and their time under the card;
 //   * outside a dungeon, "Hidden here" stands on the card where the pack hides a way, and nowhere else;
-//   * a day's travel keeps the band's heading on one line, however long the place's name (#1063);
+//   * a day's travel keeps the header's day on one line, however long the place's name (#1063, #1670);
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
 // Each test saves its picture.
 import { expect, type Page } from '@playwright/test';
@@ -82,7 +82,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(area(page, 'map').locator('.map-tile img')).toBeVisible();
         await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Freezing fog', 'Encounter']);
         await expect(words(page, 'bottom')).toHaveText(['Rules', 'Move on']);
-        await expect(page.locator('.scene-band__heading')).toContainText('day 999');
+        await expect(page.locator('.scene-bar__date')).toContainText('Day 999');
         if (wide) {
           const boxes = await oneUnderAnother(page, ['top', 'map', 'marching', 'bottom']);
           expect(Math.abs(boxes.card.y - boxes.top.y)).toBeLessThanOrEqual(1);
@@ -112,7 +112,7 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       test('a dungeon at turn 148', async ({ page }) => {
         await openScene(page, DUNGEON);
         await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Light', 'Encounter']);
-        await expect(page.locator('.scene-band__heading')).toContainText('turn 148');
+        await expect(page.locator('.scene-bar__session')).toHaveText('Session 12, turn 148');
         const card = (await page.locator('.place-page__card').boundingBox())!;
         const actions = (await page.getByRole('group', { name: 'This turn' }).boundingBox())!;
         expect(actions.y).toBeGreaterThanOrEqual(card.y + card.height);
@@ -143,9 +143,10 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await openScene(page, DUNGEON);
         const encounter = tile(page, /^Encounter/);
         // A turn on from 148, the setting's wandering check comes due; Move on is folded again for the picture.
-        // With the band scrolled away (an upright tablet) the top bar repeats its title and its Next turn: the tile's are last.
+        // Scrolled down (an upright tablet) the header is folded to its strip, which has a Next turn too: the tile's is last.
+        // Folded, the strip says the turn; whole, the header's words do.
         await (await stepTile(page)).last().click();
-        await expect(page.locator('.scene-band__heading').last()).toContainText('turn 149');
+        await expect(page.locator('.scene-bar__session, .top-row__fold-turn').first()).toContainText('turn 149', { ignoreCase: true });
         if ((await tile(page, 'Move on').getAttribute('aria-expanded')) === 'true') await tile(page, 'Move on').click();
         await expect(page.locator('.raised-tile--glowing')).toHaveCount(1);
         await expect(encounter).toHaveClass(/raised-tile--glowing/);
@@ -164,11 +165,11 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
 test.describe("the GM's Scene, its other states (1180 px)", () => {
   test.use({ viewport: { width: 1180, height: 820 }, reducedMotion: 'reduce' });
 
-  // Purpose (F-059; SB2's one glow): while an encounter's own card stands over the place's card, its tile does not glow
+  // Purpose (SB7; SB2's one glow): while the encounter's panel is over the place's card, the Encounter tile does not glow
   // too.
-  test('an encounter waiting: its card over the place’s, no glow', async ({ page }) => {
+  test('an encounter waiting: its panel over the place’s card, no glow on the tile', async ({ page }) => {
     await openScene(page, '&placePage=spot&map=added&party=six&caller=1&encounter=before');
-    const waiting = page.locator('.encounter-tile').first();
+    const waiting = page.locator('.encounter-stage__panel');
     await expect(waiting).toBeVisible();
     expect((await waiting.boundingBox())!.y).toBeLessThan((await page.locator('.place-page__card').boundingBox())!.y);
     await expect(page.locator('.raised-tile--glowing')).toHaveCount(0);
@@ -224,14 +225,14 @@ test.describe("the GM's Scene, its other states (1180 px)", () => {
     await clean(page);
   });
 
-  // Purpose (#1063, one word a line in the old band's heading): on a day of travel, at a place named at length, the band's
-  // heading stays on one line, and the name's words stay whole.
-  test('a day’s travel at a place named at length: the band’s heading on one line', async ({ page }) => {
+  // Purpose (#1063, one word a line in the old band's heading; #1670): on a day of travel, at a place named at length, the
+  // header does not name the place, and its day stays on one line.
+  test('a day’s travel at a place named at length: the header’s day on one line', async ({ page }) => {
     await openScene(page, '&placePage=spots&name=long&party=six&caller=1&outdoors=1&daylight=1&travel=1');
     await expect(page.getByRole('region', { name: "The party's travel" })).toBeVisible();
-    const heading = page.locator('.scene-band__heading');
-    // The text nodes' rects, not the heading's: a range over it also returns its button's box.
-    const lines = await heading.evaluate((el) => {
+    await expect(page.locator('.top-row').first().getByText('Drowned Customs House')).toHaveCount(0);
+    // The text nodes' rects, not the day's: a range over it also returns its spans' boxes.
+    const lines = await page.locator('.scene-bar__date').evaluate((el) => {
       const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       const range = document.createRange();
       const bottoms = new Set<number>();

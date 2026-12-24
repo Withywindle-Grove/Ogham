@@ -49,9 +49,10 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
       const phone = width < 600;
 
       // Purpose (SB14; 97-P1, 97-Q1): the areas stand as their frame draws them, each tile that has something behind it
-      // is there, and no other.
+      // is there, and no other. Wren's light is lit: with none, Light shows in a dungeon only (SB1; #1670), and the
+      // harbour is not one.
       test('a place with its map', async ({ page }) => {
-        await openScene(page, '&placePage=spots&map=shown');
+        await openScene(page, '&placePage=spots&map=shown&lights=low');
         if (wide) {
           const right = await fromTheTop(page, ['top', 'map', 'marching', 'bottom']);
           const card = await boxOf(page, 'card');
@@ -107,13 +108,14 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(more).toHaveCount(0);
       });
 
-      // Purpose (mc-50): before anything of the place is shown the card names nothing, no empty box stands beside it,
-      // and the tiles are there.
+      // Purpose (#1688; #1663's ruling): before anything of the place is shown the card has its name, on arrival, and none
+      // of the book's words of it; no empty box stands beside it, and the tiles are there.
       test('before anything is shown', async ({ page }) => {
         await openScene(page, '&placePage=spot');
-        await expect(area(page, 'card').getByRole('heading', { name: 'Somewhere new' })).toBeVisible();
+        await expect(area(page, 'card').getByRole('heading', { name: '1. The jetty' })).toBeVisible();
         await expect(area(page, 'map')).toBeHidden();
-        await expect(page.locator('.players-page')).not.toContainText(/jetty/i);
+        await expect(area(page, 'card').locator('.book-rows')).toHaveCount(0);
+        await expect(page.locator('.players-page')).not.toContainText(/Black piles|mooring ring|weed/i);
         await expect(area(page, 'bottom').getByRole('button', { name: 'Move on' })).toBeVisible();
         await shot(page, `before-shown-${width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);

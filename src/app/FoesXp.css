@@ -1,4 +1,4 @@
-/* Foes' XP (LU13; page 86, 86-A2 to A4, 86-P1): its parts 12 px apart, as the Party XP pop-up's; the pack's own words in
+/* The XP tab of Resolve encounter (LU13; page 86, 86-A2 to A4, 86-P1; page 97, 97-G20): its parts 12 px apart; the pack's own words in
    italic; each foe's XP each, and a dice count's average line, quiet under it. */
 .foes-xp {
   display: flex;
@@ -20,7 +20,7 @@
   font-style: italic;
 }
 
-/* How many: the stepper at the column's start (86-A2), its average line wrapping under it rather than widening the table. */
+/* Defeated: the stepper at the column's start (86-A2), its average line wrapping under it rather than widening the table. */
 .foes-xp__table td:nth-child(2) {
   text-align: start;
   white-space: normal;
@@ -49,10 +49,4 @@
   .foes-xp__table .typed-stepper__input {
     inline-size: calc(var(--space-7) + var(--space-2));
   }
-}
-
-/* No XP at the start, Add N XP at the end, on one row (86-A2; 86-P1 on a phone). */
-.dialog__actions.foes-xp__foot {
-  /* The foot is one button group (#1330): it fills the row. */
-  display: block;
 }

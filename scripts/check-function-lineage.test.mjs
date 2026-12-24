@@ -179,16 +179,17 @@ describe('the stand-in mirrors check', () => {
     expect(problems).toEqual([]);
   });
 
-  // Purpose: all 183 markers are found (39 of #1546, 3 of the review of PR 1629, E1, 2 of #1632, the six of #1657, the four
+  // Purpose: all 203 markers are found (39 of #1546, 3 of the review of PR 1629, E1, 2 of #1632, the six of #1657, the four
   // of #1658, the four of #1659, the six of #1660, the nine of #1661, the three of #1662, the six of #1663, the seven of
   // #1664, the ten of #1665, #1732's one, the two of #1728, the seven of #1790, the fourteen of #1791, the sixteen of
   // #1804, the five of #1911, #1816's two, the three of #1668, the six of #1822, the nine of #1666, the four of #1924,
-  // #1673's one, #1960's one, the eleven of #1796 and #1682's two), so the real-stand-in test above is not passing on
-  // fewer; a marker added or taken away changes this count on purpose.
-  it('finds all 183 of the real stand-in\'s markers', () => {
+  // #1673's one, #1960's one, the eleven of #1796, the four of #2037, #2042's one, #2070's one, #2082's one, the two of
+  // #1925, #1955's one, #2086's one, the seven of #2058, the two of #2105 and #1682's two), so the real-stand-in test above is
+  // not passing on fewer; a marker added or taken away changes this count on purpose.
+  it('finds all 203 of the real stand-in\'s markers', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
     const found = readSources(join(root, 'src', 'testing'), root).flatMap((s) => readMarkers(s.text));
     expect(found.filter((m) => m.bad)).toEqual([]);
-    expect(found).toHaveLength(183);
+    expect(found).toHaveLength(203);
   });
 });

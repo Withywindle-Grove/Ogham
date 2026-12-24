@@ -82,6 +82,17 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
       expect(contrast(c.popup!, c.muted!)).toBeGreaterThanOrEqual(4.5);
     });
 
+    // Purpose (scene-build #1697; 97-G71 to 97-G74): the state a trap is in is a word on a filled button, red, green or
+    // blue: the word reads at 4.5:1 on each; and the trap's ring in that colour is a graphic on the pop-up, 3:1.
+    it(`${theme}: a state's word reads at 4.5:1 on its fill, and its ring at 3:1 on the pop-up`, () => {
+      const short: string[] = [];
+      for (const fill of ['danger', 'safe', 'spent']) {
+        if (contrast(c['on-accent']!, c[fill]!) < 4.5) short.push(`on-accent on ${fill}: ${contrast(c['on-accent']!, c[fill]!).toFixed(2)}`);
+        for (const bg of ['popup', 'sheet']) if (contrast(c[fill]!, c[bg]!) < 3) short.push(`${fill} on ${bg}: ${contrast(c[fill]!, c[bg]!).toFixed(2)}`);
+      }
+      expect(short).toEqual([]);
+    });
+
     // S12 (st-10, 2026-11-14): a light's ring on a party circle is a graphic on its rank's surface, inside the card's
     // sheet on the page: the lit-light glow reaches 3:1 on all three.
     it(`${theme}: the lit-light glow is at least 3:1 on page, surface and sheet (a light's ring is a graphic)`, () => {

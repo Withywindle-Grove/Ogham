@@ -122,6 +122,24 @@ export function canStep(grid: OpenGrid, from: Square, to: Square): boolean {
   return (grid.shut[to[1] * grid.width + to[0]]! & (1 << back)) === 0;
 }
 
+/** The same grid with every step open that isn't between two squares of `known` (their indexes, row by row). */
+export function openBeyond(grid: OpenGrid, known: ReadonlySet<number>): OpenGrid {
+  const { width, height } = grid;
+  const shut = grid.shut.map((bits, at) => {
+    if (bits === 0) return 0;
+    if (!known.has(at)) return 0;
+    return FORWARD.reduce((kept, [dx, dy], bit) => {
+      const [x, y] = [(at % width) + dx, Math.floor(at / width) + dy];
+      const both = x >= 0 && x < width && y < height && known.has(y * width + x);
+      return both ? kept : kept & ~(1 << bit);
+    }, bits);
+  });
+  return { width, height, shut };
+}
+
+/** Two readings of one grid as one: a step that either shuts is shut. */
+export const shutWhereEither = (a: OpenGrid, b: OpenGrid): OpenGrid => ({ ...a, shut: a.shut.map((bits, at) => bits | b.shut[at]!) });
+
 /** The answer: the squares moved into (the start left out, the last where the marker stops), or why there is none. */
 export type GridPath =
   | { kind: 'path'; squares: Square[] }

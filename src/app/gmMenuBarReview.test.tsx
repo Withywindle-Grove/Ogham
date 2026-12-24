@@ -11,7 +11,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { findRenameTap } from '../testing/gmBar.ts';
+import { findRenameTap, findScene } from '../testing/gmBar.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -75,7 +75,7 @@ describe("the GM's Menu bar, review nits", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-    await findRenameTap('The Ash Barrows');
+    await findScene();
     // Players from the drawer: with nothing waiting, Notices says so instead of opening Players (#1257).
     await openTab(user, /^Players/);
     // The character can't be read (its row hidden from the read, as a failed connection would leave it).
@@ -112,6 +112,8 @@ describe("the GM's Menu bar, review nits", () => {
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    // The Scene has no heading (SB2, #1670); Players has it.
+    await openTab(user, /^Players/);
     expect(await screen.findByRole('button', { name: 'Change the campaign sigil' })).toBeTruthy();
     await new Promise((r) => setTimeout(r, 50));
     await waitFor(() => expect(reads).toBe(1));

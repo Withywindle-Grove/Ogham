@@ -1,5 +1,6 @@
 // The invented pack, campaign and reads of the picture scenarios (M3 of the Scene build, #1664): pictureShows.scenario.ts
-// (what is shown, and to whom) and picturesPutAway.scenario.ts (groups, and a player's ✕). Invented names only.
+// (what is shown, and to whom), picturesPutAway.scenario.ts (groups, and a player's ✕) and placePictures.scenario.ts (the
+// pictures of a place's text, #2043). Invented names only.
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { showEntryPicture } from '../../app/showEntryPicture.ts';
 import { runCommand, type Command, type CommandResult } from '../../core/commands.ts';
@@ -9,7 +10,7 @@ import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { readEntries } from '../../modules/library/entryRead.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
-import { addPackPicture } from '../../modules/library/packPictures.ts';
+import { addPackPicture, type PackPictureType } from '../../modules/library/packPictures.ts';
 import type { CampaignHandle, CharacterHandle, Row } from './sceneBuilder.ts';
 import { logRead, newestLine, readText, type ScenarioContext, type Who } from './scenario.ts';
 
@@ -60,8 +61,9 @@ export interface Fen {
 }
 
 export const PNG = (bytes: string) => new Blob([bytes], { type: 'image/png' });
-export const keepPicture = (ctx: ScenarioContext, packId: string, imageId: string, bytes: string) =>
-  ctx.as('gm', addPackPicture, { packId, ownerUserId: ctx.who('gm').userId, mapId: imageId, image: PNG(bytes) });
+/** A file kept with the pack as the import does it; sent as art unless said, so what refuses a map or a diagram is its entry. */
+export const keepPicture = (ctx: ScenarioContext, packId: string, imageId: string, bytes: string, type: PackPictureType = 'art') =>
+  ctx.as('gm', addPackPicture, { packId, ownerUserId: ctx.who('gm').userId, mapId: imageId, type, image: PNG(bytes) });
 
 /** A campaign with the pack, its two pictures kept, Wren (Player A's) and Ash (Player B's), both in the party. */
 export async function inTheFen(ctx: ScenarioContext, pack: ReadPack = fenPack()): Promise<Fen> {
@@ -102,11 +104,14 @@ export const hasLink = async (ctx: ScenarioContext, who: Who, f: Fen, copyId: st
 export const undoShow = async (ctx: ScenarioContext, f: Fen, showId: string, type: 'picture.show' | 'picture.hide') =>
   ctx.undo('gm', { campaignId: f.campaign.id, eventId: await newestLine(ctx, { campaignId: f.campaign.id, table: 'picture_shows', id: showId }, type) });
 
-/** Every way a person's device could get a picture: the reads, the stores and the files asked directly, and the whole log. */
-export async function everything(ctx: ScenarioContext, who: Who, f: Fen): Promise<{ read: unknown; stores: unknown[]; files: unknown[]; all: string }> {
+/**
+ * Every way a person's device could get a picture: the reads, the stores and the files asked directly, and the whole log.
+ * `images`: the pictures kept with the pack, by their ids.
+ */
+export async function everything(ctx: ScenarioContext, who: Who, f: Fen, images = ['fen-art-lurker', 'fen-art-osk', 'fen-art-face']): Promise<{ read: unknown; stores: unknown[]; files: unknown[]; all: string }> {
   const at = f.campaign.id;
   const assets = (await ctx.stored('assets', { campaign_id: at })).map((a) => `${at}/${String(a.id)}`);
-  const kept = ['fen-art-lurker', 'fen-art-osk', 'fen-art-face'].map((id) => `${f.packId}/${id}`);
+  const kept = images.map((id) => `${f.packId}/${id}`);
   const raw = await ctx.read(who, async (db) => {
     const links = async (bucket: string, paths: string[]) =>
       paths.length === 0 ? [] : ((await db.storage.from(bucket).createSignedUrls(paths, 60)).data ?? []).filter((l) => l.signedUrl).map((l) => l.path);

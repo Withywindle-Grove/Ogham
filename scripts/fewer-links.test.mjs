@@ -153,9 +153,6 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       // description that names another of its pieces is bold and underlined, in the book's format. Not a control: it
       // sits inside the piece's own row.
       ['.place-page__named', "a description's word naming another piece, bold and underlined (p2p-10, LA1)"],
-      // The players' card (P4; page 24, PL1b, approved 2026-11-18): the same mark, only once the piece it names is shown.
-      // Not a control: a paragraph's words.
-      ['.players-place__named', "a description's word naming a shown piece, bold and underlined (p2p-24, PL1b)"],
       // p45-16 (2026-11-26; page 45, FD3 and FD3b, approved 2026-11-26): the find card's "and N more" goes somewhere
       // (the Pack at the new rows), underlined as a link is, with the row's chevron (fl-1 allows text that goes somewhere).
       ['.find-card__more-words', "the find card's “and N more”, opening the Pack at the new rows (p45-16, FD3b)"],
@@ -165,6 +162,9 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       // SB5 (2026-12-21; page 97, 97-G1 and 97-G35, approved 2026-12-21; #1676): each place up the trail over a place's
       // name is a link that opens the places inside it: going somewhere.
       ['.place-trail__link', "a place up the trail, opening the places inside it (SB5, 97-G1)"],
+      // SB24 (trp-3, Francis, 2026-12-22; page 97, drawn in 97-G70; #1697): a trap's name in a place's book text keeps
+      // the book's bold and underline, and a tap on it opens the trap's pop-up: going somewhere.
+      ['.book-rows__trap', "a trap's name in the book text of a place, opening the trap's pop-up (trp-3, 97-G70)"],
     ]);
     const underlined = css.flatMap(([path, text]) =>
       [...text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)]

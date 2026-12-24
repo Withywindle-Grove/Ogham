@@ -234,6 +234,30 @@ describe('the adventuring chapter (PF7; #1742)', () => {
     expect(packs[1]!.sections.map((s) => [s.title, s.chapter, s.gmOnly])).toEqual([['Punting', 'Mire roads', false], ['Sinkholes', 'Mire roads', true]]);
   });
 
+  // Purpose (#1943, #1679): the parts of a pack's pursuit stand last, left out of a player's reader and not marked as the
+  // GM's secret, with no mark needed: each part's words with its table's id trimmed; an id that is no word is left out,
+  // and so is a part with no words.
+  it("reads a pursuit's parts last, each with its table, left out for players", () => {
+    const parts = [
+      { heading: 'On open water', text: 'Row for it.', tableId: 'fen-boat-chance' },
+      { heading: 'Over the ice', text: 'Mind the cracks.', tableId: ' fen-boat-chance ' },
+      { heading: 'Underground', text: 'Put out the lamp.', tableId: 4 },
+      { text: 'Run.', tableId: '' },
+      { heading: 'In fog', tableId: 'fen-fog-chance' },
+    ];
+    const pack = source('fen', { ...marked, rulesSets: [{ id: 'fen-rules', name: 'Fen rules', pursuit: { note: 'Whoever is faster gets away.', parts, source: 'p. 12' } }] });
+    const [setting] = adventuringChapter([pack]);
+    const pursuit = setting!.sections.at(-1)!;
+    expect([pursuit.title, pursuit.gmOnly, pursuit.leftOut]).toEqual(['Pursuit', false, true]);
+    expect(pursuit.entries.map((e) => [e.heading, e.text, e.tableId, e.source])).toEqual([
+      ['On open water', 'Row for it.', 'fen-boat-chance', 'p. 12'],
+      ['Over the ice', 'Mind the cracks.', 'fen-boat-chance', 'p. 12'],
+      ['Underground', 'Put out the lamp.', undefined, 'p. 12'],
+      [null, 'Run.', undefined, 'p. 12'],
+    ]);
+    expect(equipmentChapter([pack])[0]!.sections.map((s) => s.title)).not.toContain('Pursuit');
+  });
+
   // Purpose: with no mark there is no chapter, even where a chapter is named "Adventuring" and gear's stand-in would read
   // "Encumbrance": the reader then says so.
   it('is empty with no mark, whatever the names', () => {

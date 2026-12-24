@@ -27,3 +27,18 @@ export function startWords(card: EncounterCard, tables: ReadonlyMap<string, Read
   return card.hit.rowText ? rowWordsOf(card.hit.rowText, found?.table ?? null) : (note ?? '');
 }
 
+/** The words at which a name ends inside a row's words: a comma, a semicolon, a bracket, a dash, or a full stop before more. */
+const NAME_ENDS = /,|;|\(|\.\s|\s[–—-]\s/;
+
+/**
+ * The encounter's name on its panel, and the words under it (97-G81, 97-H3): the row's words up to where the name ends,
+ * the whole row beneath where it says more ("Two tide crabs", "Two tide crabs, hungry."). No row picked: the check's own
+ * name, over what it says for a hit.
+ */
+export function panelWords(card: EncounterCard, tables: ReadonlyMap<string, ReadTable>, note: string | null): { name: string; more: string | null } {
+  const { hit } = card;
+  if (!hit.rowText) return { name: hit.name, more: note ?? 'No row picked yet.' };
+  const words = rowWordsOf(hit.rowText, (hit.tableId && tables.get(hit.tableId)) || null).trim();
+  const name = words.split(NAME_ENDS)[0]!.replace(/\.$/, '').trim() || words;
+  return { name, more: words.replace(/\.$/, '') === name ? null : words };
+}

@@ -85,11 +85,13 @@ import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { SceneLightProvider } from './sceneLight.tsx';
+import { Exploration } from './Exploration.tsx';
 import { GmScenePageProvider } from './gmScenePageNow.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
-import type { SceneTopWords } from './SceneBarWords.tsx';
+import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
+import { GmTimers } from './gmTimers.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
@@ -193,8 +195,9 @@ export function GmCampaign({
   const phone = usePhone();
   const [logOpen, setLogOpen] = useState(false);
   const logOpener = useRef<HTMLElement | null>(null);
-  // The Scene's session line and date, for the Menu bar (gpp-3; 93-22): SceneTime hands them up while Scene is open.
-  const [sceneTop, setSceneTop] = useState<SceneTopWords | null>(null);
+  // The Scene's header (scene-build SB2, #1670): the top row leaves its places while Scene is open, and SceneTime fills them.
+  const sceneHeader = useSceneHeaderHost();
+  const scene = section === 'scene' ? sceneHeader : undefined;
   // Players → Party stash, opened like a character's pack.
   const [stashOpen, setStashOpen] = useState(false);
   // Bumped when setting rules add character fields, so the list below shows them.
@@ -581,9 +584,8 @@ export function GmCampaign({
         mark: <RetiredRailMark db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />,
         ...(heading.sigilAssetId ? { sigil: <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" /> } : {}),
         ...(retired ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),
-        // The Scene's session line after Notices, its date before the "!" (gpp-3; 93-22); other sections as before.
-        ...(section === 'scene' && sceneTop ? { session: sceneTop.session, date: sceneTop.date } : {}),
       }}
+      scene={scene}
       catchingUp={pill}
       fold={foldParts(fold, heading.name)}
       scrollAway={!sceneFold}
@@ -597,6 +599,7 @@ export function GmCampaign({
       drawer={campaign.name}
       logTab
       catchingUp={pill}
+      scene={scene}
       fold={foldParts(fold, campaign.name)}
       scrollAway={!sceneFold}
       phoneRow={{
@@ -632,7 +635,9 @@ export function GmCampaign({
     {/* The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549). */}
     <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows} settings={() => setSection('rules')}>
       <HeaderFoldProvider fold={fold}>
+      <SceneHeaderProvider header={sceneHeader}>
       <GmNoticesProvider>
+      <GmTimers db={db} user={user} campaignId={campaign.id} active={onScene && !viewing}>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
@@ -654,8 +659,9 @@ export function GmCampaign({
         // A phone (and a phone on its side): the campaign's heading, the retired banner and the tab bar (Log among
         // its tabs). A tablet and a PC have none of them: the Menu bar holds the name, the mark and the drawer.
         <div className="gm__side">
-          {/* The big heading carries the campaign's name and the way into editing it (2026-10-23). */}
-          <CampaignHeading db={db} user={user} campaign={campaign} editable={!retired} titleClassName="gm__title" />
+          {/* The big heading carries the campaign's name and the way into editing it (2026-10-23). Not on the Scene, whose
+              header names no campaign (scene-build SB2; #1670; 97-H1). */}
+          {section !== 'scene' && <CampaignHeading db={db} user={user} campaign={campaign} editable={!retired} titleClassName="gm__title" />}
           <RetiredBanner db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />
           {/* Players carries a quiet count of what waits for the GM: one-off items and characters to approve. */}
           <SectionNav label="Campaign sections" tabs={phone ? gmPhoneTabs(gmWaiting) : gmTabs(gmWaiting)} current={section} onSelect={select} />
@@ -692,7 +698,7 @@ export function GmCampaign({
                   db={db}
                   user={user}
                   campaign={campaign}
-                  lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={bar ? setSceneTop : undefined} />}
+                  lead={<SceneTime db={db} user={user} campaign={campaign} />}
                   // A hireling has no Player tab, and the view has none to show for a character on no one's list (it would
                   // close at once, pg32-7b): their tap keeps the details, with + Status.
                   openTab={(marcher) => {
@@ -700,6 +706,7 @@ export function GmCampaign({
                     return marcher.kind === 'pc' && listed ? () => setViewing({ id: marcher.id, name: marcher.name, tab: 'player', from: 'Scene' }) : null;
                   }}
                 />
+                <Exploration db={db} user={user} campaignId={campaign.id} />
                 </GmScenePageProvider>
                 </SceneLightProvider>
               </SceneMoveProvider>
@@ -860,7 +867,9 @@ export function GmCampaign({
       </div>
     </section>
           </BelowTopRowProvider>
+      </GmTimers>
       </GmNoticesProvider>
+      </SceneHeaderProvider>
       </HeaderFoldProvider>
     </GmMenu>
     </SceneWaitingProvider>

@@ -9,7 +9,7 @@ import { loadPlayerMarks, putNoticeAway } from '../../modules/expedition/playerM
 import { disarmTrap, rearmTrap } from '../../modules/expedition/trapState.ts';
 import { hideStatusPart, loadStatuses, removeStatus, showStatusPart, type StatusPart } from '../../modules/expedition/statusPlay.ts';
 import { leaksIn, logRead, type Scenario, type Who } from './scenario.ts';
-import { FEVER, GRIP, HIDDEN_SECONDS, NET, PIT, SOAKED, alertsOf, at, atTheChapel, everything, mirrors, newest, plainEffect, refOf, said, showRow, spring, undoEvent, type Caught } from './reedChapel.ts';
+import { FEVER, GRIP, HIDDEN_SECONDS, NET, PIT, SOAKED, alertsOf, at, atTheChapel, everything, mirrors, newest, plainEffect, refOf, said, sceneAlertsOf, showRow, spring, undoEvent, type Caught } from './reedChapel.ts';
 
 export const scenarios: Scenario[] = [
   {
@@ -50,6 +50,10 @@ export const scenarios: Scenario[] = [
       expect((await alertsOf(ctx, 'gm', c, ctx.who('playerA').userId)).map(said), `the GM's view (${ctx.side})`).toEqual([alert]);
       expect((await alertsOf(ctx, 'gm', c)).map(said), `the GM's own (${ctx.side})`).toEqual([alert]);
       for (const who of ['playerB', 'outsider'] as const) expect(await alertsOf(ctx, who, c), `${who} (${ctx.side})`).toEqual([]);
+      // The players' Scene brings it in its one read (#1697), and nobody else's.
+      expect((await sceneAlertsOf(ctx, 'playerA', c))?.map(said), `in the Scene (${ctx.side})`).toEqual([alert]);
+      expect(await sceneAlertsOf(ctx, 'playerB', c), `in Player B's Scene (${ctx.side})`).toEqual([]);
+      expect(await sceneAlertsOf(ctx, 'outsider', c), `the Scene refused (${ctx.side})`).toBeNull();
       expect(await alertsOf(ctx, 'playerB', c, ctx.who('playerA').userId), `Player B naming Player A (${ctx.side})`).toEqual([]);
       expect(await alertsOf(ctx, 'gm', c, ctx.who('outsider').userId), `the GM naming somebody who is not in the campaign (${ctx.side})`).toEqual([]);
       // The players' lines of what happened name no trap.
@@ -78,7 +82,11 @@ export const scenarios: Scenario[] = [
     async run(ctx) {
       const c = await atTheChapel(ctx);
       const SECRET = [GRIP.name, ...GRIP.levels.map((l) => l.name)];
-      const names = async () => (await alertsOf(ctx, 'playerA', c)).map((a) => a.effects.map((e) => ('name' in e ? e.name : e.words)));
+      const names = async () => {
+        const alerts = await alertsOf(ctx, 'playerA', c);
+        expect(await sceneAlertsOf(ctx, 'playerA', c), `in the Scene (${ctx.side})`).toEqual(alerts);
+        return alerts.map((a) => a.effects.map((e) => ('name' in e ? e.name : e.words)));
+      };
       const part = async (which: StatusPart, show: boolean) => {
         const [status] = (await ctx.read('gm', (db) => loadStatuses(db, c.campaign.id)))!;
         await ctx.as('gm', show ? showStatusPart : hideStatusPart, { character: refOf(c.wren), status: status!, part: which });

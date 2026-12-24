@@ -4,10 +4,10 @@
 // secret door in the hall's east wall.
 import { expect } from 'vitest';
 import { loadBigMapLevels, loadGridMoves } from '../../modules/expedition/bigMap.ts';
-import { addLevelGrid, hideGridReveal, loadLevelForPlayers, placeParty, revealGrid, sendLevelView, setLevelView, stepParty, type GridWall, type Square } from '../../modules/expedition/dungeonMaps.ts';
+import { addLevelGrid, hideGridReveal, loadLevelForPlayers, placeParty, revealGrid, stepParty, type GridWall, type Square } from '../../modules/expedition/dungeonMaps.ts';
 import { revealWay } from '../../modules/expedition/dungeonTurn.ts';
 import { openSquares } from '../../modules/expedition/levelReach.ts';
-import { CISTERN_WAY, ROAD, sendTies, tower, upright, type Entry, type Tower } from './gullTower.ts';
+import { CISTERN_WAY, ROAD, sendCopy, sendTies, tower, upright, type Entry, type Tower } from './gullTower.ts';
 import type { Scenario, ScenarioContext } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261223230000_rock_1816_found_map.sql';
@@ -110,10 +110,8 @@ export const scenarios: Scenario[] = [
       await walkPast(ctx, t, gridId, [0]);
       await sendTies(ctx, t);
       await ctx.as('gm', revealGrid, { campaignId: campaign.id, gridId, label: '1. Hall', squares: [[1, 1], [2, 1], [1, 2], [2, 2]] });
-      const image = new Blob(['the ground floor, painted'], { type: 'image/png' });
-      const copy = await ctx.as('gm', sendLevelView, { campaignId: campaign.id, gridId, viewAssetId: null, name: 'Map', image });
-      await ctx.as('gm', setLevelView, { campaignId: campaign.id, gridId, group: 1, assetId: copy });
-      await ctx.as('gm', sendLevelView, { campaignId: campaign.id, gridId, viewAssetId: copy, name: 'Map', image });
+      const copy = await sendCopy(ctx, campaign.id, gridId, 'the ground floor, painted');
+      await sendCopy(ctx, campaign.id, gridId, 'the ground floor, painted', copy);
       await ctx.as('gm', revealWay, { campaignId: campaign.id, packId: t.packId, route: 'gt-closet-way', label: '', shown: true });
       expect((await sent(ctx, gridId)).fresh).toBe(first);
       // The closet itself, shown by hand.

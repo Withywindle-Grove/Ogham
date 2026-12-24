@@ -1,0 +1,5 @@
+- 2026-12-23 — [adventure] A person's `holds` line in words is read as a hoard's thing: its `qty` or `units`, its `valueOf`, its words alone — the reader took one thing and the lot's worth, and called a line in words alone "not in your packs" (#2073)
+- 2026-12-23 — [adventure] A `holds` line with a `magicItem` and no `text` stays counted as missing — its real name, its note and its worth are the GM's, and a send would tell one of them to players (#2073)
+- 2026-12-23 — [adventure] A send, a gift outside the party and Destroy store a thing's words to 200 characters — the database refuses a longer name, and one long line stopped Send all for everything the person carries (#2073)
+- 2026-12-23 — [fight] A multiplied creature count ("1d4 × 10") is kept as the book writes it, when its highest roll is from 1 to 999 — the app and `public.meet_encounter` refused it, so a fight's card lost its count; the limit is the one a whole count has, so no pack starts a fight of thousands (#2074)
+- 2026-12-23 — [packs] `pack:check` notes a count at a place that a fight can't keep, read with the app's own `keptCount` — the pack's maker sees it before the table does (#2074)

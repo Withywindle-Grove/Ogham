@@ -74,7 +74,7 @@ export const turnTwo = (page) => page.getByRole('heading', { name: /, turn 2$/ }
  * (KeptTab, the `hidden` attribute), so its mark, its Vitals, shows only while the tab does.
  */
 export const REOPEN = {
-  // The band's session line (only the GM's whole band has it): Next turn stays on the Players tab, in the compact strip.
+  // The session in the header's bar (only the GM's Scene has it): Next turn stays on the Players tab, in the compact strip.
   'gm-scene': { away: 'Players', back: 'Scene', shown: (page) => page.getByRole('button', { name: /Change the number$/ }) },
   'players-scene': { away: 'Player', back: 'Scene', shown: turnTwo },
   'player-tab': { away: 'Scene', back: 'Player', shown: (page) => page.getByRole('region', { name: 'Vitals' }) },

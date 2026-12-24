@@ -1,0 +1,30 @@
+/* "Who is caught?" (WhoIsCaughtSheet.tsx; page 97, 97-G75, 97-H31): the row's words, the people (PickedPeople.css), and
+   Apply across the foot, which stays in view (Dialog.css, `.dialog__actions`). Tokens only. */
+.who-is-caught {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* Something to add: the dashed outline, square as the tags are (R3-6: no pill-shaped chips; the picture draws it round). */
+.who-is-caught__add {
+  min-block-size: var(--tap);
+  padding: 0 var(--space-4);
+  border: var(--line-control) dashed var(--control);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-name);
+  cursor: pointer;
+}
+
+.who-is-caught__add:active {
+  background: var(--tint);
+}
+
+.who-is-caught__foot > .button-primary {
+  flex: 1;
+  min-inline-size: 0;
+}

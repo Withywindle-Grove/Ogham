@@ -1,12 +1,15 @@
 // A place's book text on the Scene's card (spec scene-build SB3; #1671; page 97, 97-G1, approved 2026-12-21, and the
 // phone's 97-H2) in the component gallery: the frame's words with one eye on, the longest invented text, and the eyes
-// still being read; then the long store of page 102 (102-G1), its headings folded and one of its rows shown. In the book's faces and on the place card, as the Scene draws it. Invented words only.
+// still being read; then the long store of page 102 (102-G1), its headings folded and one of its rows shown, and the same
+// with pictures in its text (#2043). In the book's faces and on the place card, as the Scene draws it. Invented words only.
 import type { ReactElement, ReactNode } from 'react';
 import { bookCardOf } from '../modules/expedition/bookCard.ts';
-import { bookRowsOf } from '../modules/expedition/bookRows.ts';
+import { bookPicturesOf, bookRowsOf } from '../modules/expedition/bookRows.ts';
 import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
 import { BOOK_PLACES } from '../testing/bookPlaces.ts';
+import { PLACE_PICTURE_SVGS } from '../testing/shownPictures.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
+import type { BookRowPictures } from '../ui/BookRowPictures.tsx';
 import { BookRows, type BookRowEyes } from '../ui/BookRows.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
@@ -16,13 +19,19 @@ const nothing = () => {};
 /** The straw is shown, and the bins of the long store; every other row is not. */
 const isShown = (rowId: string) => rowId === 'straw' || rowId === 'bins';
 const EYES: BookRowEyes = { shown: isShown, shownOf: (rowId) => Number(isShown(rowId)), onToggle: nothing, glowClass: (className) => className };
+/** The lamps are shown; the picture the pack holds no file of leaves nothing. */
+const PICTURES: BookRowPictures = {
+  of: (id) => (PLACE_PICTURE_SVGS[id] ? { src: `data:image/svg+xml,${encodeURIComponent(PLACE_PICTURE_SVGS[id])}` } : 'missing'),
+  onBroken: nothing,
+  eyes: { shown: (id) => id === 'store-art-lamps', onToggle: nothing, glowClass: (className) => className },
+};
 
 function Place({ of, eyes }: { of: keyof typeof BOOK_PLACES; eyes: BookRowEyes | null }) {
   const { place, entries } = BOOK_PLACES[of];
   const all = entries.map((entry) => ({ ...entry, packId: PACK, packEntryId: entry.id }));
   return (
     <section className="place-page__card">
-      <BookRows card={bookCardOf(bookRowsOf(place, all))} tableEntry={tableEntriesOf(all, PACK)} eyes={eyes} onTap={nothing} onCreature={nothing} />
+      <BookRows card={bookCardOf(bookRowsOf(place, all), bookPicturesOf(place))} tableEntry={tableEntriesOf(all, PACK)} eyes={eyes} pictures={PICTURES} onTap={nothing} onCreature={nothing} />
     </section>
   );
 }
@@ -41,6 +50,12 @@ export function BookRowsSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       </Specimen>
       <Specimen name="Headings that fold, all shut; players see one row of a shut one">
         <Place of="folds" eyes={EYES} />
+      </Specimen>
+      <Specimen name="Pictures in the text: a small copy on a shut heading; open, a picture with its eye and a diagram with none">
+        <Place of="pictures" eyes={EYES} />
+      </Specimen>
+      <Specimen name="A tall picture before any heading, and the longest text round it">
+        <Place of="picturesLong" eyes={EYES} />
       </Specimen>
     </BookFaces>
   );

@@ -141,7 +141,7 @@ import { breakNight, endNight, putNightAway, startNight } from '../modules/exped
 import { hitByRule } from '../modules/expedition/ruleHits.ts';
 import { disarmTrap, rearmTrap, springTrap } from '../modules/expedition/trapState.ts';
 import { clearGroupPlan, setGroupPlan } from '../modules/expedition/groupPlans.ts';
-import { sendDoors } from '../modules/expedition/levelDoors.ts';
+import { sendDoors, sendDoorsOfLevels } from '../modules/expedition/levelDoors.ts';
 import { clearTurnAction, revealWay, setDoorState, setTurnAction, setTurnFamiliar } from '../modules/expedition/dungeonTurn.ts';
 import { openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import { hideTownPiece, showTownPiece } from '../modules/expedition/townParts.ts';
@@ -490,7 +490,7 @@ export interface CaseWorld {
  * Account-level changes (your own name) aren't campaign events, nor is a pack's own change (library.update). Nor is the
  * players' copy of a level's picture (map.sendView, log 'none', as library.addPicture): the GM's device sends it again
  * after each move or reveal, which the log already holds; its asset row's line is the table's own (`assets.insert`),
- * not the command's (fix-959-db-red). Nor is which door is which way (map.sendDoors, #1791), sent again each time the GM
+ * not the command's (fix-959-db-red). Nor is which door is which way (map.sendDoors, #1791; map.sendDoorsOfLevels, #2105), sent again each time the GM
  * opens the map: nothing in the game changes. A ballot (sceneVote.cast, #1660) writes no event at all: the GM reads every event,
  * and a ballot is its own player's secret.
  */
@@ -505,6 +505,7 @@ export const UNLOGGED_COMMANDS: ReadonlySet<string> = new Set([
   'library.addPicture',
   'map.sendView',
   'map.sendDoors',
+  'map.sendDoorsOfLevels',
   'sceneVote.cast',
 ]);
 
@@ -556,6 +557,9 @@ const onSuggestion = (as: 'writer' | 'caller' | 'neither') => async (w: CaseWorl
   const { id, campaignId, caller } = await w.freshSceneSuggestion();
   return { suggestion: { id, campaignId, mine: as === 'writer' }, caller: as === 'caller' ? caller : null };
 };
+
+/** One level with no doors to send, as map.sendDoorsOfLevels takes it. */
+const doorsOfOne = ({ campaignId, gridId }: { campaignId: string; gridId: string }) => ({ campaignId, levels: [{ gridId, ties: [], ways: {} }] });
 
 /** A character's items as a carrier. */
 const carrierOf = (character: CharacterRef): CarrierRef => ({
@@ -737,8 +741,8 @@ export const permissionCases: PermissionCase[] = [
   rule('you can edit an entry of your own pack (Edit pack)', 'gm', editPackEntry, async (w) => ({ ...(await w.freshPack('gm')), kind: 'item' as const, packEntryId: 'rope', data: { name: 'Rope', weightCoin: 40 } }), true),
   rule("you can't edit an entry of someone else's pack", 'playerA', editPackEntry, async (w) => ({ ...(await w.freshPack('gm')), kind: 'item' as const, packEntryId: 'rope', data: { name: 'Mine' } }), false),
   // A pack's pictures, kept with the pack (B14, p2p-27): its owner's alone to keep.
-  rule("you can keep a map's picture with your own pack", 'gm', addPackPicture, async (w) => ({ ...(await w.freshPack('gm')), mapId: 'harbour-chart', image: new Blob(['chart'], { type: 'image/png' }) }), true),
-  rule("you can't keep a picture with someone else's pack", 'playerA', addPackPicture, async (w) => ({ ...(await w.freshPack('gm')), mapId: 'harbour-chart', image: new Blob(['chart'], { type: 'image/png' }) }), false),
+  rule("you can keep a map's picture with your own pack", 'gm', addPackPicture, async (w) => ({ ...(await w.freshPack('gm')), mapId: 'harbour-chart', type: 'map' as const, image: new Blob(['chart'], { type: 'image/png' }) }), true),
+  rule("you can't keep a picture with someone else's pack", 'playerA', addPackPicture, async (w) => ({ ...(await w.freshPack('gm')), mapId: 'harbour-chart', type: 'map' as const, image: new Blob(['chart'], { type: 'image/png' }) }), false),
   rule('you can update your own setting rules', 'gm', updatePack, async (w) => ({ ...(await w.freshPack('gm')), pack: tinyPack() }), true),
   rule("you can't update someone else's setting rules", 'playerA', updatePack, async (w) => ({ ...(await w.freshPack('gm')), pack: tinyPack() }), false),
   rule('you can delete your own setting rules, even ones a campaign uses (each campaign logs it)', 'gm', deletePack, async (w) => { const { packId, ownerUserId } = await w.freshAttachedPack(); return { packId, ownerUserId }; }, true),
@@ -1535,19 +1539,23 @@ export const permissionCases: PermissionCase[] = [
   rule("an outsider can't keep a map file's grid", 'outsider', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
   rule("the GM can send a group a level's fogged view", 'gm', setLevelView, async (w) => {
     const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
-    return { campaignId, gridId, group: 1, assetId: viewAssetId };
+    return { campaignId, gridId, group: 1, assetId: viewAssetId, asOf: 0 };
   }, true),
   rule("a player can't change a level's fogged view", 'playerA', setLevelView, async (w) => {
     const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
-    return { campaignId, gridId, group: 1, assetId: viewAssetId };
+    return { campaignId, gridId, group: 1, assetId: viewAssetId, asOf: 0 };
   }, false),
   // map.sendView (#959, sb-1): the players' copy of a level's picture is sent by the GM's device alone.
-  rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
-  rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
+  rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, asOf: 0, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
+  rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, asOf: 0, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
   // map.sendDoors (#1791): which door is which way of the pack is the GM's secret, sent by the GM's device alone.
   rule("the GM can send which door of a level is which way", 'gm', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), true),
   rule("a player can't send which door of a level is which way", 'playerA', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), false),
   rule("an outsider can't send which door of a level is which way", 'outsider', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), false),
+  // map.sendDoorsOfLevels (#2105): the same for several levels in one request.
+  rule('the GM can send the doors of several levels at once', 'gm', sendDoorsOfLevels, async (w) => doorsOfOne(await w.freshLevelGrid()), true),
+  rule("a player can't send the doors of several levels at once", 'playerA', sendDoorsOfLevels, async (w) => doorsOfOne(await w.freshLevelGrid()), false),
+  rule("an outsider can't send the doors of several levels at once", 'outsider', sendDoorsOfLevels, async (w) => doorsOfOne(await w.freshLevelGrid()), false),
   rule('the GM can move the party along a path on the map', 'gm', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1], [2, 1], [3, 2]] as const, explored: [[4, 2]] as const }), true),
   rule("a player can't move the party on the map", 'playerA', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),
   rule("an outsider can't move the party on the map", 'outsider', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),

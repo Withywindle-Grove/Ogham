@@ -2,7 +2,8 @@
 // and rumour they were given, sorted for the sheet. The reads and the archive's tap are usePlayersNotices.tsx's, which the
 // Scene's notices share; QuestSheet.tsx draws it.
 //   - A hook is open until its player archives it (for themselves alone) or the GM ends it: then it is in the fold.
-//   - Rumours stand by the place where they were heard, the place of the newest first, the newest first in each.
+//   - Rumours stand under the area directly above the place where they were heard (#2055), the area of the newest first,
+//     the newest first in each. Where the player may know no area, the place itself is the heading.
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { PlayerMarks, SendPlace } from '../modules/expedition/playerMarks.ts';
 import type { CallSend } from '../modules/library/callCards.ts';
@@ -19,7 +20,7 @@ export interface QuestCard {
   ended: boolean;
 }
 
-/** The rumours heard at one place; `name` null where the player may not know it, or none was kept. */
+/** The rumours heard in one area, or at one place with no area; `name` null where the player may know neither. */
 export interface RumourPlace {
   name: string | null;
   cards: QuestCard[];
@@ -70,9 +71,11 @@ export function questOf({
       (ended || isArchived(send.id, marks, tapped) ? quest.shut : quest.hooks).push(card);
       continue;
     }
-    // The place is the group's heading, so the card says the day alone.
-    const card: QuestCard = { send, who: `Heard by ${whom}`, told: { words: send.body, pays: '', origin: originOf(undefined, place && { ...place, placeName: null }, units) }, ended: false };
-    const name = place?.placeName ?? null;
+    // Under its area a card names its own place; under the place itself it says the day alone. A name is all a player is
+    // sent, so an area and a place of one name are one heading.
+    const area = place?.areaName ?? null;
+    const name = area ?? place?.placeName ?? null;
+    const card: QuestCard = { send, who: `Heard by ${whom}`, told: { words: send.body, pays: '', origin: originOf(undefined, place && (area === null ? { ...place, placeName: null } : place), units) }, ended: false };
     const group = quest.places.find((p) => p.name === name);
     if (group) group.cards.push(card);
     else quest.places.push({ name, cards: [card] });

@@ -35,8 +35,6 @@ export const REVEAL_WORDS = {
   tooLarge: (level: string) => `${level} is too large to show at once. Show its rooms one by one.`,
   /** The Players' view switch (82-2 P). */
   playersView: 'Players’ view',
-  /** The players' map's foot: where the group is (82-6). */
-  where: (who: string, place: string) => `${who}: ${place}`,
 } as const;
 
 /** Every square of a room's outline (its rectangles, ends not included), row by row. Pure. */

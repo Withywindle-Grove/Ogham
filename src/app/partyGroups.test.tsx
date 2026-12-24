@@ -2,9 +2,9 @@
 // The party's groups on Scene (M5 step 8; ruled 2026-10-30, DG14 and DG8), clicked through against the stand-in
 // database. Invented characters.
 //   With no split, the GM sees the one marching order, and a player the same circles front to back (S12; no "You" tag).
-//   Split the party: a player picks a new group for their own character (others' characters only say where they are);
-//   it happens at once with no toast (the groups show it; the log's Undo, 92-7, #1342); their hireling goes with them;
-//   their marching order then shows their own group only.
+//   Split the party: the GM's alone (#1688; reading 9 of the scene-build spec); it happens at once with no toast (the
+//   groups show it; the log's Undo, 92-7, #1342); a character's hireling goes with them; a player's marching order then
+//   shows their own group only.
 //   The GM switches which group is in focus and sees that group's order, holding only its characters.
 //   Join up with two groups: one tap, the party is together again, no toast (the log's Undo puts the split back).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -82,9 +82,18 @@ describe('party groups on Scene', () => {
     expect(screen.queryByText(/\byou\b/i)).toBeNull();
   });
 
-  it('Split the party: a player splits their own character off (their hireling follows), with no toast and the log’s Undo', async () => {
+  // Purpose (#1688, SB14 reading 9): splitting the party is the GM's: the players' page has no "Split party".
+  it('a player’s page has no "Split party"', async () => {
+    show(table(), 'sam');
+    expect(await screen.findByRole('region', { name: 'Marching order' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Split party|Change groups|Join up/ })).toBeNull();
+  });
+
+  // Purpose: the GM splits a character off in the dialog; their hireling follows, with no toast and the log's Undo; the
+  // player's own marching order then shows their own group alone, with who is elsewhere (PL6).
+  it('Split the party: the GM splits a character off (their hireling follows), with no toast and the log’s Undo', async () => {
     const t = table();
-    show(t, 'sam');
+    const gmView = show(t, 'gm');
     const user = userEvent.setup();
     // ic-4 (S17): the button reads "Split party" with the parting arrows, as a stacked button.
     const splitButton = await screen.findByRole('button', { name: 'Split party' });
@@ -92,8 +101,6 @@ describe('party groups on Scene', () => {
     expect(splitButton.querySelector('path')!.getAttribute('d')).toBe(ICON_SET['split-arrows'].d);
     await user.click(splitButton);
     const dialog = await screen.findByRole('dialog', { name: 'Split the party' });
-    // Sam picks for Wren and Bree; Ash and Moss (Jo's) only say where they are.
-    expect(within(dialog).queryByRole('group', { name: "Ash's group" })).toBeNull();
     const wrens = within(dialog).getByRole('group', { name: "Wren’s group" });
     expect(within(wrens).getByRole('button', { name: '✓ Group 1' }).getAttribute('aria-pressed')).toBe('true');
     await user.click(within(wrens).getByRole('button', { name: 'New group' }));
@@ -103,12 +110,14 @@ describe('party groups on Scene', () => {
     expect(groupOf(t.ash)).toBe(1);
     expect(world.tables.events.some((e) => e.type === 'party.chooseGroup')).toBe(true);
     // The log's Undo; then the split again.
-    expect((await undoNewestFromLog(world, t.users.sam, t.campaign, 'party.chooseGroup')).ok).toBe(true);
+    expect((await undoNewestFromLog(world, t.users.gm, t.campaign, 'party.chooseGroup')).ok).toBe(true);
     await waitFor(() => expect(groupOf(t.wren)).toBe(1));
     expect(groupOf(t.bree)).toBe(1);
     await user.click(within(wrens).getByRole('button', { name: 'New group' }));
     await waitFor(() => expect(groupOf(t.wren)).toBe(2));
     await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    gmView.unmount();
+    show(t, 'sam');
     // Sam's marching order now shows their own group only, with who is elsewhere (PL6).
     expect(await screen.findByText('Your group. Ash and Moss are elsewhere.')).toBeTruthy();
     await waitFor(() => expect(rowsShown()).toEqual([['Bree the Lantern Bearer'], ['Wren']]));

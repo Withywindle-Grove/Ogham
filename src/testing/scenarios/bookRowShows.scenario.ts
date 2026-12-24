@@ -13,23 +13,26 @@ import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import type { RuleBlock } from '../../modules/library/ruleText.ts';
-import { BOOK_ROW_BLOCKS, BOOK_ROW_CASES, BOOK_ROW_TABLES } from '../bookRowCases.ts';
+import { BOOK_ROW_BLOCKS, BOOK_ROW_CASES, BOOK_ROW_CREATURES, BOOK_ROW_HAZARDS, BOOK_ROW_PEOPLE, BOOK_ROW_TABLES } from '../bookRowCases.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle, Row } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261223010000_m1_1657_place_rows_shown.sql';
+const PERSON_BOX = 'supabase/migrations/20261226010405_scene_2058_person_box.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m1-1657-place-rows-shown.test.ts' });
 
-/** The invented pack: the mill whose text is `blocks`, and a town with a place in it. */
-function millPack(blocks: Row[]): ReadPack {
+/** The invented pack: the mill whose text is `blocks`, its people, and a town with a place in it. */
+function millPack(blocks: Row[], npcs: Row[] = BOOK_ROW_PEOPLE, hazards: Row[] = BOOK_ROW_HAZARDS): ReadPack {
   const read = readPackJson(
     JSON.stringify({
       format: 'tabletop-pack',
       formatVersion: 2,
       meta: { id: 'heronmere-mill', name: 'The Heronmere Mill', version: '1.0.0', kind: 'adventure' },
       tables: BOOK_ROW_TABLES,
+      npcs,
+      statBlocks: BOOK_ROW_CREATURES,
       locations: [
-        { id: 'mill', name: 'The Heron Mill', type: 'location', gm: { text: { blocks } } },
+        { id: 'mill', name: 'The Heron Mill', type: 'location', hazards: hazards.filter((h) => blocks.some((b) => b.id === h.row)), gm: { text: { blocks } } },
         { id: 'fenwick', name: 'Fenwick', type: 'settlement' },
         { id: 'chapel', name: 'The Lantern Chapel', type: 'location', parentId: 'fenwick', public: true, gm: { text: { blocks: [{ id: 'glass', p: 'Candles in green glass.' }] } } },
       ],
@@ -57,11 +60,11 @@ interface Mill {
 }
 
 /** A campaign with the pack, Wren (Player A's) and Ash (Player B's), and the party at the mill. */
-async function atTheMill(ctx: ScenarioContext, blocks: Row[] = TEXT, visited = true): Promise<Mill> {
+async function atTheMill(ctx: ScenarioContext, blocks: Row[] = TEXT, visited = true, npcs: Row[] = BOOK_ROW_PEOPLE): Promise<Mill> {
   const campaign = await ctx.build.campaign();
   const wren = await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
   const ash = await ctx.build.character(campaign, { owner: 'playerB', name: 'Ash of the Reedmouth' });
-  const packId = await ctx.as('gm', importPack, { pack: millPack(blocks) });
+  const packId = await ctx.as('gm', importPack, { pack: millPack(blocks, npcs) });
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
   const mill = await ctx.build.place(campaign, { name: 'The Heron Mill', pack_id: packId, pack_entry_id: 'mill' });
   if (visited) await ctx.build.visit(mill);
@@ -134,11 +137,11 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: "each kind of row gives the players its own words alone (a creature's and a person's without the stat line, a table's one tapped row), and what players never see is refused",
-    mirrors: mirrors('private.place_row_words, private.book_block'),
+    says: "each kind of row gives the players its own words alone (a creature's without the stat line, a table's one tapped row), a person's box the name and the pack's words for players instead of its own, and what players never see is refused",
+    mirrors: { ...mirrors('private.book_block'), rule: `${mirrors('private.book_block').rule}; private.place_row_words, private.person_for_players in ${PERSON_BOX}` },
     async run(ctx) {
       const m = await atTheMill(ctx, BOOK_ROW_BLOCKS);
-      const shown: { showId: string; block: RuleBlock; aloud: boolean }[] = [];
+      const shown: { showId: string; block: RuleBlock; aloud: boolean; named?: true }[] = [];
       for (const c of BOOK_ROW_CASES) {
         const input = m.row(c.rowId, c.tableRow === undefined ? {} : { tableRow: c.tableRow });
         if (c.refused !== undefined) {
@@ -146,9 +149,11 @@ export const scenarios: Scenario[] = [
           continue;
         }
         const showId = await ctx.as('gm', showBookRow, input);
-        shown.push({ showId: showId!, block: c.reads!, aloud: c.aloud === true });
+        shown.push({ showId: showId!, block: c.reads!, aloud: c.aloud === true, ...(c.named ? { named: true } : {}) });
         const row = (await reads(ctx, 'playerA', m))?.[0]?.rows.find((r) => r.showId === showId);
-        expect(row, `${c.what} (${ctx.side})`).toEqual({ showId, block: c.reads, aloud: c.aloud === true });
+        expect(row, `${c.what} (${ctx.side})`).toEqual({ showId, block: c.reads, aloud: c.aloud === true, ...(c.named ? { named: true } : {}) });
+        const [stored] = await ctx.stored('place_row_shows', { id: showId });
+        expect((stored!.words as { blocks: Row[] }).blocks[0]!.named, `${c.what}: the title marked as a name (${ctx.side})`).toBe(c.named);
       }
       // All of them, in the book's order (the table's), and none of what the cases hide.
       expect((await reads(ctx, 'playerA', m))?.[0]?.rows, `the book's order (${ctx.side})`).toEqual(shown);
@@ -156,6 +161,30 @@ export const scenarios: Scenario[] = [
       expect(leaksIn(all, BOOK_ROW_CASES.flatMap((c) => c.hidden ?? [])), `nothing a case hides is read (${ctx.side})`).toEqual([]);
       const kept = readText((await ctx.stored('place_row_shows', { campaign_id: m.campaign.id })).map((r) => r.words));
       expect(leaksIn(kept, BOOK_ROW_CASES.flatMap((c) => c.hidden ?? [])), `nor kept in the store's words (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    // Purpose: a player can't tell which row is a trap. The words kept for a box (its mark too) are the same with and
+    // without a hazard that points at it.
+    says: "the words sent for a trap's row are the same as with no trap on it",
+    mirrors: mirrors('private.place_row_words'),
+    async run(ctx) {
+      const trapped = BOOK_ROW_HAZARDS.map((h) => h.row);
+      const blocks = BOOK_ROW_BLOCKS.filter((b) => trapped.includes(String(b.id)));
+      const m = await atTheMill(ctx, blocks);
+      const shown = async () => {
+        const kept: unknown[] = [];
+        for (const rowId of trapped) {
+          const [stored] = await ctx.stored('place_row_shows', { id: await ctx.as('gm', showBookRow, m.row(rowId)) });
+          kept.push(stored!.words);
+          await ctx.as('gm', hideBookRow, m.row(rowId));
+        }
+        return kept;
+      };
+      const withTraps = await shown();
+      expect(withTraps, `each trap's row is shown (${ctx.side})`).toHaveLength(4);
+      await ctx.as('gm', updatePack, { packId: m.packId, ownerUserId: ctx.who('gm').userId, pack: millPack(blocks, BOOK_ROW_PEOPLE, []) });
+      expect(await shown(), `the same words with no trap (${ctx.side})`).toEqual(withTraps);
     },
   },
   {
@@ -177,6 +206,25 @@ export const scenarios: Scenario[] = [
       // The row the pack no longer has can be hidden, and then not shown again.
       await ctx.as('gm', hideBookRow, m.row('cellar'));
       await expect(ctx.as('gm', showBookRow, m.row('cellar'))).rejects.toThrow("That row isn't in the book's text any more.");
+    },
+  },
+  {
+    says: "a person's shown box keeps the name and the words for players it was shown with when the pack changes; hidden and shown again it takes the pack's new ones, and the GM's lines in the log never quote the box",
+    mirrors: { ...mirrors('public.show_place_row'), rule: `private.person_for_players in ${PERSON_BOX}` },
+    async run(ctx) {
+      const box: Row[] = [{ id: 'keeper', title: 'Ivo, who drowned the miller', tap: { npc: 'npc-ivo' }, box: [{ p: 'Ivo drowned the miller.' }] }];
+      const ivo = (name: string, description: string): Row[] => [{ id: 'npc-ivo', name, playerView: { description } }];
+      const read = (title: string, text: string) => [{ kind: 'box', title, blocks: [{ kind: 'p', text }] }];
+      const m = await atTheMill(ctx, box, true, ivo('Ivo', 'A man with floured hands.'));
+      await ctx.as('gm', showBookRow, m.row('keeper'));
+      expect(words(await reads(ctx, 'playerA', m)), `as shown (${ctx.side})`).toEqual(read('Ivo', 'A man with floured hands.'));
+      await ctx.as('gm', updatePack, { packId: m.packId, ownerUserId: ctx.who('gm').userId, pack: millPack(box, ivo('Ivo Mill', 'A man with wet hands.')) });
+      expect(words(await reads(ctx, 'playerA', m)), `after the pack's update (${ctx.side})`).toEqual(read('Ivo', 'A man with floured hands.'));
+      await ctx.as('gm', hideBookRow, m.row('keeper'));
+      expect(words(await reads(ctx, 'playerA', m)), `hidden (${ctx.side})`).toEqual([]);
+      await ctx.as('gm', showBookRow, m.row('keeper'));
+      expect(words(await reads(ctx, 'playerA', m)), `shown again (${ctx.side})`).toEqual(read('Ivo Mill', 'A man with wet hands.'));
+      expect(leaksIn((await logRead(ctx, 'gm', m.campaign.id)).all, ['drowned the miller']), `the log of the shows (${ctx.side})`).toEqual([]);
     },
   },
   {

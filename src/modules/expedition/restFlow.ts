@@ -15,6 +15,7 @@ import type { Mode } from './modes.ts';
 import { stepSeconds } from './procedure.ts';
 import { answerRestSentence, callRestSentence } from './clockLog.ts';
 import { playsAs } from './sceneSuggestions.ts';
+import type { WayOfExploring } from './wayOfExploring.ts';
 
 /** What a character's own row says for the rest under way. */
 export type RestAnswer = 'resting' | 'pushing' | 'waiting';
@@ -108,6 +109,8 @@ export function restFlows(input: {
 /** Every group's flow now by the mode's rest rule: the one reading that the Scene and the player's "!" share. None without a rule. */
 export function restFlowsNow(input: {
   mode: Mode | null;
+  /** How the place is explored (SB1): whose rule of the mode's counts. */
+  way: WayOfExploring | null;
   units: TimeUnits;
   startedAt: number;
   now: number;
@@ -118,9 +121,9 @@ export function restFlowsNow(input: {
   restingOff?: boolean;
   asleep?: ReadonlySet<number>;
 }): RestFlow[] {
-  const { mode, units, startedAt, now, rests } = input;
+  const { mode, way, units, startedAt, now, rests } = input;
   const step = mode ? stepSeconds(mode, units) : null;
-  const rule = restNow(mode, units, startedAt, now, step);
+  const rule = restNow(mode, units, startedAt, now, step, way);
   if (!rule) return [];
   return restFlows({
     groups: input.groups.map((g) => ({ number: g.number, members: g.ids })),

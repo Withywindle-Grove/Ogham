@@ -31,7 +31,7 @@ export interface AdventureHook {
   giverNpcId: string | null;
   /**
    * The id of the one place the hook is given at (`givenAt`; spec adventure-format, B2, #373), trimmed; absent when the
-   * pack names none (given anywhere). The GM's alone: a send carries the GM's words only. Nothing reads it yet.
+   * pack names none (given anywhere). The GM's alone: a send carries the GM's words only.
    */
   givenAt?: string;
   /** The id of the pack's part the hook is in (`part`, as every entry names it; #1100), trimmed; absent when it names none. */
@@ -139,6 +139,8 @@ export interface HookGiver {
   role: string;
   /** The place the npc is at, as the pack names it (its map key first, "3 The Reed Market"); empty without one. */
   place: string;
+  /** That place's id, for a giver the pack names in words (PF7); absent for a person, whose own entry says it. */
+  placeId?: string;
 }
 
 /** A hook as kept in the library: as read, with its giver's words, read from the file at import (so a hook shows its giver without
@@ -168,13 +170,15 @@ const marksAny = (mark: unknown, fields: readonly string[]): boolean =>
  * Whether the giver is the GM's alone (hard rule 5; #1906): then the hook hides its `giver` field, which the GM still
  * reads and a send doesn't copy (private.keep_send_giver). So for a hook whose own `gmOnly` names its `giver` or
  * `giverNpcId`, for a person the pack marks whole as the GM's, and one whose name it hides. A hidden role alone the database leaves out itself, by the person's entry; but a person the
- * importer refuses (their id, or a name too long) has none, so there the role hides the giver too.
+ * importer refuses (their id, or a name too long) has none, so there the role hides the giver too, and so does a
+ * name for players (07 §5, `playerView.name`; #2058), which the database could read from no entry.
  */
 function giverIsGms(file: Record<string, unknown>, hook: Record<string, unknown>, npcId: string | null): boolean {
   if (marksAny(hook.gmOnly, ['giver', 'giverNpcId'])) return true;
   const npc = npcId ? npcOf(file, npcId) : undefined;
   if (!npc) return false;
   const refused = !ID.test(npcId!) || nameLength(words(npc.name)) > NAME_MAX;
+  if (refused && isObject(npc.playerView) && String(npc.playerView.name ?? '').trim()) return true;
   return marksAny(npc.gmOnly, refused ? ['name', 'role'] : ['name']);
 }
 
@@ -191,7 +195,7 @@ function giverOf(file: Record<string, unknown>, npcId: string | null): HookGiver
  * A pack's own giver (PF7) as a stored hook keeps it: its words as a person's are (name, role, place), and its place's
  * id, so an export writes the pack's `giver` back.
  */
-function bookGiverOf(file: Record<string, unknown>, giver: BookGiver): HookGiver & { placeId?: string } {
+function bookGiverOf(file: Record<string, unknown>, giver: BookGiver): HookGiver {
   return { name: giver.name, role: giver.role, place: placeWords(file, giver.placeId), ...(giver.placeId ? { placeId: giver.placeId } : {}) };
 }
 
@@ -236,6 +240,8 @@ export function readStoredHook(entry: { packEntryId: string; name: string; data:
   const data = isObject(entry.data) ? entry.data : {};
   const raw = isObject(data.giver) ? data.giver : null;
   const giverName = raw ? words(raw.name) : '';
+  const giverPlace = raw ? words(raw.placeId) : '';
+  const givenAt = words(data.givenAt);
   const book = readWordsOrBlocks(data.text);
   const suits = readWordsOrBlocks(data.suits);
   return {
@@ -246,7 +252,8 @@ export function readStoredHook(entry: { packEntryId: string; name: string; data:
     ...(suits.words ? { suits: suits.words, ...(suits.blocks ? { suitsBlocks: suits.blocks } : {}) } : {}),
     pays: words(data.pays),
     giverNpcId: words(data.giverNpcId) || null,
-    giver: raw && giverName ? { name: giverName, role: words(raw.role), place: words(raw.place) } : null,
+    ...(givenAt ? { givenAt } : {}),
+    giver: raw && giverName ? { name: giverName, role: words(raw.role), place: words(raw.place), ...(giverPlace ? { placeId: giverPlace } : {}) } : null,
     order: typeof data.order === 'number' && Number.isInteger(data.order) && data.order >= 0 ? data.order : Number.MAX_SAFE_INTEGER,
   };
 }

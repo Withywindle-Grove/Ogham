@@ -5,7 +5,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { departStart } from './depart.ts';
+import { departStart, openDepart } from './depart.ts';
 import { stepTile } from './gmTiles.ts';
 import { expectTab, openTab } from './playerTabs.ts';
 
@@ -76,7 +76,7 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await expectTab(page, 'Scene');
       await page.getByRole('button', { name: 'Start session' }).click();
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
@@ -120,29 +120,8 @@ const SCENES: { name: string; open: (page: Page) => Promise<void> }[] = [
       await expect(pop.getByRole('button', { name: /^Up to \d on each watch\.$/ })).toBeVisible();
     },
   },
-  {
-    // The new reminder's sheet (C-8, C-43): Make the reminder with its icon; what each kind shows behind the ⓘ under Kind.
-    name: 'reminder-new',
-    open: async (page) => {
-      await openReminders(page);
-      await page.getByRole('dialog', { name: /Reminders$/ }).getByRole('button', { name: '+ Reminder' }).click();
-      const sheet = page.getByRole('dialog', { name: 'New reminder' });
-      await expect(sheet.getByRole('button', { name: 'Make the reminder' }).locator('svg')).toHaveCount(1);
-      await expect(sheet.getByRole('button', { name: /^A check shows Hit and Miss/ })).toBeVisible();
-    },
-  },
-  {
-    // A made reminder's sheet (C-8): Save the changes and Stop it with their icons.
-    name: 'reminder-change',
-    open: async (page) => {
-      await openReminders(page);
-      await page.getByRole('dialog', { name: /Reminders$/ }).getByRole('group', { name: 'Reminders to come' }).getByRole('button').first().click();
-      const sheet = page.getByRole('dialog', { name: 'Change the reminder' });
-      for (const name of ['Save the changes', /^(Stop it|Start it again)$/]) await expect(sheet.getByRole('button', { name }).locator('svg')).toHaveCount(1);
-      // The picture shows the sheet's foot, where its two buttons stand (review 5 of PR 1443, Important 2).
-      await sheet.getByRole('button', { name: 'Save the changes' }).scrollIntoViewIfNeeded();
-    },
-  },
+  // (The reminder's own sheet, new and changed (C-8, C-43), has had no way in since "Reminders" left the Scene's ⋯, #1670:
+  // its two pictures come back with its place in the Encounter sheet, #1680.)
   {
     // The Modifier pop-up (C-5): −1 and +1 face with the sign drawn, the number in the words.
     name: 'scene-modifier',
@@ -312,15 +291,6 @@ const LONE_SCENES = LONE.map(([name, check]) => ({
     await check(page);
   },
 }));
-
-/** The GM's Reminders sheet, from the time's ⋯ (sceneSheets.spec.ts's way in). */
-async function openReminders(page: Page) {
-  await page.goto('/layout.html?as=gm&placePage=spots&session=running');
-  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('region', { name: 'Locations' })).toBeVisible();
-  await page.getByRole('button', { name: 'Time options' }).click();
-  await page.locator('.more-menu__panel').getByRole('button', { name: 'Reminders' }).click();
-}
 
 for (const size of SIZES) {
   test.describe(`${size.width}px, light`, () => {

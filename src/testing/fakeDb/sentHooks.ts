@@ -1,8 +1,10 @@
 // The stand-in's copy of who gave a sent hook, and of the GM ending one (#1728; …_hook_1728_giver_and_end.sql;
-// #1951, …_hook_1951_giver_guard.sql). Held to the database by src/testing/scenarios/sentHooks.scenario.ts. The copies,
+// #1951, …_hook_1951_giver_guard.sql; #2058, a person's name for players). Held to the database by src/testing/scenarios/sentHooks.scenario.ts. The copies,
 // checked by the function-lineage check:
-// mirrors: private.keep_send_giver from 20261225110000_hook_1951_giver_guard.sql
+// mirrors: private.keep_send_giver from 20261226010405_scene_2058_person_box.sql
 // mirrors: public.end_hook from 20261223110000_hook_1728_giver_and_end.sql
+import { playersAlias } from './personNames.ts';
+
 type Row = Record<string, unknown>;
 
 export interface SentHookTables {
@@ -39,8 +41,9 @@ export function keepSendGiver(tables: SentHookTables, send: Row, plain: (words: 
   const hides = (field: string) => !!person && isRow(hidden) && field in hidden;
   // In characters, as Postgres's length(): an emoji is one.
   const long = (words: string) => [...words].length > 200;
-  const name = plain(giver.name).trim();
-  if (!name || long(name) || hides('name')) return;
+  const alias = playersAlias(tables, person, plain);
+  const name = alias ?? plain(giver.name).trim();
+  if (!name || long(name) || (alias === null && hides('name'))) return;
   const role = typeof giver.role === 'string' && !hides('role') && (npcId === null || person) ? plain(giver.role).trim() : '';
   tables.hook_send_givers.push({ send_id: send.id, campaign_id: send.campaign_id, name, role: long(role) ? '' : role, created_at: send.created_at });
 }

@@ -18,6 +18,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { chainDepth } from './perf-count.mjs';
+import { departStart, openDepart } from '../tests/layout/depart.ts';
 import { openTab } from '../tests/layout/playerTabs.ts';
 import { readyToGive } from './perf-give.mjs';
 import { CAMPAIGN, checkPerfProject, envFromStatus, GIVEN_ITEM, perfRunSteps, PLACE, PerfStop } from './perf-run.mjs';
@@ -165,16 +166,8 @@ try {
 
       // Not timed: the GM starts a session and an expedition (as perf-run does).
       await gm.getByRole('button', { name: 'Start session' }).click();
-      await gm.getByRole('button', { name: 'Depart' }).click();
-      const sheet = gm.getByRole('dialog', { name: /Depart$/ });
-      const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
-      if ((await unpicked.count()) > 0) {
-        await unpicked.click();
-        await gm.getByRole('button', { name: /^Other: / }).click();
-        await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
-        await gm.getByRole('button', { name: 'Set place' }).click();
-      }
-      await sheet.getByRole('button', { name: 'Start' }).click();
+      await openDepart(gm);
+      await departStart(gm, PLACE);
       const nextTurn = await openStep(gm); // Move on's own tap is not timed
       await quiet('the expedition starting');
 

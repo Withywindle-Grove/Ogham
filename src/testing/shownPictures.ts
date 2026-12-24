@@ -13,10 +13,26 @@ export const TIDE_CRAB_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0
 <circle cx="294" cy="150" r="7" fill="#191512"/><circle cx="334" cy="150" r="7" fill="#191512"/>
 </svg>`;
 
-/** The drawing as a PNG, as a pack keeps its pictures; in a browser only. */
-export async function crabPng(): Promise<Blob> {
+/** The words for page 102's lamps and bins (#2043). */
+export const LAMPS_ALT = 'Two lit lamps hang in the air under low beams, between dark barrels.';
+export const BINS_ALT = 'The four bins from above, lettered A to D.';
+
+const BARREL = (x: number) => `<ellipse cx="${x}" cy="248" rx="44" ry="58"/><path d="M${x - 42} 236h84M${x - 42} 264h84"/>`;
+const LAMP = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="74" fill="#caa35a" opacity="0.28"/><circle cx="${x}" cy="${y}" r="46" fill="#caa35a" opacity="0.4"/><path d="M${x - 18} ${y - 6}l18 -20 18 20v30h-36z" fill="#ffe7b3" stroke="#101a1f" stroke-width="4"/>`;
+/** The pictures of a place's text that the layout page keeps with the pack, by their ids (bookPlaces.ts; #2043). */
+export const PLACE_PICTURE_SVGS: Readonly<Record<string, string>> = {
+  'store-art-lamps': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 315" width="1120" height="630"><rect width="560" height="315" fill="#22323a"/><path d="M0 36h560v12H0zM0 58h560v10H0zM0 232h560v83H0z" fill="#17252b"/>${LAMP(238, 134)}${LAMP(322, 112)}<g fill="#33474f" stroke="#101a1f" stroke-width="4">${[62, 162, 398, 498].map(BARREL).join('')}</g></svg>`,
+  'store-crop-bins': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240"><rect width="240" height="240" fill="#fff"/><g fill="none" stroke="#6b2a20" stroke-width="4"><path d="M20 20h200v200H20z"/><path d="M40 40h36v66H40zM40 132h36v66H40zM164 40h36v66h-36zM164 132h36v66h-36z"/></g><g fill="#2f7d78" font-family="sans-serif">${[['A', 58, 73], ['B', 58, 165], ['C', 182, 73], ['D', 182, 165]].map(([letter, x, y]) => `<circle cx="${x}" cy="${y}" r="13"/><text x="${x}" y="${Number(y) + 5}" fill="#fff" font-size="14" text-anchor="middle">${letter}</text>`).join('')}</g></svg>`,
+  'long-art-tower': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 800" width="600" height="1600"><rect width="300" height="800" fill="#75898a"/><rect y="700" width="300" height="100" fill="#bfa67c"/><path d="M110 720L122 80 150 40 178 80 190 720z" fill="#4a4a46" stroke="#191512" stroke-width="4"/><path d="M142 140h16v30h-16zM142 340h16v30h-16zM138 660h24v60h-24z" fill="#ffe7b3"/></svg>`,
+};
+
+/** The drawing of the crab as a PNG, as a pack keeps its pictures; in a browser only. */
+export const crabPng = (): Promise<Blob> => pngOf(TIDE_CRAB_SVG);
+
+/** A drawing as a PNG; in a browser only. */
+export async function pngOf(svg: string): Promise<Blob> {
   const image = new Image();
-  image.src = `data:image/svg+xml,${encodeURIComponent(TIDE_CRAB_SVG)}`;
+  image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   await image.decode();
   const canvas = document.createElement('canvas');
   canvas.width = image.naturalWidth;

@@ -21,7 +21,7 @@ import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { GmNoticesProvider, GmNoticeTiles } from './gmNotices.tsx';
-import { checkDueFor, GmSceneNowOffer, GmScenePageProvider, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup, type EncounterNow } from './gmScenePageNow.tsx';
+import { checkDueFor, GmSceneNowOffer, GmScenePageProvider, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup, useOfferSplit, type EncounterNow } from './gmScenePageNow.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { SceneTime } from './SceneTime.tsx';
 
@@ -75,10 +75,12 @@ async function table({ sleep = SLEEP as object | null, rest = true, check = fals
 }
 type Table = Awaited<ReturnType<typeof table>>;
 
-/** The page a group's Scene stands on, as far as the night goes: its notices, its Encounter tap, and whose check is due. */
-function Page({ group, onEncounter }: { group: number; onEncounter: () => void }) {
+const nothing = () => undefined;
+/** The page a group's Scene stands on, as far as the night goes: its notices, its Encounter and Split party taps, and whose check is due. */
+function Page({ group, onEncounter, onSplit }: { group: number; onEncounter: () => void; onSplit: () => void }) {
   useGmScenePageGroup(group);
   useGmScenePageEncounter(onEncounter);
+  useOfferSplit(onSplit);
   const checks = useGmScenePage()?.now?.checks ?? [];
   return (
     <>
@@ -88,7 +90,7 @@ function Page({ group, onEncounter }: { group: number; onEncounter: () => void }
   );
 }
 
-function scene(t: Table, { group = 1, onEncounter = () => undefined as void } = {}) {
+function scene(t: Table, { group = 1, onEncounter = nothing as () => void, onSplit = nothing as () => void } = {}) {
   cleanup();
   world.signInAs(t.gm);
   render(
@@ -97,7 +99,7 @@ function scene(t: Table, { group = 1, onEncounter = () => undefined as void } = 
         <GmNoticesProvider>
           <GmScenePageProvider>
             <SceneTime db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
-            <Page group={group} onEncounter={onEncounter} />
+            <Page group={group} onEncounter={onEncounter} onSplit={onSplit} />
           </GmScenePageProvider>
         </GmNoticesProvider>
       </CampaignLog>
@@ -126,11 +128,13 @@ const openNights = () => world.tables.group_nights.filter((n) => n.closed === nu
 const moves = () => world.tables.events.filter((e) => e.type === 'clock.advance').length;
 
 describe('until morning (97-G98, 97-G95)', () => {
-  // Purpose (SB26): the button opens the night and moves no time; while it stands, Next turn, Advance time, Rest and End
-  // expedition change nothing and say the same words; ✕ puts it away with nothing given, and Next turn works again.
+  // Purpose (SB26): the button opens the night and moves no time; while it stands, Next turn, Camp, Rest, End expedition,
+  // Split party and Advance time change nothing and say the same words; ✕ puts it away with nothing given, and Next turn
+  // and Split party work again.
   it('opens the night with the clock still, holds what would move the group, and ✕ puts it away', async () => {
     const t = await table();
-    const user = scene(t);
+    const onSplit = vi.fn();
+    const user = scene(t, { onSplit });
     await untilMorning(user);
     const night = await tile(NIGHT);
     expect(openNights()).toMatchObject([{ group_number: 1, ends_at: 8 * HOUR }]);
@@ -146,8 +150,9 @@ describe('until morning (97-G98, 97-G95)', () => {
       await waitFor(() => expect(screen.queryByText(HELD)).toBeNull());
     };
     await held(() => user.click(screen.getByRole('button', { name: 'Next turn' })));
-    await held(() => user.click(screen.getByRole('button', { name: 'Make camp' })));
+    await held(() => menu(user, 'Camp'));
     await held(() => menu(user, 'Rest'));
+    await held(() => menu(user, 'Split party'));
     await held(() => menu(user, /^End expedition/));
     await held(async () => {
       await menu(user, /^Advance time/);
@@ -155,12 +160,15 @@ describe('until morning (97-G98, 97-G95)', () => {
     });
     expect(seconds(t)).toBe(0);
     expect(world.tables.expeditions.every((e) => e.ended_at === null)).toBe(true);
+    expect(onSplit).not.toHaveBeenCalled();
 
     await user.click(night.getByRole('button', { name: `Close: ${NIGHT}` }));
     await waitFor(() => expect(screen.queryByRole('group', { name: NIGHT })).toBeNull());
     expect([hp(t), weary(t), seconds(t)]).toEqual([[2, 2], [false, false], 0]);
     await user.click(screen.getByRole('button', { name: 'Next turn' }));
     await waitFor(() => expect(seconds(t)).toBe(600));
+    await menu(user, 'Split party');
+    expect(onSplit).toHaveBeenCalledOnce();
   });
 
   // Purpose: a way of exploring with no rest rule has the night alone in its sheet; the ⋯ still has Rest there.
@@ -302,9 +310,9 @@ describe('a broken night (97-G96, 97-G97)', () => {
 });
 
 describe("the sleeping group's page", () => {
-  // Purpose (SB26): Travel, Split party, Change groups and Join up wait for the night on that group's page and say why;
-  // none of them opens. The awake group's page has them as ever.
-  it('holds Travel, Split party and Join up', async () => {
+  // Purpose (SB26): Travel, Change groups and Join up wait for the night on that group's page and say why; none of them
+  // opens. The awake group's page has them as ever. (Split party is the ⋯ menu's row, held in the first test above.)
+  it('holds Travel, Change groups and Join up', async () => {
     const t = await table();
     const page = async (nights: number[]) => {
       cleanup();
@@ -313,7 +321,7 @@ describe("the sleeping group's page", () => {
         <ToastHost>
           <GmNoticesProvider>
             <GmScenePageProvider>
-              <GmSceneNowOffer now={{ weather: null, step: null, checks: [], encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights }} />
+              <GmSceneNowOffer now={{ weather: null, step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights }} />
               <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
             </GmScenePageProvider>
           </GmNoticesProvider>
@@ -328,7 +336,6 @@ describe("the sleeping group's page", () => {
     };
     // With no step to take, Move on's tap is Travel's.
     await held(await page([1]), 'Move on');
-    await held(await page([1]), 'Split party');
     const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
     if (split.error) throw new Error((split.error as { message: string }).message);
     await held(await page([1]), 'Change groups');

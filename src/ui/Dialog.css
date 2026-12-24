@@ -143,9 +143,9 @@
   padding-block-start: var(--space-2);
 }
 
-/* Tabs, a way of Travel's (#1681) or Rest's button (#1690) in it are taller than the ✕: they keep the card's own edge
-   above them, and the ✕ stands at their middle. */
-.dialog:not(.dialog--preview) > .dialog__head:has(.button-group--tabs, .travel-row, .rest-lengths) {
+/* Tabs, an even switch, a way of Travel's (#1681), Rest's button (#1690) or the timer's length (#1687) in it are taller than the ✕:
+   they keep the card's own edge above them, and the ✕ stands at their middle. */
+.dialog:not(.dialog--preview) > .dialog__head:has(.button-group--tabs, .button-row--even, .travel-row, .rest-lengths, .timers-sheet__start-row) {
   align-items: center;
   padding-block-start: var(--dialog-pad);
 }
@@ -422,6 +422,18 @@
   .dialog--sheet {
     max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
+  }
+}
+
+/* At the foot (97-G63, 97-H24; #1793): over another pop-up, which stays bright; on a phone a hair rule parts the two. */
+.dialog__backdrop--foot {
+  align-items: flex-end;
+  background: transparent;
+}
+
+@media (max-width: 699px) {
+  .dialog__backdrop--foot > .dialog {
+    border-block-start: var(--line-hair) solid var(--rule);
   }
 }
 

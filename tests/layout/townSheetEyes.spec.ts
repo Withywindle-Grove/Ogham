@@ -158,7 +158,7 @@ for (const size of [
         await eyes(page).first().click();
         const notYet = page.getByRole('dialog', { name: 'Not shown yet' });
         await expect(notYet).toBeVisible();
-        await expect(notYet.getByText('Players are shown things during an expedition.', { exact: false })).toBeVisible();
+        await expect(notYet.getByText('Players are shown things during an expedition: open ⋯ and tap Start expedition.', { exact: true })).toBeVisible();
         // Its own form, the blocked action's sheet, and on top of it: its middle is its own.
         await expect(notYet).toHaveClass(/dialog--sheet/);
         // (Polled: on a phone it slides up from the foot.)

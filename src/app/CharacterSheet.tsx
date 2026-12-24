@@ -107,6 +107,8 @@ import {
   traitGroups,
   usesWords,
 } from "../modules/characters/traitChips.ts";
+import { usesLabel } from "../modules/characters/itemPowers.ts";
+import { tablesOf } from "../modules/expedition/placeRules.ts";
 import {
   ADVANCEMENT_FILLS,
   advancementOf,
@@ -114,7 +116,8 @@ import {
 import { campaignChoices, weaponSetup } from "./weaponSetup.ts";
 import { ownedByWeaponSkills } from "../modules/characters/weaponSkills.ts";
 import { languageList } from "../modules/characters/creationGuide.ts";
-import { EntryPanel, useOnline } from "../ui/creation.tsx";
+import { useOnline } from "../ui/creation.tsx";
+import { LinkedEntry } from "./LinkedEntry.tsx";
 import { SpreadEntry } from "./SpreadEntry.tsx";
 import {
   acLines,
@@ -1221,8 +1224,8 @@ function SheetView({
   bonusTake,
   linksFrom,
 }: {
-  /** Where a spread's links read their entries from (FX2-11a): the database and the character's campaign. */
-  linksFrom?: { db: Db; campaignId: string };
+  /** Where an entry's links read theirs from (a spread's, FX2-11a; an ability's, 72-B2): the database and the character's campaign. */
+  linksFrom: { db: Db; campaignId: string };
   /**
    * An entry's "Take bonus hit points" after its Counts line (pp-33; page 66), for one that grants them; with `asking`,
    * its ask, drawn in the entry's place.
@@ -1543,16 +1546,35 @@ function SheetView({
   const traits = traitsOf(figures.race, figures.klass);
   const traitEntryOf = (key: string) => {
     const t = traits.find((x) => x.key === key);
-    return t
-      ? traitEntry(
-          t,
-          t.from === "class"
-            ? packOf("class", character.classRef)
-            : packOf("race", character.raceRef),
-          // Its Counts line (pp-14, #627): a kindred's trait's bonus hit points for this level.
-          countsContext(rulesSets, character.level),
-        )
-      : null;
+    if (!t) return null;
+    const [kind, ref] =
+      t.from === "class"
+        ? ["class", character.classRef]
+        : ["race", character.raceRef];
+    // Its Counts line (pp-14, #627): a kindred's trait's bonus hit points for this level.
+    const opened = traitEntry(
+      t,
+      packOf(kind, ref),
+      countsContext(rulesSets, character.level),
+    );
+    const packId = entryByRef(setting?.all, kind, ref)?.packId;
+    // What is left of its uses, a labelled line of embers after its words (72-B2); none for one not gained yet.
+    const chip = traitChipGroups
+      .flatMap((g) => g.chips)
+      .find((c) => c.key === key);
+    const uses =
+      chip && chip.uses > 0
+        ? {
+            left: chip.uses - chip.spent,
+            spent: chip.spent,
+            label: usesLabel(chip.refill),
+          }
+        : undefined;
+    return {
+      ...opened,
+      ...(uses ? { uses } : {}),
+      ...(packId ? { packId } : {}),
+    };
   };
   const traitChipGroups = traitGroups(traits, {
     level: character.level,
@@ -2244,10 +2266,16 @@ function SheetView({
       meta: `${p.entry.name}, ${p.list.name}`,
       lead: p.note,
       ...(p.roll ? { roll: p.roll } : {}),
+      ...(p.uses
+        ? {
+            uses: {
+              left: p.uses.count - spent,
+              spent,
+              label: usesLabel(p.uses.per),
+            },
+          }
+        : {}),
       headings: [
-        ...(p.uses
-          ? [{ label: "Uses", text: usesWords(p.uses.count, p.uses.per) }]
-          : []),
         ...(p.spellId
           ? [
               {
@@ -2467,7 +2495,7 @@ function SheetView({
         topSpellLevel(slotsOf(figures.filled)),
         character.classRef ?? "",
         patronNames,
-        classListOf(setting ?? { all: [] }),
+        classListOf(setting ?? { all: [] }, character),
       )}
     />
   ) : null;
@@ -2801,7 +2829,7 @@ function SheetView({
   return (
     <>
       {body}
-      {entry?.spread && linksFrom ? (
+      {entry?.spread ? (
         // A class's or kindred's spread, in pages (FX2-11a; 72-B6, B6b, P3): its own level's row bold.
         <SpreadEntry
           db={linksFrom.db}
@@ -2813,23 +2841,45 @@ function SheetView({
         />
       ) : entry && (
         // The entry, to read (ct3-11): the creation step's entry, without its Pick; an open class's chip opens that class.
-        <EntryPanel
+        <LinkedEntry
+          db={linksFrom.db}
+          campaignId={linksFrom.campaignId}
+          home={entry.packId ?? null}
+          tableOf={setting ? tablesOf(setting.all, entry.packId ?? null) : undefined}
           name={entry.name}
           meta={entry.meta}
           lead={entry.lead}
           description={entry.description}
           // An ability's roll (plf-9; frame 53-2): one labelled line, "Roll", between its words and "From".
           headings={withBonusTake(
-            entry.roll
-              ? [
-                  {
-                    label: "Roll",
-                    content: <AbilityRollWords roll={entry.roll} />,
-                    lineClass: ABILITY_ROLL_LINE,
-                  },
-                  ...entry.headings,
-                ]
-              : entry.headings,
+            [
+              ...(entry.roll
+                ? [
+                    {
+                      label: "Roll",
+                      content: <AbilityRollWords roll={entry.roll} />,
+                      lineClass: ABILITY_ROLL_LINE,
+                    },
+                  ]
+                : []),
+              ...(entry.uses
+                ? [
+                    {
+                      label: entry.uses.label,
+                      beside: true,
+                      content: (
+                        <Embers
+                          left={entry.uses.left}
+                          spent={entry.uses.spent}
+                          kind="plain"
+                          said={`${entry.uses.left} of ${entry.uses.left + entry.uses.spent} left`}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+              ...entry.headings,
+            ],
             // After its Counts line, a trait's bonus hit points to take (pp-33; page 66, 66-A1).
             bonusTake?.(entry, {
               asking: false,

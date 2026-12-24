@@ -8,8 +8,14 @@ import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUse
 import { loadTargetEnds } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 import { loadInventory, type InventoryLine } from '../inventory/inventory.ts';
-import { loadSentPlaces } from './findSend.ts';
+import { loadCampaignPacks, type CampaignPack } from '../library/campaignPacks.ts';
+import { readEntries, rowsOf } from '../library/entryRead.ts';
+import { plainLinks } from '../library/linkMarks.ts';
+import { encounterRowNow, encounterRowOf } from './encounterItemId.ts';
+import { heldOfKey, loadSentPlaces } from './findSend.ts';
+import { storedName } from './hoardUnits.ts';
 import { foundAtOf, type FoundThing } from './itemTruth.ts';
+import { personOf } from './personHolds.ts';
 import { magicRowSentence } from './placeLog.ts';
 import { loadPackPlaceEntry, showIdOf } from './placePlay.ts';
 
@@ -21,7 +27,7 @@ export interface MagicItemRef {
   /** The place: whose treasure it is (an `<entry>:thing` key), or whose pack is searched first. */
   placeId?: string;
   /**
-   * `rowKey` of a hoard's thing ("2:thing"), `heldKey` of a thing a person holds ("held:<person>:<item>"), or
+   * `rowKey` of a hoard's thing ("2:thing"), `heldKey` of a thing a person holds ("held:<person>:<item>", or its line), or
    * `tableKey` of a table row's treasure.
    */
   itemKey?: string;
@@ -93,27 +99,73 @@ export async function loadMagicItemEyes(db: Db, item: MagicItemRef): Promise<Mag
   };
 }
 
+/** The setting's item a line of the book names, by its bare id; '' for a thing in words alone. */
+const itemIdOf = (line: unknown): string => (isObject(line) ? text(line.itemId).trim() || text(line.itemRef).replace(/^[^:]*:/, '').trim() : '');
+
+/** A line's own words, as the name of the thing given under them. */
+const wordsOf = (line: unknown): string => (isObject(line) ? storedName(plainLinks(text(line.text))) : '');
+
 /**
- * The setting's item a row of a send names, by its id: a held thing says it in its key, a place's treasure in the pack
- * as it is now. Null for a thing the pack gives by its words alone, or one that can't be read.
+ * Where a send's row stands in the pack as it is now: the pack, the list (a place's treasure, a person's
+ * `holds`, or all of a table's treasure) and the line; `packs`: all the campaign's packs. Null when it can't be read.
  */
-async function itemIdAt(db: Db, { placeId, itemKey }: FoundThing): Promise<string | null> {
-  const held = /^held:[^:]+:(.+)$/.exec(itemKey)?.[1];
-  if (held) return held;
-  const at = /^(\d+):thing$/.exec(itemKey)?.[1];
-  const place = at ? (await loadSentPlaces(db, [placeId]))?.get(placeId) : undefined;
-  const entry = place?.packId && place.entryId ? await loadPackPlaceEntry(db, place.packId, place.entryId) : null;
-  const thing = Array.isArray(entry?.data.treasure) ? (entry.data.treasure as unknown[])[Number(at)] : null;
-  if (!isObject(thing)) return null;
-  return text(thing.itemId) || text(thing.itemRef).replace(/^[^:]*:/, '') || null;
+async function rowNow(db: Db, campaignId: string, { placeId, itemKey }: FoundThing): Promise<{ packId: string; packs: CampaignPack[]; list: unknown[]; row: unknown } | null> {
+  const place = (await loadSentPlaces(db, [placeId]))?.get(placeId);
+  const packs = await loadCampaignPacks(db, campaignId);
+  if (!packs) return null;
+  const held = heldOfKey(itemKey);
+  if (!held) {
+    const at = /^(\d+):thing$/.exec(itemKey)?.[1];
+    if (!at || !place?.packId || !place.entryId) return null;
+    const treasure = (await loadPackPlaceEntry(db, place.packId, place.entryId))?.data.treasure;
+    return Array.isArray(treasure) ? { packId: place.packId, packs, list: treasure, row: (treasure as unknown[])[Number(at)] } : null;
+  }
+  const order = packs.map((p) => p.packId);
+  const met = encounterRowOf(itemKey);
+  if (met) {
+    const there = await encounterRowNow(db, order, met);
+    return there && { ...there, packs };
+  }
+  const people = rowsOf(await readEntries(db, { packIds: order, kinds: ['npc'], fields: ['holds', 'replaces'], hidden: true })) ?? [];
+  const person = personOf(people, held.personId, order, place?.packId ?? null);
+  if (!Array.isArray(person?.data.holds)) return null;
+  const list = person.data.holds as unknown[];
+  const nth = /^holds-(\d{1,4})$/.exec(held.itemId)?.[1];
+  return { packId: person.packId, packs, list, row: nth ? list[Number(nth) - 1] : list.find((line) => itemIdOf(line) === held.itemId) };
+}
+
+/**
+ * Whether a line the GM sent is still the thing its row names: the database's own test, step by step
+ * (private.tie_sent_magic, where the reasons stand; #2097).
+ */
+async function stillThat(db: Db, campaignId: string, found: FoundThing): Promise<boolean> {
+  const now = await rowNow(db, campaignId, found);
+  if (!now || !isObject(now.row)) return false;
+  const itemId = itemIdOf(now.row);
+  const own = wordsOf(now.row) !== '' && wordsOf(now.row) === found.name;
+  if (found.entryId === null ? !own : found.entryId !== itemId) return false;
+  const inPlace = heldOfKey(found.itemKey) === null;
+  const inTable = encounterRowOf(found.itemKey) !== null;
+  const byRef = text(now.row.itemId).trim() === '';
+  if (!inPlace && !inTable && found.entryId !== null && !byRef && found.packId !== now.packId) return false;
+  const twin = now.list.some((line) => line !== now.row && (found.entryId === null || itemIdOf(line) === itemId) && wordsOf(line) === found.name);
+  if (own !== twin) return own;
+  const books = now.packs.filter((p) => (inPlace ? p.packId === now.packId : !p.campaignHomebrew || inTable));
+  const saved = await db.from('packs').select('id, updated_at').in('id', [now.packId, ...books.map((p) => p.packId)]);
+  if (!saved.data?.length || saved.data.some((p) => Date.parse(p.updated_at) >= Date.parse(found.sentAt))) return false;
+  const since = db.from('events').select('id').eq('campaign_id', campaignId).eq('target_table', 'campaign_packs').gt('seq', found.sentSeq);
+  const changed = await (inPlace
+    ? since.eq('type', 'library.update').in('target_id', books.map((p) => p.id))
+    : since.neq('type', 'rules.setOptions').neq('type', 'rules.homebrew').neq('type', 'homebrew.save')
+  ).limit(1);
+  return changed.data?.length === 0;
 }
 
 /**
  * The eyes of an item someone carries, and what names it to a tap. A line the campaign has no record of yet (nothing of
  * it was ever shown) is found through the send that handed it out, which only the GM's log names; `none` when no send
- * does. The row the send named must still be that thing, by the database's own test for a tie (private.tie_sent_magic:
- * the setting's item, else the words): a pack updated since may have another thing there, and a tap would give its
- * words to this line's players.
+ * does. The row the send named must still be that thing (`stillThat`): a pack updated since may have another thing there,
+ * and a tap would give its words to this line's players.
  */
 export async function loadCarriedMagicEyes(db: Db, campaignId: string, lineId: string): Promise<{ item: MagicItemRef; eyes: MagicItemEyes } | 'none' | null> {
   const known = { campaignId, lineId };
@@ -125,8 +177,7 @@ export async function loadCarriedMagicEyes(db: Db, campaignId: string, lineId: s
   const item = { ...known, placeId: found.placeId, itemKey: found.itemKey };
   const there = await loadMagicItemEyes(db, item);
   if (there === null || there === 'none') return there;
-  const same = found.entryId === null ? found.name === there.face.slice(0, 200) : found.entryId === (await itemIdAt(db, found));
-  return same ? { item, eyes: there } : 'none';
+  return (await stillThat(db, campaignId, found)) ? { item, eyes: there } : 'none';
 }
 
 /** What a reader knows of one magic item they may read: something of it is shown (the spark stands before its title). */
@@ -144,11 +195,15 @@ export interface ShownMagicItem {
  */
 export async function loadShownMagicRows(db: Db, campaignId: string): Promise<Map<string, ShownMagicItem> | null> {
   const { data, error } = await db.rpc('magic_rows_shown', { campaign: campaignId });
-  if (error) return null;
+  return error ? null : readShownMagicRows(data);
+}
+
+/** The rows of public.magic_rows_shown, by line: from its own read, or as the players' Scene's one read holds them. Pure. */
+export function readShownMagicRows(rows: readonly { line_id: unknown; name: unknown; properties: unknown }[]): Map<string, ShownMagicItem> {
   return new Map(
-    data.map((row) => [
-      row.line_id,
-      { name: row.name || null, properties: ((Array.isArray(row.properties) ? row.properties : []) as unknown[]).filter(isObject).map((p) => ({ lead: text(p.lead), text: text(p.text) })) },
+    rows.map((row) => [
+      String(row.line_id),
+      { name: text(row.name) || null, properties: ((Array.isArray(row.properties) ? row.properties : []) as unknown[]).filter(isObject).map((p) => ({ lead: text(p.lead), text: text(p.text) })) },
     ]),
   );
 }

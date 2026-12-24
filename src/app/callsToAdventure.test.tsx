@@ -238,6 +238,24 @@ describe('several adventures (mc-62, frame 2)', () => {
     expect(screen.getByRole('button', { name: /The drowned bell, Sent to the party/ })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('dialog', { name: 'Calls to adventure' })).toBeTruthy();
+    // Adventures alone need no heading.
+    expect(screen.queryByRole('heading', { name: 'Adventures' })).toBeNull();
+  });
+
+  // Purpose (#2087): the setting rules stand under their own heading below the adventures; the line counts their hooks
+  // too, and a hook of theirs names the setting it is from.
+  it('lists the setting rules under their own heading, below the adventures', async () => {
+    adventure('weirs', 'The eel weirs', 2, WEIRS);
+    adventure('fen', 'The Fen Country', 1, [{ id: 'ferry', name: 'The ferry has stopped', text: 'Nobody has crossed for a week.', pays: '' }]);
+    world.tables.packs.find((p) => p.id === 'fen')!.kind = 'setting';
+    show();
+    await userEvent.click(await screen.findByRole('button', { name: 'Calls to adventure, 0 of 3 sent' }));
+    const sheet = screen.getByRole('dialog', { name: 'Calls to adventure' });
+    const parts = [...sheet.querySelectorAll('h3, .row-list button')].map((el) => el.getAttribute('aria-label') ?? el.textContent);
+    expect(parts).toEqual(['Adventures', 'The eel weirs, 0 of 2 sent', 'Setting rules', 'The Fen Country, 0 of 1 sent']);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'The Fen Country, 0 of 1 sent' }));
+    await userEvent.click(screen.getByRole('button', { name: 'The ferry has stopped' }));
+    expect(screen.getByText('From your setting: The Fen Country.')).toBeTruthy();
   });
 });
 
@@ -252,7 +270,7 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
     giver: giver ? { name: 'Oswy the ferryman', role: 'ferryman', place: giver.place } : null,
     order: 0,
   });
-  const reed = (hooks: StoredHook[], packId = 'reed'): Adventure => ({ packId, name: 'The Reed Marches', hooks, rumours: [] });
+  const reed = (hooks: StoredHook[], packId = 'reed'): Adventure => ({ packId, kind: 'adventure', name: 'The Reed Marches', hooks, rumours: [] });
   const jetty: CallsAt = { settlement: false, packId: 'reed', key: '1', name: 'The jetty' };
 
   // Purpose: in a settlement the line shows whenever an adventure has a call, whoever gives it and wherever; with no
@@ -349,7 +367,7 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
       render(
         <ToastHost>
           <SceneWaitingProvider>
-            <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={() => {}} />
+            <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={() => {}} />
           </SceneWaitingProvider>
         </ToastHost>,
       );

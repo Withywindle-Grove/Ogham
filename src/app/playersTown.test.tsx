@@ -224,7 +224,7 @@ describe("the players' town: Places you know (K1)", () => {
     const t = await table({ townShown: false });
     t.list({ 'place:chapel': { name: 'The Lantern Chapel' } });
     open(t);
-    await screen.findByRole('heading', { name: 'Somewhere new' });
+    await screen.findByRole('heading', { name: TOWN.name });
     expect(screen.queryByRole('group', { name: 'Places you know' })).toBeNull();
   });
 

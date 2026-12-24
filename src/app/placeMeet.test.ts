@@ -97,6 +97,24 @@ describe('the piece-kind rule', () => {
     const data = { contents: [{ statBlockId: 'mud-crab', count: '0' }, { statBlockId: 'reed-ferryman', count: 'a few' }] };
     expect(meetablesAt([], { ...place, entryId: 'the-jetty', data }, read).map((m) => m.meet)).toEqual([{ statBlockId: 'mud-crab' }, { statBlockId: 'reed-ferryman' }]);
   });
+
+  // Purpose: a multiplied count ("1d4 × 10") is met whole, from the place's entry and from a piece's stat line with its
+  // note after it, never cut to "1d4"; one that can roll more than 999, the most a count may be, is left off.
+  it('meets a multiplied dice count whole, up to 999', () => {
+    const met = (count: string) => meetablesAt([], { ...place, entryId: 'the-jetty', data: { contents: [{ statBlockId: 'mud-crab', count }] } }, read)[0]!.meet.count;
+    for (const count of ['1d4 × 10', '1d4×10', '1d4 x 10', '2d6 + 1 × 10', '3d6 + 2', '9d10+9 × 10']) expect(met(count)).toBe(count);
+    const fromPiece = (count: string) => meetablesAt([piece('person', `reed-ferryman ×${count} (asleep)`)], null, read)[0]!;
+    for (const count of ['1d10 × 100', '9d11+1 × 10', '1d4 × 0', '1d4 × 10 or so', '1d4 ×', '1d4  × 10', '1d4 times 10', '1d4 + 1d6', '3 × 10', '1d4 per character']) {
+      expect(met(count)).toBeUndefined();
+      // The box reads it as the entry does: the words whole, and never the "1d4" or the "3" they start with.
+      expect([fromPiece(count).count, fromPiece(count).meet.count]).toEqual([count, undefined]);
+    }
+    for (const line of ['reed-ferryman ×1d4 × 10', 'reed-ferryman ×1d4 × 10 (asleep)']) {
+      const found = meetablesAt([piece('person', line)], null, read)[0]!;
+      expect([found.count, found.meet.count]).toEqual(['1d4 × 10', '1d4 × 10']);
+    }
+    expect(meetablesAt([piece('person', 'reed-ferryman ×3 (asleep)')], null, read)[0]!.count).toBe('3');
+  });
 });
 
 describe('the card made at a place', () => {

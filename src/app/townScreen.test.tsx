@@ -16,7 +16,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { openDepart, startExpedition } from '../testing/depart.ts';
+import { openDepart, openTimeOptions, startExpedition } from '../testing/depart.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -90,7 +90,7 @@ async function openAs(person: string) {
 async function setOut(user: User, where: string) {
   // The GM's band reads "No session yet" before the first session (st-2).
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
-  await typePlace(user, where, /^Where\?:/, await openDepart(user));
+  await typePlace(user, where, /^Where: /, await openDepart(user));
   await startExpedition(user);
   await screen.findByRole('heading', { name: where });
 }
@@ -186,6 +186,22 @@ describe('the town screen (M5b step 6c)', () => {
     await closePlace(user, 'The Pelt Buyer');
     await waitFor(() => expect(events('town.openPlace')).toHaveLength(1));
     expect(await within(town()).findByText('Closed today.')).toBeTruthy();
+  });
+
+  // Purpose (#1670): one way to the town's switch at a time: ⋯ has its row while the page draws no town, and loses it once
+  // the page draws the fact that holds it.
+  it('⋯ has Out and about today only while the page does not draw it', async () => {
+    const { gm } = table();
+    const user = await openAs(gm);
+    await setOut(user, 'Quay Gate');
+    await openTimeOptions(user);
+    const row = { name: /^Out and about today/ };
+    const menu = () => within(document.querySelector<HTMLElement>('.more-menu__panel')!);
+    expect(await menu().findByRole('button', row)).toBeTruthy();
+    await markSafe();
+    if (!document.querySelector('.more-menu__panel')) await openTimeOptions(user);
+    expect(menu().getByRole('button', { name: 'Advance time' })).toBeTruthy();
+    await waitFor(() => expect(menu().queryByRole('button', row)).toBeNull());
   });
 
   // Purpose (step 6d, sw-2; page 92 part 2, 92-6): the town screen's switch is the strip's own: On there is one Simple

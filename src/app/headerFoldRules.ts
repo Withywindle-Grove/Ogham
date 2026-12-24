@@ -1,7 +1,7 @@
 // The GM's header fold as pure steps (FB-6, #1372; ff-4, ff-5; page 94, 94-3 to 94-6, 94-P2): what a scroll or a new
 // alert does to the fold. The host and its parts are headerFold.tsx.
 
-/** As built at the top; the slim strip; the band back over the page. */
+/** The whole header at the top; the slim strip; the whole header back, further down the page. */
 export type FoldMode = 'top' | 'strip' | 'band';
 
 export interface FoldState {
@@ -9,26 +9,26 @@ export interface FoldState {
   /** The scroll position last read. */
   lastY: number;
   /**
-   * Where a scroll is measured from: in the strip, the lowest point of the last scroll down (a scroll up brings the band
-   * back from there); with the band back, the highest point since (a scroll down folds it from there).
+   * Where a scroll is measured from: in the strip, the lowest point of the last scroll down (a scroll up brings the header
+   * back from there); with the header back, the highest point since (a scroll down folds it from there).
    */
   peak: number;
 }
 
-/** How far a scroll up brings the band back (ff-4: about 150 px), so a small move never makes it flicker. */
+/** How far a scroll up brings the header back (ff-4: about 150 px), so a small move never makes it flicker. */
 export const BAND_BACK_AFTER = 150;
 
 /**
- * How far a scroll down folds the band again (ff-4): a little, so a page that grows by a line as something arrives (the
- * browser keeps what is in view, moving the page a few pixels) does not fold the band an alert has just brought back.
+ * How far a scroll down folds the header again (ff-4): a little, so a page that grows by a line as something arrives (the
+ * browser keeps what is in view, moving the page a few pixels) does not fold the header an alert has just brought back.
  */
 export const FOLD_AGAIN_AFTER = 16;
 
 export const FOLD_START: FoldState = { mode: 'top', lastY: 0, peak: 0 };
 
 /**
- * The next state after a scroll to `y`. `past`: the page's band has scrolled away under the Menu bar. A phone never
- * brings the band back (ff-5).
+ * The next state after a scroll to `y`. `past`: the page's first tiles have scrolled away under the top row. A phone never
+ * brings the header back (ff-5).
  */
 export function foldOnScroll(state: FoldState, y: number, past: boolean, phone: boolean): FoldState {
   if (!past) return { mode: 'top', lastY: y, peak: y };
@@ -43,7 +43,7 @@ export function foldOnScroll(state: FoldState, y: number, past: boolean, phone: 
   return { ...state, lastY: y };
 }
 
-/** A new alert or notice: the folded band comes back (F-082, ruled 17 Dec); at the top, or on a phone, nothing changes. */
+/** A new alert or notice: the folded header comes back (F-082, ruled 17 Dec); at the top, or on a phone, nothing changes. */
 export function foldOnAlert(state: FoldState, phone: boolean): FoldState {
   return state.mode === 'strip' && !phone ? { mode: 'band', lastY: state.lastY, peak: state.lastY } : state;
 }
@@ -63,8 +63,8 @@ export function shortTurn(step: string | null, heading: string): string {
 export const IDLE_AFTER_MS = 60_000;
 
 /**
- * The idle minute has passed (FB-14, ff-6; the GM's switch on): the band back over the page folds to the strip, as a
- * scroll down folds it. At the top of the page the band is in the page, as built (94-3), and the strip stays as it is.
+ * The idle minute has passed (FB-14, ff-6; the GM's switch on): the header that came back folds to the strip, as a
+ * scroll down folds it. At the top of the page it stays whole (94-3), and the strip stays as it is.
  */
 export function foldOnIdle(state: FoldState): FoldState {
   return state.mode === 'band' ? { mode: 'strip', lastY: state.lastY, peak: state.lastY } : state;

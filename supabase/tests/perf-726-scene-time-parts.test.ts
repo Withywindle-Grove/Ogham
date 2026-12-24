@@ -214,6 +214,16 @@ describe("the Scene's time part in the players' one read (P3a)", () => {
     expect((his.parts.group_lost as unknown[]).length).toBe(1);
   });
 
+  // Purpose (#1697): a trap's alerts are the reader's own, as their own read gives them, and the GM reading as a player
+  // gets no such part: he is caught by nothing, and it would be his own answer, not the player's. (The alerts' rows and
+  // what they name: the shared scenario trapAlert.)
+  it("sends the reader's own trap alerts, and none to the GM reading as a player", async () => {
+    for (const player of [world.playerA, world.playerB]) {
+      expect((await sceneOf(player)).parts.trap_alerts).toEqual(must(await player.db.rpc('trap_alerts_for_me', { campaign: campaignId })));
+      expect(Object.keys((await sceneOf(world.gm, player.id)).parts)).not.toContain('trap_alerts');
+    }
+  });
+
   // Purpose (hard rule 5): a player never gets the GM's private reminder or the other player's marks; each gets their
   // own call's mark only. (The secret status is checked by the equality with today's read above.)
   it("never sends a player the GM's private rows or the other player's marks", async () => {

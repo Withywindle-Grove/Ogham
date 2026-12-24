@@ -260,10 +260,10 @@ describe('the picker offers Locations only where a pack gives them (p2p-2)', () 
   it('Near here lists Locations, and no Area or Region that holds them', () => {
     const wrecks = [...HARBOUR, reed('north-bar', 'The North Bar', 'area', 'island'), reed('bar-hulk', 'The Hulk', 'location', 'north-bar')];
     render(<PlacePickerBody places={wrecks} recent={[]} current={visited('p-jetty', HARBOUR[3]!)} onPick={() => undefined} />);
-    expect(within(screen.getByRole('region', { name: 'Near here' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['The Anchorage (Location)', 'The Wreck (Location)']);
+    expect(within(screen.getByRole('region', { name: 'Near here' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['The Wreck (Location)', 'The Anchorage (Location)']);
     cleanup();
     render(<PlacePickerBody places={wrecks} recent={[]} current={visited('p-harbour', HARBOUR[1]!)} onPick={() => undefined} />);
-    expect(within(screen.getByRole('region', { name: 'Near here' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['The Anchorage (Location)', 'The Jetty (Location)', 'The Wreck (Location)', 'Saltwick Village (Area)']);
+    expect(within(screen.getByRole('region', { name: 'Near here' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['The Jetty (Location)', 'The Wreck (Location)', 'The Anchorage (Location)', 'Saltwick Village (Area)']);
   });
 
   // Purpose: Recently visited leaves out an Area the party stood at before, where its pack gives Locations; a visited

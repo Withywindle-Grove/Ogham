@@ -230,13 +230,11 @@ for (const size of [
     });
 
     // Purpose: "Which season?" from the Weather sheet shows the seasons and Not now; its ⓘ opens what picking does (R4-6).
-    // The GM reaches the Weather sheet from the band's ⋯ during an expedition (gpp-12, #1416): the band's Weather fact,
-    // this test's first door, went with gpp-5 (#1385).
+    // The GM reaches the Weather sheet from the Scene's Weather tile (#1677); the ⋯ has no Weather row since #1670.
     test('Which season? and its ⓘ', async ({ page }) => {
       await page.goto('/layout.html?as=gm&date=1&g1133c=season');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.locator('.more-menu__panel').getByRole('button', { name: 'Weather', exact: true }).click();
+      await page.getByRole('button', { name: 'Roll for weather', exact: true }).click();
       await page.getByRole('button', { name: 'Which season?', exact: true }).click();
       const ask = page.getByRole('dialog', { name: 'Which season?' });
       await expect(ask.getByRole('button', { name: 'autumn', exact: true })).toBeVisible();

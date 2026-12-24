@@ -147,6 +147,11 @@ describe("a hook's text reaches no player before it is sent (hard rule 5)", () =
     expect(readWith({ gmOnly: ['role'] })).toEqual({ hides: undefined, person: true });
     expect(readWith({ gmOnly: ['secret'] })).toEqual({ hides: undefined, person: true });
     expect(readWith({})).toEqual({ hides: undefined, person: true });
+    // A name for players (#2058): the database puts it in the send for a person with an entry; with none, no giver goes out.
+    for (const [name, hides] of [['A ferry hand', true], [7, true], [' ', false], [undefined, false]] as const) {
+      expect(readWith({ playerView: { name } }), String(name)).toEqual({ hides: undefined, person: true });
+      expect(readWith({ playerView: { name }, name: LONG }), `${String(name)}, a person the importer refuses`).toEqual({ hides: hides ? ['giver'] : undefined, person: false });
+    }
     // The hook's own mark, for a person and for a giver in the book's own words.
     const inWords = { giverNpcId: undefined, giver: { name: 'A drowned bell-ringer', role: 'ferry hand' } };
     for (const ofHook of [{}, inWords]) {
@@ -314,12 +319,12 @@ describe("a hook's book words, its may-suit line and its giver in words (PF7, #1
     expect(ferry.textBlocks).toBeUndefined();
   });
 
-  // Purpose: a giver the pack names in words is the hook's giver (name, role, and its place as the GM reads it); with
-  // a giverNpcId the person is the giver and the pack's giver is not read.
+  // Purpose: a giver the pack names in words is the hook's giver (name, role, and its place as the GM reads it, with that
+  // place's id); with a giverNpcId the person is the giver and the pack's giver is not read.
   it('reads giver for a hook with no person, and not beside a giverNpcId', () => {
-    expect(readStoredHook(hookEntry('sl-ferry-call')).giver).toEqual({ name: 'Old Moss', role: 'ferryman', place: '0 Arrival' });
+    expect(readStoredHook(hookEntry('sl-ferry-call')).giver).toEqual({ name: 'Old Moss', role: 'ferryman', place: '0 Arrival', placeId: 'sl-arrival' });
     expect(readStoredHook(hookEntry('sl-both-givers')).giver).toEqual({ name: 'Wren', role: 'Lantern warden', place: '0 Arrival' });
-    expect(readStoredHook(hookEntry('sl-far-giver')).giver).toEqual({ name: 'Tam', role: '', place: '' });
+    expect(readStoredHook(hookEntry('sl-far-giver')).giver).toEqual({ name: 'Tam', role: '', place: '', placeId: 'sl-nowhere' });
     expect(readStoredHook(hookEntry('sl-nameless-giver')).giver).toBeNull();
   });
 

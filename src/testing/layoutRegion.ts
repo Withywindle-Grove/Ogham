@@ -84,6 +84,25 @@ function addFigures(world: FakeWorld, rules: Record<string, unknown>, run: boole
   }
 }
 
+/** The setting's rules on a pursuit (#1679), with `&pursuit=1` beside `&region=1`: a part with its chance table, one without. */
+export function addPursuit(world: FakeWorld): void {
+  const rules = world.tables.library_entries.find((e) => e.id === 'entry-river-rules')!.data as Record<string, unknown>;
+  const parts = [
+    { heading: 'On open water', text: 'Whoever rows harder is away. Roll once for the whole boat.', tableId: 'row-for-it' },
+    { heading: 'In the reeds', text: 'Pursuers lose a turn at each channel. Food thrown behind you holds a hungry thing for a turn.' },
+  ];
+  rules.pursuit = { note: 'Whoever is faster gets away.', parts, source: 'p. 15' };
+  const rows = [['1 to 3', '50%'], ['4 to 9', '35%'], ['10 or more', '5%']].map(([size, chance], i) => ({ min: i + 1, max: i + 1, results: [size, chance] }));
+  world.tables.library_entries.push({
+    id: 'entry-region-row-for-it',
+    pack_id: 'pack-river',
+    kind: 'table',
+    pack_entry_id: 'row-for-it',
+    name: 'Chance to row away',
+    data: { id: 'row-for-it', name: 'Chance to row away', die: 'd3', columns: ['Party size', 'Chance'], rows },
+  });
+}
+
 /** Adds it all to the places the page has, and to its two setting packs. */
 export function addRegion(world: FakeWorld, flag: '1' | 'messy' | 'run'): void {
   const messy = flag === 'messy';

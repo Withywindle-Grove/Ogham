@@ -1,6 +1,7 @@
 // A pack's ways (its routes) as the app reads them for a dungeon's levels, the same for every reader: what the pack keeps
 // for the GM marks a way hidden, and an end follows its place's rename (#1785, #1810). Pure. Every example is invented.
 import { readablePart } from '../library/entryRead.ts';
+import { wayType } from '../library/routes.ts';
 import { renamesIn } from './renamedPlaces.ts';
 
 /** What the levels read of a route. */
@@ -14,8 +15,9 @@ export function keptAsHidden<R extends { id: string; data: Record<string, unknow
   return whole.map((r) => (same(r) ? r : { ...r, data: { ...r.data, hidden: true } }));
 }
 
-/** Whether the pack hides a way (`type: "secret"`, or `hidden`, `keptAsHidden`'s mark included), found since or not. */
-export const isHiddenWay = (data: Record<string, unknown>) => data.type === 'secret' || data.hidden === true;
+/** Whether the pack hides a way (`type: "secret"`, or any `hidden` but `false`, `keptAsHidden`'s mark included), found
+ *  since or not. `null` is no mark, as for every field of a pack. */
+export const isHiddenWay = (data: Record<string, unknown>) => wayType(data) === 'secret' || (data.hidden ?? false) !== false;
 
 /**
  * Whether the pack hides a way, for a reader of whole routes (`hidden: true`, every field): `private.way_hidden`'s rule,
@@ -26,10 +28,6 @@ export function packHidesWay(whole: Record<string, unknown>): boolean {
   const open = readablePart(whole);
   return isHiddenWay(whole) || ROUTE_FIELDS.some((f) => f in whole && !(f in open));
 }
-
-/** Whether players are sent a way without the GM showing or opening it (`campaign_ways_on`): the pack doesn't hide it, and
- *  its `hidden`, when it has one, is a plain false. One that is neither yes nor no is not sent, nor can it be shown. */
-export const plainlyOpen = (whole: Record<string, unknown>): boolean => (whole.hidden === undefined || whole.hidden === false) && !packHidesWay(whole);
 
 /** The id a place goes by now, for an id as the pack writes it: without its blanks, and through the pack's renames
  *  (`replaces`, #546); null for no id. `locations`: every place of the pack, with its `replaces`. Pure. */

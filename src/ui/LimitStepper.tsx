@@ -13,7 +13,7 @@ export interface LimitWords {
  * limit (`atLeast` for − at the lowest, `atMost` for + at the highest). For a caller with no other use of a tap at a
  * limit; one that has (a line in the sheet, a refusal of its own) uses `Stepper` and its `onLimit`.
  */
-export function LimitStepper({ label, value, min, max, onChange, atLeast, atMost }: {
+export function LimitStepper({ label, value, min, max, onChange, atLeast, atMost, figure }: {
   label: string;
   value: number;
   min: number;
@@ -21,6 +21,8 @@ export function LimitStepper({ label, value, min, max, onChange, atLeast, atMost
   onChange: (value: number) => void;
   atLeast: LimitWords;
   atMost: LimitWords;
+  /** `Stepper`'s figure: "5 min" in place of the count. */
+  figure?: string;
 }) {
   const blocked = useBlockedSheet();
   const explain = (side: 'min' | 'max') => {
@@ -31,7 +33,7 @@ export function LimitStepper({ label, value, min, max, onChange, atLeast, atMost
   };
   return (
     <>
-      <Stepper label={label} value={value} min={min} max={max} onChange={onChange} onLimit={explain} />
+      <Stepper label={label} value={value} min={min} max={max} onChange={onChange} onLimit={explain} {...(figure === undefined ? {} : { figure })} />
       {blocked.sheet}
     </>
   );

@@ -6,7 +6,7 @@
 // piece eye (its `appearance` piece, place.showPiece / place.hidePiece). No screen here: src/app/HiddenHere.tsx.
 import type { Db } from '../../core/supabase.ts';
 import { readablePart, readEntries, rowsOf } from '../library/entryRead.ts';
-import { readRoute } from '../library/routes.ts';
+import { readRoute, wayType } from '../library/routes.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { chanceText } from './checks.ts';
 import { readHazards } from './hazards.ts';
@@ -207,7 +207,7 @@ export async function loadHiddenHere(db: Db, campaignId: string, place: { id: st
     return [
       {
         routeId: w.route.id,
-        title: hiddenRouteTitle(words(data.type)),
+        title: hiddenRouteTitle(wayType(data)),
         detail: notes ? `${notes}, to ${wholeName}` : `to ${wholeName}`,
         label: named(far && readablePart(far.data).key),
         shown: reveals.has(w.route.id),

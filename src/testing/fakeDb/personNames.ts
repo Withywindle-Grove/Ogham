@@ -1,0 +1,140 @@
+// The stand-in's copy of a person or a creature of a pack as players read them (#2058; spb-1, spb-2): the name for
+// players, a person's box, a creature's title, a mentor's name, an encounter's other side and the XP of foes. Held to the database by
+// src/testing/scenarios/personNames.scenario.ts and bookRowShows.scenario.ts. The copies, checked by the function-lineage check:
+// mirrors: private.players_alias from 20261226010405_scene_2058_person_box.sql
+// mirrors: private.pack_being from 20261226010405_scene_2058_person_box.sql
+// mirrors: private.person_shown_name from 20261226010405_scene_2058_person_box.sql
+// mirrors: private.person_for_players from 20261226010405_scene_2058_person_box.sql
+// mirrors: private.mentor_players_name from 20261226010405_scene_2058_person_box.sql
+// mirrors: private.encounter_players_name from 20261226010405_scene_2058_person_box.sql
+// mirrors: private.foes_players_names from 20261226010405_scene_2058_person_box.sql
+type Row = Record<string, unknown>;
+
+export interface PersonTables {
+  library_entries: Row[];
+  library_entry_secrets: Row[];
+}
+
+const isObject = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const dataOf = (entry: Row | undefined): Row => (isObject(entry?.data) ? entry.data : {});
+const secretOf = (tables: PersonTables, entry: Row | undefined): Row => dataOf(tables.library_entry_secrets.find((x) => x.id === entry?.id));
+const nameIn = (data: Row): unknown => (isObject(data.playerView) ? data.playerView.name : undefined);
+
+/** Whether the pack keeps the whole person for the GM: any `gmOnly` but a list or `false`. */
+const personIsGms = (data: Row): boolean => 'gmOnly' in data && !Array.isArray(data.gmOnly) && data.gmOnly !== false;
+
+/** private.players_alias, of a person or a stat block: the pack's name for players; null when it wrote none, '' when players can't be given the one it wrote, or it wrote none and keeps the plain name for the GM. */
+export function playersAlias(tables: PersonTables, entry: Row | undefined, plain: (words: string) => string): string | null {
+  const hidden = nameIn(secretOf(tables, entry));
+  const words = hidden ?? nameIn(dataOf(entry));
+  if (words === undefined || words === null || (typeof words === 'string' && !words.trim())) return 'name' in secretOf(tables, entry) ? '' : null;
+  const said = typeof words === 'string' ? plain(words).trim() : '';
+  // In characters, as Postgres's length(): an emoji is one.
+  return hidden !== undefined || [...said].length > 200 ? '' : said;
+}
+
+type Being = 'npc' | 'statBlock';
+
+/** private.pack_being: the pack's person or stat block with this id, its own, else the one that replaced it. */
+function packBeing(tables: PersonTables, pack: unknown, kind: Being, being: unknown): Row | undefined {
+  const id = typeof being === 'string' ? being.trim() : '';
+  const ofKind = tables.library_entries.filter((e) => e.pack_id === pack && e.kind === kind);
+  const claimed = ofKind.filter((e) => list(dataOf(e).replaces).includes(id));
+  return !id ? undefined : (ofKind.find((e) => e.pack_entry_id === id) ?? (claimed.length === 1 ? claimed[0] : undefined));
+}
+
+/** The person or stat block a campaign's packs (in their order) have for this id: the home pack's, else the one with that id, else the first that replaced it. */
+function beingInPacks(tables: PersonTables, home: unknown, packs: readonly unknown[], kind: Being, id: string): Row | undefined {
+  const found = [...new Set([home, ...packs])].flatMap((pack) => packBeing(tables, pack, kind, id) ?? []) as Row[];
+  return found.find((e) => e.pack_id === home) ?? found.find((e) => e.pack_entry_id === id.trim()) ?? found[0];
+}
+
+/** private.person_shown_name: a person's name as players read it; null when players can't be given one. */
+function shownName(tables: PersonTables, person: Row, plain: (words: string) => string): string | null {
+  if (personIsGms(dataOf(person))) return null;
+  const plainName = () => ('name' in secretOf(tables, person) || typeof person.name !== 'string' ? '' : plain(person.name).trim());
+  return (playersAlias(tables, person, plain) ?? plainName()) || null;
+}
+
+/** private.person_for_players: a person as a shown row holds them, the name and `playerView.description`; null with no name for players. */
+export function personForPlayers(tables: PersonTables, pack: unknown, personId: unknown, plain: (words: string) => string): Row | null {
+  const person = packBeing(tables, pack, 'npc', personId);
+  const name = person ? shownName(tables, person, plain) : null;
+  if (!name) return null;
+  const { playerView } = dataOf(person);
+  const looks = isObject(playerView) && typeof playerView.description === 'string' ? plain(playerView.description).trim() : '';
+  return looks ? { title: name, box: [{ p: looks }] } : { h: name };
+}
+
+/** private.mentor_players_name: the name a mentor's row holds; null for one players are shown (`shown`) and can't be given a name of. */
+export function mentorName(tables: PersonTables, packId: unknown, entryId: unknown, sent: string, shown: boolean, plain: (words: string) => string): string | null {
+  const person = packBeing(tables, packId, 'npc', entryId);
+  if (!person) return sent;
+  if (shownName(tables, person, plain) === null) return shown ? null : sent;
+  return playersAlias(tables, person, plain) ?? sent;
+}
+
+/** The campaign's packs, in their order. */
+export const attachedPacks = (tables: { campaign_packs: Row[] }, campaign: unknown): unknown[] =>
+  tables.campaign_packs
+    .filter((c) => c.campaign_id === campaign)
+    .sort((a, b) => Number(b.priority ?? 0) - Number(a.priority ?? 0) || String(a.pack_id).localeCompare(String(b.pack_id)))
+    .map((c) => c.pack_id);
+
+/** A creature's box in private.place_row_words: its title, the name for players where the pack wrote one; null for no title. */
+export function creatureTitle(tables: PersonTables, home: unknown, packs: readonly unknown[], title: string, statBlockIds: readonly string[], plain: (words: string) => string): string | null {
+  const beings = [...new Set(statBlockIds.map((id) => beingInPacks(tables, home, packs, 'statBlock', id)))].filter((e) => e !== undefined);
+  const aliases = beings.flatMap((e) => playersAlias(tables, e, plain) ?? []);
+  return aliases.length === 0 ? title : beings.length === 1 ? aliases[0]! || null : null;
+}
+
+/** private.encounter_players_name: the other side's name an answer keeps, for a card whose pieces are one person or creature, else by the name sent. */
+export function otherSideForPlayers(tables: PersonTables & { places: Row[]; campaign_packs: Row[] }, card: Row, sent: string, plain: (words: string) => string): string {
+  const said = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  const met = new Map(
+    list(card.pieces)
+      .filter(isObject)
+      .map((p): [Being, string] => (said(p.statBlockId) ? ['statBlock', said(p.statBlockId)] : ['npc', said(p.npcId)]))
+      .filter(([, id]) => id)
+      .map((being) => [being.join(':'), being]),
+  );
+  const [one] = met.size === 1 ? met.values() : [];
+  const home = tables.places.find((p) => p.id === card.place_id)?.pack_id;
+  const attached = attachedPacks(tables, card.campaign_id);
+  const kept = (e: Row) => e.kind === 'npc' && shownName(tables, e, plain) === null;
+  const goesBy = (e: Row) => (e.kind === 'npc' || e.kind === 'statBlock') && [e.name, dataOf(e).shortName, secretOf(tables, e).name, secretOf(tables, e).shortName].some((name) => said(name).toLowerCase() === sent.trim().toLowerCase());
+  const being: Row | undefined =
+    (one && beingInPacks(tables, attached.includes(home) ? home : undefined, attached, ...one)) ??
+    attached.flatMap((pack) => tables.library_entries.filter((e) => e.pack_id === pack && goesBy(e) && (playersAlias(tables, e, plain) !== null || kept(e))))[0];
+  if (!being) return sent;
+  const alias = playersAlias(tables, being, plain);
+  return alias === '' || kept(being) ? 'The others' : (alias ?? sent);
+}
+
+const inPattern = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** private.foes_players_names: a line of foes' XP, each creature with a name for players under that one, a printed name the device cut short left out. */
+export function foesForPlayers(tables: PersonTables & { campaign_packs: Row[] }, campaign: unknown, what: string, plain: (words: string) => string): string {
+  const packs = tables.campaign_packs.filter((c) => c.campaign_id === campaign).map((c) => c.pack_id);
+  const foes = tables.library_entries
+    .filter((e) => packs.includes(e.pack_id) && e.kind === 'statBlock')
+    .flatMap((e) => {
+      const alias = playersAlias(tables, e, plain);
+      if (alias === null) return [];
+      return [e.name, secretOf(tables, e).name].flatMap((name) => (typeof name === 'string' && name.trim() ? [{ printed: name.trim(), alias: alias || 'The others' }] : []));
+    })
+    .sort((a, b) => [...b.printed].length - [...a.printed].length || a.alias.localeCompare(b.alias));
+  let said = what;
+  for (const { printed, alias } of foes) {
+    said = said.replace(new RegExp(`(^|, )${inPattern(printed)}\\s*(?=$|, | ×|,…$)`, 'g'), (_all, before: string) => before + alias);
+    for (let n = printed.length; n > 0; n -= 1) {
+      const rest = said.slice(0, -(n + 1));
+      if (!said.endsWith(`${printed.slice(0, n)}…`) || (rest && !rest.endsWith(', '))) continue;
+      said = `${rest}…`;
+      break;
+    }
+  }
+  const letters = [...said];
+  return letters.length > 200 ? `${letters.slice(0, 199).join('')}…` : said;
+}

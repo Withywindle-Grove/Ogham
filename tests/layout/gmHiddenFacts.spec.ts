@@ -73,7 +73,7 @@ const screens: Screen[] = [
   },
   {
     // #1742 (97-G24): a level's rules, from the hidden part, on Region's Rules. The place's own check sentence stood here
-    // until the check's switch left the GM's page (it comes back with #1680).
+    // until the check's own switch left the GM's page (#1742; the Encounters switch, #1680, has no words of the book).
     picture: 'region-rules',
     title: "the GM's Region sheet at the jetty: the harbour's rule",
     url: '/layout.html?as=gm&placePage=spot&session=running&hidden=location:rules',
@@ -84,21 +84,7 @@ const screens: Screen[] = [
     fact: (page) => page.getByRole('dialog', { name: 'Region' }).getByText('Falling into the harbour'),
     ready: (page) => page.getByRole('dialog', { name: 'Region' }).locator('.region-sheet'),
   },
-  {
-    // gpp-12 (#1416): the place's own procedure, from the hidden part, in the pop-up the band's ⋯ opens during an
-    // expedition (the strip's home since it left the GM's band, gpp-5). Without the hidden part the pop-up shows the
-    // procedure the setting gives, else the app's own.
-    picture: 'procedure-menu',
-    title: "the band's ⋯ Procedure: the harbour's own procedure",
-    url: '/layout.html?as=gm&placePage=spots&session=running&strip=long&hidden=location:procedure',
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'Procedure' }).click();
-    },
-    part: '[role="dialog"]',
-    fact: (page) => page.getByRole('dialog', { name: 'Procedure' }).getByRole('img', { name: 'Look across the water' }),
-    ready: (page) => page.getByRole('dialog', { name: 'Procedure' }).getByRole('group', { name: 'Sequence of play' }),
-  },
+  // (A place's own procedure was a row of the Scene's ⋯, gpp-12; the row left it with #1670, scene-build SB2.)
   {
     picture: 'move-on',
     title: "Move on (GM): the far places' numbers",

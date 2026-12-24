@@ -2,10 +2,11 @@
 // The players' top (plan docs/plans/dec-9-the-whole-scene.md row S15; st-7, mc-39b, mc-50, sa-1; page 16, T9a to
 // T9e, approved 2026-11-14), clicked through as a player against the stand-in database. Invented rules and places only.
 // What it checks, in plain words:
-//   * the players' band has no button and no menu (players don't move the clock); its facts are the GM's facts, the
-//     weather as its word, never its table (not even the table's name);
-//   * paused, today's words "Session paused, waiting for the GM" stand in the band, the heading has no turn count, and
-//     the facts and the strip stay as they were left (no "Show details" fold);
+//   * the players' top has no button and no menu (players don't move the clock), and on an expedition no procedure strip
+//     and no fold (SB2, #1670); its facts are the GM's facts, the weather as its word, never its table (not even the
+//     table's name);
+//   * paused, today's words "Session paused, waiting for the GM" stand on the page, the heading has no turn count, and
+//     the facts stay as they were left (no "Show details" fold);
 //   * the heading names no place (la-14); before the place is shown to them the Encounter check is the last shown
 //     place's; a place never shown is never named, and the session line names no region;
 //   * the Encounter check is the shown place's own where it stands in (when it's rolled and its chance, never its
@@ -44,8 +45,6 @@ beforeEach(() => {
   forgetPackPlaces();
   sessionStorage.clear();
   localStorage.removeItem('grimoire.lastPlace');
-  localStorage.removeItem('grimoire.sceneTopOpen');
-  localStorage.removeItem('grimoire.playersTopOpen');
   window.history.replaceState(null, '', '/');
 });
 
@@ -311,7 +310,7 @@ const factNamed = async (label: string) =>
   within(await screen.findByRole('group', { name: label === 'Weather' || label === 'Light' ? 'Scene facts' : 'The time' })).findByRole('button', { name: new RegExp(`^${label}:`) });
 
 describe("the players' top (S15, T9a)", () => {
-  // Purpose: the players' band has no button and no menu, and the facts show as the GM sees them, the weather as its
+  // Purpose: the players' top has no button and no menu, and the facts show as the GM sees them, the weather as its
   // word: a player never gets the weather's table, not even its name.
   it('has no button or menu; its facts are the GM’s, the weather a word and never its table', async () => {
     const { sam } = await table({ mode: 'wade' });
@@ -334,9 +333,11 @@ describe("the players' top (S15, T9a)", () => {
     await waitFor(async () => expect((await factNamed('Weather')).getAttribute('aria-label')).toMatch(/^Weather: Drizzle\./));
     // The weather table never reached this screen: not its name, not its rows.
     expect(document.body.textContent).not.toContain('Spring sky');
-    // The strip is there, and the players' hour track went (S15, S18).
-    expect(time().getByRole('group', { name: 'Sequence of play' })).toBeTruthy();
+    // On an expedition the procedure strip left with the band (SB2, #1670), as the players' hour track did (S15, S18),
+    // and with nothing under the header to fold there is no fold mark.
+    expect(screen.queryByRole('group', { name: 'Sequence of play' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'This hour' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Fold the top away|Show the top/ })).toBeNull();
   });
 
   // Purpose: nothing on a player's top is the accent (sa-1): the surface they act on has one accent at most.
@@ -354,9 +355,9 @@ describe("the players' top (S15, T9a)", () => {
 });
 
 describe('paused, for a player (T9b, T9e)', () => {
-  // Purpose: paused, today's words stand where the GM's button is, the heading has no turn count, and the facts and
-  // the strip stay as they were left; B7's fold ("Show details") is gone.
-  it('says so in the band, and keeps the page as it was left', async () => {
+  // Purpose: paused, today's words stand on the page, the heading has no turn count, and the facts stay as they were
+  // left; B7's fold ("Show details") is gone.
+  it('says so, and keeps the page as it was left', async () => {
     const { gm, sam, campaign, tag } = await table();
     world.signInAs(gm);
     const session = world.tables.sessions.find((s) => s.campaign_id === campaign && s.ended_at === null)!;
@@ -379,7 +380,7 @@ describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
   // Purpose: the heading never names a place, shown or not (la-14: the place's card carries it); before the place is
   // shown the check is the setting's; once the jetty is shown the check is the harbour's own (on every move, 2 in 6);
   // moved on to the grotto and not shown it, the check stays the jetty's.
-  it('names only the places shown, and the check follows the last one shown', async () => {
+  it('names no place at the top, and the check follows the last one shown', async () => {
     const { sam, moveTo } = await table();
     await moveTo(JETTY, false);
     await openScene(sam);
@@ -397,11 +398,14 @@ describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
     await openScene(sam);
     expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
-    // Nothing unshown is named: not the grotto, not the region (the session line is the session alone), not the
-    // jetty's own name, not the check's own name, table or note.
+    // The header (#1670) says the session and the turn, and names no place: not the grotto, not the region, not the jetty.
+    // The place's card names the grotto on arrival (#1688), and nothing of what stands there.
+    expect(document.querySelector('.top-row .scene-bar__session')?.textContent).toBe('Session 1, turn 1');
+    const top = document.querySelector('.top-row')?.textContent ?? '';
+    for (const placeName of ['Tidewife', 'Drowned Harbour', 'jetty']) expect(top).not.toContain(placeName);
+    // The check's own name, table and note are nowhere on the page.
     const text = document.body.textContent ?? '';
-    for (const hidden of ['Tidewife', 'Drowned Harbour', '1 The jetty', 'Encounters on the water', 'harbour-encounters', CHECK_NOTE, 'river-wanderers']) expect(text).not.toContain(hidden);
-    expect(time().getByText('Session 1.')).toBeTruthy();
+    for (const hidden of ['Encounters on the water', 'harbour-encounters', CHECK_NOTE, 'river-wanderers']) expect(text).not.toContain(hidden);
   });
 
   // Purpose: the GM's switch is respected: with the harbour's check switched off, a player reads the setting's.
@@ -534,63 +538,6 @@ describe('a new expedition (#883’s review)', () => {
     await waitFor(async () => expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: Every 2 turns. 1 in 6'), { timeout: 3000 });
     expect(screen.getByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
     vi.restoreAllMocks();
-  });
-});
-
-describe("the players' top folds (sf-11, dg-3; page 44, PS2 A, PS3 B)", () => {
-  // Purpose: during an expedition the players' band has the fold mark; a tap folds the facts and the strip away and
-  // keeps the band; a second tap brings them back.
-  it('folds the facts and the strip away, and the band stays', async () => {
-    const { sam } = await table();
-    const user = await openScene(sam);
-    await facts();
-    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
-    expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
-    expect(time().queryByRole('group', { name: 'Sequence of play' })).toBeNull();
-    expect(time().getByRole('heading', { name: /^Creeping, turn 1/ })).toBeTruthy();
-    const show = time().getByRole('button', { name: 'Show the top' });
-    expect(show.getAttribute('aria-expanded')).toBe('false');
-    await user.click(show);
-    expect(await facts()).toBeTruthy();
-    expect(time().getByRole('group', { name: 'Sequence of play' })).toBeTruthy();
-  });
-
-  // Purpose: folded, a due fact keeps one small line in the band (the band's own words, "Weather: To roll"); a quiet
-  // fact keeps none.
-  it('keeps a due fact as one small line', async () => {
-    const { sam } = await table({ mode: 'wade' });
-    const user = await openScene(sam);
-    await factNamed('Weather');
-    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
-    const lines = [...document.querySelectorAll('.scene-band__due-line')].map((l) => l.textContent);
-    expect(lines).toEqual(['Weather: To roll']);
-  });
-
-  // Purpose (dg-3): "None here" is a quiet fact: folded, it goes with the facts and leaves no line.
-  it('folds "None here" away', async () => {
-    const { sam, moveTo } = await table();
-    await moveTo(QUAY_STEPS, true);
-    const user = await openScene(sam);
-    await factNamed('Encounter check');
-    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
-    expect(screen.getByRole('region', { name: 'Time' }).textContent).not.toContain('None here');
-  });
-
-  // Purpose: the fold is remembered on the device, as the GM's is, in its own memory, and sends nothing: the Scene
-  // opened again starts folded, the GM's top on the same device is left as it was, and no command ran for it.
-  it('is remembered on the device and sends nothing', async () => {
-    const { sam } = await table();
-    const user = await openScene(sam);
-    await facts();
-    const events = world.tables.events.length;
-    await user.click(time().getByRole('button', { name: 'Fold the top away' }));
-    expect(localStorage.getItem('grimoire.playersTopOpen')).toBe('folded');
-    expect(localStorage.getItem('grimoire.sceneTopOpen')).toBeNull();
-    expect(world.tables.events.length).toBe(events);
-    cleanup();
-    await openScene(sam);
-    expect(await time().findByRole('button', { name: 'Show the top' })).toBeTruthy();
-    expect(screen.queryByRole('group', { name: 'Scene facts' })).toBeNull();
   });
 });
 
