@@ -94,6 +94,9 @@ export function verdictOn(sha, read = gh) {
   }
 }
 
+/** The verdict on a commit's whole run. TODO #2104: it reads the full check's jobs only, not the database tests. */
+export const wholeVerdictOn = verdictOn;
+
 /** A verdict in one line, headed by the script's name. */
 export const line = (name, sha, { state, words, url }) => `${name}: ${sha.slice(0, 8)}: ${state} (${words})${url ? ` ${url}` : ''}`;
 
@@ -123,7 +126,7 @@ function verdict(ref = 'HEAD') {
     console.error(`github-check: ${ref} is not a commit here.`);
     return 3;
   }
-  const result = verdictOn(sha);
+  const result = wholeVerdictOn(sha);
   console.log(line('github-check', sha, result));
   return { green: 0, red: 1, none: 1, running: 2, unread: 3 }[result.state];
 }
