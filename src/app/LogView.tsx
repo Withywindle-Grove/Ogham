@@ -41,10 +41,15 @@ const ONLY_YOU: ReadonlySet<string> = new Set(['check.dismiss', 'encounter.react
 
 /**
  * The lines only the GM undoes from here; a player's own line offers none. A level taken (LU12b, #834; lu-32): the
- * player's one undo is its toast. A new character's first sending to the GM (#2127): the database refuses the player's.
- * Every other line keeps `undoOffered`'s rule.
+ * player's one undo is its toast. Every other line keeps `undoOffered`'s rule.
  */
-const GM_UNDOES_ONLY: ReadonlySet<string> = new Set(['level.confirm', 'character.send']);
+const GM_UNDOES_ONLY: ReadonlySet<string> = new Set(['level.confirm']);
+
+/**
+ * The lines the log offers no one an Undo on. A new character's first sending to the GM (Francis, 2026-12-24): the
+ * database refuses the player's (#2127), and the GM's would take the character out of the GM's own sight (#2167).
+ */
+const NO_UNDO: ReadonlySet<string> = new Set(['character.send']);
 
 /**
  * The words under a level's line (75-F2): its hit points and what it brought, as the record kept them; under its
@@ -318,6 +323,7 @@ export function LogView({
               canUndo={
                 undoOffered(entry.main.actorUserId, { gm, userId: user.id }) &&
                 (gm || !GM_UNDOES_ONLY.has(entry.main.type)) &&
+                !NO_UNDO.has(entry.main.type) &&
                 (mayUndo(entry.main.type, entry.events, registry.undoKinds()) || activityRunOf(entry) !== null)
               }
               mayEdit={mayEdit}

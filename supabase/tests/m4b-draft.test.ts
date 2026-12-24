@@ -97,8 +97,8 @@ describe('a draft not sent yet', () => {
     expect(must(await world.admin.from('actors').select('approval').eq('id', draft.id).single())).toEqual({ approval: 'pending' });
   });
 
-  // Purpose (#2127): the GM's Undo of that sending works, so the log keeps offering it. It makes the character a draft
-  // again, which the GM no longer sees.
+  // Purpose (#2167): the database still takes the GM's Undo of that sending, though the log offers none. It makes the
+  // character a draft again, which the GM no longer sees.
   it("the GM's Undo of the sending makes it a draft again, out of the GM's sight", async () => {
     const draft = await draftOf('Bracken');
     expect(await as(world.playerA, sendCharacter, { character: draft })).toMatchObject({ ok: true });
