@@ -34,17 +34,17 @@ describe('the verdict on the whole run', () => {
   });
 
   // Purpose: a run that left the pictures out ends with a red layout by design: no fault, and no pass of the pictures.
-  it.fails('says that the pictures were not checked when the run left them out', () => {
+  it('says that the pictures were not checked when the run left them out', () => {
     expect(whole(wholeRun()).state).toBe('pictures not checked');
   });
 
   // Purpose: the exit code is what a merge goes by: a run without its database result never gives the code of a green one.
-  it.fails('ends with 0 for a pass only, and with a code of its own for a run of the check alone', () => {
+  it('ends with 0 for a pass only, and with a code of its own for a run of the check alone', () => {
     expect(check.VERDICT_EXIT).toEqual({ green: 0, 'pictures not checked': 0, red: 1, none: 1, running: 2, unread: 3, 'check only': 4 });
   });
 
   // Purpose: on 24 Dec 2026 the verdict read green while two database shards still ran.
-  it.fails('is not finished while a database job still runs or is not there yet', () => {
+  it('is not finished while a database job still runs or is not there yet', () => {
     for (const name of DATABASE) {
       expect(whole([...without(name), going(name)], 'in_progress').state, `${name} running`).toBe('running');
       expect(whole(without(name), 'in_progress').state, `${name} missing`).toBe('running');
@@ -52,7 +52,7 @@ describe('the verdict on the whole run', () => {
   });
 
   // Purpose: a database job that failed, was cancelled or was skipped is no proof, and one that never came is none either.
-  it.fails('is red when a database job did not pass, or the run ended without it', () => {
+  it('is red when a database job did not pass, or the run ended without it', () => {
     for (const name of DATABASE) {
       for (const conclusion of ['failure', 'cancelled', 'skipped', 'timed_out']) {
         const verdict = whole([...without(name), ended(name, conclusion)]);
@@ -64,20 +64,20 @@ describe('the verdict on the whole run', () => {
   });
 
   // Purpose: every job counts, one this script does not know by name included; only a job skipped by design does not.
-  it.fails('is red when any other job of the run failed or was cancelled', () => {
+  it('is red when any other job of the run failed or was cancelled', () => {
     for (const name of ['changes', 'a job added later'])
       for (const conclusion of ['failure', 'cancelled'])
         expect(whole([...without(name), ended(name, conclusion)]).state, `${name} ${conclusion}`).toBe('red');
   });
 
   // Purpose: a run that still goes may yet add a job or fail one, so it is never green.
-  it.fails('is not finished while the run itself is not over', () => {
+  it('is not finished while the run itself is not over', () => {
     expect(whole(wholeRun(), 'in_progress').state).toBe('running');
     expect(whole([...wholeRun(), going('a job added later')], 'in_progress').words).toContain('a job added later');
   });
 
   // Purpose: layout is red by design only when no picture was checked; a red picture check is a real one.
-  it.fails('takes a red layout only when the pictures were left out', () => {
+  it('takes a red layout only when the pictures were left out', () => {
     const checked = [...without(PICTURES), passed('layout shard 1/12'), ended('layout shard 2/12', 'failure')];
     expect(whole(checked)).toMatchObject({ state: 'red', words: 'layout: failure, layout shard 2/12: failure' });
     expect(whole([...without(PICTURES), ended(PICTURES, 'cancelled')]).state, 'cancelled before they began').toBe('red');
@@ -86,7 +86,7 @@ describe('the verdict on the whole run', () => {
   });
 
   // Purpose: a run with check_only holds no database result, so it never reads as green; its answer has a name of its own.
-  it.fails('says that a run of the check alone left the database tests out', () => {
+  it('says that a run of the check alone left the database tests out', () => {
     const alone = [...without(...DATABASE), passed('database (left out)'), ended('database shard ${{ matrix.shard }}/3', 'skipped')];
     const unchecked = alone.filter((job) => job.name !== 'check');
     expect(whole(alone).state).toBe('check only');
@@ -96,7 +96,7 @@ describe('the verdict on the whole run', () => {
   });
 
   // Purpose: the database jobs judged are the workflow's own, so a shard added or renamed there cannot be left out here.
-  it.fails('names every database job the workflow runs', () => {
+  it('names every database job the workflow runs', () => {
     const workflow = readFileSync(new URL('../.github/workflows/check.yml', import.meta.url), 'utf8');
     const shards = JSON.parse(/database_all == 'false' && '\[1\]' \|\| '(\[[^\]]+\])'\) \}\}/.exec(workflow)[1]);
     const of = /\n {4}name: database shard \$\{\{ matrix\.shard \}\}\/(\d+)\n/.exec(workflow)[1];
