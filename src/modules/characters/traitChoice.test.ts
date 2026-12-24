@@ -6,6 +6,7 @@ import {
   chooseLabel,
   nothingLeftToPick,
   pickedTraitEntries,
+  tapChoice,
   tapTraitPick,
   traitChoicesProblem,
   traitListsOf,
@@ -92,6 +93,59 @@ describe('a second choice in the field', () => {
   });
 });
 
+describe('a choice from a list of the pack', () => {
+  const item = (id: string, name: string, data: Record<string, unknown>, more: object = {}) => ({ kind: 'item', packEntryId: id, name, data, ...more });
+  const weapon = { weapon: { damage: '1d6' }, category: 'weapon' };
+  const tricks = (choose: Record<string, unknown>) => ({ kind: 'traitList', packEntryId: 'lamp-tricks', name: 'Lamp tricks', data: { rolls: 2, entries: [{ id: 'blade', name: 'Favoured blade', choose }] } });
+  const asked = (choose: Record<string, unknown>, more: ReturnType<typeof item>[] = []) => traitListsOf([tricks(choose), ...more])[0]!.entries[0]!.choose;
+  const blade = (choice?: string): TraitPick => ({ entryId: 'blade', ...(choice ? { choice } : {}) });
+
+  // Purpose: the weapon types are the setting's weapons by name, each once, as Weapon skills offers them: no variant, no
+  // improvised weapon, no other gear, and none an option switches off.
+  it('offers the weapon types in play', () => {
+    const items = [
+      item('reed-knife', 'Reed knife', weapon),
+      item('eel-spear', 'Eel spear', weapon),
+      item('fine-spear', 'Fine eel spear', { ...weapon, baseId: 'eel-spear' }),
+      item('stool', 'Stool', { ...weapon, weapon: { damage: '1d3', improvised: true } }),
+      item('rope', 'Rope', { category: 'gear' }),
+      item('sling', 'Marsh sling', weapon, { optionOff: 'slings' }),
+    ];
+    expect(asked({ label: 'Weapon type', from: 'weaponTypes' }, items)).toEqual({ label: 'Weapon type', options: ['Eel spear', 'Reed knife'] });
+  });
+
+  // Purpose: another trait list gives its entries, in its own order; a semicolon in a name becomes a comma, because the
+  // field joins picks with one. A pack that lets the player type keeps the box.
+  it('offers the entries of a trait list, and leaves a typed choice typed', () => {
+    const foes = { kind: 'traitList', packEntryId: 'foes', name: 'Foes', data: { entries: [{ id: 'wights', name: 'Marsh wights' }, { id: 'eels', name: 'Eels; great' }] } };
+    expect(asked({ label: 'Kind of foe', from: 'foes' }, [foes as never])).toEqual({ label: 'Kind of foe', options: ['Marsh wights', 'Eels, great'] });
+    expect(asked({ label: 'Kind of foe', from: 'foes', free: true }, [foes as never])).toEqual({ label: 'Kind of foe' });
+    expect(asked({ label: 'Kind of foe', from: 'no-such-list' })).toBeUndefined();
+  });
+
+  // Purpose: one take: a tap picks a row, another row takes its place, and a tap on the picked row takes it off. Two
+  // takes hold two rows; a third is refused, and says why.
+  it('picks a row for each take', () => {
+    const choose = { label: 'Weapon type', options: ['Eel spear', 'Marsh sling', 'Reed knife'] };
+    const tap = (picks: TraitPick[], option: string) => tapChoice(picks, 'blade', choose, option);
+    // A choice the pack no longer lists has no row to take off, so a new one takes its place.
+    expect(tap([blade('Eel spear'), blade('Old hook')], 'Reed knife')).toEqual({ picks: [blade('Eel spear'), blade('Reed knife')] });
+    expect(tap([blade()], 'Eel spear')).toEqual({ picks: [blade('Eel spear')] });
+    expect(tap([blade('Eel spear')], 'Reed knife')).toEqual({ picks: [blade('Reed knife')] });
+    expect(tap([blade('Eel spear')], 'Eel spear')).toEqual({ picks: [blade()] });
+    expect(tap([blade('Eel spear'), blade()], 'Reed knife')).toEqual({ picks: [blade('Eel spear'), blade('Reed knife')] });
+    expect(tap([blade('Eel spear'), blade('Reed knife')], 'Eel spear')).toEqual({ picks: [blade(), blade('Reed knife')] });
+    expect(tap([blade('Eel spear'), blade('Reed knife')], 'Marsh sling')).toEqual({ problem: '2 of 2 picked: take one off to pick another.' });
+  });
+
+  // Purpose: a missing row is picked, not typed.
+  it('says to pick the row', () => {
+    const list = traitListsOf([tricks({ label: 'Weapon type', from: 'weaponTypes' }), item('eel-spear', 'Eel spear', weapon)])[0]!;
+    expect(traitChoicesProblem(list, [blade()])).toBe('Pick the weapon type for Favoured blade.');
+    expect(traitChoicesProblem(list, [blade('Eel spear')])).toBeNull();
+  });
+});
+
 describe('picking', () => {
   // Purpose: a second take keeps the first one's choice, and taking one off takes the last.
   it('keeps the first choice as takes come and go', () => {
@@ -121,8 +175,9 @@ describe('picking', () => {
     expect(traitChoicesProblem(list, [bane('eels'), { entryId: 'old-bane', choice: 'eels' }, { entryId: 'heron' }])).toBeNull();
   });
 
-  // Purpose: a choice from a list of the pack is not asked yet, so it stops nothing.
-  it('asks nothing for a choice that only names a list', () => {
+  // Purpose: a choice that names a list the setting has nothing for is not asked, so it stops nothing.
+  it('asks nothing when the list named has no rows', () => {
+    expect(step().list.entries.find((e) => e.id === 'blade')!.choose).toBeUndefined();
     expect(traitChoicesProblem(step().list, [{ entryId: 'blade' }])).toBeNull();
   });
 

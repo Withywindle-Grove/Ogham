@@ -7,7 +7,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { EMPTY_LEVEL_WORDS, spellBookEntry, type SpellChoice } from '../modules/characters/firstSpells.ts';
 import {
   addTraitOther,
-  chooseWord,
+  chooseAsk,
   choiceMissing,
   tapTraitPick,
   traitChoicesProblem,
@@ -280,7 +280,7 @@ export function useTraitListPicker({
           : choiceDue && dueEntry?.choose
             ? (
                 <>
-                  {pickedWords}. Type the {chooseWord(dueEntry.choose)}
+                  {pickedWords}. {chooseAsk(dueEntry.choose)}
                 </>
               )
             : pickedWords
@@ -337,7 +337,7 @@ export function useTraitListPicker({
                   entry={{ headings: entryHeadings(entry) }}
                 />
                 {pickedEntry?.id === entry.id && rollGroup}
-                <TraitChoice entry={entry} picks={picks} onPicks={(next) => setBoth(next, rolled)} />
+                <TraitChoice entry={entry} picks={picks} onPicks={(next) => setBoth(next, rolled)} refuse={refuse} />
               </Fragment>
             );
           })}

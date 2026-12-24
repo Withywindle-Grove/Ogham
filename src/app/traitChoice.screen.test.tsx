@@ -48,6 +48,7 @@ const LAMP_TRICKS = {
   entries: [
     { id: 'long-wick', name: 'Long wick', blurb: 'The lamp burns on.' },
     { id: 'bane', name: 'Bane', blurb: 'Your lamp burns one kind of foe.', items: [{ name: 'Pale oil', qty: 1 }], choose: { label: 'Kind of foe', free: true } },
+    { id: 'blade', name: 'Favoured blade', blurb: 'One kind of weapon catches the lamplight.', choose: { label: 'Weapon type', from: 'weaponTypes' } },
   ],
 };
 const WARDEN = { progression: Array.from({ length: 9 }, (_, i) => ({ level: i + 1, hitDice: `${i + 1}d8`, saves: {} })) };
@@ -66,6 +67,8 @@ function lampWorld(level: number) {
   entry('class', 'lantern-warden', 'Lantern Warden', WARDEN);
   entry('fieldTemplate', 'fen-sheet', 'fen-sheet', { appliesTo: 'pc', fields: [{ key: 'STR', label: 'Strength', type: 'number' }, { key: 'tricks', label: 'Tricks', type: 'list', from: 'lamp-tricks' }] });
   entry('traitList', 'lamp-tricks', 'Lamp tricks', LAMP_TRICKS);
+  entry('item', 'eel-spear', 'Eel spear', { category: 'weapon', weapon: { damage: '1d6' } });
+  entry('item', 'reed-knife', 'Reed knife', { category: 'weapon', weapon: { damage: '1d4' } });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
   const field = { campaign_id: campaign, applies_to: 'pc', choices: [], show_on_card: false, hidden: false, fill: null, required: false, created_at: '2026-10-18T12:00:00Z' };
   world.tables.field_definitions.push({ ...field, id: 'field-STR', key: 'STR', label: 'Strength', type: 'number', field_group: 'Abilities', sort_order: 0 });
@@ -187,6 +190,28 @@ describe('the choice under a pick, at creation', () => {
     await review();
     expect(tricks()).toBe('bane (Bog lurkers and eels)');
     expect(lines()).toEqual(oil);
+  });
+
+  // Purpose: a choice from the pack's weapons opens rows, not a box: Next waits for one, a tap on another changes it, and
+  // the review and the reopened step keep it.
+  it('asks a weapon type in rows', async () => {
+    const user = await toTricks(1);
+    await user.click(screen.getByRole('checkbox', { name: /^Pick Favoured blade/ }));
+    const rows = within(screen.getByRole('group', { name: /^Favoured blade: weapon type/ }));
+    expect(rows.queryByRole('textbox')).toBeNull();
+    await press(user, 'Next');
+    expect(await tipSays('Pick the weapon type for Favoured blade.')).toBeTruthy();
+    await closeTip(user);
+    await user.click(rows.getByRole('checkbox', { name: 'Pick Reed knife' }));
+    await user.click(rows.getByRole('checkbox', { name: 'Pick Eel spear' }));
+    expect(rows.getAllByRole('checkbox', { checked: true })).toHaveLength(1);
+    await press(user, 'Next');
+    await review();
+    expect(tricks()).toBe('blade (Eel spear)');
+    expect(screen.getByText('Favoured blade (Eel spear)')).toBeTruthy();
+    await press(user, 'Change Lamp tricks');
+    await step();
+    expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2);
   });
 
   // Purpose: a semicolon would split the pick in two, so even Decide later refuses it, and says why.

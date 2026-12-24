@@ -76,6 +76,35 @@ for (const size of [
       expect(await layoutProblems(page)).toEqual([]);
     });
 
+    // Purpose: a choice from the pack's weapons opens a row for each under the pick (picture g207-tablet-blade), one of
+    // them picked, all above the Other row; two takes hold two rows.
+    test(`the rows of a list under a pick (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
+      if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await backgroundStep(page);
+      const pick = page.locator('.pick-row').nth(1).getByRole('checkbox');
+      await pick.click();
+      const group = page.getByRole('group', { name: /: weapon type/ });
+      const rows = group.getByRole('checkbox');
+      expect(await rows.count()).toBeGreaterThan(1);
+      await rows.nth(1).click();
+      await expect(group.getByRole('checkbox', { checked: true })).toHaveCount(1);
+      const last = group.locator('.pick-row').last();
+      const next = page.locator('.other-row');
+      const [pickBox, headBox, lastBox, nextBox] = await Promise.all([pick.boundingBox(), group.getByRole('heading').boundingBox(), last.boundingBox(), next.boundingBox()]);
+      expect(headBox!.y).toBeGreaterThan(pickBox!.y + pickBox!.height);
+      expect(nextBox!.y).toBeGreaterThan(lastBox!.y + lastBox!.height);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await pick.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `test-results/layout-screens/g207-rows-${size.width}-${scheme}.png` });
+      await page.screenshot({ path: `test-results/layout-screens/g207-rows-whole-${size.width}-${scheme}.png`, fullPage: true });
+      await pick.click();
+      await rows.nth(0).click();
+      await expect(group.getByRole('checkbox', { checked: true })).toHaveCount(2);
+      expect(await layoutProblems(page)).toEqual([]);
+    });
+
     // Purpose: the two boxes sit under their pick, labelled, and the step and the review pass the checks.
     test(`the choice under a pick (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
       if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));

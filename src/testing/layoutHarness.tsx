@@ -1848,12 +1848,12 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
     ),
   });
   // With &foe=1 (#2107; G-207): the stone kin pick two backgrounds, and the causeway mason asks for a kind of foe under
-  // its pick, once for each take. Only with the flag.
+  // its pick, once for each take; the second background asks for one of the pack's weapon types. Only with the flag.
   const withFoe = new URLSearchParams(window.location.search).get('foe') === '1';
   const stoneKinWithFoe = (found: Record<string, unknown>): Record<string, unknown> => ({
     ...found,
     rolls: 2,
-    entries: ((found.entries ?? []) as Record<string, unknown>[]).map((e) => (e.id === 'causeway-mason' ? { ...e, choose: { label: 'Kind of foe', free: true } } : e)),
+    entries: ((found.entries ?? []) as Record<string, unknown>[]).map((e, i) => (e.id === 'causeway-mason' ? { ...e, choose: { label: 'Kind of foe', free: true } } : i === 1 ? { ...e, choose: { label: 'Weapon type', from: 'weaponTypes' } } : e)),
   });
   // With &bare=1 (cef-9, CEF2a, #705; frame 70-F4): Deep croak has no words of its own, so its entry has nothing beyond
   // its row and the Languages step draws its row with no ⓘ. Only with the flag.
