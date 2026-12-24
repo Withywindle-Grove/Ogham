@@ -35,8 +35,11 @@ const NPC = new RegExp(`^NPC: (${ID})$`);
 // The stat block's id first, then nothing, its count or its note.
 const CREATURE = new RegExp(`^(${ID})(?=$| ×| \\()(.*)$`);
 
-// The count after a creature's id: every word up to the note in brackets, so "1d4 × 10" is never read as "1d4".
-const COUNT = /^\S+ ×(.+?)(?: \(.*)?$/;
+/** What a pack's creature line says for a creature it names in no pack of its own (`creatureWordsOf`): no id stands in it. */
+export const UNNAMED_CREATURE = 'a creature';
+
+// The count after a creature's id (or those words): every word up to the note in brackets, so "1d4 × 10" is never read as "1d4".
+const COUNT = new RegExp(`^(?:${UNNAMED_CREATURE}|\\S+) ×(.+?)(?: \\(.*)?$`);
 /** How many a creature's stored line says: "reed-ferryman ×3 (asleep)" → "3", "reed-ferryman ×1d4 × 10" → "1d4 × 10"; null with none. */
 export const countInLine = (statLine: string): string | null => COUNT.exec(statLine)?.[1] ?? null;
 
@@ -72,7 +75,7 @@ export function namedFacts(gm: GmFacts, names: PieceNames): GmFacts {
   } else {
     const creature = CREATURE.exec(statLine);
     const name = creature && names.byId.get(`statBlock/${creature[1]}`);
-    if (creature && (name || fromPack)) statLine = `${name || 'a creature'}${creature[2]}`.trim();
+    if (creature && (name || fromPack)) statLine = `${name || UNNAMED_CREATURE}${creature[2]}`.trim();
   }
   return { ...gm, value, statLine };
 }
@@ -128,7 +131,7 @@ export interface LinesAtHand<D> {
 }
 
 /** What a ref no line names reads as, so its id is never shown. */
-const UNNAMED: Record<NamedKind, string> = { statBlock: 'a creature', npc: 'a character', item: 'a thing' };
+const UNNAMED: Record<NamedKind, string> = { statBlock: UNNAMED_CREATURE, npc: 'a character', item: 'a thing' };
 
 /** Whether a pack entry's kind is one a line names (a stat block, a character, a thing). */
 export const isNamedKind = (kind: string): kind is NamedKind => Object.hasOwn(UNNAMED, kind);

@@ -25,6 +25,7 @@ import { dismissEncounterSentence, meetEncounterSentence, queueEncounterSentence
  */
 export interface MeetPiece {
   piece?: string;
+  /** The bare id; "<meta.id>:<id>" only for a required pack's, where the place's own pack has another by that id (#2126). */
   statBlockId?: string;
   npcId?: string;
   count?: number | string;

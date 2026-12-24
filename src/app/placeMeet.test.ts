@@ -330,6 +330,142 @@ describe('two groups of one creature at a place (#2096)', () => {
   });
 });
 
+describe('a required pack’s creature at a place (#2126)', () => {
+  const block = (packId: string, id: string, name: string, more: Record<string, unknown> = {}) => ({ packId, kind: 'statBlock', packEntryId: id, name, data: { name, ...more } });
+  // An adventure, and the setting it requires, by its `meta.id`; each has a creature with the id "bank-heron".
+  const both: AtHandRead = {
+    packs: [{ packId: 'pack-reed', refId: 'reed-road' }, { packId: 'pack-fen', refId: 'fen-rules' }],
+    entries: [
+      block('pack-reed', 'mud-crab', 'Mud crab'),
+      block('pack-reed', 'bank-heron', 'Bank heron', { hp: '1' }),
+      block('pack-fen', 'bog-lurker', 'Bog lurker', { hp: '2d8' }),
+      block('pack-fen', 'weir-hound', 'Weir hound'),
+      block('pack-fen', 'bank-heron', 'Giant heron', { hp: '4d8' }),
+    ],
+  };
+  const at = (contents: unknown[]): AtHandPlace => ({ packId: 'pack-reed', entryId: 'the-weir', data: { contents } });
+  const fen = (id: string, more: Record<string, unknown> = {}) => ({ statBlockRef: `fen-rules:${id}`, ...more });
+  /** The place's pieces, as the pack makes them. */
+  const piecesOf = (contents: unknown[]): Piece[] => {
+    const made = composePackPlace({ packId: 'pack-reed', packEntryId: 'the-weir', name: 'The weir', data: { contents } as never });
+    if (!made.ok) throw new Error(made.message);
+    return made.parts.pieces.map((p) => ({ ...piece(p.kind as PieceKind, p.gm_stat_line), text: p.body }));
+  };
+  const meets = (contents: unknown[], pieces: Piece[] = [], from = both) => meetablesAt(pieces, at(contents), from).map((m) => m.meet);
+
+  // Purpose: Location lists the creature by its name, with its count and hit points, two lines of it as one; the encounter
+  // keeps its bare id, as a danger box sends it.
+  it('lists it with its count, two lines as one', () => {
+    const found = meetablesAt([], at([fen('bog-lurker', { count: '2', hp: 9 }), { statBlockId: 'mud-crab', count: 4 }, fen('bog-lurker', { count: 1 })]), both);
+    expect(found.map((m) => [m.name, m.count, m.meet])).toEqual([
+      ['Bog lurker', '3', { statBlockId: 'bog-lurker', count: 3, hp: [9, 9, null] }],
+      ['Mud crab', '4', { statBlockId: 'mud-crab', count: 4 }],
+    ]);
+  });
+
+  // Purpose: no row for a line of a pack that is not attached, even where another pack has that id.
+  it('gives no row for a pack that is not attached', () => {
+    const contents = [{ statBlockRef: 'hill-rules:bog-lurker', count: 2, appearance: 'Shapes in the reeds.' }];
+    expect(meets(contents)).toEqual([]);
+    expect(meets(contents, piecesOf(contents))).toEqual([]);
+  });
+
+  // Purpose: with an appearance the line is a piece too, which says only "a creature": one row, in the pieces' order.
+  it('lists a line with an appearance once', () => {
+    const contents = [fen('bog-lurker', { count: 2, hp: 9, note: 'asleep', appearance: 'Shapes in the reeds.' }), { statBlockId: 'mud-crab', count: 4, appearance: 'Claws.' }];
+    const [lurkers, crabs] = piecesOf(contents);
+    expect(lurkers!.gm.statLine).toBe('a creature ×2 (asleep)');
+    expect(meets(contents, [crabs!, lurkers!])).toEqual([
+      { piece: crabs!.id, statBlockId: 'mud-crab', count: 4 },
+      { piece: lurkers!.id, statBlockId: 'bog-lurker', count: 2, hp: [9, 9] },
+    ]);
+  });
+
+  // Purpose: what the GM changes on that piece wins, as for the adventure's own creature: a new count (the line's hit points
+  // go with the old one), new words, or the creature's id typed in place of "a creature"; the creature is listed once.
+  it('reads a piece the GM changed as the GM wrote it', () => {
+    const contents = [fen('bog-lurker', { count: 2, hp: 9, appearance: 'Shapes in the reeds.' })];
+    const [made] = piecesOf(contents);
+    const changed = (statLine: string, words = made!.text): Piece => ({ ...made!, text: words, gm: { ...made!.gm, statLine } });
+    expect(meets(contents, [changed('a creature ×1d4 × 10 (asleep)')])).toEqual([{ piece: made!.id, statBlockId: 'bog-lurker', count: '1d4 × 10' }]);
+    expect(meets(contents, [changed('a creature ×2', 'They sleep.')])).toEqual([{ piece: made!.id, statBlockId: 'bog-lurker', count: 2, hp: [9, 9] }]);
+    expect(meets(contents, [changed('bog-lurker ×5')])).toEqual([{ piece: made!.id, statBlockId: 'bog-lurker', count: 5 }]);
+    expect(meets(contents, [changed('bog-lurker ×5', 'Five of them.')])).toEqual([{ piece: made!.id, statBlockId: 'bog-lurker', count: 5 }]);
+  });
+
+  // Purpose: two required creatures with the same count are told apart by their pieces' words, for no piece names either.
+  it('gives each of two creatures its own piece', () => {
+    const contents = [fen('bog-lurker', { count: 2, appearance: 'Grey shapes.' }), fen('weir-hound', { count: 2, appearance: 'Wet dogs.' })];
+    const [lurkers, hounds] = piecesOf(contents);
+    expect(meets(contents, [hounds!, lurkers!])).toEqual([
+      { piece: hounds!.id, statBlockId: 'weir-hound', count: 2 },
+      { piece: lurkers!.id, statBlockId: 'bog-lurker', count: 2 },
+    ]);
+  });
+
+  // Purpose (#2096): groups the pack marks apart stay apart, with and without pieces, and one the GM rewrote is listed once.
+  it('lists each marked group on its own', () => {
+    const contents = [fen('bog-lurker', { id: 'by-day', count: 2, appearance: 'By day.' }), fen('bog-lurker', { id: 'by-night', count: 3, appearance: 'By night.' })];
+    const [day, night] = piecesOf(contents);
+    expect(meets(contents).map((m) => m.count)).toEqual([2, 3]);
+    expect(meets(contents, [day!, night!]).map((m) => [m.piece, m.count])).toEqual([[day!.id, 2], [night!.id, 3]]);
+    const rewritten = { ...night!, text: 'Four remain.', gm: { ...night!.gm, statLine: 'bog-lurker ×4' } };
+    expect(meets(contents, [day!, rewritten]).map((m) => [m.piece, m.count])).toEqual([[day!.id, 2], [night!.id, 4]]);
+  });
+
+  // Purpose: a piece the GM rewrote whole, but for "a creature", is that line's while no other such line waits: its count
+  // wins. With two that wait nobody can say which it is, so the lines stand as the pack has them.
+  it('gives a rewritten piece to the one line that waits', () => {
+    const one = [fen('bog-lurker', { count: 2, hp: 9, appearance: 'Grey shapes.' })];
+    const two = [...one, fen('weir-hound', { count: 3, appearance: 'Wet dogs.' })];
+    const [made, hounds] = piecesOf(two);
+    const rewritten = { ...made!, text: 'Five of them.', gm: { ...made!.gm, statLine: 'a creature ×5' } };
+    expect(meets(one, [rewritten])).toEqual([{ piece: made!.id, statBlockId: 'bog-lurker', count: 5 }]);
+    expect(meets(two, [rewritten, hounds!]).map((m) => [m.statBlockId, m.count])).toEqual([['bog-lurker', 5], ['weir-hound', 3]]);
+    expect(meets(two, [rewritten]).map((m) => [m.statBlockId, m.count])).toEqual([['bog-lurker', 2], ['weir-hound', 3]]);
+  });
+
+  // Purpose: a line that gives both fields is the required pack's creature (07, ZS-T9), its piece too, though that piece says
+  // the other id; with that pack not attached it gives no row.
+  it('reads the required pack’s creature where a line gives both fields', () => {
+    const contents = [{ ...fen('bog-lurker', { count: 2, appearance: 'Grey shapes.' }), statBlockId: 'mud-crab' }];
+    const [made] = piecesOf(contents);
+    expect(made!.gm.statLine).toBe('mud-crab ×2');
+    expect(meets(contents, [made!])).toEqual([{ piece: made!.id, statBlockId: 'bog-lurker', count: 2 }]);
+    expect(meets([{ ...contents[0], statBlockRef: 'hill-rules:bog-lurker' }], [made!])).toEqual([]);
+  });
+
+  // Purpose: the adventure and its setting each have a "bank-heron". Location lists both, and each opens its own stat block
+  // from the encounter as it is kept. The setting's keeps its pack in both stack orders, so its id is never read as the
+  // adventure's.
+  it('opens each pack’s own stat block where two share an id', () => {
+    const contents = [{ statBlockId: 'bank-heron', count: 1 }, fen('bank-heron', { count: 2 })];
+    const found = meetablesAt([], at(contents), both);
+    expect(found.map((m) => m.name)).toEqual(['Bank heron', 'Giant heron']);
+    const { details, others } = metCardParts(found.map((m) => m.meet), both);
+    expect(details.map((d) => [d.name, d.shown.line.find((f) => f.label === 'Hit points')?.value])).toEqual([['Bank heron', '1'], ['Giant heron', '4d8']]);
+    expect(otherSideName(others)).toBe('The others');
+    for (const packs of [both.packs, [...both.packs].reverse()]) expect(meets(contents, [], { ...both, packs }).map((m) => m.statBlockId)).toEqual(['bank-heron', 'fen-rules:bank-heron']);
+  });
+
+  // Purpose: the GM's homebrew copy of a creature stands above the pack's (05, Stacking). The encounter keeps the bare id, for
+  // the adventure's own creature and for a required pack's, so the card opens the GM's copy.
+  it('opens the GM’s homebrew copy of a creature', () => {
+    const from: AtHandRead = {
+      packs: [{ packId: 'pack-own', refId: 'our-own' }, ...both.packs],
+      entries: [...both.entries, block('pack-own', 'mud-crab', 'Our crab'), block('pack-own', 'bog-lurker', 'Our lurker')],
+    };
+    const kept = meets([{ statBlockId: 'mud-crab', count: 1 }, fen('bog-lurker', { count: 1 })], [], from);
+    expect(kept.map((m) => m.statBlockId)).toEqual(['mud-crab', 'bog-lurker']);
+    expect(metCardParts(kept, from).details.map((d) => d.name)).toEqual(['Our crab', 'Our lurker']);
+    // The GM types the id on the line's piece, or on a piece of their own: the creature is listed once.
+    const contents = [fen('bog-lurker', { count: 2, appearance: 'Grey shapes.' })];
+    const [made] = piecesOf(contents);
+    const typed = { ...made!, gm: { ...made!.gm, statLine: 'bog-lurker ×5' } };
+    for (const changed of [typed, { ...typed, text: 'Five of them.' }]) expect(meets(contents, [changed], from)).toEqual([{ piece: made!.id, statBlockId: 'bog-lurker', count: 5 }]);
+  });
+});
+
 describe('the card made at a place', () => {
   it('has each picked piece’s Detail row with its count, and its names for the other side', () => {
     const { details, others } = metCardParts([{ statBlockId: 'mud-crab', count: 4 }, { statBlockId: 'reed-ferryman', count: '1d4' }, { npcId: 'old-harl', piece: 'piece-x' }, { statBlockId: 'gone' }], read);

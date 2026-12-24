@@ -14,6 +14,7 @@ import { readablePart, type ReadableData, type WholeData } from '../library/entr
 import { plainLinks } from '../library/linkMarks.ts';
 import { magicWordsOf } from '../library/magicRows.ts';
 import { NOTE_HEADINGS, PLACE_TEXT_MAX, toPlace, type Place, type PlaceNotes } from './placePlay.ts';
+import { UNNAMED_CREATURE } from './pieceNames.ts';
 import { PLACE_TYPES } from './placeTree.ts';
 import { fromPackSentence } from './placeLog.ts';
 import { regionOfPlace } from './placeRegion.ts';
@@ -88,7 +89,7 @@ const words = (value: unknown): string => (typeof value === 'number' && Number.i
  * A creature's stat line as a piece stores it from a `contents` line: "<stat block id> ×<count> (<note>)", "a creature"
  * for a line that names no same-pack block. The GM's screens find the piece a contents line made by these words (EB5).
  */
-export const creatureWordsOf = (c: Record<string, unknown>): string => [text(c.statBlockId) || 'a creature', words(c.count) ? `×${words(c.count)}` : '', text(c.note) ? `(${text(c.note)})` : ''].filter(Boolean).join(' ');
+export const creatureWordsOf = (c: Record<string, unknown>): string => [text(c.statBlockId) || UNNAMED_CREATURE, words(c.count) ? `×${words(c.count)}` : '', text(c.note) ? `(${text(c.note)})` : ''].filter(Boolean).join(' ');
 
 /** A GM's fact as its piece holds it: a link's marks read as its words, and cut where the column can't hold it. */
 export const pieceFactOf = (given: string): string => {
