@@ -479,7 +479,7 @@ export function PartyGroups({
   const stepWords = (steps: number) =>
     townModeRead && isPartOfDay(townModeRead.step.unit) ? (steps === 1 ? 'a part of the day' : `${steps} parts of the day`) : `${steps} ${townModeRead?.step.unit ?? 'step'}${steps === 1 ? '' : 's'}`;
   // ⚑ 7: a picked place remembers its region, from the rules sets' regional tables.
-  const regionalTables = regionalTablesOfRulesSets(setting?.rulesSets ?? []);
+  const regionalTables = regionalTablesOfRulesSets(setting);
   // The town screen (delivery 5, pull request 2): a place its pack marks a settlement, or one marked Safe or Hostile.
   // Piece F: its Places in town, Things to do and Safety and encounters, inside the GM's place page.
   const townOf = (row: GroupPlace | null | undefined) =>

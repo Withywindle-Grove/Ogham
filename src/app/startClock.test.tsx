@@ -2,7 +2,7 @@
 // M5 step 10, starting and the clock (ruled 2026-10-30, DG1–DG3, DG7, S2-7, S4-6), clicked through like a person
 // would, against the stand-in database. Invented rules only.
 //   Where? (DG1): a typed place goes with Start expedition; the GM's strip says where it started, the log line too,
-//   and players never get it. Between expeditions it's a recent place to pick, which picks the mode it started in.
+//   and players never get it. Between expeditions it's a recent place to pick, on the way of exploring it started with.
 //   Encounter check (DG3; the Encounter tile's sheet since #1678): a row of its table is logged as checking now; the
 //   schedule carries on. Opening the sheet records nothing. With no wandering check at all, the sheet says so.
 //   The Compact time strip (DG2): on Players during an expedition, the mode and step and Next turn, which moves the
@@ -30,7 +30,7 @@ import { POINT_TO_POINT_ID } from '../modules/expedition/modes.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
-import { departModes, openDepart, startExpedition } from '../testing/depart.ts';
+import { openDepart, startExpedition, wayOfExploring } from '../testing/depart.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -117,7 +117,7 @@ describe('Where? (DG1)', () => {
   it('a typed place goes with the start; the GM sees where it started, players never get it, and it comes back as a recent place', async () => {
     const { gm, sam, campaign } = table();
     const user = await openGm(gm);
-    await typePlace(user, '  The Drowned Stair ', /^Where\?:/, await openDepart(user));
+    await typePlace(user, '  The Drowned Stair ', /^Where: /, await openDepart(user));
     await startExpedition(user);
     expect(await screen.findByText('Started an expedition: Dungeon, The Drowned Stair')).toBeTruthy();
     // Purpose (st-1, la-15): the start's toast names where it started, the band's heading the mode and its count
@@ -134,8 +134,8 @@ describe('Where? (DG1)', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }));
     // Through the picker (pull request 2): the place is under Recently visited, and Where? names it (B7: no Clear,
     // as Where? is required and DP1 draws none).
-    await pickListedPlace(user, 'The Drowned Stair', /^Where\?:/, await openDepart(user));
-    expect(screen.getByRole('button', { name: /^Where\?:/ }).textContent).toBe('The Drowned Stair');
+    await pickListedPlace(user, 'The Drowned Stair', /^Where: /, await openDepart(user));
+    expect(screen.getByRole('button', { name: /^Where: / }).textContent).toBe('The Drowned Stair');
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
 
     // A player reads none of it.
@@ -144,21 +144,21 @@ describe('Where? (DG1)', () => {
     expect((await world.db.from('expedition_places').select('*').eq('campaign_id', campaign)).data).toEqual([]);
   });
 
-  it('a recent place picks the mode it started in', async () => {
+  // Purpose (SB2, M4): the way chosen at Start is kept for the place, in the same request, and picks the setting's mode;
+  // the place picked again starts on it, not on the default.
+  it('the way chosen at Start is kept for the place, and a recent place starts on it', async () => {
     const { gm, campaign } = table();
     withSetting(campaign, gm);
     const user = await openGm(gm);
-    const modes = async () => departModes(user);
-    await user.click((await modes()).getByRole('button', { name: 'Roaming' }));
-    await typePlace(user, 'Reed Hollow', /^Where\?:/, await openDepart(user));
-    await startExpedition(user);
+    await startExpedition(user, 'Reed Hollow', 'Waterborne');
     expect(await screen.findByRole('heading', { name: 'Roaming, day 1' })).toBeTruthy();
     expect(world.tables.expeditions.at(-1)!.mode).toBe('roam');
+    const place = world.tables.places.find((p) => p.name === 'Reed Hollow')!;
+    expect(world.tables.exploration_choices).toMatchObject([{ campaign_id: campaign, place_id: place.id, way: 'waterborne', undone: false }]);
     await menuItem(user, 'End expedition');
     await user.click(await screen.findByRole('button', { name: 'Done' }));
-    await user.click((await modes()).getByRole('button', { name: 'Creeping' }));
-    await pickListedPlace(user, 'Reed Hollow', /^Where\?:/, await openDepart(user));
-    expect((await modes()).getByRole('button', { name: 'Roaming' }).getAttribute('aria-pressed')).toBe('true');
+    await pickListedPlace(user, 'Reed Hollow', /^Where: /, await openDepart(user));
+    expect((await wayOfExploring(user)).getByRole('button', { pressed: true }).textContent).toBe('Waterborne');
   });
 
   // Purpose: the start's toast says how many pieces came back at a place visited before (g2b gp-5), and says
@@ -172,7 +172,7 @@ describe('Where? (DG1)', () => {
     world.tables.place_pieces.push({ id: 'drain', campaign_id: campaign, place_id: 'moth', kind: 'exit', body: 'A drain gurgles underfoot', position: 0, gm_value: '', gm_trigger: '', gm_stat_line: '', undone: false });
     world.tables.piece_shows.push({ id: 'show-drain', campaign_id: campaign, group_place_id: 'old-visit', piece_id: 'drain', group_number: 1, shown: true, shown_at: '2026-11-01T12:01:00Z', undone: false });
     const user = await openGm(gm);
-    await typePlace(user, 'The Moth Gallery', /^Where\?:/, await openDepart(user));
+    await typePlace(user, 'The Moth Gallery', /^Where: /, await openDepart(user));
     await startExpedition(user);
     expect(await screen.findByText('Started an expedition: Dungeon, The Moth Gallery, 1 piece shown again')).toBeTruthy();
   });
@@ -293,8 +293,7 @@ describe('Travelling in darkness and the daylight hint (S2-7)', () => {
   it('a switch in ⋯ in day modes, kept with the campaign, with Undo', async () => {
     const { gm, campaign } = table();
     const user = await openGm(gm);
-    await user.click((await departModes(user)).getByRole('button', { name: 'Wilderness' }));
-    await startExpedition(user);
+    await startExpedition(user, undefined, 'Wilderness');
     await screen.findByRole('heading', { name: 'Wilderness, day 1' });
     expect(world.tables.expeditions.at(-1)!.mode).toBe('wilderness');
     // S2/S3: the ⋯ item is a switch now (role "switch", aria-checked), not "Travelling in darkness: Off".

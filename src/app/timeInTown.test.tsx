@@ -15,7 +15,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { departModes, startExpedition } from '../testing/depart.ts';
+import { startExpedition } from '../testing/depart.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -96,8 +96,8 @@ describe('time in town (M5b step 6a)', () => {
   it('Next part of day moves morning → afternoon → night → the next morning, each a Simple log line', async () => {
     const { gm, clock } = table();
     const user = await openGm(gm);
-    await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
-    await startExpedition(user);
+    // The setting has no mode by the day, so the Wilderness starts on its first: the market town's.
+    await startExpedition(user, undefined, 'Wilderness');
     expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
     expect(world.tables.expeditions.at(-1)!.mode).toBe('quay');
     for (const part of ['afternoon', 'night', 'morning']) {
@@ -115,8 +115,8 @@ describe('time in town (M5b step 6a)', () => {
   it('End expedition leaves the party in town, in Adventure, with Next part of day and Start expedition; Undo brings the expedition back', async () => {
     const { gm, row } = table();
     const user = await openGm(gm);
-    await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
-    await startExpedition(user);
+    // The setting has no mode by the day, so the Wilderness starts on its first: the market town's.
+    await startExpedition(user, undefined, 'Wilderness');
     await screen.findByRole('heading', { name: 'Market town, morning' });
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
@@ -148,8 +148,8 @@ describe('time in town (M5b step 6a)', () => {
   it('Start downtime gives every character a full rest once and switches to Downtime; Undo reverses both', async () => {
     const { gm, wren, ash, row } = table();
     const user = await openGm(gm);
-    await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
-    await startExpedition(user);
+    // The setting has no mode by the day, so the Wilderness starts on its first: the market town's.
+    await startExpedition(user, undefined, 'Wilderness');
     await screen.findByRole('heading', { name: 'Market town, morning' });
     // Start downtime isn't offered while an expedition is under way.
     await user.click(screen.getByRole('button', { name: 'Time options' }));
@@ -205,8 +205,8 @@ describe('time in town (M5b step 6a)', () => {
   it('a town switch left on turns off at the next morning part, not at midnight', async () => {
     const { gm, row, clock } = table();
     const user = await openGm(gm);
-    await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
-    await startExpedition(user);
+    // The setting has no mode by the day, so the Wilderness starts on its first: the market town's.
+    await startExpedition(user, undefined, 'Wilderness');
     await screen.findByRole('heading', { name: 'Market town, morning' });
     await user.click(screen.getByRole('button', { name: 'Next part of day' }));
     await screen.findByRole('heading', { name: 'Market town, afternoon' });

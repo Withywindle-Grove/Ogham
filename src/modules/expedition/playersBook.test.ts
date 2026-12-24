@@ -149,7 +149,7 @@ describe('the shown rows as the card sets them out', () => {
 
   // Purpose: nothing shown gives a card with nothing in it.
   it('is empty with nothing shown', () => {
-    expect(playersBookOf([])).toEqual({ card: { parts: [], sections: [], sources: [] }, showIds: [], sparks: new Set() });
+    expect(playersBookOf([])).toEqual({ card: { pictures: [], parts: [], sections: [], sources: [] }, showIds: [], sparks: new Set() });
   });
 });
 

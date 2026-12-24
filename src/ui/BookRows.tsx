@@ -7,15 +7,18 @@
 // A trap's row (#1697; 97-G70): the name that begins it is underlined and opens the trap, beside the row's own tap where it
 // has one; a row that begins with no name is a tap as a whole. Nothing else says that it is a trap.
 // Each heading folds what stands under it, shut at first (#2038, BookSection.tsx); what stands before the first never does.
+// The text's pictures (sfm-1, #2043): each above the words of its own section, a picture with its eye in the eyes' column,
+// a diagram with none; a shut section shows a small copy of its first at the heading's right (BookRowPictures.tsx).
 // Words in, taps out; the wiring is src/app/PlaceBook.tsx.
 import { Fragment, type ReactNode } from 'react';
-import { allParts, bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart } from '../modules/expedition/bookCard.ts';
-import type { BookRow, BookTap } from '../modules/expedition/bookRows.ts';
+import { allParts, bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart, type BookCardSection } from '../modules/expedition/bookCard.ts';
+import { ownStatBlock, type BookRow, type BookRowPicture, type BookTap } from '../modules/expedition/bookRows.ts';
 import type { TableEntry } from '../modules/expedition/placeRules.ts';
 import { linkParts, plainLinks } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
-import { BookRowsTable } from './BookRowsTable.tsx';
+import { pictureRow, smallCopy, type BookRowPictures } from './BookRowPictures.tsx';
 import { BookSection } from './BookSection.tsx';
+import { BookRowsTable } from './BookRowsTable.tsx';
 import { TextLink } from './LinkInText.tsx';
 import { EyeToggle, Spark } from './parts.tsx';
 import './BookRows.css';
@@ -49,6 +52,8 @@ export interface BookRowsProps<E extends NamedEntry> {
   tableEntry: (tableId: string) => TableEntry | null;
   /** Null until the eyes have been read, a failed first read too (#1962): their column stays empty. */
   eyes: BookRowEyes | null;
+  /** Without them the text's pictures are left out. */
+  pictures?: BookRowPictures;
   onTap: (tap: BookTap<E>, button: Element) => void;
   /** A stat line's tap: the creature it names. */
   onCreature: (statBlockId: string, button: Element) => void;
@@ -82,7 +87,7 @@ export function tapWords(tap: BookTap<NamedEntry>, title: string): string {
   }
 }
 
-export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, onTap, onCreature, onTable, traps, rowClass, spark }: BookRowsProps<E>) {
+export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, pictures, onTap, onCreature, onTable, traps, rowClass, spark }: BookRowsProps<E>) {
   const box = rowClass ? ' book-rows__row--box' : ' book-rows__box';
   const own = (at: number) => rowClass?.(at) ?? '';
   const mark = (at: number) => spark?.(at) && MAGIC;
@@ -118,7 +123,7 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, onTap, 
   };
   /** A row and its eye, side by side. */
   const line = (row: BookRow<E>, key: number, words: ReactNode, className = '') => (
-    <div key={key} className={`book-rows__row${row.id === null ? '' : ' book-rows__row--eye'}${className}`}>
+    <div key={key} className={`book-rows__row${row.id === null ? '' : ' book-rows__row--eye'}${className}${own(key)}`}>
       <div className="book-rows__words">
         {tapOf(row)}
         {words}
@@ -152,14 +157,31 @@ export function BookRows<E extends NamedEntry>({ card, tableEntry, eyes, onTap, 
       </div>
     );
   };
+  const picture = (one: BookRowPicture, key: number) => pictureRow(pictures, one, key);
+  /** How much of a section players see, its pictures too; null while any eye of it is unread. */
+  const shownUnder = ({ parts, pictures: own }: BookCardSection<E>): number | null => {
+    const seen = pictures?.eyes?.shown;
+    // A place whose text has only pictures reads no eyes of rows.
+    if ((!eyes && shownIn(parts, () => 1) > 0) || (pictures && own.length > 0 && !seen)) return null;
+    return (eyes ? shownIn(parts, eyes.shownOf) : 0) + new Set(own.flatMap(({ id }) => (seen?.(id) ? [id] : []))).size;
+  };
   return (
     <div className={rowClass ? 'book-rows book-rows--players' : 'book-rows'}>
+      {!rowClass && card.pictures.map(picture)}
       {(rowClass ? allParts(card) : card.parts).map(part)}
       {!rowClass && card.sections.length > 0 && (
         <div className="book-rows__sections">
-          {card.sections.map(({ heading: { at, row }, parts }) => (
-            <BookSection key={at} row={row} name={row.block.kind === 'h' && <Words>{row.block.text}</Words>} eye={eyeOf(row)} shown={eyes && shownIn(parts, eyes.shownOf)} under={parts.length > 0 ? () => parts.map(part) : null} onTrap={trapOf(row)} />
-          ))}
+          {card.sections.map((section) => {
+            const { heading: { at, row }, parts, pictures: own } = section;
+            const hasUnder = parts.length > 0 || own.some((one, i) => picture(one, i) !== null);
+            const under = () => (
+              <>
+                {own.map(picture)}
+                {parts.map(part)}
+              </>
+            );
+            return <BookSection key={at} row={row} name={row.block.kind === 'h' && <Words>{row.block.text}</Words>} eye={eyeOf(row)} shown={shownUnder(section)} small={smallCopy(pictures, own)} under={hasUnder ? under : null} onTrap={trapOf(row)} />;
+          })}
         </div>
       )}
       {card.sources.map((source, i) => (
@@ -303,12 +325,6 @@ function Block({ block, aloud, title = null, mark, nameTap }: { block: RuleBlock
     case 'box':
       return null;
   }
-}
-
-/** The stat block a person uses, from their entry as the pack has it; null: none named. */
-function ownStatBlock(data: unknown): string | null {
-  const id = typeof data === 'object' && data !== null && 'statBlockId' in data ? data.statBlockId : null;
-  return typeof id === 'string' ? id.trim() || null : null;
 }
 
 /**

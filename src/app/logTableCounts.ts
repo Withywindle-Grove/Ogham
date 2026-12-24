@@ -11,24 +11,29 @@ const PARTY_XP_TABLES = new Set(['party_xp_lines']);
 const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requests', 'campaigns', 'campaign_clocks', 'expeditions', 'sessions'];
 // Counts of their own, each going up once after a burst of log lines about its tables: a part that reads by one reads
 // nothing for any other line. `levelScene`: the level's tile on the Scene, which leaves the clock's own moves out, so
-// Next turn reads nothing for it. `notices`: a player's put-away marks, and the hooks and rumours sent (#1689). `votes`: a vote called, ended
-// or undone (#1686); a ballot has no line, so none is heard. `bookRow`: what
-// the eyes of a place's book text read (#1671): a row shown or hidden, an Undo of either, and a character moved to
-// another group (the group's record is carried or put aside). `magicRow`: a magic item's row shown or hidden, or an Undo
-// of it (#1674); the GM's log alone has these lines. `pictures`: a creature's or a person's picture shown to a
-// group (#1673): the GM's show, hide or Undo; a player's put away; and for players, who get no line of a show, their
-// group's own signal, which Next turn never moves. `traps`: a trap changed, or that undone (#1697).
+// Next turn reads nothing for it. `notices`: a player's put-away marks, and the hooks and rumours sent (#1689).
+// `votes`: a vote called, ended or undone (#1686), or held by the GM, whose own line that is (#1687); a ballot has no
+// line, so none is heard. `timer`: the GM's timer (#1687). `bookRow`: what the eyes of a place's book text read
+// (#1671): a row shown or hidden, an Undo of either, and a character moved to another group (the group's record is
+// carried or put aside). `magicRow`: a magic item's row shown or hidden, or an Undo of it (#1674); the GM's log alone
+// has these lines. `pictures`: a creature's or a person's picture shown to a group (#1673): the GM's show, hide or
+// Undo; a player's put away; and for players, who get no line of a show, their group's own signal, which Next turn
+// never moves. `traps`: a trap changed, or that undone (#1697). `bookPictures`: the eyes of a place's own pictures
+// (#2043), the GM's. `doors`: what a dungeon's doors are worked out from (#1961).
 export const TABLE_VERSIONS = {
   xp: PARTY_XP_TABLES,
   level: new Set(LEVEL_TABLES),
   levelScene: new Set(LEVEL_TABLES.filter((table) => table !== 'campaign_clocks')),
   notices: new Set(['player_marks', 'hook_sends', 'calls_seen', 'hook_send_ends']),
-  votes: new Set(['scene_votes']),
+  votes: new Set(['scene_votes', 'campaign_timers']),
+  timer: new Set(['campaign_timers']),
   bookRow: new Set(['place_row_shows', 'party_group_members']),
+  bookPictures: new Set(['picture_shows', 'party_group_members']),
   magicRow: new Set(['magic_row_shows']),
   pictures: new Set(['picture_shows', 'picture_put_aways', 'party_group_members', 'group_place_signals']),
   suggestions: new Set(['scene_suggestions', 'scene_suggestions_put_away']),
   traps: new Set(['trap_changes']),
+  doors: new Set(['campaign_packs', 'packs', 'library_entries', 'library_entry_secrets', 'level_grids', 'way_reveals']),
 } as const;
 export type TableVersions = Record<keyof typeof TABLE_VERSIONS, number>;
 export const TABLE_VERSION_NAMES = Object.keys(TABLE_VERSIONS) as (keyof TableVersions)[];

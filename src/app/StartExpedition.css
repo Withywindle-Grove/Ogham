@@ -1,0 +1,72 @@
+/* Start expedition (#1695; page 97, frames 97-G55 and 97-H17). Tokens only. */
+.start-expedition,
+.start-expedition__way {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.start-expedition {
+  gap: var(--space-5);
+  margin-block-end: var(--space-4);
+}
+
+/* On a tablet and a PC the card is the frame's width whatever is picked, so picking a place never moves its edges. */
+@media (min-width: 700px) {
+  .dialog:has(> .start-expedition) {
+    inline-size: min(var(--popup-width-max), 100%);
+  }
+}
+
+.start-expedition__way {
+  gap: var(--space-2);
+}
+
+/* The label alone stands on the ✕'s line, close over its box. */
+.dialog__head:has(+ .start-expedition) {
+  align-items: end;
+  margin-block-end: var(--space-1);
+}
+
+/* Where: one box, the place's name bold with its Area quiet under it; long names wrap. */
+.start-expedition__where {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--space-8);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--book-band);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.start-expedition__where:active {
+  background: var(--tint);
+}
+
+.start-expedition__where > svg {
+  flex: none;
+}
+
+.start-expedition__words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.start-expedition__name {
+  font-size: var(--text-20);
+  font-weight: var(--weight-bold);
+}
+
+.start-expedition__area {
+  font-size: var(--text-16);
+  color: var(--muted);
+}

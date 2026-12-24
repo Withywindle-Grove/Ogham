@@ -135,7 +135,7 @@ import { useHeaderFoldSlots } from './headerFold.tsx';
 import { shortTurn } from './headerFoldRules.ts';
 import { usePhone } from './useWide.ts';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departAreaMethod, departAreaName, departMethodOf, departModeOf, departSetByLine, departSourceLine, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, placeMethodOf, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, unlitWhy, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departModeOf, lightFact, lightLeftWords, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, partOfDayWords, regionOfChain, restEveryWords, restFact, restSheetLines, seasonIconOf, settingRule, sessionLine, sessionLineParts, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, unlitWhy, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
 import { BandTool, BandTools, DepartButton, FactSheet, FactsRow, NextTurnButton, SceneBand, SessionButton, type DateLine } from './SceneBand.tsx';
 import { useSceneTopOpen } from './sceneTopOpen.ts';
@@ -144,7 +144,9 @@ import { applyNightRest, loadRestCharacters, NightRestSheet, REST_READ_FAILED, r
 import { endCardFor, endCardRows, healingWithSource, restLeftOut, restLine } from '../modules/expedition/endCard.ts';
 import { MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { GmSceneMenu, type GmSceneMenuRows } from './GmSceneMenu.tsx';
+import { useTimersDoor } from './gmTimers.tsx';
 import { GiveXp } from './GiveXp.tsx';
+import { HooksAndRumours } from './HooksAndRumours.tsx';
 import { campInfo } from './campView.ts';
 import { loadOpenCamps, openCamp, openCamps as openCampsIn, whyNoCamp } from '../modules/expedition/campPlay.ts';
 import { loadTravelGroups } from '../modules/expedition/travelPlay.ts';
@@ -153,9 +155,9 @@ import { ordinal, watchesOf } from '../modules/expedition/camp.ts';
 import type { NightAsked } from '../modules/expedition/nightCheck.ts';
 import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
 import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup, Switch, SyncTag } from '../ui/parts.tsx';
-import { Icon as UiIcon, StepIcon } from '../ui/icons.tsx';
-import { PlacePicker, placeWords, type PickedPlace } from './PlacePicker.tsx';
-import { loadLastShownPlaces, loadPackPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
+import { Icon as UiIcon } from '../ui/icons.tsx';
+import { StartExpedition, type StartPick } from './StartExpedition.tsx';
+import { loadLastShownPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
 import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlayersCheck, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
@@ -164,7 +166,6 @@ import { loadMoveOn, moveTime, stepUnitHere } from '../modules/expedition/moveOn
 import { loadRecharging } from '../modules/expedition/recharging.ts';
 import type { MoveOnFrom } from '../modules/expedition/wayStates.ts';
 import type { MoveCheck } from '../modules/expedition/moveOn.ts';
-import { keyedName, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { useToast, useToastSwap, type ToastRequest } from '../ui/ToastHost.tsx';
 import { useTapGlow } from './tapGlow.ts';
@@ -193,6 +194,7 @@ import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWa
 import { firstAnswer, HitPanel, hitTitle, ReminderCard, rollsTable, rollTitle, type CardRoll } from './ReminderCard.tsx';
 import { HourTrack, ProcedureList, ProcedureStrip } from './SceneProcedure.tsx';
 import { GmReminders, PlayerReference } from './SceneReminders.tsx';
+import { StillShownItem, StillShownSheet, type StillShown } from './StillShown.tsx';
 import { registry } from './services.ts';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { useMessaging } from './Messages.tsx';
@@ -363,7 +365,9 @@ export function SceneTime({
   // In a safe place? (m8b-0 delivery 5, ruled 2026-11-06): the answer is kept with the expedition's end (`ended`);
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
-  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | null>(null);
+  const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | 'hooks' | null>(null);
+  // The list "Players still see" (#2083), as its line in the ⋯ read it.
+  const [stillShown, setStillShown] = useState<readonly StillShown[] | null>(null);
   // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
   const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
@@ -383,23 +387,11 @@ export function SceneTime({
   // is the count of scene reads begun when Start's command ended (Infinity while it runs): only a read that shows the
   // expedition, or one begun after that, releases it; a town read begun earlier that lands late does not (fix-bandhold).
   const [heldUntil, setHeldUntil] = useState<number | null>(null);
-  // Where? (DG1): the place typed or picked for the next Start expedition; recent places to pick from; and where the
-  // expedition under way started. All the GM's alone (DG9).
-  const [placeText, setPlaceText] = useState('');
-  const [recent, setRecent] = useState<StartPlace[]>([]);
   // Where the expedition under way started (DG1), with the expedition it belongs to: Start sets it from the Where?
   // picked, so the heading names the place from the first frame the expedition shows; the read below confirms it.
   const [startPlaceOf, setStartPlaceOf] = useState<{ trip: string; place: StartPlace | null } | null>(null);
-  // Where? through the picker (pull request 2): what was picked, the campaign's recent places, the packs' places
-  // (for the picked place's words) and, under way, the region the party is in (⚑ 7).
-  const [wherePicked, setWherePicked] = useState<PickedPlace | null>(null);
-  const [pickingWhere, setPickingWhere] = useState(false);
-  // B7 (⚑ 4, DP1): Start tapped with no Where? picked: the pop-up "Pick a Location first".
-  const [needPlace, setNeedPlace] = useState(false);
+  // The campaign's places, newest first, for Start expedition's picker; and, under way, the region the party is in (⚑ 7).
   const [recentRows, setRecentRows] = useState<Place[]>([]);
-  // fno-1: whether the party stands in a settlement between expeditions (the GM's; the Depart sheet's start).
-  const [inSettlement, setInSettlement] = useState(false);
-  const [packPlaces, setPackPlaces] = useState<readonly PackPlace[] | null>(null);
   const [regionNow, setRegionNow] = useState<string | null>(null);
   // December dec-7 piece 3 (rg-4, pf-12b, rg-5): the check of the place the party is in, when it stands in for the
   // mode's scheduled encounter checks (the GM's; null: none, or the setting's is in force there). Read here as the
@@ -442,12 +434,6 @@ export function SceneTime({
   // must survive the step's toast).
   const seasonSaved = useRef<{ words: string; on: ChangeTarget | null } | null>(null);
   const [modeId, setModeId] = useState<string | null>(null);
-  // The Depart sheet's own pick of how the party explores (#864's review): kept to the sheet, cleared when it closes or
-  // starts, so a pick never changes the town's step.
-  const [departPick, setDepartPick] = useState<string | null>(null);
-  // The method a pack's place gave the Depart sheet, with its line (FX2-13; 72-G1): shown while that method is still
-  // the pick; a tap by hand, or a place that gives none, clears it.
-  const [departFrom, setDepartFrom] = useState<{ method: string; line: string } | null>(null);
   // The reminder card (this device's, the GM's): what came due, merged with counts, and what the last advance added.
   const [card, setCard] = useSticky<CardLine[]>(sticky('card'), []);
   // The due encounter checks this device dismissed (check.dismiss, EN6), by the dismissal's id: an Undo of one, from the
@@ -538,6 +524,7 @@ export function SceneTime({
   const [rechargeItems, setRechargeItems] = useState<RechargeItem[]>([]);
   // Encounter tables, full screen (M5b step g3, B2): which opened them (a hit, or Explore's row), and the GM's pins
   // for this session (null until read).
+  const openTimers = useTimersDoor();
   const [tablesOpen, setTablesOpen] = useState<'hit' | 'explore' | null>(null);
   const [pins, setPins] = useState<TablePin[] | null>(null);
   // Everyone's lit lights (M5 step 7), named with their characters: they burn on the clock (the database burns them
@@ -712,22 +699,12 @@ export function SceneTime({
     const thisTrip = expeditionId !== null && gmPlace.trip === expeditionId;
     if (thisTrip) setStartPlaceOf({ trip: expeditionId, place: gmPlace.startPlace });
     if (!expeditionId) {
-      setRecent(gmPlace.recentPlaces);
       setRecentRows(gmPlace.recentRows);
-      setInSettlement(gmPlace.inSettlement);
     }
     setRegionNow(thisTrip ? gmPlace.regionNow : null);
     setRechargeItems(gmPlace.recharging);
     if (gmPlace.time) setGroupNumbers(groupsOf(gmPlace.time.members, gmPlace.time.marchers.map((m) => m.id)).map((g) => g.number));
   }
-  useEffect(() => {
-    if (!gm || compact || !wherePicked || packPlaces) return;
-    let current = true;
-    void loadPackPlaces(db, campaign.id).then((found) => current && setPackPlaces(found));
-    return () => {
-      current = false;
-    };
-  }, [db, gm, compact, campaign.id, wherePicked, packPlaces]);
   // Point to point (p2p-6; plan scene-point-to-point B8's Departures 3 and 5, brought to the screen by B7): one step is
   // one unit of the ways leaving the party's place (`stepUnitHere`), read with the GM's Move on read; a turn until it
   // lands, where the ways give none or disagree, and on a player's device (which reads no route).
@@ -957,13 +934,14 @@ export function SceneTime({
       current = false;
     };
   }, [db, campaign.id, onStore, gmOnStore, logVersion, version]);
+  const [rulesAsked, setRulesAsked] = useState(0);
   useEffect(() => {
     let current = true;
     void loadCampaignSetting(db, user.id, campaign.id).then((found) => current && setSetting(found));
     return () => {
       current = false;
     };
-  }, [db, user.id, campaign.id, logVersion]);
+  }, [db, user.id, campaign.id, logVersion, rulesAsked]);
 
   // The GM's place page reads whether a session runs (Start or Resume session is the accent while none does, st-2);
   // said before the early returns below.
@@ -1063,14 +1041,9 @@ export function SceneTime({
       : (modeById(exploration.modes, expedition.mode) ?? modeById(FALLBACK_MODES, expedition.mode) ?? FALLBACK_MODES[0]!)
     : null;
   // In town the current mode (its step is the main advance): the mode the last expedition ended in (dt-2: after End
-  // expedition the party stays in that mode, a town's parts of the day). The Depart sheet starts on it, except (fno-1)
-  // on the town way when no expedition was ever started or the party is in a settlement (`departSheetModeOf`); the
-  // sheet's own pick (`departPick`) wins and changes only the expedition it starts. The town's own mode is unchanged.
-  // B7 (p2p-5; page 24, DP1): the sheet offers the campaign's modes and Point to point (`methodsOf`); its method is unset
-  // until Where? is picked, then filled in from the place (`placeMethodOf`) and open to the GM's tap (`departMethodOf`).
+  // expedition the party stays in that mode, a town's parts of the day). Start expedition stores its own (`startModeOf`).
   const pickedMode = departModeOf(exploration.modes, modeId, lastMode)!;
   const methods = methodsOf(exploration.modes);
-  const departMode = departMethodOf(methods, { picked: departPick, placed: wherePicked !== null, last: modeId ?? lastMode, inSettlement });
   const todayTags = weather.view.kind === 'in' ? (weather.view.weather?.tags ?? []) : undefined;
   /** The GM's "Which season?" from the weather card: outside an advance, today becomes the season's first day. */
   const askSeason = () => {
@@ -1798,7 +1771,7 @@ export function SceneTime({
           refusal.failed(PLACE_GONE);
           return false;
         }
-        const made = await act(placeFromPack, { campaignId: campaign.id, entry, regionalTables: regionalTablesOfRulesSets(setting?.rulesSets ?? []) });
+        const made = await act(placeFromPack, { campaignId: campaign.id, entry, regionalTables: regionalTablesOfRulesSets(setting) });
         if (!made) return false;
         placeId = made.id;
       }
@@ -2445,9 +2418,11 @@ export function SceneTime({
     // Grant XP: the GM's exception (lu-28, LU6; page 75, 75-G1).
     { id: 'xp', icon: 'crown', words: 'Give XP or a level', onTap: () => setAsking('giveXp') },
     // Advance time.
-    // Timers (SB19).
+    // Timers (SB19; #1687).
+    openTimers && { id: 'timers', icon: 'stopwatch', words: 'Timers', onTap: openTimers },
     // Split party.
-    // Hooks and rumours.
+    // Hooks and rumours (SB13).
+    { id: 'hooks', icon: 'stabbed-note', words: 'Hooks and rumours', onTap: () => setAsking('hooks') },
     // The way of exploring (SB1), the last: always there (scn-12; 97-G46, #1680).
     { id: 'exploration', icon: 'leather-boot', words: 'Exploration', ...(page?.exploring?.way ? { now: WAY_NAMES[page.exploring.way] } : {}), onTap: () => page?.setExploringOpen(true) },
   ];
@@ -2561,6 +2536,8 @@ export function SceneTime({
           </MenuItem>
         )}
         <GmSceneMenu rows={menuRows} />
+        {/* What players still see of a pack that lost it (#2083): there only when there is something to hide. */}
+        <StillShownItem db={db} user={user} campaignId={campaign.id} onOpen={setStillShown} />
       </MenuItems>
     </MoreMenu>
   );
@@ -2915,14 +2892,10 @@ export function SceneTime({
         ]
       : [];
 
-  // Depart (S5; page 16, T6's Start session sheet, from town "Depart"; the lead, 2026-11-15), in the order of p2p-5
-  // (B7; page 24, DP1 and DP1b, approved 2026-11-18): Where? first and required (⚑ 4), then "Exploration method", then
-  // Start with the campfire as the sheet's accent. The hour is known between expeditions, so it is not asked (mc-24).
-  // Opened by the band's Depart, in town and in downtime. With nothing picked, Start stays a button and says why.
-  async function depart() {
-    const picked = wherePicked;
-    if (!picked || !departMode) return setNeedPlace(true);
-    const where = placeText.trim();
+  // Depart (S5; SB2, #1695; page 97, 97-G55): Start expedition's sheet asks Where, and the way of exploring where no mark covers
+  // the place (`StartExpedition`); it hands back the place, the mode to store and the GM's way. The hour is known between
+  // expeditions, so it is not asked (mc-24). In town and in downtime.
+  async function depart({ place: picked, words: where, mode: startMode, exploration: way }: StartPick) {
     if (picked.kind === 'other' && picked.name.trim().length > PLACE_NAME_MAX) return refusal.refuse(`A place's name is at most ${PLACE_NAME_MAX} characters.`);
     const entry = picked.kind === 'pack' ? await loadReadablePlaceEntry(db, picked.place.packId, picked.place.entryId) : null;
     if (picked.kind === 'pack' && !entry) return refusal.failed(PLACE_GONE);
@@ -2932,34 +2905,31 @@ export function SceneTime({
     setHeldUntil(Infinity);
     const started = await actOn(startExpedition, {
       campaignId: campaign.id,
-      mode: departMode.id,
+      mode: startMode.id,
       place: picked.kind === 'other' ? picked.name : null,
       placeId: picked.kind === 'place' ? picked.place.id : null,
       packEntry: entry,
-      regionalTables: regionalTablesOfRulesSets(setting?.rulesSets ?? []),
+      regionalTables: regionalTablesOfRulesSets(setting),
+      ...(way ? { exploration: way } : {}),
     });
     if (!started) {
       setHeldUntil(null);
       return;
     }
     // The place picked, for the heading at once (st-1); the start place's read confirms it.
-    const named = picked.kind === 'other' ? picked.name.trim() : picked.kind === 'unnamed' ? '' : picked.place.name;
-    setStartPlaceOf({ trip: started.value.id, place: named ? { name: named, mode: departMode.id } : null });
+    const named = picked.kind === 'other' ? picked.name.trim() : picked.place.name;
+    setStartPlaceOf({ trip: started.value.id, place: named ? { name: named, mode: startMode.id } : null });
     // Every read begun until now (the command's own included) releases it only by showing the expedition (st-11).
     setHeldUntil(gmOnStore ? gmSceneReads(db, user.id, campaign.id).sent : readsBegun.current);
     setAsking(null);
-    setDepartPick(null);
-    setDepartFrom(null);
-    setPlaceText('');
-    setWherePicked(null);
     // The band shows the expedition (92-7): no toast, Undo in the log. Where it started is out of sight (the band never
     // names the place, st-1, la-15), and so are pieces a return visit shows the players again: either keeps the toast,
     // with Undo (92-9).
     if (where || started.value.backShown > 0)
-      show({ text: `Started an expedition: ${departMode.name}${where ? `, ${where}` : ''}${shownAgainWords(started.value.backShown)}`, onUndo: () => void undoNewest('expedition.start', started.on) });
+      show({ text: `Started an expedition: ${startMode.name}${where ? `, ${where}` : ''}${shownAgainWords(started.value.backShown)}`, onUndo: () => void undoNewest('expedition.start', started.on) });
   }
-  // The method by hand (EB7, elb-13 A; 69-18 E, 69-19 D): "Exploration method…" in the band's ⋯ opens Depart's own
-  // switch (the grid, fx2-24) in a pop-up, a sheet from the foot on a phone, over the name of the Area the party is in
+  // The method by hand (EB7, elb-13 A; 69-18 E, 69-19 D): "Exploration method…" in the band's ⋯ opens the
+  // setting's methods (the grid, fx2-24) in a pop-up, a sheet from the foot on a phone, over the name of the Area the party is in
   // (else the band's heading). A pick acts at once: one line, a toast "Now exploring by Dungeon." with Undo; the step
   // count starts again at 1. The method in force again closes it and changes nothing. It holds until the next crossing.
   const methodNow = mode ? (methods.find((m) => m.id === mode.id) ?? null) : null;
@@ -2990,111 +2960,11 @@ export function SceneTime({
       />
     </SheetScope.Provider>
   );
-  // The picked place on the sheet (DP1): its name, a Location's with its key ("1. The Jetty") and its Area under it.
-  const whereShown = !wherePicked ? null : wherePicked.kind === 'pack' ? { name: keyedName(wherePicked.place.key, wherePicked.place.name), area: packPlaces ? departAreaName(packPlaces, wherePicked.place) : null } : { name: placeText, area: null };
+  const hooksDialog = asking === 'hooks' && gm && <HooksAndRumours db={db} user={user} campaignId={campaign.id} units={units} at={placeHere?.entry} onClose={() => setAsking(null)} />;
+  // Started after all (the GM's other device, or a way of exploring that couldn't be kept): the sheet goes for good.
+  if (asking === 'depart' && expedition) setAsking(null);
   const departDialog = asking === 'depart' && gm && !expedition && (
-    <SheetScope.Provider value>
-      <Dialog
-        label={DEPART_LABEL}
-        over={bandHeadingNow}
-        onClose={() => {
-          setAsking(null);
-          setDepartPick(null);
-          setDepartFrom(null);
-          setNeedPlace(false);
-        }}
-      >
-        <div className="depart-sheet">
-          {/* Where? first and required (p2p-5, ⚑ 4): only Locations, grouped under their Area, where packs give any. */}
-          <div className="depart-sheet__field">
-            <span className="label" aria-hidden="true">
-              Where?
-            </span>
-            <button type="button" className="button-secondary depart-sheet__where" aria-label={`Where?: ${whereShown ? [whereShown.name, whereShown.area].filter(Boolean).join(', ') : 'Pick a Location'}`} onClick={() => setPickingWhere(true)}>
-              <StepIcon name="travel" size={24} />
-              <span className="depart-sheet__where-words">
-                <span className="depart-sheet__where-name">{whereShown?.name || 'Pick a Location'}</span>
-                {whereShown?.area && <span className="depart-sheet__where-area">{whereShown.area}</span>}
-              </span>
-              <UiIcon name="chevron" size={20} />
-            </button>
-          </div>
-          {/* "Exploration method" (p2p-5): the campaign's modes and Point to point, a grid of two equal columns (fx2-24;
-              72-G1, P5); unset until Where? or a tap, a tap shown at once; a place picked after fills it in again (DG1's
-              rule, latest wins). Under it, one quiet line when a pack's place gave the method (FX2-13), none by hand. */}
-          <div className="depart-sheet__field">
-            <span className="label" aria-hidden="true">
-              Exploration method
-            </span>
-            <ButtonRow
-              label="Exploration method"
-              grid
-              options={methods.map((m) => ({ value: m.id, label: m.name }))}
-              value={departMode?.id ?? null}
-              onChange={(id) => {
-                setDepartPick(id);
-                setDepartFrom(null);
-              }}
-            />
-            {departFrom && departMode?.id === departFrom.method && <p className="depart-sheet__source">{departFrom.line}</p>}
-          </div>
-          {pickingWhere && (
-            // The picker keeps its own Wide pop-up (docs/06, Place picker), not the sheet it opens from (#864's review).
-            <SheetScope.Provider value={false}>
-              <PlacePicker
-                db={db}
-                campaignId={campaign.id}
-                title="Where?"
-                over={DEPART_LABEL}
-                locations
-                picked={wherePicked?.kind === 'pack' ? wherePicked.place : null}
-                recent={recentRows}
-                current={null}
-                onClose={() => setPickingWhere(false)}
-                onPick={(picked, read) => {
-                  setPickingWhere(false);
-                  if (picked.kind === 'unnamed') return;
-                  setWherePicked(picked);
-                  const words = picked.kind === 'other' ? picked.name : picked.kind === 'place' ? placeWords(picked.place, packPlaces) : wordsFor(packPlaces ?? [picked.place], picked.place);
-                  setPlaceText(words);
-                  // The Area's `mode` fills in the method, "Set by <the Area>." under it (EB2, elb-2; 69-16), by EB1's one
-                  // function; the line goes once the GM picks another. An Area with no `mode`, or none: as built, below.
-                  const byArea = picked.kind === 'pack' ? departAreaMethod(read, picked.place, exploration.modes) : null;
-                  const areaGiven = byArea ? methods.find((m) => m.id === byArea.method) : undefined;
-                  if (byArea && areaGiven) {
-                    setDepartFrom({ method: areaGiven.id, line: departSetByLine(byArea.area) });
-                    return setDepartPick(areaGiven.id);
-                  }
-                  // The place fills in the method (p2p-5): a Location is point to point (`placeMethodOf`).
-                  const fromPlace = picked.kind === 'pack' ? placeMethodOf(picked.place) : null;
-                  const given = fromPlace ? methods.find((m) => m.id === fromPlace) : undefined;
-                  setDepartFrom(given && picked.kind === 'pack' ? { method: given.id, line: departSourceLine(given.name, picked.place) } : null);
-                  if (given) return setDepartPick(given.id);
-                  // Else a place started in a mode before picks that mode again (DG1: a dungeon place picks Dungeon mode).
-                  const name = picked.kind === 'other' ? picked.name : picked.place.name;
-                  const before = recent.find((p) => p.name.toLowerCase() === name.trim().toLowerCase());
-                  if (before && methods.some((m) => m.id === before.mode)) setDepartPick(before.mode);
-                }}
-              />
-            </SheetScope.Provider>
-          )}
-          {needPlace && (
-            // Start with nothing picked stays a button and says why (DP1, with Francis's fix: one sentence).
-            <SheetScope.Provider value={false}>
-              <Dialog label="Pick a Location first" onClose={() => setNeedPlace(false)}>
-                <p className="reading">An expedition starts at a Location.</p>
-                <div className="dialog__actions">
-                  <StackedButton icon="check-mark" label="Got it" onClick={() => setNeedPlace(false)} />
-                </div>
-              </Dialog>
-            </SheetScope.Provider>
-          )}
-          <div className="depart-sheet__foot">
-            <StackedButton icon="campfire" label="Start" variant="primary" onClick={() => void depart()} />
-          </div>
-        </div>
-      </Dialog>
-    </SheetScope.Provider>
+    <StartExpedition db={db} campaignId={campaign.id} modes={setting ? exploration.modes : null} recent={recentRows} onReadRules={() => setRulesAsked((n) => n + 1)} onStart={(pick) => void depart(pick)} onClose={() => setAsking(null)} />
   );
   // The Weather sheet (S10, T6): the GM's, from the Weather fact or Waiting for you's "Weather: to roll".
   const weatherSheet = weatherOpen && gm && (
@@ -3218,6 +3088,7 @@ export function SceneTime({
       {departDialog}
       {methodDialog}
       {giveXpDialog}
+      {hooksDialog}
       {weatherSheet}
       {dateSheet}
       {numberSheet}
@@ -3397,6 +3268,7 @@ export function SceneTime({
               />
             ))}
           {restAbout && (gm || !bandRest) && <RestRule head={bandRest ? `${bandRest.value}.${bandRest.sub && bandRest.sub !== restWords[0] ? ` ${bandRest.sub}` : ''}` : null} words={restWords} onClose={() => setRestAbout(false)} />}
+          {stillShown && <StillShownSheet db={db} user={user} shows={stillShown} onClose={() => setStillShown(null)} />}
           {lightAbout && gm && (
             <Dialog label="Light" onClose={() => setLightAbout(false)}>
               <p className="time-strip__notes">

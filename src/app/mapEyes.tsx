@@ -1,17 +1,34 @@
 // The eyes of the GM's dungeon map (spec scene-build, SB20; pts-22, pts-25; #1792): one a room of the key, one for the
 // level. A tap shows it to the players at once (map.reveal), a tap on an open eye hides it again (map.hide). No toast:
 // the eye glows once and the log keeps the Undo (92-6). What the party explored stays shown, so there the tap says why.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { exploredOn, type BigMapLevels, type GridMoveRow } from '../modules/expedition/bigMap.ts';
 import { BIG_MAP_WORDS } from '../modules/expedition/bigMapWords.ts';
 import { hideGridReveal, revealGrid } from '../modules/expedition/dungeonMaps.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
-import { revealChoices, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
+import { loadLiveReveals, revealChoices, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
 import type { MapEye } from '../ui/GmDungeonMap.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
+
+/**
+ * The campaign's live reveals for the eyes, read again with `round` (the map's own reads); null until read or when the
+ * read failed. Read apart from the map, so an eye turns soon after its tap; a players' picture is never painted from
+ * it, only from the map's one read (`MapRead.reveals`, #1925).
+ */
+export function useLiveReveals(db: Db, campaignId: string, round: string): RevealRow[] | null {
+  const [rows, setRows] = useState<RevealRow[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadLiveReveals(db, campaignId).then((read) => live && setRows(read));
+    return () => {
+      live = false;
+    };
+  }, [db, campaignId, round]);
+  return rows;
+}
 
 export function useMapEyes({
   db,

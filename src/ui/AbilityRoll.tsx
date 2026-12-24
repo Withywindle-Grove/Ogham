@@ -47,17 +47,3 @@ export function AbilityRollWords({ roll }: { roll: AbilityRoll }) {
 
 /** The Roll line's own class, on the line itself: the one book line whose "Roll" label the Roll row guard lets pass. */
 export const ABILITY_ROLL_LINE = 'ability-roll-line';
-
-/**
- * The Roll line on its own, a labelled book line (the `book-line--part` variant: the label, then a part as its value),
- * as the Expertise line of a skill's pop-up is: "Roll", then its words. For a pop-up that isn't an entry (the Pinned
- * block's own, with its dots), after the ability's words; an entry in the book format draws the same line itself.
- */
-export function AbilityRollLine({ roll }: { roll: AbilityRoll }) {
-  return (
-    <div className={`book-line book-line--part ${ABILITY_ROLL_LINE}`}>
-      <span className="book-label">Roll</span>
-      <AbilityRollWords roll={roll} />
-    </div>
-  );
-}

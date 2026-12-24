@@ -1,11 +1,12 @@
+// A table of a place's book text (06, Components, "Book rows"), as BookRows.tsx draws it among the rows and in a box.
 import type { ReactNode } from 'react';
 import type { BookCardTable } from '../modules/expedition/bookCard.ts';
 import { DiceWords } from './dice.tsx';
+import './BookRows.css';
 
 /**
- * A table of a place's book text (`BookRows`): its name and die, then its rows, each with its eye where the GM may show
- * it; `tap` opens its rows, or its trap. `stop`: a keyboard reaches the table to scroll it, for one that holds no button (the
- * players' look). Its look is in BookRows.css.
+ * A table: its name and die, then its rows, each with its eye where the GM may show it; `tap` opens its rows, or its trap.
+ * `stop`: a keyboard reaches the table to scroll it, for one that holds no button (the players' look).
  */
 export function BookRowsTable({ table, eye, tap, stop = false }: { table: BookCardTable; eye?: (at: number, name: string) => ReactNode; tap?: { label: string; open: (button: Element) => void } | undefined; stop?: boolean }) {
   const { title, die, columns, rows, byRoll } = table;

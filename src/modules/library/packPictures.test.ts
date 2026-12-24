@@ -33,7 +33,7 @@ describe("a map's picture kept with its pack", () => {
   // Purpose: the owner's picture is kept at <pack id>/<map id>.
   it("the pack's owner keeps it", async () => {
     world.signInAs(owner);
-    const done = await addPackPicture.run(world.db, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', image: chart() });
+    const done = await addPackPicture.run(world.db, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', type: 'map', image: chart() });
     expect(done.ok).toBe(true);
     expect(world.files.has('pack-files/pack-marsh/harbour-chart')).toBe(true);
   });
@@ -41,7 +41,7 @@ describe("a map's picture kept with its pack", () => {
   // Purpose: a write the storage rules refuse is reported as not allowed, so it reads as a refusal, not a lost connection.
   it('a write the storage rules refuse is not allowed, not a connection failure', async () => {
     world.signInAs(other);
-    const done = await addPackPicture.run(world.db, { id: other, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', image: chart() });
+    const done = await addPackPicture.run(world.db, { id: other, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', type: 'map', image: chart() });
     expect(done).toMatchObject({ ok: false, reason: 'not-allowed' });
     expect(world.files.has('pack-files/pack-marsh/harbour-chart')).toBe(false);
   });
@@ -50,7 +50,7 @@ describe("a map's picture kept with its pack", () => {
   it('a picture of a type the bucket refuses says to try another', async () => {
     world.signInAs(owner);
     const image = new Blob(['a chart'], { type: 'image/svg+xml' });
-    const done = await addPackPicture.run(world.db, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', image });
+    const done = await addPackPicture.run(world.db, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', type: 'map', image });
     expect(done).toMatchObject({ ok: false, message: "That type of picture can't be saved. Try a JPEG or PNG." });
   });
 
@@ -70,7 +70,7 @@ describe("a map's picture kept with its pack", () => {
       });
     });
     vi.useFakeTimers();
-    const saving = addPackPicture.run(world.db, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', image: chart() });
+    const saving = addPackPicture.run(world.db, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', type: 'map', image: chart() });
     await vi.runAllTimersAsync();
     return { done: await saving, sends };
   }
@@ -111,7 +111,7 @@ describe("a map's picture kept with its pack", () => {
     });
     const real = createClient('https://storage.example', 'an-invented-key', { global: { fetch }, auth: { persistSession: false, autoRefreshToken: false } }) as unknown as Db;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    const saving = addPackPicture.run(real, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', image: chart() });
+    const saving = addPackPicture.run(real, { id: owner, roles: {} } as CurrentUser, { packId: 'pack-marsh', ownerUserId: owner, mapId: 'harbour-chart', type: 'map', image: chart() });
     let over = false;
     void saving.finally(() => (over = true));
     while (!over) {

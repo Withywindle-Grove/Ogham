@@ -63,7 +63,7 @@ beforeEach(async () => {
   world.tables.campaign_packs.push({ id: 'cp-weirs', campaign_id: campaign, pack_id: 'weirs', option_choices: {}, priority: 9 });
   const pictured = async (kind: string, id: string, name: string, imageId: string, imageAlt: string) => {
     world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'weirs', kind, pack_entry_id: id, name, data: { id, name, imageId, imageAlt } });
-    const kept = await meanwhile(gm, gm, () => runCommand(registry, world.db, as(gm), addPackPicture, { packId: 'weirs', ownerUserId: gm, mapId: imageId, image: new Blob([id], { type: 'image/png' }) }));
+    const kept = await meanwhile(gm, gm, () => runCommand(registry, world.db, as(gm), addPackPicture, { packId: 'weirs', ownerUserId: gm, mapId: imageId, type: 'art', image: new Blob([id], { type: 'image/png' }) }));
     if (!kept.ok) throw new Error(kept.message);
   };
   await pictured('statBlock', 'bog-lurker', 'Bog lurker', 'art-lurker', LURKER_ALT);
