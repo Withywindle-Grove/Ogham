@@ -267,7 +267,7 @@ describe('the Depart sheet (S5, T6; p2p-5, page 24, DP1)', () => {
   });
 
   // Purpose (⚑ 4, DP1 with its fix): with nothing picked, Start stays a button; its tap opens "Pick a Location first",
-  // which says "An expedition starts at a Location." and nothing more, and starts nothing. Got it closes it.
+  // which says "An expedition starts at a Location." and nothing more, and starts nothing. ✕ closes it.
   it('Start with nothing picked explains in a pop-up and starts nothing', async () => {
     const { gm } = table();
     const user = await openGm(gm);
@@ -276,7 +276,7 @@ describe('the Depart sheet (S5, T6; p2p-5, page 24, DP1)', () => {
     const pop = within(await screen.findByRole('dialog', { name: 'Pick a Location first' }));
     expect(pop.getAllByRole('paragraph').map((p) => p.textContent)).toEqual(['An expedition starts at a Location.']);
     expect(world.tables.expeditions).toHaveLength(0);
-    await user.click(pop.getByRole('button', { name: 'Got it' }));
+    await user.click(pop.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Pick a Location first' })).toBeNull());
     // The sheet stays open, Where? still to pick.
     expect(screen.getByRole('dialog', { name: /Depart$/ })).toBeTruthy();

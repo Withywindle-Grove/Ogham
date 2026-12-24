@@ -311,7 +311,7 @@ export function PlayerTraits({
   );
 
   // Its pop-up is the ability's entry in the book format (72-B2), as a row of the sheet's opens it: the words (set out
-  // block by block when the pack writes them so), its roll (53-2), its uses, the source and Got it. The uses
+  // block by block when the pack writes them so), its roll (53-2), its uses and the source. The uses
   // are the dots alone, beside "Uses per day" (Francis, 2026-12-23): tap the embers to mark a use, the rings to give one back.
   const ofBook = shown && (shown.a.from === 'class' || shown.a.from === 'race') ? shown.a.from : null;
   const home = ofBook ? packOf(ofBook) : null;
@@ -336,7 +336,6 @@ export function PlayerTraits({
       extra={<PinMoves name={shown.a.name} live={shownOrder} onMove={(from, to) => void move(from, to)} />}
       headAction={<PinStar pinned={pinnedNow(shown.a.name)} onToggle={() => void pin(shown.a.name, !pinnedNow(shown.a.name))} />}
       onClose={() => setOpen(null)}
-      backLabel="Got it"
       asSheet
     />
   );
@@ -352,11 +351,6 @@ export function PlayerTraits({
         <Dialog label="Hold to move" onClose={() => setAbout(false)}>
           <p className="reading">Hold a pinned one for half a second, then drag it up or down. The others make room.</p>
           <p className="reading">A tap opens it, as before.</p>
-          <div className="dialog__actions">
-            <button type="button" className="button-secondary" onClick={() => setAbout(false)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
       {blocked.sheet}

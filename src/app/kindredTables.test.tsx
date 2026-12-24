@@ -367,7 +367,7 @@ describe('the Details step (cs-1)', () => {
     await user.click(roll);
     const about = await screen.findByRole('dialog', { name: 'Rolling at the table' });
     expect(within(about).getByText('Roll for each at the table, or type them.')).toBeTruthy();
-    await user.click(within(about).getByRole('button', { name: 'Got it' }));
+    await user.click(within(about).getByRole('button', { name: 'Close' }));
     await next(user);
     await screen.findAllByRole('button', { name: 'Send to the GM' });
     expect((tam().fields as { _details?: unknown })._details).toEqual({ tables: {}, age: '120', height: '67', weight: '165' });

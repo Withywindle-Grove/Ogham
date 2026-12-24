@@ -72,7 +72,7 @@ for (const size of SIZES) {
     const at = `${size.name} ${size.width}, ${scheme}`;
 
     // Purpose (75-C1, lu-15): "Level 4 waits · Training" opens the gate's book pop-up: a row a need, ticked or empty,
-    // Rules › (44 px) on downtime and training, the rule's words and page, Got it and no accent.
+    // Rules › (44 px) on downtime and training, the rule's words and page, no Got it and no accent.
     test(`the gate pop-up in an adventure (${at})`, async ({ page }) => {
       const pop = await openNotice(page, size.width, size.height, scheme, 'gated', 'Level 4 waits', 'Training', 'Level 4 waits');
       await expect(pop.getByRole('listitem')).toHaveCount(3);
@@ -81,7 +81,7 @@ for (const size of SIZES) {
       // The gate pop-up's own Rules buttons, not a tab: the open-tab rule's name match is a false positive here.
       // eslint-disable-next-line tome/layout-open-tab
       for (const rules of await allOf(pop.getByRole('button', { name: /^Rules for/ }), { atLeast: 1 })) expect((await rules.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await expect(pop.getByRole('button', { name: 'Got it' })).toBeVisible();
+      await expect(pop.getByRole('button', { name: 'Got it' })).toHaveCount(0);
       expect(await pop.locator('.button-primary').count()).toBe(0);
       await checked(page, `75-C1-gate-${shot(size.width)}-${scheme}`);
       // Rules › opens the rule over the pop-up, in its own form.

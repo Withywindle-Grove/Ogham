@@ -196,7 +196,7 @@ describe('Activity buttons (M5b step 3)', () => {
     await user.click(await screen.findByRole('button', { name: 'Sing low, 1 point' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Sing low' })).getByRole('button', { name: 'Ask the GM' }));
     const pop = await screen.findByRole('dialog', { name: 'Only Sam can send this request' });
-    expect([...pop.querySelectorAll('.dialog__got-it button')].map((b) => b.textContent)).toEqual(['Go to Waiting for you', 'Got it']);
+    expect([...pop.querySelectorAll('.dialog__reading-foot button')].map((b) => b.textContent)).toEqual(['Go to Waiting for you']);
     expect(rpc).not.toHaveBeenCalledWith('send_request', expect.anything());
   });
 

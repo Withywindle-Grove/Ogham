@@ -67,7 +67,7 @@ for (const size of SIZES) {
       await expect(fever.locator('.breakdown-sheet__row--at-times').first()).toContainText('gives 11');
       expect(await layoutProblems(page)).toEqual([]);
       await fever.screenshot({ path: `test-results/layout-screens/42-26-fever-${size.name}-${scheme}.png` });
-      await fever.getByRole('button', { name: 'Got it' }).click();
+      await fever.getByRole('button', { name: 'Close', exact: true }).click();
 
       const wisps = await openSheet(page, /^Wisps 12/);
       const wispsRows = await rowsOf(wisps, 'counted');
@@ -94,13 +94,13 @@ for (const size of SIZES) {
       await expect(mire.locator('.breakdown-sheet__quiet')).toHaveCount(1);
       expect(await layoutProblems(page)).toEqual([]);
       await mire.screenshot({ path: `test-results/layout-screens/42-25-held-${size.name}-${scheme}.png` });
-      await mire.getByRole('button', { name: 'Got it' }).click();
+      await mire.getByRole('button', { name: 'Close', exact: true }).click();
 
       const fever = await openSheet(page, /^Fever 13, 1 against venom/);
       expect((await rowsOf(fever, 'at-times'))[0]).toMatchObject({ words: 'Vs venom: +14 from Bog folk, +1 from Lantern Warden', number: '→ 1', onFirstLine: true, atRight: true });
       await expect(fever.locator('.breakdown-sheet__row--at-times').first().locator('.breakdown-sheet__quiet')).toHaveText('no lower than 1');
       await fever.screenshot({ path: `test-results/layout-screens/42-26-fifth-${size.name}-${scheme}.png` });
-      await fever.getByRole('button', { name: 'Got it' }).click();
+      await fever.getByRole('button', { name: 'Close', exact: true }).click();
 
       const barrow = await openSheet(page, /^Barrow 15, 21 against venom/);
       expect((await rowsOf(barrow, 'at-times'))[0]).toMatchObject({ words: 'Vs venom: −6 from Bog folk', number: '→ 21' });
@@ -115,7 +115,7 @@ for (const size of SIZES) {
       const row = (await rowsOf(wisps, 'at-times'))[0]!;
       expect(row).toMatchObject({ number: '→ 12', onFirstLine: true, atRight: true });
       expect(row.words).toContain('barrow-lights and will-o’-the-wisps');
-      await wisps.getByRole('button', { name: 'Got it' }).click();
+      await wisps.getByRole('button', { name: 'Close', exact: true }).click();
       // The word too wide for any tile breaks inside itself on the sheet as well, nothing past the screen.
       const barrow = await openSheet(page, /^Barrow 15/);
       expect((await rowsOf(barrow, 'at-times'))[0]).toMatchObject({ number: '→ 12', atRight: true });

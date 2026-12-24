@@ -8,7 +8,7 @@
 //      (⚑ 52, ruled 2026-11-24). No sideways scrolling,
 //      no text under 14 px, no small targets, no serious accessibility problem.
 //   2. The request's Cancel opens "Only Sam can take back this request": the sheet from the foot on a phone, centred on
-//      a tablet, "Go to Waiting for you" then "Got it", both plain and 44 px high, 8 px apart.
+//      a tablet, "Go to Waiting for you" alone at its foot, plain and 44 px high.
 //   3. A secret activity's sheet in the view (layout.html?as=gm&viewPopUps=activity): its "Who acts?" chips are the
 //      player's (Sam's two, never the GM's own Ash) and lay out cleanly, and Ask the GM opens "Only Sam can send this request" in its own form over the sheet (a pop-up opened
 //      from inside a sheet keeps its own form: CLAUDE.md), whole on screen.
@@ -54,14 +54,13 @@ async function checkReadingPopUp(pop: Locator, width: number, foot: string[]) {
     expect(Math.abs((box.left + box.right) / 2 - box.w / 2)).toBeLessThanOrEqual(1);
     expect(Math.abs((box.top + box.bottom) / 2 - box.h / 2)).toBeLessThanOrEqual(1);
   }
-  const buttons = pop.locator('.dialog__got-it button');
+  const buttons = pop.locator('.dialog__reading-foot button');
   await expect(buttons).toHaveText(foot);
   const rects = await buttons.evaluateAll((els) => els.map((el) => ({ ...el.getBoundingClientRect().toJSON(), cls: el.className })));
   for (const b of rects) {
     expect(b.height).toBeGreaterThanOrEqual(44);
     expect(b.cls).toContain('button-secondary');
   }
-  if (rects.length === 2) expect(rects[1]!.left - rects[0]!.right).toBeGreaterThanOrEqual(8);
 }
 
 for (const size of [
@@ -89,7 +88,7 @@ for (const size of [
       await openScene(page, size.width, size.height, scheme);
       await page.getByRole('article', { name: 'Sent to the GM' }).getByRole('button', { name: 'Cancel' }).click();
       const pop = page.getByRole('dialog', { name: 'Only Sam can take back this request' });
-      await checkReadingPopUp(pop, size.width, ['Go to Waiting for you', 'Got it']);
+      await checkReadingPopUp(pop, size.width, ['Go to Waiting for you']);
       await page.screenshot({ path: `test-results/layout-screens/gm-view-scene-cancel-${size.width}-${scheme}.png`, fullPage: false });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
@@ -107,7 +106,7 @@ for (const size of [
       expect(await accessibilityProblems(page)).toEqual([]);
       await sheet.getByRole('button', { name: 'Ask the GM' }).click();
       const pop = page.getByRole('dialog', { name: 'Only Sam can send this request' });
-      await checkReadingPopUp(pop, size.width, ['Go to Waiting for you', 'Got it']);
+      await checkReadingPopUp(pop, size.width, ['Go to Waiting for you']);
       await page.screenshot({ path: `test-results/layout-screens/gm-view-ask-gm-${size.width}-${scheme}.png`, fullPage: false });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
@@ -120,7 +119,7 @@ for (const size of [
       await sheet.getByRole('radio', { name: /The Lantern Rest/ }).click();
       await sheet.getByRole('button', { name: 'Stay here' }).click();
       const pop = page.getByRole('dialog', { name: `Only Sam can choose where ${WREN} stays` });
-      await checkReadingPopUp(pop, size.width, ['Got it']);
+      await checkReadingPopUp(pop, size.width, []);
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({ path: `test-results/layout-screens/gm-view-stay-${size.width}-${scheme}.png`, fullPage: false });
       expect(await layoutProblems(page)).toEqual([]);
