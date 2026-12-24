@@ -32,7 +32,7 @@ const words = (nodes: Iterable<Element>) => [...nodes].map((n) => n.textContent)
 const openQuell = (props: Partial<Parameters<typeof EntryPanel>[0]> = {}) =>
   render(
     <BookType>
-      <EntryPanel name="Quell the drowned" lead={blocksOf(quell().note)} headings={[{ label: 'Uses', text: '1 of 3 left today' }]} source="Fen Almanac, p. 22" onClose={() => undefined} backLabel="Got it" asSheet {...props} />
+      <EntryPanel name="Quell the drowned" lead={blocksOf(quell().note)} headings={[{ label: 'Uses', text: '1 of 3 left today' }]} source="Fen Almanac, p. 22" onClose={() => undefined} asSheet {...props} />
     </BookType>,
   );
 

@@ -14,7 +14,7 @@ import type { FakeWorld } from './fakeDb.ts';
 import { WARD_ABILITY } from './layoutCapWards.ts';
 import { addHeadStatuses, headConditions } from './layoutHeadStatuses.ts';
 import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layoutP1Rolls.ts';
-import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, isStarHead, PICKED_LONG_HEAD, starPins, TRAIT_COUNTS_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
+import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, isStarHead, PICKED_FOE_HEAD, PICKED_LONG_HEAD, starPins, TRAIT_COUNTS_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
 import { addBurden } from './layoutP1Burden.ts';
 import { abilityBookPlay, addAbilityBook, withAbilityBook } from './layoutP1Ability.ts';
 import { withSpread } from './layoutP1Spread.ts';
@@ -86,7 +86,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'unrolled', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'abilitybook', 'abilitybookmessy', 'secret', 'secretmessy', 'paces999', 'embersfoot', 'burnsout', // paces999, embersfoot, burnsout: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); abilitybook, abilitybookmessy: layoutP1Ability.ts (FX2-9); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts); unrolled: layoutP1Unrolled.ts, set by the layout page (FB-2)
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'unrolled', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'pickedfoe', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'abilitybook', 'abilitybookmessy', 'secret', 'secretmessy', 'paces999', 'embersfoot', 'burnsout', // paces999, embersfoot, burnsout: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); abilitybook, abilitybookmessy: layoutP1Ability.ts (FX2-9); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts); unrolled: layoutP1Unrolled.ts, set by the layout page (FB-2)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -250,7 +250,7 @@ export async function addP1Character(
   world.addMember(campaign, sam, 'player', brannoch);
   // A score sent to the GM and waiting (the sheet's waiting-change line, drawn on the Player screen since C1; dec-13 C11).
   // Two notices for the notices box (row C1): the languages put off for later ("To finish") and the change below.
-  if (head === TRAITS_HEAD || head === TRAIT_COUNTS_HEAD || isBonusHpHead(head) || head === PICKED_LONG_HEAD || isStarHead(head)) addTraitPicks(world, campaign, brannoch, (kind, data) => entry('pack-p1-fen', kind, data), head);
+  if (head === TRAITS_HEAD || head === TRAIT_COUNTS_HEAD || isBonusHpHead(head) || head === PICKED_LONG_HEAD || head === PICKED_FOE_HEAD || isStarHead(head)) addTraitPicks(world, campaign, brannoch, (kind, data) => entry('pack-p1-fen', kind, data), head);
   addAbilityBook(world, campaign, brannoch, (kind, data) => entry('pack-p1-fen', kind, data), head);
   if (head === 'finish') Object.assign(world.tables.actors.find((a) => a.id === brannoch)!, { creation: { toFinish: ['languages'] } });
   if (head === 'bare' || head === 'finish') {

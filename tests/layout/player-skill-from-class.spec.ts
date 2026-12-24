@@ -4,7 +4,7 @@
 //   Hark's row stands for both: no row of the class skill in Skills.
 //   Hark's pop-up carries "From your class" then the long class skill's name and chance, then the Expertise line, then
 //   the source, each line wrapping whole inside the pop-up, on a tablet and on a 375 px phone, in light and dark.
-//   The player sees no Move points. (The GM's Move points beside Got it is checked in src/app/skillOneRow.test.tsx: the
+//   The player sees no Move points. (The GM's Move points at the foot is checked in src/app/skillOneRow.test.tsx: the
 //   GM reaches his own sheet of an active character by no screen today, so no browser check opens it.)
 //   No text under 14 px, no sideways scroll, no serious accessibility problem in the pop-up.
 import { expect, type Locator, type Page } from '@playwright/test';

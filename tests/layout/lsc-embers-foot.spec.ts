@@ -104,7 +104,7 @@ async function popupsHold(page: Page, width: number, scheme: 'light' | 'dark') {
   expect(await layoutProblems(page)).toEqual([]);
   expect(await accessibilityProblems(page)).toEqual([]);
   await page.screenshot({ path: shot(`91-F1-traits-popup-${width}-${scheme}`) });
-  await traits.getByRole('button', { name: 'Got it' }).click();
+  await traits.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(traits).toHaveCount(0);
 
   // 91-F2: Oath of light with one ember and "drawback"; Beacon call, "at level 4" alone.

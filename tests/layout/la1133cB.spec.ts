@@ -104,10 +104,10 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
       await shot(page, 'entry-editor', size.name);
       await category.click();
-      // 06's reading pop-up (InfoWords): titled by the field, its words, and Got it.
+      // 06's reading pop-up (InfoWords): titled by the field, its words, closed by its ✕.
       const hint = page.getByRole('dialog', { name: 'Category' });
       await expect(hint).toContainText('For example gear, weapon, armour.');
-      await expect(hint.getByRole('button', { name: 'Got it' })).toBeVisible();
+      await expect(hint.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
       await shot(page, 'entry-editor-hint', size.name);
     });
 

@@ -65,9 +65,9 @@ for (const size of SIZES) {
       await expect(pop).toBeVisible();
       await expect(pop.getByRole('table', { name: 'Wren of the Lantern Wardens’ share' })).toBeVisible();
       await expect(pop.getByText(/^Foes: share of /)).toBeVisible();
-      await expect(pop.getByRole('button', { name: 'Got it' })).toBeVisible();
+      await expect(pop.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
       // The pop-up keeps its own form (SheetScope.Provider value={false}): nothing of it lands in the sheet's foot.
-      await expect(page.locator('.share-xp__foot').getByRole('button', { name: 'Got it' })).toHaveCount(0);
+      await expect(page.locator('.share-xp__foot').getByRole('dialog')).toHaveCount(0);
       await page.screenshot({ path: `test-results/layout-screens/75-B3-where-from-${size.width}-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);

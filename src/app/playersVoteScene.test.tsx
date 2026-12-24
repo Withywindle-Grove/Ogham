@@ -352,7 +352,7 @@ describe('the GM (7)', () => {
     expect(pressed(theirs)).toEqual([]);
     await user.click(theirs.getByRole('button', { name: 'Yay' }));
     expect(await screen.findByRole('dialog', { name: 'Only Sam can vote here' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     await user.click((await openCaller(user)).getByRole('button', { name: 'Vote' }));
     expect(await screen.findByRole('dialog', { name: 'Only the caller can call a vote' })).toBeTruthy();
     expect(ballotOf(sam)).toBe('nay');

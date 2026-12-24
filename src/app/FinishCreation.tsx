@@ -17,9 +17,9 @@ import { pointsUnspent, readExpertise, type Expertise } from '../modules/charact
 import { findLatestChange, undoChange } from '../core/undo.ts';
 import { campaignChoices, weaponSetup } from './weaponSetup.ts';
 import { TraitListStep } from './TraitListStep.tsx';
-import { layoutHints, nothingLeftToPick, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
+import { laterKeepsPicks, layoutHints, nothingLeftToPick, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
 import { abilityNames, classRace } from '../modules/characters/creation.ts';
-import { grantedWords, grantTraitGear, traitUnchanged, undoTraitGear } from './traitGear.ts';
+import { grantedWords, grantTraitGear, traitGearStands, traitUnchanged, undoTraitGear } from './traitGear.ts';
 import { entryRollPlan, powerSpell, rolledSpellOf, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
 import { readFieldInputs, fieldInputsFrom } from '../modules/characters/fields.ts';
 import { penaltyWords, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
@@ -199,7 +199,7 @@ export function FinishCreation({
       return false;
     }
     // An entry that grants gear fills the pack (cr-17), with Undo.
-    if (setting) {
+    if (setting && !traitGearStands(step, traitPicksOf(step, values[step.field.key]), picks, creation, rolled)) {
       const gear = await grantTraitGear(db, user, setting, character, step.id, pickedGearEntry(step.list, picks), rolled);
       // The gear goes into the pack, out of sight: its toast with Undo stays (92-9); its failure is a late error (92-10).
       if (!gear.ok) toast({ text: gear.message, error: true });
@@ -269,7 +269,7 @@ export function FinishCreation({
             // Decide later again (pf-16): the picks made so far are kept, with the spell rolled under one; the step
             // stays on To finish. Nothing changed: nothing is saved (no gear given again, no toast, no log lines).
             onLater={(picks, rolled) =>
-              openTrait.list.rolls > 1 && picks.length > 0 && !traitUnchanged(openTrait, openPick, picks, creation, rolled)
+              laterKeepsPicks(openTrait.list, picks) && !traitUnchanged(openTrait, openPick, picks, creation, rolled)
                 ? void saveTrait(openTrait, picks, rolled, false)
                 : setOpen(null)
             }

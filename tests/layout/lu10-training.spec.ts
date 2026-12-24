@@ -158,7 +158,7 @@ for (const size of SIZES) {
     });
 
     // Purpose (75-D5): a training the GM allowed shows as "Training · Week 1 of 3": its pop-up names the mentor and
-    // where she is, the weeks as segments, "No XP while training", and Got it.
+    // where she is, the weeks as segments, and "No XP while training".
     test(`the running training's pop-up (${at})`, async ({ page }) => {
       await opened(page, size.width, size.height, scheme, 'as=player&p1=1&levelUp=downtime&training=running');
       const pop = await noticePopUp(page, 'Training', 'Week 1 of 3', 'Training for level 4');

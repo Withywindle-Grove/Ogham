@@ -133,7 +133,7 @@ describe('the full sheet (pp-14)', () => {
     const owl = within(await screen.findByRole('dialog', { name: 'Owl eye' }));
     expect(owl.getByText('Counts')).toBeTruthy();
     expect(owl.getByText(COUNTS)).toBeTruthy();
-    await user.click(owl.getByRole('button', { name: 'Got it' }));
+    await user.click(owl.getByRole('button', { name: 'Close' }));
     const traits = within(await screen.findByRole('region', { name: 'Traits' }));
     await user.click(traits.getByRole('button', { name: /^Moss hide/ }));
     const moss = within(await screen.findByRole('dialog', { name: 'Moss hide' }));

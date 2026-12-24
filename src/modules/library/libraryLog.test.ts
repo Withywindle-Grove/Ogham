@@ -129,6 +129,18 @@ describe('log lines in plain words', () => {
     ).toBe('Priya added the setting rules River Rules; a new choice for item load waits for you.');
   });
 
+  // Purpose (#2100): an attach whose way of counting load the GM said yes to names the new load method, also when an
+  // earlier write of the settings in the same request moved something else.
+  it('an attach that moves the load method says so', () => {
+    const wrote = (before: Record<string, unknown>, after: Record<string, unknown>) =>
+      event('rules.attach', { targetTable: 'campaigns', targetId: 'campaign-1', before: { settings: before }, after: { settings: after }, requestId: 'req-l' });
+    const coin = { encumbrance: { mode: 'coin' } };
+    const pinned = { ...coin, ruleGroups: { 'ac-style': 'pack-fen' } };
+    expect(
+      say(event('rules.attach', { ...link, after: { pack_id: 'pack-river', pack_name: 'River Rules' }, requestId: 'req-l' }), wrote(coin, pinned), wrote(pinned, { ...pinned, encumbrance: { mode: 'slot' } })),
+    ).toBe('Priya added the setting rules River Rules; a new choice for ac style waits for you; the load method is now Slots.');
+  });
+
   it('a detach that clears a pick says the pack by name and that the choice falls back', () => {
     expect(
       say(

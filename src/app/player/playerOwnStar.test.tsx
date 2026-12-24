@@ -120,7 +120,7 @@ describe('the star in the player’s own view (FX2-6, item 8)', () => {
     await user.click(await within(list).findByRole('button', { name: 'Bark hide, pinned' }));
     const pinned = await screen.findByRole('dialog', { name: 'Bark hide' });
     expect(star(pinned)?.getAttribute('aria-pressed')).toBe('true');
-    await user.click(within(pinned).getByRole('button', { name: 'Got it' }));
+    await user.click(within(pinned).getByRole('button', { name: 'Close' }));
     await user.click(within(list).getByRole('button', { name: /^Steady flame/ }));
     expect(star(await screen.findByRole('dialog', { name: 'Steady flame' }))).toBeTruthy();
   });

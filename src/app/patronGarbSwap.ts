@@ -7,7 +7,7 @@
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCreationRecord } from '../core/characterSheet.ts';
 import type { Db } from '../core/supabase.ts';
-import { editCharacter, type CharacterRef } from '../modules/characters/commands.ts';
+import type { CharacterRef } from '../modules/characters/commands.ts';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { placeKit } from '../modules/characters/kitPlaces.ts';
@@ -18,6 +18,9 @@ import { bundleOf, copyOf } from './itemCopy.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { equipCheckWith, loadEquipContext } from './EquipWarning.tsx';
 import { patronGarbFor, patronGarbGiven } from './patronGarb.ts';
+import { changeCreation } from './creationRecord.ts';
+import { withoutDone } from './gearOwed.ts';
+import { gearAtRest } from './gearSaves.ts';
 import { registry } from './services.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -49,10 +52,16 @@ export async function swapPatronGarb(
   // gives gear). Giving the garb before it opens is harmless: it finds the garb given (`patronGarb`) and gives nothing
   // twice. Only a character with no Gear step at all must get none.
   if (!gearStep) return { ok: true, creation: null };
+  await gearAtRest({ db, user, character });
   const saved = await loadCreationRecord(db, character.id);
   if (!saved) return { ok: false, creation: null };
   let record: Record<string, unknown> = isRecord(saved.creation) ? saved.creation : {};
   const failed = () => ({ ok: false as const, creation: record });
+  const without = (now: Record<string, unknown>) => {
+    const rest = { ...now };
+    delete rest.patronGarb;
+    return rest;
+  };
   const had = patronGarbGiven(record);
   const garb = patronGarbFor(setting, record, who, fieldDefs);
   if (garb?.kept) return { ok: true, creation: null };
@@ -77,11 +86,10 @@ export async function swapPatronGarb(
   // The record is written first, without them (the lead's ruling for #727): a failure from here on can only leave
   // garb in the pack that no record lists (a free extra), never have a later try take the player's own.
   if (had) {
-    const base: Record<string, unknown> = { ...record };
-    delete base.patronGarb;
-    const cleared = await runCommand(registry, db, user, editCharacter, { character, changes: { creation: base } });
+    // An old piece still owed to the pack never goes in.
+    const cleared = await changeCreation({ db, user, character }, (now) => without(withoutDone(now, new Set(had.lines.map((line) => line.id)))));
     if (!cleared.ok) return failed();
-    record = base;
+    record = cleared.value;
     if (!(await takeOut(had.lines))) return failed();
   }
 
@@ -126,15 +134,12 @@ export async function swapPatronGarb(
     }
   }
 
-  const next: Record<string, unknown> = { ...record };
-  delete next.patronGarb;
-  if (garbKey) next.patronGarb = { patron: garbKey, lines, items };
-  const written = await runCommand(registry, db, user, editCharacter, { character, changes: { creation: next } });
+  const written = await changeCreation({ db, user, character }, (now) => (garbKey ? { ...without(now), patronGarb: { patron: garbKey, lines, items } } : without(now)));
   if (!written.ok) {
     // Not saved: what was just put in comes back out, so a later try (or the Gear step) can never double the garb.
     await takeOut(lines);
     return failed();
   }
-  return { ok: true, creation: next };
+  return { ok: true, creation: written.value };
 }
 

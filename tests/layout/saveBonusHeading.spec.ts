@@ -6,8 +6,8 @@
 //      the screen. On a phone (375 px) the line wraps under "Saves" and the ⓘ stays at its end, beside its last words;
 //      at 1,024 px and 1,180 px they sit beside "Saves", one row (1,024 px took its own row while a tab column took
 //      room; mpd-1, #1168).
-//   2. The ⓘ opens one pop-up in the book's format, "Saves" with the roll line, the general rule and the source and
-//      "Got it"; Got it closes it and focus is back on the ⓘ.
+//   2. The ⓘ opens one pop-up in the book's format, "Saves" with the roll line, the general rule and the source;
+//      ✕ closes it and focus is back on the ⓘ.
 //   3. Fever's sheet opens with Fever's own line, and no save's sheet says the general rule.
 //   4. Light and dark, and nothing runs past the screen, no target under 44 px, no text under 14 px (layoutProblems).
 //   5. Without a general rule (p1=1) there is no ⓘ, and the Scores heading is unchanged.
@@ -65,7 +65,7 @@ for (const size of [
     }
     expect(await layoutProblems(page)).toEqual([]);
 
-    // The pop-up: the book's format, the roll line, the rule, the source, Got it; focus back on the ⓘ.
+    // The pop-up: the book's format, the roll line, the rule, the source; ✕, focus back on the ⓘ.
     await info.click();
     const pop = page.getByRole('dialog', { name: 'Saves' });
     await expect(pop).toBeVisible();
@@ -74,7 +74,7 @@ for (const size of [
     await expect(pop.getByText(P1_SAVE_RULE)).toBeVisible();
     await expect(pop.getByText(/^From your setting: /)).toBeVisible();
     expect(await layoutProblems(page)).toEqual([]);
-    await pop.getByRole('button', { name: 'Got it' }).click();
+    await pop.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(pop).toHaveCount(0);
     await expect(info).toBeFocused();
 
@@ -84,7 +84,7 @@ for (const size of [
     await expect(fever.locator('.breakdown-sheet > :first-child')).toHaveText(P1_FEVER_NOTE);
     await expect(fever.getByText(P1_SAVE_RULE)).toHaveCount(0);
     expect(await layoutProblems(page)).toEqual([]);
-    await fever.getByRole('button', { name: 'Got it' }).click();
+    await fever.getByRole('button', { name: 'Close', exact: true }).click();
     await saves.getByRole('button', { name: /^Mire/ }).click();
     const mire = page.getByRole('dialog', { name: 'Mire' });
     await expect(mire.locator('.breakdown-sheet__lead')).toHaveCount(0);

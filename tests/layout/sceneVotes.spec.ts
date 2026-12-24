@@ -186,7 +186,7 @@ for (const size of [
         await expect(page.getByRole('dialog', { name: 'Only Sam can vote here' })).toBeVisible();
         await shot(page, 'gm-view-why');
         await clean(page);
-        await page.getByRole('button', { name: 'Got it' }).click();
+        await page.getByRole('dialog', { name: 'Only Sam can vote here' }).getByRole('button', { name: 'Close' }).click();
         await page.getByRole('button', { name: /^Caller:/ }).click();
         await page.getByRole('group', { name: 'Caller' }).getByRole('button', { name: 'Vote' }).click();
         await expect(page.getByRole('dialog', { name: 'Only the caller can call a vote' })).toBeVisible();

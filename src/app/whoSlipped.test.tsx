@@ -291,7 +291,7 @@ describe('the open book beside the ✕', () => {
     await user.click(at.getByRole('button', { name: 'Slick planks rule' }));
     const rule = await sheet('Slick planks');
     expect(rule.getByText('Anyone who runs saves or falls in.')).toBeTruthy();
-    await user.click(rule.getByRole('button', { name: 'Got it' }));
+    await user.click(rule.getByRole('button', { name: 'Close' }));
     expect((await sheet()).getByRole('button', { name: 'Ash is in the water' })).toBeTruthy();
   });
 });

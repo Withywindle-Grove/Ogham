@@ -966,7 +966,6 @@ export function EntryPanel({
   onPick,
   onChip,
   onClose,
-  backLabel,
   asSheet,
   closed,
   extra,
@@ -975,11 +974,10 @@ export function EntryPanel({
   preview = false,
   backTo,
   action,
-  backIcon,
   headAction,
   tableOf,
+  spread,
   links,
-  pages,
   foot,
 }: {
   /**
@@ -988,11 +986,11 @@ export function EntryPanel({
    */
   foot?: ReactNode;
   /**
-   * The entry as the book's spread, in pages (FX2-11b, #758; frame 72-B7): the caller draws the pages (`SpreadPages`)
-   * with the foot's one button it is handed (Pick, Ask the GM to allow it, or the way back), in place of the headings.
+   * The entry as the book's spread (FX2-11b, #758; frame 72-B7; #2118): the caller draws the words (`SpreadReader`)
+   * with the foot's one button it is handed (Pick, or Ask the GM to allow it), in place of the headings.
    * The closed sign and the way back to another entry stay above them. Without it, today's entry (fx2-28, B2).
    */
-  pages?: (foot: ReactNode) => ReactNode;
+  spread?: (foot: ReactNode) => ReactNode;
   /**
    * A button beside ✕ in the sheet's head (the Player tab's Pin star on an ability's or trait's entry, row P4 of plan
    * test-feedback-2026-11-19; euf-2, page 26's fix 1). Only as a sheet.
@@ -1003,8 +1001,6 @@ export function EntryPanel({
    * with Cast): the foot's one button, in place of the way back (the sheet's ✕ closes it). Not with `onPick`.
    */
   action?: { label: string; spoken?: string; /** Its icon at the left of the word (ic-2; the shared `StackedButton`). */ icon?: SetIconName; onAction: () => void };
-  /** The way out's icon at the left of `backLabel` (ic-2: "Got it" with the tick); without, the plain word button. */
-  backIcon?: SetIconName;
   name: string;
   /** The source line: "Fen rules · p. 12". */
   meta?: string;
@@ -1045,8 +1041,6 @@ export function EntryPanel({
   /** A chip tapped (an open class): the step opens that entry. */
   onChip?: (id: string) => void;
   onClose: () => void;
-  /** An entry to read in a sheet: its foot button's words ("Back to Bog folk"); without, only the sheet's ✕. */
-  backLabel?: string;
   /** A sheet (phone) rather than a panel beside the list (wide screen). */
   asSheet: boolean;
   /**
@@ -1080,13 +1074,12 @@ export function EntryPanel({
       {picked ? (pickedLabel ?? 'Picked ✓') : book ? 'Pick' : `Pick ${name}`}
     </button>
   );
-  // A way back to another entry sits at the top in the book format (C3); any other way out (the review's "Got it")
-  // keeps the foot.
+  // A way back to another entry sits at the top in the book format (C3).
   const backTop = !onPick && asSheet && backTo ? backTo : null;
   // The act variant's button takes the foot; the sheet's ✕ is then the way out (no Close beside an X, 2026-11-12).
   const act = !onPick && action ? action : null;
   const ownFoot = !onPick && foot ? foot : null;
-  const footWord = act || ownFoot ? undefined : (backLabel ?? (backTo ? `Back to ${backTo}` : undefined));
+  const footWord = act || ownFoot ? undefined : backTo ? `Back to ${backTo}` : undefined;
   const actButton = ownFoot ? (
     <div className={book ? 'entry-panel__foot entry-panel__foot--own book-foot' : 'entry-panel__foot entry-panel__foot--own'}>{ownFoot}</div>
   ) : act && (
@@ -1100,15 +1093,6 @@ export function EntryPanel({
       )}
     </div>
   );
-  // The way out by its word ("Got it"), its icon at the left of the word where one is given (ic-2).
-  const wayOut = (word: string) =>
-    backIcon && word === backLabel ? (
-      <StackedButton icon={backIcon} label={word} onClick={onClose} />
-    ) : (
-      <button type="button" className="button-secondary" onClick={onClose}>
-        {word}
-      </button>
-    );
   const bookBody = (
     <>
       {backTop && (
@@ -1128,9 +1112,6 @@ export function EntryPanel({
       {extra}
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
       {sourceWords && <p className="book-source">{`From your setting\u2019s rules: ${sourceWords}${/[.!?]$/.test(sourceWords) ? '' : '.'}`}</p>}
-      {!onPick && asSheet && backLabel && !backTop && !act && !ownFoot && (
-        <div className="entry-panel__foot book-foot">{wayOut(backLabel)}</div>
-      )}
       {closed?.onAsk && !onPick && (
         <div className="entry-panel__foot book-foot">
           <button type="button" className="button-secondary" onClick={closed.onAsk}>
@@ -1143,13 +1124,13 @@ export function EntryPanel({
       {pickButton && <div className="entry-panel__foot book-foot">{pickButton}</div>}
     </>
   );
-  // The spread in pages (FX2-11b): the foot's one button beside the page count, as the entry's own foot would hold it.
+  // The book's spread (FX2-11b): the foot's one button, as the entry's own foot would hold it.
   const askButton = closed?.onAsk && !onPick && (
     <button type="button" className="button-secondary" onClick={closed.onAsk}>
       Ask the GM to allow it
     </button>
   );
-  const pagedBody = pages && (
+  const spreadBody = spread && (
     <>
       {backTop && (
         <button type="button" className="button-quiet book-back" onClick={onClose}>
@@ -1162,11 +1143,11 @@ export function EntryPanel({
           <p className={book ? 'book-paragraph' : 'entry-panel__lead'}>{closed.note}</p>
         </div>
       )}
-      {pages(pickButton || askButton || (!onPick && asSheet && footWord && !backTop ? wayOut(footWord) : null))}
+      {spread(pickButton || askButton || null)}
     </>
   );
-  const body = pagedBody ? (
-    pagedBody
+  const body = spreadBody ? (
+    spreadBody
   ) : book ? (
     bookBody
   ) : (
@@ -1222,7 +1203,11 @@ export function EntryPanel({
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
       {!onPick && asSheet && footWord && (
         // An entry to read (a chip's class, a spell of a book) in a sheet: its way back (the sheet's ✕ closes it).
-        <div className="entry-panel__foot">{wayOut(footWord)}</div>
+        <div className="entry-panel__foot">
+          <button type="button" className="button-secondary" onClick={onClose}>
+            {footWord}
+          </button>
+        </div>
       )}
       {closed?.onAsk && !onPick && (
         <div className="entry-panel__foot">

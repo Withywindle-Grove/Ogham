@@ -7,7 +7,7 @@ import { loadFieldDefinitions, type FieldDefinition, type LayoutField } from '..
 import { detachPack, type CampaignEntry, type CampaignPack } from '../modules/library/campaignPacks.ts';
 import { EDITABLE } from '../modules/library/editor.ts';
 import { copyHomebrewToLibrary, type LibraryPack } from '../modules/library/library.ts';
-import { readOptions } from '../modules/library/options.ts';
+import { readOptions, type Choices } from '../modules/library/options.ts';
 import { madeChoice } from '../modules/library/renamedChoices.ts';
 import { packFile } from '../modules/library/exportPack.ts';
 import type { EntryKind, PackEntry } from '../modules/library/packFile.ts';
@@ -63,6 +63,8 @@ export function SettingRulesPack({
   user,
   campaign,
   link,
+  choices = link.optionChoices,
+  otherWay,
   entries,
   attached,
   own,
@@ -81,6 +83,10 @@ export function SettingRulesPack({
   user: CurrentUser;
   campaign: OpenCampaign;
   link: CampaignPack;
+  /** Its rules' choices as the campaign uses them (the load method's rule: #2100), else as stored. */
+  choices?: Choices;
+  /** Its rules with no choice for the way the campaign counts load, and that way in words (#2100). */
+  otherWay?: { ruleIds: readonly string[]; words: string };
   /** Every entry in the campaign's setting rules. */
   entries: CampaignEntry[];
   /** Every pack in the campaign's setting rules (the homebrew offers their sheet layouts). */
@@ -111,7 +117,7 @@ export function SettingRulesPack({
 
   const packEntries = entries.filter((e) => e.packId === link.packId);
   const options = readOptions(packEntries);
-  const changed = options.filter((o) => (madeChoice(link.optionChoices, o) ?? o.defaultChoice) !== o.defaultChoice).length;
+  const changed = options.filter((o) => (madeChoice(choices, o) ?? o.defaultChoice) !== o.defaultChoice).length;
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of packEntries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
   const { offer } = layouts;
@@ -153,11 +159,12 @@ export function SettingRulesPack({
           <ul className="setting-rules__option-list">
             {options.map((o) => {
               // Read through a rename (renamedChoices.ts, ticket #315): an old id's choice counts, the new id first.
-              const chosen = madeChoice(link.optionChoices, o) ?? o.defaultChoice;
+              const chosen = madeChoice(choices, o) ?? o.defaultChoice;
+              const unmet = otherWay?.ruleIds.includes(o.id);
               return (
                 <li key={o.id}>
-                  <span className="label">{o.name}</span> {o.choices.find((c) => c.id === chosen)?.name ?? chosen}
-                  {chosen !== o.defaultChoice && <span className="auth__meta">, changed from default</span>}
+                  <span className="label">{o.name}</span> {unmet ? otherWay?.words : (o.choices.find((c) => c.id === chosen)?.name ?? chosen)}
+                  {(unmet || chosen !== o.defaultChoice) && <span className="auth__meta">, changed from default</span>}
                 </li>
               );
             })}

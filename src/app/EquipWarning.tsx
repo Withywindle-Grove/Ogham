@@ -351,11 +351,6 @@ export function CastingStatusView({ status, ring = false }: { status: NonNullabl
             <p key={reason}>{reason}</p>
           ))}
           <p>It ends when that comes off.</p>
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setOpen(false)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
     </>

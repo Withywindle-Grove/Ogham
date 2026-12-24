@@ -204,7 +204,7 @@ for (const size of [SIZES[0], SIZES[4]]) {
       await onTop(why);
       await settled(page);
       await clean(page, why, 'quest-gm-view-why');
-      await why.getByRole('button', { name: 'Got it' }).click();
+      await why.getByRole('button', { name: 'Close' }).click();
       await expect(why).toHaveCount(0);
       await expect(sheet.locator('.quest-card')).toHaveCount(2);
     });

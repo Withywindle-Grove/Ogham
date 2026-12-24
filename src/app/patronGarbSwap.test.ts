@@ -150,6 +150,20 @@ describe("the patron's garb swap (patronGarbSwap.ts, #727)", () => {
     expect(result.creation).toEqual(creation());
   });
 
+  // Purpose (#1986): old garb the Gear step still owed the pack is owed no more, so it never comes in beside the new one;
+  // what else is owed stays.
+  it("drops the old patron's garb that had not gone in yet", async () => {
+    await setUp();
+    actor().creation = {
+      patron: { id: MOTHER.id, name: MOTHER.name },
+      patronGarb: { patron: HERON.id, lines: [{ id: 'stole-1', qty: 1 }], items: ['ex-garb-stole'] },
+      gearOwed: [{ steps: [['+', 'stole-1', 'ex-garb-stole', 1, 0]] }, { cost: '1 gp', steps: [['+', 'rope-1', 'ex-rope', 1, 0]] }],
+    };
+    expect((await swap()).ok).toBe(true);
+    expect(creation().gearOwed).toEqual([{ cost: '1 gp', steps: [['+', 'rope-1', 'ex-rope', 1, 0]] }]);
+    expect([countOf('Reed-grey stole'), countOf('Rush cloak')]).toEqual([0, 1]);
+  });
+
   it('moves nothing in the pack when the record cannot be cleared first', async () => {
     await setUp();
     const stole = await heronGarbThenMother();

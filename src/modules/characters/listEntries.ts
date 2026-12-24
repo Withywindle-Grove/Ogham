@@ -9,7 +9,7 @@ import { blurbOf, descriptionOf, languageList, stepTitle } from './creationGuide
 import { classHeadings, raceHeadings, STEP_TITLES, type EntryHeading, type Label } from './creationSteps.ts';
 import { findLanguage, languagesRule } from './creationRules.ts';
 import type { FieldDefinition } from './fields.ts';
-import { layoutHints, traitHeadings, traitListsOf, traitPicksOf, traitSteps } from './traitLists.ts';
+import { layoutHints, traitHeadings, traitListsOf, traitPicksOf, traitPickWords, traitSteps } from './traitLists.ts';
 import { entryRollPlan, rolledSpellOf, rolledSpellWords } from './traitSpellRoll.ts';
 import { alignmentLine, alignmentRows } from './whoTheyAre.ts';
 import type { Trait } from './bonuses.ts';
@@ -19,7 +19,7 @@ import { entryByRef, idsOfRef, resolveReplaced } from '../library/stack.ts';
 import { countsHeading, type CountsContext } from './countsLine.ts';
 import { savesOf } from './play.ts';
 import { tablesOf } from '../expedition/placeRules.ts';
-import { readSpread, spreadPageBlocks } from '../library/spread.ts';
+import { readSpread, spreadBlocks } from '../library/spread.ts';
 import type { RuleBlock } from '../library/ruleText.ts';
 
 /** A setting entry as the app holds it (a resolved library entry). */
@@ -58,7 +58,7 @@ export interface ValueEntry {
    */
   grantsTempHp?: { grant: Record<string, unknown>; sourceId: string };
   /**
-   * A class's or kindred's spread as the book prints it (fx2-18, fx2-27; FX2-11a): the pages' blocks, the after-level
+   * A class's or kindred's spread as the book prints it (fx2-18, fx2-27; FX2-11a): the reader's blocks, the after-level
    * text last under its headings (B24), and the source line reading the pack's pages ("Fen Almanac, pp. 18 to 19",
    * B25); the pack it is from, for its links. Absent when the pack gives none: today's pop-up (fx2-28, B2).
    */
@@ -112,10 +112,10 @@ function withCounts(headings: EntryHeading[], counts: EntryHeading[]): EntryHead
 /** "Fen rules · p. 12": the pack's short name and the entry's page. */
 const sourceOf = (ctx: EntryContext, entry: ListedEntry) => packAndPage(ctx.packName(entry.packId), text(entry.data.source), ctx.packTitles?.(entry.packId));
 
-/** An entry's spread to open as pages (FX2-11a), or nothing: its after-level text is not shown without one (B5). */
+/** An entry's spread to open (FX2-11a), or nothing: its after-level text is not shown without one (B5). */
 const spreadOf = (ctx: EntryContext, entry: ListedEntry): Pick<ValueEntry, 'spread'> => {
   const spread = readSpread(entry.data);
-  const blocks = spread ? spreadPageBlocks(spread, tablesOf(ctx.all, entry.packId ?? null)) : [];
+  const blocks = spread ? spreadBlocks(spread, tablesOf(ctx.all, entry.packId ?? null)) : [];
   if (!spread || blocks.length === 0) return {};
   const source = spread.sources.length > 0 ? packAndPage(ctx.packName(entry.packId), spread.sources.join('; '), ctx.packTitles?.(entry.packId)) : sourceOf(ctx, entry);
   return { spread: { blocks, source, packId: entry.packId ?? null } };
@@ -193,12 +193,13 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
   // A trait list's entry: the field's own step (a per-race list by the character's race), the entry by id or name.
   const step = traitSteps(fieldDefs, traitListsOf(ctx.all), { layout: layoutHints(ctx.all), raceId: idsOfRef(ctx.all, 'race', ctx.raceRef) }).find((s) => s.field.key === field.key);
   if (!step) return [];
-  // A list rolled more than once (pf-16) holds several picks: each entry picked, once.
-  const ids = [...new Set(traitPicksOf(step, words).flatMap((p) => ('entryId' in p ? [p.entryId] : [])))];
+  // A list rolled more than once (pf-16) holds several picks: each entry picked, once; an entry with a second choice
+  // (#2107) once for each choice, named with it ("Bane (bog lurkers)").
+  const picked = [...new Map(traitPicksOf(step, words).flatMap((p) => ('entryId' in p ? [[traitPickWords(step.list, p), p] as const] : []))).entries()];
   const itemName = (id: string) => resolveReplaced(ctx.all, 'item', id)?.name;
   const list = ctx.all.find((e) => e.kind === 'traitList' && e.packEntryId === step.list.id);
-  return ids.flatMap((id) => {
-    const entry = step.list.entries.find((e) => e.id === id);
+  return picked.flatMap(([name, pick]) => {
+    const entry = step.list.entries.find((e) => e.id === pick.entryId);
     if (!entry) return [];
     // The spell rolled under the pick (bq3-18), from the creation record. The entry's Powers (mg-12) stay with the
     // pick step: on the sheet each power is its own Abilities row (G-213).
@@ -207,8 +208,8 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
     const rolledWords = plan && rolled ? rolledSpellWords(rolled, plan) : '';
     return [
       {
-        key: `${field.key}:${entry.id}`,
-        name: entry.name,
+        key: `${field.key}:${entry.id}${pick.choice ? `:${pick.choice}` : ''}`,
+        name,
         meta: join(list ? ctx.packName(list.packId) : '', entry.source || step.list.source),
         lead: entry.blurb,
         headings: withCounts(
