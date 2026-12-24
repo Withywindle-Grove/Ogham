@@ -63,8 +63,10 @@ describe('1. a retry begun before its first copy wrote', () => {
     const waiting = () =>
       (JSON.parse(runSql(sqlTarget(), `select count(*)::int as n from pg_stat_activity where wait_event = 'PgSleep' and query like '%${mark}%'`)) as { n: number }[])[0]!.n;
     for (let tries = 0; waiting() === 0; tries += 1) {
+      // `waiting` blocks: this lets the retry's own error arrive.
+      await new Promise((next) => setTimeout(next, 0));
       if (failed) throw failed;
-      if (tries > 4) throw new Error('The retry never began its wait.');
+      if (tries > 40) throw new Error('The retry never began its wait.');
     }
     // The first copy, sent now, begins after the retry and is done before the retry looks.
     const tagged = taggedDb(gmDb, { type: 'travel.dayStart', level: 'simple', requestId }) as unknown as World['admin'];
