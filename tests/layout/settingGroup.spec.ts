@@ -385,18 +385,23 @@ for (const size of [
 
       // Purpose (#1360, review 10 of PR 1452, finding 1): the toolkit's new look stays on the toolkit's row: an
       // adventure's row in a setting's chapters still glows as every part row does, with no inside space, square, and
-      // no layer behind it.
+      // no layer behind it. The clock stands still from before the tap: the glow lasts one second from the tap, and on a
+      // slow machine that second was over before the row was read (#2173).
       test('92-6: an adventure switched keeps the part rows’ own glow', async ({ page }) => {
+        await page.clock.install();
         const group = await openSetting(page, 'Fen Rules, Advanced', ['Adventures']);
         const row = group.locator('.part-row').filter({ hasText: 'Up the Slow River' });
         const before = await row.evaluate((el) => [getComputedStyle(el).paddingInlineStart, getComputedStyle(el).paddingInlineEnd]);
+        await pauseClockNow(page);
         await row.getByRole('switch').click();
-        await expect(row).toHaveClass(/reveal-glow/, { timeout: 500 });
+        await expect(row).toHaveClass(/reveal-glow/);
         const look = await row.evaluate((el) => {
           const css = getComputedStyle(el);
           return { padding: [css.paddingInlineStart, css.paddingInlineEnd], radius: css.borderTopLeftRadius, layer: getComputedStyle(el, '::before').content };
         });
         expect(look).toEqual({ padding: before, radius: '0px', layer: 'none' });
+        await page.clock.runFor(1100);
+        await expect(row, 'the glow ends').not.toHaveClass(/reveal-glow/);
       });
 
       // Purpose (#1360, review of PR 1447 finding 1): set-up step 3 draws the same toolkit row; there too its switch

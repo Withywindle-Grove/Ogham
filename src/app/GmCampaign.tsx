@@ -25,13 +25,14 @@ import {
 } from '../core/gmCampaign.ts';
 import { inviteLink } from '../core/invites.ts';
 import type { Db } from '../core/supabase.ts';
-import { editCharacter, restoreCharacter, reviewCharacter } from '../modules/characters/commands.ts';
+import { restoreCharacter, reviewCharacter } from '../modules/characters/commands.ts';
 import { languageList, languageText } from '../modules/characters/creationGuide.ts';
+import { changeCreation } from './creationRecord.ts';
 import { exceptionsOf, withoutException } from './creationReview.ts';
 import { creationShown } from './patronGarb.ts';
 import { patronFirstForGm, patronNeededIn } from '../modules/characters/patrons.ts';
 import { alignmentNamesOf } from '../modules/characters/whoTheyAre.ts';
-import { loadFieldDefinitions, type FieldDefinition, type FieldValues } from '../modules/characters/fields.ts';
+import { loadFieldDefinitions, type FieldDefinition } from '../modules/characters/fields.ts';
 import { CampaignHeading, EditCampaignDialog, useCampaignHeading } from './CampaignHeading.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { canShare, copyText, shareLink } from './clipboard.ts';
@@ -1385,12 +1386,15 @@ function ApprovalRow({
     if (busy || !languagesKey) return;
     const button = tappedButton();
     setBusy(true);
-    const fields = (typeof character.fields === 'object' && character.fields !== null ? character.fields : {}) as FieldValues;
-    const left = languageList(fields[languagesKey]).filter((n) => n.trim().toLowerCase() !== e.name.trim().toLowerCase());
-    const result = await runCommand(registry, db, user, editCharacter, {
-      character,
-      changes: { fields: { ...fields, [languagesKey]: languageText(left) }, creation: withoutException(character.creation, e) },
-    });
+    // Taken off the record and the languages as saved now, not as this screen loaded them (#2163); gone already, nothing is saved.
+    const result = await changeCreation(
+      { db, user, character },
+      (now) => (exceptionsOf(now).some((other) => keyOf(other) === keyOf(e)) ? withoutException(now, e) : null),
+      (fields) => {
+        const languages = languageList(fields[languagesKey]);
+        return { field: { key: languagesKey, value: languageText(languages.filter((n) => n.toLowerCase() !== e.name.trim().toLowerCase())) } };
+      },
+    );
     setBusy(false);
     // The exception's row goes and the review shows the language gone: no toast (table 92-T, a result the screen shows).
     if (result.ok) onReviewed(null);

@@ -206,4 +206,38 @@ describe('exceptions first on the approval card (final drafts D)', () => {
     await waitFor(() => expect((hollis().fields as Record<string, unknown>).languages).toBe('Fen common, Deep croak'));
     expect((hollis().creation as Record<string, unknown>).specialApprovals).toBeUndefined();
   });
+
+  /** What the player's device saved after the GM's card was read: a buy, a language and another exception. */
+  function playerSaves(change: (creation: Record<string, unknown>) => Record<string, unknown>, languages: string) {
+    const row = hollis();
+    Object.assign(row, { creation: change(row.creation as Record<string, unknown>), fields: { ...(row.fields as object), languages, background: 'Mud diver' }, updated_at: '2026-12-24T12:00:00Z' });
+  }
+  const takeOldLanternOff = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(within(screen.getByRole('group', { name: 'Needs your special approval: Old lantern' })).getByRole('button', { name: 'Take it off' }));
+
+  // Purpose (#2163): only that exception and its language go; what the player saved since the GM's card was read stays.
+  it('Take it off keeps what the player saved since the card was read', async () => {
+    waitingGuided({ languages: 'Fen common, Deep croak, Old lantern' });
+    flagged(hollis());
+    const user = await openCard();
+    const bought = [{ label: 'Reed rope', price: 10 }];
+    const heron = { step: 'languages', entryId: 'heron-call', name: 'Heron-call', requirement: 'Rarely heard' };
+    playerSaves((was) => ({ ...was, bought, specialApprovals: [...(was.specialApprovals as unknown[]), heron] }), 'Fen common, Deep croak, Old lantern, Heron-call');
+    await takeOldLanternOff(user);
+    await waitFor(() => expect((hollis().creation as Record<string, unknown>).specialApprovals).toEqual([heron]));
+    expect((hollis().creation as Record<string, unknown>).bought).toEqual(bought);
+    expect(hollis().fields).toMatchObject({ languages: 'Fen common, Deep croak, Heron-call', background: 'Mud diver' });
+  });
+
+  // Purpose (#2163): an exception the player already took off themselves is not taken off again: nothing is saved.
+  it('Take it off saves nothing when the player has taken the exception off already', async () => {
+    waitingGuided({ languages: 'Fen common, Deep croak, Old lantern' });
+    flagged(hollis());
+    const user = await openCard();
+    playerSaves((was) => ({ ...was, specialApprovals: [] }), 'Fen common, Heron-call');
+    const saved = structuredClone(hollis());
+    await takeOldLanternOff(user);
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Needs your special approval: Old lantern' })).toBeNull());
+    expect(hollis()).toEqual(saved);
+  });
 });
