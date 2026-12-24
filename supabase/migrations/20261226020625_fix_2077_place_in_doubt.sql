@@ -123,17 +123,19 @@ $$;
 
 -- builds on: private.level_unsafe from 20261226020450_doors_1955_updates_and_own_states.sql
 -- As there, but every hidden way touches a level whose place is not found, or is in doubt: before, the place's stored id
--- stood in, which no way climbs to. No look of the GM's device counts there: the device finds the ways on another level.
+-- stood in, which no way climbs to. Where it is in doubt no look of the GM's device counts: the device finds the ways on
+-- another level. A place the pack simply does not have is not in doubt, and there a look counts, as before.
 create or replace function private.level_unsafe(level public.level_grids) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 declare
   pack uuid;
   entry_id text;
+  doubt boolean;
   looked jsonb;
   way record;
 begin
-  select p.pack_id, case when not private.place_in_doubt(p.pack_id, p.pack_entry_id) then private.place_id_now(p.pack_id, p.pack_entry_id) end
-  into pack, entry_id from public.places p where p.id = level.place_id;
+  select p.pack_id, private.place_in_doubt(p.pack_id, p.pack_entry_id), private.place_id_now(p.pack_id, p.pack_entry_id)
+  into pack, doubt, entry_id from public.places p where p.id = level.place_id;
   if pack is null then return false; end if;
   for way in
     select e.pack_entry_id as id, coalesce(w.whole -> 'door', 'null'::jsonb) as point, w.whole ->> 'from' as from_place, w.whole ->> 'to' as to_place
@@ -151,13 +153,13 @@ begin
     end if;
     -- A look counts only where the device can have found the way on this level: not where the level's place is in doubt, nor
     -- where a room of the way sits under a place in doubt that the pack took out (the device looks for the room there).
-    continue when entry_id is not null and looked -> way.id is not distinct from way.point
+    continue when not doubt and looked -> way.id is not distinct from way.point
       and not exists (
         select 1 from unnest(array[way.from_place, way.to_place]) p(id)
         cross join lateral private.place_chain_whole(pack, private.stock_trim(p.id)) c
         where (c.entry).removed and private.place_in_doubt(pack, (c.entry).pack_entry_id)
       );
-    if entry_id is null or private.place_under(pack, way.from_place, entry_id) or private.place_under(pack, way.to_place, entry_id) then
+    if doubt or entry_id is null or private.place_under(pack, way.from_place, entry_id) or private.place_under(pack, way.to_place, entry_id) then
       return true;
     end if;
   end loop;
