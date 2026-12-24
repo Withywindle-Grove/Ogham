@@ -194,6 +194,7 @@ import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWa
 import { firstAnswer, HitPanel, hitTitle, ReminderCard, rollsTable, rollTitle, type CardRoll } from './ReminderCard.tsx';
 import { HourTrack, ProcedureList, ProcedureStrip } from './SceneProcedure.tsx';
 import { GmReminders, PlayerReference } from './SceneReminders.tsx';
+import { StillShownItem, StillShownSheet, type StillShown } from './StillShown.tsx';
 import { registry } from './services.ts';
 import { countTreasureOnArrival } from './partyXpFeed.ts';
 import { useMessaging } from './Messages.tsx';
@@ -365,6 +366,8 @@ export function SceneTime({
   // after Yes the summary offers Start downtime · Not yet, and Not yet puts that offer away on this screen.
   const [notYet, setNotYet] = useState(false);
   const [asking, setAsking] = useState<'by' | 'part' | 'day' | 'checklist' | 'date' | 'season' | 'no-check' | 'light' | 'check' | 'camp' | 'reminders' | 'why' | 'depart' | 'method' | 'giveXp' | 'hooks' | null>(null);
+  // The list "Players still see" (#2083), as its line in the ⋯ read it.
+  const [stillShown, setStillShown] = useState<readonly StillShown[] | null>(null);
   // FX2-14 (72-G2): the session number's pop-up, opened from "Session 4." in the GM's head.
   const [numberOpen, setNumberOpen] = useState(false);
   // Once a player lights their light from the Light pop-up, focus goes back to the Light fact, which then names the
@@ -2563,6 +2566,8 @@ export function SceneTime({
           </MenuItem>
         )}
         <GmSceneMenu rows={menuRows} />
+        {/* What players still see of a pack that lost it (#2083): there only when there is something to hide. */}
+        <StillShownItem db={db} user={user} campaignId={campaign.id} onOpen={setStillShown} />
       </MenuItems>
     </MoreMenu>
   );
@@ -3401,6 +3406,7 @@ export function SceneTime({
               />
             ))}
           {restAbout && (gm || !bandRest) && <RestRule head={bandRest ? `${bandRest.value}.${bandRest.sub && bandRest.sub !== restWords[0] ? ` ${bandRest.sub}` : ''}` : null} words={restWords} onClose={() => setRestAbout(false)} />}
+          {stillShown && <StillShownSheet db={db} user={user} shows={stillShown} onClose={() => setStillShown(null)} />}
           {lightAbout && gm && (
             <Dialog label="Light" onClose={() => setLightAbout(false)}>
               <p className="time-strip__notes">

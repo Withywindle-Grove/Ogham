@@ -662,7 +662,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       data={data}
       packId={packId}
       read={cardLines?.read ?? null}
-      eyes={reading ? { blocked: notHere } : between || !place ? { blocked: notYet } : { placeId: place.id, group }}
+      eyes={reading ? { blocked: notHere, group } : between || !place ? { blocked: notYet, group } : { placeId: place.id, group }}
       explain={blocked.explain}
       onTap={tapBox}
       onCreature={(id, button) => openEntry('statBlock', id, button)}

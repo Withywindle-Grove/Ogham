@@ -174,6 +174,11 @@ export function useMagicRowVersion(): number {
   return useHeldWhileHidden(useContext(Context)?.tableVersions.magicRow ?? 0);
 }
 
+/** Goes up by one after a log line about a shown picture or a group's members (from any device of the GM's), or on coming back. */
+export function useBookPicturesVersion(): number {
+  return useHeldWhileHidden(useContext(Context)?.tableVersions.bookPictures ?? 0);
+}
+
 /** Goes up by one after a picture shown to a group, hidden or put away (from any device), or on coming back to the page. */
 export function usePicturesVersion(): number {
   return useHeldWhileHidden(useContext(Context)?.tableVersions.pictures ?? 0);

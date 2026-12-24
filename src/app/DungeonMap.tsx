@@ -7,7 +7,8 @@
 //   * Next turn is the strip's own (`onNextTurn`): it carries out every group's plan with the clock's step
 //     (turnPlans.ts). The map closes once the clock has moved; a turn that did not go leaves it open.
 //   * Whether this map opens where the party stands is useBigMapHere.tsx's; put down anywhere is DungeonMapWays.tsx's; the
-//     eyes are mapEyes.tsx's; the Players' view and the players' copies of each level (sb-1) are DungeonMapReveal.tsx's.
+//     eyes are mapEyes.tsx's; the close after a turn is useCloseAfterTurn.ts's; the Players' view and the players' copies of
+//     each level (sb-1) are DungeonMapReveal.tsx's.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
@@ -38,6 +39,7 @@ import { usePutDown } from './DungeonMapWays.tsx';
 import { TURN_TILE_WORDS } from './GmTurnTile.tsx';
 import { useMapEyes } from './mapEyes.tsx';
 import { registry } from './services.ts';
+import { useCloseAfterTurn } from './useCloseAfterTurn.ts';
 import { DOORS_FAILED_WORDS, useSentDoors } from './useLevelDoors.ts';
 import { usePlayersPicture } from './usePlayersPicture.tsx';
 
@@ -110,11 +112,11 @@ export function DungeonMap({
     logChanged();
     onChanged?.();
   };
-  const [read, setRead] = useState<{ round: number; value: MapRead | 'none' | null } | undefined>(undefined);
+  const [read, setRead] = useState<{ round: number; turnAt: number; value: MapRead | 'none' | null } | undefined>(undefined);
   const packKey = `${place.pack?.packId ?? ''}:${place.pack?.entryId ?? ''}`;
   useEffect(() => {
     let live = true;
-    void loadMapRead(db, user.id, campaignId, place).then((value) => live && setRead({ round, value }));
+    void loadMapRead(db, user.id, campaignId, place).then((value) => live && setRead({ round, turnAt, value }));
     return () => {
       live = false;
     };
@@ -194,22 +196,15 @@ export function DungeonMap({
     });
   }
 
-  // The turn tapped here: the map closes when the clock has moved.
-  const [tappedAt, setTappedAt] = useState<number | null>(null);
-  const close = useRef(onClose);
-  useEffect(() => {
-    close.current = onClose;
-  });
-  useEffect(() => {
-    if (tappedAt !== null && turnAt !== tappedAt) close.current();
-  }, [tappedAt, turnAt]);
+  const { turned, tapped, close } = useCloseAfterTurn({ turnAt, readAt: read?.turnAt, onClose });
   async function next(button: Element) {
+    if (turned) return;
     // A plan still on its way is part of this turn.
     if (!(await saving.current)) {
       saving.current = Promise.resolve(true);
       return;
     }
-    setTappedAt(onNextTurn(button) ? turnAt : null);
+    tapped(onNextTurn(button));
   }
 
   // The read failed, or the place is on no level: say so and close (the tile and Travel fall back to what is built).
@@ -219,7 +214,7 @@ export function DungeonMap({
       show({ text: "Couldn't load the dungeon's map. Check your connection and try again.", error: true });
       close.current();
     } else if (failed === 'none') close.current();
-  }, [failed, show]);
+  }, [failed, show, close]);
 
   const [familiarAhead, setFamiliarAhead] = useState<boolean | null>(null);
   async function setFamiliar(on: boolean) {
@@ -228,7 +223,7 @@ export function DungeonMap({
     const done = await runCommand(registry, db, user, setTurnFamiliar, { campaignId, group, familiar: on });
     if (!done.ok) blocked.explain(done.message, '');
     const fresh = await loadMapRead(db, user.id, campaignId, place);
-    if (fresh && fresh !== 'none') setRead({ round: rounds.current, value: fresh });
+    if (fresh && fresh !== 'none') setRead({ round: rounds.current, turnAt, value: fresh });
     setFamiliarAhead(null);
     logChanged();
     onChanged?.();

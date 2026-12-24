@@ -17,7 +17,8 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // another group (the group's record is carried or put aside). `magicRow`: a magic item's row shown or hidden, or an Undo
 // of it (#1674); the GM's log alone has these lines. `pictures`: a creature's or a person's picture shown to a
 // group (#1673): the GM's show, hide or Undo; a player's put away; and for players, who get no line of a show, their
-// group's own signal, which Next turn never moves. `traps`: a trap changed, or that undone (#1697).
+// group's own signal, which Next turn never moves. `traps`: a trap changed, or that undone (#1697). `bookPictures`: the
+// eyes of a place's own pictures (#2043), the GM's.
 export const TABLE_VERSIONS = {
   xp: PARTY_XP_TABLES,
   level: new Set(LEVEL_TABLES),
@@ -25,6 +26,7 @@ export const TABLE_VERSIONS = {
   notices: new Set(['player_marks', 'hook_sends', 'calls_seen', 'hook_send_ends']),
   votes: new Set(['scene_votes']),
   bookRow: new Set(['place_row_shows', 'party_group_members']),
+  bookPictures: new Set(['picture_shows', 'party_group_members']),
   magicRow: new Set(['magic_row_shows']),
   pictures: new Set(['picture_shows', 'picture_put_aways', 'party_group_members', 'group_place_signals']),
   suggestions: new Set(['scene_suggestions', 'scene_suggestions_put_away']),

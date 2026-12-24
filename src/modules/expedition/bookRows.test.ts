@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { PackEntry } from '../library/packFile.ts';
 import { readPackFile } from '../library/packMarkdown.ts';
 import fixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
-import { bookRowsOf } from './bookRows.ts';
+import { bookRowsOf, sheetsOf } from './bookRows.ts';
 
 function imported(): PackEntry[] {
   const read = readPackFile('pack-format-for-the-scene.pack.json', fixture);
@@ -53,6 +53,17 @@ describe('the rows of a place whose marks are right', () => {
     const entries = imported();
     const box = bookRowsOf(placeOf(entries, 'sl-arrival'), entries)[3]!.block;
     expect(box.kind === 'box' && box.blocks[1]).toEqual({ kind: 'statLine', text: "Bog lurker: armour 7, 2 hit dice, 1 bite, moves 30'", statBlockId: 'sl-bog-lurker' });
+  });
+
+  // Purpose (#2083): the sheets a text opens, as its card draws them: the creature of a stat line in a box, the person of
+  // a tap, and not the person's own stat block, whose line in their box opens the person.
+  it('names whose sheet the text opens', () => {
+    const entries = imported();
+    expect(sheetsOf(bookRowsOf(placeOf(entries, 'sl-arrival'), entries))).toEqual([{ kind: 'statBlock', id: 'sl-bog-lurker' }, { kind: 'npc', id: 'sl-npc-wren' }]);
+    const odo = { kind: 'npc', packEntryId: 'odo', name: 'Odo', data: { statBlockId: 'mender' } };
+    const lines = [{ statLine: 'Odo: armour 9.', statBlockId: 'mender' }, { statLine: 'His dog: bites.', statBlockId: 'reed-dog' }];
+    const place = { gm: { text: { blocks: [{ box: lines, title: 'Odo', tap: { npc: 'odo' } }, { box: lines.slice(0, 1), title: 'A mender' }] } } };
+    expect(sheetsOf(bookRowsOf(place, [odo]))).toEqual([{ kind: 'npc', id: 'odo' }, { kind: 'statBlock', id: 'reed-dog' }, { kind: 'statBlock', id: 'mender' }]);
   });
 });
 

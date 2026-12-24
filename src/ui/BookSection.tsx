@@ -8,13 +8,15 @@ import { Icon } from './icons.tsx';
 import { TextLink } from './LinkInText.tsx';
 import './BookRows.css';
 
-export function BookSection({ row, name, eye, shown, under, onTrap }: {
+export function BookSection({ row, name, eye, shown, small, under, onTrap }: {
   row: BookRow<unknown>;
   /** The heading's words, drawn. */
   name: ReactNode;
   eye: ReactNode;
   /** How many of its rows players see; null while the eyes are unread. */
   shown: number | null;
+  /** The address of the picture whose small copy a shut one shows (#2043); it says nothing. */
+  small: string | null;
   /** Draws what stands under it; null: nothing does, and the heading is words alone. */
   under: (() => ReactNode) | null;
   /** Opens the trap whose row the heading is; null for any other. */
@@ -31,6 +33,7 @@ export function BookSection({ row, name, eye, shown, under, onTrap }: {
       <span className="book-rows__shown">{shown} shown</span>
     </>
   );
+  const copy = !open && small && <img className="book-rows__small" src={small} alt="" />;
   return (
     <div className="book-rows__section">
       <div className={`book-rows__row${row.id === null ? '' : ' book-rows__row--eye'} book-rows__head`}>
@@ -48,12 +51,14 @@ export function BookSection({ row, name, eye, shown, under, onTrap }: {
                 </TextLink>
               </span>
               {count}
+              {copy}
             </span>
           ) : under ? (
             <button {...fold} className="book-rows__fold book-rows__fold--tap">
               {chevron}
               <span className="book-rows__fold-name">{name}</span>
               {count}
+              {copy}
             </button>
           ) : (
             <span className="book-rows__fold book-rows__fold--none">

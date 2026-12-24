@@ -499,6 +499,20 @@ describe('Next turn (pts-13)', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  // Purpose (review of #2043): the map stays up while it reads what the turn explored. A second tap in that moment must
+  // not make a second turn.
+  it('makes one turn, though it is tapped again before the map closes', async () => {
+    const [onNextTurn, onClose] = [vi.fn(() => true), vi.fn()];
+    const view = open({ onNextTurn, onClose });
+    await loaded();
+    fireEvent.click(nextTurn());
+    await waitFor(() => expect(onNextTurn).toHaveBeenCalledTimes(1));
+    view.rerender(theMap({ onNextTurn, onClose, turnAt: 600 }));
+    fireEvent.click(nextTurn());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onNextTurn).toHaveBeenCalledTimes(1);
+  });
+
   // Purpose: with no plan it works too (time passes, nobody moves); and a clock that another tap moved does not close a map
   // whose Next turn was refused or never tapped.
   it('works with no plan, and leaves the map open when the turn was refused', async () => {

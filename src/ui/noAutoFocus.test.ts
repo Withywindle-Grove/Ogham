@@ -71,6 +71,8 @@ const FOCUS_CALLS: Record<string, number> = {
   // Back to the Scene's Light fact once a light is lit (P10 audit 1): the fact, a button, never a field. And after
   // "Got it" puts a players' revealed card away (sf-7b): the next revealed card's "Got it", a button, never a field.
   '/src/app/SceneTime.tsx': 2,
+  // The next eye of the list, after a row left it (#2083): a switch.
+  '/src/app/StillShown.tsx': 1,
   // Back to the players' Light tile as "Light which?" shuts (#1692, #1228): the tile, a button, only when focus has fallen
   // to the page; never on open and never a field.
   '/src/app/PlayersSceneTiles.tsx': 1,
