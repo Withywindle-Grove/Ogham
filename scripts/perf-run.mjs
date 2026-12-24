@@ -17,7 +17,7 @@ import { createClient } from '@supabase/supabase-js';
 import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, tapMs } from './perf-count.mjs';
 import { dungeonLines, dungeonResult, dungeonTaps } from './perf-dungeon.mjs';
 import { timeGmEncounter } from './perf-encounter.mjs';
-import { delayed, menu, openStep, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
+import { delayed, menu, openStep, startTrip, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
 import { readyToGive } from './perf-give.mjs';
 
@@ -260,16 +260,7 @@ async function drive({ devices, quiet }, home, world) {
   // Not counted: the GM starts a session and an expedition, so Next turn is there.
   const setupAt = Date.now();
   await gm.getByRole('button', { name: 'Start session' }).click();
-  await gm.getByRole('button', { name: 'Depart' }).click();
-  const sheet = gm.getByRole('dialog', { name: /Depart$/ });
-  const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
-  if ((await unpicked.count()) > 0) {
-    await unpicked.click();
-    await gm.getByRole('button', { name: /^Other: / }).click();
-    await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
-    await gm.getByRole('button', { name: 'Set place' }).click();
-  }
-  await sheet.getByRole('button', { name: 'Start' }).click();
+  await startTrip(gm, PLACE);
   const nextTurn = await openStep(gm); // Move on's own tap is not counted
   await quiet('the expedition starting');
 

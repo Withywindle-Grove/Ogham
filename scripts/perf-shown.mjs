@@ -69,6 +69,28 @@ export async function openStep(gm) {
 export const turnTwo = (page) => page.getByRole('heading', { name: /, turn 2$/ });
 
 /**
+ * The GM starts an expedition from Start expedition's sheet (#1695): a place typed under Other… where none is picked yet,
+ * and Dungeon where the sheet asks the way of exploring, so it steps by turns (the layout checks' departStart does the same).
+ */
+export async function startTrip(gm, place) {
+  await gm.getByRole('button', { name: 'Depart' }).click();
+  const sheet = gm.getByRole('dialog', { name: 'Start expedition' });
+  const start = sheet.getByRole('button', { name: 'Start' });
+  await start.waitFor({ timeout: 30_000 });
+  const dungeon = sheet.getByRole('group', { name: 'Way of exploring' }).getByRole('button', { name: 'Dungeon' });
+  const unpicked = sheet.getByRole('button', { name: 'Where: Pick a Location' });
+  if ((await unpicked.count()) > 0) {
+    await unpicked.click();
+    await gm.getByRole('button', { name: /^Other: / }).click();
+    await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(place);
+    await gm.getByRole('button', { name: 'Set place' }).click();
+    await dungeon.waitFor({ timeout: 30_000 }); // shown once the campaign's rules are read (#1227)
+  }
+  if ((await dungeon.count()) > 0) await dungeon.click();
+  await start.click();
+}
+
+/**
  * Each screen's way to be opened again, through the drawer (a tablet has no tab row since the menu put-away, #1167):
  * the Sections row it leaves for, its own row, and the mark that it is shown. The Player tab is kept drawn while hidden
  * (KeptTab, the `hidden` attribute), so its mark, its Vitals, shows only while the tab does.
