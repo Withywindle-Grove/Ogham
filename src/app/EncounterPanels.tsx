@@ -8,6 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { cardWords, rowOfHit, type EncounterCard, type MetCard } from '../modules/expedition/encounterPlay.ts';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
 import { rowCountShown, type ReadTable } from '../modules/expedition/tables.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { Chip, EyeToggle } from '../ui/parts.tsx';
@@ -63,7 +64,7 @@ export function HitEncounterPanel({ card, tables, statBlock, watches, onWatch, o
   const missingElse = (found?.row.missing ?? []).filter((ref) => !inList.has(ref));
   const notes = [
     ...(howMany && !onBox ? [`How many: ${howMany}`] : []),
-    ...(found?.row.note ? [found.row.note] : []),
+    ...(found?.row.note ? [plainLinks(found.row.note)] : []),
     ...(missingElse.length > 0 ? [missingWords(missingElse)] : []),
     ...(card.encounter.watch ? [`Awake: ${shownWatch(card.encounter.watch)}`] : []),
   ];

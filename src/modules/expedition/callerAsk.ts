@@ -10,6 +10,9 @@ export interface AskedWay {
   key: string;
 }
 
+/** The row of the route an ask names: the first half of its prompt's `way`. */
+export const askedRowOf = (prompt: Pick<MoveOnPrompt, 'way'>): string => prompt.way.split('|')[0]!;
+
 /**
  * The GM's way an ask names: its prompt's `way` is "<route row id>|<by>", the key of the players' read
  * (`playersDestinationsOf`), turned into the GM's key ("<route pack id>|<by>") through the read's `routeRows`. Null
@@ -17,9 +20,8 @@ export interface AskedWay {
  */
 export function askedWayOf(read: Pick<MoveOnRead, 'ways' | 'routeRows'>, prompt: Pick<MoveOnPrompt, 'way' | 'by'>): AskedWay | null {
   const bar = prompt.way.indexOf('|');
-  const rowId = bar < 0 ? prompt.way : prompt.way.slice(0, bar);
   const by = bar < 0 ? prompt.by : prompt.way.slice(bar + 1);
-  const routeId = read.routeRows.get(rowId);
+  const routeId = read.routeRows.get(askedRowOf(prompt));
   if (!routeId) return null;
   for (const link of read.ways) {
     if (link.route.id !== routeId || link.closed) continue;

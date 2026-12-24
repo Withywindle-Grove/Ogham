@@ -17,7 +17,7 @@ import { pointsUnspent, readExpertise, type Expertise } from '../modules/charact
 import { findLatestChange, undoChange } from '../core/undo.ts';
 import { campaignChoices, weaponSetup } from './weaponSetup.ts';
 import { TraitListStep } from './TraitListStep.tsx';
-import { layoutHints, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
+import { layoutHints, nothingLeftToPick, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
 import { abilityNames, classRace } from '../modules/characters/creation.ts';
 import { grantedWords, grantTraitGear, traitUnchanged, undoTraitGear } from './traitGear.ts';
 import { entryRollPlan, powerSpell, rolledSpellOf, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
@@ -52,6 +52,7 @@ export function finishSteps({
   level,
   weaponSkills,
   expertise,
+  fields,
 }: {
   creation: unknown;
   classRef: string | null;
@@ -62,6 +63,8 @@ export function finishSteps({
   weaponSkills: unknown;
   /** The expertise points as saved (actors.expertise, G-208). */
   expertise?: unknown;
+  /** The sheet's field values: which picks a list already holds. */
+  fields?: unknown;
 }): { id: string; name: string }[] {
   // Weapon skills come back to To finish whenever picks are unspent, after a level-up too (the ruling, 2026-11-01).
   const weapons = weaponSetup(setting, classRef, level);
@@ -70,7 +73,8 @@ export function finishSteps({
   // list a per-race field points at follows the race (m5b-0c slice 6, cr-17).
   const klass = entryByRef(setting?.all, 'class', classRef) ?? null;
   const raceId = raceRef ?? (klass && setting ? (classRace(klass.data, setting.all.filter((e) => e.kind === 'race'))?.packEntryId ?? null) : null);
-  const traits = traitSteps(fieldDefs, traitListsOf(setting?.all ?? []), setting ? { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', raceId), choices: campaignChoices(setting) } : {});
+  const lists = traitListsOf(setting?.all ?? []);
+  const traits = traitSteps(fieldDefs, lists, setting ? { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', raceId), choices: campaignChoices(setting), ...(classRef ? { taker: { classIds: idsOfRef(setting.all, 'class', classRef), level } } : {}) } : {});
   // Expertise (G-208, ex-5, ex-8): back on the card whenever points are unspent, after a level too, and for a
   // character the option reached after it was made (every point its level gives).
   const points = expertiseSetup(klass?.data, setting?.rulesSets ?? []);
@@ -78,8 +82,10 @@ export function finishSteps({
   // A patron is never finished here: one put off can't be sent or approved until it is picked on the Patron step (pt-10; the
   // lead's ruling, 2026-11-11), so the card never lists it.
   const listed = toFinishOf(creation).filter((s) => s !== 'weaponSkills' && s !== 'patron' && s !== 'expertise');
+  // Nor a list with set levels (07 `atLevels`) with no pick left to make (#2102).
+  const picked = (id: string) => nothingLeftToPick(id, lists, traits, isRecord(fields) ? fields : {});
   return [
-    ...listed.map((id) => ({ id, name: traits.find((t) => t.id === id)?.list.name ?? toFinishName(id) })),
+    ...listed.filter((id) => !picked(id)).map((id) => ({ id, name: traits.find((t) => t.id === id)?.list.name ?? toFinishName(id) })),
     ...(unspent > 0 ? [{ id: 'weaponSkills', name: `Weapon skills: ${unspent} to pick` }] : []),
     // "Expertise, 1 to spend" (X5), in the pack's word for its points.
     ...(points && toSpend > 0 ? [{ id: 'expertise', name: `${points.rule.name}, ${toSpend} to spend` }] : []),
@@ -133,12 +139,12 @@ export function FinishCreation({
   const picks = weaponSkillsOf(weaponSkills);
   const klass = entryByRef(setting?.all, 'class', classRef) ?? null;
   const raceId = raceRef ?? (klass && setting ? (classRace(klass.data, setting.all.filter((e) => e.kind === 'race'))?.packEntryId ?? null) : null);
-  const traits = traitSteps(fieldDefs, traitListsOf(setting?.all ?? []), setting ? { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', raceId), choices: campaignChoices(setting) } : {});
+  const traits = traitSteps(fieldDefs, traitListsOf(setting?.all ?? []), setting ? { layout: layoutHints(setting.all), raceId: idsOfRef(setting.all, 'race', raceId), choices: campaignChoices(setting), ...(classRef ? { taker: { classIds: idsOfRef(setting.all, 'class', classRef), level } } : {}) } : {});
   const traitOf = (id: string) => traits.find((t) => t.id === id) ?? null;
   // Expertise (G-208, ex-5, ex-8): the component needs the setup to open the step; the card's list is `finishSteps`.
   const points = expertiseSetup(klass?.data, setting?.rulesSets ?? []);
   const savedPoints = readExpertise(expertise);
-  const steps = finishSteps({ creation, classRef, raceRef, fieldDefs, setting, level, weaponSkills, expertise });
+  const steps = finishSteps({ creation, classRef, raceRef, fieldDefs, setting, level, weaponSkills, expertise, fields });
   if (steps.length === 0) return null;
   const values = isRecord(fields) ? fields : {};
   const languagesField = fieldDefs.find((def) => def.key.toLowerCase() === 'languages' && !def.hidden) ?? null;

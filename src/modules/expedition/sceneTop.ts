@@ -12,7 +12,7 @@ import type { Chance, Mode, WeatherIcon } from './modes.ts';
 import type { Place } from './placePlay.ts';
 import { checkChanceWords, checkWhenWords, ruleBlocks, type ChainEntry, type RuleBlock } from './placeRules.ts';
 import { isCastLight, type CharacterLight } from './lightPlay.ts';
-import { ancestorsOf, childrenOf, inPlaceOrder, isArea, isLocation, packsWithPlaces, rootsOf, searchPlaces, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, childrenOf, inPlaceOrder, isArea, isLocation, packsWithPlaces, placeOf, rootsOf, searchPlaces, type PackPlace } from './placeTree.ts';
 
 /** The session's state (S9): never played, played before with none running (paused), or running. */
 export type SessionState = 'none' | 'paused' | 'running';
@@ -614,7 +614,7 @@ export function departOpenGroup(groups: readonly LocationGroup[], places: readon
   const keyOf = (at: PackPlace) => (isLocation(at) ? groupKeyOf(at, areaOf(places, at)) : `${at.packId}:${at.entryId}`);
   if (picked && isLocation(picked) && keys.has(keyOf(picked))) return keyOf(picked);
   for (const visit of recent) {
-    const at = visit.pack ? places.find((p) => p.packId === visit.pack!.packId && p.entryId === visit.pack!.entryId) : undefined;
+    const at = visit.pack ? placeOf(places, visit.pack.packId, visit.pack.entryId) : undefined;
     if (!at) continue;
     const key = keyOf(at);
     if (keys.has(key)) return key;

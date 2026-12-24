@@ -5,6 +5,7 @@
 // `compact` is the Compact time strip (DG2), on the GM's other screens; it shares the card with Scene (useSticky).
 import { partyMembersOf } from './partyMembers.ts';
 import { STORED_SEPARATOR } from '../core/storedWords.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import { possessive } from '../core/nameWords.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from 'react';
 import { isGm, runCommand, type Command, type CurrentUser } from '../core/commands.ts';
@@ -845,11 +846,12 @@ export function SceneTime({
     };
   }, [db, campaign.id, expeditionId, onStore, gmOnStore, logVersion, version]);
   // A row's one-line description at every level (B2): its note, or the stat block's description it names.
+  // A block's description may be another pack's than the table's: its links are labels here (#2071).
   const statBlockLines = useMemo(() => {
     const map = new Map<string, string>();
     for (const e of setting?.all ?? []) {
       const said = e.kind === 'statBlock' ? (e.data as Record<string, unknown>).description : undefined;
-      if (typeof said === 'string' && said.trim()) map.set(e.packEntryId, said.trim());
+      if (typeof said === 'string' && said.trim()) map.set(e.packEntryId, plainLinks(said.trim()));
     }
     return map;
   }, [setting]);
@@ -879,7 +881,7 @@ export function SceneTime({
     // Only the tables in play: one an option or the campaign's allowed state switches off is offered nowhere (US 24, #322).
     for (const e of entriesInPlay(setting?.all ?? [])) {
       if (e.kind !== 'table') continue;
-      const read = readTable(e.packEntryId, e.name, e.data);
+      const read = readTable(e.packEntryId, e.name, e.data, e.packId);
       if (read) map.set(e.packEntryId, read);
     }
     // A row's stat block and next table may be in another attached pack (December 5a): resolved once, here.
@@ -2385,7 +2387,7 @@ export function SceneTime({
         ].filter((f): f is Fact => f !== null);
   // The table library ("Table library ›", the only place a pin is set): between expeditions only, since the ⋯ menu lost
   // its "Encounter tables" row (scene-build SB2; #1670).
-  const tablesLibrary = <TablesLibrary tables={tables} pinned={pins ? new Set(pinIds) : null} onPin={(id, on) => void pinNow(id, on)} describe={describeRow} terrain={groundNow} />;
+  const tablesLibrary = <TablesLibrary tables={tables} pinned={pins ? new Set(pinIds) : null} onPin={(id, on) => void pinNow(id, on)} describe={describeRow} terrain={groundNow} links={settingLinks} />;
   const bandCheck = bandFacts.find((f) => f.id === 'check') ?? null;
   const bandPart = bandFacts.find((f) => f.id === 'part') ?? null;
   // The Rest fact's whole words head its sheet (tv-1: the tile may cut them).

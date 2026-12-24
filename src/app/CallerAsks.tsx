@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
-import { askedPlaceOf, askedWayOf, CALLER_ASK_WORDS, firstNameOf } from '../modules/expedition/callerAsk.ts';
+import { askedPlaceOf, askedRowOf, askedWayOf, CALLER_ASK_WORDS, firstNameOf } from '../modules/expedition/callerAsk.ts';
 import { wayMoveOf } from '../modules/expedition/moveOnRows.ts';
 import { loadMoveOn, moveBlocked, type MoveOnRead } from '../modules/expedition/moveOnWays.ts';
 import { readMoveOnPrompt, type MoveOnPrompt } from '../modules/requests/moveOnAsk.ts';
@@ -47,7 +47,7 @@ async function loadAsk(db: Db, campaignId: string, expeditionId: string | null, 
   const ask = (waiting ?? []).find((r) => r.kind === 'moveOn' && (r.group ?? 1) === group);
   const prompt = ask ? readMoveOnPrompt(ask.prompt) : null;
   if (!ask || !prompt) return null;
-  const [names, read] = await Promise.all([loadRequestNames(db, ask.actorId ? [ask.actorId] : []), expeditionId ? loadMoveOn(db, campaignId, expeditionId) : Promise.resolve(null)]);
+  const [names, read] = await Promise.all([loadRequestNames(db, ask.actorId ? [ask.actorId] : []), expeditionId ? loadMoveOn(db, campaignId, expeditionId, undefined, askedRowOf(prompt)) : Promise.resolve(null)]);
   return { ask, who: (ask.actorId && names.get(ask.actorId)) || 'The caller', prompt, read };
 }
 
