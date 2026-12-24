@@ -5,6 +5,7 @@
 // stay in the library: the picker holds only these few fields per place, so 900 places fit on a phone.
 import { oldIdsByEntry } from '../library/renamedChoices.ts';
 import type { AreaMode } from './areas.ts';
+import type { WayOfExploring } from './wayOfExploring.ts';
 import { resolveReplaced } from '../library/stack.ts';
 
 /** One place of a pack, as the picker lists it (a few fields of the library entry, never its GM side). */
@@ -32,6 +33,8 @@ export interface PackPlace {
   areaMode?: AreaMode | null;
   /** An Area's `arrivalId` (lb-19, `readArea`), the Location the party arrives at; absent or null where none (EB2). */
   arrivalId?: string | null;
+  /** The pack's mark for how the place is explored (07 `exploration`, SB1), the GM's side of it included; absent or null where none. */
+  exploration?: WayOfExploring | null;
 }
 
 /**
@@ -145,7 +148,8 @@ export function placeOf(places: readonly PackPlace[], packId: string, entryId: s
 /**
  * The order of a list of Locations (F1 a, ruled 2026-11-25; plan dec-scene-quickfix Q1): those with no map number
  * first, in the order given (the pack's); then by number, as numbers ("0", "1", "2" … "9", "10"; "4a" after "4" and
- * before "5"); two with one number keep the order given. One helper for every list of Locations.
+ * before "5"); two with one number keep the order given. Today the players' ways alone (`playersWays.ts`); every other
+ * list of places reads `inPlaceOrder`.
  */
 export function byMapNumber<T>(list: readonly T[], numberOf: (item: T) => string | null | undefined): T[] {
   const number = (item: T) => (numberOf(item) ?? '').trim();
@@ -156,8 +160,7 @@ export function byMapNumber<T>(list: readonly T[], numberOf: (item: T) => string
 
 /**
  * The order of a list of places the party can go to (Francis, 2026-12-22, on #821: "numerically then alphabetically"):
- * by map number, as numbers ("2" before "10"), two with one number by name, then those with no number, by name. The new
- * Scene's lists read it; `byMapNumber` is the older lists' order, until #821 moves them here.
+ * by map number, as numbers ("2" before "10"), two with one number by name, then those with no number, by name.
  */
 export function inPlaceOrder<T extends Pick<PackPlace, 'key' | 'name'>>(list: readonly T[]): T[] {
   const number = (p: T) => (p.key ?? '').trim();
@@ -168,8 +171,7 @@ export function inPlaceOrder<T extends Pick<PackPlace, 'key' | 'name'>>(list: re
 
 /** A place's own places (one level under it) in `inPlaceOrder`, its hexes after the rest: a hex's number is its map square's. */
 export function placesInside(places: readonly PackPlace[], of: PackPlace): PackPlace[] {
-  const inside = places.filter((p) => p.packId === of.packId && p.parentId === of.entryId);
-  return [...inPlaceOrder(inside.filter((p) => !p.hex)), ...inPlaceOrder(inside.filter((p) => p.hex))];
+  return childrenOf(places, of);
 }
 
 /**
@@ -197,14 +199,10 @@ export function rootsOf(places: readonly PackPlace[], packId: string): PackPlace
   return treeOrder(places.filter((p) => p.packId === packId && (p.parentId === null || !ids.has(p.parentId))));
 }
 
-/**
- * One level of a pack's tree: other kinds first in the pack's order (rooms, floors, buildings, Areas: until their own
- * sittings), then the Locations by `byMapNumber` (Q1), then hexes by map number (the mockup: what the map prints).
- */
+/** One level of a pack's tree: every kind in `inPlaceOrder` (#821, #1695), then hexes by map number (what the map prints). */
 function treeOrder(list: PackPlace[]): PackPlace[] {
   const hexes = list.filter((p) => p.hex).sort((a, b) => String(a.key ?? a.hex).localeCompare(String(b.key ?? b.hex), undefined, { numeric: true }));
-  const rest = list.filter((p) => !p.hex && !isLocation(p));
-  return [...rest, ...byMapNumber(list.filter(isLocation), (p) => p.key), ...hexes];
+  return [...inPlaceOrder(list.filter((p) => !p.hex)), ...hexes];
 }
 
 /** The parent of a place, or null. */

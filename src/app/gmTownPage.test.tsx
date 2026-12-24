@@ -302,7 +302,7 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
     const { sam } = table();
     const user = await openAs(gmId);
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
-    await typePlace(user, 'Quay Gate', /^Where\?:/, await openDepart(user));
+    await typePlace(user, 'Quay Gate', /^Where: /, await openDepart(user));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Quay Gate', level: 2 });
     const quay = world.tables.places.find((p) => p.name === 'Quay Gate' && !p.undone)!;
@@ -336,7 +336,7 @@ describe("the GM's town on the whole Scene (piece E, TC1)", () => {
     table();
     const user = await openAs(gmId);
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
-    await typePlace(user, 'Quay Gate', /^Where\?:/, await openDepart(user));
+    await typePlace(user, 'Quay Gate', /^Where: /, await openDepart(user));
     await startExpedition(user);
     const quay = () => world.tables.places.find((p) => p.name === 'Quay Gate' && !p.undone)!;
     await world.db.from('places').update({ safety: 'safe', version: Number(quay().version) }).eq('id', String(quay().id));

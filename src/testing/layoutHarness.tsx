@@ -1497,7 +1497,7 @@ if (townFlag === 'town' || townFlag === 'downtime') {
         modes: [
           { id: 'quay', name: 'Market town', step: { value: 1, unit: 'partOfDay' }, procedure: [], checks: [] },
           { id: 'cellars', name: 'Under the quay', step: { value: 1, unit: 'turn' }, procedure: [], checks: [] },
-          // Depart's grid at 4 and 5 methods (FX2-13, fx2-24; page 72, 72-G1, P5), only with ?methods=4|5.
+          // Four and five methods for "Exploration method…"'s grid (fx2-24; page 72, 72-G1, P5), only with ?methods=4|5.
           ...['By boat', 'Day by day by the long causeway']
             .slice(0, Math.max(0, Number(new URLSearchParams(window.location.search).get('methods') ?? 3) - 3))
             .map((name, i) => ({ id: `quay-more-${i}`, name, step: { value: 1, unit: 'hour' }, procedure: [], checks: [] })),
@@ -1519,10 +1519,13 @@ if (townFlag === 'town' || townFlag === 'downtime') {
     }
     world.tables.sessions.find((s) => s.id === `session-${quay}`)!.number = sessionNo;
   }
-  // The Depart sheet's Where? with Locations (plan scene-point-to-point B7; page 24, DP1), only with ?places=isle: an
-  // adventure pack of two Areas and their Locations, one name long enough to wrap. Names are invented. The Harbour's
-  // Locations are out of order in the pack, with a 0 and a 10, so the list's own order shows (Q1, F1 a).
+  // Start expedition's Where with Locations (#1695; page 97, 97-G55), only with ?places=isle: an adventure pack of two
+  // Areas and their Locations, one name long enough to wrap. Names are invented. The Harbour's Locations are out of
+  // order in the pack, with a 0 and a 10, so the list's own order shows (Q1, F1 a). The Beach has the pack's mark, so its
+  // places ask no way of exploring; the Harbour has none.
   const placesFlag = new URLSearchParams(window.location.search).get('places');
+  // &startReads=failed (#1695): the GM's standing ways of exploring can't be read, so Start expedition says so.
+  if (new URLSearchParams(window.location.search).get('startReads') === 'failed') world.failTable('exploration_choices', 'Failed to fetch');
   if (placesFlag === 'isle' || placesFlag === 'marches') {
     world.tables.packs.push({ id: 'pack-isle', owner_user_id: gm, campaign_id: null, name: 'Saltwick Isle', version: '1', kind: 'adventure', format_version: 4, source: 'Invented for layout checks', notes: '', updated_at: '2026-11-18T12:00:00Z' });
     world.tables.campaign_packs.push({ id: 'link-isle', campaign_id: quay, pack_id: 'pack-isle', pack_name: 'Saltwick Isle', option_choices: {}, overrides: {}, priority: 2 });
@@ -1534,7 +1537,7 @@ if (townFlag === 'town' || townFlag === 'downtime') {
       { id: 'i03-anchorage', name: 'The Anchorage', type: 'location', parentId: 'i02-harbour' },
       { id: 'i06-breakwater', name: 'The Breakwater', type: 'location', parentId: 'i02-harbour', key: '0' },
       { id: 'i04-jetty', name: 'The Jetty', type: 'location', parentId: 'i02-harbour', key: '1' },
-      { id: 'i08-beach', name: 'The Shingle Beach', type: 'area', parentId: 'i01-isle' },
+      { id: 'i08-beach', name: 'The Shingle Beach', type: 'area', parentId: 'i01-isle', exploration: 'waterborne' },
       { id: 'i09-landing', name: 'The Landing', type: 'location', parentId: 'i08-beach' },
       { id: 'i10-stack', name: 'The Sea Stack', type: 'location', parentId: 'i08-beach', key: '1' },
     ];

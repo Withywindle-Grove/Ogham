@@ -710,14 +710,14 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's Where? between expeditions, with recent places as chips (M5 step 10, DG1).
+    // The GM's Where between expeditions, in Start expedition's sheet (SB2, #1695).
     name: 'gm-where',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Reedmouth Delve/ }).click();
       await page.getByRole('button', { name: 'Start session' }).click(); // p2p-4: Depart shows only while a session runs
       await page.getByRole('button', { name: 'Depart' }).click();
-      await expect(page.getByRole('button', { name: /^Where\?:/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Where: / })).toBeVisible();
     },
   },
   {

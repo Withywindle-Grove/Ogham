@@ -23,7 +23,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import type { Db } from '../core/supabase.ts';
 import { loadPackPlaces, type Place } from '../modules/expedition/placePlay.ts';
 import { PLACE_NAME_MAX } from '../modules/expedition/play.ts';
-import { byMapNumber, childrenOf, countUnder, holdersOfLocations, isLocation, keyedName, nearHere, packsWithPlaces, parentOf, pickablePlaces, placeOf, rootsOf, searchPlaces, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { childrenOf, countUnder, holdersOfLocations, isLocation, keyedName, nearHere, packsWithPlaces, parentOf, pickablePlaces, placeOf, rootsOf, searchPlaces, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { arrivalAreasFound, arrivalOf, departAreaOf, departLocationGroups, departOpenGroup, type ArrivalFound } from '../modules/expedition/sceneTop.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -439,8 +439,8 @@ export function LocationsPickerBody({
   );
   // A pack's tree, one level at a time: a place with places under it is a group that folds; any other is a row.
   const level = (packId: string, parent: PackPlace | null, depth: number): ReactNode => {
-    // Every level in number order, with the numbers (F2): no number first, then 0, 1, 2 … 10 (`byMapNumber`, Q1).
-    const all = byMapNumber(parent ? childrenOf(places, parent) : rootsOf(places, packId), (p) => p.key);
+    // Every level in the order of places the party can go to (#821, `inPlaceOrder`): by number, then by name, the hexes last.
+    const all = parent ? childrenOf(places, parent) : rootsOf(places, packId);
     const key = parent ? `${parent.packId}:${parent.entryId}` : `pack:${packId}`;
     const shown = more.has(key) ? all : all.slice(0, PAGE);
     return (
