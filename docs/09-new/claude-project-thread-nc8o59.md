@@ -1,0 +1,1 @@
+- 2026-12-24 — [process] The CI review (`review.yml`) is no longer automatic (Francis, card in the project chat: "Turn it off") — the API credit ran out and each run was a red job that meant nothing. Only the **review** label starts it. The local `reviewer` is the review. This ends the runs at open, undraft, reopen and **ready** (rulings of 2 Nov and 9 Dec 2026).
