@@ -3,7 +3,7 @@
 // Every name is invented ("The Gull Tower").
 import { expect } from 'vitest';
 import { loadBigMapLevels } from '../../modules/expedition/bigMap.ts';
-import { loadLevelForPlayers, sendLevelView, setLevelView } from '../../modules/expedition/dungeonMaps.ts';
+import { loadLevelForPlayers } from '../../modules/expedition/dungeonMaps.ts';
 import { setDoorState } from '../../modules/expedition/dungeonTurn.ts';
 import { loadWayOut } from '../../modules/expedition/dungeonWayOut.ts';
 import { loadHiddenHere } from '../../modules/expedition/hiddenHere.ts';
@@ -11,7 +11,7 @@ import { loadMoveOn } from '../../modules/expedition/moveOnWays.ts';
 import { moveOn, openWay } from '../../modules/expedition/placeMove.ts';
 import { loadScene } from '../../modules/expedition/play.ts';
 import { updatePack } from '../../modules/library/library.ts';
-import { inTheHall, placeOf, PLACES_WITH_LOOKS, reveal, sendTies, sent, towerPack, walkIn, type Entry, type Hall, type Tower } from './gullTower.ts';
+import { inTheHall, placeOf, PLACES_WITH_LOOKS, reveal, sendCopy, sendTies, sent, towerPack, walkIn, type Entry, type Hall, type Tower } from './gullTower.ts';
 import { newestLine, type Scenario, type ScenarioContext } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261224034000_ways_1822_renamed_ways.sql';
@@ -47,10 +47,7 @@ const everywhere = (shown: boolean) => ({ players: shown, hiddenHere: shown, mov
 
 /** The players' painted copy of the ground floor, sent as the GM's device sends it; whether Player A is sent it now. */
 async function paintedCopy(ctx: ScenarioContext, t: Hall): Promise<() => Promise<boolean>> {
-  const on = { campaignId: t.campaign.id, gridId: t.gridId };
-  const image = new Blob(['the ground floor, painted with the store’s door in it'], { type: 'image/png' });
-  const copy = await ctx.as('gm', sendLevelView, { ...on, viewAssetId: null, name: 'Map', image });
-  await ctx.as('gm', setLevelView, { ...on, group: 1, assetId: copy });
+  const copy = await sendCopy(ctx, t.campaign.id, t.gridId, 'the ground floor, painted with the store’s door in it');
   return async () => (await ctx.read('playerA', (db) => loadLevelForPlayers(db, t.gridId)))?.viewAssetId === copy;
 }
 

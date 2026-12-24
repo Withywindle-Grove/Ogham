@@ -71,8 +71,8 @@ type Table = Awaited<ReturnType<typeof splitTable>>;
 
 /** The GM's device sends a group's first copy of the level and ties it to that group; gives back its asset. */
 async function groupCopy(t: Table, group: number): Promise<string> {
-  const view = await ok(as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: t.grid, viewAssetId: null, name: 'The players’ map', image: new Blob([`group ${group}'s squares`], { type: 'image/png' }) }));
-  await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group, assetId: view }));
+  const view = await ok(as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: t.grid, viewAssetId: null, asOf: 0, name: 'The players’ map', image: new Blob([`group ${group}'s squares`], { type: 'image/png' }) }));
+  await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group, assetId: view, asOf: 0 }));
   return view;
 }
 
@@ -134,12 +134,16 @@ describe('one copy a group (HO-2, hard rule 5)', () => {
     await undo(t.campaignId, await madeEvent('grid_moves', step.id));
     expect([await visibilityOf(one), await visibilityOf(two)]).toEqual(['users', 'gm']);
     expect(await loadLevelForPlayers(asDb(world.playerB), t.grid)).toMatchObject({ viewAssetId: null, held: true });
-    // Sent again: shown again, to group 2 only.
-    expect((await as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: t.grid, viewAssetId: two, name: 'x', image: new Blob(['again'], { type: 'image/png' }) })).ok).toBe(true);
-    expect([await signs(world.playerB, t, two), await signs(world.playerA, t, two)]).toEqual([true, false]);
+    // The count is the level's (#1925): the party's picture painted before it is refused too, to be painted again, and
+    // the party keeps the one it has.
+    expect(await as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: t.grid, viewAssetId: one, asOf: 0, name: 'x', image: new Blob(['late'], { type: 'image/png' }) })).toMatchObject({ ok: false, reason: 'stale' });
+    expect([await visibilityOf(one), await signs(world.playerA, t, one)]).toEqual(['users', true]);
+    // Sent again, a new copy in its place (#1925; one take-back counted): shown again, to group 2 only.
+    const next = await ok(as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: t.grid, viewAssetId: two, asOf: 1, name: 'x', image: new Blob(['again'], { type: 'image/png' }) }));
+    expect([await signs(world.playerB, t, next), await signs(world.playerA, t, next)]).toEqual([true, false]);
     const shown = await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: t.grid, label: '9. The Bone Larder', squares: [[9, 7]] as const }));
     await ok(as(world.gm, hideGridReveal, { campaignId: t.campaignId, revealId: shown.id }));
-    expect([await visibilityOf(one), await visibilityOf(two)]).toEqual(['gm', 'gm']);
+    expect([await visibilityOf(one), await visibilityOf(next)]).toEqual(['gm', 'gm']);
   });
 
   it("the tie is the GM's, logged for the GM alone; its Undo unties the copy and holds it back", async () => {
@@ -151,11 +155,11 @@ describe('one copy a group (HO-2, hard rule 5)', () => {
     expect(must(await world.gm.db.from('events').select('type').eq('target_table', 'level_grid_views').eq('target_id', tie))).toEqual([{ type: 'map.setView' }]);
     expect(must(await world.playerA.db.from('events').select('type').eq('target_table', 'level_grid_views'))).toEqual([]);
     // Refused: a player; group 1's copy for group 2; the original map; a group not in the campaign.
-    expect((await as(world.playerA, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 1, assetId: one })).ok).toBe(false);
-    expect((await as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 2, assetId: one })).ok).toBe(false);
+    expect((await as(world.playerA, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 1, assetId: one, asOf: 0 })).ok).toBe(false);
+    expect((await as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 2, assetId: one, asOf: 0 })).ok).toBe(false);
     const original = must(await world.admin.from('level_grids').select('asset_id').eq('id', t.grid).single()).asset_id as string;
-    expect((await as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 2, assetId: original })).ok).toBe(false);
-    expect((await as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 9, assetId: null })).ok).toBe(false);
+    expect((await as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 2, assetId: original, asOf: 0 })).ok).toBe(false);
+    expect((await as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: t.grid, group: 9, assetId: null, asOf: 0 })).ok).toBe(false);
     // Undo of the first tie: the row is marked undone (never removed), the copy held back, the level has no copy.
     await undo(t.campaignId, await madeEvent('level_grid_views', tie));
     expect(must(await world.admin.from('level_grid_views').select('undone').eq('id', tie).single()).undone).toBe(true);
@@ -172,8 +176,8 @@ describe('one copy a group (HO-2, hard rule 5)', () => {
     const redrawn = must(await world.admin.from('assets').insert({ campaign_id: t.campaignId, kind: 'map', name: 'A redrawn plan', visibility: 'gm' }).select('id').single()).id as string;
     const second = (await ok(as(world.gm, addLevelGrid, { campaignId: t.campaignId, placeId, assetId: redrawn, width: 10, height: 8, feet: 5, pixels: 70, walls: [], doors: [] }))).id;
     await ok(as(world.gm, placeParty, { campaignId: t.campaignId, group: 1, gridId: second, at: [2, 2] as const }));
-    const view = await ok(as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: second, viewAssetId: null, name: 'The players’ map', image: new Blob(['the redrawn squares'], { type: 'image/png' }) }));
-    await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: second, group: 1, assetId: view }));
+    const view = await ok(as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId: second, viewAssetId: null, asOf: 0, name: 'The players’ map', image: new Blob(['the redrawn squares'], { type: 'image/png' }) }));
+    await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId: second, group: 1, assetId: view, asOf: 0 }));
     expect(await signs(world.playerA, t, view)).toBe(true);
     await undo(t.campaignId, await madeEvent('level_grids', second));
     expect(await visibilityOf(view)).toBe('gm');
@@ -181,10 +185,11 @@ describe('one copy a group (HO-2, hard rule 5)', () => {
   });
 
   it('the one copy a level of before (tied to the grid, to no group) is read by no player', async () => {
-    // Purpose: finding 2's leak closed for copies made before HO-2: a copy shown to every member by the old tie.
+    // Purpose: finding 2's leak closed for copies made before HO-2: a copy shown to every member by the old tie (set up
+    // past the rules: since #1925 no app can make a copy shown, or write a shown one's file).
     const t = await splitTable();
-    const old = must(await world.gm.db.from('assets').insert({ campaign_id: t.campaignId, kind: 'mapView', name: 'The players’ map', visibility: 'all' }).select('id').single()).id as string;
-    expect((await world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, old), new Blob(['every group'], { type: 'image/png' }), { upsert: true })).error).toBeNull();
+    const old = must(await world.admin.from('assets').insert({ campaign_id: t.campaignId, kind: 'mapView', name: 'The players’ map', visibility: 'all' }).select('id').single()).id as string;
+    expect((await world.admin.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, old), new Blob(['every group'], { type: 'image/png' }), { upsert: true })).error).toBeNull();
     expect((await world.gm.db.rpc('set_level_view', { grid: t.grid, asset: old })).error).toBeNull();
     expect([await signs(world.playerA, t, old), await signs(world.playerB, t, old), await readsRow(world.playerA, old)]).toEqual([false, false, false]);
     expect(await loadLevelForPlayers(asDb(world.playerA), t.grid)).toMatchObject({ viewAssetId: null, held: false });

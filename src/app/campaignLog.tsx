@@ -179,6 +179,11 @@ export function useBookPicturesVersion(): number {
   return useHeldWhileHidden(useContext(Context)?.tableVersions.bookPictures ?? 0);
 }
 
+/** Goes up by one after a log line about what a dungeon's doors are worked out from (`TABLE_VERSIONS.doors`), or on coming back. */
+export function useDoorsVersion(): number {
+  return useContext(Context)?.tableVersions.doors ?? 0;
+}
+
 /** Goes up by one after a picture shown to a group, hidden or put away (from any device), or on coming back to the page. */
 export function usePicturesVersion(): number {
   return useHeldWhileHidden(useContext(Context)?.tableVersions.pictures ?? 0);

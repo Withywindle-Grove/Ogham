@@ -18,7 +18,7 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // of it (#1674); the GM's log alone has these lines. `pictures`: a creature's or a person's picture shown to a
 // group (#1673): the GM's show, hide or Undo; a player's put away; and for players, who get no line of a show, their
 // group's own signal, which Next turn never moves. `traps`: a trap changed, or that undone (#1697). `bookPictures`: the
-// eyes of a place's own pictures (#2043), the GM's.
+// eyes of a place's own pictures (#2043), the GM's. `doors`: what a dungeon's doors are worked out from (#1961).
 export const TABLE_VERSIONS = {
   xp: PARTY_XP_TABLES,
   level: new Set(LEVEL_TABLES),
@@ -31,6 +31,7 @@ export const TABLE_VERSIONS = {
   pictures: new Set(['picture_shows', 'picture_put_aways', 'party_group_members', 'group_place_signals']),
   suggestions: new Set(['scene_suggestions', 'scene_suggestions_put_away']),
   traps: new Set(['trap_changes']),
+  doors: new Set(['campaign_packs', 'packs', 'library_entries', 'library_entry_secrets', 'level_grids', 'way_reveals']),
 } as const;
 export type TableVersions = Record<keyof typeof TABLE_VERSIONS, number>;
 export const TABLE_VERSION_NAMES = Object.keys(TABLE_VERSIONS) as (keyof TableVersions)[];
