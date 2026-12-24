@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode, useRef } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, loadNewCharacterRules, setActiveCharacter } from '../core/campaignCommands.ts';
 import { hpRequiredOf, joinsAtOnce, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
@@ -53,6 +53,9 @@ import { setSpellBook, spellBookOf } from '../modules/characters/spellBook.ts';
 import { pickedListOf, withSpellList } from '../modules/characters/spellListPick.ts';
 import { TraitListStep } from './TraitListStep.tsx';
 import { layoutHelp, layoutHints, notAskedAtCreation, laterKeepsPicks, nothingLeftToPick, overPicked, ownedByTraitList, traitListsOf, pickedGearEntry, traitChoicesProblem, traitLookup, traitPicksOf, traitPickWords, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
+import { gearOf } from './gearOf.ts';
+import { changeCreation } from './creationRecord.ts';
+import { gearSavedAs, settleGear } from './gearSaves.ts';
 import { saveToFinish } from './toFinish.ts';
 import { languageApprovals, languageDerived, languagesLine, languagesOfPlan, languagesPlan, languagesProblem, languagesStepExists, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { raceOrClassChanged, redoCreation } from '../modules/characters/redo.ts';
@@ -513,6 +516,8 @@ function CreateCharacterSteps({
   // Change › on Scores, Race or Class from the review (cf-7, follow-up C): the draft being redone, as saved when the
   // step was opened; the re-walk runs on the guided steps with every value kept, then `creation.redo` writes it.
   const [redo, setRedo] = useState<{ ref: CharacterRef; character: MyCharacter } | null>(null);
+  // What Send said last of what can't go in the pack (#1986): said once, and the next tap sends.
+  const gearTold = useRef('');
   // After a race or class change (ruled B, 2026-11-02): Who they are first, for the new hit-point roll, then these steps.
   const [afterWho, setAfterWho] = useState<{ character: CharacterRef; creation: Record<string, unknown>; steps: string[] } | null>(null);
   // Walking back before the review (ct3-5): Back from the first step after Who they are reopens it on the draft, and
@@ -883,13 +888,9 @@ function CreateCharacterSteps({
 
   /**
    * The draft's creation record with its alignment approval (step "alignment") replaced by this one, if any, and the
-   * hit points' average flag set (`hpAverage`: true, false, or null to keep it); null when unchanged or unread.
+   * hit points' average flag set (`hpAverage`: true, false, or null to keep it); null when unchanged.
    */
-  async function draftCreationWith(id: string, special: readonly SpecialApproval[], hpAverage: boolean | null = null): Promise<Record<string, unknown> | null> {
-    const mine = await loadMyCharacters(db, campaign.id, user.id);
-    const saved = mine?.find((c) => c.id === id);
-    if (!saved) return null;
-    const record = asRecord(saved.creation);
+  function draftCreationWith(record: Record<string, unknown>, special: readonly SpecialApproval[], hpAverage: boolean | null = null): Record<string, unknown> | null {
     const was = Array.isArray(record.specialApprovals) ? (record.specialApprovals as SpecialApproval[]) : [];
     // Who they are owns the alignment's approval (cs-3); the patron's is the Patron step's (pt-10), kept as saved.
     const whos = (s: SpecialApproval) => s.step === 'alignment';
@@ -940,11 +941,9 @@ function CreateCharacterSteps({
       const stuck = await takeTraitGrants(draftRef, tooMany);
       if (stuck) return (setBusy(false), failed(stuck));
       // An alignment a soft limit leaves out is flagged for the GM (cs-3): the draft's record says so, or no longer does.
-      const creation = alignmentLimit || !kept ? await draftCreationWith(draftRef.id, special, kept ? null : hpLeftAverage) : null;
-      const edited = await runCommand(registry, db, user, editCharacter, {
-        character: draftRef,
-        changes: { name, level, hpMax: hpMax ?? null, hpCurrent: hpMax ?? null, backstory: backstory.trim(), fields: { ...hiddenValues(fieldInputs), ...fields.values }, editedFields, ...(creation ? { creation } : {}) },
-      });
+      const changes = { name, level, hpMax: hpMax ?? null, hpCurrent: hpMax ?? null, backstory: backstory.trim(), fields: { ...hiddenValues(fieldInputs), ...fields.values }, editedFields };
+      const recorded = alignmentLimit || !kept ? await changeCreation({ db, user, character: draftRef }, (now) => draftCreationWith(now, special, kept ? null : hpLeftAverage), changes) : null;
+      const edited = recorded ?? (await runCommand(registry, db, user, editCharacter, { character: draftRef, changes }));
       if (edited.ok) {
         const problem = await applyPortrait(db, user, draftRef, portrait);
         if (problem) setSentNote(`The portrait didn't upload: ${problem} You can add it from your campaign page.`);
@@ -965,10 +964,10 @@ function CreateCharacterSteps({
       if (afterWho) {
         setAfterWho(null);
         setWalkBack(false);
-        // A trait list may come or go with the level (#2102). The record goes on without what was cleared: Gear writes the
-        // whole record, and would put back what the picks granted, or an average since replaced by a roll (#2124).
+        // A trait list may come or go with the level (#2102). The steps after go on from the record as it is saved now: without
+        // what was cleared, and without an average since replaced by a roll (#2124).
         const steps = withTraitStepsOf(planned.walked, afterWho.steps);
-        const goesOn = picked.reduce((record, l) => withToFinish(record, l.id, false), withoutTraitGrants(creation ?? afterWho.creation, tooMany.map((t) => t.id)));
+        const goesOn = picked.reduce((record, l) => withToFinish(record, l.id, false), withoutTraitGrants(recorded?.ok ? recorded.value : afterWho.creation, tooMany.map((t) => t.id)));
         if (steps.length > 0) return setLater({ ...afterWho, creation: goesOn, steps, at: 0 });
       }
       setReviewVersion((v) => v + 1);
@@ -1365,6 +1364,13 @@ function CreateCharacterSteps({
           }
         }}
         onSend={async (data) => {
+          // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
+          const owed = setting ? await settleGear(gearOf(db, user, refOf(data.character), setting), data.character.creation) : null;
+          if (owed && owed !== gearTold.current) {
+            gearTold.current = owed;
+            stepFailed(owed);
+            return false;
+          }
           const sent = await runCommand(registry, db, user, sendCharacter, { character: refOf(data.character) });
           if (!sent.ok) {
             stepFailed(sent.message);
@@ -1907,12 +1913,14 @@ function CreateCharacterSteps({
     const keys = new Set([...Object.keys(filled), ...fieldDefs.filter((def) => def.fill).map((def) => def.key)]);
     const fields = Object.fromEntries([...keys].map((key) => [key, typeof updated[key] === 'boolean' ? updated[key] : String(updated[key] ?? '')]));
     setBusy(true);
+    await settleGear(gearOf(db, user, redo.ref, setting), c.creation);
     const done = await runCommand(registry, db, user, redoCreation, {
       character: redo.ref,
       choice: { classRef: choice.klass.packEntryId, raceRef: choice.race?.packEntryId ?? null, method: choice.method, rolled: choice.rolled, scores: choice.scores, ...(choice.special?.length ? { specialApprovals: choice.special } : {}), ...(choice.scoresAverage?.length ? { scoresAverage: choice.scoresAverage } : {}), patron: choice.patron ?? null, patronLater: !!choice.patronLater },
       level: atLevel,
       fields,
     });
+    if (done.ok) gearSavedAs({ db, user, character: redo.ref }, asRecord(done.value.creation));
     // The patron changed alone (pt-6, pt-11; Francis's report, 2026-11-12): its garb follows it in the pack now, not
     // only when the Gear step next opens, which a change from the review never reaches. Change patron and Next with
     // the same patron runs it too: that is how a swap that failed is tried again (gs-5); with the garb already right
@@ -3153,6 +3161,9 @@ function CharacterReview({
   // The sent-back screen's words (cs-53, 22-G5): "Send to the GM" whether sent before or not; "Add to the party" (cs-24).
   const actionWords = atOnce && draft ? 'Add to the party' : 'Send to the GM';
 
+  // What Send said last of what can't go in the pack (#1986): said once, and the next tap sends.
+  const gearTold = useRef('');
+
   // Table 92-T: a name, HP or field to fix opens its step (the tapped Send is covered), so its toast stays; the patron
   // held and a refusal back from the server are the pop-up from the tapped Send while it is on screen.
   async function send() {
@@ -3167,6 +3178,13 @@ function CharacterReview({
     const fields = readFieldInputs(fieldDefs, inputs);
     if (!fields.ok) return (setEditing('details'), toast({ text: fields.message }));
     setBusy(true);
+    // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
+    const owed = setting ? await settleGear(gearOf(db, user, character, setting), character.creation) : null;
+    if (owed && owed !== gearTold.current) {
+      gearTold.current = owed;
+      setBusy(false);
+      return failed(owed, button);
+    }
     const edited = await runCommand(registry, db, user, editCharacter, {
       character,
       changes: {
