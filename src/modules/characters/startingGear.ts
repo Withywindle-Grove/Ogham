@@ -53,15 +53,18 @@ export function kitPrice(kit: Record<string, unknown>, coins: readonly Coin[], u
   return cost * (coins.find((c) => c.key === 'gp')?.valueInBase ?? unit.valueInBase);
 }
 
-/** An amount in base coins as words: "12 gp", or "12 gp 5 sp" when it isn't whole in the money's coin. */
+/**
+ * An amount in base coins as words: "12 gp", or "12 gp 5 sp" when it isn't whole in the money's coin; thousands with a
+ * comma, "12,500 gp", as `priceText` (inventory/coinWords.ts) writes a price (#571).
+ */
 export function showMoney(base: number, coins: readonly Coin[], unit: Coin): string {
   const sign = base < 0 ? '−' : '';
   let left = Math.abs(base);
-  if (left % unit.valueInBase === 0 || coins.length === 0) return `${sign}${Math.floor(left / unit.valueInBase)} ${unit.key}`;
+  if (left % unit.valueInBase === 0 || coins.length === 0) return `${sign}${Math.floor(left / unit.valueInBase).toLocaleString('en')} ${unit.key}`;
   const parts: string[] = [];
   for (const coin of coins.filter((c) => c.valueInBase <= unit.valueInBase)) {
     const n = Math.floor(left / coin.valueInBase);
-    if (n > 0) parts.push(`${n} ${coin.key}`);
+    if (n > 0) parts.push(`${n.toLocaleString('en')} ${coin.key}`);
     left -= n * coin.valueInBase;
   }
   return `${sign}${parts.join(' ') || `0 ${unit.key}`}`;
@@ -618,18 +621,22 @@ export function shortOf(price: number, left: number, moneyTyped: boolean, show: 
 export const gearHint = (kits: number, bought: number, picks: readonly { taken: number; upTo: number }[] = []) =>
   [kits === 0 ? 'No kit yet' : `${kits} ${kits === 1 ? 'kit' : 'kits'}`, ...picks.map((p) => `${p.taken} of ${p.upTo} picked`), bought === 0 ? 'nothing bought' : `${bought} ${bought === 1 ? 'thing' : 'things'} bought`].join(', ');
 
-/** A set of things' weight in the campaign's mode: "520 coins", "9 slots", or '' when it isn't tracked or unknown. */
-export function weightWords(lines: readonly { weightCoin: number | null; slots: number | null; qty: number }[], mode: string): string {
+/**
+ * A set of things' weight in the campaign's mode: "520 coins", "9 slots", or '' when it isn't tracked or unknown. Each
+ * line is counted as the Pack counts it (`amountText`, inventory/packView.ts): `qty` single pieces, the weight being for
+ * `perUnits` of them (a bundle's), and `stack` of them to a slot's worth; each is 1 when left out.
+ */
+export function weightWords(lines: readonly { weightCoin: number | null; slots: number | null; qty: number; perUnits?: number; stack?: number }[], mode: string): string {
   if (mode === 'slot') {
     const known = lines.filter((l) => l.slots !== null);
     if (known.length === 0) return '';
-    const n = known.reduce((sum, l) => sum + (l.slots ?? 0) * l.qty, 0);
+    const n = known.reduce((sum, l) => sum + (l.slots ?? 0) * Math.ceil(l.qty / Math.max(1, l.stack ?? 1)), 0);
     return `${n} ${n === 1 ? 'slot' : 'slots'}`;
   }
   if (mode === 'none') return '';
   const known = lines.filter((l) => l.weightCoin !== null);
   if (known.length === 0) return '';
-  return `${known.reduce((sum, l) => sum + (l.weightCoin ?? 0) * l.qty, 0)} coins`;
+  return `${known.reduce((sum, l) => sum + Math.round(((l.weightCoin ?? 0) * l.qty) / Math.max(1, l.perUnits ?? 1)), 0)} coins`;
 }
 
 /** A rolled kit's picks with nothing tapped: one empty slot per time each roll is rolled. */

@@ -7534,8 +7534,13 @@ function patchItemIds(data: Row): string[] {
   return match.ids.filter((id): id is string => typeof id === 'string').map((id) => id.trim()).filter((id) => id !== '');
 }
 
+/** Like the database's stamp trigger (private.stamp_row): a character's row gets a new time at every change, to the microsecond. */
+let stamps = 0;
+const newStamp = () => new Date().toISOString().replace('Z', `${String(stamps++ % 1000).padStart(3, '0')}+00:00`);
+
 function characterDefaults(): Row {
   return {
+    updated_at: newStamp(),
     status: 'active',
     fields: {},
     portrait_asset_id: null,
@@ -8459,7 +8464,7 @@ class Query implements PromiseLike<Result> {
         const wasApproved = row.approval === 'approved';
         const handedOn = this.table === 'inventory_lines' && (('actor_id' in this.patch && this.patch.actor_id !== row.actor_id) || ('location_id' in this.patch && this.patch.location_id !== row.location_id));
         const sending = this.table === 'actors' && row.approval === 'draft' && this.patch.approval === 'pending';
-        Object.assign(row, this.patch);
+        Object.assign(row, this.patch, this.table === 'actors' ? { updated_at: newStamp() } : {});
         // Like the database: a draft sent joins at once when the campaign says so (ruled 2026-10-26).
         if (sending) {
           const settings = this.tables.campaigns.find((c) => c.id === row.campaign_id)?.settings;
