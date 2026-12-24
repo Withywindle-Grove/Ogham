@@ -130,7 +130,7 @@ function Block({ block, piece, measure, level, links, measuring }: { block: Rule
     case 'source':
       return null;
     default:
-      // A boxed aside or a table named by id: the shared rule text draws it, whole.
+      // A boxed aside: the shared rule text draws it, whole. (A spread's table named by id is a `table` by now: spread.ts.)
       return <RuleText text={{ blocks: [block] }} className="rule-text--book" />;
   }
 }
