@@ -8,7 +8,6 @@ import type { Db } from '../core/supabase.ts';
 import { loadSessionNumbers, type SessionNumberRow } from '../modules/expedition/play.ts';
 import { sessionNumberLine, sessionNumberOf } from '../modules/expedition/sceneTop.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
-import { StackedButton } from '../ui/parts.tsx';
 import './SessionNumber.css';
 
 export function SessionNumberSheet({
@@ -85,9 +84,6 @@ export function SessionNumberSheet({
         <SheetScope.Provider value={false}>
           <Dialog label="A whole number first" onClose={() => setWhy(false)}>
             <p className="reading">A session number is a whole number, 1 or more.</p>
-            <div className="dialog__actions">
-              <StackedButton icon="check-mark" label="Got it" onClick={() => setWhy(false)} />
-            </div>
           </Dialog>
         </SheetScope.Provider>
       )}

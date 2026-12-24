@@ -23,7 +23,7 @@ export const LEAVES_MEMORY = 'Once cast, it leaves your memory.';
  * the "To cast" Notice where the pack says what casting needs (`spellcasting.castingNeeds`, sitting B, B3; left out
  * where it does not), its page; the Pin star and a plain ✕ at the head (pss-6, psb-4, mt-37). At its foot, while a
  * casting is left (`onCast`), Cast; for a reversible spell whose way is chosen at the cast (`reverseAt: "cast"`,
- * G-250), one button a way, the spell's name and its reversed name; else "Got it". Opened by the Magic tab's rows, the
+ * G-250), one button a way, the spell's name and its reversed name; else no foot. Opened by the Magic tab's rows, the
  * pinned spell's block At hand and the light's name At hand.
  */
 export function SpellSheet({
@@ -122,7 +122,7 @@ export function SpellSheet({
         ? { foot: ways }
         : onCast
           ? { action: { label: 'Cast', spoken: `Cast ${title}`, icon: 'magic-palm' as const, onAction: () => onCast(false) } }
-          : { backLabel: 'Got it', backIcon: 'check-mark' as const })}
+          : {})}
       asSheet
     />
   );

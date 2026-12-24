@@ -130,7 +130,7 @@ async function opensSheet(user: User, button: HTMLElement, name: string | RegExp
 const closeTop = async (user: User) => {
   const dialogs = screen.getAllByRole('dialog');
   const top = within(dialogs.at(-1)!);
-  await user.click(top.queryAllByRole('button', { name: 'Close' })[0] ?? top.getByRole('button', { name: 'Got it' }));
+  await user.click(top.getAllByRole('button', { name: 'Close' })[0]!);
 };
 
 describe('the full sheet on the standard (D)', () => {
@@ -228,9 +228,10 @@ describe('the full sheet on the standard (D)', () => {
     // Muscle 13 is in the fixture's 12–14 row: +1 to melee.
     expect(modifiers.getByText('Melee: +1.', { selector: 'p.reading' })).toBeTruthy();
     await closeTop(user);
-    // The AC tile's breakdown is a Sheet too, in the book's format, ending with Got it (tfb-1, tfb-2).
+    // The AC tile's breakdown is a Sheet too, in the book's format, its ✕ the way out (tfb-1, onp-5).
     const ac = within(await opensSheet(user, screen.getByRole('button', { name: /^Armour class .*: how it's worked out$/ }), 'Armour class'));
-    expect(ac.getByRole('button', { name: 'Got it' })).toBeTruthy();
+    expect(ac.getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(ac.queryByRole('button', { name: 'Got it' })).toBeNull();
   });
 
   it('the foot reads Up to date, with Back and Edit, neither the accent', async () => {

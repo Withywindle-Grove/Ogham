@@ -103,7 +103,7 @@ for (const size of SIZES) {
         await page.screenshot({ path: `test-results/layout-screens/session-number-zero-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        await why.getByRole('button', { name: 'Got it' }).click();
+        await why.getByRole('button', { name: 'Close', exact: true }).click();
         await expect(why).toHaveCount(0);
       });
 

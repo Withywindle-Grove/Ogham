@@ -230,7 +230,7 @@ describe('the hidden class skill’s Expertise on the kept row (pfb-4; page 29, 
     expect(dialog.querySelector('.skill-sheet__expertise')).toBeNull();
   });
 
-  // Purpose: the GM sees Move points beside Got it on the kept row, and it opens the Expertise step, which lists Keen ear
+  // Purpose: the GM sees Move points at the foot on the kept row, and it opens the Expertise step, which lists Keen ear
   // by its own name.
   it('gives the GM Move points, opening the step that lists Keen ear', async () => {
     const { gm, campaign, wren } = oneRowWorld({ ear: 1, points: { EAR: 2 } });
@@ -242,7 +242,7 @@ describe('the hidden class skill’s Expertise on the kept row (pfb-4; page 29, 
     await user.click(within(skills).getByRole('button', { name: /^Listening/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Listening' });
     const buttons = [...dialog.querySelectorAll('button')].map((b) => b.textContent);
-    expect(buttons.slice(-2)).toEqual(['Move points', 'Got it']);
+    expect(buttons.at(-1)).toBe('Move points');
     await user.click(within(dialog).getByRole('button', { name: 'Move points' }));
     const step = await screen.findByRole('dialog', { name: 'Expertise' });
     expect(within(step).getByText('Keen ear')).toBeTruthy();

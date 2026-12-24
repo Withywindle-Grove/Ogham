@@ -69,7 +69,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await list(page).getByRole('button', { name: 'About moving pinned ones' }).click();
         const about = page.getByRole('dialog', { name: 'Hold to move' });
         await expect(about).toBeVisible();
-        await about.getByRole('button', { name: 'Got it' }).click();
+        await about.getByRole('button', { name: 'Close', exact: true }).click();
         await expect(about).toHaveCount(0);
         // The block's own pop-up: it is last, so Move up and no Move down; a tap moves it first, the pop-up still open.
         await list(page).locator('.pinned-box--block').getByRole('button', { name: /^Steady flame/ }).click();

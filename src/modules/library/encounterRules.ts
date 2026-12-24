@@ -1,7 +1,7 @@
 // The setting's encounter rules, for the pop-up the encounter run's counter opens (spec encounter-steps, ES1; es-3;
 // mockup december/78, frames 78-3 and 78-P3). The same sections the GM reference's Combat panel shows as "Encounters"
 // (gmReference.ts reads its paths from here): each rules set's `procedures.encounter`, then its free-form `encounter`,
-// top pack first, as the book format's blocks (cef-1 to cef-11) for the Spread pages, and their source line. Nothing
+// top pack first, as the book format's blocks (cef-1 to cef-11) for the Spread reader, and their source line. Nothing
 // when no rules set has either. The shapes are free-form (07, reference sections), so the reader takes what it can:
 //   words                one paragraph to each line the pack writes
 //   rule text in blocks  its blocks (pf-18); its `source` blocks go to the source line
@@ -93,7 +93,7 @@ function sectionBlocks(value: unknown, sources: string[]): RuleBlock[] {
 
 /**
  * The encounter rules of the campaign's rules sets (`sets` top pack first): every set's `procedures.encounter` then
- * `encounter`, as blocks, and the source line (without "From your setting's rules:", which the pages add). Null when
+ * `encounter`, as blocks, and the source line (without "From your setting's rules:", which the reader adds). Null when
  * none has words in either.
  */
 export function encounterRules(sets: readonly EncounterRulesSet[]): EncounterRules | null {

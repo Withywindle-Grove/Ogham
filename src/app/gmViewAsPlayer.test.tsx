@@ -12,7 +12,7 @@
 //   4. The GM pins, moves a pin and unpins in the view, each logged as his, with no toast; the log's Undo gives back an
 //      unpin and a pin (pg32-9).
 //   5. "Take back" in the notices opens "Only Sam can take back this change" with M3f's line, writes no event, and
-//      "Go to Waiting for approval" (before "Got it"; the place its words name, audit fix 1) leaves the view for Players
+//      "Go to Waiting for approval" (its foot's one button; the place its words name, audit fix 1) leaves the view for Players
 //      at the change waiting (pg32-6).
 //   6. The pure words: M3f2's eight pop-ups, word for word; the three that point somewhere, and only those, each naming
 //      the place its words name.
@@ -290,8 +290,8 @@ describe('the player-only actions in the GM’s view (C15d; pg32-6)', () => {
     await user.click(await screen.findByRole('button', { name: /^Take back / }));
     const pop = await screen.findByRole('dialog', { name: 'Only Sam can take back this change' });
     expect(within(pop).getByText('Sam asked you for it. You can answer it instead: Approve or Refuse it in Waiting for approval.')).toBeTruthy();
-    const foot = [...pop.querySelectorAll('.dialog__got-it button')].map((b) => b.textContent);
-    expect(foot).toEqual(['Go to Waiting for approval', 'Got it']);
+    const foot = [...pop.querySelectorAll('.dialog__reading-foot button')].map((b) => b.textContent);
+    expect(foot).toEqual(['Go to Waiting for approval']);
     expect(world.tables.events.length).toBe(before);
     expect(world.tables.sheet_changes[0]).toMatchObject({ status: 'waiting' });
     await user.click(within(pop).getByRole('button', { name: 'Go to Waiting for approval' }));
@@ -419,17 +419,18 @@ describe('where a player-only pop-up opens (pg32-7c)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('ends with Got it alone where the way forward is not Waiting for you', async () => {
+  it('has no foot, only its ✕, where the way forward is not Waiting for you', async () => {
     await tap({ player: 'Sam', character: 'Wren', goToWaiting: vi.fn() }, 'answerOffer');
     const pop = await screen.findByRole('dialog', { name: 'Only Sam can answer your offer' });
-    expect([...pop.querySelectorAll('.dialog__got-it button')].map((b) => b.textContent)).toEqual(['Got it']);
+    expect(pop.querySelector('.dialog__reading-foot')).toBeNull();
+    expect(within(pop).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close']);
   });
 
-  // Purpose (audit fix 3a): after Got it, keyboard focus is back on the button that opened the pop-up.
-  it('puts focus back on the button that opened it after Got it', async () => {
+  // Purpose (audit fix 3a): after ✕, keyboard focus is back on the button that opened the pop-up.
+  it('puts focus back on the button that opened it after ✕', async () => {
     const { user } = await tap({ player: 'Sam', character: 'Wren', goToWaiting: vi.fn() }, 'answerOffer');
     const pop = await screen.findByRole('dialog', { name: 'Only Sam can answer your offer' });
-    await user.click(within(pop).getByRole('button', { name: 'Got it' }));
+    await user.click(within(pop).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Tap' }));
   });

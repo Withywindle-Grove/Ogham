@@ -31,8 +31,8 @@ export interface LevelNotice {
   needs: NeedRow[];
   /** The rule's own words and page under the needs (75-C1); null with none. */
   rule: { note: string; source: string | null } | null;
-  /** The pop-up's last button: Level up (the accent), Plan training (the accent), or Got it. */
-  accent: 'level-up' | 'plan-training' | 'got-it';
+  /** The pop-up's last button: Level up (the accent), Plan training (the accent), or none. */
+  accent: 'level-up' | 'plan-training' | 'none';
   /** A training under way (75-D5): the week it is in, of how many; null otherwise. */
   progress?: { week: number; of: number } | null;
   /** The line under the weeks (75-D5): "No XP while training. Level 4 opens when the weeks end." */
@@ -119,7 +119,7 @@ export function levelNoticeOf(read: LevelGateRead, name: string, running: Runnin
       lead: `${withWhom(running)}${at}.`,
       needs: [],
       rule: runs.gate.note ? { note: runs.gate.note, source: runs.gate.source } : null,
-      accent: 'got-it',
+      accent: 'none',
       progress: { week, of },
       after: `${runs.gate.xpWhile === 'lost' ? 'No XP while training. ' : ''}Level ${level} opens when the weeks end.`,
       plan: null,
@@ -139,7 +139,7 @@ export function levelNoticeOf(read: LevelGateRead, name: string, running: Runnin
     needs: read.needs.map((n, i) => needRow(n, i, read, name)),
     rule: withWords?.gate?.note ? { note: withWords.gate.note, source: withWords.gate.source } : null,
     // Plan training only in downtime (lu-17: training is asked for in downtime), and only while none is asked.
-    accent: planning && read.phase === 'downtime' ? 'plan-training' : 'got-it',
+    accent: planning && read.phase === 'downtime' ? 'plan-training' : 'none',
     plan: toPlan?.gate?.kind === 'requirement' ? toPlan.gate : null,
   };
 }

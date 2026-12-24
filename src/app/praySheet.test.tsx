@@ -199,8 +199,9 @@ describe('Disfavour in Pray (MP-4; 84-D2)', () => {
     expect(two.querySelector('.rest-row--withheld')).not.toBeNull();
     // The ⓘ's name is its words (`InfoWords`); its pop-up is titled for the spell.
     await user.click(within(two).getByRole('button', { name: 'Withheld by the Lantern Saint until you atone.' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Heron hush is withheld' })).getByText('Withheld by the Lantern Saint until you atone.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    const why = within(await screen.findByRole('dialog', { name: 'Heron hush is withheld' }));
+    expect(why.getByText('Withheld by the Lantern Saint until you atone.')).toBeTruthy();
+    await user.click(why.getByRole('button', { name: 'Close' }));
     // The foot: the disfavour rules and Pray alone.
     expect(sheet.getByRole('button', { name: 'Rules: Deity disfavour ›' })).toBeTruthy();
     expect(sheet.queryByRole('button', { name: 'Same as today' })).toBeNull();

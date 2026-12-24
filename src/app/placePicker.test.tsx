@@ -141,7 +141,7 @@ describe('the picker', () => {
     await userEvent.click(screen.getByRole('button', { name: PLACES_HOW }));
     const info = await screen.findByRole('dialog', { name: 'Places from your packs' });
     expect(within(info).getByText(PLACES_HOW)).toBeTruthy();
-    await userEvent.click(within(info).getByRole('button', { name: 'Got it' }));
+    await userEvent.click(within(info).getByRole('button', { name: 'Close' }));
     await userEvent.click(screen.getByRole('button', { name: 'Other: a place that isn’t listed' }));
     // #1133 C-20 (Francis, 2026-12-19): the typed place's two buttons carry the pin and the back arrow.
     const pin = render(<Icon name="pin" size={20} />).container.querySelector('svg')!.innerHTML;
