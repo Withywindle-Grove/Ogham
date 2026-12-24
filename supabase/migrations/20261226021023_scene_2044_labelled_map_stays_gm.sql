@@ -15,7 +15,14 @@ declare
   level jsonb;
 begin
   for here in
-    select distinct p.pack_id, p.pack_entry_id from public.places p
+    -- Under the id the place has in the pack now: an update may have renamed it (`replaces`).
+    select distinct p.pack_id, coalesce(
+      (select e.pack_entry_id from public.library_entries e where e.pack_id = p.pack_id and e.kind = 'location' and e.pack_entry_id = p.pack_entry_id and not e.removed),
+      (select e.pack_entry_id from public.library_entries e left join public.library_entry_secrets s on s.id = e.id
+       where e.pack_id = p.pack_id and e.kind = 'location' and not e.removed and p.pack_entry_id = any (private.replaces_of(e.data || coalesce(s.data, '{}'::jsonb)))
+       order by e.pack_entry_id limit 1),
+      p.pack_entry_id) as pack_entry_id
+    from public.places p
     where p.map_asset_id = new.id and p.campaign_id = new.campaign_id and not p.undone and p.pack_id is not null and p.pack_entry_id is not null
   loop
     named := private.pack_place_map(here.pack_id, here.pack_entry_id);

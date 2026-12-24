@@ -39,8 +39,9 @@ function labelledMaps(rows: readonly PlaceRow[], maps: readonly PackMap[]): Set<
  */
 export function levelTile(packId: string, entryId: string, rows: readonly PlaceRow[], maps: readonly PackMap[], own: { kept: boolean; from: string; map: PackMap | null } | null): { tile: LevelTile | null; gmOnly: boolean } {
   const now = idNow(rows);
-  const byId = new Map(rows.map((row) => [row.packEntryId, { id: row.packEntryId, parentId: now(row.data.parentId), vtt: isObject(row.data.vtt) }]));
-  const level = rows.find((row) => row.packEntryId === levelOf(now(entryId) ?? '', byId));
+  const byId = new Map(rows.map((row) => [row.packEntryId, { id: row.packEntryId, parentId: now(row.data.parentId), vtt: isObject(row.data.vtt), row }]));
+  // Every id here is the one of today (`idNow`), so a renamed place is found.
+  const level = byId.get(levelOf(now(entryId) ?? '', byId) ?? '')?.row;
   const barred = !!own?.map && labelledMaps(rows, maps).has(own.map.id);
   if (!level) return { tile: null, gmOnly: barred };
   const { vtt } = level.data;

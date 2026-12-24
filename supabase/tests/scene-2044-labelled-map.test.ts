@@ -57,14 +57,18 @@ beforeAll(async () => {
         level('file-only', { file: 'f.uvtt' }),
         level('odd', { file: 'o.uvtt', gmPicture: 'labels' }),
         level('kept-secret', {}),
+        // As an update leaves a renamed place: the old entry stays, marked as removed.
+        entry('location', 'new-gate', { type: 'site', replaces: ['old-gate'] }),
+        entry('location', 'old-gate', { type: 'site' }),
         ...['yard', 'porch', 'cellar', 'garden', 'loft', 'shed'].map((id) => entry('location', id, { type: 'site' })),
-        map('labels', 'maps/Labels.png', 'yard', 'porch'),
+        map('labels', 'maps/Labels.png', 'yard', 'porch', 'new-gate'),
         map('labels-again', './Maps\\labels.PNG', 'cellar'),
         map('blank', 'maps/blank.png', 'garden'),
         map('hidden-labels', 'maps/hidden.png', 'loft'),
       ])
       .select('id'),
   );
+  must(await world.admin.from('library_entries').update({ removed: true }).eq('pack_id', pack).eq('pack_entry_id', 'old-gate').select('id'));
   // The importer keeps what a pack marks for the GM in the entry's hidden part.
   const secret = must(await world.admin.from('library_entries').select('id').eq('pack_id', pack).eq('pack_entry_id', 'kept-secret').single()).id as string;
   must(await world.admin.from('library_entry_secrets').upsert({ id: secret, pack_id: pack, data: { vtt: { gmPicture: { image: 'hidden-labels', grid: [0, 0, 100, 100] } } } }).select('id'));
@@ -81,6 +85,7 @@ describe('the eye of a labelled map, in the database', () => {
     ['the picture itself', 'yard', LABELLED],
     ['its file, written another way', 'cellar', LABELLED],
     ['a level in the hidden part', 'loft', LABELLED],
+    ['the picture of a place that an update renamed', 'old-gate', LABELLED],
     ['the map file of a level with both pictures', 'both', FILES_OWN],
     ['a room of that level', 'both-hall', FILES_OWN],
     ['the map file of a level with labels only', 'labels-only', FILES_OWN],
