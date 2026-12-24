@@ -9,7 +9,7 @@
 //   4. 94-6: after the strip's Next turn brings a new urgent item (the rest due), the header is back with the lit "!", and
 //      no pop-up opens.
 //   5. 94-P2: on a phone the strip is ≡, "Turn …", Next turn and the "!" on one line; a scroll up never brings the header
-//      back, and at the top it stands again.
+//      back, and at the top it stands again; the page keeps its place, though the strip is lower.
 //   6. An open ⋯ holds the header while the page scrolls; a focus in what folds away goes to the strip's Next turn.
 //   7. Nothing scrolls sideways, no target under 44 px, and axe finds no serious problem, light and dark.
 // Named pictures go to test-results/layout-screens for sitting C (fb6-94-…). Every name is invented (hard rule 2).
@@ -176,6 +176,21 @@ for (const scheme of ['light', 'dark'] as const) {
       await scrollTo(page, 0);
       await expect(whole(page)).toBeVisible();
       await expect(strip(page)).toHaveCount(0);
+    });
+
+    // Purpose (#1670): the strip is a line lower than the phone's whole header, and the page under it keeps its place as
+    // the header folds and as it stands again. Scroll anchoring is off: Chromium hides a jump with it, WebKit has none.
+    test('the page does not jump as the header folds', async ({ page }) => {
+      await openGm(page, 'placePage=spot&session=running', HARBOUR);
+      await page.addStyleTag({ content: 'html { overflow-anchor: none; }' });
+      const card = () => page.locator('.scene-page').evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      const [before, high] = [await card(), (await row(page).boundingBox())!.height];
+      await scrollDown(page);
+      expect((await row(page).boundingBox())!.height).toBeLessThan(high - 8);
+      expect(Math.abs((await card()) - before)).toBeLessThanOrEqual(1);
+      await scrollTo(page, 0);
+      await expect(whole(page)).toBeVisible();
+      expect(Math.abs((await card()) - before)).toBeLessThanOrEqual(1);
     });
   });
 }
