@@ -14,6 +14,7 @@ import { loadOtherGmCampaigns, updatePlaces } from '../modules/expedition/update
 import { readStoredMap, type PackMap } from '../modules/library/packMaps.ts';
 import { readPackFile } from '../modules/library/packMarkdown.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
+import type { PackPictureType } from '../modules/library/packPictures.ts';
 import { namedIds, replacedNotes } from '../modules/library/replacedNotes.ts';
 import { packKindLabel, type Preview } from './PackPreview.tsx';
 
@@ -127,13 +128,22 @@ export const LEFT_BEHIND_WHERE = "A .pack.json holds the pack's words only. Its 
  */
 export const packFileNotZipWords = (packName: string): string => `That's a pack file, not a .zip. Pick ${packName}'s .zip here.`;
 
+/** What the pack says of each file it keeps, by the file's path: a map, a diagram (`crop`) or art. */
+function typesAt(pack: Pick<ReadPack, 'entries' | 'art'>): Map<string, Set<PackPictureType>> {
+  const types = new Map<string, Set<PackPictureType>>();
+  const maps = pack.entries.filter((entry) => entry.kind === 'map').map((entry) => ({ file: readStoredMap(entry).file, type: 'map' as const }));
+  for (const { file, type } of [...maps, ...(pack.art ?? [])]) types.set(file, (types.get(file) ?? new Set()).add(type));
+  return types;
+}
+
 /**
  * "Import the .zip…" (SB-3): reads the picked file as a bundle of the pack already imported. A pack file (JSON or
  * Markdown, any pack's) gets its own words (fxl-11); any other file that is not a .zip, or a .zip that can't be read,
  * gives the built message for it (⚑ C-2); a .zip of another pack is refused. The same pack is told by its own id
- * (`meta.id`, the id another pack names it by in `requires`), so a .zip of another version of it is taken.
+ * (`meta.id`, the id another pack names it by in `requires`), so a .zip of another version of it is taken. A file that
+ * is not of the same type in both versions counts as not in the .zip (#2082; hard rule 5).
  */
-export async function readPackZip(file: Blob & { name: string }, pack: Pick<ReadPack, 'meta'>): Promise<{ ok: true; bundle: ChosenBundle } | { ok: false; message: string }> {
+export async function readPackZip(file: Blob & { name: string }, pack: Pick<ReadPack, 'meta' | 'entries' | 'art'>): Promise<{ ok: true; bundle: ChosenBundle } | { ok: false; message: string }> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!isZip(bytes) && readPackFile(file.name, new TextDecoder().decode(bytes)).ok) return { ok: false, message: packFileNotZipWords(pack.meta.name) };
   const read = await readBundle(bytes);
@@ -141,7 +151,10 @@ export async function readPackZip(file: Blob & { name: string }, pack: Pick<Read
   const inside = readPackFile(read.bundle.fileName, read.bundle.text);
   if (!inside.ok) return { ok: false, message: inside.message };
   const same = packRefId(inside.pack.meta.extra, inside.pack.meta.name) === packRefId(pack.meta.extra, pack.meta.name);
-  return same ? { ok: true, bundle: { name: file.name, picture: read.bundle.picture } } : { ok: false, message: `That .zip holds another pack. Pick ${pack.meta.name}'s .zip.` };
+  // A .zip of another version may hold another image at the same path: a map or a diagram never goes in as a picture.
+  const [wanted, held] = [typesAt(pack), typesAt(inside.pack)];
+  const picture: ChosenBundle['picture'] = (path) => ([...(wanted.get(path) ?? [])].every((type) => held.get(path)?.has(type)) ? read.bundle.picture(path) : null);
+  return same ? { ok: true, bundle: { name: file.name, picture } } : { ok: false, message: `That .zip holds another pack. Pick ${pack.meta.name}'s .zip.` };
 }
 
 // The import's card (fx2-11, fx2-25; spec fixes-loop-2, FX2-15; page 72, frames 72-H1 to H3 and P7, approved

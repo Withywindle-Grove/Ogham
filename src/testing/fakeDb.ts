@@ -35,7 +35,7 @@ import { TRAP_TABLES, trapRpcs, trapStatesPart, trapUndoRefusal } from './fakeDb
 import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
 import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } from './fakeDb/sentHooks.ts';
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
-import { carryPictures, copyReady, entryPicture, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
+import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, trapAnswerName } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
@@ -434,6 +434,11 @@ export function createFakeDb(): FakeWorld {
     if (blob && savedStamps.get(key)?.blob !== blob) stampFile(key, blob);
     return savedStamps.get(key)?.stamp;
   };
+  // Like the database (#2082): what a pack's file is, as sent with it; one sent without it is a picture unless its image
+  // was the GM's in an earlier version (private.pack_gm_images).
+  const fileTypes = new Map<string, unknown>();
+  const gmImages = new Set<string>();
+  const pictureIn = (path: string) => files.has(`pack-files/${path}`) && (fileTypes.get(path) ?? (gmImages.has(path) ? 'crop' : 'art')) === 'art';
 
   // Like the storage rules: the GM, or whoever uploaded a portrait, may write or remove its file;
   // members may read files they can see (portraits are visible to all members).
@@ -843,6 +848,7 @@ export function createFakeDb(): FakeWorld {
       if (!pack) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
       Object.assign(pack, details);
       packId = String(pack.id);
+      for (const id of gmImagesOf(tables.library_entries.filter((e) => e.pack_id === packId))) gmImages.add(`${packId}/${id}`);
       const keep = new Set(entries.map((e) => `${String(e.kind)}/${String(e.pack_entry_id)}`));
       // Like the database (#316): an entry the file leaves out that the app names in meta.keep stays, marked removed.
       const spared = new Set((Array.isArray(meta.keep) ? (meta.keep as Row[]) : []).map((k) => `${String(k.kind)}/${String(k.pack_entry_id)}`));
@@ -2618,7 +2624,7 @@ export function createFakeDb(): FakeWorld {
       if (!activeIn(campaign).some((a) => groupNumberOf(a.id) === group)) return raised("There's nobody in that group.");
       const row = livePicture(tables, asked);
       if (row?.shown === true) return copy(row);
-      const picture = entryPicture(tables, asked, (path) => files.has(`pack-files/${path}`), plainText);
+      const picture = entryPicture(tables, asked, pictureIn, plainText);
       if (!picture) return raised("There's no picture of that to show.");
       if (!copyReady(tables, campaign, players_copy, (path) => files.has(path))) return raised("The picture didn't arrive. Try again.");
       const now = { entry_name: picture.name, asset_id: players_copy, alt: picture.alt, shown: true, shown_at: rowMoment(seq) };
@@ -2641,7 +2647,7 @@ export function createFakeDb(): FakeWorld {
     picture_eye: (args) => {
       const asked = args as unknown as PictureAsked;
       if (!isGmOf(asked.campaign)) return { data: [], error: null };
-      const picture = entryPicture(tables, asked, (path) => files.has(`pack-files/${path}`), plainText);
+      const picture = entryPicture(tables, asked, pictureIn, plainText);
       return { data: [{ picture_path: picture?.path ?? null, alt: picture?.alt ?? null, shown: livePicture(tables, asked)?.shown === true }], error: null };
     },
     shown_pictures: ({ campaign, as_player }) => {
@@ -3654,9 +3660,9 @@ export function createFakeDb(): FakeWorld {
         stockAnswer = null;
       }
     },
-    // A rumour given (dec-12 piece E), like supabase/migrations/20261114220000_dec_12e_rumours.sql: the GM gives the row
-    // of a rumours table of an attached adventure whose range is row_min to row_max; only its words are copied (never
-    // its truth or note), as a send of kind 'rumour'; one live give of a row to each hearer.
+    // A rumour given (dec-12 piece E), like supabase/migrations/20261226020503_scene_2087_rumours_of_every_pack.sql: the
+    // GM gives the row of a rumours table of any attached pack whose range is row_min to row_max; only its words are
+    // copied (never its truth or note), as a send of kind 'rumour'; one live give of a row to each hearer.
     give_rumour: ({ campaign, pack, table_key, row_min, row_max, to_actor }, tag) => {
       const made = madeBy('hook_sends', tag);
       if (made) return copy(tables.hook_sends.find((r) => r.id === made.target_id));
@@ -3664,9 +3670,9 @@ export function createFakeDb(): FakeWorld {
       const entry = tables.library_entries.find(
         (e) =>
           e.pack_id === pack && e.pack_entry_id === table_key && e.kind === 'table' && isRumoursTable((e.data ?? {}) as Row) &&
-          tables.packs.some((pk) => pk.id === pack && pk.kind === 'adventure') && tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === pack),
+          tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === pack),
       );
-      if (!entry) return plain("That table of rumours isn't in an adventure this campaign uses.");
+      if (!entry) return plain("That table of rumours isn't in this campaign.");
       const rows = Array.isArray((entry.data as Row).rows) ? ((entry.data as Row).rows as Row[]) : [];
       const found = rows.find((r) => r && typeof r === 'object' && r.min === row_min && r.max === row_max);
       if (!found) return plain("That rumour isn't in its table any more.");
@@ -7598,6 +7604,8 @@ export function createFakeDb(): FakeWorld {
         parts.character_statuses = await read(db.from('character_statuses').select('*').eq('campaign_id', id).is('ended_at', null).eq('undone', false).order('created_at', { ascending: true }));
         parts.hook_sends = await read(db.from('hook_sends').select('id, campaign_id, actor_id, player_user_id, body, pays, kind, created_at').eq('campaign_id', id).eq('undone', false));
         parts.calls_seen = await read(db.from('calls_seen').select('send_id, seen_at').eq('campaign_id', id).eq('player_user_id', me()));
+        // The caught player's alerts (#1697).
+        parts.trap_alerts = await read((async () => db.rpc('trap_alerts_for_me', { campaign }))());
         // Perf P3b (…_perf_727_shared_reader_parts.sql): the readers every tab of a player mounts, as this fake answers
         // each read (its read rules included).
         parts.messages = await read(
@@ -7617,6 +7625,9 @@ export function createFakeDb(): FakeWorld {
         const truths = lines.some((l) => typeof (l.item_data as Row | null | undefined)?.truthPiece === 'string') ? ((await db.rpc('item_truths', { campaign: id })) as Result) : null;
         if (truths?.error) throw truths.error;
         parts.item_truths = truths?.data ?? [];
+        const shownRows = (await db.rpc('magic_rows_shown', { campaign: id })) as Result;
+        if (shownRows.error) throw shownRows.error;
+        parts.magic_rows_shown = shownRows.data ?? [];
         parts.finds_seen = await read(db.from('finds_seen').select('actor_id, seen_at').eq('campaign_id', id));
         parts.members = await read(db.from('members').select('user_id, base_role').eq('campaign_id', id));
         parts.purses = await read(db.from('purses').select('id, actor_id').eq('campaign_id', id));
@@ -8166,7 +8177,7 @@ export function createFakeDb(): FakeWorld {
           packReads.set(address, served);
           return { data: served, error: null };
         },
-        async upload(path: string, blob: Blob) {
+        async upload(path: string, blob: Blob, options?: { metadata?: Row }) {
           // The buckets take four types of picture (#441, #454).
           const wrongType = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(blob.type) ? null : { message: `mime type ${blob.type} is not supported`, statusCode: '415' };
           if (bucket === 'pack-files') {
@@ -8175,6 +8186,7 @@ export function createFakeDb(): FakeWorld {
             if (wrongType) return { data: null, error: wrongType };
             files.set(`pack-files/${path}`, blob);
             stampFile(`pack-files/${path}`, blob);
+            fileTypes.set(path, options?.metadata?.imageType);
             return { data: { path }, error: null };
           }
           if (bucket === 'message-files') {
@@ -8208,6 +8220,10 @@ export function createFakeDb(): FakeWorld {
               data: paths.map((path) => (visible(path) ? { path, signedUrl: `https://files.example/message-files/${path}?signed`, error: null } : { path, signedUrl: '', error: 'Object not found' })),
               error: null,
             };
+          }
+          if (bucket === 'pack-files') {
+            const kept = await Promise.all(paths.map(async (path) => (await this.list(splitPackPicturePath(path).folder)).data.some((file) => file.name === splitPackPicturePath(path).name)));
+            return { data: paths.map((path, i) => (kept[i] ? { path, signedUrl: `https://files.example/pack-files/${path}?signed`, error: null } : { path, signedUrl: '', error: 'Object not found' })), error: null };
           }
           return {
             data: paths.map((path) => {

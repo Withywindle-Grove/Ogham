@@ -82,7 +82,6 @@ import { entryToMeet, foesToMeet, meetablesAt, type Meetable } from './placeMeet
 import { useMeetAtPlace } from './MeetAtPlace.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { PlacePicker, type PickedPlace } from './PlacePicker.tsx';
-import { GmTrapCard } from './TrapCard.tsx';
 import { usePlaceActions } from './placeActions.ts';
 import { useHoldAccent, useStripIsPaused } from './sceneWaiting.tsx';
 import { EncounterSheet } from './EncounterSheet.tsx';
@@ -211,6 +210,8 @@ const NO_CHECKS_BETWEEN = 'Encounter checks run during an expedition: tap Depart
 const NO_RELOCATE_BETWEEN = 'The party can be relocated during an expedition: tap Depart to set out.';
 /** A rule's box's tap between expeditions. */
 const NO_HITS_BETWEEN = 'A place’s rules catch people during an expedition: tap Depart to set out.';
+/** A trap's state tapped between expeditions. */
+const NO_TRAPS_BETWEEN = 'A trap changes during an expedition: tap Depart to set out.';
 /** A Danger box's tap between expeditions. */
 const NO_ENCOUNTERS_BETWEEN = 'Encounters start during an expedition: tap Depart to set out.';
 /** A box that names what no attached pack has, and a hoard with nothing to hand out. */
@@ -661,11 +662,12 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       data={data}
       packId={packId}
       read={cardLines?.read ?? null}
-      eyes={reading ? { blocked: notHere } : between || !place ? { blocked: notYet } : { placeId: place.id, group }}
+      eyes={reading ? { blocked: notHere, group } : between || !place ? { blocked: notYet, group } : { placeId: place.id, group }}
       explain={blocked.explain}
       onTap={tapBox}
       onCreature={(id, button) => openEntry('statBlock', id, button)}
       onTable={(id, button) => openRows(id, !!reading, button)}
+      traps={{ group, placeId: reading ? null : (place?.id ?? null), party: callerNow.people, held: reading ? NOT_HERE : between ? { title: NOT_UNDER_WAY.title, why: NO_TRAPS_BETWEEN } : null, onDone: onChanged }}
     />
   );
 
@@ -954,8 +956,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       )}
       {/* The players' pictures held back are made from here too (#1910); while the big map is open, it makes them. */}
       {doorsSent && !bigOpen && <HeldPictures key={`${doorsSent.dungeon.packId}:${doorsSent.dungeon.levels[0]?.entryId}`} db={db} user={user} campaignId={campaign.id} {...doorsSent} />}
-      {/* A trap on entering (DT5, #951): the GM's card for this visit, once Move on and Where now? have closed. */}
-      {expeditionId && row && !moveOpen && !elsewhere && <GmTrapCard db={db} user={user} campaignId={campaign.id} row={row} groupLabel={groupLabel} onChanged={changed} />}
       {elsewhere && (
         <PlacePicker
           db={db}

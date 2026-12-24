@@ -14,6 +14,7 @@
 //     a level get a copy each, with their own explored squares and every revealed one (HO-2).
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { FILES_BUCKET } from '../core/files.ts';
@@ -586,6 +587,49 @@ describe("the players' copy (sb-1, story 31)", () => {
       vi.unstubAllGlobals();
     }
     expect(tiedCopy('grid-ground')).toBeTruthy();
+  });
+
+  it('is sent with the squares the turn’s plan walked, when the map closes on its own Next turn', async () => {
+    // Purpose (review of #1925's join): Next turn moves the clock and the markers together, and the map closes. It must
+    // read what was walked first: no other screen sends a copy that only grew, so players would see those squares dark
+    // until the GM opens the map again.
+    const cleared: Square[][] = [];
+    const make: CopyMaker = async (_grid, squares) => {
+      cleared.push(squares);
+      return new Blob(['a copy'], { type: 'image/png' });
+    };
+    // The page behind the map: it takes the map away when the map closes.
+    const Page = ({ turnAt }: { turnAt: number }) => {
+      const [shown, setShown] = useState(true);
+      return shown ? (
+        <DungeonMap
+          db={db()}
+          user={gm()}
+          campaignId={campaign}
+          place={{ pack: { packId: 'pack-gull', entryId: 'gt-ground' } }}
+          group={1}
+          perStep={{ formula: 'speed', familiarFormula: null, unit: 'ft' }}
+          members={[{ id: 'wenna', name: 'Wenna', speed: 100 }]}
+          turnAt={turnAt}
+          keyOf={() => []}
+          onNextTurn={() => true}
+          onClose={() => setShown(false)}
+          makeCopy={make}
+        />
+      ) : (
+        <p>The page</p>
+      );
+    };
+    const view = render(<ToastHost><Page turnAt={0} /></ToastHost>);
+    await loaded();
+    await waitFor(() => expect(cleared).toEqual([[[7, 1]]]), { timeout: 4000 });
+    await waitFor(() => expect(tiedCopy('grid-ground')).toBeTruthy());
+    await userEvent.click(screen.getByRole('button', { name: 'Next turn' }));
+    // The turn's own answer: the party's plan carried out, then the clock.
+    world.tables.grid_moves.push({ id: 'move-turn', campaign_id: campaign, group_number: 1, grid_id: 'grid-ground', kind: 'step', path: [[7, 1], [8, 1]], at_col: 8, at_row: 1, feet: 5, clock_seconds: 0, explored: [[8, 1]], undone: false, version: 1, created_at: '2026-12-17T10:10:00.000Z' });
+    view.rerender(<ToastHost><Page turnAt={600} /></ToastHost>);
+    await screen.findByText('The page');
+    await waitFor(() => expect(cleared.slice(1)).toEqual([[[7, 1], [8, 1]]]), { timeout: 4000 });
   });
 
   it('tells the copy which secret doors are not found yet, and leaves out a found one', async () => {

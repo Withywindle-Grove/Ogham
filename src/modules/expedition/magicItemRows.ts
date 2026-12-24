@@ -195,11 +195,15 @@ export interface ShownMagicItem {
  */
 export async function loadShownMagicRows(db: Db, campaignId: string): Promise<Map<string, ShownMagicItem> | null> {
   const { data, error } = await db.rpc('magic_rows_shown', { campaign: campaignId });
-  if (error) return null;
+  return error ? null : readShownMagicRows(data);
+}
+
+/** The rows of public.magic_rows_shown, by line: from its own read, or as the players' Scene's one read holds them. Pure. */
+export function readShownMagicRows(rows: readonly { line_id: unknown; name: unknown; properties: unknown }[]): Map<string, ShownMagicItem> {
   return new Map(
-    data.map((row) => [
-      row.line_id,
-      { name: row.name || null, properties: ((Array.isArray(row.properties) ? row.properties : []) as unknown[]).filter(isObject).map((p) => ({ lead: text(p.lead), text: text(p.text) })) },
+    rows.map((row) => [
+      String(row.line_id),
+      { name: text(row.name) || null, properties: ((Array.isArray(row.properties) ? row.properties : []) as unknown[]).filter(isObject).map((p) => ({ lead: text(p.lead), text: text(p.text) })) },
     ]),
   );
 }

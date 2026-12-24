@@ -8,7 +8,7 @@
 // mirrors: private.magic_spot from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: private.keep_magic_item from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: private.tie_magic_line from 20261223120000_m2_1665_magic_rows_shown.sql
-// mirrors: private.tie_sent_magic from 20261226020716_scene_2097_which_of_two.sql
+// mirrors: private.tie_sent_magic from 20261226020816_scene_2097_which_of_two.sql
 // mirrors: public.show_magic_row from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_item_rows from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_rows_shown from 20261226010105_fix_2027_names_in_shown_rows.sql

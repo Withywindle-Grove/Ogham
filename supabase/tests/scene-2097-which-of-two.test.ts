@@ -1,4 +1,4 @@
-// Which of two magic things on one item (#2097; migration 20261226020716_scene_2097_which_of_two.sql; hard rule 5). The
+// Which of two magic things on one item (#2097; migration 20261226020816_scene_2097_which_of_two.sql; hard rule 5). The
 // rules as a player and a GM meet them are the shared scenarios of heldTwice.scenario.ts (src/testing/scenarios, run on
 // this database by scenarios.test.ts). Here: what only the real database can answer. A local stack or the TEST project;
 // invented names.

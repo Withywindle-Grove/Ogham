@@ -71,6 +71,8 @@ const FOCUS_CALLS: Record<string, number> = {
   // Back to the Scene's Light fact once a light is lit (P10 audit 1): the fact, a button, never a field. And after
   // "Got it" puts a players' revealed card away (sf-7b): the next revealed card's "Got it", a button, never a field.
   '/src/app/SceneTime.tsx': 2,
+  // The next eye of the list, after a row left it (#2083): a switch.
+  '/src/app/StillShown.tsx': 1,
   // Back to the players' Light tile as "Light which?" shuts (#1692, #1228): the tile, a button, only when focus has fallen
   // to the page; never on open and never a field.
   '/src/app/PlayersSceneTiles.tsx': 1,
@@ -110,6 +112,17 @@ const FOCUS_CALLS: Record<string, number> = {
   // whose button has gone; and the panel when an encounter puts the place's card, with the focus in it, out of reach.
   // Never a field.
   '/src/app/EncounterStage.tsx': 2,
+  // The trap's pop-up (#1697): as it opens, the state the trap is in, a button, so the first focus is not the eye that
+  // shows the row to the players; its card while the state is read. It holds no field.
+  '/src/app/TrapPopUp.tsx': 1,
+  // A row of states (#1697): the arrow keys, from one state to the next, all buttons, only on a key press.
+  '/src/ui/StateRow.tsx': 1,
+  // Hooks and rumours (#1685): back from a step, the row it came from; only after a tap, a button, never a field (the
+  // sheet holds none).
+  '/src/app/HooksAndRumours.tsx': 1,
+  // Its "Who hears it?": the list of who has it, when the End just tapped (or "Ended") has gone and the focus fell to the
+  // page; never on open and never a field.
+  '/src/app/HooksWhoHears.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {
