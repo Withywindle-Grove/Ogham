@@ -208,7 +208,7 @@ describe('two groups of one creature at a place (#2096)', () => {
 
   // Purpose (Francis, 24 Dec 2026, "A"): Location has a box for each group the pack marks, each with its own number and
   // key, so the GM can meet one or both.
-  it.fails('lists each marked group on its own', () => {
+  it('lists each marked group on its own', () => {
     const found = meetablesAt([], at([crabs({ id: 'by-day', count: 2, hp: 5 }), crabs({ id: 'by-night', count: 3 })]), read);
     expect(found.map((m) => m.meet)).toEqual([
       { statBlockId: 'mud-crab', count: 2, hp: [5, 5] },
@@ -219,7 +219,7 @@ describe('two groups of one creature at a place (#2096)', () => {
 
   // Purpose: with an appearance on each line the groups are pieces of the place, and Location still lists both, in the
   // pieces' order, each with its own line's number: two groups may have the same words and the same count.
-  it.fails('lists each marked group when they are pieces of the place', () => {
+  it('lists each marked group when they are pieces of the place', () => {
     const LOOK = 'Claws in the mud.';
     const made = (statLine: string) => ({ ...piece('person', statLine), text: LOOK });
     const [night, day] = [made('mud-crab ×3'), made('mud-crab ×2')];
@@ -237,7 +237,7 @@ describe('two groups of one creature at a place (#2096)', () => {
   });
 
   // Purpose: a look too long for one piece makes two, and its group is still listed once.
-  it.fails('lists a group with a long look once', () => {
+  it('lists a group with a long look once', () => {
     const long = `${'Claws in the mud. '.repeat(260)}They wait.`;
     const contents = [crabs({ id: 'by-day', count: 2, appearance: long }), crabs({ id: 'by-night', count: 3, appearance: long })];
     const parts = composePackPlace({ packId: 'pack-reed', packEntryId: 'the-jetty', name: 'The jetty', data: { contents } as never });
@@ -248,7 +248,7 @@ describe('two groups of one creature at a place (#2096)', () => {
   });
 
   // Purpose: a group whose piece the GM changed is that group still: its new number wins, and the other group stays.
-  it.fails('keeps the groups apart when the GM changes a piece', () => {
+  it('keeps the groups apart when the GM changes a piece', () => {
     const contents = [crabs({ id: 'by-day', count: 2, appearance: 'By day.' }), crabs({ id: 'by-night', count: 3, appearance: 'By night.' })];
     const counted = { ...piece('person', 'mud-crab ×7'), text: 'By day.' };
     const worded = { ...piece('person', 'mud-crab ×3'), text: 'By night, asleep.' };
@@ -259,7 +259,7 @@ describe('two groups of one creature at a place (#2096)', () => {
   });
 
   // Purpose: marked lines never join, and the unmarked ones beside them still do.
-  it.fails('joins the lines with no mark beside a marked one', () => {
+  it('joins the lines with no mark beside a marked one', () => {
     expect(meetablesAt([], at([crabs({ count: 1 }), crabs({ id: 'by-night', count: 5 }), crabs({ count: 2 })]), read).map((m) => m.count)).toEqual(['3', '5']);
   });
 

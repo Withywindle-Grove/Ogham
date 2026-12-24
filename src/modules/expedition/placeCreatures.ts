@@ -1,11 +1,15 @@
 // The creatures of a place, as an encounter meets them (#2010; docs/design/rulings/creature-hit-points-2026-12-23.md,
-// chp-1 to chp-6): the one reader of a place's `contents` lines for the danger boxes (`bookRowsOf`), the Encounter tile's
-// Location and a creature's own sheet (src/app/placeMeet.ts). It says which lines are met as one, their count and their
+// chp-1 to chp-6) and which of them stand apart (#2096; Francis, 24 Dec 2026, "A"): the one reader of a place's
+// `contents` lines for the danger boxes (`bookRowsOf`), the Encounter tile's Location, a creature's own sheet
+// (src/app/placeMeet.ts) and the pack checker's notes on them (scripts/pack-book-marks.mjs). It says which lines are met as one, their count and their
 // hit points. The place's own card keeps a row for each line (chp-7) and does not read it. Pure, and the GM's alone.
 import { contentsHpOf, settingRefOf } from './settingEntries.ts';
 
 /** The most a count in an encounter may be, a multiplied dice count's highest roll too. */
 export const MOST_MET = 999;
+
+/** A mark's id in a place, a group's here and a row's of the book text: lower-case letters, digits and dashes (PF1). */
+export const MARK_ID = /^[a-z0-9-]+$/;
 
 /** What is met in one box: a creature, how many, and their own hit points. */
 export interface CreaturesMet {
@@ -23,6 +27,8 @@ export interface PlaceCreatures {
   pack: string | null;
   /** The lines' `statBlockId` as written; null for a creature named by `statBlockRef` alone. */
   ownId: string | null;
+  /** The line's `id`: a group that stands apart, never joined to another line (#2096); null for a line with no mark. */
+  group: string | null;
   /** The count, or the lines' counts summed; null when the one line gives none. */
   count: string | null;
   hp?: (number | null)[];
@@ -52,6 +58,7 @@ function together(lines: readonly Line[]): PlaceCreatures {
     id: first.id,
     pack: first.pack,
     ownId: first.ownId,
+    group: first.group,
     count: lines.length === 1 ? first.count : String(sum),
     ...(hp.some((n) => n !== null) ? { hp } : {}),
     lines: lines.map((line) => line.at),
@@ -60,17 +67,23 @@ function together(lines: readonly Line[]): PlaceCreatures {
 
 /**
  * The creatures of a place's `contents`, in the pack's order: the lines that name one creature are met as one, with
- * their counts summed (chp-1), but for a line whose count can't be summed, which stands alone (chp-4).
+ * their counts summed (chp-1), but for a line whose count can't be summed, which stands alone (chp-4), and one the pack
+ * marks with an `id`, which is a group of its own (#2096). An `id` that is badly written, or an earlier line's, marks
+ * nothing.
  */
 export function creaturesOf(contents: unknown): PlaceCreatures[] {
   const found: Line[][] = [];
   const summed = new Map<string, Line[]>();
+  const groups = new Set<string>();
   (Array.isArray(contents) ? contents : []).forEach((raw: unknown, at) => {
     const ref = settingRefOf(raw, 'statBlock');
     if (!ref || !isObject(raw)) return;
-    const line: Line = { at, id: ref.id, pack: ref.pack, ownId: words(raw.statBlockId), count: words(raw.count), hp: contentsHpOf(raw) };
+    const mark = typeof raw.id === 'string' ? raw.id.trim() : '';
+    const group = MARK_ID.test(mark) && !groups.has(mark) ? mark : null;
+    if (group !== null) groups.add(group);
+    const line: Line = { at, id: ref.id, pack: ref.pack, ownId: words(raw.statBlockId), group, count: words(raw.count), hp: contentsHpOf(raw) };
     const key = JSON.stringify([line.pack, line.id, line.ownId]);
-    const joins = addsUp(line.count) !== null;
+    const joins = group === null && addsUp(line.count) !== null;
     const beside = joins ? summed.get(key) : undefined;
     if (beside) return void beside.push(line);
     const lines = [line];
@@ -81,16 +94,23 @@ export function creaturesOf(contents: unknown): PlaceCreatures[] {
 }
 
 /**
- * Who a `fight` meets at the place, by the ids it names: every line of each creature (chp-5), once. A creature no line
- * names is met alone. A line names it by `statBlockId`, or by `statBlockRef` when it is a required pack's (07 ZS-T9);
- * where both have the id, the adventure's own.
+ * Who a `fight` meets at the place, by the names it gives, each once: a group's `id`, that group alone (#2096); else a
+ * stat block's id, every line of that creature (chp-5), its groups each on their own. A creature no line names is met
+ * alone. A line names it by `statBlockId`, or by `statBlockRef` when it is a required pack's (07 ZS-T9); where both have
+ * the id, the adventure's own.
  */
-export function creaturesNamed(contents: unknown, ids: readonly string[]): CreaturesMet[] {
+export function creaturesNamed(contents: unknown, names: readonly string[]): CreaturesMet[] {
   const here = creaturesOf(contents);
-  return [...new Set(ids)].flatMap((statBlockId): CreaturesMet[] => {
-    const lines = here.filter((c) => c.id === statBlockId);
-    const pack = lines.some((c) => c.pack === null) ? null : lines[0]?.pack;
-    const met = lines.filter((c) => c.pack === pack).map((c) => ({ statBlockId, count: c.count ?? '1', ...(c.hp && { hp: c.hp }) }));
-    return met.length > 0 ? met : [{ statBlockId, count: '1' }];
+  const met = new Set<PlaceCreatures>();
+  return [...new Set(names)].flatMap((name): CreaturesMet[] => {
+    const group = here.find((c) => c.group === name);
+    const lines = group ? [group] : here.filter((c) => c.id === name);
+    if (lines.length === 0) return [{ statBlockId: name, count: '1' }];
+    const pack = lines.some((c) => c.pack === null) ? null : lines[0]!.pack;
+    return lines.flatMap((c) => {
+      if (c.pack !== pack || met.has(c)) return [];
+      met.add(c);
+      return [{ statBlockId: c.id, count: c.count ?? '1', ...(c.hp && { hp: c.hp }) }];
+    });
   });
 }

@@ -15,7 +15,7 @@ import { hideBookRow, loadBookRowEyes, showBookRow } from '../modules/expedition
 import { bookRowsOf, type BookTap } from '../modules/expedition/bookRows.ts';
 import { tableEntriesOf } from '../modules/expedition/placeRules.ts';
 import { trapRowsOf } from '../modules/expedition/trapRows.ts';
-import { BookPartWords, BookRows, type BookRowEyes } from '../ui/BookRows.tsx';
+import { BookPartWords, BookRows, type BookRowEyes, type BookRowsProps } from '../ui/BookRows.tsx';
 import { useBookRowVersion } from './campaignLog.tsx';
 import { useEyeTaps } from './eyeTaps.tsx';
 import type { PartyMemberShown } from './PartyFigures.tsx';
@@ -45,7 +45,7 @@ export interface PlaceBookProps {
   /** The screen's pop-up for a refusal. */
   explain: (title: string, why: string, button?: Element | null) => void;
   onTap: (tap: BookTap<BookEntry>, button: Element) => void;
-  onCreature: (statBlockId: string, button: Element) => void;
+  onCreature: BookRowsProps<BookEntry>['onCreature'];
   onTable: (tableId: string, button: Element) => void;
   traps: PlaceTraps;
 }

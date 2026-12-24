@@ -210,7 +210,7 @@ describe('2. a creature’s sheet', () => {
 
   // Purpose (#2096): a creature opened from the night's Danger box meets the night's group, as the box itself does; the same
   // creature opened from a box that starts no fight meets every group of it at the place.
-  it.fails.each([
+  it.each([
     ['the night’s box', 0, [{ statBlockId: 'bog-lurker', count: 5 }]],
     ['a box that starts no fight', 1, [{ statBlockId: 'bog-lurker', count: 2 }, { statBlockId: 'bog-lurker', count: 5 }]],
   ])('Fight from %s starts its own creatures', async (_from, at, pieces) => {

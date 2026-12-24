@@ -7,7 +7,7 @@
 // A place entry is the GM's, so nothing here reaches a player (hard rule 5): what the GM shows is the Scene build's.
 import { readRuleText, type RuleBlock } from '../library/ruleText.ts';
 import { ofKindByRef } from '../library/stack.ts';
-import { creaturesNamed, type CreaturesMet } from './placeCreatures.ts';
+import { creaturesNamed, MARK_ID, type CreaturesMet } from './placeCreatures.ts';
 import { readPlaceRules, type PlaceRule } from './placeRules.ts';
 
 /** What a `tap` may do, one key each (PF1). */
@@ -15,7 +15,7 @@ export const TAP_KINDS = ['fight', 'npc', 'item', 'rule', 'hoard'] as const;
 export type TapKind = (typeof TAP_KINDS)[number];
 
 /** A row's id: lower-case letters, digits and dashes, unique in its place, kept across the pack's versions (PF1). */
-export const ROW_ID = /^[a-z0-9-]+$/;
+export const ROW_ID = MARK_ID;
 
 /** The marks a block may carry, beside its marker (PF1). */
 export const MARK_KEYS = ['id', 'aloud', 'tap'] as const;
@@ -49,12 +49,15 @@ export function readTap(tap: unknown): TapRead {
  */
 export const isDangerTap = (tap: unknown): boolean => isObject(tap) && 'fight' in tap;
 
-/** The stat block ids a `fight` names, in order: a list of ids (one id alone is read as a list of one). */
+/** The ids a `fight` names, in order, a stat block's or a group's of the place (#2096): a list (one id alone is read as a list of one). */
 export const fightIds = (value: unknown): string[] => (typeof value === 'string' ? [value] : list(value)).filter(isWords).map((id) => id.trim());
+
+/** Who a danger box meets: a creature with its count and hit points at the place, and its entry (null: no pack has it). */
+export type BookFoe<E> = CreaturesMet & { entry: E | null };
 
 /** What a tap opens, resolved against the pack's entries; `entry`, `rule` or `found` say when it names nothing. */
 export type BookTap<E> =
-  | { kind: 'fight'; foes: (CreaturesMet & { entry: E | null })[] }
+  | { kind: 'fight'; foes: BookFoe<E>[] }
   | { kind: 'npc' | 'item'; id: string; entry: E | null }
   | { kind: 'rule'; id: string; rule: PlaceRule | null }
   | { kind: 'hoard'; name: string; found: boolean };

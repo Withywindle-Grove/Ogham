@@ -630,10 +630,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     else blocked.explain(NOT_IN_PACKS, '', button);
   }
   /** A creature's or a person's sheet, from the card's pack first. Its Fight closes it, unless it says why not. */
-  function openEntry(kind: 'statBlock' | 'npc', id: string, button: Element) {
+  function openEntry(kind: 'statBlock' | 'npc', id: string, button: Element, box?: RowFoes) {
     if (!cardLines) return blocked.explain('Still reading the pack…', '', button);
     const words = entryWordsOf(cardLines.read, linksPack, kind, id);
-    const who = entryToMeet(cardLines.read, linksPack, cardEntry?.data ?? {}, kind, id);
+    const who = entryToMeet(cardLines.read, linksPack, cardEntry?.data ?? {}, kind, id, box);
     if (!words) return blocked.explain(NOT_IN_PACKS, '', button);
     const held = reading ? (from: Element | null) => blocked.explain(NOT_HERE.title, NOT_HERE.why, from) : null;
     const eyeHeld = held ?? (between ? (from: Element | null) => blocked.explain(NOT_SHOWN_YET.title, NOT_SHOWN_YET.why, from) : null);
@@ -665,7 +665,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       eyes={reading ? { blocked: notHere } : between || !place ? { blocked: notYet } : { placeId: place.id, group }}
       explain={blocked.explain}
       onTap={tapBox}
-      onCreature={(id, button) => openEntry('statBlock', id, button)}
+      onCreature={(id, button, box) => openEntry('statBlock', id, button, box)}
       onTable={(id, button) => openRows(id, !!reading, button)}
       traps={{ group, placeId: reading ? null : (place?.id ?? null), party: callerNow.people, held: reading ? NOT_HERE : between ? { title: NOT_UNDER_WAY.title, why: NO_TRAPS_BETWEEN } : null, onDone: onChanged }}
     />

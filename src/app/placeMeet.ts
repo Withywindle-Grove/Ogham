@@ -5,14 +5,16 @@
 //     stat block ("<id> ×3"), and it isn't a treasure, a hazard or a description;
 //   * the place's own pack entry adds its contents entries that have a stat block, and the packs' people whose place it
 //     is (`locationId`), where no piece names them already;
-//   * the entries that name one creature are one to meet, with their sum and each one's hit points (#2010, `creaturesOf`);
+//   * the entries that name one creature are one to meet, with their sum and each one's hit points (#2010, `creaturesOf`),
+//     but for a group the pack marks apart, which is one of its own (#2096);
 //   * a picture, a piece the GM typed with no stat block, and a name no attached pack has, count for nothing.
 // And the card made from them (65-7 C): each picked piece's Detail row and the other side's name. All read on the GM's
 // device from the campaign's entries (bookReader), never sent.
 import { keptCount, type MeetPiece } from '../modules/expedition/encounterPlay.ts';
 import type { EncounterPiece } from '../modules/expedition/encounterSequence.ts';
 import { countInLine, idsInFacts } from '../modules/expedition/pieceNames.ts';
-import { creaturesNamed, creaturesOf, type CreaturesMet, type PlaceCreatures } from '../modules/expedition/placeCreatures.ts';
+import type { BookFoe } from '../modules/expedition/bookRows.ts';
+import { creaturesNamed, creaturesOf, type PlaceCreatures } from '../modules/expedition/placeCreatures.ts';
 import { creatureLooksOf, creatureWordsOf } from '../modules/expedition/placeFromPack.ts';
 import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
 import { bookReader, type AtHandPlace, type AtHandRead } from './placeLinesAtHand.ts';
@@ -108,12 +110,13 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
     named.add(`${kind}/${id}`);
     add(kind, id, count, piece);
   };
-  // The creatures of the place's lines: once each, and not beside a piece of the GM's own that names the creature.
+  // The creatures of the place's lines: once each, and not beside a piece of the GM's own that names the creature, unless
+  // the pack marks them a group apart.
   const { lineOf, lines } = linesOfPieces(pieces, list(place?.data.contents));
   const creatures = creaturesOf(lines);
   const met = new Set<PlaceCreatures>();
   const addCreatures = (c: PlaceCreatures, piece: string | null) => {
-    if (c.ownId === null || met.has(c) || named.has(`statBlock/${c.ownId}`)) return;
+    if (c.ownId === null || met.has(c) || (c.group === null && named.has(`statBlock/${c.ownId}`))) return;
     met.add(c);
     add('statBlock', c.ownId, c.count, piece, c.hp);
   };
@@ -127,7 +130,7 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
       }
       const made = creatures.find((c) => c.ownId === who.id && c.lines.some((at) => at === lineOf.get(p.id)));
       if (made) addCreatures(made, p.id);
-      else if (![...met].some((c) => c.ownId === who.id)) addNamed('statBlock', who.id, countInLine(p.gm.statLine), p.id);
+      else if (![...met].some((c) => c.group === null && c.ownId === who.id)) addNamed('statBlock', who.id, countInLine(p.gm.statLine), p.id);
     }
   }
   if (place) {
@@ -139,8 +142,10 @@ export function meetablesAt(pieces: readonly Piece[], place: AtHandPlace | null,
   return found;
 }
 
+type Foe = BookFoe<{ name: string; data: Record<string, unknown> }>;
+
 /** Who a Danger box's tap meets (srp-2; `bookRowsOf` gives each foe with its count at the place); one no pack has is left out. */
-export function foesToMeet(foes: readonly (CreaturesMet & { entry: { name: string; data: Record<string, unknown> } | null })[]): Meetable[] {
+export function foesToMeet(foes: readonly Foe[]): Meetable[] {
   const keyOf = oneOfEach();
   return foes.flatMap(({ statBlockId: id, count, hp, entry }) => {
     const name = entry?.name.trim() ?? '';
@@ -151,9 +156,15 @@ export function foesToMeet(foes: readonly (CreaturesMet & { entry: { name: strin
   });
 }
 
-/** Who a creature's or a person's own sheet meets with Fight (#1673): that one, a creature with its count at the place. */
-export function entryToMeet(read: AtHandRead, home: string | null, place: Record<string, unknown>, kind: MeetKind, id: string): Meetable[] {
+/**
+ * Who a creature's or a person's own sheet meets with Fight (#1673): that one, a creature with its count at the place. A
+ * creature opened from a Danger box is met as the box (`box`, its foes) meets it, so the night's box starts the night's
+ * group (#2096).
+ */
+export function entryToMeet(read: AtHandRead, home: string | null, place: Record<string, unknown>, kind: MeetKind, id: string, box: readonly Foe[] = []): Meetable[] {
   const entry = bookReader(read, home).byRef(`${kind}/${id}`);
+  const boxed = kind === 'statBlock' ? box.filter((foe) => foe.statBlockId === id) : [];
+  if (boxed.length > 0) return foesToMeet(boxed);
   if (kind === 'statBlock') return foesToMeet(creaturesNamed(place.contents, [id]).map((met) => ({ ...met, entry })));
   const name = entry?.name.trim() ?? '';
   return entry && name ? [{ key: `npc/${id}`, name, count: null, meet: { npcId: id }, other: { kind, id, name, data: entry.data } }] : [];

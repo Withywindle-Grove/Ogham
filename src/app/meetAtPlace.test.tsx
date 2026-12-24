@@ -231,7 +231,7 @@ describe('Start encounter from who is at the place', () => {
 
   // Purpose (#2096; Francis, 24 Dec 2026, "A"): lurkers by day and by night, marked apart and with a look each. The night's
   // Danger box starts the night's group alone; Location has a box for each, and both picked are two in the panel.
-  it.fails('meets the marked group of a Danger box alone, and either or both from Location', async () => {
+  it('meets the marked group of a Danger box alone, and either or both from Location', async () => {
     const box = (title: string, fight: string[]) => ({ title, box: [{ p: 'Something moves in the reeds.' }], tap: { fight } });
     const t = await table({
       playerView: { text: SHED_WORDS },
