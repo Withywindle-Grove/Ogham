@@ -206,12 +206,14 @@ export function levelOf(id: string, byId: ReadonlyMap<string, LevelPlace>): stri
   return null;
 }
 
-/** The door places of the secret ways (`type: "secret"` or `hidden`) whose `from` is on this level. */
+/** The door places of the secret ways (`type: "secret"` or `hidden`) whose `from` is on this level, or whose `to` is when
+ *  the `from` is on no level: a point is written on the level of `from` (07 §3), so one from another level is not here. */
 export function secretDoorsOn(levelId: string, places: readonly LevelPlace[], routes: readonly { id: string; data: Record<string, unknown> }[]): SquarePoint[] {
   const byId = new Map(places.map((p) => [p.id, p]));
   return routes.flatMap(({ data }) => {
     const door = readDoorPoint(data.door);
-    return door && isHiddenWay(data) && typeof data.from === 'string' && levelOf(data.from, byId) === levelId ? [door] : [];
+    const [from, to] = [data.from, data.to].map((id) => (typeof id === 'string' ? levelOf(id, byId) : null));
+    return door && isHiddenWay(data) && (from ?? to) === levelId ? [door] : [];
   });
 }
 

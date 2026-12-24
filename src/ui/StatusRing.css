@@ -154,21 +154,25 @@
   align-self: center;
 }
 
-/* The GM's + (gms-2): a dashed ring, as large as the others; on a phone smaller (97-H60), so it stands on the line of
-   three rings. */
+/* The GM's + (gms-2; 97-G76): a dashed ring, a little smaller than the others; on a phone smaller still (97-H60), so it
+   stands on the line of three rings. */
 .status-ring-add {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: 84px;
-  block-size: 84px;
+  inline-size: 78px;
+  block-size: 78px;
   padding: 0;
-  border: var(--line-strong) dashed var(--control);
+  border: var(--line-strong) dashed var(--muted);
   border-radius: 50%;
   background: none;
   color: var(--ink);
   cursor: pointer;
+}
+
+.status-ring-add svg {
+  stroke-width: 2.4;
 }
 
 .status-ring-add:active {
@@ -179,11 +183,12 @@
   .status-ring-add {
     inline-size: 52px;
     block-size: 52px;
+    border-width: var(--line-selected);
   }
 
   .status-ring-add svg {
-    inline-size: var(--space-5);
-    block-size: var(--space-5);
+    inline-size: 28px;
+    block-size: 28px;
   }
 }
 

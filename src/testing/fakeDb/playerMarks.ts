@@ -3,7 +3,7 @@
 // src/testing/scenarios/playerMarks.scenario.ts. The copies, checked by the function-lineage check:
 // mirrors: private.keep_send_place from 20261223020000_m7_1658_put_away_archive_notes.sql
 // mirrors: public.send_places from 20261226010114_reads_1969_send_places.sql
-// mirrors: private.mark_for_me from 20261223020000_m7_1658_put_away_archive_notes.sql
+// mirrors: private.mark_for_me from 20261226010000_m12_1796_trap_state.sql
 // mirrors: public.write_player_notes from 20261223020000_m7_1658_put_away_archive_notes.sql
 type Row = Record<string, unknown>;
 

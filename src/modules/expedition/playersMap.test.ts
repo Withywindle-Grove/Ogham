@@ -21,7 +21,7 @@ import { copyCleared, copyGroups, copyKey, copyWanted, doorsTakenBack, loadPlaye
 import { wallPatches } from './wallPatches.ts';
 
 const grid = (id: string, placeId: string) => ({ id, placeId, assetId: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], viewAssetId: null });
-const NO_DOORS = { ties: [], unfound: new Set<number>() };
+const NO_DOORS = { ties: [], unfound: new Set<number>(), walled: new Set<number>() };
 const LEVELS: BigMapLevel[] = [
   { entryId: 'gt-cellar', name: 'Cellar', placeId: 'p-cellar', grid: grid('grid-cellar', 'p-cellar'), rooms: [], ...NO_DOORS },
   {

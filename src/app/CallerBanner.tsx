@@ -99,7 +99,7 @@ export function ElectCaller({ onClose, ...rest }: CallerChoosing) {
 
 function CallerCircles({ db, campaignId, people, caller, onChoose, names = false }: Omit<CallerChoosing, 'onClose'> & { names?: boolean }) {
   return (
-    <div className="caller__circles">
+    <div className={names ? 'caller__circles' : 'caller__circles caller__circles--elect'}>
       {people.map((p) => (
         <button key={p.id} type="button" className={`caller__pick${p.id === caller ? ' caller__pick--now' : ''}`} aria-label={p.id === caller ? `${p.name}, the caller now` : p.name} onClick={() => onChoose(p.id)}>
           <span className="caller__disc" aria-hidden="true">

@@ -2375,7 +2375,8 @@ if (p1Page && p1Head) {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
     (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
   }
-  // &notices=1|many (#1689; layoutPlayersNotices.ts); &notices=unread: as 1, and the player's marks can't be read (#1958).
+  // &notices=1|many, and &friend=timed with ?p1=timed (#1689, #1692; layoutPlayersNotices.ts); &notices=unread: as 1, and
+  // the player's marks can't be read (#1958).
   const noticesFlag = new URLSearchParams(window.location.search).get('notices');
   if (noticesFlag === '1' || noticesFlag === 'many' || noticesFlag === 'unread') {
     const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
@@ -2388,6 +2389,7 @@ if (p1Page && p1Head) {
     const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
     await (await import('./shownPictures.ts')).showPictures(world, { gm, campaign: p1Campaign, flag: shownPicture });
   }
+  if (new URLSearchParams(window.location.search).get('friend') === 'timed') (await import('./layoutPlayersNotices.ts')).addTimedFriend(world, String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id));
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
@@ -3129,7 +3131,9 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
     }
     // The sheet's failed read: from now on who is in which group can't be read, or can again.
     if (caught) (window as unknown as { __partyUnread: (on: boolean) => void }).__partyUnread = (on) => world.failTable('party_group_members', on ? 'Failed to fetch' : null);
-    for (const { kind, id, name, data } of entries) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+    // `rest` (#1954): as `1`, and the rule's condition lasts until a rest.
+    const untilRest = (kind: string) => (caught === 'rest' && kind === 'condition' ? { duration: { value: 1, unit: 'rest' } } : {});
+    for (const { kind, id, name, data } of entries) world.tables.library_entries.push({ id: `entry-reed-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data: { id, name, ...data, ...untilRest(kind) } });
     // The creature's picture, kept with the pack (#1673; 97-G32); `&picture=missing`: its file isn't there.
     if (new URLSearchParams(window.location.search).get('picture') !== 'missing') {
       world.signInAs(gm);

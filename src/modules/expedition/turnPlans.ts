@@ -55,7 +55,7 @@ export function turnOfPlan({ plan, dungeon, doors, moves, left, radii }: { plan:
   /** What the group sees of a level along a path. */
   const sees = (at: number, path: readonly Square[], entered: readonly Square[]): Pick<TurnPart, 'explored' | 'doors' | 'rooms'> => {
     const there = dungeon.levels[at]!;
-    const { grid, open } = levelNow(there, dungeon.packDoors, doors)!;
+    const { grid, open } = levelNow(there, dungeon.packDoors, doors)!.light;
     const radius = sightRadius(radii, grid.feet);
     return {
       explored: fogCleared({ sight: open, rooms: there.rooms, path, radius, explored: exploredOn(moves, grid.id, plan.group) }),

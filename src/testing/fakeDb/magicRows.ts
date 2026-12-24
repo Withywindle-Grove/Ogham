@@ -1,7 +1,8 @@
 // The stand-in's copy of a magic item's rows (M2 of the Scene build, #1665; …_m2_1665_magic_rows_shown.sql): which item
 // is which across a pack update, the lines that are it, the GM's eyes, the players' read, and a magic item's name in a
-// place's book text; and that name covered in the item's own properties (#1960, …_fix_1960_magic_item_names.sql). Held to
-// the database by magicRows, magicRowsWhere and magicRowsNamed.scenario.ts (src/testing/scenarios).
+// place's book text; that name covered in the item's own properties (#1960, …_fix_1960_magic_item_names.sql), and every
+// other magic item's in each shown row (#2027, …_fix_2027_names_in_shown_rows.sql). Held to the database by magicRows,
+// magicRowsWhere, magicRowsNamed and magicRowsElsewhere.scenario.ts (src/testing/scenarios).
 // The copies, checked by the function-lineage check:
 // mirrors: private.magic_key from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: private.magic_spot from 20261223120000_m2_1665_magic_rows_shown.sql
@@ -10,13 +11,13 @@
 // mirrors: private.tie_sent_magic from 20261226000105_fix_1960_magic_item_names.sql
 // mirrors: public.show_magic_row from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_item_rows from 20261223120000_m2_1665_magic_rows_shown.sql
-// mirrors: public.magic_rows_shown from 20261226000105_fix_1960_magic_item_names.sql
+// mirrors: public.magic_rows_shown from 20261226010105_fix_2027_names_in_shown_rows.sql
 // mirrors: private.keep_magic_names from 20261226000105_fix_1960_magic_item_names.sql
-// mirrors: private.keep_names_in_place_row from 20261226000105_fix_1960_magic_item_names.sql
-// mirrors: private.place_words_read from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: private.keep_names_in_place_row from 20261226010105_fix_2027_names_in_shown_rows.sql
+// mirrors: private.place_words_read from 20261226010105_fix_2027_names_in_shown_rows.sql
 import { magicRowsOf, type MagicRow } from '../../modules/library/magicRows.ts';
-import { plainLinks } from '../../modules/library/linkMarks.ts';
 import { locationNow, type BookRowTables } from './bookRowShows.ts';
+import { covered, faceOf, isObject, itemIdOf, list, nameOf, patternOf, says, words, type Named } from './magicWords.ts';
 
 type Row = Record<string, unknown>;
 
@@ -27,20 +28,15 @@ export interface MagicTables extends BookRowTables {
   events: Row[];
   magic_items: Row[];
   magic_row_shows: Row[];
+  packs: Row[];
+  library_entry_secrets: Row[];
 }
 
 /** The GM's alone to read; written by the functions only. */
 export const MAGIC_TABLES: readonly string[] = ['magic_items', 'magic_row_shows'];
 
-const isObject = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const words = (value: unknown): string => (typeof value === 'string' ? plainLinks(value).trim() : '');
 const ids = (item: Row): string[] => item.line_ids as string[];
 const namesOf = (item: Row): string[] => list(item.names).map(String);
-const nameOf = (line: unknown): string => (isObject(line) && isObject(line.magicItem) ? words(line.magicItem.name) : '');
-/** The bare item id a line of a pack names: its `itemId`, or an `itemRef` with its pack dropped. */
-const itemIdOf = (line: unknown): string => (isObject(line) ? words(line.itemId) || words(line.itemRef).replace(/^[^:]*:/, '') : '');
-
 /** Where a magic item is in the pack as it is now. */
 export interface MagicPlace {
   source: string;
@@ -52,13 +48,6 @@ export interface MagicPlace {
 
 /** private.magic_rows: the rows of the magic item a pack's line carries. */
 const rowsOf = (line: unknown): MagicRow[] => (isObject(line) ? (magicRowsOf(line)?.rows ?? []) : []);
-
-/** private.magic_face: the line's own words, else the plain item's name. */
-function faceOf(tables: MagicTables, line: unknown, pack: unknown): string {
-  if (!isObject(line)) return 'an item';
-  const item = tables.library_entries.find((e) => e.pack_id === pack && e.kind === 'item' && e.pack_entry_id === words(line.itemId));
-  return words(line.text) || words(item?.name) || 'an item';
-}
 
 /** private.magic_list: the list a magic item sits in, from the pack as it is now. */
 function listOf(tables: MagicTables, source: string, pack: unknown, placeId: unknown): unknown[] {
@@ -232,7 +221,10 @@ export function magicRowAsked(tables: MagicTables, ask: MagicAsk, rowId: string,
   if (at < 0) return "That row isn't in the book any more.";
   // private.keep_magic_names: the names the copied words may say, on record and in the pack now.
   item.names = [...new Set([...namesOf(item), String(item.name), rows[0]!.text])];
-  return { item, now, copied: { lead: rows[at]!.lead, words: rows[at]!.text, face: item.face, book_order: at } };
+  const { lead, text } = rows[at]!;
+  // private.keep_other_names: any other magic item of the pack that the copied words name.
+  const others = rowId === '' ? [] : otherNamesIn(tables, item.pack_id, item.campaign_id, { lead, text });
+  return { item, now, copied: { lead, words: text, face: item.face, book_order: at, others } };
 }
 
 /** public.magic_item_rows: the GM's eyes on one item's rows. */
@@ -272,11 +264,33 @@ export function magicItemRows(tables: MagicTables, ask: MagicAsk): Row | null {
   return rows.length === 0 ? null : { face, inFull: inFull(tables, placeId, String(item?.name ?? nameOf(line))), rows };
 }
 
-/** The names with the longest first as one pattern; null when each is in the thing's plain name, which is no secret. */
-function coverOf(names: readonly string[], face: string): RegExp | null {
-  const hidden = names.filter((n) => !patternOf(n).test(face)).sort((a, b) => b.length - a.length);
-  return hidden.length > 0 ? new RegExp(hidden.map((n) => patternOf(n).source).join('|'), 'giu') : null;
+/** One of an item that isn't on record for the row: found by its name when players read. */
+interface Other extends Named {
+  pack: unknown;
+  campaign: unknown;
 }
+
+/** private.magic_names_in: the magic items of a pack whose real name these words say, each name once. */
+function otherNamesIn(tables: MagicTables, pack: unknown, campaign: unknown, said: Row): Other[] {
+  const found = new Map<string, Other>();
+  const entries = tables.library_entries.filter((e) => e.pack_id === pack && isObject(e.data)).sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || String(a.pack_entry_id).localeCompare(String(b.pack_entry_id)));
+  for (const { kind, data } of entries as { kind: unknown; data: Row }[]) {
+    const lines = kind === 'location' ? list(data.treasure) : kind === 'npc' ? list(data.holds) : kind === 'table' ? list(data.rows).flatMap((r) => (isObject(r) ? list(r.treasure) : [])) : [];
+    for (const line of lines) {
+      const name = nameOf(line);
+      const face = faceOf(tables, line, pack);
+      if (name && !found.has(name) && !patternOf(name).test(face) && says(said, name)) found.set(name, { name, face, pack, campaign });
+    }
+  }
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+/** private.magic_name_known: its name row is shown, of any item that has or had it, or the whole item is. */
+const nameKnown = (tables: MagicTables, { campaign, pack, name }: Other): boolean =>
+  tables.magic_items.some((m) => m.campaign_id === campaign && m.pack_id === pack && [...namesOf(m), String(m.name)].some((n) => same(n, name)) && live(tables, m).some((s) => s.row_id === '' && s.shown === true)) ||
+  tables.places.some((p) => p.campaign_id === campaign && p.pack_id === pack && inFull(tables, p.id, name));
 
 /** public.magic_rows_shown, for the lines `mayRead` says the reader may read. */
 export function magicRowsShown(tables: MagicTables, campaign: unknown, mayRead: (line: Row) => boolean): Row[] {
@@ -286,27 +300,18 @@ export function magicRowsShown(tables: MagicTables, campaign: unknown, mayRead: 
       .sort((a, b) => Number(a.book_order) - Number(b.book_order) || String(a.shown_at).localeCompare(String(b.shown_at)));
     if (shown.length === 0) return [];
     const name = shown.find((s) => s.row_id === '')?.words ?? null;
-    const secret = name === null && !inFull(tables, item.place_id, String(item.name)) ? [...namesOf(item), String(item.name)] : [];
+    const own = [...new Set([...namesOf(item), String(item.name)])];
+    const secret = name === null && !inFull(tables, item.place_id, String(item.name));
     const properties = shown
       .filter((s) => s.row_id !== '')
       .map((s) => {
-        const cover = coverOf(secret, String(s.face));
-        const said = { lead: s.lead, text: s.words };
-        return cover ? masked(said, cover, String(s.face)) : said;
+        const face = String(s.face);
+        const others = (list(s.others) as Other[]).filter((o) => !own.some((n) => same(n, o.name)) && !nameKnown(tables, o));
+        // A name in the thing's plain name is no secret.
+        return covered({ lead: s.lead, text: s.words }, [...(secret ? own.filter((n) => !patternOf(n).test(face)).map((n) => ({ name: n, face })) : []), ...others]);
       });
     return tables.inventory_lines.filter((l) => l.campaign_id === campaign && ids(item).includes(String(l.id)) && mayRead(l)).map((l) => ({ line_id: l.id, name, properties }));
   });
-}
-
-/** private.name_pattern: a name in any case, any spaces, either apostrophe, never inside a longer word. */
-const patternOf = (name: string): RegExp =>
-  new RegExp(`(?<![\\p{L}\\p{N}_])${name.trim().replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/['’]/g, "['’]").replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}_])`, 'giu');
-
-/** private.words_masked: every string of `value` with the name's finds replaced. */
-function masked(value: unknown, pattern: RegExp, face: string): unknown {
-  if (typeof value === 'string') return value.replace(pattern, () => face);
-  if (Array.isArray(value)) return value.map((v) => masked(v, pattern, face));
-  return isObject(value) ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, masked(v, pattern, face)])) : value;
 }
 
 /** private.keep_names_in_place_row: a copied row's words, with the magic items whose real names are in them. */
@@ -323,24 +328,26 @@ export function withMagicNames(tables: MagicTables, place: Row, said: Row, newId
     return all.flatMap((line, at) => {
       const name = nameOf(line);
       const face = faceOf(tables, line, place.pack_id);
-      if (!name || patternOf(name).test(face) || JSON.stringify(masked(said, patternOf(name), '')) === JSON.stringify(said)) return [];
+      if (!name || patternOf(name).test(face) || !says(said, name)) return [];
       return [{ name, face, item: keepItem(tables, place.campaign_id, { source, pack: place.pack_id, placeId: place.id, list: all, at }, newId).id }];
     });
   });
-  return magic.length > 0 ? { ...said, magic } : said;
+  const others = otherNamesIn(tables, place.pack_id, place.campaign_id, said).filter((o) => !magic.some((m) => same(m.name, o.name)));
+  return magic.length + others.length > 0 ? { ...said, magic: [...magic, ...others] } : said;
 }
 
 /** private.place_words_read: a row's words as players read them now. */
 export function placeWordsRead(tables: MagicTables, kept: Row): Row {
   if (!Array.isArray(kept.magic)) return kept;
-  const { magic, ...rest } = kept as Row & { magic: { name: string; face: string; item: string }[] };
-  let said: Row = rest;
+  const { magic, ...said } = kept as Row & { magic: ((Named & { item: string }) | Other)[] };
   let spark = false;
-  for (const one of [...magic].sort((a, b) => b.name.length - a.name.length)) {
+  const hidden = magic.filter((one) => {
+    // Not one of the place's own things: it marks no row.
+    if (!('item' in one)) return !nameKnown(tables, one);
     const item = tables.magic_items.find((m) => m.id === one.item);
     const shown = live(tables, item).filter((s) => s.shown === true);
-    if (!(item && inFull(tables, item.place_id, String(item.name))) && !shown.some((s) => s.row_id === '')) said = masked(said, patternOf(one.name), one.face) as Row;
     spark ||= shown.length > 0;
-  }
-  return spark ? { ...said, spark: true } : said;
+    return !(item && inFull(tables, item.place_id, String(item.name))) && !shown.some((s) => s.row_id === '');
+  });
+  return { ...covered(said, hidden), ...(spark ? { spark: true } : {}) };
 }
