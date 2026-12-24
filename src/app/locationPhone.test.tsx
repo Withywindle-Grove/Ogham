@@ -207,10 +207,10 @@ describe('The phone sheet (bq-4, S7)', () => {
     expect(screen.queryByRole('button', { name: /^Moss Landing:/ })).toBeNull();
   });
 
-  // Purpose: a player's place card at 375 px (in the page since #1683, with no sheet to open) holds only what the GM
-  // shows their group: the shown piece, never the hidden piece or the hidden picture; with nothing shown it reads
-  // "Somewhere new" and never the place's name.
-  it("a player's place card shows only the shown piece: no hidden piece, no hidden picture", async () => {
+  // Purpose: a player's place card at 375 px (in the page since #1683, with no sheet to open) of a place with no book text
+  // reads its name, known on arrival (#1663), and nothing else: no piece, no hidden picture. A piece the old eye showed
+  // is not on it either (scene-build, M1: the new card does not read `piece_shows`).
+  it("a player's place card reads its name alone: no piece, no hidden picture", async () => {
     windowOf(375);
     const { gm, sam } = table();
     const user = await openScene(gm, true);
@@ -219,13 +219,13 @@ describe('The phone sheet (bq-4, S7)', () => {
     await addToLanding(gm, ['A jetty, rotten', 'A sunken chest under the jetty'], true);
     await screen.findByRole('button', { name: 'Show players the picture' });
 
-    // Nothing shown yet: the player's card names no place.
+    // Nothing shown yet: the player's card is the place's name alone.
     await openScene(sam, false);
     await screen.findByRole('list', { name: 'Marching order, front to back' });
-    expect(await screen.findByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
-    expect(screen.queryByText(/Moss Landing|jetty/)).toBeNull();
+    expect((await screen.findByRole('region', { name: 'Where you are: Moss Landing' })).textContent).toBe('Moss Landing');
+    expect(screen.queryByText(/jetty/)).toBeNull();
 
-    // The GM shows the jetty only, by the eye's command: the GM's card draws no pieces since #1671.
+    // The GM shows the jetty only, by the old eye's command: the GM's card draws no pieces since #1671.
     await openScene(gm, false, true);
     const campaignId = String(world.tables.campaigns[0]!.id);
     const row = (await loadGroupPlaces(world.db, campaignId, String(world.tables.expeditions[0]!.id)))!.get(1)!;
@@ -234,10 +234,8 @@ describe('The phone sheet (bq-4, S7)', () => {
     await waitFor(() => expect(world.tables.piece_shows.some((s) => s.shown === true && !s.undone)).toBe(true));
 
     await openScene(sam, false);
-    const mine = within(await screen.findByRole('region', { name: 'Where you are: Moss Landing' }));
-    expect(mine.getByRole('heading', { name: 'Moss Landing' })).toBeTruthy();
-    expect(mine.getByText('A jetty, rotten')).toBeTruthy();
-    expect(screen.queryByText(/sunken chest/)).toBeNull();
+    expect((await screen.findByRole('region', { name: 'Where you are: Moss Landing' })).textContent).toBe('Moss Landing');
+    expect(screen.queryByText(/jetty/)).toBeNull();
     expect(screen.queryByRole('button', { name: /picture/ })).toBeNull();
     expect(screen.queryByRole('img', { name: /picture/ })).toBeNull();
   });

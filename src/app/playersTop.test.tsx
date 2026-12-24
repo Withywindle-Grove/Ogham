@@ -380,7 +380,7 @@ describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
   // Purpose: the heading never names a place, shown or not (la-14: the place's card carries it); before the place is
   // shown the check is the setting's; once the jetty is shown the check is the harbour's own (on every move, 2 in 6);
   // moved on to the grotto and not shown it, the check stays the jetty's.
-  it('names only the places shown, and the check follows the last one shown', async () => {
+  it('names no place at the top, and the check follows the last one shown', async () => {
     const { sam, moveTo } = await table();
     await moveTo(JETTY, false);
     await openScene(sam);
@@ -398,12 +398,14 @@ describe('what has been shown to them (st-7, sf-1, mc-39b, mc-50; T9c)', () => {
     await openScene(sam);
     expect(await screen.findByRole('heading', { name: 'Creeping, turn 1' })).toBeTruthy();
     expect((await factNamed('Encounter check')).getAttribute('aria-label')).toBe('Encounter check: On every move. 2 in 6');
-    // Nothing unshown is named: not the grotto, not the region (the session line is the session alone), not the
-    // jetty's own name, not the check's own name, table or note.
-    const text = document.body.textContent ?? '';
-    for (const hidden of ['Tidewife', 'Drowned Harbour', '1 The jetty', 'Encounters on the water', 'harbour-encounters', CHECK_NOTE, 'river-wanderers']) expect(text).not.toContain(hidden);
-    // The header's words (#1670): the session and the turn, and no place.
+    // The header (#1670) says the session and the turn, and names no place: not the grotto, not the region, not the jetty.
+    // The place's card names the grotto on arrival (#1688), and nothing of what stands there.
     expect(document.querySelector('.top-row .scene-bar__session')?.textContent).toBe('Session 1, turn 1');
+    const top = document.querySelector('.top-row')?.textContent ?? '';
+    for (const placeName of ['Tidewife', 'Drowned Harbour', 'jetty']) expect(top).not.toContain(placeName);
+    // The check's own name, table and note are nowhere on the page.
+    const text = document.body.textContent ?? '';
+    for (const hidden of ['Encounters on the water', 'harbour-encounters', CHECK_NOTE, 'river-wanderers']) expect(text).not.toContain(hidden);
   });
 
   // Purpose: the GM's switch is respected: with the harbour's check switched off, a player reads the setting's.

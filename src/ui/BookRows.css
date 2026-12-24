@@ -256,6 +256,16 @@ ul.book-rows__list > li::before {
   font-size: var(--text-14);
 }
 
+/* A player's card (97-P2): a name is bold alone. */
+.book-rows--players .book-rows__name {
+  text-decoration: none;
+}
+
+/* A box without its shade keeps its air above and below. */
+.book-rows__row--box {
+  padding-block: var(--space-2);
+}
+
 /* The shaded boxes. With an eye, the shade is the words' alone and the eye stands beside it. */
 .book-rows__box:not(.book-rows__row--eye),
 .book-rows__box.book-rows__row--eye > .book-rows__words {
@@ -357,6 +367,11 @@ ul.book-rows__list > li::before {
   padding: var(--space-1) var(--space-2);
   text-align: start;
   overflow-wrap: anywhere;
+}
+
+/* A player's narrow card never breaks a word in two for another column's long one: the table scrolls (97-Q10). */
+.book-rows--players :is(.book-rows__table th, .book-rows__table td) {
+  overflow-wrap: break-word;
 }
 
 .book-rows__table td {

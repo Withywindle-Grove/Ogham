@@ -235,25 +235,6 @@
   line-height: var(--line-heading);
 }
 
-/* The place's own activities (P6; 01-08): the buttons in a row that wraps, the 8 px gap between them; each the book mark
-   beside its name. A long name wraps inside its button between words, never past the card's edge, the mark keeping its
-   size. */
-.players-activities {
-  min-width: 0;
-}
-
-.players-activities__button {
-  max-inline-size: 100%;
-  /* The small size (81-1): wrapped, the words keep the air a one-line button has above and below them. */
-  padding-block: calc((var(--tap) - 2 * var(--line-control) - var(--text-16) * var(--line-heading)) / 2);
-  overflow-wrap: anywhere;
-  text-align: start;
-}
-
-.players-activities__button > :first-child {
-  flex: none;
-}
-
 /* The facts' group stands across the column as a grid of its own, on the same four columns. */
 .players-facts {
   grid-column: 1 / -1;

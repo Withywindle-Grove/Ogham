@@ -70,6 +70,8 @@ export interface BookRow<E> {
   aloud: boolean;
   /** What one tap does; null when the block has none, or it can't be read. */
   tap: BookTap<E> | null;
+  /** A player's row, which has no tap to tell it: the title is a person's, an item's or a creature's name (#2081). */
+  named?: true;
 }
 
 /** A picture of a place's book text (#2046), and the part of the text it stands in. */

@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 // The players' Activities (plan dec-9-the-players-scene, row P6; ruling mc-45a; frames 01-08, 01-08e, 01-08j,
 // approved 2026-11-12). Invented actions only. What it checks, in plain words:
-//   * the Activities card (SC5 of docs/specs/scene-loop.md, #915): the place's own activities then its Area's as
-//     buttons, the players' read of them, none before the place is shown, no card for a place with none;
-//   * a tap opens the rule in the rule's sheet, "Activities" over its name, the pack's words and the source;
-//   * the sheet is a reading aid: nothing on it rolls, proposes or sends (it has no button but the ✕).
+//   * a place's own activities (#915): the players' read of them; the page draws none, shown or not, since the player's
+//     card holds the shown rows, sections and rules alone (#1688, 97-P2);
 //   * the Adventure tile (scene-build SB17, #1691) opens the setting's rules for adventuring, before anything of the place
 //     is shown too (d5-18), and says so where the setting has none.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -12,13 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { addPiece, forgetPackPlaces, loadGroupPlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
 import { readPlaceCards } from '../modules/expedition/placeKnowledge.ts';
-import { readPlayerActions, type PlayerAction } from '../modules/expedition/playerActions.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { PartyGroups } from './PartyGroups.tsx';
-import { activityBlocks, PlayersActivities } from './PlayersScenePage.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry: registryOf } = await import('./commandRegistry.ts');
@@ -32,46 +28,6 @@ beforeEach(() => {
   forgetCampaignSetting();
 });
 afterEach(() => cleanup());
-
-const rules = (actions: unknown[]) => ({ exploration: { playerActions: actions } });
-
-const FORCE: PlayerAction = {
-  id: 'force',
-  name: 'Force a door',
-  group: 'Doors',
-  text: 'A stuck door may be forced by one character at a time.\n\nEach try takes a turn and is loud.',
-  blocks: null,
-  source: 'Fen Rules, p. 88',
-  chance: null,
-};
-const LISTEN: PlayerAction = { id: 'listen', name: 'Listen', group: 'Doors', text: 'Hold still and listen at the door.', blocks: null, source: null, chance: null };
-
-const SLUICE: PlayerAction = { id: 'sluice', name: 'Raise the sluice gate', group: 'Other', text: 'Two hands on the wheel; it groans.', blocks: null, source: null, chance: null };
-const WHEEL: PlayerAction = { id: 'wheel', name: 'Climb the wheel', group: 'Other', text: 'The paddles are slick with weed.', blocks: null, source: null, chance: null };
-
-describe('the place’s own activities (SC5; #1683)', () => {
-  // Purpose: with none of the place's own the card is absent, with nothing in its place.
-  it('draws nothing when the place has none', () => {
-    const { container } = render(<PlayersActivities own={[]} />);
-    expect(container.innerHTML).toBe('');
-  });
-
-  // Purpose: the place's own activities stand under the heading in the order given, with no way to the common ones
-  // (those are behind the Adventure tile).
-  it('shows the place’s own activities under the heading, in order', () => {
-    render(<PlayersActivities own={[SLUICE, WHEEL]} />);
-    const tile = within(screen.getByRole('region', { name: 'Activities' }));
-    expect(tile.getByRole('heading', { name: 'Activities' })).toBeTruthy();
-    expect(tile.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Raise the sluice gate', 'Climb the wheel']);
-  });
-
-  // Purpose: a long name is shown whole, never cut (messy data; the button wraps between words in the layout check).
-  it('shows a long name whole', () => {
-    const long = { ...SLUICE, id: 'long', name: 'Listen at the iron-bound door of the Drowned Customs House for a while' };
-    render(<PlayersActivities own={[long]} />);
-    expect(screen.getByRole('button', { name: long.name })).toBeTruthy();
-  });
-});
 
 describe('the players’ read of a place’s own activities (#915)', () => {
   const here = { group_number: 1, kind: 'here', at: 0, place_id: 'q1', key: '3', name: 'The Sunken Mill' };
@@ -93,79 +49,6 @@ describe('the players’ read of a place’s own activities (#915)', () => {
     expect(actions('not json')).toEqual([]);
     expect(actions('[1, 2]')).toEqual([]);
     expect(actions(null)).toEqual([]);
-  });
-});
-
-describe('an activity’s rule (P6; 01-08j)', () => {
-  // Purpose: a tap opens the rule in the rule's sheet: "Activities" over the name, the pack's words as paragraphs, and
-  // the source as the setting's.
-  it('opens the rule with its words and its source', () => {
-    render(<PlayersActivities own={[LISTEN, FORCE]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Force a door' }));
-    const sheet = within(screen.getByRole('dialog', { name: 'Force a door' }));
-    expect(sheet.getByText('Activities')).toBeTruthy();
-    expect(sheet.getByText('A stuck door may be forced by one character at a time.')).toBeTruthy();
-    expect(sheet.getByText('Each try takes a turn and is loud.')).toBeTruthy();
-    expect(sheet.getByText('From your setting: Fen Rules, p. 88')).toBeTruthy();
-  });
-
-  // Purpose: the sheet is a reading aid: no button to roll, propose or send, only the ✕, which closes it.
-  it('has no button but the ✕, which closes it', () => {
-    render(<PlayersActivities own={[FORCE]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Force a door' }));
-    const dialog = screen.getByRole('dialog', { name: 'Force a door' });
-    const buttons = within(dialog).getAllByRole('button');
-    expect(buttons).toHaveLength(1);
-    fireEvent.click(buttons[0]!);
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  // Purpose: an activity with no source has no source line, and nothing is written in its place.
-  it('has no source line when the pack gives none', () => {
-    expect(activityBlocks(LISTEN)).toEqual([{ kind: 'p', lead: '', text: 'Hold still and listen at the door.' }]);
-    expect(activityBlocks(FORCE).at(-1)).toEqual({ kind: 'source', text: 'From your setting: Fen Rules, p. 88' });
-  });
-});
-
-describe('an activity’s rule set out in blocks (d5-16; 01-08j)', () => {
-  const FORCE_BLOCKS = readPlayerActions([
-    rules([
-      {
-        id: 'force',
-        name: 'Force a door',
-        text: {
-          blocks: [
-            { p: 'A stuck door may be forced by one character at a time.' },
-            { p: 'Roll a d6: the door opens on a 1 or a 2.' },
-            { table: { title: 'Modifiers', columns: ['When', 'The door opens on'], rows: [['With a crowbar', '1 to 3'], ['An iron-bound door', '1 only']] } },
-            { lead: 'Time and noise', text: 'Each try takes a turn and is loud.' },
-          ],
-        },
-        source: 'Fen Rules, p. 88',
-      },
-    ]),
-  ])[0]!;
-
-  // Purpose: a rule in blocks is set out block by block on its sheet: the paragraphs, the titled table under its
-  // column headings, the bold lead-in, then the source as the setting's (01-08j).
-  it('sets the rule out block by block', () => {
-    render(<PlayersActivities own={[FORCE_BLOCKS]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Force a door' }));
-    const sheet = within(screen.getByRole('dialog', { name: 'Force a door' }));
-    expect(sheet.getByText('A stuck door may be forced by one character at a time.')).toBeTruthy();
-    expect(sheet.getByText('Roll a d6: the door opens on a 1 or a 2.')).toBeTruthy();
-    const table = within(sheet.getByRole('table'));
-    expect(table.getByText('Modifiers')).toBeTruthy();
-    expect(table.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['When', 'The door opens on']);
-    expect(table.getByRole('cell', { name: 'An iron-bound door' })).toBeTruthy();
-    expect(sheet.getByText('Time and noise.').tagName).toBe('STRONG');
-    expect(sheet.getByText('From your setting: Fen Rules, p. 88')).toBeTruthy();
-    expect(sheet.getAllByRole('button')).toHaveLength(1);
-  });
-
-  // Purpose: the sheet's blocks are the reader's, in the pack's order, with the source last.
-  it('draws the blocks in the pack’s order, the source last', () => {
-    expect(activityBlocks(FORCE_BLOCKS).map((b) => b.kind)).toEqual(['p', 'p', 'table', 'p', 'source']);
   });
 });
 
@@ -239,8 +122,8 @@ describe('Adventure on the players’ page (SB17, #1691; 97-P12)', () => {
     const t = await table(PANELS);
     const { container } = t.open();
     expect(await screen.findByRole('button', { name: 'Adventure' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
-    expect(container.textContent).not.toContain(PLACE);
+    expect(screen.getByRole('heading', { name: PLACE })).toBeTruthy();
+    expect(container.textContent).not.toContain('Dusty frames');
   });
 
   // Purpose: a pack that marks nothing for adventuring keeps the tile, as the GM's page does, and its sheet says so.
@@ -320,27 +203,15 @@ async function atTheMill() {
   return { showFirst, open };
 }
 
-describe('a place’s own activities on the players’ page (#915; SC5, sb-2)', () => {
-  // Purpose: once the place is shown, its own activities stand under the heading, then its Area's, never its Region's;
-  // a tap opens the activity's words.
-  it('lists the place’s own activities, then its Area’s, once the place is shown', async () => {
+describe('a place’s own activities on the players’ page (#1688; 97-P2)', () => {
+  // Purpose (#1688, SB14; hard rule 5): the player's card lists none of the place's own activities, nor its Area's,
+  // before the place is shown (they would say what is there) or after.
+  it.each([false, true])('draws none of the place’s activities (the place shown: %s)', async (shown) => {
     const t = await atTheMill();
-    await t.showFirst();
-    t.open();
-    const tile = await screen.findByRole('region', { name: 'Activities' });
-    await within(tile).findByRole('button', { name: 'Raise the sluice gate' });
-    expect(within(tile).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Raise the sluice gate', 'Climb the wheel', 'Ring the drowned bell']);
-    expect(within(tile).queryByRole('button', { name: 'Wade the fen' })).toBeNull();
-    fireEvent.click(within(tile).getByRole('button', { name: 'Ring the drowned bell' }));
-    expect(within(screen.getByRole('dialog', { name: 'Ring the drowned bell' })).getByText('Far off, something answers.')).toBeTruthy();
-  });
-
-  // Purpose (hard rule 5): before the place is shown none of its activities reach the player's screen.
-  it('shows none of the place’s activities before it is shown', async () => {
-    const t = await atTheMill();
+    if (shown) await t.showFirst();
     const { container } = t.open();
-    await screen.findByRole('heading', { name: 'Somewhere new' });
-    expect(container.textContent).not.toContain('Raise the sluice gate');
-    expect(container.textContent).not.toContain('Ring the drowned bell');
+    await screen.findByRole('heading', { name: /The mill wheel/ });
+    expect(await screen.findByRole('button', { name: 'Adventure' })).toBeTruthy();
+    expect(container.textContent).not.toMatch(/Activities|Raise the sluice gate|Climb the wheel|Ring the drowned bell/);
   });
 });

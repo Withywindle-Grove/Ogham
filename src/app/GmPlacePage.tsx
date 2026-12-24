@@ -839,7 +839,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // what stands under the card stay the party's.
   const card = (
     <section className="place-page__card" aria-label={reading ? `Reading ahead: ${cardName}` : `Where ${who} is`}>
-      {reading && <ReadAheadBar partyAt={name} relocate={`Relocate ${groupLabel ?? 'party'}`} onBack={() => setAheadAt(null)} onRelocate={() => void relocate()} />}
+      {reading && <ReadAheadBar partyAt={name} relocate={{ words: `Relocate ${groupLabel ?? 'party'}`, onTap: () => void relocate() }} onBack={() => setAheadAt(null)} />}
       {head}
       {hiddenHere}
       {reading ? aheadPart : bookPart}

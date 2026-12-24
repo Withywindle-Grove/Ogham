@@ -38,7 +38,15 @@ export function PlaceTrail({ up, onOpen }: { up: readonly PackPlace[]; onOpen: (
  * party can stand too (a floor with rooms) is the first of them. The row of the party's place, and of each place it is
  * in, says "Party here". Nothing here moves the party.
  */
-export function PlacesSheet({ of, places, partyAt, onRead, onClose }: { of: PackPlace; places: readonly PackPlace[]; partyAt: PackPlace | null; onRead: (place: PackPlace) => void; onClose: () => void }) {
+export function PlacesSheet({ of, places, partyAt, readable, onRead, onClose }: {
+  of: PackPlace;
+  places: readonly PackPlace[];
+  partyAt: PackPlace | null;
+  /** The players' (#1688): which places holding others have words of their own to read, those visited. */
+  readable?: (place: PackPlace) => boolean;
+  onRead: (place: PackPlace) => void;
+  onClose: () => void;
+}) {
   // The opened row on each level, by its entry id.
   const [path, setPath] = useState<readonly string[]>([]);
   const holders = useMemo(() => holdersOfLocations(places), [places]);
@@ -47,7 +55,7 @@ export function PlacesSheet({ of, places, partyAt, onRead, onClose }: { of: Pack
 
   const rowsOf = (holder: PackPlace, level: number) => (
     <PlaceRows inside={level > 0}>
-      {!holders.has(holder) && <PlaceRow number={holder.key} name={nameWithoutKey(holder.key ?? '', holder.name)} here={holder === partyAt} onOpen={() => onRead(holder)} />}
+      {(readable ? readable(holder) : !holders.has(holder)) && <PlaceRow number={holder.key} name={nameWithoutKey(holder.key ?? '', holder.name)} here={holder === partyAt} onOpen={() => onRead(holder)} />}
       {placesInside(places, holder).map((p) => {
         const row = { number: p.key, name: nameWithoutKey(p.key ?? '', p.name), here: partyIn.has(p) };
         if (!places.some((q) => q.packId === p.packId && q.parentId === p.entryId)) return <PlaceRow key={p.entryId} {...row} onOpen={() => onRead(p)} />;
@@ -74,21 +82,24 @@ const BACK = 'Back to the Scene'; // words: names
 
 /**
  * Over a place read ahead (97-G37). `partyAt`: said to a screen reader alone, for the two buttons show it. `relocate`:
- * the second button's words, which name the group when the party is split.
+ * the second button's words, which name the group when the party is split, and its tap. A player reads a place visited
+ * again and moves nobody (97-P22): the way back alone, the row's width.
  */
-export function ReadAheadBar({ partyAt, relocate, onBack, onRelocate }: { partyAt: string; relocate: string; onBack: () => void; onRelocate: () => void }) {
+export function ReadAheadBar({ partyAt, relocate, onBack }: { partyAt: string; relocate?: { words: string; onTap: () => void }; onBack: () => void }) {
   return (
     <>
-      <p className="visually-hidden" role="status">{`Reading ahead. The party is at ${partyAt}.`}</p>
+      <p className="visually-hidden" role="status">{`Reading ${relocate ? 'ahead' : 'again'}. The party is at ${partyAt}.`}</p>
       <ButtonGroup className="read-ahead">
         <button type="button" className="button-secondary" onClick={onBack}>
           <Icon name="players" size={24} />
           {BACK}
         </button>
-        <button type="button" className="button-secondary" onClick={onRelocate}>
-          <StepIcon name="travel" size={24} />
-          {relocate}
-        </button>
+        {relocate && (
+          <button type="button" className="button-secondary" onClick={relocate.onTap}>
+            <StepIcon name="travel" size={24} />
+            {relocate.words}
+          </button>
+        )}
       </ButtonGroup>
     </>
   );

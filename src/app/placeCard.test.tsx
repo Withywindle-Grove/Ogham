@@ -16,12 +16,13 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
+import { namedParts } from '../modules/expedition/namedParts.ts';
 import { loadGroupPlaces, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { Icon, StepIcon } from '../ui/icons.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
-import { namedParts, NotesFold, PLACE_ADD_WORDS, PlaceCard } from './PlaceCard.tsx';
+import { NotesFold, PLACE_ADD_WORDS, PlaceCard } from './PlaceCard.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');

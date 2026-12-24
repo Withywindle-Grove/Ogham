@@ -269,14 +269,13 @@ for (const size of [
       await expect(page.getByRole('button', { name: 'Show players' })).toHaveCount(0);
     });
 
-    test('Places: a player sees the place the GM has shown on Scene (375 px phone, tablet)', async ({ page }) => {
+    test('Places: a player sees where the party is on Scene (375 px phone, tablet)', async ({ page }) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Lantern Hall/ }).click();
       await openTab(page, 'Scene');
-      const where = page.getByRole('region', { name: 'Where you are' });
-      await expect(where.getByRole('heading', { name: 'The Moth Gallery' })).toBeVisible();
-      await expect(where.getByText('Dusty frames line the walls and a draught stirs the cobwebs.')).toBeVisible();
-      await expect(where.getByText('A narrow stair down, to the west')).toBeVisible();
+      // A place the GM typed has no book text, so its name stands alone; the rows shown of a pack's place are checked by
+      // playersPlaceCard.spec.ts (#1688).
+      await expect(page.getByRole('region', { name: 'Where you are: The Moth Gallery' })).toHaveText('The Moth Gallery');
       // The GM's notes and a hidden piece never reach the player.
       await expect(page.getByText('A loose flagstone.')).toHaveCount(0);
       await expect(page.getByText('Moth wings swept into one corner')).toHaveCount(0);

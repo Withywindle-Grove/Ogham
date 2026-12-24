@@ -4,8 +4,8 @@
 //   * every stacked button on these screens draws its icon at the left of its word, the icon level with the word, the
 //     word on one line (unless its row's own rule lets it wrap, as the purse's accent), the button still a
 //     44 px tap and 88 px wide at least, nothing cut, nothing scrolling sideways: the gallery's stacked buttons, a
-//     sheet's foot and the At hand rows' actions; the shop's Buy on creation's Gear step; the players' place card
-//     (Knowledge, Area Rules) and Split party on their Scene; the Player tab's At hand (Attack, Refill,
+//     sheet's foot and the At hand rows' actions; the shop's Buy on creation's Gear step (the players' place card has
+//     no button of its own since #1688); the Player tab's At hand (Attack, Refill,
 //     Wield, Quiver, Grip, Use); a burnt-out light's tile holds no stacked button since the light tile (lsc-4), only
 //     its ring, inside the tile;
 //   * each screen saves its picture as test-results/layout-screens/icon-left-<screen>-<width>-<scheme>.png, to set
@@ -160,20 +160,6 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.screenshot({ path: shotPath('shop-buy', size.width, scheme) });
         await expectIconLeft(page.locator('.stock-row').first(), 1);
         await expectIconLeft(page.locator('body'), 2);
-        await noSideways(page);
-        expect(await layoutProblems(page)).toEqual([]);
-      });
-
-      // Purpose: on the players' Scene, Knowledge, Area Rules and Split party carry the icon left.
-      test('the players’ place card and Split party', async ({ page }) => {
-        await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
-        await page.goto('/layout.html?as=player&placePage=spot&session=running&ways=1&picture=1&shared=2');
-        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await openTab(page, 'Scene');
-        for (const name of ['Area Rules', 'Split party']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
-        await settle(page);
-        await page.screenshot({ path: shotPath('players-scene', size.width, scheme), fullPage: true });
-        await expectIconLeft(page.locator('body'), 3);
         await noSideways(page);
         expect(await layoutProblems(page)).toEqual([]);
       });

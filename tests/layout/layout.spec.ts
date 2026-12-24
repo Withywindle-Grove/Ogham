@@ -534,17 +534,6 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The player's Scene: the Split the party pop-up (M5 step 8, DG14).
-    name: 'player-scene-split',
-    open: async (page) => {
-      await page.goto('/layout.html?as=player');
-      await campaignRow(page).click();
-      await openTab(page, 'Scene');
-      await page.getByRole('button', { name: 'Split party' }).click();
-      await expect(page.getByRole('dialog', { name: 'Split the party' }).getByRole('button', { name: 'New group' }).first()).toBeVisible();
-    },
-  },
-  {
     // The GM's Scene: Ash's overview (on no one's list of characters, so with no Player tab to open) with three statuses
     // (a long name ×12, a level, a secret timer), then the list behind + Status (SB25): the time row with Until removed
     // pressed, a family row, effects under the names, then Turns with its number and the eye.
@@ -1409,11 +1398,11 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The players' side: the shown place's card in the page with its description, on a phone too (#1683).
+    // The players' side: the card of a place the GM typed, with no book text, is its name alone, on a phone too (#1688).
     name: 'player-location-card',
     open: async (page) => {
       await openFenTrek(page, 'player', /The Long Fen Road/);
-      await expect(page.getByRole('region', { name: 'Where you are: Heron Rise' }).getByText(/grey herons/)).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Where you are: Heron Rise' })).toHaveText('Heron Rise');
     },
   },
   {
