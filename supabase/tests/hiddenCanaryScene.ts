@@ -5,7 +5,7 @@
 // value can hold no such mark, and each has another that no chance makes:
 //   * a value of a fixed list (a door's state, a region's switch, a way of exploring), or a row with no words: its id;
 //   * the squares of a suggested path: squares of one column that nobody walks (SUGGESTED);
-//   * how many of a treasure there are: a number of nine digits (FEATHERS).
+//   * how many of a treasure there are, and a creature's hit points: a number of nine digits (FEATHERS, LURKER_HP).
 // A level's read tells doors by where they stand and rooms by number, so S3 compares that answer as a whole.
 // Every name is invented.
 import { showEntryPicture } from '../../src/app/showEntryPicture.ts';
@@ -18,6 +18,7 @@ import { loadBigMapLevels } from '../../src/modules/expedition/bigMap.ts';
 import { hideBookRow, showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
 import { addLevelGrid, placeParty, revealGrid, stepParty, type Square } from '../../src/modules/expedition/dungeonMaps.ts';
 import { revealWay, setDoorState } from '../../src/modules/expedition/dungeonTurn.ts';
+import { meetEncounter } from '../../src/modules/expedition/encounterPlay.ts';
 import { chooseExploration } from '../../src/modules/expedition/exploration.ts';
 import { giveFind } from '../../src/modules/expedition/findSend.ts';
 import { endNight, startNight } from '../../src/modules/expedition/groupNights.ts';
@@ -115,9 +116,12 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
     by: ['function magic_rows_shown', 'function scene_for_players, part magic_rows_shown'],
     gm: 'table magic_row_shows, column words',
   },
+  40: { what: 'the hit points of a creature met at a place (#2010)', told: [], gm: 'table waiting_encounters, column pieces' },
 };
 /** How many feathers lie in the mill: nine digits, as a number can hold no mark (secret 37). */
 const FEATHERS = 990_000_037;
+/** A lurker's own hit points in the encounter met at the mill, a number too (secret 40). */
+const LURKER_HP = 990_000_040;
 
 /** Whether a reader may have a secret from a read. */
 export const mayReadScene = (index: number, reader: string, where: string): boolean => {
@@ -128,7 +132,7 @@ export const mayReadScene = (index: number, reader: string, where: string): bool
 /** The squares of the two suggested paths: from the party's square on the plan's map, one up its column and one down. */
 export const SUGGESTED: Record<'A' | 'B', Square[]> = { A: [[472, 305], [472, 304], [472, 303]], B: [[472, 307], [472, 308], [472, 309]] };
 /** What finds a mark, a square of a suggested path, or the feathers; rows found by their id are in `SceneRun.rows`. */
-const FIND = new RegExp(`Q7Z(\\d{4})|\\[472,30(?:([345])|([789]))\\]|(?<!\\d)(${FEATHERS})(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7Z(\\d{4})|\\[472,30(?:([345])|([789]))\\]|(?<!\\d)(?:(${FEATHERS})|(${LURKER_HP}))(?!\\d)`, 'gi');
 
 export interface SceneRun {
   /** The row ids that stand for a value of a fixed list, or for a whole row, each with its secret's number. */
@@ -141,7 +145,7 @@ export interface SceneRun {
 
 /** Each of the Scene's secrets that some text holds, with where in it. */
 export function sceneSecretsIn(text: string, run: SceneRun): { index: number; at: number }[] {
-  const found = [...text.matchAll(FIND)].map((m) => ({ index: m[1] ? Number(m[1]) : m[2] ? 23 : m[3] ? 24 : 37, at: m.index }));
+  const found = [...text.matchAll(FIND)].map((m) => ({ index: m[1] ? Number(m[1]) : m[2] ? 23 : m[3] ? 24 : m[4] ? 37 : 40, at: m.index }));
   for (const [id, index] of run.rows) if (text.includes(id)) found.push({ index, at: text.indexOf(id) });
   return found;
 }
@@ -278,6 +282,9 @@ export async function keepSceneSecrets({ world, registry, userOf, did, sweepHere
   await did(world.gm, giveFind, { campaignId, to: world.ashId, placeId: mill, things: [{ name: 'Grey feather', qty: 1 }], coins: {}, rows: [{ key: '2:thing', qty: 1, of: FEATHERS }] });
   rows.set((await did(world.gm, chooseExploration, { place: { id: mill, campaignId }, way: 'wilderness' }))!, 10);
   rows.set((await did(world.gm, setRegionSwitch, { campaignId, packId, entryId: 'cm-mill', which: 'encounters', on: false }))!, 33);
+
+  // Lurkers met at the mill, each with hit points of its own (#2010).
+  await did(world.gm, meetEncounter, { campaignId, placeId: mill, pieces: [{ statBlockId: LURKER, count: 1, hp: [LURKER_HP] }] });
 
   // A creature's picture shown to the party (M3), as the GM's eye does it.
   await did(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, type: 'art', mapId: `art-${idMark(9)}`, image: new Blob(['the lurker'], { type: 'image/png' }) });

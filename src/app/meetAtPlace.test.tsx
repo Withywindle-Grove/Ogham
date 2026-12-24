@@ -205,6 +205,59 @@ describe('Start encounter from who is at the place', () => {
     expect(await firstSheet()).toBeTruthy();
   });
 
+  // Purpose (#2010; chp-1, chp-5, chp-7): two lines of one creature, each with its own hit points. The Danger box meets all
+  // three; the panel and Location say "×3" and "9, 4, 4" in one box each; the panel reads them from the encounter as it is
+  // stored, so a pack changed after it does not change them.
+  it('shows each creature’s own hit points in the panel and in Location', async () => {
+    const danger = { id: 'reeds', title: 'Danger', box: [{ p: 'Something moves in the reeds.' }], tap: { fight: ['bog-lurker'] } };
+    const line = (count: number, hp: number, appearance: string) => ({ statBlockId: 'bog-lurker', count, hp, appearance });
+    const t = await table({ playerView: { text: SHED_WORDS }, contents: [line(1, 9, 'One at the ford.'), line(2, 4, 'Two in the reeds.')], gm: { text: { blocks: [danger] } } });
+    const tap = scene(t);
+    const boxes = await (await location(tap)).findAllByRole('checkbox');
+    expect(boxes.map((b) => b.textContent)).toEqual([expect.stringMatching(/^Bog lurker ×3.*Hit points 9, 4, 4/)]);
+    await tap.click(screen.getByRole('button', { name: 'Close' }));
+    await tap.click(await screen.findByRole('button', { name: 'Open the encounter: Bog lurker' }));
+    await waitFor(() => expect(world.tables.waiting_encounters.map((w) => w.pieces)).toEqual([[{ statBlockId: 'bog-lurker', count: 3, hp: [9, 4, 4] }]]));
+    // The pack is updated, and the page opened again: its lines have other numbers now.
+    const shed = world.tables.library_entries.find((e) => e.pack_entry_id === 'customs-shed')!;
+    shed.data = { ...(shed.data as Record<string, unknown>), contents: [line(7, 1, 'Seven.')] };
+    cleanup();
+    forgetCampaignSetting();
+    forgetPackPlaces();
+    scene(t);
+    const box = await screen.findByRole('button', { name: 'Bog lurker ×3: read it' });
+    expect(box.textContent).toContain('Hit points 9, 4, 4');
+  });
+
+  // Purpose (#2096; Francis, 24 Dec 2026, "A"): lurkers by day and by night, marked apart and with a look each. The night's
+  // Danger box starts the night's group alone; Location has a box for each, and both picked are two in the panel.
+  it('meets the marked group of a Danger box alone, and either or both from Location', async () => {
+    const box = (title: string, fight: string[]) => ({ title, box: [{ p: 'Something moves in the reeds.' }], tap: { fight } });
+    const t = await table({
+      playerView: { text: SHED_WORDS },
+      contents: [
+        { id: 'lurkers-by-day', statBlockId: 'bog-lurker', count: '1d4', appearance: 'Shapes at the ford.' },
+        { id: 'lurkers-by-night', statBlockId: 'bog-lurker', count: '2d6', appearance: 'Shapes in the reeds.' },
+      ],
+      gm: { text: { blocks: [box('By night', ['lurkers-by-night']), box('At any time', ['bog-lurker'])] } },
+    });
+    const tap = scene(t);
+    // The box that meets both groups names the creature once.
+    const [night, ...others] = await screen.findAllByRole('button', { name: 'Open the encounter: Bog lurker' });
+    expect(others).toHaveLength(1);
+    await tap.click(night!);
+    await waitFor(() => expect(world.tables.waiting_encounters.map((w) => w.pieces)).toEqual([[{ statBlockId: 'bog-lurker', count: '2d6' }]]));
+    const sheet = await location(tap);
+    const boxes = await sheet.findAllByRole('checkbox');
+    expect(boxes.map((b) => b.querySelector('strong')!.textContent)).toEqual(['Bog lurker, 1d4', 'Bog lurker, 2d6']);
+    await tap.click(boxes[0]!);
+    expect(boxes.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    await tap.click(boxes[1]!);
+    await tap.click(sheet.getByRole('button', { name: 'Start encounter' }));
+    await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(2));
+    expect(world.tables.waiting_encounters[1]!.pieces).toEqual([expect.objectContaining({ statBlockId: 'bog-lurker', count: '1d4' }), expect.objectContaining({ statBlockId: 'bog-lurker', count: '2d6' })]);
+  });
+
   // Purpose (97-G12): two creatures there: a box each by name and count, and a pick writes nothing by itself, and a second
   // tap takes it off; both picked are met together and the answers name them "The others"; Resolve encounter ends it
   // and the place keeps its pieces as they were.

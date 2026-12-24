@@ -131,6 +131,113 @@ describe('the count of a danger box whose creature is of a pack the adventure re
   });
 });
 
+describe('a danger box and every line of its creature (#2010)', () => {
+  const foes = (contents: unknown[], fight = ['bog-lurker']) => {
+    const place = { contents, gm: { text: { blocks: [{ box: [{ p: 'Something shifts under the straw.' }], tap: { fight } }] } } };
+    const tap = bookRowsOf(place, [])[0]!.tap;
+    return tap?.kind === 'fight' ? tap.foes : null;
+  };
+  const lurker = (more: Record<string, unknown>) => ({ statBlockId: 'bog-lurker', ...more });
+
+  // Purpose (chp-1, chp-2, chp-5): the box meets every line of its creature as one: the counts summed, a line with no
+  // count as one creature, and each line's own hit points once for each of its creatures, in the pack's order.
+  it('sums the lines, and gives each creature its own hit points', () => {
+    expect(foes([lurker({ count: 1, hp: 9 }), { statBlockId: 'mud-crab', count: 5 }, lurker({ count: '2', hp: 4 })])).toEqual([{ statBlockId: 'bog-lurker', count: '3', hp: [9, 4, 4], entry: null }]);
+    expect(foes([lurker({ hp: 9 }), lurker({ count: 2, hp: 0 })])).toEqual([{ statBlockId: 'bog-lurker', count: '3', hp: [9, 0, 0], entry: null }]);
+  });
+
+  // Purpose (chp-3): a line with no number, beside one that has one, stands once for the stat block's own (null),
+  // however many it counts. (chp-6) With no number on any line there is none to give, and the counts are still summed.
+  it('marks a line with no number once, and gives none where no line has one', () => {
+    expect(foes([lurker({ count: 1, hp: 9 }), lurker({ count: 2 })])).toEqual([{ statBlockId: 'bog-lurker', count: '3', hp: [9, null], entry: null }]);
+    expect(foes([lurker({ count: 1 }), lurker({ count: 2 })])).toEqual([{ statBlockId: 'bog-lurker', count: '3', entry: null }]);
+  });
+
+  // Purpose (chp-4): a line whose count is dice, or no count the app can add, keeps a box of its own, its number once;
+  // the lines that can be summed still are.
+  it('keeps a line whose count is dice apart, its number once', () => {
+    expect(foes([lurker({ count: 1, hp: 9 }), lurker({ count: '1d4', hp: 6 }), lurker({ count: 2, hp: 4 }), lurker({ count: 'a few' })])).toEqual([
+      { statBlockId: 'bog-lurker', count: '3', hp: [9, 4, 4], entry: null },
+      { statBlockId: 'bog-lurker', count: '1d4', hp: [6], entry: null },
+      { statBlockId: 'bog-lurker', count: 'a few', entry: null },
+    ]);
+  });
+
+  // Purpose: a sum over 999 is said as it is, and each line's number stands once: never a list of thousands from one
+  // wrong count in a pack.
+  it('gives each number once where the sum is over 999', () => {
+    expect(foes([lurker({ count: 999, hp: 9 }), lurker({ count: 99999999, hp: 4 })])).toEqual([{ statBlockId: 'bog-lurker', count: '100000998', hp: [9, 4], entry: null }]);
+  });
+
+  // Purpose: a creature the box names twice is met once, with its lines.
+  it('meets a creature named twice in one box once', () => {
+    expect(foes([lurker({ count: 2 })], ['bog-lurker', 'bog-lurker'])).toEqual([{ statBlockId: 'bog-lurker', count: '2', entry: null }]);
+  });
+});
+
+describe('a danger box and a group that stands apart (#2096)', () => {
+  /** Each foe the box meets: its creature, its count and its hit points. */
+  const met = (contents: unknown[], fight: string[]) => {
+    const place = { contents, gm: { text: { blocks: [{ box: [{ p: 'Something shifts under the straw.' }], tap: { fight } }] } } };
+    const tap = bookRowsOf(place, [])[0]!.tap;
+    return tap?.kind === 'fight' ? tap.foes.map((f) => [f.statBlockId, f.count, ...(f.hp ? [f.hp] : [])]) : null;
+  };
+  const lurker = (more: Record<string, unknown>) => ({ statBlockId: 'bog-lurker', ...more });
+  const DAY = lurker({ id: 'lurkers-by-day', count: '1d4', note: 'at the ford' });
+  const NIGHT = lurker({ id: 'lurkers-by-night', count: '2d6', note: 'in the reeds' });
+
+  // Purpose (Francis, 24 Dec 2026, "A"): a box that names a group by its line's `id` starts that group alone, with its
+  // number, whichever line comes first.
+  it('meets only the group it names', () => {
+    expect(met([DAY, NIGHT], ['lurkers-by-night'])).toEqual([['bog-lurker', '2d6']]);
+    expect(met([DAY, NIGHT], ['lurkers-by-day'])).toEqual([['bog-lurker', '1d4']]);
+    expect(met([lurker({ id: 'ford', count: 2, hp: 9 }), lurker({ id: 'reeds', count: 3, hp: 4 })], ['reeds'])).toEqual([['bog-lurker', '3', [4, 4, 4]]]);
+  });
+
+  // Purpose: a box that names the stat block meets every line of it (chp-5). A marked line never joins another, whole
+  // counts too; the lines with no mark still join.
+  it('meets every group of a creature it names, each on its own', () => {
+    expect(met([lurker({ id: 'ford', count: 2 }), lurker({ id: 'reeds', count: 3 })], ['bog-lurker'])).toEqual([
+      ['bog-lurker', '2'],
+      ['bog-lurker', '3'],
+    ]);
+    expect(met([lurker({ count: 1, hp: 9 }), lurker({ id: 'reeds', count: 5 }), lurker({ count: 2, hp: 4 })], ['bog-lurker'])).toEqual([
+      ['bog-lurker', '3', [9, 4, 4]],
+      ['bog-lurker', '5'],
+    ]);
+  });
+
+  // Purpose: a group named, and met again through its stat block or its own name, comes once.
+  it('meets a group once, however often the box names it', () => {
+    expect(met([DAY, NIGHT], ['lurkers-by-night', 'bog-lurker', 'lurkers-by-night'])).toEqual([
+      ['bog-lurker', '2d6'],
+      ['bog-lurker', '1d4'],
+    ]);
+  });
+
+  // Purpose: an `id` that an earlier line of the place has, or that is not lower-case letters, digits and dashes, marks
+  // nothing: the line joins the others, and a box that names the `id` meets the first line that has it.
+  it('reads a repeated id and a badly written one as no mark', () => {
+    const twice = [lurker({ id: 'reeds', count: 1 }), lurker({ id: 'reeds', count: 2 }), lurker({ id: 'The Ford', count: 4 }), lurker({ id: 7, count: 8 })];
+    expect(met(twice, ['bog-lurker'])).toEqual([
+      ['bog-lurker', '1'],
+      ['bog-lurker', '14'],
+    ]);
+    expect(met(twice, ['reeds'])).toEqual([['bog-lurker', '1']]);
+  });
+
+  // Purpose: an `id` that is also a stat block's names the group, not the creature, so the rules' order is the pack's to
+  // rely on.
+  it('takes a group’s id before a stat block’s', () => {
+    expect(met([lurker({ count: 3 }), { id: 'bog-lurker', statBlockId: 'mud-crab', count: 2 }], ['bog-lurker'])).toEqual([['mud-crab', '2']]);
+  });
+
+  // Purpose: a group whose creature is a required pack's (`statBlockRef`) is named by its `id` too.
+  it('meets a group whose creature is a required pack’s', () => {
+    expect(met([lurker({ count: 3 }), { id: 'reeds', statBlockRef: 'fen-rules:bog-lurker', count: 2 }], ['reeds'])).toEqual([['bog-lurker', '2']]);
+  });
+});
+
 describe('the rows of a place whose marks are wrong', () => {
   // Purpose: a mark where it is not read gives nothing: a repeated id, an id not in lower case, an id on a source or on
   // a danger box, aloud or tap on a heading, aloud on a lead, a tap with no key, two keys or an unknown one. A tap that

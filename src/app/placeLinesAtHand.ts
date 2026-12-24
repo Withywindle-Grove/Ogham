@@ -9,13 +9,11 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import { countInLine, idsInFacts, isNamedKind, linesAtHand, type GmFacts, type HandLine, type LinesAtHand, type PieceRef } from '../modules/expedition/pieceNames.ts';
 import { hoardRows } from '../modules/expedition/hoard.ts';
-import { chunksOf, creatureWordsOf } from '../modules/expedition/placeFromPack.ts';
-import { PLACE_TEXT_MAX } from '../modules/expedition/placePlay.ts';
+import { creatureLooksOf, creatureWordsOf } from '../modules/expedition/placeFromPack.ts';
 import { contentsHpOf, isAttached, refFromWords, refWords, settingEntryOf, settingKeysOf, settingRefOf, withOwnHp, type SettingKind } from '../modules/expedition/settingEntries.ts';
-import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { describeEntry, sourceLine } from '../modules/library/describe.ts';
-import { layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
+import { hitPointWords, layOutStatBlock, type Figure, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { rangeOf, weaponModesOf, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import { categoryWord, rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
 import { isItemFace } from '../modules/library/itemFace.ts';
@@ -139,7 +137,7 @@ function contentsRefOf(piece: Piece, place: AtHandPlace | null, read: AtHandRead
   if (!place || piece.kind !== 'person') return null;
   const said = piece.text.trim();
   const line = list(place.data.contents).find(
-    (c): c is Record<string, unknown> => isObject(c) && text(c.appearance) !== '' && chunksOf(plainLinks(text(c.appearance)), PLACE_TEXT_MAX).includes(said) && creatureWordsOf(c) === piece.gm.statLine.trim(),
+    (c): c is Record<string, unknown> => isObject(c) && creatureLooksOf(c).includes(said) && creatureWordsOf(c) === piece.gm.statLine.trim(),
   );
   if (!line) return null;
   const ref = lineRefOf(line, 'statBlock', read);
@@ -187,7 +185,8 @@ export function bookReader(read: AtHandRead, first: string | null) {
   // A line's key: the entry itself (its pack and id) and a contents line's own hit points, so the same entry named two
   // ways is the one line, and the same creature with its own number is a line of its own.
   const lineKey = (e: { kind: string; packId: string; packEntryId: string }, hp: number | null = null) => withHp(`${e.kind}/${e.packId}:${e.packEntryId}`, hp);
-  const lineOf = (ref: string): HandLine<BookDetail> | null => {
+  // `own`: the hit points of the creatures an encounter meets (`MeetPiece.hp`, #2010), in place of the ref's.
+  const lineOf = (ref: string, own: readonly (number | null)[] | null = null): HandLine<BookDetail> | null => {
     const found = byRef(ref);
     const kind = found?.kind ?? '';
     if (!found || !isNamedKind(kind)) return null;
@@ -196,7 +195,9 @@ export function bookReader(read: AtHandRead, first: string | null) {
     if (kind === 'statBlock') {
       // A contents line's own hit points stand in the block's (69-14 B), unmarked.
       const { hp } = hpOfRef(ref);
-      return { ref, kind, name, line: lineKey(found, hp), detail: { name, shown: blockOf({ ...found, data: withOwnHp(found.data, hp) }), source: sourceOf(found) } };
+      const numbers = own ?? (hp === null ? [] : [hp]);
+      const said = numbers.flatMap((n) => (n === null ? hitPointWords(found.data) : String(n)) ?? []).join(', ') || null;
+      return { ref, kind, name, line: lineKey(found, hp), detail: { name, shown: blockOf({ ...found, data: withOwnHp(found.data, said) }), source: sourceOf(found) } };
     }
     if (kind === 'item') {
       const { figures, rule } = itemRowParts(found.data, nameOf, startsUnidentified(found.data, rulesSets));

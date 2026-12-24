@@ -12,7 +12,7 @@
 // Words in, taps out; the wiring is src/app/PlaceBook.tsx.
 import { Fragment, type ReactNode } from 'react';
 import { allParts, bookCardTable, bookRowName, shownIn, type BookCard, type BookCardPart, type BookCardSection } from '../modules/expedition/bookCard.ts';
-import { ownStatBlock, type BookRow, type BookRowPicture, type BookTap } from '../modules/expedition/bookRows.ts';
+import { ownStatBlock, type BookFoe, type BookRow, type BookRowPicture, type BookTap } from '../modules/expedition/bookRows.ts';
 import type { TableEntry } from '../modules/expedition/placeRules.ts';
 import { linkParts, plainLinks } from '../modules/library/linkMarks.ts';
 import type { RuleBlock } from '../modules/library/ruleText.ts';
@@ -55,8 +55,8 @@ export interface BookRowsProps<E extends NamedEntry> {
   /** Without them the text's pictures are left out. */
   pictures?: BookRowPictures;
   onTap: (tap: BookTap<E>, button: Element) => void;
-  /** A stat line's tap: the creature it names. */
-  onCreature: (statBlockId: string, button: Element) => void;
+  /** A stat line's tap: the creature it names, and whom the box it stands in meets (none: not a danger box). */
+  onCreature: (statBlockId: string, button: Element, box: readonly BookFoe<E>[]) => void;
   /** A named table's tap opens its rows (97-G34); without it, and for a table written in the text, there is none. */
   onTable?: (tableId: string, button: Element) => void;
   /** The GM's traps; without it a trap's row is words like any other. */
@@ -74,7 +74,7 @@ type NameTap = (name: ReactNode) => ReactNode;
 export function tapWords(tap: BookTap<NamedEntry>, title: string): string {
   switch (tap.kind) {
     case 'fight': {
-      const names = tap.foes.flatMap((foe) => (foe.entry ? [foe.entry.name] : []));
+      const names = [...new Set(tap.foes.flatMap((foe) => (foe.entry ? [foe.entry.name] : [])))];
       return `Open the encounter: ${names.length > 0 ? names.join(', ') : title}`;
     }
     case 'npc':
@@ -332,7 +332,8 @@ function Block({ block, aloud, title = null, mark, nameTap }: { block: RuleBlock
  * a creature's set it as the entry's name, a dash and the first words in italics (97-H2). A person's own stat line in
  * their box is the box's words: a tap on it opens the person (#1673), as anywhere on the box.
  */
-function Box<E extends NamedEntry>({ row, mark, tableEntry, onCreature, nameTap }: { row: BookRow<E>; mark?: ReactNode; tableEntry: (tableId: string) => TableEntry | null; onCreature?: (statBlockId: string, button: Element) => void; nameTap?: NameTap | undefined }) {
+function Box<E extends NamedEntry>({ row, mark, tableEntry, onCreature, nameTap }: { row: BookRow<E>; mark?: ReactNode; tableEntry: (tableId: string) => TableEntry | null; onCreature?: BookRowsProps<E>['onCreature']; nameTap?: NameTap | undefined }) {
+  const foes = row.tap?.kind === 'fight' ? row.tap.foes : [];
   if (row.block.kind !== 'box') return null;
   const { title, blocks } = row.block;
   const named = !row.aloud && row.tap?.kind !== 'fight' && (row.named || row.tap?.kind === 'npc' || row.tap?.kind === 'item' || blocks.some((b) => b.kind === 'statLine'));
@@ -345,7 +346,7 @@ function Box<E extends NamedEntry>({ row, mark, tableEntry, onCreature, nameTap 
     return nameTap ? nameTap(name) : name;
   };
   const inner = blocks.map((block, i) => {
-    if (block.kind === 'statLine') return <StatLine key={i} block={own !== null && block.statBlockId === own ? { ...block, statBlockId: null } : block} {...(onCreature && { onCreature })} />;
+    if (block.kind === 'statLine') return <StatLine key={i} block={own !== null && block.statBlockId === own ? { ...block, statBlockId: null } : block} {...(onCreature && { onCreature: (id: string, button: Element) => onCreature(id, button, foes) })} />;
     if (block.kind === 'table' || block.kind === 'tableRef') {
       const table = bookCardTable(block, tableEntry);
       return table && <BookRowsTable key={i} table={table} />;

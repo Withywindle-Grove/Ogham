@@ -2,7 +2,8 @@
 // "Marks in a place's book text"): a block's `id` (a row the GM can show), `aloud` (read-aloud) and `tap` (what one tap
 // does), and the `statLine` block inside a danger box. The app's reader is bookRowsOf (src/modules/expedition/
 // bookRows.ts), which reads past a mark it can't use; each note here names one, and what the app does instead. Also the
-// one note for an adventure not yet ready for the new Scene (no marked block in any place's book text), and, with
+// notes on a place's groups of one creature (#2096: the `id` of a `contents` line, and the danger boxes that name them),
+// the one note for an adventure not yet ready for the new Scene (no marked block in any place's book text), and, with
 // `--previous <file>`, a row id the earlier version had and this one lacks (a shown row would be lost). Notes only:
 // nothing blocks an import, and the exit code stays.
 //
@@ -10,6 +11,8 @@
 // scripts/fixtures/pack-format-for-the-scene.fixture.json.
 import { isRuleTextBlocks, PICTURE_MARKER } from '../src/modules/library/ruleText.ts';
 import { ALOUD_ON, MARK_KEYS, ROW_ID, TAP_ON, TAP_KINDS, fightIds, isDangerTap, readTap } from '../src/modules/expedition/bookRows.ts';
+import { creaturesOf, MARK_ID } from '../src/modules/expedition/placeCreatures.ts';
+import { contentsHpOf, settingRefOf } from '../src/modules/expedition/settingEntries.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -37,15 +40,22 @@ const bookTexts = (file) =>
     .filter((p) => isObject(p) && isObject(p.gm) && isRuleTextBlocks(p.gm.text))
     .map((p) => [`locations: "${label(p)}": gm.text`, p, p.gm.text.blocks]);
 
-/** The names a place's taps and stat lines give, as [where, kind, id]: what the pack (or its stack) must hold. */
+/** The groups a place's `contents` marks with an `id` (#2096), by it, as the app reads them. */
+const groupsOf = (place) => new Map(creaturesOf(place.contents).filter((c) => c.group !== null).map((c) => [c.group, c]));
+
+/**
+ * The names a place's taps and stat lines give, as [where, kind, id]: what the pack (or its stack) must hold. A danger
+ * box's name of a group of its own place is none of them.
+ */
 function namesIn(file) {
   const out = [];
-  for (const [where, , blocks] of bookTexts(file)) {
+  for (const [where, place, blocks] of bookTexts(file)) {
+    const groups = groupsOf(place);
     blocks.forEach((block, i) => {
       if (!isObject(block)) return;
       const at = `${where} block ${i + 1}`;
       const tap = 'tap' in block ? readTap(block.tap) : null;
-      if (tap?.ok && tap.kind === 'fight') for (const id of fightIds(tap.value)) out.push([at, 'statBlock', id, 'tap fight']);
+      if (tap?.ok && tap.kind === 'fight') for (const id of fightIds(tap.value).filter((name) => !groups.has(name))) out.push([at, 'statBlock', id, 'tap fight']);
       if (tap?.ok && (tap.kind === 'npc' || tap.kind === 'item') && isText(tap.value)) out.push([at, tap.kind, tap.value.trim(), `tap ${tap.kind}`]);
       const lines = [block, ...listOf(block.box)].filter((b) => isObject(b) && isText(b.statLine) && isText(b.statBlockId));
       for (const line of lines) out.push([at, 'statBlock', line.statBlockId.trim(), 'statLine']);
@@ -96,6 +106,47 @@ function blockNotes(block, at, top, place, seen) {
   return notes;
 }
 
+/**
+ * The notes on a place's groups of one creature (#2096): an `id` on a `contents` line that marks no group or is a stat
+ * block's too, a danger box that meets every group of a creature, and one that meets together lines the pack may mean to
+ * stand apart.
+ */
+function groupNotes(place, statBlocks) {
+  const at = `locations: "${label(place)}"`;
+  const notes = [];
+  const seen = new Set();
+  listOf(place.contents).forEach((line, i) => {
+    // The app reads the mark on a creature's line only.
+    if (!isObject(line) || !('id' in line) || !settingRefOf(line, 'statBlock')) return;
+    const id = isText(line.id) ? line.id.trim() : '';
+    const which = `${at}: contents line ${i + 1}: id`;
+    if (!MARK_ID.test(id)) notes.push(`${which} ${JSON.stringify(line.id)} should be lower-case letters, digits and dashes; the line marks no group.`);
+    else if (seen.has(id)) notes.push(`${which} "${id}" is also an earlier line's in this place; the line marks no group.`);
+    else if (statBlocks.has(id)) notes.push(`${which} "${id}" is also a stat block's; a tap fight that names it in this place meets this group.`);
+    seen.add(id);
+  });
+  const creatures = creaturesOf(place.contents);
+  const groups = groupsOf(place);
+  const named = new Set();
+  listOf(isRuleTextBlocks(place.gm?.text) ? place.gm.text.blocks : []).forEach((block, i) => {
+    const tap = isObject(block) && 'tap' in block ? readTap(block.tap) : null;
+    if (!tap?.ok || tap.kind !== 'fight') return;
+    for (const name of fightIds(tap.value).filter((n) => !groups.has(n))) {
+      named.add(name);
+      const apart = [...groups.values()].filter((c) => c.id === name).map((c) => `"${c.group}"`);
+      if (apart.length > 0) notes.push(`${at}: gm.text block ${i + 1}: tap fight names stat block "${name}", which has groups with an id in this place (${apart.join(', ')}); the box meets every group. Name the group it means.`);
+    }
+  });
+  for (const name of named) {
+    const here = creatures.filter((c) => c.id === name);
+    // As `creaturesNamed` reads it: the adventure's own creature before a required pack's with the same id.
+    const pack = here.some((c) => c.pack === null) ? null : (here[0]?.pack ?? null);
+    const alike = here.filter((c) => c.pack === pack && c.group === null).flatMap((c) => c.lines).filter((n) => contentsHpOf(place.contents[n]) === null).sort((a, b) => a - b).map((n) => n + 1);
+    if (alike.length > 1) notes.push(`${at}: contents lines ${alike.slice(0, -1).join(', ')} and ${alike.at(-1)} name stat block "${name}" with no id and no hp, and a danger box names it; they are met together. If they are never there together, give each an id.`);
+  }
+  return notes;
+}
+
 /** Every rule text a pack holds outside a place's book text, as [path, blocks] (where a mark means nothing). */
 function otherTexts(value, path, out = []) {
   if (Array.isArray(value)) value.forEach((v, i) => otherTexts(v, `${path}[${i}]`, out));
@@ -118,6 +169,8 @@ export function bookMarkNotes(file, { stacked = false, previous = null } = {}) {
     const seen = new Set();
     blocks.forEach((block, i) => notes.push(...blockNotes(block, `${where} block ${i + 1}`, true, place, seen)));
   }
+  const statBlocks = packNames(file).statBlock;
+  for (const place of listOf(file.locations).filter(isObject)) notes.push(...groupNotes(place, statBlocks));
   if (!stacked) notes.push(...namesNothing(namesIn(file), packNames(file), true, listOf(file.meta?.requires).length > 0));
   for (const [path, blocks] of otherTexts(file, '')) {
     blocks.forEach((block, i) => {

@@ -91,6 +91,15 @@ const words = (value: unknown): string => (typeof value === 'number' && Number.i
  */
 export const creatureWordsOf = (c: Record<string, unknown>): string => [text(c.statBlockId) || 'a creature', words(c.count) ? `×${words(c.count)}` : '', text(c.note) ? `(${text(c.note)})` : ''].filter(Boolean).join(' ');
 
+/** A GM's fact as its piece holds it: a link's marks read as its words, and cut where the column can't hold it. */
+export const pieceFactOf = (given: string): string => {
+  const value = plainLinks(given);
+  return value.length <= PIECE_GM_MAX ? value : `${value.slice(0, PIECE_GM_MAX - 1)}…`;
+};
+
+/** The words of the pieces a `contents` line makes: its appearance, in parts when it is long; none without one. */
+export const creatureLooksOf = (c: Record<string, unknown>): string[] => chunksOf(plainLinks(text(c.appearance)), PLACE_TEXT_MAX);
+
 /** A treasure's value as words ("40 gp, 7 cp"; coin keys as written, whole numbers; 07, ruled 2026-10-24). */
 export function valueWords(value: unknown): string {
   if (!isObject(value)) return '';
@@ -197,10 +206,9 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
   const noteLines: string[] = [];
   const gmFact = (given: string): string => {
     const value = plainLinks(given);
-    if (value.length <= PIECE_GM_MAX) return value;
     // Never cut: what the column can't hold goes to the notes whole.
-    noteLines.push(value);
-    return `${value.slice(0, PIECE_GM_MAX - 1)}…`;
+    if (value.length > PIECE_GM_MAX) noteLines.push(value);
+    return pieceFactOf(given);
   };
   const piece = (kind: PackPieceKind, body: string, facts: Partial<Omit<PackPiece, 'kind' | 'body'>> = {}) => {
     // A link's marks never reach a piece (pf-5): players read its label as plain text, and never the id it names.
