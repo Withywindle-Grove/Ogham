@@ -1,7 +1,7 @@
 // A class's or a kindred's spread as the book prints it (fx2-18, fx2-19, fx2-23; spec fixes-loop-2, FX2-10, #751): the
 // reader of the two pack fields, `spread` (rule text in blocks, pf-18, in the book's order; the header block is the run
 // of `lead` blocks it opens with) and `afterLevel` (`[{ level, text }]`, the text that holds from that level, plain
-// words or blocks), and the blocks the pages are made from (spreadPages.ts). Pure; nothing here is a screen. The
+// words or blocks), and the blocks the reader draws. Pure; nothing here is a screen. The
 // checker's half is scripts/pack-spread.mjs.
 import { readRuleText, readWordsOrBlocks, type RuleBlock, type WordsOrBlocks } from './ruleText.ts';
 
@@ -47,10 +47,10 @@ export function readSpread(data: Record<string, unknown>): Spread | null {
 }
 
 /**
- * The blocks the pages are made from, in reading order: the spread's, then each after-level text under its heading,
+ * The blocks the reader draws, in reading order: the spread's, then each after-level text under its heading,
  * in level order (B24). Plain after-level words are one paragraph.
  */
-export function spreadPageBlocks(spread: Spread): RuleBlock[] {
+export function spreadBlocks(spread: Spread): RuleBlock[] {
   return [
     ...spread.blocks,
     ...spread.afterLevel.flatMap(({ level, text }): RuleBlock[] => [

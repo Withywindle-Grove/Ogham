@@ -6,8 +6,8 @@
 // keeps every value; Next checks and says what's wrong, never disabled. The app never rolls: scores are rolled at
 // the table and typed in. What's chosen then fills "Who are they?" (Characters.tsx).
 import { packAndPage } from '../modules/library/sourceTitles.ts';
-import { readSpread, spreadPageBlocks } from '../modules/library/spread.ts';
-import { SpreadPages } from '../ui/SpreadPages.tsx';
+import { readSpread, spreadBlocks } from '../modules/library/spread.ts';
+import { SpreadReader } from '../ui/SpreadReader.tsx';
 import { entryByRef, stackOrder } from '../modules/library/stack.ts';
 import { alphabetical } from '../modules/characters/creationOrder.ts';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -402,16 +402,16 @@ export function GuidedCreation({
     // The page alone when it names its book already (07 meta.sourceTitles, retest 4 T6).
     return packAndPage(pack?.shortName ?? pack?.name ?? '', page, pack?.sourceTitles);
   };
-  // A class's or kindred's spread as the book's pages in its entry (FX2-11b, #758; fx2-27, frame 72-B7), Pick at their
+  // A class's or kindred's spread as the book prints it in its entry (FX2-11b, #758; fx2-27, frame 72-B7; #2118), Pick at its
   // foot; the source line reads the pack's pages ("Fen Almanac, pp. 18 to 19", B25). No level in creation, so no row
   // is bold. No spread: undefined, and the entry is today's (fx2-28, B2).
-  const pagesOf = (entry: ResolvedEntry) => {
+  const spreadOf = (entry: ResolvedEntry) => {
     const spread = readSpread(entry.data);
     if (!spread) return undefined;
     const pack = setting.packs.find((p) => p.packId === entry.packId);
     const source = spread.sources.length > 0 ? packAndPage(pack?.shortName ?? pack?.name ?? '', spread.sources.join('; '), pack?.sourceTitles) : sourceOf(entry);
-    const blocks = spreadPageBlocks(spread);
-    return (foot: ReactNode) => <SpreadPages key={entry.packEntryId} name={entry.name} blocks={blocks} source={source} foot={foot} />;
+    const blocks = spreadBlocks(spread);
+    return (foot: ReactNode) => <SpreadReader key={entry.packEntryId} name={entry.name} blocks={blocks} source={source} foot={foot} />;
   };
   // "From Fen rules" under a race's or class's name, only when another pack has one of the same name (sn-1, plan dec-1 1d).
   const fromOf = namesakeSource(entriesInPlay(setting.all), (packId) => {
@@ -731,7 +731,7 @@ export function GuidedCreation({
         description={descriptionOf(chipEntry.data)}
         headings={classHeadings(chipEntry, openEntry, withRace(rolled, openEntry, limits), setting.rulesSets, fullName, races, stepTitle(setting.rulesSets, 'race', STEP_TITLES.race), spellLists)}
         extra={levelTableOf(chipEntry)}
-        pages={pagesOf(chipEntry)}
+        spread={spreadOf(chipEntry)}
         onClose={() => setChipClass(null)}
         backTo={openEntry ? openEntry.name : undefined}
         asSheet={!wide}
@@ -746,7 +746,7 @@ export function GuidedCreation({
         picked={race?.packEntryId === openEntry.packEntryId}
         onPick={() => pickRace(openEntry)}
         onChip={setChipClass}
-        pages={pagesOf(openEntry)}
+        spread={spreadOf(openEntry)}
         onClose={() => setOpened(null)}
         asSheet={!wide}
       />
@@ -880,7 +880,7 @@ export function GuidedCreation({
         description={descriptionOf(openEntry.data)}
         headings={headingsOf(openEntry)}
         extra={levelTableOf(openEntry)}
-        pages={pagesOf(openEntry)}
+        spread={spreadOf(openEntry)}
         picked={openPicked}
         onPick={openBlocked ? undefined : () => pickClass(openEntry)}
         onClose={() => setOpened(null)}

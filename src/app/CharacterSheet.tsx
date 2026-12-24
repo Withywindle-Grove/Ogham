@@ -2802,7 +2802,7 @@ function SheetView({
     <>
       {body}
       {entry?.spread && linksFrom ? (
-        // A class's or kindred's spread, in pages (FX2-11a; 72-B6, B6b, P3): its own level's row bold.
+        // A class's or kindred's spread, on one page (FX2-11a; 72-B6, B6b, P3; #2118): its own level's row bold.
         <SpreadEntry
           db={linksFrom.db}
           campaignId={linksFrom.campaignId}

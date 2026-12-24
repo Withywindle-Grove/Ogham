@@ -1,0 +1,80 @@
+/* The spread's reader (#2118; page 72's look, one page that scrolls: Francis, 24 Dec 2026). Tokens only. */
+
+/* On a tablet and a PC the pop-up keeps the widest centred card's width, so every class and kindred reads at one
+   measure (pw-1's card would fit each one's words). */
+@media (min-width: 700px) {
+  .dialog--centred:has(> .spread-reader) {
+    inline-size: min(var(--popup-width-max), 100%);
+  }
+}
+
+/* The blocks one under another. */
+.spread-reader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.spread-reader > * {
+  min-inline-size: 0;
+}
+
+.spread-reader :is(.spread-reader__heading, .spread-reader__p, .spread-reader__line, .spread-reader__list, .spread-reader__source, .rule-text) {
+  margin: 0;
+}
+
+.spread-reader__p {
+  line-height: var(--line-body);
+}
+
+.spread-reader__heading {
+  font-size: var(--text-20);
+}
+
+/* The header block (the run of labelled lines the spread opens with): its labels in one column, its words in another. */
+.spread-reader__header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-3);
+}
+
+.spread-reader__header > .book-label {
+  margin: 0;
+}
+
+/* Creation's side panel (72-B7): the card itself scrolls, in the room it has where it sits (`--side-lower`,
+   SpreadReader.tsx), its name and ✕ staying at its top and Pick at its foot, on the card's colour, as a pop-up's do
+   (Dialog.css). */
+@media (min-width: 700px) {
+  .creation-step__side:has(> .entry-panel > .spread-reader) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - var(--top-row-h, 0px) - 2 * var(--pad) - var(--side-lower, 0px));
+    overflow: visible;
+  }
+
+  .creation-step__side > .entry-panel:has(> .spread-reader) {
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+
+  .creation-step__side > .entry-panel:has(> .spread-reader) > .entry-panel__head {
+    position: sticky;
+    top: calc(0px - var(--space-4));
+    z-index: 2;
+    margin-block-start: calc(0px - var(--space-4));
+    padding-block-start: var(--space-4);
+    background: var(--surface);
+  }
+
+  .creation-step__side > .entry-panel > .spread-reader__foot {
+    position: sticky;
+    bottom: calc(0px - var(--space-4));
+    z-index: 2;
+    margin-block-end: calc(0px - var(--space-4));
+    padding-block: var(--space-2) var(--space-4);
+    border-block-start: var(--line-hair) solid var(--rule);
+    background: var(--surface);
+  }
+}

@@ -18,7 +18,7 @@ import type { AbilityRoll } from '../library/abilityRoll.ts';
 import { entryByRef, idsOfRef, resolveReplaced } from '../library/stack.ts';
 import { countsHeading, type CountsContext } from './countsLine.ts';
 import { savesOf } from './play.ts';
-import { readSpread, spreadPageBlocks } from '../library/spread.ts';
+import { readSpread, spreadBlocks } from '../library/spread.ts';
 import type { RuleBlock } from '../library/ruleText.ts';
 
 /** A setting entry as the app holds it (a resolved library entry). */
@@ -55,7 +55,7 @@ export interface ValueEntry {
    */
   grantsTempHp?: { grant: Record<string, unknown>; sourceId: string };
   /**
-   * A class's or kindred's spread as the book prints it (fx2-18, fx2-27; FX2-11a): the pages' blocks, the after-level
+   * A class's or kindred's spread as the book prints it (fx2-18, fx2-27; FX2-11a): the reader's blocks, the after-level
    * text last under its headings (B24), and the source line reading the pack's pages ("Fen Almanac, pp. 18 to 19",
    * B25); the pack it is from, for its links. Absent when the pack gives none: today's pop-up (fx2-28, B2).
    */
@@ -112,7 +112,7 @@ const spreadOf = (ctx: EntryContext, entry: ListedEntry): Pick<ValueEntry, 'spre
   const spread = readSpread(entry.data);
   if (!spread) return {};
   const source = spread.sources.length > 0 ? packAndPage(ctx.packName(entry.packId), spread.sources.join('; '), ctx.packTitles?.(entry.packId)) : sourceOf(ctx, entry);
-  return { spread: { blocks: spreadPageBlocks(spread), source, packId: entry.packId ?? null } };
+  return { spread: { blocks: spreadBlocks(spread), source, packId: entry.packId ?? null } };
 };
 
 // A renamed entry's old id (a character's stored kindred or class) finds the entry now (`entryByRef`, #315).

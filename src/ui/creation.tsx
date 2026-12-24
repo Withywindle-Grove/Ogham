@@ -1038,7 +1038,7 @@ export function EntryPanel({
   backIcon,
   headAction,
   tableOf,
-  pages,
+  spread,
   foot,
 }: {
   /**
@@ -1047,11 +1047,11 @@ export function EntryPanel({
    */
   foot?: ReactNode;
   /**
-   * The entry as the book's spread, in pages (FX2-11b, #758; frame 72-B7): the caller draws the pages (`SpreadPages`)
+   * The entry as the book's spread (FX2-11b, #758; frame 72-B7; #2118): the caller draws the words (`SpreadReader`)
    * with the foot's one button it is handed (Pick, Ask the GM to allow it, or the way back), in place of the headings.
    * The closed sign and the way back to another entry stay above them. Without it, today's entry (fx2-28, B2).
    */
-  pages?: (foot: ReactNode) => ReactNode;
+  spread?: (foot: ReactNode) => ReactNode;
   /**
    * A button beside ✕ in the sheet's head (the Player tab's Pin star on an ability's or trait's entry, row P4 of plan
    * test-feedback-2026-11-19; euf-2, page 26's fix 1). Only as a sheet.
@@ -1199,13 +1199,13 @@ export function EntryPanel({
       {pickButton && <div className="entry-panel__foot book-foot">{pickButton}</div>}
     </>
   );
-  // The spread in pages (FX2-11b): the foot's one button beside the page count, as the entry's own foot would hold it.
+  // The book's spread (FX2-11b): the foot's one button, as the entry's own foot would hold it.
   const askButton = closed?.onAsk && !onPick && (
     <button type="button" className="button-secondary" onClick={closed.onAsk}>
       Ask the GM to allow it
     </button>
   );
-  const pagedBody = pages && (
+  const spreadBody = spread && (
     <>
       {backTop && (
         <button type="button" className="button-quiet book-back" onClick={onClose}>
@@ -1218,11 +1218,11 @@ export function EntryPanel({
           <p className={book ? 'book-paragraph' : 'entry-panel__lead'}>{closed.note}</p>
         </div>
       )}
-      {pages(pickButton || askButton || (!onPick && asSheet && footWord && !backTop ? wayOut(footWord) : null))}
+      {spread(pickButton || askButton || (!onPick && asSheet && footWord && !backTop ? wayOut(footWord) : null))}
     </>
   );
-  const body = pagedBody ? (
-    pagedBody
+  const body = spreadBody ? (
+    spreadBody
   ) : book ? (
     bookBody
   ) : (
