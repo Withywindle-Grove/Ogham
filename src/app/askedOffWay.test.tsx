@@ -32,7 +32,7 @@ function Page() {
 
 describe('the caller’s ask for a way of a switched-off part', () => {
   // Purpose: the fault itself. The party stands on the jetty, the chapel's part is off, and the caller has asked for the way to its porch: Move goes there. The list the GM picks from has the islet alone.
-  it.fails('is moved by the GM’s Move, though Move on does not offer the way', async () => {
+  it('is moved by the GM’s Move, though Move on does not offer the way', async () => {
     forgetCampaignSetting();
     sessionStorage.clear();
     const world = createFakeDb();

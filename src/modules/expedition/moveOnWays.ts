@@ -235,9 +235,10 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 /**
  * The GM's Move on, read for the expedition under way: where the party's first group is, the links leaving it in that
  * place's pack, and each far end's name, number, campaign place and whether it was shown. Null when the party is at
- * no pack place, or when something can't be read.
+ * no pack place, or when something can't be read. `asked`: the row of the route a waiting ask names, there though it is
+ * switched off: until `campaign_ways_on` leaves such a way out too, the caller can ask for it (#2086).
  */
-export async function loadMoveOn(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom): Promise<MoveOnRead | null> {
+export async function loadMoveOn(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom, asked?: string): Promise<MoveOnRead | null> {
   const start = await moveOnStart(db, campaignId, expeditionId, from);
   if (!start) return null;
   const { visits, herePlace } = start;
@@ -349,7 +350,8 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     const { entries, parentOf, parents } = names;
     const { placeOf, shown } = campaignPlaces;
     left = campaignPlaces.left;
-    const inPlay = await waysInPlay(db, campaignId, ways, { packId, entryId: hereEntry }, [...(hereRow.kind === 'found' ? [hereRow.row] : []), ...entries, ...whole], (id) => placeOf.has(id));
+    const askedRoute = whole.find((r) => r.id === asked)?.packEntryId;
+    const inPlay = await waysInPlay(db, campaignId, ways, { packId, entryId: hereEntry }, [...(hereRow.kind === 'found' ? [hereRow.row] : []), ...entries, ...whole], (id) => placeOf.has(id), (id) => id === askedRoute);
     if (!inPlay) return null;
     offered = inPlay;
     const offeredEnds = new Set(offered.map((w) => w.farEnd));

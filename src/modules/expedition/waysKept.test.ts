@@ -38,7 +38,7 @@ beforeEach(() => {
 
 describe('Hidden here', () => {
   // Purpose: the leak itself. The GM showed the way to the crypt, then switched the chapel off: the way stays, marked shown, until the GM hides it again.
-  it.fails('keeps a way the players have, though its part is off, until it is hidden again', async () => {
+  it('keeps a way the players have, though its part is off, until it is hidden again', async () => {
     entry('location', 'crypt', 'Crypt', { part: 'chapel' });
     way('crypt', { hidden: true, part: 'chapel' });
     reveal(true);
@@ -48,14 +48,14 @@ describe('Hidden here', () => {
   });
 
   // Purpose: that a way is hidden, and a number, may be the GM's alone in the pack. The way is listed; the label the reveal stores has no such number.
-  it.fails('lists a way whose secret the pack keeps for the GM, and keeps the GM’s number out of its label', async () => {
+  it('lists a way whose secret the pack keeps for the GM, and keeps the GM’s number out of its label', async () => {
     entry('location', 'cellar', 'Cellar', {}, { key: '7' });
     way('cellar', {}, { hidden: true });
     expect(await hidden()).toEqual([{ label: 'Cellar', detail: 'to 7. Cellar', shown: false }]);
   });
 
   // Purpose: a part that the pack keeps for the GM switches its places too: of two hidden ways, the one to the chapel's crypt is left out.
-  it.fails('reads a part that the pack keeps for the GM', async () => {
+  it('reads a part that the pack keeps for the GM', async () => {
     entry('location', 'crypt', 'Crypt', {}, { part: 'chapel' });
     entry('location', 'cellar', 'Cellar', {});
     way('crypt', { hidden: true });
