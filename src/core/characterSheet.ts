@@ -110,11 +110,12 @@ function firstClassXp(classes: unknown): number | null {
 
 /**
  * A character's creation record as saved now (for the To finish list, M5b step 0), and its row's stamp, for a save that
- * goes through only on this row (`editCharacter`'s `seen`); null when it can't be read.
+ * goes through only on this row (`editCharacter`'s `seen`), with the sheet fields of that same row; null when it can't
+ * be read.
  */
-export async function loadCreationRecord(db: Db, characterId: string): Promise<{ creation: unknown; stamp: string } | null> {
-  const { data, error } = await db.from('actors').select('creation, updated_at').eq('id', characterId).maybeSingle();
-  return error || !data ? null : { creation: data.creation, stamp: data.updated_at };
+export async function loadCreationRecord(db: Db, characterId: string): Promise<{ creation: unknown; fields: unknown; stamp: string } | null> {
+  const { data, error } = await db.from('actors').select('creation, fields, updated_at').eq('id', characterId).maybeSingle();
+  return error || !data ? null : { creation: data.creation, fields: data.fields, stamp: data.updated_at };
 }
 
 /** A character's expertise points as saved now (G-208; Decide later writes only a change); null when they can't be read. */
