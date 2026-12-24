@@ -52,11 +52,29 @@ describe("a trait's words on paper", () => {
     expect(printed({ blocks: [{ p: 'You wade.' }, { box: [{ p: 'By night only.' }, signs], title: 'Night' }] })).toEqual(['You wade.', '*Night*', 'By night only.', ...SIGNS]);
   });
 
-  // Purpose: with more columns each cell keeps its place: an empty one before another is a dash, a row that has its first
-  // cell alone is that cell, and a link in a cell is its label.
-  it('keeps the columns apart', () => {
-    const table = { title: '', columns: ['Level', 'Range', 'Uses'], rows: [['Young', '', ''], ['1', '40 ft', '1'], ['2', '', '[[rule:tide|by tide]]'], ['3', '60 ft', '']] };
-    expect(printed({ blocks: [{ p: 'You call.' }, { table }] })).toEqual(['You call.', '| Level: Range; Uses', '| Young', '| 1: 40 ft; 1', '| 2: –; by tide', '| 3: 60 ft']);
+  // Purpose: with more than two columns each cell has its column's name beside it, so a row reads by itself far from the
+  // table's top. An empty cell is left out, a row that has its first cell alone is that cell, and a link is its label.
+  it('puts the name of its column beside each cell', () => {
+    const table = { title: 'Reed horn', columns: ['Level', 'Horns: Length', 'DC', 'Uses'], rows: [['Young', '', '', ''], ['1', '4″', '12', '1 / day'], ['2', '', '13', '[[rule:tide|by tide]]'], ['3', '8″', '', '']] };
+    expect(printed({ blocks: [{ p: 'You call.' }, { table }] })).toEqual(['You call.', '| *Reed horn*', '| Young', '| Level 1: horns length 4″, DC 12, uses 1 / day', '| Level 2: DC 13, uses by tide', '| Level 3: horns length 8″']);
+  });
+
+  // Purpose: a die is no name for a row: it stands with the title, once, however it is written, and is never lost.
+  it.each([
+    ['the first column', { columns: ['d6', 'Sign', 'Lasts'] }, 'd6', '1-3'],
+    ['the first column, of a hundred', { columns: ['d%', 'Sign', 'Lasts'] }, 'd%', '1-3'],
+    ['its own field', { die: '2d6+1', columns: ['', 'Sign', 'Lasts'] }, '2d6+1', '1-3'],
+    ['its own field beside a named column', { die: 'd4/d10', columns: ['Roll', 'Sign', 'Lasts'] }, 'd4/d10', 'Roll 1-3'],
+  ])('leaves the die over the rows when it is in %s', (_, over, die, start) => {
+    const table = { title: 'Fen signs', rows: [['1-3', 'Mist', 'an hour']], ...over };
+    expect(printed({ blocks: [{ p: 'You look.' }, { table }] })).toEqual(['You look.', `| *Fen signs* ${die}`, `| ${start}: sign Mist, lasts an hour`]);
+  });
+
+  // Purpose: a name is not said twice, a colon in it does not stay, and a row with no first cell does not start with its
+  // column's name.
+  it('writes each name once', () => {
+    const table = { title: '', columns: ['Level:', 'Horns:', 'Uses'], rows: [['Level 1', '4', '2 uses'], ['', '6', 'uses by tide']] };
+    expect(printed({ blocks: [{ p: 'You call.' }, { table }] })).toEqual(['You call.', '| Level 1: horns 4, uses 2 uses', '| horns 6, uses by tide']);
   });
 
   // Purpose: the line over the rows reads well where the book prints no name over the first column.
@@ -76,11 +94,11 @@ describe("a trait's words on paper", () => {
     expect(printed({ blocks: [{ tableRef: 'reed-calls' }] }, both, { blurb: 'Calls the reeds.' })).toEqual(['Calls the reeds.', ...rows]);
   });
 
-  // Purpose: a table of a level by a kind has each result in the order of its columns; a row's count and note and the
+  // Purpose: a table of a level by a kind has each result beside its column's name; a row's count and note and the
   // table's own note are on the paper.
   it('writes out the columns, the counts and the notes of a table named by its id', () => {
     const turning = table('fen', { die: undefined, columns: ['Bog lurker', 'Wisp'], rows: [{ level: 1, results: ['7', '–'] }, { level: 2, results: ['T', '9'] }], note: 'T: they go at once.' });
-    expect(printed(byId, [turning]).slice(1)).toEqual(['| *Reed calls of fen* Bog lurker; Wisp', '| 1: 7; –', '| 2: T; 9', '| T: they go at once.']);
+    expect(printed(byId, [turning]).slice(1)).toEqual(['| *Reed calls of fen*', '| Level 1: bog lurker 7, wisp –', '| Level 2: bog lurker T, wisp 9','| T: they go at once.']);
     const herons = table('fen', { rows: [{ min: 1, max: 4, result: 'Herons', count: '1d4', note: 'Only by night.' }] });
     expect(printed(byId, [herons]).slice(1)).toEqual(['| *Reed calls of fen* d4', '| 1–4: Herons, 1d4. Only by night.']);
   });

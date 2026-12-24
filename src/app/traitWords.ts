@@ -16,20 +16,34 @@ export const SOMETHING_MISSING = 'Something is missing here. Ask your GM for it.
 /** Words with a full stop, unless they end with a mark of their own. */
 const ended = (words: string) => (/[.:!?]$/.test(words) || !words ? words : `${words}.`);
 
-/** A row as one line: "1-2: Mist", "Level 3: 40 ft; twice a day". An empty cell before another is a dash. */
-function rowLine(cells: readonly string[]): string {
-  const last = cells.findLastIndex((cell) => cell.trim());
-  const [first, ...rest] = cells.slice(0, last + 1).map((cell) => cell.trim() || '–');
-  return rest.length > 0 ? `${first}: ${rest.join('; ')}` : (first ?? '');
+const isDie = (words: string) => /^(\d*d(\d+|%)([+\-−/]\S+)?|%)$/i.test(words);
+/** A column's name inside a line: "Horns: Length" is "horns length", and "DC" stays. */
+const inLine = (head: string) => head.trim().replace(/:$/, '').split(/:?\s+/).map((word) => word.replace(/^\p{Lu}(?=\p{Ll})/u, (letter) => letter.toLowerCase())).join(' ');
+/** A cell after its column's name, unless it says the name itself. */
+const named = (head: string, cell: string) => (!head || cell.toLowerCase().startsWith(head.toLowerCase()) ? cell : `${head} ${cell}`);
+
+/**
+ * A row as one line. Two columns: "1-2: Mist". More: each cell after its column's name, and an empty one left out:
+ * "Level 3: range 40 ft, uses 1". A row that has its first cell alone is a heading in the table: that cell.
+ */
+function rowLine([start = '', ...rest]: readonly string[], [head = '', ...heads]: readonly string[] = []): string {
+  const many = heads.length > 1;
+  const said = rest.flatMap((cell, i) => (cell.trim() ? [named(many ? inLine(heads[i] ?? '') : '', cell.trim())] : []));
+  if (said.length === 0) return start.trim();
+  const over = head.trim().replace(/:$/, '');
+  const first = start.trim() ? named(many && !isDie(over) ? over : '', start.trim()) : many ? '' : '–';
+  return first ? `${first}: ${said.join(', ')}` : said.join(', ');
 }
 
 const plain = (text: string): TraitLine => ({ lead: '', text });
 const row = (text: string): TraitLine => ({ lead: '', text, row: true });
 
-/** The line over the rows: the title, then the columns' names; the die stands for a first one with no name. */
+/** The line over the rows: the title, the die, and the second column's name where there are two; more are in the rows. */
 function headLine(title: string, [first = '', ...rest]: readonly string[], die: string | null): TraitLine {
-  const start = first.trim() || die;
-  return { lead: title, text: start ? rowLine([start, ...rest]) : rest.filter((name) => name.trim()).join('; '), row: true };
+  const start = first.trim() || (die ?? '');
+  if (rest.length > 1) return { lead: title, text: die ?? (isDie(start) ? start : ''), row: true };
+  const [second = ''] = rest;
+  return { lead: title, text: [start, second.trim()].filter(Boolean).join(': '), row: true };
 }
 
 /** A table that the trait names by its id, from its own entry: every row with its count and its note. */
@@ -37,13 +51,15 @@ function namedTable(entry: { packEntryId: string; name: string; data: Record<str
   const table = readTable(entry.packEntryId, entry.name, entry.data);
   if (!table) return [headLine(entry.name, [], null), row(SOMETHING_MISSING)];
   const matrix = pickColumns(table);
+  const written = Array.isArray(entry.data.rows) ? (entry.data.rows as unknown[]) : [];
+  const byLevel = written.every((read) => typeof read === 'object' && read !== null && 'level' in read);
   const rows = table.rows.map((read) => {
     const { note } = read;
     const said = matrix.length > 0 ? matrix.map((column) => resultOf(table, read, column) ?? '') : [rowText(table, read, null)];
-    const line = resultWords(rowLine([rowLabel(read), ...said]), read.count);
+    const line = resultWords(rowLine([rowLabel(read), ...said], [byLevel ? 'Level' : '', ...matrix]), read.count);
     return note ? `${ended(line)} ${note}` : line;
   });
-  const unread = Array.isArray(entry.data.rows) && entry.data.rows.length > table.rows.length;
+  const unread = written.length > table.rows.length;
   return [headLine(table.name, ['', ...matrix], table.die), ...[...rows, ...(unread ? [SOMETHING_MISSING] : []), ...(table.note ? [table.note] : [])].map(row)];
 }
 
@@ -62,7 +78,7 @@ export function traitWords(
       case 'list':
         return block.items.map((item, i) => plain(`${block.numbered ? `${i + 1}.` : '•'} ${item}`));
       case 'table':
-        return [headLine(block.title, block.columns, block.die), ...block.rows.map((cells) => row(rowLine(cells)))];
+        return [headLine(block.title, block.columns, block.die), ...block.rows.map((cells) => row(rowLine(cells, block.columns)))];
       case 'tableRef': {
         const entry = tableOf(block.tableId);
         return entry ? namedTable(entry) : isOff(block.tableId) ? [] : [row(NO_TABLE)];

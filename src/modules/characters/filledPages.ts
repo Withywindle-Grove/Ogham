@@ -5,7 +5,7 @@
 // The rules (spec, PRS4): letters shrink to 8 points and no further. A single line that is still too long ends with "…".
 // A list that is still too long goes on to a plain extra page, and its last line says where. A thing carried is never
 // broken; a text is, where whole texts do not fit: it runs on into the next box of its list, and then to that page.
-import { isHeading, lead, linesOf, type Measure, type Paragraph, paragraph, type Piece, splitWords } from './brokenLines.ts';
+import { isHeading, lead, linesOf, type Measure, type Paragraph, paragraph, type Piece, splitWords, toSentenceEnd } from './brokenLines.ts';
 import { contentsOf, type ThingKind } from './printedContents.ts';
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import { isPrintedList, type Paper, PAPERS, type PrintedBox, type PrintedSheet } from '../library/printedSheet.ts';
@@ -122,6 +122,9 @@ function placeLine(pieces: readonly Piece[], box: PrintedBox, most: number, meas
   return line.words.map((w) => ({ text: w.text, bold: w.bold, size, left: left + w.left, baseline: place.top + place.height / 2 + size * 0.33 }));
 }
 
+/** The most lines a box leaves empty so that its text stops at the end of a sentence; never more than half of the box. */
+const GIVEN_UP = 3;
+
 /**
  * Paragraphs put in boxes at one size, from box to box, and what is left. The last box can keep a line free. `runOn`: a
  * text that a box has no room for starts there and goes on in the next one; a thing carried stays whole. `open`: each
@@ -135,6 +138,8 @@ function fillBoxes(boxes: readonly PrintedBox[], paragraphs: readonly Paragraph[
     const place = placeOf(box);
     const placed: PlacedWords[] = [];
     let top = place.top + LIST_EDGE;
+    // A title inside a text, as a table's: it goes with its first row.
+    let title: { paragraph: Paragraph; at: number } | null = null;
     const foot = place.top + place.height - LIST_EDGE - (keepLine && n === boxes.length - 1 ? size * LINE : 0);
     while (left[0]) {
       const next = left[0];
@@ -148,6 +153,15 @@ function fillBoxes(boxes: readonly PrintedBox[], paragraphs: readonly Paragraph[
       let taken = lines.slice(0, fit);
       while (taken.length < lines.length && taken.length > 0 && isHeading(taken.at(-1)!)) taken = taken.slice(0, -1);
       if (taken.length === 0) break;
+      let after = lines.slice(taken.length).flatMap((l) => l.pieces);
+      // What follows the last box is on another page: stop at the end of a sentence, or before this text, where one is near.
+      if (after.length > 0 && keepLine && n === boxes.length - 1) {
+        const most = Math.min(GIVEN_UP, Math.floor((foot - place.top - LIST_EDGE) / (size * LINE) / 2));
+        const stop = toSentenceEnd(taken, after, most, size, measure);
+        if (!stop && taken.length <= most && placed.some((w) => !w.bold)) break;
+        if (stop) ({ taken, after } = stop);
+      }
+      const at = placed.length;
       for (const line of taken) {
         const from = startOf(right ? 'left' : box.align, place, LIST_EDGE, line.width);
         const baseline = top + size * BASELINE;
@@ -155,12 +169,18 @@ function fillBoxes(boxes: readonly PrintedBox[], paragraphs: readonly Paragraph[
         if (right && line.ends) placed.push({ text: right, bold: false, size, left: place.left + place.width - LIST_EDGE - rightWidth, baseline });
         top += size * LINE;
       }
-      if (taken.length < lines.length) {
-        left = [{ ...next, pieces: lines.slice(taken.length).flatMap((l) => l.pieces) }, ...left.slice(1)];
+      if (after.length > 0) {
+        left = [{ ...next, pieces: after }, ...left.slice(1)];
+        title = null;
         break;
       }
+      title = at > 0 && isInside(next.of, next.pieces) && next.pieces.every(({ bold }) => bold) ? { paragraph: next, at } : null;
       top += GAP;
       left = left.slice(1);
+    }
+    if (title && left[0]) {
+      placed.length = title.at;
+      left = [title.paragraph, ...left];
     }
     end = top;
     words.push({ box, placed });
@@ -207,7 +227,8 @@ export function filledPages(sheet: PrintedSheet, character: PrintedCharacter, me
     const [first] = run;
     const ranOver = (rest: Paragraph[], say: RanOver['say']) => {
       // What starts inside a trait has the trait's name over it.
-      const paragraphs = rest[0] && isInside(rest[0].of, rest[0].pieces) ? [paragraph(rest[0].of), ...rest] : rest;
+      const [start, ...others] = rest;
+      const paragraphs = start && isInside(start.of, start.pieces) ? [{ ...start, pieces: [...start.of, ...start.pieces.map((piece, i) => (i === 0 ? { ...piece, starts: true } : piece))] }, ...others] : rest;
       over.push({ title: run.find((box) => box.title)?.title || titleOf(first!.things[0]!.show), paragraphs, say });
     };
     const counted = first!.things.every((thing) => contents.isThings(thing.show));
@@ -325,17 +346,21 @@ function extraPages(name: string, over: readonly RanOver[], before: readonly Fil
   const titles = new Map<string, RanOver[]>();
   for (const one of over) titles.set(one.title, [...(titles.get(one.title) ?? []), one]);
   for (const [title, parts] of titles) {
-    // A heading never stands alone at a page's foot.
-    if (top + 8 + height > foot) newPage();
-    pages.at(-1)!.words.push(...linesOf(splitWords(title, true), width, EXTRA.title, measure).slice(0, 1).flatMap((l) => l.words.map((w) => ({ text: w.text, bold: true, size: EXTRA.title, left: EXTRA.edge + w.left, baseline: top }))));
-    top += 8;
+    const writeTitle = () => {
+      pages.at(-1)!.words.push(...linesOf(splitWords(title, true), width, EXTRA.title, measure).slice(0, 1).flatMap((l) => l.words.map((w) => ({ text: w.text, bold: true, size: EXTRA.title, left: EXTRA.edge + w.left, baseline: top }))));
+      top += 8;
+    };
+    // A heading never stands alone at a page's foot, nor with a trait's name alone, and each page has it.
+    if (top + 8 + height * 2 > foot) newPage();
+    writeTitle();
     for (const { paragraphs, say } of parts) {
       let said = false;
       for (const { pieces, right, of } of paragraphs) {
         const rightWidth = right ? measure(right, EXTRA.size, false) : 0;
         for (const line of linesOf(pieces, right ? EXTRA.things - rightWidth - 8 : width, EXTRA.size, measure, true)) {
-          if (top + height * (isHeading(line) ? 2 : 1) > foot) {
+          if (top + height * (line.words.every(({ bold }) => bold) ? 2 : 1) > foot) {
             newPage();
+            writeTitle();
             if (isInside(of, line.pieces)) pages.at(-1)!.words.push(...linesOf(of, width, EXTRA.size, measure)[0]!.words.map((w) => ({ text: w.text, bold: true, size: EXTRA.size, left: EXTRA.edge + w.left, baseline: (top += height) })));
           }
           top += height;

@@ -252,12 +252,15 @@ describe('text in a run of boxes', () => {
   });
 
   // Purpose: traits run on from the first box to the second; what is left goes to the extra page under the first box's
-  // title, and the last box says where. Each name is written once, and that of the trait broken there (6) once more.
+  // title, and the last box says where. Trait 6 would break after its first lines, so it goes over whole: each name is
+  // written once.
   it('goes from box to box and then to the extra page', () => {
     const pages = filledPages(sheetOf(...two), { ...nobody, name: 'Brannoch', traits: traits(12) }, measure);
     expect(pages).toHaveLength(2);
     const words = said(pages).join('\n');
-    for (let n = 1; n <= 12; n += 1) expect(words.match(new RegExp(`Trait ${n}\\.`, 'g')), `Trait ${n}`).toHaveLength(n === 6 ? 2 : 1);
+    for (let n = 1; n <= 12; n += 1) expect(words.match(new RegExp(`Trait ${n}\\.`, 'g')), `Trait ${n}`).toHaveLength(1);
+    expect(words).toContain('More on page 2');
+    expect(linesOf(pages[1]!)[2]).toContain('Trait 6.');
     expect(pages[0]!.words.at(-1)!.text).toBe('More on page 2');
     expect(linesOf(pages[1]!)[1]).toBe('Traits');
     expect(pages[0]!.words.some((w) => w.left > 260)).toBe(true);
@@ -265,7 +268,7 @@ describe('text in a run of boxes', () => {
   });
 
   // Purpose: a table's rows stand under the trait, a line each; what the boxes cannot hold goes on the extra pages,
-  // each with the trait's name over it, and no row is lost or said twice.
+  // each with the box's title and the trait's name over it, and no row is lost or said twice.
   it.each([
     ['fits', 6, 1],
     ['does not fit', 40, 2],
@@ -281,7 +284,7 @@ describe('text in a run of boxes', () => {
     if (pageCount === 1) return;
     expect(linesOf(pages[0]!).at(-1)).toBe('More on page 2');
     expect(linesOf(pages[1]!).slice(1, 4)).toEqual(['Traits', 'Reads the fen.', expect.stringMatching(/^Row\d+: sign\d+$/)]);
-    for (const page of pages.slice(2)) expect(linesOf(page).slice(1, 3)).toEqual(['Reads the fen.', expect.stringMatching(/^Row\d+: sign\d+$/)]);
+    for (const page of pages.slice(2)) expect(linesOf(page).slice(1, 4)).toEqual(['Traits', 'Reads the fen.',expect.stringMatching(/^Row\d+: sign\d+$/)]);
     expect(outside(box, pages)).toEqual([]);
   });
 
@@ -348,6 +351,114 @@ describe('text in a run of boxes', () => {
     expect(extra.slice(-4)).toEqual(['Skill 19.', 'does thing19 and more.', 'Skill 20.', 'does thing20 and more.']);
     const all = pages.map(wordsOf).join(' ');
     for (let n = 1; n <= 20; n += 1) expect(all.match(new RegExp(`thing${n}\\b`, 'g')), `thing${n}`).toHaveLength(1);
+  });
+
+  const sentences = (count: number, words: number) => Array.from({ length: count }, (_, i) => `${Array.from({ length: words }, (_, w) => `${w === 0 ? 'S' : 's'}${i + 1}w${w + 1}`).join(' ')}.`).join(' ');
+
+  // Purpose: a text that goes on to the extra page stops at the end of a sentence when one is near, and no word is lost.
+  // A sentence longer than that is broken where the box ends, so that the box is not left half empty.
+  it.each([
+    ['at the end of a sentence', 6, true],
+    ['in the middle of a very long sentence', 200, false],
+  ])('stops a trait %s before the extra page', (_, words, atEnd) => {
+    const text = `S0. ${sentences(Math.ceil(240 / words), words)}`;
+    const sheet = sheetOf(line(500, { box: [500, 500, 2000, 700], show: 'traits', lines: 'many', title: 'Traits' }));
+    const pages = filledPages(sheet, { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text }] }, measure);
+    const [onSheet, more] = linesOf(pages[0]!).slice(-2);
+    expect(more).toBe('More on page 2');
+    expect(onSheet!.endsWith('.')).toBe(atEnd);
+    expect(linesOf(pages[0]!).length).toBeGreaterThanOrEqual(3);
+    expect(pages.flatMap((page) => linesOf(page).filter((l) => /^(Fen\. )?s\d/i.test(l))).join(' ')).toBe(`Fen. ${text}`);
+  });
+
+  const words = (name: string, count: number) => Array.from({ length: count }, (_, i) => `${name}${i + 1}`).join(' ');
+  const boxOf = (height: number) => sheetOf(line(500, { box: [500, 500, 2000, height], show: 'traits', lines: 'many', title: 'Traits' }));
+  const heights = Array.from({ length: 16 }, (_, i) => 500 + i * 25);
+
+  // Purpose: a box never stops inside a table's row of two lines, whatever its height: the row goes over whole.
+  it('does not cut a row at the foot of the box', () => {
+    const lines = Array.from({ length: 24 }, (_, i) => ({ lead: '', text: `Row ${i + 1}: ${words('w', 14)} end`, row: true as const }));
+    for (const height of heights) {
+      const [first] = filledPages(boxOf(height), { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text: 'You call.', lines }] }, measure);
+      expect(linesOf(first!).slice(-2)).toEqual([expect.stringMatching(/end$/), 'More on page 2']);
+    }
+  });
+
+  // Purpose: an item of a list ends without a stop, and the box may stop there; a stop inside a measure ("40 ft. of")
+  // ends nothing.
+  it('stops after an item of a list, not after a short word', () => {
+    const lines = Array.from({ length: 24 }, (_, i) => ({ lead: '', text: `• item${i + 1} takes 40 ft. of ${words('w', 14)} end` }));
+    for (const height of heights) {
+      const [first] = filledPages(boxOf(height), { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text: 'You call.', lines }] }, measure);
+      expect(linesOf(first!).slice(-2)).toEqual([expect.stringMatching(/end$/), 'More on page 2']);
+    }
+  });
+
+  // Purpose: a table's title goes with its first row: it never stands alone at the foot of a box or of an extra page.
+  it('keeps the title of a table with its rows', () => {
+    for (let count = 1; count <= 80; count += 1) {
+      const lines = [...Array.from({ length: count }, (_, i) => ({ lead: '', text: `• item${i + 1}` })), { lead: 'Reed horn', text: '', row: true as const }, ...Array.from({ length: 30 }, (_, i) => ({ lead: '', text: `Row ${i + 1}: ${words('w', 14)} end`, row: true as const }))];
+      const pages = filledPages(boxOf(700), { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text: 'You call.', lines }] }, measure);
+      expect(said(pages).filter((l) => l === 'Reed horn.'), `${count} items`).toHaveLength(1);
+      for (const page of pages) expect(linesOf(page).filter((l) => l !== 'More on page 2').at(-1), `${count} items`).not.toBe('Reed horn.');
+    }
+  });
+
+  // Purpose: in a tall box too, a sentence without an end near is broken at the foot, not many lines above it.
+  it('leaves at most three lines of a tall box empty', () => {
+    const count = (text: string) => linesOf(filledPages(boxOf(2000), { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text }] }, measure)[0]!).length;
+    const full = count(words('W', 600));
+    for (let before = 5; before <= 200; before += 5) expect(count(`${words('W', before)}. ${words('W', 600)}.`), `${before} words`).toBeGreaterThanOrEqual(full - 3);
+  });
+
+  // Purpose: a small box is not left half empty for the end of a sentence.
+  it('fills a small box to its foot', () => {
+    const [first] = filledPages(boxOf(600), { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text: `You wade. ${words('W', 200)}.` }] }, measure);
+    expect(linesOf(first!)).toHaveLength(filledPages(boxOf(600), { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text: words('W', 200) }] }, measure).flatMap((page, i) => (i === 0 ? linesOf(page) : [])).length);
+  });
+
+  // Purpose: a text that goes on in the next box of the same page fills the first one to its foot.
+  it('does not stop early where the text goes on in the next box', () => {
+    const text = `${sentences(3, 6)} ${words('w', 24)}. ${sentences(30, 6)}`;
+    const pages = filledPages(sheetOf(...two), { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text }] }, measure);
+    const lines = (page: FilledPage, right: boolean) => new Set(page.words.filter((w) => w.left > 260 === right).map((w) => w.baseline)).size;
+    const long = filledPages(sheetOf(...two), { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text: words('w', 400) }] }, measure);
+    expect(lines(pages[0]!, false)).toBe(lines(long[0]!, false));
+  });
+
+  // Purpose: the title of a box and the trait's name under it never stand at the foot of an extra page without the text.
+  it('keeps a title and a name with their text', () => {
+    const sheet = sheetOf(line(500, { show: 'notes', lines: 'many', title: 'Notes' }), line(1000, { box: [500, 1000, 2000, 700], show: 'traits', lines: 'many', title: 'Traits' }));
+    for (let count = 1; count <= 100; count += 1) {
+      const pages = filledPages(sheet, { ...nobody, name: 'Brannoch', notes: Array.from({ length: count }, (_, i) => `Note ${i + 1}`), traits: [{ name: 'Fen', text: sentences(60, 6) }] }, measure);
+      for (const page of pages.slice(1)) expect(['Traits', 'Fen.'], `${count} notes`).not.toContain(linesOf(page).at(-1));
+    }
+  });
+
+  // Purpose: a row's first cell ("Level 3:") and a list's number ("2.") end no sentence: the text never stops after one.
+  it.each(['Level 3:', '2.'])('does not stop a trait after "%s"', (start) => {
+    const lines = Array.from({ length: 12 }, () => ({ lead: '', text: `${start} ${Array.from({ length: 30 }, (_, w) => `w${w + 1}`).join(' ')}`, row: true as const }));
+    for (const height of [500, 520, 540, 560, 580, 600, 620, 640]) {
+      const sheet = sheetOf(line(500, { box: [500, 500, 2000, height], show: 'traits', lines: 'many', title: 'Traits' }));
+      const pages = filledPages(sheet, { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text: '', lines }] }, measure);
+      expect(linesOf(pages[0]!).at(-1)).toBe('More on page 2');
+      expect(linesOf(pages[0]!).at(-2)!.endsWith(start)).toBe(false);
+    }
+  });
+
+  // Purpose: each extra page says which box its things belong to, also the second one.
+  it('puts the title of the box on each extra page', () => {
+    const sheet = sheetOf(line(500, { show: 'stowed', lines: 'many', title: 'Stowed things' }));
+    const pages = filledPages(sheet, { ...nobody, name: 'Brannoch', things: things(120, { place: 'stowed' }) }, measure);
+    expect(pages.length).toBeGreaterThan(3);
+    for (const page of pages.slice(1)) expect(linesOf(page)[1]).toBe('Stowed things');
+  });
+
+  // Purpose: the gap under a trait's name that is said again is that of any other line, and not that between two traits.
+  it('leaves no gap under a name that is said again', () => {
+    const pages = filledPages(sheetOf(...two), { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text: sentences(100, 6) }] }, measure);
+    const at = [...new Set(pages[1]!.words.map((w) => w.baseline))].sort((a, b) => a - b).slice(2, 5);
+    expect(at[1]! - at[0]!).toBeCloseTo(at[2]! - at[1]!, 5);
   });
 
   // Purpose: the rest of a trait's own text has its name over it on the extra page; a trait that starts there says its

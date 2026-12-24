@@ -82,5 +82,21 @@ export function linesOf(pieces: readonly Piece[], width: number, size: number, m
   return lines.map((l, i) => ({ ...l, ends: i === lines.length - 1 }));
 }
 
+/**
+ * Lines of a text that goes on elsewhere (`after`), cut back to the last sentence, or line of the text, that ends in
+ * them, when at most `most` lines are given up for it. A list's number ("2.") ends no sentence, nor does a stop before a
+ * small letter ("40 ft. of rope").
+ */
+export function toSentenceEnd(taken: readonly Line[], after: readonly Piece[], most: number, size: number, measure: Measure): { taken: Line[]; after: Piece[] } | null {
+  const ends = ({ text, bold }: Piece, next: Piece | undefined) => !bold && (!!next?.starts || (/[.!?]["'”’)]*$/.test(text) && !/^\d+\.$/.test(text) && !/^\p{Ll}/u.test(next?.text ?? '')));
+  for (let n = taken.length - 1; n >= Math.max(0, taken.length - 1 - most); n -= 1) {
+    const { pieces } = taken[n]!;
+    const next = taken[n + 1]?.pieces[0] ?? after[0];
+    const count = pieces.findLastIndex((piece, i) => ends(piece, pieces[i + 1] ?? next)) + 1;
+    if (count > 0) return { taken: [...taken.slice(0, n), ...linesOf(pieces.slice(0, count), Infinity, size, measure)], after: [...pieces.slice(count), ...taken.slice(n + 1).flatMap((l) => l.pieces), ...after] };
+  }
+  return null;
+}
+
 /** Whether a line is a heading over the words after it: it does not stand alone at the foot of a box or a page. */
 export const isHeading = (line: Line): boolean => !line.ends && line.words.every(({ bold }) => bold);
