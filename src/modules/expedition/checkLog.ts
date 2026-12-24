@@ -3,6 +3,7 @@
 // names its sentence here on its definition (`describe`). Apart from clockLog.ts, as a trap's check reads traps.ts,
 // whose imports reach the commands clockLog.ts words.
 import type { LogEntry, LogSentence } from '../../core/events.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 import { TRAP_KEY } from './traps.ts';
 
 /** The entry's main change's values after it (an empty object for none). */
@@ -56,5 +57,5 @@ export const takeBackWordsSentence: LogSentence = (entry, { by }) => {
 };
 export const checkRollSentence: LogSentence = (entry, { by }) => {
   const after = afterOf(entry);
-  return after.row_text ? by(`rolled ${String(after.roll ?? '')} for a hit: ${String(after.row_text)}`) : by('changed what a hit rolled');
+  return after.row_text ? by(`rolled ${String(after.roll ?? '')} for a hit: ${plainLinks(String(after.row_text))}`) : by('changed what a hit rolled');
 };

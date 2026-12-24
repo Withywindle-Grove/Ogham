@@ -5,7 +5,7 @@
 //     character has the XP for its next level (a given level raises the XP to it), so a tap on the Player tab of a
 //     character who isn't ready sends no request for it (scripts/perf-count.mjs).
 //   LevelPopUp: the notice's book pop-up. Ready (75-C2): one line and Level up. Held (75-C1): a row a need, ticked or
-//     empty, with Rules › where the gate has words, the rule's own words and page, Got it; in downtime with the training
+//     empty, with Rules › where the gate has words, the rule's own words and page; in downtime with the training
 //     still to plan, Plan training (75-C3). Given (75-G4): the GM's reason in italics, the XP line, Level up.
 // Level up opens the level-up preview (LU11, #833; `LevelUpPreview`) for the next level; its Confirm closes back here,
 // and the notice reads the gate again for the level after, if one waits (review of #1049, Important 1). Plan training opens the

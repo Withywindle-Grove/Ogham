@@ -83,7 +83,7 @@
   margin-block-end: 0;
 }
 
-/* The foot stays in view (FX2-7): the card's last row of buttons (ft-1's foot, Got it's), directly in the card or at
+/* The foot stays in view (FX2-7): the card's last row of buttons (ft-1's foot, a reading pop-up's), directly in the card or at
    the end of its form, stays at its bottom, on the card's colour, over the words, and fills the card's bottom padding. */
 .dialog:not(.dialog--preview, .dialog--full) > .dialog__actions:last-child,
 .dialog:not(.dialog--preview, .dialog--full) > :last-child > .dialog__actions:last-child {
@@ -96,8 +96,8 @@
 }
 
 /* Words longer than the card (`.dialog--overflows`, Dialog.tsx measures it): the foot has a hair rule over it, as 72-B3
-   draws it, so the words are seen to go on under it. Got it's foot too: cef-7 took its rule away only where nothing
-   scrolls under it (Francis, 9 Dec, decision card: a long Got it pop-up gets the line, as FX2-7 gives every other). */
+   draws it, so the words are seen to go on under it. A reading pop-up's foot too: cef-7 took its rule away only where nothing
+   scrolls under it (Francis, 9 Dec, decision card: a long pop-up to read gets the line, as FX2-7 gives every other). */
 .dialog--overflows > .dialog__actions:last-child,
 .dialog--overflows > :last-child > .dialog__actions:last-child {
   padding-block-start: var(--space-2);
@@ -215,10 +215,10 @@
   width: auto;
 }
 
-/* A reading pop-up's foot (tfb-2, 2026-11-19; page M2, approved 2026-11-19): "Got it", the plain button, alone at the
+/* A reading pop-up's foot, only where it has a button of its own ("Go to …", "Move points"; onp-5): plain, at the
    right with no rule over it (cef-7), as an entry from the book ends (`.entry-panel__foot` in creation.css); when its
    words scroll under it, the rule over a long pop-up's foot (above) is its too (Francis, 9 Dec). */
-.dialog__got-it {
+.dialog__reading-foot {
   padding-block-start: var(--space-3);
 }
 

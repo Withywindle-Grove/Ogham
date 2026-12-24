@@ -23,6 +23,7 @@ import type { BookDetail } from './BookDetail.tsx';
 import { CardLoop, EncounterButtons, MetEncounterCard, metWords } from './EncounterMetCard.tsx';
 import type { EncounterResult } from '../modules/expedition/encounterResults.ts';
 import { missingWords } from '../modules/expedition/rowLinks.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import { rowCountShown, rowLabel, type ReadTable, type TableRow } from '../modules/expedition/tables.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { FoesXpPopUp, type FoesXpAsk } from './FoesXp.tsx';
@@ -176,7 +177,7 @@ function EncounterOneCard({
       </div>
       <p className="waiting-encounter__line">{words ?? note ?? 'No row picked yet.'}</p>
       {found && rowCountShown(found.row) && <p className="scene-card__note">{`How many: ${found.row.count}`}</p>}
-      {found?.row.note && <p className="scene-card__note">{found.row.note}</p>}
+      {found?.row.note && <p className="scene-card__note">{plainLinks(found.row.note)}</p>}
       {missingElse.length > 0 && <p className="scene-card__note">{missingWords(missingElse)}</p>}
       {card.encounter.watch && <p className="scene-card__note">{`Awake: ${shownWatch(card.encounter.watch)}`}</p>}
       <CreatureRows blocks={blocks} />

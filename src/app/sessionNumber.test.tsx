@@ -99,7 +99,7 @@ describe('the session number (FX2-14; 72-G2, G3)', () => {
     await user.click(sheet().getByRole('button', { name: 'Set' }));
     const why = screen.getByRole('dialog', { name: 'A whole number first' });
     expect(within(why).getByText('A session number is a whole number, 1 or more.')).toBeTruthy();
-    await user.click(within(why).getByRole('button', { name: 'Got it' }));
+    await user.click(within(why).getByRole('button', { name: 'Close' }));
     expect(world.tables.sessions.map((s) => s.number)).toEqual([1, 2]);
     expect(world.tables.events.some((e) => e.type === 'session.setNumber')).toBe(false);
   });

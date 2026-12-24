@@ -86,7 +86,7 @@ for (const width of [375, 680, 834, 1024] as const) {
       });
 
       // Purpose (B7, ⚑ 4; DP1 with its fix): Start with nothing picked opens "Pick a Location first" over the sheet, with
-      // its one sentence and Got it, and it fits.
+      // its one sentence and its ✕, and it fits.
       test('the Depart sheet, Start with nothing picked', async ({ page }) => {
         await page.goto('/layout.html?as=gm&town=town&places=isle');
         await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
@@ -94,7 +94,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         await page.getByRole('dialog', { name: /Depart$/ }).getByRole('button', { name: 'Start' }).click();
         const pop = page.getByRole('dialog', { name: 'Pick a Location first' });
         await expect(pop.getByText('An expedition starts at a Location.')).toBeVisible();
-        await expect(pop.getByRole('button', { name: 'Got it' })).toBeVisible();
+        await expect(pop.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/scene-sheets-depart-need-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);

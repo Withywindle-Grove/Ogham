@@ -4,7 +4,7 @@
 // Purposes, each a plain sentence:
 //   A1. On the Player tab the pop-up of an ability with uses is its entry in the book format: sub-headings, the list,
 //       the book table, "Uses per day" with its embers beside it and no other words (Francis, 2026-12-23),
-//       the source with the ability's own page, and Got it, which closes it. A screen reader hears the count.
+//       the source with the ability's own page, and ✕, which closes it. A screen reader hears the count.
 //   A2. The embers mark a use and the rings give one back, and the line follows at once.
 //   A3. A link in it opens the thing's own entry over it, and closing that comes back to the ability.
 //   A4. The same ability opened from the full sheet, which keeps its own form, says the same words, with the same embers.
@@ -79,8 +79,8 @@ async function openQuell(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('an ability in book format on the Player tab (72-B2)', () => {
-  // Purpose A1: the whole entry, in the frame's order, and Got it closes it.
-  it('opens an ability with uses as its entry in the book format, and Got it closes it', async () => {
+  // Purpose A1: the whole entry, in the frame's order, and ✕ closes it.
+  it('opens an ability with uses as its entry in the book format, and ✕ closes it', async () => {
     const user = await openPlayer();
     const sheet = await openQuell(user);
     expect(words(sheet.querySelectorAll('.book-subhead'))).toEqual(['How it is done', 'What answers']);
@@ -90,7 +90,7 @@ describe('an ability in book format on the Player tab (72-B2)', () => {
     expect(within(sheet).getByRole('group', { name: `${QUELL}: 1 of 3 left` })).toBeTruthy();
     expect(sheet.querySelector('.book-source')?.textContent).toBe('From your setting’s rules: Fen sample, p. 22.');
     expect(within(sheet).getByRole('button', { name: 'Unpin' })).toBeTruthy();
-    await user.click(within(sheet).getByRole('button', { name: 'Got it' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: QUELL })).toBeNull();
   });
 

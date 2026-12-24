@@ -143,7 +143,7 @@ for (const scheme of ['light', 'dark'] as const) {
           expect(w!.x + w!.width).toBeLessThanOrEqual(card!.x + card!.width);
           await dialog.screenshot({ path: `test-results/layout-screens/53-2-popup-${name === LONG ? 'long' : 'd6'}-${size.name}-${scheme}.png` });
           expect(await layoutProblems(page)).toEqual([]);
-          await dialog.getByRole('button', { name: 'Got it' }).click();
+          await dialog.getByRole('button', { name: 'Close', exact: true }).click();
           await expect(dialog).toHaveCount(0);
         }
         // The block's own pop-up: the Roll line after the ability's words.

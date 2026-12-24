@@ -144,7 +144,7 @@ describe("the tiles in the GM's view as the player (K2)", () => {
     const user = userEvent.setup();
     const readAndClose = async (title: string) => {
       const pop = await screen.findByRole('dialog', { name: title });
-      await user.click(within(pop).getByRole('button', { name: 'Got it' }));
+      await user.click(within(pop).getByRole('button', { name: 'Close' }));
       await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
     };
     await user.click(tile('Ask for'));

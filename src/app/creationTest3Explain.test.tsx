@@ -164,7 +164,7 @@ describe('every pack-list value opens its entry (ct3-11)', () => {
     expect(entry.getByText('Patient; waits out any ambush.')).toBeTruthy();
     expect(entry.getByText('Birth omens')).toBeTruthy();
     expect(entry.getByText('1–2 on d4')).toBeTruthy();
-    await user.click(entry.getByRole('button', { name: 'Got it' }));
+    await user.click(entry.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Heron at dawn' })).toBeNull();
   });
 
@@ -176,7 +176,7 @@ describe('every pack-list value opens its entry (ct3-11)', () => {
     for (const [name, button] of [['Bog folk', 'Bog folk: open its entry'], ['Lantern Warden', 'Lantern Warden: open its entry'], ['Lantern', 'Leaning Lantern'], ['Eel catcher', 'Eel catcher: open its entry'], ['Fen common', 'Fen common: what it is'], ['Old lantern', 'Old lantern: what it is']] as const) {
       await user.click(screen.getAllByRole('button', { name: button })[0]!);
       const entry = within(await screen.findByRole('dialog', { name }));
-      await user.click(entry.getByRole('button', { name: 'Got it' }));
+      await user.click(entry.getByRole('button', { name: 'Close' }));
     }
     expect(screen.queryByRole('button', { name: /^Marsh whistle/ })).toBeNull();
     expect(screen.getByText('Marsh whistle')).toBeTruthy();

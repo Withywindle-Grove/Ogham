@@ -1,8 +1,8 @@
 // The level notice's words (the level-up loop, LU9, #831; Seam 1; lu-13 to lu-15, lu-29; page 75, frames 75-C1, C2,
 // C3 and G4). Invented names and packs only (hard rule 2). In plain words:
 //   1. Ready with no gate: "Ready for level 4 · Level up", its pop-up one line and Level up.
-//   2. Held by a gate: "Level 4 waits · Training", its pop-up a row a need, ticked or not, and Got it; in downtime with
-//      the training still to plan, Plan training.
+//   2. Held by a gate: "Level 4 waits · Training", its pop-up a row a need, ticked or not, and no button; in downtime
+//      with the training still to plan, Plan training.
 //   3. A level the GM gave: "Level 4 · From the GM", the reason, the XP line, and Level up.
 import { describe, expect, it } from 'vitest';
 import { readGate, type LevelGate } from '../modules/library/levelUpRules.ts';
@@ -35,7 +35,7 @@ describe('the level notice (LU9)', () => {
   });
 
   // Purpose (stories 36, 37; 75-C1): held by downtime and training, the notice names the training and its pop-up lists
-  // each need, ticked or not, with the training rule's own words; nothing to do yet: Got it.
+  // each need, ticked or not, with the training rule's own words; nothing to do yet, so no button.
   it('says "Level 4 waits · Training" and lists each need in an adventure', () => {
     const n = notice({ gates: [time, training] });
     expect([n.title, n.action]).toEqual(['Level 4 waits', 'Training']);
@@ -46,7 +46,7 @@ describe('the level notice (LU9)', () => {
       ['Training, alone or with a mentor', '3 weeks', false, true],
     ]);
     expect(n.rule).toEqual({ note: 'No warden rises a level untrained.', source: 'p. 44' });
-    expect(n.accent).toBe('got-it');
+    expect(n.accent).toBe('none');
   });
 
   // Purpose (story 38; 75-C3): in downtime, downtime is ticked and the accent is Plan training.
@@ -57,13 +57,13 @@ describe('the level notice (LU9)', () => {
   });
 
   // Purpose (lu-15): a training already asked or running says so, and there is nothing to plan.
-  it('says where a training stands, and Got it while one is asked or running', () => {
+  it('says where a training stands, with no button while one is asked or running', () => {
     const asked = notice({ gates: [training], phase: 'downtime', trainings: [{ level: 4, state: 'asked', weeks: 3, startedClock: null, undone: false }] });
     expect(asked.needs[1]!.sub).toBe('Asked of the GM');
-    expect(asked.accent).toBe('got-it');
+    expect(asked.accent).toBe('none');
     // Running, the notice is LU10's "Training · Week 2 of 3" (75-D5), below.
     const running = notice({ gates: [training], trainings: [{ level: 4, state: 'allowed', weeks: 3, startedClock: 0, undone: false }], now: 7, weekSeconds: 7 });
-    expect([running.title, running.action, running.accent]).toEqual(['Training', 'Week 2 of 3', 'got-it']);
+    expect([running.title, running.action, running.accent]).toEqual(['Training', 'Week 2 of 3', 'none']);
   });
 
   // Purpose (LU10, #832; 75-D5, stories 53, 54): while a training runs the notice says the week; its pop-up names the

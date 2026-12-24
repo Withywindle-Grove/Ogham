@@ -392,7 +392,7 @@ export function LevelUpPreview({
       />
       {entry && (
         <SheetScope.Provider value={false}>
-          <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setRules(false)} backLabel="Got it" asSheet />
+          <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setRules(false)} asSheet />
         </SheetScope.Provider>
       )}
     </>

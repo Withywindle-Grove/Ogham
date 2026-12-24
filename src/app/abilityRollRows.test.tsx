@@ -195,25 +195,25 @@ describe('the Roll line in an ability’s pop-up (53-2; plf-9)', () => {
     expect(words.compareDocumentPosition(roll) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(rollWordsOutsideRollRows(sense)).toEqual([]);
     expect(within(sense).queryByRole('button', { name: /roll/i })).toBeNull();
-    await user.click(within(sense).getByRole('button', { name: 'Got it' }));
+    await user.click(within(sense).getByRole('button', { name: 'Close' }));
 
     await user.click(within(traits).getByRole('button', { name: /^Bog footing/ }));
     const footing = await screen.findByRole('dialog', { name: 'Bog footing' });
     expect(within(footing).getByRole('img', { name: '5 or more on d6' })).toBeTruthy();
     expect(footing.textContent).toContain('Roll d6: 5 or higher succeeds.');
-    await user.click(within(footing).getByRole('button', { name: 'Got it' }));
+    await user.click(within(footing).getByRole('button', { name: 'Close' }));
 
     await user.click(within(traits).getByRole('button', { name: /^Marsh sight/ }));
     const sight = await screen.findByRole('dialog', { name: 'Marsh sight' });
     expect(labels(sight)).toEqual(['From']);
-    await user.click(within(sight).getByRole('button', { name: 'Got it' }));
+    await user.click(within(sight).getByRole('button', { name: 'Close' }));
 
     const abilities = screen.getByRole('region', { name: 'Abilities' });
     await user.click(within(abilities).getByRole('button', { name: /^Lantern oath/ }));
     const oath = await screen.findByRole('dialog', { name: 'Lantern oath' });
     expect(labels(oath)[0]).toBe('Roll');
     expect(oath.textContent).toContain('Roll d100: 35 or lower succeeds.');
-    await user.click(within(oath).getByRole('button', { name: 'Got it' }));
+    await user.click(within(oath).getByRole('button', { name: 'Close' }));
 
     await user.click(within(abilities).getByRole('button', { name: /^Reed whisper/ }));
     const whisper = await screen.findByRole('dialog', { name: 'Reed whisper' });
