@@ -25,20 +25,15 @@ async function inTime<T>(work: Promise<T>): Promise<T | null> {
   return Promise.race([work.catch(() => null), late]).finally(() => clearTimeout(timer));
 }
 
-interface Sent {
-  /** The grids whose doors did not go: the others' went all the same. */
-  failed: Set<string>;
-  /** Some went. */
-  some: boolean;
-  /** A whole request gave no answer, or an error: none of its levels is kept. */
-  lost: boolean;
-}
-
 /** Sends the doors of each dungeon with a level whose doors the database does not hold as the pack is now: one set of
- *  reads a pack, and `most` levels a request. */
-async function sendOwed(db: Db, user: CurrentUser, campaignId: string, levels: readonly DoorLevel[], most: number, live: () => boolean): Promise<Sent> {
-  const sent: Sent = { failed: new Set(), some: false, lost: false };
-  const { failed } = sent;
+ *  reads and one send a pack. Gives back the grids whose doors did not go (`failed`: the others' went all the same), and
+ *  whether some went. */
+async function sendOwed(db: Db, user: CurrentUser, campaignId: string, levels: readonly DoorLevel[], live: () => boolean): Promise<{ failed: Set<string>; some: boolean }> {
+  const failed = new Set<string>();
+  let some = false;
+  /** Of requests that were lost whole: one of their levels may be the cause, so each goes alone, after the other packs. */
+  const alone: SendDoorsInput[] = [];
+  const send = (asked: SendDoorsInput[]) => inTime(runCommand(registry, db, user, sendDoorsOfLevels, { campaignId, levels: asked }));
   const owed = levels.filter((l) => !l.sent);
   // Those the database holds already stay out: it has four seconds a request, and they would use them up at each try.
   const holds = new Set(levels.filter((l) => l.sent).map((l) => l.gridId));
@@ -55,17 +50,27 @@ async function sendOwed(db: Db, user: CurrentUser, campaignId: string, levels: r
       // for one level (two levels an update made one): the map uses the first (`loadLevelPlaces`). Neither is a failure.
       else if (dungeon !== 'none') for (const input of doorsToSend(campaignId, dungeon)) if (!holds.has(input.gridId)) inputs.set(input.gridId, input);
     }
-    const all = [...inputs.values()];
-    for (let at = 0; at < all.length && live(); at += most) {
-      const asked = all.slice(at, at + most);
-      const went = await inTime(runCommand(registry, db, user, sendDoorsOfLevels, { campaignId, levels: asked }));
-      const back = went?.ok ? went.value : asked.map((l) => l.gridId);
-      for (const id of back) failed.add(id);
-      if (!went?.ok) sent.lost = true;
-      if (back.length < asked.length) sent.some = true;
+    let left = [...inputs.values()];
+    while (left.length > 0 && live()) {
+      const asked = left.slice(0, MOST_LEVELS);
+      left = left.slice(MOST_LEVELS);
+      const went = await send(asked);
+      const back = went?.ok ? asked.filter((l) => went.value.includes(l.gridId)) : asked;
+      if (back.length < asked.length) {
+        // Those given back may only not have been reached in time: again at once, as long as each request keeps some.
+        some = true;
+        left.push(...back);
+      } else if (!went?.ok && asked.length > 1) alone.push(...asked);
+      else for (const l of back) failed.add(l.gridId);
     }
   }
-  return sent;
+  for (const level of alone) {
+    if (!live()) break;
+    const went = await send([level]);
+    if (went?.ok && went.value.length === 0) some = true;
+    else failed.add(level.gridId);
+  }
+  return { failed, some };
 }
 
 /** The grids with a players' copy that the database holds back; null when they can't be read. */
@@ -150,9 +155,6 @@ export function CampaignDoors({ db, user, campaignId }: { db: Db; user: CurrentU
   /** The grids whose picture failed, the longest ago first: they come after the others and in this order, or one that
    *  hangs would take every turn. */
   const lastFailed = useRef(new Set<string>());
-  /** The levels a request takes: one, after a whole request was lost, so that one slow level can't end it for the others
-   *  again and again. */
-  const most = useRef(MOST_LEVELS);
   const begunFor = useRef<number | null>(null);
   const latest = useRef(user);
   useEffect(() => {
@@ -168,10 +170,9 @@ export function CampaignDoors({ db, user, campaignId }: { db: Db; user: CurrentU
     }
     const run = async () => {
       const levels = await inTime(loadDoorLevels(db, campaignId));
-      const sent = levels && (await sendOwed(db, latest.current, campaignId, levels, most.current, () => live));
+      const sent = levels && (await sendOwed(db, latest.current, campaignId, levels, () => live));
       if (!live) return;
-      if (sent) most.current = sent.lost ? 1 : MOST_LEVELS;
-      // Some went: the rest are on their way, and wait the shortest.
+      // Some went, so the next failure is no repeat of the last: it waits the shortest.
       if (sent && (sent.some || sent.failed.size === 0)) doors.afresh();
       if (!sent || sent.failed.size > 0) doors.failed();
       if (!sent || levels.length === 0) return;
