@@ -424,7 +424,7 @@ export function readPackJson(fileText: string): ReadResult {
       if (kind === 'npc' && raw.gmOnly !== undefined && typeof raw.gmOnly !== 'boolean' && !Array.isArray(raw.gmOnly)) {
         // A person's mark that is no list keeps them from players as the giver of a call to adventure (#1906, #1951), so
         // "nothing is hidden" would be false; a place's shown words of them still reach players (#2012).
-        warnings.push(`${key}: "${name}" has gmOnly that isn't a list or true. Their entry stays the GM's, and a call to adventure never says that they gave it. What you show of them at a place still reaches players. Write true to keep the whole person yours, or a list like ["name"].`);
+        warnings.push(`${key}: "${name}" has gmOnly that isn't a list or true. Their entry stays the GM's, and a call to adventure you send from now on doesn't say that they gave it. What you show of them at a place still reaches players. Write true to mark them as the GM's, or a list like ["name"].`);
       } else if (raw.gmOnly !== undefined && !Array.isArray(raw.gmOnly) && !(kind === 'table' && raw.gmOnly === false) && !wholeMark) {
         warnings.push(`${key}: "${name}" has gmOnly that isn't a list, so nothing is hidden. Write it like ${kind === 'condition' ? '["name", "notes"]' : '["cursed"]'}.`);
       } else if (kind === 'condition' && Array.isArray(raw.gmOnly)) {

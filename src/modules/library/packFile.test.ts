@@ -208,7 +208,7 @@ describe('reading a pack file', () => {
     );
     if (!read.ok) throw new Error(read.message);
     const said = (name: string) =>
-      `npcs: "${name}" has gmOnly that isn't a list or true. Their entry stays the GM's, and a call to adventure never says that they gave it. What you show of them at a place still reaches players. Write true to keep the whole person yours, or a list like ["name"].`;
+      `npcs: "${name}" has gmOnly that isn't a list or true. Their entry stays the GM's, and a call to adventure you send from now on doesn't say that they gave it. What you show of them at a place still reaches players. Write true to mark them as the GM's, or a list like ["name"].`;
     expect(read.pack.warnings).toEqual([
       'items: "Odd ring" has gmOnly that isn\'t a list, so nothing is hidden. Write it like ["cursed"].',
       said('Old Moss'),
