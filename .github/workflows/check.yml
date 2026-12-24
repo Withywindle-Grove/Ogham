@@ -796,6 +796,8 @@ jobs:
               exit 1 ;;
           esac
 
+  # OFF since 2026-12-24 (Francis: the API credit ran out, and the job only added a red mark). The `false &&` in its
+  # condition is the switch; take it out to turn the triage on again.
   # CI triage (plan process-sdlc-1, P8): when check, database or layout fails on a pull request, Claude (Sonnet) reads
   # the failed jobs' logs and posts three lines as one comment: likely cause · flaky or real · what to try.
   # Runs only on a failure, never on Dependabot's pull requests (they can't use the key). It isn't a required check
@@ -805,7 +807,7 @@ jobs:
     # Not when the only red is layout waiting for the ready label: that's expected, not something to diagnose. Nor
     # when the redraw job committed the announced pictures: that commit replaces this one, with its checks green.
     if: >-
-      failure() && github.event_name == 'pull_request' && needs.redraw.outputs.pushed != 'true'
+      false && failure() && github.event_name == 'pull_request' && needs.redraw.outputs.pushed != 'true'
       && (needs.changes.result == 'failure' || needs.check.result == 'failure' || needs.database.result == 'failure'
           || (needs.layout.result == 'failure' && needs.changes.outputs.layout_plan != 'wait'))
       && github.event.pull_request.user.login != 'dependabot[bot]' && github.actor != 'dependabot[bot]' && !cancelled()
