@@ -7,12 +7,9 @@
 //      no row is as before.
 //   2. A tap on any row, full or short, opens its one pop-up.
 //   3. A person's Carries line: under her name inside her row on a phone, after her row on a tablet; no label over it.
-//   4. Book mode's text (fx3-10; 77-H1; the fold became the book button's text in pp93-1, 93-16): on a place with
-//      pieces it holds only the rows no piece names, under "Stat line" (one) or "Stat lines" (two or more) and "Items";
-//      with none left, nothing; a place with no pieces keeps the book's words. No quiet line. It keeps no eye.
+//   4. The book's text on the card (bk-1; #1671): every block in its order, under no heading the book does not print.
 //   5. A thing's row keeps its name (fx3-13; 77-G1): under a Treasure piece whose words are only the thing's name, its
-//      row reads "Lamp oil ×12" and its rule; with no count, the name; a dice count after a comma; ×999 whole; book
-//      mode the same.
+//      row reads "Lamp oil ×12" and its rule; with no count, the name; a dice count after a comma; ×999 whole.
 //   6. An item's row (fxl-7; 67-3 A): its weapon's figures, then its rule, each on its own line; a magic weapon's
 //      "Bonus +1" first (fx3-9; 77-G1).
 //   7. From the pack's own entry (the card's reader, then the row, then its pop-up): the item's pop-up reads "Slot Hand"
@@ -20,17 +17,17 @@
 //      another entry's name (fxl-5); a weapon whose range is set out in bands shows it on its row as one figure (FX1
 //      ⚑ 1, ruled 2026-12-06, "Bands as one figure"); a long note is cut to two lines on the row by its style, its
 //      words whole in the page and in the pop-up (fxl-10).
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { bookCardOf } from '../modules/expedition/bookCard.ts';
+import { bookRowsOf } from '../modules/expedition/bookRows.ts';
 import type { HandRow } from '../modules/expedition/pieceNames.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
-import type { RuleBlock } from '../modules/expedition/placeRules.ts';
+import { BookRows } from '../ui/BookRows.tsx';
 import type { BookDetail } from './BookDetail.tsx';
 import { PieceRow } from './PlaceCard.tsx';
-import { bookFoldOf } from './bookFold.ts';
 import { cardLinesAtHand, type AtHandRead } from './placeLinesAtHand.ts';
-import { BookTextBody } from './PlaceFacts.tsx';
 
 afterEach(cleanup);
 
@@ -134,60 +131,20 @@ describe('3. her Carries line (page 50, finding 5; sb4-4)', () => {
   });
 });
 
-describe('4. book mode’s text (fx3-10, replacing sf-24\'s quiet line; page 77, 77-H1; pp93-1, 93-16)', () => {
-  const text = { blocks: [{ kind: 'p' as const, lead: '', text: 'A cog on her side on the bar.' }], firstLine: 'A cog on her side on the bar.' };
-  const eel: BookDetail = { name: 'Eel', shown: block([{ label: 'Level', value: '2' }]), source: null };
-  const harlShort: HandRow<BookDetail> = { form: 'short', kind: 'npc', name: 'Old Harl', count: null, detail: harl, words: 'Same stat line as the Ferryman.' };
-  const fold = (rows: { statLines: HandRow<BookDetail>[]; items: HandRow<BookDetail>[] } | null, words: { blocks: RuleBlock[]; firstLine: string } | null = text) =>
-    bookFoldOf(words, rows);
+describe('4. the book’s text on the card (bk-1; #1671, replacing book mode)', () => {
+  const nothing = () => undefined;
+  const drawBook = (gm: Record<string, unknown>) => render(<BookRows card={bookCardOf(bookRowsOf({ id: 'the-wreck', name: 'The Wreck', gm }, []))} tableEntry={() => null} eyes={null} onTap={nothing} onCreature={nothing} />);
 
-  // Purpose: on a place whose pieces say every book word, book mode still shows the book's words whole (bk-1, Francis
-  // 2026-12-20: the fallback when the app can't model something), then the rows no piece names under "Stat lines"; it
-  // has no eye.
-  it("shows the book's words whole, then the rows, on a place whose pieces say them", () => {
-    render(<BookTextBody fold={fold({ statLines: [full(eel), harlShort], items: [] })!} />);
-    const body = screen.getByRole('region', { name: 'From the book' });
-    expect(within(body).getByText('A cog on her side on the bar.')).toBeTruthy();
-    expect(within(body).getByRole('heading', { name: 'Stat lines' })).toBeTruthy();
-    expect(within(body).getByRole('button', { name: 'Eel: read it' })).toBeTruthy();
-    expect(within(body).getByRole('button', { name: 'Old Harl: read it' })).toBeTruthy();
-    expect(screen.queryByText(/on their own rows/)).toBeNull();
+  // Purpose: the card keeps every block of the book in its order, a person's "Wants" and "Fears" list after her
+  // paragraph, with no sub-heading the book does not print, and no eye where none was read (bk-1, Francis 2026-12-20).
+  it('keeps every block of the book in its order, under no heading of its own', () => {
+    const { container } = drawBook({ text: { blocks: [{ p: 'A cog on her side on the bar.' }, { list: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] }] } });
+    const words = container.textContent ?? '';
+    const at = ['A cog on her side on the bar.', 'Wants: The eel dead.', 'Fears: The bar at low tide.'].map((line) => words.indexOf(line));
+    expect(at.every((n) => n >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.queryByRole('button', { name: /Show players|Hide from players/ })).toBeNull();
-  });
-
-  // Purpose: book mode keeps every block of the book in its order, a person's "Wants" and "Fears" list after her
-  // paragraph, with no sub-heading the book does not print (bk-1, replacing #1299's labels).
-  it("keeps every block of the book in its order", () => {
-    const book = { blocks: [...text.blocks, { kind: 'list' as const, items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] }], firstLine: text.firstLine };
-    render(<BookTextBody fold={fold({ statLines: [full(eel)], items: [] }, book)!} />);
-    const body = screen.getByRole('region', { name: 'From the book' });
-    expect(within(body).getByText('A cog on her side on the bar.')).toBeTruthy();
-    expect(within(body).getByText('Wants: The eel dead.')).toBeTruthy();
-    expect(within(body).getByText('Fears: The bar at low tide.')).toBeTruthy();
-    expect(within(body).queryByRole('heading', { name: 'A cog on her side on the bar.' })).toBeNull();
-    expect(within(body).getByRole('button', { name: 'Eel: read it' })).toBeTruthy();
-  });
-
-  // Purpose: with no book text and no rows, there is no book mode.
-  it('has no book mode with no book text and no rows', () => {
-    expect(fold({ statLines: [], items: [] }, null)).toBeNull();
-    expect(fold(null, null)).toBeNull();
-  });
-
-  // Purpose: book mode keeps the book's words, then the rows, "Stat line" over one and "Items" over the things.
-  it("keeps the book's words, then the rows", () => {
-    render(<BookTextBody fold={fold({ statLines: [full(ferryman)], items: [full(oil)] })!} />);
-    const body = screen.getByRole('region', { name: 'From the book' });
-    expect(within(body).getByText('A cog on her side on the bar.')).toBeTruthy();
-    expect(within(body).getByRole('heading', { name: 'Stat line' })).toBeTruthy();
-    expect(within(body).getByRole('heading', { name: 'Items' })).toBeTruthy();
-    expect(screen.queryByText(/on their own rows/)).toBeNull();
-  });
-
-  // Purpose: a place with rows for book mode but no book text still has them, so no row is lost.
-  it('stands with rows and no book text', () => {
-    render(<BookTextBody fold={fold({ statLines: [full(ferryman)], items: [] }, null)!} />);
-    expect(screen.getByRole('button', { name: 'Ferryman: read it' })).toBeTruthy();
   });
 });
 
@@ -214,12 +171,6 @@ describe("5. a thing's row keeps its name (fx3-13; page 77, 77-G1, replacing 67-
     cleanup();
     draw(loot('Lamp oil'), [item(oil, '999')]);
     expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toBe('Lamp oil ×999One flask fills a lantern once.');
-  });
-
-  // Purpose: book mode reads the same row, "Lamp oil ×12".
-  it('reads the same in book mode', () => {
-    render(<BookTextBody fold={bookFoldOf(null, { statLines: [], items: [item(oil, '12')] })!} />);
-    expect(screen.getByRole('button', { name: 'Lamp oil: read it' }).textContent).toBe('Lamp oil ×12One flask fills a lantern once.');
   });
 });
 

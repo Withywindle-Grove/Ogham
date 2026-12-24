@@ -8,7 +8,7 @@ import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { describeEntry, groupEntries, loadLog, loadLogNames, type LogEvent } from '../../core/events.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { HoardRow } from './hoard.ts';
-import { giveFind, goneUnits, MAX_SEND_PIECES, NOT_NAMED_WORDS, rowKey, sendOf, sentRows, TOO_MANY_WORDS, undoFind } from './findSend.ts';
+import { giveFind, goneUnits, liveSends, MAX_SEND_PIECES, NOT_NAMED_WORDS, rowKey, sendOf, TOO_MANY_WORDS, undoFind } from './findSend.ts';
 import { leftOf, type RowUnits } from './hoardUnits.ts';
 
 const registry = createAppRegistry();
@@ -109,10 +109,10 @@ describe('"Sent to <Name>", read from the log', () => {
     reason: reason ? JSON.stringify(reason) : null, revertsEventId: null, requestId: request, createdAt: '2026-11-15T10:00:00Z', ...extra,
   });
 
-  // Purpose: each row a send names reads as sent to its character (or the stash), for this place only; a later send of
-  // the same row wins; a send that was undone, and another place's send, mark nothing. Each carries its place in the log
-  // (`seq`), for the turn it was sent in (sf-8, TR1).
-  it('marks each row sent, by place, the latest send winning and an undone send left out', () => {
+  // Purpose: each send still in force is read once, oldest first, with whom it went to (or the stash), the place it was
+  // made at and the rows it named; a send that was undone and a line of another kind are left out. Each carries its place
+  // in the log (`seq`), for the turn it was sent in (sf-8, TR1).
+  it('reads each send with its place and its rows, oldest first, an undone send left out', () => {
     const events = [
       event('e1', 'r1', { find: { to: 'wren', placeId: 'stair', rows: ['0:coin', '2:thing'] } }),
       event('e2', 'r2', { find: { to: null, placeId: 'stair', rows: ['3:thing'] } }),
@@ -122,12 +122,13 @@ describe('"Sent to <Name>", read from the log', () => {
       event('e6', 'r6', null, { type: 'find.undo', revertsEventId: 'e5', after: null }),
       event('e7', 'r7', { find: { to: 'wren', placeId: 'stair' } }, { type: 'purse.add' }),
     ];
-    expect(Object.fromEntries(sentRows(events, 'stair'))).toEqual({
-      '0:coin': { to: 'wren', eventId: 'e1', seq: 1 },
-      '2:thing': { to: 'ash', eventId: 'e3', seq: 3 },
-      '3:thing': { to: null, eventId: 'e2', seq: 2 },
-    });
-    expect(sentRows([], 'stair').size).toBe(0);
+    expect(liveSends(events)).toEqual([
+      { to: 'wren', placeId: 'stair', rows: ['0:coin', '2:thing'], units: [], eventId: 'e1', seq: 1 },
+      { to: null, placeId: 'stair', rows: ['3:thing'], units: [], eventId: 'e2', seq: 2 },
+      { to: 'ash', placeId: 'stair', rows: ['2:thing'], units: [], eventId: 'e3', seq: 3 },
+      { to: 'ash', placeId: 'weir', rows: ['0:coin'], units: [], eventId: 'e4', seq: 4 },
+    ]);
+    expect(liveSends([])).toEqual([]);
   });
 
   // Purpose (#1659, #1732): what is left of a row is what it has, less the live sends' units and the units destroyed here
@@ -197,7 +198,7 @@ describe('the GM sends a find, through the stand-in database (pk-12)', () => {
     }
     t.world.signInAs(t.gm.id);
     const gmEvents = (await loadLog(t.world.db, t.campaign, { verbose: true }))!.events;
-    expect(Object.fromEntries(sentRows(gmEvents, 'place-stair'))).toMatchObject({ '1:thing': { to: t.wren } });
+    expect(liveSends(gmEvents)).toMatchObject([{ to: t.wren, placeId: 'place-stair', rows: expect.arrayContaining(['1:thing']) }]);
     expect((await logLines(t, t.gm))[0]).toMatch(/, at The Reed Stair\.$/);
   });
 

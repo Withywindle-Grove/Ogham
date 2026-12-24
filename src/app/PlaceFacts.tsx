@@ -19,11 +19,9 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { TableListItem, TableRows } from './EncounterTables.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
-import type { HandRow } from '../modules/expedition/pieceNames.ts';
-import { BookDetailPopUp, BookHandRow, type BookDetail } from './BookDetail.tsx';
+import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { LinkInText } from '../ui/LinkInText.tsx';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
-import type { BookFold } from './bookFold.ts';
 import './PlaceFacts.css';
 
 /**
@@ -178,44 +176,6 @@ const plainBlocks = (value: string): RuleBlock[] =>
     .map((p) => p.trim())
     .filter(Boolean)
     .map((text) => ({ kind: 'p', lead: '', text }));
-
-/** Book mode's spoken name and the book button's (pp93-1; 93-16): "From the book". */
-export const BOOK_MODE_NAME = 'From the book'; // words: names
-
-/**
- * The book's own text for the GM about a place, as book mode shows it in place of the place rows (gt-1; pp93-1; frame
- * 93-16; F-062): what `bookFoldOf` holds (fx3-10; page 77, 77-H1; bk-1): the book's words whole, even those a piece says,
- * drawn by the shared rule-text part (its lists and boxed asides, nothing trimmed, mc-34; F18: the section stays whole),
- * then the rows no piece names. No crossed eye
- * (F17: only the GM's device reads it).
- */
-export function BookTextBody({ fold }: { fold: BookFold<BookDetail> }) {
-  return (
-    <section className="book-text__body" aria-label={BOOK_MODE_NAME}>
-      {fold.words && <RuleText blocks={fold.words.blocks} />}
-      {/* sf-6b (spec scene-pack, piece B; DT1, DT2): the rows no piece carries. */}
-      <FoldGroup heading={fold.statLines.length === 1 ? 'Stat line' : 'Stat lines'} rows={fold.statLines} />
-      <FoldGroup heading="Items" rows={fold.items} />
-    </section>
-  );
-}
-
-/** One group of the fold's rows under its heading, in the book's heading look; nothing when it has none. */
-function FoldGroup({ heading, rows }: { heading: string; rows: readonly HandRow<BookDetail>[] }) {
-  if (rows.length === 0) return null;
-  return (
-    <>
-      <h4 className="rule-text__heading">{heading}</h4>
-      <ul className="book-detail__list" aria-label={heading}>
-        {rows.map((row, i) => (
-          <li key={i}>
-            <BookHandRow row={row} />
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
 
 /** The GM's notes read with their lead-ins (frame 10); nothing when they're empty. */
 export function NoteLines({ notes }: { notes: string }) {

@@ -13,13 +13,11 @@
 //      the block has none (SB-6), then `description`, else `notes`; a range set out in bands is one figure, its bands'
 //      far ends and its unit (FX1 ⚑ 1, ruled 2026-12-06).
 //   8. An item's row says its bonus first (fx3-9; 77-G1): a bonus, a hidden bonus (cursed, or starting unidentified), none, "+999".
-//   9. The book fold (fx3-10; 77-H1; book mode's text since pp93-1, which has no folded line; bk-1, 2026-12-20): it keeps
-//      the book's words whole, even those a piece says, and the rows no piece names; with neither, no fold. The rule's
-//      own cases are in bookFold.test.ts.
+//   9. The card keeps the book's words whole, even those a piece says (bk-1, 2026-12-20; the card's rows since #1671).
 import { describe, expect, it } from 'vitest';
+import { bookRowsOf } from '../modules/expedition/bookRows.ts';
 import type { Piece } from '../modules/expedition/placePlay.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
-import { bookFoldOf } from './bookFold.ts';
 import { cardLinesAtHand, itemRowParts, linkDetail, linkDetailsOf, type AtHandRead } from './placeLinesAtHand.ts';
 
 const PACK = 'pack-reed';
@@ -434,42 +432,29 @@ describe('9. an entry of the setting named from a place (EB5)', () => {
   });
 });
 
-describe('9. the book fold (fx3-10; page 77, 77-H1; bk-1)', () => {
-  const text = { blocks: [{ kind: 'p' as const, lead: '', text: 'A cog on her side on the bar.' }], firstLine: 'A cog on her side on the bar.' };
-  const { fold } = cardLinesAtHand(wreckPieces, wreck, read);
+describe('9. the book keeps every word (bk-1; #1671)', () => {
   // The book as the keep sets out a person: her paragraph, a sub-heading, then a list of her lines.
   const harlBook = {
     blocks: [
-      { kind: 'p' as const, lead: 'Figure', text: 'Old Harl, mending a net.' },
-      { kind: 'h' as const, text: 'What she says' },
-      { kind: 'list' as const, items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] },
-      { kind: 'h' as const, text: 'Below' },
-      { kind: 'p' as const, lead: 'Hull', text: 'Split open below the waterline.' },
-      { kind: 'source' as const, text: 'p. 4' },
+      { lead: 'Figure', text: 'Old Harl, mending a net.' },
+      { h: 'What she says' },
+      { list: ['Wants: The eel dead.', 'Fears: The bar at low tide.'] },
+      { h: 'Below' },
+      { lead: 'Hull', text: 'Split open below the waterline.' },
+      { source: 'p. 4' },
     ],
-    firstLine: 'Old Harl, mending a net.',
   };
 
-  // Purpose: on the Wreck, whose pieces say the book's words, the fold keeps the book's words whole (bk-1, Francis
-  // 2026-12-20), then the Eel, Old Harl and the Bronze ring, in the order drawn.
-  it('keeps the book words whole and the rows no piece names', () => {
-    const book = bookFoldOf(text, fold);
-    expect(book?.words).toBe(text);
-    expect(book?.statLines.map((r) => r.form !== 'missing' && r.name)).toEqual(['Eel', 'Old Harl']);
-    expect(book?.items.map((r) => r.form !== 'missing' && r.name)).toEqual(['Bronze ring']);
-  });
-
-  // Purpose: every block of the book stays, in its order, heading, list and source included: nothing is dropped
-  // because a piece says it (bk-1, replacing #1299).
+  // Purpose: every block of the book's text is on the card, in its order, heading, list and source included: nothing is
+  // dropped because a piece says it (bk-1, Francis 2026-12-20).
   it('keeps every block of the book in its order', () => {
-    expect(bookFoldOf(harlBook, fold)?.words?.blocks).toEqual(harlBook.blocks);
-    expect(bookFoldOf(harlBook, null)).toEqual({ words: harlBook, statLines: [], items: [] });
-  });
-
-  // Purpose: with no book words and no rows, no fold is drawn; rows alone make one.
-  it('draws no fold with no words and no rows', () => {
-    expect(bookFoldOf(null, { statLines: [], items: [] })).toBeNull();
-    expect(bookFoldOf(null, null)).toBeNull();
-    expect(bookFoldOf(null, fold)?.statLines).toHaveLength(2);
+    expect(bookRowsOf({ ...wreck.data, gm: { text: harlBook } }, read.entries).map((row) => row.block)).toEqual([
+      { kind: 'lead', lead: 'Figure', text: 'Old Harl, mending a net.' },
+      { kind: 'h', text: 'What she says' },
+      { kind: 'list', items: ['Wants: The eel dead.', 'Fears: The bar at low tide.'], numbered: false },
+      { kind: 'h', text: 'Below' },
+      { kind: 'lead', lead: 'Hull', text: 'Split open below the waterline.' },
+      { kind: 'source', text: 'p. 4' },
+    ]);
   });
 });
