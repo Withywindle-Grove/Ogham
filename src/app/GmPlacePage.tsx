@@ -941,6 +941,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
           members={dungeon.members}
           membersOf={dungeon.membersOf}
           turnAt={dungeon.turnAt}
+          party={callerNow.people}
           keyOf={keyOf}
           {...(strip?.step ? { nextLabel: strip.step } : {})}
           onNextTurn={(button) => nextTurn({ currentTarget: button })}

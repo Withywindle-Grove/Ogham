@@ -96,8 +96,8 @@ describe("the players' map (82-6, stories 28-32)", () => {
     expect(within(map).getAllByRole('button', { name: /Level \d/ }).map((b) => b.textContent)).toEqual(['Level 1', 'Level 2']);
     expect(map.textContent).not.toMatch(/Ground floor|Cellar/);
     expect(map.querySelector('.big-map__dim--dark')).not.toBeNull();
-    expect(map.querySelectorAll('.big-map__door')).toHaveLength(1);
-    expect(map.querySelector('.big-map__door--secret')).toBeNull();
+    expect(map.querySelectorAll('.door-mark')).toHaveLength(1);
+    expect(map.querySelector('.door-mark--secret')).toBeNull();
     expect(map.querySelector('.big-map__room')).toBeNull();
     expect(map.querySelector('.big-map__legend')).toBeNull();
     expect(within(map).getByText('The party: Corridor east of the gate hall')).toBeTruthy();

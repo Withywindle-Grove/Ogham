@@ -92,6 +92,8 @@ export interface BigMapLevels {
   shape: string | null;
   /** The lock or the stuck mark that the pack gives a way, by its id: what a door is until the GM changes it. */
   packDoors: ReadonlyMap<string, PackDoor>;
+  /** The hidden ways the GM showed (way.reveal), by their ids now. */
+  shownWays: ReadonlySet<string>;
 }
 
 export interface PackDoor {
@@ -214,7 +216,7 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
       return route && (route.locked || route.stuck) ? [[route.id, { locked: route.locked, stuck: route.stuck }]] : [];
     }),
   );
-  return { packId, entryId, dungeon: area?.name ?? '', links, packDoors, hiddenWays: hiddenWays(routes), shape, levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
+  return { packId, entryId, dungeon: area?.name ?? '', links, packDoors, shownWays: reveals, hiddenWays: hiddenWays(routes), shape, levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
 }
 
 /** A way to take from a square (DM7; 82-5): the far level, the square there, and whether it goes up or down. */

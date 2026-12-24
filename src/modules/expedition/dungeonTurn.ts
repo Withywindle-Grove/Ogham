@@ -1,12 +1,12 @@
 // The dungeon turn's commands (DT-A, #944; docs/specs/dungeon-turn.md, DT1 to DT4;
 // supabase/migrations/20261211130000_dt_a_944_dungeon_turn.sql). No screen here: the players' sheet (DT-D), the GM's
-// tile and sheet (DT-E), the Familiar ground switch (DT-C), Hidden here (DT-F) and the door's pop-up (DT-G) call them.
+// tile and sheet (DT-E), the Familiar ground switch (DT-C), Hidden here (DT-F) and the door's pop-up on the map (#1793) call them.
 //   * turnAction.set / turnAction.clear: a character's Player Action for the turn. Its player, or the GM for any
 //     character ("Set for <name>"). One live line a character; a new choice closes the old one. The clock moving on
 //     (Next turn) closes every live line in the same request, in the database.
 //   * turn.setFamiliar: the GM's Familiar ground switch for a group's turn.
 //   * way.reveal: the GM shows a `hidden` route to the players for the campaign, or hides it again.
-//   * door.setState: the GM sets a door's state (open, stuck, locked, blocked, broken; `spiked` from the old pop-up).
+//   * door.setState: the GM sets a door's state (open, stuck, locked, blocked, broken; `spiked` is an old spiked open).
 // Each is logged (Simple) with Undo; nothing is erased (hard rule 4).
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import { isOwner, type CharacterRef } from '../characters/commands.ts';
@@ -127,7 +127,7 @@ export const revealWay = defineCommand({
 });
 
 /** A door's state for the campaign (DT4; `blocked` and `broken` from M11, #1791; `spiked` is an old spiked open). With none
- *  recorded, today's pop-up has it as the pack does: locked with `locked`, else stuck. */
+ *  recorded it is as the pack has it (`doorIs`). */
 export const DOOR_STATES = ['stuck', 'locked', 'open', 'spiked', 'blocked', 'broken'] as const;
 export type DoorState = (typeof DOOR_STATES)[number];
 
@@ -141,7 +141,7 @@ export interface DoorStateInput {
   at?: { gridId: string; door: number };
   state: DoorState;
   /** The state the pop-up showed (`doorIs`): the database refuses the change when the door has another by now, or when
-   *  its state does not offer it (`doorChanges`). The old pop-up (82-8) sends none. */
+   *  its state does not offer it (`doorChanges`). */
   seen?: DoorState;
   /** What each group has in sight once the door has changed (`doorsInSight`): each sees the change only where it looks. */
   sights?: readonly GroupDoors[];
@@ -151,7 +151,7 @@ export interface DoorStateInput {
 
 const sightsOf = ({ sights }: { sights?: readonly GroupDoors[] }) => (sights ? { sights: asJson(sights) } : {});
 
-/** door.setState: the GM's alone (Opens / Stays shut, Spike). */
+/** door.setState: the GM's alone (the door's pop-up on the GM's map). */
 export const setDoorState = defineCommand({
   name: 'door.setState',
   describe: doorSentence,

@@ -16,6 +16,7 @@
 }
 
 .gm-map__frame {
+  overflow: clip; /* a focus never scrolls it */
   border: 0;
   border-radius: var(--radius-card);
   background: var(--map-around);
@@ -97,6 +98,34 @@
   stroke: var(--map-plan);
   stroke-width: 3px;
   paint-order: stroke;
+}
+
+/* The ring round the door whose pop-up is open (97-G63). */
+.gm-map__door-ring rect {
+  fill: none;
+}
+
+.gm-map__door-ring-edge {
+  stroke: var(--map-mark-edge);
+  stroke-width: 8px;
+}
+
+.gm-map__door-ring-ink {
+  stroke: var(--map-plan);
+  stroke-width: 4px;
+}
+
+/* A door's button is the keyboard's and the screen reader's: a finger's tap is the map's (useMarkerDrag.tsx), which
+   finds the nearest door. */
+.gm-map__door {
+  position: absolute;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  translate: -50% -50%;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
 }
 
 /* A marker: one size at any zoom. Its tap area is wider, and GmDungeonMap.tsx finds the nearest one. */

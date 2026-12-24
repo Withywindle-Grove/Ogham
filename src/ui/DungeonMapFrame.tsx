@@ -7,6 +7,8 @@ import type { DimRun } from '../modules/expedition/bigMap.ts';
 import type { GridDoor, Square } from '../modules/expedition/dungeonMaps.ts';
 import { wheelFactor, type Point } from '../modules/expedition/mapView.ts';
 import type { PatchGrid } from '../modules/expedition/wallPatches.ts';
+import type { DoorLook } from '../modules/expedition/doorShape.ts';
+import { DoorGap, DoorMark } from './DoorMark.tsx';
 import { useLoad, useMapKeys, useMapView, type MapSource } from './MapParts.tsx';
 import { PaintedWalls } from './PaintedWalls.tsx';
 import './MapParts.css';
@@ -27,7 +29,7 @@ export interface MapGrid {
   height: number;
   /** The picture's pixels a square. */
   pixels: number;
-  doors: readonly Pick<GridDoor, 'line' | 'closed'>[];
+  doors: readonly (Pick<GridDoor, 'line' | 'closed'> & { broken?: boolean })[];
   /** The indexes of the doors drawn as secret: known to be so and not found yet (`walledDoors`). */
   unfound: ReadonlySet<number>;
   dim: readonly DimRun[];
@@ -36,6 +38,10 @@ export interface MapGrid {
   /** The Players' view: secret doors not found yet, painted over with wall as in the players' copy (#1593). */
   painted?: { doors: PatchGrid['doors']; grid: PatchGrid & { pixels: number } };
 }
+
+/** How a door of the grid is drawn: players are never told of more than open or shut (pts-24). */
+export const lookOf = ({ doors, unfound }: Pick<MapGrid, 'doors' | 'unfound'>, i: number): DoorLook =>
+  unfound.has(i) ? 'secret' : doors[i]?.closed ? 'shut' : doors[i]?.broken ? 'broken' : 'open';
 
 type View = { scale: number; x: number; y: number };
 
@@ -137,11 +143,10 @@ export function MapGround({ source, frame, grid }: { source: MapSource; frame: M
           </defs>
           {grid.painted && <PaintedWalls src={source.src} picture={picture} {...grid.painted} />}
           <rect x={0} y={0} width={grid.width * px} height={grid.height * px} fill="url(#big-map-grid)" />
+          {grid.doors.map((door, i) => (lookOf(grid, i) === 'open' || lookOf(grid, i) === 'broken' ? <DoorGap key={i} line={door.line} pixels={px} squarePx={px * view.scale} /> : null))}
           <path className={grid.fog === 'dark' ? 'big-map__dim big-map__dim--dark' : 'big-map__dim'} d={grid.dim.map((r) => `M${r.x * px} ${r.y * px}h${r.length * px}v${px}h${-r.length * px}z`).join('')} />
           {grid.doors.map((door, i) => (
-            <g key={i} className={grid.unfound.has(i) ? 'big-map__door big-map__door--secret' : door.closed ? 'big-map__door' : 'big-map__door big-map__door--open'}>
-              <path d={door.line.map(([x, y], k) => `${k ? 'L' : 'M'}${x * px} ${y * px}`).join('')} />
-            </g>
+            <DoorMark key={i} line={door.line} look={lookOf(grid, i)} pixels={px} squarePx={px * view.scale} />
           ))}
         </svg>
       )}

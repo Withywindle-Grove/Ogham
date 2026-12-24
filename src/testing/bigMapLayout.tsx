@@ -15,6 +15,8 @@
 //   nogrid a level with no map file yet
 //   rock   #1816: every room walled, a door from room 1 out onto the open rock, and the players' copy really painted
 //          (the spec serves a drawn picture): the whole level is shown with the map's rock over the hidden room 5
+//   doors  97-G63, 97-G102, 97-H24 (#1793): as `plain`, but the store's door is locked by the pack, whose Brass key nobody
+//          carries, and the pack has a rule on doors
 //   ways   82-5, 82-9 (#960): stairs in room 4 (square 21, 8) up to the upper hall and down to the cellar, both of
 //          which keep a grid here; the party in the corridor (the spec drags it onto the stairs, or holds it to put it
 //          anywhere, or taps the cellar where it has no marker). `long` has the stairs too, up to a long-named level.
@@ -26,7 +28,7 @@ import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import type { FakeWorld } from './fakeDb.ts';
 
-export const BIG_MAP_STATES = ['plain', 'guide', 'wall', 'noplan', 'stair', 'levels', 'split', 'long', 'large', 'nogrid', 'ways', 'secrets', 'rock'] as const;
+export const BIG_MAP_STATES = ['plain', 'guide', 'wall', 'noplan', 'stair', 'levels', 'split', 'long', 'large', 'nogrid', 'ways', 'secrets', 'rock', 'doors'] as const;
 export type BigMapState = (typeof BIG_MAP_STATES)[number];
 
 /** Squares a picture's side, in pixels (the spec draws the picture at this size). */
@@ -148,6 +150,15 @@ async function drawTheFrames(world: FakeWorld, gm: string, campaign: string, sta
   // The doors to rooms 2 and 3 are stuck; the stair's too, but where the plan goes to the stair.
   for (const [number, from] of [[2, ''], [3, ''], [4, state === 'stair' ? 'open' : '']] as const)
     world.tables.door_states.push({ id: `gull-door-${number}`, campaign_id: campaign, pack_id: null, route_entry_id: null, grid_id: 'grid-gull-ground', door_number: number, state: from || 'stuck', undone: false, version: 1 });
+  // The store's door has a lock in the pack, and the pack has a rule on doors.
+  if (state === 'doors') {
+    world.tables.door_states.splice(world.tables.door_states.findIndex((d) => d.id === 'gull-door-2'), 1);
+    const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+      world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name, removed: false, data: { id, name, ...data } });
+    entry('item', 'gull-key', 'Brass key', { category: 'gear' }); // words: names
+    entry('route', 'gt-store-door', 'gt-store-door', { type: 'door', from: 'gt-1', to: 'gt-2', door: { x: 15.5, y: 8 }, locked: { keyItemId: 'gull-key' } });
+    entry('gmReferencePanel', 'gull-doors', 'Doors', { title: 'Doors', rulesFor: 'adventuring', entries: [{ heading: 'A stuck door', text: 'One of the party puts a shoulder to it, and the rest stand back.' }] });
+  }
   // The party stands in the corridor, came in by the gate hall, and carries a light.
   world.tables.grid_moves.splice(1);
   const seen: [number, number][] = [8, 9, 10, 11, 12].flatMap((x): [number, number][] => [[x, 8], [x, 9]]);

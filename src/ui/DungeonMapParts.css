@@ -77,24 +77,6 @@
   fill: var(--map-dim);
 }
 
-.big-map__door path {
-  fill: none;
-  stroke: var(--map-mark);
-  stroke-width: var(--line-strong);
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.big-map__door--open path {
-  stroke: var(--map-plan-rest);
-}
-
-/* An unfound secret door: dashed, in the warning colour (DM9). */
-.big-map__door--secret path {
-  stroke: var(--map-guide);
-  stroke-dasharray: var(--space-1) var(--space-1);
-}
-
 /* A group's marker: a tap's size at any zoom, the accent's disc with the footprints; the second group's numbered. */
 .big-map__marker {
   position: absolute;

@@ -110,7 +110,7 @@ for (const size of SIZES) {
         await toggle.click();
         await expect(sheet.getByText('Players’ view: switch it off to move the party.')).toBeVisible();
         await expect(sheet.locator('.big-map__dim--dark')).toHaveCount(1);
-        await expect(sheet.locator('.big-map__door--secret')).toHaveCount(0);
+        await expect(sheet.locator('.door-mark--secret')).toHaveCount(0);
         await expect(sheet.locator('.gm-map__marks text')).toHaveCount(0);
         await expect(sheet.locator('.gm-map__line')).toHaveCount(0);
         await expect(sheet.getByRole('img', { name: 'The party’s marker', exact: true })).toBeVisible();

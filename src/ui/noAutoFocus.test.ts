@@ -106,6 +106,11 @@ const FOCUS_CALLS: Record<string, number> = {
   // The rule reader on a phone (#1742): the pop-up's card itself as the list turns to a page or back, since the button
   // tapped has gone; only after the tap, never on open and never a field (the reader holds none).
   '/src/app/RuleReader.tsx': 1,
+  // A door's pop-up (#1793): the card itself as it opens, never a field: an Enter still held from the map's door would
+  // else tap its first button.
+  '/src/ui/DoorPopUp.tsx': 1,
+  // A door tapped on the GM's map (#1793): that door's button, so that its pop-up gives the focus back there.
+  '/src/ui/GmDungeonMap.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

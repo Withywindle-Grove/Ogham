@@ -6,10 +6,12 @@
 //   * Numbers, the S, circles, markers and lines keep one size on the screen at any zoom. A marker's tap area is 44 px;
 //     where two meet, the nearer one wins.
 //   * The caller's line is a guide: the warning colour, and the caller's circle at its end.
+//   * A door takes a tap (or the keyboard, by a button of its own) and has a ring while its pop-up is open; the picture
+//     moves up in its frame where the pop-up would stand over it (97-G63, 97-H24; #1793).
 //   * Where a plan ends on a stair, a small group at the stair picks the level it leads to.
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { LevelNow } from '../modules/expedition/doorsStanding.ts';
-import { doorMiddle } from '../modules/expedition/doorTies.ts';
+import { doorBox } from '../modules/expedition/doorShape.ts';
 import type { Square } from '../modules/expedition/dungeonMaps.ts';
 import type { LevelRoom } from '../modules/expedition/levelMap.ts';
 import type { Point } from '../modules/expedition/mapView.ts';
@@ -17,10 +19,11 @@ import type { DrawnLine } from '../modules/expedition/planLine.ts';
 import { BIG_MAP_WORDS } from '../modules/expedition/bigMapWords.ts';
 import { ButtonGroup } from './ButtonGroup.tsx';
 import { Dialog } from './Dialog.tsx';
-import { MapGround, markerName, middleOf, screenAt, useMapFrame, type MapGrid, type MapMarker } from './DungeonMapFrame.tsx';
+import { lookOf, MapGround, markerName, middleOf, screenAt, useMapFrame, type MapGrid, type MapMarker } from './DungeonMapFrame.tsx';
 import { Icon, StepIcon } from './icons.tsx';
 import { LevelTabs } from './LevelTabs.tsx';
 import { beside, calloutSpot, discSize, numberSpot, wordSize, type Mark } from './mapMarks.ts';
+import { DoorButtons, DoorRing, RING_REACH, useLift, type MapDoors } from './MapDoors.tsx';
 import { FAILED_NOTE, MapWait, MapZoom, type MapSource } from './MapParts.tsx';
 import { EyeToggle } from './parts.tsx';
 import { PlaceRow, PlaceRows } from './PlaceRows.tsx';
@@ -100,6 +103,7 @@ export function GmDungeonMap({
   onLine,
   onPlace,
   onTap,
+  doors: taps = null,
   tapAnyZoom = false,
   keyRows,
   switches,
@@ -132,6 +136,8 @@ export function GmDungeonMap({
   onLine?: (group: number, line: DrawnLine | null, done: boolean) => void;
   onPlace?: (group: number, to: Square) => void;
   onTap?: (to: Square) => void;
+  /** Null: the doors take no tap (the Players' view). */
+  doors?: MapDoors | null;
   /** A tap goes to `onTap` at Fit too (the group has no marker here to drag). */
   tapAnyZoom?: boolean;
   keyRows: readonly { number: string | null; name: string; eye: MapEye | null }[];
@@ -151,11 +157,23 @@ export function GmDungeonMap({
   const zoomRef = useRef<HTMLDivElement>(null);
   const frame = useMapFrame({ source, onRetry, preview, below: zoomRef });
   const { map, frameRef, shown, retry } = frame;
-  const { view, picture } = map;
+  const { picture } = map;
   const px = grid?.pixels ?? 1;
-  const squarePx = px * view.scale;
+  const squarePx = px * map.view.scale;
 
-  const { carried, handlers } = useMarkerDrag({ frame, grid, level, markers, onLine, onPlace, onTap, tapAnyZoom });
+  // The tapped door, clear of its pop-up: nothing under it takes a tap meanwhile, so only what is drawn moves.
+  const doorBoxes = (grid?.doors ?? []).map((door, i) => doorBox(door.line, lookOf(grid!, i)));
+  const pickedBox = taps?.picked == null ? null : (doorBoxes[taps.picked] ?? null);
+  const lift = useLift({ frameRef, foot: pickedBox && map.view.y + pickedBox.y1 * squarePx + RING_REACH, popUpTop: taps?.popUpTop ?? null });
+  const view = { ...map.view, y: map.view.y - lift };
+
+  const doorButtons = useRef(new Map<number, HTMLButtonElement>());
+  const onDoor = (door: number) => {
+    // Its button has the focus, so that the pop-up gives it back there.
+    doorButtons.current.get(door)?.focus({ preventScroll: true });
+    taps?.doors[door]?.pick();
+  };
+  const { carried, handlers } = useMarkerDrag({ frame, grid, level, markers, onLine, onPlace, onTap, onDoor: taps ? onDoor : undefined, tapAnyZoom });
 
   // What stands over the picture at one size.
   const screen = (p: Point) => screenAt(p, view, px);
@@ -167,10 +185,13 @@ export function GmDungeonMap({
   // A guide runs beside the plan, so that both show where they share their squares.
   const led = guides.map((guide) => ({ ...guide, points: beside(line(guide.squares), drawn.length > 0 ? -5 : 0) }));
   const stretches = (points: readonly Point[]): Mark[] => points.slice(1).map((to, i) => ({ from: points[i]!, to, r: 4 }));
+  // The S of a secret door: over it, or beside one that stands upright.
   const secrets = [...(grid?.unfound ?? [])].flatMap((i) => {
-    const door = grid?.doors[i];
-    const at = door && screen(doorMiddle(door));
-    return at ? [{ i, x: at.x, y: at.y - words * 0.55 }] : [];
+    const box = doorBoxes[i];
+    if (!box) return [];
+    const [from, to] = [screen({ x: box.x0, y: box.y0 }), screen({ x: box.x1, y: box.y1 })];
+    const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    return [box.x1 - box.x0 >= box.y1 - box.y0 ? { i, x: middle.x, y: from.y - words * 0.25 } : { i, x: to.x + words * 0.55, y: middle.y + words * 0.35 }];
   });
   const marks: Mark[] = [
     ...secrets.map(({ x, y }) => ({ at: { x, y: y - words * 0.35 }, r: words * 0.45 })),
@@ -199,7 +220,7 @@ export function GmDungeonMap({
                   className={`map-picture big-map__frame gm-map__frame${map.fitted ? ' map-picture--fitted' : ''}`}
                   {...handlers}
                 >
-                  <MapGround source={source} frame={frame} grid={grid} />
+                  <MapGround source={source} frame={lift > 0 ? { ...frame, map: { ...map, view } } : frame} grid={grid} />
                   {ready && (
                     <svg className="gm-map__marks" aria-hidden="true" focusable="false">
                       {stairAt && stair && (
@@ -250,8 +271,10 @@ export function GmDungeonMap({
                           </g>
                         ) : null;
                       })}
+                      {pickedBox && <DoorRing from={screen({ x: pickedBox.x0, y: pickedBox.y0 })} to={screen({ x: pickedBox.x1, y: pickedBox.y1 })} />}
                     </svg>
                   )}
+                  {ready && taps && <DoorButtons taps={taps} boxes={doorBoxes} screen={screen} frame={map.frame} buttons={doorButtons} />}
                   {ready &&
                     markers.map((m) => {
                       const up = carried?.group === m.group;

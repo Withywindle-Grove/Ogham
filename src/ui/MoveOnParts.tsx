@@ -190,7 +190,7 @@ export function ObstacleBlock({ obstacle }: { obstacle: ObstacleView }) {
 
 /**
  * A lock's key and who carries it (elb-6 A; 69-10, 69-11 C): "Opens with the **Iron key**. Wren carries it." Move on's
- * locked step and the door pop-up's locked door (82-8, Francis 11 Dec 2026) say it the same way.
+ * locked step and the door pop-up's locked door (97-G63; Francis, 11 Dec 2026) say it the same way.
  */
 export function KeyLine({ keyName, carriers }: { keyName: string; carriers: string | null }) {
   return (
