@@ -3,13 +3,13 @@
 // another, and the players' read. Held to the database by src/testing/scenarios/bookRowShows.scenario.ts and its case
 // table, src/testing/bookRowCases.ts. The copies, checked by the function-lineage check:
 // mirrors: private.book_block from 20261223010000_m1_1657_place_rows_shown.sql
-// mirrors: private.place_row_words from 20261226010405_scene_2058_person_box.sql
+// mirrors: private.place_row_words from 20261226020921_scene_2092_table_titles.sql
 // mirrors: private.put_place_rows_aside from 20261223010000_m1_1657_place_rows_shown.sql
 // mirrors: private.carry_place_rows from 20261226010125_fix_1956_split_shows.sql
 // mirrors: public.show_place_row from 20261226010125_fix_1956_split_shows.sql
 // mirrors: public.scene_place_rows from 20261226010125_fix_1956_split_shows.sql
 import { readRuleText, type RuleBlock } from '../../modules/library/ruleText.ts';
-import { attachedPacks, creatureTitle, personForPlayers } from './personNames.ts';
+import { attachedPacks, creatureTitle, misshapen, personForPlayers, playersAlias, wordsForPlayers } from './personNames.ts';
 
 type Row = Record<string, unknown>;
 
@@ -101,14 +101,16 @@ function kept(block: RuleBlock, plain: (words: string) => string): Row {
   }
 }
 
-/** One table row after its table's name, or why not: no die, no roll column, no range. */
-function tappedWords(tables: BookRowTables, place: Row, block: Extract<RuleBlock, { kind: 'table' | 'tableRef' }>, tapped: number): { title: string; columns: string[]; cells: string[] } | null {
+/** One table row after its table's title for players (#2092; else the printed one), or null: no die, no roll column, no range. `raw`: the block as the pack wrote it. */
+function tappedWords(tables: BookRowTables, place: Row, raw: Row, block: Extract<RuleBlock, { kind: 'table' | 'tableRef' }>, tapped: number, plain: (words: string) => string): { title: string; columns: string[]; cells: string[] } | null {
   if (block.kind === 'table') {
     const cells = block.rows[tapped];
     if (!cells) return null;
     const from = block.die !== null || /^(roll|\d*d\d+%?)$/i.test((block.columns[0] ?? '').trim()) ? 1 : 0;
     const said = cells.slice(from);
-    return said.length === 0 ? null : { title: block.title, columns: block.columns.slice(from), cells: said };
+    const view = isObject(raw.table) ? raw.table.playerView : undefined;
+    const title = misshapen(view, 'title') ? '' : (wordsForPlayers(isObject(view) ? view.title : undefined, plain) ?? block.title);
+    return said.length === 0 ? null : { title, columns: block.columns.slice(from), cells: said };
   }
   const attached = new Map(tables.campaign_packs.filter((c) => c.campaign_id === place.campaign_id).map((c) => [c.pack_id, Number(c.priority ?? 0)]));
   const replaces = (e: Row) => isObject(e.data) && list(e.data.replaces).includes(block.tableId);
@@ -124,11 +126,14 @@ function tappedWords(tables: BookRowTables, place: Row, block: Extract<RuleBlock
   if (!entry || !isObject(entry.data)) return null;
   const row = list(entry.data.rows)[tapped];
   if (!isObject(row)) return null;
+  // The importer names a table with no name by its id, which players never read.
+  const printed = entry.name === entry.pack_entry_id ? '' : String(entry.name);
+  const title = misshapen(entry.data.playerView, 'name') ? '' : (playersAlias(tables, entry, plain) ?? printed);
   const cellsOf = (values: unknown[]) => values.map((v) => (typeof v === 'string' || typeof v === 'number' ? String(v) : ''));
   const cells = row.results ?? row.cells ?? row.values;
-  if (Array.isArray(cells)) return cells.length === 0 ? null : { title: String(entry.name), columns: cellsOf(list(entry.data.columns)), cells: cellsOf(cells) };
+  if (Array.isArray(cells)) return cells.length === 0 ? null : { title, columns: cellsOf(list(entry.data.columns)), cells: cellsOf(cells) };
   const said = row.result ?? row.value;
-  return isWords(said) || typeof said === 'number' ? { title: String(entry.name), columns: [], cells: cellsOf([said]) } : null;
+  return isWords(said) || typeof said === 'number' ? { title, columns: [], cells: cellsOf([said]) } : null;
 }
 
 /** private.place_row_words: a row's words as players may read them and its place in the text, or the refusal's words. */
@@ -144,7 +149,7 @@ export function rowWords(tables: BookRowTables, place: Row, rowId: string, tappe
   const answer = (said: Row) => ({ words: { blocks: [{ ...said, ...aloud }] }, at: index + 1 });
   if (block.kind === 'table' || block.kind === 'tableRef') {
     if (tapped === null) return 'Pick a row of the table first.';
-    const said = tappedWords(tables, place, block, tapped);
+    const said = tappedWords(tables, place, raw, block, tapped, plain);
     if (!said) return "That row isn't in the table any more.";
     return answer({ table: { title: plain(said.title).trim(), columns: said.columns.map(plain), rows: [said.cells.map(plain)] } });
   }

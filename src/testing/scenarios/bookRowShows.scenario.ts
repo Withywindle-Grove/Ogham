@@ -19,6 +19,7 @@ import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioCon
 
 const MIGRATION = 'supabase/migrations/20261223010000_m1_1657_place_rows_shown.sql';
 const PERSON_BOX = 'supabase/migrations/20261226010405_scene_2058_person_box.sql';
+const TABLE_TITLES = 'supabase/migrations/20261226020921_scene_2092_table_titles.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m1-1657-place-rows-shown.test.ts' });
 
 /** The invented pack: the mill whose text is `blocks`, its people, and a town with a place in it. */
@@ -138,7 +139,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: "each kind of row gives the players its own words alone (a creature's without the stat line, a table's one tapped row), a person's box the name and the pack's words for players instead of its own, and what players never see is refused",
-    mirrors: { ...mirrors('private.book_block'), rule: `${mirrors('private.book_block').rule}; private.place_row_words, private.person_for_players in ${PERSON_BOX}` },
+    mirrors: { ...mirrors('private.book_block'), rule: `${mirrors('private.book_block').rule}; private.place_row_words in ${TABLE_TITLES}; private.person_for_players in ${PERSON_BOX}` },
     async run(ctx) {
       const m = await atTheMill(ctx, BOOK_ROW_BLOCKS);
       const shown: { showId: string; block: RuleBlock; aloud: boolean }[] = [];
@@ -167,7 +168,7 @@ export const scenarios: Scenario[] = [
     // Purpose: a player can't tell which row is a trap. The words kept for a box (its mark too) are the same with and
     // without a hazard that points at it.
     says: "the words sent for a trap's row are the same as with no trap on it",
-    mirrors: mirrors('private.place_row_words'),
+    mirrors: { ...mirrors('private.place_row_words'), rule: `private.place_row_words in ${TABLE_TITLES}` },
     async run(ctx) {
       const trapped = BOOK_ROW_HAZARDS.map((h) => h.row);
       const blocks = BOOK_ROW_BLOCKS.filter((b) => trapped.includes(String(b.id)));
@@ -225,6 +226,45 @@ export const scenarios: Scenario[] = [
       await ctx.as('gm', showBookRow, m.row('keeper'));
       expect(words(await reads(ctx, 'playerA', m)), `shown again (${ctx.side})`).toEqual(read('Ivo Mill', 'A man with wet hands.'));
       expect(leaksIn((await logRead(ctx, 'gm', m.campaign.id)).all, ['drowned the miller']), `the log of the shows (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    // Purpose: a pack that gains a title for players changes no row already shown; hidden and shown again, the row has it.
+    says: "a table's shown row keeps the title it was shown with when the pack's update writes one for players; hidden and shown again it takes that one",
+    mirrors: { ...mirrors('public.show_place_row'), rule: `private.place_row_words in ${TABLE_TITLES}` },
+    async run(ctx) {
+      const pegs = (more: Row = {}): Row[] => [{ id: 'pegs', table: { title: 'What the drowned warden stole', ...more, columns: ['d4', 'Thing'], rows: [['1-4', 'A wet cloak']] } }];
+      const read = (title: string) => [{ kind: 'table', title, die: null, columns: ['Thing'], rows: [['A wet cloak']] }];
+      const m = await atTheMill(ctx, pegs());
+      const row = m.row('pegs', { tableRow: 0 });
+      await ctx.as('gm', showBookRow, row);
+      expect(words(await reads(ctx, 'playerA', m)), `the printed title, as the pack wrote no other (${ctx.side})`).toEqual(read('What the drowned warden stole'));
+      await ctx.as('gm', updatePack, { packId: m.packId, ownerUserId: ctx.who('gm').userId, pack: millPack(pegs({ playerView: { title: 'In the cloakroom' } })) });
+      expect(words(await reads(ctx, 'playerA', m)), `after the pack's update (${ctx.side})`).toEqual(read('What the drowned warden stole'));
+      await ctx.as('gm', hideBookRow, row);
+      await ctx.as('gm', showBookRow, row);
+      expect(words(await reads(ctx, 'playerA', m)), `hidden and shown again (${ctx.side})`).toEqual(read('In the cloakroom'));
+    },
+  },
+  {
+    // Purpose: a place's text may name a table of another pack of the campaign; its name for players is that pack's to write.
+    says: "a table of another attached pack, named by id, gives its row under that pack's name for players",
+    mirrors: { ...mirrors('private.place_row_words'), rule: `private.place_row_words in ${TABLE_TITLES}` },
+    async run(ctx) {
+      const m = await atTheMill(ctx, [{ id: 'far', tableRef: 'weir-thefts' }]);
+      const weir = readPackJson(
+        JSON.stringify({
+          format: 'tabletop-pack',
+          formatVersion: 2,
+          meta: { id: 'the-weir', name: 'The Weir', version: '1.0.0', kind: 'adventure' },
+          tables: [{ id: 'weir-thefts', name: 'What the false miller stole', playerView: { name: 'At the weir' }, die: 'd4', rows: [{ min: 1, max: 4, result: 'A wet cloak' }] }],
+        }),
+      );
+      if (!weir.ok) throw new Error(weir.message);
+      await ctx.as('gm', attachPack, { campaignId: m.campaign.id, packId: await ctx.as('gm', importPack, { pack: weir.pack }) });
+      await ctx.as('gm', showBookRow, m.row('far', { tableRow: 0 }));
+      expect(words(await reads(ctx, 'playerA', m)), `the other pack's name for players (${ctx.side})`).toEqual([{ kind: 'table', title: 'At the weir', die: null, columns: [], rows: [['A wet cloak']] }]);
+      expect(leaksIn((await everything(ctx, 'playerA', m)).all, ['false miller']), `never the printed one (${ctx.side})`).toEqual([]);
     },
   },
   {

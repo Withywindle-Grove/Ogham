@@ -55,6 +55,9 @@
 // And a creature met three ways: its box shown, an encounter answered, the party's XP for it:
 //   the printed name, for a person or a creature with a name for players, and every word of the person's box
 //                                  "Q7F0001"                      never
+// And two tables of a place whose rows the GM showed (#2092), one in its text and one named by id:
+//   the printed title, where there is one for players
+//                                  "Q7F0002"                      never
 // And the new Scene's secrets (#1959), a row each in hiddenCanaryScene.ts with who may read it:
 //   the secret's own number        "Q7Z####"                      to the players its row names, never to another
 // A value that can hold no mark is looked for by its row's id (a door's state, a region's way), and a suggested path by
@@ -134,7 +137,7 @@ import { setGroupPlan } from '../../src/modules/expedition/groupPlans.ts';
 import { setKnowledgeShare } from '../../src/modules/expedition/placeKnowledge.ts';
 import { setPlace } from '../../src/modules/expedition/placePlay.ts';
 import { advanceTime, endExpedition, loadScene, startDowntime, startExpedition } from '../../src/modules/expedition/play.ts';
-import { recordCheck } from '../../src/modules/expedition/reminderPlay.ts';
+import { recordCheck, setCheckRoll } from '../../src/modules/expedition/reminderPlay.ts';
 import { addStatus, hideStatusPart, loadStatuses, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
 import { trapKey } from '../../src/modules/expedition/traps.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
@@ -211,7 +214,7 @@ const CANARIES = {
   H: { of: 'rule', what: 'the rule that caught somebody', told: 'never' },
   M: { of: 'trap', what: 'a trap that sprang (its row, its state and its name)', told: 'never' },
   V: { of: 'hook', what: 'the giver of a sent hook, kept for the GM', told: 'never' },
-  F: { of: 'person', what: "a person's printed name, and the words of their box", told: 'never' },
+  F: { of: 'person', what: "a person's printed name, the words of their box, and a table's printed title", told: 'never' },
   // The new Scene's own (#1959): each number is one secret, told to the players its row names (hiddenCanaryScene.ts).
   Z: { of: 'scene', what: 'a secret of the Scene', told: 'reader' },
 } satisfies Record<string, { of: 'item' | 'status' | 'plan' | 'place' | 'way' | 'night' | 'rule' | 'trap' | 'hook' | 'person' | 'scene'; what: string; told: Told }>;
@@ -238,6 +241,9 @@ const STAIR = 'stair-q7w0001';
 const STEPS = 'Down the fen steps';
 /** The name players read of the person whose printed name is the canary (#2058). */
 const VEILED = 'The veiled traveller';
+/** The titles players read of the two tables whose printed titles are the canary (#2092). */
+const PEGS = 'In the cloakroom';
+const BENCH = 'Under the ferry bench';
 /** A rule the book keeps for the GM (#1911): the canary is in its id and its name alike. */
 const LEDGE = { id: 'ledge-q7h0001', name: 'The slick ledge Q7H0001', text: 'Save or slip.', gmOnly: true };
 /** A trap of the same place (#1796): the canary is in its row's id and in its name. */
@@ -1098,7 +1104,8 @@ async function hooksFromHiddenGivers(): Promise<number> {
  * A person whose printed name is a secret (#2058), by each way the app names a person to players: the GM shows their box,
  * sends a hook they give, shows them as a mentor, and answers an encounter with them. The GM's device sends the printed
  * name for the last two, as the app does. The same for a creature with a name for players: its box, an encounter with it,
- * and the XP the party gets for it. The party moves to their place, so it runs before the plan is drawn.
+ * and the XP the party gets for it. And a row of two tables of the place whose printed titles are secrets (#2092), one in
+ * the text and one named by id. The party moves to their place, so it runs before the plan is drawn.
  */
 async function meetTheVeiledOne(): Promise<string> {
   const { campaignId } = world;
@@ -1109,7 +1116,8 @@ async function meetTheVeiledOne(): Promise<string> {
       statBlocks: [{ id: 'veiled-rider', name: `${printed}, mounted`, shortName: 'The rider Q7F0001', playerView: { name: VEILED }, hp: '9d8', fields: { Armour: '3' } }],
       npcs: [{ id: 'veiled-one', name: printed, role: 'ferry hand', locationId: 'sluice', playerView: { name: VEILED, description: 'She never lifts her veil.' }, gm: { wants: 'The bell of Q7F0001' } }],
       adventureHooks: [{ id: 'from-veiled', name: 'The veiled ask', text: 'Bring reeds.', pays: '', giverNpcId: 'veiled-one' }],
-      locations: [{ id: 'sluice', name: 'The Sluice House', type: 'location', gm: { text: { blocks: [{ id: 'veil', title: printed, tap: { npc: 'veiled-one' }, box: [{ p: 'Q7F0001 waits.' }, { lead: 'Wants', text: 'The bell of Q7F0001' }] }, { id: 'rider', title: 'The rider Q7F0001', box: [{ p: 'Reeds hang from the saddle.' }, { statLine: 'Q7F0001: armour 3', statBlockId: 'veiled-rider' }] }] } } }],
+      locations: [{ id: 'sluice', name: 'The Sluice House', type: 'location', gm: { text: { blocks: [{ id: 'veil', title: printed, tap: { npc: 'veiled-one' }, box: [{ p: 'Q7F0001 waits.' }, { lead: 'Wants', text: 'The bell of Q7F0001' }] }, { id: 'rider', title: 'The rider Q7F0001', box: [{ p: 'Reeds hang from the saddle.' }, { statLine: 'Q7F0001: armour 3', statBlockId: 'veiled-rider' }] }, { id: 'pegs', table: { title: 'What Q7F0002 stole', playerView: { title: PEGS }, columns: ['d4', 'Thing'], rows: [['1-4', 'A wet cloak']] } }, { id: 'bench', tableRef: 'veiled-thefts' }] } } }],
+      tables: [{ id: 'veiled-thefts', name: 'What Q7F0002 hid', playerView: { name: BENCH }, die: 'd4', rows: [{ min: 1, max: 4, result: 'A tin whistle' }] }],
     }),
   );
   const sluice = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Sluice House', pack_id: packId, pack_entry_id: 'sluice' }).select('id').single()).id as string;
@@ -1118,11 +1126,15 @@ async function meetTheVeiledOne(): Promise<string> {
   await gm(sendHook, { campaignId, packId, hookId: 'from-veiled', actorId: null, body: 'Bring reeds.', pays: '' });
   await gm(showMentor, { campaignId, person: { packId, entryId: 'veiled-one' }, words: { name: printed, classes: 'any', level: 5, trainsTo: null, place: '' } });
   await gm(showBookRow, { campaignId, placeId: sluice, group: 1, rowId: 'rider' });
+  for (const rowId of ['pegs', 'bench']) await gm(showBookRow, { campaignId, placeId: sluice, group: 1, rowId, tableRow: 0 });
   for (const [piece, otherName] of [[{ npcId: 'veiled-one' }, printed], [{ statBlockId: 'veiled-rider' }, 'The rider Q7F0001']] as const) {
     const card = await gm(meetEncounter, { campaignId, placeId: sluice, pieces: [piece] });
     await gm(answerSurprise, { campaignId, encounterId: String(card.id), run: 1, otherName, answer: 'others' });
   }
   await gm(addToPartyXp, { campaignId, source: 'foes', amount: 5, what: `${printed}, mounted ×2` });
+  // An open check under its table's name, and the row rolled on it (#2155): the GM's device sends the printed title.
+  const check = await gm(recordCheck, { campaignId, record: { checkKey: 'sluice-check', name: 'What Q7F0002 hid', source: 'location', outcome: 'hit', modifiers: [], secret: false } });
+  await gm(setCheckRoll, { campaignId, result: check, tableId: 'veiled-thefts', roll: '1–4', rowText: 'What Q7F0002 hid: A tin whistle' });
   return sluice;
 }
 
@@ -1327,7 +1339,7 @@ describe('the hidden-values canary (#1496)', () => {
     expect(gm.hits.some((h) => h.kind === 'J' && h.index === 2 && h.where === 'table picture_shows, column entry_name'), "the GM reads a shown picture's title in its record").toBe(true);
     expect(must(await world.playerA.db.rpc('shown_pictures', { campaign: world.campaignId }))).toMatchObject([{ group_number: 1, alt: PICTURE_ALT }]);
     const scene = must(await world.playerA.db.rpc('scene_for_players', { campaign: world.campaignId })) as { parts: Record<string, { kind?: string; key?: string; name?: string; heading?: string; place_id?: string; above?: unknown }[]> };
-    expect(scene.parts.scene_place_rows!.map((r) => r.place_id).sort()).toEqual([fen.cellar, fen.ledge, veiledPlace, veiledPlace, ...sceneRun.places].sort());
+    expect(scene.parts.scene_place_rows!.map((r) => r.place_id).sort()).toEqual([fen.cellar, fen.ledge, ...Array<string>(4).fill(veiledPlace), ...sceneRun.places].sort());
     expect(scene.parts.place_rules_for_players!.map((r) => r.name)).toEqual(['The drip']);
     expect(scene.parts.knowledge_for_players!.map((r) => r.heading)).toEqual(['The old damp']);
     expect(scene.parts.place_card_for_players!.filter((r) => r.kind === 'known')).toMatchObject([{ place_id: fen.ledge, name: 'The Fen Ledge', key: '' }]);
@@ -1350,7 +1362,12 @@ describe('the hidden-values canary (#1496)', () => {
     expect(must(await world.playerA.db.from('hook_send_givers').select('name, role').eq('campaign_id', world.campaignId).order('name'))).toEqual([tallow, tallow, { name: 'The eel seller', role: '' }, { name: VEILED, role: 'ferry hand' }]);
     // The veiled one did reach the players the other ways too, the creature's XP among them, and the GM reads the printed name in the library (#2058).
     expect(gm.hits.some((h) => h.kind === 'F' && h.where.startsWith('table library_entries')), `the GM reads ${CANARIES.F.what}`).toBe(true);
-    expect(JSON.stringify(must(await world.playerA.db.rpc('scene_place_rows', { campaign: world.campaignId })))).toContain(VEILED);
+    const shownRows = JSON.stringify(must(await world.playerA.db.rpc('scene_place_rows', { campaign: world.campaignId })));
+    // The rows of the two tables did too, under their titles for players (#2092), and the GM reads the printed ones.
+    for (const title of [VEILED, PEGS, BENCH]) expect(shownRows).toContain(title);
+    expect(gm.hits.some((h) => h.kind === 'F' && h.index === 2), "the GM reads the tables' printed titles").toBe(true);
+    // So did the check recorded under one table's name, and its rolled row (#2155).
+    expect(must(await world.playerA.db.from('check_results').select('name, row_text').eq('campaign_id', world.campaignId).eq('check_key', 'sluice-check'))).toEqual([{ name: BENCH, row_text: `${BENCH}: A tin whistle` }]);
     expect((must(await world.playerA.db.rpc('shown_mentors', { campaign: world.campaignId })) as { name: string }[]).map((m) => m.name)).toEqual([VEILED]);
     expect(JSON.stringify(must(await world.playerA.db.from('events').select('after').eq('campaign_id', world.campaignId).eq('type', 'encounter.surprise')))).toContain(VEILED);
     expect(must(await world.playerA.db.from('party_xp_lines').select('what').eq('campaign_id', world.campaignId).eq('source', 'foes'))).toEqual([{ what: `${VEILED} ×2` }]);
