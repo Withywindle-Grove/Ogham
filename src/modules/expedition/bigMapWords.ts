@@ -10,6 +10,8 @@ export const BIG_MAP_WORDS = {
   noMarker: 'The party has no marker on this level yet. Tap a square to put it there.',
   /** A level that keeps no grid yet. */
   noGrid: 'This level has no map file yet. Add it on the level’s place page.',
+  /** The level has a map with the names of its rooms and no blank one, so players get no picture of it (#2044). */
+  noPlayersPicture: 'Players have no picture of this level.',
   /** No open path to the square tapped. */
   noPath: 'No open way there on this map.',
   tooLong: 'That is too far for one move. Move in two steps.',

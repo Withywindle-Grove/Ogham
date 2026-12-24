@@ -125,12 +125,12 @@ describe('a level’s two pictures', () => {
     expect(blank({ type: 'crop' })).toEqual([expect.stringContaining("isn't one of this pack's maps"), ...refused(`"sl-map-cellar-blank", which is a crop, always the GM's;`)]);
   });
 
-  // Purpose (the ticket's condition 3): on a level with a map file and no players' picture the players get that file's
-  // picture, so the reviewer is told to look at it: also beside a GM's picture or `draw: true`, which no screen reads
-  // before #2044. A players' picture written wrong gets its own error alone.
+  // Purpose (#2046, condition 3; #2044): on a level with a map file and no players' picture the players get that file's
+  // picture, so the reviewer is told to look at it. Beside a GM's picture or `draw: true` they get none until the app
+  // draws the level, and the warning says so. A players' picture written wrong gets its own error alone.
   it('warns of each level with a map file and no players’ picture', () => {
     const today = `warning: ${VTT}: no playersPicture. The players get the picture in the map file. Look at that picture: it may show no room name, no number and no secret.`;
-    const later = `warning: ${VTT}: no playersPicture. The app will draw their map here (07 §2), but until #2044 it still sends them the picture in the map file. Look at that picture: it may show no room name, no number and no secret.`;
+    const later = `warning: ${VTT}: no playersPicture. The players get no picture of this level until the app draws it (07 §2, #1864).`;
     expect(withVtt({ gmPicture: undefined, playersPicture: undefined })).toEqual([today]);
     expect(withVtt({ playersPicture: undefined })).toEqual([later]);
     expect(withVtt({ gmPicture: undefined, playersPicture: undefined, draw: true })).toEqual([later]);

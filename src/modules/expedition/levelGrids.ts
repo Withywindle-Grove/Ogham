@@ -8,7 +8,7 @@ import { idsOf, loadLevelPlaces } from './renamedLevels.ts';
 export interface LevelGridRow {
   id: string;
   placeId: string;
-  /** The map's campaign copy: the picture the big map shows. */
+  /** The map's campaign copy, from the level's map file: the picture of a level whose pack names no other (`pictures`). */
   assetId: string;
   width: number;
   height: number;

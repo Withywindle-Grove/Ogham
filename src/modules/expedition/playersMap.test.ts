@@ -17,11 +17,12 @@ import { createFakeDb } from '../../testing/fakeDb.ts';
 import { dimRuns, type BigMapLevel, type GridMoveRow } from './bigMap.ts';
 import { copyScale, paintMask } from './copyMask.ts';
 import { sendLevelView, setLevelView, type Square } from './dungeonMaps.ts';
+import { KEPT_SOURCES } from './levelPictures.ts';
 import { copyCleared, copyGroups, copyKey, copyWanted, doorsTakenBack, loadPlayersDungeons, playersReadKey, REVEAL_WORDS, revealChoices, roomSquares, wholeRooms, type RevealRow } from './playersMap.ts';
 import { wallPatches } from './wallPatches.ts';
 
 const grid = (id: string, placeId: string) => ({ id, placeId, assetId: `asset-${id}`, width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], viewAssetId: null });
-const NO_DOORS = { ties: [], unfound: new Set<number>(), walled: new Set<number>() };
+const NO_DOORS = { ties: [], unfound: new Set<number>(), walled: new Set<number>(), pictures: KEPT_SOURCES };
 const LEVELS: BigMapLevel[] = [
   { entryId: 'gt-cellar', name: 'Cellar', placeId: 'p-cellar', grid: grid('grid-cellar', 'p-cellar'), rooms: [], ...NO_DOORS },
   {

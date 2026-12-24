@@ -49,9 +49,9 @@ function levelFindings(level, maps, barred) {
   if (maps.get(gm)?.locationIds.length > 0) warn(`${where}: gmPicture names "${gm}", which also names places (locationIds): each of them offers it as its map, and one tap on its eye shows the labels to the players. Leave its locationIds out.`);
   const { file, draw, gmPicture, playersPicture } = level.vtt;
   if (words(file) && !isWritten(playersPicture)) {
-    // The two pictures and `draw` are read by no screen before #2044; the players' copy is still made from the file's.
-    const yet = isWritten(gmPicture) || draw === true ? ' The app will draw their map here (07 §2), but until #2044 it still sends them the picture in the map file.' : ' The players get the picture in the map file.';
-    warn(`${where}: no playersPicture.${yet} Look at that picture: it may show no room name, no number and no secret.`);
+    // The app draws no level by itself yet (#1864): until then players get no picture where they would get its drawing (#2044).
+    const theirs = isWritten(gmPicture) || draw === true ? 'The players get no picture of this level until the app draws it (07 §2, #1864).' : 'The players get the picture in the map file. Look at that picture: it may show no room name, no number and no secret.';
+    warn(`${where}: no playersPicture. ${theirs}`);
   }
   if (draw === true && isWritten(playersPicture)) found.push({ level: 'note', text: `${where}: "draw": true beside a playersPicture: the app draws this level, so the players never see that picture.` });
   return found;

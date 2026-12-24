@@ -12,6 +12,7 @@ import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
 import { levelNow, type DoorsKept } from './doorsStanding.ts';
 import type { DoorState } from './dungeonTurn.ts';
 import { PATH_MOST_SQUARES } from './gridPath.ts';
+import { KEPT_SOURCES } from './levelPictures.ts';
 import { drawOn, letGo, lineFrom, type DrawnLine } from './planLine.ts';
 
 /** A wall down column line 4 from the top to row 3, its door in row 1; below row 4 the way is open. */
@@ -21,7 +22,7 @@ const DOOR: GridDoor = { line: [[4, 1], [4, 2]], squares: [[3, 1], [4, 1]], clos
 function level(state: DoorState = 'locked', { unfound = false, width = 8, height = 6 } = {}) {
   const kept: DoorsKept = { ways: new Map(), plain: new Map([['g:0', state]]), letThrough: new Set(), under: new Map() };
   const grid = { id: 'g', placeId: 'p', assetId: 'a', width, height, feet: 10, pixels: 50, walls: [wall(0), wall(2), wall(3)], doors: [DOOR], viewAssetId: null };
-  return levelNow({ entryId: 'e', name: 'The crypt', placeId: null, grid, rooms: [], ties: [], unfound: new Set(unfound ? [0] : []), walled: new Set(unfound ? [0] : []) }, new Map(), kept)!;
+  return levelNow({ entryId: 'e', name: 'The crypt', placeId: null, grid, rooms: [], ties: [], unfound: new Set(unfound ? [0] : []), walled: new Set(unfound ? [0] : []), pictures: KEPT_SOURCES }, new Map(), kept)!;
 }
 
 /** A square's middle. */
