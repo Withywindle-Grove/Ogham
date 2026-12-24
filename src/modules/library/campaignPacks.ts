@@ -145,7 +145,7 @@ type PackLinkRow = {
 };
 
 /** The setting rules from their links and the GM's exceptions, top of the stack first: the one shape both reads give. */
-function packsOf(data: readonly PackLinkRow[], secrets: ReadonlyMap<string, Record<string, string>>): CampaignPack[] {
+export function packsOf(data: readonly PackLinkRow[], secrets: ReadonlyMap<string, Record<string, string>>): CampaignPack[] {
   return stackOrder(
     data.map((row) => ({
       id: row.id,

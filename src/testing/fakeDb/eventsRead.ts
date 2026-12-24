@@ -41,6 +41,7 @@ export interface EventReadTables extends StatusLineTables {
   trap_spring_lines: Row[];
   place_row_shows: Row[];
   library_entries: Row[];
+  library_entry_secrets: Row[];
   actors: Row[];
   party_group_members: Row[];
 }

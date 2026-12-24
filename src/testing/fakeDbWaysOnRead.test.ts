@@ -824,7 +824,7 @@ describe('a place whose entry an Update renamed (#465; 20261203235000_renamed_pl
   });
 
   // Purpose: a town's list keeps a place's number and players' name after the Update, from its own row or its location;
-  // nothing is read for an old id once the GM has set the new one.
+  // so does its line under the old id where the list has the new id too, hidden: a place shown under any of its ids is shown.
   it("keeps a town's map numbers", async () => {
     const { world, player, campaign } = twoAreas();
     const entry = (shown = true) => ({ name: 'As listed', kind: 'other', shown, open: true });
@@ -841,7 +841,7 @@ describe('a place whose entry an Update renamed (#465; 20261203235000_renamed_pl
     rename(world);
     expect(await list()).toEqual(before);
     town.town = { 'place:gh-cellar': entry(), 'place:gh-cellar-now': entry(false) };
-    expect(await list()).toEqual([['As listed', null]]);
+    expect(await list()).toEqual([['As listed', '4a']]);
   });
 });
 

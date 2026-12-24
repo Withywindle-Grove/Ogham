@@ -8,9 +8,9 @@
 // mirrors: private.door_kept from 20261224034000_ways_1822_renamed_ways.sql
 // mirrors: private.door_now from 20261224034000_ways_1822_renamed_ways.sql
 // mirrors: private.hide_copies_of_renamed_way from 20261224034000_ways_1822_renamed_ways.sql
-// mirrors: private.place_under from 20261223200000_m11_1791_dungeon_doors.sql
+// mirrors: private.place_under from 20261226020625_fix_2077_place_in_doubt.sql
 // mirrors: private.pack_shape from 20261226020450_doors_1955_updates_and_own_states.sql
-// mirrors: private.level_unsafe from 20261226020450_doors_1955_updates_and_own_states.sql
+// mirrors: private.level_unsafe from 20261226020625_fix_2077_place_in_doubt.sql
 // mirrors: private.hidden_doors from 20261223200000_m11_1791_dungeon_doors.sql
 // mirrors: private.door_open from 20261226020450_doors_1955_updates_and_own_states.sql
 // mirrors: private.door_look from 20261223200000_m11_1791_dungeon_doors.sql
@@ -25,6 +25,7 @@ import { wallPieces } from '../../modules/expedition/levelFile.ts';
 import { idNow, isHiddenWay, ROUTE_FIELDS } from '../../modules/expedition/packWays.ts';
 import { marksNow } from '../../modules/expedition/renamedWays.ts';
 import { wayType } from '../../modules/library/routes.ts';
+import { placeInDoubt } from './bookRowShows.ts';
 
 type Row = Record<string, unknown>;
 type Refusal = { message: string; code?: string };
@@ -173,7 +174,7 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
   };
 
   /** private.level_unsafe: a hidden way, not shown, touches the level (or may), and the GM's device has not looked at it as
-   *  the pack is now. */
+   *  the pack is now, or can't have found it on this level: its place, or a place above the way's rooms, is in doubt. */
   const unsafe = (level: Row): boolean => {
     const place = tables.places.find((p) => p.id === level.place_id);
     const pack = place?.pack_id;
@@ -181,22 +182,35 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
     const locations = entriesOf(pack, 'location').map((e) => ({ packEntryId: String(e.pack_entry_id), data: wholeOf(e) }));
     const now = idNow(locations);
     const byId = new Map(locations.map((l) => [l.packEntryId, l.data]));
-    const own = now(place.pack_entry_id);
+    const own = placeInDoubt(tables, pack, place.pack_entry_id) ? null : now(place.pack_entry_id);
     const under = (id: unknown) => {
+      // The level's place is not found in the pack, or is in doubt: any hidden way may touch it.
+      if (own === null || !byId.has(own)) return true;
       let at = now(id);
+      let written = id;
       for (let step = 0; step < 20; step += 1) {
-        if (at === null || !byId.has(at) || at === own) return true;
-        at = now(byId.get(at)!.parentId);
+        if (at === null || !byId.has(at) || at === own || placeInDoubt(tables, pack, String(written).trim())) return true;
+        written = byId.get(at)!.parentId;
+        at = now(written);
         if (at === null) return false;
       }
       return true;
+    };
+    /** Whether the climb from a room passes a place in doubt that the pack took out: the device looks for the room there. */
+    const strays = (id: unknown) => {
+      let at = now(id);
+      for (let step = 0; step < 12 && at !== null && byId.has(at); step += 1) {
+        if (placeInDoubt(tables, pack, at)) return true;
+        at = now(byId.get(at)!.parentId);
+      }
+      return false;
     };
     const sent = tables.level_door_ties.find((t) => t.grid_id === level.id && t.pack_id === pack && t.shape === packShape(pack))?.ways as Row | undefined;
     return entriesOf(pack, 'route').some((e) => {
       const id = String(e.pack_entry_id);
       if (e.removed === true || !wayHidden(pack, id) || wayShown(level.campaign_id, pack, id)) return false;
       const way = wholeOf(e);
-      if (sent && id in sent && asText(sent[id]) === asText(way.door)) return false;
+      if (own !== null && sent && id in sent && asText(sent[id]) === asText(way.door) && !strays(way.from) && !strays(way.to)) return false;
       return under(way.from) || under(way.to);
     });
   };
