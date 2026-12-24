@@ -1,0 +1,1 @@
+- 2026-12-22 — [process] Previews run in a GitHub environment `preview` with a Vercel token of their own, and Francis approves each build — a preview's token can also change the live site, so it must not be open to a workflow on any branch once the repository's own token is deleted (follows #1598). It replaces his answer of 03:00 UTC the same day, that previews may stop
