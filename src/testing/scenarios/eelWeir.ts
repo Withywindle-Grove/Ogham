@@ -57,6 +57,9 @@ export function packOf(hooks: Record<string, HookData>): ReadPack {
       person('mother-tallow', 'Mother Tallow', { role: 'harbour clerk', wants: 'Owes the reed guild', secret: 'Bribes the night watch', gmOnly: ['secret'] }),
       person('masked-one', 'The masked one', { role: 'Lamplighter', gmOnly: ['role'] }),
       person('nameless-one', 'The nameless one', { name: 'Lamplighter', role: 'ferry hand', gmOnly: ['name'] }),
+      person('veiled-one', 'Isolde the drowned queen', { playerView: { name: 'A veiled traveller' } }),
+      person('veiled-masked-one', 'The masked queen', { playerView: { name: 'A sluice keeper' }, gmOnly: ['name'] }),
+      person('veiled-odd-one', 'Isolde by number', { playerView: { name: 7 } }),
       ...MARKS.map(([id, gmOnly]) => person(id, 'Old Marrow', { name: 'Old Marrow', role: 'ferryman', gmOnly })),
     ],
   };

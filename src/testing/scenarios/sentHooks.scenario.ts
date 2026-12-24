@@ -20,7 +20,7 @@ import { beside, BODY, byTheWeir, everything, MARKS, MARROW, packOf, send, tallo
 import { leaksIn, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261223110000_hook_1728_giver_and_end.sql';
-const KEEP_SEND_GIVER = 'private.keep_send_giver of supabase/migrations/20261225110000_hook_1951_giver_guard.sql';
+const KEEP_SEND_GIVER = 'private.keep_send_giver of supabase/migrations/20261226010405_scene_2058_person_box.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/hook-1728-giver-and-end.test.ts' });
 const giverMirrors = { rule: KEEP_SEND_GIVER, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/hidden-canary.test.ts' };
 
@@ -68,6 +68,9 @@ const GIVERS: Array<[why: string, hook: HookData, kept: SendGiver | null]> = [
   ['a blank name', { giver: { name: ' \n ', role: 'ferryman' } }, null],
   ["a giver the pack marks as the GM's", { giver: { name: 'Lamplighter', role: '' }, gmOnly: ['giver'] }, null],
   ["a person whose role the pack marks as the GM's", { giver: { name: 'The masked one', role: 'Lamplighter' }, giverNpcId: 'masked-one' }, { name: 'The masked one', role: '' }],
+  ['a person with a name for players', { giver: { name: 'Isolde the drowned queen', role: 'ferry hand' }, giverNpcId: 'veiled-one' }, { name: 'A veiled traveller', role: 'ferry hand' }],
+  ["a person with a name for players, whose own name the pack marks as the GM's", { giver: { name: 'Isolde', role: '' }, giverNpcId: 'veiled-masked-one' }, { name: 'A sluice keeper', role: '' }],
+  ["a person whose name for players isn't words: no giver, never the plain name", { giver: { name: 'Isolde', role: '' }, giverNpcId: 'veiled-odd-one' }, null],
   ["a person whose name the pack marks as the GM's", { giver: { name: 'Lamplighter', role: 'ferry hand' }, giverNpcId: 'nameless-one' }, null],
   // The hook's own entry has no mark, as in a pack imported before #1906: the person's mark alone keeps them for the GM.
   ...MARKS.map(([id, mark, hides]): (typeof GIVERS)[number] => [`the person ${id}, marked ${JSON.stringify(mark)}`, { giver: MARROW, giverNpcId: id }, hides ? null : MARROW]),

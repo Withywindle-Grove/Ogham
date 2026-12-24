@@ -34,6 +34,7 @@ import { groupNightRpcs, isNightResult, nightUndoRefusal } from './fakeDb/groupN
 import { harmSteps, ruleHitRpcs } from './fakeDb/ruleHits.ts';
 import { TRAP_TABLES, trapRpcs, trapStatesPart, trapUndoRefusal } from './fakeDb/traps.ts';
 import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
+import { foesForPlayers, mentorName, otherSideForPlayers } from './fakeDb/personNames.ts';
 import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } from './fakeDb/sentHooks.ts';
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
@@ -5590,7 +5591,7 @@ export function createFakeDb(): FakeWorld {
       if (source === 'treasure' && kind && tables.party_xp_lines.some((l) => l.campaign_id === campaign && l.source === 'treasure' && l.from_kind === kind && l.from_ref === ref && !l.undone)) {
         return { data: null, error: { message: 'duplicate key value violates unique constraint "party_xp_lines_treasure_once"', code: '23505' } };
       }
-      const row: Row = { id: newId('party-xp'), campaign_id: campaign, source, amount, what: said, from_kind: kind, from_ref: ref, shared_in: null, removed: false, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
+      const row: Row = { id: newId('party-xp'), campaign_id: campaign, source, amount, what: source === 'foes' ? foesForPlayers(tables, campaign, said, plainText) : said, from_kind: kind, from_ref: ref, shared_in: null, removed: false, undone: false, version: 1, created_by: me(), created_at: new Date().toISOString() };
       tables.party_xp_lines.push(row);
       if (treasure) tables.party_xp_counts.push({ xp_line_id: row.id, line_id: treasure.id, campaign_id: campaign, units });
       log('party_xp_lines', null, structuredClone(row), tag);
@@ -5914,7 +5915,7 @@ export function createFakeDb(): FakeWorld {
         run,
         kind,
         answer: kind === 'distance' ? null : said,
-        other_name: named,
+        other_name: otherSideForPlayers(tables, card, named, plainText),
         distance: kind === 'distance' ? distance : null,
         unit: kind === 'distance' ? trimmed(unit) : null,
         group_number: null,
@@ -6996,14 +6997,16 @@ export function createFakeDb(): FakeWorld {
     const m = (mentor ?? {}) as Row;
     const same = (r: Row) => r.campaign_id === campaign && !r.undone && (r.actor_id ?? null) === (m.actorId ?? null) && (r.pack_id ?? null) === (m.packId ?? null) && (r.entry_id ?? null) === (m.entryId ?? null);
     const standing = tables.mentors.find(same);
+    const sent = typeof m.name === 'string' ? m.name.trim() : '';
+    const name = m.packId ? mentorName(tables, m.packId, m.entryId, sent, patch.shown === true || standing?.shown === true, plainText) : sent;
+    if (name === null && sent) return raised("The pack keeps this person's name from players.");
     if (standing) {
-      if (Object.entries(patch).every(([k, v]) => standing[k] === v)) return copy(standing);
+      if (Object.entries(patch).every(([k, v]) => standing[k] === v) && (!name || standing.name === name)) return copy(standing);
       const was = structuredClone(standing);
-      Object.assign(standing, patch, { version: Number(standing.version) + 1 });
+      Object.assign(standing, patch, (patch.shown === true || patch.marked === true) && name ? { name } : {}, { version: Number(standing.version) + 1 });
       log('mentors', was, structuredClone(standing), tag);
       return copy(standing);
     }
-    const name = typeof m.name === 'string' ? m.name.trim() : '';
     if (!name) return raised("Say the mentor's name, in 200 characters or fewer.");
     const row: Row = {
       // Like the database: only a pack's mentor the GM shows joins the list as the pack's (`from_pack`); one marked first does not.
