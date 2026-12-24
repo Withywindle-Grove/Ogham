@@ -77,7 +77,7 @@ export function NoticeTileSpecimens({ Specimen }: { Specimen: (props: { name: st
       <Specimen name={name}>
         <BookFaces>
           <div className="players-notices">
-            <GmNoticeTile icon={icon} words={words} tap={null} onTap={nothing} onClose={nothing} side={side} below={drawn} />
+            <GmNoticeTile icon={icon} words={words} tap={null} onTap={nothing} onClose={nothing} side={side && <div className="notice-tile__side">{side}</div>} below={drawn && <div className="notice-tile__below">{drawn}</div>} />
           </div>
         </BookFaces>
       </Specimen>

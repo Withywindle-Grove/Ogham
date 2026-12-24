@@ -67,7 +67,9 @@ export interface RestSheetFacts {
 export const nightRuleFor = ({ setting, mode, modes, choices }: Pick<RestSheetFacts, 'setting' | 'mode' | 'modes' | 'choices'>): NightRule | null => {
   const entries = setting?.all ?? [];
   const conditions = offeredConditions(entries);
-  const withheld = new Set(entries.flatMap((e) => (e.kind === 'condition' && !conditions.some((c) => c.id === e.packEntryId) ? [e.packEntryId] : [])));
+  // The offered conditions come from the same entries, so an id here is its own entry's.
+  const offered = new Set(conditions.map((c) => c.id));
+  const withheld = new Set(entries.flatMap((e) => (e.kind === 'condition' && !offered.has(e.packEntryId) ? [e.packEntryId] : [])));
   return nightRuleOf({ mode, modes, choices, conditions, withheld });
 };
 
