@@ -17,6 +17,7 @@ import { leftLandingsOf, loadLeftPlaces } from './leftLandings.ts';
 import { shownToGroups } from './shownToGroups.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
+import { waysInPlay } from './placesInPlay.ts';
 import { loadRenames, type PackLocationReads } from './renamedPlaces.ts';
 import { doorLetsThrough, doorStateOf, loadDoorStates } from './doors.ts';
 import { asRevealed, loadKeysHeld, loadWayReveals, loadWayStates, moveOnStart, wayStatesOf, type KeyHeld, type MoveOnFrom } from './wayStates.ts';
@@ -234,9 +235,10 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 /**
  * The GM's Move on, read for the expedition under way: where the party's first group is, the links leaving it in that
  * place's pack, and each far end's name, number, campaign place and whether it was shown. Null when the party is at
- * no pack place, or when something can't be read.
+ * no pack place, or when something can't be read. `asked`: the row of the route a waiting ask names, there though it is
+ * switched off: until `campaign_ways_on` leaves such a way out too, the caller can ask for it (#2086).
  */
-export async function loadMoveOn(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom): Promise<MoveOnRead | null> {
+export async function loadMoveOn(db: Db, campaignId: string, expeditionId: string, from?: MoveOnFrom, asked?: string): Promise<MoveOnRead | null> {
   const start = await moveOnStart(db, campaignId, expeditionId, from);
   if (!start) return null;
   const { visits, herePlace } = start;
@@ -291,9 +293,9 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     const barrier = readBarrier(r.data.barrier, 'gm');
     return route ? [{ route, barrier: shut(route) ? obstacleOf(route, barrier) : barrier }] : [];
   });
-  const offered = await openRoutes(db, campaignId, packId, read, renames, states.opened);
-  if (!offered) return null;
-  const listed = new Set(offered.map(({ route }) => route.id));
+  const open = await openRoutes(db, campaignId, packId, read, renames, states.opened);
+  if (!open) return null;
+  const listed = new Set(open.map(({ route }) => route.id));
   const routes = read.filter(({ route }) => listed.has(route.id) || closed(route));
   const ways = waysFrom(routes, hereEntry, madeAs, renames).map((way) => ({ ...way, ...(shut(way.route) ? { locked: true } : {}), ...(closed(way.route) ? { closed: true } : {}) }));
   const keyIds = ways.flatMap((w) => (w.locked && w.route.locked?.keyItemId ? [w.route.locked.keyItemId] : []));
@@ -308,6 +310,8 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const players = new Map<string, PlayersRead>();
   let left: Set<string> | null = new Set();
   let playersUnread = false;
+  // The ways in play (#2086): none to a place, nor by a way, that the campaign has switched off.
+  let offered: WayFromHere[] = [];
   if (farIds.length > 0) {
     // Two lines read side by side (FB-3, #1369): the far ends' entries, then the places they sit in; and the campaign's
     // places for them, then what was shown there and which were left. Neither waits for the other.
@@ -346,6 +350,11 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     const { entries, parentOf, parents } = names;
     const { placeOf, shown } = campaignPlaces;
     left = campaignPlaces.left;
+    const askedRoute = whole.find((r) => r.id === asked)?.packEntryId;
+    const inPlay = await waysInPlay(db, campaignId, ways, { packId, entryId: hereEntry }, [...(hereRow.kind === 'found' ? [hereRow.row] : []), ...entries, ...whole], (id) => placeOf.has(id), (id) => id === askedRoute);
+    if (!inPlay) return null;
+    offered = inPlay;
+    const offeredEnds = new Set(offered.map((w) => w.farEnd));
     const [, , waysOn] = await early;
     // As campaign_ways_on gives it to a group at this place: nothing at all until something of this place has been
     // shown to that group (mc-28b), and a far end's name only once something of it has been shown to the same group.
@@ -354,7 +363,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     const farShown = (placeId: string) => hereGroups.some((g) => shown.has(`${placeId}:${g}`));
     playersUnread = waysOn === null;
     const parentName = new Map(parents.map((p) => [p.packEntryId, text(p.name)]));
-    for (const id of farIds) {
+    for (const id of offeredEnds) {
       const entry = ofKindByRef(entries, 'location', id);
       const data = entry?.data ?? {};
       const placeId = placeOf.get(id) ?? null;
@@ -372,7 +381,7 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
     for (const link of [...(waysOn ?? [])].sort((a, b) => a.groupNumber - b.groupNumber)) {
       if (!groupsHere.has(link.groupNumber) || link.to) continue;
       const far = farOfRoute.get(routeOfRow.get(link.routeId) ?? '');
-      if (far && !players.has(far)) players.set(far, { number: link.number, elsewhere: link.elsewhere });
+      if (far && offeredEnds.has(far) && !players.has(far)) players.set(far, { number: link.number, elsewhere: link.elsewhere });
     }
   }
   const [[switches, hereChain], [keys, ...chains]] = await Promise.all([early, late]);
@@ -382,6 +391,6 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const farChains = chainOfId(farIds, throughIds.length);
   // No way back to a landing place (fx3-1): a far end that is its Area's arrival place, left, is not offered at all.
   for (const id of leftLandingsOf(farChains, left ?? new Set())) [farEnds, farChains, players].forEach((m) => m.delete(id));
-  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways: ways.filter((w) => farEnds.has(w.farEnd)), farEnds, groups: Math.max(1, groups.size), throughs, farChains, hereChain, switches, wayOut, hereArea, players, playersUnread, keys, routeRows: new Map(whole.map((r) => [r.id, r.packEntryId])) };
+  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways: offered.filter((w) => farEnds.has(w.farEnd)), farEnds, groups: Math.max(1, groups.size), throughs, farChains, hereChain, switches, wayOut, hereArea, players, playersUnread, keys, routeRows: new Map(whole.map((r) => [r.id, r.packEntryId])) };
 }
 

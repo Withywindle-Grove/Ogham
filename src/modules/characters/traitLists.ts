@@ -12,6 +12,7 @@ import { gearLines, type KitItem } from './startingGear.ts';
 import { spellRollOf, type SpellRoll } from './traitSpellRoll.ts';
 import { levelWord } from './levelNames.ts';
 import { idsOfEntry, resolveReplaced } from '../library/stack.ts';
+import { traitListLevelsOf } from '../library/levelUpRules.ts';
 import { usesWords } from './traitChips.ts';
 
 /** A gear line in words: "Rope ×2", "Arrows · 10", a one-off by its name. */
@@ -114,6 +115,8 @@ export interface TraitList {
   rolls: number;
   /** No result twice (07 `distinct`, pf-16): a second take of an entry already picked is refused. */
   distinct: boolean;
+  /** Picks at set levels, for the classes named (07 `atLevels` with `forClasses`, ZS-F5); absent without. */
+  levels?: { atLevels: number[]; forClasses: string[] };
   entries: TraitEntry[];
 }
 
@@ -121,6 +124,12 @@ export interface TraitList {
 const rollsOf = (value: unknown): number => {
   const n = whole(value);
   return n !== null && n >= 1 ? n : 1;
+};
+
+/** A list's set levels, spread into it: nothing for a list without them. */
+const levelsOf = (data: Record<string, unknown>): Pick<TraitList, 'levels'> => {
+  const levels = traitListLevelsOf(data);
+  return levels ? { levels } : {};
 };
 
 /**
@@ -166,6 +175,7 @@ export function traitListsOf(entries: readonly { kind: string; packEntryId: stri
       source: text(e.data.source),
       rolls: rollsOf(e.data.rolls),
       distinct: e.data.distinct === true,
+      ...levelsOf(e.data),
       entries: (Array.isArray(e.data.entries) ? e.data.entries : []).filter(isRecord).flatMap((raw, index) => {
         const id = text(raw.id) || `entry-${index + 1}`;
         const name = text(raw.name) || id;
@@ -327,16 +337,34 @@ export function optionSpecOn(spec: string, choices: Readonly<Record<string, stri
   return sharedSpecOn(spec, choices);
 }
 
+/** Who picks from a list with set levels (07 `atLevels`): every id the class goes by (`idsOfRef`), and the level. */
+export interface TraitTaker {
+  classIds: readonly string[];
+  level: number;
+}
+
+/** A list with set levels as this character takes it: a pick for each level reached; undefined with none to make. */
+function forTaker(list: TraitList, taker: TraitTaker): TraitList | undefined {
+  if (!list.levels) return list;
+  const { atLevels, forClasses } = list.levels;
+  if (forClasses.length > 0 && !forClasses.some((id) => taker.classIds.includes(id))) return undefined;
+  const picks = atLevels.filter((level) => level <= taker.level).length;
+  return picks > 0 ? { ...list, rolls: picks } : undefined;
+}
+
 /**
  * The trait-list steps: one per list a visible sheet field points at (`from`), in the fields' order (the layout's,
  * which is the pack's). A field whose list the setting doesn't have makes no step (it's free text, as before).
  * With `context` (creation, m5b-0c slice 6, cr-17): a `{race}` in the field's `from` is the character's race; a list
  * or field whose option is off makes no step; nor does a list that leaves out the character's race.
+ * With `taker` (creation and its To finish card, #2102): a list with set levels (07 `atLevels`, ZS-F5) asks for one pick
+ * for each listed level the character has reached; it makes no step below its first level, or for a class it does not
+ * name. Left out (the sheet's readings of what was picked), such a list reads as any other.
  */
 export function traitSteps(
   fieldDefs: readonly FieldDefinition[],
   lists: readonly TraitList[],
-  context: { layout?: ReadonlyMap<string, LayoutHint>; raceId?: RaceIds; choices?: Readonly<Record<string, string>> } = {},
+  context: { layout?: ReadonlyMap<string, LayoutHint>; raceId?: RaceIds; choices?: Readonly<Record<string, string>>; taker?: TraitTaker } = {},
 ): TraitStep[] {
   const steps: TraitStep[] = [];
   const choices = context.choices ?? null;
@@ -348,11 +376,12 @@ export function traitSteps(
     if (!wanted) continue;
     // A per-race list's field is kept as text by the campaign (the pattern isn't a list id): it keeps the name.
     if (pattern && field.type !== 'list' && field.type !== 'text' && field.type !== 'longtext') continue;
-    const list = listFor(lists, wanted, context.raceId);
+    const found = listFor(lists, wanted, context.raceId);
+    const list = found && context.taker ? forTaker(found, context.taker) : found;
     if (!list || steps.some((s) => s.id === list.id)) continue;
     if (choices && (!optionSpecOn(hint?.option ?? '', choices) || !optionSpecOn(list.option, choices))) continue;
     if (leavesOut(list, context.raceId)) continue;
-    steps.push({ id: list.id, list, field, keeps: field.type === 'list' && listById(lists, field.from ?? '') === list ? 'id' : 'name' });
+    steps.push({ id: list.id, list, field, keeps: field.type === 'list' && listById(lists, field.from ?? '') === found ? 'id' : 'name' });
   }
   return steps;
 }
@@ -483,6 +512,9 @@ export function traitValues(step: TraitStep, picks: readonly TraitPick[]): strin
   return picks.map((p) => traitValue(step, p)).join(TRAIT_PICKS_JOIN);
 }
 
+/** Whether the field may hold more than one pick: a list rolled more than once, or one with set levels, whose count grows. */
+const holdsSeveral = (list: TraitList): boolean => list.rolls > 1 || !!list.levels;
+
 /**
  * The picks a saved value holds (pf-16): one pick, or several joined by "; " (a list rolled more often, or a list rolled
  * once with a later level's pick after it, #1352). A value that is one entry as a whole (an id, or a name with "; " in
@@ -497,7 +529,57 @@ export function traitPicksOf(step: TraitStep, saved: unknown): TraitPick[] {
     const pick = traitPickOf(step, part);
     return pick ? [pick] : [];
   });
-  return step.list.rolls > 1 || parts.some((p) => 'entryId' in p) ? parts : [whole];
+  return holdsSeveral(step.list) || parts.some((p) => 'entryId' in p) ? parts : [whole];
+}
+
+/**
+ * Whether a list put off has nothing left to pick, so To finish leaves it out (#2102). Only for a list with set levels:
+ * it gives this character no pick (no step), or every pick is made (a level-up makes one too) and none of those picked
+ * rolls a spell, which the card would still ask for.
+ */
+export function nothingLeftToPick(id: string, lists: readonly TraitList[], steps: readonly TraitStep[], values: Readonly<Record<string, unknown>>): boolean {
+  if (!lists.some((l) => l.id === id && l.levels)) return false;
+  const step = steps.find((s) => s.id === id);
+  if (!step) return true;
+  const picks = traitPicksOf(step, values[step.field.key]);
+  return picks.length >= step.list.rolls && !picks.some((p) => 'entryId' in p && step.list.entries.some((e) => e.id === p.entryId && e.spellRoll));
+}
+
+/**
+ * The lists with set levels that hold more picks than the character may have (#2102): the level was lowered after they
+ * were made. `every` the steps read without a taker, `now` those for the character as it is.
+ */
+export function overPicked(every: readonly TraitStep[], now: readonly TraitStep[], values: Readonly<Record<string, unknown>>): TraitStep[] {
+  return every.filter((s) => s.list.levels && traitPicksOf(s, values[s.field.key]).length > (now.find((n) => n.id === s.id)?.list.rolls ?? 0));
+}
+
+/** A creation record without what these lists' picks granted: gear, coins and the spell rolled (traitGear.ts keeps them; #2102). */
+export function withoutTraitGrants(creation: Readonly<Record<string, unknown>>, ids: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...creation };
+  for (const key of ['traitGear', 'traitMoney', 'traitSpells']) {
+    const all = out[key];
+    if (!isRecord(all)) continue;
+    const left = Object.fromEntries(Object.entries(all).filter(([id]) => !ids.includes(id)));
+    if (Object.keys(left).length > 0) out[key] = left;
+    else delete out[key];
+  }
+  return out;
+}
+
+/**
+ * The steps still to walk after a level changed on Who they are (#2102): `steps` as set before it, with the trait-list
+ * steps ("trait:<id>") of `now`, the steps the level gives: one it no longer gives goes, a new one comes in at its place.
+ * Any other step stays, also one with nothing left to ask (it says why, clo-17).
+ */
+export function withTraitStepsOf(now: readonly string[], steps: readonly string[]): string[] {
+  const isTrait = (step: string) => step.startsWith('trait:');
+  const out = steps.filter((s) => !isTrait(s) || now.includes(s));
+  now.forEach((step, at) => {
+    if (!isTrait(step) || out.includes(step)) return;
+    const next = now.slice(at + 1).find((s) => out.includes(s));
+    out.splice(next === undefined ? out.length : out.indexOf(next), 0, step);
+  });
+  return out;
 }
 
 /** How many times each entry is picked (a list without `distinct` may take one twice). */
@@ -547,8 +629,8 @@ export function tapTraitPick(list: TraitList, picks: readonly TraitPick[], entry
  * joins the picks with "; ", so one would read back as two picks.
  */
 export function addTraitOther(list: TraitList, picks: readonly TraitPick[], other: string, note: string): { picks: TraitPick[] } | { problem: string } {
+  if (holdsSeveral(list) && `${other}${note}`.includes(';')) return { problem: "A name or note can't hold a semicolon on this list. Use a comma instead." };
   if (list.rolls <= 1) return { picks: [{ other, note }] };
-  if (`${other}${note}`.includes(';')) return { problem: "A name or note can't hold a semicolon on this list. Use a comma instead." };
   if (list.distinct && picks.some((p) => ('other' in p ? p.other : (list.entries.find((e) => e.id === p.entryId)?.name ?? '')).toLowerCase() === other.toLowerCase())) return { problem: `${other} is already yours.` };
   if (picks.length >= list.rolls) return { problem: `${countWords(picks.length, list.rolls)}: take one off to pick another.` };
   return { picks: [...picks, { other, note }] };
@@ -610,7 +692,7 @@ export function traitLookup(lists: readonly TraitList[]): TraitLookup {
     // N picks (pf-16; a later level's pick after the first, #1352): each by its name, "Eel catcher, Reed cutter". On a
     // list rolled once, only when a part is an entry (a typed Other… there may hold "; ", `traitPicksOf`).
     const parts = value.split(TRAIT_PICKS_JOIN).map((part) => ({ part, name: list.entries.find((e) => e.id === part)?.name }));
-    if (list.rolls <= 1 && !parts.some((p) => p.name)) return null;
+    if (!holdsSeveral(list) && !parts.some((p) => p.name)) return null;
     return parts.map((p) => p.name ?? p.part).join(', ');
   };
 }

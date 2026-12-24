@@ -11,6 +11,7 @@ import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { ModifierLine } from './checks.ts';
 import type { Amount } from './clock.ts';
+import { plainWords } from '../library/linkMarks.ts';
 import type { Chance } from './modes.ts';
 import { storedChance, type ReminderSpec } from './reminders.ts';
 import { reminderKey, remindersKey, type ReminderAddChange, type ReminderEditChange } from './reminderTaps.ts';
@@ -79,10 +80,11 @@ export function toCheckResult(row: Record<string, unknown>): CheckResult {
     outcome: row.outcome === 'hit' ? 'hit' : 'miss',
     atSeconds: num(row.at_seconds),
     modifiers: mods.map((m) => ({ label: String(m.label ?? ''), add: typeof m.add === 'number' ? m.add : null, source: String(m.source ?? 'rules') })),
-    note: str(row.note),
+    // Link marks as labels (#2071): "Reveal to players" starts from these words, and an older hit still holds the marks.
+    note: plainWords(row.note),
     tableId: str(row.table_id),
     roll: str(row.roll),
-    rowText: str(row.row_text),
+    rowText: plainWords(row.row_text),
     revealed: row.revealed === true,
     secret: row.secret !== false,
     version: num(row.version, 1),
