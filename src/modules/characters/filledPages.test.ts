@@ -252,16 +252,118 @@ describe('text in a run of boxes', () => {
   });
 
   // Purpose: traits run on from the first box to the second; what is left goes to the extra page under the first box's
-  // title, and the last box says where.
+  // title, and the last box says where. Each name is written once, and that of the trait broken there (6) once more.
   it('goes from box to box and then to the extra page', () => {
     const pages = filledPages(sheetOf(...two), { ...nobody, name: 'Brannoch', traits: traits(12) }, measure);
     expect(pages).toHaveLength(2);
     const words = said(pages).join('\n');
-    for (let n = 1; n <= 12; n += 1) expect(words.match(new RegExp(`Trait ${n}\\.`, 'g'))).toHaveLength(1);
+    for (let n = 1; n <= 12; n += 1) expect(words.match(new RegExp(`Trait ${n}\\.`, 'g')), `Trait ${n}`).toHaveLength(n === 6 ? 2 : 1);
     expect(pages[0]!.words.at(-1)!.text).toBe('More on page 2');
     expect(linesOf(pages[1]!)[1]).toBe('Traits');
     expect(pages[0]!.words.some((w) => w.left > 260)).toBe(true);
     expect(new Set(pages[0]!.words.map((w) => w.size))).toEqual(new Set([SMALLEST]));
+  });
+
+  // Purpose: a table's rows stand under the trait, a line each; what the boxes cannot hold goes on the extra pages,
+  // each with the trait's name over it, and no row is lost or said twice.
+  it.each([
+    ['fits', 6, 1],
+    ['does not fit', 40, 2],
+    ['fills more than one extra page', 100, 4],
+  ])('writes the rows of a table that %s', (_, count, pageCount) => {
+    const rows = Array.from({ length: count }, (_, i) => `Row${i + 1}: sign${i + 1}`);
+    const box = sheetOf(line(500, { box: [500, 500, 2000, 1200], show: 'traits', lines: 'many', title: 'Traits' }));
+    const pages = filledPages(box, { ...nobody, name: 'Brannoch', traits: [{ name: 'Reads the fen', text: 'Once a day.', lines: rows.map((text) => ({ lead: '', text, row: true as const })) }, long('Wick', 5)] }, measure);
+    expect(pages).toHaveLength(pageCount);
+    const lines = pages.flatMap(linesOf);
+    for (const row of rows) expect(lines.filter((line) => line === row), row).toHaveLength(1);
+    expect(linesOf(pages[0]!).slice(0, 3)).toEqual(['Reads the fen. Once a day.', 'Row1: sign1', 'Row2: sign2']);
+    if (pageCount === 1) return;
+    expect(linesOf(pages[0]!).at(-1)).toBe('More on page 2');
+    expect(linesOf(pages[1]!).slice(1, 4)).toEqual(['Traits', 'Reads the fen.', expect.stringMatching(/^Row\d+: sign\d+$/)]);
+    for (const page of pages.slice(2)) expect(linesOf(page).slice(1, 3)).toEqual(['Reads the fen.', expect.stringMatching(/^Row\d+: sign\d+$/)]);
+    expect(outside(box, pages)).toEqual([]);
+  });
+
+  const skill = (n: number) => [{ lead: `Skill ${n}`, text: '' }, { lead: '', text: `does thing${n} and more.` }];
+  const thief = (count: number) => ({ name: 'Fen thief', text: 'You have skills.', lines: Array.from({ length: count }, (_, i) => skill(i + 1)).flat() });
+  const inBox = (count: number, height: number) => filledPages(sheetOf(line(500, { box: [500, 500, 2000, height], show: 'traits', lines: 'many', title: 'Traits' })), { ...nobody, name: 'Brannoch', traits: [thief(count)] }, measure);
+
+  // Purpose: with room, each heading and each sentence of a trait has a line of its own, and only the headings are bold.
+  it('starts a new line for each line of a trait, its bold words in bold', () => {
+    const [page] = inBox(2, 1200);
+    expect(linesOf(page!)).toEqual(['Fen thief. You have skills.', 'Skill 1.', 'does thing1 and more.', 'Skill 2.', 'does thing2 and more.']);
+    expect(page!.words.filter((w) => w.bold).map((w) => w.text)).toEqual(['Fen thief.', 'Skill 1.', 'Skill 2.']);
+  });
+
+  // Purpose: where the lines do not fit but the words do, they run on in the box; a bold heading with its stop still
+  // stands apart from the words around it, and no extra page is needed.
+  it('lets the lines of a trait run on in a small box', () => {
+    const pages = inBox(4, 500);
+    expect(pages).toHaveLength(1);
+    expect(wordsOf(pages[0]!)).toContain('and more. Skill 2. does thing2');
+    expect(pages[0]!.words.filter((w) => w.bold).map((w) => w.text).join(' ')).toBe('Fen thief. Skill 1. Skill 2. Skill 3. Skill 4.');
+  });
+
+  // Purpose: running on in the first of two boxes is no gain when the lines fit in both: they are kept, and a heading goes
+  // to the second box with the sentence under it.
+  it('keeps the lines of a trait that fits two boxes', () => {
+    // Two heights, one line apart: in one of them a heading would be the last line of the first box.
+    for (const height of [700, 800]) {
+      const pages = filledPages(sheetOf(...two.map((box) => ({ ...box, box: [box.box[0], 500, 2000, height] }))), { ...nobody, traits: [thief(5)] }, measure);
+      expect(pages).toHaveLength(1);
+      const boxes = [(left: number) => left < 260, (left: number) => left >= 260].map((side) => linesOf({ ...pages[0]!, words: pages[0]!.words.filter((w) => side(w.left)) }));
+      expect(boxes[0]!.at(-1)).toMatch(/^does thing/);
+      expect(boxes.flat()).toEqual(['Fen thief. You have skills.', ...[1, 2, 3, 4, 5].flatMap((n) => [`Skill ${n}.`, `does thing${n} and more.`])]);
+    }
+  });
+
+  // Purpose: a heading wider than a narrow box was cut to be tried there; on the extra page it is whole again, on a line
+  // of its own.
+  it('starts a new line for a heading that a narrow box had cut', () => {
+    const lines = [...['Mud', 'Reeds', 'Fog', 'Ice'].map((text) => ({ lead: '', text })), { lead: 'Marshwalkersbootsofreedandiron', text: '' }, { lead: '', text: 'Dry feet.' }];
+    const narrow = sheetOf(line(500, { box: [500, 500, 500, 420], show: 'traits', lines: 'many', title: 'Traits' }));
+    const pages = filledPages(narrow, { ...nobody, name: 'Brannoch', traits: [{ name: 'Fen', text: 'Go.', lines }] }, measure);
+    expect(linesOf(pages[1]!).slice(-3)).toEqual(['Ice', 'Marshwalkersbootsofreedandiron.', 'Dry feet.']);
+  });
+
+  // Purpose: a heading never stands alone at the foot of a box or of an extra page.
+  it('takes a heading to the next page with the words under it', () => {
+    for (const count of [90, 91]) {
+      const pages = inBox(count, 500);
+      expect(pages.length).toBeGreaterThan(3);
+      for (const page of pages.slice(1)) expect(linesOf(page).at(-1)).toMatch(/^does thing/);
+      expect(linesOf(pages[0]!).slice(-2)).toEqual([expect.stringMatching(/^does thing/), 'More on page 2']);
+    }
+  });
+
+  // Purpose: where the words need the extra page in any case, each heading and each sentence has its line in the box and
+  // on that page, and no word is lost at the place where the text was cut.
+  it('gives each line of a trait its own line in the box and on the extra page', () => {
+    const pages = inBox(20, 500);
+    expect(pages).toHaveLength(2);
+    expect(linesOf(pages[0]!).slice(0, 3)).toEqual(['Fen thief. You have skills.', 'Skill 1.', 'does thing1 and more.']);
+    const extra = linesOf(pages[1]!);
+    expect(extra.slice(1, 3)).toEqual(['Traits', 'Fen thief.']);
+    expect(extra.slice(-4)).toEqual(['Skill 19.', 'does thing19 and more.', 'Skill 20.', 'does thing20 and more.']);
+    const all = pages.map(wordsOf).join(' ');
+    for (let n = 1; n <= 20; n += 1) expect(all.match(new RegExp(`thing${n}\\b`, 'g')), `thing${n}`).toHaveLength(1);
+  });
+
+  // Purpose: the rest of a trait's own text has its name over it on the extra page; a trait that starts there says its
+  // name once.
+  it('says the name again over the rest of a trait, and only there', () => {
+    const cut = filledPages(sheetOf(...two), { ...nobody, name: 'Brannoch', traits: [long('Fen', 300)] }, measure);
+    expect(linesOf(cut[1]!).slice(1, 4)).toEqual(['Traits', 'Fen.', expect.stringMatching(/^fen\d+ /)]);
+    const whole = filledPages(sheetOf(line(500, { show: 'traits', title: 'Traits' })), { ...nobody, name: 'Brannoch', traits: [long('Fen', 30), long('Wick', 5)] }, measure);
+    expect(whole.map(wordsOf).join(' ').match(/Fen\./g)).toHaveLength(1);
+  });
+
+  // Purpose: bold words get a full stop only when they end with no mark of their own.
+  it('gives a lead-in no second mark', () => {
+    const lines = ['At night,', 'Of old…', 'Who goes?', 'By day'].map((lead) => ({ lead, text: 'you wade.' }));
+    const [page] = filledPages(sheetOf(...two), { ...nobody, traits: [{ name: 'Fen', text: 'Go.', lines }] }, measure);
+    expect(page!.words.filter((w) => w.bold).map((w) => w.text)).toEqual(['Fen.', 'At night,', 'Of old…', 'Who goes?', 'By day.']);
   });
 
   // Purpose: a trait's name is bold and its text is not.

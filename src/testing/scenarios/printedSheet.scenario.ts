@@ -10,6 +10,7 @@ import { forgetCampaignSetting } from '../../app/campaignSetting.ts';
 import { storeSettled, useCopyStore as setCopyStore, usePackStore as setPackStore } from '../../app/packCache.ts';
 import { asItsPlayerReads, loadPrintReads, printedCharacter, printedSheetOf } from '../../app/printedCharacter.ts';
 import { keepPrintedNotes, printReadsFromDevice } from '../../app/printFromDevice.ts';
+import { NO_TABLE } from '../../app/traitWords.ts';
 import { assignCompany } from '../../modules/characters/commands.ts';
 import { campaignUnreached, createCompany } from '../../core/campaignCommands.ts';
 import { addNote } from '../../core/notes.ts';
@@ -46,7 +47,10 @@ const LISTED = ['skills', 'traits', 'languages', 'spells', 'spellsReady', 'notes
 const HIDDEN_TRAIT = 'Drowned bargain';
 const HIDDEN_FIELD = 'Owes the heron king a name';
 const NOT_HELD = 'Crown of the drowned bell';
-const ALL_SECRETS = [...SECRETS.ring, HIDDEN_TRAIT, HIDDEN_FIELD, 'heron king', NOT_HELD, 'drowned bell', 'Weeping hook', 'turns in the hand', ...SECRETS.heronFever];
+/** A trait that names two of the fen setting's tables: one that players read, and one that is the GM's. */
+const REED_SENSE = { name: 'Reed sense', note: { blocks: [{ p: 'Hears what the reeds heard.' }, { tableRef: 'first-charms' }, { tableRef: 'fen-sky' }] } };
+const HIDDEN_ROW = 'Drizzle';
+const ALL_SECRETS = [HIDDEN_ROW,...SECRETS.ring, HIDDEN_TRAIT, HIDDEN_FIELD, 'heron king', NOT_HELD, 'drowned bell', 'Weeping hook', 'turns in the hand', ...SECRETS.heronFever];
 
 const CROWN = { id: 'crown-01', name: NOT_HELD, category: 'magic-ring' };
 /** Worn and not identified: its armour is on the paper, and its bonus is the GM's (armour class 7, and not 4). */
@@ -76,7 +80,7 @@ function printedPack(): ReadPack {
       ],
       classes: [
         ...fen.classes.filter(({ id }) => id !== 'reed-witch'),
-        { ...witch, progression: witch.progression.map((row) => ({ ...row, spellSlots: [2] })), abilities: [{ name: 'Reed sense', note: 'Hears what the reeds heard.' }] },
+        { ...witch, progression: witch.progression.map((row) => ({ ...row, spellSlots: [2] })), abilities: [REED_SENSE] },
       ],
       // A hidden trait: the GM's sheet shows it, and the player's does not.
       races: fen.races.map((race) => (race.id === 'stone-kin' ? { ...race, abilities: [{ name: HIDDEN_TRAIT, note: 'The heron king holds the price.' }], gmOnly: ['abilities'] } : race)),
@@ -187,7 +191,7 @@ export const scenarios: Scenario[] = [
       const gm = await print(ctx, 'gm', made);
       const player = await print(ctx, 'playerA', made);
       // The test is worth something only if the GM's device holds the secrets to begin with.
-      expect(leaksIn(readText(gm.reads), [HIDDEN_TRAIT, HIDDEN_FIELD, NOT_HELD, BLADE.name]), `the GM's own reads hold what is hidden (${ctx.side})`).toEqual([HIDDEN_TRAIT, HIDDEN_FIELD, NOT_HELD, BLADE.name]);
+      expect(leaksIn(readText(gm.reads), [HIDDEN_TRAIT, HIDDEN_FIELD, NOT_HELD, BLADE.name, HIDDEN_ROW]), `the GM's own reads hold what is hidden (${ctx.side})`).toEqual([HIDDEN_TRAIT, HIDDEN_FIELD, NOT_HELD, BLADE.name, HIDDEN_ROW]);
       expect(gm.character, `what the paper is made from (${ctx.side})`).toEqual(player.character);
       expect(gm.pages, `the paper itself (${ctx.side})`).toEqual(player.pages);
       expect(leaksIn(readText(gm.character) + wordsOf(gm.pages), ALL_SECRETS), `the GM's paper holds nothing hidden (${ctx.side})`).toEqual([]);
@@ -239,7 +243,8 @@ export const scenarios: Scenario[] = [
       expect(SHOWN.filter((show) => !character.figures[show]), `boxes with no words (${ctx.side})`).toEqual([]);
       expect(character).toMatchObject({
         figures: { name: 'Wren of the Reeds', class: 'Reed Witch', race: 'Stone kin', title: 'Witch', company: 'The Reedmouth Wardens', level: '3', hp: '5', hpMax: '9', xp: '2,650', xpNext: '4,800', xpBonus: '+10%', 'coin.gp': '14', ac: '6', acUnarmoured: '9', motto: 'The reeds remember.' },
-        traits: [{ name: 'Reed sense', text: 'Hears what the reeds heard.' }],
+        // Each row of the table that players read, and a line where the GM's own stands.
+        traits: [{ name: 'Reed sense', text: 'Hears what the reeds heard.', lines: [{ lead: 'First charms', text: 'd2', row: true }, ...['1: Light and dark', '2: Mire grip', NO_TABLE].map((text) => ({ lead: '', text, row: true }))] }],
         languages: ['Fen common', 'Reedspeak'],
         spellsReady: ['Mire grip', 'Mire grip'],
         notes: ['Owes the ferryman two nights of light.', 'Keeps a dry wick in her hat.'],

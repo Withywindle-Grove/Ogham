@@ -129,6 +129,17 @@ describe("pack:check on an ability's roll (plf-6)", () => {
     expect(out).toContain('skills "keen-ear" (Keen ear), which rulesSets "fen-rules" skill "listening"');
   });
 
+  // Purpose: a skill to which its class gives its own die (`skills.dice`) is compared on that die, as the app does: "2" on
+  // a d6 in a percentage class is a chance, and a note would be false. Without its own die the same "2" is noted.
+  it("reads a class skill's own die before the class's", () => {
+    const pack = fixture();
+    const own = { ...pack.classes[0].skills, die: '%', byLevel: [{ level: 1, 'keen-ear': 2 }] };
+    pack.classes[0].skills = { ...own, dice: { 'keen-ear': 'd6' } };
+    expect(abilityRollCheck(pack).notes).toEqual([]);
+    pack.classes[0].skills = own;
+    expect(abilityRollCheck(pack).notes).toEqual([expect.stringContaining('its value at level 1 (2) can\'t be compared')]);
+  });
+
   // Purpose: a pack without the field reads as before: the existing fixtures get no line from these checks.
   it('leaves the existing fixtures as they were', () => {
     for (const name of ['g07-format', 'm5b-creation', 'm7-format', 'options-gates', 'creation-full']) {

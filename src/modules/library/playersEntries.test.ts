@@ -59,8 +59,14 @@ describe('the entries as players read them', () => {
     expect(ids(all).filter((id) => !['stone-kin', 'spear'].includes(id))).toEqual(['plain']);
   });
 
+  // Purpose: a table is the GM's unless its pack opens it with the word false; a rumours table is never open.
+  it('keeps the tables that the pack opens to players, and no other', () => {
+    const table = (id: string, more: Record<string, unknown> = {}) => entry('table', { id, rows: [], ...more });
+    expect(ids([table('open', { gmOnly: false }), table('said-nothing'), table('closed', { gmOnly: true }), table('wrong-word', { gmOnly: 'false' }), table('heard', { gmOnly: false, uses: ['world.rumours'] })])).toEqual(['open']);
+  });
+
   // Purpose: a kind that no printed sheet is worked out from is left out, whoever may read it.
   it('leaves out the kinds that the paper does not use', () => {
-    expect(ids([entry('startingKit', { id: 'warden-kit' }), entry('condition', { id: 'heron-fever' }), entry('table', { id: 'rumours' })])).toEqual([]);
+    expect(ids([entry('startingKit', { id: 'warden-kit' }), entry('condition', { id: 'heron-fever' })])).toEqual([]);
   });
 });

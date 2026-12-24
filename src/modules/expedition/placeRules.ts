@@ -174,7 +174,25 @@ export type TableOf = (tableId: string) => ReadTable | null;
  * the text's own pack (`home`) comes first, else any attached pack's, as `pack:check` reads a `tableRef` ("fine if
  * another attached pack has it"). Only what the entries hold: nothing here decides who may see a table (hard rule 5).
  */
-export function tablesOf(entries: readonly { kind: string; packEntryId: string; name: string; data: Record<string, unknown>; packId?: string; optionOff?: string }[], home: string | null = null): TableOf {
+export function tablesOf(entries: readonly TableEntry[], home: string | null = null): TableOf {
+  const entryOf = tableEntriesOf(entries, home);
+  return (tableId) => {
+    const found = entryOf(tableId);
+    return found ? readTable(found.packEntryId, found.name, found.data) : null;
+  };
+}
+
+interface TableEntry {
+  kind: string;
+  packEntryId: string;
+  name: string;
+  data: Record<string, unknown>;
+  packId?: string;
+  optionOff?: string;
+}
+
+/** The table's own entry, as its pack writes it (tablesOf reads it). */
+export function tableEntriesOf(entries: readonly TableEntry[], home: string | null = null): (tableId: string) => TableEntry | null {
   // A table an option switches off is kept in the setting (bq3-17 (6)) but not in play: it draws nothing.
   const tables = entries.filter((e) => e.kind === 'table' && !e.optionOff);
   return (tableId) => {
@@ -182,8 +200,7 @@ export function tablesOf(entries: readonly { kind: string; packEntryId: string; 
     // The entry the id names now, a renamed table by its old id (arch2-7); then every pack's copy of it, the home pack's first.
     const now = ofKindByRef(tables, 'table', id);
     const named = now ? tables.filter((e) => e.packEntryId === now.packEntryId) : [];
-    const found = named.find((e) => home !== null && e.packId === home) ?? named[0];
-    return found ? readTable(found.packEntryId, found.name, found.data) : null;
+    return named.find((e) => home !== null && e.packId === home) ?? named[0] ?? null;
   };
 }
 

@@ -14,7 +14,7 @@
 //    gives its own; saveWorking.ts does that counting, and the screens read it from the plan's batch B on. Until
 //    then these words stay beside the number, not added in.
 import { abilityRollOf, type AbilityRoll } from '../library/abilityRoll.ts';
-import { readTraitNote, type RuleTextBlocks } from '../library/ruleText.ts';
+import { hasLostWords, readTraitNote, type RuleTextBlocks } from '../library/ruleText.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -247,6 +247,10 @@ export interface Trait {
   note: string;
   /** The note when the pack writes it in pf-18's blocks (tfb-5): its entry sets them out one by one. Absent for plain words. */
   noteBlocks?: RuleTextBlocks;
+  /** A note in blocks that has no words of its own (a table named by its id alone): the printed sheet alone reads it. */
+  noteTables?: RuleTextBlocks;
+  /** A part of the note could not be read: the printed sheet says so. */
+  noteCut?: true;
   from: 'kindred' | 'class';
   /** The kindred's or class's name. */
   sourceName: string;
@@ -285,7 +289,8 @@ export function traitsOf(race: Record<string, unknown> | null, klass: Record<str
           note: note.words || text(a.notes) || text(a.blurb),
           // A note in blocks (tfb-5): its entry sets them out; everywhere else reads `note`, its words. Blocks with no
           // words (a table named by its id alone) draw nothing, so the entry falls back with the rows.
-          ...(note.blocks && note.words ? { noteBlocks: note.blocks } : {}),
+          ...(note.blocks ? { [note.words ? 'noteBlocks' : 'noteTables']: note.blocks } : {}),
+          ...(hasLostWords(a.note) ? { noteCut: true } : {}),
           from,
           sourceName: text(owner?.name),
           source: text(a.source) || text(owner?.source),
