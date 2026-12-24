@@ -1,7 +1,7 @@
 // The GM's Hidden here (DT3, #949; frame 82-3 of december/82, approved 2026-12-10 with dxa-22 and dxa-23), in a real
 // browser on the layout page (`?hiddenHere=list`, `shown`, `messy`, `none`, `button`; src/gallery/HiddenHereSpecimens.tsx).
 // What it checks, in plain words:
-//   1. 82-3: "Hidden here" over the place's name; the secret door with the Search chance and its d8 glyph, the trap
+//   1. 82-3, with no title and no place's name to see (#1745), the ✕ at the right, 44 px; the secret door with the Search chance and its d8 glyph, the trap
 //      with its chance, each row inside the card; each eye bare (no box) and a 44 px target, closed; who searched here.
 //   2. A tap on the door's eye opens it (the eye open).
 //   3. Messy data: a 45-letter place, long notes and names, turn 999 wrap inside the card; the why of an eye with
@@ -38,7 +38,11 @@ for (const size of SIZES) {
         const sheet = page.getByRole('dialog', { name: /Hidden here/ });
         await sheet.waitFor();
         await page.evaluate(() => document.fonts.ready);
-        await expect(sheet.getByText('1. Gate hall')).toBeVisible();
+        await expect(sheet.getByText('1. Gate hall')).toHaveCount(0);
+        await expect(sheet.getByRole('heading')).toHaveCount(0);
+        const [close, whole] = [await box(sheet.getByRole('button', { name: 'Close' })), await box(sheet)];
+        expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(44);
+        expect(close.x).toBeGreaterThan(whole.x + whole.width / 2);
         const rows = sheet.locator('.hidden-here__row');
         await expect(rows).toHaveCount(3);
         await expect(rows.nth(0)).toContainText('A secret door, north wall of 1, to 5. Hidden store, 1–2 on d8');

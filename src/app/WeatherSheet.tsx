@@ -2,11 +2,12 @@
 // docs/design/rulings/dec-scene-whole-2026-11-14.md; page 16, frame T6). Two sheets, by who is looking:
 //   * The GM's is `GmWeatherSheet` (#1677; page 97, frames 97-G8, 97-G9, 97-G10, 97-H7): today's rule and Change weather,
 //     or the weather table while a roll is due.
-//   * A player's, here: today's weather with each effect in plain words, and who entered it. A player who rolls enters
+//   * A player's, here, with no title (#1745): today's weather with each effect in plain words, and who entered it. A player who rolls enters
 //     the number and never sees the table (wr-1): this sheet has the die alone (the view's `die`, from `weather_die`),
 //     and is never handed the GM's tables (`tables` is the GM's only).
 //   * The effects in plain words are the view's lines, read by `weatherTagLines` with the mode's budget name (the
 //     reader `weatherEffects` wraps; the view already holds them).
+import type { ReactNode } from 'react';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import { usePlayerView } from './playerView.ts';
 import type { Db } from '../core/supabase.ts';
@@ -35,8 +36,6 @@ interface WeatherSheetProps {
   view: WeatherView;
   /** The GM's readable tables, by id. Never handed for a player, whose sheet never asks for one (wr-1). */
   tables?: ReadonlyMap<string, ReadTable>;
-  /** The line over the player's title (the date, as the band says it). */
-  over?: string;
   onChanged: () => void;
   onClose: () => void;
   /** The GM's "Which season?" while the season isn't known. */
@@ -53,68 +52,70 @@ export function WeatherSheet({ tables, onWhichSeason, ...rest }: WeatherSheetPro
   return way === 'table' ? <GmWeatherSheet {...rest} tables={tables} onWhichSeason={onWhichSeason} /> : <PlayersWeatherSheet {...rest} live={live} />;
 }
 
-function PlayersWeatherSheet({ db, user, view, live, over, onChanged, onClose, preview = false }: Omit<WeatherSheetProps, 'tables' | 'onWhichSeason'> & { live: LiveView | null }) {
+function PlayersWeatherSheet({ db, user, view, live, onChanged, onClose, preview = false }: Omit<WeatherSheetProps, 'tables' | 'onWhichSeason'> & { live: LiveView | null }) {
   const { enter } = useWeatherActions(db, user, onChanged);
 
-  const body = (() => {
-    if (view.kind === 'loading') return <p className="weather__quiet">Loading today's weather…</p>;
+  // No title (#1745): the sheet begins with its first line, beside the ✕.
+  const { first, rest = null } = ((): { first: ReactNode; rest?: ReactNode } => {
+    if (view.kind === 'loading') return { first: <p className="weather__quiet">Loading today's weather…</p> };
     if (view.kind === 'error') {
-      return (
-        <p className="weather__quiet" role="alert">
-          Couldn't load today's weather. Check your connection.
-        </p>
-      );
-    }
-    if (!live) return <p className="weather__quiet">No weather to roll now.</p>;
-    const now = live.kind === 'in' && live.weather ? (
-      // T6's labelled lines (the book's labelled line, `.book-line` and `.book-label`): the weather's own name first, then
-      // each effect as its name, a full stop, then the pack's words ("Wet. A fire needs dry tinder.").
-      <div className="weather-sheet__now">
-        <p className="book-line">
-          <span className="book-label">{withStop(live.weather.result)}</span>
-        </p>
-        {live.parts.map((part) => (
-          <p key={part.label} className="book-line">
-            <span className="book-label">{withStop(part.label)}</span> {part.words.map(withStop).join(' ')}
+      return {
+        first: (
+          <p className="weather__quiet" role="alert">
+            Couldn't load today's weather. Check your connection.
           </p>
-        ))}
-        <p className="weather__quiet">{rolledWords(live)}</p>
-      </div>
-    ) : null;
-    return (
-      <>
-        {now}
-        {playerEntry(live)}
-      </>
-    );
+        ),
+      };
+    }
+    if (!live) return { first: <p className="weather__quiet">No weather to roll now.</p> };
+    // T6's labelled lines (the book's labelled line, `.book-line` and `.book-label`): the weather's own name first, then
+    // each effect as its name, a full stop, then the pack's words ("Wet. A fire needs dry tinder.").
+    if (live.kind === 'in' && live.weather) {
+      return {
+        first: (
+          <p className="book-line">
+            <span className="book-label">{withStop(live.weather.result)}</span>
+          </p>
+        ),
+        rest: (
+          <div className="weather-sheet__now">
+            {live.parts.map((part) => (
+              <p key={part.label} className="book-line">
+                <span className="book-label">{withStop(part.label)}</span> {part.words.map(withStop).join(' ')}
+              </p>
+            ))}
+            <p className="weather__quiet">{rolledWords(live)}</p>
+          </div>
+        ),
+      };
+    }
+    if (live.kind === 'waiting') return { first: <p className="weather__quiet">Waiting for the GM to set the season</p> };
+    if (live.kind !== 'due') return { first: null };
+    // A player's: the number alone; the table is never shown (wr-1).
+    if (!mayEnter(user, live)) return { first: <p className="weather__quiet">The GM rolls today's weather.</p> };
+    return {
+      first: <p className="label">Today's roll: yours</p>,
+      rest: (
+        <div className="weather-sheet__entry">
+          <RollForm
+            label={rollWords(live.die)}
+            die={live.die}
+            stacked
+            onEnter={async (roll) => {
+              const done = await enter(live, live.now.tableId!, roll);
+              if (done) onClose();
+              return done;
+            }}
+          />
+        </div>
+      ),
+    };
   })();
-
-  /** A player's: the number alone; the table is never shown (wr-1). */
-  function playerEntry(live: LiveView) {
-    if (live.kind === 'waiting') return <p className="weather__quiet">Waiting for the GM to set the season</p>;
-    if (live.kind !== 'due') return null;
-    if (!mayEnter(user, live)) return <p className="weather__quiet">The GM rolls today's weather.</p>;
-    return (
-      <div className="weather-sheet__entry">
-        <span className="label">Today's roll: yours</span>
-        <RollForm
-          label={rollWords(live.die)}
-          die={live.die}
-          stacked
-          onEnter={async (roll) => {
-            const done = await enter(live, live.now.tableId!, roll);
-            if (done) onClose();
-            return done;
-          }}
-        />
-      </div>
-    );
-  }
 
   return (
     <SheetScope.Provider value>
-      <Dialog label="Weather" over={over} onClose={onClose} preview={preview}>
-        <div className="top-sheet weather-sheet">{body}</div>
+      <Dialog label="Weather" firstRow={first} onClose={onClose} preview={preview}>
+        {rest && <div className="top-sheet weather-sheet">{rest}</div>}
       </Dialog>
     </SheetScope.Provider>
   );

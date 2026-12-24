@@ -128,6 +128,15 @@ describe('what is hidden here (82-3)', () => {
     expect(open.querySelector('svg')!.innerHTML).toBe(shut.container.querySelector('svg')!.innerHTML);
   });
 
+  // Purpose (#1745): neither the button's words nor the party's place is said again over the rows; both name the pop-up
+  // for a screen reader.
+  it('draws no title and no place, and keeps both as its spoken name', async () => {
+    const sheet = await draw();
+    expect(within(sheet).queryByRole('heading')).toBeNull();
+    expect(sheet.querySelector('.dialog__first-row')!.textContent).toBe('');
+    expect(sheet.getAttribute('aria-label')).toMatch(/^.+: Hidden here$/);
+  });
+
   // Purpose (stories 30, 31, 33): the GM sees the hidden way with the Search chance and its die glyph, and the hazards
   // with their chance, each with a bare eye, closed; a plain way from here is not listed.
   it('lists the hidden way and the hazards with chances and closed eyes', async () => {
