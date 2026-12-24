@@ -4863,7 +4863,7 @@ if (playersMap) {
     </StrictMode>,
   );
 } else if (door) {
-  // A door's pop-up alone (DT4, #950): no screen opens it until "Door…" in Player Actions or the door on the map.
+  // A door's pop-up alone (DT4, #950): the app opens it from the door on the map.
   const { DoorLayoutPage } = await import('../gallery/DoorSpecimens.tsx');
   await import('../gallery/Gallery.css');
   createRoot(root).render(
