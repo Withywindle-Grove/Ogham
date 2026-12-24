@@ -180,7 +180,7 @@ Each field is optional. The checker names a wrong one.
 - **Copy is one change** (MM5): the spell joins the book, or the failure is kept; the scroll is used up where the pack says so. The database checks that the character carries the thing, that the thing is known to its holder and holds the spell (both refused in the same words), and that the book has room and is neither lost nor destroyed. One Undo in the Log puts all back.
 - Each command is logged, has its Undo, its row in `logged_commands` and its permission cases.
 - **Who reads:** the books' names and states, and the failed spells: the owner and the GM. The spells themselves stay readable by every member of the campaign, as the old list is today; no screen shows them to another player.
-- **Every reader of the old list** reads the books instead: 21 files in `src` name it (`grep -rlE "spellBookOf|spell_book|\.spellBook\b" src`, without tests). #995 lists them and ends with none but the store.
+- **Every reader of the old list:** 26 files in `src` name it, without tests (`git grep -lE "spellBookOf|spell_book|[.]spellBook" -- src`, on `main` at dabda9a2f). #995 moves 14 to the new readers. #996 moves 9 with the store. 3 stay as they are until #1001 (FirstSpellsStep, LevelNotice, levelUpPickers): each needs only the sum.
 
 ### MGT3: a cast with statuses, stored
 - **Migration MM2 replaces `public.cast_spell` and `private.status_rules`.** The second refuses each status that a player adds; it gets one opening, for a status that this cast adds. Open work replaces both: #2030 the first, #2002 the second. MM2 starts from the versions that are on `main` after them. No other ticket replaces either at the same time.
