@@ -1,5 +1,5 @@
-// This device's own put-aways and their Undo, on the Scene's notices and pictures (#1689, #1673): what a tap changes shows
-// at once and holds until a read begun after the last tap answers, so a read already on its way never brings a tile back.
+// This device's own put-aways and their Undo, on the Scene's notices and pictures and on the Quest sheet's hooks (#1689,
+// #1673, #1691): what a tap changes shows at once and holds until a read begun after the last tap answers, so a read already on its way never brings a tile back.
 import { useCallback, useRef, useState } from 'react';
 import { useToast } from '../ui/ToastHost.tsx';
 

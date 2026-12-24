@@ -2,8 +2,9 @@
 // mockup: approved from these pictures), in a real browser on the layout page's invented harbour
 // (`?as=gm&placePage=spots`, no session yet; src/testing/layoutHarness.tsx). gpp-9's turn tile across the card is checked
 // in dungeonPlacePage.spec.ts. What it checks, in plain words:
-//   (gpp-7, the check's sentence behind an ⓘ under its switch, left the GM's page with its Rules sheet, #1742; the
-//   switch comes back with #1680. gpp-12's Procedure, a row of the Scene's ⋯, left it with #1670, scene-build SB2.)
+//   (gpp-7, the check's sentence behind an ⓘ under its switch, left the GM's page with its Rules sheet, #1742; Region's
+//   Rules has the Encounters switch instead, #1680: gmRulesTiles.spec.ts. gpp-12's Procedure, a row of the Scene's ⋯,
+//   left it with #1670, scene-build SB2.)
 //   1. gpp-13: before the first session the header has no session in it, not the campaign's name again; once a session
 //      starts, "Session 1" stands there.
 //   2. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), no serious

@@ -2,6 +2,8 @@
    tap target well over 44 px. Tokens only. */
 .party-circle {
   --circle: var(--space-8);
+  /* How far the disc stands inside the mark; the badge stands 6 px outside the disc (97-G1). */
+  --disc-inset: var(--space-1);
   flex: none;
   display: flex;
   padding: 0;
@@ -29,7 +31,7 @@
 
 .party-circle__disc {
   position: absolute;
-  inset: var(--space-1);
+  inset: var(--disc-inset);
   display: flex;
 }
 
@@ -93,13 +95,13 @@
 
 .party-circle__badge {
   position: absolute;
-  inset-inline-end: calc(var(--space-1) * -0.5);
-  inset-block-end: calc(var(--space-1) * -0.5);
+  inset-inline-end: calc(var(--disc-inset) - var(--space-1) * 1.5);
+  inset-block-end: calc(var(--disc-inset) - var(--space-1) * 1.5);
   display: flex;
   align-items: center;
   justify-content: center;
-  inline-size: calc(var(--space-6) - 2px);
-  block-size: calc(var(--space-6) - 2px);
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
   border: var(--line-control) solid currentColor;
   border-radius: 50%;
   background: var(--page);
@@ -146,12 +148,6 @@
 
 .party-circle--toggle .party-circle__disc .portrait {
   font-size: var(--text-20);
-}
-
-/* The tick (75-B2, G2): 24 px, its mark 16 px, at the circle's lower right. */
-.party-circle--toggle .party-circle__badge {
-  inline-size: var(--space-5);
-  block-size: var(--space-5);
 }
 
 .party-circle--toggle[aria-pressed='true'] .party-circle__disc .portrait {

@@ -103,15 +103,16 @@ export const scenarios: Scenario[] = [
       expect(await where(ctx, 'outsider', h, call)).toBeNull();
       await join(ctx, h, other, 1);
 
-      // The GM's own name of the shrine, once the campaign has a place of it, and after the pack gives the shrine a new id.
+      // The GM's own name of the shrine and the one for players, once the campaign has a place of it, and after the pack
+      // gives the shrine a new id.
       expect(await where(ctx, 'gm', h, call), `the pack's name (${ctx.side})`).toEqual({ placeName: 'The Reed Gate', areaName: 'The Drowned Shrine' });
       await h.place('shrine', { name: 'The Shrine of Eels', players_name: 'The eel house' });
       expect((await where(ctx, 'gm', h, call))?.areaName, `the campaign's own (${ctx.side})`).toBe('The Shrine of Eels');
-      expect((await where(ctx, 'playerA', h, call))?.areaName, `a name of a place not shown is not told (${ctx.side})`).toBe('A sunken roof');
+      expect((await where(ctx, 'playerA', h, call))?.areaName, `the players' name the GM gave it, before the pack's (#2042) (${ctx.side})`).toBe('The eel house');
       const renamed = heron().map((l) => (l.id === 'shrine' ? { ...l, id: 'sunk-shrine', replaces: ['shrine'] } : l.parentId === 'shrine' ? { ...l, parentId: 'sunk-shrine' } : l));
       await ctx.as('gm', updatePack, { packId: h.packId, ownerUserId: ctx.who('gm').userId, pack: heronPack(renamed) });
       expect((await where(ctx, 'gm', h, call))?.areaName, `after a new id (${ctx.side})`).toBe('The Shrine of Eels');
-      expect((await where(ctx, 'playerA', h, call))?.areaName, `after a new id, a player (${ctx.side})`).toBe('A sunken roof');
+      expect((await where(ctx, 'playerA', h, call))?.areaName, `after a new id, a player (${ctx.side})`).toBe('The eel house');
 
       // A place with nothing above it, and a typed one.
       await arrive(ctx, hut);

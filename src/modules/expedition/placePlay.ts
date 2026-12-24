@@ -120,7 +120,8 @@ export const PIECE_KIND_WORDS: Record<PieceKind, string> = {
 /** The longest piece the database takes. */
 export const PIECE_TEXT_MAX = 4000;
 
-const asKind = (value: unknown): PieceKind => (PIECE_KINDS.includes(value as PieceKind) ? (value as PieceKind) : 'other');
+/** A stored kind the app knows; any other reads as 'other'. */
+export const asKind = (value: unknown): PieceKind => (PIECE_KINDS.includes(value as PieceKind) ? (value as PieceKind) : 'other');
 
 /** A piece of a place, as the GM sees it for one group's visit. */
 export interface Piece {
@@ -594,7 +595,7 @@ export function readLastShownPlaces(rows: readonly { current?: unknown; group_nu
   return new Map([...newest].map(([group, { name }]) => [group, name]));
 }
 
-/** A map or handout revealed to the reader (What we know, S4-4; the assets' reading rule decides who sees one). */
+/** A map or handout revealed to the reader (What we know, S4-4; public.shown_images decides who sees one). */
 export interface RevealedImage {
   id: string;
   name: string;
@@ -602,9 +603,12 @@ export interface RevealedImage {
   url: string | null;
 }
 
-/** The maps and handouts this reader may see (the assets' reading rule), with a link to each picture. */
-export async function loadRevealedImages(db: Db, campaignId: string): Promise<RevealedImage[]> {
-  const { data, error } = await db.from('assets').select('id, name, kind').eq('campaign_id', campaignId).in('kind', ['map', 'handout']).order('created_at', { ascending: true });
+/**
+ * The maps and handouts this reader may see (public.shown_images), each under its title as they may read it (#2037), with
+ * a link to its picture. `asPlayer`: as that player sees them, in the GM's view as the player.
+ */
+export async function loadRevealedImages(db: Db, campaignId: string, asPlayer?: string): Promise<RevealedImage[]> {
+  const { data, error } = await db.rpc('shown_images', readsAs(campaignId, asPlayer));
   if (error || !data) return [];
   const links = await fileLinks(
     db,

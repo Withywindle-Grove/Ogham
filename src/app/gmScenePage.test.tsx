@@ -15,7 +15,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
 import { noCaller } from '../testing/noCaller.ts';
-import { EncounterTiles } from './EncounterTiles.tsx';
+import { EncounterStage } from './EncounterStage.tsx';
 import { GmBottomTiles, GmTopTiles, type GmBottomTilesProps, type GmTopTilesProps } from './GmScenePage.tsx';
 import { checkDueFor } from './gmScenePageNow.tsx';
 import { SceneLightOffer, SceneLightProvider, type SceneLight } from './sceneLight.tsx';
@@ -60,14 +60,14 @@ describe('the top row (#1669)', () => {
     expect(screen.getByRole('button', { name: 'Encounter: a check is due' })).toBeTruthy();
   });
 
-  // Purpose (F-059): with a check due and an encounter's own card on the page at once, the card is the one that asks: the
-  // tile does not glow. Something else waiting (a player's ask) leaves the glow.
-  it('does not glow while an encounter’s own card stands, a check due or not', () => {
+  // Purpose (F-059): with a check due and an encounter's own panel on the page at once, the panel is the one that asks:
+  // the tile does not glow. Something else waiting (a player's ask) leaves the glow.
+  it('does not glow while an encounter’s own panel stands, a check due or not', () => {
     const waiting = (kind: 'encounter' | 'playerItem') => (
       <SceneWaitingProvider>
         <WaitingSource sourceKey="strip" items={[{ id: `${kind}:1`, kind, title: 'Bog lurkers', actions: [{ id: 'go', label: 'Go' }], card: <p>Bog lurkers</p> }]} />
         <GmTopTiles {...topProps({ checkDue: true })} />
-        <EncounterTiles />
+        <EncounterStage place={<p>The jetty</p>} name="The jetty" />
       </SceneWaitingProvider>
     );
     render(waiting('playerItem'));

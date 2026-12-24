@@ -653,7 +653,7 @@
   },
   "src/ui/ToastHost.test.tsx": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 5
+      "count": 2
     }
   },
   "src/ui/creation.tsx": {

@@ -61,7 +61,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         test(`the menu in ${town}`, async ({ page }) => {
           await openQuay(page, town);
           await openTimeOptions(page);
-          await expect(menuRows(page)).toHaveText(['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', ...own]);
+          await expect(menuRows(page)).toHaveText(['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', 'Exploration', ...own]);
           await page.screenshot({ path: `test-results/layout-screens/town-menu-${town}-${width}-${scheme}.png` });
           expect(await layoutProblems(page)).toEqual([]);
           expect(await accessibilityProblems(page)).toEqual([]);

@@ -35,6 +35,11 @@ const NPC = new RegExp(`^NPC: (${ID})$`);
 // The stat block's id first, then nothing, its count or its note.
 const CREATURE = new RegExp(`^(${ID})(?=$| ×| \\()(.*)$`);
 
+// The count after a creature's id: every word up to the note in brackets, so "1d4 × 10" is never read as "1d4".
+const COUNT = /^\S+ ×(.+?)(?: \(.*)?$/;
+/** How many a creature's stored line says: "reed-ferryman ×3 (asleep)" → "3", "reed-ferryman ×1d4 × 10" → "1d4 × 10"; null with none. */
+export const countInLine = (statLine: string): string | null => COUNT.exec(statLine)?.[1] ?? null;
+
 /** The ids a piece's GM facts name, each with the kind of entry it names. */
 export function idsInFacts(gm: GmFacts): { kind: NamedKind; id: string }[] {
   const found: { kind: NamedKind; id: string }[] = [];

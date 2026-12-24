@@ -53,7 +53,7 @@ export function tapWords(tap: BookTap<NamedEntry>, title: string): string {
   switch (tap.kind) {
     case 'fight': {
       const names = tap.foes.flatMap((foe) => (foe.entry ? [foe.entry.name] : []));
-      return `Start the encounter: ${names.length > 0 ? names.join(', ') : title}`;
+      return `Open the encounter: ${names.length > 0 ? names.join(', ') : title}`;
     }
     case 'npc':
     case 'item':

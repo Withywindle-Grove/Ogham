@@ -4,8 +4,8 @@
 // words, at 375 px and on a tablet (1180 × 820), light and dark, with a long harbour name too (&name=long):
 //   * the GM's band has no Encounter check tile during an expedition (gpp-5, #1385; until then it read "None here"
 //     with "Its own rule.", finding 1, which the players' tile below still checks);
-//   * neither the card (pp93-1) nor Region's Rules (#1742) holds the check's switch: it comes back in the Encounter
-//     tile's step 1 (#1680);
+//   * neither the card (pp93-1) nor Region's Rules (#1742) holds the check's own switch: Region's Rules has the GM's
+//     Encounters switch instead (97-G24; #1680), on also where the pack says "none";
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem.
 // And a player's side (G-27 piece B, #190; page 48, 48-2 B), at 375 px, light and dark, with a long name too
 // (`?as=player&placePage=spots&check=quiet`, the party at the harbour, shown): the Encounter check, a line of the time
@@ -34,13 +34,14 @@ for (const size of [
 
         // Purpose (dg-3, dg-17 findings 2 and 4; pp93-1, gpp-5): the GM's band has no Encounter check tile during an
         // expedition (it left with the facts row, #1385; 93-18C); neither the card nor Region's Rules (#1742) holds a
-        // "No encounters here." switch.
-        test('no band tile, and no switch on the card or in Region', async ({ page }) => {
+        // "No encounters here." switch, and Region's Rules has the Encounters switch, on (#1680).
+        test('no band tile, and no "No encounters here." switch on the card or in Region', async ({ page }) => {
           await openQuiet(page, name);
           await expect(page.getByRole('button', { name: /^Encounter check:/ })).toHaveCount(0);
           const sheet = await openRegion(page, 'Rules');
           await expect(sheet.getByText('Falling into the harbour')).toBeVisible();
           await expect(page.getByRole('switch', { name: 'No encounters here.' })).toHaveCount(0);
+          await expect(sheet.getByRole('switch', { name: 'Encounters', exact: true })).toBeChecked();
           await page.screenshot({ path: `test-results/layout-screens/no-encounters-${size.width}-${scheme}${name ? '-long' : ''}.png`, fullPage: true });
           expect(await layoutProblems(page)).toEqual([]);
           expect(await accessibilityProblems(page)).toEqual([]);

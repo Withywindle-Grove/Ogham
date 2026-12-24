@@ -40,19 +40,21 @@ export const UNTIMED_TAPS = {
 export const ENCOUNTER_ROW = 'Reed eels rise from the shallows';
 
 /**
- * The GM's encounter taps, timed (ST4, #1204; spd-3): "Show players" until the card's pressed "Revealed" shows, then a
- * tap on "Revealed" until "Reveal" shows again. Each mark is one only the tap's result draws. `card` is the GM's
+ * The GM's encounter taps, timed (ST4, #1204; spd-3): "Show players" until the panel's eye is open, then a
+ * tap on the open eye until it is closed again. Each mark is one only the tap's result draws. `card` is the GM's
  * encounter card on his Scene (already shown); `quiet` waits for the devices to settle. A step the run cannot drive
  * (a mark or a button not found) is said as not timed, with why, so the run's other counts still stand.
  */
 export async function timeEncounterTaps(page, card, quiet) {
   const step = (id, words) => ({ step: id, words, kind: 'tap', device: 'gm', screen: 'gm-scene' });
   const untimed = (id, words, error) => ({ ...measure(step(id, `${words} (not timed: ${String(error?.message ?? error).split('\n')[0]})`), 0, null), untimed: true });
+  // The panel's eye (#1679), by its state: closed it shows the words, open it takes them back.
+  const eye = (checked) => card.getByRole('switch', { name: 'An encounter shown to the players', checked });
   const shown = [];
   try {
-    await card.getByRole('button', { name: 'Reveal', exact: true }).click({ timeout: SHOWN_LIMIT_MS });
+    await eye(false).click({ timeout: SHOWN_LIMIT_MS });
     const show = page.getByRole('dialog', { name: /Reveal to players/ }).getByRole('button', { name: 'Show players' });
-    shown.push(...(await timeTap(page, () => show.click({ timeout: SHOWN_LIMIT_MS }), [{ mark: card.getByRole('button', { name: 'Revealed: take it back' }), step: step('reveal', 'Show players') }])));
+    shown.push(...(await timeTap(page, () => show.click({ timeout: SHOWN_LIMIT_MS }), [{ mark: eye(true), step: step('reveal', 'Show players') }])));
     await page.getByText('Shown to the players.').first().waitFor({ timeout: 30_000 });
     await quiet('Show players');
   } catch (error) {
@@ -61,8 +63,8 @@ export async function timeEncounterTaps(page, card, quiet) {
     return shown;
   }
   try {
-    const revealed = card.getByRole('button', { name: 'Revealed: take it back' });
-    shown.push(...(await timeTap(page, () => revealed.click({ timeout: SHOWN_LIMIT_MS }), [{ mark: card.getByRole('button', { name: 'Reveal', exact: true }), step: step('take-back', 'Take a reveal back') }])));
+    const revealed = eye(true);
+    shown.push(...(await timeTap(page, () => revealed.click({ timeout: SHOWN_LIMIT_MS }), [{ mark: eye(false), step: step('take-back', 'Take a reveal back') }])));
     await page.getByText('Taken back from the players.').first().waitFor({ timeout: 30_000 });
     await quiet('a reveal taken back');
   } catch (error) {
@@ -138,13 +140,13 @@ export async function saveUntimed(page, name, dir) {
 }
 
 /**
- * Opens the run's encounter in "Waiting for you" (S8a, S8b; st-1, wy-1): drawn whole only when it is the open item, it
- * is otherwise a row (a tap on its title opens it) or held in "N more" (tapped until the row shows), as the GM does.
+ * Shows the run's encounter: its panel comes over the place's card by itself (#1679). On a Scene with no place page it
+ * is in "Waiting for you" (S8a, S8b; st-1, wy-1): drawn whole only when it is the open item, else a row (a tap on its title opens it) or held in "N more" (tapped until the row shows), as the GM does.
  * Gives up after `limit` ms; the caller's wait for the card then says it did not show (review of PR 1208, finding 4).
  */
 export async function openEncounter(page, limit = 30_000) {
   const panel = page.getByRole('region', { name: 'Waiting for you' });
-  const card = page.locator('.waiting-encounter').filter({ hasText: ENCOUNTER_ROW });
+  const card = page.locator('.encounter-panel').filter({ hasText: ENCOUNTER_ROW });
   const row = panel.getByRole('button', { name: new RegExp(`^Open: .*${ENCOUNTER_ROW}`) });
   const more = panel.getByRole('button', { name: /^\d+ more$/ });
   const until = Date.now() + limit;
@@ -165,7 +167,7 @@ export async function openEncounter(page, limit = 30_000) {
 export async function timeGmEncounter(gm, world, quiet, dir) {
   await encounterWaiting(world);
   await (await openStep(gm)).click();
-  const card = gm.locator('.waiting-encounter').filter({ hasText: ENCOUNTER_ROW });
+  const card = gm.locator('.encounter-panel').filter({ hasText: ENCOUNTER_ROW });
   await openEncounter(gm).catch(() => undefined);
   const missing = await card.first().waitFor({ timeout: 30_000 }).then(() => null, (error) => error);
   if (missing && dir) await saveUntimed(gm, 'encounter-card', dir);

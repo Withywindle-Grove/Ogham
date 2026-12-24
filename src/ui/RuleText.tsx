@@ -2,6 +2,7 @@
 // lists, a titled table, a boxed aside, the source line); nothing written by the app. Made for a place's rules (December
 // dec-7 piece 3; #783) and moved here to be shared (dec-8 B, mm-12: the Magic tab's opened spell).
 // A trait's note in blocks (tfb-5, row C9) is drawn here too, inside its entry (`EntryPanel`, src/ui/creation.tsx).
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { blocksOfRead, type RuleBlock, type TableOf } from '../modules/expedition/placeRules.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
 import './RuleText.css';
@@ -11,19 +12,43 @@ import './RuleText.css';
  * `text` the shared reader read (readRuleText or readTraitNote, src/modules/library/ruleText.ts), turned into blocks by
  * `blocksOfRead`; with `tableOf`, a table the text names by id draws where it stands from the tables the viewer's
  * setting holds (pp-9). `className` adds the host's spacing (an entry's paragraph gap in the book format).
- * `scrolls`: a titled table is a stop for the keyboard, so one wider than the page can be read (#1947). Left out where the
- * text is a pop-up's first thing, since the pop-up would then open on its table.
+ * A table wider than its box is a stop for the keyboard (`TableBox`, #1952).
  */
-export function RuleText(props: { blocks: readonly RuleBlock[]; className?: string; scrolls?: boolean } | { text: RuleTextBlocks; tableOf?: TableOf; className?: string; scrolls?: boolean }) {
+export function RuleText(props: { blocks: readonly RuleBlock[]; className?: string } | { text: RuleTextBlocks; tableOf?: TableOf; className?: string }) {
   const blocks = 'blocks' in props ? props.blocks : blocksOfRead(props.text, props.tableOf);
-  return <div className={props.className ? `rule-text ${props.className}` : 'rule-text'}>{blocks.map((block, i) => ruleBlock(block, i, props.scrolls))}</div>;
+  return <div className={props.className ? `rule-text ${props.className}` : 'rule-text'}>{blocks.map((block, i) => ruleBlock(block, i))}</div>;
+}
+
+/**
+ * A table's box, which scrolls sideways where the table is wider than it. Only then is it a stop for the keyboard, so the
+ * arrows can scroll it (#1947, #1952): a table that fits needs no stop, and one more stop is one more key for a reader.
+ * Measured again when the box or its table changes size. `data-scroll-stop` tells a pop-up not to open on it (Dialog).
+ */
+function TableBox({ title, children }: { title?: string | undefined; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setWide(el.scrollWidth > el.clientWidth + 1);
+    measure();
+    const watch = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    watch?.observe(el);
+    if (el.firstElementChild) watch?.observe(el.firstElementChild);
+    return () => watch?.disconnect();
+  }, []);
+  return (
+    <div ref={box} className="rule-text__table-wrap" {...(wide ? { role: 'region', 'aria-label': title || 'Table', tabIndex: 0, 'data-scroll-stop': '' } : {})}>
+      {children}
+    </div>
+  );
 }
 
 /**
  * One block. A boxed aside (pf-18 `box`; mockup december/01 frame 7b, approved 2026-11-12) is a bordered box inside the
  * text, its title bold and its blocks in the text face; a numbered list keeps its numbers.
  */
-function ruleBlock(block: RuleBlock, i: number, scrolls = false) {
+function ruleBlock(block: RuleBlock, i: number) {
   if (block.kind === 'h') return <h4 key={i} className="rule-text__heading">{block.text}</h4>;
   if (block.kind === 'list') {
     const Items = block.numbered ? 'ol' : 'ul';
@@ -39,13 +64,13 @@ function ruleBlock(block: RuleBlock, i: number, scrolls = false) {
     return (
       <div key={i} className="rule-text__box">
         {block.title && <p className="rule-text__box-title">{block.title}</p>}
-        {block.blocks.map((inner, j) => ruleBlock(inner, j, scrolls))}
+        {block.blocks.map((inner, j) => ruleBlock(inner, j))}
       </div>
     );
   if (block.kind === 'source') return <p key={i} className="rule-text__source">{block.text}</p>;
   if (block.kind === 'table')
     return (
-      <div key={i} className="rule-text__table-wrap" {...(scrolls && block.title ? { role: 'region', 'aria-label': block.title, tabIndex: 0 } : {})}>
+      <TableBox key={i} title={block.title}>
         <table className={block.byRoll ? 'rule-text__table rule-text__table--by-roll' : 'rule-text__table'}>
           {block.title && <caption>{block.title}</caption>}
           {block.columns.some(Boolean) && (
@@ -69,7 +94,7 @@ function ruleBlock(block: RuleBlock, i: number, scrolls = false) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableBox>
     );
   return (
     <p key={i} className="rule-text__p">

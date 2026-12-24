@@ -2,8 +2,8 @@
 // 2026-12-21; the phone's 97-Q1, 97-Q2 by Claude), in a real browser on the layout page's invented harbour, at 1180, 1024,
 // 820, 1440 and 375 px, light and dark. What it checks, in plain words:
 //   * wide, the card at the left and at the right, one under another, the top row, the map, the marching order and the
-//     bottom row; upright, the top row, the card, the marching order, the bottom row; on a phone the two rows of tiles,
-//     the marching order, the card, the map;
+//     bottom row; upright, the top row with the map as its fourth tile, the card, the marching order, the bottom row; on
+//     a phone the two rows of tiles, the marching order, the card, the map;
 //   * a tile with nothing behind it is not drawn (Quest; Weather with no weather);
 //   * the ⋯, left of the "!", holds "Edit marching order" only, and opens the list; other tabs have no such ⋯;
 //   * the page's own old look is gone: no tinted box round it, no row of facts in the band, not even while it loads;
@@ -12,7 +12,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 async function openCampaign(page: Page, extra: string) {
   await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
@@ -61,9 +61,22 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
           // 7 to 5.
           expect(card.width / right[0]!.width).toBeCloseTo(7 / 5, 1);
         } else if (phone) await fromTheTop(page, ['top', 'bottom', 'marching', 'card', 'map']);
-        else await fromTheTop(page, ['top', 'card', 'marching', 'bottom', 'map']);
+        else {
+          // 97-U1: the map stands beside the top row, its fourth tile, as high as the others.
+          await fromTheTop(page, ['top', 'card', 'marching', 'bottom']);
+          const [map, light] = [(await area(page, 'map').locator('.map-tile').boundingBox())!, (await area(page, 'top').getByRole('button', { name: /^Light/ }).boundingBox())!];
+          expect(Math.abs(map.y - light.y)).toBeLessThanOrEqual(1);
+          expect(Math.abs(map.height - light.height)).toBeLessThanOrEqual(1);
+          expect(map.x).toBeGreaterThan(light.x + light.width);
+        }
         await expect(area(page, 'top').locator('.raised-tile__word')).toHaveText(['No caller', 'Light']);
-        await expect(area(page, 'bottom').locator('.raised-tile__word')).toHaveText(['Adventure', 'Move on']);
+        await expect(area(page, 'bottom').locator('.raised-tile__word')).toHaveText(['Quest', 'Adventure', 'Move on']);
+        // Three of one size on one line (97-P1, 97-Q1).
+        const row = await Promise.all((await allOf(area(page, 'bottom').locator('.raised-tile'), { atLeast: 3 })).map(async (tile) => (await tile.boundingBox())!));
+        for (const tile of row) {
+          expect(Math.abs(tile.y - row[0]!.y)).toBeLessThanOrEqual(1);
+          expect(Math.abs(tile.width - row[0]!.width)).toBeLessThanOrEqual(1);
+        }
         await expect(area(page, 'card').getByRole('heading', { name: 'The Drowned Harbour' })).toBeVisible();
         // The old look: no tinted box, no row of facts in the band.
         await expect(page.locator('.time-strip')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

@@ -5,7 +5,7 @@
 // line in the list (the line in a pop-up: never a pop-up on a pop-up).
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
-import { Dialog } from '../ui/Dialog.tsx';
+import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { WarningLine } from '../ui/parts.tsx';
 import { Portrait } from './Portrait.tsx';
@@ -69,34 +69,36 @@ export function MarchingOrderList({
   };
 
   return (
-    <Dialog label="Marching order" onClose={onClose}>
-      <p className="marching-list__end">Front</p>
-      <ol className="marching-list" aria-label="Marching order, front to rear">
-        {marchers.map((m, at) => (
-          <li key={m.id} className="marching-list__row">
-            <span className="marching-list__place" aria-hidden="true">
-              {at + 1}
-            </span>
-            <span className={`marching-list__circle${m.you ? ' marching-list__circle--you' : m.light ? ' marching-list__circle--lit' : ''}`}>
-              <Portrait db={db} campaignId={campaignId} assetId={m.portraitAssetId} name={m.name} initials={m.initials} />
-            </span>
-            <span className="marching-list__name">{m.name}</span>
-            <span className="marching-list__steps">
-              {step(at, 'forward')}
-              {step(at, 'back')}
-            </span>
-            {stuck?.id === m.id && (
-              <span className="marching-list__why">
-                <WarningLine>{stuck.why}</WarningLine>
+    <SheetScope.Provider value>
+      <Dialog label="Marching order" onClose={onClose}>
+        <p className="marching-list__end">Front</p>
+        <ol className="marching-list" aria-label="Marching order, front to rear">
+          {marchers.map((m, at) => (
+            <li key={m.id} className="marching-list__row">
+              <span className="marching-list__place" aria-hidden="true">
+                {at + 1}
               </span>
-            )}
-          </li>
-        ))}
-      </ol>
-      <p className="marching-list__end">Rear</p>
-      <p className="visually-hidden" role="status">
-        {said}
-      </p>
-    </Dialog>
+              <span className={`marching-list__circle${m.you ? ' marching-list__circle--you' : m.light ? ' marching-list__circle--lit' : ''}`}>
+                <Portrait db={db} campaignId={campaignId} assetId={m.portraitAssetId} name={m.name} initials={m.initials} />
+              </span>
+              <span className="marching-list__name">{m.name}</span>
+              <span className="marching-list__steps">
+                {step(at, 'forward')}
+                {step(at, 'back')}
+              </span>
+              {stuck?.id === m.id && (
+                <span className="marching-list__why">
+                  <WarningLine>{stuck.why}</WarningLine>
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+        <p className="marching-list__end">Rear</p>
+        <p className="visually-hidden" role="status">
+          {said}
+        </p>
+      </Dialog>
+    </SheetScope.Provider>
   );
 }

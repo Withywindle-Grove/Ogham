@@ -5052,6 +5052,7 @@ export type Database = {
           id: string
           lead: string
           magic_item_id: string
+          others: Json
           row_id: string
           shown: boolean
           shown_at: string
@@ -5067,6 +5068,7 @@ export type Database = {
           id?: string
           lead?: string
           magic_item_id: string
+          others?: Json
           row_id: string
           shown?: boolean
           shown_at?: string
@@ -5082,6 +5084,7 @@ export type Database = {
           id?: string
           lead?: string
           magic_item_id?: string
+          others?: Json
           row_id?: string
           shown?: boolean
           shown_at?: string
@@ -12723,6 +12726,14 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      shown_images: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          id: string
+          kind: string
+          name: string
+        }[]
       }
       shown_mentors: {
         Args: { campaign: string }

@@ -422,7 +422,7 @@ describe('the time strip (M5 step 5)', () => {
       const query = from(table as never) as unknown as { select: (c: string) => unknown };
       if (table !== 'character_play') return query;
       const select = query.select.bind(query);
-      query.select = (c: string) => (c.startsWith('actor_id, prepared') ? { in: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) } : select(c));
+      query.select = (c: string) => (c.startsWith('actor_id, prepared, uses_spent') ? { in: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) } : select(c));
       return query;
     }) as typeof world.db.from);
     await user.click(full);

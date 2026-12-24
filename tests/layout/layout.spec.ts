@@ -333,9 +333,9 @@ const SCENES: Scene[] = [
       await page.getByRole('dialog', { name: 'Modifier for Wandering check' }).getByRole('button', { name: '+1 face' }).click();
       await expect(due.getByText('Roll 1d6, on 1–2')).toBeVisible();
       await due.getByRole('button', { name: 'Hit, Wandering check' }).click();
-      // Since sf-4 the hit is the encounter's one card (no table here, so no row picked yet); it waits behind the "!".
+      // Since sf-4 the hit is the encounter's one panel (no table here, so no row picked yet); it waits behind the "!".
       const card = (await openDoor(page, 'Urgent')).getByRole('region', { name: 'Encounter waiting, Wandering check, no row yet' });
-      await expect(card.getByRole('heading', { name: 'An encounter' })).toBeVisible();
+      await expect(card.getByRole('heading', { name: 'Wandering check' })).toBeVisible();
       await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
     },
     doors: true,
@@ -413,8 +413,8 @@ const SCENES: Scene[] = [
     doors: true,
   },
   {
-    // An encounter's card with its row picked: the row's full text and its count, read-only (M5b; the fight is M6). Since
-    // sf-4 there is no Start: the one card, behind the "!" since #1334, shows the row whole, with Change… and its answers.
+    // An encounter's panel with its row picked: the row's full text and its count, read-only (M5b; the fight is M6). Since
+    // sf-4 there is no Start: the one panel, behind the "!" since #1334, shows the row whole, with Change › and its answers.
     name: 'gm-encounter-started',
     open: async (page) => {
       await page.goto('/layout.html?as=gm&tables=1');
@@ -431,8 +431,7 @@ const SCENES: Scene[] = [
       await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: 'Close' }).click();
       // The encounter's card waits behind the "!" (notices-for-the-gm), reading the picked row whole.
       const card = (await openDoor(page, 'Urgent')).getByRole('region', { name: /^Encounter waiting, Wandering check, Mortal: Pilgrims lost/ });
-      await expect(card.getByRole('heading', { name: 'An encounter' })).toBeVisible();
-      await expect(card.locator('.waiting-encounter__line')).toHaveText(/^Pilgrims lost on the causeway with a lame mule/);
+      await expect(card.getByRole('heading', { name: /^Pilgrims lost on the causeway with a lame mule/ })).toBeVisible();
       await expect(card.getByText('How many: 999')).toBeVisible();
       await expect(card.getByRole('button', { name: /^Change/ })).toBeVisible();
       await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
@@ -1538,16 +1537,18 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // tf-9: New message's Attach and Send sit together, their bottoms level with the field's, inside the screen.
+    // tf-9: New message's Attach and Send sit together, their bottoms level with the field's, inside the screen. Opened
+    // from Players: the Scene's bar has no Messages (#1670).
     name: 'gm-message-compose',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
+      await gmPlayers(page);
       await page.getByRole('button', { name: /^Messages/ }).first().click();
       await page.getByRole('button', { name: 'New message' }).click();
       const field = (await page.getByRole('textbox', { name: 'Message', exact: true }).boundingBox())!;
       const attach = (await page.getByRole('button', { name: 'Attach' }).boundingBox())!;
-      const send = (await page.getByRole('button', { name: 'Send' }).boundingBox())!;
+      const send = (await page.getByRole('button', { name: 'Send', exact: true }).boundingBox())!;
       const width = page.viewportSize()!.width;
       expect(Math.abs(attach.y + attach.height - (send.y + send.height))).toBeLessThanOrEqual(1);
       expect(send.x + send.width).toBeLessThanOrEqual(width);
@@ -2121,7 +2122,8 @@ test.describe('landscape tablet (1180×820): the Pack', () => {
 // What the GM's Menu bar keeps (mn-2 carried to the bar, mpd-7; frames 89-D5): at 1024 px the campaign's sigil sits
 // before its name, and the name is the tap that opens the rename; a retired campaign shows a Retired mark after
 // Notices whose pop-up has the banner's words and Bring back. A 60-character name and a sigil picture (?railSigil=1)
-// must not push the page sideways. (The folded rail itself is retired with the column, #1169.)
+// must not push the page sideways. (The folded rail itself is retired with the column, #1169.) On Players: the Scene's
+// bar has the time in the name's place (#1670).
 test.describe('landscape tablet (1024×768): what the GM’s Menu bar keeps', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
@@ -2134,6 +2136,7 @@ test.describe('landscape tablet (1024×768): what the GM’s Menu bar keeps', ()
       await page.getByText('Retired: 1').click();
       await page.getByRole('button', { name: /The Old Fen Road/ }).click();
     } else await campaignRow(page).click();
+    await gmPlayers(page);
     await expect(page.locator('.top-row--menu-bar')).toBeVisible();
   };
   const atLeastATap = (box: { width: number; height: number }) => {
@@ -2305,11 +2308,13 @@ for (const size of [
 // The back link at 375 px (gate walk, Francis 2026-11-05): "‹ Your campaigns" was cut to "‹ Your campaig…"; on a
 // phone it reads "‹ Campaigns", whole, never ellipsised. From slice E the campaign screen's top level has ≡ and the
 // campaign's name instead (the drawer's Your campaigns goes back), so the link is checked on Rules library, which keeps it.
+// The name is on every tab but the Scene, whose bar has the time (#1670), so it is read on Players.
 test.describe('phone (375×667): the back link and ≡', () => {
   test.use({ viewport: { width: 375, height: 667 } });
   test('the campaign screen has ≡ and its name; a screen outside it reads "‹ Campaigns" in full', async ({ page }) => {
     await page.goto('/layout.html?as=gm');
     await campaignRow(page).click();
+    await gmPlayers(page);
     await expect(page.locator('.top-row').first().getByRole('button', { name: 'Menu' })).toBeVisible();
     await expect(page.locator('.top-row__back')).toHaveCount(0);
     await expect(page.locator('.top-row__title').first()).not.toBeEmpty();
@@ -2767,6 +2772,7 @@ for (const size of [
     test('the note names no plan, and Handouts refuses in plain words', async ({ page }) => {
       await page.goto('/layout.html?as=gm');
       await campaignRow(page).click();
+      await gmPlayers(page); // the Scene's bar has no Messages (#1670)
       await page.getByRole('button', { name: /^Messages/ }).first().click();
       await page.getByRole('button', { name: 'New message' }).click();
       await page.getByRole('button', { name: 'Attach' }).click();

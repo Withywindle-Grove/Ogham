@@ -53,19 +53,26 @@ export function openDoors(level: Pick<BigMapLevel, 'grid' | 'ties'>, packDoors: 
   );
 }
 
-/** A level as the marker and the light meet it now. */
+/** A level as the GM's marker and the light meet it now. */
 export interface LevelNow {
-  /** The grid, each door closed or open as it stands; one the party has not found is closed. */
+  /** The grid as the marker meets it, each door closed or open as it stands; one known to be secret and not found is closed. */
   grid: LevelGridRow;
-  /** Walls and shut doors shut it, for a step and for the light. */
+  /** Walls and shut doors shut it, for a step. */
   open: OpenGrid;
-  /** The walls alone, a door not found among them: tells a wall from a shut door. */
+  /** The walls alone, a door known to be secret and not found among them: tells a wall from a shut door. */
   walls: OpenGrid;
+  /** The level as the light meets it: every door players may not know of is closed, one that only may be secret too
+   *  (#1961). What a group clears and has in sight goes by this one, as players are sent it. */
+  light: { grid: LevelGridRow; open: OpenGrid };
 }
 
 /** Null for a level that keeps no grid. */
 export function levelNow(level: BigMapLevel, packDoors: BigMapLevels['packDoors'], kept: DoorsKept): LevelNow | null {
   if (!level.grid) return null;
-  const grid = { ...level.grid, doors: doorsNow(level.grid.doors, openDoors(level, packDoors, kept), level.unfound) };
-  return { grid, open: sightGrid(grid), walls: walkGrid(grid, level.unfound) };
+  const row = level.grid;
+  const standing = (ties: BigMapLevel['ties'], shut: ReadonlySet<number>): LevelGridRow => ({ ...row, doors: doorsNow(row.doors, openDoors({ grid: row, ties }, packDoors, kept), shut) });
+  // A door that only may be a way's own takes no state from it for the marker: one locked way would shut every such door.
+  const grid = standing(level.ties.filter((t) => !t.guess), level.walled);
+  const lit = standing(level.ties, level.unfound);
+  return { grid, open: sightGrid(grid), walls: walkGrid(grid, level.walled), light: { grid: lit, open: sightGrid(lit) } };
 }

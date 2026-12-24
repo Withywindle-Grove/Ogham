@@ -8,7 +8,6 @@ import {
   pickMembers,
   pickOneChoices,
   pickVisit,
-  pickVisitWords,
   settingNameFor,
   storedPrefers,
   supplementLayout,
@@ -261,29 +260,6 @@ describe('a pick list (C3; 56-2)', () => {
     expect(pickCountWords(0, 16)).toBe('0 of 16 allowed');
     expect(pickCountWords(3, 16)).toBe('3 of 16 allowed');
     expect(pickCountWords(999, 999)).toBe('999 of 999 allowed');
-  });
-
-  // Purpose: a visit's one toast says what it allowed and removed in 56's words ("Allowed 3 kin-classes.", "Allowed 3
-  // kin-classes, removed 1."); one member is named; a visit that only removed says so; one that changed nothing says
-  // nothing, so no toast shows.
-  it("words a visit's one toast", () => {
-    expect(pickVisitWords('Kin-classes', ['Lantern Warden', 'Mire-dancer', 'Stone-sleeper'], [])).toBe('Allowed 3 kin-classes.');
-    expect(pickVisitWords('Kin-classes', ['Lantern Warden', 'Mire-dancer', 'Stone-sleeper'], ['Toad-speaker'])).toBe('Allowed 3 kin-classes, removed 1.');
-    expect(pickVisitWords('Kin-classes', ['Lantern Warden'], [])).toBe('Allowed Lantern Warden.');
-    expect(pickVisitWords('New kindreds', [], ['Moss-kin', 'Ash-kin'])).toBe('Removed 2 new kindreds.');
-    expect(pickVisitWords('New kindreds', [], ['Moss-kin'])).toBe('Switched off Moss-kin.');
-    expect(pickVisitWords('Kin-classes', [], [])).toBe('');
-  });
-
-  // Purpose: a visit that switched off a member characters use names them (56-3, #328): one member alone is 56's
-  // toast, "Switched off Ash-kin. Wren and Pell use it."; in a larger visit the member is named after the visit's
-  // words, and two or more in use say "them".
-  it('names who uses a member switched off', () => {
-    const ash = { name: 'Ash-kin', users: ['Wren', 'Pell'] };
-    expect(pickVisitWords('New kindreds', [], ['Ash-kin'], [ash])).toBe('Switched off Ash-kin. Wren and Pell use it.');
-    expect(pickVisitWords('New kindreds', [], ['Ash-kin'], [{ name: 'Ash-kin', users: ['Wren', 'Pell', 'Tam', 'Moss', 'Brannoch'] }])).toBe('Switched off Ash-kin. Wren, Pell and 3 more use it.');
-    expect(pickVisitWords('New kindreds', ['Heron-folk'], ['Ash-kin'], [ash])).toBe('Allowed Heron-folk, removed 1. Wren and Pell use Ash-kin.');
-    expect(pickVisitWords('New kindreds', [], ['Ash-kin', 'Moss-kin'], [ash, { name: 'Moss-kin', users: ['Pell', 'Tam'] }])).toBe('Removed 2 new kindreds. Wren, Pell and 1 more use them.');
   });
 
   // Purpose: a visit's change is the net one between opening and closing: a member switched on and off again is no

@@ -26,6 +26,8 @@ import { loadTurnFamiliar } from './turnFamiliar.ts';
 export interface TurnReads {
   travellers: ReadonlyMap<number, readonly Traveller[]>;
   radii: ReadonlyMap<number, readonly (string | null)[]>;
+  /** The setting's regional tables: a place a plan ends in, made now, keeps its region (#2085). */
+  regionalTables?: Record<string, unknown>;
 }
 
 /** One group's turn: the part the clock's call takes, and the pack place it ends in, whose campaign place is still to be found. */
@@ -55,7 +57,7 @@ export function turnOfPlan({ plan, dungeon, doors, moves, left, radii }: { plan:
   /** What the group sees of a level along a path. */
   const sees = (at: number, path: readonly Square[], entered: readonly Square[]): Pick<TurnPart, 'explored' | 'doors' | 'rooms'> => {
     const there = dungeon.levels[at]!;
-    const { grid, open } = levelNow(there, dungeon.packDoors, doors)!;
+    const { grid, open } = levelNow(there, dungeon.packDoors, doors)!.light;
     const radius = sightRadius(radii, grid.feet);
     return {
       explored: fogCleared({ sight: open, rooms: there.rooms, path, radius, explored: exploredOn(moves, grid.id, plan.group) }),
@@ -90,10 +92,10 @@ async function loadGridPlaces(db: Db, gridIds: readonly string[]): Promise<Map<s
 }
 
 /** The campaign's place for a pack place, made from the pack where there is none yet, as Move on makes one (a line of its own). */
-async function placeOf(db: Db, campaignId: string, packId: string, entryId: string): Promise<CommandResult<string>> {
+async function placeOf(db: Db, campaignId: string, packId: string, entryId: string, regionalTables: Record<string, unknown> | undefined): Promise<CommandResult<string>> {
   const entry = await loadReadablePlaceEntry(db, packId, entryId);
   if (!entry) return failed(TURN_PLAN_WORDS.unread);
-  const made = await makePlaceInRequest(taggedDb(db, { type: placeFromPack.name, level: 'simple' }), campaignId, entry);
+  const made = await makePlaceInRequest(taggedDb(db, { type: placeFromPack.name, level: 'simple' }), campaignId, entry, regionalTables);
   return made.ok ? ok(made.value.id) : made;
 }
 
@@ -132,7 +134,7 @@ export async function loadTurnParts(
       const turn = turnOfPlan({ plan, dungeon: dungeon.levels, doors: dungeon.doors, moves, left, radii: known.radii.get(plan.group) ?? [] });
       if (!turn) continue;
       const level = dungeon.levels.levels.find((l) => l.entryId === turn.entryId);
-      const place = level?.placeId ? ok(level.placeId) : await placeOf(db, campaignId, dungeon.levels.packId, turn.entryId);
+      const place = level?.placeId ? ok(level.placeId) : await placeOf(db, campaignId, dungeon.levels.packId, turn.entryId, known.regionalTables);
       if (!place.ok) return place;
       parts.push({ ...turn.part, placeId: place.value });
     }

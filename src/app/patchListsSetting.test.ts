@@ -60,11 +60,18 @@ describe("a supplement's patch into the setting's lists (cl-3)", () => {
 });
 
 describe('the order 07 states (spec creation-loop, Further Notes, Noticed)', () => {
-  // Purpose: 07 says a patch applies after the entry's own byOption, so the patch's speed should win over the race's
-  // own byOption speed. The setting reader applies a race's byOption after the patches (withRaceOptions runs last), so
-  // this fails today: marked as failing and listed as a departure in #607's pr-text, not fixed in this ticket.
-  it.fails("applies a patch after a race's own byOption", () => {
+  // Purpose: 07 says a patch applies after the entry's own byOption, so the patch's speed wins over the race's own
+  // byOption speed (#674).
+  it("applies a patch after a race's own byOption", () => {
     const race = settingWith(zine({ speed: 50 }, 'race')).all.find((e) => e.kind === 'race' && e.packEntryId === 'marsh-folk')!;
     expect(race.data.speed).toBe(50);
+  });
+
+  // Purpose: a race's optional abilities are added after the patch (#674): the patch sets the score change to 2, and the
+  // option that is on adds its 1 to that.
+  it("adds a race's optional abilities after the patch", () => {
+    const reedKin = entry('fen-rules', 'race', 'reed-kin', 'Reed kin', { abilityModifiers: { WIT: 0 }, optionalAbilities: { whenOption: 'lamps=on', abilityModifiers: { WIT: 1 } } });
+    const race = settingWith([reedKin, ...zine({ 'abilityModifiers.WIT': 2 }, 'race')]).all.find((e) => e.kind === 'race' && e.packEntryId === 'reed-kin')!;
+    expect(race.data.abilityModifiers).toEqual({ WIT: 3 });
   });
 });

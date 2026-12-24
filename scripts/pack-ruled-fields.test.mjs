@@ -104,6 +104,19 @@ describe("an encounter check's name (rp-6)", () => {
   });
 });
 
+describe("a creature's count at a place (#2074)", () => {
+  // Purpose: a count a fight keeps is silent, a multiplied one too; one it would leave off the card is a note that names
+  // the line and the count: words, 0, a fraction, or dice times a number that can roll more than 999.
+  it('notes a count that a fight can’t keep', () => {
+    const contents = (...counts) => place({ contents: counts.map((count) => ({ statBlockId: 'bog-lurker', count })) });
+    expect(ruledFieldFindings(contents(3, '3', '999', '1d4', ' 2d6+1 ', '1d4 × 10', '2d6 + 1x10', undefined))).toEqual([]);
+    const bad = [0, 2.5, 1000, 'a few', '1d10 × 100', '1d4 per character'];
+    const found = ruledFieldFindings(contents(...bad));
+    expect(found.map((f) => f.level)).toEqual(bad.map(() => 'note'));
+    expect(found.map((f) => f.text.split('; ')[0])).toEqual(bad.map((count, i) => `locations: "reed-ford": contents line ${i + 1}: a fight can't keep the count "${count}"`));
+  });
+});
+
 describe('a place with no encounters (G-27, dg-1)', () => {
   // Purpose: `"none": true`, with or without the pack's sentence, is silent.
   it('is silent for none: true, with a note or without', () => {

@@ -291,8 +291,8 @@ describe("the distance's unit from the way of exploring (SB1, EB3)", () => {
   const p2p = pointToPoint(modes);
   const DUNGEON = { unit: 'feet', average: 45, step: 10 };
   const OUTSIDE = { unit: 'yards', average: 70, step: 10 };
-  const unitAt = (way: WayOfExploring, { area = null, from = modes, mode = p2p }: { area?: Parameters<typeof distanceModeOf>[2]; from?: readonly Mode[]; mode?: Mode } = {}) =>
-    distanceOf(distanceModeOf(mode, way, area, from), way);
+  const unitAt = (way: WayOfExploring, { area = null, from = modes, mode = p2p, inTown = false }: { area?: Parameters<typeof distanceModeOf>[2]; from?: readonly Mode[]; mode?: Mode; inTown?: boolean } = {}) =>
+    distanceOf(distanceModeOf(mode, way, area, from, inTown), way);
 
   // Purpose: played point to point, a Dungeon reads the setting's turn-by-turn mode, the other two ways its longer one.
   it("reads point to point by the setting's mode for the way", () => {
@@ -324,6 +324,34 @@ describe("the distance's unit from the way of exploring (SB1, EB3)", () => {
     expect(unitAt('waterborne', { mode: wading, from: [...modes, wading] }).unit).toBe('paces');
     expect(unitAt('wilderness', { mode: creeping })).toEqual(OUTSIDE);
     expect(unitAt('dungeon', { mode: trudging })).toEqual(DUNGEON);
+  });
+
+  // Purpose (#2049; Francis, 2026-12-23): in a settlement the town way's distance comes before the outdoor one, played
+  // point to point or by the setting's outdoor mode, and before the mode marked for its Area; a cellar there keeps the
+  // dungeon's, and a place outside a settlement the outdoor one.
+  it("reads the town way's distance in a settlement, outside a Dungeon there", () => {
+    const town = readMode({ id: 'town', name: 'About town', step: { value: 1, unit: 'partOfDay' }, distanceUnit: 'paces', distanceRoll: '1d4 * 5' })!;
+    const from = [creeping, trudging, town];
+    const TOWN = { unit: 'paces', average: 12, step: 5 };
+    expect(unitAt('wilderness', { from, inTown: true })).toEqual(TOWN);
+    expect(unitAt('wilderness', { from, inTown: true, mode: trudging })).toEqual(TOWN);
+    const marked = readMode({ id: 'wade', name: 'Wading', step: { value: 1, unit: 'hour' }, distanceUnit: 'feet', forArea: 'pointToPoint' })!;
+    expect(unitAt('wilderness', { area: { mode: 'pointToPoint' }, from: [marked, ...from], inTown: true })).toEqual(TOWN);
+    expect(unitAt('dungeon', { from, inTown: true })).toEqual(DUNGEON);
+    expect(unitAt('wilderness', { from })).toEqual(OUTSIDE);
+  });
+
+  // Purpose (#2049): of two town ways the one in play is read; one that gives neither unit nor roll is passed over, in
+  // play too, and with no other the outdoor distance stays. A unit alone opens empty in that unit; a roll alone, in yards.
+  it('passes over a town way with no distance', () => {
+    const plain = readMode({ id: 'town', name: 'About town', step: { value: 1, unit: 'partOfDay' } })!;
+    expect(unitAt('wilderness', { from: [creeping, plain, trudging], inTown: true })).toEqual(OUTSIDE);
+    expect(unitAt('wilderness', { from: [creeping, plain, trudging], mode: plain, inTown: true })).toEqual(OUTSIDE);
+    expect(unitAt('wilderness', { from: [plain, townDay, trudging], inTown: true })).toEqual({ unit: 'paces', average: null, step: 1 });
+    const rolled = readMode({ id: 'town', name: 'About town', step: { value: 1, unit: 'partOfDay' }, distanceRoll: '1d4 * 5' })!;
+    expect(unitAt('wilderness', { from: [trudging, rolled], inTown: true })).toEqual({ unit: 'yards', average: 12, step: 5 });
+    const market = readMode({ id: 'market', name: 'Market day', step: { value: 1, unit: 'partOfDay' }, distanceUnit: 'stalls' })!;
+    expect(unitAt('wilderness', { from: [townDay, market], mode: market, inTown: true }).unit).toBe('stalls');
   });
 });
 

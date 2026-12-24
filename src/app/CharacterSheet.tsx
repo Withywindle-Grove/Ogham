@@ -2467,7 +2467,7 @@ function SheetView({
         topSpellLevel(slotsOf(figures.filled)),
         character.classRef ?? "",
         patronNames,
-        classListOf(setting ?? { all: [] }),
+        classListOf(setting ?? { all: [] }, character),
       )}
     />
   ) : null;

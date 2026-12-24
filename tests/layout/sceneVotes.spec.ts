@@ -137,6 +137,7 @@ for (const size of [
         await shot(page, 'urgent');
         await clean(page);
         await urgent.getByRole('button', { name: 'Vote' }).click();
+        await expect(urgent).toHaveCount(0);
         await expect(page.getByRole('region', { name: 'Briar calls for a decision!' })).toBeVisible();
       });
 

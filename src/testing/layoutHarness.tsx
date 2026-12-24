@@ -2124,7 +2124,7 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
   // first place a picture (the layout spec serves the file); `&placePicture=fail`, one whose file never comes.
   const placesCount = query.has('townPlaces') ? Math.max(0, Math.min(40, Number(query.get('townPlaces')) || 0)) : null;
   // The Reed Market's stock (piece J, TC10; TW8, TW8j, TW8k), only with `&stock=3|60`: its own lines, as invented things
-  // of the setting. Three: a chance, a thing with no chance, the very long name at 999 crowns. Sixty: seven to decide
+  // of the setting. Three: a chance, a thing with no chance, the very long name at 12,500 crowns. Sixty: seven to decide
   // (one flipped in, one out), fifty always to be had, three sold only in a city. Without it the market lists nothing.
   const stockCount = query.get('stock') === '60' ? 60 : query.get('stock') === '3' ? 3 : 0;
   function townStock() {
@@ -2132,7 +2132,7 @@ if (gmTownFlag === 'under' || gmTownFlag === 'between') {
     const three = [
       { id: 'stock-rope', name: 'A coil of rope', value: { heron: 1 }, availability: { chance: '3-in-6' } },
       { id: 'stock-lantern', name: 'Brass lantern', value: { heron: 12 }, availability: { rarity: 'Uncommon' } },
-      { id: 'stock-long', name: LONG, value: { crown: 999 }, availability: { chance: '1-in-6' } },
+      { id: 'stock-long', name: LONG, value: { crown: 12500 }, availability: { chance: '1-in-6' } },
     ];
     const decide = ['Eel traps', 'Lamp oil', 'Spyglass', 'Tarred twine'].map((name, i) => ({ id: `stock-decide-${i}`, name, value: { heron: i + 2 }, availability: i === 0 ? 'Waterside towns only.' : { chance: `${i}-in-6` } }));
     const always = Array.from({ length: 50 }, (_, i) => ({ id: `stock-always-${i}`, name: `${['Bandages', 'Candles', 'Chalk', 'Dry rations'][i] ?? `Market thing ${i + 1}`}`, value: { bit: 2 }, availability: { chance: 'Always' } }));
@@ -2381,12 +2381,17 @@ if (p1Page && p1Head) {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
     (await import('./layoutTimedStatuses.ts')).exposeTimedEnds(world, gm, back);
   }
-  // &notices=1|many (#1689; layoutPlayersNotices.ts); &notices=unread: as 1, and the player's marks can't be read (#1958).
+  // &notices=1|many, and &friend=timed with ?p1=timed (#1689, #1692; layoutPlayersNotices.ts); &notices=unread: as 1, and
+  // the player's marks can't be read (#1958).
   const noticesFlag = new URLSearchParams(window.location.search).get('notices');
   if (noticesFlag === '1' || noticesFlag === 'many' || noticesFlag === 'unread') {
     const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
     await (await import('./layoutPlayersNotices.ts')).addPlayersNotices(world, { gm, campaign: p1Campaign, flag: noticesFlag === 'many' ? 'many' : '1' });
     if (noticesFlag === 'unread') world.failTable('player_marks', 'Failed to fetch');
+    // &quest=1|many|unread beside it (#1691; layoutPlayersQuest.ts).
+    const questFlag = new URLSearchParams(window.location.search).get('quest');
+    if (questFlag === '1' || questFlag === 'many' || questFlag === 'unread') (await import('./layoutPlayersQuest.ts')).addPlayersQuest(world, { gm, player: sam, campaign: p1Campaign, character: p1Id, flag: questFlag === 'many' ? 'many' : '1' });
+    if (questFlag === 'unread') world.failTable('hook_send_ends', 'Failed to fetch');
   }
   // &shownPicture=1|long (#1673; 97-P21; shownPictures.ts): a creature's picture shown to the character's group.
   const shownPicture = new URLSearchParams(window.location.search).get('shownPicture');
@@ -2394,6 +2399,7 @@ if (p1Page && p1Head) {
     const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
     await (await import('./shownPictures.ts')).showPictures(world, { gm, campaign: p1Campaign, flag: shownPicture });
   }
+  if (new URLSearchParams(window.location.search).get('friend') === 'timed') (await import('./layoutPlayersNotices.ts')).addTimedFriend(world, String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id));
   // ?p1=burnsout: the lantern burns out while the page is open, `window.__burnOut` (lsc-b1; layoutP1Lsc.ts).
   if (p1Head === 'burnsout') {
     const back = () => world.signInAs(new URLSearchParams(window.location.search).get('as') === 'gm' ? gm : sam);
@@ -3670,6 +3676,27 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
       }
     }
   }
+  // &give=1 with &encounter (#1679; page 97, 97-G81 and 97-G21): the row reads "Two tide crabs, hungry." and has treasure
+  // to give, and the setting has encounter rules for the open book: buttons, a magic comb, coins and a thing named at length. Invented names.
+  if (started.data && encounterFlag && new URLSearchParams(window.location.search).get('give') === '1') {
+    const lurker = world.tables.library_entries.find((e) => e.id === 'entry-reed-loop-lurker')!;
+    Object.assign(lurker, { name: 'Tide crab', data: { ...(lurker.data as Record<string, unknown>), name: 'Tide crab', description: 'A clicking shore scavenger.', xp: 10 } });
+    const harbour = world.tables.library_entries.find((e) => e.id === 'entry-reed-loop-harbour')!;
+    const data = harbour.data as { rows: Record<string, unknown>[] };
+    const treasure = [
+      { text: 'Pearl button', qty: 3, value: { heron: 2 } },
+      { text: 'Shell comb', magicItem: { name: 'Comb of the Slack Water', text: 'Calms one wave a day.', noticed: 'Cold to the touch.' } },
+      { text: '22 herons', coins: { heron: 22 } },
+      { text: 'A bundle of tallow candles wrapped in oilcloth for the Lantern Warden', qty: 999 },
+    ];
+    harbour.data = { ...data, rows: data.rows.map((r, i) => (i === 1 ? { ...r, result: 'Two tide crabs, hungry.', treasure } : r)) };
+    const check = world.tables.check_results.find((c) => c.id === 'check-reed-loop')!;
+    check.row_text = 'Encounters in the harbour: Two tide crabs, hungry.';
+    world.tables.library_entries.push({
+      id: 'entry-fen-encounter-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-encounter-rules', name: 'Fen encounters',
+      data: { id: 'fen-encounter-rules', name: 'Fen encounters', encounter: { text: 'Roll for surprise first, then how far off they are, who acts first and how they take to you.', source: 'p. 41' } },
+    });
+  }
   // &foesXp=1|messy with &encounter=after (LU13, #1090; page 86, 86-A1 to A4, P1): the bog lurker gives 35 XP each, and
   // the setting's words on which endings pay, with their page; `messy` (86-A4): the lurkers at "1d4", 999 of a 45-letter
   // foe at 1,250 each, and a foe with no XP in the pack. Invented names.
@@ -3917,6 +3944,10 @@ if (new URLSearchParams(window.location.search).get('bookEyes') === 'unread') wo
 // &vote=open|long|last|mine|ready|over|paused|result (#1686; layoutPlayersVote.ts).
 const voteFlag = new URLSearchParams(window.location.search).get('vote');
 if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(world, { campaign, sams: wren, flag: voteFlag });
+
+// &suggest=way|wait|rest|long|several (#1690; layoutPlayersSuggest.ts).
+const suggestFlag = new URLSearchParams(window.location.search).get('suggest');
+if (suggestFlag) await (await import('./layoutPlayersSuggest.ts')).addPlayersSuggestion(world, campaign, suggestFlag);
 
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
@@ -4314,6 +4345,8 @@ if (lr8 === 'messy') {
 // The GM's Rules tile, Region and Adventure with something to read (#1742), only with &region=1 or &region=messy.
 const regionFlag = new URLSearchParams(window.location.search).get('region');
 if (regionFlag === '1' || regionFlag === 'messy' || regionFlag === 'run') (await import('./layoutRegion.ts')).addRegion(world, regionFlag);
+// The setting's rules on a pursuit in Adventure (#1679), only with &pursuit=1.
+if (new URLSearchParams(window.location.search).get('pursuit') === '1') (await import('./layoutRegion.ts')).addPursuit(world);
 
 // Equipment rules and Equipment lists (LR-9, #1030; page 85, 85-G1, 85-G2, 85-P1), only with ?lr9=1: gear's rules in
 // both packs (the River's two pages, the Fen's one) and two weapons, so the lists hold a Weapons table across both

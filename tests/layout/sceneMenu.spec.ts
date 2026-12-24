@@ -1,9 +1,9 @@
 // The Scene's ⋯ menu in its other states (scene-build SB2; #1670; page 97: 97-G2, 97-G40, approved 2026-12-21), in a real
 // browser on the layout page's invented campaigns, for the GM. The menu on an expedition with a camp, at every width, is
 // sceneHeader.spec.ts's. (This was the exploration method's file, EB7, #804: "Exploration method" left the ⋯ with #1670,
-// and the way of exploring comes back with its own ticket.) What it checks, in plain words:
+// and Exploration, the way of exploring, came with #1680.) What it checks, in plain words:
 //   * each state has only the rows that work in it, in the spec's order: before the first session, paused on an
-//     expedition, a split party, in a settlement, in downtime;
+//     expedition, a split party, in a settlement, in downtime; Exploration has the way as it is beside it, on an expedition;
 //   * each row is one line, an icon at the left of its words and a 44 px target, the card 300 px wide in every state
 //     (97-G2, 97-H9) and whole inside the window;
 //   * Rest says "waiting" at its row while the move's read is still out, and nothing beside ⋯ does (gpp-12, DC4);
@@ -19,12 +19,12 @@ const HARBOUR = /The Drowned Marches of the Lantern Coast/;
 const QUAY = /The Reedmouth Quay/;
 
 const STATES: { name: string; query: string; campaign: RegExp; rows: string[] }[] = [
-  { name: 'before the first session', query: 'placePage=spots', campaign: HARBOUR, rows: ['End expedition', 'Start session', 'Grant XP', 'Advance time', 'Split party'] },
-  { name: 'paused on an expedition', query: 'placePage=spot&session=paused', campaign: HARBOUR, rows: ['End expedition', 'Resume session', 'Grant XP', 'Advance time', 'Split party'] },
+  { name: 'before the first session', query: 'placePage=spots', campaign: HARBOUR, rows: ['End expedition', 'Start session', 'Grant XP', 'Advance time', 'Split party', 'Exploration Wilderness'] },
+  { name: 'paused on an expedition', query: 'placePage=spot&session=paused', campaign: HARBOUR, rows: ['End expedition', 'Resume session', 'Grant XP', 'Advance time', 'Split party', 'Exploration Wilderness'] },
   // Split already: no Split party, as the groups' own cards put them together again.
-  { name: 'a split party', query: 'placePage=spot&session=running&split=1', campaign: HARBOUR, rows: ['End expedition', 'End session', 'Grant XP', 'Advance time'] },
-  { name: 'in a settlement', query: 'town=town', campaign: QUAY, rows: ['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', 'Start downtime'] },
-  { name: 'in downtime', query: 'town=downtime', campaign: QUAY, rows: ['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', 'End downtime', '+1 week', 'To day'] },
+  { name: 'a split party', query: 'placePage=spot&session=running&split=1', campaign: HARBOUR, rows: ['End expedition', 'End session', 'Grant XP', 'Advance time', 'Exploration Wilderness'] },
+  { name: 'in a settlement', query: 'town=town', campaign: QUAY, rows: ['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', 'Exploration', 'Start downtime'] },
+  { name: 'in downtime', query: 'town=downtime', campaign: QUAY, rows: ['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', 'Exploration', 'End downtime', '+1 week', 'To day'] },
 ];
 
 const panel = (page: Page) => page.locator('.top-row .more-menu__panel');

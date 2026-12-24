@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // What we know (M5b step 3, build order 4; S4-4): the players' card and panel of what the GM has shown. Invented
-// places. A stand-in database answers the known_places call and the assets read.
+// places. A stand-in database answers the known_places call; it has no maps or handouts (shown_images).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,7 +18,7 @@ function fakeDb(rows: Record<string, unknown>[]): Db {
   const chain: Record<string, unknown> = {};
   for (const m of ['select', 'eq', 'in', 'order']) chain[m] = () => chain;
   chain.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
-  return { rpc: async () => ({ data: rows, error: null }), from: () => chain } as unknown as Db;
+  return { rpc: async (name: string) => ({ data: name === 'shown_images' ? [] : rows, error: null }), from: () => chain } as unknown as Db;
 }
 
 describe('knownSummary', () => {

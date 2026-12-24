@@ -366,7 +366,7 @@ describe("the GM's encounter card reads from his Scene's slice (ST3b, #1202)", (
     await waitFor(() => expect(waitingTitles()).toContain('Bog lurkers rise from the weed'), { timeout: 3000 });
     await openWaiting(user, 'Bog lurkers rise from the weed');
     await settle();
-    const card = within(document.querySelector<HTMLElement>('.waiting-encounter')!);
+    const card = within(document.querySelector<HTMLElement>('.encounter-panel')!);
     await user.click(await card.findByRole('button', { name: 'Start encounter' }));
     const sheet = await screen.findByRole('dialog', { name: 'Surprise' });
     const reads = countReads();

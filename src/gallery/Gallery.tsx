@@ -93,6 +93,8 @@ import { PlacesSpecimens } from './PlacesSpecimens.tsx';
 import { SourceListSpecimens, StatBlockSpecimens } from './StatBlockSpecimens.tsx';
 import { StackedButtonSpecimens } from './StackedButtonSpecimens.tsx';
 import { NoticeTileSpecimens } from './NoticeTileSpecimens.tsx';
+import { PlayersQuestSpecimens } from './PlayersQuestSpecimens.tsx';
+import { PlayersSuggestSpecimens } from './PlayersSuggestSpecimens.tsx';
 import { PlayersVoteSpecimens } from './PlayersVoteSpecimens.tsx';
 import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
@@ -1079,6 +1081,16 @@ export function Gallery() {
       {/* Last, so the sections above keep their pictures (scene-build SB15, #1686; 97-P24, 97-P28, 97-Q11); new pictures. */}
       <Section id="players-vote" title="The Scene's vote: the clock, the runes, and its result">
         <PlayersVoteSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB17, #1691; 97-P10, 97-P11, 97-P35); new pictures. */}
+      <Section id="players-quest" title="The player's Quest cards and own chances">
+        <PlayersQuestSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB16, #1690; 97-P13 to 97-P17); new pictures. */}
+      <Section id="players-suggest" title="A player's suggestions: Rest, Wait, Travel and the caller's tile">
+        <PlayersSuggestSpecimens Specimen={Specimen} />
       </Section>
 
       {reason && (

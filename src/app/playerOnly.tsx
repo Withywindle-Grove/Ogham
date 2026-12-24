@@ -11,7 +11,7 @@ import { BlockedSheet } from '../ui/BlockedSheet.tsx';
 import { usePlayerView, type WaitingTarget } from './playerView.ts';
 import { possessive } from '../core/nameWords.ts';
 
-export type PlayerOnlyAct = 'askChange' | 'sendRequest' | 'takeBackRequest' | 'chooseCharacter' | 'takeBackChange' | 'answerOffer' | 'stayHere' | 'undoPurchase' | 'putNoticeAway' | 'callVote' | 'castBallot' | 'answerRest';
+export type PlayerOnlyAct = 'askChange' | 'sendRequest' | 'takeBackRequest' | 'chooseCharacter' | 'takeBackChange' | 'answerOffer' | 'stayHere' | 'undoPurchase' | 'putNoticeAway' | 'archiveHook' | 'callVote' | 'castBallot' | 'suggest' | 'answerRest';
 
 /** Where a pop-up's go-there button leads, by the name its words give the place. */
 export type PlayerOnlyPlace = 'Waiting for you' | 'Waiting for approval';
@@ -38,6 +38,12 @@ export function playerOnlyWords(act: PlayerOnlyAct, player: string, character: s
     // The Scene's notices (#1689): words of their own, no frame draws them.
     case 'putNoticeAway':
       return { title: `Only ${player} can put this away`, why: `${player} puts a notice away on their own screen.`, goTo: null };
+    // The Quest sheet's archive (#1691): words of their own, no frame draws them.
+    case 'archiveHook':
+      return { title: `Only ${player} can archive this`, why: `${player} archives a hook on their own screen, for themselves alone.`, goTo: null };
+    // The Scene's suggestions (#1690): words of their own, no frame draws them.
+    case 'suggest':
+      return { title: `Only ${player} can suggest this`, why: `${player} suggests a rest, a wait or a way on from their own screen.`, goTo: null };
     // The Scene's votes (#1686). A ballot is secret from the GM too, so the words never say whether one was given.
     case 'callVote':
       return { title: 'Only the caller can call a vote', why: 'The caller’s player calls it on their own screen.', goTo: null };

@@ -26,9 +26,10 @@ const whoOf = (g: number) => (g === 1 ? 'The party' : `Group ${g}`);
 /** What a group put down on a square clears and sees there. */
 function seenFrom(level: BigMapLevel, now: LevelNow, at: Square, radius: number | null, explored: Square[]) {
   const { rooms } = level;
+  const { grid, open } = now.light;
   return {
-    explored: fogCleared({ sight: now.open, rooms, path: [at], radius, explored }),
-    sight: { doors: doorsInSight({ level: now.grid, rooms, path: [at], radius }), rooms: roomsEntered(rooms, [at]) },
+    explored: fogCleared({ sight: open, rooms, path: [at], radius, explored }),
+    sight: { doors: doorsInSight({ level: grid, rooms, path: [at], radius }), rooms: roomsEntered(rooms, [at]) },
   };
 }
 
@@ -66,6 +67,7 @@ export function usePutDown({
   radii,
   busyRef,
   changed,
+  regionalTables,
 }: {
   db: Db;
   user: CurrentUser;
@@ -82,6 +84,8 @@ export function usePutDown({
   radii: ReadonlyMap<number, readonly (string | null)[]>;
   busyRef: RefObject<boolean>;
   changed: () => void;
+  /** The setting's regional tables: the place made there keeps its region (#2085). */
+  regionalTables: Record<string, unknown> | undefined;
 }): (g: number, to: Square) => Promise<void> {
   const show = useToast();
 
@@ -112,7 +116,7 @@ export function usePutDown({
     const wasIn = before && !other ? roomAt(level.rooms, before.at) : null;
     const entryId = roomAt(level.rooms, to)?.entryId ?? (other || wasIn ? level.entryId : null);
     const entry = entryId ? await loadReadablePlaceEntry(db, levels.packId, entryId) : null;
-    const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry }) : null;
+    const moved = entry ? await runCommand(registry, db, user, setPlace, { campaignId, group: g, name: '', packEntry: entry, regionalTables }) : null;
     busyRef.current = false;
     if (moved && !moved.ok) show({ text: moved.message, error: true });
     groupArrived({ registry, db, user, campaignId, group: g }, moved, countTreasureOnArrival);

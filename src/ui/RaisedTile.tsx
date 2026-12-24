@@ -4,17 +4,21 @@
 import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import './RaisedTile.css';
 
-/** The smallest a row's words shrink to, as a share of their full size: 16 px of 24. Under it a word wraps. */
-const SMALLEST = 16 / 24;
+/** The smallest a row's words shrink to, as a share of their full size: 16 px of 24, or of a phone's 19. Under it a word wraps. */
+function smallestOf(row: HTMLElement): number {
+  // RaisedTile.css gives the row the least size and, while it is measured, each word its full size.
+  const size = (el: Element | null) => (el ? parseFloat(getComputedStyle(el).fontSize) : NaN);
+  return size(row) / size(row.querySelector('.raised-tile__word'));
+}
 
 /**
- * The share of the full size at which every word fits its tile on one line: 1 where all fit, never under `SMALLEST`.
+ * The share of the full size at which every word fits its tile on one line: 1 where all fit, never under `smallest`.
  * `room` is the width a tile gives its word, `needs` the word's width on one line at the full size.
  */
-function rowFit(words: readonly { room: number; needs: number }[]): number {
+function rowFit(words: readonly { room: number; needs: number }[], smallest: number): number {
   // A pixel to spare: a browser gives whole-pixel widths, and a word a fraction too wide would wrap.
   const fits = words.filter((w) => w.needs > w.room).map((w) => (w.room - 1) / w.needs);
-  return Math.max(SMALLEST, Math.min(1, ...fits));
+  return Math.max(smallest, Math.min(1, ...fits));
 }
 
 function fitRow(row: HTMLElement) {
@@ -23,11 +27,12 @@ function fitRow(row: HTMLElement) {
   row.removeAttribute('data-smallest');
   row.setAttribute('data-measuring', '');
   const words = [...row.querySelectorAll('.raised-tile__word')].map((w) => ({ room: w.clientWidth, needs: w.scrollWidth }));
+  const smallest = smallestOf(row);
   row.removeAttribute('data-measuring');
-  const fit = rowFit(words);
+  const fit = rowFit(words, smallest);
   row.style.setProperty('--tile-fit', String(fit));
   // At the smallest size the words take the tile's whole width, so a long word is whole where it can be.
-  row.toggleAttribute('data-smallest', fit === SMALLEST);
+  row.toggleAttribute('data-smallest', fit === smallest);
 }
 
 /**
@@ -106,13 +111,13 @@ export function RaisedTile({
   word: string;
   name?: string;
   open?: boolean;
-  tone?: 'muted' | 'info' | 'accent';
+  tone?: 'muted' | 'info' | 'accent' | 'gold' | 'brown';
   wide?: boolean;
   /** A name for its caller to find it by (the Scene puts the focus back on Light), never a look. */
   className?: string;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', tone === 'accent' && 'raised-tile--accent-icon', open && 'raised-tile--open', wide && 'raised-tile--wide', className];
+  const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', tone === 'accent' && 'raised-tile--accent-icon', (tone === 'gold' || tone === 'brown') && `raised-tile--${tone}-icon`, open && 'raised-tile--open', wide && 'raised-tile--wide', className];
   return (
     <button type="button" className={classes.filter(Boolean).join(' ')} aria-label={name} aria-expanded={open} onClick={onClick}>
       <span className="raised-tile__icon" aria-hidden="true">

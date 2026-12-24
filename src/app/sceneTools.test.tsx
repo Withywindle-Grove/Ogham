@@ -397,28 +397,29 @@ describe("the tent, the ⋯ menu's Camp (S2; #1670)", () => {
 
 describe('the ⋯ menu (S3; #1670, SB2)', () => {
   // Purpose (SB2): on an expedition by the day the menu holds the spec's rows in the spec's order, each its icon and
-  // its words alone. This setting has no rest rule, so no Rest; Camp stands in Rest's place. The rows that left it
-  // (Encounter tables, Procedure, Travelling in darkness, Exploration method, Advance by, Reminders) are gone.
+  // its words alone, with the way as it is beside Exploration (scn-12; #1680). This setting has no rest rule, so no Rest;
+  // Camp stands in Rest's place. The rows that left it (Encounter tables, Procedure, Travelling in darkness, Exploration
+  // method, Advance by, Reminders) are gone.
   it("lists the spec's rows in its order on an expedition, each with its icon", async () => {
     const t = table({ quick: true });
     await underWay(t.gm, t.campaign, 'road');
     const user = await openGm(t.gm);
     await nextStep(/^Next /);
     const panel = await openMenu(user);
-    expect(menuWords(panel)).toEqual(['End expedition', 'End session', 'Camp', 'Grant XP', 'Advance time', 'Split party']);
+    expect(menuWords(panel)).toEqual(['End expedition', 'End session', 'Camp', 'Grant XP', 'Advance time', 'Split party', 'Exploration Wilderness']);
     expect(within(panel).queryByRole('switch')).toBeNull();
     for (const b of panel.querySelectorAll('button')) expect(b.querySelector('svg')).toBeTruthy();
   });
 
-  // Purpose: in downtime the menu starts with Start expedition, and its own rows (End downtime, +1 week, To day) come
-  // last.
-  it('in downtime lists Start expedition first, then +1 week, To day and End downtime last', async () => {
+  // Purpose: in downtime the menu starts with Start expedition, Exploration has no way beside it (#1680), and downtime's
+  // own rows (End downtime, +1 week, To day) come last.
+  it('in downtime lists Start expedition first, then End downtime, +1 week and To day last', async () => {
     const t = table();
     world.signInAs(t.gm);
     await world.db.rpc('start_session', { campaign: t.campaign });
     const user = await openGm(t.gm);
     await nextStep('Next day');
     const panel = await openMenu(user);
-    expect(menuWords(panel)).toEqual(['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', 'End downtime', '+1 week', 'To day']);
+    expect(menuWords(panel)).toEqual(['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', 'Exploration', 'End downtime', '+1 week', 'To day']);
   });
 });

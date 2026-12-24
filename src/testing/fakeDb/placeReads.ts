@@ -8,11 +8,15 @@
 // mirrors: private.place_number from 20261223235000_reads_1924_new_eyes.sql
 // mirrors: private.encounter_marks from 20261223235000_reads_1924_new_eyes.sql
 // mirrors: public.visited_place_names from 20261223235000_reads_1924_new_eyes.sql
+// mirrors: private.told_piece_kind from 20261226010215_scene_2042_town_list.sql
 import { encounterRuleIds } from '../../modules/expedition/placeLevels.ts';
 import { placeTypeOf } from '../../modules/expedition/placeTree.ts';
 import { recordVisits } from './bookRowShows.ts';
 
 type Row = Record<string, unknown>;
+
+/** private.told_piece_kind (#2042): a shown piece's kind as players are told it: the description, the picture, or other. */
+export const toldPieceKind = (kind: unknown): string => (kind === 'description' || kind === 'picture' ? kind : 'other');
 
 export interface PlaceReadTables {
   places: Row[];

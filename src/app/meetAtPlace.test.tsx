@@ -83,7 +83,7 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
   function Place() {
     const [now, setNow] = useState(t.row);
     const changed = () => void loadGroupPlaces(world.db, t.campaign, t.trip).then((rows) => setNow(rows!.get(1)!));
-    return <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={now} checks={[]} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={changed} />;
+    return <GmPlacePage db={world.db} user={t.user} campaign={open} expeditionId={t.trip} group={1} groupLabel={null} row={now} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={changed} />;
   }
   /** The Menu bar's two doors and their pop-ups, the place page's way to what waits (notices-for-the-gm). */
   function Doors() {
@@ -112,7 +112,7 @@ function scene(t: Awaited<ReturnType<typeof table>>) {
 
 const placeCard = () => document.querySelector<HTMLElement>('.place-page__card')!;
 /** The encounter card in the open Urgent pop-up. */
-const card = () => document.querySelector<HTMLElement>('.waiting-pop .waiting-encounter')!;
+const card = () => document.querySelector<HTMLElement>('.waiting-pop .encounter-panel')!;
 
 /** The Encounter tile's sheet on Location. */
 async function location(tap: ReturnType<typeof userEvent.setup>) {
@@ -180,19 +180,35 @@ describe('Start encounter from who is at the place', () => {
     expect(screen.queryByRole('dialog', { name: 'Urgent' })).toBeNull();
     await tap.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await openWaiting(tap, /^An encounter/);
+    await openWaiting(tap, /^Mother Sedge/);
     const made = within(card());
     expect(made.getByText('At 3. The Customs Shed.')).toBeTruthy();
-    expect(made.getByText(/Mother Sedge/)).toBeTruthy();
+    expect(made.getByRole('button', { name: /^Mother Sedge.*: read it$/ })).toBeTruthy();
     expect(made.queryByRole('button', { name: /^Change\b/ })).toBeNull();
     expect(made.queryByRole('button', { name: /^Roll\b/ })).toBeNull();
     expect(made.queryByRole('button', { name: 'Reveal' })).toBeNull();
   });
 
+  // Purpose (97-G13; #1679): a Danger box's tap opens the panel with its creature and number, with Start encounter and
+  // Done, and no sheet of the run; Start encounter in the panel then begins the run.
+  it('opens the panel from a Danger box, and the run only from Start encounter', async () => {
+    const danger = { id: 'mud', title: 'Danger', box: [{ p: 'Crabs scuttle in the mud.' }], tap: { fight: ['mud-crab'] } };
+    const t = await table({ playerView: { text: SHED_WORDS }, contents: [{ statBlockId: 'mud-crab', count: 4, appearance: 'Crabs scuttle in the mud.' }], gm: { text: { blocks: [danger] } } });
+    const tap = scene(t);
+    await tap.click(await screen.findByRole('button', { name: /^Open the encounter: / }));
+    const panel = within(await waitFor(() => document.querySelector<HTMLElement>('.encounter-stage__panel .encounter-panel')!.closest<HTMLElement>('.encounter-stage__panel')!));
+    expect(await panel.findByRole('button', { name: /^Mud crab ×4: read it$/ })).toBeTruthy();
+    expect(panel.getByRole('button', { name: 'Done' })).toBeTruthy();
+    expect(world.tables.waiting_encounters).toHaveLength(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await tap.click(await panel.findByRole('button', { name: 'Start encounter' }));
+    expect(await firstSheet()).toBeTruthy();
+  });
+
   // Purpose (97-G12): two creatures there: a box each by name and count, and a pick writes nothing by itself, and a second
-  // tap takes it off; both picked are met together and the answers name them "The others"; Done closes the card and the
-  // place keeps its pieces as they were.
-  it('picks one or more, and Done leaves nothing on the place', async () => {
+  // tap takes it off; both picked are met together and the answers name them "The others"; Resolve encounter ends it
+  // and the place keeps its pieces as they were.
+  it('picks one or more, and the end leaves nothing on the place', async () => {
     const t = await table({
       playerView: { text: SHED_WORDS },
       contents: [
@@ -217,16 +233,17 @@ describe('Start encounter from who is at the place', () => {
     await tap.click(within(await firstSheet()).getByRole('button', { name: 'Foes' }));
     await waitFor(() => expect(world.tables.encounter_answers.map((a) => a.other_name)).toEqual(['The others']));
     expect(world.tables.waiting_encounters[0]!.pieces).toHaveLength(2);
-    // The run ends (Escape), then Done closes the card.
+    // The run ends (Escape), then the encounter.
     await tap.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await openWaiting(tap, 'An encounter: Bog lurker ×2, Mud crab ×4');
-    // Done is a plain button, its tick beside the word, not the stacked button (78-4, sitting C fix 2).
-    expect(within(card()).getByRole('button', { name: 'Done' }).classList.contains('stacked-button')).toBe(false);
-    expect(within(card()).getByRole('button', { name: 'Done' }).querySelector('svg')).not.toBeNull();
-    await tap.click(within(card()).getByRole('button', { name: 'Done' }));
+    // The panel is named by who they meet (97-G13), and an answer stands, so it ends with Resolve encounter: with
+    // no treasure to give, one Skip ends it (#1679).
+    await openWaiting(tap, 'Bog lurker ×2, Mud crab ×4');
+    await tap.click(await within(card()).findByRole('button', { name: 'Resolve encounter' }));
+    await tap.click(await within(await screen.findByRole('dialog', { name: 'Resolve encounter' })).findByRole('button', { name: 'Skip' }));
     await waitFor(() => expect(world.tables.waiting_encounters[0]!.state).toBe('started'));
-    await waitFor(() => expect(document.querySelector('.waiting-encounter')).toBeNull());
+    await waitFor(() => expect(document.querySelector('.encounter-panel')).toBeNull());
+    expect(world.tables.party_xp_lines).toHaveLength(0);
     expect(world.tables.place_pieces.length).toBe(pieces);
   });
 
@@ -240,8 +257,19 @@ describe('Start encounter from who is at the place', () => {
     expect(world.tables.waiting_encounters[0]!.pieces).toEqual([expect.objectContaining({ statBlockId: 'bog-lurker', count: '1d4' })]);
     await tap.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await openWaiting(tap, 'An encounter: Bog lurker, 1d4');
-    expect(within(card()).getByText('Bog lurker, 1d4')).toBeTruthy();
+    await openWaiting(tap, 'Bog lurker, 1d4');
+    expect(within(card()).getByRole('button', { name: 'Bog lurker, 1d4: read it' })).toBeTruthy();
+  });
+
+  // Purpose (#2074): a multiplied count from a pack reaches the card whole, for the GM to roll, and is never cut to "1d4".
+  it('keeps a multiplied dice count on the card', async () => {
+    const t = await table({ playerView: { text: SHED_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: '1d4 × 10', appearance: 'Grey shapes under the duckweed.' }] });
+    await meet(scene(t), /^Bog lurker, 1d4 × 10/);
+    await firstSheet();
+    expect(world.tables.waiting_encounters[0]!.pieces).toEqual([expect.objectContaining({ statBlockId: 'bog-lurker', count: '1d4 × 10' })]);
+    // The database refuses one that can roll more than 999, whatever a device sends.
+    const refused = await world.db.rpc('meet_encounter', { place: t.row.placeId!, pieces: [{ statBlockId: 'bog-lurker', count: '1d10 × 100' }] });
+    expect(refused.error?.message).toBe("That isn't someone at this place.");
   });
 
   // Purpose (review of #647, finding 2): a card made at a place before the party split names no group; in the split
@@ -268,7 +296,7 @@ describe('Start encounter from who is at the place', () => {
     if (split.error) throw new Error(split.error.message);
     world.signInAs(t.user.id);
     const tap = scene(t);
-    await waitFor(() => openWaiting(tap, /^An encounter/), { timeout: 3000 });
+    await waitFor(() => openWaiting(tap, /^Mother Sedge/), { timeout: 3000 });
     await tap.click(await within(card()).findByRole('button', { name: 'Start encounter' }));
     const sheet = await screen.findByRole('dialog', { name: 'Reaction' }, { timeout: 3000 });
     expect((await within(sheet).findByRole('button', { name: /^Modifier \(Caller\)/ })).textContent).toContain('Wren:');

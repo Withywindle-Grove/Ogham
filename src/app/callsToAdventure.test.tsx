@@ -349,7 +349,7 @@ describe('where the line shows (B19; p2p-15, ⚑ 8)', () => {
       render(
         <ToastHost>
           <SceneWaitingProvider>
-            <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={() => {}} />
+            <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Eel Weirs', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} recent={[]} units={TEST_UNITS} callerNow={noCaller} onChanged={() => {}} />
           </SceneWaitingProvider>
         </ToastHost>,
       );
