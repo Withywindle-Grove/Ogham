@@ -6,9 +6,10 @@
 import { readsWords, tally } from './perf-count.mjs';
 import { REOPEN } from './perf-shown.mjs';
 
-/** Requests more on the open that sends ten levels' doors than on the next. NOT MEASURED YET: 11 is the stand-in's count
- *  (src/app/campaignDoors.test.tsx); the first run on GitHub gives the number. It may go down, never up. */
-export const SEND_TARGET = 11;
+/** Requests more on the open that sends ten levels' doors than on the next, measured on GitHub on 24 Dec 2026 (Actions run
+ *  51486931920): 11 for the doors (src/app/campaignDoors.test.tsx counts them too), and 3 as the doors kept tick the
+ *  campaign once, so the GM's Scene reads once more. It may go down, never up. */
+export const SEND_TARGET = 14;
 /** Requests for the doors on an open with nothing owed: which levels are owed. */
 export const LOOK_TARGET = 1;
 
@@ -45,7 +46,7 @@ const doorsKept = async ({ admin, campaignId }) => must(await admin.from('level_
 /**
  * The two opens, each from the tap on the campaign until the GM's device is quiet, with the levels made while the device
  * is on the campaign list: in the campaign it would send their doors at once. `made(make)` makes them and waits until their
- * log lines have passed: one that comes just after the open has the whole Scene read twice (65 requests more, not 11, in
+ * log lines have passed: one that comes just after the open has the whole Scene read twice (65 requests more, not 14, in
  * the first run on GitHub, 24 Dec 2026). Gives back their times, or why they could not be counted.
  */
 export async function doorOpens(gm, quiet, made, world, campaign) {
