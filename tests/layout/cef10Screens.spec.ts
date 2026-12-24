@@ -141,20 +141,6 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // A fact's pop-up on the players' Scene: its labelled lines.
-    id: 'scene-fact',
-    pairs: 1,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&placePage=spot&session=running&ways=1', size, scheme);
-      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      await openTab(page, 'Scene');
-      await page.getByRole('group', { name: 'The time' }).getByRole('button', { name: /^Encounter check/ }).click();
-      const pop = page.getByRole('dialog').last();
-      await settle(page, pop);
-      return pop;
-    },
-  },
-  {
     // An item's sheet from the Pack (Add item's and the Pack's entry for a thing): Qualities and its lines.
     id: 'item-sheet',
     heads: 1,

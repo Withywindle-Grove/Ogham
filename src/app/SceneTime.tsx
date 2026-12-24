@@ -111,8 +111,8 @@ import {
 } from '../modules/expedition/play.ts';
 import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { lightDueIn, lightItemTitle, loadClockNow, loadPartyLightRows, type CharacterLight, type PartyLight } from '../modules/expedition/lightPlay.ts';
-import { durationChoices, loadRests, restNow, restRuleWords, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
-import { answerGroupRest, answerRest, callerIn, callRest, pushedOn, restAsksOf, restAwaitsAnswer, restFlowsNow, type GroupAnswer, type RestFlow } from '../modules/expedition/restFlow.ts';
+import { durationChoices, loadRests, restNow, statusEffects, type CharacterRest } from '../modules/expedition/statusPlay.ts';
+import { answerGroupRest, answerRest, callerIn, callRest, restAsksOf, restAwaitsAnswer, restFlowsNow, type GroupAnswer, type RestFlow } from '../modules/expedition/restFlow.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import { answeringCaller } from './partyCircles.ts';
 import { breakNight, endNight, putNightAway, startNight, type GroupNight, type NightResult } from '../modules/expedition/groupNights.ts';
@@ -127,7 +127,7 @@ import { GmRestAnswers, GmRestFirstLine, restNotices, restWaitsForWords } from '
 import { PlayersRestContext, type PlayersRestView } from './PlayersRestTile.tsx';
 import { NIGHT_WORDS, restAnswerWords } from './restWords.ts';
 import { PromptSlot } from './PromptSlot.tsx';
-import { PlayersSceneFactsContext, stepFigure } from './PlayersScenePage.tsx';
+import { PlayersSceneFactsContext } from './PlayersScenePage.tsx';
 import { FindInPromptSlot, RevealedCard } from './CallCard.tsx';
 import { useRevealedWords } from './useRevealedWords.ts';
 import { useSceneFinds } from './SceneFinds.tsx';
@@ -146,9 +146,9 @@ import { useHeaderFoldSlots } from './headerFold.tsx';
 import { shortTurn } from './headerFoldRules.ts';
 import { usePhone } from './useWide.ts';
 import { DiceWords } from '../ui/dice.tsx';
-import { bandHeading, checkFact, checkSheetLines, checkRule, dateWords, DEPART_LABEL, departModeOf, lightFact, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, noneSheetLines, partOfDayFact, restEveryWords, restFact, restSheetLines, settingRule, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, unlitWhy, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
+import { bandHeading, checkFact, dateWords, DEPART_LABEL, departModeOf, lightFact, lightRuleLines, lightSheetLines, NO_LIGHT_WORDS, noneCheckFact, partOfDayFact, restEveryWords, restFact, restSheetLines, sessionStateOf, showsDowntimeTop, showsTownTop, TOWN_STEP_LABEL, unlitWhy, weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import { ENCOUNTER_MARK } from './encounterMark.ts';
-import { BandTool, FactSheet, FactsRow, NextTurnButton, SessionButton } from './SceneBand.tsx';
+import { BandTool, FactsRow, NextTurnButton, SessionButton } from './SceneBand.tsx';
 import { SceneHeaderParts } from './SceneBarWords.tsx';
 import { TimeDiagram } from '../ui/TimeDiagram.tsx';
 import { applyNightRest, loadRestCharacters, NightRestSheet, REST_READ_FAILED, restListed, type Rester } from './NightRest.tsx';
@@ -168,8 +168,8 @@ import { stepPlan, type StepScene } from '../modules/expedition/stepPlan.ts';
 import { ActionBar, ButtonRow, CloseButton, DamagePad, SkeletonRows, StackedButton, StackedGroup } from '../ui/parts.tsx';
 import { Icon as UiIcon } from '../ui/icons.tsx';
 import { StartExpedition, type StartPick } from './StartExpedition.tsx';
-import { loadLastShownPlaces, loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
-import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlayersCheck, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, regionAllows, type ChainEntry, type PlaceCheck, type PlayersCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
+import { loadReadablePlaceEntry, type Place } from '../modules/expedition/placePlay.ts';
+import { blocksOfRead, chainAfterRead, checkChanceWords, checkWhenWords, loadPlaceChain, noCampHere, placeCheckOf, readPlaceRulesNow, regionAllows, type ChainEntry, type PlaceCheck, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { procedureInForce, type StripStep } from '../modules/expedition/stripSteps.ts';
 import { RuleSheet } from './PlaceRules.tsx';
 import { placeFromPack, regionalTablesOfRulesSets } from '../modules/expedition/placeFromPack.ts';
@@ -288,8 +288,6 @@ export function SceneTime({
   const gm = isGm(user, campaign.id) && player === undefined;
   // Whose characters are "mine": the player's in the GM's view, else the reader's.
   const me = player ?? user.id;
-  // The players' reads are made as the player only when that is someone else (the GM's own character reads as him).
-  const readAs = player !== undefined && player !== user.id ? player : undefined;
   const logVersion = useLogVersion();
   // A player's own Scene reads the time part's player path from the campaign store (perf P3a, #726): the same slice as
   // the party groups part, so one read serves both. The GM's Scene and his view as a player keep their own reads (⚑ 17).
@@ -418,13 +416,8 @@ export function SceneTime({
   // a read answers, then the expedition it answered for and whether it could be read.
   const [placeRead, setPlaceRead] = useState<{ expedition: string; ok: boolean } | null>(null);
   const [waitingRead, setWaitingRead] = useState<{ expedition: string; ok: boolean } | null>(null);
-  // The players' top (S15; st-7, mc-39b, mc-50): the last place shown to each of the reader's groups, and the shown
-  // place's own check where it stands in (public.encounter_check_for_players: when it's rolled and its chance, never
-  // its table). Players only; read again with the log. The last good read stays through a failed one, but only for the
-  // expedition it was read on: a new expedition starts with nothing shown (#883's review).
   // The players' page took the band's facts as its tiles (la-7; #902): the band then shows no row of them.
   const [factsInPage, setFactsInPage] = useState(false);
-  const [shownRead, setShownRead] = useState<{ trip: string | null; places: ReadonlyMap<number, string>; checks: readonly PlayersCheck[] }>({ trip: null, places: new Map(), checks: [] });
   // The strip's step whose text is open (S7, mc-55).
   const [stepOpen, setStepOpen] = useState<StripStep | null>(null);
   // The GM's header folds as the Scene scrolls (FB-6; 94-4, 94-P2): this Scene draws the strip's turn and Next
@@ -563,7 +556,6 @@ export function SceneTime({
   const marchers = sliceTime ? sliceTime.marchers : ownMarchers;
   const [ownRests, setRests] = useState<CharacterRest[]>([]);
   const rests = sliceTime ? sliceTime.rests : ownRests;
-  const [restAbout, setRestAbout] = useState(false);
   // The rest (SB11): which group each character is in (one flow per group).
   const [ownMembers, setMembers] = useState<GroupOf | null>(null);
   const members = sliceTime ? sliceTime.members : ownMembers;
@@ -606,8 +598,6 @@ export function SceneTime({
   const { nights, put: putNight } = useGroupNights(db, campaign.id, gm && underWay);
   const expeditionId = scene !== null && scene !== 'error' ? (scene.expedition?.id ?? null) : null;
   const startPlace = startPlaceOf && startPlaceOf.trip === expeditionId ? startPlaceOf.place : null;
-  // On the store (perf P3a): its last answer's, during an expedition only, as the players' own read below.
-  const playersChecks = storeTime ? (expeditionId ? storeTime.checks : []) : shownRead.trip === expeditionId ? shownRead.checks : [];
   // Starts empty on each mount (no expedition shown yet) and as a kept tab shows (useTabRef), so one already in play when
   // the strip is drawn or shown again counts.
   const shownExpeditionRef = useTabRef<string | null>(null);
@@ -687,20 +677,6 @@ export function SceneTime({
     if (!expeditionId || !placeKey) placeReadAnswered(null, expeditionId);
     else if (gmChainNow !== undefined) placeReadAnswered(gmChainNow ? { chain: gmChainNow, switches: ruleSwitchesNow } : 'unread', expeditionId);
   }
-  useEffect(() => {
-    if (gm || compact || !expeditionId || onStore) return;
-    let current = true;
-    void Promise.all([loadLastShownPlaces(db, campaign.id, readAs), loadPlayersCheck(db, campaign.id, readAs)]).then(([places, checks]) => {
-      if (!current) return;
-      setShownRead((last) => {
-        const kept = last.trip === expeditionId ? last : { trip: expeditionId, places: new Map<number, string>(), checks: [] };
-        return { trip: expeditionId, places: places ?? kept.places, checks: checks ?? kept.checks };
-      });
-    });
-    return () => {
-      current = false;
-    };
-  }, [db, gm, compact, campaign.id, expeditionId, logVersion, version, readAs, onStore]);
   // Where? (DG1), the GM's alone: recent places between expeditions, and where the one under way started; and fno-1,
   // whether the party stands in a settlement between expeditions (the town's last places; unreadable reads as not in
   // one). From the GM's Scene's slice (ST3c, #1203), with the recharging items and the groups in play: set while
@@ -1140,7 +1116,6 @@ export function SceneTime({
   })();
   // A condition this person's setting lacks may be the GM's secret: a player's words leave it out, its id too.
   const restConditionName = (gm ? restCondition : restConditionFound)?.name ?? null;
-  const restWords = mode ? restRuleWords(mode, restConditionName) : [];
   const restDay = way !== null && way !== 'dungeon';
   const groupsInPlay = members ? groupsOf(members, marchers.map((m) => m.id)) : [{ number: 1, ids: marchers.map((m) => m.id) }];
   // A group whose night is open sleeps through what the other groups do (SB26): no rest, no check and no plan of its own.
@@ -1151,7 +1126,6 @@ export function SceneTime({
   const mineIds = marchers.filter((m) => m.ownerUserId === me).map((m) => m.id);
   const myFlows = gm ? flows : flows.filter((f) => f.members.some((id) => mineIds.includes(id)));
   const splitFlows = flows.length > 1;
-  const restOf = (id: string) => rests.find((r) => r.actorId === id);
   // The group whose page shows, and its open night (SB26, #1805). While it sleeps nothing moves it, and the tap says why.
   const nightGroup = page?.group ?? groupsInPlay[0]?.number ?? 1;
   const nightHere = expedition ? nights.get(nightGroup) : undefined;
@@ -2298,29 +2272,36 @@ export function SceneTime({
       }}
     />
   );
-  // Make camp's sheet (S2, T6b): only where the setting has two ways to camp (its quick-camp rule).
+  // Make camp's sheet (S2, T6b): only where the setting has two ways to camp (its quick-camp rule). No title (#1745).
   const campDialog = asking === 'camp' && campRule?.quick && (
     <SheetScope.Provider value>
-      <Dialog label="Make camp" over={bandHeadingNow} onClose={() => setAsking(null)}>
-        <StackedGroup>
-          <StackedButton
-            icon="camping-tent"
-            label="Make camp"
-            variant="primary"
-            onClick={() => {
-              setAsking(null);
-              void makeCamp(false);
-            }}
-          />
-          <StackedButton
-            icon="sleeping-bag"
-            label="Quick camp"
-            onClick={() => {
-              setAsking(null);
-              void makeCamp(true);
-            }}
-          />
-        </StackedGroup>
+      <Dialog
+        label="Make camp"
+        over={bandHeadingNow}
+        onClose={() => setAsking(null)}
+        firstRow={
+          <StackedGroup>
+            <StackedButton
+              icon="camping-tent"
+              label="Make camp"
+              variant="primary"
+              onClick={() => {
+                setAsking(null);
+                void makeCamp(false);
+              }}
+            />
+            <StackedButton
+              icon="sleeping-bag"
+              label="Quick camp"
+              onClick={() => {
+                setAsking(null);
+                void makeCamp(true);
+              }}
+            />
+          </StackedGroup>
+        }
+      >
+        {null}
       </Dialog>
     </SheetScope.Provider>
   );
@@ -2414,7 +2395,6 @@ export function SceneTime({
   // group for a player with nobody in the marching order.
   const factGroups = gm || myGroups.length === 0 ? groupsInPlay : myGroups;
   const factFlows = gm || myFlows.length === 0 ? flows : myFlows;
-  const myGroupNumber = myGroups[0]?.number ?? 1;
   // The light by group, for the Light fact and a player's Light pop-up (PL8); for the GM's Light tile (GP5 #1389) each
   // light's own name, its carrier and the share of its burn left, and the group's lights not lit now.
   const rowOf = (actorId: string) => lightRows.find((l) => l.actorId === actorId);
@@ -2449,15 +2429,12 @@ export function SceneTime({
           isPartOfDay(mode.step.unit)
             ? null
             : lightFact({ stepWord, groups: lightGroups }),
-          rest ? restFact({ stepWord, day: restDay, off: restingOff, ruleWords: restEveryWords(mode.rest), pushedOn: !gm && factFlows.some((f) => !f.open && f.members.some((id) => mineIds.includes(id) && pushedOn(restOf(id), expedition.startedAt))), groups: factFlows.map((f) => ({ group: f.group, name: groupName(f.group), open: f.open, stepsLeft: f.stepsLeft })) }) : null,
+          // A player's facts are the weather and the light alone (scene-build SB14, reading 9; #2178): a rest that is due
+          // has its own tile (SB11), and an open encounter rule stands in the place's card.
+          gm && rest ? restFact({ stepWord, day: restDay, off: restingOff, ruleWords: restEveryWords(mode.rest), groups: factFlows.map((f) => ({ group: f.group, name: groupName(f.group), open: f.open, stepsLeft: f.stepsLeft })) }) : null,
           (() => {
-            // A player's: the last shown place's own check where it stands in (mc-39b, mc-50; the database sends when
-            // it's rolled and its chance only), else the setting's from the rules set as the player's copy has it.
-            const shownCheck = gm ? undefined : playersChecks.find((c) => c.group === myGroupNumber);
-            // A "none" in force at the shown place (G-27 piece B, dg-3): "None here", as the GM's tile.
-            if (shownCheck?.none) return noneCheckFact();
-            if (shownCheck) return checkFact({ name: null, eachMove: shownCheck.eachMove, every: shownCheck.every, chance: shownCheck.chance, fallbackUnit: stepWord });
-            if (gm && noneHere) return noneCheckFact(placeCheck?.switchedOff);
+            if (!gm) return null;
+            if (noneHere) return noneCheckFact(placeCheck?.switchedOff);
             const inForce = engine ? encounterCheckOf(engine) : null;
             if (!inForce) return null;
             return checkFact({ name: inForce.source === 'location' ? (placeCheck?.name ?? null) : null, eachMove: inForce.eachMove, every: inForce.check.every, chance: inForce.check.chance, fallbackUnit: stepWord });
@@ -2470,20 +2447,10 @@ export function SceneTime({
   const bandPart = bandFacts.find((f) => f.id === 'part') ?? null;
   // The Rest fact's whole words head its sheet (tv-1: the tile may cut them).
   const bandRest = bandFacts.find((f) => f.id === 'rest') ?? null;
-  // A player's Encounter check pop-up (PL8): the setting's check's words where the player's copy opens them; none for
-  // the shown place's own check, whose read sends when and chance only (⚑ on P10: its words would widen that read).
-  // A player's shown place whose "none" is in force (G-27 piece B): its pop-up says whose rule it is.
-  const playersNone = gm ? undefined : playersChecks.find((c) => c.group === myGroupNumber && c.none);
-  const playersCheckRule = (() => {
-    if (gm || !mode || !engine || playersChecks.some((c) => c.group === myGroupNumber)) return [];
-    const inForce = encounterCheckOf(engine);
-    return inForce?.source === 'mode' ? checkRule(mode, inForce.check.id, exploration.playerReadable) : [];
-  })();
   const openFact = (id: Fact['id']) => {
     // The Weather fact opens its sheet (S10, T6): today's weather in plain words, and the roll when it is due.
     if (id === 'weather') setWeatherOpen(true);
     else if (id === 'light') setLightAbout(true);
-    else if (id === 'rest') setRestAbout(true);
     // The part of the day opens Advance time (the lead, 2026-11-15; its words in sceneTop.ts, PART_FACT_TAP).
     // A player's opens its words to read (S15: players don't move the clock).
     else if (id === 'part') setAsking(gm ? 'by' : 'part');
@@ -3063,7 +3030,6 @@ export function SceneTime({
   // take them (its groups can't be read) the row stands here.
   const pageFacts = !gm && tableView
     ? {
-        time: sessionNow === 'none' || !expedition || !mode ? null : { label: mode.name, figure: stepFigure(stepOfLine(title, mode.name), mode.name) },
         facts: bandFacts,
         onOpen: openFact,
         claim: setFactsInPage,
@@ -3077,8 +3043,8 @@ export function SceneTime({
       {!expedition && <ProcedureStrip steps={strip.steps} onOpen={setStepOpen} />}
       {stepOpen && <RuleSheet placeName="" name={stepOpen.name} blocks={blocksOfRead(stepOpen.text)} onClose={() => setStepOpen(null)} />}
       {weatherOpen && <WeatherSheet db={db} user={user} view={weather.view} onChanged={weather.reload} onClose={() => setWeatherOpen(false)} />}
-      {/* A player's tap on Light, Rest or the Encounter check (P10; page 18, PL8): the state, then the rule where the
-          player's copy of the setting has its words. */}
+      {/* A player's tap on Light (P10; page 18, PL8): the state, then the rule where the player's copy of the setting has
+          its words. */}
       {lightAbout && (
         <LightFactSheet
           lines={lightSheetLines(lightGroups, stepWord)}
@@ -3094,10 +3060,6 @@ export function SceneTime({
           }}
         />
       )}
-      {restAbout && bandRest && (
-        <FactSheet title="Rest" lines={restSheetLines(bandRest, mode?.rest ? restEveryWords(mode.rest) : null)} rule={settingRule(restWords, mode?.rest?.source)} onClose={() => setRestAbout(false)} />
-      )}
-      {asking === 'check' && bandCheck && <FactSheet title={bandCheck.label} lines={playersNone ? noneSheetLines(playersNone.placeName) : checkSheetLines(bandCheck)} rule={playersCheckRule} onClose={() => setAsking(null)} />}
     </BookFaces>
   );
 
@@ -3476,8 +3438,7 @@ function ToDayDialog({ today, onClose, onConfirm }: { today: number; onClose: ()
   const [day, setDay] = useState(String(today + 1));
   const [problem, setProblem] = useState<string | null>(null);
   return (
-    <Dialog label="To day…" onClose={onClose}>
-      <NumberField label="Day" value={day} onChange={setDay} />
+    <Dialog label="To day…" firstRow={<NumberField label="Day" value={day} onChange={setDay} />} onClose={onClose}>
       {problem && (
         <p className="form-error" role="alert">
           {problem}

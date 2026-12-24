@@ -4,7 +4,7 @@
 //   charges  the GM's charges roll (ChargesDialog: the roll prompt's Save and Cancel)
 //   wear     the wear warning with a Stow and a Swap offer (EquipWarningCard)
 //   sendto   the Give sheet with no character in play (GiveSheet)
-//   moveon-none  Travel with no ways on from here (C-60: one sentence)
+//   moveon-none  Travel with no ways on from here (C-60: one sentence; #2177: Somewhere else)
 //   notices  the notices sheet with two notices (Next with its chevron)
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -66,7 +66,7 @@ function SceneAlone({ scene, db, gm, campaignId }: { scene: string; db: Db; gm: 
     const none = () => {
       throw new Error('No way to move by: the sheet lists none.');
     };
-    return <TravelSheet rows={[]} moveOf={none} onMove={nothing} onAnswer={nothing} onOpenWay={nothing} onClose={nothing} />;
+    return <TravelSheet rows={[]} moveOf={none} onMove={nothing} onAnswer={nothing} onOpenWay={nothing} onElsewhere={nothing} onClose={nothing} />;
   }
   if (scene === 'notices') {
     return (

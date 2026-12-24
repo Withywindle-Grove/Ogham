@@ -7,7 +7,7 @@ import { noCaller } from './noCaller.ts';
 
 export const TEST_UNITS = timeUnits(DEFAULT_TIME);
 
-export const travelProps = { group: 1, mode: 'dungeon', units: TEST_UNITS, callerNow: noCaller, onNoTime: () => undefined } as const;
+export const travelProps = { group: 1, mode: 'dungeon', units: TEST_UNITS, callerNow: noCaller, onNoTime: () => undefined, onElsewhere: () => undefined } as const;
 
 /** A row's button by its name, read whole: `travelRow('2. The Islet', 'rowing, 10 minutes')`; with no words, any way there. */
 export const travelRow = (place: string, words?: string): RegExp => {

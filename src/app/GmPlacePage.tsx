@@ -908,6 +908,10 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
             blocked.explain(words, '');
           }}
           onMoved={() => setMoveOpen(false)}
+          onElsewhere={() => {
+            setMoveOpen(false);
+            setElsewhere(true);
+          }}
         />
       )}
       {/* Kept open once opened: a move to another level changes the place, and bigHere reads again (#960). */}

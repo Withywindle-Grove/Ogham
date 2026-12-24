@@ -1,15 +1,12 @@
 // The Scene's top as words (plan dec-9-the-whole-scene rows S1, S4 and S9; page 16, approved 2026-11-14, st-1 to
 // st-8): the band's session line, heading and date line, and the four facts with their states.
 import { describe, expect, it } from 'vitest';
-import { POINT_TO_POINT_ID, readExploration } from './modes.ts';
+import { POINT_TO_POINT_ID } from './modes.ts';
 import type { PackPlace } from './placeTree.ts';
 import {
   bandHeading,
   checkFact,
   noneCheckFact,
-  noneSheetLines,
-  checkRule,
-  checkSheetLines,
   dateWords,
   departAreaName,
   departAreaOf,
@@ -35,7 +32,6 @@ import {
   seasonIconOf,
   sessionLine,
   sessionStateOf,
-  settingRule,
   weatherFact,
   type LightTypeRule,
 } from './sceneTop.ts';
@@ -189,15 +185,7 @@ describe('the facts (S4)', () => {
   // switch, not a rule of the place's own.
   it('says when encounters are switched off there', () => {
     expect(noneCheckFact(true)).toMatchObject({ id: 'check', value: 'Off here', sub: 'Encounters are switched off for this place.', die: null, state: 'quiet' });
-  });
-
-  // Purpose (G-27 piece B): a player's tap on that tile reads the GM's words, with the place as the player knows it
-  // (its whole name, which the tile leaves out): "None here. Worn steps' own rule."
-  it('says whose rule it is in the pop-up, by the name the player knows', () => {
-    expect(noneSheetLines('Worn steps')).toEqual([{ label: 'None here.', words: 'Worn steps’ own rule.' }]);
-    expect(noneSheetLines('The Quay')).toEqual([{ label: 'None here.', words: 'The Quay’s own rule.' }]);
-  });
-});
+  });});
 
 describe("the town's and downtime's top (S5)", () => {
   // Purpose: the town's top shows only with no expedition open in adventure time; downtime's only in downtime.
@@ -389,59 +377,10 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     ]);
   });
 
-  // Purpose: the Rest pop-up says when the next rest falls, whole; the small line that only repeats the rule is left
-  // to "The rule", and one that says more ("You pushed on.") stays.
+  // Purpose: the Rest sheet's count says when the next rest falls, whole, without the small line that only repeats the rule.
   it('says when the next rest falls', () => {
     const rule = 'One turn in six.';
     expect(restSheetLines(restFact({ groups: [{ group: 1, name: 'Group 1', open: false, stepsLeft: 4 }], ruleWords: rule, stepWord: 'turn', day: false })!, rule)).toEqual([{ label: 'Next.', words: 'In 4 turns.' }]);
-    expect(restSheetLines(restFact({ groups: [{ group: 1, name: 'Group 1', open: false, stepsLeft: 4 }], ruleWords: rule, stepWord: 'turn', day: false, pushedOn: true })!, rule)).toEqual([{ label: 'Next.', words: 'Rest due. You pushed on.' }]);
-  });
-
-  // Purpose: the Encounter check pop-up says when it is rolled and its chance; a check with no chance has no chance line.
-  it('says when the check is rolled and its chance', () => {
-    const fact = checkFact({ name: null, eachMove: true, every: null, chance: { die: 'd6', on: [1] }, fallbackUnit: 'turn' });
-    expect(checkSheetLines(fact)).toEqual([
-      { label: 'When.', words: 'On every move.' },
-      { label: 'Chance.', words: '1 in 6.' },
-    ]);
-    expect(checkSheetLines(checkFact({ name: null, eachMove: true, every: null, chance: null, fallbackUnit: 'turn' }))).toHaveLength(1);
-  });
-
-  // Purpose: a rule shows the pack's words and then its page as the setting's; with no words there is no rule at all,
-  // not even a source line.
-  it('ends a rule with its source, and has none without words', () => {
-    expect(settingRule(['The party rests one turn in every six.'], 'Fen Rules, p. 50')).toEqual([
-      { kind: 'p', lead: '', text: 'The party rests one turn in every six.' },
-      { kind: 'source', text: 'From your setting: Fen Rules, p. 50' },
-    ]);
-    expect(settingRule([null], 'Fen Rules, p. 50')).toEqual([]);
-  });
-
-  // Purpose: the check's words a player reads are the note of the procedure step that runs it, and only while the rules
-  // set opens its procedures to players; the check's own note (the GM's) is never among them.
-  it('reads the check step’s words only where the procedures are open to players', () => {
-    const [mode] = readExploration([
-      {
-        exploration: {
-          playerReadable: true,
-          modes: [
-            {
-              id: 'creep',
-              name: 'Creeping',
-              step: { value: 1, unit: 'turn' },
-              procedure: [{ id: 'wander-step', name: 'Wandering', kind: 'check', checkId: 'wander', note: 'The GM rolls for what wanders the fen.', source: 'Fen Rules, p. 40' }],
-              checks: [{ id: 'wander', name: 'Wandering things', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] }, note: 'Only the GM reads this.' }],
-            },
-          ],
-        },
-      },
-    ]).modes;
-    expect(checkRule(mode!, 'wander', true)).toEqual([
-      { kind: 'p', lead: '', text: 'The GM rolls for what wanders the fen.' },
-      { kind: 'source', text: 'From your setting: Fen Rules, p. 40' },
-    ]);
-    expect(checkRule(mode!, 'wander', false)).toEqual([]);
-    expect(JSON.stringify(checkRule(mode!, 'wander', true))).not.toContain('Only the GM');
   });
 });
 

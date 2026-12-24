@@ -15,7 +15,7 @@
 //   * a kit's roll at the table, in its own pop-up: Back and Done with their icons (R3-11);
 //   * "Which season?" from the Weather sheet (the band's ⋯ > Weather, gpp-12): the seasons and Not now, and its ⓘ
 //     opens what picking does (R4-6);
-//   * What we know with nothing shared: the fact, and the ⓘ beside the title (R4-60);
+//   * What we know with nothing shared: the fact, and the ⓘ beside it, with no title (R4-60; #1745);
 //   * the step back: the back icon in a full pop-up's bar (a table from the Table library), and the back icon in a
 //     sheet's head (a town place's part) (R3-52, both forms).
 // Every ⓘ is a 44 px target; nothing scrolls sideways; axe finds no serious problem. Saves
@@ -249,7 +249,7 @@ for (const size of [
       await shot(page, 'which-season-info', size.width);
     });
 
-    // Purpose: What we know with nothing shared says the fact only, its ⓘ beside the title (R4-60).
+    // Purpose: What we know with nothing shared says the fact only, its ⓘ beside it (R4-60).
     test('What we know with nothing shared: the fact, and the ⓘ', async ({ page }) => {
       await page.goto('/layout.html?as=player&g1133c=unshown');
       await page.getByRole('button', { name: /The Long Fen Road/ }).click();

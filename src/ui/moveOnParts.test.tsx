@@ -42,11 +42,11 @@ describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
   ];
   const CAVE = '5. The sea cave – rowing, 40 minutes, past the breakwater’s gap';
   const sheet = (more: Partial<Parameters<typeof TravelSheet>[0]> = {}) => (
-    <TravelSheet rows={ROWS} moveOf={(id) => (id === 'cave' ? GAP : PLAIN)} onMove={() => undefined} onAnswer={() => undefined} onOpenWay={() => undefined} onClose={() => undefined} {...more} />
+    <TravelSheet rows={ROWS} moveOf={(id) => (id === 'cave' ? GAP : PLAIN)} onMove={() => undefined} onAnswer={() => undefined} onOpenWay={() => undefined} onElsewhere={() => undefined} onClose={() => undefined} {...more} />
   );
 
   // Purpose (97-G26; headers rule #1745): one row a way, the place then the quiet words; no title is drawn (its name is
-  // spoken) and the ✕ stands in the first row's line; no "Somewhere else", and no End expedition unless the caller
+  // spoken) and the ✕ stands in the first row's line; no "Somewhere else" beside a way (#2177), and no End expedition unless the caller
   // gives one (a Location the pack marks a way out).
   it('lists a row a way, with no title, the ✕ beside the first row, and no Somewhere else', () => {
     render(sheet());
@@ -177,13 +177,20 @@ describe('the GM’s Travel (#1681; frame 97-G26; the step, frame 13)', () => {
     expect(onEnd).toHaveBeenCalledOnce();
   });
 
-  // Purpose (#1133 C-60; Francis, 2026-12-19): with no ways on from here, the list says so in one plain sentence, and
-  // its ✕ is the only button.
-  it('with nowhere to go, says so in one sentence', () => {
-    render(sheet({ rows: [] }));
-    const dialog = screen.getByRole('dialog', { name: 'Travel' });
-    expect(within(dialog).getByText('No ways on from here in your packs.')).toBeTruthy();
-    expect(within(dialog).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Close']);
+  // Purpose (#1133 C-60; #2177): with no ways on from here, the list says so in one plain sentence, and under it
+  // Somewhere else, whose tap is the caller's and moves nobody by itself; at a way out, End expedition stays the last row.
+  it('with no ways on, says so in one sentence and offers Somewhere else, over End expedition', async () => {
+    const onElsewhere = vi.fn();
+    const onMove = vi.fn();
+    const words = () => within(screen.getByRole('dialog', { name: 'Travel' })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    const { rerender } = render(sheet({ rows: [], onElsewhere, onMove }));
+    expect(screen.getByText('No ways on from here in your packs.')).toBeTruthy();
+    expect(words()).toEqual(['Close', 'Somewhere else – no time passes']);
+    await userEvent.click(screen.getByRole('button', { name: 'Somewhere else – no time passes' }));
+    expect(onElsewhere).toHaveBeenCalledOnce();
+    expect(onMove).not.toHaveBeenCalled();
+    rerender(sheet({ rows: [], onElsewhere, onEnd: () => undefined }));
+    expect(words()).toEqual(['Close', 'Somewhere else – no time passes', 'End expedition']);
   });
 
   // Purpose (#1133 C-19; Francis, 2026-12-19): the way's Yes and No each carry their icon at the left of the word, the

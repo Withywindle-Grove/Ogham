@@ -5,12 +5,11 @@
 // `showsTownTop`, the part of the day; its mode, `departModeOf`), and Start expedition's Locations grouped under their
 // Area (p2p-5: `departLocationGroups`). Nothing here is the GM's
 // alone: what goes in is what the screen already holds, so the players' top (S15) can use the same words.
-import { possessive } from '../../core/nameWords.ts';
 import type { SetIconName } from '../../ui/iconSet.ts';
 import type { Amount } from './clock.ts';
-import type { Chance, Mode, WeatherIcon } from './modes.ts';
+import type { Chance, WeatherIcon } from './modes.ts';
 import type { Place } from './placePlay.ts';
-import { checkChanceWords, checkWhenWords, ruleBlocks, type ChainEntry, type RuleBlock } from './placeRules.ts';
+import { checkChanceWords, checkWhenWords, type ChainEntry } from './placeRules.ts';
 import { isCastLight, type CharacterLight } from './lightPlay.ts';
 import { ancestorsOf, childrenOf, inPlaceOrder, isArea, isLocation, packsWithPlaces, placeOf, rootsOf, searchPlaces, type PackPlace } from './placeTree.ts';
 
@@ -305,7 +304,7 @@ export function restEveryWords(rest: { every: Amount; length: Amount | null } | 
  * party: the group whose rest is due, else the one whose rest comes first, with the others on the small line.
  * Null without a rest rule (no groups given).
  */
-export function restFact(input: { groups: readonly RestGroup[]; ruleWords: string | null; stepWord: string; day: boolean; pushedOn?: boolean; off?: boolean }): Fact | null {
+export function restFact(input: { groups: readonly RestGroup[]; ruleWords: string | null; stepWord: string; day: boolean; off?: boolean }): Fact | null {
   const { groups, stepWord } = input;
   if (groups.length === 0) return null;
   // The GM's Resting switch is off here (SB8, #1670): nothing falls due, so no count; a rest a player called still shows.
@@ -314,8 +313,6 @@ export function restFact(input: { groups: readonly RestGroup[]; ruleWords: strin
   const [only] = groups;
   if (groups.length === 1 && only) {
     const g = only;
-    // A player who pushed on owes a rest until a later one applies to them (B5's "Rest due, you pushed on"; S15).
-    if (!g.open && input.pushedOn) return fact({ id: 'rest', label: 'Rest', value: dueWord, sub: 'You pushed on.', state: 'due' });
     return g.open
       ? fact({ id: 'rest', label: 'Rest', value: dueWord, sub: input.ruleWords, state: 'due' })
       : fact({ id: 'rest', label: 'Rest', value: `In ${plural(g.stepsLeft, stepWord)}`, sub: input.ruleWords });
@@ -363,11 +360,6 @@ export function checkFact(input: { name: string | null; eachMove: boolean; every
 export function noneCheckFact(switchedOff = false): Fact {
   if (switchedOff) return fact({ id: 'check', label: 'Encounter check', value: 'Off here', sub: 'Encounters are switched off for this place.' });
   return fact({ id: 'check', label: 'Encounter check', value: 'None here', sub: 'Its own rule.' });
-}
-
-/** A player's pop-up on that tile (G-27 piece B): the GM's words, "None here. <place>'s own rule.", by the name they know. */
-export function noneSheetLines(placeName: string): FactLine[] {
-  return [{ label: 'None here.', words: `${possessive(placeName)} own rule.` }];
 }
 
 // A player's tap on a fact (plan dec-9-the-players-scene P10; page 18, PL8, approved 2026-11-14, ap-10) ----------------
@@ -429,30 +421,9 @@ export function lightRuleLines(groups: readonly LightGroup[], typeOf: (typeId: s
   return found.map(({ type, text }) => ({ label: found.length > 1 && type.name ? `${type.name}: The rule.` : 'The rule.', text, home: type.packId }));
 }
 
-/** Rest (PL8): "Next." and the fact's whole value, with its small line where that says more than the rule ("You pushed on."). */
+/** Rest (PL8): "Next." and the fact's whole value, with its small line where that says more than the rule. */
 export function restSheetLines(fact: Fact, ruleWords: string | null): FactLine[] {
   return [{ label: 'Next.', words: [sentence(fact.value), fact.sub && fact.sub !== ruleWords ? fact.sub : null].filter(Boolean).join(' ') }];
-}
-
-/** The Encounter check (PL8): "When." and "Chance."; no chance line where the check has none. */
-export function checkSheetLines(fact: Fact): FactLine[] {
-  return [{ label: 'When.', words: sentence(fact.value) }, ...(fact.sub ? [{ label: 'Chance.', words: sentence(fact.sub) }] : [])];
-}
-
-/** A rule in the pack's words, then its page as the setting's (as Activities say it); nothing when the pack gives no words. */
-export function settingRule(words: readonly (string | null)[], source?: string): RuleBlock[] {
-  const blocks = words.flatMap((w) => ruleBlocks(w));
-  return blocks.length > 0 && source ? [...blocks, { kind: 'source', text: `From your setting: ${source}` }] : blocks;
-}
-
-/**
- * The words of the setting's encounter check a player may read (PL8): the note of the procedure step that runs it, only
- * while the rules set opens its procedures to players (`playerReadable`, as the procedure list does). The check's own
- * note and its table stay the GM's (rp-2, mc-39b); a place's own check has none here (its read sends when and chance only).
- */
-export function checkRule(mode: Pick<Mode, 'procedure'>, checkId: string, playerReadable: boolean): RuleBlock[] {
-  const step = playerReadable ? mode.procedure.find((s) => s.kind === 'check' && s.checkId === checkId) : undefined;
-  return step ? settingRule([step.note], step.source) : [];
 }
 
 // The town's and downtime's top (S5; page 16, T4 and T5; st-1, st-8, mc-69) ------------------------------------------

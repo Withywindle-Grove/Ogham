@@ -56,7 +56,8 @@ const DOOR = <Icon name="exit-door" size={24} />;
  * The GM's Travel: no title is drawn, and the ✕ stands at the right of the first row. A row for each way on: footprints,
  * or a door where a lock is shut; the place, then the time and what is in the way. A tap moves the party at once
  * (`onMove`; the move's toast carries Undo). Only a way whose obstacle the GM decides opens a step first ("Do they get
- * through?"). A way that waits for the GM is no tap and has Open the way. At a way out, End expedition is the last row.
+ * through?"). A way that waits for the GM is no tap and has Open the way. With no ways on, Somewhere else
+ * stands under the sentence that says so (#2177). At a way out, End expedition is the last row.
  */
 export function TravelSheet({
   rows,
@@ -65,6 +66,7 @@ export function TravelSheet({
   onMove,
   onAnswer,
   onOpenWay,
+  onElsewhere,
   onEnd,
   onClose,
   opening = null,
@@ -76,6 +78,8 @@ export function TravelSheet({
   onMove: (destinationId: string, wayKey: string) => void;
   onAnswer: (destinationId: string, wayKey: string, yes: boolean) => void;
   onOpenWay: (route: string, to: string) => void;
+  /** Somewhere else, drawn only with no ways on (#2177): opens the place picker. */
+  onElsewhere: () => void;
   /** Given only at a Location the pack marks a way out (p2p-22). */
   onEnd?: () => void;
   onClose: () => void;
@@ -110,7 +114,11 @@ export function TravelSheet({
       />
     );
   });
-  if (rows.length === 0) list.push(<p key="none" className="travel-sheet__none">No ways on from here in your packs.</p>);
+  if (rows.length === 0)
+    list.push(
+      <p key="none" className="travel-sheet__none">No ways on from here in your packs.</p>,
+      <TravelRowLine key="elsewhere" icon={<Icon name="pin" size={24} />} name="Somewhere else" words="no time passes" onTap={onElsewhere} />,
+    );
   if (onEnd) list.push(<TravelRowLine key="end" icon={DOOR} name="End expedition" onTap={onEnd} />);
   const [first, ...rest] = list;
   return (

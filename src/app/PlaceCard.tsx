@@ -145,7 +145,7 @@ export function PlacePicture({
         <img className="place-picture__img" src={link} alt="" onError={broke} />
       </button>
       {full && (
-        <Dialog label={label} onClose={() => setFull(false)}>
+        <Dialog label={label} firstRow={null} onClose={() => setFull(false)}>
           <img
             className="place-picture__full"
             src={link}
@@ -271,7 +271,7 @@ export function PictureSection({
     />
   );
   // TW13 (ic-4, for first play): the row keeps the thumbnail, "Picture." and its eye; a tap on it opens the picture
-  // large in the standing pop-up titled "Picture", whose foot carries Change (the easel) and Take it off (the cross) as
+  // large in the standing pop-up "Picture" (spoken; no title is drawn, #1745), whose foot carries Change (the easel) and Take it off (the cross) as
   // one button group across the foot (ic-1; la-4, #1121). Take it off happens at once, with Undo in the toast.
   return (
     <li className="place-page__piece place-page__piece--picture">
@@ -297,7 +297,7 @@ export function PictureSection({
       {input}
       {blocked.sheet}
       {opened && (
-        <Dialog label="Picture" onClose={() => setOpened(false)}>
+        <Dialog label="Picture" firstRow={null} onClose={() => setOpened(false)}>
           <PlacePicture large db={db} campaignId={campaign.id} assetId={picture.assetId} name={place.name} />
           {uploading ? (
             <p className="place-page__hint" role="status">

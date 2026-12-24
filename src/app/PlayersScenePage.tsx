@@ -3,14 +3,13 @@
 // row of tiles, the map, the marching order and the bottom row (PlayersSceneTiles.tsx). On a phone one column: the two
 // rows of tiles, the marching order, the card, the map. `PartyGroups` fills it.
 //
-// Until their own tickets (#1670, #1684) today's other parts stand under the card: the time and its lines, a town's
+// Until their own tickets today's other parts stand under the card: the part of the day between expeditions, a town's
 // parts, a day's travel and camp. No frame draws them.
 //
 // The card is PlayersPlaceCard.tsx (#1688). A group at no place the players' reads name has `SomewhereNew` in its stead.
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Fact } from '../modules/expedition/sceneTop.ts';
 import { BookFaces } from '../ui/BookFaces.tsx';
-import { DiceWords } from '../ui/dice.tsx';
 import { Tile } from '../ui/TileGrid.tsx';
 import '../ui/TileGrid.css';
 import { SkeletonRows } from '../ui/parts.tsx';
@@ -18,7 +17,7 @@ import { PlayersNotices } from './PlayersNotices.tsx';
 import { PlayersNoticesContext } from './playersNotices.ts';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
-import { FactTile, factName } from './SceneBand.tsx';
+import { FactTile } from './SceneBand.tsx';
 import { useWide } from './useWide.ts';
 import './PlayersScenePage.css';
 
@@ -97,12 +96,10 @@ export function PlayersSceneCard({ label, rows, className, children }: { label?:
 
 /**
  * The Scene's facts for the players' page (la-7; LA6): the same facts the band's row shows elsewhere, from the same
- * reads, with the same taps. The page draws the weather and the light as tiles of its top row, the rest on the time
- * tile; while it shows, the band draws no row of them. The Scene's time part (`SceneTime`) provides them round the page.
+ * reads, with the same taps. The page draws the weather and the light as tiles of its top row, the part of the day (between
+ * expeditions) under its card; while it shows, the band draws no row of them. The Scene's time part (`SceneTime`) provides them round the page.
  */
 export interface PlayersSceneFactsView {
-  /** The mode's name and its count ("Dungeon", "Turn 14"); null before a session runs. */
-  time: { label: string; figure: string } | null;
   facts: readonly Fact[];
   onOpen: (id: Fact['id']) => void;
   /** Said by the page while it shows, its loading too, so the band leaves its own row of facts out. */
@@ -114,45 +111,25 @@ export interface PlayersSceneFactsView {
   slotAccent?: boolean;
 }
 
-/** "Turn 14" from the mode's count ("turn 14"); the mode's name where it has none. */
-export function stepFigure(step: string | null, modeName: string): string {
-  return step ? `${step.charAt(0).toUpperCase()}${step.slice(1)}` : modeName;
-}
-
-/** A fact's words after its label: its value, then its line in lower case after a comma. */
-const lineWords = (f: Fact): string => `${f.value}${f.sub ? `, ${f.sub.charAt(0).toLowerCase()}${f.sub.slice(1)}` : ''}`;
-
 /** The facts for the players' page; null where the Scene draws no players' page, or before the time is read. */
 export const PlayersSceneFactsContext = createContext<PlayersSceneFactsView | null>(null);
 
 /**
- * The time tile, under the place's card until the header has its own ticket (#1670): the mode's name over its count, then
- * the facts the top row has no tile for, Rest and the Encounter check, as its lines.
+ * The facts the top row has no tile for, under the place's card: the part of the day, between expeditions only. On an
+ * expedition there is none (SB14, reading 9; 97-P1; #2178): the header says the turn and the day.
  */
 export function PlayersSceneFacts({ view }: { view: PlayersSceneFactsView | null }) {
   if (!view) return null;
-  const { time, onOpen } = view;
-  const lines = view.facts.filter((f) => f.id !== 'weather' && f.id !== 'light');
-  if (!time && lines.length === 0) return null;
+  const { onOpen } = view;
+  const others = view.facts.filter((f) => f.id !== 'weather' && f.id !== 'light');
+  if (others.length === 0) return null;
   return (
     <div role="group" aria-label="The time" className="players-facts tile-grid">
-      {time ? (
-        <Tile cols={4} phone="full" label={time.label} figure={time.figure} className="players-facts__time">
-          {lines.map((f) => (
-            <button key={f.id} type="button" className="players-facts__line" aria-label={factName(f)} onClick={() => onOpen(f.id)}>
-              <span className="players-facts__line-label">{f.label}:</span>{' '}
-              {/* #1133 B, S2 (Francis, 2026-12-17): the encounter check's chance with its die's glyph, "⬡ 1 in 6". */}
-              {f.id === 'check' ? <DiceWords>{lineWords(f)}</DiceWords> : lineWords(f)}
-            </button>
-          ))}
+      {others.map((f) => (
+        <Tile key={f.id} cols={2} phone="half" flush className="players-facts__fact">
+          <FactTile fact={f} onOpen={() => onOpen(f.id)} />
         </Tile>
-      ) : (
-        lines.map((f) => (
-          <Tile key={f.id} cols={2} phone="half" flush className="players-facts__fact">
-            <FactTile fact={f} onOpen={() => onOpen(f.id)} />
-          </Tile>
-        ))
-      )}
+      ))}
     </div>
   );
 }
