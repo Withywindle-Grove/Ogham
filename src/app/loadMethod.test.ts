@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import type { PackEntry } from '../modules/library/packFile.ts';
 import { choicesInPlay } from '../modules/library/settingInPlay.ts';
-import { loadMethodOf, loadSwitchesOf, modesOfferedBy } from './loadMethod.ts';
+import { broughtLoadMethod, loadMethodOf,loadSwitchesOf, modesOfferedBy } from './loadMethod.ts';
 
 const rulesSet: PackEntry = {
   kind: 'rulesSet',
@@ -34,6 +34,32 @@ describe('the load method (A3)', () => {
     expect([modesOfferedBy(packs({ weights: 'on' })), loadMethodOf(packs({ weights: 'on' }))]).toEqual([['none', 'coin'], 'coin']);
     expect([modesOfferedBy(packs({ weights: 'off' })), loadMethodOf(packs({ weights: 'off' }))]).toEqual([['none'], 'none']);
     expect([modesOfferedBy(packs({})), loadMethodOf(packs({}))]).toEqual([['none'], 'none']);
+  });
+});
+
+describe('the load method a pack about to be added brings (#2100)', () => {
+  const sets = (packId: string, encumbrance: Record<string, unknown>) => ({
+    packId,
+    choices: {},
+    rules: [],
+    entries: [{ kind: 'rulesSet', packEntryId: packId, name: packId, data: { encumbrance } } as PackEntry],
+  });
+  const coin = { mode: 'coin', coin: { maxLoadCoin: 500 } };
+  const slot = { mode: 'slot', slot: { tiers: [{ label: 'Light', maxSlots: 10, effect: 'Full pace' }] } };
+
+  // Purpose: only a pack that decides another way than the campaign's is asked about: not one that says nothing of
+  // load, nor one a pack above it overrules, nor one that names a way no pack gives data for.
+  it('is null unless the pack itself decides another way', () => {
+    expect(broughtLoadMethod([sets('fen', coin), sets('reed', slot)], 'reed', 'coin')).toBe('slot');
+    expect(broughtLoadMethod([sets('fen', coin), sets('reed', slot)], 'reed', 'slot')).toBeNull();
+    expect(broughtLoadMethod([sets('fen', coin), sets('reed', {})], 'reed', 'none')).toBeNull();
+    expect(broughtLoadMethod([sets('reed', slot), sets('home', coin)], 'reed', 'none')).toBeNull();
+    expect(broughtLoadMethod([sets('fen', coin), sets('reed', { mode: 'slot' })], 'reed', 'coin')).toBeNull();
+  });
+
+  // Purpose: a pack that names no way but gives the data another pack's way lacked brings that way.
+  it('is the way of another pack whose data it completes', () => {
+    expect(broughtLoadMethod([sets('fen', { mode: 'slot' }), sets('reed', { slot: slot.slot })], 'reed', 'none')).toBe('slot');
   });
 });
 

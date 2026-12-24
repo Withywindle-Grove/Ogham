@@ -8,7 +8,7 @@
 //   2. Sub-headings are 700 at 20 px, in ink in light and the muted colour in dark.
 //   3. Labelled lines sit 8 px apart; 8 px under the head row, also when the name takes two lines, with ✕ level with
 //      the name's first line.
-//   4. No rule over the foot: Pick, or Got it alone at the right.
+//   4. No rule over Pick's foot; a pop-up you only read has no foot (onp-5).
 //   5. The page's layout checks (44 px targets 8 px apart, no sideways scroll) and axe find nothing.
 // It saves pictures in test-results/layout-screens for sitting C to set beside page 70. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -128,7 +128,7 @@ async function spacing(card: Locator) {
 
 /** The foot's top rule, and the buttons in it. */
 async function foot(card: Locator) {
-  return card.locator('.entry-panel__foot, .dialog__got-it').evaluate((f) => ({
+  return card.locator('.entry-panel__foot').evaluate((f) => ({
     rule: getComputedStyle(f).borderTopStyle,
     ruleWidth: parseFloat(getComputedStyle(f).borderTopWidth),
     buttons: [...f.querySelectorAll('button')].map((b) => b.textContent),
@@ -180,19 +180,16 @@ for (const size of SIZES) {
       await page.screenshot({ path: `test-results/layout-screens/70-F3-long-name-${size.width}-${scheme}.png` });
     });
 
-    // Purpose: a pop-up you only read takes the same name and foot: its own case in the book label's colour, and Got it
-    // alone at the right with no rule over it (cef-7, tfb-2); the screen passes the checks.
-    test(`a reading pop-up's name and Got it in the one look (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
+    // Purpose: a pop-up you only read takes the same name, its own case in the book label's colour, and has no foot
+    // (onp-5); the screen passes the checks.
+    test(`a reading pop-up's name in the one look, with no foot (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
       const dialog = await savePopUp(page, size.width, size.height, scheme);
       const name = await nameLook(dialog);
       expect(name.weight).toBe('700');
       expect(name.transform).toBe('none');
       expect(name.spacing).toBe('normal');
       expect(name.colour).toBe(name.label);
-      const end = await foot(dialog);
-      expect(end.ruleWidth === 0 || end.rule === 'none').toBe(true);
-      expect(end.buttons).toEqual(['Got it']);
-      expect(end.right).toBeLessThan(1);
+      await expect(dialog.locator('.entry-panel__foot, .dialog__actions')).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await dialog.screenshot({ path: `test-results/layout-screens/70-G-reading-popup-${size.width}-${scheme}.png` });

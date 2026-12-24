@@ -34,6 +34,7 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 - **#540 needs its own design sitting and spec** (ds4-10, ds4-10b: a rules area a campaign can switch off or replace with another pack's). To carry in: how entries that are not options name their rules area.
 
 **Left open in December**
+- ⚑ **A row of the app's own for how load counts** (#2100). A setting rules pack that sets the load method with no optional rule, a rule locked once the campaign starts, and a pack removed after "Change" leave no row that changes it: the GM removes the pack and adds it again. A row of the app's own would be a new feature.
 - ⚑ **The look of an unavailable button** (hr10-1, 8a and 8b; `design/rulings/hard-rule-10-reopened-2026-12-10.md`): 8a, a fainter fill or edge, a lock or ⊘ mark, or both, in light and dark, its label kept at 4.5 to 1. 8b, buttons only, or rows and options too? Needs a mockup.
 - ⚑ **What a rule link opens** (#789, `09` 2026-12-08): a rule's cross-reference in a class's or kindred's text stays plain words until rules have ids.
 - ⚑ **Where a class table's footnote shows** (#562, `09` 2026-12-08): from a level with `conModifierApplies: false` the hit points leave out the CON modifier, and no screen shows the book's footnote.
@@ -120,3 +121,5 @@ Rule on these as they come up. Write each answer in `09-new/<branch-name>.md` an
 - The at-times line under a save's figure: look at the 12 px line at the real table, at arm's length on a tablet lying flat. Nothing to build.
 - **The Saves heading's line** (row 5 of `plans/dec-15-save-bonus.md`; not built): where the rules set gives every save a bonus at times, one line under the Saves heading and above the tiles, with no signed number: "Vs magic: each save 1 lower (Spell ward, from Lore)."
 - **Creation in two columns on an iPad, from 700 px** (rows L3, L7 and L8 of `plans/creation-leftovers-2026-11-21.md`; not built): the review (waits for a redrawn frame, clo-19), Who they are and Details, and Magic, Languages and Weapon skills.
+- ⚑ **Design session: the downtime page** behind Research, Seek counsel, Craft item, Rewrite and Replace on the Magic tab (`specs/magic-tab.md`, MGT11). Until then each button says that downtime is not in the app yet. An older design: `design/rulings/m7-downtime-2026-11-02.md`.
+- ⚑ The Magic tab (`specs/magic-tab.md`, Questions for Francis): a second concentration spell and the first one's statuses; who gives a second spell book; Memorise with no book left; the words on a downtime button; a power's icon on the Player tab.

@@ -12,8 +12,8 @@
 //     the answers on one row of equal buttons; with a 45-letter name, one under another (the vertical list);
 //   * the head and the foot (encounter steps, ET3; page 78, 78-1, 78-3, 78-5 A, 78-P1, 78-P3, approved 2026-12-09): the
 //     counter "Encounter, stage 1 of 4" alone at the head's left, "Encounter" a 44 px tall link; ‹ Back at the foot's
-//     left from the second sheet; the rules over the sheet in the Spread pages (on a phone the sheet from the foot, the
-//     chevrons beside the count, 78-P3), and Escape back to the same sheet with focus on the link; with no rules, "Encounter" plain words;
+//     left from the second sheet; the rules over the sheet in the Spread reader (on a phone the sheet from the foot,
+//     78-P3), and Escape back to the same sheet with focus on the link; with no rules, "Encounter" plain words;
 //   * every sheet (Surprise, Distance, Initiative, Actions) is one width, 560 px, centred, on a tablet and the PC (ff-3;
 //     page 94, 94-2, approved 2026-12-18); a sheet from the foot the full width on a phone;
 //   * every target (Back, the X, each answer) is at least 44 px and 8 px from the next; no answer has the accent;
@@ -347,10 +347,10 @@ for (const size of [
         });
       }
 
-      // Purpose (es-3; 78-3, 78-P3): "Encounter" opens the rules over the sheet, in pages, titled "Encounters", with the
-      // source line and Got it; on a phone it is the sheet from the foot, the full width, the chevrons beside the page
-      // count (78-P3, the driver's ruling on #856's ⚑ 1), and the centred card from 700 px; every target 44 px; Escape
-      // brings back the same sheet, focus on the link, the run still open.
+      // Purpose (es-3; 78-3, 78-P3): "Encounter" opens the rules over the sheet, on one page that scrolls (#2118), titled
+      // "Encounters", with the source line at the end of the words and no Got it (onp-5); on a phone it is the sheet from
+      // the foot, the full width (78-P3, the driver's ruling on #856's ⚑ 1), and the centred card from 700 px; every
+      // target 44 px; Escape brings back the same sheet, focus on the link, the run still open.
       test('the encounter rules over the sheet', async ({ page }) => {
         await open(page, '1');
         await settled(page);
@@ -360,35 +360,18 @@ for (const size of [
         await expect(rules).toBeVisible();
         await rules.evaluate((card) => Promise.all(card.getAnimations().map((a) => a.finished)));
         await expect(rules.getByText('From your setting’s rules: Fen Almanac, pp. 40 to 41.')).toBeVisible();
-        await expect(rules.getByRole('button', { name: 'Got it' })).toBeVisible();
         const form = await rules.evaluate((card) => {
           const r = card.getBoundingClientRect();
-          const foot = card.querySelector('.spread-pages__foot');
-          const turn = foot?.querySelector('.spread-pages__turn');
-          const count = turn?.querySelector('.spread-pages__count')?.getBoundingClientRect();
-          const next = turn?.querySelector('.spread-pages__next')?.getBoundingClientRect();
-          return {
-            sheet: card.classList.contains('dialog--sheet'),
-            left: r.left,
-            right: r.right,
-            bottom: r.bottom,
-            count: count ? { right: count.right, top: count.top, bottom: count.bottom } : null,
-            next: next ? { left: next.left, top: next.top, bottom: next.bottom } : null,
-          };
+          return { sheet: card.classList.contains('dialog--sheet'), left: r.left, right: r.right, bottom: r.bottom };
         });
         expect(form.sheet).toBe(true);
+        // One page (#2118): the ✕ is its only button, in sight at the top and at the end of the words.
+        await expect(rules.getByRole('button')).toHaveCount(1);
+        await expect(rules.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
         if (size.width < 700) {
           expect(Math.round(form.bottom)).toBe(size.height);
           expect(Math.round(form.left)).toBe(0);
           expect(Math.round(form.right)).toBe(size.width);
-          // The chevrons beside the count, in the foot (78-P3): page 1 of 2, so the next one beside "1 of 2".
-          expect(form.count).not.toBeNull();
-          expect(form.next).not.toBeNull();
-          expect(form.next!.left).toBeGreaterThanOrEqual(form.count!.right);
-          expect(form.next!.left - form.count!.right).toBeLessThanOrEqual(16.5);
-          expect(form.next!.top).toBeLessThan(form.count!.bottom);
-          expect(form.next!.bottom).toBeGreaterThan(form.count!.top);
-          await expect(rules.getByText('1 of 2')).toBeVisible();
         } else {
           // From 700 px the sheet is the centred card (Dialog's SHEET_PHONE).
           expect(Math.abs(form.left - (size.width - form.right))).toBeLessThanOrEqual(1);
@@ -399,6 +382,9 @@ for (const size of [
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '[role="dialog"][aria-label="Encounters"]')).toEqual([]);
         await page.screenshot({ path: `test-results/layout-screens/encounter-run-rules-${size.width}-${scheme}.png` });
+        await rules.evaluate((card) => card.scrollTo({ top: card.scrollHeight }));
+        await expect(rules.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
+        await expect(rules.getByText('From your setting’s rules: Fen Almanac, pp. 40 to 41.')).toBeInViewport({ ratio: 1 });
         await page.keyboard.press('Escape');
         await expect(rules).toHaveCount(0);
         await expect(page.getByRole('dialog', { name: 'Encounter, stage 1 of 4: Surprise' })).toBeVisible();

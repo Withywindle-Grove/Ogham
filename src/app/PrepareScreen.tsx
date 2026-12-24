@@ -1,11 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { useState, type ReactNode } from 'react';
+import { ok, runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
-import { chooseSpells, firstSpellsOpen, nextReady, sameAsYesterday } from '../modules/characters/magicState.ts';
+import { chooseSpells, firstSpellsOpen, nextReady, sameAsYesterday, type SavedChoice } from '../modules/characters/magicState.ts';
 import { chooseOneFewer, chooseOneMore, prepareView, type PrepareLevel, type PrepareStep, type PrepareView, type SpellCount } from '../modules/characters/magicView.ts';
 import { withSwaps } from '../modules/characters/patrons.ts';
-import { loadCharacterPlay, preparedProblem, slotsOf, spellListOf, type CharacterPlay, type PreparedSpell } from '../modules/characters/playState.ts';
+import { preparedProblem, slotsOf, spellListOf, type CharacterPlay } from '../modules/characters/playState.ts';
 import { spellBookOf } from '../modules/characters/spellBook.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -20,6 +20,7 @@ import { classListOf, patronInSetting } from './patronGarb.ts';
 import { cantripsOf, fullGroup, nothingInBook } from './listLevelGroup.ts';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
+import { saveChoice, usePlayNow, type Choice } from './choiceSaves.ts';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -134,7 +135,7 @@ export function PrepareScreen({
   character,
   setting,
   figures,
-  play,
+  play: row,
   onClose,
   onChanged,
 }: {
@@ -150,12 +151,9 @@ export function PrepareScreen({
   const toast = useToast();
   const blocked = useBlockedSheet();
   const [open, setOpen] = useState<{ spell: string; level: number } | null>(null);
-  // What is chosen, kept here while the screen is open so quick taps build on each other; each is saved as made.
-  const [chosen, setChosen] = useState<PreparedSpell[] | null>(play.chosen);
-  // The choice last known to be saved, and which save is the newest: a refused save goes back to what is saved, never
-  // to what this screen held before the tap (that may be a choice that never saved, or one changed since).
-  const saved = useRef<PreparedSpell[] | null>(play.chosen);
-  const newest = useRef(0);
+  // The choice as it stands, saves on their way with it (#1991), so quick taps build on each other; each is saved as made.
+  const choiceOwner = { db, userId: user.id, campaignId: character.campaignId, characterId: character.id };
+  const play = usePlayNow(choiceOwner, row);
   const slots = slotsOf(figures.filled);
   const { facts, swapped, candidates, emptyBook, wholeList, cantrips } = prepareSource(setting, figures, character);
   // A prepared cantrip group's room (MG1, SB-3): its level-0 choices fit up to its size; none for an always-ready one.
@@ -163,7 +161,7 @@ export function PrepareScreen({
   const glimmers = group ? { level: group.level, size: group.size, title: facts.levelTitle(group.level) } : null;
   // The first spells open (fsr-1): a choice is ready at once, and the words say so.
   const atOnce = firstSpellsOpen(play);
-  const state = { prepared: play.prepared, chosen };
+  const state = { prepared: play.prepared, chosen: play.chosen };
   const view = prepareView(state, slots, candidates, facts.packSpells, { wholeList, cantrips: group });
   const choiceOf = (spell: string, level: number, inPack = true) => facts.choiceOf(spell, level, inPack);
   const nameOf = (spell: string, level: number, inPack = facts.packSpells.has(spell)) => {
@@ -174,25 +172,16 @@ export function PrepareScreen({
   const who = character.name.trim() || 'This character';
 
   /**
-   * A refused save: the steppers go back to the choice as saved, read fresh (another device may have chosen since);
-   * if that read fails too, to the last choice this screen saw saved. A newer tap's save, still on its way, keeps its
-   * own steppers.
+   * Sends a tap's save in its turn. Refused or unanswered: said at once, the steppers are back at the choice as saved, and
+   * the row is read again (another device may have chosen since). `quiet`: nothing to say (choiceSaves.ts).
    */
-  async function backToSaved(mine: number, message: string) {
-    const fresh = await loadCharacterPlay(db, character.id);
-    if (fresh) saved.current = fresh.chosen;
-    if (mine === newest.current) setChosen(saved.current);
-    toast({ text: message, error: true });
-  }
-
-  async function save(next: PreparedSpell[] | null) {
-    const mine = ++newest.current;
-    setChosen(next);
-    const result = await runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots, glimmers });
-    if (!result.ok) return backToSaved(mine, result.message);
-    saved.current = next;
+  async function sendSave(next: Choice, send: (signal: AbortSignal) => Promise<CommandResult<SavedChoice>>) {
+    const { result, quiet } = await saveChoice(choiceOwner, row, next, send);
+    if (quiet) return;
+    if (!result.ok) toast({ text: result.message, error: true });
     onChanged();
   }
+  const save = (next: Choice) => sendSave(next, (signal) => runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots, glimmers }, { signal }));
 
   function more(step: PrepareStep, l: PrepareLevel) {
     const full = l.group ? fullGroup(who, l, facts.levelTitle(l.level), (n) => facts.countOf(l.level, n)) : { title: `${facts.levelTitle(l.level)} is full`, why: fullLevelWhy(who, l) };
@@ -212,12 +201,10 @@ export function PrepareScreen({
 
   async function pickYesterday() {
     if (!view.sameAsYesterday.fits) return blocked.explain('Same as yesterday', YESTERDAY_NO_LONGER_FITS);
-    const mine = ++newest.current;
-    setChosen(play.prepared);
-    const result = await runCommand(registry, db, user, sameAsYesterday, { character });
-    if (!result.ok) return backToSaved(mine, result.message);
-    saved.current = result.value.chosen;
-    onChanged();
+    await sendSave(play.prepared, async (signal) => {
+      const picked = await runCommand(registry, db, user, sameAsYesterday, { character }, { signal });
+      return picked.ok ? ok({ chosen: picked.value.chosen, atOnce: false }) : picked;
+    });
     // No toast (page 92 part 2, 92-7): the steppers and the foot show the pick; its Undo is in the log.
   }
 
@@ -243,15 +230,13 @@ export function PrepareScreen({
     >
       {shown && open && (
         // In the book's format (mm-12), as on the Magic tab: its head as the book writes a spell's, then its whole
-        // description and its page. Nothing to cast here, so its foot is Got it.
+        // description and its page. Nothing to cast here, so it has no foot.
         <EntryPanel
           name={shown.name}
           headings={facts.headingsOf(shown).filter((h) => h.label !== 'Rules')}
           extra={described && described.blocks.length > 0 ? <RuleText blocks={described.blocks} /> : undefined}
           source={described?.source ?? ''}
           onClose={() => setOpen(null)}
-          backLabel="Got it"
-          backIcon="check-mark"
           asSheet
         />
       )}

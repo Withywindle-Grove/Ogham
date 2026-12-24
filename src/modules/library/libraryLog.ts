@@ -41,9 +41,20 @@ export const packUpdateSentence: LogSentence = (entry, { pack }) => {
 export const packDeleteSentence: LogSentence = (_entry, { by, pack, who }) =>
   by(`deleted the setting rules ${pack()} from ${who === 'You' ? 'your' : 'their'} library, so they’re no longer in this campaign`);
 
+/** "; the load method is now Slots", when the entry's write of the campaign's settings moved it (A3, #2100); else ''. */
+const loadMoved = (entry: LogEntry): string => {
+  const modeOf = (row: Record<string, unknown> | null) => {
+    const settings = row?.settings as { encumbrance?: { mode?: unknown } } | undefined;
+    return isEncumbranceMode(settings?.encumbrance?.mode) ? settings.encumbrance.mode : null;
+  };
+  // An attach may write the settings twice (the choices kept, then the load method): the write that moved it.
+  const moved = entry.events.filter((e) => e.targetTable === 'campaigns').find((e) => modeOf(e.after) !== null && modeOf(e.after) !== modeOf(e.before));
+  return moved ? `; the load method is now ${ENCUMBRANCE_WORDS[modeOf(moved.after)!].name}` : '';
+};
+
 export const rulesAttachSentence: LogSentence = (entry, { by, pack, ruleGroupsChanged }) => {
   const kept = ruleGroupsChanged(entry).added;
-  return by(`added the setting rules ${pack()}${kept.length > 0 ? `; a new choice for ${kept.join(', ')} waits for you` : ''}`);
+  return by(`added the setting rules ${pack()}${kept.length > 0 ? `; a new choice for ${kept.join(', ')} waits for you` : ''}${loadMoved(entry)}`);
 };
 
 export const rulesOptionsSentence: LogSentence = (entry, { by, pack, names, named }) => {
@@ -51,14 +62,7 @@ export const rulesOptionsSentence: LogSentence = (entry, { by, pack, names, name
   const links = entry.events.filter((e) => e.targetTable === 'campaign_packs');
   const packNames = [...new Set(links.map((e) => String(e.after?.pack_name ?? e.before?.pack_name ?? '') || named(names.packs, e.targetId, 'setting rules')))];
   const packs = packNames.length > 1 ? `${packNames.slice(0, -1).join(', ')} and ${packNames[packNames.length - 1]}` : pack();
-  const write = entry.events.find((e) => e.targetTable === 'campaigns');
-  const modeOf = (row: Record<string, unknown> | null) => {
-    const settings = row?.settings as { encumbrance?: { mode?: unknown } } | undefined;
-    return isEncumbranceMode(settings?.encumbrance?.mode) ? settings.encumbrance.mode : null;
-  };
-  const mode = write ? modeOf(write.after) : null;
-  const load = mode && mode !== modeOf(write!.before) ? `; the load method is now ${ENCUMBRANCE_WORDS[mode].name}` : '';
-  return by(`changed the optional rules of ${packs}${load}`);
+  return by(`changed the optional rules of ${packs}${loadMoved(entry)}`);
 };
 
 export const rulesDetachSentence: LogSentence = (entry, { by, pack, ruleGroupsChanged }) => {

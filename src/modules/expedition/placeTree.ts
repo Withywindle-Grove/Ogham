@@ -32,7 +32,21 @@ export interface PackPlace {
   areaMode?: AreaMode | null;
   /** An Area's `arrivalId` (lb-19, `readArea`), the Location the party arrives at; absent or null where none (EB2). */
   arrivalId?: string | null;
+  /** Not in play in this campaign (#2078): its part or its option is off, a patch or the pack's newest version took it out. */
+  off?: true;
+  /** The campaign has this place, or one inside it, already (the GM picked it, or the party was there): it stays listed. */
+  known?: boolean;
 }
+
+/** Whether a list of places has it: in play, or the campaign has it already (#2078). */
+const isListed = (place: PackPlace): boolean => !place.off || place.known === true;
+/** The places a list to pick from reads. The list itself when none is off. */
+export const listedPlaces = (places: readonly PackPlace[]): readonly PackPlace[] => (places.every(isListed) ? places : places.filter(isListed));
+/**
+ * Whether a place's own list has the place inside it: all of them inside a place that is itself off, so a party that
+ * stands in a dungeon switched off meanwhile still has its rooms.
+ */
+export const listedInside = (inside: PackPlace, parent: PackPlace | null | undefined): boolean => isListed(inside) || parent?.off === true;
 
 /**
  * The words for a type (`PLACE_TYPES`, the new words every loader gives: `placeTypeOf`); a hex is "Hex" (the mockup).
@@ -163,14 +177,14 @@ export function byMapNumber<T>(list: readonly T[], numberOf: (item: T) => string
 export function placesInTown(places: readonly PackPlace[], packId: string, townId: string): (PackPlace & { oldIds: readonly string[] })[] {
   const inPack = places.filter((p) => p.packId === packId);
   const oldIds = oldIdsByEntry(inPack.map((p) => ({ kind: 'location', packEntryId: p.entryId, data: p.replaces ? { replaces: p.replaces } : {} })));
-  const townNow = placeOf(inPack, packId, townId)?.entryId;
-  return inPack.filter((p) => p.parentId !== null && (p.parentId === townId || p.parentId === townNow)).map((p) => ({ ...p, oldIds: oldIds.get(`location/${p.entryId}`) ?? [] }));
+  const town = placeOf(inPack, packId, townId);
+  return inPack.filter((p) => p.parentId !== null && (p.parentId === townId || p.parentId === town?.entryId) && listedInside(p, town)).map((p) => ({ ...p, oldIds: oldIds.get(`location/${p.entryId}`) ?? [] }));
 }
 
-/** The children of a place (its own places), in `treeOrder`. */
+/** The children of a place (its own places) that its list has (`listedInside`), in `treeOrder`. */
 export function childrenOf(places: readonly PackPlace[], parent: PackPlace | null, packId?: string): PackPlace[] {
   const found = places.filter((p) => (parent ? p.packId === parent.packId && p.parentId === parent.entryId : p.parentId === null && (!packId || p.packId === packId)));
-  return treeOrder(found);
+  return treeOrder(found.filter((p) => listedInside(p, parent)));
 }
 
 /** The roots of a pack: its places with no parent, or whose parent isn't in the pack (a drop-in place). */
@@ -196,7 +210,7 @@ export function parentOf(places: readonly PackPlace[], place: PackPlace): PackPl
 
 /** How many places sit under this one (its children only). */
 export function countUnder(places: readonly PackPlace[], place: PackPlace): number {
-  return places.filter((p) => p.packId === place.packId && p.parentId === place.entryId).length;
+  return places.filter((p) => p.packId === place.packId && p.parentId === place.entryId && listedInside(p, place)).length;
 }
 
 /**

@@ -1,0 +1,4 @@
+/* "Change how load counts?" (#2100): where its two answers stand one under another, the red one is on top. */
+.load-question__answers.button-group--list > .button-primary {
+  order: -1;
+}

@@ -8,6 +8,7 @@ import type { Db } from '../../core/supabase.ts';
 import type { Filled } from '../library/fills.ts';
 import { workOut } from '../library/formula.ts';
 import { spellIdNow } from './firstSpells.ts';
+import { nextPlayEvent, READ_SENT, type PlayRead } from './playRead.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { prepareSentence, setAcSentence, setFormSentence, useAbilitySentence } from './characterLog.ts';
 import { wearLines } from './wearLines.ts';
@@ -36,7 +37,7 @@ export interface Pin {
   key: string;
 }
 
-export interface CharacterPlay {
+export interface CharacterPlay extends PlayRead {
   /**
    * What is pinned (pin-2, euf-2), in the player's own order (euf-4: pinned last unless moved); read with `livePins` so a
    * pin whose thing is gone is ignored.
@@ -140,8 +141,8 @@ export function readPlay(
 
 /** Null if it couldn't be loaded; nothing prepared or spent yet reads as empty. */
 export async function loadCharacterPlay(db: Db, characterId: string): Promise<CharacterPlay | null> {
-  const found = await db.from('character_play').select('pins, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').eq('actor_id', characterId).maybeSingle();
-  return found.error ? null : readPlay(found.data);
+  const [sent, found] = [nextPlayEvent(), await db.from('character_play').select('pins, prepared, uses_spent, ac_override, form_id, chosen, spells_cast, rested_once').eq('actor_id', characterId).maybeSingle()];
+  return found.error ? null : { ...readPlay(found.data), [READ_SENT]: sent };
 }
 
 /** Spell slots per spell level at this level, from the class progression (`spellSlots`: [2, 1] = 2 at 1st, 1 at 2nd). */

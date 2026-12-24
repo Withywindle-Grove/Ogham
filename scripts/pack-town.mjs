@@ -6,11 +6,14 @@
 // read the way the app reads them (src/modules/library/linkMarks.ts). A link to another pack (`packId:id`) or a rule
 // isn't resolved here. And a town's shops and map numbers (tsn-5, docs/design/rulings/town-shop-numbers-2026-11-29.md):
 // a shop naming no location of its pack is an error (shopPlaceErrors, printed by scripts/check-pack.mjs, exit 1); a
-// shop's place with no `key` beside a numbered one, and two places in one town sharing a `key`, are notes.
+// shop's place with no `key` beside a numbered one, and two places in one town sharing a `key`, are notes. And a shop's
+// stock lines (#2063): one that names no item, or an item of this pack that it hasn't, is a note.
 //
 // Used by scripts/pack-format.mjs and scripts/check-pack.mjs; tested in scripts/pack-town.test.mjs with invented packs.
 import { readAdventureHooks } from '../src/modules/library/adventureHooks.ts';
 import { LINK_KINDS, linksIn } from '../src/modules/library/linkMarks.ts';
+import { stockItemOf } from '../src/modules/library/packShops.ts';
+import { resolveReplaced } from '../src/modules/library/stack.ts';
 
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -174,8 +177,29 @@ function mapNumberNotes(file) {
   return notes;
 }
 
+/**
+ * A shop's stock lines (#2063), each line's item read as the app reads it (stockItemOf): a line that names none, which the
+ * app leaves out, and one naming an item this pack hasn't, by its id or an old id (`replaces`). An itemRef to another
+ * pack is the stack check's (packReferences).
+ */
+function stockNotes(file) {
+  const items = entriesOf(file, 'items').filter((item) => isText(item.id)).map((data) => ({ kind: 'item', packEntryId: data.id.trim(), data }));
+  const own = isObject(file.meta) && isText(file.meta.id) ? file.meta.id.trim() : null;
+  return entriesOf(file, 'shops').flatMap((shop) => {
+    const at = `shops: "${label(shop)}": stock`;
+    if (shop.stock === undefined) return [];
+    if (!Array.isArray(shop.stock)) return [`${at} should be a list of lines ({ "itemId": … }); the app reads none.`];
+    return shop.stock.flatMap((line, i) => {
+      const item = stockItemOf(line);
+      if (!item) return [`${at} line ${i + 1} names no item, so the app leaves it out; give its itemId (this pack) or itemRef ("<pack>:<item id>").`];
+      if ((item.pack && item.pack !== own) || resolveReplaced(items, 'item', item.id)) return [];
+      return [`${at} line ${i + 1} names "${line[item.field].trim()}", which isn't an item in this pack; the GM sees "${item.id}" in place of a name, unless another attached pack has that item.`];
+    });
+  });
+}
+
 /** Everything this file notes (its errors are shopPlaceErrors). */
 export function townNotes(file) {
   if (!isObject(file)) return [];
-  return [...aspectNotes(file), ...leadOrderNotes(file), ...unresolvedLinkNotes(file), ...playerLinkNotes(file), ...mapNumberNotes(file)];
+  return [...aspectNotes(file), ...leadOrderNotes(file), ...unresolvedLinkNotes(file), ...playerLinkNotes(file), ...mapNumberNotes(file), ...stockNotes(file)];
 }

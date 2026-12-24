@@ -214,7 +214,8 @@ export function RuleRow({
   const bookName = choices.find((c) => c.id === defaultChoice)?.name ?? defaultChoice;
   const changed = !decided && !chapter && current !== defaultChoice;
   // A two-state rule is the bare Switch beside its ⓘ (sp-14, tg-1); up to 3 short choices are segments (tf-3).
-  const pair = decided ? null : switchChoices(choices);
+  // None of its choices in use (#2100): a Switch would read as off, so a two-state rule draws segments, none chosen.
+  const pair = decided || !currentChoice ? null : switchChoices(choices);
   const labels = decided || pair || chapter === 'phone' ? null : segmentLabels(choices);
   let control: ReactNode = null;
   if (decided) control = <span className="rule-row__decided">{decided}</span>;
@@ -222,16 +223,17 @@ export function RuleRow({
   else if (labels) {
     control = <ButtonRow label={`Choose ${name}`} options={choices.map((c, i) => ({ value: c.id, label: labels[i]! }))} value={current} onChange={choose} tick={Boolean(chapter)} />;
   } else if (choices.length > 1) {
-    const at = `${choices.findIndex((c) => c.id === current) + 1} of ${choices.length}`;
+    // `current` may be words of the screen's own, when none of the choices is in use (#2100): then no place among them.
+    const at = currentChoice ? `${choices.findIndex((c) => c.id === current) + 1} of ${choices.length}` : '';
     control = (
       <button
         type="button"
         className="button-secondary rule-row__value"
-        aria-label={`${name}: ${currentName}, ${at}. Change`}
+        aria-label={`${name}: ${[currentName, at].filter(Boolean).join(', ')}. Change`}
         onClick={(event) => (blocked ? onBlocked?.(blocked, event.currentTarget) : setOpen(true))}
       >
         <span className="rule-row__value-name">{currentName}</span>
-        <span className="rule-row__value-count">{at}</span>
+        {at && <span className="rule-row__value-count">{at}</span>}
         <span className="rule-row__value-open" aria-hidden="true">
           ▾
         </span>

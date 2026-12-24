@@ -142,7 +142,7 @@ describe("the trait's entry sets a note in blocks block by block (C9)", () => {
     const entry = entryOf(bannerNote());
     const { container } = render(
       <BookType>
-        <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} headings={entry.headings} onClose={() => {}} backLabel="Got it" asSheet preview />
+        <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} headings={entry.headings} onClose={() => {}} asSheet preview />
       </BookType>,
     );
     expect([...container.querySelectorAll('.book-paragraph')].map((p) => p.textContent)).toEqual(['A warden of the first two levels marches under another banner.']);

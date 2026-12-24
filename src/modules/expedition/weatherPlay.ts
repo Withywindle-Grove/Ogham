@@ -7,6 +7,7 @@
 // shows as ("Wet · lighting a campfire is hard", "Mired · −2 travel points").
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 import type { WeatherIcon, WeatherTag } from './modes.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -46,7 +47,8 @@ export function toWeatherRoll(row: Record<string, unknown>): WeatherRoll {
     startsAt: num(row.starts_at),
     tableId: String(row.table_id ?? ''),
     roll: String(row.roll ?? ''),
-    result: String(row.result ?? ''),
+    // The database keeps the row's words as the pack wrote them, link marks too (#2072): shown as their labels.
+    result: plainLinks(String(row.result ?? '')),
     tags: Array.isArray(row.tags) ? row.tags.filter((t): t is string => typeof t === 'string') : [],
     enteredBy: str(row.entered_by),
     enteredAt: String(row.entered_at ?? ''),
@@ -99,7 +101,7 @@ export function weatherTagParts(tags: readonly string[], known: Readonly<Record<
   return [...new Set(tags)].map((id) => {
     const tag = known[id];
     const words: string[] = [];
-    if (tag?.note) words.push(tag.note);
+    if (tag?.note) words.push(plainLinks(tag.note));
     if (tag?.budget) words.push(`${tag.budget > 0 ? '+' : '−'}${Math.abs(tag.budget)} ${budgetName ?? 'to the travel budget'}`);
     return { label: tag?.name ?? tidy(id), words };
   });

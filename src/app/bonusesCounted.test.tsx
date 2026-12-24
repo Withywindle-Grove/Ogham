@@ -230,7 +230,7 @@ describe('the full sheet (pp-14, pp-23)', () => {
     expect(why.getByText(/prime requisite MUS 10 gives \+0%/)).toBeTruthy();
     expect(why.getByText('Bog folk: +10%')).toBeTruthy();
     expect(why.getByText('Owl eye: +5%')).toBeTruthy();
-    await user.click(why.getByRole('button', { name: 'Got it' }));
+    await user.click(why.getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: /^Armour class .*: how it's worked out$/ }));
     const ac = within(await screen.findByRole('dialog', { name: 'Armour class' }));
     expect(ac.getByText('Bark hide: +1')).toBeTruthy();

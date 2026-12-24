@@ -519,6 +519,23 @@ if (new URLSearchParams(window.location.search).get('library') === '1') {
     data: { id: 'overlay-ac', ruleKey: 'ac-style', default: 'up', changeLater: 'never', source: 'issue 5, p. 21', notes: 'The towns along the river count armour upwards; a ferryman in a padded coat is harder to hit than one without.', choices: [{ id: 'up', name: 'Upwards' }, { id: 'down', name: 'Downwards' }] },
   });
 }
+// Link marks in what a pack's entries and tables say (#2071), only with ?linkMarks=1: an item whose notes name a thing
+// the setting has and a person it lacks, and a table that is only read, with both in its rows, its notes and its lead.
+if (new URLSearchParams(window.location.search).get('linkMarks') === '1') {
+  const fenEntry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  fenEntry('item', 'reed-hook', 'Reed hook', { category: 'gear', description: 'A long pole with a blunt hook, for pulling boats and people.' });
+  fenEntry('item', 'moss-rope', 'Moss rope', { category: 'gear', notes: 'Plaited by [[npc:old-tom|the ferryman]] from dry fen moss. It holds best with [[item:reed-hook|a reed hook]], and it slips when wet.' });
+  fenEntry('table', 'fen-finds', 'What the fen gives back', {
+    die: 'd4',
+    description: 'Drawn up with [[item:reed-hook|a reed hook]] at low water.',
+    rows: [
+      { min: 1, max: 1, result: 'A coil of [[item:moss-rope|moss rope]]', note: 'Still sound; [[npc:old-tom|the ferryman]] asks for it back.' },
+      { min: 2, max: 3, result: '[[item:reed-hook|Reed hooks]], bent', count: '1d4' },
+      { min: 4, max: 4, result: 'Nothing but mud' },
+    ],
+  });
+}
 // Encounter tables, full screen (M5b step g3), only with ?tables=1: messy data (a long name and description, a d100
 // table of long rows, a table with three columns, a row that opens another table).
 if (new URLSearchParams(window.location.search).get('tables') === '1') {
@@ -1830,6 +1847,14 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
           },
     ),
   });
+  // With &foe=1 (#2107; G-207): the stone kin pick two backgrounds, and the causeway mason asks for a kind of foe under
+  // its pick, once for each take; the second background asks for one of the pack's weapon types. Only with the flag.
+  const withFoe = new URLSearchParams(window.location.search).get('foe') === '1';
+  const stoneKinWithFoe = (found: Record<string, unknown>): Record<string, unknown> => ({
+    ...found,
+    rolls: 2,
+    entries: ((found.entries ?? []) as Record<string, unknown>[]).map((e, i) => (e.id === 'causeway-mason' ? { ...e, choose: { label: 'Kind of foe', free: true } } : i === 1 ? { ...e, choose: { label: 'Weapon type', from: 'weaponTypes' } } : e)),
+  });
   // With &bare=1 (cef-9, CEF2a, #705; frame 70-F4): Deep croak has no words of its own, so its entry has nothing beyond
   // its row and the Languages step draws its row with no ⓘ. Only with the flag.
   const bareTongue = new URLSearchParams(window.location.search).get('bare') === '1';
@@ -1841,7 +1866,7 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   for (const source of [fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
-        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
+        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
   // With &marked=1 (CEF5, #708; FX7, fxb-1 to fxb-5): the Marsh Chaplain is marked for the methods it lists only

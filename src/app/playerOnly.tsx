@@ -1,11 +1,11 @@
 // The player-only actions in the GM's view as the player (tfg-5, d5-21, pg32-5, pg32-6; page 32, M3f, M3f2, M3i, M3j,
 // approved 2026-11-21). In the view each such button stays as the player sees it (never disabled, hard rule 7); a tap
-// opens a pop-up to read, "Only Sam can …", its one line, then "Got it". The three that point somewhere carry a plain
-// button before "Got it" that names the place their words name: "Go to Waiting for you" for the two requests, "Go to
+// opens a pop-up to read, "Only Sam can …", its one line, closed by its ✕. The three that point somewhere carry a
+// plain button at the foot that names the place their words name: "Go to Waiting for you" for the two requests, "Go to
 // Waiting for approval" for a sheet change (⚑ 51, ruled (a) 2026-11-22; one name for the place, audit fix 1,
 // 2026-11-24). Nothing is logged: nothing happened. On the GM's own character none opens. M3f2's words, word for word,
 // but one: taking back a sheet change names Waiting for approval, where it lands. The ninth ("New" on a find) has no
-// button and so no pop-up. Got it, ✕ or Escape puts focus back on the button that opened it (audit fix 3a).
+// button and so no pop-up. ✕ or Escape puts focus back on the button that opened it (audit fix 3a).
 import { useState, type ReactNode } from 'react';
 import { BlockedSheet } from '../ui/BlockedSheet.tsx';
 import { usePlayerView, type WaitingTarget } from './playerView.ts';

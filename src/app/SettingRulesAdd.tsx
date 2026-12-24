@@ -1,6 +1,7 @@
 import { useId, useState, type ChangeEvent } from 'react';
 import type { LibraryPack } from '../modules/library/library.ts';
 import type { Choices, OptionalRule } from '../modules/library/options.ts';
+import type { Adding } from './LoadQuestion.tsx';
 import { OptionalRules } from './OptionalRules.tsx';
 import { countsLine } from './PackPreview.tsx';
 import { ErrorToast } from '../ui/ToastHost.tsx';
@@ -10,12 +11,9 @@ import { InfoWords } from '../ui/InfoWords.tsx';
 import './SettingRules.css';
 
 /** Setting rules being added that have optional rules: they're picked first. imported: just put in the library. */
-export interface Choosing {
-  packId: string;
-  name: string;
+export interface Choosing extends Adding {
   options: OptionalRule[];
   choices: Choices;
-  imported: boolean;
 }
 
 // Campaign → Setting rules → "Add more setting rules": from your library (an inline list with Add), or by
@@ -90,7 +88,7 @@ export function ChooseOptions({
   onAdd,
   onCancel,
 }: {
-  choosing: Choosing;
+  choosing: Pick<Choosing, 'packId' | 'name' | 'options' | 'choices' | 'imported'>;
   busy: boolean;
   problem: string | null;
   onChange: (choices: Choices) => void;

@@ -159,13 +159,13 @@ describe('the creation review (cr-18)', () => {
     // the alignment are plain text, no chips (R3-6, mockup creation/final/12).
     await user.click(within(section('Bog folk backgrounds')).getByRole('button', { name: 'Reed cutter: open its entry' }));
     expect(within(await screen.findByRole('dialog', { name: 'Reed cutter' })).getByText('Strong arms and a feel for the wind.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(within(section('Kindred and class')).queryByRole('button', { name: /open its entry/ })).toBeNull();
     expect(within(section('Kindred and class')).getByText('Kindred: Bog folk')).toBeTruthy();
     expect(section('Kindred and class').querySelector('.chip')).toBeNull();
     await user.click(within(section('Languages')).getByRole('button', { name: 'Reedspeak: open its entry' }));
     expect(within(await screen.findByRole('dialog', { name: 'Reedspeak' })).getByText('The whispering tongue of the reed cutters.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     // A language the list doesn't have (the alignment tongue) stays words.
     expect(within(section('Languages')).queryByRole('button', { name: /^Reed: / })).toBeNull();
     // Derived values (cw-7, cw-11) is read and folded: no Change there; every other card has one (44 px, by name).
@@ -183,7 +183,7 @@ describe('the creation review (cr-18)', () => {
     // Purpose: each derived value opens its breakdown, the full sheet's words (bq-2).
     await user.click(within(worked).getByRole('button', { name: "Attack 19: how it's worked out" }));
     expect(within(await screen.findByRole('dialog', { name: 'Attack' })).getByText('Attack 19 for a Lantern Warden at level 1.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
     // The Kindred and class card: a Change on each line (Design 2026-11-06), none on the card.
     for (const name of ['Change Kindred', 'Change Class']) expect(within(section('Kindred and class')).getByRole('button', { name })).toBeTruthy();
     for (const title of ['Scores', 'Who they are', 'Gear', 'Languages', 'Bog folk backgrounds']) expect(within(section(title)).getByRole('button', { name: `Change ${title}` })).toBeTruthy();
@@ -427,7 +427,9 @@ describe('the creation review (cr-18)', () => {
     fenWorld();
     const user = openApp();
     await toReview(user);
-    const before = JSON.stringify([tam(), world.tables.inventory_lines]);
+    // What the rows hold, not when they were last written: the Languages step's Back writes its same fields again.
+    const rows = () => JSON.stringify([{ ...tam(), updated_at: null }, world.tables.inventory_lines]);
+    const before = rows();
     // P22 (2026-11-06): on a step Change opened, the foot's Back says where it goes, "Back to review".
     const backTo = async () => {
       // Both foot buttons read Back to review while nothing changed (final drafts D, P22): the first is the foot's Back.
@@ -454,7 +456,7 @@ describe('the creation review (cr-18)', () => {
     await user.click(screen.getByRole('button', { name: 'Change Kindred' }));
     await screen.findByRole('heading', { name: 'Kindred', level: 1 });
     await backTo();
-    expect(JSON.stringify([tam(), world.tables.inventory_lines])).toBe(before);
+    expect(rows()).toBe(before);
   });
 
   // Purpose (cw-11): a change made on the step Change opened keeps Back's usual way, to the step before, so it isn't lost.

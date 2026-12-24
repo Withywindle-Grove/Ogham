@@ -9,8 +9,8 @@ import { Dialog, SheetScope } from './Dialog.tsx';
  * E) made every once-disabled button use it. A title that is the whole reason (tfw-4: "Warden can't use Shortbow")
  * comes with an empty `why`, and the pop-up is its title alone.
  *
- * Variant "To read" (`reading`; the GM's player-only pop-ups, page 32, M3f, M3f2, M3j): "Got it" at its foot, last and
- * plain, with `action` (a plain button: "Go to Waiting for you", "Go to Waiting for approval") before it; its title is
+ * Variant "To read" (`reading`; the GM's player-only pop-ups, page 32, M3f, M3f2, M3j): `action` at its foot
+ * (a plain button: "Go to Waiting for you", "Go to Waiting for approval"), where it has one; its title is
  * `Dialog`'s "Plain title", in ink as M3f draws it (audit fix 4); centred on a tablet wherever it opens (fb7-1), the
  * sheet from the foot on a phone.
  */

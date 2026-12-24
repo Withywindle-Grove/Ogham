@@ -448,8 +448,7 @@ describe("rows open their text", () => {
           `${name}: ${row.getAttribute("aria-label")}`,
         ).toBeGreaterThan(0);
         await user.click(
-          top.queryAllByRole("button", { name: "Close" })[0] ??
-            top.getByRole("button", { name: "Got it" }),
+          top.getAllByRole("button", { name: "Close" })[0]!,
         );
         expect(screen.queryByRole("dialog")).toBeNull();
       }
@@ -553,7 +552,7 @@ describe("rows open their text", () => {
       await screen.findByRole("dialog", { name: "Fen common" }),
     );
     expect(entry.getAllByText(/\S/).length).toBeGreaterThan(1);
-    await user.click(entry.getByRole("button", { name: "Got it" }));
+    await user.click(entry.getByRole("button", { name: "Close" }));
     // Heron-tongue is not in the pack's list: still a box, with nothing to open.
     expect(
       languages.queryByRole("button", { name: /^Heron-tongue/ }),

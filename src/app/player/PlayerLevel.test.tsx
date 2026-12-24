@@ -183,8 +183,8 @@ describe('the Party XP row (LU3, 75-A1, A2)', () => {
 
   // Purpose (75-A2, lu-3, lu-6): the tap opens the book pop-up: its words, one row a source that holds XP with what fed
   // it, the sum "All" in bold, the treasure not counted yet, the pack's words, its page behind ⓘ as the ⓘ's name (#1330
-  // D6), and Got it closes it.
-  it('opens the sources as a book pop-up, and Got it closes it', () => {
+  // D6), and ✕ closes it.
+  it('opens the sources as a book pop-up, and ✕ closes it', () => {
     block({ partyXp: party([xpLine({}), xpLine({ what: 'Reed hag', amount: 5 }), xpLine({ source: 'exploration', amount: 20, what: 'The hidden shrine' })], ['Silver chalice']) });
     fireEvent.click(screen.getByRole('button', { name: 'Party XP 60: open the sources' }));
     const pop = screen.getByRole('dialog', { name: 'Party XP' });
@@ -204,7 +204,7 @@ describe('the Party XP row (LU3, 75-A1, A2)', () => {
     expect(within(pop).getByText(/^Experience is won by those who come home alive/).className).toContain('party-xp__rule');
     expect(within(pop).queryByText(/Fen Almanac, p\. 31/)).toBeNull();
     expect(within(pop).getByRole('button', { name: 'From your setting: Fen Almanac, p. 31' }).className).toBe('info-button');
-    fireEvent.click(within(pop).getByRole('button', { name: 'Got it' }));
+    fireEvent.click(within(pop).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Party XP' })).toBeNull();
   });
 

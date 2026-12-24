@@ -20,6 +20,7 @@ import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
+import { chooseSpells } from '../modules/characters/magicState.ts';
 import { undoChange } from '../core/undo.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { loadCharacterPlay } from '../modules/characters/playState.ts';
@@ -66,6 +67,7 @@ async function wrenOnTheMagicTab({
   cast = {},
   usesPerDay,
   pins = [],
+  rested = true,
 }: {
   memorise: unknown;
   book: readonly string[];
@@ -75,6 +77,8 @@ async function wrenOnTheMagicTab({
   usesPerDay?: number;
   /** Wren's pins At hand; none by default. */
   pins?: { kind: 'spell'; key: string }[];
+  /** Whether Wren has had the first rest; true by default. */
+  rested?: boolean;
 }) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
@@ -107,7 +111,7 @@ async function wrenOnTheMagicTab({
     classes: [{ classRef: 'lantern-warden', level: 1, xp: 0 }],
     spell_book: [...book.map(idOf), 'mire-lamp'],
   });
-  world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared, chosen: null, spells_cast: cast, uses_spent: {}, pins, ac_override: null, form_id: null, version: 1, rested_once: true });
+  world.tables.character_play.push({ actor_id: wren, campaign_id: campaign, prepared, chosen: null, spells_cast: cast, uses_spent: {}, pins, ac_override: null, form_id: null, version: 1, rested_once: rested });
   world.addMember(campaign, me, 'player', wren);
   const user = await toTheMagicTab(me);
   return { user, gm, me, campaign, wren };
@@ -211,6 +215,198 @@ describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
     const why = within(await screen.findByRole('dialog', { name: 'Glimmers are full' }));
     expect(why.getByText('Wren has 3 glimmers a day and all 3 are chosen. Take one out first.')).toBeTruthy();
     expect(play().chosen).toHaveLength(3);
+  });
+
+  // Purpose (#1991): two quick taps on a slow line: the second choice is sent only once the first has answered, so the
+  // choice kept is the newest, with both spells, whatever each request took. The same when Prepare was closed and opened
+  // again between the two taps: it opens on the choice still being saved.
+  it.each(['open all the time', 'closed and opened again'])('Prepare, %s, sends one save at a time: the second waits for the first, and the choice kept has both', async (how) => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'] });
+    let prepare = await openPrepare(user);
+    type Row = Record<string, unknown>;
+    type Upsert = { upsert: (row: Row) => { select: (columns: string) => PromiseLike<unknown> } };
+    const sent: Row[] = [];
+    let answerFirst: () => void = () => undefined;
+    const held = new Promise<void>((done) => (answerFirst = done));
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as Upsert;
+      if (table !== 'character_play') return query;
+      const upsert = query.upsert.bind(query);
+      query.upsert = (row) => {
+        sent.push(row);
+        // The first save's request is on a slow line; any other lands at once.
+        return sent.length > 1 ? upsert(row) : { select: (columns) => held.then(() => upsert(row).select(columns)) };
+      };
+      return query;
+    }) as never);
+    await user.click(prepare.getByRole('button', { name: 'More Spark of the Fen' }));
+    if (how !== 'open all the time') {
+      await user.click(prepare.getByRole('button', { name: 'Close' }));
+      prepare = await openPrepare(user);
+      expect(prepare.getByText('Glimmers, 3 a day. 1 chosen')).toBeTruthy();
+    }
+    await user.click(prepare.getByRole('button', { name: 'More Reed whistle' }));
+    expect(await prepare.findByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
+    // Long enough for the second save to have gone out, had it not waited.
+    await new Promise((done) => setTimeout(done, 50));
+    expect(sent.map((row) => row.chosen)).toEqual([[{ spell: 'spark-of-the-fen', level: 0 }]]);
+    answerFirst();
+    const both = [{ spell: 'spark-of-the-fen', level: 0 }, { spell: 'reed-whistle', level: 0 }];
+    await waitFor(() => expect(sent).toHaveLength(2));
+    await waitFor(() => expect(play().chosen).toEqual(both));
+    expect(await prepare.findByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
+  });
+
+  /**
+   * From now on the player's read of the Scene, which brings the play row, waits until the function given back is
+   * called; the first `past` of them still answer at once, with the rows as they stand then.
+   */
+  function holdPlayReads(past = 0): () => void {
+    let reads = 0;
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((done) => (answer = done));
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args?: unknown) => PromiseLike<unknown>;
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args?: unknown) => {
+      const request = rpc(name, args);
+      if (name === 'scene_for_players' && ++reads > past) request.then = ((done: never, fail: never) => held.then(() => rpc(name, args)).then(done, fail)) as never;
+      return request;
+    }) as never);
+    return answer;
+  }
+
+  // Purpose (#1991, review): Prepare opened after a save has answered but before the sheet has read the row again starts
+  // from the choice just saved, so the next tap adds to it. The same before the first rest, where the choice is stored as
+  // the ready spells and not as a choice for later.
+  it.each([
+    { when: 'after a rest', rested: true },
+    { when: 'before the first rest', rested: false },
+  ])('Prepare opened again just after a save, $when, starts from the choice saved', async ({ rested }) => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'], rested });
+    const stored = () => (rested ? play().chosen : play().prepared);
+    let prepare = await openPrepare(user);
+    const answerReads = holdPlayReads();
+    await user.click(prepare.getByRole('button', { name: 'More Spark of the Fen' }));
+    await waitFor(() => expect(stored()).toEqual([{ spell: 'spark-of-the-fen', level: 0 }]));
+    // Long enough for the save's own answer to have come back to the screen.
+    await new Promise((done) => setTimeout(done, 50));
+    await user.click(prepare.getByRole('button', { name: 'Close' }));
+    prepare = await openPrepare(user);
+    expect(prepare.getByText('Glimmers, 3 a day. 1 chosen')).toBeTruthy();
+    await user.click(prepare.getByRole('button', { name: 'More Reed whistle' }));
+    await waitFor(() => expect(stored()).toEqual([{ spell: 'spark-of-the-fen', level: 0 }, { spell: 'reed-whistle', level: 0 }]));
+    answerReads();
+    expect(await prepare.findByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
+  });
+
+  // Purpose (#1991, last review): before the first rest, a spell taken out and saved stays out when Prepare is opened again
+  // before the row is read again: a list with no spell in it is a choice too.
+  it('before the first rest, a spell taken out does not come back when Prepare is opened again', async () => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'], prepared: [{ spell: 'spark-of-the-fen', level: 0 }], rested: false });
+    let prepare = await openPrepare(user);
+    const answerReads = holdPlayReads();
+    await user.click(prepare.getByRole('button', { name: 'Less Spark of the Fen' }));
+    await waitFor(() => expect(play().prepared).toEqual([]));
+    await new Promise((done) => setTimeout(done, 50));
+    await user.click(prepare.getByRole('button', { name: 'Close' }));
+    prepare = await openPrepare(user);
+    expect(prepare.getByText('Glimmers, 3 a day. None chosen')).toBeTruthy();
+    answerReads();
+  });
+
+  // Purpose (#1991, last review): of two quick picks the first one's row can come back after the second is saved. Prepare
+  // opened then still starts from both, not from the row that holds only the first.
+  it('Prepare opened again after two quick picks starts from both, though the row on screen holds only the first', async () => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'], rested: true });
+    let prepare = await openPrepare(user);
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    const answers: (() => void)[] = [];
+    const saves = [0, 1].map(() => new Promise<void>((done) => answers.push(done)));
+    let sent = 0;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { upsert: (row: Record<string, unknown>) => { select: (columns: string) => unknown } };
+      if (table !== 'character_play') return query;
+      const upsert = query.upsert.bind(query);
+      query.upsert = (row) => {
+        const mine = saves[sent++]!;
+        return { select: (columns) => mine.then(() => upsert(row).select(columns)) };
+      };
+      return query;
+    }) as never);
+    const answerReads = holdPlayReads(1);
+    await user.click(prepare.getByRole('button', { name: 'More Spark of the Fen' }));
+    await user.click(prepare.getByRole('button', { name: 'More Reed whistle' }));
+    answers[0]!();
+    await waitFor(() => expect(sent).toBe(2));
+    // Long enough for the row that holds only the first pick to be on screen.
+    await new Promise((done) => setTimeout(done, 50));
+    answers[1]!();
+    const both = [{ spell: 'spark-of-the-fen', level: 0 }, { spell: 'reed-whistle', level: 0 }];
+    await waitFor(() => expect(play().chosen).toEqual(both));
+    await new Promise((done) => setTimeout(done, 50));
+    await user.click(prepare.getByRole('button', { name: 'Close' }));
+    prepare = await openPrepare(user);
+    expect(prepare.getByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
+    answerReads();
+  });
+
+  // Purpose (#1991, review 11): a choice saved here gives way to what another device, or the night's rest, stored since:
+  // the app's own reads say when they were asked for, or the choice saved here would stand for good.
+  it('a choice saved here gives way to a later one from another device, then to the first rest', async () => {
+    const { user, me, campaign, wren } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'], prepared: [], rested: false });
+    const prepare = await openPrepare(user);
+    await user.click(prepare.getByRole('button', { name: 'More Spark of the Fen' }));
+    expect(await prepare.findByText('Glimmers, 3 a day. 1 chosen')).toBeTruthy();
+    await waitFor(() => expect(play().prepared).toHaveLength(1));
+    const reed = { spell: 'reed-whistle', level: 0 };
+    const character = { id: wren, campaignId: campaign, ownerType: 'user' as const, ownerUserId: me, approval: 'approved' as const, archived: false };
+    const elsewhere = (chosen: (typeof reed)[]) => runCommand(createAppRegistry(), world.db, { id: me, roles: { [campaign]: 'player' } }, chooseSpells, { character, chosen, slots: [2], glimmers: { level: 0, size: 3, title: 'Glimmers' } });
+    expect((await elsewhere([reed, reed, reed])).ok).toBe(true);
+    expect(await prepare.findByText('Glimmers, 3 a day. 3 chosen')).toBeTruthy();
+    // The first rest, then a choice for the next one: today's spells stay the rest's.
+    Object.assign(play(), { rested_once: true, prepared: [reed], chosen: null });
+    expect((await elsewhere([reed, reed])).ok).toBe(true);
+    expect(await prepare.findByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
+    expect(play()).toMatchObject({ prepared: [reed], chosen: [reed, reed] });
+  });
+
+  // Purpose (#1991, second pass): a save that was not kept is told of at once, and the row's read after it, which may take
+  // long on the same broken line, is not waited for.
+  it('a save that is refused is told of while no read answers', async () => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'] });
+    const prepare = await openPrepare(user);
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { upsert: unknown };
+      if (table === 'character_play') query.upsert = () => ({ select: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) });
+      return query;
+    }) as never);
+    holdPlayReads();
+    await user.click(prepare.getByRole('button', { name: 'More Spark of the Fen' }));
+    expect(await screen.findByText('Failed to fetch')).toBeTruthy();
+    expect(prepare.getByText('Glimmers, 3 a day. None chosen')).toBeTruthy();
+  });
+
+  // Purpose (#1991, review): Prepare opened again during a save that is then refused goes back to the choice as saved,
+  // and does not keep showing the one that was not.
+  it('Prepare opened again during a save that is then refused goes back to what is saved', async () => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'] });
+    let prepare = await openPrepare(user);
+    let refuse: () => void = () => undefined;
+    const held = new Promise<void>((done) => (refuse = done));
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { upsert: unknown };
+      if (table === 'character_play') query.upsert = () => ({ select: () => held.then(() => ({ data: null, error: { message: 'Failed to fetch' } })) });
+      return query;
+    }) as never);
+    await user.click(prepare.getByRole('button', { name: 'More Spark of the Fen' }));
+    await user.click(prepare.getByRole('button', { name: 'Close' }));
+    prepare = await openPrepare(user);
+    expect(prepare.getByText('Glimmers, 3 a day. 1 chosen')).toBeTruthy();
+    refuse();
+    expect(await prepare.findByText('Glimmers, 3 a day. None chosen')).toBeTruthy();
+    expect(play().chosen).toBeNull();
   });
 
   // Purpose: Same as yesterday fills the glimmer group with no toast (the steppers show it, page 92 part 2, 92-7), and

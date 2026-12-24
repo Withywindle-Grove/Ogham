@@ -2,12 +2,12 @@
 // 72-fixes-loop-2-sitting-a.html, frame 72-B2, approved 2026-12-07; the PC does not differ), on the shared P1-like
 // character (src/testing/layoutP1Ability.ts, heads abilitybook and abilitybookmessy), at 1180 × 820, the PC and 375,
 // light and dark. Purposes, each a plain sentence:
-//   1. 72-B2: Quell the drowned's pop-up has its two sub-headings, its list, its book table, the Uses line and Got it,
+//   1. 72-B2: Quell the drowned's pop-up has its two sub-headings, its list, its book table, the Uses line and the source,
 //      in that order, the words in the book's face, and no roll control.
 //   2. A tap on its link opens the thing's own pop-up over it, inside the screen.
 //   3. The other kinds of block (labelled lines, a numbered list, a box, the setting's table) take the same faces.
 //   4. The messy case: a 48-letter name, a table of 40 rows with a long last cell, 999 uses with one left: the table
-//      wraps its words and never runs past the pop-up; the name, ✕ and Got it can be reached.
+//      wraps its words and never runs past the pop-up; the name and ✕ can be reached, at its end too.
 //      Its uses are one ember "×1" and one ring "×998".
 //   5. The full sheet, which keeps its own form, has the same Uses line, and a picked trait's power has one too.
 //   6. Not pinned, as the frame draws it, the pop-up has no "Order in At hand" row.
@@ -75,7 +75,7 @@ for (const size of [{ name: 'upright', width: 820, height: 1180 }, SIZES[2]] as 
   for (const scheme of SCHEMES) {
     test(`the full sheet: the ability's Uses line, and a picked trait's power's (${size.name}, ${scheme})`, async ({ page }) => {
       const player = await openAbility(page, 'abilitybook', QUELL, size, scheme);
-      await player.getByRole('button', { name: 'Got it' }).click();
+      await player.getByRole('button', { name: 'Close', exact: true }).click();
       await openFullSheetFromMenu(page);
       const abilities = page.getByRole('region', { name: 'Abilities', exact: true });
       const opened = async (name: string, label: string, marks: string[], picture: string) => {
@@ -104,7 +104,7 @@ for (const size of SIZES) {
       const dialog = await openAbility(page, 'abilitybook', QUELL, size, scheme);
       const link = dialog.getByRole('link', { name: 'storm lantern' });
       await expect(link).toBeVisible();
-      const parts = [dialog.locator('.book-paragraph'), dialog.getByText('How it is done'), dialog.locator('ul.book-list'), dialog.getByText('What answers'), dialog.getByRole('table', { name: 'Quelling' }), dialog.locator('.book-line').first(), dialog.locator('.book-source'), dialog.getByRole('button', { name: 'Got it' })];
+      const parts = [dialog.locator('.book-paragraph'), dialog.getByText('How it is done'), dialog.locator('ul.book-list'), dialog.getByText('What answers'), dialog.getByRole('table', { name: 'Quelling' }), dialog.locator('.book-line').first(), dialog.locator('.book-source')];
       const tops = await Promise.all(parts.map(top));
       expect(tops).toEqual([...tops].sort((a, b) => a - b));
       await usesBeside(dialog, ['ember', 'ring', 'ring']);
@@ -166,9 +166,11 @@ for (const size of SIZES) {
       expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       await usesBeside(dialog, ['ember', 'ring'], 'Uses per day×1×998');
       await page.screenshot({ path: `test-results/layout-screens/72-B2-ability-messy-uses-${size.name}-${scheme}.png` });
-      const done = dialog.getByRole('button', { name: 'Got it' });
-      await done.scrollIntoViewIfNeeded();
-      await done.click();
+      // The ✕ is still in sight at the end of the words, so it closes from there (onp-5).
+      await dialog.locator('.book-source, .entry-panel__list, .book-line').last().scrollIntoViewIfNeeded();
+      const close = dialog.getByRole('button', { name: 'Close', exact: true });
+      await expect(close).toBeInViewport({ ratio: 1 });
+      await close.click();
       await expect(dialog).toHaveCount(0);
     });
 

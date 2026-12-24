@@ -728,11 +728,6 @@ export function ItemSheet(props: ItemSheetProps) {
             ) : (
               <Breakdown rows={weaponRows} lines={patchLines} />
             )}
-            <div className="dialog__actions">
-              <button type="button" className="button-primary" onClick={() => setFigure(false)}>
-                Got it
-              </button>
-            </div>
           </Dialog>
         )}
         {charged && (
