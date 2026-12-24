@@ -915,7 +915,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (plan dec-7 piece 5a, 2026-11-13); new pictures for Design. */}
-      <Section id="map-parts" title="The map: its card and its pop-up">
+      <Section id="map-parts" title="The map: its tile and its pop-up">
         <MapPartsSpecimens Specimen={Specimen} />
       </Section>
 

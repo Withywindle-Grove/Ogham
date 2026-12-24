@@ -74,7 +74,6 @@ import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeR
 import { useLastGoodRules } from './PlaceRules.tsx';
 import { PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage } from './PlayersScenePage.tsx';
 import { PlayersBottomTiles, PlayersTopTiles } from './PlayersSceneTiles.tsx';
-import { turnPartyOf } from './PlayerTurnActions.tsx';
 import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
@@ -690,8 +689,6 @@ export function PartyGroups({
             perStep: tripMode.perStep,
             members: turnTravellers.get(n) ?? [],
             membersOf: (other) => turnTravellers.get(other) ?? [],
-            party: turnPartyOf(marchers, members, me, campaign.id).party,
-            placeName: (placeId) => [...places.values()].find((p) => p.place?.id === placeId)?.place?.name ?? null,
           }
         : null;
     return (

@@ -141,15 +141,6 @@ export function toExpedition(row: Record<string, unknown>): Expedition {
   };
 }
 
-/**
- * Resumed mid-dungeon (ruled 2026-10-30, DG16): the session running started after the expedition under way did, so
- * Scene opens on the same place, lights and clock, and says so once. Pure.
- */
-export function resumedMidDungeon(session: Pick<Session, 'startedAt'> | null, expedition: Pick<Expedition, 'createdAt'> | null): boolean {
-  if (!session || !expedition?.createdAt) return false;
-  return Date.parse(expedition.createdAt) < Date.parse(session.startedAt);
-}
-
 /** The campaign's clock, its running session and its expedition under way. Null if they couldn't be loaded. */
 export async function loadScene(db: Db, campaignId: string): Promise<SceneState | null> {
   const [clock, session, expedition, campaign, latest, lastTrip] = await Promise.all([
@@ -346,43 +337,6 @@ export interface StartPlace {
 
 /** The longest place name Where? takes (the database refuses longer). */
 export const PLACE_NAME_MAX = 200;
-
-/** Where the expedition started, for the GM (players can't read it, so null); null too when none was given. */
-export async function loadStartPlace(db: Db, expeditionId: string): Promise<StartPlace | null> {
-  const { data, error } = await db.from('expedition_places').select('name, mode').eq('expedition_id', expeditionId).eq('undone', false).maybeSingle();
-  if (error || !data) return null;
-  return { name: String(data.name), mode: String(data.mode) };
-}
-
-/**
- * Recent places (DG1): the places earlier expeditions started from, newest first, each name once (with its newest
- * mode), at most `limit`. Empty for players (the GM's alone) or when none could be read.
- */
-export async function loadRecentPlaces(db: Db, campaignId: string, limit = 5): Promise<StartPlace[]> {
-  const { data, error } = await db
-    .from('expedition_places')
-    .select('name, mode, created_at')
-    .eq('campaign_id', campaignId)
-    .eq('undone', false)
-    .order('created_at', { ascending: false })
-    .limit(50);
-  if (error || !data) return [];
-  return recentPlaces(data.map((r) => ({ name: String(r.name), mode: String(r.mode) })), limit);
-}
-
-/** Newest first, each name once (compared without case or spaces at the ends), at most `limit`. Pure. */
-export function recentPlaces(rows: readonly StartPlace[], limit = 5): StartPlace[] {
-  const seen = new Set<string>();
-  const out: StartPlace[] = [];
-  for (const r of rows) {
-    const key = r.name.trim().toLowerCase();
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    out.push({ name: r.name.trim(), mode: r.mode });
-    if (out.length >= limit) break;
-  }
-  return out;
-}
 
 /** A character who went, as the end of an expedition shows them: name, HP, and what the full rest reads. */
 export interface WentCharacter {

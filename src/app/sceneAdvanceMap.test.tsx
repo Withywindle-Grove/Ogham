@@ -9,7 +9,7 @@
 //   1. Next turn shows the new time before it sends, and no toast (pts-14); it reads only the groups' plans on a dungeon
 //      map before that (#1792); what it brought is on the card. Its Undo in the Log puts the time back and takes those
 //      lines off the card.
-//   2. Next turn from Player Actions, through the Scene's mover, does the same: one step, and no toast (#1213).
+//   2. Next turn on a place's page, through the Scene's mover, does the same: one step, and no toast (#1213).
 //   3. Advance time sends first and shows after; what came due is on the card and its Undo takes it off.
 //   4. The next part of the day in a town, during an expedition and between two: a morning turns the town's switch off
 //      and says so (the card, or the toast between expeditions).
@@ -17,6 +17,7 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { advanceTimeAt, cardLines, openScene, shownButLog, tapStep, undoInLog, undoStep, type OpenScene } from '../testing/stepScene.tsx';
 import { DAY, drownedMill, fenRules, stepTable, TURN, underWay } from '../testing/stepWorlds.ts';
@@ -89,17 +90,18 @@ describe('the map of a step: Next turn', () => {
     expect(t.clock()).toBe(TURN);
   });
 
-  // Purpose 2 (#1213): the GM's Player Actions sheet on the place page asks the Scene's mover for the band's Next turn.
-  it('through the Scene’s mover: Player Actions’ Next turn moves the clock one step, with no toast', async () => {
+  // Purpose 2 (#1213; #1693): Next turn under Move on, on a place's page, asks the Scene's mover for the band's Next turn.
+  it('through the Scene’s mover: a place page’s Next turn moves the clock one step, with no toast', async () => {
     const t = stepTable(world);
     fenRules(world, t);
     drownedMill(world, t, await underWay(world, t, 'creep'));
     const s = await openScene(world, t);
-    await s.user.click(within(screen.getByRole('group', { name: 'This turn' })).getByRole('button', { name: /ready|No one/ }));
-    const sheet = within(await screen.findByRole('dialog'));
+    expect(screen.queryByRole('group', { name: 'This turn' })).toBeNull();
+    const next = await nextStep();
+    expect(within(screen.getByRole('group', { name: 'Move on' })).getByRole('button', { name: 'Next turn' })).toBe(next);
     await s.record.quiet();
     s.record.lines.length = 0;
-    await s.user.click(sheet.getByRole('button', { name: 'Next turn' }));
+    await s.user.click(next);
     await s.record.quiet();
     expect(s.record.shown()).toEqual(NEXT_TURN);
     expect(t.clock()).toBe(TURN);

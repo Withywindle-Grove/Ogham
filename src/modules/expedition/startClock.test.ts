@@ -10,14 +10,12 @@
 //   The light warning comes at the pack's warnAt, one step before the end when the pack gives none (A6).
 //   Darkness: only a Dungeon is dark without a light in the group (SB1); anyone's light in the group lights it; the
 //   button names the light.
-//   Recent places: newest first, each name once, at most five.
 import { describe, expect, it } from 'vitest';
 import { cardFrom, checkNowLines, perGroup } from './card.ts';
 import { timeUnits } from './clock.ts';
 import { groupInDark, lightButtonWords } from './darkness.ts';
 import { readLightType } from './light.ts';
 import { modeById, readCheck, readExploration } from './modes.ts';
-import { recentPlaces } from './play.ts';
 import { checkNow, hourTrackNow, nextStep, type Expedition } from './procedure.ts';
 import type { Schedule } from './schedule.ts';
 
@@ -153,18 +151,5 @@ describe('darkness (DG7, SB1)', () => {
     expect(lightButtonWords(option)).toBe('Light a rushlight (4 left)');
     expect(lightButtonWords({ ...option, type: { ...option.type, name: 'Oil lamp' }, line: { ...option.line, qty: 1 } })).toBe('Light an oil lamp (1 left)');
     expect(lightButtonWords(null)).toBeNull();
-  });
-});
-
-describe('recent places (DG1)', () => {
-  it('lists the newest first, each name once (whatever its case), at most five', () => {
-    const rows = ['The Drowned Stair', 'Reed Hollow', 'the drowned stair ', 'Bog Gate', 'Eel Pool', 'Mill Race', 'Far Weir'].map((name, i) => ({ name, mode: i === 0 ? 'delve' : 'crawl' }));
-    expect(recentPlaces(rows)).toEqual([
-      { name: 'The Drowned Stair', mode: 'delve' },
-      { name: 'Reed Hollow', mode: 'crawl' },
-      { name: 'Bog Gate', mode: 'crawl' },
-      { name: 'Eel Pool', mode: 'crawl' },
-      { name: 'Mill Race', mode: 'crawl' },
-    ]);
   });
 });
