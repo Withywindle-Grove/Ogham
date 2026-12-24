@@ -9,7 +9,8 @@
 //   * a step on a 40 by 30 level (its path, its fog and the dim) runs within a tap's budget.
 import { describe, expect, it } from 'vitest';
 import type { GridWall, Square } from './dungeonMaps.ts';
-import { dimRuns, exploredOn, markersOf, readGridRow, roomAt, roomMiddle, waysAt, type GridMoveRow, type LevelWay } from './bigMap.ts';
+import { dimRuns, exploredOn, markersOf, roomAt, roomMiddle, waysAt, type GridMoveRow, type LevelWay } from './bigMap.ts';
+import { readGridRow } from './levelGrids.ts';
 import { fogCleared, sightGrid } from './gridFog.ts';
 import { openGrid, shortestPath } from './gridPath.ts';
 

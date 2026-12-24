@@ -74,10 +74,22 @@ const MILL: Entry[] = [
 const MILL_WAY: Entry = { id: 'em-way', from: 'em-floor', to: 'em-floor', type: 'secret', hidden: true, door: { x: 6, y: 0.5 }, travel: { value: 1, unit: 'turn' } };
 const LEVELS = ['em-floor', 'gt-cellar', 'gt-ground'];
 const DOORS = [3, 6].map((x) => ({ line: [[x, 0], [x, 1]], squares: [[x - 1, 0], [x, 0]], closed: true }));
-const gulls = (version: string, tunnel: Entry = TUNNEL) => towerPack([CISTERN_WAY, STAIR, tunnel, MILL_WAY], [...PLACES, ...MILL], version);
+const gulls = (version: string, tunnel: Entry = TUNNEL, more: Entry[] = []) => towerPack([CISTERN_WAY, STAIR, tunnel, MILL_WAY], [...PLACES, ...MILL, ...more], version);
+/** The mill as a pack of its own. */
+const millPack = () => {
+  const pack = towerPack([MILL_WAY], MILL);
+  return { ...pack, meta: { ...pack.meta, id: 'eel-mill', name: 'The Eel Mill' } };
+};
+/** More dungeons of the same pack, each of one level. */
+const weirs = (count: number): Entry[] =>
+  Array.from({ length: count }, (_, i): Entry[] => [
+    { id: `weir-${i}`, name: `Weir ${i}`, type: 'area' },
+    { id: `weir-${i}-floor`, name: 'Sluice floor', type: 'floor', parentId: `weir-${i}`, vtt: { file: `maps/weir-${i}.uvtt` } },
+  ]).flat();
 
-/** Two dungeons of one pack, three levels with a map file, each with a hidden way; the party on none of them. */
-async function table() {
+/** Two dungeons of one pack, three levels with a map file, each with a hidden way; the party on none of them. `more`: as
+ *  many dungeons more, of one level each; `millApart`: the mill is a second pack's. */
+async function table({ more = 0, millApart = false } = {}) {
   const gm = world.addPerson('priya@gull.example', 'Priya');
   const player = world.addPerson('wenna@gull.example', 'Wenna');
   const campaign = world.addCampaign('The Gull Coast', gm);
@@ -89,10 +101,12 @@ async function table() {
     if (!done.ok) throw new Error(done.message);
     return done.value;
   };
-  const packId = await run(importPack, { pack: gulls('1.0.0') });
+  const packId = await run(importPack, { pack: gulls('1.0.0', TUNNEL, weirs(more)) });
   await run(attachPack, { campaignId: campaign, packId });
-  for (const id of LEVELS) {
-    world.tables.places.push({ id: `place-${id}`, campaign_id: campaign, name: id, pack_id: packId, pack_entry_id: id, undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
+  const millId = millApart ? await run(importPack, { pack: millPack() }) : packId;
+  if (millApart) await run(attachPack, { campaignId: campaign, packId: millId });
+  for (const id of [...LEVELS, ...Array.from({ length: more }, (_, i) => `weir-${i}-floor`)]) {
+    world.tables.places.push({ id: `place-${id}`, campaign_id: campaign, name: id, pack_id: id === 'em-floor' ? millId : packId, pack_entry_id: id, undone: false, version: 1, created_at: '2026-12-17T10:00:00.000Z' });
     world.tables.level_grids.push({ id: `grid-${id}`, campaign_id: campaign, place_id: `place-${id}`, asset_id: 'asset-map', width: 9, height: 2, feet: 5, pixels: 70, walls: [], doors: DOORS, view_asset_id: null, replaced: false, undone: false, version: 1 });
   }
   world.tables.assets.push({ id: 'asset-map', campaign_id: campaign, kind: 'map', name: 'A level', visibility: 'gm' });
@@ -111,18 +125,33 @@ function heldCopies(t: Table) {
   }
 }
 
-/** Every call of a database function since this, by name; `ends`: a send of a grid's doors that fails, or never answers. */
+/** Every call of a database function since this, by name. `ends`: a grid whose doors are refused, and the others' in the
+ *  same request go; or one whose whole request never answers. */
 function calls(ends: (grid: string) => 'fails' | 'hangs' | null = () => null): { of: (name: string) => string[] } {
-  const seen: [string, string][] = [];
+  const seen: string[] = [];
   const rpc = world.db.rpc.bind(world.db);
   vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: Record<string, unknown>) => {
-    seen.push([name, String(args?.grid ?? '')]);
-    const end = name === 'send_door_ties' ? ends(String(args.grid)) : null;
-    if (end === 'fails') return Promise.resolve({ data: null, error: { message: 'No connection.' } });
-    if (end === 'hangs') return new Promise(() => {});
-    return rpc(name as never, args as never);
+    seen.push(name);
+    if (name !== 'send_doors_of_levels') return rpc(name as never, args as never);
+    const levels = args.levels as { grid: string }[];
+    if (levels.some((l) => ends(l.grid) === 'hangs')) return new Promise(() => {});
+    const refused = levels.filter((l) => ends(l.grid) === 'fails');
+    const send = async () => {
+      const { data, error } = await rpc(name as never, { levels: levels.filter((l) => !refused.includes(l)) } as never);
+      return { data: [...refused.map((l) => l.grid), ...((data ?? []) as string[])], error };
+    };
+    return send();
   }) as never);
-  return { of: (name) => seen.filter(([n]) => n === name).map(([, grid]) => grid) };
+  return { of: (name) => seen.filter((n) => n === name) };
+}
+
+/** Every request to the database since this: the table read or written, or the function called. */
+function requests(): string[] {
+  const seen: string[] = [];
+  const [from, rpc] = [world.db.from.bind(world.db), world.db.rpc.bind(world.db)];
+  vi.spyOn(world.db, 'from').mockImplementation(((name: string) => (seen.push(name), from(name as never))) as never);
+  vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => (seen.push(name), rpc(name as never, args))) as never);
+  return seen;
 }
 
 const open = (t: Table) =>
@@ -160,8 +189,8 @@ describe('the doors of every dungeon (#1961)', () => {
     const from = vi.spyOn(world.db, 'from');
     open(t);
     await settle();
-    expect(seen.of('send_door_ties')).toEqual([]);
-    expect(seen.of('door_shape')).toHaveLength(1);
+    expect(seen.of('door_levels')).toHaveLength(1);
+    expect([...seen.of('send_doors_of_levels'), ...seen.of('door_shape')]).toEqual([]);
     expect(from.mock.calls.map(([name]) => name).filter((name) => name === 'library_entries')).toEqual([]);
   });
 
@@ -178,16 +207,89 @@ describe('the doors of every dungeon (#1961)', () => {
     await waitFor(async () => expect(await sentNow(t)).toEqual(LEVELS), { timeout: 4000 });
   });
 
-  it('sends the others when one gives no answer', async () => {
+  it('asks the database few times, however many dungeons a pack has', async () => {
+    // Purpose (#2105): on weak wifi each request is a wait. Before, ten levels in ten dungeons took 43.
+    const t = await table({ more: 7 });
+    const first = requests();
+    open(t);
+    await waitFor(async () => expect(world.tables.level_door_ties).toHaveLength(10));
+    await settle();
+    // Which are owed; the pack's shape, places and ways, with what it keeps of both for the GM, the ways as players may read
+    // them, the shown ways and the pack's format; the levels' places and grids; the send; which pictures are held.
+    expect(first.filter((name) => name === 'send_doors_of_levels')).toHaveLength(1);
+    expect(first).toHaveLength(13);
+    cleanup();
+    vi.restoreAllMocks();
+    const later = requests();
+    open(t);
+    await settle();
+    expect(later).toEqual(['door_levels', 'assets']);
+  });
+
+  it('sends more levels than one request takes in several', async () => {
+    // Purpose: the database refuses a request of more than 50 levels, and a campaign's packs may hold more.
+    const t = await table({ more: 49 });
+    const seen = requests();
+    open(t);
+    await waitFor(() => expect(world.tables.level_door_ties).toHaveLength(52), { timeout: 5000 });
+    expect(seen.filter((name) => name === 'send_doors_of_levels')).toHaveLength(2);
+  });
+
+  it('sends the doors of another pack when a request gives no answer, and the rest at the next try', async () => {
     // Purpose (hard rule 5): a request that hangs on weak wifi must not keep every later dungeon's doors back.
+    const t = await table({ millApart: true });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let lost = true;
+    calls((grid) => (lost && grid === 'grid-em-floor' ? 'hangs' : null));
+    const sent = () => world.tables.level_door_ties.map((k) => k.grid_id).sort();
+    open(t);
+    await settle();
+    expect(sent()).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(TURN_MOST_MS));
+    await waitFor(() => expect(sent()).toEqual(['grid-gt-cellar', 'grid-gt-ground']));
+    lost = false;
+    await act(() => vi.advanceTimersByTimeAsync(HELD_RETRY_MS));
+    await waitFor(() => expect(sent()).toEqual(['grid-em-floor', 'grid-gt-cellar', 'grid-gt-ground']));
+  });
+
+  it('sends every level, one try after another, when each request has time for one', async () => {
+    // Purpose (hard rule 5): the database stops a request after four seconds. A level it holds already must not use up
+    // that time again, or the last ones would never go; and a try that sent some is no failure that makes the next wait longer.
+    const t = await table();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation((async (name: string, args: { levels: { grid: string }[] }) => {
+      if (name !== 'send_doors_of_levels') return rpc(name as never, args as never);
+      const [first, ...rest] = args.levels.toSorted((a, b) => (a.grid < b.grid ? -1 : 1));
+      const { data, error } = await rpc(name as never, { levels: [first] } as never);
+      return { data: [...((data ?? []) as string[]), ...rest.map((l) => l.grid)], error };
+    }) as never);
+    open(t);
+    await waitFor(async () => expect(await sentNow(t)).toEqual(['em-floor']));
+    await settle();
+    await act(() => vi.advanceTimersByTimeAsync(HELD_RETRY_MS));
+    await waitFor(async () => expect(await sentNow(t)).toEqual(['em-floor', 'gt-cellar']));
+    await settle();
+    await act(() => vi.advanceTimersByTimeAsync(HELD_RETRY_MS));
+    await waitFor(async () => expect(await sentNow(t)).toEqual(LEVELS));
+  });
+
+  it('sends one level a request after a whole request was lost, so that one bad level holds back only itself', async () => {
+    // Purpose (hard rule 5): a request that the database ends keeps none of its levels. Sent the same way again, it would
+    // end the same way at every try.
     const t = await table();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     calls((grid) => (grid === 'grid-em-floor' ? 'hangs' : null));
+    const sent = () => world.tables.level_door_ties.map((k) => k.grid_id).sort();
     open(t);
     await settle();
-    expect(await sentNow(t)).toEqual([]);
     await act(() => vi.advanceTimersByTimeAsync(TURN_MOST_MS));
-    await waitFor(async () => expect(await sentNow(t)).toEqual(['gt-cellar', 'gt-ground']));
+    await settle();
+    expect(sent()).toEqual([]);
+    await act(() => vi.advanceTimersByTimeAsync(HELD_RETRY_MS));
+    await settle();
+    await act(() => vi.advanceTimersByTimeAsync(TURN_MOST_MS));
+    await waitFor(() => expect(sent()).toEqual(['grid-gt-cellar', 'grid-gt-ground']));
   });
 
   it('tries the doors again after 30 seconds, though pictures failed too', async () => {
@@ -381,7 +483,7 @@ describe('whose device sends them', () => {
     await userEvent.click(await screen.findByRole('button', { name: /The Gull Coast/ }));
     await settle();
     await settle();
-    expect([...seen.of('door_shape'), ...seen.of('send_door_ties')]).toEqual([]);
+    expect(['door_levels', 'door_shape', 'send_doors_of_levels', 'send_door_ties'].flatMap(seen.of)).toEqual([]);
     expect(world.tables.level_door_ties).toEqual([]);
   });
 });
