@@ -34,7 +34,7 @@ const linkNames = () => screen.queryAllByRole('link').map((l) => l.textContent);
 
 describe('a link to an item', () => {
   // Purpose: the fault itself, in a note. The unidentified blade is words, whichever face it has; the candle beside it still opens.
-  it.fails('is its label while the item is unidentified, and opens once it is not', () => {
+  it('is its label while the item is unidentified, and opens once it is not', () => {
     for (const face of [greyEdge, plainFace]) {
       render(<LinkedNote text={NOTE} home="fen" links={linksOver(candle, face)} />);
       expect(document.body.textContent).toContain('The wardens lost the Heron Blade and a fen candle.');
@@ -46,14 +46,14 @@ describe('a link to an item', () => {
   });
 
   // Purpose: a link that names its pack takes the same way.
-  it.fails('is its label too when it names its pack', () => {
+  it('is its label too when it names its pack', () => {
     const link = { kind: 'item', packId: 'fen', id: 'heron-blade', label: 'Heron Blade' };
     expect(linksOver(blade)(link, null)?.name).toBe('Heron Blade');
     expect(linksOver(greyEdge)(link, null)).toBeNull();
   });
 
   // Purpose: the same on the screen the review named: a player reads the candle's notes in the rules browser.
-  it.fails('is its label in a player’s rules browser', () => {
+  it('is its label in a player’s rules browser', () => {
     const told = item('fen-candle', 'Fen candle', { name: 'Fen candle', category: 'light', notes: 'Burned beside the [[item:heron-blade|Heron Blade]], as the [[item:fen-lamp|fen lamp]] was.' });
     const lamp = item('fen-lamp', 'Fen lamp', { name: 'Fen lamp', category: 'light' });
     render(<RulesBrowser gm={false} entries={[told, lamp, greyEdge]} stack={[FEN]} />);
@@ -65,7 +65,7 @@ describe('a link to an item', () => {
 
 describe('a link mark inside another one’s label', () => {
   // Purpose: neither id shows: the inner mark is its label, inside the outer link's own.
-  it.fails('is its label there', () => {
+  it('is its label there', () => {
     const nested = 'Ask [[npc:old-tom|the man of the [[place:black-weir|weir]] house]] first.';
     expect(plainLinks(nested)).toBe('Ask the man of the weir house first.');
     expect(linksIn(nested)).toEqual([{ kind: 'npc', packId: '', id: 'old-tom', label: 'the man of the weir house' }]);

@@ -1,0 +1,1 @@
+- 2026-12-23 — [items] A link to an item the party has not identified is its label for a player, on every screen that opens links (#2071) — the database sends such an item under its own id, so opening it said which strange thing the named one is; the app takes an item with no name, description or notes in its data for one, as the face never has them

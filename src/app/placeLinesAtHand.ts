@@ -266,16 +266,25 @@ export function cardLinesAtHand(pieces: readonly Piece[], place: AtHandPlace | n
 }
 
 /**
+ * Whether an item is one the party hasn't identified, as the database sends it to a player: its face carries no mark of
+ * its own, but `private.item_face_data` always takes the entry's name and words out of its data, and an import always
+ * writes the name there. So an item with none of them is taken for a face: a doubt closes the link.
+ */
+const isFace = (e: { kind: string; data: Record<string, unknown> }) => e.kind === 'item' && !['name', 'description', 'notes'].some((key) => key in e.data);
+
+/**
  * The book entry a link mark names (pw-5, the Link in text), as the detail pop-up shows it: a creature, a named
  * character or a thing, found in the pack the link names (`home`, the text's own pack, for a link with no pack); null
- * for a link whose entry isn't there, or a kind the pop-up can't show (a place, a table, a rule…).
+ * for a link whose entry isn't there, for an item this person has only as its face (`isFace`: opened, it would say which
+ * strange thing the named one is, hard rule 5), or a kind the pop-up can't show (a place, a table, a rule…).
  */
 export function linkDetail(link: LinkMark, home: string | null, read: AtHandRead): BookDetail | null {
   const pack = link.packId || home;
   if (!pack || !link.id) return null;
   const { byRef, lineOf } = bookReader(read, pack);
   const ref = `${link.kind}/${link.id}`;
-  return byRef(ref)?.packId === pack ? (lineOf(ref)?.detail ?? null) : null;
+  const found = byRef(ref);
+  return found?.packId === pack && !isFace(found) ? (lineOf(ref)?.detail ?? null) : null;
 }
 
 /**
