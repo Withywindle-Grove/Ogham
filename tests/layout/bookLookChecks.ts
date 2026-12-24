@@ -18,7 +18,6 @@ export const SUBHEADS = [
   '.place-page__heading',
   '.keeper-box__heading',
   '.stash__head',
-  '.call-card__heading',
 ].join(', ');
 
 /** What breaks the book's look inside `scope`: each fault in words, so a failure names the element. */

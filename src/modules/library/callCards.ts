@@ -4,14 +4,14 @@
 // their own seen marks (public.calls_seen, supabase/migrations/20261124120000_p7_calls_seen.sql), and nobody else's.
 //   * hook.seen ("Got it"): the player's own mark on one send, their account's (p7-3); logged at verbose, never undone,
 //     never changed (a repeat gives back the first time).
-//   * The slot's calls (p7-9, p7-11 to p7-13): the unseen ones oldest first, one card at a time, "1 of 3" when there are
-//     several (counting those not yet seen); each seen one a folded row under the card, newest fold first.
-//   * A card's heading from the send's kind (p7-4), never from the name an older give still carries.
+//     No screen sends it now (#1693): a notice is put away with `notice.putAway` (#1689), and a mark from before still
+//     counts as put away (playersNotices.ts).
+//   * A call's heading from the send's kind (p7-4), never from the name an older give still carries.
 import { defineCommand, fromError, isGm, isMember, ok, failed, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { callSeenSentence } from './libraryLog.ts';
 
-/** A send as a player's card needs it. */
+/** A send as a player's screen needs it. */
 export interface CallSend {
   id: string;
   campaignId: string;
@@ -41,26 +41,6 @@ export function callHeading(send: Pick<CallSend, 'kind' | 'actorId' | 'actorName
   const what = send.kind === 'rumour' ? 'A rumour' : 'A call to adventure';
   const who = send.actorId === null ? 'the party' : send.actorName?.trim() || 'your character';
   return `${what}, for ${who}`;
-}
-
-/** What the slot shows: the one unseen card (oldest first), its count when there are several, and the folded rows. */
-export interface CallsInSlot {
-  card: CallSend | null;
-  /** "1 of 3" with several unseen; null with one or none (p7-9, p7-12). */
-  count: string | null;
-  /** Each seen call, newest fold first (p7-11, p7-13). */
-  folded: CallSend[];
-}
-
-const byTime = (a: string, b: string) => a.localeCompare(b);
-
-/** The slot's calls from the sends a player reads and their own marks (send id to the time of their "Got it"). */
-export function callsInSlot(sends: readonly CallSend[], seen: ReadonlyMap<string, string>): CallsInSlot {
-  const unseen = sends.filter((s) => !seen.has(s.id)).sort((a, b) => byTime(a.createdAt, b.createdAt) || a.id.localeCompare(b.id));
-  const folded = sends
-    .filter((s) => seen.has(s.id))
-    .sort((a, b) => byTime(seen.get(b.id)!, seen.get(a.id)!) || byTime(b.createdAt, a.createdAt));
-  return { card: unseen[0] ?? null, count: unseen.length > 1 ? `1 of ${unseen.length}` : null, folded };
 }
 
 /** The input to hook.seen: the send. */

@@ -1007,9 +1007,8 @@ export function Gallery() {
         <PlayersPlaceCardSpecimens Specimen={Specimen} />
       </Section>
 
-      {/* Last, so the sections above keep their pictures (plan dec-9-the-players-scene P7; page 40, approved 2026-11-24):
-          new pictures for Francis (phone and dark approved from them, p7-8). */}
-      <Section id="call-card" title="The call card: a call or a rumour reaching a player, folded after Got it">
+      {/* The section keeps its place and id; its pictures are new with #1693, for Francis. */}
+      <Section id="call-card" title="The revealed encounter's card, in the players' prompt slot">
         <CallCardSpecimens Specimen={Specimen} />
       </Section>
 
