@@ -276,6 +276,14 @@ describe("The GM's stock as the book's table (piece J, TC10)", () => {
     expect(within(rowOf('A coil of rope')).getAllByRole('cell').map((c) => c.textContent).slice(0, 3)).toEqual(['A coil of rope', '1 heron', '3-in-6']);
   });
 
+  // Purpose (#2063): a pack's shop lists a thing its line names by `itemId`, beside one named by `itemRef`, in its order.
+  it('lists a thing a pack’s shop names by its itemId', async () => {
+    seed(SHORT, [{ itemId: 'bandages', price: { bit: 3 } }, { itemRef: 'reed:rope' }]);
+    show(MARKET);
+    const rows = within(await screen.findByRole('table', { name: 'Market goods' })).getAllByRole('row');
+    expect(rows.slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent).slice(0, 2))).toEqual([['Bandages', '3 bit'], ['A coil of rope', '1 heron']]);
+  });
+
   // Purpose (tn-6): in a town of unknown size a thing sold by size shows an empty cell and rests on "?".
   it('leaves a thing sold by size on "?" in a town of unknown size', async () => {
     seed(SHORT);

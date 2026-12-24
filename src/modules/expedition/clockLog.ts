@@ -8,6 +8,7 @@ import { METHOD_WORDS } from '../../core/moveWords.ts';
 import { possessive } from '../../core/nameWords.ts';
 import { groupWords } from '../../core/partyGroups.ts';
 import { timeWords } from '../../core/timeWords.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 import { burntOut, ranOutWords, restedNames, restRecord, timerEnds } from './ranOutLog.ts';
 import { endedWords } from './townSwitches.ts';
 
@@ -274,7 +275,7 @@ export const pinSentence: LogSentence = (entry, { by }) => {
 };
 export const readByHandSentence: LogSentence = (entry, { by }) => {
   const { after } = changeOf(entry);
-  return by(`rolled ${String(after.roll ?? '')} by hand: ${String(after.row_text ?? '')}`);
+  return by(`rolled ${String(after.roll ?? '')} by hand: ${plainLinks(String(after.row_text ?? ''))}`);
 };
 
 // Encounter waiting (M5b step 2): a hit's card queued, started or dismissed (the GM's lines only).

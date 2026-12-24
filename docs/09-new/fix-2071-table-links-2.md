@@ -1,0 +1,1 @@
+- 2026-12-23 — [items] A link to an item the party has not identified is its label for a player, on every screen that opens links (#2071) — the database sends such an item under its own id, so opening it said which strange thing the named one is; the rule that tells a face is `isItemFace` (`src/modules/library/itemFace.ts`, #750), the one rule for every link

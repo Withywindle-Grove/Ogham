@@ -25,6 +25,7 @@ import { closeWaitingAsks } from './moveOnAsks.ts';
 import { addPlacePicture, setPlacePicture } from './placePicture.ts';
 import { makePlaceInRequest, readablePlaceEntry, type PackPlaceEntry, type WholePlaceEntry } from './placeFromPack.ts';
 import { placeTypeOf, type PackPlace } from './placeTree.ts';
+import { IN_PLAY_FIELDS, loadPlayGate, markedKnown, markedOff } from './placesInPlay.ts';
 import { readTable, type ReadTable } from './tables.ts';
 import { readTownState, type TownState } from './town.ts';
 import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
@@ -208,24 +209,37 @@ export async function loadRecentPlaceRows(db: Db, campaignId: string, limit = 8)
  * The attached packs' places as the picker lists them (M8b slice 0, pull request 2): a few fields of each location
  * entry as this person may read them (the shared read lays a field the pack hides over for the GM: a place's number,
  * its parent), with the pack's name and kind. Null if it couldn't be loaded. Kept per person and campaign (review of
- * #848, I3: a GM's list is never given to the next person signed in on the tab) while the campaign's packs don't
- * change (`forgetPackPlaces`).
+ * #848, I3: a GM's list is never given to the next person signed in on the tab) until the campaign's rules change
+ * (`forgetPackPlaces`, called where the kept setting rules are forgotten); then it is read again, and given as it was
+ * while there is no answer (offline). A place not in play is marked `off`, and `known` where the campaign has it already.
  */
 export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] | null> {
   const { data: signedIn } = await db.auth.getSession();
   const key = `${signedIn.session?.user.id ?? ''}:${campaignId}`;
   const cached = packPlacesCache.get(key);
-  if (cached) return cached;
+  const before = forgets;
+  const read = cached && !cached.stale ? cached.places : await readPackPlaces(db, campaignId);
+  const places = read && (await markedKnown(db, campaignId, read));
+  if (!places) return cached?.places ?? null;
+  // The rules changed while this was read: given now, and read again at the next opening.
+  packPlacesCache.set(key, { places, stale: forgets !== before });
+  return places;
+}
+
+/** The read behind `loadPackPlaces`, each place marked `off` where it is not in play; null when a read fails. */
+async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] | null> {
   const links = await db.from('campaign_packs').select('pack_id, pack_name, packs(kind)').eq('campaign_id', campaignId).order('priority');
   if (links.error) return null;
   const packs = (links.data ?? []).map((l) => ({ id: String(l.pack_id), name: String(l.pack_name), kind: String((l.packs as { kind?: unknown } | null)?.kind ?? 'setting') }));
   if (packs.length === 0) return [];
-  const versions = await loadFormatVersions(db, packs.map((p) => p.id));
-  if (!versions) return null;
-  const rows = rowsOf(
-    await readEntries(db, { packIds: packs.map((p) => p.id), kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId'], order: 'id', hidden: true }),
-  );
-  if (!rows) return null;
+  const packIds = packs.map((p) => p.id);
+  const [versions, gate, read] = await Promise.all([
+    loadFormatVersions(db, packIds),
+    loadPlayGate(db, campaignId, packIds),
+    readEntries(db, { packIds, kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId', ...IN_PLAY_FIELDS], order: 'id', hidden: true }),
+  ]);
+  const rows = rowsOf(read);
+  if (!versions || !gate || !rows) return null;
   const out: PackPlace[] = [];
   for (const { packId, packEntryId, name, data: r } of rows) {
     const pack = packs.find((p) => p.id === packId);
@@ -248,14 +262,16 @@ export async function loadPackPlaces(db: Db, campaignId: string): Promise<PackPl
       ...(area ? { areaMode: area.mode, arrivalId: area.arrivalId } : {}),
     });
   }
-  packPlacesCache.set(key, out);
-  return out;
+  return markedOff(out, rows, gate);
 }
-/** By `<user id>:<campaign id>`. */
-const packPlacesCache = new Map<string, PackPlace[]>();
-/** Forget the kept lists of a campaign, for everyone signed in on this device (its packs changed); all of them without one (a test). */
+/** By `<user id>:<campaign id>`; `stale`: the campaign's rules changed since, so the next opening reads it again. */
+const packPlacesCache = new Map<string, { places: PackPlace[]; stale: boolean }>();
+let forgets = 0;
+/** The campaign's rules changed: its kept lists are read again, for everyone signed in on this device. Without a campaign, every list goes. */
 export function forgetPackPlaces(campaignId?: string): void {
-  for (const key of [...packPlacesCache.keys()]) if (campaignId === undefined || key.endsWith(`:${campaignId}`)) packPlacesCache.delete(key);
+  forgets += 1;
+  if (campaignId === undefined) packPlacesCache.clear();
+  for (const [key, kept] of packPlacesCache) if (key.endsWith(`:${campaignId}`)) kept.stale = true;
 }
 
 /**

@@ -99,7 +99,7 @@ export function stackReferences(packs) {
   packs.forEach((pack, i) => {
     for (const ref of packReferences(pack.file)) {
       const ownNamed = !ref.pack || ref.pack === packIdOf(pack);
-      if (ownNamed && offersRef(offers[i], ref, true)) continue;
+      if (ownNamed && (offersRef(offers[i], ref, true) || renames[i].has(`${ref.kind}/${ref.id}`))) continue;
       let other = packs.findIndex((_, j) => j !== i && offersRef(offers[j], ref, false));
       if (other === -1) other = packs.findIndex((_, j) => j !== i && renames[j].has(`${ref.kind}/${ref.id}`));
       if (other === -1) {
@@ -196,7 +196,7 @@ export function oldIdUses(packs) {
     const refPaths = new Set(refs.map((r) => JSON.stringify(r.path)));
     for (const ref of refs) {
       const ownNamed = !ref.pack || ref.pack === packIdOf(pack);
-      if (ownNamed && offersRef(offers[i], ref, true)) continue;
+      if (ownNamed && (offersRef(offers[i], ref, true) || renames[i].has(`${ref.kind}/${ref.id}`))) continue;
       const hit = others.find(([key]) => key === `${ref.kind}/${ref.id}`);
       if (hit) references.push(`${pack.name}, ${ref.at}: names the old id "${ref.id}", now "${hit[1].packEntryId}"; move it in the same rebuild.`);
     }
