@@ -4,7 +4,7 @@ What's new in Tome, newest first, in plain words. Each loop gets an entry when i
 
 ## Coming next
 
-- **A new Scene.** The GM's and the players' Scene are being rebuilt, with an encounter in fewer taps.
+- **A new Scene.** The GM's and the players' Scene are being rebuilt, with an encounter in fewer taps. In a dungeon, players say aloud what their characters do: Player Actions is gone, and Next turn is under Move on. The app no longer asks about a trap when the party enters: the GM taps the trap's name. A new pack writes nothing in a place's Notes, so they hold only the GM's own words.
 
 ## December 2026
 

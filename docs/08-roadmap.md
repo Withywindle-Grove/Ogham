@@ -121,7 +121,7 @@ The early follow-up release. In R2 to "Later / maybe", **Built** marks what `mai
 - Tapping hexes on a map (an image's `gridOverlay`; S17, 2026-10-25)
 - New rule-hook kinds, only as needs appear
 - Players propose packs from their library to the GM (preview, attach or decline)
-- Traps, puzzles, door states (stuck, locked, spiked) and room treasure as structured things, at the latest (narrative GM notes in R1; ruled 2026-10-30, DG13) **Built in part:** door states (`door.setState`) and traps (`src/app/TrapCard.tsx`); puzzles not built.
+- Traps, puzzles, door states (stuck, locked, spiked) and room treasure as structured things, at the latest (narrative GM notes in R1; ruled 2026-10-30, DG13) **Built in part:** door states (`door.setState`) and traps (`src/app/TrapPopUp.tsx`); puzzles not built.
 - Verbatim rules text the owner pastes into private packs (`rulesText`, shown behind "Full text ›"; packs flagged `meta.containsBookText` and never sent to other accounts)
 
 ## R3 — World and table (target Mar 21, 2027, tentative)
@@ -152,7 +152,7 @@ Accounted for in the architecture now; not built until R1–R3 are stable.
 - ◈ Parallel expeditions (West Marches style): several groups out at once, each with its own clock (2026-10-25)
 - Grid-based combat (low priority; dungeon navigation comes first, in R2)
 - Players enter damage to foes (removed from M6 by the fight dry run, 2026-10-29; the GM records damage to foes, players tap a target)
-- Activities in turn modes with "Act…" (X-2 for turn modes; moved out of M5 by the dungeon dry run, 2026-10-30, DG12): the GM narrates from the GM screen meanwhile **Built in part:** a player chooses an action for the turn (`turnAction.set`, `src/app/PlayerTurnActions.tsx`).
+- Activities in turn modes with "Act…" (X-2 for turn modes; moved out of M5 by the dungeon dry run, 2026-10-30, DG12): the GM narrates from the GM screen meanwhile **Built in part:** a player chose an action for the turn (`turnAction.set`); its screens are gone (pts-1, #1693).
 - Separate clocks per group of a split party (2026-10-30, DG14; R1 keeps one clock for every group)
 - Generating shop stock automatically from a setting's random tables (2026-10-30, settlement dry run, ST13; R1 has the GM answer each buying request)
 - Repair of a damaged item as a town service (2026-11-01, G-52: the damaged state itself is a condition on the item)
