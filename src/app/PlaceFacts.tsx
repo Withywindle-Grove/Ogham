@@ -11,12 +11,11 @@
 // All the GM's: the GM's device reads the pack's entry; a player's place view never receives any of it. Links show as
 // their labels; a table a link names is a tap through the Tables rows. On the GM's place page only, a fact or a watch
 // lead that names a creature, a character or a thing draws it as the Link in text (pw-5; page 55, frame 55-8 A).
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { RuleBlock } from '../modules/expedition/placeRules.ts';
 import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
-import { leadWords, noteLines, sectionFirstLine, type LeadLine, type PlaceFacts as Facts, type PlaceSection, type PlaceWatch } from '../modules/expedition/placeFacts.ts';
+import { leadWords, noteLines, type LeadLine, type PlaceFacts as Facts, type PlaceSection, type PlaceWatch } from '../modules/expedition/placeFacts.ts';
 import { Dialog } from '../ui/Dialog.tsx';
-import { Icon } from '../ui/icons.tsx';
 import { SkeletonRows } from '../ui/parts.tsx';
 import { TableListItem, TableRows } from './EncounterTables.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
@@ -137,8 +136,7 @@ export function PlaceWatchBox({ watch, fightsAs, links }: { watch: PlaceWatch; f
  * One headed section of the GM's prose, folded under its heading (`open` to start open; a tap opens and closes it, and
  * opening one never closes another). A section the pack sets out in blocks (pf-18, pf-18b) is drawn by the shared
  * rule-text part, plain text as its paragraphs through the same part; an empty one opens to nothing, one the app can't
- * read says so (sectionWords). A section with no heading is its text alone. The Knowledge sheet's folds are its variant,
- * `KnowledgeFold` (sf-13).
+ * read says so (sectionWords). A section with no heading is its text alone.
  */
 export function SectionFold({ section, open }: { section: PlaceSection; open: boolean }) {
   const body = sectionWords(section);
@@ -153,74 +151,6 @@ export function SectionFold({ section, open }: { section: PlaceSection; open: bo
       </summary>
       {body}
     </details>
-  );
-}
-
-/**
- * SectionFold's Knowledge variant (spec scene-pack, piece C; sf-13; page 44, KN1, approved 2026-11-26). Folded, the
- * section is one row, a single tap: its heading, the book's first line, `note` (a shared section's line, after a small
- * eye) and the chevron at the right; no eye, so a slip beside the fold shares nothing. Unfolded, its own heading carries
- * `eye` (drawn only then), then the chevron as its own "Fold" button, 8 px apart; its words; and `openNote` under them
- * (how far a share reaches). A section with no heading is its words alone, with its eye. Several may be open at once.
- */
-export function KnowledgeFold({ section, startOpen, eye = null, note = null, openNote = null }: { section: PlaceSection; startOpen: boolean; eye?: ReactNode; note?: string | null; openNote?: string | null }) {
-  const [open, setOpen] = useState(startOpen);
-  const id = useId();
-  // A tap swaps the row for the open heading (and back): the focus follows to the button that takes its place.
-  const swap = useRef<HTMLButtonElement>(null);
-  const tapped = useRef(false);
-  useEffect(() => {
-    if (tapped.current) swap.current?.focus();
-    tapped.current = false;
-  }, [open]);
-  const toggle = (to: boolean) => {
-    tapped.current = true;
-    setOpen(to);
-  };
-  const body = sectionWords(section);
-  const after = openNote && <p className="knowledge-fold__note">{openNote}</p>;
-  if (!section.heading)
-    return (
-      <div className="knowledge-fold knowledge-fold--bare">
-        {eye && <div className="knowledge-fold__head">{eye}</div>}
-        {body}
-        {after}
-      </div>
-    );
-  if (!open) {
-    const first = sectionFirstLine(section.text);
-    return (
-      <button ref={swap} type="button" className="knowledge-fold knowledge-fold__row" aria-expanded={false} onClick={() => toggle(true)}>
-        <span className="knowledge-fold__words">
-          <span className="place-facts__fold-heading">{section.heading}</span>
-          {first && <span className="place-facts__first">{first}</span>}
-          {note && (
-            <span className="knowledge-fold__note">
-              <Icon name="eye" size={16} />
-              <span>{note}</span>
-            </span>
-          )}
-        </span>
-        <span className="knowledge-fold__chevron" aria-hidden="true">
-          <Icon name="chevron" size={20} />
-        </span>
-      </button>
-    );
-  }
-  return (
-    <div className="knowledge-fold knowledge-fold--open">
-      <div className={`knowledge-fold__head${eye ? ' knowledge-fold__head--eye' : ''}`}>
-        <span className="place-facts__fold-heading">{section.heading}</span>
-        {eye}
-        <button ref={swap} type="button" className="knowledge-fold__chevron knowledge-fold__chevron--open" aria-expanded={true} aria-controls={id} aria-label={`Fold ${section.heading}`} onClick={() => toggle(false)}>
-          <Icon name="chevron" size={20} />
-        </button>
-      </div>
-      <div id={id} className="knowledge-fold__body">
-        {body}
-      </div>
-      {after}
-    </div>
   );
 }
 

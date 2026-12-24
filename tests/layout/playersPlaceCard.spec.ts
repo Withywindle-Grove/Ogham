@@ -1,10 +1,9 @@
 // The players' place card (scene-build SB14, #1688; page 97, frames 97-P2 and 97-P22, approved 2026-12-21 and 22, and the
 // phone's 97-Q10), in a real browser: alone on the layout page (`?placeCard=1`; `bare` nothing shown, `nameless` a section
-// of a place not known, `messy` long names and 999; `gm` the GM's Knowledge with its eyes), and on the players' Scene at the
+// of a place not known, `messy` long names and 999), and on the players' Scene at the
 // invented harbour (`?as=player&placePage=spot&ways=1&kinds=p2p`). What it checks, in plain words:
 //   * alone, in each state: nothing to tap but the trail's places, no eye and no shaded box, and with nothing shown no
 //     empty box; nothing scrolls sideways and axe finds no serious problem, at five widths, light, and two of them dark;
-//   * the GM's eye on an unfolded section is a 44 px switch, and a tap shares it (its line and the count change);
 //   * on the Scene: the trail, the name with no map number (#2045), the shown picture a small square button at the head's right that opens it
 //     whole, the rows shown, then the shared sections and the open rules, in that order, each in the card's width;
 //   * a section of a place the group doesn't know stands last with no place's name (rgs-2, #1924);
@@ -81,26 +80,6 @@ for (const size of [
     test.describe(`the players' place card (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
       const picture = (what: string) => `players-place-card-${what}-${size.width}-${scheme}`;
-
-      // Purpose: the GM's eye is a 44 px switch on each unfolded section's heading, none while folded (sf-13, KN1); a tap
-      // shares the section and the count follows.
-      test("the GM's eyes on Knowledge", async ({ page }) => {
-        await page.goto('/layout.html?placeCard=gm');
-        const sheet = page.getByRole('dialog', { name: 'The Drowned Harbour: Knowledge' });
-        await sheet.waitFor();
-        const eyes = sheet.getByRole('switch');
-        await expect(eyes).toHaveCount(0);
-        const folded = sheet.getByRole('button', { expanded: false });
-        for (let n = await folded.count(); n > 0; n--) await folded.first().click();
-        await expect(eyes).toHaveCount(3);
-        for (const box of await Promise.all((await eyes.all()).map((e) => e.boundingBox()))) expect(box!.height).toBeGreaterThanOrEqual(44);
-        await expect(sheet.getByText('1 of 3 sections shared.')).toBeVisible();
-        await eyes.nth(1).click();
-        await expect(sheet.getByText('2 of 3 sections shared.')).toBeVisible();
-        await expect(sheet.getByText('Shared with the party: all of The Drowned Harbour, turn 9.')).toHaveCount(2);
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-      });
 
       // Purpose (97-P2, 97-Q10; rgs-2; ppf-6 c): on the players' Scene the card reads from top to bottom: the trail, the
       // name with the shown picture's square button at the card's right padding, the rows shown, the two shared sections,

@@ -10,7 +10,6 @@
 // Also the fallback for notes: a line that starts with a short label and a colon is set as a bold lead-in.
 import { linksIn, plainLinks } from '../library/linkMarks.ts';
 import { readRuleText, ruleTextLinks, ruleTextWords, type RuleText, type RuleBlock as TextBlock } from '../library/ruleText.ts';
-import { tidyPage } from '../library/sourceTitles.ts';
 import { blocksOfRead, ruleBlocks, type RuleBlock } from './placeRules.ts';
 
 /** A line with a bold lead-in ("Ruler", "Warden Halewyn"); `lead` '' for a plain line. */
@@ -57,7 +56,7 @@ export interface PlaceFacts {
   /** The place's tables in page order, then any other table its GM text links to (this pack's ids), each once. */
   tableIds: string[];
   watch: PlaceWatch | null;
-  /** The book's text for the GM (gt-1): the place page's folded row, never the Knowledge sheet's; null when none. */
+  /** The book's text for the GM (gt-1): the place page's folded row, never the Region sheet's; null when none. */
   text: PlaceBookText | null;
 }
 
@@ -192,17 +191,4 @@ export function sectionFirstLine(text: string): string {
   const at = breaks.length > 0 ? breaks[breaks.length - 1]! : room.lastIndexOf(' ') > 0 ? room.lastIndexOf(' ') : FIRST_LINE_MAX;
   const cut = first.length <= FIRST_LINE_MAX ? first.replace(/[.;:,!?]+$/, '') : first.slice(0, at).trimEnd();
   return `${cut}…`;
-}
-
-/**
- * The Knowledge sheet's source line (frame 7; the lead's ruling 3, 2026-11-14): "From your adventure: The Reed
- * Marches, p. 38." The pack's name always; the entry's own `source` only where it carries one, tidied as the book
- * prints a page. `from` is the kind of pack ("adventure", "setting").
- */
-export function knowledgeSourceLine(from: string, packName: string, source: unknown): string | null {
-  const name = packName.trim();
-  if (!name) return null;
-  const page = text(source);
-  const words = page ? `${name}, ${tidyPage(page)}` : name;
-  return `From your ${from}: ${words}${/[.!?]$/.test(words) ? '' : '.'}`;
 }

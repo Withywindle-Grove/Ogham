@@ -43,30 +43,6 @@
   transform: rotate(90deg);
 }
 
-/* A folded section's heading and first line (mc-40; the Knowledge sheet's folds, KnowledgeFold): the book's words under
-   the heading, quiet, at most two lines; drawn only while folded (its full text is under it once open). */
-.place-facts__fold-heading {
-  font-family: var(--font-heading);
-  font-size: var(--text-20);
-  line-height: var(--line-heading);
-  overflow-wrap: anywhere;
-}
-
-.place-facts__first {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  font-family: var(--font-body);
-  font-size: var(--text-14);
-  font-weight: normal;
-  line-height: var(--line-body);
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-
 /* The watch: a box with the accent's edge (mc-20: the edge of a person's box; the watch is the town's). */
 .place-facts__watch {
   display: flex;

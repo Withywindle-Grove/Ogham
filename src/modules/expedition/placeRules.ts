@@ -15,8 +15,6 @@
 //   decided by the database (public.place_rules_for_players, public.encounter_check_for_players); the functions here
 //   are the GM's view of the same rules and the words both screens show. Pure, apart from the loaders and commands.
 import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
-import { capitalised } from '../../core/chargeUnit.ts';
-import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readEntry } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
@@ -393,8 +391,8 @@ export function placeCheckOf(chain: readonly ChainEntry[], switches: readonly Ru
 }
 
 /**
- * The check of the nearest place in the chain that has one, the GM's Encounters switch left aside (the Rules sheet's own
- * toggle of that check reads it); null when none has. Its id is the pack's, else
+ * The check of the nearest place in the chain that has one, the GM's Encounters switch left aside (a stored
+ * `inForce: false` of its own still holds); null when none has. Its id is the pack's, else
  * "<place>-check" (kept apart from every other check's); its name is never that id (`checkNameOf`): `tableName` reads
  * the name of the table it rolls, where the caller knows the setting's tables.
  */
@@ -415,26 +413,6 @@ export function ownCheckOf(chain: readonly ChainEntry[], switches: readonly Rule
   const check = { ...read, name };
   const replaces = raw.replacesScheduled === true;
   return { owner, check, eachMove, replaces, inForce: replaces && !off, none: false, name, sentence: checkSentenceOf(raw) };
-}
-
-/**
- * A "none" check's card (G-27, dg-3; dg-17 findings 2 and 4), in the Rules sheet (the place page's "Checks here" went in pp93-1):
- * in force, "No encounters here." over whose rule it is only, the pack's sentence behind an ⓘ (gpp-15); switched off,
- * "Encounters as usual here." over the setting's check applying again. `setting` is "the setting's <check>", as the built toasts say it.
- */
-export function noEncountersWords(check: Pick<PlaceCheck, 'owner' | 'inForce'>, setting: string): { title: string; line: string } {
-  if (!check.inForce) return { title: 'Encounters as usual here.', line: `${capitalised(setting)} applies here again, until you switch this back.` };
-  return { title: 'No encounters here.', line: `${possessive(check.owner.name)} own rule.` };
-}
-
-/**
- * A check that is a roll on its table (p2p-19, plan scene-point-to-point B9): it names a table and has no chance, so
- * it always rolls the table. There is nothing to hit or miss and no modifier to count: its card offers one Enter
- * roll… and the Move sheet's Then line reads "a roll on <the table>". A chance worked out from the terrain is a
- * chance, so a `byTerrain` check never is one.
- */
-export function rollsItsTable(check: Pick<Check, 'chance' | 'byTerrain' | 'onHit'>): boolean {
-  return check.chance === null && !check.byTerrain && !!check.onHit.tableId;
 }
 
 /**

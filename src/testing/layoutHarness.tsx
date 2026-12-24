@@ -65,10 +65,10 @@
 //               `window.__gmUndoesFind()`, the GM's send and its Undo while the page is open
 //               &longName=1 (K18c, page 51's 51-1): Wren's name made long, the card above it on a phone's Player tab
 //   ?placeCard=1 the players' place card (#1688) in the page's card area; `bare` nothing shown, `nameless` a section of a
-//               place not known, `new` at no place with a section shared, `messy` long names and 999; `gm` the GM's Knowledge sheet with its eyes
-//   ?knowledge=1 a place's Knowledge sheet open (dec-7 piece 6a), wired to no screen: `one` a lone section (open at
-//               the start, set out in blocks), `empty` a place with nothing written; sf-13 (KN1), with the eyes:
-//               `area` a Location with its own and its Area's, `alone` nothing of its own, `neither`, `long` long names
+//               place not known, `new` at no place with a section shared, `messy` long names and 999
+//   ?knowledge=1 the GM's Region sheet open on Knowledge (97-G68), its shares kept on the page: `one` a lone section
+//               (set out in blocks), `empty` a place with nothing written, `area` a Location with its own and its
+//               Area's, `alone` nothing of its own, `neither`, `long` long names
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../ui/fonts.css';
@@ -4969,7 +4969,7 @@ if (playersMap) {
     </StrictMode>,
   );
 } else if (knowledge) {
-  // A place's Knowledge alone (dec-7 piece 6a): no screen opens it until the place page (5b).
+  // The Region sheet's Knowledge tab alone (#1742), as the gallery draws it.
   const { KnowledgeLayoutPage } = await import('../gallery/KnowledgeSpecimens.tsx');
   await import('../gallery/Gallery.css');
   createRoot(root).render(

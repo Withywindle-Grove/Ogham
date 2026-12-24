@@ -56,7 +56,7 @@ export interface MoveCheck {
   name: string;
   chance: Chance | null;
   /**
-   * The name of the table it always rolls, for a check that is a roll on its table (p2p-19, `rollsItsTable`): the Then
+   * The name of the table it always rolls, for a check that is a roll on its table (p2p-19): the Then
    * line reads "a roll on <it>". Absent or null for a check with a chance.
    */
   roll?: string | null;

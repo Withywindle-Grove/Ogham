@@ -75,9 +75,8 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
 import { PhotoError, shrinkImage } from './image.ts';
-import { isEncounterCheck } from '../modules/expedition/checks.ts';
-import { loadPlaceChain, placeCheckOf, readPlaceRules, type ChainEntry, type PlayersRule } from '../modules/expedition/placeRules.ts';
-import { PlaceRuleButtons, PlaceRulesSheet } from './PlaceRules.tsx';
+import type { PlayersRule } from '../modules/expedition/placeRules.ts';
+import { PlaceRuleButtons } from './PlaceRules.tsx';
 import './PlaceCard.css';
 import { sayFailed } from '../ui/onScreen.ts';
 
@@ -165,25 +164,6 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
   }, [db, tableKey]);
   const loaded = packTables?.key === tableKey ? packTables : null;
   const [openTable, setOpenTable] = useState<ReadTable | null>(null);
-  // December dec-7 piece 3: the place's rules and its own check, and those of the places it sits in (rg-4, mc-51),
-  // read from the pack on the GM's device; the Rules button shows only when there is something to list.
-  const [chain, setChain] = useState<{ key: string; chain: ChainEntry[] } | null>(null);
-  const [rulesOpen, setRulesOpen] = useState(false);
-  useEffect(() => {
-    if (!packKey || !place?.pack) return;
-    let live = true;
-    void loadPlaceChain(db, place.pack.packId, place.pack.entryId).then((found) => live && setChain({ key: packKey, chain: found ?? [] }));
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack and entry
-  }, [db, packKey]);
-  const placeChain = chain?.key === packKey ? chain.chain : [];
-  // The nearest place's check decides (07): Rules shows for a rule anywhere in the chain, or a deciding check that
-  // stands in (review of #726), never for a check further up that a nearer one overrides.
-  const hasRules = placeChain.some((e) => readPlaceRules(e.data).length > 0) || placeCheckOf(placeChain, [])?.replaces === true;
-  const settingCheck = checks.find((c) => isEncounterCheck(c, 'dot'))?.name ?? null;
-
   // The pop-up from the tapped button (page 92 part 2, 92-8), for the refusals that were toasts.
   const blocked = useBlockedSheet();
   const { editing, setEditing, togglePiece, hideAll, add, edit, remove, move: moveTo, save, eyeGlow } = usePlaceActions({ db, user, campaign, group, groupLabel, row, regionalTables, onChanged, explain: blocked.explain });
@@ -291,15 +271,8 @@ export function PlaceCard({ db, user, campaign, group, groupLabel, row, checks, 
             {place ? <Icon name="pin" size={20} /> : <StepIcon name="travel" size={20} />}
             {place ? 'Change place' : 'Set place'}
           </button>
-          {place && hasRules && (
-            <button type="button" className="button-secondary" onClick={() => setRulesOpen(true)}>
-              <Icon name="scales" size={20} />
-              Rules
-            </button>
-          )}
         </ButtonGroup>
       </div>
-      {rulesOpen && <PlaceRulesSheet db={db} user={user} campaignId={campaign.id} chain={placeChain} settingCheck={settingCheck} onChanged={onChanged} onClose={() => setRulesOpen(false)} />}
 
       {facts && hasPlaceFacts(facts) && (
         <PlaceFactsBody facts={facts} town={!!place?.settlement} tables={loaded?.tables ?? null} watchFightsAs={loaded?.watch ?? ''} onOpenTable={setOpenTable} />
