@@ -2668,6 +2668,7 @@ function SheetView({
     const ruleEntry = setting?.all.find(
       (e) =>
         e.kind === "rulesSet" &&
+        !e.optionOff &&
         isPlainRecord(e.data) &&
         [e.data.abilityModifiers, e.data.abilityModifierNotes].some(
           (m) => isPlainRecord(m) && m[key] !== undefined,
@@ -2923,6 +2924,7 @@ export function figureSourceOf(
     ? setting.all.find(
         (e) =>
           e.kind === "rulesSet" &&
+          !e.optionOff &&
           isPlainRecord(e.data) &&
           e.data[head] !== undefined,
       )

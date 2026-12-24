@@ -2852,24 +2852,30 @@ export type Database = {
       inventory_line_secrets: {
         Row: {
           campaign_id: string
+          charges: Json | null
           charges_total: number | null
           id: string
+          kept: Json | null
           last_roll: string | null
           spent: boolean
           value: Json | null
         }
         Insert: {
           campaign_id: string
+          charges?: Json | null
           charges_total?: number | null
           id: string
+          kept?: Json | null
           last_roll?: string | null
           spent?: boolean
           value?: Json | null
         }
         Update: {
           campaign_id?: string
+          charges?: Json | null
           charges_total?: number | null
           id?: string
+          kept?: Json | null
           last_roll?: string | null
           spent?: boolean
           value?: Json | null
@@ -8873,6 +8879,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      recharging_lines: { Args: { campaign: string }; Returns: Json }
       record_check: {
         Args: {
           campaign: string

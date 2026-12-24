@@ -14,7 +14,7 @@ import { capitalised, chargeUnitOf, countOf, gmChargeUnitOf, spendOneWords, type
 import { isGm, runCommand, type ChangeTarget, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { diceRange, recordRoll } from '../core/rolls.ts';
-import { chargesOf, recharge, setCharges, type ChargeRules } from '../modules/inventory/charges.ts';
+import { chargesOf, chargesWithheld, recharge, rechargeWithheld, setCharges, type ChargeRules, type HiddenCharges } from '../modules/inventory/charges.ts';
 import { useSpendCharge } from './spendCharge.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import {
@@ -79,6 +79,12 @@ import { APPROVE_OFFLINE_WHY, MADE_OFFLINE_TITLE, MadeThingDoor, SEND_BACK_OFFLI
 import { WhatPlayersSee } from './WhatPlayersSee.tsx';
 import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
 
+/** An item's own recharge dice as typed text (`recharge: { amount }`); "" without any. */
+function rechargeAmount(data: Record<string, unknown> | undefined): string {
+  const amount = data?.recharge && typeof data.recharge === 'object' ? (data.recharge as { amount?: unknown }).amount : undefined;
+  return typeof amount === 'string' || typeof amount === 'number' ? String(amount) : '';
+}
+
 /**
  * The sheet's own state (which pop-up is open, what's typed). It lives with the item's row, not the sheet, so it
  * stays as it was when the item is closed and opened again.
@@ -93,8 +99,7 @@ export function useItemSheetState(line: InventoryLine) {
   // Putting something on checks the class's rules (blocked) and the setting's equip warnings first (ruled 2026-10-21, 2026-10-25).
   const [warned, setWarned] = useState<EquipCheck | null>(null);
   // The item's own recharge dice, if it has them (recharge {amount, every}); the GM can type others.
-  const ownRecharge = line.details.recharge && typeof line.details.recharge === 'object' ? (line.details.recharge as { amount?: unknown }).amount : undefined;
-  const [rechargeBy, setRechargeBy] = useState(typeof ownRecharge === 'string' || typeof ownRecharge === 'number' ? String(ownRecharge) : '');
+  const [rechargeBy, setRechargeBy] = useState(rechargeAmount(line.details));
   return { figure, setFigure, recharging, setRecharging, alsoHomebrew, setAlsoHomebrew, moving, setMoving, warned, setWarned, rechargeBy, setRechargeBy };
 }
 
@@ -194,7 +199,7 @@ interface ItemSheetProps {
    * The GM's hidden charge total for this line, if any; and the value an unidentified line whose entry is gone keeps
    * for the GM alone (pp-21).
    */
-  secret: { total: number | null; spent: boolean; value?: unknown } | null;
+  secret: HiddenCharges | null;
   /** The short name of the setting rules it came from, for the page reference. */
   packShortName: string | null;
   /** That pack's book titles by code (07 meta.sourceTitles): the page reference names the book, never its code. */
@@ -265,11 +270,16 @@ export function ItemSheet(props: ItemSheetProps) {
   // The spark before the name (MG-4, pt-25; 85-F1, 85-F1b, 85-F2): by the row's rule; the GM's own view on a magic
   // category or a thing told magic (Francis, 20 Dec).
   const spark = sparkShown(line, gmHere) ? <Spark /> : undefined;
-  const charged = chargesOf(line, chargeRules, rechargeDefault);
+  // #1995: an unidentified line withholds its charges, so the GM's own sheet reads them from the GM's copy of the entry,
+  // else from what the line keeps for the GM once its entry is gone.
+  const withheld = chargesWithheld(line);
+  // The GM's copy: its entry's charges, or the line's own kept for the GM where the entry is gone or has none any more.
+  const charged = chargesOf(line, chargeRules, rechargeDefault, gmHere ? (entry?.data.charges ? entry.data : { charges: secret?.charges }) : null);
   // The count's unit (G-233): the line's copy's on the holder's sheet and in the GM's view as the player; the GM's copy's,
   // else the line's, on the GM's own sheet and the GM's line (piece C: the GM always sees the unit).
   const unit = gmHere ? gmChargeUnitOf(entry?.data, line.details) : chargeUnitOf(line.details);
   const gmUnit = gmTruth ? gmChargeUnitOf(entry?.data, line.details) : unit;
+  const dice = charged?.dice ?? null;
   const chargeCount = !charged ? null : chargeFact(line, gmHere ? secret : null, unit);
   // Its count as plain embers beside the label (lsc-6 round 3; 91-F4, 91-FP3), or words where there are none to draw.
   const chargeMarks = !charged ? null : chargeShown(line, gmHere ? secret : null);
@@ -299,7 +309,13 @@ export function ItemSheet(props: ItemSheetProps) {
   const traits = toldTraits(line);
   const looks = typeof line.details.looks === 'string' && line.details.looks.trim() ? line.details.looks.trim() : null;
   const curseTold = (line.revealedFields ?? []).includes('cursed');
-  const detailData = Object.fromEntries(Object.entries(line.details).filter(([key]) => key !== 'looks' && !(key === 'cursed' && curseTold)));
+  // What it does in a line (`blurb`) is off the copy while something of the item is hidden (#2047): the GM's own sheet, which
+  // reads its true name, reads it from the entry, or from what an item whose entry is gone keeps for the GM.
+  // A part the pack itself keeps the GM's is not one of these: no line ever held it.
+  const packKeeps = Array.isArray(entry?.data.gmOnly) ? entry.data.gmOnly : [];
+  const gmsCopy: Record<string, unknown> | undefined = entry ? Object.fromEntries(Object.entries(entry.data).filter(([key]) => !packKeeps.includes(key))) : secret?.kept;
+  const gmBlurb = gmHere && !('blurb' in line.details) && typeof gmsCopy?.blurb === 'string' ? { blurb: gmsCopy.blurb } : {};
+  const detailData: Record<string, unknown> = { ...gmBlurb, ...Object.fromEntries(Object.entries(line.details).filter(([key]) => key !== 'looks' && !(key === 'cursed' && curseTold))) };
   // "Category" reads the setting's word for the line's category (fxl-5): `categorySingular`, the shared rule's word
   // (`categoryWord`), given by the Pack; without it, the stored word tidied.
   const categoryOf = (category: string) => (category === line.category && categorySingular ? categorySingular : undefined);
@@ -727,18 +743,19 @@ export function ItemSheet(props: ItemSheetProps) {
               {charged.rechargeable ? ', rechargeable' : ''}
             </p>
             {/* Starting charges, from the roll: the holder for visible ones, the GM for hidden ones. */}
-            {((!line.chargesHidden && line.chargesLeft === null && may && !(chargeRules.hidden && !gmHere)) ||
-              (gmHere && (line.chargesHidden || chargeRules.hidden) && (secret?.total ?? null) === null && line.chargesLeft === null)) && (
+            {dice !== null &&
+              ((!line.chargesHidden && line.chargesLeft === null && may && !((chargeRules.hidden || withheld) && !gmHere)) ||
+                (gmHere && (line.chargesHidden || chargeRules.hidden) && (secret?.total ?? null) === null && line.chargesLeft === null)) && (
               <RollPrompt
                 label={capitalised(unit.many)}
-                expression={charged.dice}
+                expression={dice}
                 busy={busy}
                 onRolled={(value) => {
-                  const hiddenOnes = line.chargesHidden || chargeRules.hidden;
+                  const hiddenOnes = line.chargesHidden || chargeRules.hidden || withheld;
                   void run(async () => {
-                    const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: charged.dice, result: value, purpose: 'charges', gmOnly: hiddenOnes });
+                    const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: dice, result: value, purpose: 'charges', gmOnly: hiddenOnes });
                     if (!rolled.ok) return rolled;
-                    return runCommand(registry, db, user, setCharges, { line: ref, value, hidden: hiddenOnes, roll: `${charged.dice} → ${value}` });
+                    return runCommand(registry, db, user, setCharges, { line: ref, value, hidden: hiddenOnes, roll: `${dice} → ${value}` });
                   });
                 }}
               />
@@ -748,7 +765,16 @@ export function ItemSheet(props: ItemSheetProps) {
               // the GM still can, by fiat, from a quiet "Recharge (fiat)".
               <div className="pack__actions">
                 {/* The count is told from its eye row, "Its charges" (MG-5; once Reveal's pop-up, k22-8). */}
-                <button type="button" className={charged.rechargeable ? 'button-secondary' : 'button-secondary button-secondary--small'} aria-busy={busy} onClick={() => setRecharging(true)}>
+                <button
+                  type="button"
+                  className={charged.rechargeable ? 'button-secondary' : 'button-secondary button-secondary--small'}
+                  aria-busy={busy}
+                  onClick={() => {
+                    // An unidentified line holds no dice of its own (#2047): the GM's come from the setting's entry.
+                    if (rechargeBy === '') setRechargeBy(rechargeAmount(line.details) || (unidentified ? rechargeAmount(gmsCopy) : ''));
+                    setRecharging(true);
+                  }}
+                >
                   {charged.rechargeable ? 'Recharge' : 'Recharge (fiat)'}
                 </button>
               </div>
@@ -775,9 +801,12 @@ export function ItemSheet(props: ItemSheetProps) {
                     onCancel={() => setRecharging(false)}
                     onRolled={(value) => {
                       const hiddenOnes = line.chargesHidden;
+                      // The dice stay the GM's also where the holder sees the count (left from before #1995); `recharge` then
+                      // gives the line the count without its words.
+                      const rollHidden = hiddenOnes || rechargeWithheld(line);
                       const roll = `${rechargeBy.trim()} → ${value}`;
                       void run(async () => {
-                        const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: rechargeBy.trim(), result: value, purpose: 'charges', gmOnly: hiddenOnes });
+                        const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: rechargeBy.trim(), result: value, purpose: 'charges', gmOnly: rollHidden });
                         if (!rolled.ok) return rolled;
                         return runCommand(registry, db, user, recharge, { line: ref, amount: value, hidden: hiddenOnes, roll });
                       }, true).then((done) => {

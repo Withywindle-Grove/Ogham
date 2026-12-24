@@ -18,8 +18,11 @@ const SAVE_KEYS = ['keep', 'restore_kept', 'places', 'undo_places_of'];
 const bytesOf = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
 const total = (sizes: number[]): number => sizes.reduce((sum, size) => sum + size, 0);
 
-/** The database's refusal of a save over a limit, or null. The entries `restore_kept` names count apart from the file's. */
-export function packTooLarge(meta: Row, entries: Row[], replacing: boolean): { message: string; code: string; details?: string } | null {
+/**
+ * The database's refusal of a save over a limit, or of one that names an entry twice (#1966), or null. The entries
+ * `restore_kept` names count apart from the file's.
+ */
+export function packRefused(meta: Row, entries: Row[], replacing: boolean): { message: string; code: string; details?: string } | null {
   const refused = (message: string, details?: string) => ({ message, code: 'GR413', details });
   const keyOf = (entry: Row) => `${String(entry.kind)}/${String(entry.pack_entry_id)}`;
   const restored = new Set((replacing && Array.isArray(meta.restore_kept) ? (meta.restore_kept as Row[]) : []).map(keyOf));
@@ -31,5 +34,7 @@ export function packTooLarge(meta: Row, entries: Row[], replacing: boolean): { m
   if (largest && largest.bytes > MAX_ENTRY_BYTES) return refused('One entry of a pack can be at most 256 KB.', largest.key);
   const fileMeta = bytesOf(Object.fromEntries(Object.entries(meta).filter(([key]) => !SAVE_KEYS.includes(key))));
   if (total(file) + fileMeta > MAX_PACK_BYTES || total(kept) + bytesOf(meta) - fileMeta > MAX_PACK_BYTES) return refused('A pack can be at most 25 MB.');
+  const named = entries.filter((entry) => entry.kind != null && entry.pack_entry_id != null).map(keyOf);
+  if (new Set(named).size < named.length) return { message: 'A pack can hold an entry only once.', code: '21000' };
   return null;
 }

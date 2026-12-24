@@ -201,8 +201,9 @@ describe('B. the Undo of a removal gives the item back as it was (#1510)', () =>
 
   it('B6: hidden charges: the count comes back for the GM alone, with the uses counted', async () => {
     const rod = await give('rod-10', 1, wren(), true);
-    await ok(as(world.gm, setCharges, { line: refOf(rod), value: 7, hidden: true }));
+    // The name first: telling it tells the count as well (#1995), so the GM hides the count after it.
     await tell(rod, 'name');
+    await ok(as(world.gm, setCharges, { line: refOf(rod), value: 7, hidden: true }));
     await ok(as(world.playerA, useCharge, { line: refOf(rod), hidden: true }));
     const was = await stored(rod);
     expect(was).toMatchObject({ charges_hidden: true, charges_left: null, charges_used: 1 });

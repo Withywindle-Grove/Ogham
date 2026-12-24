@@ -399,7 +399,11 @@ describe('a save of a pack leaves behind what it left before (#1966)', () => {
   });
 
   it('a save that changes no entry sends no pack again: the one thing that differs', () => {
-    for (const does of SAME_AGAIN) expect({ does, ...look(does).after.moved }).toEqual({ does, main: false, beside: false, home: false, campaign: false, other: false });
+    for (const does of SAME_AGAIN) {
+      expect({ does, ...look(does).after.moved }).toEqual({ does, main: false, beside: false, home: false, campaign: false, other: false });
+      // And what a device that holds the rules is really sent: none of the packs.
+      expect({ does, ...look(does).after.sentToHolder }).toEqual({ does, main: false, beside: false, home: false });
+    }
   });
 
   it('no player reads a hidden value, in the rules or in the log, after any step', () => {
@@ -557,6 +561,9 @@ end $program$`);
   }, 120_000);
 });
 
+/** The 8 seconds the database gives a person's call, and 2 for the file's way there and the answer's way back. */
+const SLOWEST_UPDATE_MS = 10_000;
+
 describe('a large pack (#1966)', () => {
   it('an Update that changes every one of 5,000 entries, a quarter with a hidden part, is saved', async () => {
     const reeds = (notes: string) =>
@@ -564,8 +571,15 @@ describe('a large pack (#1966)', () => {
     const made = await world.gm.db.rpc('import_pack', { meta: { name: 'Fen reeds', version: '1' }, entries: reeds('dry') });
     expect(made.error).toBeNull();
     must(await world.admin.from('campaign_packs').insert({ campaign_id: world.otherCampaignId, pack_id: made.data, priority: 9 }).select('id'));
+    // The database stops a signed-in person's call at 8 seconds. That limit is no part of our migrations, so it is looked
+    // for here, and the call is timed as well: a slow Update fails this test where the limit is gone or does not work.
+    const [role] = JSON.parse(runSql(sqlTarget(), `select rolconfig from pg_catalog.pg_roles where rolname = 'authenticated'`)) as { rolconfig: string[] | null }[];
+    expect(role?.rolconfig).toContain('statement_timeout=8s');
+    const began = performance.now();
     const updated = await world.gm.db.rpc('import_pack', { meta: { name: 'Fen reeds', version: '2' }, entries: reeds('wet'), replace_pack_id: made.data });
+    const took = performance.now() - began;
     expect(updated.error).toBeNull();
+    expect(took).toBeLessThan(SLOWEST_UPDATE_MS);
     const wet = await world.admin.from('library_entries').select('id', { count: 'exact', head: true }).eq('pack_id', made.data).eq('data->>notes', 'wet');
     const hidden = await world.admin.from('library_entry_secrets').select('id', { count: 'exact', head: true }).eq('pack_id', made.data).eq('data->>notes', 'wet');
     expect([wet.count, hidden.count]).toEqual([3_750, 1_250]);
@@ -575,9 +589,15 @@ describe('a large pack (#1966)', () => {
     const reeds = (notes: string) => Array.from({ length: 3_000 }, (_, n) => entry('item', `reed-${n}`, `Reed ${n}`, { category: 'gear', notes }));
     const made = await world.gm.db.rpc('import_pack', { meta: { name: 'Fen reeds, twice', version: '1' }, entries: reeds('dry') });
     const save = (version: string, notes: string) => world.gm.db.rpc('import_pack', { meta: { name: 'Fen reeds, twice', version }, entries: reeds(notes), replace_pack_id: made.data }).then((done) => done);
-    const first = save('2', 'wet');
+    let firstEnded = false;
+    const first = save('2', 'wet').then((done) => {
+      firstEnded = true;
+      return done;
+    });
     // Long enough for the first save to have begun, far shorter than it takes; the second file is the stored one.
     await new Promise((resolve) => setTimeout(resolve, 250));
+    // The two do overlap: the first is still at work when the second is sent.
+    expect(firstEnded).toBe(false);
     const saves = await Promise.all([first, save('3', 'dry')]);
     expect(saves.map((s) => s.error)).toEqual([null, null]);
     expect(must(await world.admin.from('packs').select('version').eq('id', made.data).single())).toEqual({ version: '3' });
