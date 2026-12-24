@@ -1438,8 +1438,9 @@ export function SceneTime({
 
   /** Advance time, above zero: a normal advance during an expedition; else the plain jump, with the reminders it passed. */
   function advanceFor(value: number, unit: AdvanceUnit) {
-    setAsking(null);
+    // Held, the sheet stays: the reason stands at its button, and would go with it.
     if (heldByNight()) return;
+    setAsking(null);
     const words = amountWords(value, unit);
     if (expedition && mode) void withSeason((engine) => advanceBy(engine, { value, unit }), words, 'advanceBy');
     else void downtime(value * units[unit]!, words, inDowntime ? passDowntime : advanceTimeBy);

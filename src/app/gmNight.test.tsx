@@ -10,7 +10,7 @@
 //   - Where the setting's sleepers roll, a quiet night asks first, with every circle on.
 //   - Nobody to ask: one tap to the morning. The camp has its own night. A party that can't be read has no morning.
 //   - In a split party the other group plays on. With no rest rule the sheet has the night alone.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render,screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -154,10 +154,18 @@ describe('until morning (97-G98, 97-G95)', () => {
     await held(() => menu(user, 'Rest'));
     await held(() => menu(user, 'Split party'));
     await held(() => menu(user, /^End expedition/));
-    await held(async () => {
-      await menu(user, /^Advance time/);
-      await user.click(within(await screen.findByRole('dialog', { name: 'Advance time' })).getByRole('button', { name: /^Advance/ }));
-    });
+    // Advance time's sheet stays, with the reason at its button, also when something else on the screen changes: a sheet
+    // that closed took the reason with it, unread.
+    await menu(user, /^Advance time/);
+    const advance = within(await screen.findByRole('dialog', { name: 'Advance time' }));
+    await user.click(advance.getByRole('button', { name: /^Advance/ }));
+    expect(await screen.findByText(HELD)).toBeTruthy();
+    await act(async () => document.body.appendChild(document.createElement('i')).remove());
+    expect(screen.getByText(HELD)).toBeTruthy();
+    await user.click(advance.getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(screen.queryByText(HELD)).toBeNull());
+    await user.click(advance.getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Advance time' })).toBeNull());
     expect(seconds(t)).toBe(0);
     expect(world.tables.expeditions.every((e) => e.ended_at === null)).toBe(true);
     expect(onSplit).not.toHaveBeenCalled();
