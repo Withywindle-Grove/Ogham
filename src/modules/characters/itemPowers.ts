@@ -33,3 +33,9 @@ export function itemPowerUsesWords(power: Pick<LimitedAbility, 'uses' | 'refill'
   return `${left === 0 ? 'None' : left} of ${power.uses} left${per.toLowerCase() === 'day' ? ' today' : per ? `, back each ${per}` : ''}`;
 }
 
+/**
+ * The label of an ability's uses, before their dots (72-B2; Francis, 2026-12-23): "Uses per day"; "Uses" alone where the
+ * pack does not say when they come back (Use, with none left, says who does). Pure.
+ */
+export const usesLabel = (refill: string): string => (refill.trim() ? `Uses per ${refill.trim()}` : 'Uses');
+

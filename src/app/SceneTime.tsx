@@ -1771,7 +1771,7 @@ export function SceneTime({
           refusal.failed(PLACE_GONE);
           return false;
         }
-        const made = await act(placeFromPack, { campaignId: campaign.id, entry, regionalTables: regionalTablesOfRulesSets(setting?.rulesSets ?? []) });
+        const made = await act(placeFromPack, { campaignId: campaign.id, entry, regionalTables: regionalTablesOfRulesSets(setting) });
         if (!made) return false;
         placeId = made.id;
       }
@@ -2909,7 +2909,7 @@ export function SceneTime({
       place: picked.kind === 'other' ? picked.name : null,
       placeId: picked.kind === 'place' ? picked.place.id : null,
       packEntry: entry,
-      regionalTables: regionalTablesOfRulesSets(setting?.rulesSets ?? []),
+      regionalTables: regionalTablesOfRulesSets(setting),
       ...(way ? { exploration: way } : {}),
     });
     if (!started) {

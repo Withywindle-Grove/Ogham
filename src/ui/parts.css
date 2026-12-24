@@ -1768,27 +1768,43 @@
 
 /* Use dots (ruled 2026-10-26): an ember is a use left, a cold ring a spent one (lsc-b3); the words beside say how many. */
 .use-dots {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.use-dots__dot {
+/* The two targets stand 8 px apart, and so do the marks in them: one even row. */
+.use-dots .embers {
+  gap: var(--space-2);
+}
+
+/* The embers are one target and the rings another, each at least 44 px; their marks meet in the middle. */
+.use-dots__left,
+.use-dots__spent {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   min-width: var(--tap);
   min-height: var(--tap);
+  padding: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: none;
   cursor: pointer;
 }
 
 .use-dots__left {
-  color: var(--muted);
-  font-size: var(--text-14);
+  justify-content: flex-end;
+}
+
+.use-dots__spent {
+  justify-content: flex-start;
+}
+
+/* The first target begins at its label's end, and its first mark always stands as far from it as a lone ember's 44 px
+   asks: so the row never moves sideways as uses are marked. */
+.use-dots > button:first-child {
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline-start: var(--space-5);
 }
 
 /* A disclosure chevron: points right when closed, down when open. */

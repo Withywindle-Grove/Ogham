@@ -609,10 +609,16 @@ export function Gallery() {
             />
           </div>
         </Specimen>
-        <Specimen name="Use dots (2 of 3 left, none left) and the Magic tab's spells by level (embers a casting, arcane blue and divine gold; the pin star first; a reversible spell's other way; Cast; a cast one crossed out, last)">
+        <Specimen name="Use dots beside their label, as an ability's Uses line has them (2 of 3 left, none left, 1 of 12 left) and the Magic tab's spells by level (embers a casting, arcane blue and divine gold; the pin star first; a reversible spell's other way; Cast; a cast one crossed out, last)">
           <div className="gallery__col">
-            <UseDots name="Ember ward" uses={3} spent={1} onChange={(n) => setToast(`${3 - n} left`)} />
-            <UseDots name="Reed step" uses={1} spent={1} onChange={(n) => setToast(`${1 - n} left`)} />
+            <div>
+              {([['Ember ward', 3, 1], ['Reed step', 1, 1], ['Marsh song', 12, 11]] as const).map(([name, uses, spent]) => (
+                <div key={name} className="book-line book-line--part">
+                  <span className="book-label">Uses</span>
+                  <UseDots name={name} uses={uses} spent={spent} onChange={(n) => setToast(`${uses - n} left`)} />
+                </div>
+              ))}
+            </div>
             <SpellLevel
               level={1}
               slots={2}
