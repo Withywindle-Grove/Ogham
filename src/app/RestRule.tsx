@@ -2,26 +2,16 @@
 // the setting's rule in the book's words with its page.
 import { Icon } from '../ui/icons.tsx';
 import type { GroupAnswer } from '../modules/expedition/restFlow.ts';
-import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
-import { REST_WORDS } from './restWords.ts';
+import { LinkedNote } from './LinkedNote.tsx';
+import { REST_WORDS, type RestRuleText } from './restWords.ts';
 import './PlayersNotices.css';
 import './RestRule.css';
-
-/** The setting's rest rule: its words with their link marks, the pack they come from, and the book's page. */
-export interface RestRuleText {
-  text: string;
-  home: string | null;
-  links: LinkDetails | null;
-  source: string | null;
-  /** The app's own line, where the pack wrote none: it begins with the word itself, so no name stands before it. */
-  plain?: boolean;
-}
 
 export function RestRule({ rule }: { rule: RestRuleText }) {
   return (
     <div className="rest-rule">
       <p className="notice-words">
-        {!rule.plain && <><span className="rest-rule__name">Rest.</span> </>}
+        {!rule.plain && <><span className="rest-rule__name">{rule.name ?? REST_WORDS.rest}.</span> </>}
         <LinkedNote text={rule.text} home={rule.home} links={rule.links} />
       </p>
       {rule.source && <p className="notice-origin">{rule.source}</p>}

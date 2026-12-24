@@ -8,7 +8,8 @@ import { itemFields, type ItemFields } from '../modules/library/itemFields.ts';
 import { EntryPanel } from '../ui/creation.tsx';
 import type { EntryContent } from '../ui/entryHasMore.ts';
 import { ItemFieldLines } from './ItemFields.tsx';
-import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
+import { LinkedNote } from './LinkedNote.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
 
 interface ItemLike {
   packEntryId: string;

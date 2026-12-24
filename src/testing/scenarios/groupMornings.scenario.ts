@@ -1,5 +1,5 @@
 // The morning beside what else is under way (M13 of the Scene build, #1804; docs/specs/scene-build.md, SB26): two groups
-// asleep, a group awake, a travel day and the town switches, a plan on a dungeon map, a night started since, and all of a
+// asleep, a group awake, a travel day and the town switches, the count to a rest day, a plan on a dungeon map, a night started since, and all of a
 // night or none of it. The night's own rules are groupNights.scenario.ts's. Every name is invented.
 import { expect } from 'vitest';
 import type { Json } from '../../core/database.types.ts';
@@ -9,10 +9,12 @@ import { addLevelGrid, placeParty } from '../../modules/expedition/dungeonMaps.t
 import { endNight, type NightResult } from '../../modules/expedition/groupNights.ts';
 import { loadGroupPlans, setGroupPlan } from '../../modules/expedition/groupPlans.ts';
 import { advanceTime, latestClockMove, startExpedition } from '../../modules/expedition/play.ts';
+import { answerRest, callRest, restArg, restFlows } from '../../modules/expedition/restFlow.ts';
+import { addStatus, loadRests } from '../../modules/expedition/statusPlay.ts';
 import { setOutDay } from '../../modules/expedition/townPlay.ts';
 import { startTravelDay } from '../../modules/expedition/travelPlay.ts';
 import {
-  atTheTable, clockOf, HOUR, kept, later, lieDown, mirrors, morning, newestWords, NIGHT, open, readClock, registry, restOf, rollBack, SORE, split, undoFromLog, undoFromToast,
+  atTheTable, clockOf, HOUR, kept, later, lieDown, mirrors, morning, newestWords, NIGHT, open, readClock, registry, restOf, rollBack, running, SORE, split, targetOf, undoFromLog, undoFromToast,
 } from './groupNights.scenario.ts';
 import type { Scenario } from './scenario.ts';
 
@@ -106,6 +108,58 @@ export const scenarios: Scenario[] = [
       await undoFromToast(ctx, t, night);
       expect(await kept(ctx, t), `the toast's Undo (${ctx.side})`).toEqual(before);
       expect([await travel(), await outDay()], ctx.side).toEqual([[[1, 0, 6]], true]);
+    },
+  },
+  {
+    says: 'a party that sleeps outdoors each night gets its rest day when it is due: a night that names no next rest leaves the countdown and an answer given, only the rest day starts it again, and a dungeon counts from the night',
+    mirrors: { rule: 'private.apply_rest_flow in supabase/migrations/20261226020909_scene_2106_night_keeps_rest_day.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const t = await atTheTable(ctx, { out: false });
+      const campaignId = t.campaign.id;
+      await ctx.as('gm', startExpedition, { campaignId, mode: 'wilderness' });
+      const party = [t.wren, t.ash, t.moss];
+      const characters = party.map(targetOf);
+      // A way of exploring by the day, with a rest day in every three.
+      const DAY = 24 * HOUR;
+      const flow = async () => {
+        const now = (await readClock(ctx, t)).seconds;
+        const rests = (await ctx.read('gm', (db) => loadRests(db, campaignId)))!;
+        const [one] = restFlows({ groups: [{ number: 1, members: party.map((c) => c.id) }], rests, startedAt: 0, now, every: 3 * DAY, step: DAY, byDays: true });
+        return [now / DAY, one!.due, one!.stepsLeft, one!.answer];
+      };
+      const sleep = async () => morning(ctx, t, await lieDown(ctx, t));
+      const day = async () => {
+        await later(ctx, t, 15 * HOUR);
+        await sleep();
+        return flow();
+      };
+      await ctx.as('gm', addStatus, { target: { campaignId, characters: [targetOf(t.ash)], secret: false }, status: { name: 'Marsh song', condition: null, timer: null, untilRest: true, secret: false } });
+      expect(await day(), ctx.side).toEqual([1, false, 2, null]);
+      expect(await running(ctx, t.ash), `the night is a rest all the same (${ctx.side})`).toEqual([]);
+      for (const c of party) expect((await restOf(ctx, t, c)).rested_at, `${c.name} (${ctx.side})`).toBe(DAY);
+      expect(await day(), ctx.side).toEqual([2, false, 1, null]);
+      // The evening before, the party says that it will rest: a rest called early, whose answer a night does not take away.
+      await ctx.as('gm', callRest, { character: targetOf(t.wren) });
+      await ctx.as('gm', answerRest, { target: { campaignId, characters }, answer: 'rest' });
+      expect(await day(), `the rest day is due, and answered (${ctx.side})`).toEqual([3, true, 0, 'rest']);
+
+      // The rest day: the party rests, the day goes by, and the count starts again where that day began.
+      const nextDue = { at: 6 * DAY, unit: 'day', number: 7 };
+      await ctx.as('gm', advanceTime, { campaignId, clock: await readClock(ctx, t), seconds: 15 * HOUR, rest: restArg({ actors: party.map((c) => c.id), condition: null, nextDue }) as never });
+      const night = await lieDown(ctx, t);
+      const before = await kept(ctx, t);
+      await morning(ctx, t, night);
+      expect(await flow(), `the day after, and the call is over (${ctx.side})`).toEqual([4, false, 2, null]);
+      expect((await kept(ctx, t)).rests.map((r) => [r.period_from, r.next_due]), `the due day stands too (${ctx.side})`).toEqual(Array(3).fill([3 * DAY, nextDue]));
+      await undoFromLog(ctx, 'gm', t);
+      expect(await kept(ctx, t), `one Undo (${ctx.side})`).toEqual(before);
+      await morning(ctx, t, night);
+      expect(await day(), ctx.side).toEqual([5, false, 1, null]);
+      expect(await day(), `the next rest day (${ctx.side})`).toEqual([6, true, 0, null]);
+      // Into a dungeon that morning, with a rest in every six turns there: the count to that one starts from the night.
+      const now = (await readClock(ctx, t)).seconds;
+      const rests = (await ctx.read('gm', (db) => loadRests(db, campaignId)))!;
+      expect(restFlows({ groups: [{ number: 1, members: party.map((c) => c.id) }], rests, startedAt: 0, now, every: HOUR, step: 600 }), ctx.side).toMatchObject([{ due: false, stepsLeft: 6 }]);
     },
   },
   {

@@ -91,6 +91,7 @@ export function stepAsker(world: FakeWorld, table: StepTable): StepAsker {
           every: rest.every,
           step: perStep ?? rest.every,
           forcedGroups: forcedRestGroups(travelRows, openCamps.map((c) => c.camp)),
+          byDays: mode?.pace === 'day',
         })
       : [];
     const running: Running | null = mode && {

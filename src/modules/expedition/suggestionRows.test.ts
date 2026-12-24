@@ -7,8 +7,7 @@
 //   - The words of the caller's tile and of the GM's line.
 import { describe, expect, it } from 'vitest';
 import type { WayOn } from '../library/waysOn.ts';
-import { restRuleOf, suggestionLine, suggestionQuote, suggestWayRows, sunToday, waitRows } from './suggestionRows.ts';
-import type { Mode } from './modes.ts';
+import { suggestionLine, suggestionQuote, suggestWayRows, sunToday, waitRows } from './suggestionRows.ts';
 
 const UNITS = { minute: 60, turn: 600, hour: 3600, day: 86400 };
 const SUN = { sunrise: 6 * 60, sunset: 18 * 60 };
@@ -131,18 +130,5 @@ describe('a suggestion’s words', () => {
     const what = { ...said, way: { routeId: 'causeway', by: '' } };
     expect(suggestionLine(what, both)).toBe('Party will travel to the wreck.');
     expect(suggestionLine({ ...what, group: 2 }, both)).toBe('Party will travel to the jetty.');
-  });
-});
-
-describe('the rule over the Rest sheet’s button', () => {
-  const mode = (rest: object | null) => ({ rest }) as unknown as Mode;
-  const every = { value: 6, unit: 'turn' };
-
-  // Purpose (97-P14): the book's own words and page; with none, what the rule comes to; no rest rule, nothing.
-  it('is the setting’s words, else what the rule comes to', () => {
-    expect(restRuleOf(mode({ every, length: null, condition: null, note: 'Stop for a turn in six.', source: 'River Rules, p. 12' }))).toEqual({ words: 'Stop for a turn in six.', source: 'River Rules, p. 12' });
-    expect(restRuleOf(mode({ every, length: { value: 1, unit: 'turn' }, condition: 'weary', note: null }))).toEqual({ words: 'Rest 1 turn every 6 turns.', source: null });
-    expect(restRuleOf(mode(null))).toBeNull();
-    expect(restRuleOf(null)).toBeNull();
   });
 });

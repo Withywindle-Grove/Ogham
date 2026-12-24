@@ -11,10 +11,8 @@ import { daylightOf, daylightOn, type Daylight } from './daylight.ts';
 import { inSentence, wayTimeWords } from './moveOn.ts';
 import { UNTIMED_WAY } from './moveOnWays.ts';
 import { inPlaceOrder, keyedName, nameWithoutKey } from './placeTree.ts';
-import type { Mode } from './modes.ts';
 import { minuteOfDay } from './sceneReading.ts';
 import type { SceneSuggestion, SuggestedWay, WaitFor } from './sceneSuggestions.ts';
-import { restRuleWords } from './statusPlay.ts';
 import { lengthWords, NO_TIME_GIVEN, waysInMode } from './travelRows.ts';
 
 const plural = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'}`;
@@ -55,18 +53,6 @@ export function waitRows(units: TimeUnits, now: number, sun: Daylight | null): W
   };
   rows.push({ wait: 'dusk', icon: 'sunset', name: 'Until dusk', words: until(sun?.sunset) }, { wait: 'dawn', icon: 'sunrise', name: 'Until dawn', words: until(sun?.sunrise) });
   return rows;
-}
-
-/** The setting's rule for a rest, over the Rest sheet's button (97-P14). */
-export interface RestRule {
-  words: string;
-  source: string | null;
-}
-
-/** The mode's own words for its rest, else what the rule comes to; null where the mode has none. */
-export function restRuleOf(mode: Mode | null): RestRule | null {
-  if (!mode?.rest) return null;
-  return { words: restRuleWords(mode, null)[0]!, source: mode.rest.source ?? null };
 }
 
 /** One way on, as a player's Travel lists it (97-P16). */

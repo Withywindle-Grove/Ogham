@@ -53,6 +53,9 @@ import { campsOn, loadCamps, type CampRow } from '../modules/expedition/campPlay
 import type { CampEntry } from '../modules/expedition/camp.ts';
 import { loadCampaignSettings } from '../core/campaignCommands.ts';
 import type { Json } from '../core/database.types.ts';
+import { linkDetailsOf } from './placeLinesAtHand.ts';
+import { restSheetChoices } from './nightView.ts';
+import { NIGHT_WORDS } from './restWords.ts';
 import { callerOf, callersOf, circleInitials } from './partyCircles.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookFaces } from '../ui/BookFaces.tsx';
@@ -75,7 +78,7 @@ import { PlayerTurnActions, turnPartyOf } from './PlayerTurnActions.tsx';
 import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
 import { PlayersSuggestions } from './PlayersSuggestions.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
-import { restRuleOf, sunToday } from '../modules/expedition/suggestionRows.ts';
+import { sunToday } from '../modules/expedition/suggestionRows.ts';
 import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
 import { usePlayersScene } from './useCampaignStore.ts';
@@ -493,6 +496,13 @@ export function PartyGroups({
   const open = gm ? groups : mine.length > 0 ? mine : groups.slice(0, 1);
   const shownFocus = (open.find((g) => g.number === focus) ?? (gm ? undefined : open.find((g) => actor && g.ids.includes(actor.id))) ?? open[0]!).number;
 
+  /** The group on the page sleeps (SB26, #1805): nobody joins or leaves it, and the tap says why. */
+  const heldByNight = (): boolean => {
+    const held = strip?.nights.includes(shownFocus) === true;
+    if (held) refusal.refuse(NIGHT_WORDS.open);
+    return held;
+  };
+
   /** A character to a group (null: a new one), at once; the groups show it, so no toast, Undo in the log (92-7; #1342). */
   async function choose(marcher: Marcher, to: number | null) {
     if (busy) return;
@@ -618,17 +628,17 @@ export function PartyGroups({
               beside it, the two are one button group, each with its icon (la-4, #1121 held for the level-up loop; #1330). */}
           {split && pairs.length > 0 ? (
             <ButtonGroup>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => setSplitting(true)}>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => !heldByNight() && setSplitting(true)}>
                 <Icon name="split-arrows" size={20} />
                 Change groups
               </button>
-              <button type="button" className="button-secondary button-secondary--small" onClick={() => (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))}>
+              <button type="button" className="button-secondary button-secondary--small" onClick={() => !heldByNight() && (pairs.length === 1 ? void join(pairs[0]!.from, pairs[0]!.into) : setJoining(true))}>
                 <Icon name="campfire" size={20} />
                 Join up
               </button>
             </ButtonGroup>
           ) : (
-            <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} onClick={() => setSplitting(true)} />
+            <StackedButton icon="split-arrows" label={split ? 'Change groups' : 'Split party'} onClick={() => !heldByNight() && setSplitting(true)} />
           )}
         </div>
       )}
@@ -902,7 +912,7 @@ export function PartyGroups({
         units={units}
         now={now}
         sun={setting ? sunToday(setting, settings?.calendarStart, now, units) : null}
-        rest={restRuleOf(tripMode)}
+        rests={() => restSheetChoices({ setting, mode: tripMode, modes: exploration.modes, choices, units, now, group: marchers.filter((m) => groupOf(members, m.id) === n), links: setting && linkDetailsOf({ packs: setting.packs, entries: setting.all }) })}
         lineAbove={errorLine}
       >
         {page}

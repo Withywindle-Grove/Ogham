@@ -1,0 +1,183 @@
+// A night's rest by the setting's own fields (scene-build SB26; #1805; page 97, 97-G95 to 97-G99, 97-P45, 97-P46,
+// approved 2026-12-22). Pure, and no rule of any setting's own is held here: what a good and a bad night do is the
+// sleep step of the way of exploring (07, Camp: `onGoodRest`, `onBadRest`, `newSpellsOnBadRest`). The night's rows and
+// commands are groupNights.ts's; src/app/GmNight.tsx draws the tile, src/app/RestLengthSheet.tsx the choice.
+//   restOffers    the Rest sheet's two choices: this way of exploring's own rest, and "Until morning"
+//   nightEnd      when a night that starts now ends
+//   nightRuleOf   what the setting says of a night
+//   nightPeople   who has a circle in "Who slept well?"
+//   nightResults  what each one gets in the morning, as night.end sends it
+//   nightLines    "Slept well." and "Slept badly." in the app's short words
+import { restApply } from '../characters/nightRest.ts';
+import { restRows, type RestCharacter } from '../characters/magicView.ts';
+import type { Choices } from '../library/options.ts';
+import { partOf } from './camp.ts';
+import { isPartOfDay, morningStarts, toSeconds, type TimeUnits } from './clock.ts';
+import type { NightResult } from './groupNights.ts';
+import { campOf, optionOn, type Chance, type Mode, type Step } from './modes.ts';
+import { facesWords } from './play.ts';
+import { stepSeconds } from './procedure.ts';
+import type { RestLength } from './sceneSuggestions.ts';
+import type { Condition } from './statusPlay.ts';
+import { lengthWords } from './travelRows.ts';
+
+/** Hours of sleep in a night (nrs-4). */
+const SLEEP_HOURS = 8;
+
+/**
+ * When a night that starts now ends: after its sleep and the time to make spells ready, and never before dawn, so one
+ * that starts early runs on to the next dawn. On a clock without hours it ends on the next day's morning.
+ */
+export function nightEnd(now: number, units: TimeUnits, studyMinutes: number): number {
+  const { hour, minute = 60 } = units;
+  const day = units.day!;
+  const dawnOf = (count: number) => count * day + morningStarts(units);
+  const today = Math.floor(now / day);
+  if (!hour) return dawnOf(today + 1);
+  const dawn = now < dawnOf(today) ? dawnOf(today) : dawnOf(today + 1);
+  return Math.max(dawn, now + SLEEP_HOURS * hour + studyMinutes * minute);
+}
+
+/** One of the Rest sheet's choices. */
+export interface RestOffer {
+  length: RestLength;
+  /** "One turn", "Until morning". */
+  name: string;
+  /** "10 minutes", "9 hours"; empty where the clock has no hours, or the name says it all. */
+  words: string;
+}
+
+const NUMBERS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+
+/**
+ * The two choices (97-P45): the rest this way of exploring asks for, with its own length, and the night. A way of
+ * exploring with no rest rule has the night alone.
+ */
+export function restOffers({ mode, units, now, studyMinutes }: { mode: Mode | null; units: TimeUnits; now: number; studyMinutes: number }): RestOffer[] {
+  const night: RestOffer = { length: 'morning', name: 'Until morning', words: units.hour ? lengthWords(nightEnd(now, units, studyMinutes) - now, units) : '' };
+  if (!mode?.rest) return [night];
+  const { value, unit } = mode.rest.length ?? mode.step;
+  const one = isPartOfDay(unit) ? 'part of the day' : unit.replace(/s$/, '');
+  const many = isPartOfDay(unit) ? 'parts of the day' : `${one}s`;
+  const name = `${NUMBERS[value] ?? value} ${value === 1 ? one : many}`;
+  const seconds = mode.rest.length ? toSeconds(mode.rest.length, units) : stepSeconds(mode, units);
+  const words = seconds ? lengthWords(seconds, units) : '';
+  // "One day" of one day: the name says it.
+  return [{ length: 'due', name, words: words === `${value} ${value === 1 ? one : many}` ? '' : words }, night];
+}
+
+/** What the setting says of a night. */
+export interface NightRule {
+  /** The way of exploring whose sleep step it is, for the pack the rule's words come from. */
+  modeId: string;
+  /** The rule in the book's words, and its page; null where the pack wrote none. */
+  text: string | null;
+  source: string | null;
+  /** A good night's hit points: a whole number, or dice the table rolls ("1d4"). */
+  heal: number | string | null;
+  /** What a bad night puts on. */
+  conditions: readonly Condition[];
+  /** A bad night still gives new spells (07 `newSpellsOnBadRest`). */
+  spellsAfterBad: boolean;
+  /** A quiet night asks for the roll too (nrs-12). */
+  rolls: boolean;
+}
+
+/** A condition by its id; one the packs lack keeps its id for a name, so what the setting does is still said. */
+export function conditionNamed(id: string, conditions: readonly Condition[]): Condition {
+  return conditions.find((c) => c.id === id) ?? { id, name: id.charAt(0).toUpperCase() + id.slice(1).replace(/-/g, ' '), icon: null, stacks: false, levels: null, defaultRounds: null, note: null };
+}
+
+const sleepStepOf = (mode: Mode, modes: readonly Mode[], choices: Choices): Step | null =>
+  campOf(mode, modes)?.procedure.find((step) => optionOn(step.onlyWithOption ?? null, choices) && partOf(step) === 'sleep') ?? null;
+
+/** The most hit points and conditions one night gives (the database's own limits). */
+const HEAL_MOST = 9999;
+const CONDITIONS_MOST = 5;
+
+/** The sleep step of this way of exploring, else of the setting's first way that has one; null where none has. */
+export function nightRuleOf({ mode, modes, choices, conditions, withheld }: { mode: Mode | null; modes: readonly Mode[]; choices: Choices; conditions: readonly Condition[]; /** The setting's conditions nobody can get now: one switched off, one for things. */ withheld?: ReadonlySet<string> }): NightRule | null {
+  for (const way of mode ? [mode, ...modes] : modes) {
+    const step = sleepStepOf(way, modes, choices);
+    if (!step) continue;
+    const heal = step.onGoodRest.map((effect) => effect.heal).find((h) => (typeof h === 'number' && Number.isInteger(h) && h > 0) || (typeof h === 'string' && /\d/.test(h)));
+    return {
+      modeId: way.id,
+      text: step.note?.trim() || null,
+      source: step.source ?? null,
+      heal: typeof heal === 'number' ? Math.min(heal, HEAL_MOST) : typeof heal === 'string' ? (/^\s*\d+\s*$/.test(heal) ? Math.min(Number(heal), HEAL_MOST) || null : heal.trim()) : null,
+      conditions: [...new Set(step.onBadRest.map((r) => r.condition))].filter((id) => !withheld?.has(id)).slice(0, CONDITIONS_MOST).map((id) => conditionNamed(id, conditions)),
+      spellsAfterBad: step.newSpellsOnBadRest === true,
+      rolls: step.kind === 'roll',
+    };
+  }
+  return null;
+}
+
+/** Who has a circle: everyone where the setting does something to a sleeper, else those with spells or a use "a rest". */
+export function nightPeople(characters: readonly RestCharacter[], rule: NightRule | null): string[] {
+  const own = new Set(restRows(characters).map((row) => row.characterId));
+  const everyone = rule !== null && (rule.heal !== null || rule.conditions.length > 0);
+  return characters.filter((c) => everyone || own.has(c.id)).map((c) => c.id);
+}
+
+/**
+ * What each one gets in the morning. Uses "a day" come back for everyone, uses "a rest" for who slept well; spells for
+ * who slept well, and for who slept badly where the setting says so. Who has no circle slept well. Healing in dice is the
+ * table's, so it is not sent.
+ */
+export function nightResults(characters: readonly RestCharacter[], sleptWell: ReadonlySet<string>, rule: NightRule | null): NightResult[] {
+  const asked = nightPeople(characters, rule);
+  const well = Object.fromEntries(characters.map((c) => [c.id, sleptWell.has(c.id) || !asked.includes(c.id)]));
+  const spells = restApply(characters, rule?.spellsAfterBad ? {} : well, true).spells;
+  const { refills } = restApply(characters, well, true);
+  return characters.flatMap(({ id }): NightResult[] => {
+    const back = spells.find((s) => s.characterId === id);
+    const uses = refills[id];
+    const heal = well[id] && typeof rule?.heal === 'number' ? rule.heal : undefined;
+    const conditions = well[id] ? [] : (rule?.conditions ?? []);
+    if (!back && !uses && !heal && conditions.length === 0) return [];
+    return [
+      {
+        characterId: id,
+        well: well[id]!,
+        ...(back ? { spells: { ready: back.ready, ...(back.chosen ? { chosen: back.chosen } : {}) } } : {}),
+        ...(uses ? { uses } : {}),
+        ...(heal ? { heal } : {}),
+        ...(conditions.length > 0 ? { conditions: conditions.map((c) => ({ name: c.name, conditionId: c.id, icon: c.icon, stacks: c.stacks, levels: c.levels, note: c.note })) } : {}),
+      },
+    ];
+  });
+}
+
+const sentence = (words: string) => `${words.charAt(0).toLocaleUpperCase()}${words.slice(1)}${/[.!?]$/.test(words) ? '' : '.'}`;
+const listed = (parts: readonly string[]) => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`);
+
+/** Words that go on after a comma; an abbreviation at their head ("HP halved") keeps its capitals. */
+const goesOn = (words: string) => words.replace(/^[A-Z](?=[a-z ])/, (first) => first.toLowerCase());
+
+/** What a good and a bad night do to this group, in one line each (97-G97, 97-G99). */
+export function nightLines(characters: readonly RestCharacter[], rule: NightRule | null): { well: string; badly: string } {
+  const rows = restRows(characters);
+  const casters = rows.some((row) => row.caster);
+  const uses = rows.some((row) => row.usesBack.length > 0);
+  const heal = rule?.heal ?? null;
+  const good = [...(heal === null ? [] : [`${heal} HP back${typeof heal === 'string' ? ', rolled at the table' : ''}`]), ...(casters ? ['new spells'] : []), ...(uses ? ['rest abilities back'] : [])];
+  const again = casters && rule?.spellsAfterBad === true;
+  const lost = [...(casters && !again ? ['no new spells'] : []), ...(uses ? ['no rest abilities back'] : [])];
+  const bad = [
+    ...(again ? ['New spells.'] : []),
+    ...(lost.length > 0 ? [sentence(listed(lost))] : []),
+    ...(rule?.conditions ?? []).map((c) => sentence([c.name, goesOn(c.note?.trim() ?? '')].filter(Boolean).join(', '))),
+  ];
+  return { well: good.length > 0 ? sentence(listed(good)) : 'Nothing more.', badly: bad.length > 0 ? bad.join(' ') : 'Nothing comes back.' };
+}
+
+/** The place's own check, rolled once for the whole night (nrs-3); null where it has no odds to roll. */
+export function nightCheckWords(chance: Chance | null): string | null {
+  if (!chance || chance.on.length === 0) return null;
+  const faces = facesWords(chance.on);
+  const on = chance.on.length > 1 ? faces : `${/^(8|11|18|8\d)$/.test(faces) ? 'an' : 'a'} ${faces}`;
+  const die = chance.die ? ` ${/^d/i.test(chance.die) ? `1${chance.die}` : chance.die}` : '';
+  return `Roll${die} once for the night. On ${on}, something comes.`;
+}

@@ -11,6 +11,7 @@ import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.t
 import type { WayTaken } from '../modules/expedition/placeMove.ts';
 import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
+import type { RestLength } from '../modules/expedition/sceneSuggestions.ts';
 import type { TableTap } from './EncounterTables.tsx';
 
 /** One move, as Move on asks the strip to make it. */
@@ -106,6 +107,8 @@ export interface SceneMover {
   rollEncounter: (group: number, tap: TableTap, from: string, row?: Element | null) => boolean;
   /** The Weather tile (#1669): the weather's sheet. */
   weather: () => void;
+  /** The GM takes a player's suggestion of a rest (SB26, #1805): until morning starts the group's night, the shorter one opens the Rest sheet. */
+  rest: (group: number, length: RestLength) => void;
 }
 
 // Two contexts, as sceneCard.tsx keeps one: the mover's ref (read at the moment of use) and the check (state, so the

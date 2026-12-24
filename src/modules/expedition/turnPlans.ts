@@ -99,23 +99,24 @@ async function placeOf(db: Db, campaignId: string, packId: string, entryId: stri
 
 /**
  * What this turn does with every plan that stands, by group; none: nobody moves. A read that fails refuses the turn, so
- * time never passes with a plan left behind in silence. `reads` is asked only when a plan stands.
+ * time never passes with a plan left behind in silence. A sleeping group does not walk (SB26): its plan stays for later. `reads` is asked only when a plan stands.
  */
 export async function loadTurnParts(
   db: Db,
-  { campaignId, seconds, perStep, reads }: { campaignId: string; seconds: number; perStep: PerStepMovement | null; reads: () => Promise<TurnReads | null> },
+  { campaignId, asleep, seconds, perStep, reads }: { campaignId: string; asleep?: ReadonlySet<number>; seconds: number; perStep: PerStepMovement | null; reads: () => Promise<TurnReads | null> },
 ): Promise<CommandResult<TurnPart[]>> {
   const unread: CommandResult<TurnPart[]> = failed(TURN_PLAN_WORDS.unread);
   try {
-    const plans = await loadGroupPlans(db, campaignId);
-    if (!plans) return unread;
-    if (plans.size === 0) return ok([]);
-    const [known, moves, gridPlaces] = await Promise.all([reads(), loadGridMoves(db, campaignId), loadGridPlaces(db, [...plans.values()].map((p) => p.gridId))]);
+    const standing = await loadGroupPlans(db, campaignId);
+    if (!standing) return unread;
+    const plans = [...standing.values()].filter((plan) => !asleep?.has(plan.group));
+    if (plans.length === 0) return ok([]);
+    const [known, moves, gridPlaces] = await Promise.all([reads(), loadGridMoves(db, campaignId), loadGridPlaces(db, plans.map((p) => p.gridId))]);
     if (!known || !moves || !gridPlaces) return unread;
     // Groups in one dungeon share its reads.
     const dungeons: { levels: BigMapLevels; doors: DoorsKept }[] = [];
     const parts: TurnPart[] = [];
-    for (const plan of plans.values()) {
+    for (const plan of plans) {
       const pack = gridPlaces.get(plan.gridId);
       if (!pack) return unread;
       let dungeon = dungeons.find((d) => d.levels.levels.some((l) => l.grid?.id === plan.gridId));

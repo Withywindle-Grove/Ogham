@@ -7,17 +7,17 @@
 // (`src/app/SceneTime.tsx`) the other two. Pure: no database, no React state. The dungeon turn's Next turn parts join
 // here (ap5-1).
 import { groupName } from '../../core/partyGroups.ts';
-import { cardFrom, type CardLine } from './card.ts';
+import { cardFrom, perGroup, type CardLine } from './card.ts';
 import { morningLines, type CampEntry } from './camp.ts';
 import type { CampRow } from './campPlay.ts';
 import { isPartOfDay, morningStarts, partOfDay, type TimeUnits } from './clock.ts';
 import type { Mode } from './modes.ts';
 import { nightAnswers, nightPlan, type NightAsked } from './nightCheck.ts';
-import { clockWords, stepUnit, stepsFromOf, type Expedition } from './play.ts';
+import { clockWords, stepUnit, stepsFromOf, type Expedition, type ProcedureSummary } from './play.ts';
 import { stepSeconds } from './procedure.ts';
 import type { CheckResult } from './reminderPlay.ts';
 import type { ScheduleInfo } from './reminders.ts';
-import { answerOf, forcedWithoutCamp, nextRestDue, restToApply, withForcedOpen, type RestApply, type RestFlow } from './restFlow.ts';
+import { answerOf, forcedWithoutCamp, nextRestDue, restToApply, withForcedOpen, type NextDue, type RestApply, type RestFlow, type StepCount } from './restFlow.ts';
 import { expeditionDay } from './sceneReading.ts';
 import { dueOnJump, type Schedule } from './schedule.ts';
 import type { CharacterRest, Condition } from './statusPlay.ts';
@@ -78,6 +78,25 @@ export interface TownStep {
   mode: Mode;
 }
 
+/**
+ * A group's night to its end (SB26, #1805): no encounter check and no rest falls due for it on the way, and nothing of the
+ * procedure runs. A group that is awake meanwhile has its own checks, as in every move of the clock.
+ */
+export interface NightStep {
+  kind: 'night';
+  expedition: AdvanceStep['expedition'];
+  from: number;
+  /** The night's end; `from` where the clock is there already, or past it. */
+  to: number;
+  schedules: readonly Schedule[];
+  info: ReadonlyMap<string, ScheduleInfo>;
+  /** Every group's number, and those whose night is open, this one's too. */
+  groups: readonly number[];
+  asleep: ReadonlySet<number>;
+  /** What Advance time finds in the same hours, for the groups that are awake; null: no time passes, or the step can't be read. */
+  summary: ProcedureSummary | null;
+}
+
 /** Downtime's jump (ST10). */
 export interface DowntimeStep {
   kind: 'downtime';
@@ -117,6 +136,18 @@ export interface TownPlan {
   /** The toast's words for the time reached ("Morning"); the reset's words follow once it is sent. */
   words: string;
   town: CardLine | null;
+}
+
+/** The morning, as `night.end` takes it. */
+export interface NightPlan {
+  to: number;
+  seconds: number;
+  /** When the group's next rest falls due, counted from the night's end; null where the mode has no rest rule, and outdoors, where a night is not the rest day. */
+  nextDue: NextDue | null;
+  readsTravelDays: boolean;
+  town: CardLine | null;
+  /** What fell due on the way: the GM's reminders, the setting's and the recharges, and the awake groups' checks, split into groups. */
+  lines: CardLine[];
 }
 
 export interface DowntimePlan {
@@ -160,9 +191,15 @@ function townReset(scene: StepScene, from: number, to: number): CardLine | null 
 }
 
 /** The expedition's day index (ap5-5), not the campaign's day the Scene shows; -1 when it doesn't step by days. */
-function dayOf(scene: StepScene, step: AdvanceStep) {
+function dayOf(scene: StepScene, step: Pick<AdvanceStep, 'expedition'>) {
   const perStep = scene.mode ? stepSeconds(scene.mode, scene.units) : null;
   return (at: number) => expeditionDay(at, step.expedition.startedAt, scene.mode?.pace === 'day' ? perStep : null) ?? -1;
+}
+
+/** The next rest's due point, a rest period after `at`; null without a rest rule or a step that can be read. */
+function restDueAfter(scene: StepScene, step: Pick<AdvanceStep, 'expedition'>, at: number, crossing: StepCount | null): NextDue | null {
+  const seconds = scene.mode ? stepSeconds(scene.mode, scene.units) : null;
+  return scene.rest && seconds ? nextRestDue({ at: at + scene.rest.every, from: stepsFromOf(step.expedition), seconds, unit: stepUnit(scene.mode!, scene.units), crossing }) : null;
 }
 
 /**
@@ -181,10 +218,8 @@ export function readsNightResults(scene: StepScene, step: AdvanceStep): boolean 
 }
 
 function advancePlan(scene: StepScene, step: AdvanceStep): AdvanceOutcome {
-  const { units, mode, flows, rests, names } = scene;
+  const { units, flows, rests, names } = scene;
   const { from, to, expedition } = step;
-  const perStep = mode ? stepSeconds(mode, units) : null;
-  const stepWord = mode ? stepUnit(mode, units) : 'turn';
   const day = dayOf(scene, step);
   // The open rest flows (B5): the database applies their answers with the move (resting counts as rest; Push on and
   // unanswered get the condition, stacked) and restarts their countdown; one log line is the record, and one
@@ -192,10 +227,9 @@ function advancePlan(scene: StepScene, step: AdvanceStep): AdvanceOutcome {
   // SC-g6-3 (ruled B, 2026-11-03): the countdown restarts where the move starts, so the next rest falls due a rest
   // period on; the log line names it as the strip counts it ("next rest due turn 20"). A crossing (EB7) starts the
   // band's count where the party arrives, in the new method's step.
-  const nextDueAt = scene.rest ? from + scene.rest.every : null;
   const crossStep = step.method ? stepSeconds(step.method, units) : null;
   const crossing = step.method && crossStep ? { from: to, seconds: crossStep, unit: stepUnit(step.method, units) } : null;
-  const nextDue = nextDueAt !== null && perStep ? nextRestDue({ at: nextDueAt, from: stepsFromOf(expedition), seconds: perStep, unit: stepWord, crossing }) : null;
+  const nextDue = restDueAfter(scene, step, from, crossing);
   // A group that forced the march today and has no camp tonight (ruled B 2026-11-03): Next day applies its rest as
   // unanswered, Push on (with a camp, camp's Sleep step opened the flow and its answers apply as usual).
   const uncamped = forcedWithoutCamp(scene.travelRows, scene.openCamps.map((c) => c.camp), day(from), day(to));
@@ -259,6 +293,25 @@ function townPlan(scene: StepScene, step: TownStep): TownPlan | null {
   return { command: partly ? 'partOfDay' : 'advance', from: step.from, to, seconds: per, words: capital(where), town: townReset(scene, step.from, to) };
 }
 
+/** A night to its end: the clock's move, the rest's new countdown from the morning, and what else fell due on the way. */
+function nightPlanOf(scene: StepScene, { expedition, from, to, schedules, info: found, groups, asleep, summary }: NightStep): NightPlan {
+  const day = dayOf(scene, { expedition });
+  const awake = summary !== null && groups.some((n) => !asleep.has(n));
+  // The night had its own check (nrs-3), so the GM's own encounter checks do not fall due in it. For a group that is awake
+  // the engine says which do, and which a place's own check stands in for.
+  const reminders = awake ? summary.reminders : dueOnJump(schedules.filter((s) => !s.encounterCheck), from, to);
+  const prompts = awake ? summary.prompts.filter((p) => p.kind === 'check') : [];
+  const lines = cardFrom({ prompts, rest: null, reminders, to }, { info: found, mode: scene.mode, units: scene.units, startedAt: expedition.startedAt });
+  return {
+    to,
+    seconds: to - from,
+    nextDue: scene.mode?.pace === 'day' ? null : restDueAfter(scene, { expedition }, to, null),
+    readsTravelDays: day(to) > day(from),
+    town: townReset(scene, from, to),
+    lines: awake ? perGroup(lines, groups, asleep) : lines,
+  };
+}
+
 /** Downtime's jump: the reminders that fell due in the gap, and its words. Null: a jump of nothing. */
 function downtimePlan(scene: StepScene, step: DowntimeStep): DowntimePlan | null {
   if (step.seconds < 1) return null;
@@ -280,8 +333,10 @@ function downtimePlan(scene: StepScene, step: DowntimeStep): DowntimePlan | null
 export function stepPlan(scene: StepScene, step: AdvanceStep): AdvanceOutcome;
 export function stepPlan(scene: StepScene, step: TownStep): TownPlan | null;
 export function stepPlan(scene: StepScene, step: DowntimeStep): DowntimePlan | null;
-export function stepPlan(scene: StepScene, step: AdvanceStep | TownStep | DowntimeStep): AdvanceOutcome | TownPlan | DowntimePlan | null {
+export function stepPlan(scene: StepScene, step: NightStep): NightPlan;
+export function stepPlan(scene: StepScene, step: AdvanceStep | TownStep | DowntimeStep | NightStep): AdvanceOutcome | TownPlan | DowntimePlan | NightPlan | null {
   if (step.kind === 'advance') return advancePlan(scene, step);
   if (step.kind === 'town') return townPlan(scene, step);
+  if (step.kind === 'night') return nightPlanOf(scene, step);
   return downtimePlan(scene, step);
 }
