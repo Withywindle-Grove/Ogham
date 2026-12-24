@@ -168,7 +168,7 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
   });
 
   // Purpose (TW13, ic-4): the picture row keeps the thumbnail, "Picture." and its eye, and no buttons of its own; a tap
-  // opens it large in the standing pop-up titled "Picture", whose foot has Change and Take it off as stacked buttons
+  // opens it large in the standing pop-up "Picture" (its spoken name), whose foot has Change and Take it off as stacked buttons
   // with their icons; Take it off happens at once, "Picture taken off." with Undo, which puts it back.
   it('opens the picture from its row; Change and Take it off in the pop-up; Undo puts it back', async () => {
     const { gm } = table();
