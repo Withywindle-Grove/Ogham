@@ -425,6 +425,11 @@ function CreateCharacterSteps({
     setHp('');
     setHpTouched(false);
   };
+  /** Saved on the draft: that figure stands, and the box is empty until a new roll is typed (#2124). */
+  const hpSaved = (saved: number | null | undefined) => {
+    if (saved) setKeptHp(saved);
+    resetHp();
+  };
   // The roll the player chose to keep after the re-roll callout (cf-1): the callout stays hidden for it.
   const [keptRoll, setKeptRoll] = useState<string | null>(null);
   // A derived field tapped on Who they are (bq-2): its breakdown.
@@ -947,7 +952,7 @@ function CreateCharacterSteps({
         else setPortraitChoice(null);
         // A new roll is kept (docs/05, Dice entry), labelled with the draft (ruled 2026-10-26).
         if (!kept && hpRolled && hitDice && hpMax) await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: hitDice, result: hpRule ? Number(hpText.trim()) : hpMax, purpose: 'hp', gmOnly: false, label: draftRollLabel(name) });
-        if (hpMax) setKeptHp(hpMax);
+        hpSaved(hpMax);
         forgetTraitPicks(tooMany, inputs);
         // Those put off with no pick left to make at this level leave To finish, on the GM's card too (#2102).
         const putOff = picked.length > 0 ? toFinishOf((await loadCreationRecord(db, draftRef.id))?.creation) : [];
@@ -962,10 +967,10 @@ function CreateCharacterSteps({
         setAfterWho(null);
         setWalkBack(false);
         // A trait list may come or go with the level (#2102). The record goes on without what was cleared: Gear writes the
-        // whole record, and would put back what the picks granted.
+        // whole record, and would put back what the picks granted, or an average since replaced by a roll (#2124).
         const steps = withTraitStepsOf(planned.walked, afterWho.steps);
-        const creation = picked.reduce((record, l) => withToFinish(record, l.id, false), withoutTraitGrants(afterWho.creation, tooMany.map((t) => t.id)));
-        if (steps.length > 0) return setLater({ ...afterWho, creation, steps, at: 0 });
+        const goesOn = picked.reduce((record, l) => withToFinish(record, l.id, false), withoutTraitGrants(creation ?? afterWho.creation, tooMany.map((t) => t.id)));
+        if (steps.length > 0) return setLater({ ...afterWho, creation: goesOn, steps, at: 0 });
       }
       setReviewVersion((v) => v + 1);
       return;
@@ -1008,6 +1013,7 @@ function CreateCharacterSteps({
       setJoined(result.value.approval === 'approved');
       if (chosen) setDraftRef(result.value);
       if (chosen) setDraftLevel(level);
+      if (chosen) hpSaved(hpMax);
       // The given languages are the draft's now (F22): a later step that saves the fields (a trait list) keeps them.
       if (chosen) setFieldInputs(inputs);
       const steps = planned.walked;
@@ -1030,6 +1036,9 @@ function CreateCharacterSteps({
     setDraftRef(ref);
     // A step opened from the review starts from what's saved (another device may have changed it since).
     showSaved(c);
+    // The hit points as saved, and no roll left in the box from a time Who they are was not saved (#2124).
+    setKeptHp(c.hpMax);
+    resetHp();
     setStepPicks({ weaponSkills: weaponSkillsOf(c.weaponSkills), expertise: readExpertise(c.expertise), details: detailsOf(c.fields) });
     // The list as saved (cl-4): the review's Change reopens the step with it.
     const savedPlan = plannedFor(chosen, c.level, pickedListOf(c.creation)).spellPlan;
@@ -1041,10 +1050,6 @@ function CreateCharacterSteps({
     if (step === 'who') {
       setName(c.name);
       setBackstory(c.backstory);
-      if (c.hpMax !== null && c.hpMax !== keptHp) {
-        setKeptHp(c.hpMax);
-        resetHp();
-      }
       setSavedPortrait(data.character.portraitAssetId);
       setPortraitChoice(null);
       setError(null);
@@ -1432,12 +1437,6 @@ function CreateCharacterSteps({
     const back = (creation: Record<string, unknown> = later.creation) => {
       if (later.review) return setLater(null);
       if (later.at > 0) return setLater({ ...later, at: later.at - 1, back: true });
-      // The roll typed is the draft's hit points now: kept, so going forward again doesn't log it twice.
-      const typedHp = hpRule ? (hpRule.dice ? hpFromRoll(hpText, hpRule) : parseHpMax(hpText)) : null;
-      if (hpText.trim() !== '' && typeof typedHp === 'number') {
-        setKeptHp(typedHp);
-        resetHp();
-      }
       setDrafted(later.character.id);
       setDraftRef(later.character);
       setAfterWho({ character: later.character, creation, steps: later.steps });
@@ -2204,6 +2203,8 @@ function CreateCharacterSteps({
               setResumeUnpick(false);
               setWho(null);
               showSaved(c);
+              setKeptHp(c.hpMax);
+              resetHp();
               setError(null);
               setPath('guided');
             });
