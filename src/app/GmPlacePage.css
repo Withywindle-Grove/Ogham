@@ -50,9 +50,8 @@
 
 .place-page__title-words {
   display: flex;
-  /* The name's column asks for its floor (13 rem) beside the actions; where the card can't give it that, the actions go
-     under the name (ap-16, page 16 T12 A; placeHeadFit.ts). It is never wider than its line, so a single word wider
-     than the line breaks rather than pushing the page sideways (the lead, 2026-11-14). */
+  /* The name's column is never wider than its line, so a single word wider than the line breaks rather than pushing the
+     page sideways (the lead, 2026-11-14). */
   flex: 1 1 var(--place-name-floor);
   flex-direction: column;
   gap: var(--space-2);
@@ -79,36 +78,6 @@
   margin: 0;
   color: var(--muted);
   font-size: var(--text-14);
-}
-
-.place-page__head-actions {
-  display: flex;
-  flex: none;
-  gap: var(--space-2);
-}
-
-/* ap-16 (page 16, T12 A): a card too narrow for the book button beside the name's floor puts it on a line of its
-   own under the name and its line, at the right (ft-1); the name and its line take the card's whole width. */
-.place-page__title-row--under {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.place-page__title-row--under .place-page__title-words {
-  flex: none;
-}
-
-.place-page__title-row--under .place-page__head-actions {
-  align-self: flex-end;
-}
-
-/* The book button (pp93-1; 93-16): the scroll icon alone, square; pressed, the Selected look of every `aria-pressed`
-   secondary button (buttons.css). Its words are its spoken name, "From the book". */
-.place-page__book {
-  flex: none;
-  inline-size: var(--tap-step);
-  min-block-size: var(--tap-step);
-  padding: 0;
 }
 
 .place-page__rows {

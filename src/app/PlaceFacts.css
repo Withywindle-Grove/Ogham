@@ -61,8 +61,3 @@
   font-weight: var(--weight-heading);
   line-height: var(--line-heading);
 }
-
-/* Book mode's text (gt-1; pp93-1; 93-16): the book's text for the GM in place of the place rows, as the rows stand. */
-.book-text__body {
-  min-width: 0;
-}
