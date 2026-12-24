@@ -93,10 +93,39 @@ describe('1. reading a person’s holds (dg-10, dg-15)', () => {
     expect(personHolds(sedge('a lantern'), ENTRIES, ORDER)).toBeNull();
   });
 
-  // Purpose: the same item listed twice on one person is one thing (one key), the first line kept.
+  // Purpose: the same item listed twice on one person, with nothing of its own on either line but a note, is one thing
+  // (one key), the first line kept.
   it('keeps one row for an item listed twice on her', () => {
     const holds = personHolds(sedge([{ itemId: 'iron-key', note: 'At her neck' }, { itemId: 'iron-key', note: 'Again' }]), ENTRIES, ORDER);
     expect(holds?.things.map((t) => t.note)).toEqual(['At her neck']);
+  });
+
+  // Purpose (#2097): two magic things on one listed item are two rows, each with its own words, magic item and count. The
+  // first keeps the key an only line has, so what was given before still reads as given; the second's names its place.
+  it('keeps both of two magic things on one listed item', () => {
+    const green = { itemId: 'iron-key', text: 'Green glass key', qty: 2, magicItem: { name: 'Key of the Slate Mere', text: 'It opens water.' } };
+    const bone = { itemId: 'iron-key', text: 'Bone key', magicItem: { name: 'Heron’s Bill', text: 'It opens reeds.' } };
+    const holds = personHolds(sedge([{ itemId: 'wardens-lantern' }, green, bone]), ENTRIES, ORDER);
+    expect(holds?.things.slice(1).map((t) => [t.key, t.name, t.bookName, t.qty, t.magic?.name])).toEqual([
+      ['held:mother-sedge:iron-key', 'Green glass key', 'Green glass key', 2, 'Key of the Slate Mere'],
+      ['held:mother-sedge:holds-3', 'Bone key', 'Bone key', 1, 'Heron’s Bill'],
+    ]);
+    expect(holds?.missing).toBe(0);
+    expect(personHolds(sedge([bone]), ENTRIES, ORDER)?.things[0]?.key).toBe('held:mother-sedge:iron-key');
+  });
+
+  // Purpose (#2097): a plain line and a magic one on the same item are two things, whichever comes first, and so is each
+  // line with words or a count of its own; a plain line that repeats a plain one is not, wherever it stands.
+  it('drops only a plain line that repeats a plain one', () => {
+    const plain = { itemId: 'iron-key' };
+    const magic = { ...plain, magicItem: { name: 'Heron’s Bill', text: 'It opens reeds.' } };
+    const keysOf = (...lines: unknown[]) => personHolds(sedge(lines), ENTRIES, ORDER)?.things.map((t) => heldOfKey(t.key)?.itemId);
+    expect(keysOf(plain, magic)).toEqual(['iron-key', 'holds-2']);
+    expect(keysOf(magic, plain)).toEqual(['iron-key', 'holds-2']);
+    expect(keysOf(magic, plain, plain)).toEqual(['iron-key', 'holds-2']);
+    // One is what a line without a count says.
+    expect(keysOf(plain, { ...plain, qty: 1 }, { ...plain, qty: 1 })).toEqual(['iron-key']);
+    expect(keysOf(plain, { ...plain, qty: 3 }, { ...plain, units: 5 }, { ...plain, text: 'A key on a string' })).toEqual(['iron-key', 'holds-2', 'holds-3', 'holds-4']);
   });
 });
 

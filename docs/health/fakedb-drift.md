@@ -6,6 +6,7 @@ Format: `- YYYY-MM-DD — #<issue or PR> — what differed (stand-in vs real) �
 
 ## Lines
 
+- 2026-12-23 — #2097 — the stand-in moves a pack's `updated_at` only when the pack is imported or updated, where the real database stamps it on every save of an entry too (a homebrew entry, `private.bump_pack_content_rev`): a thing given before such an edit still counts as given from an unchanged pack there. Left as it is: homebrew holds no person with a magic thing in any test — the third review of #2097
 - 2026-12-23 — #1924 — the stand-in's `choose_party_group` lets a player join a group that is in another place, where the real one leaves that to the GM (`private.groups_together`). Left as it is — the first run of `placeReads.scenario.ts` on the real database
 - 2026-12-23 — #1924 (review fixes) — the stand-in has no `private.follow_into_group`: a new group gets no visit to the place it came from, and its number keeps the last place of the earlier group until it moves. Left as it is: the scenarios assert no place of a new group before it moves — found writing the scenarios of the review's fix round
 - 2026-12-23 — #1924 — the stand-in's players' encounter check took a list for a check, where the real `encounter_check_for_players` takes an object only; it follows the real one now — the review of #1924 (nit 12)

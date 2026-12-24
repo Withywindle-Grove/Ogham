@@ -531,6 +531,29 @@ describe('3. from the old rows, through the stand-in database', () => {
     expect(document.querySelector('.toast')).toBeNull();
   });
 
+  // Purpose (#2097): two magic things on one listed item are two rows. The first, given before the app told them apart (its
+  // send names the item), still reads as given; the second is still hers, and goes to Wren under its own words.
+  it('gives the second of two magic things on one listed item, and leaves the first as it was', async () => {
+    const user = userEvent.setup();
+    const magic = (words: string, name: string) => ({ itemId: 'iron-key', text: words, magicItem: { name, text: 'It hums.' } });
+    carrying([magic('Green glass key', 'Key of the Slate Mere'), magic('Bone key', 'Heron’s Bill')]);
+    const { row } = await atShed();
+    const view = page(row);
+    const line = () => view.container.querySelector('.person-carries')?.textContent;
+    await waitFor(() => expect(line()).toBe('Carries: Green glass key, Bone key.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('Green glass key'));
+    await giveTo('Give the Green glass key', 'Wren');
+    await waitFor(() => expect(line()).toBe('Carries: Bone key. Green glass key sent to Wren.'));
+    const sent = () => world.tables.events.flatMap((e) => (typeof e.reason === 'string' ? (e.reason.match(/held:[a-z0-9:-]+/g) ?? []) : []));
+    expect(new Set(sent())).toEqual(new Set(['held:mother-sedge:iron-key']));
+    await user.click(within(await shedSheet()).getByText('Bone key'));
+    await giveTo('Give the Bone key', 'Wren');
+    await waitFor(() => expect(line()).toBe('Carries nothing now.'));
+    expect(new Set(sent())).toEqual(new Set(['held:mother-sedge:iron-key', 'held:mother-sedge:holds-2']));
+    expect(world.tables.inventory_lines.map((l) => l.name).filter((n) => /key$/.test(String(n)))).toEqual(['Green glass key', 'Bone key']);
+  });
+
   // Purpose (#2073): things in words alone are rows like any other, never "isn't in your packs": a stack shows its count and
   // its worth, two of its five go to Wren and three stay, worth less; a line longer than a name can be goes too, cut to
   // 200 characters, so it never stops Send all.

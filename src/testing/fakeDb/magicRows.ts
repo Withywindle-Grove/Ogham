@@ -8,7 +8,7 @@
 // mirrors: private.magic_spot from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: private.keep_magic_item from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: private.tie_magic_line from 20261223120000_m2_1665_magic_rows_shown.sql
-// mirrors: private.tie_sent_magic from 20261226000105_fix_1960_magic_item_names.sql
+// mirrors: private.tie_sent_magic from 20261226020716_scene_2097_which_of_two.sql
 // mirrors: public.show_magic_row from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_item_rows from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_rows_shown from 20261226010105_fix_2027_names_in_shown_rows.sql
@@ -152,19 +152,22 @@ function tieLine(tables: MagicTables, item: Row, lineId: string): void {
   item.line_ids = [...new Set([...ids(item), ...parts.filter((id) => !tables.magic_items.some((m) => m !== item && ids(m).includes(id)))])];
 }
 
+/** A name as the database keeps it: 200 letters at most, trimmed after the cut. */
+const cut = (name: string): string => [...name].slice(0, 200).join('').trim();
+
 /** private.tie_sent_magic: the lines one send of the GM's made, tied to the magic items on record. */
 export function tieSentMagic(tables: MagicTables, sent: Row): void {
   if (tables.magic_items.every((m) => m.campaign_id !== sent.campaign_id)) return;
   const said = isObject(sent.after) && Array.isArray(sent.after.rows) ? sent.after.rows : list((JSON.parse(String(sent.reason ?? '{}')) as { find?: Row }).find?.rows);
   const made = tables.events
     .filter((e) => e.campaign_id === sent.campaign_id && e.request_id === sent.request_id && e.type === 'find.give' && e.target_table === 'inventory_lines' && !e.before && !e.reverts_event_id)
-    .flatMap((e) => (isObject(e.after) ? [{ id: String(e.target_id), name: e.after.name, entry: e.after.source_entry_id ?? null }] : []));
+    .flatMap((e) => (isObject(e.after) ? [{ id: String(e.target_id), name: e.after.name, entry: e.after.source_entry_id ?? null, pack: e.after.source_pack_id ?? null }] : []));
   const wanted = [...new Set(said.map(String).filter((k) => !k.endsWith(':coin')))].flatMap((key) => {
     const where = magicPlaceOf(tables, sent.campaign_id, sent.target_id, key);
     const line = where?.list[where.at];
     if (!where || !isObject(line)) return [];
     const itemId = itemIdOf(line);
-    const text = words(line.text).slice(0, 200);
+    const text = cut(words(line.text));
     return [{ where, line, itemId, text, thing: itemId || text }];
   });
   // Several of one thing go by their order, and only when the send made as many lines of it as it names rows.
@@ -172,7 +175,23 @@ export function tieSentMagic(tables: MagicTables, sent: Row): void {
     const same = wanted.filter((o) => o.thing === w.thing);
     const got = made.filter((l) => (w.itemId !== '' && l.entry === w.itemId) || (l.entry === null && l.name === w.text));
     const item = nameOf(w.line) ? itemAt(tables, sent.campaign_id, w.where) : undefined;
-    if (item && got.length === same.length) tieLine(tables, item, got[same.indexOf(w)]!.id);
+    const its = got[same.indexOf(w)];
+    if (!item || !its || got.length !== same.length) continue;
+    const onPerson = w.where.source !== 'place';
+    const byRef = words(w.line.itemId) === '';
+    const itsPack = !onPerson || byRef || its.pack === w.where.pack;
+    const savedSince = (id: unknown) => String(tables.packs.find((p) => p.id === id)?.updated_at ?? '') >= String(sent.created_at);
+    const ofCampaign = (row: Row) => row.campaign_id === sent.campaign_id;
+    const changes = (e: Row) =>
+      onPerson
+        ? !['rules.setOptions', 'rules.homebrew', 'homebrew.save'].includes(String(e.type))
+        : e.type === 'library.update' && tables.campaign_packs.some((a) => ofCampaign(a) && a.pack_id === w.where.pack && a.id === e.target_id);
+    const keyTells =
+      !savedSince(w.where.pack) &&
+      !w.where.list.some((o) => isObject(o) && itemIdOf(o) === w.itemId && cut(words(o.text)) === its.name) &&
+      (!onPerson || !tables.campaign_packs.some((a) => ofCampaign(a) && !tables.packs.find((p) => p.id === a.pack_id)?.campaign_id && savedSince(a.pack_id))) &&
+      !tables.events.some((e) => ofCampaign(e) && e.target_table === 'campaign_packs' && Number(e.seq) > Number(sent.seq) && changes(e));
+    if (its.entry === null || (itsPack && ((w.text !== '' && its.name === w.text) || keyTells))) tieLine(tables, item, its.id);
   }
 }
 

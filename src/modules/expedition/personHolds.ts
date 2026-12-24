@@ -7,7 +7,7 @@ import { amountWords, priceWords, type Denomination } from '../inventory/coinWor
 import { plainLinks } from '../library/linkMarks.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { heldKey } from './findSend.ts';
-import { countsOf, heldTreasureOf, whole, type HeldTreasure } from './heldTreasure.ts';
+import { countsOf, heldLineId, heldTreasureOf, whole, type HeldTreasure } from './heldTreasure.ts';
 import { leftWorth, type ThingRow } from './hoard.ts';
 import type { RowUnits, Take } from './hoardUnits.ts';
 import { magicItemOf } from './placeFromPack.ts';
@@ -25,7 +25,10 @@ export interface HoldsEntry {
 
 /** One thing she carries, found in an attached pack. */
 export interface HeldThing {
-  /** Its held key in the log (`heldKey`): the person's id and the item's bare id. */
+  /**
+   * Its held key in the log (`heldKey`): the person's id and the item's bare id; for another line of an item she has
+   * already, its place in her list in the item's stead (`heldLineId`, as coin has; #2097).
+   */
   key: string;
   itemId: string;
   name: string;
@@ -129,12 +132,16 @@ export function personOf<T extends HoldsEntry>(entries: readonly T[], personId: 
   return ofKindByRef(firstOfEach(ranked(entries.filter((e) => e.kind === 'npc'), order, placePack)), 'npc', personId) ?? null;
 }
 
+/** A held line that says nothing of its own but a note: no words, no magic item, and no count but the 1 that a line without one has. */
+const isPlain = (line: Record<string, unknown>): boolean => !text(line.text) && line.magicItem === undefined && line.units === undefined && (line.qty ?? 1) === 1;
+
 /**
  * What she carries (dg-10, dg-15): each `holds` line's item (`itemId` in her own pack only; `itemRef` with its pack
  * dropped, as a shop's stock line, found in her own pack first and then in the packs' order); `qty` a whole number of 1 or more, else 1 (the
  * checker warns), and the single pieces it sends (`pieces`, KG-6); the book's `note`. A line whose item no attached pack has,
- * or that names nothing, is counted. The same item twice on her is one thing, the first line kept. A line in the hoard's
- * shape is her coin or a lump, words alone included (`treasure`, EB1), never counted. Null when she holds nothing.
+ * or that names nothing, is counted. The same item twice on her is two things (#2097), but for a plain line (`isPlain`) that
+ * repeats a plain one: that is one, the first line kept. A line in the hoard's shape is her coin or a lump, words alone
+ * included (`treasure`, EB1), never counted. Null when she holds nothing.
  */
 export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], order: readonly string[]): PersonHolds | null {
   const lines = isObject(person.data) && Array.isArray(person.data.holds) ? person.data.holds : [];
@@ -151,6 +158,8 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
   const own = items.filter((e) => e.packId === person.packId);
   const things: HeldThing[] = [];
   const treasure: HeldTreasure[] = [];
+  // The keys of the items a plain line of hers names.
+  const plain = new Set<string>();
   let missing = 0;
   for (const [index, line] of lines.entries()) {
     // Coin or a lump (AS-T4, EB1): read as such, never counted missing.
@@ -163,14 +172,19 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
     const id = itemId || (isObject(line) ? bare(text(line.itemRef)) : '');
     const pool = itemId ? own : items;
     // Its own id first; else the item whose `replaces` names it (spec setting-format A-D12, #365). The key keeps the
-    // line's id, so a send logged before the rename still marks it.
+    // line's id, so a send logged before the rename still marks it. The first line of an item has the item's key, as an
+    // only line has, so what was given before #2097 still reads as given.
     const found = ofKindByRef(pool, 'item', id);
-    const key = found ? heldKey(person.packEntryId, id) : null;
-    if (!found || !key) {
+    const itemKey = found ? heldKey(person.packEntryId, id) : null;
+    const key = itemKey && things.some((t) => t.key === itemKey) ? heldKey(person.packEntryId, heldLineId(index)) : itemKey;
+    if (!found || !itemKey || !key) {
       missing += 1;
       continue;
     }
-    if (things.some((t) => t.key === key)) continue;
+    if (isObject(line) && isPlain(line)) {
+      if (plain.has(itemKey)) continue;
+      plain.add(itemKey);
+    }
     const note = isObject(line) ? text(line.note) : '';
     const magic = isObject(line) ? magicItemOf(line) : null;
     const bookName = magic && isObject(line) ? plainLinks(text(line.text)) : '';
