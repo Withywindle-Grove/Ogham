@@ -6,6 +6,8 @@
 //   * a name no attached pack has counts for nothing;
 //   * the card made from the picked pieces has each one's Detail row with its count, and the other side's names.
 import { describe, expect, it, vi } from 'vitest';
+import { otherSideName } from '../modules/expedition/encounterSequence.ts';
+import { composePackPlace } from '../modules/expedition/placeFromPack.ts';
 import type { Piece, PieceKind } from '../modules/expedition/placePlay.ts';
 import { foesToMeet, meetablesAt, metCardParts } from './placeMeet.ts';
 import type { AtHandPlace, AtHandRead } from './placeLinesAtHand.ts';
@@ -197,6 +199,76 @@ describe('a creature’s own hit points at a place (#2010)', () => {
   // stat block's own stand.
   it('reads past stored hit points that are no list of numbers', () => {
     for (const hp of ['9', [], [-1, 'x'], {}]) expect(hitPoints([{ statBlockId: 'bar-lurker', count: 2, hp } as never])).toEqual(['2d8 (9)']);
+  });
+});
+
+describe('two groups of one creature at a place (#2096)', () => {
+  const at = (contents: unknown[]): AtHandPlace => ({ ...place, entryId: 'the-jetty', data: { contents } });
+  const crabs = (more: Record<string, unknown>) => ({ statBlockId: 'mud-crab', ...more });
+
+  // Purpose (Francis, 24 Dec 2026, "A"): Location has a box for each group the pack marks, each with its own number and
+  // key, so the GM can meet one or both.
+  it.fails('lists each marked group on its own', () => {
+    const found = meetablesAt([], at([crabs({ id: 'by-day', count: 2, hp: 5 }), crabs({ id: 'by-night', count: 3 })]), read);
+    expect(found.map((m) => m.meet)).toEqual([
+      { statBlockId: 'mud-crab', count: 2, hp: [5, 5] },
+      { statBlockId: 'mud-crab', count: 3 },
+    ]);
+    expect(new Set(found.map((m) => m.key)).size).toBe(2);
+  });
+
+  // Purpose: with an appearance on each line the groups are pieces of the place, and Location still lists both, in the
+  // pieces' order, each with its own line's number: two groups may have the same words and the same count.
+  it.fails('lists each marked group when they are pieces of the place', () => {
+    const LOOK = 'Claws in the mud.';
+    const made = (statLine: string) => ({ ...piece('person', statLine), text: LOOK });
+    const [night, day] = [made('mud-crab ×3'), made('mud-crab ×2')];
+    const contents = [crabs({ id: 'by-day', count: 2, hp: 5, appearance: LOOK }), crabs({ id: 'by-night', count: 3, hp: 6, appearance: LOOK })];
+    expect(meetablesAt([night, day], at(contents), read).map((m) => m.meet)).toEqual([
+      { piece: night.id, statBlockId: 'mud-crab', count: 3, hp: [6, 6, 6] },
+      { piece: day.id, statBlockId: 'mud-crab', count: 2, hp: [5, 5] },
+    ]);
+    const twins = [made('mud-crab ×2'), made('mud-crab ×2')];
+    const same = [crabs({ id: 'by-day', count: 2, hp: 5, appearance: LOOK }), crabs({ id: 'by-night', count: 2, hp: 6, appearance: LOOK })];
+    expect(meetablesAt(twins, at(same), read).map((m) => [m.meet.piece, m.meet.hp])).toEqual([
+      [twins[0]!.id, [5, 5]],
+      [twins[1]!.id, [6, 6]],
+    ]);
+  });
+
+  // Purpose: a look too long for one piece makes two, and its group is still listed once.
+  it.fails('lists a group with a long look once', () => {
+    const long = `${'Claws in the mud. '.repeat(260)}They wait.`;
+    const contents = [crabs({ id: 'by-day', count: 2, appearance: long }), crabs({ id: 'by-night', count: 3, appearance: long })];
+    const parts = composePackPlace({ packId: 'pack-reed', packEntryId: 'the-jetty', name: 'The jetty', data: { contents } as never });
+    if (!parts.ok) throw new Error(parts.message);
+    const pieces = parts.parts.pieces.map((p) => ({ ...piece('person', p.gm_stat_line), text: p.body }));
+    expect(pieces.length).toBeGreaterThan(2);
+    expect(meetablesAt(pieces, at(contents), read).map((m) => m.count)).toEqual(['2', '3']);
+  });
+
+  // Purpose: a group whose piece the GM changed is that group still: its new number wins, and the other group stays.
+  it.fails('keeps the groups apart when the GM changes a piece', () => {
+    const contents = [crabs({ id: 'by-day', count: 2, appearance: 'By day.' }), crabs({ id: 'by-night', count: 3, appearance: 'By night.' })];
+    const counted = { ...piece('person', 'mud-crab ×7'), text: 'By day.' };
+    const worded = { ...piece('person', 'mud-crab ×3'), text: 'By night, asleep.' };
+    expect(meetablesAt([counted, worded], at(contents), read).map((m) => m.meet)).toEqual([
+      { piece: counted.id, statBlockId: 'mud-crab', count: 7 },
+      { piece: worded.id, statBlockId: 'mud-crab', count: 3 },
+    ]);
+  });
+
+  // Purpose: marked lines never join, and the unmarked ones beside them still do.
+  it.fails('joins the lines with no mark beside a marked one', () => {
+    expect(meetablesAt([], at([crabs({ count: 1 }), crabs({ id: 'by-night', count: 5 }), crabs({ count: 2 })]), read).map((m) => m.count)).toEqual(['3', '5']);
+  });
+
+  // Purpose: two groups of one creature are one kind to the other side ("Mud crab", never "The others"), each with its
+  // own box on the card.
+  it('names two groups of one creature as the one kind', () => {
+    const { details, others } = metCardParts([{ statBlockId: 'mud-crab', count: 2 }, { statBlockId: 'mud-crab', count: 3 }], read);
+    expect(details.map((d) => d.count)).toEqual(['2', '3']);
+    expect(otherSideName(others)).toBe('Mud crab');
   });
 });
 

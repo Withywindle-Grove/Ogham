@@ -229,6 +229,35 @@ describe('Start encounter from who is at the place', () => {
     expect(box.textContent).toContain('Hit points 9, 4, 4');
   });
 
+  // Purpose (#2096; Francis, 24 Dec 2026, "A"): lurkers by day and by night, marked apart and with a look each. The night's
+  // Danger box starts the night's group alone; Location has a box for each, and both picked are two in the panel.
+  it.fails('meets the marked group of a Danger box alone, and either or both from Location', async () => {
+    const box = (title: string, fight: string[]) => ({ title, box: [{ p: 'Something moves in the reeds.' }], tap: { fight } });
+    const t = await table({
+      playerView: { text: SHED_WORDS },
+      contents: [
+        { id: 'lurkers-by-day', statBlockId: 'bog-lurker', count: '1d4', appearance: 'Shapes at the ford.' },
+        { id: 'lurkers-by-night', statBlockId: 'bog-lurker', count: '2d6', appearance: 'Shapes in the reeds.' },
+      ],
+      gm: { text: { blocks: [box('By night', ['lurkers-by-night']), box('At any time', ['bog-lurker'])] } },
+    });
+    const tap = scene(t);
+    // The box that meets both groups names the creature once.
+    const [night, ...others] = await screen.findAllByRole('button', { name: 'Open the encounter: Bog lurker' });
+    expect(others).toHaveLength(1);
+    await tap.click(night!);
+    await waitFor(() => expect(world.tables.waiting_encounters.map((w) => w.pieces)).toEqual([[{ statBlockId: 'bog-lurker', count: '2d6' }]]));
+    const sheet = await location(tap);
+    const boxes = await sheet.findAllByRole('checkbox');
+    expect(boxes.map((b) => b.querySelector('strong')!.textContent)).toEqual(['Bog lurker, 1d4', 'Bog lurker, 2d6']);
+    await tap.click(boxes[0]!);
+    expect(boxes.map((b) => b.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+    await tap.click(boxes[1]!);
+    await tap.click(sheet.getByRole('button', { name: 'Start encounter' }));
+    await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(2));
+    expect(world.tables.waiting_encounters[1]!.pieces).toEqual([expect.objectContaining({ statBlockId: 'bog-lurker', count: '1d4' }), expect.objectContaining({ statBlockId: 'bog-lurker', count: '2d6' })]);
+  });
+
   // Purpose (97-G12): two creatures there: a box each by name and count, and a pick writes nothing by itself, and a second
   // tap takes it off; both picked are met together and the answers name them "The others"; Resolve encounter ends it
   // and the place keeps its pieces as they were.

@@ -138,6 +138,69 @@ describe('a danger box and every line of its creature (#2010)', () => {
   });
 });
 
+describe('a danger box and a group that stands apart (#2096)', () => {
+  /** Each foe the box meets: its creature, its count and its hit points. */
+  const met = (contents: unknown[], fight: string[]) => {
+    const place = { contents, gm: { text: { blocks: [{ box: [{ p: 'Something shifts under the straw.' }], tap: { fight } }] } } };
+    const tap = bookRowsOf(place, [])[0]!.tap;
+    return tap?.kind === 'fight' ? tap.foes.map((f) => [f.statBlockId, f.count, ...(f.hp ? [f.hp] : [])]) : null;
+  };
+  const lurker = (more: Record<string, unknown>) => ({ statBlockId: 'bog-lurker', ...more });
+  const DAY = lurker({ id: 'lurkers-by-day', count: '1d4', note: 'at the ford' });
+  const NIGHT = lurker({ id: 'lurkers-by-night', count: '2d6', note: 'in the reeds' });
+
+  // Purpose (Francis, 24 Dec 2026, "A"): a box that names a group by its line's `id` starts that group alone, with its
+  // number, whichever line comes first.
+  it.fails('meets only the group it names', () => {
+    expect(met([DAY, NIGHT], ['lurkers-by-night'])).toEqual([['bog-lurker', '2d6']]);
+    expect(met([DAY, NIGHT], ['lurkers-by-day'])).toEqual([['bog-lurker', '1d4']]);
+    expect(met([lurker({ id: 'ford', count: 2, hp: 9 }), lurker({ id: 'reeds', count: 3, hp: 4 })], ['reeds'])).toEqual([['bog-lurker', '3', [4, 4, 4]]]);
+  });
+
+  // Purpose: a box that names the stat block meets every line of it (chp-5). A marked line never joins another, whole
+  // counts too; the lines with no mark still join.
+  it.fails('meets every group of a creature it names, each on its own', () => {
+    expect(met([lurker({ id: 'ford', count: 2 }), lurker({ id: 'reeds', count: 3 })], ['bog-lurker'])).toEqual([
+      ['bog-lurker', '2'],
+      ['bog-lurker', '3'],
+    ]);
+    expect(met([lurker({ count: 1, hp: 9 }), lurker({ id: 'reeds', count: 5 }), lurker({ count: 2, hp: 4 })], ['bog-lurker'])).toEqual([
+      ['bog-lurker', '3', [9, 4, 4]],
+      ['bog-lurker', '5'],
+    ]);
+  });
+
+  // Purpose: a group named, and met again through its stat block or its own name, comes once.
+  it.fails('meets a group once, however often the box names it', () => {
+    expect(met([DAY, NIGHT], ['lurkers-by-night', 'bog-lurker', 'lurkers-by-night'])).toEqual([
+      ['bog-lurker', '2d6'],
+      ['bog-lurker', '1d4'],
+    ]);
+  });
+
+  // Purpose: an `id` that an earlier line of the place has, or that is not lower-case letters, digits and dashes, marks
+  // nothing: the line joins the others, and a box that names the `id` meets the first line that has it.
+  it.fails('reads a repeated id and a badly written one as no mark', () => {
+    const twice = [lurker({ id: 'reeds', count: 1 }), lurker({ id: 'reeds', count: 2 }), lurker({ id: 'The Ford', count: 4 }), lurker({ id: 7, count: 8 })];
+    expect(met(twice, ['bog-lurker'])).toEqual([
+      ['bog-lurker', '1'],
+      ['bog-lurker', '14'],
+    ]);
+    expect(met(twice, ['reeds'])).toEqual([['bog-lurker', '1']]);
+  });
+
+  // Purpose: an `id` that is also a stat block's names the group, not the creature, so the rules' order is the pack's to
+  // rely on.
+  it.fails('takes a group’s id before a stat block’s', () => {
+    expect(met([lurker({ count: 3 }), { id: 'bog-lurker', statBlockId: 'mud-crab', count: 2 }], ['bog-lurker'])).toEqual([['mud-crab', '2']]);
+  });
+
+  // Purpose: a group whose creature is a required pack's (`statBlockRef`) is named by its `id` too.
+  it.fails('meets a group whose creature is a required pack’s', () => {
+    expect(met([lurker({ count: 3 }), { id: 'reeds', statBlockRef: 'fen-rules:bog-lurker', count: 2 }], ['reeds'])).toEqual([['bog-lurker', '2']]);
+  });
+});
+
 describe('the rows of a place whose marks are wrong', () => {
   // Purpose: a mark where it is not read gives nothing: a repeated id, an id not in lower case, an id on a source or on
   // a danger box, aloud or tap on a heading, aloud on a lead, a tap with no key, two keys or an unknown one. A tap that
