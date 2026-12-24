@@ -262,7 +262,12 @@ export async function keepSceneSecrets({ world, registry, userOf, did, sweepHere
   await did(world.gm, showBookRow, row('cm-hidden'));
   await did(world.gm, hideBookRow, row('cm-hidden'));
   await undoLast('place.showRow', 'place_row_shows', (await did(world.gm, showBookRow, row('cm-undone')))!);
-  await did(world.gm, giveFind, { campaignId, to: world.wrenId, placeId: mill, things: [{ name: 'A green glass dagger', qty: 1 }], coins: {}, rows: [{ key: '0:thing', qty: 1, of: 1 }] });
+  // The dagger says where it was read, so the send copies its real name onto the GM's line (`after.items`, #2113).
+  const { content_rev: rev } = must(await world.admin.from('packs').select('content_rev').eq('id', packId).single());
+  const from = { row: '0:thing', pack: packId, rev };
+  await did(world.gm, giveFind, { campaignId, to: world.wrenId, placeId: mill, things: [{ name: 'A green glass dagger', qty: 1, from }], coins: {}, rows: [{ key: '0:thing', qty: 1, of: 1 }] });
+  const written = must(await world.admin.from('events').select('after').eq('campaign_id', campaignId).eq('type', 'find.give').eq('target_id', mill).order('seq', { ascending: false }).limit(1));
+  if (!JSON.stringify(written).includes(mark(4))) throw new Error("the send did not write down the dagger's real name");
   const dagger = { campaignId, placeId: mill, itemKey: '0:thing' };
   await did(world.gm, showMagicRow, { ...dagger, rowId: 'cm-glow' });
   await did(world.gm, showMagicRow, { ...dagger, rowId: 'cm-keen' });

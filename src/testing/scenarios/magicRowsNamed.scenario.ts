@@ -69,10 +69,11 @@ export const scenarios: Scenario[] = [
     says: 'a pack update that renames a magic item uncovers neither its old name nor its new one in a shown property, and an item shown in full reads as written',
     mirrors: mirrors('private.keep_magic_names, public.magic_rows_shown'),
     async run(ctx) {
-      const m = await atTheLoft(ctx, loftPack([NAMED_DAGGER]));
+      // The same two properties throughout: an update that changes the name and them is not the same item for sure (#2112).
+      const m = await atTheLoft(ctx, loftPack([{ text: FACE, magicItem: { name: SLIVER, properties: [OWN_NAME, KEEN] } }]));
       await hand(ctx, m, m.wren, 0);
       const [line] = await linesOf(ctx, m, FACE);
-      const renamed = (name: string, text: string) => loftPack([{ text: FACE, magicItem: { name, properties: [OWN_NAME, { ...KEEN, text }] } }]);
+      const renamed =(name: string, text: string) => loftPack([{ text: FACE, magicItem: { name, properties: [OWN_NAME, { ...KEEN, text }] } }]);
       await ctx.as('gm', showMagicRow, { ...m.dagger, rowId: OWN_NAME.id });
       await update(ctx, m, renamed('Shard of the Low Mere', 'The Shard of the Low Mere never dulls.'));
       // By its line, which leaves the item's record under the old name; the pack renames it again after.
@@ -86,7 +87,7 @@ export const scenarios: Scenario[] = [
       expect(leaksIn(await everything(ctx, 'playerB', m), [...NAMES, 'Shard', 'Low Mere', 'Tooth'])).toEqual([]);
 
       // One name inside the other, the short one kept first: the whole of the longer is covered.
-      const grown = await atTheLoft(ctx, loftPack([{ text: FACE, magicItem: { name: 'Sliver', properties: [OWN_NAME] } }]));
+      const grown = await atTheLoft(ctx, loftPack([{ text: FACE, magicItem: { name: 'Sliver', properties: [OWN_NAME, KEEN] } }]));
       await hand(ctx, grown, grown.wren, 0);
       const [longer] = await linesOf(ctx, grown, FACE);
       const own = await ctx.as('gm', showMagicRow, { ...grown.dagger, rowId: OWN_NAME.id });

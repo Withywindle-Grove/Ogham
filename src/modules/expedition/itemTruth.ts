@@ -43,7 +43,7 @@ export const ITEM_TRUTH_COMMANDS = [showItemTruth] as const;
  * anyone else this is empty. Lines since dropped are still listed: the database names only lines that are there. A send
  * that made more or fewer lines than it named things tells nothing: which is which would be a guess.
  */
-function sentLinesOf(events: readonly LogEvent[]): { placeId: string; itemKey: string; sentAt: string; sentSeq: number; line: LogEvent & { targetId: string } }[] {
+function sentLinesOf(events: readonly LogEvent[]): { placeId: string; itemKey: string; sentAt: string; sentSeq: number; recorded: boolean; line: LogEvent & { targetId: string } }[] {
   const reverted = new Set(events.flatMap((e) => (e.revertsEventId ? [e.revertsEventId] : [])));
   const byRequest = new Map<string, LogEvent[]>();
   for (const e of events) {
@@ -60,7 +60,7 @@ function sentLinesOf(events: readonly LogEvent[]): { placeId: string; itemKey: s
     // Coin makes no line: a hoard's coin says so in its key, a person's in its units.
     const coin = new Set(find.units.flatMap((u) => (u.coin === undefined ? [] : [u.key])));
     const things = find.rows.filter((key) => !key.endsWith(':coin') && !coin.has(key));
-    return things.length === made.length ? things.map((itemKey, at) => ({ placeId, itemKey, sentAt: said.createdAt, sentSeq: said.seq, line: made[at]! })) : [];
+    return things.length === made.length ? things.map((itemKey, at) => ({ placeId, itemKey, sentAt: said.createdAt, sentSeq: said.seq, recorded: Array.isArray(said.after?.items), line: made[at]! })) : [];
   });
 }
 
@@ -82,6 +82,8 @@ export interface FoundThing {
   /** When it was sent, and where in the log. */
   sentAt: string;
   sentSeq: number;
+  /** The send wrote down which magic item each thing was (`after.items`, #2113). */
+  recorded: boolean;
 }
 
 /** Where the GM's send found the thing that became this line; null when no send that stands made it. */
@@ -89,7 +91,7 @@ export function foundAtOf(events: readonly LogEvent[], lineId: string): FoundThi
   const sent = sentLinesOf(events).find((s) => s.line.targetId === lineId);
   if (!sent) return null;
   const { name, source_entry_id: entryId, source_pack_id: packId } = sent.line.after ?? {};
-  return { placeId: sent.placeId, itemKey: sent.itemKey, name: typeof name === 'string' ? name : '', entryId: typeof entryId === 'string' ? entryId : null, packId: typeof packId === 'string' ? packId : null, sentAt: sent.sentAt, sentSeq: sent.sentSeq };
+  return { placeId: sent.placeId, itemKey: sent.itemKey, name: typeof name === 'string' ? name : '', entryId: typeof entryId === 'string' ? entryId : null, packId: typeof packId === 'string' ? packId : null, sentAt: sent.sentAt, sentSeq: sent.sentSeq, recorded: sent.recorded };
 }
 
 /**

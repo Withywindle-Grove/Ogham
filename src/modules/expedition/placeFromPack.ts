@@ -14,6 +14,7 @@ import { readablePart, type ReadableData, type WholeData } from '../library/entr
 import { plainLinks } from '../library/linkMarks.ts';
 import { magicWordsOf } from '../library/magicRows.ts';
 import { NOTE_HEADINGS, PLACE_TEXT_MAX, toPlace, type Place, type PlaceNotes } from './placePlay.ts';
+import type { ReadFrom } from './findSend.ts';
 import { PLACE_TYPES } from './placeTree.ts';
 import { fromPackSentence } from './placeLog.ts';
 import { regionOfPlace } from './placeRegion.ts';
@@ -33,11 +34,11 @@ export interface PackPlaceEntry {
 }
 
 /** A pack's location with the GM's hidden part laid over (the GM's place page and place card): never what a place is made from. */
-export type WholePlaceEntry = Omit<PackPlaceEntry, 'data'> & { data: WholeData };
+export type WholePlaceEntry = Omit<PackPlaceEntry, 'data'> & { data: WholeData; /** The pack's version as the entry was read. */ from?: ReadFrom };
 
 /** A location as players may read it: its data's readable part (`readablePart`), as a place is made from it. */
 export function readablePlaceEntry(entry: WholePlaceEntry): PackPlaceEntry {
-  return { ...entry, data: readablePart(entry.data) };
+  return { packId: entry.packId, packEntryId: entry.packEntryId, name: entry.name, data: readablePart(entry.data) };
 }
 
 /** The kinds a piece made from a pack can be (07 "Pieces for Show players"). */

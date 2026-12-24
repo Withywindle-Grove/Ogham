@@ -142,7 +142,7 @@ export const scenarios: Scenario[] = [
     mirrors: { ...mirrors('private.book_block'), rule: `${mirrors('private.book_block').rule}; private.place_row_words in ${TABLE_TITLES}; private.person_for_players in ${PERSON_BOX}` },
     async run(ctx) {
       const m = await atTheMill(ctx, BOOK_ROW_BLOCKS);
-      const shown: { showId: string; block: RuleBlock; aloud: boolean }[] = [];
+      const shown: { showId: string; block: RuleBlock; aloud: boolean; named?: true }[] = [];
       for (const c of BOOK_ROW_CASES) {
         const input = m.row(c.rowId, c.tableRow === undefined ? {} : { tableRow: c.tableRow });
         if (c.refused !== undefined) {
@@ -150,9 +150,9 @@ export const scenarios: Scenario[] = [
           continue;
         }
         const showId = await ctx.as('gm', showBookRow, input);
-        shown.push({ showId: showId!, block: c.reads!, aloud: c.aloud === true });
+        shown.push({ showId: showId!, block: c.reads!, aloud: c.aloud === true, ...(c.named ? { named: true } : {}) });
         const row = (await reads(ctx, 'playerA', m))?.[0]?.rows.find((r) => r.showId === showId);
-        expect(row, `${c.what} (${ctx.side})`).toEqual({ showId, block: c.reads, aloud: c.aloud === true });
+        expect(row, `${c.what} (${ctx.side})`).toEqual({ showId, block: c.reads, aloud: c.aloud === true, ...(c.named ? { named: true } : {}) });
         const [stored] = await ctx.stored('place_row_shows', { id: showId });
         expect((stored!.words as { blocks: Row[] }).blocks[0]!.named, `${c.what}: the title marked as a name (${ctx.side})`).toBe(c.named);
       }

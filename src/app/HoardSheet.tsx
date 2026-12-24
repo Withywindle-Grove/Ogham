@@ -10,7 +10,7 @@ import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest } from '../core/undo.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { giveFind, goneUnits, liveSends, loadClockChanges, NOT_NAMED_WORDS, rowKey, sendOf, secondsAtSend, undoFind, type ClockChanges } from '../modules/expedition/findSend.ts';
+import { giveFind, goneUnits, liveSends, loadClockChanges, NOT_NAMED_WORDS, rowKey, sendOf, secondsAtSend, undoFind, type ClockChanges, type ReadFrom } from '../modules/expedition/findSend.ts';
 import { hoardRows, magicPieceOf, namedThings, rowTreasure, thingPieceHoard, thingWords, type Hoard, type HoardRow } from '../modules/expedition/hoard.ts';
 import { destroyTreasure, giveOutside, leftOf, loadDestroyed, taken, type DestroyedUnits, type Take } from '../modules/expedition/hoardUnits.ts';
 import { heldLinesOf, loadHolders, loadRevealed, showItemTruth } from '../modules/expedition/itemTruth.ts';
@@ -167,6 +167,7 @@ export function useHoards({
   campaign,
   row,
   place,
+  from = null,
   turns = null,
   onEdit,
   onChanged,
@@ -176,6 +177,8 @@ export function useHoards({
   campaign: OpenCampaign;
   row: GroupPlace | null;
   place: Record<string, unknown> | null;
+  /** The pack `place` was read from, and its version then. */
+  from?: ReadFrom | null;
   /** The expedition's step on the clock, for "Sent to Wren, turn 3." (TR1); null: the line names no turn. */
   turns?: TurnClock | null;
   onEdit: (piece: Piece) => void;
@@ -278,7 +281,7 @@ export function useHoards({
     const take: Take = one ? takeOf(one.stack, one.qty) : leftOf(gone);
     // Only rows some of which goes: a thing's place in the send is its place here (`namedThings`).
     const rows = all.filter((r) => giving.some((g) => rowKey(g.stack.row) === rowKey(r)));
-    const what = sendOf(rows, setting.libraryIds, take);
+    const what = sendOf(rows, setting.libraryIds, take, rowKey, () => from);
     setBusy(true);
     // Each thing whose magic item's piece is revealed, to any group, arrives named (HM3's pick; the local review of #10),
     // every one in the send. If the shows can't be read, those shown on this card still count.

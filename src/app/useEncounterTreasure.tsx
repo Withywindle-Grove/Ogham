@@ -67,7 +67,7 @@ export function useEncounterTreasure({
   /** The encounter whose last change was a Destroy. */
   const [destroyedIn, setDestroyedIn] = useState<string | null>(null);
   const [open, setOpen] = useState<{ card: string; item?: string; give?: string } | null>(null);
-  const read = useMemo(() => setting && { ...hoardSettingOf(setting.all, [], setting.packs), order: setting.packs.map((p) => p.packId) }, [setting]);
+  const read = useMemo(() => setting && { ...hoardSettingOf(setting.all, [], setting.packs), order: setting.packs.map((p) => p.packId), revs: new Map(setting.packs.flatMap((p) => (p.contentRev === undefined ? [] : [[p.packId, p.contentRev] as const]))) }, [setting]);
   const found = useMemo(() => {
     const out = new Map<string, EncounterTreasure>();
     if (!read || !setting) return out;
@@ -117,7 +117,7 @@ export function useEncounterTreasure({
     const placeId = placeFor(card, button);
     if (placeId === null) return false;
     const one = giving.length === 1 ? giving[0]! : null;
-    const what = sendOf(treasure.rows, new Map([...read.libraryIds, ...treasure.libraryIds]), one ? takeOf(one.stack, one.qty) : leftOf(went.gone), treasure.keyOf);
+    const what = sendOf(treasure.rows, new Map([...read.libraryIds, ...treasure.libraryIds]), one ? takeOf(one.stack, one.qty) : leftOf(went.gone), treasure.keyOf, treasure.fromOf);
     // A coin row that the setting can't hand out goes with nothing; `sendOf` names it by its key alone.
     const rows = what.rows.filter((row) => typeof row !== 'string');
     setBusy(true);

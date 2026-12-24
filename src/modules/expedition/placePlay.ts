@@ -287,16 +287,16 @@ export const withPlaceType = <D extends Record<string, unknown>>(data: D, format
  * the pack no longer has reads as the entry whose `replaces` lists it (#534), which keeps its own id.
  */
 export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string): Promise<WholePlaceEntry | null> {
-  const [first, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId, hidden: true }), loadFormatVersions(db, [packId])]);
+  const [first, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId, hidden: true, stamp: true }), loadFormatVersions(db, [packId])]);
   let found = first;
   if (found.kind === 'nothing') {
     // An id the pack no longer has: the entry that replaced it, when one did (#534; #315 part c; the stored id stays).
     const renamed = await renamedLocationId(db, packId, entryId);
-    if (renamed && renamed !== entryId) found = await readEntry(db, { packId, kind: 'location', entryId: renamed, hidden: true });
+    if (renamed && renamed !== entryId) found = await readEntry(db, { packId, kind: 'location', entryId: renamed, hidden: true, stamp: true });
   }
   if (found.kind !== 'found' || !versions) return null;
   const { row } = found;
-  return { packId: row.packId, packEntryId: row.packEntryId, name: text(row.name), data: withPlaceType(row.data, versions.get(packId) ?? 1) };
+  return { packId: row.packId, packEntryId: row.packEntryId, name: text(row.name), data: withPlaceType(row.data, versions.get(packId) ?? 1), ...(row.contentRev === undefined ? {} : { from: { pack: row.packId, rev: row.contentRev } }) };
 }
 
 /**

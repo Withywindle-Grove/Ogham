@@ -19,7 +19,19 @@ import { ALL, destroyTreasure, giveOutside, storedName, taken, unitKey, type Des
  * one of the setting's goes with the plain name the book gives it (#2075), so it arrives under that name; the database
  * leaves the name out when the item starts unidentified.
  */
-export type FindThing = { libraryEntryId: string; name?: string; qty: number } | { name: string; qty: number };
+export type FindThing = ({ libraryEntryId: string; name?: string; qty: number } | { name: string; qty: number }) & { from?: ReadFrom & { row: string } };
+
+/**
+ * The pack a sheet's rows were read from, and its version then (`packs.content_rev`). Each thing of a send says it with its
+ * row's key (`from`), so the database writes down which magic item it was, or nothing if the pack changed since (#2113).
+ */
+export interface ReadFrom {
+  pack: string;
+  rev: number;
+}
+
+/** A thing with its row and where that was read; as it is when that isn't known. */
+export const readAt = (thing: FindThing, row: string, from: ReadFrom | null | undefined): FindThing => (from ? { ...thing, from: { row, pack: from.pack, rev: from.rev } } : thing);
 
 /** A thing of the setting as a send carries it; `bookName`: the book's plain name of a magic item, null for any other. */
 export function settingThing(libraryEntryId: string, bookName: string | null, qty: number): FindThing {
@@ -58,9 +70,10 @@ export function heldOfKey(key: string): { personId: string; itemId: string } | n
  * item id to the campaign's library entry id; else a one-off by its words, never dropped) in single pieces (KG-6), every coin row's coins added
  * together (a row read under pk-11 sends the coin it is read as, its `coins`), and the rows with their units for the
  * log. `take` says how many units of each go (M5, #1659): all of them unless said; `leftOf` for all that is left. A row
- * none of which goes is left out. `keyOf` is a row's key in the log (`stacksLeft` takes the same).
+ * none of which goes is left out. `keyOf` is a row's key in the log (`stacksLeft` takes the same); `fromOf` where the row was
+ * read (`ReadFrom`).
  */
-export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string, string>, take: Take = ALL, keyOf: (row: HoardRow) => string = rowKey): { things: FindThing[]; coins: Coins; rows: SentRow[] } {
+export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string, string>, take: Take = ALL, keyOf: (row: HoardRow) => string = rowKey, fromOf: (row: HoardRow) => ReadFrom | null = () => null): { things: FindThing[]; coins: Coins; rows: SentRow[] } {
   const things: FindThing[] = [];
   const coins: Coins = {};
   const sent: SentRow[] = [];
@@ -72,7 +85,7 @@ export function sendOf(rows: readonly HoardRow[], libraryIds: ReadonlyMap<string
       const of = thingPieces(row);
       const units = taken({ key: keyOf(row), qty: of, of }, take);
       if (!units) continue;
-      things.push(entry ? settingThing(entry, row.magic ? row.text : null, units.qty) : { name: row.text, qty: units.qty });
+      things.push(readAt(entry ? settingThing(entry, row.magic ? row.text : null, units.qty) : { name: row.text, qty: units.qty }, units.key, fromOf(row)));
       sent.push(units);
     } else sent.push(...coinUnits(keyOf(row), row.coins, coins, take));
   }

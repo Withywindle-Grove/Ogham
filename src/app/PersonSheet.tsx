@@ -208,7 +208,7 @@ export function usePersonThings({
     if (!placeId || busy || !open) return;
     const words = heldSomeWords(thing, qty, setting?.coins ?? []);
     setBusy(true);
-    const result = await runCommand(registry, db, user, giveFind, { campaignId: campaign.id, to, placeId, ...heldSendOf([thing], takeOf(thing, qty)) });
+    const result = await runCommand(registry, db, user, giveFind, { campaignId: campaign.id, to, placeId, ...heldSendOf([thing], takeOf(thing, qty), readFrom) });
     setBusy(false);
     if (!result.ok) return show({ text: result.message, error: true });
     given(thing, qty, false);
@@ -237,7 +237,7 @@ export function usePersonThings({
   async function sendAll(to: string | null, things: readonly HeldState[]) {
     if (!placeId || busy || things.length === 0) return;
     setBusy(true);
-    const result = await runCommand(registry, db, user, giveFind, { campaignId: campaign.id, to, placeId, ...heldSendOf(things, left) });
+    const result = await runCommand(registry, db, user, giveFind, { campaignId: campaign.id, to, placeId, ...heldSendOf(things, left, readFrom) });
     setBusy(false);
     if (!result.ok) return show({ text: result.message, error: true });
     close();
@@ -264,6 +264,8 @@ export function usePersonThings({
   const states = open ? statesOf(openedKey) : null;
   const piece = open?.who.piece ?? null;
   const held = openedKey && setting ? setting.holds.get(openedKey) : undefined;
+  /** Her entry's pack, and its version as it was read: what a send says of her things (#2113). */
+  const readFrom = held?.from ?? null;
   const personName = open?.who.words.name ?? '';
   const thing = open && states && open.key ? (states.find((s) => s.key === open.key) ?? null) : null;
   // Read ahead, nothing was sent from here: each line says at which place.

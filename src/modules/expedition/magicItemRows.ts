@@ -162,10 +162,11 @@ async function stillThat(db: Db, campaignId: string, found: FoundThing): Promise
 }
 
 /**
- * The eyes of an item someone carries, and what names it to a tap. A line the campaign has no record of yet (nothing of
- * it was ever shown) is found through the send that handed it out, which only the GM's log names; `none` when no send
- * does. The row the send named must still be that thing (`stillThat`): a pack updated since may have another thing there,
- * and a tap would give its words to this line's players.
+ * The eyes of an item someone carries, and what names it to a tap. The send that handed it out tied it to its record
+ * (#2113). A line of a send from before that has a record only once something of the item was shown; else it is found
+ * through that send, which only the GM's log names, and `none` when no send does. The row that send named must still be
+ * that thing (`stillThat`): a pack updated since may have another thing there, and a tap would give its words to this
+ * line's players.
  */
 export async function loadCarriedMagicEyes(db: Db, campaignId: string, lineId: string): Promise<{ item: MagicItemRef; eyes: MagicItemEyes } | 'none' | null> {
   const known = { campaignId, lineId };
@@ -173,7 +174,8 @@ export async function loadCarriedMagicEyes(db: Db, campaignId: string, lineId: s
   if (eyes !== 'none') return eyes && { item: known, eyes };
   const history = await loadTargetEnds(db, campaignId, 'inventory_lines', lineId);
   const found = history && foundAtOf(history.first.events, lineId);
-  if (!found) return 'none';
+  // A send that wrote down its magic items tied each line itself (#2113): one it left out is none, or not sure.
+  if (!found || found.recorded) return 'none';
   const item = { ...known, placeId: found.placeId, itemKey: found.itemKey };
   const there = await loadMagicItemEyes(db, item);
   if (there === null || there === 'none') return there;

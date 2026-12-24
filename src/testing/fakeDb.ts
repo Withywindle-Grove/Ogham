@@ -37,6 +37,7 @@ import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
 import { checkNameForPlayers, foesForPlayers, mentorName, otherSideForPlayers, rowTextForPlayers } from './fakeDb/personNames.ts';
 import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } from './fakeDb/sentHooks.ts';
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
+import { writeDownSent } from './fakeDb/magicSends.ts';
 import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
 import { copyItemDetails } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, trapAnswerName } from './fakeDb/eventsRead.ts';
@@ -883,7 +884,8 @@ export function createFakeDb(): FakeWorld {
     if (args.replace_pack_id) {
       const pack = tables.packs.find((x) => x.id === args.replace_pack_id && x.owner_user_id === user);
       if (!pack) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
-      Object.assign(pack, details);
+      // Like private.bump_pack_content_rev: its entries change with every save.
+      Object.assign(pack, details, { content_rev: Number(pack.content_rev ?? 0) + 1 });
       packId = String(pack.id);
       for (const id of gmImagesOf(tables.library_entries.filter((e) => e.pack_id === packId))) gmImages.add(`${packId}/${id}`);
       const keep = new Set(entries.map((e) => `${String(e.kind)}/${String(e.pack_entry_id)}`));
@@ -6837,7 +6839,7 @@ export function createFakeDb(): FakeWorld {
    * stash in one request, every line `find.give` with one ids-only reason; the shape checked first; the purse's line
    * read by its readers alone. A row may be counted, and an animal given things (M5 of the Scene build, #1659).
    */
-  // mirrors: public.give_find from 20261226010316_scene_2075_book_name.sql
+  // mirrors: public.give_find from 20261226021122_scene_2113_sent_items_written_down.sql
   const giveFind = (args: Row, header: Tag): Result => {
     // Like the database: every character's and the stash's purse is there (the stand-in makes them on first read).
     withPurseRows();
@@ -6900,6 +6902,8 @@ export function createFakeDb(): FakeWorld {
     const next = p ? changedCoins(p, wanted, 1) : null;
     if (next && 'refusal' in next) return next.refusal;
     const learned: string[] = [];
+    // Which magic item each thing is (#2113); none said by an app from before.
+    const items: Row[] | null = things.some((t) => 'from' in t) ? [] : null;
     for (const t of things) {
       const entry = typeof t.libraryEntryId === 'string' ? tables.library_entries.find((e) => e.id === t.libraryEntryId) : undefined;
       // private.copy_item_details, then private.keep_book_name: the name the send gives, without the item's own counting
@@ -6919,13 +6923,14 @@ export function createFakeDb(): FakeWorld {
       tables.inventory_lines.push(line);
       log('inventory_lines', null, structuredClone(line), tag);
       if (typeof line.source_entry_id === 'string' && learnItem(campaign, line.source_entry_id)) learned.push(line.source_entry_id);
+      items?.push(...writeDownSent(tables, campaign, args.place, t, line, rowKeys, () => newId('magic-item')));
     }
     if (p && next && !('refusal' in next)) writePurse(p, next.coins, action.tag, reason);
     // The GM's line, with the items the send taught the party (for the Undo).
     nextSeq();
     tables.events.push({
       id: `event-${seq}`, seq, campaign_id: campaign, type: 'find.give', level: 'simple', actor_user_id: me(), target_table: 'places', target_id: args.place,
-      before: null, after: { learned, ...(units.length > 0 ? { rows: rowKeys, units: structuredClone(units) } : {}) }, fiat: false, reason: gmReason, reverts_event_id: null, audience: 'gm', owner_user_id: null, reveal_at: 'now',
+      before: null, after: { learned, ...(units.length > 0 ? { rows: rowKeys, units: structuredClone(units) } : {}), ...(items ? { items } : {}) }, fiat: false, reason: gmReason, reverts_event_id: null, audience: 'gm', owner_user_id: null, reveal_at: 'now',
       // Later than every pack's last save, even one of the same moment.
       request_id: action.tag?.requestId ?? null, created_at: new Date(Math.max(Date.now(), ...tables.packs.map((p) => (Date.parse(String(p.updated_at)) || 0) + 1))).toISOString(),
     });

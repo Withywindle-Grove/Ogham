@@ -540,6 +540,9 @@ describe("Resolve encounter on the GM's Scene", () => {
     await user.click(await dialog().findByRole('button', { name: 'Send to party stash' }));
     await waitFor(() => expect(world.tables.inventory_lines.map((l) => l.source_entry_id)).toContain('tide-comb'));
     const line = world.tables.inventory_lines.find((l) => l.source_entry_id === 'tide-comb')!;
+    // The panel says where it read the row, so the send writes down which magic item it was (#2113).
+    const written = world.tables.events.find((e) => e.type === 'find.give' && e.target_table === 'places')!.after;
+    expect(written).toMatchObject({ items: [{ line: line.id, name: 'Comb of the Tides', properties: ['calm'] }] });
     cleanup();
     render(
       <ToastHost>
