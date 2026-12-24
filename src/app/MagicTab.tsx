@@ -34,7 +34,7 @@ import { PatronEntrySheet } from './PatronEntrySheet.tsx';
 import { PatronPopUp } from './GmPatronParts.tsx';
 import { useServesStanding } from './patronStandingRead.ts';
 import { MagicHead, MagicTiles, type Running } from './MagicTiles.tsx';
-import { inTurn } from './choiceSaves.ts';
+import { readAfterRefusal, saveChoice, usePlayNow } from './choiceSaves.ts';
 import { NextRestSheet } from './NextRestSheet.tsx';
 import { prepareSource, slotsToFill } from './PrepareScreen.tsx';
 import { SpellBookSheet } from './SpellBookSheet.tsx';
@@ -144,7 +144,7 @@ export function MagicTab({
   character,
   setting,
   figures,
-  play,
+  play: row,
   onChanged,
   lightUnits = null,
   light = null,
@@ -161,6 +161,9 @@ export function MagicTab({
   /** The character's light (Running now, sitting B, B1: a lit light a cast started); null: nothing runs. */
   light?: Pick<CharacterLightView, 'light' | 'now' | 'unitOf'> | null;
 }) {
+  // The choice as last saved, though the row read after that save isn't here yet (#1991); never one still on its way.
+  const choiceOwner = { db, userId: user.id, campaignId: character.campaignId, characterId: character.id };
+  const play = usePlayNow(choiceOwner, row, false);
   const [open, setOpen] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [sheet, setSheet] = useState<null | { kind: 'rules'; at: string | null } | { kind: 'lists' } | { kind: 'book' } | { kind: 'patron' | 'patronEntry'; patron: Patron } | { kind: 'save' }>(null);
@@ -223,10 +226,10 @@ export function MagicTab({
   // Same as today turned on again (84-R1): the choice is dropped, so the next rest brings back today's spells. Logged
   // with Undo in the log, and no toast (an on/off control, 06 Toasts).
   async function sameAsToday() {
-    const owner = { db, userId: user.id, campaignId: character.campaignId, characterId: character.id };
-    const result = await inTurn(owner, null, (signal) => runCommand(registry, db, user, chooseSpells, { character, chosen: null, slots }, { signal }));
-    if (result.ok) onChanged();
-    else toast({ text: result.message, error: true });
+    const { result, quiet } = await saveChoice(choiceOwner, row, null, (signal) => runCommand(registry, db, user, chooseSpells, { character, chosen: null, slots }, { signal }));
+    if (quiet) return;
+    if (!result.ok) toast({ text: result.message, error: true });
+    await (result.ok ? onChanged() : readAfterRefusal(choiceOwner, onChanged));
   }
 
   const blocked = useBlockedSheet();

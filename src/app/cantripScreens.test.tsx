@@ -20,6 +20,7 @@ import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
+import { chooseSpells } from '../modules/characters/magicState.ts';
 import { undoChange } from '../core/undo.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { loadCharacterPlay } from '../modules/characters/playState.ts';
@@ -299,7 +300,7 @@ describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
   });
 
   // Purpose (#1991, last review): before the first rest, a spell taken out and saved stays out when Prepare is opened again
-  // before the sheet has read the row: the row read on opening holds no spell, and that is a choice too.
+  // before the row is read again: a list with no spell in it is a choice too.
   it('before the first rest, a spell taken out does not come back when Prepare is opened again', async () => {
     const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'], prepared: [{ spell: 'spark-of-the-fen', level: 0 }], rested: false });
     let prepare = await openPrepare(user);
@@ -309,8 +310,6 @@ describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
     await new Promise((done) => setTimeout(done, 50));
     await user.click(prepare.getByRole('button', { name: 'Close' }));
     prepare = await openPrepare(user);
-    // Long enough for the row read on opening to have come back.
-    await new Promise((done) => setTimeout(done, 50));
     expect(prepare.getByText('Glimmers, 3 a day. None chosen')).toBeTruthy();
     answerReads();
   });
@@ -349,6 +348,43 @@ describe('prepared each day (68-B1 to 68-B4, 68-D3)', () => {
     prepare = await openPrepare(user);
     expect(prepare.getByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
     answerReads();
+  });
+
+  // Purpose (#1991, review 11): a choice saved here gives way to what another device, or the night's rest, stored since:
+  // the app's own reads say when they were asked for, or the choice saved here would stand for good.
+  it('a choice saved here gives way to a later one from another device, then to the first rest', async () => {
+    const { user, me, campaign, wren } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'], prepared: [], rested: false });
+    const prepare = await openPrepare(user);
+    await user.click(prepare.getByRole('button', { name: 'More Spark of the Fen' }));
+    expect(await prepare.findByText('Glimmers, 3 a day. 1 chosen')).toBeTruthy();
+    await waitFor(() => expect(play().prepared).toHaveLength(1));
+    const reed = { spell: 'reed-whistle', level: 0 };
+    const character = { id: wren, campaignId: campaign, ownerType: 'user' as const, ownerUserId: me, approval: 'approved' as const, archived: false };
+    const elsewhere = (chosen: (typeof reed)[]) => runCommand(createAppRegistry(), world.db, { id: me, roles: { [campaign]: 'player' } }, chooseSpells, { character, chosen, slots: [2], glimmers: { level: 0, size: 3, title: 'Glimmers' } });
+    expect((await elsewhere([reed, reed, reed])).ok).toBe(true);
+    expect(await prepare.findByText('Glimmers, 3 a day. 3 chosen')).toBeTruthy();
+    // The first rest, then a choice for the next one: today's spells stay the rest's.
+    Object.assign(play(), { rested_once: true, prepared: [reed], chosen: null });
+    expect((await elsewhere([reed, reed])).ok).toBe(true);
+    expect(await prepare.findByText('Glimmers, 3 a day. 2 chosen')).toBeTruthy();
+    expect(play()).toMatchObject({ prepared: [reed], chosen: [reed, reed] });
+  });
+
+  // Purpose (#1991, second pass): a save that was not kept is told of at once, and the row's read after it, which may take
+  // long on the same broken line, is not waited for.
+  it('a save that is refused is told of while no read answers', async () => {
+    const { user } = await wrenOnTheMagicTab({ memorise: 3, book: ['Spark of the Fen', 'Reed whistle'] });
+    const prepare = await openPrepare(user);
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { upsert: unknown };
+      if (table === 'character_play') query.upsert = () => ({ select: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) });
+      return query;
+    }) as never);
+    holdPlayReads();
+    await user.click(prepare.getByRole('button', { name: 'More Spark of the Fen' }));
+    expect(await screen.findByText('Failed to fetch')).toBeTruthy();
+    expect(prepare.getByText('Glimmers, 3 a day. None chosen')).toBeTruthy();
   });
 
   // Purpose (#1991, review): Prepare opened again during a save that is then refused goes back to the choice as saved,

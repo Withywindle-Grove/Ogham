@@ -260,7 +260,8 @@ export function runCommand<Input, Target, Output>(
   input: Input,
   /**
    * The reason for a GM ruling, if this run is one (see Command.fiat); and the request id, when this is the same
-   * command tried again (a retry keeps its first id, so the database applies it once). `signal` cancels its requests.
+   * command tried again (a retry keeps its first id, so the database applies it once). `signal` cancels its requests; a
+   * command shown at once has its queue's own signal in its place.
    */
   context: RunContext = {},
 ): Promise<CommandResult<Output>> {
