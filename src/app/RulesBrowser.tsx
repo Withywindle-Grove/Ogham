@@ -6,6 +6,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { Db } from '../core/supabase.ts';
 import type { CampaignEntry, CampaignPack } from '../modules/library/campaignPacks.ts';
 import { categoryWord } from '../modules/library/categoryWord.ts';
+import { skillName } from '../modules/library/skillName.ts';
 import { describeEntry, hasFormula, sourceLine, type Line } from '../modules/library/describe.ts';
 import type { EntryKind, PackEntry } from '../modules/library/packFile.ts';
 import { NOT_IN_CAMPAIGN, notInCampaignWords } from '../modules/library/partRows.ts';
@@ -149,13 +150,14 @@ export function RulesBrowser({
   }, [given]);
   // An item's "Category" (fxl-5; SB-5): the shared rule (`categoryWord`) over the rules sets here, lowest first: in a
   // campaign the stack's, so the highest that names the category wins; in the Rules library the browsed pack's own.
-  const categoryOf = useMemo(() => {
+  // A kindred's skill targets (#2101) take each skill's name from the same rules sets.
+  const { categoryOf, skillOf } = useMemo(() => {
     const rank = (packId: string | undefined) => {
       const at = stack?.findIndex((pack) => pack.packId === packId) ?? -1;
       return at < 0 ? Number.MAX_SAFE_INTEGER : at;
     };
     const sets = given.filter((entry) => entry.kind === 'rulesSet').sort((a, b) => rank(b.packId) - rank(a.packId)).map((entry) => entry.data);
-    return (category: string) => categoryWord(category, sets);
+    return { categoryOf: (category: string) => categoryWord(category, sets), skillOf: (id: string) => skillName(id, sets) };
   }, [given, stack]);
   // One pack's entries without a stack (the library): its own name, short name and sources map, never "other setting rules".
   const single = !stack && pack ? pack : null;
@@ -196,6 +198,7 @@ export function RulesBrowser({
       gm={gm}
       nameOf={nameOf}
       categoryOf={categoryOf}
+      skillOf={skillOf}
       level={level}
       onLevel={setLevel}
       headingLevel={headingLevel}
@@ -261,6 +264,7 @@ function EntryDetail({
   gm,
   nameOf,
   categoryOf,
+  skillOf,
   level,
   onLevel,
   headingLevel,
@@ -288,6 +292,8 @@ function EntryDetail({
   nameOf: (id: string) => string | undefined;
   /** An item category's word (fxl-5), for an item's "Category". */
   categoryOf: (category: string) => string;
+  /** An everyone's skill's name by its id (#2101), for a kindred's "Skill targets"; undefined where no rules set names it. */
+  skillOf: (id: string) => string | undefined;
   level: number;
   onLevel: (level: number) => void;
   headingLevel: 2 | 3;
@@ -315,7 +321,7 @@ function EntryDetail({
   // The stack's order isn't what decides against a version the campaign doesn't allow.
   const byOrder = !versions.some((version) => version.packId !== entry.packId && notAllowed(version));
   const formulas = hasFormula(shown);
-  const { notes, lines } = describeEntry(shown, nameOf, { gm, level: formulas ? level : undefined, categoryWord: categoryOf });
+  const { notes, lines } = describeEntry(shown, nameOf, { gm, level: formulas ? level : undefined, categoryWord: categoryOf, skillName: skillOf });
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
 
   const focusOnOpen = Boolean(onBack);
