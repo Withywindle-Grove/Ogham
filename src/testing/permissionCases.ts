@@ -627,7 +627,12 @@ export const permissionCases: PermissionCase[] = [
     const second = await w.freshField();
     return { campaignId: w.campaignId, ids: [second.id, first.id] };
   }, true),
-  rule("a player can't reorder the fields", 'playerA', reorderFields, async (w) => ({ campaignId: w.campaignId, ids: [(await w.freshField()).id] }), false),
+  // Two fields, so one changes its place: a field already in its place is not written, and nothing would be refused.
+  rule("a player can't reorder the fields", 'playerA', reorderFields, async (w) => {
+    const first = await w.freshField();
+    const second = await w.freshField();
+    return { campaignId: w.campaignId, ids: [second.id, first.id] };
+  }, false),
   rule('the GM can delete a field nobody has filled in', 'gm', deleteField, async (w) => ({ field: await w.freshField() }), true),
   rule("a player can't delete a field", 'playerA', deleteField, async (w) => ({ field: await w.freshField() }), false),
   rule("a player can set their own character's portrait", 'playerA', setPortrait, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), image: picture() }), true),

@@ -11,7 +11,7 @@ Votes, the charter, titles, the party ledger and combat are not built (Planned, 
 
 The GM can view anything a player can view. GM-hidden player-to-player notes are a later release.
 
-Anyone signed in can create a campaign and becomes its GM. Everyone else joins with an invite, as a player. Later, if the app is sold with GM and player licences, creating a campaign may require a GM licence; campaigns are created through one database function, so that check goes there.
+Anyone signed in can create a campaign and becomes its GM. Everyone else joins with an invite, as a player. The database makes each invite's code and its 14 days, and neither ever changes; a used invite never opens again, and a revoked one only by the log's Undo; the GM may change its note (enforced by the database, `private.guard_invite`, #1608). After 10 codes that match nothing within 10 minutes, every code reads as not found to that person for 10 minutes (`private.find_invite`). Later, if the app is sold with GM and player licences, creating a campaign may require a GM licence; campaigns are created through one database function, so that check goes there.
 
 **Multi-GM** (West Marches style) is accounted for in the data model (the Member table can hold more than one member with base role GM) but R1 supports one GM per campaign.
 

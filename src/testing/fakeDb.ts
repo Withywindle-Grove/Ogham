@@ -23,6 +23,8 @@ import { eventReadable, hiddenTrap, inGroupThen, noteReadable, openedByDowntime 
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { holdsMark, linksOpenToPlayers, linkTargets, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
+import { packTooLarge } from './fakeDb/packLimits.ts';
+import { overSize } from './fakeDb/sizeLimits.ts';
 
 type Row = Record<string, unknown>;
 
@@ -736,6 +738,8 @@ export function createFakeDb(): FakeWorld {
     const entries = args.entries as Row[];
     if (!user) return { data: null, error: { message: 'Sign in first.', code: '42501' } };
     if (!Array.isArray(entries) || entries.length === 0) return { data: null, error: { message: 'A pack needs at least one entry.' } };
+    const tooLarge = packTooLarge(meta, entries, Boolean(args.replace_pack_id));
+    if (tooLarge) return { data: null, error: tooLarge };
     const kinds = ['fieldTemplate', 'item', 'class', 'xpTable', 'rulesSet', 'condition', 'lightType', 'statBlock', 'table', 'calendar', 'option', 'race', 'spell', 'spellList', 'treasureType', 'startingKit', 'hook', 'traitList', 'gmReferencePanel', 'location', 'patch', 'patron', 'route', 'adventureHook', 'map', 'npc', 'shop'];
     if (entries.some((e) => !kinds.includes(String(e.kind)))) return { data: null, error: { message: 'invalid kind' } };
     const now = new Date().toISOString();
@@ -1271,6 +1275,9 @@ export function createFakeDb(): FakeWorld {
     return id;
   }
 
+  /** The campaign each new-campaign request made, by its person, request id and part. */
+  const campaignRequests = new Map<string, string>();
+
   function addCampaign(name: string, gmId: string): string {
     const id = newId('campaign');
     tables.campaigns.push({ id, name, sigil_asset_id: null, out_day: false, active_night: false });
@@ -1336,8 +1343,23 @@ export function createFakeDb(): FakeWorld {
     };
   }
 
-  const validInvite = (code: string) =>
-    tables.invites.find((i) => i.code === code.toUpperCase().replace(/[^A-Z0-9]/g, '') && i.status === 'pending');
+  // The waiting invite a code opens for this person, or undefined; ten codes that match nothing lock them out (#1608).
+  // mirrors: private.find_invite from 20261225090000_hardening_1608_invites.sql
+  const inviteTries = new Map<string, { failed: number; since: number }>();
+  const findInvite = (code: string, user: string): Row | undefined => {
+    const mostFailures = 10;
+    const now = Date.now();
+    const kept = inviteTries.get(user);
+    const tried = kept && now - kept.since < 10 * 60_000 ? kept : { failed: 0, since: now };
+    if (tried.failed >= mostFailures) return undefined;
+    const invite = tables.invites.find((i) => i.code === code.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+    if (!invite) {
+      const failed = tried.failed + 1;
+      inviteTries.set(user, { failed, since: failed >= mostFailures ? now : tried.since });
+      return undefined;
+    }
+    return invite.status === 'pending' && Date.parse(String(invite.expires_at)) > now ? invite : undefined;
+  };
 
   // Companies run by the players (ruled 2026-10-24), like the database's functions: who may, one company each.
   const companiesOnIn = (campaignId: unknown) => (tables.campaigns.find((c) => c.id === campaignId)?.settings as { companies?: unknown } | undefined)?.companies !== false;
@@ -2889,6 +2911,8 @@ export function createFakeDb(): FakeWorld {
       if (stockAnswer && kind === 'buy' && stockAnswer.campaign === campaign && stockAnswer.actor === actor && String(asked.itemId ?? '') === stockAnswer.item) {
         Object.assign(row, { status: 'answered', answer: stockAnswer.answer, answered_at: new Date().toISOString() });
       }
+      const tooLarge = overSize('requests', [row]);
+      if (tooLarge) return { data: null, error: tooLarge };
       tables.requests.push(row);
       log('requests', null, structuredClone(row), tag);
       return copy(row);
@@ -2926,6 +2950,8 @@ export function createFakeDb(): FakeWorld {
         created_by: me(),
         created_at: new Date(Date.now() + nextId).toISOString(),
       }));
+      const tooLarge = overSize('requests', rows);
+      if (tooLarge) return { data: null, error: tooLarge };
       for (const row of rows) {
         tables.requests.push(row);
         log('requests', null, structuredClone(row), tag);
@@ -3507,7 +3533,7 @@ export function createFakeDb(): FakeWorld {
     const who = tables.actors.find((a) => a.id === actor && a.campaign_id === campaign);
     return !!who && (who.approval ?? 'approved') === 'approved' && (isGmOf(campaign) || (who.owner_user_id === me() && isMemberOf(campaign)));
   };
-  const requestTargets = (table: string, tag: Tag) => (tag?.requestId ? tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === table).map((e) => e.target_id) : []);
+  const requestTargets = (table: string, tag: Tag) => (tag?.requestId ? tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === table && e.actor_user_id === me() && samePart(e, tag)).map((e) => e.target_id) : []);
   // Like the database (20261102330000_m5b_g6_rest_flow.sql): Next turn applies the open flows' answers. Resting
   // counts as rest (the rest condition ends); Push on and unanswered get the condition, stacked, and owe a rest; the
   // countdown restarts for everyone in the flow. Logged rest.applied (Simple) in the move's request.
@@ -3910,7 +3936,7 @@ export function createFakeDb(): FakeWorld {
     refill_light: (args, tag) => {
       const row = lightOf(args.actor);
       if (!row) return refused("You don't have permission to do that.");
-      if (repeated(tag, row.id)) return copy(row);
+      if (requestTargets('inventory_lines', tag).length > 0) return copy(row);
       if (!row.fuel_item || !row.line_id || row.full_seconds === null) return plain("That light doesn't take fuel.");
       if (!tables.inventory_lines.some((l) => l.id === row.line_id && l.actor_id === args.actor)) return plain("That light isn't in their pack any more.");
       const fuel = fuelLine(args.actor, row.fuel_item);
@@ -3925,7 +3951,7 @@ export function createFakeDb(): FakeWorld {
     refill_and_light: (args, tag) => {
       const row = lightOf(args.actor);
       if (!row) return refused("You don't have permission to do that.");
-      if (repeated(tag, row.id)) return copy(row);
+      if (requestTargets('inventory_lines', tag).length > 0) return copy(row);
       if (!trimmed(args.fuel_item) || !(Number(args.burn_seconds) >= 1)) return plain("That light doesn't take fuel.");
       const line = tables.inventory_lines.find((l) => l.id === args.line);
       if (!line || line.actor_id !== args.actor || (line.approval ?? 'approved') !== 'approved' || Number(line.qty) < 1) return plain("That light isn't in their pack any more.");
@@ -5190,14 +5216,13 @@ export function createFakeDb(): FakeWorld {
       return mentorOff(args, tag, { marked: false, shown: found?.shown === true && found.from_pack === true });
     },
     // Like public.give_xp (LU2; xp.give to characters, lu-29): each character's XP raised class by class at once, with no
-    // gate (private.add_class_xp); checked whole first. A repeat of the request gives back the characters it raised.
+    // gate (private.add_class_xp); checked whole first. A repeat of the call changes nothing and gives back every character it names.
+    // mirrors: public.give_xp from 20261226010240_db_2030_xp_and_spells_once.sql
     give_xp: ({ campaign, gives }, tag) => {
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
       const each = Array.isArray(gives) ? (gives as Row[]) : [];
       if (each.length === 0) return raised('Choose who gets the XP.');
-      if (tag?.requestId && tables.events.some((e) => e.request_id === tag.requestId && e.target_table === 'actors')) {
-        return { data: [...new Set(tables.events.filter((e) => e.request_id === tag.requestId && e.target_table === 'actors').map((e) => e.target_id))], error: null };
-      }
+      if (requestTargets('actors', tag).length > 0) return { data: each.map((give) => give.actor), error: null };
       for (const give of each) {
         const actor = tables.actors.find((a) => a.id === give.actor && a.campaign_id === campaign);
         if (!actor || actor.approval !== 'approved' || actor.status === 'archived') return raised("That character isn't in play in this campaign.");
@@ -6484,7 +6509,7 @@ export function createFakeDb(): FakeWorld {
       return { data: pot.id, error: null };
     },
   };
-  const rpcs: Record<string, (args: Row) => Result> = {
+  const rpcs: Record<string, (args: Row, tag?: Tag) => Result> = {
     ...companyRpcs,
     ...ruleRpcs,
     // Like the database (ruled 2026-10-29, A4): the GM gets every exception as stored; a player only those for entries of
@@ -6586,17 +6611,25 @@ export function createFakeDb(): FakeWorld {
         error: null,
       };
     },
-    create_campaign: ({ campaign_name }) => {
+    // mirrors: public.create_campaign from 20261226010140_db_1092_hold_request.sql
+    create_campaign: ({ campaign_name }, tag) => {
       const name = String(campaign_name).trim();
       const user = me();
       if (!user) return { data: null, error: { message: 'Sign in first.', code: '42501' } };
+      // The same request sent again gives back the campaign it made (#1607). The stand-in logs no line for a new
+      // campaign, so it keeps the request itself.
+      const request = tag?.requestId && tag.part !== undefined ? `${user}:${tag.requestId}:${tag.part}` : null;
+      const made = request ? campaignRequests.get(request) : undefined;
+      if (made) return { data: made, error: null };
       if (!name) return { data: null, error: { message: 'Give the campaign a name.' } };
-      return { data: addCampaign(name, user), error: null };
+      const id = addCampaign(name, user);
+      if (request) campaignRequests.set(request, id);
+      return { data: id, error: null };
     },
     peek_invite: ({ invite_code }) => {
       const user = me();
       if (!user) return { data: null, error: { message: 'Sign in first.', code: '42501' } };
-      const invite = validInvite(String(invite_code));
+      const invite = findInvite(String(invite_code), user);
       if (!invite) return { data: [], error: null };
       const campaign = tables.campaigns.find((c) => c.id === invite.campaign_id);
       const gm = tables.members.find((m) => m.campaign_id === invite.campaign_id && m.base_role === 'gm');
@@ -6617,10 +6650,9 @@ export function createFakeDb(): FakeWorld {
     redeem_invite: ({ invite_code }) => {
       const user = me();
       if (!user) return { data: null, error: { message: 'Sign in first.', code: '42501' } };
-      const invite = validInvite(String(invite_code));
-      if (!invite) {
-        return { data: null, error: { message: "This invite code isn't valid or has expired. Ask your GM for a new one." } };
-      }
+      const invite = findInvite(String(invite_code), user);
+      // Like the database: null, not a refusal, so the failed try stays counted.
+      if (!invite) return { data: null, error: null };
       const campaignId = String(invite.campaign_id);
       // Like the database: nobody joins a retired campaign.
       if (tables.campaigns.some((c) => c.id === campaignId && c.retired_at)) return { data: null, error: { message: RETIRED } };
@@ -6823,6 +6855,7 @@ export function createFakeDb(): FakeWorld {
   // times it is ready nor below 0; the owner of an approved character or the GM (private.may_play). With `reversed`
   // (MP-1): only the entries memorised the reversed way count, under "~<level>:<spell>"; the level 0 book path is the
   // normal way only.
+  // mirrors: public.cast_spell from 20261226010240_db_2030_xp_and_spells_once.sql
   async function castSpellRpc(args: Row, tag: string | null): Promise<Result> {
     const spell = String(args.spell ?? '');
     const level = Number(args.spell_level);
@@ -6844,6 +6877,8 @@ export function createFakeDb(): FakeWorld {
     const member = !!actor && tables.members.some((m) => m.campaign_id === actor.campaign_id && m.user_id === me());
     if (!actor || (actor.approval ?? 'approved') !== 'approved' || !(isGmOf(actor.campaign_id) || (member && actor.owner_user_id === me()))) return refused("You don't have permission to do that.");
     const found = tables.character_play.find((p) => p.actor_id === actor.id);
+    // A repeat of the call changes nothing and gives back the castings as they are.
+    if (requestTargets('character_play', readTag(new Headers(tag ? { 'x-grimoire-command': tag } : {}))).length > 0) return { data: { ...((found?.spells_cast as Row | undefined) ?? {}) }, error: null };
     const reversed = args.reversed === true;
     const ready = Array.isArray(found?.prepared) ? (found.prepared as { spell?: unknown; level?: unknown; reversed?: unknown }[]) : [];
     let times = ready.filter((p) => p.spell === spell && p.level === level && (p.reversed === true) === reversed).length;
@@ -7553,7 +7588,7 @@ export function createFakeDb(): FakeWorld {
             if (name in campRpcs) return campRpcs[name]!(args, readTag(headers));
             if (name in statusRpcs) return statusRpcs[name]!(args, readTag(headers));
             if (name in purseRpcs) return purseRpcs[name]!(args, readTag(headers));
-            return rpcs[name]?.(args) ?? { data: null, error: { message: `No fake for ${name}` } };
+            return rpcs[name]?.(args, readTag(headers)) ?? { data: null, error: { message: `No fake for ${name}` } };
           };
           return Promise.resolve().then(run).then(onDone, onFail);
         },
@@ -8264,6 +8299,9 @@ class Query implements PromiseLike<Result> {
       if (!this.inserted.every(allowed)) {
         return { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } };
       }
+      // Like the database (#1605): a value over its size limit is refused, in a new row or a changed one.
+      const tooLarge = overSize(this.table, this.inserted);
+      if (tooLarge) return { data: null, error: tooLarge };
       if (this.table === 'library_entries') for (const row of this.inserted) this.splitHidden(row, false);
       this.tables[this.table].push(...this.inserted);
       if (this.table === 'actors') for (const row of this.inserted) this.splitAlignment(row);
@@ -8587,6 +8625,9 @@ class Query implements PromiseLike<Result> {
       return { data: rows.map((row) => ({ ...row })), error: null };
     }
     if (this.patch) {
+      const patch = this.patch;
+      const tooLarge = overSize(this.table, rows.map((row) => ({ ...row, ...patch })));
+      if (tooLarge) return { data: null, error: tooLarge };
       // Like the database (M5 step 4): a change made from an old copy of a line is refused; a real change raises the version.
       if (this.table === 'inventory_lines' && 'version' in this.patch) {
         const seen = this.patch.version;
