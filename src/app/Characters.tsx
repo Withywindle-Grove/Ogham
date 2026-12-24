@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode, useRef } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, loadNewCharacterRules, setActiveCharacter } from '../core/campaignCommands.ts';
 import { hpRequiredOf, joinsAtOnce, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
@@ -53,6 +53,8 @@ import { setSpellBook, spellBookOf } from '../modules/characters/spellBook.ts';
 import { pickedListOf, withSpellList } from '../modules/characters/spellListPick.ts';
 import { TraitListStep } from './TraitListStep.tsx';
 import { layoutHelp, layoutHints, notAskedAtCreation, ownedByTraitList, traitListsOf, pickedGearEntry, traitLookup, traitPickName, traitPicksOf, traitRequired, traitSteps, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
+import { gearOf } from './gearOf.ts';
+import { settleGear } from './gearSaves.ts';
 import { saveToFinish } from './toFinish.ts';
 import { languageApprovals, languageDerived, languagesLine, languagesOfPlan, languagesPlan, languagesProblem, languagesStepExists, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { raceOrClassChanged, redoCreation } from '../modules/characters/redo.ts';
@@ -480,6 +482,8 @@ function CreateCharacterSteps({
   // Change › on Scores, Race or Class from the review (cf-7, follow-up C): the draft being redone, as saved when the
   // step was opened; the re-walk runs on the guided steps with every value kept, then `creation.redo` writes it.
   const [redo, setRedo] = useState<{ ref: CharacterRef; character: MyCharacter } | null>(null);
+  // Whether Send said already what can't go in the pack (#1986).
+  const gearTold = useRef(false);
   // After a race or class change (ruled B, 2026-11-02): Who they are first, for the new hit-point roll, then these steps.
   const [afterWho, setAfterWho] = useState<{ character: CharacterRef; creation: Record<string, unknown>; steps: string[] } | null>(null);
   // Walking back before the review (ct3-5): Back from the first step after Who they are reopens it on the draft, and
@@ -1298,6 +1302,13 @@ function CreateCharacterSteps({
           }
         }}
         onSend={async (data) => {
+          // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
+          const owed = setting && !gearTold.current ? await settleGear(gearOf(db, user, refOf(data.character), setting), data.character.creation) : null;
+          if (owed) {
+            gearTold.current = true;
+            stepFailed(owed);
+            return false;
+          }
           const sent = await runCommand(registry, db, user, sendCharacter, { character: refOf(data.character) });
           if (!sent.ok) {
             stepFailed(sent.message);
@@ -1844,6 +1855,7 @@ function CreateCharacterSteps({
     const keys = new Set([...Object.keys(filled), ...fieldDefs.filter((def) => def.fill).map((def) => def.key)]);
     const fields = Object.fromEntries([...keys].map((key) => [key, typeof updated[key] === 'boolean' ? updated[key] : String(updated[key] ?? '')]));
     setBusy(true);
+    await settleGear(gearOf(db, user, redo.ref, setting), c.creation);
     const done = await runCommand(registry, db, user, redoCreation, {
       character: redo.ref,
       choice: { classRef: choice.klass.packEntryId, raceRef: choice.race?.packEntryId ?? null, method: choice.method, rolled: choice.rolled, scores: choice.scores, ...(choice.special?.length ? { specialApprovals: choice.special } : {}), ...(choice.scoresAverage?.length ? { scoresAverage: choice.scoresAverage } : {}), patron: choice.patron ?? null, patronLater: !!choice.patronLater },
@@ -3093,6 +3105,9 @@ function CharacterReview({
   // The sent-back screen's words (cs-53, 22-G5): "Send to the GM" whether sent before or not; "Add to the party" (cs-24).
   const actionWords = atOnce && draft ? 'Add to the party' : 'Send to the GM';
 
+  // Whether Send said already what can't go in the pack (#1986).
+  const gearTold = useRef(false);
+
   // Table 92-T: a name, HP or field to fix opens its step (the tapped Send is covered), so its toast stays; the patron
   // held and a refusal back from the server are the pop-up from the tapped Send while it is on screen.
   async function send() {
@@ -3107,6 +3122,13 @@ function CharacterReview({
     const fields = readFieldInputs(fieldDefs, inputs);
     if (!fields.ok) return (setEditing('details'), toast({ text: fields.message }));
     setBusy(true);
+    // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
+    const owed = setting && !gearTold.current ? await settleGear(gearOf(db, user, character, setting), character.creation) : null;
+    if (owed) {
+      gearTold.current = true;
+      setBusy(false);
+      return failed(owed, button);
+    }
     const edited = await runCommand(registry, db, user, editCharacter, {
       character,
       changes: {

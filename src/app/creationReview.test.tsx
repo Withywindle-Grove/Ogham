@@ -427,7 +427,9 @@ describe('the creation review (cr-18)', () => {
     fenWorld();
     const user = openApp();
     await toReview(user);
-    const before = JSON.stringify([tam(), world.tables.inventory_lines]);
+    // What the rows hold, not when they were last written: the Languages step's Back writes its same fields again.
+    const rows = () => JSON.stringify([{ ...tam(), updated_at: null }, world.tables.inventory_lines]);
+    const before = rows();
     // P22 (2026-11-06): on a step Change opened, the foot's Back says where it goes, "Back to review".
     const backTo = async () => {
       // Both foot buttons read Back to review while nothing changed (final drafts D, P22): the first is the foot's Back.
@@ -454,7 +456,7 @@ describe('the creation review (cr-18)', () => {
     await user.click(screen.getByRole('button', { name: 'Change Kindred' }));
     await screen.findByRole('heading', { name: 'Kindred', level: 1 });
     await backTo();
-    expect(JSON.stringify([tam(), world.tables.inventory_lines])).toBe(before);
+    expect(rows()).toBe(before);
   });
 
   // Purpose (cw-11): a change made on the step Change opened keeps Back's usual way, to the step before, so it isn't lost.

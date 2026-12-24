@@ -457,9 +457,9 @@ describe('what the patron applies (pt-6, "done properly")', () => {
     expect(((made.creation as Record<string, unknown>).patronGarb as { lines: unknown[] }).lines).toHaveLength(1);
   });
 
-  // Purpose (#1986): the garb waits for the given gear. Given gear that goes in only at Next, after a failed try, is
-  // followed by the garb before the step is left, so the character never goes on without it.
-  it('gives the garb at Next when the given gear went in only then', async () => {
+  // Purpose (#1986): given gear and garb that couldn't go in as the step opened are still owed, and both go in, once, before
+  // the step is left, so the character never goes on without them.
+  it('gives the given gear and the garb at Next when neither went in before', async () => {
     fenWorld();
     const rules = world.tables.library_entries.find((e) => e.kind === 'rulesSet')!;
     rules.data = { ...(rules.data as object), startingEquipment: [{ itemId: 'rope-reed' }] };
@@ -475,7 +475,7 @@ describe('what the patron applies (pt-6, "done properly")', () => {
     await toGear(user);
     const made = world.tables.actors.find((a) => a.name === 'Tam of the Reeds')!;
     const mine = () => world.tables.inventory_lines.filter((l) => l.actor_id === made.id).map((l) => l.name);
-    expect((await screen.findAllByText('The connection dropped.')).length).toBeGreaterThan(0);
+    await waitFor(() => expect(creationOf('Tam of the Reeds')).toMatchObject({ givenGear: [{}], patronGarb: { items: ['ex-garb-heron-0'] } }));
     expect(mine()).toEqual([]);
     broken = false;
     await waitFor(async () => {
@@ -486,9 +486,8 @@ describe('what the patron applies (pt-6, "done properly")', () => {
     expect((creationOf('Tam of the Reeds').patronGarb as { items: string[] }).items).toEqual(['ex-garb-heron-0']);
   });
 
-  // Purpose (#1986): garb whose record isn't saved, on a connection that then takes nothing out either, is not left
-  // unrecorded: Next takes it out and gives it once, with its record.
-  it('garb that was neither recorded nor taken back out is given once at Next', async () => {
+  // Purpose (#1986): garb whose record isn't saved is not put in the pack unrecorded: Next gives it once, with its record.
+  it('garb that was not recorded is not in the pack, and is given once at Next', async () => {
     fenWorld();
     let broken = true;
     type Failing = { failing: (error: { message: string }) => unknown };
@@ -507,7 +506,7 @@ describe('what the patron applies (pt-6, "done properly")', () => {
     const made = world.tables.actors.find((a) => a.name === 'Tam of the Reeds')!;
     const mine = () => world.tables.inventory_lines.filter((l) => l.actor_id === made.id).map((l) => l.name);
     expect((await screen.findAllByText('The connection dropped.')).length).toBeGreaterThan(0);
-    expect(mine()).toEqual(['Reed-grey stole']);
+    expect(mine()).toEqual([]);
     expect(creationOf('Tam of the Reeds').patronGarb).toBeUndefined();
     broken = false;
     await waitFor(async () => {
@@ -519,22 +518,20 @@ describe('what the patron applies (pt-6, "done properly")', () => {
     expect(garb.lines.map((l) => l.id)).toEqual(world.tables.inventory_lines.filter((l) => l.actor_id === made.id).map((l) => l.id));
   });
 
-  // Purpose (#1986): a garb of two pieces, the first given and recorded, the second in but not recorded at Next: the
-  // second comes back out and the record still lists the first, so the step left after that never has it given again.
-  it('garb whose second piece is not recorded at Next keeps the first one on the record', async () => {
+  // Purpose (#1986): a garb of two pieces whose second can't go in: Next says why, the next tap goes on, and the step opened
+  // again puts in the second alone, never the first twice.
+  it('garb whose second piece can not go in is finished at the next opening, the first piece once', async () => {
     fenWorld();
     const heron = world.tables.library_entries.find((e) => e.pack_entry_id === 'ex-patron-heron')!;
     heron.data = { ...HERON, holyGarb: [{ ...HERON.holyGarb[0]!, itemIds: ['ex-garb-heron-0', 'ex-garb-heron-1'] }] };
     type Failing = { failing: (error: { message: string }) => unknown };
     const said = { message: 'The connection dropped.' };
-    let clasp: 'not added' | 'not recorded' = 'not added';
+    let broken = true;
     const from = world.db.from.bind(world.db) as (table: string) => unknown;
     vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
-      const query = from(table) as { insert: (v: Record<string, unknown>) => Failing; update: (v: Record<string, unknown>) => Failing };
-      const { insert, update } = { insert: query.insert.bind(query), update: query.update.bind(query) };
-      const listed = (v: Record<string, unknown>) => (v.creation as { patronGarb?: { items: string[] } } | undefined)?.patronGarb?.items ?? [];
-      if (table === 'inventory_lines') query.insert = (v) => (clasp === 'not added' && v.name === 'Heron-bone clasp' ? insert(v).failing(said) : insert(v)) as Failing;
-      if (table === 'actors') query.update = (v) => (listed(v).includes('ex-garb-heron-1') ? update(v).failing(said) : update(v)) as Failing;
+      const query = from(table) as { insert: (v: Record<string, unknown>) => Failing };
+      const insert = query.insert.bind(query);
+      if (table === 'inventory_lines') query.insert = (v) => (broken && v.name === 'Heron-bone clasp' ? insert(v).failing(said) : insert(v)) as Failing;
       return query;
     }) as never);
     const user = openApp();
@@ -542,14 +539,19 @@ describe('what the patron applies (pt-6, "done properly")', () => {
     const made = world.tables.actors.find((a) => a.name === 'Tam of the Reeds')!;
     const mine = () => world.tables.inventory_lines.filter((l) => l.actor_id === made.id).map((l) => l.name);
     const garb = () => (creationOf('Tam of the Reeds').patronGarb as { items: string[] } | undefined)?.items;
-    await waitFor(() => expect(garb()).toEqual(['ex-garb-heron-0']));
-    clasp = 'not recorded';
+    await waitFor(() => expect(mine()).toEqual(['Reed-grey stole']));
+    await next(user);
+    expect(await screen.findByText('The connection dropped.')).toBeTruthy();
+    expect(heading()).toBe('Gear');
     await waitFor(async () => {
       if (heading() === 'Gear') await next(user);
       expect(heading()).not.toBe('Gear');
     });
-    expect(mine()).toEqual(['Reed-grey stole']);
-    expect(garb()).toEqual(['ex-garb-heron-0']);
+    broken = false;
+    await user.click(await screen.findByRole('button', { name: 'Change Gear' }));
+    await screen.findByRole('heading', { name: 'Gear' });
+    await waitFor(() => expect(mine()).toEqual(['Reed-grey stole', 'Heron-bone clasp']));
+    expect(garb()).toEqual(['ex-garb-heron-0', 'ex-garb-heron-1']);
   });
 
   // Purpose (#1890): the garb is given once by any of its ids: given under its old one, then renamed by an Update between
@@ -1026,14 +1028,13 @@ describe("a change of patron before Create (Francis's report, 2026-11-12: the ga
     await screen.findByText(/Couldn't swap your patron's garb\./);
     expect(stole()?.qty).toBe(3);
     expect((creationOf('Tam').patronGarb as { patron: string }).patron).toBe('ex-patron-heron');
-    // Gear opens on the changed patron; its record save fails once.
+    // Gear opens on the changed patron; its record save fails once, and is sent again by itself.
     failing = 'once';
     await user.click(screen.getByRole('button', { name: 'Change Gear' }));
     await screen.findByRole('heading', { name: 'Gear' });
     await waitFor(() => expect(failing).toBe('never'));
-    // Long enough for Gear's swap to have finished, whatever it did.
-    await new Promise((r) => setTimeout(r, 50));
-    expect(packOf()).not.toContain('Rush cloak');
+    await waitFor(() => expect(packOf()).toContain('Rush cloak'));
+    await waitFor(() => expect(creationOf('Tam').gearOwed).toBeUndefined());
     // Gear opened again, the connection back.
     await user.click(screen.getAllByRole('button', { name: 'Back to review' })[0]!);
     await screen.findByRole('button', { name: 'Send to the GM' });

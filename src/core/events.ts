@@ -246,6 +246,12 @@ async function pagedEvents(
   }
 }
 
+/** Whether the request with this id changed something already, whoever sent it; null when the log can't be read. */
+export async function loadRequestDone(db: Db, requestId: string): Promise<{ done: boolean } | null> {
+  const { data, error } = await db.from('events').select('id').eq('request_id', requestId).limit(1);
+  return error ? null : { done: data.length > 0 };
+}
+
 /** The events whose `column` is one of `ids`, asked for a few ids at a time. Null on error. */
 async function eventsNaming(db: Db, campaignId: string, column: 'request_id' | 'reverts_event_id', ids: readonly string[]): Promise<LogEvent[] | null> {
   const batches = Array.from({ length: Math.ceil(ids.length / IDS_AT_ONCE) }, (_, i) => ids.slice(i * IDS_AT_ONCE, (i + 1) * IDS_AT_ONCE));

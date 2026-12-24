@@ -18,6 +18,7 @@ import { bundleOf, copyOf } from './itemCopy.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { equipCheckWith, loadEquipContext } from './EquipWarning.tsx';
 import { patronGarbFor, patronGarbGiven } from './patronGarb.ts';
+import { gearAtRest } from './gearSaves.ts';
 import { registry } from './services.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -49,6 +50,7 @@ export async function swapPatronGarb(
   // gives gear). Giving the garb before it opens is harmless: it finds the garb given (`patronGarb`) and gives nothing
   // twice. Only a character with no Gear step at all must get none.
   if (!gearStep) return { ok: true, creation: null };
+  await gearAtRest({ db, user, character });
   const saved = await loadCreationRecord(db, character.id);
   if (!saved) return { ok: false, creation: null };
   let record: Record<string, unknown> = isRecord(saved.creation) ? saved.creation : {};

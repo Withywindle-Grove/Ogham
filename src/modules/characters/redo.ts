@@ -104,6 +104,12 @@ export function redoRecord(creation: unknown, choice: RedoChoice, changed: boole
     ...trinket,
   ];
   if (trinket.length > 0) delete next.trinket;
+  // What they still owed the pack (gearOwed.ts: each step is [kind, id, line or item, …]) is not put in any more.
+  if (Array.isArray(was.gearOwed)) {
+    const goes = (step: unknown) => Array.isArray(step) && (lines.includes(String(step[1])) || lines.includes(String(step[2])));
+    next.gearOwed = was.gearOwed.map((group) => (isRecord(group) && Array.isArray(group.steps) ? { ...group, steps: group.steps.filter((step) => !goes(step)) } : group)).filter((group) => !(isRecord(group) && Array.isArray(group.steps) && group.steps.length === 0));
+    if ((next.gearOwed as unknown[]).length === 0) delete next.gearOwed;
+  }
   next.bought = [];
   next.spentBase = 0;
   delete next.traitGear;

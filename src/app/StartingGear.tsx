@@ -15,11 +15,9 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { withThe } from '../core/nameWords.ts';
 import { draftRollLabel, recordRoll } from '../core/rolls.ts';
-import { undoLatest } from '../core/undo.ts';
 import type { Db } from '../core/supabase.ts';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
-import { loadCreationRecord } from '../core/characterSheet.ts';
-import { editCharacter, type CharacterRef } from '../modules/characters/commands.ts';
+import type { CharacterRef } from '../modules/characters/commands.ts';
 import {
   coinsOf,
   entryMoneyOf,
@@ -51,7 +49,6 @@ import {
   boughtRows,
   takeOneOut,
   shopPurchase,
-  withoutEntry,
   rangeWords,
   readMoney,
   shortOf,
@@ -71,15 +68,21 @@ import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { SPECIAL_NOTE, withStepApprovals, type SpecialApproval } from '../modules/characters/creationSteps.ts';
 import { diceAverage, diceRange, diceTimes, diceWithoutCoin, outsideDice } from '../modules/characters/creationRules.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
-import { addItem, equipItem, loadInventory, loadInventorySettings, onLine, removeItem, setItemQty, type CarrierRef, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { loadInventory, loadInventorySettings, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { chargesOf } from '../modules/inventory/charges.ts';
 import { carrierLoad, isContainer } from '../modules/inventory/packView.ts';
+import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef, idsOfEntry, type ResolvedEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { AddItem } from './AddItem.tsx';
-import { bundleOf, copyOf, oneOffCopy, forSale } from './itemCopy.ts';
-import { gearUnfinished } from './gearUnfinished.ts';
+import { bundleOf, copyOf, forSale } from './itemCopy.ts';
+import { garb, garbDue, give, idsOnce, notBoughtWords, picks as picksTo, putBack, take, trinket as trinketTo } from './gearChanges.ts';
+import { gearOf } from './gearOf.ts';
+import { packWith, type OwedGroup, type Rec } from './gearOwed.ts';
+import { changeGear, dropWaiting, finishGear, gearClock, gearNow, openGear, owedSince, useGear, type GearChange } from './gearSaves.ts';
+import type { ShopBuy } from './shopMode.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { equipCheckWith, loadEquipContext, type EquipContext } from './EquipWarning.tsx';
 import { LoadSummary } from './LoadSummary.tsx';
@@ -87,7 +90,7 @@ import { registry } from './services.ts';
 import { ApprovalFold, AVERAGE_LINE, AverageStepper, CreationStep, DetailRow, EntryPanel, FoldedGroup, PickGroup, PickRow, PickTableSheet, RolledPicks, RollSequence, type BookTapRow, type LongTable, type RolledPick, type RollSequenceRow } from '../ui/creation.tsx';
 import { dieOf, RollRow } from '../ui/dice.tsx';
 import { WarningLine } from '../ui/parts.tsx';
-import { fromLabel, LONG_ROWS, rowBands, trinketName, trinketOf, typedRow, type TrinketPick } from '../modules/characters/kindredTables.ts';
+import { fromLabel, LONG_ROWS, rowBands, trinketName, trinketOf, typedRow } from '../modules/characters/kindredTables.ts';
 import { creationTablesOf, OneTableSheet } from './KindredTables.tsx';
 import { useToast, useToastSwap } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
@@ -97,10 +100,6 @@ import { garbMissingLine } from '../modules/characters/patrons.ts';
 
 type Picks = (number | undefined)[][];
 
-/** A put-back that didn't go: said on either read of the pack. */
-const NOT_PUT_BACK_WORDS = "Couldn't put it back. Check your connection and try again.";
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A one-off line (rc-3: a `{ name }` line) as an entry the step can place: no library item, no data. */
 const oneOffEntry = (name: string): ResolvedEntry => ({ kind: 'item', packEntryId: `one-off:${name}`, name, data: {}, packId: '', alsoIn: [], preferred: false }) as unknown as ResolvedEntry;
@@ -185,9 +184,15 @@ export function StartingGear({
   const coins = coinsOf(setting.rulesSets);
   const unit = moneyCoin(moneyRoll, coins);
   const show = (base: number) => showMoney(base, coins, unit);
-  const [record, setRecord] = useState<Record<string, unknown>>(creation);
-  const [spent, setSpent] = useState(typeof creation.spentBase === 'number' ? creation.spentBase : 0);
-  const [bought, setBought] = useState<Purchase[]>(() => purchasesOf(creation.bought));
+  // The record with every tap made to it, saved or on its way (gearSaves.ts): the screen, the prices and the load read it.
+  // Only items in play: a kit, given or picked line naming one an option switches off is left out (of-3), like one the setting lacks.
+  // An id another pack has since renamed finds the new entry (its `replaces`; A-D12, #364).
+  const item = (itemId: string) => resolveReplaced(entriesInPlay(setting.items), 'item', itemId);
+  const gear = gearOf(db, user, character, setting, (message) => toast({ text: message, error: true }));
+  const { packTick, read: gearRead } = useGear(gear);
+  const record = gearNow(gear, creation);
+  const spent = typeof record.spentBase === 'number' ? record.spentBase : 0;
+  const bought = purchasesOf(record.bought);
   // A rolled kit's tapped rows, per kit (Back keeps them through the record's purchases).
   const [rollPicks, setRollPicks] = useState<Record<string, Picks>>(() => Object.fromEntries(purchasesOf(creation.bought).flatMap((p) => (p.kitId && p.picks ? [[p.kitId, p.picks]] : []))));
   // A kit's rolls open as a Roll sequence (cw-11, Design's answer 3): the kit, the step it's on, the taps so far, and
@@ -201,10 +206,6 @@ export function StartingGear({
   // A refusal says why from the tapped button, until the next tap (page 92 part 2, 92-8). A save's error comes back
   // from the button the tap that started it pressed, while it is still on screen; else it is the error toast (92-10).
   const { tip, refuse, failed } = useRefusal();
-  const tapped = useRef<Element | null>(null);
-  const setProblem = (message: string | null) => {
-    if (message) failed(message, tapped.current);
-  };
 
   // Starting coin (cw-11, Design's answer 2): the stepper starts at the setting's usual (the money dice's average,
   // rounded down, times its "× N") until the player steps or types it. Untouched, the record says so (`moneyTouched: false`, read by slice D's `coinRolled`), so
@@ -212,16 +213,14 @@ export function StartingGear({
   // A record from before this kept a typed number: rolled.
   const usual = moneyRoll ? diceAverage(moneyRoll) : null;
   const [touched, setTouched] = useState(() => money.trim() !== '' && !(creation.moneyTouched === false && readMoney(money) === creation.startingMoney));
-  const moneyShown = !touched && usual !== null && money.trim() === '' ? String(usual) : money;
-  const isUsual = !touched && usual !== null && readMoney(moneyShown) === usual;
-
-  // The latest spent and bought, for the async takes and the toasts' Undo (which run after a render or two).
-  const live = useRef({ spent, bought, record, isUsual });
-  const moneyText = useRef(moneyShown);
+  // Whether the coin was set on this device: else the record's stands, which another device may have changed (#1986).
+  const [coinHere, setCoinHere] = useState(() => money.trim() !== '' && readMoney(money) !== creation.startingMoney);
+  const coinKept = !coinHere && typeof record.startingMoney === 'number' ? record.startingMoney : null;
+  const moneyShown = coinKept !== null ? String(coinKept) : !touched && usual !== null && money.trim() === '' ? String(usual) : money;
   useEffect(() => {
-    live.current = { spent, bought, record, isUsual };
-    moneyText.current = moneyShown;
-  });
+    if (coinKept !== null && money.trim() !== '' && readMoney(money) !== coinKept) onMoney(String(coinKept));
+  }, [coinKept, money, onMoney]);
+  const isUsual = !(coinKept !== null ? record.moneyTouched !== false : touched) && usual !== null && readMoney(moneyShown) === usual;
 
   const moneyNow = readMoney(moneyShown);
   // As the step opened, for From the review's Back to review while nothing changed (P22; the creation follow-up).
@@ -242,6 +241,8 @@ export function StartingGear({
   /** The coin typed or stepped (touched: it was rolled). The step is the roll's "× N"; never below 0, and 0 says why. */
   const setCoin = (text: string) => {
     setTouched(true);
+    setCoinHere(true);
+    taps.current += 1;
     onMoney(text);
   };
   const stepCoin = (by: 1 | -1) => {
@@ -255,12 +256,8 @@ export function StartingGear({
   // Coins a trait-list entry adds (rc-2 `money`, kept on the record by list), in the money's coin.
   const extraMoney = entryMoneyOf(record);
   const left = ((moneyNow ?? 0) + extraMoney) * unit.valueInBase - spent;
-  const carrier: CarrierRef = { campaignId: character.campaignId, actorId: character.id, locationId: null, ownerUserId: character.ownerUserId, archived: false };
   // Refunds only before approval; after, gear changes go through the Pack (ruled 2026-10-26).
   const refunds = character.approval !== 'approved';
-  // Only items in play: a kit, given or picked line naming one an option switches off is left out (of-3), like one the setting lacks.
-  // An id another pack has since renamed finds the new entry (its `replaces`; A-D12, #364).
-  const item = (itemId: string) => resolveReplaced(entriesInPlay(setting.items), 'item', itemId);
   // A kit gated by an optional rule that's off isn't offered (a quick-equipment kit; ct-10; the shared reader, of-3).
   const kitEntries = entriesInPlay(setting.all).filter((e) => e.kind === 'startingKit');
   // A class with no kit of its own is offered every kit, each needing the GM's special approval (after-test A4).
@@ -355,10 +352,8 @@ export function StartingGear({
   };
 
   // What the character already has, the class checks, the campaign's encumbrance mode and the GM's Carrying treasure
-  // switch (C-D2; unread follows the pack, as the Pack tab does): read again after each change. With them, the given
-  // gear as saved (gate walk 2026-11-06): a record handed in from before the gear was given must never give it again.
-  const [pack, setPack] = useState<{ context: EquipContext | null; lines: InventoryLine[]; mode: EncumbranceMode; treasureSwitch: TreasureSwitch; purse: Coins | null; savedGiven: { id: string; qty: number }[] | null; savedGarb: ReturnType<typeof patronGarbGiven> } | null>(null);
-  const [packVersion, setPackVersion] = useState(0);
+  // switch (C-D2; unread follows the pack, as the Pack tab does): read again after each change.
+  const [pack, setPack] = useState<{ context: EquipContext | null; lines: InventoryLine[]; readAt: number; mode: EncumbranceMode; treasureSwitch: TreasureSwitch; purse: Coins | null } | null>(null);
   // Whether the pack has been read once, and who waits for that (Next tapped before it, #1986).
   const packRead = useRef(false);
   const packWaits = useRef<(() => void)[]>([]);
@@ -368,16 +363,20 @@ export function StartingGear({
   };
   useEffect(() => {
     let current = true;
-    void Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId), loadInventorySettings(db, character.campaignId), loadCreationRecord(db, character.id), loadTreasureSwitch(db, character.id).catch(() => null), loadPurse(db, character.campaignId, character.id).catch(() => null)]).then(([context, inventory, settings, saved, treasureSwitch, purse]) => {
+    const readAt = gearClock();
+    void Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId), loadInventorySettings(db, character.campaignId), loadTreasureSwitch(db, character.id).catch(() => null), loadPurse(db, character.campaignId, character.id).catch(() => null)]).then(([context, inventory, settings, treasureSwitch, purse]) => {
       if (!current) return;
-      const savedGiven = saved && isRecord(saved.creation) ? givenGearOf(saved.creation) : null;
-      setPack({ context, lines: (inventory?.lines ?? []).filter((l) => l.actorId === character.id), mode: settings?.mode ?? 'none', treasureSwitch, purse, savedGiven, savedGarb: saved ? patronGarbGiven(saved.creation) : null });
+      setPack({ context, lines: (inventory?.lines ?? []).filter((l) => l.actorId === character.id), readAt, mode: settings?.mode ?? 'none', treasureSwitch, purse });
     }).catch(() => current && endPackWaits());
     return () => {
       current = false;
     };
-  }, [db, user.id, character.campaignId, character.id, packVersion]);
-  const mine = pack?.lines ?? [];
+  }, [db, user.id, character.campaignId, character.id, packTick]);
+  // Each opening of the step reads the record again, and does what it still owes the pack.
+  const openStep = useEffectEvent(() => void openGear(gear));
+  useEffect(() => openStep(), [db, user.id, character.campaignId, character.id]);
+  // The pack with what is still on its way: the load, the hands and the bags as the taps leave them.
+  const mine = pack ? packWith(pack.lines, owedSince(gear, record, pack.readAt), gear.itemOf, { campaignId: character.campaignId, actorId: character.id }) : [];
   const mode = pack?.mode ?? 'none';
   const rules = setting.encumbrance;
   // The load tier, live (cr-14): what the pack holds now, in the campaign's mode, as the Pack screen counts it (C-D1).
@@ -414,413 +413,175 @@ export function StartingGear({
   /** The backpack's name: the kit's first container, else the one the character has. */
   const backpackOf = (pieces: PlacedPiece<ResolvedEntry>[]) => pieces.find((p) => p.place === 'carried' && isKitContainer(p.data))?.name ?? hasBackpack?.name ?? null;
 
-  // What was spent and bought is saved as it changes (with the money typed), so nothing is lost if the app closes.
-  async function save(nextSpent: number, nextBought: Purchase[], extra: Record<string, unknown> = {}) {
-    const money = readMoney(moneyText.current);
-    const base = live.current.record;
-    const next: Record<string, unknown> = {
+  /** The record with the step's own parts: the coin, as it is shown now, and what needs the GM's approval. */
+  function dressed(base: Rec): Rec {
+    const recorded = !coinHere && typeof base.startingMoney === 'number' ? base.startingMoney : null;
+    const money = recorded ?? moneyNow;
+    const usualNow = recorded !== null ? base.moneyTouched === false : isUsual;
+    const taken = purchasesOf(base.bought);
+    const next: Rec = {
       // The kits taken that need the GM's special approval (after-test A4) go on the record with the purchases.
-      ...withStepApprovals(base, 'gear', [...kitApprovals(nextBought), ...kitsOverApproval(nextBought), ...coinApproval(money, live.current.isUsual)]),
+      ...withStepApprovals(base, 'gear', [...kitApprovals(taken), ...kitsOverApproval(taken), ...coinApproval(money, usualNow)]),
       // Which money roll was recorded (null: none yet). An older record recorded its money when it was made.
       moneyRecorded: recordedMoney(base),
       ...(money !== null ? { startingMoney: money } : {}),
       // cw-11: false while the coin is the setting's usual, never stepped or typed ("the usual, not rolled"); true once
       // stepped or typed (rolled). A record without it was typed: rolled.
-      moneyTouched: !(money !== null && live.current.isUsual),
+      moneyTouched: !(money !== null && usualNow),
       moneyCoin: { key: unit.key, valueInBase: unit.valueInBase },
-      spentBase: nextSpent,
-      bought: nextBought,
-      ...extra,
+      spentBase: typeof base.spentBase === 'number' ? base.spentBase : 0,
+      bought: taken,
     };
     // The coin cleared: no starting money (the purse starts at 0, ruled 2026-11-02), not the number saved before.
     if (money === null) delete next.startingMoney;
-    const saved = await runCommand(registry, db, user, editCharacter, { character, changes: { creation: next } });
-    if (!saved.ok) {
-      setProblem(saved.message);
-      return null;
-    }
-    live.current = { ...live.current, record: next };
-    setRecord(next);
     return next;
   }
-  // All of a kit, of the given gear or of a picked row goes in, or none of it (#1986): what an add put in before the one
-  // that failed comes back out. What could not come back out either (the connection is gone) waits here, and comes out
-  // before the next thing goes in, so trying again never gives it twice.
-  const unfinished = useRef(gearUnfinished(db, user.id, character.campaignId, character.id));
-  const takenBack = useRef(new Set<string>());
-  async function takeBack(lines: Purchase['lines'] = []): Promise<boolean> {
-    unfinished.current.leftIn = [...unfinished.current.leftIn, ...lines];
-    let inventory: Awaited<ReturnType<typeof loadInventory>> = null;
-    const changed = new Set<string>();
-    // The last in first (what is in the backpack before the backpack), and one at a time: one that is out is never
-    // taken a second time from a stack it had joined.
-    for (let last = unfinished.current.leftIn.at(-1); last; last = unfinished.current.leftIn.at(-1)) {
-      const { id: lineId, qty } = last;
-      const lineNow = () => inventory?.lines.find((l) => l.id === lineId);
-      if (!inventory || changed.has(lineId)) {
-        inventory = await loadInventory(db, character.campaignId);
-        changed.clear();
-      }
-      const now = lineNow();
-      // Bought into the hands past two hands (#1016): its put-on is undone first, which brings back what it put away; the
-      // row is the one the buy's own add answered, kept in the purchase. A thing with no put-on of its own, or one that
-      // can't be undone any more, only comes out. Undone, the pack is read again for the lines' new versions.
-      const off = now?.equipped && qty >= now.qty ? await undoLatest(registry, db, user, character.campaignId, equipItem.name, onLine(lineId)) : null;
-      if (off?.kind === 'undone' && off.result.ok) inventory = await loadInventory(db, character.campaignId);
-      // A version that can't be read would only be refused (#1715).
-      if (!inventory) {
-        setProblem(NOT_PUT_BACK_WORDS);
-        return false;
-      }
-      // Already gone (dropped from the pack): nothing to take out.
-      if (now) {
-        const removed = await runCommand(registry, db, user, removeItem, { line: { id: lineId, carrier, version: (lineNow() ?? now).version }, qty: Math.min(qty, now.qty), of: now.qty });
-        if (!removed.ok) {
-          setProblem(removed.message);
-          return false;
-        }
-        changed.add(lineId);
-        // A bag taken out may change the lines that were in it.
-        if (isContainer(now)) inventory = null;
-      }
-      if (!now || qty >= now.qty) takenBack.current.add(lineId);
-      unfinished.current.leftIn = unfinished.current.leftIn.slice(0, -1);
-    }
-    return true;
-  }
-  /** The backpack the next things go into: one just taken back out is not there, though this render still lists it. */
-  const backpackNow = () => mine.find((l) => isContainer(l) && !takenBack.current.has(l.id))?.id ?? null;
-  /** Takes or buys: each piece into the pack (containers first, the rest into the first one), then saved with Undo. */
-  async function buy(pieces: PlacedPiece<ResolvedEntry>[], price: number, cost: string, label: string, kit?: { kitId: string; picks: number[][] }, quiet = false, said: string[] = []): Promise<boolean> {
-    setProblem(null);
-    if (!(await takeBack())) return false;
-    const lines: Purchase['lines'] = [];
-    let backpack = backpackNow();
-    let kitBackpack = false;
-    for (const piece of pieces) {
-      const added = await runCommand(registry, db, user, addItem, {
-        carrier,
-        item: isOneOff(piece.item) ? oneOffCopy(piece.name) : copyOf(piece.item),
-        qty: piece.qty,
-        howGot: 'bought',
-        cost,
-        containerLineId: piece.place === 'container' ? backpack : null,
-        equipped: piece.place === 'worn' || piece.place === 'hand',
-      });
-      if (!added.ok) {
-        setProblem(added.message);
-        await takeBack(lines);
-        setPackVersion((v) => v + 1);
-        return false;
-      }
-      if (piece.place === 'carried' && isKitContainer(piece.data) && !kitBackpack) {
-        backpack = added.value.id;
-        kitBackpack = true;
-      }
-      lines.push({ id: added.value.id, qty: piece.qty });
-    }
-    return recordBuy({ label, price, lines, ...(kit ?? {}) }, cost, quiet, said);
-  }
+  /** The coin a record leaves, in base coins. */
+  const leftOf = (base: Rec) => ((typeof base.startingMoney === 'number' ? base.startingMoney : 0) + entryMoneyOf(base)) * unit.valueInBase - (typeof base.spentBase === 'number' ? base.spentBase : 0);
+  /** What a price answers instead of being paid, by every tap so far (this render may be a tap behind). */
+  const shortNow = (price: number) => shortOf(price, leftOf(dressed(gearNow(gear, creation))), moneyNow !== null, show);
 
-  async function recordBuy(purchase: Purchase, cost: string, quiet = false, said: string[] = []): Promise<boolean> {
-    const now = live.current;
-    const nextBought = [...now.bought, purchase];
-    const nextSpent = now.spent + purchase.price;
-    live.current = { ...now, spent: nextSpent, bought: nextBought };
-    setSpent(nextSpent);
-    setBought(nextBought);
-    // Not saved (the problem line says why): not taken, so its things come back out and its price is not spent.
-    if (!(await save(nextSpent, nextBought))) {
-      const then = live.current;
-      const without = withoutEntry(then.bought, purchase);
-      const unspent = Math.max(0, then.spent - purchase.price);
-      live.current = { ...then, spent: unspent, bought: without };
-      setSpent(unspent);
-      setBought(without);
-      await takeBack(purchase.lines);
-      setPackVersion((v) => v + 1);
-      return false;
+  // The step's last toast goes with the step: an Undo tapped after it would write a record the walk no longer holds.
+  const toasts = useToastSwap();
+  const lastToast = useRef<number | null>(null);
+  useEffect(() => () => void (lastToast.current !== null && toasts.take(lastToast.current)), [toasts]);
+  // The taps so far, for Next: one made while it waits is not left behind. And whether Next said already why it stays.
+  const taps = useRef(0);
+  const toldWhy = useRef(false);
+  /** Makes a change: shown at once and saved in its turn. `undo`: said in a toast with it. True once it is saved. */
+  async function change(what: GearChange, said?: { text: string; undo: (() => GearChange) | null }, byTap = true): Promise<boolean> {
+    const button = tappedButton();
+    if (byTap) {
+      taps.current += 1;
+      toldWhy.current = false;
     }
-    setPackVersion((v) => v + 1);
-    // Each take or buy is at once, with Undo (06, Add item sheet, creation variant).
-    const took = `${purchase.kitId ? 'Took' : 'Bought'} ${purchase.label}${cost === purchase.label ? (purchase.price > 0 ? ` for ${show(purchase.price)}` : ', free') : ` for ${cost}`}`;
-    if (!quiet) toastUndo([took, ...said].join('. '), refunds ? () => remove(purchase) : null);
-    return true;
-  }
-
-  // Puts a purchase back: its full price refunded and the record saved without it first, then its things out of the pack
-  // (only as many as it added), as a given pick's (#1986): a save that doesn't go changes nothing, and with a thing that
-  // can't come out the purchase is listed and paid again, so the next try finishes it: it stays in
-  // `halfOut` until it is wholly out, whatever fails or is put back meanwhile. With `one` (caf-1), only one of a
-  // purchase of several: its share of the lines and the price, the entry kept with what is left.
-  async function remove(asked: Purchase, one = false): Promise<boolean> {
-    const was = live.current;
-    // The entry as it is now: one may have been put back since the toast's Undo was drawn.
-    const isIt = (p: Purchase) => p.lines[0]?.id === asked.lines[0]?.id;
-    const purchase = was.bought.includes(asked) ? asked : was.bought.findLast(isIt);
-    const others = unfinished.current.halfOut.filter((p) => !isIt(p));
-    if (!purchase) {
-      unfinished.current.halfOut = others;
-      return true;
-    }
-    const part = one ? takeOneOut(purchase) : { refund: purchase.price, lines: purchase.lines, left: null };
-    const keep = (now: Partial<typeof was>) => {
-      live.current = { ...live.current, ...now };
-      setSpent(live.current.spent);
-      setBought(live.current.bought);
-      setRecord(live.current.record);
-    };
-    // Only this one entry leaves the record, or what is left of it stays (caf-1).
-    keep({ spent: Math.max(0, was.spent - part.refund), bought: withoutEntry(was.bought, purchase, part.left) });
-    const before = unfinished.current.leftIn;
-    const saved = await save(live.current.spent, live.current.bought);
-    if (saved) await takeBack(part.lines);
-    setPackVersion((v) => v + 1);
-    // What waited there before is not this purchase's.
-    const stillIn = unfinished.current.leftIn.length - before.length;
-    if (saved && stillIn <= 0) {
-      unfinished.current.halfOut = others;
-      return true;
-    }
-    if (saved && stillIn < part.lines.length) unfinished.current.halfOut = [...others, purchase];
-    unfinished.current.leftIn = before;
-    keep({ spent: was.spent, bought: was.bought, record: was.record });
-    // Said already. Not saved now either, the next save of the step writes it.
-    if (saved) await save(was.spent, was.bought);
+    const saving = changeGear(gear, what);
+    const undo = said?.undo;
+    const toastId = said
+      ? toasts.show({
+          text: said.text,
+          ...(undo
+            ? {
+                onUndo: () => {
+                  // Undone, it is no news that it wasn't saved.
+                  delete what.buy;
+                  if (!dropWaiting(gear, what)) void change(undo());
+                },
+              }
+            : {}),
+        })
+      : null;
+    if (toastId !== null) lastToast.current = toastId;
+    const end = await saving;
+    if (end.ok) return true;
+    if (toastId !== null) toasts.take(toastId);
+    if (end.quiet) return false;
+    // What was paid for says what is back (92-10); the rest why, from its button.
+    if (end.notBought.some((one) => one.price > 0)) toast({ text: notBoughtWords(end.notBought, show, unit.label.toLowerCase()), error: true });
+    else failed(end.message, button);
     return false;
   }
 
-  /** Before the step is left: a put-back that stopped with some of its things out is finished, and what a failed try left comes out. */
-  async function allOut(): Promise<boolean> {
-    // Approved since: what is listed is the character's, and changes go through the Pack.
-    if (refunds) for (const purchase of [...unfinished.current.halfOut]) if (!(await remove(purchase))) return false;
-    return takeBack();
+  /** What goes in the pack, with the ids it will have: things for a bag into `bag`, or the first bag among them (`ownBag`: that one first). */
+  function toPack(pieces: PlacedPiece<ResolvedEntry>[], idOf: (what: string) => string, ownBag = false): { lines: Purchase['lines']; group: OwedGroup } {
+    const lines = pieces.map((piece, n) => ({ id: idOf(`piece ${n}`), qty: piece.qty }));
+    const own = lines[pieces.findIndex((piece) => piece.place === 'carried' && isKitContainer(piece.data))]?.id ?? null;
+    const bag = (ownBag ? own : null) ?? hasBackpack?.id ?? own;
+    const placeOf = { carried: 'carried', container: 'bag', worn: 'on', hand: 'on' } as const;
+    return {
+      lines,
+      group: { ...(bag ? { bag } : {}), steps: pieces.map((piece, n) => ({ kind: 'add', id: lines[n]!.id, ref: refOf(piece.item), qty: piece.qty, place: placeOf[piece.place] })) },
+    };
   }
+  /** The shop's buy: carried, into a bag, or on, after what is in its way comes off (an offer from an equip warning). */
+  function shopBuy({ entry, qty, place, baseArmourId }: ShopBuy, takeOff: InventoryLine[]) {
+    const copy = copyOf(entry);
+    const price = (priced(entry) ?? 0) * qty;
+    // Into the hands by the two-hands rule (#1016; sc-3): past two hands it goes in carried, then on as the item sheet's
+    // In hand does, so what that puts away comes back with the put-on's Undo.
+    const first = takeOff.map((l) => l.id);
+    const plan = equipPlan({ id: 'new', name: copy.name, category: copy.category, details: entry.data, equipped: false }, mine, first);
+    const putsAway = place === 'equipped' && plan.putAway.length > 0;
+    const line = crypto.randomUUID();
+    // A bundle adds its units ("Torches (6)" → 6 torches).
+    const units = qty * bundleOf(entry);
+    const bag = place === 'equipped' || place === 'carried' ? null : place;
+    const group: OwedGroup = {
+      ...(bag ? { bag } : {}),
+      ...(baseArmourId ? { base: baseArmourId } : {}),
+      // The setting rules hide this kind of item's charges: its total will be the GM's.
+      ...(setting.charges.hidden && chargesOf({ category: copy.category, details: entry.data }, setting.charges) !== null ? { hidden: true as const } : {}),
+      steps: [
+        ...first.map((id) => ({ kind: 'off' as const, id: crypto.randomUUID(), line: id })),
+        { kind: 'add', id: line, ref: refOf(entry), qty: units, place: bag ? 'bag' : place === 'equipped' && !putsAway ? 'on' : 'carried' },
+        ...(putsAway ? [{ kind: 'hold' as const, id: crypto.randomUUID(), line, first }] : []),
+      ],
+    };
+    buy(shopPurchase(entry.name, qty, price, { id: line, qty: units }, units), group, show(price), putsAway && plan.words ? [plan.words] : []);
+  }
+  const refOf = (entry: ResolvedEntry) => (isOneOff(entry) ? `=${entry.name}` : entry.packEntryId);
 
-  // Busy as a ref too: an Undo's closure would read a stale `busy` while Next is still saving (#786's review).
+  /** Takes or buys, said in a toast with Undo (06, Add item sheet, creation variant). */
+  function buy(purchase: Purchase, group: OwedGroup, cost: string, said: string[] = []) {
+    const took = `${purchase.kitId ? 'Took' : 'Bought'} ${purchase.label}${cost === purchase.label ? (purchase.price > 0 ? ` for ${show(purchase.price)}` : ', free') : ` for ${cost}`}`;
+    void change(take(purchase, { ...group, cost }, dressed, leftOf), { text: [took, ...said].join('. '), undo: refunds ? () => putBack(purchase, false, dressed) : null });
+  }
+  /** Puts a purchase back, its price refunded; with `one` (caf-1), one of several. Shown in place (92-T): no toast. */
+  const remove = (purchase: Purchase, one = false) => void change(putBack(purchase, one, dressed));
+
+  // Next or Decide later on its way: a second tap on them does nothing.
   const working = useRef(false);
-  const ended = useRef<Promise<unknown>>(Promise.resolve());
-  function start(work: () => Promise<unknown>): Promise<void> {
+  async function run(work: () => Promise<unknown>) {
+    if (working.current) return;
     working.current = true;
-    tapped.current = tappedButton();
     setBusy(true);
-    const done = work().finally(() => {
+    await work().finally(() => {
       working.current = false;
-      tapped.current = null;
       setBusy(false);
     });
-    ended.current = done.catch(() => undefined);
-    return done.then(() => undefined);
   }
-  async function run(work: () => Promise<unknown>) {
-    if (busy || working.current) return;
-    backTried.current = false;
-    await start(work);
-  }
-  // Back and a toast's Undo are never dropped (#1986): tapped while something is still saved they wait for its end, and
-  // Next or Decide later then doesn't go on. `wentOn`: one of them had already.
-  const waiting = useRef(0);
-  // Back was tapped, and what is half done couldn't be finished: the next tap leaves, if nothing else was tried since.
-  const backTried = useRef(false);
-  const wentOn = useRef(false);
   const gone = useRef(false);
   useEffect(() => {
     gone.current = false;
     return () => void (gone.current = true);
   }, []);
-  /** As `run`, after what is being saved; false, with nothing done, when the step was left meanwhile. */
-  async function runAfter(work: () => Promise<unknown>): Promise<boolean> {
-    if (!working.current) wentOn.current = false;
-    waiting.current += 1;
-    // Nothing is put in for a Next that only waits for the pack's read.
-    for (const go of packWaits.current.splice(0)) go();
-    while (working.current) await ended.current;
-    waiting.current -= 1;
-    if (wentOn.current || gone.current) return false;
-    await start(work);
-    return true;
-  }
-  // The step's last toast goes with the step: an Undo tapped after it would write a record the walk no longer holds.
-  const toasts = useToastSwap();
-  const lastToast = useRef<number | null>(null);
-  useEffect(() => () => void (lastToast.current !== null && toasts.take(lastToast.current)), [toasts]);
-  /** A toast with its Undo, which waits its turn. */
-  function toastUndo(text: string, undo: (() => Promise<unknown>) | null) {
-    lastToast.current = toasts.show({ text, ...(undo ? { onUndo: () => void runAfter(undo).then((ran) => !ran && setProblem(NOT_PUT_BACK_WORDS)) } : {}) });
-  }
 
-  // The given gear goes into the pack once, when the step first opens with the pack read (where Add item would put
-  // each thing, ruled 2026-10-26), as No cost; the record keeps its lines (`givenGear`) so it's never given twice.
-  const giving = useRef(false);
-  const givenDone = givenGearOf(record) !== null;
-  /**
-   * Puts the given gear in the pack and marks it given, only when all of it is in and saved (#1986); else none of it
-   * stays, the problem line says why, and Next tries again. True when there is nothing (more) to give.
-   */
-  async function giveGear(): Promise<boolean> {
-    if (given.length === 0 || !pack || pack.savedGiven || givenGearOf(live.current.record) !== null) return true;
-    if (!(await takeBack())) return false;
-    const lines: { id: string; qty: number }[] = [];
-    let backpack = backpackNow();
-    for (const piece of placed(given)) {
-      const added = await runCommand(registry, db, user, addItem, {
-        carrier,
-        item: isOneOff(piece.item) ? oneOffCopy(piece.name) : copyOf(piece.item),
-        qty: piece.qty,
-        howGot: 'found',
-        containerLineId: piece.place === 'container' ? backpack : null,
-        equipped: piece.place === 'worn' || piece.place === 'hand',
-      });
-      if (!added.ok) {
-        setProblem(added.message);
-        await takeBack(lines);
-        setPackVersion((v) => v + 1);
-        return false;
-      }
-      if (piece.place === 'carried' && isKitContainer(piece.data) && backpack === null) backpack = added.value.id;
-      lines.push({ id: added.value.id, qty: piece.qty });
-    }
-    const saved = await save(live.current.spent, live.current.bought, { givenGear: lines });
-    if (!saved) await takeBack(lines);
-    setPackVersion((v) => v + 1);
-    return saved !== null;
-  }
-  // An effect event (lint, cleanup-lookback-nits): the giving reads this render's helpers and lists, which are new on
-  // every render, so the effect below runs only when one of the four things that can start the giving changes,
-  // instead of after every render with no dependency list.
-  const giveOnce = useEffectEvent(() => {
-    // Given already, by the record as saved: kept on this record too, so the next save doesn't drop it.
-    if (!givenDone && pack?.savedGiven && !giving.current) {
-      giving.current = true;
-      const next = { ...live.current.record, givenGear: pack.savedGiven };
-      live.current = { ...live.current, record: next };
-      setRecord(next);
-      return;
-    }
-    if (given.length === 0 || givenDone || !pack || busy || giving.current) return;
-    giving.current = true;
-    void run(giveGear);
-  });
-  useEffect(() => giveOnce(), [givenDone, pack, busy, given.length]);
-
-  // The patron's garb goes into the pack once per patron (December 1a; pt-6), after the given gear, as No cost; the
-  // record keeps whose it is and its lines (`patronGarb`). A patron changed since (from the review) has its garb
-  // taken back out first; a patron taken off leaves none.
-  const garbing = useRef(false);
-  const garbStuck = useRef(false);
-  // The garb's record saved on this opening of the step: from then on the record says what garb is given, and the
-  // copy read when the step opened (`pack.savedGarb`) is never read again, so a patron taken off can't have its garb
-  // taken out a second time from a line the player raised. Reset when the step opens again.
-  const garbSaved = useRef(false);
+  // The given gear goes into the pack once, when the step first opens with the pack and the record read (where Add item
+  // would put each thing, ruled 2026-10-26), as No cost; the record keeps its lines (`givenGear`) so it's never given
+  // twice. The patron's garb goes in once per patron (December 1a; pt-6), after it, as No cost; the record keeps whose it
+  // is and its lines (`patronGarb`). A patron changed since (from the review) has its garb taken back out; a patron taken
+  // off leaves none. One that wasn't saved is tried again at Next, not by itself.
+  const stuck = useRef(false);
   const garbKey = patronGarb?.id ?? '';
-  type GarbDue = { had: ReturnType<typeof patronGarbGiven>; stale: boolean; givenIds: string[]; toGive: typeof fromPatron };
-  /** What the garb still needs: another patron's taken out, this one's things put in; null when nothing is due. */
-  function garbDue(): GarbDue | null {
-    if (!pack || garbing.current || garbStuck.current) return null;
-    const had = patronGarbGiven(live.current.record) ?? (garbSaved.current ? null : pack.savedGarb);
-    // Another patron's garb is still in the pack: it comes out first. This patron's: only what isn't given yet goes in
-    // (an item this device couldn't read before is given once it can, never one twice, by the id it was given under
-    // too when an Update has renamed it since: #1890).
-    const stale = !!had && had.patron !== garbKey;
-    const givenIds = had && !stale ? had.items : [];
-    const toGive = garbKey ? fromPatron.filter(({ entry }) => !idsOfEntry(entry).some((itemId) => givenIds.includes(itemId))) : [];
-    if (!stale && toGive.length === 0) {
-      // Given already, by the record as saved: kept on this record too, so the next save doesn't drop it.
-      if (had && !patronGarbGiven(live.current.record)) {
-        const next = { ...live.current.record, patronGarb: had };
-        live.current = { ...live.current, record: next };
-        setRecord(next);
-      }
-      return null;
+  const garbOf = (entry: ResolvedEntry) => ({ itemIds: idsOfEntry(entry), itemId: entry.packEntryId });
+  function giveDue() {
+    const now = gearNow(gear, creation);
+    if (!gearRead || !pack || stuck.current) return;
+    const tried = (what: GearChange) => void change(what, undefined, false).then((saved) => (stuck.current ||= !saved));
+    if (given.length > 0 && givenGearOf(now) === null) {
+      const { lines, group } = toPack(placed(given), idsOnce());
+      // The garb after it, placed by what it took up (this runs again as the record changes).
+      return tried(give(lines, group, dressed));
     }
-    return { had, stale, givenIds, toGive };
-  }
-  async function putGarb({ had, stale, givenIds, toGive }: GarbDue): Promise<void> {
-    garbing.current = true;
-    try {
-      // Another patron's garb out: the record is saved without it first (the lead's ruling, as in patronGarbSwap.ts),
-      // so a failure from here on never has the next opening take a second one from a line the player raised; what
-      // didn't come out does before the step is left (`takeBack`). A save or take-out that didn't go is said in the
-      // step's problem line, and tried once more at Next.
-      if (stale) {
-        const was = live.current.record;
-        const cleared = { ...was };
-        delete cleared.patronGarb;
-        live.current = { ...live.current, record: cleared };
-        if (!(await save(live.current.spent, live.current.bought))) {
-          live.current = { ...live.current, record: was };
-          return void (garbStuck.current = true);
-        }
-        garbSaved.current = true;
-        if (!(await takeBack(had?.lines ?? []))) return void (garbStuck.current = true);
-      }
-      const lines: { id: string; qty: number }[] = had && !stale ? [...had.lines] : [];
-      const items = [...givenIds];
-      const added: { id: string; qty: number }[] = [];
-      for (const piece of placed(toGive)) {
-        const put = await runCommand(registry, db, user, addItem, {
-          carrier,
-          item: isOneOff(piece.item) ? oneOffCopy(piece.name) : copyOf(piece.item),
-          qty: piece.qty,
-          howGot: 'found',
-          containerLineId: null,
-          equipped: piece.place === 'worn' || piece.place === 'hand',
-        });
-        if (!put.ok) {
-          // Said in the problem line; what did go in is saved below, and the rest waits for Next.
-          setProblem(put.message);
-          garbStuck.current = true;
-          break;
-        }
-        lines.push({ id: put.value.id, qty: piece.qty });
-        added.push({ id: put.value.id, qty: piece.qty });
-        if (!items.includes(piece.item.packEntryId)) items.push(piece.item.packEntryId);
-      }
-      const was = live.current.record;
-      const base = { ...was };
-      delete base.patronGarb;
-      live.current = { ...live.current, record: base };
-      // A save that didn't go is said in the problem line; what was just put in comes back out and the record keeps
-      // what it listed before, so reopening the step can never double the garb (the review of #636).
-      if (!(await save(live.current.spent, live.current.bought, garbKey ? { patronGarb: { patron: garbKey, lines, items } } : {}))) {
-        garbStuck.current = true;
-        const kept = had && !stale ? { ...was, patronGarb: had } : was;
-        live.current = { ...live.current, record: kept };
-        setRecord(kept);
-        await takeBack(added);
-      } else garbSaved.current = true;
-      setPackVersion((v) => v + 1);
-    } finally {
-      garbing.current = false;
+    if (garbDue(now, garbKey, fromPatron.map(({ entry }) => garbOf(entry)))) {
+      const had = patronGarbGiven(now);
+      const pieces = placed(fromPatron.filter(({ entry }) => had?.patron !== garbKey || !idsOfEntry(entry).some((itemId) => had.items.includes(itemId))));
+      const { group } = toPack(pieces.map((piece) => (piece.place === 'container' ? { ...piece, place: 'carried' as const } : piece)), idsOnce());
+      tried(garb(garbKey, pieces.map((piece, n) => ({ ...garbOf(piece.item), qty: piece.qty, step: group.steps[n]! })), dressed));
     }
   }
-  const garbTried = useRef(false);
-  /**
-   * The garb still due goes in before the step is left (#1986), tried once here though it failed as the step opened.
-   * False when it didn't: the problem line says why, and the next tap leaves without it.
-   */
-  async function giveGarb(): Promise<boolean> {
-    if (!garbTried.current) garbStuck.current = false;
-    garbTried.current = true;
-    const due = garbDue();
-    if (due) await putGarb(due);
-    return !due || !garbStuck.current;
-  }
-  useEffect(() => {
-    if (busy || (given.length > 0 && !givenDone)) return;
-    const due = garbDue();
-    if (due) void run(() => putGarb(due));
-  });
+  const giveOnce = useEffectEvent(giveDue);
+  useEffect(() => giveOnce(), [gearRead, pack, record, given.length]);
 
   /** A kit taken with its rolled rows: its price checked against what's left first (answered, never greyed). */
-  async function takeKit(kit: ResolvedEntry, picks: number[][]) {
+  function takeKit(kit: ResolvedEntry, picks: number[][]) {
     const price = kitPrice(kit.data, coins, unit) ?? 0;
-    const short = shortOf(price, left + spent - live.current.spent, moneyNow !== null, show);
-    if (short) return refuse(short, tapped.current);
+    const short = shortNow(price);
+    if (short) return refuse(short);
     const pieces = placed(entriesOf(kitTaken(kit.data, picks, ctx)));
-    const carried = cantUse(pieces);
+    const { lines, group } = toPack(pieces, idsOnce(), true);
     // si-2: the toast says what the class can't use, and that it's carried.
-    await buy(pieces, price, kit.name, kit.name, { kitId: kit.packEntryId, picks }, false, carried.map(cantUseWords));
+    buy({ label: kit.name, price, lines, kitId: kit.packEntryId, picks }, group, kit.name, cantUse(pieces).map(cantUseWords));
   }
 
   /** The kit's Pick: a kit without rolls is taken at once; one with rolls opens its Roll sequence (cw-11). Picked ✓ puts it back (refunded). */
@@ -828,7 +589,7 @@ export function StartingGear({
     const taken = takenOf(kit);
     if (taken) return takeOff(kit);
     if (kitRolls(kit.data, ctx).length > 0) return openRolls(kit);
-    void run(() => takeKit(kit, []));
+    takeKit(kit, []);
   }
 
   /** Take it off (and Picked ✓): the kit's things back out of the pack, its price refunded; only before approval. */
@@ -837,7 +598,7 @@ export function StartingGear({
     if (!taken) return;
     if (!refunds || taken.lines.length === 0) return refuse(`${kit.name} is in the pack: change it from the Pack screen.`);
     // Shown in place (92-T: a confirmation): the row is unpicked and the coin left goes up; no toast.
-    void run(() => remove(taken));
+    remove(taken);
   }
 
   /**
@@ -848,7 +609,7 @@ export function StartingGear({
     const taken = takenOf(kit);
     if (taken && (!refunds || taken.lines.length === 0)) return refuse(`${kit.name} is in the pack: change it from the Pack screen.`);
     const fresh = noRollPicks(kit.data, ctx);
-    const was = taken ? (rollPicks[kit.packEntryId] ?? taken.picks ?? fresh) : fresh;
+    const was = taken ? (taken.picks ?? rollPicks[kit.packEntryId] ?? fresh) : fresh;
     setOpened(null);
     setRolling({ kitId: kit.packEntryId, at: only ?? 0, picks: fresh.map((times, i) => times.map((p, t) => was[i]?.[t] ?? p)), said: null, ...(only !== undefined ? { only: true } : {}) });
   }
@@ -858,10 +619,8 @@ export function StartingGear({
     setRolling(null);
     setRollPicks({ ...rollPicks, [kit.packEntryId]: picks });
     const taken = takenOf(kit);
-    void run(async () => {
-      if (taken && !(await remove(taken))) return;
-      await takeKit(kit, picks);
-    });
+    if (taken) remove(taken);
+    takeKit(kit, picks);
   }
 
   /**
@@ -884,128 +643,46 @@ export function StartingGear({
   // The pick table open in its sheet (cts-1) and its marked rows, until Take these (cs-15). Marks live only while the
   // sheet is open: the ✕ drops them (the plan's ⚑ 3).
   const [pickOpen, setPickOpen] = useState<{ tableId: string; marks: number[] } | null>(null);
-  /**
-   * The new trinket into the pack and onto the record, then the old one's line out (a gone line is fine); null clears
-   * it. A new one that isn't saved comes back out, and the old one stays as it was.
-   */
-  async function takeTrinket(words: string | null, rolled?: number): Promise<boolean> {
-    if (!trinketTable || !(await takeBack())) return false;
-    const was = trinketOf(live.current.record);
-    let next: TrinketPick | null = null;
-    if (words) {
-      const added = await runCommand(registry, db, user, addItem, {
-        carrier,
-        item: oneOffCopy(trinketName(words)),
-        qty: 1,
-        howGot: 'found',
-        note: `${trinketTable.name}${rolled !== undefined ? `, rolled ${rolled}` : ''}`,
-      });
-      if (!added.ok) {
-        setProblem(added.message);
-        return false;
-      }
-      next = { tableId: trinketTable.id, text: words, lineId: added.value.id, ...(rolled !== undefined ? { rolled } : {}) };
-    }
-    const saved = await save(live.current.spent, live.current.bought, { trinket: next ?? undefined });
-    const over = saved ? was : next;
-    const out = await takeBack(over ? [{ id: over.lineId, qty: 1 }] : []);
-    setPackVersion((v) => v + 1);
-    return saved !== null && out;
+  /** The new trinket into the pack and onto the record, and the old one out; null clears it. */
+  function trinketChange(words: string | null, rolled?: number): GearChange {
+    if (!trinketTable || !words) return trinketTo(null, { steps: [] }, dressed);
+    const lineId = crypto.randomUUID();
+    const note = `${trinketTable.name}${rolled !== undefined ? `, rolled ${rolled}` : ''}`;
+    return trinketTo({ tableId: trinketTable.id, text: words, lineId, ...(rolled !== undefined ? { rolled } : {}) }, { note, steps: [{ kind: 'add', id: lineId, ref: `=${trinketName(words)}`, qty: 1, place: 'carried' }] }, dressed);
   }
   function pickTrinket(words: string | null, rolled?: number) {
     const was = trinket;
-    void run(async () => {
-      if (!(await takeTrinket(words, rolled))) return;
-      if (words) toastUndo(`${trinketName(words)}: in the pack`, () => takeTrinket(was?.text ?? null, was?.rolled));
-    });
+    void change(trinketChange(words, rolled), words ? { text: `${trinketName(words)}: in the pack`, undo: () => trinketChange(was?.text ?? null, was?.rolled) } : undefined);
   }
 
   /**
-   * A given pick's row tapped (of-11): its things go into the pack at once (no cost, like the given gear); a full count
-   * says so. The same row can be picked more than once (R3-8, 2026-11-08: two rolls landing on one row give two): each
-   * pick is its own entry on the record (`givenPicks[<table id>]`), and `on` false puts the row's last one back. A
-   * second pick of a thing that stacks by its own rule (`stack` over 1) joins the first pick's line; anything else is a
-   * line of its own. Undo per pick.
+   * A pick table's rows as marked (of-11, cs-15): their things go into the pack (no cost, like the given gear), and
+   * those no longer marked come out. The same row can be picked more than once (R3-8, 2026-11-08: two rolls landing on
+   * one row give two): each pick is its own entry on the record (`givenPicks[<table id>]`). A second pick of a thing
+   * that stacks by its own rule (`stack` over 1) joins the first pick's line; anything else is a line of its own.
    */
-  async function setPickRow(pick: GearPick, rows: ReturnType<typeof pickRows>, row: number, on: boolean): Promise<boolean> {
-    const was = givenPicksOf(live.current.record, pick.tableId);
-    let next = was;
-    if (!on) {
-      const at = was.map((p) => p.row).lastIndexOf(row);
-      const out = was[at];
-      // The record is saved without the pick first (the lead's ruling, as in #754 and patronGarbSwap.ts): a stacking
-      // pick shares its line with the row's earlier ones (and the player's own), so taking out before a save that then
-      // failed would leave the record listing a pick whose things were gone, and the next − would take another. A save
-      // that doesn't go changes nothing here (`save` keeps the record it had and says so in the problem line); a
-      // take-out that doesn't go after it is made again before the next thing goes in or the step is left.
-      next = was.filter((_, n) => n !== at);
-      if (out) {
-        const all = isRecord(live.current.record.givenPicks) ? { ...live.current.record.givenPicks } : {};
-        all[pick.tableId] = next;
-        if (!(await save(live.current.spent, live.current.bought, { givenPicks: all }))) return false;
-        const removed = await takeBack(out.lines);
-        setPackVersion((v) => v + 1);
-        return removed;
-      }
-    } else {
-      if (!(await takeBack())) return false;
-      const lines: { id: string; qty: number }[] = [];
-      let backpack = backpackNow();
-      // The row's first pick still in the pack: a stacking thing joins its line.
-      const earlier = was.find((p) => p.row === row);
-      const inventory = earlier ? await loadInventory(db, character.campaignId) : null;
-      for (const [k, piece] of placed(entriesOf(rows[row]?.items ?? [])).entries()) {
-        const join = earlier && !isOneOff(piece.item) && copyOf(piece.item).stack > 1 ? inventory?.lines.find((l) => l.id === earlier.lines[k]?.id) : undefined;
-        if (join) {
-          const more = await runCommand(registry, db, user, setItemQty, { line: { id: join.id, carrier, version: join.version }, qty: join.qty + piece.qty });
-          if (!more.ok) {
-            setProblem(more.message);
-            await takeBack(lines);
-            setPackVersion((v) => v + 1);
-            return false;
-          }
-          lines.push({ id: join.id, qty: piece.qty });
-          continue;
-        }
-        const added = await runCommand(registry, db, user, addItem, {
-          carrier,
-          item: isOneOff(piece.item) ? oneOffCopy(piece.name) : copyOf(piece.item),
-          qty: piece.qty,
-          howGot: 'found',
-          containerLineId: piece.place === 'container' ? backpack : null,
-          equipped: piece.place === 'worn' || piece.place === 'hand',
+  const takePicks = (pick: GearPick, rows: ReturnType<typeof pickRows>, want: readonly number[]): GearChange => {
+    const goingIn = new Set<string>();
+    return picksTo(
+      pick.tableId,
+      want,
+      (row, earlier, idOf) => {
+        const pieces = placed(entriesOf(rows[row]?.items ?? []));
+        const { lines, group } = toPack(pieces, idOf);
+        // Still in the pack, or going in with this same tap.
+        const joined = pieces.map((piece, n) => {
+          const id = !isOneOff(piece.item) && copyOf(piece.item).stack > 1 ? earlier[0]?.lines[n]?.id : undefined;
+          return id !== undefined && (goingIn.has(id) || mine.some((l) => l.id === id)) ? id : undefined;
         });
-        if (!added.ok) {
-          setProblem(added.message);
-          await takeBack(lines);
-          setPackVersion((v) => v + 1);
-          return false;
-        }
-        if (piece.place === 'carried' && isKitContainer(piece.data) && backpack === null) backpack = added.value.id;
-        lines.push({ id: added.value.id, qty: piece.qty });
-      }
-      next = [...next, { row, lines }];
-    }
-    const all = isRecord(live.current.record.givenPicks) ? { ...live.current.record.givenPicks } : {};
-    all[pick.tableId] = next;
-    const saved = await save(live.current.spent, live.current.bought, { givenPicks: all });
-    // Not saved: not picked, so what this pick put in comes back out (#1986).
-    if (!saved && on) await takeBack(next.at(-1)!.lines);
-    setPackVersion((v) => v + 1);
-    return saved !== null;
-  }
-  /** Pick adds one (a picked row too, R3-8); `on` false is the − square, putting the row's last one back. */
-  /**
-   * Takes a pick table's marked rows (cs-15): from what is taken to what is marked, a row at a time, those put back
-   * first; false when a save didn't go (what went stays, and the problem line says why).
-   */
-  async function takePicks(pick: GearPick, rows: ReturnType<typeof pickRows>, want: readonly number[]): Promise<boolean> {
-    const had = givenPicksOf(live.current.record, pick.tableId).map((p) => p.row);
-    const count = (list: readonly number[], r: number) => list.filter((p) => p === r).length;
-    for (const r of new Set(had)) for (let k = count(want, r); k < count(had, r); k++) if (!(await setPickRow(pick, rows, r, false))) return false;
-    for (const r of new Set(want)) for (let k = count(had, r); k < count(want, r); k++) if (!(await setPickRow(pick, rows, r, true))) return false;
-    return true;
-  }
+        for (const { id } of lines) goingIn.add(id);
+        return {
+          lines: lines.map((line, n) => ({ ...line, id: joined[n] ?? line.id })),
+          group: { ...group, steps: group.steps.map((step, n) => (joined[n] && step.kind === 'add' ? { kind: 'more', id: step.id, line: joined[n], qty: step.qty, ref: step.ref } : step)) },
+        };
+      },
+      dressed,
+    );
+  };
 
   // The purchase Undo last takes back, named beside it (caf-10).
   const lastBought = [...bought].reverse().find((p) => p.lines.length > 0) ?? null;
@@ -1013,32 +690,53 @@ export function StartingGear({
     const last = lastBought;
     if (!last || !refunds) return refuse('Nothing to undo.');
     // Shown in place (92-T: a confirmation): the coin left and the "Last bought" line change; no toast.
-    void run(() => remove(last));
+    remove(last);
   }
 
-  /**
-   * Leaves the step: saved as done, and the money roll recorded when it's new (every roll typed in is kept, docs/05
-   * Dice entry; a draft's carries its name for the GM, ruled 2026-10-26).
-   */
-  async function finish(): Promise<Record<string, unknown> | null> {
-    const recorded = recordedMoney(live.current.record);
-    // Only a coin the player stepped or typed was rolled (cw-11): the usual, untouched, records no roll.
-    const fresh = !!moneyRoll && moneyNow !== null && !live.current.isUsual && moneyNow !== recorded;
-    const saved = await save(live.current.spent, live.current.bought, { gearDone: true, ...(fresh ? { moneyRecorded: moneyNow } : {}) });
-    if (saved && fresh) {
-      await runCommand(registry, db, user, recordRoll, { campaignId: character.campaignId, expression: moneyRoll.slice(0, 60), result: moneyNow!, purpose: 'money', gmOnly: false, label: character.approval === 'approved' ? '' : draftRollLabel(name) });
-    }
-    return saved;
-  }
-
-  // The giving as the newest render has it: Next may wait for the pack's read, which its own render doesn't have.
-  const giveNow = useRef({ giveGear, giveGarb });
+  // What Next does as the newest render has it: it may wait for the pack's read, which its own render doesn't have.
+  const newest = useRef({ giveDue, dressed, left: (): number => 0 });
   useEffect(() => {
-    giveNow.current = { giveGear, giveGarb };
+    newest.current = { giveDue, dressed, left: () => leftOf(dressed(gearNow(gear, creation))) };
   });
   useEffect(() => {
     if (pack) endPackWaits();
   }, [pack]);
+
+  /**
+   * Leaves the step: once the pack holds all it is owed, saved as done, and the money roll recorded when it's new (every
+   * roll typed in is kept, docs/05 Dice entry; a draft's carries its name for the GM, ruled 2026-10-26). What can't go in
+   * is said, and the next tap goes on without it: the record keeps what is owed. A tap made meanwhile, or Back: it stays.
+   */
+  async function leave(on: (saved: Rec) => unknown, withGiven: boolean) {
+    const button = tappedButton();
+    await run(async () => {
+      const at = taps.current;
+      const waits = withGiven && (given.length > 0 || patronGarb !== null || patronGarbGiven(record) !== null);
+      if (waits && !packRead.current) await new Promise<void>((go) => packWaits.current.push(go));
+      let why = await finishGear(gear);
+      // The given gear, then the garb, which goes in after it: as the step opened, or tried once more here.
+      stuck.current = false;
+      for (let part = 0; waits && part < 2 && !gone.current; part++) {
+        newest.current.giveDue();
+        why = await finishGear(gear);
+      }
+      const stays = () => gone.current || taps.current !== at;
+      if (stays()) return;
+      if (why !== null && !toldWhy.current) {
+        toldWhy.current = true;
+        return failed(why, button);
+      }
+      const over = withGiven ? gearProblem({ left: newest.current.left(), show }) : null;
+      if (over) return failed(over, button);
+      const recorded = recordedMoney(gearNow(gear, creation));
+      // Only a coin the player stepped or typed was rolled (cw-11): the usual, untouched, records no roll.
+      const fresh = !!moneyRoll && moneyNow !== null && !isUsual && moneyNow !== recorded;
+      const end = await changeGear(gear, { make: (base) => ({ record: { ...newest.current.dressed(base), gearDone: true, ...(fresh ? { moneyRecorded: moneyNow } : {}) } }) });
+      if (!end.ok) return end.quiet ? undefined : failed(end.message, button);
+      if (fresh) await runCommand(registry, db, user, recordRoll, { campaignId: character.campaignId, expression: moneyRoll.slice(0, 60), result: moneyNow, purpose: 'money', gmOnly: false, label: character.approval === 'approved' ? '' : draftRollLabel(name) });
+      if (!stays()) await on(gearNow(gear, creation));
+    });
+  }
 
   async function next() {
     const problem = gearProblem({ moneyRoll, money: moneyNow, left, show });
@@ -1046,52 +744,11 @@ export function StartingGear({
     // Outside the dice: said in words, then on (never blocked); the GM sees it as an exception.
     if (coinOutside) toast({ text: `${coinOutside}. Your GM sees it when you send.` });
     if (kitsOver) toast({ text: `${kitsOverWords(kitsTaken)}. Your GM sees it when you send.` });
-    await run(async () => {
-      wentOn.current = false;
-      // What a failed try left in the pack comes out, and the given gear and the garb that didn't go in when the step
-      // opened go in, before the step is left (#1986).
-      if (!packRead.current && (given.length > 0 || patronGarb || patronGarbGiven(live.current.record))) await new Promise<void>((go) => packWaits.current.push(go));
-      if (waiting.current > 0 || !(await allOut()) || !(await giveNow.current.giveGear()) || !(await giveNow.current.giveGarb())) return;
-      const saved = await finish();
-      if (!saved || waiting.current > 0) return;
-      wentOn.current = true;
-      onDone(saved);
-    });
+    await leave(onDone, true);
   }
-
-  async function later() {
-    if (!onLater) return;
-    await run(async () => {
-      wentOn.current = false;
-      if (!(await allOut())) return;
-      const saved = await finish();
-      if (!saved || waiting.current > 0) return;
-      wentOn.current = true;
-      await onLater(saved);
-    });
-  }
-
-  /**
-   * Back: what is still being saved ends first, and what a failed try left in the pack comes out, as at Next; with
-   * neither, at once. When it can't come out the problem line says why, and the next tap leaves all the same: no one is
-   * held on the step.
-   */
-  const backWaits = useRef(false);
-  function back() {
-    if (backWaits.current) return;
-    const leave = () => {
-      wentOn.current = true;
-      onBack({ ...live.current.record, moneyTouched: !live.current.isUsual });
-    };
-    if (!working.current && unfinished.current.leftIn.length === 0 && unfinished.current.halfOut.length === 0) return leave();
-    backWaits.current = true;
-    const goBack = async () => {
-      backWaits.current = false;
-      if ((await allOut()) || backTried.current) return leave();
-      backTried.current = true;
-    };
-    void runAfter(goBack).finally(() => (backWaits.current = false));
-  }
+  const later = async () => onLater && leave(onLater, false);
+  /** Back: at once. What is on its way is saved all the same, and what fails is said wherever the player is by then. */
+  const back = () => onBack({ ...record, moneyTouched: !isUsual });
 
   // The money left (cr-14): on the shop's top; on Gear the coin's own line says it (cs-22, picture 21-F1), so the step
   // shows this line only without a coin roll ("Spent: …").
@@ -1137,11 +794,12 @@ export function StartingGear({
           db={db}
           user={user}
           campaign={{ id: character.campaignId, name: '' }}
-          carrier={{ ...carrier, name }}
+          carrier={{ campaignId: character.campaignId, actorId: character.id, locationId: null, ownerUserId: character.ownerUserId, archived: false, name }}
           setting={setting}
           mode={mode}
           containers={mine.filter(isContainer)}
           lines={mine}
+          check={pack?.context ? (entry) => equipCheckWith(pack.context, asLine({ item: entry, name: entry.name, qty: 1, data: entry.data }, -1), mine) : null}
           shop={{
             // The top says the coin to spend and nothing else (cs-21, 21-F5): no load line.
             top: moneyLine,
@@ -1149,8 +807,7 @@ export function StartingGear({
               const price = priced(entry);
               return price === null ? null : show(price);
             },
-            // By what is spent now: a buy that waited its turn was tapped before the one ahead of it was paid.
-            short: (entry, qty) => shortOf((priced(entry) ?? 0) * qty, left + spent - live.current.spent, moneyNow !== null, show),
+            short: (entry, qty) => shortNow((priced(entry) ?? 0) * qty),
             cost: (entry, qty) => show((priced(entry) ?? 0) * qty),
             note: (entry) => {
               // A thing the class may not use is listed and says so, and Buy still works (cr-14): "A Reed Witch can't use
@@ -1161,17 +818,7 @@ export function StartingGear({
               const said = classEntry ? `${classEntry.name} can't use ${entry.name}` : '';
               return said && why.startsWith(said) ? `${/^[aeiou]/i.test(classEntry!.name) ? 'An' : 'A'} ${classEntry!.name} can't use it${why.slice(said.length)}` : why;
             },
-            onBought: (entry, line, qty, said) => {
-              const price = (priced(entry) ?? 0) * qty;
-              // As many as this buy added, not the joined stack's count (caf-1).
-              return recordBuy(shopPurchase(entry.name, qty, price, line, qty * bundleOf(entry)), show(price), false, said ? [said] : []);
-            },
-            // What it can't do is said as before, in the toast, not from the button.
-            during: (buy) =>
-              runAfter(() => {
-                tapped.current = null;
-                return buy();
-              }),
+            buy: shopBuy,
             onDone: () => setShopping(false),
           }}
         />
@@ -1400,12 +1047,9 @@ export function StartingGear({
       // marked and nothing taken: say what to do (cts-5 b; never a disabled button).
       if (sameRows(mk, taken)) return mk.length === 0 ? refuse('Mark a row first.') : setPickOpen(null);
       const want = mk;
-      void run(async () => {
-        if (!(await takePicks(pick, rows, want))) return;
-        setPickOpen(null);
-        // The one summed list, as the row and the foot (⚑ 4, Francis 20 Nov: "Add them up"): "In the pack: Bog eel ×4".
-        toastUndo(want.length > 0 ? `In the pack: ${pickNames(rows, want, nameOf).join(', ') || 'nothing'}` : 'Back out of the pack', () => takePicks(pick, rows, taken));
-      });
+      setPickOpen(null);
+      // The one summed list, as the row and the foot (⚑ 4, Francis 20 Nov: "Add them up"): "In the pack: Bog eel ×4".
+      void change(takePicks(pick, rows, want), { text: want.length > 0 ? `In the pack: ${pickNames(rows, want, nameOf).join(', ') || 'nothing'}` : 'Back out of the pack', undo: () => takePicks(pick, rows, taken) });
     };
     // The typed roll, the range bar from 50 rows and two columns on a tablet from 24, as every table sheet (m5b-long-tables).
     const ranged = { rows: rows.map((row) => ({ min: row.min, max: row.max, text: '', cells: [] })) };
@@ -1630,7 +1274,7 @@ export function StartingGear({
                             aria-label={`Put back ${several ? 'one ' : ''}${row.name}, ${back} back`}
                             onClick={() =>
                               // Shown in place (92-T: a confirmation): the row's count and the coin left change; no toast.
-                              void run(() => remove(last, true))
+                              remove(last, true)
                             }
                           >
                             {several ? 'Put back one' : 'Put back'}

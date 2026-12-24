@@ -81,6 +81,15 @@ describe('redoRecord', () => {
     expect(lines).toEqual(['a', 'b', 'c']);
     expect(creation).toEqual({ method: null, rolled: witch.rolled, scores: witch.scores, specialApprovals: witch.specialApprovals, startingMoney: 100, moneyRecorded: 100, spentBase: 0, bought: [], givenGear: [{ id: 'd', qty: 1 }] });
   });
+  // Purpose (#1986): what the gear that goes still owed the pack is not put in any more; what the Given gear owes is, and a
+  // scores-only change drops nothing.
+  it('a race or class change drops what its gear still owed the pack, and keeps what the Given gear owes', () => {
+    const [kept, taken] = [['add', 'd', 'lamp', 1, 'carried'], ['add', 'a', 'rope', 1, 'carried']];
+    const was = { bought: [{ label: 'Rope', price: 1, lines: [{ id: 'a', qty: 1 }, { id: 'b', qty: 1 }] }], givenGear: [{ id: 'd', qty: 1 }], gearOwed: [{ cost: '1 gp', steps: [taken, ['hold', 'h', 'b', []]] }, { steps: [kept] }] };
+    expect(redoRecord(was, witch, true).creation.gearOwed).toEqual([{ steps: [kept] }]);
+    expect(redoRecord({ ...was, gearOwed: [was.gearOwed[0]] }, witch, true).creation).not.toHaveProperty('gearOwed');
+    expect(redoRecord(was, warden, false).creation.gearOwed).toEqual(was.gearOwed);
+  });
   it('a scores-only change rewrites the scores and the flags and nothing else', () => {
     const { creation, lines } = redoRecord({ scores: { GRT: 9 }, spentBase: 27, bought: [{ label: 'Kit', price: 22, lines: [{ id: 'a', qty: 1 }] }], specialApprovals: [{ step: 'class', entryId: 'x', name: 'X', requirement: 'GRT 9' }] }, warden, false);
     expect(lines).toEqual([]);

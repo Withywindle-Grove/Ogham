@@ -12,6 +12,7 @@ import { piecesOf } from '../modules/characters/startingGear.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { bundleOf, copyOf, oneOffCopy } from './itemCopy.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { gearAtRest } from './gearSaves.ts';
 import { registry } from './services.ts';
 import { sameRolledSpell, withRolledSpell, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
 import { resolveReplaced } from '../modules/library/stack.ts';
@@ -70,6 +71,7 @@ async function keep(db: Db, user: CurrentUser, character: CharacterRef, listId: 
  * rolled for (`traitSpells.<list id>`); a pick without one takes an earlier one off.
  */
 export async function grantTraitGear(db: Db, user: CurrentUser, setting: CampaignSetting, character: CharacterRef, listId: string, entry: TraitEntry | null, spell: RolledSpell | null = null): Promise<Outcome> {
+  await gearAtRest({ db, user, character });
   const found = await loadCreationRecord(db, character.id);
   if (!found) return { ok: false, message: "Couldn't save that. Check your connection and try again." };
   const before = grantedOf(found.creation, listId);
@@ -113,6 +115,7 @@ export function traitUnchanged(step: TraitStep, saved: readonly TraitPick[], pic
 
 /** Undo: what the list put in goes back out, and the record forgets it (the pick itself stays). */
 export async function undoTraitGear(db: Db, user: CurrentUser, character: CharacterRef, listId: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  await gearAtRest({ db, user, character });
   const found = await loadCreationRecord(db, character.id);
   if (!found) return { ok: false, message: "Couldn't take it back. Check your connection and try again." };
   const back = await takeBack(db, user, character, grantedOf(found.creation, listId));

@@ -5,6 +5,7 @@ import type { Db } from '../core/supabase.ts';
 import { loadCreationRecord } from '../core/characterSheet.ts';
 import { editCharacter, type CharacterRef } from '../modules/characters/commands.ts';
 import { toFinishOf, withToFinish } from '../modules/characters/creationGuide.ts';
+import { gearAtRest } from './gearSaves.ts';
 import { registry } from './services.ts';
 
 /**
@@ -20,6 +21,7 @@ export async function saveToFinish(
   later: boolean,
   also?: (record: Record<string, unknown>) => Record<string, unknown>,
 ): Promise<{ ok: true; creation: Record<string, unknown> } | { ok: false; message: string }> {
+  await gearAtRest({ db, user, character });
   const found = await loadCreationRecord(db, character.id);
   if (!found) return { ok: false, message: "Couldn't save that. Check your connection and try again." };
   const base = withToFinish(found.creation, step, later);
