@@ -220,7 +220,9 @@ describe('a count not set yet on an unidentified item is the GM’s (#1995)', ()
     await user.type(await screen.findByLabelText('Recharge (2d7): enter the roll'), '6{Enter}');
     await waitFor(() => expect(world.tables.inventory_lines[0]).toMatchObject({ charges_left: 8, last_roll: null }));
     expect(world.tables.rolls).toMatchObject([{ expression: '2d7', result: 6, gm_only: true }]);
-    expect(JSON.stringify(world.tables.events)).not.toContain('2d7');
+    // What the log line says, not its ids: a random request id can hold "2d7".
+    const said = world.tables.events.map(({ type, before, after, reason }) => ({ type, before, after, reason }));
+    expect(said).toEqual([{ type: 'inventory.recharge', before: { charges_left: 2 }, after: { charges_left: 8 }, reason: null }]);
   });
 
   it('the prompt on handing out rolls the GM’s copy’s dice, for the GM alone', async () => {
