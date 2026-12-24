@@ -6,6 +6,7 @@
 // a part switched off later takes no place the party has seen from the lists; the places above it are `known` with it, so
 // it keeps its Area.
 import type { Db } from '../../core/supabase.ts';
+import { allRows } from '../library/allRows.ts';
 import { loadCampaignPacks, type CampaignEntry, type CampaignPack } from '../library/campaignPacks.ts';
 import { readEntries, rowsOf, type EntryRow, type WholeEntryRow } from '../library/entryRead.ts';
 import { readPatches } from '../library/patches.ts';
@@ -96,10 +97,10 @@ export async function waysInPlay<T extends { route: { id: string }; farEnd: stri
 export async function markedKnown(db: Db, campaignId: string, places: PackPlace[]): Promise<PackPlace[] | null> {
   const packIds = [...new Set(places.flatMap((p) => (p.off ? [p.packId] : [])))];
   if (packIds.length === 0) return places;
-  const made = await db.from('places').select('pack_id, pack_entry_id').eq('campaign_id', campaignId).eq('undone', false).in('pack_id', packIds);
-  if (made.error) return null;
+  const made = await allRows((from, to) => db.from('places').select('pack_id, pack_entry_id').eq('campaign_id', campaignId).eq('undone', false).in('pack_id', packIds).order('id').range(from, to));
+  if (!made) return null;
   // Under the id it was made with, which may be an older one (`replaces`).
-  const had = (made.data ?? []).flatMap((row) => (row.pack_id && row.pack_entry_id ? (placeOf(places, row.pack_id, row.pack_entry_id) ?? []) : []));
+  const had = made.flatMap((row) => (row.pack_id && row.pack_entry_id ? (placeOf(places, row.pack_id, row.pack_entry_id) ?? []) : []));
   const known = new Set(had.flatMap((p) => [p, ...ancestorsOf(places, p)]));
   return places.map((p) => (p.off ? { ...p, known: known.has(p) } : p));
 }

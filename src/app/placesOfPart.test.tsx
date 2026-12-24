@@ -249,6 +249,15 @@ describe('a place the campaign has already, its part switched off later', () => 
     await search(sheet, 'crypt');
     expect(sheet.queryByRole('button', { name: /Eel Crypt/ })).toBeNull();
   });
+
+  // Purpose: the database sends at most 1,000 rows at a time: a place made after the first thousand is one the campaign has too.
+  it('stays past the first 1,000 places the campaign has', async () => {
+    for (let n = 0; n < 1000; n += 1) world.tables.places.push({ id: `place-${String(n).padStart(4, '0')}`, campaign_id: campaign, name: 'Heron Isle', description: '', version: 1, undone: false, pack_id: 'pack-fen', pack_entry_id: 'heron-isle', pack_type: 'location', pack_parent_id: 'fen-road', pack_key: '1' });
+    made('crypt', 'Eel Crypt');
+    const sheet = await openList();
+    await search(sheet, 'crypt');
+    expect(sheet.getByRole('button', { name: /Eel Crypt/ })).toBeTruthy();
+  });
 });
 
 describe('a place’s own places', () => {

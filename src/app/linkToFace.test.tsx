@@ -71,4 +71,11 @@ describe('a link mark inside another one’s label', () => {
     expect(linksIn(nested)).toEqual([{ kind: 'npc', packId: '', id: 'old-tom', label: 'the man of the weir house' }]);
     expect(linkParts(nested).map((p) => p.text)).toEqual(['Ask ', 'the man of the weir house', ' first.']);
   });
+
+  // Purpose: a mark the pack never closed takes in no later one: the good links after it stay links.
+  it('is a link of its own when the outer mark never closes', () => {
+    const unclosed = 'See [[rule:tides|the tides. Then [[item:reed-lamp|a lamp]] and [[place:black-weir|the weir]].';
+    expect(linksIn(unclosed).map((l) => l.label)).toEqual(['a lamp', 'the weir']);
+    expect(plainLinks(unclosed)).toBe('See [[rule:tides|the tides. Then a lamp and the weir.');
+  });
 });

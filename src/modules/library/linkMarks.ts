@@ -19,10 +19,12 @@ export interface LinkMark {
 export type LinkPart = { text: string; link: LinkMark | null };
 
 // `[[kind:id|label]]`, the label optional (`[[kind:id]]` shows the id's words); no brackets or bar inside the parts.
-const MARK = /\[\[([A-Za-z]+):([^\]|]+?)(?:\|([^\]]*))?\]\]/g;
+// A start that never closes takes in no later mark: it stays as written, and the marks after it are links.
+const MARK = /\[\[([A-Za-z]+):([^[\]|]+?)(?:\|((?:(?!\[\[)[^\]])*))?\]\]/g;
 
 // A mark inside another one's label, after that one's start: `[[npc:tom|the man of the [[place:weir|weir]] house]]`.
-const INNER = /(\[\[[A-Za-z]+:[^\]|]+\|(?:(?!\[\[)[^\]])*)\[\[[A-Za-z]+:([^\]|]+)(?:\|((?:(?!\[\[)[^\]])*))?\]\]/;
+// Only where the outer one closes after it, past any other marks in its label.
+const INNER = /(\[\[[A-Za-z]+:[^[\]|]+\|(?:(?!\[\[)[^\]])*)\[\[[A-Za-z]+:([^[\]|]+)(?:\|((?:(?!\[\[)[^\]])*))?\]\](?=(?:(?!\[\[)[^\]]|\[\[(?:(?!\[\[)[^\]])*\]\])*\]\])/;
 
 /** A target's pack ('' for this pack) and id. */
 function idOf(target: string): { packId: string; id: string } {
