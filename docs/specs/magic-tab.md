@@ -1,5 +1,5 @@
 ---
-status: written 2026-12-24 by a thread that followed `/to-spec` (a model cannot type it). Francis has not seen it. Nothing is built from it before he has looked at the tickets
+status: written 2026-12-24 by a thread that followed `/to-spec` (a model cannot type it). Francis approved the tickets on a card, 2026-12-24 03:45 UTC. The six questions at the end are open
 loop: the Magic tab
 parent: #2130
 rulings: `docs/design/rulings/magic-tab-2026-12-24.md` (mgt-1 to mgt-72). Read with it: ptb-14 and 99-P19 (`player-tab-2026-12-22.md`), mt-8, mt-25, mt-26, mt-28, mt-33 and mt-34 (`magic-tab-a-2026-12-10.md`), pt-1 to pt-14 (patrons)
