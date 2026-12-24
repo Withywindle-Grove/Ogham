@@ -1,6 +1,6 @@
-- 2026-12-23 — [scene] A paused vote or timer holds the whole seconds left and no end time; running, it holds an end time and no seconds — technical (Claude, #1666): a function that forgets the pause then finds no end time, not an old one
-- 2026-12-23 — [scene] The event of a vote's pause is kept on the campaign's timer row, not on the vote — technical (Claude, #1666): Undo refuses a call that something changed later, so a pause would take away the caller's Undo while the vote is open, which Francis kept ("Keep all four", #1660)
-- 2026-12-23 — [scene] A timer whose time is up stays stored until the next start, and Stop leaves it — built so (Claude, #1666): SB19 has each person close "Time is up!" for themselves
-- 2026-12-23 — [scene] The GM's timer is 5 minutes the first time — built so (Claude, #1666), from frame 97-G49
-- 2026-12-23 — [scene] The sandbox copy leaves the timer and the vote's length out — technical (Claude, #1666): a timer runs at one table at one moment
-- 2026-12-23 — [scene] A vote keeps the whole length it was called with — technical (Claude, #1666, asked by #1686): its runes go dark by their share of the time (SB15), and neither the end time, which a pause moves, nor the GM's length, which is the next vote's, tells it
+- 2026-12-23 — [expedition] A paused vote or timer holds the whole seconds left and no end time; running, it holds an end time and no seconds — technical (Claude, #1666): a function that forgets the pause then finds no end time, not an old one
+- 2026-12-23 — [expedition] The event of a vote's pause is kept on the campaign's timer row, not on the vote — technical (Claude, #1666): Undo refuses a call that something changed later, so a pause would take away the caller's Undo while the vote is open, which Francis kept ("Keep all four", #1660)
+- 2026-12-23 — [expedition] A timer whose time is up stays stored until the next start, and Stop leaves it — built so (Claude, #1666): SB19 has each person close "Time is up!" for themselves
+- 2026-12-23 — [expedition] The GM's timer is 5 minutes the first time — built so (Claude, #1666), from frame 97-G49
+- 2026-12-23 — [expedition] The sandbox copy leaves the timer and the vote's length out — technical (Claude, #1666): a timer runs at one table at one moment
+- 2026-12-23 — [expedition] A vote keeps the whole length it was called with — technical (Claude, #1666, asked by #1686): its runes go dark by their share of the time (SB15), and neither the end time, which a pause moves, nor the GM's length, which is the next vote's, tells it
