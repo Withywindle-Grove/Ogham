@@ -48,7 +48,7 @@ Mechanical work goes to Sonnet or Haiku workers: merges, conflicts, watching CI,
 - The findings go in one comment on the pull request. The pull request's text says "Reviewed: local reviewer, N findings, fixed / not". For a pull request that draws a screen, the comment names the mockup or ruling it was compared against.
 - The reviewer reports first. A pull request that gets a review merges only after its comment is on it (`CLAUDE.md`, Branches and pull requests: on whose word).
 - One fresh worker fixes the findings (`CLAUDE.md`, One integration branch per spec; Plan batches).
-- The CI review runs the same file when its API credit allows. It does not replace the local review.
+- The CI review is not automatic (24 Dec 2026). It runs the same file only when a person adds the **review** label, and it costs API credit. It does not replace the local review.
 
 ## Seats
 
@@ -197,7 +197,7 @@ Every reply re-reads the whole conversation, so a session's cost is its length t
 - Fable only as the advisor, through the `designer`, `project-review` and `reviewer` agents, and in loop step 7. If Fable passes 35% of the week at the Thursday reset, the reviews of small pull requests go back to Opus, high; spec reviews stay on Fable. A Fable session starts with the question and the files, not with history.
 - Francis watches Settings → Usage weekly: Fable stays under 35% of the week; past that, the rest of the week's design runs on Opus. **This rule is off until 2026-12-01** (a larger plan for November); design sittings stay on Fable until then.
 - If the plan drops to a smaller one: `designer` switches to `model: opus`, effort high; Fable only for one or two approved decisions a month on credits.
-- The CI review, triage and CHANGELOG draft run on the repository secret `ANTHROPIC_API_KEY`, with a monthly spend cap set in the Anthropic console. When the cap is reached, the review job goes quiet and the local review is the only review.
+- The CI review (on the **review** label only), triage and CHANGELOG draft run on the repository secret `ANTHROPIC_API_KEY`, with a monthly spend cap set in the Anthropic console. When the cap is reached, a review asked for by label says it did not run.
 
 ## Feedback at a sitting
 
@@ -213,7 +213,7 @@ At a sitting or a retest, collect Francis's feedback without acting on it until 
 
 When each check runs (by day, on a merge, at night) is in `CLAUDE.md`, Checks, and `docs/testing.md`, The GitHub check. The push rule is under Workers.
 
-- **The layout job runs only on a pull request labelled `ready`.** The driver adds the label after the local review and its fixes, so the layout checks run once per spec at its end (once per batch for plan work; a loop that moves screens also gets one run by hand mid-loop, `.claude/agents/driver.md`). After adding it, re-run the labelled run, not the push run. Once it is on, every push runs layout: leave it on, except where `docs/testing.md` (Announced redraws) asks for a fresh labelled run. Taking it off and putting it back starts a second full layout run and a second paid review on the same commit. Before adding it, check the gallery line (`docs/testing.md`, Announced redraws). Docs-only pull requests never get the label.
+- **The layout job runs only on a pull request labelled `ready`.** The driver adds the label after the local review and its fixes, so the layout checks run once per spec at its end (once per batch for plan work; a loop that moves screens also gets one run by hand mid-loop, `.claude/agents/driver.md`). After adding it, re-run the labelled run, not the push run. Once it is on, every push runs layout: leave it on, except where `docs/testing.md` (Announced redraws) asks for a fresh labelled run. Taking it off and putting it back starts a second full layout run on the same commit. Before adding it, check the gallery line (`docs/testing.md`, Announced redraws). Docs-only pull requests never get the label.
 - **No updating for its own sake.** A pull request merely behind `main` is not updated (except an integration branch before its first ticket and its review, or one that lacks a **stop** tooling change: `.claude/agents/driver.md`, Start workers, `tooling:behind`); one that conflicts merges `main` in (`npm run tip:green -- <branch>` exits 1 and says so: `docs/testing.md`, Git hooks). When that merge stops on conflicts in `docs/05-features.md` or `docs/06-screens-and-design.md`, run `npm run docs:merge`: it keeps both sides' rows, line by line, and stages the file; when it refuses, it names the row both sides changed, which is merged by hand.
 - **Main's pictures sooner than the night run:** `gh workflow run check.yml --ref main`.
 - **Re-run only a machine fault.** A real failure goes to a fresh worker.

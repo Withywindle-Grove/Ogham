@@ -96,12 +96,12 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // The knowledge sheet: a section opened, its place names as sub-headings.
+    // The Region sheet on its Knowledge tab (#1693, slice C): the place's facts, then its sections, all open.
     id: 'knowledge',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?knowledge=1', size, scheme);
-      const sheet = page.getByRole('dialog', { name: 'The Drowned Harbour: Knowledge' });
-      await sheet.getByText('What everyone knows', { exact: true }).click();
+      const sheet = page.getByRole('dialog', { name: 'Region' });
+      await expect(sheet.getByRole('heading', { name: 'What everyone knows', exact: true })).toBeVisible();
       await settle(page, sheet);
       return sheet;
     },

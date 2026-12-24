@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // The log's Undo on the line of a character sent to the GM (#2127; Francis, 2026-12-24). The database refuses a player's
-// Undo of a first sending (supabase/tests/m4b-draft.test.ts), so the log offers them none. Invented names only (hard
-// rule 2). In plain words:
+// Undo of a first sending (supabase/tests/m4b-draft.test.ts), so the log offers them none; it offers the GM none either
+// (Francis, 2026-12-24, #2167). Invented names only (hard rule 2). In plain words:
 //   1. The player who sent a new character is offered no Undo on that line, whether it waits for the GM or joined at once.
 //   2. They keep Undo on the line of sending a character again.
-//   3. The GM keeps Undo on the first sending's line.
+//   3. The GM is offered no Undo on the first sending's line either.
+//   4. The GM keeps Undo on the line of sending a character again.
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -58,10 +59,15 @@ describe("the log's Undo of a character sent to the GM (#2127)", () => {
     expect(undo()).toBeTruthy();
   });
 
-  // Purpose: the GM's Undo works on the database (supabase/tests/m4b-draft.test.ts, "the GM's Undo of the sending"), so
-  // the GM keeps it.
-  it('still offers the GM Undo on the first sending', async () => {
-    await openLine('gm', 'character.send');
+  // Purpose: one wrong tap would take the character out of the GM's sight, so the GM is offered no Undo either.
+  it.each(['pending', 'approved'] as const)('offers the GM none on the first sending (%s)', async (after) => {
+    await openLine('gm', 'character.send', after);
+    expect(undo()).toBeNull();
+  });
+
+  // Purpose: only the first sending loses its Undo; the GM keeps it on a later one.
+  it('still offers the GM Undo on sending it again', async () => {
+    await openLine('gm', 'character.resubmit');
     expect(undo()).toBeTruthy();
   });
 });

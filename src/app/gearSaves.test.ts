@@ -576,6 +576,25 @@ describe('another step that writes the same record', () => {
     expect(record()).toEqual({ gold: 10, later: true });
   });
 
+  // Purpose (#2163): what is saved with the record is worked out again from the fields as they are, when the row moved
+  // between the read and the write.
+  it('works out what is saved with it from the fields of the row it saves on', async () => {
+    Object.assign(row(), { fields: { languages: 'Fen common' } });
+    let workedOut = 0;
+    const saved = await changeCreation(
+      of,
+      (rec) => ({ ...rec, later: true }),
+      (fields) => {
+        // Another device saves a language after the first read.
+        if (workedOut++ === 0) Object.assign(row(), { fields: { languages: 'Fen common, Heron-call' }, updated_at: '2026-12-24T12:00:00Z' });
+        return { backstory: String(fields.languages) };
+      },
+    );
+    expect(saved.ok).toBe(true);
+    expect(workedOut).toBe(2);
+    expect(row()).toMatchObject({ backstory: 'Fen common, Heron-call', creation: { later: true } });
+  });
+
   it('saves nothing when it changes nothing', async () => {
     const before = row().updated_at;
     expect(await changeCreation(of, () => null)).toEqual({ ok: true, value: { gold: 10 } });
