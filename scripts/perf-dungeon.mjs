@@ -72,7 +72,8 @@ async function settled(devices, quiet, what, change) {
 /** The dungeon taps, then the GM's two opens of `campaign` with ten levels (`doors`, scripts/perf-doors.mjs). */
 export async function dungeonTaps(devices, quiet, world, campaign) {
   const taps = await levelTaps(devices, quiet, world);
-  return { ...taps, doors: await doorOpens(devices.find(({ id }) => id === 'gm').page, quiet, world, campaign) };
+  const made = (make) => settled(devices, quiet, 'the ten levels', make);
+  return { ...taps, doors: await doorOpens(devices.find(({ id }) => id === 'gm').page, quiet, made, world, campaign) };
 }
 
 /**

@@ -44,10 +44,11 @@ const doorsKept = async ({ admin, campaignId }) => must(await admin.from('level_
 
 /**
  * The two opens, each from the tap on the campaign until the GM's device is quiet, with the levels made while the device
- * is on the campaign list: in the campaign it would send their doors at once. Gives back their times, or why they could
- * not be counted.
+ * is on the campaign list: in the campaign it would send their doors at once. `made(make)` makes them and waits until their
+ * log lines have passed: one that comes just after the open has the whole Scene read twice (65 requests more, not 11, in
+ * the first run on GitHub, 24 Dec 2026). Gives back their times, or why they could not be counted.
  */
-export async function doorOpens(gm, quiet, world, campaign) {
+export async function doorOpens(gm, quiet, made, world, campaign) {
   const list = async () => {
     await gm.goto(new URL('/', gm.url()).href);
     await gm.getByRole('button', { name: campaign }).first().waitFor({ timeout: 30_000 });
@@ -62,7 +63,7 @@ export async function doorOpens(gm, quiet, world, campaign) {
   };
   try {
     await list();
-    await makeLevels(world);
+    await made(() => makeLevels(world));
     const first = await open();
     const kept = await doorsKept(world);
     if (kept !== LEVELS.length) throw new Error(`the doors of ${kept} levels were sent, not of ${LEVELS.length}`);
