@@ -272,41 +272,6 @@ describe('the trinket in Gear (cs-1)', () => {
     await screen.findByRole('heading', { name: 'Details' });
   });
 
-  // Purpose (#2036): the character's record and the pack always name the same trinket. A change whose save fails keeps
-  // the old one in both, and the new one is not in the pack; the next Take it swaps them.
-  it('a change of trinket whose save fails keeps the old one, in the pack and on the record', async () => {
-    fenWorld();
-    const user = userEvent.setup();
-    render(<Root db={world.db} />);
-    await toGear(user, 'Stone kin');
-    const swap = async (row: RegExp) => {
-      await user.click(screen.getByRole('button', { name: /^(Open Trinket|Trinket) \(Stone kin/ }));
-      const sheet = await screen.findByRole('dialog', { name: 'Trinket' });
-      await user.click(within(sheet).getByRole('radio', { name: row }));
-      await user.click(within(sheet).getByRole('button', { name: 'Take it' }));
-    };
-    const onRecord = () => (tam().creation as { trinket?: { text: string; lineId: string } }).trinket;
-    await swap(/^11 to 12 A pebble that is always warm/);
-    await waitFor(() => expect(onRecord()?.text).toBe('A pebble that is always warm'));
-    const pebble = onRecord()!.lineId;
-    let broken = true;
-    const from = world.db.from.bind(world.db) as (table: string) => unknown;
-    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
-      const query = from(table) as { update: (v: Record<string, unknown>) => { failing: (error: { message: string }) => unknown } };
-      const update = query.update.bind(query);
-      if (table === 'actors') query.update = (v) => (broken && 'creation' in v ? update(v).failing({ message: 'The connection dropped.' }) : update(v)) as ReturnType<typeof update>;
-      return query;
-    }) as never);
-    await swap(/^1 to 2 A reed whistle that only frogs can hear/);
-    expect((await screen.findAllByText('The connection dropped.')).length).toBeGreaterThan(0);
-    await waitFor(() => expect(tamLines().map((l) => l.name)).toEqual(['A pebble that is always warm']));
-    expect(onRecord()).toMatchObject({ text: 'A pebble that is always warm', lineId: pebble });
-    broken = false;
-    await swap(/^1 to 2 A reed whistle that only frogs can hear/);
-    await waitFor(() => expect(tamLines().map((l) => l.name)).toEqual(['A reed whistle that only frogs can hear']));
-    expect(onRecord()?.text).toBe('A reed whistle that only frogs can hear');
-  });
-
   it('bog folk have no trinket table, so no trinket row', async () => {
     fenWorld();
     const user = userEvent.setup();

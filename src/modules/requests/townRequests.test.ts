@@ -28,14 +28,13 @@ describe('the pack rules for town trade', () => {
     expect(saleShare([{}], null, null)).toBeNull();
   });
 
-  // Purpose: the suggested price is whole coins, rounded down, in the setting's coins (0 and odd amounts included), a
-  // large one with its commas as every price is written (#1986).
-  it('suggests a sale price in whole coins, a large one with its commas', () => {
+  // Purpose: the suggested price is whole coins, rounded down, in the setting's coins (0 and odd amounts included).
+  it('suggests a sale price in whole coins', () => {
     expect(suggestedSale({ gp: 5 }, 1, 40, rules)).toBe('2 gp');
     expect(suggestedSale({ gp: 5 }, 3, 50, rules)).toBe('7 gp 5 sp');
     expect(suggestedSale({ sp: 3 }, 1, 50, rules)).toBe('1 sp 5 cp');
     expect(suggestedSale({ cp: 1 }, 1, 50, rules)).toBe('0 cp');
-    expect(suggestedSale({ gp: 999 }, 999, 100, rules)).toBe('998,001 gp');
+    expect(suggestedSale({ gp: 999 }, 999, 100, rules)).toBe('998001 gp');
     expect(suggestedSale(undefined, 1, 50, rules)).toBeNull();
     expect(suggestedSale({ gp: 5 }, 1, null, rules)).toBeNull();
   });

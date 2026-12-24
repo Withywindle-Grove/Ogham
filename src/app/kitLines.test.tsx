@@ -475,48 +475,6 @@ describe('a given pick put back saves the record first (fix-gear-record-first-2;
   });
 });
 
-describe('a given pick goes in whole or not at all (#1986)', () => {
-  // Purpose: a picked row gives two things. When the second doesn't go in, or the record isn't saved, neither thing stays
-  // in the pack and no pick is on the record; the sheet stays open with its mark, and Take these again gives each once.
-  it.each([
-    ['its second thing does not go in', 'add'],
-    ['its save fails', 'save'],
-  ] as const)('a pick when %s leaves nothing behind, and the next take gives it once', async (_when, broken) => {
-    const pack = patchedPack();
-    pack.tables!.push({ id: 'fen-odds', name: 'Fen odds and ends', die: 'd4', gmOnly: false, rows: [{ min: 1, max: 2, result: 'Rope', items: [{ itemId: 'rope-reed' }] }, { min: 3, max: 4, result: 'Eel and basket', items: [{ itemId: 'bog-eel' }, { itemId: 'reed-basket' }] }] });
-    (pack.rulesSets![0]!.byOption as Record<string, Entry>)['fen-market=off']!.startingEquipment = [{ pick: { tableId: 'fen-odds', upTo: 2 } }];
-    fenWorld(pack, { 'fen-market': 'off' });
-    const user = userEvent.setup();
-    await toGear(user);
-    let failing = true;
-    let added = 0;
-    const from = world.db.from.bind(world.db) as (table: string) => unknown;
-    type Failing = { failing: (error: { message: string }) => unknown };
-    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
-      const query = from(table) as { insert: (v: unknown) => Failing; update: (v: Record<string, unknown>) => Failing };
-      const { insert, update } = { insert: query.insert.bind(query), update: query.update.bind(query) };
-      const said = { message: 'The connection dropped.' };
-      if (table === 'inventory_lines') query.insert = (v) => (failing && broken === 'add' && ++added === 2 ? insert(v).failing(said) : insert(v)) as Failing;
-      if (table === 'actors') query.update = (v) => (failing && broken === 'save' && 'creation' in v ? update(v).failing(said) : update(v)) as Failing;
-      return query;
-    }) as never);
-    await user.click(screen.getByRole('button', { name: /^Open Fen odds and ends: pick up to 2 / }));
-    const sheet = () => screen.getByRole('dialog', { name: 'Fen odds and ends: pick up to 2' });
-    await user.click(within(sheet()).getByRole('checkbox', { name: /^3 to 4 / }));
-    const take = () => user.click(within(sheet()).getByRole('button', { name: 'Take these' }));
-    await take();
-    expect(await tipSays('The connection dropped.')).toBeTruthy();
-    const picks = () => ((tam().creation as { givenPicks?: Record<string, unknown[]> }).givenPicks?.['fen-odds'] ?? []).length;
-    await waitFor(() => expect(tamsLines()).toEqual([]));
-    expect(picks()).toBe(0);
-    failing = false;
-    await closeTip(user);
-    await take();
-    await waitFor(() => expect(picks()).toBe(1));
-    expect(tamsLines().map((l) => l.name).sort()).toEqual(['Bog eel', 'Reed basket']);
-  });
-});
-
 describe('a zine built before the setting renamed its items (A-D12, #364)', () => {
   // Purpose: a zine's kit naming the setting's old item ids (a line, its oneOf and its size swap) and a kindred's
   // startingItems naming one find the setting's new entries through their `replaces`, so the character taking that

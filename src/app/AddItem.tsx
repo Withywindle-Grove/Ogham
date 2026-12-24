@@ -3,13 +3,13 @@
 // collapsed (a search opens the matches in every category), each row's price and an Add that buys at once (how many is
 // asked only for a stackable item), what a row can't afford answered in words, and Done shopping. A bundle adds its
 // units. The Pack tab's Add item is `PackAddItem` (LR-8, 85-C1), which never pays.
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
-import { addItem, equipItem, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
+import { addItem, equipItem, type InventoryLine, type ItemCopy, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { baseArmourChoices } from '../modules/characters/play.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
@@ -28,12 +28,35 @@ import { Icon } from '../ui/icons.tsx';
 import { rememberPlace, startingPlace } from './lastPlace.ts';
 import { ItemEntry } from './ItemEntry.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
-import { bundleOf, copyOf, forSale } from './itemCopy.ts';
-import type { ShopBuy, ShopMode } from './shopMode.ts';
+import { bundleOf, copyOf } from './itemCopy.ts';
 import { tappedButton } from '../ui/onScreen.ts';
+
+/** Whether a shop sells it (07, forSale): as the pack says, else everything but the magic categories. */
+export function forSale(entry: { data: Record<string, unknown> }): boolean {
+  if (typeof entry.data.forSale === 'boolean') return entry.data.forSale;
+  const category = typeof entry.data.category === 'string' ? entry.data.category : '';
+  return !/(^|-)magic(-|$)/.test(category);
+}
 
 /** "magic-misc" → "Magic misc" when the setting rules give no name. */
 const tidied = (id: string) => (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
+
+/** The Add item sheet's creation variant: the shop on the Gear step (the step owns the money and the Undo). */
+export interface ShopMode {
+  /** The tally at the top: Gold to spend, the load, Undo last. */
+  top: ReactNode;
+  /** An item's price in words ("7 gp 5 sp"), or null when it has none (then it isn't offered). */
+  price: (entry: ResolvedEntry) => string | null;
+  /** What buying this many answers instead of happening ("12 gp short."), or null when it fits. */
+  short: (entry: ResolvedEntry, qty: number) => string | null;
+  /** The cost noted on the line. */
+  cost: (entry: ResolvedEntry, qty: number) => string;
+  /** Why the character can't use it, or '' ("A Reed Witch can't use it." and the pack's reason; Buy still works, cs-21). */
+  note: (entry: ResolvedEntry) => string;
+  /** Bought; `said`: what a buy into the hands put away (sc-4), for its toast. */
+  onBought: (entry: ResolvedEntry, line: InventoryLine, qty: number, said?: string) => Promise<unknown>;
+  onDone: () => void;
+}
 
 export function AddItem({
   db,
@@ -71,12 +94,10 @@ export function AddItem({
   const [place, setPlace] = useState<string>('carried');
   // Magic armour whose base is picked when it's found (ruled 2026-10-29): asked once, here; optional.
   const [baseArmour, setBaseArmour] = useState<string | null>(null);
-  // The thing being bought, from the tap on: its card alone says so.
-  const [buyingNow, setBuyingNow] = useState<ResolvedEntry | null>(null);
-  const busy = picked !== null && picked === buyingNow;
+  const [busy, setBusy] = useState(false);
   const setProblem = useErrorToast();
-  // Going straight on runs the Pack's own equip checks (ruled 2026-10-25).
-  const [warned, setWarned] = useState<{ check: EquipCheck; buy: ShopBuy } | null>(null);
+  // Going straight on runs the same equip checks as Wear it / In hand on the Pack (ruled 2026-10-25).
+  const [warned, setWarned] = useState<{ check: EquipCheck; item: ItemCopy } | null>(null);
   const bySlots = mode === 'slot';
 
   // The shop offers what's for sale at a price ("For sale in shops", ruled 2026-10-23). Only items that exist under
@@ -115,107 +136,90 @@ export function AddItem({
     return start === 'equipped' || start === null ? (places.find((p) => p.group === 'Containers' && !p.blocked)?.id ?? 'carried') : start;
   };
 
-  // The card that is open, for a buy that ends later (a closure would read the one open at its tap).
-  const openCard = useRef<ResolvedEntry | null>(null);
-  function show(entry: ResolvedEntry | null) {
-    openCard.current = entry;
-    setPicked(entry);
-    setWarned(null);
-  }
   function pick(entry: ResolvedEntry) {
-    show(entry);
-    setQty(1);
+    setPicked(entry);
     setBaseArmour(null);
     setPlace(startPlace(copyOf(entry).category, typeof entry.data.slot === 'string' ? entry.data.slot : ''));
     setProblem(null);
   }
 
-  // Buys go one after the other, each with its checks (#1986). A second tap on a thing buys nothing until the first shows
-  // as bought (the coin left goes down); a tap on another thing, or a later one, waits its turn.
-  const buying = useRef(new Map<ResolvedEntry, object>());
-  async function buyOnce(entry: ResolvedEntry, buy: (shown: () => void) => Promise<unknown>) {
-    if (buying.current.has(entry)) return;
-    const mine = {};
-    buying.current.set(entry, mine);
-    setBuyingNow(entry);
-    const shown = () => {
-      if (buying.current.get(entry) !== mine) return;
-      buying.current.delete(entry);
-      setBuyingNow((now) => (now === entry ? null : now));
-    };
-    await shop.during(() => buy(shown)).finally(shown);
+  /** How many. */
+  function count(n: number) {
+    setQty(n);
   }
 
-  function add(event: FormEvent) {
+  async function add(event: FormEvent) {
     event.preventDefault();
-    if (!picked) return;
-    const button = (event.nativeEvent as SubmitEvent).submitter ?? null;
-    const buy: ShopBuy = { entry: picked, item: copyOf(picked), qty, place, baseArmourId: bases ? baseArmour : null };
-    void buyOnce(picked, (shown) => checkAndPut(buy, button, shown));
-  }
-  async function checkAndPut(buy: ShopBuy, button: Element | null, shown: () => void) {
     setProblem(null);
     // The shop answers what can't be afforded instead of buying it (never greyed): the pop-up from the tapped button
     // (page 92 part 2, 92-8), not a toast.
-    const { entry, item } = buy;
-    const short = shop.short(entry, buy.qty);
-    if (short) return blocked.explain(short, '', button);
+    if (!picked) return;
+    const short = shop.short(picked, qty);
+    if (short) return blocked.explain(short, '', (event.nativeEvent as SubmitEvent).submitter ?? null);
+    const item = copyOf(picked);
 
-    if (buy.place === 'equipped' && carrier.actorId) {
-      const going = { id: 'new', name: item.name, details: entry.data, sourceEntryId: entry.packEntryId, equipped: true } as unknown as InventoryLine;
+    if (place === 'equipped' && carrier.actorId) {
+      setBusy(true);
+      const going = { id: 'new', name: item.name, details: picked?.data ?? {}, sourceEntryId: picked?.packEntryId ?? null, equipped: true } as unknown as InventoryLine;
       const check = await checkEquip(db, user.id, campaign.id, carrier.actorId, going, lines);
-      if (check.blocked.length > 0 || check.warnings.length > 0) return setWarned({ check, buy });
+      setBusy(false);
+      if (check.blocked.length > 0 || check.warnings.length > 0) return setWarned({ check, item });
+      return finish(item);
     }
-    return put(buy, [], shown);
+    return finish(item);
   }
 
   /** Adds it, after taking off what's in its way (an offer from an equip warning). */
-  const finish = (buy: ShopBuy, takeOff: InventoryLine[] = []) => buyOnce(buy.entry, (shown) => put(buy, takeOff, shown));
-  async function put({ entry, item, qty, place, baseArmourId }: ShopBuy, takeOff: InventoryLine[], shown: () => void) {
+  async function finish(item: ItemCopy, takeOff: InventoryLine[] = []) {
     setWarned(null);
+    setBusy(true);
     for (const other of takeOff) {
       const off = await runCommand(registry, db, user, equipItem, { line: { id: other.id, carrier }, equipped: false });
-      if (!off.ok) return setProblem(off.message);
+      if (!off.ok) {
+        setBusy(false);
+        return setProblem(off.message);
+      }
     }
     // Into the hands by the two-hands rule (#1016; sc-3): past two hands it is added carried, on a line of its own, then
     // put on as the item sheet's In hand does, so what that puts away comes back with the put-on's Undo.
     const first = takeOff.map((l) => l.id);
-    const plan = equipPlan({ id: 'new', name: item.name, category: item.category, details: entry.data, equipped: false }, lines, first);
+    const plan = equipPlan({ id: 'new', name: item.name, category: item.category, details: picked?.data ?? {}, equipped: false }, lines, first);
     const putsAway = place === 'equipped' && plan.putAway.length > 0;
     const added = await runCommand(registry, db, user, addItem, {
       carrier,
       item,
       // A bundle adds its units ("Torches (6)" → 6 torches).
-      qty: qty * bundleOf(entry),
+      qty: qty * bundle,
       howGot: 'bought',
-      cost: shop.cost(entry, qty),
+      cost: shop.cost(picked!, qty),
       containerLineId: place === 'carried' || place === 'equipped' ? null : place,
       equipped: place === 'equipped' && !putsAway,
       join: !putsAway,
       // The setting rules hide this kind of item's charges: its total will be the GM's.
-      chargesHidden: setting.charges.hidden && chargesOf({ category: item.category, details: entry.data }, setting.charges) !== null,
-      baseArmourId,
+      chargesHidden: setting.charges.hidden && chargesOf({ category: item.category, details: picked?.data ?? {} }, setting.charges) !== null,
+      baseArmourId: bases ? baseArmour : null,
     });
     const line = added.ok ? added.value : null;
     const on = putsAway && line ? await runCommand(registry, db, user, equipItem, { line: { id: line.id, carrier, version: line.version }, equipped: true, lines: [...lines, line], first }) : null;
+    setBusy(false);
     if (!added.ok) return setProblem(added.message);
     if (place !== 'equipped') rememberPlace('put', item.category, place);
     // Bought: back to the shop's list, the step's tally updated.
-    shown();
-    const told = shop.onBought(entry, added.value, qty, on?.ok ? plan.words : undefined);
-    if (openCard.current === entry) show(null);
+    const told = shop.onBought(picked!, added.value, qty, on?.ok ? plan.words : undefined);
+    setPicked(null);
+    setQty(1);
     // Bought but not put on: said after the purchase's own toast, which would take its place.
-    await told;
-    if (on && !on.ok) setProblem(on.message);
+    if (on && !on.ok) void told.then(() => setProblem(on.message));
   }
 
   /** The shop's Add on a single item: bought at once, carried (how many is asked only for a stackable one). */
-  const buyNow = (entry: ResolvedEntry) => buyOnce(entry, (shown) => putOne(entry, shown));
-  async function putOne(entry: ResolvedEntry, shown: () => void) {
+  async function buyNow(entry: ResolvedEntry) {
+    if (busy) return;
     // A refusal the app knows at once: a pop-up, not a toast (page 92 part 2, 92-T).
     const short = shop.short(entry, 1);
     if (short) return blocked.explain(short, '', tappedButton());
     setProblem(null);
+    setBusy(true);
     const item = copyOf(entry);
     const added = await runCommand(registry, db, user, addItem, {
       carrier,
@@ -228,9 +232,9 @@ export function AddItem({
       chargesHidden: setting.charges.hidden && chargesOf({ category: item.category, details: entry.data }, setting.charges) !== null,
       baseArmourId: null,
     });
+    setBusy(false);
     if (!added.ok) return setProblem(added.message);
-    shown();
-    await shop.onBought(entry, added.value, 1);
+    void shop.onBought(entry, added.value, 1);
   }
 
   const row = (entry: ResolvedEntry) => {
@@ -339,7 +343,7 @@ export function AddItem({
             type="button"
             className="button-quiet add-item__back"
             onClick={() => {
-              show(null);
+              setPicked(null);
               setProblem(null);
             }}
           >
@@ -350,12 +354,12 @@ export function AddItem({
             {bundle > 1 && <span className="auth__meta">, {`${bundle} × ${typeof picked.data.unitName === 'string' ? picked.data.unitName : 'unit'} each`}</span>}
           </p>
           <p className="pack__count">
-            <button type="button" className="button-quiet" aria-label="One fewer" onClick={(event) => (qty <= 1 ? blocked.explain("Can't go lower", 'One is the fewest you can add.', event.currentTarget) : setQty(qty - 1))}>
+            <button type="button" className="button-quiet" aria-label="One fewer" onClick={(event) => (qty <= 1 ? blocked.explain("Can't go lower", 'One is the fewest you can add.', event.currentTarget) : count(qty - 1))}>
               −
             </button>
             <span>{qty}</span>
             {blocked.sheet}
-            <button type="button" className="button-quiet" aria-label="One more" onClick={() => setQty(qty + 1)}>
+            <button type="button" className="button-quiet" aria-label="One more" onClick={() => count(qty + 1)}>
               +
             </button>
           </p>
@@ -374,14 +378,14 @@ export function AddItem({
             onSelect={setPlace}
             onBlocked={(why) => blocked.explain(why === 'Full' ? 'That container is full.' : why, '', tappedButton())}
           />
-          {warned?.buy.entry === picked && (
+          {warned && (
             <EquipWarningCard
-              itemName={warned.buy.item.name}
+              itemName={warned.item.name}
               check={warned.check}
               busy={busy}
               onKeep={() => setWarned(null)}
-              onAnyway={() => void finish(warned.buy)}
-              onOffer={(first) => void finish(warned.buy, first)}
+              onAnyway={() => void finish(warned.item)}
+              onOffer={(first) => void finish(warned.item, first)}
             />
           )}
           <p className="add-item__cost">{shop.cost(picked, qty)}</p>

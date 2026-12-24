@@ -23,10 +23,3 @@ export const copyOf = (entry: ResolvedEntry): ItemCopy => ({
 
 /** A one-off by its name (rc-3: a `{ name }` gear line, a trinket): no library item, no weight or price. */
 export const oneOffCopy = (name: string): ItemCopy => ({ libraryEntryId: null, name, category: '', weightCoin: null, slots: null, stack: 1 });
-
-/** Whether a shop sells it (07, forSale): as the pack says, else everything but the magic categories. */
-export function forSale(entry: { data: Record<string, unknown> }): boolean {
-  if (typeof entry.data.forSale === 'boolean') return entry.data.forSale;
-  const category = typeof entry.data.category === 'string' ? entry.data.category : '';
-  return !/(^|-)magic(-|$)/.test(category);
-}
