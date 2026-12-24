@@ -752,6 +752,33 @@ describe('Gear (cr-14)', () => {
     expect(mineNames().filter((name) => name === 'Waxed coat')).toHaveLength(broken ? 0 : 1);
   });
 
+  // Purpose (#1986): a second Send that fails for another reason than the first is not sent either: that reason was not
+  // told yet. The third, for the same reason, sends.
+  it('Send stops again for a new reason', async () => {
+    fenWorld();
+    const user = openApp();
+    await toGear(user);
+    await typeMoney(user, '100');
+    let why = 'The connection dropped.';
+    const from = world.db.from.bind(world.db) as (table: string) => unknown;
+    vi.spyOn(world.db, 'from').mockImplementation(((table: string) => {
+      const query = from(table) as { insert: (v: Record<string, unknown>) => Failing };
+      const insert = query.insert.bind(query);
+      if (table === 'inventory_lines') query.insert = (v) => (v.name === 'Waxed coat' ? insert(v).failing({ message: why }) : insert(v)) as Failing;
+      return query;
+    }) as never);
+    await pick(user, "Warden's kit");
+    await waitFor(() => expect(mineNames()).toHaveLength(4));
+    await tapUntil(() => next(user), () => screen.queryAllByRole('button', { name: 'Send to the GM' }).length > 0);
+    await user.click(screen.getAllByRole('button', { name: 'Send to the GM' })[0]!);
+    why = 'The pack is full.';
+    await user.click(within(await screen.findByRole('dialog', { name: 'Not sent' })).getByRole('button', { name: 'Try again' }));
+    const again = await screen.findByRole('dialog', { name: 'Not sent' });
+    expect(tam().approval).toBe('draft');
+    await user.click(within(again).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(tam().approval).toBe('pending'));
+  });
+
   // Purpose (#1986, case 7): the starting coin another device changed is the one this device shows and counts with, once a
   // save here has met the newer record, as long as the coin was not changed here.
   it('the starting coin follows the other device when it was not changed here', async () => {

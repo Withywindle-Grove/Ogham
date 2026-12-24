@@ -19,6 +19,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { equipCheckWith, loadEquipContext } from './EquipWarning.tsx';
 import { patronGarbFor, patronGarbGiven } from './patronGarb.ts';
 import { changeCreation } from './creationRecord.ts';
+import { withoutDone } from './gearOwed.ts';
 import { gearAtRest } from './gearSaves.ts';
 import { registry } from './services.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -85,7 +86,8 @@ export async function swapPatronGarb(
   // The record is written first, without them (the lead's ruling for #727): a failure from here on can only leave
   // garb in the pack that no record lists (a free extra), never have a later try take the player's own.
   if (had) {
-    const cleared = await changeCreation({ db, user, character }, without);
+    // An old piece still owed to the pack never goes in.
+    const cleared = await changeCreation({ db, user, character }, (now) => without(withoutDone(now, new Set(had.lines.map((line) => line.id)))));
     if (!cleared.ok) return failed();
     record = cleared.value;
     if (!(await takeOut(had.lines))) return failed();

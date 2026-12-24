@@ -511,8 +511,8 @@ function CreateCharacterSteps({
   // Change › on Scores, Race or Class from the review (cf-7, follow-up C): the draft being redone, as saved when the
   // step was opened; the re-walk runs on the guided steps with every value kept, then `creation.redo` writes it.
   const [redo, setRedo] = useState<{ ref: CharacterRef; character: MyCharacter } | null>(null);
-  // Whether Send said already what can't go in the pack (#1986).
-  const gearTold = useRef(false);
+  // What Send said last of what can't go in the pack (#1986): said once, and the next tap sends.
+  const gearTold = useRef('');
   // After a race or class change (ruled B, 2026-11-02): Who they are first, for the new hit-point roll, then these steps.
   const [afterWho, setAfterWho] = useState<{ character: CharacterRef; creation: Record<string, unknown>; steps: string[] } | null>(null);
   // Walking back before the review (ct3-5): Back from the first step after Who they are reopens it on the draft, and
@@ -961,8 +961,8 @@ function CreateCharacterSteps({
       if (afterWho) {
         setAfterWho(null);
         setWalkBack(false);
-        // A trait list may come or go with the level (#2102). The record goes on without what was cleared: Gear writes the
-        // whole record, and would put back what the picks granted.
+        // A trait list may come or go with the level (#2102). The record goes on without what was cleared: Gear shows
+        // this one until it has read its own.
         const steps = withTraitStepsOf(planned.walked, afterWho.steps);
         const creation = picked.reduce((record, l) => withToFinish(record, l.id, false), withoutTraitGrants(afterWho.creation, tooMany.map((t) => t.id)));
         if (steps.length > 0) return setLater({ ...afterWho, creation, steps, at: 0 });
@@ -1363,8 +1363,8 @@ function CreateCharacterSteps({
         onSend={async (data) => {
           // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
           const owed = setting ? await settleGear(gearOf(db, user, refOf(data.character), setting), data.character.creation) : null;
-          if (owed && !gearTold.current) {
-            gearTold.current = true;
+          if (owed && owed !== gearTold.current) {
+            gearTold.current = owed;
             stepFailed(owed);
             return false;
           }
@@ -3166,8 +3166,8 @@ function CharacterReview({
   // The sent-back screen's words (cs-53, 22-G5): "Send to the GM" whether sent before or not; "Add to the party" (cs-24).
   const actionWords = atOnce && draft ? 'Add to the party' : 'Send to the GM';
 
-  // Whether Send said already what can't go in the pack (#1986).
-  const gearTold = useRef(false);
+  // What Send said last of what can't go in the pack (#1986): said once, and the next tap sends.
+  const gearTold = useRef('');
 
   // Table 92-T: a name, HP or field to fix opens its step (the tapped Send is covered), so its toast stays; the patron
   // held and a refusal back from the server are the pop-up from the tapped Send while it is on screen.
@@ -3185,8 +3185,8 @@ function CharacterReview({
     setBusy(true);
     // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
     const owed = setting ? await settleGear(gearOf(db, user, character, setting), character.creation) : null;
-    if (owed && !gearTold.current) {
-      gearTold.current = true;
+    if (owed && owed !== gearTold.current) {
+      gearTold.current = owed;
       setBusy(false);
       return failed(owed, button);
     }

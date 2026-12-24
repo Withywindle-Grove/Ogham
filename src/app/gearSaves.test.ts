@@ -27,10 +27,10 @@ vi.mock('./services.ts', async () => {
 });
 
 type What = 'save' | 'read' | 'pack' | 'lines' | 'log' | 'other';
-/** `dead`: never gets there. `lost`: gets there, and its answer never comes. `refused`: answered with an error. `late`: gets there after `after` ms. */
+/** `dead`: never gets there. `lost`: gets there, and its answer never comes. `cut`: gets there, and the line drops before its answer.`refused`: answered with an error. `late`: gets there after `after` ms. */
 interface Fault {
   what: What;
-  how: 'dead' | 'lost' | 'refused' | 'late';
+  how: 'dead' | 'lost' | 'cut' | 'refused' | 'late';
   after?: number;
 }
 let faults: Fault[];
@@ -60,6 +60,8 @@ function onLineOf(world: FakeWorld): Db {
             ? Promise.resolve({ data: null, error: { message: 'value too large for the record', code: '23514' } })
             : fault.how === 'lost'
               ? go().then(() => never)
+              : fault.how === 'cut'
+                ? go().then(() => ({ data: null, error: { message: 'Failed to fetch' } }))
               : new Promise((later) => setTimeout(later, fault.after)).then(() => go());
       return answer.then(done, fail);
     };
@@ -366,7 +368,13 @@ describe('the app closes, and another device (cases 6 and 7)', () => {
   });
 
   // The count of a line that is there already, changed by a step that both send: once more, or one less, in all.
-  it.each([['more', 3], ['out', 1]] as const)('two devices that finish the same %s step count it once', async (kind, qty) => {
+  // `slow`: one device's read of the line comes after the other device is all done, so nothing is stale when it goes on.
+  it.each([
+    ['more', 3, 'in step'],
+    ['out', 1, 'in step'],
+    ['more', 3, 'slow'],
+    ['out', 1, 'slow'],
+  ] as const)('two devices that finish the same %s step count it once (%i, %s)', async (kind, qty, pace) => {
     const rope = buy('rope', 3);
     void changeGear(of, rope);
     await end();
@@ -375,7 +383,7 @@ describe('the app closes, and another device (cases 6 and 7)', () => {
     row().creation = owing(record(), { steps: [{ kind, id: crypto.randomUUID(), line: rope.line, qty: 1, ref: 'rope' } as GearStep] });
     row().updated_at = '2026-12-24T01:00:00.000001+00:00';
     const [one, two] = [device(), device()];
-    // Both ask the log and read the line before either changes it.
+    if (pace === 'slow') faults = [{ what: 'lines', how: 'late', after: 2000 }];
     void openGear(one);
     void openGear(two);
     await end(one);
@@ -558,6 +566,14 @@ describe('another step that writes the same record', () => {
     expect(inPack().sort()).toEqual(['Bog sling', 'Reed rope']);
     // The Gear goes on from the record as that step left it.
     expect(gearNow(of, {}).later).toBe(true);
+  });
+
+  it('says saved when the save got through and only its answer was lost, and failed when it did not', async () => {
+    faults = [{ what: 'save', how: 'cut' }];
+    expect(await changeCreation(of, (rec) => ({ ...rec, later: true }))).toEqual({ ok: true, value: { gold: 10, later: true } });
+    faults = [{ what: 'save', how: 'refused' }];
+    expect((await changeCreation(of, (rec) => ({ ...rec, more: true }))).ok).toBe(false);
+    expect(record()).toEqual({ gold: 10, later: true });
   });
 
   it('saves nothing when it changes nothing', async () => {

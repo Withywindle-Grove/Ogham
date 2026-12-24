@@ -62,15 +62,14 @@ export async function doStep(of: GearOf, group: OwedGroup, step: GearStep, first
     return added.ok ? null : added.message;
   }
   // Sent before, here or by another device: the log says whether it was done, also when what it put in has gone since.
-  const doneBefore = async (neverSent: boolean): Promise<boolean | null> => {
-    const found = neverSent ? null : await reading(loadRequestDone(db, step.id));
-    return found === null ? false : found.ok ? found.value.done : null;
+  const doneBefore = async (): Promise<boolean | null> => {
+    const found = await reading(loadRequestDone(db, step.id));
+    return found.ok ? found.value.done : null;
   };
-  if (step.kind === 'add' || step.kind === 'more' || step.kind === 'out') {
-    const before = await doneBefore(first);
-    if (before !== false) return before ? null : NO_ANSWER;
+  if (step.kind === 'add') {
+    const before = first ? false : await doneBefore();
+    return before === false ? add(step.ref, step.qty, step.place) : before ? null : NO_ANSWER;
   }
-  if (step.kind === 'add') return add(step.ref, step.qty, step.place);
 
   // The rest change a line that is there: its version guards them, so what another device did in between is seen.
   let said = NO_ANSWER;
@@ -90,15 +89,16 @@ export async function doStep(of: GearOf, group: OwedGroup, step: GearStep, first
       of.say?.(put.message);
       return null;
     }
+    // A count is changed again by the same step sent twice, so the log is asked on every try, and only after the line is
+    // read: what lands before that read shows in the log, and what lands after it moves the line's version.
+    const landed = await doneBefore();
+    if (landed !== false) return landed ? null : NO_ANSWER;
     if (!line) return step.kind === 'more' ? add(step.ref, step.qty, 'carried') : null;
     const result = step.kind === 'more' ? await raise(line, step.qty) : await takeOut(line, step.qty);
     if (result.ok) return null;
     said = result.message;
     // Only a line that moved on is read again and tried again.
     if (result.reason !== 'stale') return said;
-    // What moved it on may be this same step, done by another device or by a send that landed late.
-    const landed = await doneBefore(false);
-    if (landed !== false) return landed ? null : NO_ANSWER;
   }
   return said;
 
