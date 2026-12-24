@@ -2322,6 +2322,22 @@ body:has(.creation-step__bar--app) .top-row {
   min-inline-size: 0;
 }
 
+/* On a phone the name's column is as wide as a long name of one word, picked and bold ("Thunderstorm"; #2108), and the
+   effect takes the rest; where there is too little room for both the name gives way, not the effect. The same in the head. */
+@media (max-width: 599px) {
+  .book-tap-table--effect .option-row__body {
+    grid-template-columns: minmax(0, var(--weather-name)) minmax(var(--weather-effect-floor), 1fr);
+  }
+
+  .book-tap-table--effect .book-tap-head__die + span {
+    flex: 0 1 var(--weather-name);
+  }
+
+  .book-tap-table--effect .book-tap-head__die + span + span {
+    flex: 1 0 var(--weather-effect-floor);
+  }
+}
+
 /* A tapped table's row with an entry (dec-10 E): the row, then its 44 px ⓘ, as a counted row keeps its − square. */
 .book-tap-table__cell {
   display: flex;

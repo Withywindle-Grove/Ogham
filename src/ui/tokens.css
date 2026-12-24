@@ -236,6 +236,10 @@
   /* The place page's name column at its narrowest beside the rule's button and Move on (13 rem at 16 px; the lead,
      2026-11-14), scaled with the device's text size. */
   --place-name-floor: calc(208px * var(--text-scale, 1));
+  /* The weather table's columns on a phone (#2108): the name's, a long name of one word in bold ("Thunderstorm"), and the
+     effect's at its narrowest, a word such as "Missiles"; both scaled with the device's text size. */
+  --weather-name: calc(120px * var(--text-scale, 1));
+  --weather-effect-floor: calc(64px * var(--text-scale, 1));
   --press-flash: 150ms;
   --toast-time: 3s;
   /* The pop-up from the button's width on a tablet (page 92 part 2, 92-8), scaled with the device's text size; on a
