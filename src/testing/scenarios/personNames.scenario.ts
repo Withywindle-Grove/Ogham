@@ -2,18 +2,23 @@
 // rule 5): what players read when the GM shows them as a mentor, and when the party meets them. The person's box is in
 // bookRowShows.scenario.ts (bookRowCases.ts), a hook's giver in sentHooks.scenario.ts. Names invented.
 import { expect } from 'vitest';
+import { loadCampaignPacksAndEntries } from '../../app/campaignSetting.ts';
+import { metCardParts } from '../../app/placeMeet.ts';
 import { addToPartyXp } from '../../modules/characters/partyXp.ts';
 import { hideMentor, markMentor, showMentor } from '../../modules/characters/levelUpData.ts';
 import { loadShownMentors } from '../../modules/characters/trainingData.ts';
 import { loadShownBookRows, showBookRow } from '../../modules/expedition/bookRowShows.ts';
 import { meetEncounter, type MeetPiece } from '../../modules/expedition/encounterPlay.ts';
+import { otherSideName } from '../../modules/expedition/encounterSequence.ts';
 import { answerSurprise } from '../../modules/expedition/encounterSteps.ts';
-import { attachPack } from '../../modules/library/campaignPacks.ts';
+import { attachPack, moveSettingRules } from '../../modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext } from './scenario.ts';
 
 const MIGRATION = 'supabase/migrations/20261226010405_scene_2058_person_box.sql';
+/** `private.encounter_players_name` as #2164 has it since. */
+const MET_NAME = 'private.encounter_players_name (in supabase/migrations/20261226021227_scene_2164_met_name.sql)';
 const mirrors = (rule: string) => ({ rule: `${rule}, private.pack_being, private.players_alias, private.person_shown_name in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/hidden-canary.test.ts' });
 
 /** The printed name, which no player may read. */
@@ -110,7 +115,7 @@ export const scenarios: Scenario[] = [
     // is asked first: another pack's person of the same id, with a name for players, changes nothing. A card that doesn't
     // say who is met: whoever goes by the name sent.
     says: "a player reads an encounter's line with the name for players of the person or creature in it, never the printed name",
-    mirrors: mirrors('private.encounter_players_name'),
+    mirrors: mirrors(MET_NAME),
     async run(ctx) {
       const { campaign, sluice } = await atTheSluice(ctx);
       const weir = packOf('the-weir', '1.0.0', [
@@ -150,12 +155,87 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    // Purpose (#2164): an adventure and the setting under it, or above it, may each have a creature with one id, and one may
+    // stand for an old id of the other's. The GM's device names the creature its card shows, by the packs' order, and the
+    // answer holds the name for players of that same creature, whichever pack stands first. Of two that go by one printed
+    // name, the one with a name for players counts. A name that none of them goes by any more (the pack was updated) is
+    // read by the id; an id may name its pack (#2126); a short name kept for the GM gives the plain name.
+    says: "an encounter's line names the creature the GM met where two packs have one id, in both orders of the packs",
+    mirrors: { rule: 'private.encounter_players_name, private.goes_by in supabase/migrations/20261226021227_scene_2164_met_name.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const campaign = await ctx.build.campaign();
+      await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });
+      const attach = async (id: string, statBlocks: Record<string, unknown>[], locations: Record<string, unknown>[] = []) => {
+        const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { id, name: `The pack ${id}`, version: '1.0.0', kind: 'adventure' }, statBlocks: statBlocks.map((s) => ({ hp: '1d8', fields: { Armour: '8' }, ...s })), locations }));
+        if (!read.ok) throw new Error(read.message);
+        const packId = await ctx.as('gm', importPack, { pack: read.pack });
+        await ctx.as('gm', attachPack, { campaignId: campaign.id, packId });
+        return packId;
+      };
+      const road = await attach(
+        'reed-road',
+        [
+          { id: 'sb-heron', name: 'Bank heron' },
+          { id: 'sb-marsh', name: 'Marsh gull', replaces: ['sb-gull'] },
+          { id: 'sb-lord', name: 'Isolde’s heron lord', playerView: { name: 'A tall shape' } },
+          { id: 'sb-wolf', name: 'Isolde’s wolf' },
+          { id: 'sb-twin', name: 'Isolde’s gull' },
+          { id: 'sb-hound', name: 'Weir hound', shortName: 'Isolde’s pack', gmOnly: ['shortName'] },
+        ],
+        [{ id: 'the-weir', name: 'The Weir', type: 'location' }],
+      );
+      await attach('fen-rules', [
+        { id: 'sb-heron', name: 'Isolde’s heron', shortName: 'Isolde’s herons', playerView: { name: 'White birds' } },
+        { id: 'sb-gull', name: 'Isolde’s gull', playerView: { name: 'A grey bird' } },
+        { id: 'sb-lord', name: 'Heron lord' },
+        { id: 'sb-wolf', name: 'Isolde’s wolf', playerView: { name: 'A lean shadow' } },
+      ]);
+      const weir = await ctx.build.place(campaign, { name: 'The Weir', pack_id: road, pack_entry_id: 'the-weir' });
+      await ctx.build.visit(weir);
+      const answered = async (id: string, otherName: string) => {
+        const card = await ctx.as('gm', meetEncounter, { campaignId: campaign.id, placeId: weir.id, pieces: [{ statBlockId: id }] });
+        await ctx.as('gm', answerSurprise, { campaignId: campaign.id, encounterId: String(card.id), run: 1, otherName, answer: 'others' });
+        return (await ctx.stored('encounter_answers', { encounter_id: card.id }))[0]!.other_name;
+      };
+      const ids = ['sb-heron', 'sb-gull', 'sb-lord', 'sb-wolf'];
+      const names = async () => {
+        const read = (await ctx.read('gm', (db) => loadCampaignPacksAndEntries(db, null, campaign.id)))!;
+        const out: unknown[] = [];
+        for (const id of ids) out.push(await answered(id, otherSideName(metCardParts([{ statBlockId: id }], read).others)));
+        return { first: read.packs[0]!.packId === road ? 'road' : 'rules', names: out };
+      };
+      const before = await names();
+      const links = await ctx.stored('campaign_packs', { campaign_id: campaign.id });
+      await ctx.as('gm', moveSettingRules, { campaignId: campaign.id, campaignPackId: String(links.find((l) => (l.pack_id === road) === (before.first !== 'road'))!.id), direction: 'up' });
+      const orders = [before, await names()].sort((a, b) => a.first.localeCompare(b.first));
+      expect(orders, ctx.side).toEqual([
+        { first: 'road', names: ['Bank heron', 'A grey bird', 'A tall shape', 'A lean shadow'] },
+        { first: 'rules', names: ['White birds', 'A grey bird', 'Heron lord', 'A lean shadow'] },
+      ]);
+      const others: Array<[why: string, id: string, sent: string, reads: string]> = [
+        ['an old name of the one in the place’s pack', 'sb-lord', 'Isolde’s old name', 'A tall shape'],
+        ['an old name of the one in the other pack', 'sb-heron', 'Isolde’s old name', 'White birds'],
+        ['an id with its pack', 'fen-rules:sb-heron', 'Isolde’s herons', 'White birds'],
+        ['an id with its pack, and an old name', 'fen-rules:sb-heron', 'Isolde’s old name', 'White birds'],
+        ['an id with its pack, of a plain creature', 'reed-road:sb-heron', 'Bank heron', 'Bank heron'],
+        ['a plain creature with the name of another that has one for players', 'reed-road:sb-twin', 'Isolde’s gull', 'Isolde’s gull'],
+        ['another creature’s name, before the one with the id', 'sb-heron', 'Isolde’s gull', 'A grey bird'],
+        ['a short name kept for the GM', 'sb-hound', 'Isolde’s pack', 'Weir hound'],
+        ['the plain name of one with a kept short name', 'sb-hound', 'Weir hound', 'Weir hound'],
+        ['a kept short name, on a card that names nobody the packs have', 'sb-none', 'Isolde’s pack', 'Weir hound'],
+      ];
+      for (const [why, id, sent, reads] of others) expect(await answered(id, sent), `${why} (${ctx.side})`).toBe(reads);
+      const { all } = await logRead(ctx, 'playerA', campaign.id);
+      expect(leaksIn(all, ['Isolde’s heron', 'Isolde’s wolf', 'Isolde’s old name', 'Isolde’s pack']), `Player A's log (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
     // Purpose: a creature's box may name a stat block of another pack in play; its name for players is the title there
     // too. The place's own pack is asked first, so another pack's creature of the same id changes nothing. Of the others,
     // the one with that id stands before one that only replaced it in a pack above it, here and in an encounter. One whose
     // name the pack keeps for the GM gives no title.
     says: "a shown creature's box is titled with the name for players of a creature from another pack too",
-    mirrors: mirrors('private.place_row_words, private.encounter_players_name'),
+    mirrors: mirrors(`private.place_row_words, ${MET_NAME}`),
     async run(ctx) {
       const { campaign, sluice } = await atTheSluice(ctx);
       for (const id of ['the-weir', 'the-mere']) await ctx.as('gm', attachPack, { campaignId: campaign.id, packId: await ctx.as('gm', importPack, { pack: packOf(id, '1.0.0', []) }) });
