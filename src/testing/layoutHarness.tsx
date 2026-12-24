@@ -33,7 +33,7 @@
 //   ?hiddenHere=list|shown|messy|none|button  the GM's Hidden here (DT3, #949; frame 82-3), placed by #952 (src/gallery/HiddenHereSpecimens.tsx)
 //   ?playerTurn=tile|ready|sheet|messy|icons  the players' Player Actions as parts (DT2, #947; frames 82-3, 82-13 C) (src/gallery/PlayerTurnSpecimens.tsx)
 //   ?playersMap=plain|long|rock|doors  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
-//   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors  the GM's dungeon map (#1792; page
+//   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly  the GM's dungeon map (#1792; page
 //               97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
 //   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
 //               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size

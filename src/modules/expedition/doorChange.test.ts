@@ -14,6 +14,7 @@ import { doorName, roomBeyond, roomsBeside, sightsAfter, staysHidden, waysToShow
 import { doorHere, type DoorsKept } from './doorsStanding.ts';
 import type { DoorTie } from './doorTies.ts';
 import type { GridDoor, GridWall } from './dungeonMaps.ts';
+import { KEPT_SOURCES } from './levelPictures.ts';
 
 /** Three rooms of 3 by 1 squares in a row: a door between each two, on column lines 3 and 6. */
 const door = (x: number): GridDoor => ({ line: [[x, 0], [x, 1]], squares: [[x - 1, 0], [x, 0]], closed: true });
@@ -21,7 +22,7 @@ const room = (key: string, x: number) => ({ key, squares: [{ x0: x, y0: 0, x1: x
 const level = (more: Partial<BigMapLevel> = {}): BigMapLevel => ({
   entryId: 'ground', name: 'Ground floor', placeId: 'p',
   grid: { id: 'g', placeId: 'p', assetId: 'a', width: 9, height: 1, feet: 10, pixels: 50, walls: [] as GridWall[], doors: [door(3), door(6)], viewAssetId: null },
-  rooms: [room('1', 0), room('2', 3), room('3', 6)], ties: [], unfound: new Set(), walled: new Set(), ...more,
+  rooms: [room('1', 0), room('2', 3), room('3', 6)], ties: [], unfound: new Set(), walled: new Set(), pictures: KEPT_SOURCES, ...more,
 });
 const kept = (more: Partial<DoorsKept> = {}): DoorsKept => ({ ways: new Map(), plain: new Map(), letThrough: new Set(), under: new Map(), ...more });
 const stands = (group: number, x: number, grid = 'g'): GridMoveRow => ({ id: `m${group}`, group_number: group, grid_id: grid, kind: 'place', at: [x, 0], feet: 0, clock_seconds: 0, explored: [[x, 0]], undone: false });

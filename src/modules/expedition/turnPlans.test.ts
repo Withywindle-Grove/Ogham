@@ -21,6 +21,7 @@ import { TURN_PLAN_WORDS } from './bigMapWords.ts';
 import { openDoors, type DoorsKept } from './doorsStanding.ts';
 import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
 import type { GroupPlan } from './groupPlans.ts';
+import { KEPT_SOURCES } from './levelPictures.ts';
 import type { StepAdvanced, TravelMorning } from './stepAdvance.ts';
 import { turnOfPlan } from './turnPlans.ts';
 
@@ -31,7 +32,7 @@ const row = (from: number, to: number): Square[] => Array.from({ length: Math.ab
 
 describe("one group's turn", () => {
   const grid = (id: string) => ({ id, placeId: `p-${id}`, assetId: `a-${id}`, width: 10, height: 4, feet: 10, pixels: 50, walls: [] as GridWall[], doors: [] as GridDoor[], viewAssetId: null });
-  const level = (entryId: string, more: Partial<BigMapLevel>): BigMapLevel => ({ entryId, name: entryId, placeId: `p-${entryId}`, grid: null, rooms: [], ties: [], unfound: new Set(), walled: new Set(), ...more });
+  const level = (entryId: string, more: Partial<BigMapLevel>): BigMapLevel => ({ entryId, name: entryId, placeId: `p-${entryId}`, grid: null, rooms: [], ties: [], unfound: new Set(), walled: new Set(), pictures: KEPT_SOURCES, ...more });
   const dungeon: BigMapLevels = {
     packId: 'pack', entryId: 'ground', dungeon: 'The Gull Tower', at: 1, links: [], hiddenWays: {}, shape: null, packDoors: new Map(), shownWays: new Set(),
     levels: [

@@ -22,6 +22,7 @@ import { turnFeet } from '../modules/expedition/gridFeet.ts';
 import { sightRadius } from '../modules/expedition/gridFog.ts';
 import { shortestPath } from '../modules/expedition/gridPath.ts';
 import { clearGroupPlan, setGroupPlan, type GroupPlan } from '../modules/expedition/groupPlans.ts';
+import { KEPT_SOURCES } from '../modules/expedition/levelPictures.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PerStepMovement } from '../modules/expedition/modes.ts';
 import type { DrawnLine } from '../modules/expedition/planLine.ts';
@@ -148,12 +149,13 @@ export function DungeonMap({
       live = false;
     };
   }, [db, grid, round, logVersion]);
-  const linked = useGridPicture(db, campaignId, grid?.assetId ?? null);
-
   const reads = `${round}:${logVersion}`;
   const reveals = loaded?.reveals ?? null;
   const [playersView, setPlayersView] = useState(false);
   const seen = usePlayersView(db, grid?.id ?? null, group, playersView, reads);
+  // Each side's own picture (#2044): the Players' view never draws from the GM's.
+  const sources = level?.pictures ?? KEPT_SOURCES;
+  const linked = useGridPicture(db, campaignId, grid, seen ? sources.players : sources.gm, seen ? 'players' : 'gm');
   const picture = usePlayersPicture({ db, campaignId, level: seen?.found ? level : null, moves: loaded?.moves ?? null, reveals, group, make: makeCopy });
   const sends = useMapSends({ db, user, campaignId, read: loaded, make: makeCopy, onReadAgain: again });
 
@@ -316,6 +318,7 @@ export function DungeonMap({
     : [
         ...(grid && !own ? [BIG_MAP_WORDS.noMarker] : []),
         ...(grid && own && sightRadius(loaded.radii.get(group) ?? [], grid.feet) === null ? [BIG_MAP_WORDS.noLight] : []),
+        ...(grid && (sources.players.from === 'nothing' || sends.noPicture.has(grid.id)) ? [BIG_MAP_WORDS.noPlayersPicture] : []),
         ...(sends.copiesFailed ? [COPY_FAILED_WORDS] : []),
         ...(sends.doorsFailed ? [DOORS_FAILED_WORDS] : []),
       ];
@@ -330,7 +333,7 @@ export function DungeonMap({
         }}
         levelEye={eyes.level}
         source={picture?.src ? { src: picture.src, alt: `${level.name}, the map` } : { src: linked.src, alt: `${level.name}, the map`, failed: linked.failed }}
-        emptyWords={grid ? undefined : BIG_MAP_WORDS.noGrid}
+        emptyWords={!grid ? BIG_MAP_WORDS.noGrid : linked.none ? BIG_MAP_WORDS.noPlayersPicture : undefined}
         grid={
           !grid || !now
             ? null
@@ -346,7 +349,7 @@ export function DungeonMap({
                   dim: picture?.src ? [] : dimRuns(grid.width, grid.height, picture?.cleared ?? seen.squares),
                   fog: 'dark',
                 }
-              : { width: grid.width, height: grid.height, pixels: grid.pixels, doors: now.grid.doors.map((d, i) => ({ ...d, broken: gmDoor.doors[i]?.shown === 'broken' })), unfound: walled, rooms: level.rooms, dim: dimRuns(grid.width, grid.height, [...explored, ...shownNow]), fog: 'dim' }
+              : { width: grid.width, height: grid.height, pixels: linked.pixels, doors: now.grid.doors.map((d, i) => ({ ...d, broken: gmDoor.doors[i]?.shown === 'broken' })), unfound: walled, rooms: linked.labelled ? [] : level.rooms, dim: dimRuns(grid.width, grid.height, [...explored, ...shownNow]), fog: 'dim' }
         }
         level={seen ? null : now}
         markers={seen ? seen.markers : markers}

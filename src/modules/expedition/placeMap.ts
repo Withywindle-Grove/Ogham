@@ -14,6 +14,7 @@ import { assetPath, FILES_BUCKET, forgetFileLinks, PACK_FILES_BUCKET, packPictur
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { mapsForPlace, readStoredMap, type PackMap } from '../library/packMaps.ts';
+import { levelTile, type LevelTile } from './levelTile.ts';
 import type { Place } from './placePlay.ts';
 import { setMapSentence, shareMapSentence } from './placeLog.ts';
 
@@ -120,6 +121,12 @@ export type PlaceMapState =
 // `from` (S13, mc-58, frame 1b): the pack entry of the place up the trail whose map this is, when it isn't the place's
 // own (a spot no map names shows the map of the place it is in).
 
+/**
+ * A place's map as the GM's page reads it, with what its dungeon level adds (#2044): `level`, the pack's own picture of
+ * the level, which the tile shows in place of the map; `gmOnly`: the map has labels, or may have, so its eye can't show it.
+ */
+export type PlaceMapRead = PlaceMapState & { level?: LevelTile; gmOnly?: true };
+
 /** A pack place's entry id, then those of the places it is in, nearest first (S13). Alone: the place's own only. */
 export type UpTrail = (entryId: string) => readonly string[];
 const ownOnly: UpTrail = (entryId) => [entryId];
@@ -176,7 +183,7 @@ export function resolvePlaceMap(
  * The GM's read of a place's map: the campaign's places (their pack link and tie), the place's pack's map entries and
  * the tied copies' names; null when it couldn't be read. The GM's alone (places and map entries are the GM's to read).
  */
-export async function loadPlaceMap(db: Db, campaignId: string, place: Pick<Place, 'id' | 'pack'>, upTrail: UpTrail = ownOnly): Promise<PlaceMapState | null> {
+export async function loadPlaceMap(db: Db, campaignId: string, place: Pick<Place, 'id' | 'pack'>, upTrail: UpTrail = ownOnly): Promise<PlaceMapRead | null> {
   const rows = await db.from('places').select('id, pack_id, pack_entry_id, map_asset_id').eq('campaign_id', campaignId).eq('undone', false);
   if (rows.error || !rows.data) return null;
   const places: PlaceMapRow[] = rows.data.map((r) => ({
@@ -187,25 +194,36 @@ export async function loadPlaceMap(db: Db, campaignId: string, place: Pick<Place
   }));
   const self = places.find((p) => p.id === place.id) ?? { id: place.id, packId: place.pack?.packId ?? null, entryId: place.pack?.entryId ?? null, mapAssetId: null };
   let maps: PackMap[] = [];
+  let onLevel: (state: PlaceMapState) => PlaceMapRead = (state) => state;
   if (self.packId) {
     // In the database's order of the entries' ids, as before the shared read (it decides which map comes first for a place with several).
-    const entries = rowsOf(await readEntries(db, { packIds: [self.packId], kinds: ['map'], order: 'packEntryId', hidden: true }));
-    if (!entries) return null;
+    const { packId, entryId } = self;
+    const [entries, located] = await Promise.all([
+      readEntries(db, { packIds: [packId], kinds: ['map'], order: 'packEntryId', hidden: true }).then(rowsOf),
+      readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'replaces'], hidden: true }).then(rowsOf),
+    ]);
+    if (!entries || !located) return null;
     maps = entries.map((e) => readStoredMap({ packEntryId: e.packEntryId, name: e.name, data: e.data }));
+    onLevel = (state) => {
+      if (!entryId) return state;
+      const own = state.kind === 'none' ? null : { kept: state.kind === 'added', from: state.from ?? entryId, map: ownMap(maps, self, upTrail)?.map ?? null };
+      const { tile, gmOnly } = levelTile(packId, entryId, located, maps, own);
+      return { ...state, ...(tile ? { level: tile } : {}), ...(gmOnly ? { gmOnly } : {}) };
+    };
   }
   const state = resolvePlaceMap(self, maps, places, new Map(), upTrail);
   // The pack's picture is offered only for a place that is a row of the campaign (the tie is written on that row).
   if (state.kind === 'wanted' && self.packId && places.some((p) => p.id === place.id)) {
     const kept = await db.storage.from(PACK_FILES_BUCKET).list(self.packId, { search: state.map.id });
-    if (!kept.data?.some((file) => file.name === state.map.id)) return state;
+    if (!kept.data?.some((file) => file.name === state.map.id)) return onLevel(state);
     const packed = { ...state, packed: packPicturePath(self.packId, state.map.id) };
-    return (await tieUndone(db, campaignId, self.packId, state.map.id, maps, places, upTrail)) ? { ...packed, undone: true } : packed;
+    return (await tieUndone(db, campaignId, self.packId, state.map.id, maps, places, upTrail)) ? onLevel({ ...packed, undone: true }) : onLevel(packed);
   }
-  if (state.kind !== 'added' || ownMap(maps, self, upTrail)) return state;
+  if (state.kind !== 'added' || ownMap(maps, self, upTrail)) return onLevel(state);
   // A hand-made place's map (or one whose pack entry is gone): its title is the copy's own name.
   const asset = await db.from('assets').select('name').eq('id', state.assetId).maybeSingle();
   const name = asset.data?.name ? String(asset.data.name) : '';
-  return name ? resolvePlaceMap(self, maps, places, new Map([[state.assetId, name]]), upTrail) : state;
+  return onLevel(name ? resolvePlaceMap(self, maps, places, new Map([[state.assetId, name]]), upTrail) : state);
 }
 
 /**

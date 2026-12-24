@@ -16,6 +16,7 @@ import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
 import { doorTies, hiddenWays, unfoundDoors, walledDoors, type DoorTie } from './doorTies.ts';
 import { inLevelOrder, levelOf } from './levelFile.ts';
 import { readRoute, type RouteLock } from '../library/routes.ts';
+import { levelSources, type LevelSources } from './levelPictures.ts';
 import { levelFinder, levelLinks, type DungeonPlace, type LevelLink } from './levelLinks.ts';
 import { inRoom, readLevelMap, type LevelRoom } from './levelMap.ts';
 import { idNow, isHiddenWay, keptAsHidden, ROUTE_FIELDS, withEndsNow } from './packWays.ts';
@@ -28,7 +29,7 @@ import { loadWayReveals } from './wayStates.ts';
 export interface LevelGridRow {
   id: string;
   placeId: string;
-  /** The map's campaign copy: the picture the big map shows. */
+  /** The map's campaign copy, from the level's map file: the picture of a level whose pack names no other (`pictures`). */
   assetId: string;
   width: number;
   height: number;
@@ -62,6 +63,8 @@ export interface BigMapLevel {
   /** Those of them that stop the GM's own marker and show as secret on the GM's map (`walledDoors`). What players are
    *  sent, and "the whole level", go by `unfound`. */
   walled: ReadonlySet<number>;
+  /** Where the GM's picture of the level comes from, and the one its players' copy is made from (#2044). */
+  pictures: LevelSources;
 }
 
 /** A way between two levels (07 `fromSquare`, `toSquare`; DM2, DM7): a square on each level's map, by the levels' indexes. */
@@ -200,7 +203,7 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
     const grid = placeId ? (gridOf.get(placeId) ?? null) : null;
     const doors = grid?.doors ?? [];
     const ties = doorTies(doors, p.id, byId, routes);
-    return { entryId: p.id, name: p.name, placeId, grid, rooms, ties, unfound: unfoundDoors(doors, ties, reveals), walled: walledDoors(doors, ties, reveals) };
+    return { entryId: p.id, name: p.name, placeId, grid, rooms, ties, unfound: unfoundDoors(doors, ties, reveals), walled: walledDoors(doors, ties, reveals), pictures: levelSources(packId, own?.data.vtt, true) };
   });
   const area = level.parentId ? byId.get(level.parentId) : undefined;
   const indexOf = new Map(siblings.map((p, i) => [p.id, i]));

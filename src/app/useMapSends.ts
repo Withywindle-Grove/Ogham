@@ -8,7 +8,8 @@ import type { MapRead } from './dungeonMapRead.ts';
 import { useSentDoors } from './useLevelDoors.ts';
 import { usePlayersCopies, type CopyMaker } from './usePlayersCopies.ts';
 
-/** `read`: the map's own, the same object until the next; `onReadAgain` asks for that. True: something did not go. */
+/** `read`: the map's own, the same object until the next; `onReadAgain` asks for that. True: something did not go. `noPicture`: the
+ *  grids of the levels that players have no picture of, as the last sends found. */
 export function useMapSends({
   db,
   user,
@@ -23,7 +24,7 @@ export function useMapSends({
   read: MapRead | null;
   make?: CopyMaker;
   onReadAgain: () => void;
-}): { doorsFailed: boolean; copiesFailed: boolean } {
+}): { doorsFailed: boolean; copiesFailed: boolean; noPicture: ReadonlySet<string> } {
   const painted = useMemo(() => read && { ...read, levels: read.levels.levels }, [read]);
   const copies = usePlayersCopies({ db, user, campaignId, read: painted, make, onReadAgain });
   // Which door is which way. A copy may go before them; the effect below covers that.
@@ -43,5 +44,5 @@ export function useMapSends({
     // Once for each time the doors went, against the read they were sent from.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   }, [db, campaignId, doors.sent, onReadAgain]);
-  return { doorsFailed: doors.failed, copiesFailed: copies.failed };
+  return { doorsFailed: doors.failed, copiesFailed: copies.failed, noPicture: copies.none };
 }

@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { BigMapLevel, GridMoveRow } from './bigMap.ts';
 import type { GridDoor, Square } from './dungeonMaps.ts';
 import { levelFinder, levelLinks, UNMAPPED, type LevelLink } from './levelLinks.ts';
+import { KEPT_SOURCES } from './levelPictures.ts';
 import { openSquares } from './levelReach.ts';
 
 /** An upright wall piece or door between columns x-1 and x, on row y. */
@@ -19,7 +20,7 @@ const door = (x: number, y: number, secret: boolean): GridDoor => ({ ...upright(
 function level(id: string, doors: GridDoor[], found: readonly number[] = []): BigMapLevel {
   const unfound = new Set(doors.flatMap((d, i) => (d.secret && !found.includes(i) ? [i] : [])));
   const walls = [3, 6].flatMap((x) => [0, 1].map((y) => upright(x, y))).filter((w) => !doors.some((d) => d.line[0]![0] === w.line[0]![0] && d.line[0]![1] === w.line[0]![1]));
-  return { entryId: id, name: id, placeId: `p-${id}`, grid: { id: `grid-${id}`, placeId: `p-${id}`, assetId: `asset-${id}`, width: 9, height: 2, feet: 5, pixels: 100, walls, doors, viewAssetId: null }, rooms: [], ties: [], unfound, walled: unfound };
+  return { entryId: id, name: id, placeId: `p-${id}`, grid: { id: `grid-${id}`, placeId: `p-${id}`, assetId: `asset-${id}`, width: 9, height: 2, feet: 5, pixels: 100, walls, doors, viewAssetId: null }, rooms: [], ties: [], unfound, walled: unfound, pictures: KEPT_SOURCES };
 }
 const PLAIN_THEN_SECRET = [door(3, 0, false), door(6, 0, true)];
 const part = (n: number): Square[] => [0, 1].flatMap((y) => [0, 1, 2].map((x): Square => [n * 3 + x, y]));
