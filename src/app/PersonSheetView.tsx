@@ -1,4 +1,4 @@
-// Her sheet (page 50, the find sheet in the person's dress) and the Carries line on her piece: the drawn parts of
+// Her sheet (page 50, the find sheet in the person's dress): the drawn part of
 // `usePersonThings` (`PersonSheet.tsx`), apart so each file stays one module (cs-10). EB4 (#801; 69-13 B, 74-C1 to
 // 74-C3, 74-P7): her coin and priced lumps are rows like her things (a lump with its worth, the GM's), and an empty list
 // says "Nothing now." (sdq-4); as her sheet opens after coin left her list, focus goes to the row after it, or to "Edit
@@ -16,15 +16,6 @@ import { EditWordsRow, SentLine, type treasureIcon } from './HoardSheet.tsx';
 import { PictureFailed } from './PlaceCard.tsx';
 import './TreasureHere.css';
 import './PersonSheet.css';
-
-/** The Carries line on her piece (page 50): "Carries:" in bold, then what she holds and what went. */
-export function CarriesLine({ lead, rest }: { lead: string; rest: string }) {
-  return (
-    <span className="person-carries">
-      <strong>{lead}</strong> {rest}
-    </span>
-  );
-}
 
 /** What a thing she carries does, and its icon, read from its own entry. */
 export interface HeldInfo {

@@ -294,20 +294,6 @@ export const lowerArticle = (words: string): string => (/^(A|An|The|Some) /.test
 
 const whom = (to: string | null, nameOf: (id: string) => string): string => (to === null ? 'the party stash' : nameOf(to));
 
-/**
- * The Carries line on her piece (dg-10, dg-12; page 50): "Carries: Warden’s lantern, Iron key.", each name as the pack
- * writes it (dgc-6, #228); a thing sent follows as its own sentence, "Carries: Iron key. Warden’s lantern sent to
- * Wren."; everything sent, "Carries nothing now.". `lead` is the bold word.
- */
-export function carriesWords(states: readonly HeldState[], nameOf: (id: string) => string): { lead: string; rest: string } {
-  const held = states.filter((s) => s.sent === null);
-  if (held.length === 0) return { lead: 'Carries', rest: 'nothing now.' };
-  const sent = states.flatMap((s) => (s.sent ? [`${capitalised(heldThingWords(s))} sent to ${whom(s.sent.to, nameOf)}.`] : []));
-  // A lump's words read on in the list ("…, 240 herons, a string of rings."; 74-C3); a thing keeps the pack's capitals.
-  const inList = (s: HeldState, at: number) => (s.treasure === 'lump' && at > 0 ? lowerArticle(heldThingWords(s)) : heldThingWords(s));
-  return { lead: 'Carries:', rest: [`${held.map(inList).join(', ')}.`, ...sent].join(' ') };
-}
-
 /** A row sent from here (page 50): "Sent to Wren." or "Sent to the party stash.". */
 export const sentHereWords = (to: string | null, nameOf: (id: string) => string): string => `Sent to ${whom(to, nameOf)}.`;
 

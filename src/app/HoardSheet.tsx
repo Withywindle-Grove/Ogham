@@ -1,19 +1,16 @@
-// The treasure at a place on the GM's card (page 30, HM1 and HM3; page 44, TR1; page 97, 97-G27 and 97-G28; #1672): a
-// hoard's box (#1671), or an old Treasure row (`OldPieces`), opens Treasure here, the one list of everything at the place, where each
-// thing and coin is given with the one Give sheet; the line under a piece says where its things went; and a magic item's
-// eye. What is left is counted from the GM's log and the units destroyed or given outside the party (`leftOf`).
+// The treasure at a place on the GM's page (page 30, HM1; page 44, TR1; page 97, 97-G27 and 97-G28; #1672): a hoard's
+// box (#1671) opens Treasure here, the one list of everything at the place, where each thing and coin is given with the
+// one Give sheet; an item's box opens that thing's own sheet while it is still here (#1674). What is left is counted from
+// the GM's log and the units destroyed or given outside the party (`leftOf`).
 // Everything here is the GM's: nothing of a hoard's rows or a thing's worth reaches a player.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { withoutThe, withTheStart } from '../core/nameWords.ts';
 import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import { undoLatest } from '../core/undo.ts';
-import { whyNotUndone } from './undoWords.ts';
 import { giveFind, goneUnits, liveSends, loadClockChanges, NOT_NAMED_WORDS, rowKey, sendOf, secondsAtSend, undoFind, type ClockChanges, type ReadFrom } from '../modules/expedition/findSend.ts';
-import { hoardRows, magicPieceOf, namedThings, rowTreasure, thingPieceHoard, thingWords, type Hoard, type HoardRow } from '../modules/expedition/hoard.ts';
+import { hoardRows, magicPieceOf, namedThings, rowTreasure, thingPieceHoard, type Hoard } from '../modules/expedition/hoard.ts';
 import { destroyTreasure, giveOutside, leftOf, loadDestroyed, taken, type DestroyedUnits, type Take } from '../modules/expedition/hoardUnits.ts';
-import { heldLinesOf, loadHolders, loadRevealed, showItemTruth } from '../modules/expedition/itemTruth.ts';
+import { loadRevealed } from '../modules/expedition/itemTruth.ts';
 import { magicOnSheet } from '../modules/expedition/magicOnSheet.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
@@ -32,7 +29,6 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
-import type { PieceFind } from './PlaceCard.tsx';
 import { useGiveToasts } from './giveToasts.tsx';
 import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
 import { useMagicEyes } from './magicEyes.tsx';
@@ -43,57 +39,12 @@ import './HoardSheet.css';
 /** Where a sent row went, in words (PK5b): "Sent to Wren", or "In the party stash". */
 export const sentWords = (to: string | null, nameOf: (id: string) => string): string => (to === null ? 'In the party stash' : `Sent to ${nameOf(to)}`);
 
-/**
- * The line under a hoard's piece on the GM's card (HM1, HM3, HM5; PK5b), from its rows with nothing left (`gone`): nothing
- * while none is; "Sent to Wren" (or "In the party stash") once everything went to one; "All sent: Wren, Ash, the party
- * stash" once everything went to several, each named once; "2 of 5 sent" while some is left (plan B15). Once nothing is
- * left and some of it was destroyed or given outside the party: "Nothing left here."
- */
-export function hoardLine(rows: readonly HoardRow[], gone: ReadonlyMap<string, readonly (string | null)[] | 'none'>, nameOf: (id: string) => string): { text: string; tick: boolean } | null {
-  const went = rows.flatMap((r) => gone.get(rowKey(r)) ?? []);
-  const count = rows.filter((r) => gone.has(rowKey(r))).length;
-  if (count === 0) return null;
-  if (count < rows.length) return { text: `${count} of ${rows.length} ${went.includes('none') ? 'gone' : 'sent'}`, tick: false };
-  if (went.includes('none')) return { text: 'Nothing left here.', tick: false };
-  const takers = [...new Set(went)];
-  if (takers.length === 1) return { text: sentWords(takers[0]!, nameOf), tick: true };
-  return { text: `All sent: ${takers.map((t) => (t === null ? 'the party stash' : nameOf(t))).join(', ')}`, tick: true };
-}
-
 const capital = (text: string): string => (text ? `${text[0]!.toUpperCase()}${text.slice(1)}` : text);
-const lowerFirst = (text: string): string => (text ? text[0]!.toLowerCase() + text.slice(1) : text);
-
-/**
- * What a Treasure piece's one button is named for (sf-8, fxl-1): the hoard's name, else the piece's own lead word, else
- * its one row's words ("Bronze ring"), else the piece's words. Pure.
- */
-export function findName(hoard: Pick<Hoard, 'name' | 'rows'>, piece: Pick<Piece, 'text' | 'lead'>): string {
-  const only = hoard.rows.length === 1 ? hoard.rows[0]! : null;
-  return hoard.name ?? (piece.lead?.trim() || (only ? (only.kind === 'thing' ? thingWords(only) : only.text) : piece.text));
-}
-
 /**
  * A sent piece's line in its sheet (sf-8, TR1): "Sent to Wren, turn 3." or "In the party stash, turn 3.", the turn in
  * the strip's own step words when the send was in the expedition under way; else "Sent to Wren.".
  */
 export const sentPieceWords = (to: string | null, nameOf: (id: string) => string, step: string | null = null): string => `${sentWords(to, nameOf)}${step ? `, ${step}` : ''}.`;
-
-/**
- * The toast of a magic item's eye (HM3; Home Two's alternative, Francis picked B, 24 Nov): "Shown to the players: <name>."
- * and, for the item where it is held, "The <thing> <holder's full name> holds now carries its name.", a character and a
- * hireling alike, with no possessive; the stash: "The <thing> in the party stash now carries its name."; a holder whose
- * name isn't known (''): "The <thing> now carries its name.". Never a group's name: once revealed, the name is every
- * player's (Francis, 2026-11-21).
- */
-export function truthToastWords(name: string, thing: string, holders: readonly (string | null)[]): string {
-  const first = `Shown to the players: ${name}.`;
-  const plain = lowerFirst(thing);
-  if (holders.length === 0) return first;
-  if (holders.length > 1) return `${first} Each ${withoutThe(plain)} sent now carries its name.`;
-  const holder = holders[0];
-  if (holder === null) return `${first} ${withTheStart(plain)} in the party stash now carries its name.`;
-  return holder ? `${first} ${withTheStart(plain)} ${holder} holds now carries its name.` : `${first} ${withTheStart(plain)} now carries its name.`;
-}
 
 interface Setting {
   coins: Denomination[];
@@ -258,13 +209,6 @@ export function useHoards({
     return thing.rows.length > 0 ? thing : null;
   };
 
-  /** The line under a hoard's piece (HM1, HM3, HM5). */
-  const noteOf = (piece: Piece): ReactNode => {
-    const hoard = hoardOf(piece);
-    const line = hoard ? hoardLine(hoard.rows, went.gone, nameOf) : null;
-    return line ? <SentLine text={line.text} tick={line.tick} /> : null;
-  };
-
   const toasts = useGiveToasts({ db, user, campaignId: campaign.id, refresh });
 
   /** After a give: back to the list, or closed once nothing is left, focus back on what opened it (Francis picked A, 24 Nov). */
@@ -338,40 +282,6 @@ export function useHoards({
     if (!undone.ok) return show({ text: undone.message, error: true });
     setOpen((was) => was && { piece: was.piece });
     refresh();
-  }
-
-  /** A magic item's piece, its eye tapped while hidden (HM3): shown, and the item named wherever it is held. */
-  const isMagic = (piece: Piece): boolean => !!place && magicPieceOf(piece, place) !== null;
-  async function showTruth(piece: Piece) {
-    if (!row || !place || !placeId || busy) return;
-    const magic = magicPieceOf(piece, place);
-    if (!magic) return;
-    setBusy(true);
-    // Every line the thing went to, whoever holds it now (Francis, 2026-11-21: a revealed name is everyone's).
-    const lines = heldLinesOf(events, placeId, magic.entry);
-    const held = await loadHolders(db, lines);
-    if (!held) {
-      setBusy(false);
-      return show({ text: "Couldn't show it. Try again.", error: true });
-    }
-    const result = await runCommand(registry, db, user, showItemTruth, { campaignId: campaign.id, row, piece, lines });
-    // The show's own row, as the command answered it (#711; FX3-15, #938): Undo on this item's toast leaves another item's show.
-    const on = result.ok ? (result.target ?? null) : null;
-    setBusy(false);
-    refresh();
-    if (!result.ok) return show({ text: result.message, error: true });
-    const thing = String(((place.treasure as unknown[])[magic.entry] as Record<string, unknown>).text ?? '').trim();
-    // A holder's full name, or '' when it isn't known (the toast then names the thing alone).
-    const holders = lines.flatMap((line) => (held.has(line) ? [held.get(line) ?? null] : [])).map((id) => (id === null ? null : (setting?.carriers.find((c) => c.actorId === id)?.name ?? '')));
-    show({
-      text: truthToastWords(magic.name, thing, holders),
-      onUndo: () =>
-        void (async () => {
-          const notUndone = whyNotUndone(on ? await undoLatest(registry, db, user, campaign.id, showItemTruth.name, on) : { kind: 'nothing' });
-          refresh();
-          if (notUndone) show({ text: notUndone, error: true });
-        })(),
-    });
   }
 
   /** The setting's item a stack is, and what the GM reads of it: the magic item's words, else the item's own. */
@@ -455,28 +365,11 @@ export function useHoards({
       </>
     ) : null;
 
-  /**
-   * A Treasure piece's find on its row (pg30-1; sf-8: every Treasure piece with something to send), or null with
-   * nothing to send. fxl-1 (page 67, 67-2 A): the name its sheet heads with, for the spoken names, and whether a thing
-   * is left unsent (Give…; a hoard partly sent too) or everything went (the arrow).
-   */
-  const findOf = (piece: Piece): PieceFind | null => {
-    const found = hoardOf(piece);
-    if (!found) return null;
-    return {
-      name: findName(found, piece),
-      left: stacksLeft(found.rows, gone, setting?.coins ?? []).length > 0,
-      open: open?.piece?.id === piece.id,
-      onOpen: () => setOpen({ piece }),
-    };
-  };
-
   return {
-    findOf,
     /** What a box's `hoard` tap opens (07 §2; #1671): Treasure here, by the hoard's name; null where no piece has it. */
-    findNamed: (name: string): PieceFind | null => {
+    hoardNamed: (name: string): (() => void) | null => {
       const piece = (row?.pieces ?? []).find((p) => hoardOf(p)?.name === name);
-      return piece ? findOf(piece) : null;
+      return piece ? () => setOpen({ piece }) : null;
     },
     /** What an item's box opens when it is treasure still here (#1674): its own sheet; null when it isn't. */
     itemNamed: (itemId: string): (() => void) | null => {
@@ -485,11 +378,8 @@ export function useHoards({
       const stack = stacks.find((s) => s.kind === 'thing' && s.row.itemId !== null && (s.row.itemId === itemId || (named && entryOf(s)?.packEntryId === named.packEntryId)));
       return stack ? () => setOpen({ piece: null, item: stack.id, at: placeId }) : null;
     },
-    noteOf,
     /** Whether Treasure here or a sheet from it is open, its own button the accent (Move on plain behind it; page 44, TR1). */
     isOpen: sheets !== null,
-    isMagic,
-    showTruth,
     // On a phone the Sheet variant, rising from the foot (HM5, pg30-5); on a tablet and the PC the centred card (fx3-7).
     sheets: sheets && <SheetScope.Provider value>{sheets}</SheetScope.Provider>,
   };

@@ -224,10 +224,10 @@ export function entryToMeet(read: AtHandRead, home: string | null, place: Record
   return entry && name ? [{ key: `npc/${id}`, name, count: null, meet: { npcId: id }, other: { kind, id, name, data: entry.data } }] : [];
 }
 
-/** An encounter's stored hit points (`MeetPiece.hp`), without what the app can't read; null: the stat block's own stand. */
-function storedHp(hp: unknown): (number | null)[] | null {
+/** An encounter's stored hit points (`MeetPiece.hp`), without what the app can't read; none: the stat block's own stand. */
+function storedHp(hp: unknown): (number | null)[] {
   const read = list(hp).filter((n): n is number | null => n === null || (typeof n === 'number' && Number.isInteger(n) && n >= 0));
-  return read.some((n) => n !== null) ? read : null;
+  return read.some((n) => n !== null) ? read : [];
 }
 
 /**

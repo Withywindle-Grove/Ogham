@@ -59,7 +59,7 @@ for (const size of SIZES) {
         await expect(card.locator('.tile-grid')).toHaveCount(0);
         await expect(card.getByText(/^Turn \d/)).toHaveCount(0);
         for (const name of ['Move on', 'Knowledge', 'Rules']) await expect(card.getByRole('button', { name, exact: true })).toHaveCount(0);
-        await expect(page.locator('.place-rule-buttons')).toHaveCount(0);
+        await expect(card.locator('.place-page__title-row').getByRole('button')).toHaveCount(0);
         await expect(page.locator('.map-tile img')).toBeVisible();
         await expect(page.getByText(/^\d+ here$/)).toHaveCount(0);
         await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);

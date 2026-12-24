@@ -144,10 +144,6 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
       // S19 (ap-11, ic-2; page 16 T11): the end card's Undo, kept in its head until Done, is the app's Undo as the
       // toast draws it: the turned-back arrow and the underlined word.
       ['.end-card__undo', "the end card's Undo, the app's Undo as the toast's (ap-11, ic-2)"],
-      // p2p-10 (2026-11-18; page 23, LA1, approved 2026-11-18; plan scene-point-to-point B3): a word of a place's
-      // description that names another of its pieces is bold and underlined, in the book's format. Not a control: it
-      // sits inside the piece's own row.
-      ['.place-page__named', "a description's word naming another piece, bold and underlined (p2p-10, LA1)"],
       // p45-16 (2026-11-26; page 45, FD3 and FD3b, approved 2026-11-26): the find card's "and N more" goes somewhere
       // (the Pack at the new rows), underlined as a link is, with the row's chevron (fl-1 allows text that goes somewhere).
       ['.find-card__more-words', "the find card's “and N more”, opening the Pack at the new rows (p45-16, FD3b)"],

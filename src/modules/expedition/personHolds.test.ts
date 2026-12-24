@@ -6,8 +6,8 @@
 //   2. The person is found by her id, her own pack first; an `itemId` in her pack only, an `itemRef` in her pack first,
 //      then in the packs' order.
 //   3. Held or sent, from the GM's log at every place: the latest send of a key wins, a send taken back marks nothing.
-//   4. The words: the Carries line in its three states, a sent row, "Sent before", the toast and the missing line.
-//   5. Piece Q (#228; dgc-6, dgc-14, sb4-11 to sb4-13): the pack's capitals kept in the Carries line and Take it back's
+//   4. The words: her rows as her sheet names them, a sent row, "Sent before", the toast and the missing line.
+//   5. Piece Q (#228; dgc-6, dgc-14, sb4-11 to sb4-13): the pack's capitals kept in her rows and Take it back's
 //      toast (a name the pack writes in lower case stays so); her name, not "she", in the missing line (one and many)
 //      and the failed-read line, a long name kept whole; a thing sent at another place says where on its own sheet.
 import { describe, expect, it } from 'vitest';
@@ -19,7 +19,6 @@ import { heldAllSentWords, heldCoinSentWords, heldCount, heldGivable, heldGiveTi
 import {
   carriesAnything,
   carriesUnreadWords,
-  carriesWords,
   heldCoinWords,
   heldSentWords,
   heldStates,
@@ -48,6 +47,9 @@ const ENTRIES: HoldsEntry[] = [
   item(RULES, 'iron-key', 'Iron key (rules)'),
 ];
 const ORDER = [ADV, RULES];
+/** Her rows as her sheet words them: a thing she has by its name and count, a sent one with where it went. */
+const rowWords = (states: readonly HeldState[], nameOf: (id: string) => string): string[] =>
+  states.map((s) => (s.sent ? `${heldThingWords(s)}: ${sentHereWords(s.sent.to, nameOf)}` : heldThingWords(s)));
 const nameOf = (id: string) => (id === 'actor-wren' ? 'Wren' : 'someone');
 
 describe('1. reading a person’s holds (dg-10, dg-15)', () => {
@@ -249,25 +251,22 @@ describe('4. the words (page 50)', () => {
   const holds = personHolds(sedge([{ itemId: 'wardens-lantern' }, { itemId: 'iron-key' }]), ENTRIES, ORDER)!;
   const sentTo = (to: string | null) => ({ to, placeId: 'shed', eventId: 'e1', seq: 1 });
 
-  // Purpose: the Carries line lists what she holds; a thing sent follows as its own sentence; all sent, "nothing now".
-  it('says the Carries line in its three states', () => {
-    expect(carriesWords(heldStates(holds, new Map()), nameOf)).toEqual({ lead: 'Carries:', rest: 'Warden’s lantern, Iron key.' });
-    expect(carriesWords(heldStates(holds, new Map([['held:mother-sedge:wardens-lantern', sentTo('actor-wren')]])), nameOf)).toEqual({
-      lead: 'Carries:',
-      rest: 'Iron key. Warden’s lantern sent to Wren.',
-    });
+  // Purpose: her rows list what she holds, in the pack's order; a thing sent says where it went; so do all when all went.
+  it('says her rows with nothing sent, one sent and all sent', () => {
+    expect(rowWords(heldStates(holds, new Map()), nameOf)).toEqual(['Warden’s lantern', 'Iron key']);
+    expect(rowWords(heldStates(holds, new Map([['held:mother-sedge:wardens-lantern', sentTo('actor-wren')]])), nameOf)).toEqual(['Warden’s lantern: Sent to Wren.', 'Iron key']);
     const all = new Map([
       ['held:mother-sedge:wardens-lantern', sentTo('actor-wren')],
       ['held:mother-sedge:iron-key', sentTo(null)],
     ]);
-    expect(carriesWords(heldStates(holds, all), nameOf)).toEqual({ lead: 'Carries', rest: 'nothing now.' });
+    expect(rowWords(heldStates(holds, all), nameOf)).toEqual(['Warden’s lantern: Sent to Wren.', 'Iron key: Sent to the party stash.']);
   });
 
-  // Purpose: a count reads "×999" on its row and in the line, sent whole.
-  it('names a count with ×, in the row and in the line', () => {
+  // Purpose: a count reads "×999" on its row, as the pack counts it and as it stands now.
+  it('names a count with ×', () => {
     const many = personHolds(sedge([{ itemRef: 'river-rules:oil-flask', qty: 999 }]), ENTRIES, ORDER)!;
     expect(heldThingWords(many.things[0]!)).toBe('Oil flask ×999');
-    expect(carriesWords(heldStates(many, new Map()), nameOf).rest).toBe('Oil flask ×999.');
+    expect(rowWords(heldStates(many, new Map()), nameOf)).toEqual(['Oil flask ×999']);
   });
 
   // Purpose: a sent row says where it went; a send at another place says where and to whom under "Sent before".
@@ -298,10 +297,10 @@ describe('5. piece Q: capitals, her name, where it went (#228)', () => {
   const lower: HoldsEntry[] = [...ENTRIES, item(ADV, 'reed-pipe', 'reed pipe')];
   const holds = personHolds(sedge([{ itemId: 'wardens-lantern' }, { itemId: 'reed-pipe' }, { itemId: 'iron-key', qty: 999 }]), lower, ORDER)!;
 
-  // Purpose (dgc-6): the Carries line keeps each name as the pack writes it: a capital stays a capital, and a name the
-  // pack writes in lower case stays in lower case, a count ×999 with it.
-  it('keeps the pack’s capitals in the Carries line, and a lower-case name as written', () => {
-    expect(carriesWords(heldStates(holds, new Map()), nameOf)).toEqual({ lead: 'Carries:', rest: 'Warden’s lantern, reed pipe, Iron key ×999.' });
+  // Purpose (dgc-6): her rows keep each name as the pack writes it: a capital stays a capital, and a name the pack writes
+  // in lower case stays in lower case, a count ×999 with it.
+  it('keeps the pack’s capitals in her rows, and a lower-case name as written', () => {
+    expect(rowWords(heldStates(holds, new Map()), nameOf)).toEqual(['Warden’s lantern', 'reed pipe', 'Iron key ×999']);
   });
 
   // Purpose (sb4-12): Take it back's toast keeps the pack's capitals, and a lower-case name stays so.
@@ -409,17 +408,16 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
     expect(rows[2]!.sent).toEqual(sentTo('actor-wren', 2));
   });
 
-  // Purpose (74-C3): her Carries line names the coin until it is sent, the lump reading on in the list; coin that was
-  // all she carried, once sent, leaves "Carries nothing now.".
-  it('names coin in the Carries line until it is sent', () => {
-    expect(carriesWords(heldStates(holds(), new Map(), HERONS), nameOf)).toEqual({ lead: 'Carries:', rest: 'Warden’s lantern, Iron key, 240 herons, a string of rings.' });
+  // Purpose (74-C3): her rows name the coin until it is sent, then have no row for it, while a sent lump stays as sent;
+  // coin that was all she carried, once sent, leaves no row.
+  it('names coin in her rows until it is sent', () => {
+    expect(rowWords(heldStates(holds(), new Map(), HERONS), nameOf)).toEqual(['Warden’s lantern', 'Iron key', '240 herons', 'A string of rings']);
     const sent = new Map([['held:mother-sedge:holds-3', sentTo(null)]]);
-    expect(carriesWords(heldStates(holds(), sent, HERONS), nameOf).rest).toBe('Warden’s lantern, Iron key, a string of rings.');
+    expect(rowWords(heldStates(holds(), sent, HERONS), nameOf)).toEqual(['Warden’s lantern', 'Iron key', 'A string of rings']);
     const lumpSent = new Map([['held:mother-sedge:holds-4', sentTo('actor-wren')]]);
-    expect(carriesWords(heldStates(holds(), lumpSent, HERONS), nameOf).rest).toBe('Warden’s lantern, Iron key, 240 herons. A string of rings sent to Wren.');
+    expect(rowWords(heldStates(holds(), lumpSent, HERONS), nameOf)).toEqual(['Warden’s lantern', 'Iron key', '240 herons', 'A string of rings: Sent to Wren.']);
     const onlyCoin = personHolds(sedge([{ coins: { heron: 240 } }]), ENTRIES, ORDER)!;
     const gone = new Map([['held:mother-sedge:holds-1', sentTo(null)]]);
-    expect(carriesWords(heldStates(onlyCoin, gone, HERONS), nameOf)).toEqual({ lead: 'Carries', rest: 'nothing now.' });
     expect(heldStates(onlyCoin, gone, HERONS)).toEqual([]);
   });
 
@@ -534,8 +532,7 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
   });
 
   // Purpose (#805 review finding 4's ⚑, ruled (a), 9 Dec 2026): after a send of a purse of 2 herons and 7 of a coin the
-  // setting doesn't list, her row stays and reads what is left, "7 zz", with no "Sent to" line, and her Carries line
-  // names it; a purse of the setting's coins alone still leaves her list.
+  // setting doesn't list, her row stays and reads what is left, "7 zz", with no "Sent to" line; a purse of the setting's coins alone still leaves her list.
   it('keeps the coin a send could not carry as her row, reading what is left', () => {
     const odd = personHolds(sedge([{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }, { coins: { heron: 240 } }]), ENTRIES, ORDER)!;
     expect(heldStates(odd, new Map(), HERONS)[0]).toMatchObject({ name: '2 herons, 7 zz', left: '7 zz' });
@@ -546,7 +543,7 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
     const rows = heldStates(odd, sent, HERONS);
     expect(rows.map((r) => [r.name, r.sent])).toEqual([['7 zz', null]]);
     expect(rows[0]).toMatchObject({ key: 'held:mother-sedge:holds-1', treasure: 'coin', coins: {}, note: 'A strongbox of herons and some rings' });
-    expect(carriesWords(rows, nameOf)).toEqual({ lead: 'Carries:', rest: '7 zz.' });
+    expect(rowWords(rows, nameOf)).toEqual(['7 zz']);
   });
 });
 

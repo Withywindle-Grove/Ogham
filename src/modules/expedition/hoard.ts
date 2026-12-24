@@ -51,7 +51,7 @@ export interface ThingRow {
   /**
    * The single pieces the row sends, when that isn't `qty` (KG-6, P-7; 07 items: "A `qty` counts bundles"): the entry's
    * `units` (a whole number of 1 or more, which wins over `qty`), else `qty` times the item's `bundle`. Left out when it
-   * is `qty`; read it with `thingPieces`. The row's words keep the pack's `qty` (`thingWords`).
+   * is `qty`; read it with `thingPieces`. Treasure here words the row (`stackWords`).
    */
   pieces?: number;
   /**
@@ -251,9 +251,6 @@ export function leftWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty' | 'pi
   if (left === thingPieces(row)) return thingWorth(row);
   return row.valuedAs === 'lot' || row.pieces !== undefined ? null : thingWorth({ ...row, qty: left });
 }
-
-/** A thing row's words with how many, as the hoard's sheet shows it (page 30, HM2): "Swords ×4"; a single one alone. */
-export const thingWords = (row: Pick<ThingRow, 'text' | 'qty'>): string => (row.qty > 1 ? `${row.text} ×${row.qty}` : row.text);
 
 /** How many single pieces a thing row sends (KG-6, P-7): its `pieces`, else its `qty`. Pure. */
 export const thingPieces = (row: Pick<ThingRow, 'qty' | 'pieces'>): number => row.pieces ?? row.qty;

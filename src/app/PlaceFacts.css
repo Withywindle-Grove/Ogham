@@ -1,24 +1,9 @@
-/* The place panel's facts from its pack (December piece 2c). Tokens only. */
-.place-facts__identity {
-  margin: 0;
-  font-size: var(--text-16);
-  line-height: var(--line-body);
-  overflow-wrap: anywhere;
-}
-
-.place-facts__facts,
-.place-facts__about,
-.place-facts__tables,
-.place-facts__notes {
+/* A place's facts, watch and headed prose from its pack (December piece 2c). Tokens only. */
+.place-facts__facts {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
-}
-
-.place-facts__about .label,
-.place-facts__tables .label {
-  margin: 0;
 }
 
 .place-facts__line {
@@ -28,19 +13,8 @@
   overflow-wrap: anywhere;
 }
 
-.place-facts__line strong,
-.place-card__lead {
+.place-facts__line strong {
   font-weight: var(--weight-heading);
-}
-
-.place-facts__fold {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.place-facts__fold[open] > .place-card__summary .place-card__chevron {
-  transform: rotate(90deg);
 }
 
 /* The watch: a box with the accent's edge (mc-20: the edge of a person's box; the watch is the town's). */

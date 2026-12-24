@@ -5,26 +5,24 @@
 // Invented places and words only, on the stand-in database. What it checks, in plain words:
 //   * a place's own check switched off by the GM is logged and reaches no player (the setting's holds), until it is
 //     switched on again; the pack's own sentence for a check never reaches a player (gpp-7);
-//   * a player at the shown spot gets the open rule's button; a tap opens the rule in the book's words with nothing
-//     to run; a rule the pack keeps for the GM never reaches their device until the GM opens it, and closing an eye
+//   * a player at the shown spot gets the open rule, whose sheet is the book's words with nothing to run (their place
+//     card draws the words whole: playersPlaceCard.test.tsx); a rule the pack keeps for the GM never reaches their device until the GM opens it, and closing an eye
 //     takes a rule away again;
 //   * before the place is shown to them, a player reads no rules and no place check;
 //   * a rule or check of a place the party sits in but was never shown (the harbour) comes under the shown place's own
 //     name, and the harbour's name and id never reach the player (⚑ b, ruled 2026-11-13); once the harbour itself has
 //     been shown to them, its name may come with its rule;
-//   * a rule's button that names an icon of the set (pf-12e) is that icon alone, its words its label; an unknown icon
-//     or plain words fall back to the generic mark with the words showing (dec-7 piece 2).
-import { cleanup, render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+//   * a rule's own button (pf-12e) reaches the player as the pack gives it, link marks stripped, or not at all; no screen
+//     draws it since the old place card went (#1693).
+import { cleanup, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { runCommand } from '../core/commands.ts';
-import { forgetPackPlaces, loadGroupPlaces, loadScenePlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
+import { forgetPackPlaces, loadGroupPlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
 import { loadPlayersCheck, loadPlayersRules, setCheckInForce, setRuleEye } from '../modules/expedition/placeRules.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { PlaceLine } from './PlaceCard.tsx';
-import { PlaceRuleButtons, ruleButtonLook, useLastGoodRules } from './PlaceRules.tsx';
-import type { PlayersRule, RuleButton } from '../modules/expedition/placeRules.ts';
+import { RuleSheet, useLastGoodRules } from './PlaceRules.tsx';
+import type { PlayersRule } from '../modules/expedition/placeRules.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 
 vi.mock('./services.ts', async () => {
@@ -138,20 +136,17 @@ describe("the GM's switches, as a player reads them", () => {
   });
 });
 
-describe("a player's rule button and sheet (02-20, 02-22)", () => {
-  it("shows the open rule's button at the shown spot; its sheet is the book's words with nothing to run", async () => {
-    const { row } = await atTheJetty(true);
-    // The look of its hazard, shown too: of the jetty's words, the one a player still reads there (#2019).
-    const look = await runCommand(registry, world.db, gm(), showPiece, { campaignId: campaign, row, piece: row.pieces.find((p) => p.kind === 'hazard')! });
-    if (!look.ok) throw new Error(look.message);
-    const [scene, rules] = await asPlayer(() => Promise.all([loadScenePlaces(world.db, campaign), loadPlayersRules(world.db, campaign)]));
+describe("a player's rule and its sheet (02-20, 02-22)", () => {
+  // Purpose: at the shown spot the player gets the open rule and nothing the GM keeps; its sheet is the book's words.
+  it("gives the open rule at the shown spot; its sheet is the book's words with nothing to run", async () => {
+    await atTheJetty(true);
+    const rules = await asPlayer(() => loadPlayersRules(world.db, campaign));
     // The GM's own rule never reaches the player's device: not its name, not its words. Nor does the name or id of the
     // harbour, which the party was never shown (⚑ b, ruled 2026-11-13): its rules come under the jetty's name.
     for (const secret of ['Tidewife', 'given freely', 'Drowned Harbour', 'drowned-harbour', 'falling-in']) expect(JSON.stringify(rules)).not.toContain(secret);
     expect(rules!.map((r) => r.placeName)).toEqual(['1 The jetty']);
-    render(<PlaceLine place={scene!.get(1)!} rules={rules!} />);
-    expect(screen.queryByRole('button', { name: /The bargain/ })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Someone fell in: Falling into the harbour' }));
+    expect(rules!.map((r) => [r.name, r.button])).toEqual([['Falling into the harbour', 'Someone fell in']]);
+    render(<RuleSheet placeName={rules![0]!.placeName} name={rules![0]!.name} blocks={rules![0]!.blocks} onClose={() => undefined} />);
     const sheet = within(await screen.findByRole('dialog', { name: 'Falling into the harbour' }));
     expect(sheet.getByText('1 The jetty. Rules')).toBeTruthy();
     expect(sheet.getByText('A character in the water is cold at once.')).toBeTruthy();
@@ -159,65 +154,32 @@ describe("a player's rule button and sheet (02-20, 02-22)", () => {
     expect(sheet.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Close']);
   });
 
-  // Purpose (rp-8; mockup december/10, RC1b): the GM closes a rule a player has open; the sheet stays, its words go at
-  // once and "Your GM has closed this rule." shows with no Back; the GM opens it again and the words come back.
-  it('a rule closed while its sheet is open: the sheet stays, says so, and the words come back when reopened', async () => {
-    await atTheJetty(true);
-    const read = () => asPlayer(() => loadPlayersRules(world.db, campaign)).then((r) => r ?? []);
-    const view = render(<PlaceRuleButtons rules={await read()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Someone fell in: Falling into the harbour' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Falling into the harbour' })).getByText('A character in the water is cold at once.')).toBeTruthy();
-    await runCommand(registry, world.db, gm(), setRuleEye, { campaignId: campaign, packId: 'pack-reed', entryId: 'drowned-harbour', ruleId: 'falling-in', open: false });
-    view.rerender(<PlaceRuleButtons rules={await read()} />);
-    const closed = within(screen.getByRole('dialog', { name: 'Falling into the harbour' }));
-    expect(closed.getByText('Your GM has closed this rule.')).toBeTruthy();
-    expect(closed.queryByText('A character in the water is cold at once.')).toBeNull();
-    expect(closed.queryByRole('button', { name: 'Back' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Someone fell in/ })).toBeNull();
-    await runCommand(registry, world.db, gm(), setRuleEye, { campaignId: campaign, packId: 'pack-reed', entryId: 'drowned-harbour', ruleId: 'falling-in', open: true });
-    view.rerender(<PlaceRuleButtons rules={await read()} />);
-    expect(within(screen.getByRole('dialog', { name: 'Falling into the harbour' })).getByText('A character in the water is cold at once.')).toBeTruthy();
-    expect(screen.queryByText('Your GM has closed this rule.')).toBeNull();
-  });
-
-  // Purpose: two rules with buttons give two buttons, each opening its own rule, a very long name included (the
-  // wrapping itself is checked in a real browser, tests/layout/placeRules.spec.ts).
-  it('two rule buttons each open their own rule, a very long name included', async () => {
-    const rule = (name: string, button: string): PlayersRule => ({ group: 1, placeName: '1 The jetty', name, button, blocks: [{ kind: 'p', lead: '', text: `The words of ${name}.` }] });
-    const long = 'What happens to a character who falls between the jetty piles at the turn of the spring tide';
-    render(
-      <div style={{ width: '375px' }}>
-        <PlaceRuleButtons rules={[rule('Falling into the harbour', 'Someone fell in'), rule(long, 'Someone slipped between the piles at the turn of the tide')]} />
-      </div>,
-    );
-    const buttons = screen.getAllByRole('button');
-    expect(buttons).toHaveLength(2);
-    expect(buttons[1]!.className).toContain('place-rule-buttons__button');
-    await userEvent.click(screen.getByRole('button', { name: `Someone slipped between the piles at the turn of the tide: ${long}` }));
-    expect(within(await screen.findByRole('dialog', { name: long })).getByText(`The words of ${long}.`)).toBeTruthy();
-  });
-
-  // Purpose (review of #726): a failed read of the rules (null) keeps the last good list, so an open sheet keeps its
-  // words rather than saying the GM closed the rule.
-  it("a failed read keeps an open sheet's words", async () => {
+  // Purpose (review of #726): a failed read of the rules (null) keeps the last good list, so an open rule's words never go
+  // because of a network blip; a good read, an empty one too, always replaces it.
+  it('a failed read keeps the rules as last read well', async () => {
     await atTheJetty(true);
     const good = (await asPlayer(() => loadPlayersRules(world.db, campaign))) ?? [];
-    function Kept({ rules }: { rules: readonly PlayersRule[] | null }) {
-      return <PlaceRuleButtons rules={useLastGoodRules(rules)} />;
-    }
-    const view = render(<Kept rules={good} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Someone fell in: Falling into the harbour' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Falling into the harbour' }));
-    view.rerender(<Kept rules={null} />);
-    expect(sheet.getByText('A character in the water is cold at once.')).toBeTruthy();
-    expect(screen.queryByText('Your GM has closed this rule.')).toBeNull();
+    expect(good).toHaveLength(1);
+    const { result, rerender } = renderHook((rules: readonly PlayersRule[] | null) => useLastGoodRules(rules), { initialProps: good as readonly PlayersRule[] | null });
+    expect(result.current).toEqual(good);
+    rerender(null);
+    expect(result.current).toEqual(good);
+    rerender([]);
+    expect(result.current).toEqual([]);
+    rerender(null);
+    expect(result.current).toEqual([]);
   });
 
-  it('a rule the GM closes stops reaching the player', async () => {
+  // Purpose (rp-8): a rule the GM closes stops reaching the player, and comes back whole when the GM opens it again.
+  it('a rule the GM closes stops reaching the player, until it is opened again', async () => {
     await atTheJetty(true);
-    const done = await runCommand(registry, world.db, gm(), setRuleEye, { campaignId: campaign, packId: 'pack-reed', entryId: 'drowned-harbour', ruleId: 'falling-in', open: false });
-    expect(done.ok).toBe(true);
-    expect(await asPlayer(() => loadPlayersRules(world.db, campaign))).toEqual([]);
+    const read = () => asPlayer(() => loadPlayersRules(world.db, campaign));
+    const before = await read();
+    const eye = (open: boolean) => runCommand(registry, world.db, gm(), setRuleEye, { campaignId: campaign, packId: 'pack-reed', entryId: 'drowned-harbour', ruleId: 'falling-in', open });
+    expect((await eye(false)).ok).toBe(true);
+    expect(await read()).toEqual([]);
+    expect((await eye(true)).ok).toBe(true);
+    expect(await read()).toEqual(before);
   });
 
   it('before the place is shown to them, a player reads no rules and no place check (mc-39b: the setting’s holds)', async () => {
@@ -250,30 +212,20 @@ describe("a player's rule button and sheet (02-20, 02-22)", () => {
   });
 });
 
-describe("a rule's button as an icon (dec-7 piece 2; mc-49, mc-49a, pf-12c, pf-12e)", () => {
-  const rule = (name: string, button: RuleButton): PlayersRule => ({ group: 1, placeName: '1 The jetty', name, button, blocks: [{ kind: 'p', lead: '', text: `The words of ${name}.` }] });
-
-  // Purpose: a button that names an icon of the set reaches the player through the database's read and shows that icon
-  // alone (filled, no words on screen), its words its label, and a tap opens the rule's sheet.
-  it('an icon button reaches the player and opens the rule, its words only its label', async () => {
+describe("a rule's button as the pack gives it (dec-7 piece 2; pf-12c, pf-12e)", () => {
+  // Purpose: a button that names an icon with its words reaches the player whole through the database's read.
+  it('an icon button reaches the player with its words', async () => {
     const entry = world.tables.library_entries.find((e) => e.id === 'entry-drowned-harbour')!;
     entry.data = { ...HARBOUR, rules: [{ ...HARBOUR.rules[0], button: { icon: 'water-splash', words: 'Someone fell in' } }, HARBOUR.rules[1]] };
     await atTheJetty(true);
     const rules = (await asPlayer(() => loadPlayersRules(world.db, campaign)))!;
     expect(rules.map((r) => r.button)).toEqual([{ icon: 'water-splash', words: 'Someone fell in' }]);
-    render(<PlaceRuleButtons rules={rules} />);
-    const button = screen.getByRole('button', { name: 'Someone fell in: Falling into the harbour' });
-    expect(button.className).toContain('place-rule-buttons__icon');
-    expect(button.textContent).toBe('');
-    expect(button.querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 512 512');
-    await userEvent.click(button);
-    expect(within(await screen.findByRole('dialog', { name: 'Falling into the harbour' })).getByText('A character in the water is cold at once.')).toBeTruthy();
   });
 
   // Purpose: an object button's words pass the players' link-mark strip as JSON text: a label with a quote or a
   // backslash stays escaped and reads back whole; an unclosed mark at the end of the words swallows the JSON's closing
   // (the strip drops up to a "]" or a space), and the player then gets no button, never raw JSON.
-  it("an object button survives the link-mark strip, or shows no button when the strip breaks it", async () => {
+  it('an object button survives the link-mark strip, or is no button when the strip breaks it', async () => {
     const entry = world.tables.library_entries.find((e) => e.id === 'entry-drowned-harbour')!;
     const withWords = (words: string) => {
       entry.data = { ...HARBOUR, rules: [{ ...HARBOUR.rules[0], button: { icon: 'water-splash', words } }, HARBOUR.rules[1]] };
@@ -282,46 +234,5 @@ describe("a rule's button as an icon (dec-7 piece 2; mc-49, mc-49a, pf-12c, pf-1
     await atTheJetty(true);
     expect(await withWords('Ask [[npc:old-ferris|"Old" Ferris \\ the boatman]]')).toEqual([{ icon: 'water-splash', words: 'Ask "Old" Ferris \\ the boatman' }]);
     expect(await withWords('Ask [[npc:old-ferris')).toEqual([null]);
-    render(<PlaceRuleButtons rules={[{ group: 1, placeName: '1 The jetty', name: 'Falling into the harbour', blocks: [], button: null }]} />);
-    expect(screen.queryAllByRole('button')).toEqual([]);
-  });
-
-  // Purpose: words that name an icon of the set are that icon, labelled with the rule's name; an icon with no words is
-  // labelled with the rule's name too.
-  it("labels an icon with the rule's name when the button gives no other words", () => {
-    render(<PlaceRuleButtons rules={[rule('Eel run', 'hourglass'), rule('Low tide', { icon: 'crystal-ball', words: '' })]} />);
-    for (const name of ['Eel run', 'Low tide']) {
-      const button = screen.getByRole('button', { name });
-      expect(button.className).toContain('place-rule-buttons__icon');
-      expect(button.textContent).toBe('');
-    }
-  });
-
-  // Purpose: an icon the app's set doesn't have falls back to the generic mark with the button's words showing (the
-  // rule's name when it gives none); plain words keep that fallback, as before.
-  it('falls back to the generic mark with its words for an unknown icon or plain words', () => {
-    render(<PlaceRuleButtons rules={[rule('Eel run', { icon: 'lantern-moth', words: 'The eels are running' }), rule('Low tide', { icon: 'lantern-moth', words: '' }), rule('Mudflats', 'Stuck in the mud')]} />);
-    for (const [label, shown] of [['The eels are running: Eel run', 'The eels are running'], ['Low tide', 'Low tide'], ['Stuck in the mud: Mudflats', 'Stuck in the mud']]) {
-      const button = screen.getByRole('button', { name: label });
-      expect(button.className).toContain('place-rule-buttons__button');
-      expect(button.textContent).toBe(shown);
-    }
-  });
-
-  // Purpose: an icon button and a words button share one row (rp-10's place, under the description, left), icon first
-  // as the pack lists it.
-  it('puts an icon button and a words button in one row, in the pack’s order', () => {
-    const { container } = render(<PlaceRuleButtons rules={[rule('Falling into the harbour', { icon: 'water-splash', words: 'Someone fell in' }), rule('Rowing and swimming', 'Someone is swimming')]} />);
-    const rows = container.querySelectorAll('.place-rule-buttons');
-    expect(rows).toHaveLength(1);
-    expect([...rows[0]!.children].map((b) => b.className.split(' ').pop())).toEqual(['place-rule-buttons__icon', 'place-rule-buttons__button']);
-  });
-
-  // Purpose: the look is decided by the set alone: words naming a set icon, an object's icon in the set, or else words.
-  it('decides the look from the app’s set', () => {
-    expect(ruleButtonLook('water-splash', 'Falling in')).toEqual({ icon: 'water-splash', words: 'Falling in' });
-    expect(ruleButtonLook('camp', 'Making camp')).toEqual({ icon: null, words: 'camp' });
-    expect(ruleButtonLook({ icon: 'hourglass', words: 'Time runs' }, 'Tide')).toEqual({ icon: 'hourglass', words: 'Time runs' });
-    expect(ruleButtonLook({ icon: 'search', words: '' }, 'Tide')).toEqual({ icon: null, words: 'Tide' });
   });
 });
