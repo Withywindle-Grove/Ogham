@@ -8,7 +8,8 @@
 import type { Db } from '../../core/supabase.ts';
 import { loadCampaignPacks, type CampaignEntry, type CampaignPack } from '../library/campaignPacks.ts';
 import { readEntries, rowsOf, type EntryRow, type WholeEntryRow } from '../library/entryRead.ts';
-import { bookView } from '../library/settingInPlay.ts';
+import { readPatches } from '../library/patches.ts';
+import { bookView, idsOfEntry } from '../library/settingInPlay.ts';
 import { ancestorsOf, placeOf, type PackPlace } from './placeTree.ts';
 
 /** The fields of a location the gate reads (`category`: a patch may match by it), for the read that lists the places. */
@@ -45,12 +46,27 @@ export function markedOff(places: readonly PackPlace[], rows: readonly WholeEntr
 }
 
 /**
+ * The other entries that tell the gate which entry a patch means, when it takes out an old id of one of `entries` (#2119):
+ * an entry that still has the id keeps it, and an id that two entries claim is nobody's (`resolveReplaced`). So every
+ * attached pack's entries of that kind. When no patch does that, nothing is read and there are none. Null when the read fails.
+ */
+async function othersByOldId(db: Db, entries: readonly CampaignEntry[], { packs, choices }: PlayGate): Promise<CampaignEntry[] | null> {
+  const takenOut = readPatches(choices.filter((c) => !c.removed), []).filter((p) => p.removes);
+  const oldIds = (e: CampaignEntry) => (e.removed ? [] : idsOfEntry(e).slice(1));
+  const kinds = [...new Set(entries.filter((e) => takenOut.some((p) => p.match.kind === e.kind && oldIds(e).some((id) => p.match.ids?.includes(id)))).map((e) => e.kind))];
+  if (kinds.length === 0) return [];
+  const rows = rowsOf(await readEntries(db, { packIds: packs.map((p) => p.packId), kinds, removed: false, fields: ['replaces', ...IN_PLAY_FIELDS], order: 'id', hidden: true }));
+  const inHand = new Set(entries.map((e) => keyOf(e.kind, e.packId, e.packEntryId)));
+  return rows && rows.map(asEntry).filter((e) => !inHand.has(keyOf(e.kind, e.packId, e.packEntryId)));
+}
+
+/**
  * The ways from a place that the GM is offered (#2086): each that is in play and leads to a place in play. To a place
  * the campaign has already (`has`), a way stays though a part is off, unless its own option is off; and a party that
  * stands in a place that is off keeps all its ways. `rows`: the place itself, the far ends and the routes, all of the
  * place's pack. What the campaign switched on is read only where one of them names a part or an option, so Move on asks
  * for nothing more in any other pack; a patch that takes out an entry that names neither is not seen here. Null when
- * that read fails. `kept`: a route that stays whatever is off, because the players have it already.
+ * a read fails. `kept`: a route that stays whatever is off, because the players have it already.
  */
 export async function waysInPlay<T extends { route: { id: string }; farEnd: string }>(db: Db, campaignId: string, ways: readonly T[], here: { packId: string; entryId: string }, rows: readonly (EntryRow | WholeEntryRow)[], has: (entryId: string) => boolean, kept: (routeId: string) => boolean): Promise<T[] | null> {
   const ids = new Set([here.entryId, ...ways.flatMap((w) => [w.farEnd, w.route.id])]);
@@ -58,12 +74,14 @@ export async function waysInPlay<T extends { route: { id: string }; farEnd: stri
   if (gated.length === 0) return [...ways];
   const gate = gated.every((r) => r.removed) ? { packs: [], choices: [] } : await loadPlayGate(db, campaignId);
   if (!gate) return null;
+  const entries = gated.map(asEntry);
+  const others = await othersByOldId(db, entries, gate);
+  if (!others) return null;
   const offOf = (read: readonly CampaignEntry[]) => {
-    const inPlay = keysInPlay(read, gate);
+    const inPlay = keysInPlay([...read, ...others], gate);
     const off = new Set(read.map((r) => keyOf(r.kind, r.packId, r.packEntryId)).filter((key) => !inPlay.has(key)));
     return (kind: 'location' | 'route', id: string) => off.has(keyOf(kind, here.packId, id));
   };
-  const entries = gated.map(asEntry);
   const isOff = offOf(entries);
   // Off whatever its part: by its own option, or taken out of the pack.
   const isGone = offOf(entries.map((e) => ({ ...e, data: { ...e.data, part: undefined } })));

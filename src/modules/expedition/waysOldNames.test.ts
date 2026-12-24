@@ -89,20 +89,20 @@ describe('a patch that takes a place out by an old id', () => {
   });
 
   // Purpose: the fault itself. Alone, the porch is what the patch means, and goes. Once another place has the id, the patch is about that one, and the way to the porch stays.
-  it.fails('means the place that still has the id, not the renamed one', async () => {
+  it('means the place that still has the id, not the renamed one', async () => {
     expect(await moveOn()).toEqual(['Crypt', 'The Mill']);
     entry('location', 'old-porch', 'The Lychgate', {});
     expect(await moveOn()).toEqual(['Crypt', 'Porch', 'The Mill']);
   });
 
   // Purpose: a place that is off itself still has its id.
-  it.fails('means the place that still has the id though that one is off', async () => {
+  it('means the place that still has the id though that one is off', async () => {
     entry('location', 'old-porch', 'The Lychgate', { option: 'floods=off' });
     expect(await moveOn()).toEqual(['Crypt', 'Porch', 'The Mill']);
   });
 
   // Purpose: a patch reaches every attached pack, so a place with the id counts in another pack too, once the campaign has that pack.
-  it.fails('means another attached pack’s place that has the id', async () => {
+  it('means another attached pack’s place that has the id', async () => {
     entry('location', 'old-porch', 'Moor Porch', {}, 'pack-moor');
     expect(await moveOn()).toEqual(['Crypt', 'The Mill']);
     world.tables.campaign_packs.push({ id: 'link-moor', campaign_id: campaign, pack_id: 'pack-moor', pack_name: 'Moor Tales', option_choices: {}, overrides: {}, priority: 2 });
@@ -110,7 +110,7 @@ describe('a patch that takes a place out by an old id', () => {
   });
 
   // Purpose: an old id that two places claim is nobody's, also where the pack keeps the second claim for the GM. A place that a new version took out claims nothing.
-  it.fails('means nothing when a second place claims the id, unless that one is gone from the pack', async () => {
+  it('means nothing when a second place claims the id, unless that one is gone from the pack', async () => {
     entry('location', 'lychgate', 'The Lychgate', {});
     world.tables.library_entry_secrets.push({ id: 'pack-fen-location-lychgate', pack_id: 'pack-fen', data: { replaces: ['old-porch'], gmOnly: ['replaces'] } });
     expect(await moveOn()).toEqual(['Crypt', 'Porch', 'The Mill']);
@@ -119,7 +119,7 @@ describe('a patch that takes a place out by an old id', () => {
   });
 
   // Purpose: a party stands in the porch. While the patch takes the porch out, every way of it is there; once the patch means another place, the way that is off is left out again.
-  it.fails('does not switch off the place the party stands in', async () => {
+  it('does not switch off the place the party stands in', async () => {
     standIn('porch');
     expect(await moveOn()).toEqual(['Fen Road', 'The Mill']);
     entry('location', 'old-porch', 'The Lychgate', {});
@@ -127,7 +127,7 @@ describe('a patch that takes a place out by an old id', () => {
   });
 
   // Purpose: Move on is the slowest tap. It asks who has an old id only when a patch that takes entries out names one of a place or a way in hand, and only for that kind.
-  it.fails('is the only thing that makes Move on read more', async () => {
+  it('is the only thing that makes Move on read more', async () => {
     const who = watchWho();
     await moveOn();
     expect(who.kinds).toEqual([['location']]);
@@ -152,7 +152,7 @@ describe('a patch that takes a way out by an old id', () => {
   });
 
   // Purpose: the same for a way, in Move on and in Hidden here. An old id belongs to its kind: a place with that id has no say.
-  it.fails('means the way that still has the id, not the renamed one', async () => {
+  it('means the way that still has the id, not the renamed one', async () => {
     entry('location', 'old-stair', 'The Old Stair', {});
     expect(await moveOn()).toEqual(['Porch', 'The Mill']);
     expect(await hiddenHere()).toEqual([]);
@@ -162,7 +162,7 @@ describe('a patch that takes a way out by an old id', () => {
   });
 
   // Purpose: when who has the id can't be read, the lists say so: a way is neither offered nor dropped on a guess.
-  it.fails('leaves the lists unread when who has the id can’t be read', async () => {
+  it('leaves the lists unread when who has the id can’t be read', async () => {
     const who = watchWho(true);
     expect(await moveOn()).toBe('unread');
     expect(await hiddenHere()).toBe('unread');
