@@ -1,14 +1,14 @@
 // The players' page in a dungeon, on the layout page (`layout.html?playerTurn=tile`, `icons`;
-// src/testing/layoutHarness.tsx): the time tile, which asks the player nothing (pts-1: what a character does is said
-// aloud), the weather and the light in the page's top row (#1683), and the weather's icons. An invented setting. Not in
-// the gallery: the gallery's pictures are unchanged. The players' Player Actions (#947) left with the old Scene (#1693).
-//   tile    the time tile, with the weather and the light in the top row; under it one whose weather names no icon
+// src/testing/layoutHarness.tsx): the weather and the light in the page's top row (#1683), and the weather's icons. The
+// header says the turn, so no tile does (SB14, reading 9; #2178). An invented setting. Not in the gallery:
+// the gallery's pictures are unchanged. The players' Player Actions (#947) left with the old Scene (#1693).
+//   tile    the weather and the light in the top row
 //   icons   the weather tile with each icon of the set, and one with none (the built cloud)
 import { WEATHER_ICONS, type WeatherIcon } from '../modules/expedition/modes.ts';
 import { weatherFact, type Fact } from '../modules/expedition/sceneTop.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { PlayersSceneFacts, PlayersScenePage, type PlayersSceneFactsView } from '../app/PlayersScenePage.tsx';
+import { PlayersScenePage, type PlayersSceneFactsView } from '../app/PlayersScenePage.tsx';
 import { PlayersTopTiles } from '../app/PlayersSceneTiles.tsx';
 
 /** The layout page's states this file draws. */
@@ -19,7 +19,7 @@ function facts(icon: WeatherIcon | null): Fact[] {
   return [weatherFact({ kind: 'in', result: 'Drizzle', line: null, icon })!, light];
 }
 
-const view = (icon: WeatherIcon | null) => ({ time: { label: 'Dungeon', figure: 'Turn 14' }, facts: facts(icon), onOpen: () => undefined, claim: () => undefined });
+const view = (icon: WeatherIcon | null) => ({ facts: facts(icon), onOpen: () => undefined, claim: () => undefined });
 
 const USER: CurrentUser = { id: 'gallery-user', roles: { gallery: 'player' } };
 
@@ -33,20 +33,10 @@ export function PlayerTurnLayoutPage({ state }: { state: string }) {
     return (
       <PlayersScenePage
         top={[...WEATHER_ICONS, null].map((icon) => (
-          <TopTiles key={icon ?? 'none'} view={{ time: null, facts: [weatherFact({ kind: 'in', result: icon ? `${icon.charAt(0).toUpperCase()}${icon.slice(1)}` : 'Murk', line: null, icon })!], onOpen: () => undefined, claim: () => undefined }} />
+          <TopTiles key={icon ?? 'none'} view={{ facts: [weatherFact({ kind: 'in', result: icon ? `${icon.charAt(0).toUpperCase()}${icon.slice(1)}` : 'Murk', line: null, icon })!], onOpen: () => undefined, claim: () => undefined }} />
         ))}
       />
     );
   }
-  return (
-    <PlayersScenePage
-      top={<TopTiles view={view('rain')} />}
-      card={
-        <>
-          <PlayersSceneFacts view={view('rain')} />
-          <PlayersSceneFacts view={view(null)} />
-        </>
-      }
-    />
-  );
+  return <PlayersScenePage top={<TopTiles view={view('rain')} />} />;
 }

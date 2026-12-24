@@ -21,8 +21,8 @@ vi.mock('./services.ts', async () => {
   return { db: null, missingSettings: [], registry: registryOf() };
 });
 
-/** The band's facts for the page: the mode and its count, nothing else. */
-const FACTS: PlayersSceneFactsView = { time: { label: 'Delving', figure: 'Turn 1' }, facts: [], onOpen: () => undefined, claim: () => undefined };
+/** The Scene's facts for the page: none. */
+const FACTS: PlayersSceneFactsView = { facts: [], onOpen: () => undefined, claim: () => undefined };
 
 let world: FakeWorld;
 beforeEach(() => {
@@ -79,7 +79,7 @@ async function atTheMill(wheel: unknown[] = [{ id: 'sluice', name: 'Raise the sl
     world.signInAs(sam);
     return render(
       <ToastHost>
-        {/* The time strip's facts, as SceneTime provides them around the page: the turn tile stands in them. */}
+        {/* The time strip's facts, as SceneTime provides them around the page. */}
         <PlayersSceneFactsContext.Provider value={FACTS}>
           <PartyGroups db={world.db} user={users.sam} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'player', line: null }} />
         </PlayersSceneFactsContext.Provider>

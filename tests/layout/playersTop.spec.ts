@@ -2,7 +2,7 @@
 // values (tv-1 as corrected by the lead, 2026-11-15), in a real browser on the layout page's invented campaigns. What it
 // checks, in plain words:
 //   * a player's top at the harbour (?placePage=spots): the header's session, turn and day with none of the GM's buttons
-//     (97-P3, #1670), the facts with the harbour's own check; no strip, no fold and no accent in the top;
+//     (97-P3, #1670), and no time tile (#2178); no strip, no fold and no accent in the top;
 //   * paused (&session=paused): today's words on a line of their own under the header (T9e);
 //   * the Weather tile (#1683) with the longest weather and the shortest ("Fair"): the words whole and inside the tile,
 //     the long ones on several lines, never under 16 px;
@@ -53,8 +53,8 @@ for (const width of [375, 680, 834, 1024] as const) {
     test.describe(`the players' top (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 1000 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (97-P3; #1670): the header has the session, the turn and the day and none of the GM's buttons; the facts have
-      // the harbour's own check as the GM sees it; no strip and no accent stands between the header and the page.
+      // Purpose (97-P3; #1670): the header has the session, the turn and the day and none of the GM's buttons; no time
+      // tile says them again (#2178); no strip and no accent stands between the header and the page.
       test('at the harbour', async ({ page }) => {
         await openHarbour(page, 'running');
         const header = page.locator('.top-row').first();
@@ -66,7 +66,8 @@ for (const width of [375, 680, 834, 1024] as const) {
         for (const name of ['Next turn', 'Time options', 'Resume session', 'Encounter check']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
         await expect(header.locator('.button-primary')).toHaveCount(0);
         await expect(time.locator('.button-primary')).toHaveCount(0);
-        await expect(page.getByRole('group', { name: 'The time' }).getByRole('button', { name: 'Encounter check: On every move. 1 in 6' })).toBeVisible();
+        await expect(page.getByRole('group', { name: 'The time' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /^(Rest|Encounter check):/ })).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Sequence of play' })).toHaveCount(0);
         await expect(page.getByRole('list', { name: 'This hour' })).toHaveCount(0);
         await page.screenshot({ path: `test-results/layout-screens/players-top-${width}-${scheme}.png` });

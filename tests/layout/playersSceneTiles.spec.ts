@@ -161,22 +161,21 @@ for (const width of [1180, 375] as const) {
   });
 }
 
-// Purpose (#1684; 97-P19): while the rest is due, the time tile under the card says so in words only; the buttons are on
-// the Rest due tile above, once.
+// Purpose (#1684, #2178; 97-P1, 97-P19; SB14, reading 9): while the rest is due, the Rest due tile says so, once; no time
+// tile stands under the card, and the header says the turn.
 for (const width of [1180, 375] as const) {
   for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`Rest on the players' time tile (${width} px, ${scheme})`, () => {
+    test.describe(`Rest on the players' Scene (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' });
-      test('while the rest is due, words and no button', async ({ page }) => {
+      test('while the rest is due, its own tile and no time tile', async ({ page }) => {
         await page.goto('/layout.html?as=player&restDue=1');
         await page.getByRole('button', { name: /The Weary Causeway/ }).click();
         await openTab(page, 'Scene');
-        const tile = page.locator('.players-facts__time');
-        await expect(tile).toContainText('Rest due, 1 turn in 3.');
-        await expect(tile.getByRole('button', { name: 'Rest', exact: true })).toHaveCount(0);
+        await expect(page.getByRole('region', { name: 'Rest due' }).getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
         // One Rest button on the page: the tile's.
         await expect(page.getByRole('button', { name: 'Rest', exact: true })).toHaveCount(1);
-        await expect(page.getByRole('region', { name: 'Rest due' }).getByRole('button', { name: 'Rest', exact: true })).toBeVisible();
+        await expect(page.getByRole('group', { name: 'The time' })).toHaveCount(0);
+        await expect(page.locator('.top-row').first().locator('.scene-bar__session')).toContainText(/, turn \d+/);
         await shot(page, `rest-due-${width}-${scheme}`);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
