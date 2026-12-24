@@ -1385,7 +1385,7 @@ It sits on a location and covers everything inside it unless a child location ha
   - the **active check** shown on the Explore panel, with its source ("Abbey · from the adventure" or "Every 2 turns · yours").
 - **The GM's own encounter-check reminders** (ruled 2026-10-24): in M5 a GM reminder can be marked "Encounter check", separate from other checks. While the party is in a location with its own check, that check replaces the GM's encounter-check reminders; all other reminders keep running. **Use my check here instead** (one tap, per location, logged) keeps the GM's reminder there. On leaving, the GM's reminder resumes from the current time, with no catch-up backlog.
 
-*What the app does with it* (`encounterCheck`): the nearest place in the chain that has a check decides; the check is read as an exploration check (`every`, `chance`, `tableId`, `onlyAt`, `byTrack` as a modifier, `name`, its `note` as its sentence), `none: true` stands in as "No encounters here", and `tableRef` names a required pack's table. Nothing reads `atNight` yet.
+*What the app does with it* (`encounterCheck`): the nearest place in the chain that has a check decides; the check is read as an exploration check (`every`, `chance`, `tableId`, `onlyAt`, `byTrack` as a modifier, `name`, its `note` as its sentence), `none: true` stands in as "No encounters here", and `tableRef` names a required pack's table. A place made from the location gets the region whose table in `wildEncounters.regionalTables` the location's own check names, by `tableRef` or by `tableId` (its own pack's table, never another pack's with the same id; #1963). Nothing reads `atNight` yet.
 
 ### 5. `npcs` and `factions` (ruling 5)
 
