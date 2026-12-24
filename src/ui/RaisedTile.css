@@ -17,6 +17,14 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* A tile's own small tiles in its row, a line of three under it: the words of both lines are fitted together. */
+.raised-tiles__under {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: inherit;
+}
+
 .raised-tile {
   position: relative;
   display: flex;
@@ -71,6 +79,14 @@
 
 .raised-tile--accent-icon .raised-tile__icon {
   color: var(--accent);
+}
+
+.raised-tile--gold-icon .raised-tile__icon {
+  color: var(--light-glow);
+}
+
+.raised-tile--brown-icon .raised-tile__icon {
+  color: var(--warning);
 }
 
 /* The whole tile's width, so what the word needs is measured against what it has. A line breaks between words; one word

@@ -7,6 +7,7 @@
 //   - With several packs the setting's headings come first; the line under a page says whose it is.
 //   - A section the pack keeps for the GM never reaches a player; the GM reads it with "Only you" (hard rule 5).
 //   - A rule with actions has the party's figures over its words, for the GM alone (97-G69; PartyFigures.tsx, #1744).
+//   - For a player it has their own character's chances there, and nobody else's (97-P35; OwnChances.tsx, #1691).
 //   - With no part marked it says so; so it does while the rules load, and when they cannot be loaded.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
@@ -15,6 +16,8 @@ import { BookFacesScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { GmMark } from '../ui/GmLine.tsx';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
+import type { OwnCharacter } from './ownChances.ts';
+import { OwnChances } from './OwnChances.tsx';
 import { PartyFigures, usePartyRead, type PartyMemberShown } from './PartyFigures.tsx';
 import { chapterFor, RuleEntries, sourceWords, type ChapterSetting } from './RuleChapter.tsx';
 import { CREATION_SPLIT, useMedia } from './useWide.ts';
@@ -25,9 +28,9 @@ const ONE_STEP = `not all and ${CREATION_SPLIT}`;
 
 /**
  * The reader on a campaign's own setting rules, which the page has read already, so it opens at once. `party`: whose
- * figures stand over a rule; read and drawn for the GM alone (pts-4).
+ * figures stand over a rule; read and drawn for the GM alone (pts-4). `own`: a player's character, whose chances stand there.
  */
-export function CampaignRuleReader({ db, userId, campaignId, gm, party, openAt, onClose }: { db: Db; userId: string; campaignId: string; gm: boolean; party?: readonly PartyMemberShown[]; openAt?: string; onClose: () => void }) {
+export function CampaignRuleReader({ db, userId, campaignId, gm, party, own, openAt, onClose }: { db: Db; userId: string; campaignId: string; gm: boolean; party?: readonly PartyMemberShown[]; own?: OwnCharacter | null; openAt?: string; onClose: () => void }) {
   const [setting, setSetting] = useState<CampaignSetting | null>();
   const epoch = useRulesEpoch(campaignId);
   useEffect(() => {
@@ -38,8 +41,11 @@ export function CampaignRuleReader({ db, userId, campaignId, gm, party, openAt, 
     };
   }, [db, userId, campaignId, epoch]);
   const read = usePartyRead(db, campaignId, setting, gm ? party : undefined);
-  const figures = (section: ChapterSection, stacked: boolean) =>
-    read && setting && section.actions && <PartyFigures db={db} campaignId={campaignId} party={read} actions={section.actions} rulesSets={setting.rulesSets} stacked={stacked} />;
+  const figures = ({ actions }: ChapterSection, stacked: boolean) => {
+    if (!setting || !actions) return null;
+    if (read) return <PartyFigures db={db} campaignId={campaignId} party={read} actions={actions} rulesSets={setting.rulesSets} stacked={stacked} />;
+    return !gm && own ? <OwnChances db={db} campaignId={campaignId} own={own} actions={actions} rulesSets={setting.rulesSets} /> : null;
+  };
   return <RuleReader setting={setting} gm={gm} figures={figures} {...(openAt === undefined ? {} : { openAt })} onClose={onClose} />;
 }
 

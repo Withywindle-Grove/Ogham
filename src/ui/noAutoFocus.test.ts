@@ -80,6 +80,8 @@ const FOCUS_CALLS: Record<string, number> = {
   '/src/app/PlayersNotices.tsx': 1,
   // The same for a GM's notice (#1670): the next one's ✕, else the page's first tile; buttons, never a field.
   '/src/app/gmNotices.tsx': 1,
+  // After a hook is archived (#1691): the next hook's box, else the fold; buttons, never a field.
+  '/src/app/QuestSheet.tsx': 1,
   // After a give that leaves things (Francis picked A, 24 Nov; #1672), the hand that took the given row's place, a
   // button, never a field. (Back to the hoard's box as its sheet closes is the Dialog's own rule now.)
   '/src/app/TreasureHere.tsx': 1,

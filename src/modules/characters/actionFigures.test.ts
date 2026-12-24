@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ruleFills, type Filled } from '../library/fills.ts';
 import { readRuleActions, type RuleAction } from '../library/ruleActions.ts';
-import { actionFigure, figureTable, type ActionCharacter } from './actionFigures.ts';
+import { actionFigure, figureTable, ownChances, type ActionCharacter } from './actionFigures.ts';
 import { skillRollOf, succeedsOn } from './explain.ts';
 import { skillTop } from './explain.ts';
 import { skillOdds } from './skillOdds.ts';
@@ -145,5 +145,85 @@ describe('the party’s table', () => {
     expect(figureTable([locks], [character()], RULES)).toEqual([]);
     expect(figureTable([listen], [], RULES)).toEqual([]);
     expect(figureTable([locks], party, RULES)).toHaveLength(1);
+  });
+});
+
+describe('a character’s own chances (97-P35; #1691)', () => {
+  const klass = { ...WARDEN, name: 'Latch Warden' };
+  const race = { name: 'Marsh-born' };
+  const listen = action({ name: 'Listen', die: 'd8', default: 2, fill: { classes: { 'latch-warden': 3 }, races: { 'marsh-born': 4 } } });
+  const locks = action({ name: 'Pick a lock', skill: 'locks' });
+  const force = action({ name: 'Force a hatch', die: 'd8', default: 2, fill: { ability: { from: 'MIG', column: 'hatches' } } });
+  const might = (hatches: unknown) => ({ 'abilityModifiers.MIG': { hatches } }) as unknown as Filled;
+  const own = (actions: RuleAction[], over: Partial<ActionCharacter> = {}, rules: Record<string, unknown>[] = RULES) =>
+    ownChances(actions, character({ klass, ...over }), rules, (key) => (key === 'MIG' ? 'Might' : key)).map((r) => [r.action.name, r.cannot ? 'cannot' : (r.figure?.shown ?? null), r.why.join(', ')]);
+
+  // Purpose: the actions keep the pack's order, whatever their dice; and the figure is the party table's own, action by
+  // action, so a player and the GM never read two figures for one roll.
+  it('keeps the pack’s order, with the figures of the party’s table', () => {
+    const wade = action({ name: 'Wade', skill: 'wade' });
+    const who = character({ klass, filled: { 'skills.locks': 35, ...might(1) } });
+    const rows = ownChances([wade, listen, locks, force], who, RULES, (key) => key);
+    expect(rows.map((r) => r.action.name)).toEqual(['Wade', 'Listen', 'Pick a lock', 'Force a hatch']);
+    expect(rows.map((r) => r.figure)).toEqual([wade, listen, locks, force].map((a) => actionFigure(a, who, RULES)));
+    expect(rows.map((r) => r.figure?.shown)).toEqual(['5+', '1–3', '35%', '1–3']);
+  });
+
+  // Purpose: what betters the chance is named: the kindred, the class, or nothing where it is everyone's own chance.
+  it('names the class or the kindred that changes it', () => {
+    expect(own([listen])).toEqual([['Listen', '1–3', 'Latch Warden']]);
+    expect(own([listen], { race, raceRef: 'marsh-born' })).toEqual([['Listen', '1–4', 'Marsh-born']]);
+    expect(own([listen], { classRef: 'reed-hand', klass: { name: 'Reed Hand' } })).toEqual([['Listen', '1–2', '']]);
+    // A tie is everyone's own chance: the class changed nothing.
+    expect(own([action({ name: 'Smell', die: 'd8', default: 3, fill: { classes: { 'latch-warden': 3 } } })])).toEqual([['Smell', '1–3', '']]);
+  });
+
+  // Purpose: a skill of the rules bettered by the kindred names the kindred; a skill the class gives names the class.
+  it('names the class or the kindred for a skill too', () => {
+    const hark = action({ name: 'Hark', skill: 'hark' });
+    expect(own([hark], { race, raceRef: 'marsh-born' })).toEqual([['Hark', '1–2', 'Marsh-born']]);
+    expect(own([hark])).toEqual([['Hark', '1', '']]);
+    expect(own([locks], { filled: { 'skills.locks': 35 } })).toEqual([['Pick a lock', '35%', 'Latch Warden']]);
+  });
+
+  // Purpose: a score that adds says by how much, one that takes away too, one that adds nothing is not named, and one
+  // that is itself the figure is named alone.
+  it('names the score and what it adds', () => {
+    expect(own([force], { filled: might(1) })).toEqual([['Force a hatch', '1–3', 'Might +1']]);
+    expect(own([force], { filled: might(-1) })).toEqual([['Force a hatch', '1', 'Might −1']]);
+    expect(own([force], { filled: might(0) })).toEqual([['Force a hatch', '1–2', '']]);
+    const value = [{ ...RULES[0]!, abilityModifierColumns: { hatches: 'value' } }];
+    expect(own([force], { filled: might(4) }, value)).toEqual([['Force a hatch', '1–4', 'Might']]);
+    expect(own([force], { filled: might(1) }, value)).toEqual([['Force a hatch', '1–2', '']]);
+  });
+
+  // Purpose: with no chance at all it says they cannot, and that they want the skill where that is why; so a player is
+  // never left with an empty row to puzzle over.
+  it('says who cannot, and why', () => {
+    expect(own([locks])).toEqual([['Pick a lock', 'cannot', 'Needs the skill']]);
+    expect(own([locks], { filled: { 'skills.locks': 0 } })).toEqual([['Pick a lock', 'cannot', 'Latch Warden']]);
+    expect(own([force], { filled: might(-2) })).toEqual([['Force a hatch', 'cannot', 'Might −2']]);
+    expect(own([action({ name: 'Hear the reeds', die: 'd8', fill: { classes: { 'marsh-listener': 3 } } })])).toEqual([['Hear the reeds', 'cannot', '']]);
+  });
+
+  // Purpose (the second review of #1691): a chance the pack does write, but which the action's scale can't read, is not "no
+  // chance": the row has no figure, with a score's modifier too. Below the first row, at nought or at a dash there is none.
+  it('never says they cannot for a chance it can’t read', () => {
+    const rising = (value: unknown, more: Record<string, unknown> = {}) => action({ name: 'Leap', die: 'd6', default: { byLevel: [{ level: 1, value }] }, ...more });
+    const byClass = action({ name: 'Leap', die: 'd6', fill: { classes: { 'latch-warden': { byLevel: [{ level: 1, value: '5-6' }] } } } });
+    const unread = [rising('5-6'), rising('now and then'), rising('5-6', { fill: force.own!.fill }), byClass];
+    for (const leap of unread) expect(own([listen, leap], { filled: might(1) })[1]).toEqual(['Leap', null, '']);
+    // A score's row in words that say no chance the scale knows, with nothing else to go by.
+    expect(own([listen, action({ name: 'Leap', die: 'd6', fill: force.own!.fill })], { filled: might('now and then') })[1]).toEqual(['Leap', null, '']);
+    const late = action({ name: 'Leap', die: 'd6', default: { byLevel: [{ level: 9, value: '1-2' }] } });
+    for (const leap of [rising(0), rising('—'), late]) expect(own([listen, leap])[1]).toEqual(['Leap', 'cannot', '']);
+  });
+
+  // Purpose: with the score not rolled yet nobody can say, which is not "cannot"; a rule of which nothing can be said has
+  // no rows, so its words stand alone.
+  it('has no figure for a score not known, and no rows when nothing can be said', () => {
+    expect(own([force])).toEqual([]);
+    expect(own([listen, force])).toEqual([['Listen', '1–3', 'Latch Warden'], ['Force a hatch', null, '']]);
+    expect(own([])).toEqual([]);
   });
 });

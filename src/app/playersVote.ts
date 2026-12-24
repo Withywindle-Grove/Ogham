@@ -67,9 +67,11 @@ export function heldVote(vote: SceneVoteNow, at: number, last: HeldVote | undefi
   const { secondsLeft } = vote;
   if (vote.result !== null || isPaused(vote)) return { ...vote, clock: { overAt: null, secondsLeft, readAt: at } };
   const read = at + secondsLeft * 1000;
-  // An end that this device has passed while the database has not is wrong, however near: its clock ran ahead.
-  const before = last?.endsAt === vote.endsAt && last.clock.overAt !== null && last.clock.overAt > at ? last.clock.overAt : null;
-  const overAt = before !== null && Math.abs(read - before) < CLOCK_MOVED_MS ? Math.min(read, before) : read;
+  const before = last?.endsAt === vote.endsAt ? last.clock.overAt : null;
+  // An end that this device has passed while the database has not is wrong, however near: its clock ran ahead. In the
+  // last second the two may be the rounding alone, so the vote that is over here stays over.
+  const stands = before !== null && (before > at ? Math.abs(read - before) < CLOCK_MOVED_MS : secondsLeft <= 1);
+  const overAt = stands ? Math.min(read, before) : read;
   return { ...vote, clock: { overAt, secondsLeft, readAt: at } };
 }
 

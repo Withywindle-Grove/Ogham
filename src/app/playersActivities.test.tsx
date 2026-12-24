@@ -1,28 +1,24 @@
 // @vitest-environment jsdom
 // The players' Activities (plan dec-9-the-players-scene, row P6; ruling mc-45a; frames 01-08, 01-08e, 01-08j,
 // approved 2026-11-12). Invented actions only. What it checks, in plain words:
-//   * only the actions whose rule the pack carries are listed, in the pack's order and words;
-//   * the Adventure tile (scene-build SB14, #1683; 97-P1) opens the common activities grouped as the pack groups them
-//     (81-5), else the campaign's rules; with neither it isn't drawn;
 //   * the Activities card (SC5 of docs/specs/scene-loop.md, #915): the place's own activities then its Area's as
 //     buttons, the players' read of them, none before the place is shown, no card for a place with none;
 //   * a tap opens the rule in the rule's sheet, "Activities" over its name, the pack's words and the source;
 //   * the sheet is a reading aid: nothing on it rolls, proposes or sends (it has no button but the ✕).
-//   * on the party's page the tile is there before anything of the place is shown too (d5-18).
+//   * the Adventure tile (scene-build SB17, #1691) opens the setting's rules for adventuring, before anything of the place
+//     is shown too (d5-18), and says so where the setting has none.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { addPiece, forgetPackPlaces, loadGroupPlaces, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
 import { readPlaceCards } from '../modules/expedition/placeKnowledge.ts';
-import { activitiesWithRules, type PlayerAction } from '../modules/expedition/playerActions.ts';
+import { readPlayerActions, type PlayerAction } from '../modules/expedition/playerActions.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { PartyGroups } from './PartyGroups.tsx';
 import { activityBlocks, PlayersActivities } from './PlayersScenePage.tsx';
-import { PlayersBottomTiles } from './PlayersSceneTiles.tsx';
-import { CampaignMenuProvider } from './shellMenu.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry: registryOf } = await import('./commandRegistry.ts');
@@ -50,31 +46,8 @@ const FORCE: PlayerAction = {
 };
 const LISTEN: PlayerAction = { id: 'listen', name: 'Listen', group: 'Doors', text: 'Hold still and listen at the door.', blocks: null, source: null, chance: null };
 
-describe('which actions are Activities (mc-45a)', () => {
-  // Purpose: an action the pack names without rule text is not listed; the rest keep the pack's order and words.
-  it('keeps only the actions with rule text, in the pack’s order', () => {
-    const found = activitiesWithRules([
-      rules([
-        { id: 'search', name: 'Search', text: 'Tap the walls for hollow places.' },
-        { id: 'wave', name: 'Wave a lantern' },
-        { id: 'blank', name: 'Shout', text: '   ' },
-        { id: 'force', name: 'Force a door', text: 'Shoulder it.' },
-      ]),
-    ]);
-    expect(found.map((a) => a.name)).toEqual(['Search', 'Force a door']);
-  });
-
-  // Purpose: a pack with no such rules gives an empty list, so the page has no block (01-08e).
-  it('gives none when the pack lists no actions, or none with rule text', () => {
-    expect(activitiesWithRules([])).toEqual([]);
-    expect(activitiesWithRules([{ exploration: {} }])).toEqual([]);
-    expect(activitiesWithRules([rules([{ id: 'wave', name: 'Wave a lantern' }])])).toEqual([]);
-  });
-});
-
 const SLUICE: PlayerAction = { id: 'sluice', name: 'Raise the sluice gate', group: 'Other', text: 'Two hands on the wheel; it groans.', blocks: null, source: null, chance: null };
 const WHEEL: PlayerAction = { id: 'wheel', name: 'Climb the wheel', group: 'Other', text: 'The paddles are slick with weed.', blocks: null, source: null, chance: null };
-const TORCH: PlayerAction = { id: 'torch', name: 'Light a torch', group: 'Light', text: 'A turn to strike a light.', blocks: null, source: null, chance: null };
 
 describe('the place’s own activities (SC5; #1683)', () => {
   // Purpose: with none of the place's own the card is absent, with nothing in its place.
@@ -97,58 +70,6 @@ describe('the place’s own activities (SC5; #1683)', () => {
     const long = { ...SLUICE, id: 'long', name: 'Listen at the iron-bound door of the Drowned Customs House for a while' };
     render(<PlayersActivities own={[long]} />);
     expect(screen.getByRole('button', { name: long.name })).toBeTruthy();
-  });
-});
-
-describe('the Adventure tile (SB14, #1683; 97-P1)', () => {
-  // Purpose: "Each tile opens what exists today": the common activities where the setting has any, else the campaign's
-  // rules; where neither can open the tile is not drawn, so no tap leads nowhere.
-  it('opens the common activities, else the campaign’s rules, and is not drawn with neither', () => {
-    const openRules = vi.fn();
-    const both = render(
-      <CampaignMenuProvider rules={openRules}>
-        <PlayersBottomTiles common={[LISTEN]} moveOn={null} />
-      </CampaignMenuProvider>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Adventure' }));
-    expect(screen.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' })).toBeTruthy();
-    expect(openRules).not.toHaveBeenCalled();
-    both.unmount();
-    const noActivities = render(
-      <CampaignMenuProvider rules={openRules}>
-        <PlayersBottomTiles common={[]} moveOn={null} />
-      </CampaignMenuProvider>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Adventure' }));
-    expect(openRules).toHaveBeenCalledTimes(1);
-    noActivities.unmount();
-    expect(render(<PlayersBottomTiles common={[]} moveOn={null} />).container.innerHTML).toBe('');
-  });
-});
-
-describe('the common activities’ pop-up (SC5; 81-5)', () => {
-  // Purpose: the Adventure tile opens one pop-up, "What anyone can do anywhere" under "Activities", the actions grouped
-  // as the pack groups them ("Other" last), each a row.
-  it('opens the common activities grouped as the pack groups them', () => {
-    render(<PlayersBottomTiles common={[LISTEN, { ...SLUICE, id: 'loose' }, TORCH, FORCE]} moveOn={null} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adventure' }));
-    const popUp = within(screen.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' }));
-    expect(popUp.getByText('Activities')).toBeTruthy();
-    expect(popUp.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Doors', 'Light', 'Other']);
-    expect(within(popUp.getByRole('region', { name: 'Doors' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Listen', 'Force a door']);
-  });
-
-  // Purpose: a row opens that activity's words over the pop-up; closing the words leaves the pop-up open.
-  it('opens a row’s words over the pop-up, and closing them goes back to the list', () => {
-    render(<PlayersBottomTiles common={[LISTEN, FORCE]} moveOn={null} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adventure' }));
-    fireEvent.click(screen.getByRole('button', { name: /Force a door/ }));
-    const sheet = within(screen.getByRole('dialog', { name: 'Force a door' }));
-    expect(sheet.getByText('A stuck door may be forced by one character at a time.')).toBeTruthy();
-    expect(sheet.getByText('From your setting: Fen Rules, p. 88')).toBeTruthy();
-    fireEvent.click(sheet.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog', { name: 'Force a door' })).toBeNull();
-    expect(screen.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' })).toBeTruthy();
   });
 });
 
@@ -207,7 +128,7 @@ describe('an activity’s rule (P6; 01-08j)', () => {
 });
 
 describe('an activity’s rule set out in blocks (d5-16; 01-08j)', () => {
-  const FORCE_BLOCKS = activitiesWithRules([
+  const FORCE_BLOCKS = readPlayerActions([
     rules([
       {
         id: 'force',
@@ -251,16 +172,16 @@ describe('an activity’s rule set out in blocks (d5-16; 01-08j)', () => {
 const PLACE = 'The Moth Gallery';
 
 /**
- * A table of two on an expedition at a place nobody has been shown yet, the setting's rules listing `actions` (invented)
- * as its common player actions.
+ * A table of two on an expedition at a place nobody has been shown yet, the setting's rules with `gmReference` (invented)
+ * as their panels.
  */
-async function table(actions: unknown[]) {
+async function table(gmReference: unknown[]) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
   world.addMember(campaign, sam, 'player', world.addCharacter(campaign, 'Wren', { ownerId: sam }));
   world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
-  world.tables.library_entries.push({ id: 'entry-fen-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules', data: { id: 'fen-rules', name: 'Fen rules', exploration: { playerActions: actions } } });
+  world.tables.library_entries.push({ id: 'entry-fen-rules', pack_id: 'pack-fen', kind: 'rulesSet', pack_entry_id: 'fen-rules', name: 'Fen rules', data: { id: 'fen-rules', name: 'Fen rules', gmReference } });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
   const users = { gm: { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser, sam: { id: sam, roles: { [campaign]: 'player' } } as CurrentUser };
   world.signInAs(gm);
@@ -288,50 +209,48 @@ async function table(actions: unknown[]) {
   return { showFirst, open };
 }
 
-const ACTIONS = [
-  { id: 'listen', name: 'Listen', group: 'Doors', text: 'Hold still and listen at the door.', source: 'Fen Rules, p. 87' },
-  { id: 'wave', name: 'Wave a lantern', group: 'Light' },
-  { id: 'force', name: 'Force a door', group: 'Doors', text: 'Shoulder it. Each try takes a turn and is loud.' },
+const PANELS = [
+  { id: 'hatches', title: 'Hatches', rulesFor: 'adventuring', entries: [{ text: 'Hold still and listen at the hatch.', source: 'p. 87' }] },
+  { id: 'blows', title: 'Blows', entries: [{ text: 'Roll to hit.' }] },
+  { id: 'marching', title: 'Marching order', rulesFor: 'adventuring', entries: [{ text: 'Those in front see danger first.', source: 'p. 14' }] },
 ];
 
-describe('Adventure on the players’ page (SB14, #1683)', () => {
-  // Purpose: the tile opens the actions that carry rule text in the pack's order, and a tap opens the rule. A place
+describe('Adventure on the players’ page (SB17, #1691; 97-P12)', () => {
+  // Purpose: the tile opens the rules the pack marks for adventuring, in its order, and nothing it doesn't mark. A place
   // made in play has no pack entry, so there is no card of its own activities.
-  it('opens the setting’s activities, and a rule of theirs', async () => {
-    const t = await table(ACTIONS);
+  it('opens the setting’s rules for adventuring', async () => {
+    const t = await table(PANELS);
     await t.showFirst();
     t.open();
     await screen.findByRole('heading', { name: PLACE });
     expect(screen.queryByRole('region', { name: 'Activities' })).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'Adventure' }));
-    const popUp = within(screen.getByRole('dialog', { name: 'Activities: What anyone can do anywhere' }));
-    expect(popUp.getAllByRole('button', { name: /Listen|Force a door|Wave a lantern/ }).map((b) => b.textContent)).toEqual(['Listen', 'Force a door']);
-    fireEvent.click(popUp.getByRole('button', { name: /Listen/ }));
-    const sheet = within(screen.getByRole('dialog', { name: 'Listen' }));
-    expect(sheet.getByText('Hold still and listen at the door.')).toBeTruthy();
-    expect(sheet.getByText('From your setting: Fen Rules, p. 87')).toBeTruthy();
+    const sheet = within(await screen.findByRole('dialog', { name: 'Adventure' }));
+    const contents = within(await sheet.findByRole('navigation', { name: 'Contents' }));
+    expect(contents.getAllByRole('button').map((b) => b.textContent)).toEqual(['Hatches', 'Marching order']);
+    fireEvent.click(contents.getByRole('button', { name: 'Marching order' }));
+    expect(sheet.getByText('Those in front see danger first.')).toBeTruthy();
+    expect(sheet.getByText('Fen Rules, p. 14')).toBeTruthy();
   });
 
-  // Purpose (d5-18): before anything of the place is shown the tile is there too: the activities belong to the setting,
+  // Purpose (d5-18): before anything of the place is shown the tile is there too: the rules belong to the setting,
   // not the place, so it never blinks away at a new Location.
   it('is there before anything of the place is shown', async () => {
-    const t = await table(ACTIONS);
+    const t = await table(PANELS);
     const { container } = t.open();
     expect(await screen.findByRole('button', { name: 'Adventure' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
     expect(container.textContent).not.toContain(PLACE);
   });
 
-  // Purpose (01-08e; #1683 "A tile with nothing behind it yet is not drawn"): a pack whose actions carry no rule text,
-  // and no way to the campaign's rules, gives no tile, with nothing in its place.
-  it('is absent when the pack carries no rules for any action', async () => {
-    const t = await table([{ id: 'wave', name: 'Wave a lantern', group: 'Light' }]);
+  // Purpose: a pack that marks nothing for adventuring keeps the tile, as the GM's page does, and its sheet says so.
+  it('says so where the pack marks nothing', async () => {
+    const t = await table([{ id: 'blows', title: 'Blows', entries: [{ text: 'Roll to hit.' }] }]);
     await t.showFirst();
     t.open();
-    await screen.findByRole('heading', { name: PLACE });
-    await screen.findByRole('heading', { name: 'Marching order' });
-    expect(screen.queryByRole('button', { name: 'Adventure' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Activities' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Adventure' }));
+    expect(await screen.findByText('These setting rules have no adventuring rules yet.')).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Contents' })).toBeNull();
   });
 });
 

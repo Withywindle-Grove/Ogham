@@ -2382,6 +2382,10 @@ if (p1Page && p1Head) {
     const p1Campaign = String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id);
     await (await import('./layoutPlayersNotices.ts')).addPlayersNotices(world, { gm, campaign: p1Campaign, flag: noticesFlag === 'many' ? 'many' : '1' });
     if (noticesFlag === 'unread') world.failTable('player_marks', 'Failed to fetch');
+    // &quest=1|many|unread beside it (#1691; layoutPlayersQuest.ts).
+    const questFlag = new URLSearchParams(window.location.search).get('quest');
+    if (questFlag === '1' || questFlag === 'many' || questFlag === 'unread') (await import('./layoutPlayersQuest.ts')).addPlayersQuest(world, { gm, player: sam, campaign: p1Campaign, character: p1Id, flag: questFlag === 'many' ? 'many' : '1' });
+    if (questFlag === 'unread') world.failTable('hook_send_ends', 'Failed to fetch');
   }
   // &shownPicture=1|long (#1673; 97-P21; shownPictures.ts): a creature's picture shown to the character's group.
   const shownPicture = new URLSearchParams(window.location.search).get('shownPicture');
@@ -3950,6 +3954,10 @@ if (stillShownFlag) (await import('./layoutStillShown.ts')).addStillShown(world,
 // &vote=open|long|last|mine|ready|over|paused|result (#1686; layoutPlayersVote.ts).
 const voteFlag = new URLSearchParams(window.location.search).get('vote');
 if (voteFlag) await (await import('./layoutPlayersVote.ts')).addPlayersVote(world, { campaign, sams: wren, flag: voteFlag });
+
+// &suggest=way|wait|rest|long|several (#1690; layoutPlayersSuggest.ts).
+const suggestFlag = new URLSearchParams(window.location.search).get('suggest');
+if (suggestFlag) await (await import('./layoutPlayersSuggest.ts')).addPlayersSuggestion(world, campaign, suggestFlag);
 
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');

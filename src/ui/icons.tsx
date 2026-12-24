@@ -71,6 +71,8 @@ export type IconName =
   // The Scene's top folds (sf-18; page 44, PS2 A and C, EN1): the chevron points up while open and down while folded.
   | 'chevron-up'
   | 'chevron-down'
+  // Archive a hook on the players' Quest sheet (page 97, 97-P10): a box with its lid and a slot for its label.
+  | 'archive'
   // An item's sheet pins it to the top with a star (plan m5b-players-screens-standard C): empty, then filled.
   | 'star'
   | 'star-filled'
@@ -382,6 +384,13 @@ const PATHS: Record<IconName, ReactNode> = {
   chevron: <path d="M9 6l6 6-6 6" />,
   'chevron-up': <path d="M6 15l6-6 6 6" />,
   'chevron-down': <path d="M6 9l6 6 6-6" />,
+  archive: (
+    <>
+      <rect x="2.5" y="3.5" width="19" height="5" rx="1" />
+      <path d="M4 8.5v12h16v-12" />
+      <rect x="9" y="11.5" width="6" height="2.4" rx="1.2" />
+    </>
+  ),
   // Player (slice E): a crown, three points over its band.
   crown: (
     <>
