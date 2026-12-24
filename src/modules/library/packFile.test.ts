@@ -195,6 +195,28 @@ describe('reading a pack file', () => {
     expect(read.pack.entries.find((e: PackEntry) => e.packEntryId === 'first-whispers')?.data.gmOnly).toBe(false);
   });
 
+  it('says what a person marked with a gmOnly that is no list hides, and what it does not (#2012)', () => {
+    // Purpose: a person's mark that is neither a list, `true` nor `false` (`null`, a word) hides them as the giver of a
+    // call to adventure (#1906, #1951), so the warning says so, and what still reaches players; `true` and a list are
+    // right marks and earn no warning; `false` hides nothing, and any other kind keeps the warning that nothing is hidden.
+    const person = (id: string, name: string, gmOnly: unknown) => ({ id, name, role: 'the customs warden', gmOnly });
+    const read = readPackJson(
+      pack({
+        npcs: [person('sedge', 'Mother Sedge', true), person('moss', 'Old Moss', null), person('reed', 'Reed', ['name']), person('wick', 'Wick', 'yes'), person('fern', 'Fern', false)],
+        items: [{ id: 'odd-ring', name: 'Odd ring', gmOnly: null }],
+      }),
+    );
+    if (!read.ok) throw new Error(read.message);
+    const said = (name: string) =>
+      `npcs: "${name}" has gmOnly that isn't a list or true. Their entry stays the GM's, and a call to adventure you send from now on doesn't say that they gave it. What you show of them at a place still reaches players. Write true to mark them as the GM's, or a list like ["name"].`;
+    expect(read.pack.warnings).toEqual([
+      'items: "Odd ring" has gmOnly that isn\'t a list, so nothing is hidden. Write it like ["cursed"].',
+      said('Old Moss'),
+      said('Wick'),
+      'npcs: "Fern" has gmOnly that isn\'t a list, so nothing is hidden. Write it like ["cursed"].',
+    ]);
+  });
+
   it("a rules set's defaultRace names one of the pack's races, or the checker says so (ruled 2026-10-26)", () => {
     const races = [{ id: 'marsh-folk', name: 'Marsh folk' }];
     const ok = readPackJson(pack({ races, rulesSets: [{ id: 'river', name: 'River', defaultRace: 'marsh-folk' }] }));
