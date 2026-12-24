@@ -229,7 +229,7 @@ describe('the choice under a pick, at level-up', () => {
   const FIELD: FieldDefinition = { id: 'f', campaignId: 'c', key: 'tricks', label: 'Tricks', type: 'list', choices: [], group: 'Traits', order: 1, showOnCard: false, hidden: false, fill: null, required: false, from: 'lamp-tricks' };
   const entry = (kind: string, data: Record<string, unknown>) => ({ kind, packId: 'fen', packEntryId: String(data.id), name: String(data.name ?? data.id), data });
   const setting = {
-    all: [entry('class', { id: 'lantern-warden', name: 'Lantern Warden', ...WARDEN }), entry('traitList', LAMP_TRICKS)],
+    all: [entry('class', { id: 'lantern-warden', name: 'Lantern Warden', ...WARDEN }), entry('traitList', LAMP_TRICKS), entry('item', { id: 'eel-spear', name: 'Eel spear', category: 'weapon', weapon: { damage: '1d6' } }), entry('item', { id: 'reed-knife', name: 'Reed knife', category: 'weapon', weapon: { damage: '1d4' } })],
     rulesSets: [{ id: 'fen-rules' }],
     packs: [{ packId: 'fen', shortName: 'Fen Almanac', name: 'Fen Almanac' }],
     items: [],
@@ -237,6 +237,36 @@ describe('the choice under a pick, at level-up', () => {
     patches: [],
     choices: {},
   } as unknown as CampaignSetting;
+
+  // Purpose: a weapon type is asked in rows at level-up too; the row an earlier level took says so at the tap, Done waits
+  // for a row, and the choice shows on the preview.
+  it('asks a weapon type in rows, and not one already taken', async () => {
+    const gmId = world.addPerson('gm@example.test');
+    const playerId = world.addPerson('player@example.test');
+    const camp = world.addCampaign('The Reed Marches', gmId);
+    const actor = world.addCharacter(camp, 'Reed', { ownerId: playerId });
+    world.addMember(camp, playerId, 'player', actor);
+    world.signInAs(playerId);
+    const user = userEvent.setup();
+    const taking = { db: world.db as unknown as Db, user: { id: playerId, roles: { [camp]: 'player' as const } }, who: { id: actor, campaignId: camp, ownerUserId: playerId }, needsMet: true, fieldDefs: [FIELD] };
+    render(
+      <ToastHost>
+        <LevelUpPreview setting={setting} character={{ name: 'Reed', level: 3, hpMax: 22, fields: { tricks: 'blade (Eel spear)' }, creation: {}, classRef: 'lantern-warden', raceRef: null, spellBook: [] }} levels={[4]} taking={taking} onClose={() => {}} />
+      </ToastHost>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Lamp tricks, choose' }));
+    const picker = within(screen.getByRole('dialog', { name: 'Lamp tricks' }));
+    await user.click(picker.getByRole('checkbox', { name: /Favoured blade/ }));
+    await user.click(picker.getByRole('button', { name: 'Done' }));
+    expect(await tipSays('Pick the weapon type for Favoured blade.')).toBeTruthy();
+    await closeTip(user);
+    await user.click(picker.getByRole('checkbox', { name: 'Pick Eel spear' }));
+    expect(await tipSays('You have Eel spear already.')).toBeTruthy();
+    await closeTip(user);
+    await user.click(picker.getByRole('checkbox', { name: 'Pick Reed knife' }));
+    await user.click(picker.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByRole('button', { name: 'Lamp tricks: Favoured blade (Reed knife), change' })).toBeTruthy();
+  });
 
   // Purpose: level 4's Bane asks its own foe, refuses the one level 1 took, and joins it on the sheet and in the
   // toast; a level undone opens again with the foe typed.

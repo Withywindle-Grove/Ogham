@@ -176,7 +176,7 @@ export function levelUpFor(setting: CampaignSetting, character: LevelUpCharacter
     patron,
     itemName,
   });
-  const traitLists = traitListsOf(lists);
+  const traitLists = traitListsOf(setting.all);
   const book = new Set(Array.isArray(character.spellBook) ? character.spellBook.map(String) : []);
   const classEntryFound = entryByRef(setting.all, 'class', character.classRef);
   const learn = read.choices.find((c) => c.kind === 'spell');

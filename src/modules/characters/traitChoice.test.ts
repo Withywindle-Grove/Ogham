@@ -106,6 +106,8 @@ describe('a choice from a list of the pack', () => {
     const items = [
       item('reed-knife', 'Reed knife', weapon),
       item('eel-spear', 'Eel spear', weapon),
+      // The same name again, in other capitals and with a space after it: one row.
+      item('eel-spear-2', 'Eel Spear ', weapon),
       item('fine-spear', 'Fine eel spear', { ...weapon, baseId: 'eel-spear' }),
       item('stool', 'Stool', { ...weapon, weapon: { damage: '1d3', improvised: true } }),
       item('rope', 'Rope', { category: 'gear' }),
@@ -121,6 +123,13 @@ describe('a choice from a list of the pack', () => {
     expect(asked({ label: 'Kind of foe', from: 'foes' }, [foes as never])).toEqual({ label: 'Kind of foe', options: ['Marsh wights', 'Eels, great'] });
     expect(asked({ label: 'Kind of foe', from: 'foes', free: true }, [foes as never])).toEqual({ label: 'Kind of foe' });
     expect(asked({ label: 'Kind of foe', from: 'no-such-list' })).toBeUndefined();
+  });
+
+  // Purpose: a list named by an id it had before is found; one an option switches off gives no rows.
+  it('finds a renamed list, and leaves out one switched off', () => {
+    const foes = (more: object) => ({ kind: 'traitList', packEntryId: 'marsh-foes', name: 'Foes', data: { replaces: ['foes'], entries: [{ id: 'eels', name: 'Eels' }] }, ...more });
+    expect(asked({ label: 'Kind of foe', from: 'foes' }, [foes({}) as never])?.options).toEqual(['Eels']);
+    expect(asked({ label: 'Kind of foe', from: 'foes' }, [foes({ optionOff: 'marsh' }) as never])).toBeUndefined();
   });
 
   // Purpose: one take: a tap picks a row, another row takes its place, and a tap on the picked row takes it off. Two

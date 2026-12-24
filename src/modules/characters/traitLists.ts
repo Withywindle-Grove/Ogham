@@ -85,18 +85,19 @@ type SettingEntry = { kind: string; packEntryId: string; name: string; data: Rec
 /**
  * An entry's `choose`: typed by the player (`free`), or picked from the list `from` names, the setting's weapon types or
  * another trait list's entries. One whose list has no rows in the setting isn't asked. A semicolon in a row's name reads
- * as a comma: it joins two picks in the field.
+ * as a comma: it joins two picks in the field. Names alike but for capitals or outer spaces are one row.
  */
-function chooseOf(raw: unknown, entries: readonly SettingEntry[]): TraitChoose | null {
+function chooseOf(raw: unknown, entries: readonly SettingEntry[], weaponTypes: () => readonly string[]): TraitChoose | null {
   if (!isRecord(raw) || !text(raw.label)) return null;
   const label = text(raw.label);
   if (raw.free === true) return { label };
   const from = text(raw.from);
   if (!from) return null;
   const list = from === 'weaponTypes' ? null : resolveReplaced(entries, 'traitList', from);
-  const rows = Array.isArray(list?.data.entries) ? list.data.entries.filter(isRecord) : [];
-  const names = from === 'weaponTypes' ? weaponTypeNames(entries.filter((e) => e.kind === 'item')) : rows.map((r) => text(r.name) || text(r.id)).filter(Boolean);
-  return names.length > 0 ? { label, options: [...new Set(names.map((n) => n.replaceAll(';', ',')))] } : null;
+  const rows = list && !list.optionOff && Array.isArray(list.data.entries) ? list.data.entries.filter(isRecord) : [];
+  const names = from === 'weaponTypes' ? weaponTypes() : rows.map((r) => text(r.name) || text(r.id)).filter(Boolean);
+  const options = names.map((n) => n.replaceAll(';', ',').trim()).filter((n, i, all) => n && all.findIndex((o) => o.toLowerCase() === n.toLowerCase()) === i);
+  return options.length > 0 ? { label, options } : null;
 }
 
 /** One power a trait-list entry gives (G-213): `uses` for the dots; `spellId` the spell it casts (any attached pack). */
@@ -188,8 +189,14 @@ function listFor(lists: readonly TraitList[], from: string, race: RaceIds): Trai
 
 const leavesOut = (list: TraitList, race: RaceIds) => raceIdsOf(race).some((id) => list.excludeRaces.includes(id));
 
-/** The setting's trait lists (kind traitList), in the order given; lists without usable entries are left out. */
+/**
+ * The setting's trait lists (kind traitList), in the order given; lists without usable entries are left out. Give it the
+ * whole setting, not its trait lists alone: a second choice may be one of the setting's weapon types (#2107).
+ */
 export function traitListsOf(entries: readonly SettingEntry[]): TraitList[] {
+  // Read once, and only when an entry asks: this runs as screens draw.
+  let weapons: string[] | null = null;
+  const weaponTypes = () => (weapons ??= weaponTypeNames(entries.filter((e) => e.kind === 'item')));
   return entries
     .filter((e) => e.kind === 'traitList')
     .map((e) => ({
@@ -214,7 +221,7 @@ export function traitListsOf(entries: readonly SettingEntry[]): TraitList[] {
         const abilities = traitAbilitiesOf(raw.abilities);
         const xpBonus = whole(raw.xpBonus);
         const loyalty = whole(raw.retainerLoyaltyBonus);
-        const choose = chooseOf(raw.choose, entries);
+        const choose = chooseOf(raw.choose, entries, weaponTypes);
         return [
           {
             id,

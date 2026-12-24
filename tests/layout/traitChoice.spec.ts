@@ -86,7 +86,7 @@ for (const size of [
       await pick.click();
       const group = page.getByRole('group', { name: /: weapon type/ });
       const rows = group.getByRole('checkbox');
-      expect(await rows.count()).toBeGreaterThan(1);
+      await expect.poll(() => rows.count()).toBeGreaterThan(1);
       await rows.nth(1).click();
       await expect(group.getByRole('checkbox', { checked: true })).toHaveCount(1);
       const last = group.locator('.pick-row').last();

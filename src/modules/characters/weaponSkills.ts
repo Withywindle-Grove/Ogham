@@ -163,9 +163,9 @@ export function isNotAWeaponType(item: ItemLike): boolean {
   return text(item.data.baseId) !== '' || weapon?.improvised === true;
 }
 
-/** The weapon types in play, by name, each once: what a trait's second choice `from: "weaponTypes"` offers (G-207, #2107). */
+/** The names of the weapon types in play, sorted: what a trait's second choice `from: "weaponTypes"` offers (G-207, #2107). */
 export const weaponTypeNames = (items: readonly (ItemLike & { optionOff?: string })[]): string[] =>
-  [...new Set(entriesInPlay(items).filter((i) => isWeapon(i) && !isNotAWeaponType(i)).map((i) => i.name))].sort((a, b) => a.localeCompare(b));
+  entriesInPlay(items).filter((i) => isWeapon(i) && !isNotAWeaponType(i)).map((i) => i.name).sort((a, b) => a.localeCompare(b));
 
 /** The item id a weapon skill for this weapon is kept under: a variant's base type (R3-12), else its own. */
 export const skillIdOf = (item: ItemLike): string => text(item.data.baseId) || item.packEntryId;

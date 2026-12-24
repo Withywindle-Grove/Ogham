@@ -337,7 +337,7 @@ export function useTraitListPicker({
                   entry={{ headings: entryHeadings(entry) }}
                 />
                 {pickedEntry?.id === entry.id && rollGroup}
-                <TraitChoice entry={entry} picks={picks} onPicks={(next) => setBoth(next, rolled)} refuse={refuse} />
+                <TraitChoice entry={entry} picks={picks} held={held} onPicks={(next) => setBoth(next, rolled)} refuse={refuse} />
               </Fragment>
             );
           })}
