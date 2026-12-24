@@ -44,8 +44,7 @@ export type RuleBlock =
 
 /**
  * A rule's own button as the pack gives it (pf-12e, additive to pf-12 and pf-12c): words, which may name an icon from
- * the app's set, or an icon with its words. Which icon draws, and which words show, is the screen's to say
- * (ruleButtonLook in app/PlaceRules.tsx): this module knows no icons.
+ * the app's set, or an icon with its words. This module knows no icons, and no screen draws the button now (#1693).
  */
 export type RuleButton = string | { icon: string; words: string };
 

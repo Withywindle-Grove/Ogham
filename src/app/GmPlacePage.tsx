@@ -69,7 +69,7 @@ import { HeldPictures } from './HeldPictures.tsx';
 import { CallerAsks } from './CallerAsks.tsx';
 import { useHoards } from './HoardSheet.tsx';
 import { personIdOf, usePersonThings } from './PersonSheet.tsx';
-import { AddPiece, PictureFailed, PictureSection, type DroppedWords } from './PlaceCard.tsx';
+import { EditPiece, PictureFailed, PictureSection, type DroppedWords } from './PlaceCard.tsx';
 import { PlaceBook, type BookEntry } from './PlaceBook.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { CreatureSheet, type EntrySheetAt } from './EntrySheet.tsx';
@@ -400,7 +400,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // A change from Hidden here: the Scene reads again.
   const changed = onChanged;
 
-  const actions = usePlaceActions({ db, user, campaign, group, groupLabel, row, regionalTables, onChanged, explain: blocked.explain });
+  const actions = usePlaceActions({ db, user, campaign, group, groupLabel, regionalTables, onChanged, explain: blocked.explain });
   const { editing, setEditing, who } = actions;
   // sf-16 (page 44, EP1 E): the words "Changes dropped." left, for its Undo to open that piece's form with them again.
   // Every other way in (the arrow, a find sheet's edit row) opens the form from the piece's own words.
@@ -473,8 +473,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   // The pieces in the book's order (p2p-10): not drawn on the card any more (#1671); who the party can meet, and a find or
   // a person a box opens, are still read from them.
   const ordered = useMemo(() => bookOrder(pieces), [pieces]);
-  // Spec scene-pack, piece B (#205; sf-6b, ⚑ 9; page 44, DT1, DT2): where each stat line and item line stands, on the
-  // piece that names it or in the book's fold. The party's place only; read ahead, the card is as before.
+  // The party's place in its pack, for who can be met there; and the campaign's entries, for what a box opens.
   const packData = readEntry?.data ?? null;
   const linesPackId = place?.pack?.packId ?? null;
   const linesEntryId = place?.pack?.entryId ?? null;
@@ -482,7 +481,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     () => (linesPackId !== null && linesEntryId !== null ? { packId: linesPackId, entryId: linesEntryId, data: packData ?? {} } : null),
     [linesPackId, linesEntryId, packData],
   );
-  const cardLines = useCardLines(db, campaign.id, ordered, linesPlace);
+  const cardLines = useCardLines(db, campaign.id);
   // Who the party can meet where it is, for the Encounter tile's sheet (EN5; #1678), during an expedition.
   const here = useMemo(() => (!between && cardLines ? { meetables: meetablesAt(ordered, linesPlace, cardLines.read), read: cardLines.read } : null), [between, cardLines, ordered, linesPlace]);
   const [encounterOpen, setEncounterOpen] = useState(false);
@@ -603,8 +602,8 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
         return openHits(tap.rule, button);
       case 'hoard': {
         if (reading) return notHere();
-        const find = hoards.findNamed(tap.name);
-        return find ? find.onOpen() : blocked.explain(NO_FIND, '', button);
+        const open = hoards.hoardNamed(tap.name);
+        return open ? open() : blocked.explain(NO_FIND, '', button);
       }
     }
   };
@@ -688,19 +687,17 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
   const picturePart = place && row && picture && (
     <section className="place-page__box" aria-label="Picture">
       <ul className="place-page__rows place-page__pieces">
-        <PictureSection key={`picture:${place.id}`} page="row" db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} who={who} onChanged={onChanged} onEyeBlocked={between ? notYet : undefined} />
+        <PictureSection key={`picture:${place.id}`} db={db} user={user} campaign={campaign} place={place} row={row} picture={picture} onChanged={onChanged} onEyeBlocked={between ? notYet : undefined} />
       </ul>
     </section>
   );
   // A piece's edit, its sheet while it is open (sf-16), from a find's or a person's sheet.
   const editSheet = place && editing && (
-    <AddPiece
+    <EditPiece
       key={`edit:${editing.id}:${editing.version}`}
-      page
-      first={false}
       editing={editing}
       who={who}
-      onAdd={(kind, text) => actions.edit(editing, kind, text)}
+      onSave={(kind, text) => actions.edit(editing, kind, text)}
       onRemove={() => void actions.remove(editing)}
       kept={kept?.pieceId === editing.id ? kept : undefined}
       onReopen={(words) => reopen(editing.id, words)}

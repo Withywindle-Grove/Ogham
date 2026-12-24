@@ -7,7 +7,6 @@
 // fact's and a watch lead's words also keep them as written (`marked`), for the Link in text (pw-5).
 // A section's `text` is rule text (pf-18b, docs/design/rulings/dec-place-sections-blocks-2026-11-18.md): a plain
 // string, or `{ blocks }` read by the one reader (readRuleText) and turned into the blocks RuleText draws (blocksOfRead).
-// Also the fallback for notes: a line that starts with a short label and a colon is set as a bold lead-in.
 import { linksIn, plainLinks } from '../library/linkMarks.ts';
 import { readRuleText, ruleTextLinks, ruleTextWords, type RuleText, type RuleBlock as TextBlock } from '../library/ruleText.ts';
 import { blocksOfRead, ruleBlocks, type RuleBlock } from './placeRules.ts';
@@ -144,28 +143,6 @@ function tablesById(value: RuleText | null): string[] {
   if (value === null || typeof value === 'string') return [];
   const ids = (blocks: readonly TextBlock[]): string[] => blocks.flatMap((b) => (b.kind === 'tableRef' ? [b.tableId] : b.kind === 'box' ? ids(b.blocks) : []));
   return ids(value.blocks);
-}
-
-/** Whether there's anything to show from the pack beyond the pieces (an empty part isn't drawn). */
-export const hasPlaceFacts = (f: PlaceFacts): boolean => !!f.identity || f.facts.length > 0 || f.sections.length > 0 || f.tableIds.length > 0 || f.watch !== null;
-
-// A label is a few words before a colon at the very start of a line ("Ruler:", "Arrival on the scene:"), not a
-// sentence that happens to hold a colon later on.
-const LABEL = /^([^:.!?\n]{1,40}):\s+(.+)$/;
-
-/**
- * Notes as the GM reads them (the mockup's honest fallback, frame 10): each line, a line that starts with a label and
- * a colon set as a bold lead-in; blank lines dropped; link marks as their labels.
- */
-export function noteLines(notes: string): LeadLine[] {
-  return notes
-    .split('\n')
-    .map((line) => plainLinks(line.trim()))
-    .filter(Boolean)
-    .map((line) => {
-      const found = LABEL.exec(line);
-      return found ? { lead: found[1]!.trim(), text: found[2]!.trim() } : { lead: '', text: line };
-    });
 }
 
 /** A lead-in as it sits before its text: as written, with a full stop added when it ends without punctuation. */

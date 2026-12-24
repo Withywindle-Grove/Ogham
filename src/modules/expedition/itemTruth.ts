@@ -9,8 +9,7 @@
 import { defineCommand, fromError, isGm, isMember, ok, type CommandResult } from '../../core/commands.ts';
 import type { LogEvent } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
-import { findOf, rowKey } from './findSend.ts';
-import type { HoardRow } from './hoard.ts';
+import { findOf } from './findSend.ts';
 import { pieceShowOf } from './placePlay.ts';
 import { itemTruthSentence } from './placeLog.ts';
 
@@ -64,12 +63,6 @@ function sentLinesOf(events: readonly LogEvent[]): { placeId: string; itemKey: s
   });
 }
 
-/** The lines a hoard's thing went to (B15: "wherever it is held"): `entry`'s thing row, sent from this place. */
-export function heldLinesOf(events: readonly LogEvent[], placeId: string, entry: number): string[] {
-  const wanted = rowKey({ entry, kind: 'thing' } as Pick<HoardRow, 'entry' | 'kind'>);
-  return sentLinesOf(events).flatMap((sent) => (sent.placeId === placeId && sent.itemKey === wanted ? [sent.line.targetId] : []));
-}
-
 /** A thing the GM's send found: where, and what the line was made as. */
 export interface FoundThing {
   placeId: string;
@@ -104,15 +97,4 @@ export async function loadRevealed(db: Db, pieces: readonly string[]): Promise<S
   const found = await db.from('piece_shows').select('piece_id').in('piece_id', [...pieces]).eq('undone', false);
   if (found.error) return null;
   return new Set((found.data as { piece_id: string }[]).map((s) => s.piece_id));
-}
-
-/**
- * Who holds each of these lines now (the eye's toast, HM3): the character's or hireling's id, or null for the party
- * stash; a line no longer there is left out. Null if it couldn't be read.
- */
-export async function loadHolders(db: Db, lines: readonly string[]): Promise<Map<string, string | null> | null> {
-  if (lines.length === 0) return new Map();
-  const found = await db.from('inventory_lines').select('id, actor_id').in('id', [...lines]);
-  if (found.error) return null;
-  return new Map((found.data as { id: string; actor_id: string | null }[]).map((l) => [l.id, l.actor_id]));
 }

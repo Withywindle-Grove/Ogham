@@ -1,23 +1,22 @@
 // dec5-gaps piece F (#192; G-228, dg-10 to dg-16, dg-19): what a person carries, on the GM's place page. Page 50,
-// approved by Francis 2026-11-28 with findings 1, 5 and 6. Her piece gains a Carries line, under no label since fxl-2
-// (on a phone above her stat line, finding 5); her words and arrow open her sheet, the find sheet (TR1, `HoardSheet.tsx`)
-// in the person's dress: over the title the place, her name, the piece's words, "Carries" and a row a thing (the book's
-// note under it), "Sent before" for things sent at another place, "Edit the piece's words" last; no "Send all" and no
+// approved by Francis 2026-11-28 with findings 1, 5 and 6. Her sheet is the find sheet (TR1, `HoardSheet.tsx`) in the
+// person's dress: the pack's box, "Carries" and a row a thing (the book's note under it), "Sent before" for things sent
+// at another place, "Edit the piece's words" last; no "Send all" and no
 // accent (finding 1). A thing she still holds opens the one Give sheet (97-G27; #1672), through piece E's held key
 // (`find.give`), or `find.giveOutside` for someone outside the party; once sent, its sheet says where it went, with Take it
 // back (`find.undo`). What she still holds is counted from the GM's log (dg-12), never stored. Everything here is the
 // GM's: her entry is GM-only, so nothing reaches a player.
 // Piece Q (#228; dgc-5, dgc-6, dgc-14, sb4-11 to sb4-13): each "Sent before" line is a row that opens that thing's sheet,
 // "Sent to Wren at 4. The Customs Shed, turn 3.", with Take it back wherever she is now; Take it back's toast has Undo
-// (the built send again); the names keep the pack's capitals; her words name her, not "she".
+// (the built send again); the names keep the pack's capitals; a failed read names her, not "she".
 // FX3-11 (#869; fx3-12, fx3-14; page 77, 77-I2): her sheet's Send all, the one accent, opens the Give sheet for every row
-// she can still give, coin included (elb-8); one send, one Undo. Her piece keeps its arrow throughout.
+// she can still give, coin included (elb-8); one send, one Undo.
 // EB4 (#801; sdq-1, sitting B): her coin is a row sent as coin by the built send, and leaves her list once sent; a
-// priced lump is a thing by its words and stays as sent. The drawn sheet and line are in `PersonSheetView.tsx`.
+// priced lump is a thing by its words and stays as sent. The drawn sheet is in `PersonSheetView.tsx`.
 // #1673 (scene-build SB4; page 97, 97-G29): her box in the place's words opens the sheet, whether she carries anything or
 // not and with or without a piece, at a place read ahead too (there Give, Send all and Fight say that the party isn't
 // here). It shows the pack's box, then Carries, then Fight and Send all. Hire waits for its own approved picture.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { capitalised } from '../core/chargeUnit.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCommandLog, type LogEvent } from '../core/events.ts';
@@ -26,8 +25,6 @@ import { giveFind, goneUnits, loadClockChanges, loadSentPlaces, sentHeld, second
 import { giveOutside, leftOf, loadDestroyed, taken, type DestroyedUnits, type Take } from '../modules/expedition/hoardUnits.ts';
 import { CANNOT_SEND_COIN_WORDS, heldAllSentWords, heldCoinSentWords, heldCount, heldGivable, heldGiveTitle, heldSendAllWords, heldSendOf, heldSomeWords } from '../modules/expedition/personGive.ts';
 import {
-  carriesUnreadWords,
-  carriesWords,
   heldCoinUnits,
   heldPieces,
   heldSentWords,
@@ -54,11 +51,11 @@ import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
 import { useGiveToasts } from './giveToasts.tsx';
 import { SentSheet, sentPieceWords } from './HoardSheet.tsx';
 import { registry } from './services.ts';
-import { CarriesLine, PersonSheetView } from './PersonSheetView.tsx';
+import { PersonSheetView } from './PersonSheetView.tsx';
 import { usePersonSetting } from './usePersonSetting.tsx';
 import './PersonSheet.css';
 
-export { CarriesLine, PersonSheetView };
+export { PersonSheetView };
 
 /** The person a piece names ("NPC: <id>"), or null for any other piece. */
 export const personIdOf = (piece: Piece): string | null => (piece.kind === 'person' ? (idsInFacts(piece.gm).find((w) => w.kind === 'npc')?.id ?? null) : null);
@@ -361,16 +358,8 @@ export function usePersonThings({
     ) : null;
 
   return {
-    /** Whether what she carries is known: she holds something an attached pack has (page 50). */
-    opens: (piece: Piece): boolean => statesOf(personIdOf(piece)) !== null,
     open: (who: OpenedPerson) => setOpen({ who }),
     close,
-    /** Her Carries line, or null: a piece that names no one who carries anything, or still loading, is as today. */
-    carriesOf: (piece: Piece): ReactNode => {
-      if (unreadOf(personIdOf(piece))) return <span className="person-carries">{carriesUnreadWords(setting?.holds.get(personIdOf(piece) ?? '')?.name ?? 'Someone')}</span>;
-      const found = statesOf(personIdOf(piece));
-      return found ? <CarriesLine {...carriesWords(found, nameOf)} /> : null;
-    },
     /** Whether her sheet is open (Move on plain behind it, as TR1). */
     isOpen: sheets !== null,
     sheets: sheets && <SheetScope.Provider value>{sheets}</SheetScope.Provider>,

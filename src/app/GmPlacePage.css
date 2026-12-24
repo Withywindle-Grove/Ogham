@@ -112,13 +112,6 @@
   line-height: var(--line-body);
 }
 
-/* A word of the description that names another piece (p2p-10; LA1): bold and underlined. */
-.place-page__named {
-  font-weight: var(--weight-book-name);
-  text-decoration: underline;
-  text-underline-offset: var(--space-1);
-}
-
 /* Hide all at the right of the town's "Places in town" head (GmTownParts; hx-2). */
 .place-page__foot-end {
   display: flex;
@@ -129,80 +122,12 @@
   margin-inline-start: auto;
 }
 
-/* Notes, fully folded (p2p-12; LA1): the word and the fold mark on one row, a dotted rule above it; opened, the notes
-   and then the pack's source line. */
-.place-page__notes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  border-top: var(--row-rule);
-}
-
-.place-page__notes-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-block-size: var(--tap);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.place-page__notes-word {
-  font-weight: var(--weight-book-name);
-}
-
-.place-page__notes-body {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.place-page__notes-body > .field {
-  align-self: stretch;
-}
-
-/* A piece: its words (the tap that edits it) and the bare eye at the right (ds-2). */
+/* A row with the bare eye at its right (ds-2): the place's picture. */
 .place-page__piece {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-}
-
-.place-page__piece-words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  min-block-size: var(--tap);
-  padding: var(--space-2) 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.place-page__piece-text {
-  font-size: var(--text-16);
-  line-height: var(--line-body);
-  overflow-wrap: break-word;
-}
-
-.place-page__fact {
-  color: var(--muted);
-  font-size: var(--text-14);
-  line-height: var(--line-body);
 }
 
 .place-page__eye {
@@ -287,7 +212,6 @@
   min-width: 0;
 }
 
-.place-page__picture-actions,
 .place-page__adds {
   display: flex;
   flex-wrap: wrap;
@@ -297,74 +221,6 @@
 /* Piece and Picture, one height in a row (ruled 2026-11-18; both stacked buttons with their icons since #1133 B, I1). */
 .place-page__adds > .button-secondary {
   align-self: stretch;
-}
-
-/* The piece's form, in place at the foot of Pieces (frame 7). */
-.place-page__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: var(--line-hair) solid var(--control);
-  border-radius: var(--radius-card);
-}
-
-.place-page__form-title {
-  margin: 0;
-  font-size: var(--text-20);
-  font-weight: var(--weight-book-name);
-}
-
-.place-page__form-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: var(--row-rule);
-}
-
-.place-page__form-end {
-  display: flex;
-  gap: var(--space-2);
-  margin-inline-start: auto;
-}
-
-/* B15 (pg30-1; HM1); sf-8 (page 44, TR1): the arrow before a Treasure piece's eye, a 44 px tap that opens its find
-   sheet as its words do, the piece's gap (8 px) from the eye. */
-.place-page__opens {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  inline-size: var(--tap);
-  block-size: var(--tap);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.place-page__opens:active {
-  background: var(--tint);
-}
-
-/* fxl-1 (page 67, 67-2 A, 67-11 B): a Treasure piece's Give…, the Stacked button where its arrow stood, the piece's gap
-   (8 px) from the eye and level with it however far its words wrap (a secondary button sits at the row's top). */
-.place-page__piece > .place-page__give {
-  align-self: center;
-}
-
-/* Spec scene-pack, piece B (#205; sf-6b; page 44, DT1, DT2; page 50): a piece's detail rows, each a line of the list
-   under its piece at the card's whole width; the list's own dotted rule between them, so the row draws none. Her
-   Carries line on a tablet is a quiet line of its own after her row. */
-.place-page__detail .book-detail {
-  border: 0;
-}
-
-.place-page__detail--line {
-  padding-block: var(--space-2);
 }
 
 /* A button on its own row, the card's whole width: Hidden here (#949). */

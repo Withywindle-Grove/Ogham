@@ -100,10 +100,6 @@ const FOCUS_CALLS: Record<string, number> = {
   // A step into a place inside, or Back (town-rest piece G): the wide sheet's card itself, never a field, only after
   // the tap (the row tapped has gone).
   '/src/app/TownPlaceSheet.tsx': 1,
-  // A Treasure piece's Give… and its arrow swap places when the last thing goes or comes back (fxl-1, FX2 #656): the
-  // row's new button (Give… or the arrow, both buttons), only when focus has fallen to the page after the swap or after
-  // the find sheet closes; never on open and never a text field.
-  '/src/app/PlaceCard.tsx': 1,
   // The marching order's list (97-P4, #1656): the arrow just tapped keeps the focus as its row moves, a button, only
   // after the tap, never on open and never a field.
   '/src/app/MarchingOrderList.tsx': 1,

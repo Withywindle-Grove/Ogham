@@ -4,7 +4,7 @@
 //   the GM's wilderness day stands on the same page as any place (#1669; spec scene-build SB2): the day controls under the
 //   place's card, the marching order in the other column;
 //   the GM's place page has no "+ Picture" (gpp-1); a place's picture is hidden, with no toast, the GM shows it with its
-//   own eye (ruled B, no toast), and the log's Undo takes it off again; a player's place line shows the picture only when the scene gives them one;
+//   own eye (ruled B, no toast), and the log's Undo takes it off again; a player's place card shows the picture only when the scene gives them one;
 //   a Move that sets off a check (alsoWhen) puts its Hit / Miss line on the time strip's card; its Undo takes it off.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { typePlace } from '../testing/pickPlace.ts';
@@ -20,7 +20,7 @@ import type { Place } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { PlaceLine } from './PlaceCard.tsx';
+import { PlayersPlaceCard, type PlayersPlaceCardProps } from './PlayersPlaceCard.tsx';
 import { startExpedition } from '../testing/depart.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { closePopUp, openDue } from '../testing/openWaiting.ts';
@@ -201,17 +201,16 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     expect(await screen.findByRole('button', { name: 'Picture: open it' })).toBeTruthy();
   });
 
-  // Purpose: a player's "where you are" shows the place's picture only when the scene gives them one (the database
-  // gives it only once the GM shows the picture itself); the picture alone shows the place's name with it.
-  it("a player's place line shows the picture only when the scene gives one", async () => {
-    const db = world.db;
-    const { container, rerender } = render(<PlaceLine db={db} campaignId="c" place={{ group: 1, name: 'Moss Landing', pieces: [], pictureAssetId: null }} />);
-    expect(container.innerHTML).toBe('');
-    rerender(<PlaceLine db={db} campaignId="c" place={{ group: 1, name: 'Moss Landing', pieces: [{ id: 'p', kind: 'exit', text: 'A jetty, rotten' }], pictureAssetId: null }} />);
+  // Purpose: a player's place card shows the place's picture only when the scene gives them one (the database gives it
+  // only once the GM shows the picture itself).
+  it("a player's place card shows the picture only when the scene gives one", async () => {
+    const card = (picture: PlayersPlaceCardProps['picture']) => <PlayersPlaceCard here={{ placeId: 'p-1', name: 'Moss Landing' }} bookRows={[]} visited={[]} knowledge={[]} rules={[]} {...(picture ? { picture } : {})} />;
+    const { rerender } = render(card(undefined));
+    expect(screen.getByRole('heading', { name: 'Moss Landing' })).toBeTruthy();
     expect(screen.queryByRole('img', { name: /picture/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /picture/ })).toBeNull();
-    rerender(<PlaceLine db={db} campaignId="c" place={{ group: 1, name: 'Moss Landing', pieces: [], pictureAssetId: 'asset-1' }} />);
-    expect(screen.getByRole('heading', { name: 'Moss Landing' })).toBeTruthy();
+    expect(screen.queryByText('The picture couldn’t load.')).toBeNull();
+    rerender(card({ db: world.db, campaignId: 'c', assetId: 'asset-1' }));
     // No such file for this reader: it says so, and never shows another picture. (Changed by TC8, #270: the failed
     // link says the failed file's line, with Try again; the old words are gone.)
     expect(await screen.findByText('The picture couldn’t load.')).toBeTruthy();

@@ -36,7 +36,7 @@ import type { Db } from '../../src/core/supabase.ts';
 import { latestChange, undoChange } from '../../src/core/undo.ts';
 import { giveFind, sendOf, undoFind } from '../../src/modules/expedition/findSend.ts';
 import { hoardRows, magicPieceOf } from '../../src/modules/expedition/hoard.ts';
-import { heldLinesOf, showItemTruth } from '../../src/modules/expedition/itemTruth.ts';
+import { foundAtOf, showItemTruth } from '../../src/modules/expedition/itemTruth.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
 import { hidePiece, loadGroupPlaces, showPiece, type GroupPlace } from '../../src/modules/expedition/placePlay.ts';
 import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
@@ -170,7 +170,11 @@ describe('B15: a hoard as one piece, a magic item’s truth as a piece', () => {
 
     // Where the lantern is, read from the GM's log.
     const log = await loadLog(asDb(world.gm), world.campaignId, { verbose: true });
-    const held = heldLinesOf(log!.events, placeId, 2);
+    const lines = must(await world.admin.from('inventory_lines').select('id').eq('campaign_id', world.campaignId)) as { id: string }[];
+    const held = lines.map((l) => l.id).filter((id) => {
+      const found = foundAtOf(log!.events, id);
+      return found?.placeId === placeId && found.itemKey === '2:thing';
+    });
     expect(held).toHaveLength(1);
     lanternLine = held[0]!;
     const lantern = must(await world.admin.from('inventory_lines').select('name, qty, actor_id').eq('id', lanternLine).single());
