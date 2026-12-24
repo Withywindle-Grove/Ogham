@@ -129,7 +129,7 @@ Interprets a setting's hooks (fill, warn, factor, remind) through the shared for
 - Inputs: base role (GM/player), ownership, title power bundles, campaign settings, fiat.
 - Enforced twice: in the app (to hide controls) and in Supabase row-level security (the real gate).
 - See `03-roles-permissions.md`.
-- **A write limit** (#1606; `20261225070000_db_1606_write_limit.sql`): one person writes at most 120 times a minute. PostgREST runs `request_gate.count_write()` before each data request (`pgrst.db_pre_request`); a write over the limit is refused with status 429 and changes nothing. Reads, read-only functions, signed-out visitors and the service key are not counted. A script that writes faster as a person uses `patientFetch` (`scripts/patient-fetch.mjs`).
+- **A write limit** (#1606; `20261225070000_db_1606_write_limit.sql`): one person writes at most 120 times a minute. PostgREST runs `request_gate.count_write()` before each data request (`pgrst.db_pre_request`); a write over the limit is refused with status 429 and changes nothing. Reads, read-only functions, signed-out visitors and the service key are not counted. A map picture sent to a group is one write: only its first request (`start_level_copy`) is counted. A script that writes faster as a person uses `patientFetch` (`scripts/patient-fetch.mjs`).
 
 ## Offline
 

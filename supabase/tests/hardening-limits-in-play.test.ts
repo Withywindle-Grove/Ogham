@@ -5,6 +5,8 @@
 // Purposes, one sentence each:
 //   - Importing a pack, attaching it, keeping its pictures and updating it stay far below 120 writes, however many entries it has.
 //   - A GM's busy round of a fight (two changes of hit points, a status and a roll for each of 12 fighters, and undos) is never refused.
+//   - A map picture sent again to a group is one counted write, so a busy map with several groups leaves the GM's others free.
+//   - The two requests of a send that are not counted do nothing but for a copy that a counted request started, and only for the GM.
 //   - Players and the GM on one internet address each have their own 120 writes a minute.
 //   - The longest texts a pack may hold are stored, reach a character's things whole, and leave the character saveable.
 //   - A pack over each limit (#1609) is refused in the app's words for that limit (#2059), so the two sides can't drift apart.
@@ -13,12 +15,14 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, TOO_LONG } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
-import { packPicturePath } from '../../src/core/files.ts';
+import { assetPath, FILES_BUCKET, packPicturePath } from '../../src/core/files.ts';
 import { recordRoll } from '../../src/core/rolls.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
 import { editCharacter, toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { setHp } from '../../src/modules/characters/hp.ts';
+import { addLevelGrid, asOfGrid, loadTakeBacks, sendLevelView, setLevelView } from '../../src/modules/expedition/dungeonMaps.ts';
+import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { addStatus } from '../../src/modules/expedition/statusPlay.ts';
 import { addItem } from '../../src/modules/inventory/inventory.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
@@ -171,6 +175,69 @@ it("a GM's busy round for 12 fighters is never refused, and counts one write a t
   for (const line of lines) await as(gm, undoChange, { campaignId: world.campaignId, eventId: line.id as string, authorUserId: gm.id });
   // One counted write for each tap, so a person would need two taps a second for a whole minute to reach the limit.
   expect(countOf(gm)).toBe(FIGHTERS * 4 + lines.length);
+});
+
+it('a map picture sent again to a group counts one write, not one for each of its three requests (#1925)', { timeout: 60_000 }, async () => {
+  const { gm, campaignId } = { gm: world.gm, campaignId: world.campaignId };
+  const map = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'A plan', visibility: 'gm' }).select('id').single()).id as string;
+  const placeId = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Reed Stair', map_asset_id: map }).select('id').single()).id as string;
+  await as(gm, startExpedition, { campaignId, mode: 'dungeon', placeId });
+  const grid = (await as(gm, addLevelGrid, { campaignId, placeId, assetId: map, width: 10, height: 8, feet: 5, pixels: 70, walls: [], doors: [] })).id;
+  const send = async (viewAssetId: string | null, words: string) =>
+    as(gm, sendLevelView, {
+      campaignId, gridId: grid, viewAssetId, asOf: asOfGrid(await loadTakeBacks(asDb(gm), campaignId), grid), name: 'The players’ map', image: new Blob([words], { type: 'image/png' }),
+    });
+  let shown = await send(null, 'first');
+  await as(gm, setLevelView, { campaignId, gridId: grid, group: 1, assetId: shown, asOf: asOfGrid(await loadTakeBacks(asDb(gm), campaignId), grid) });
+  newMinute(gm);
+  const sends = 5;
+  for (let n = 0; n < sends; n += 1) shown = await send(shown, `again ${n}`);
+  expect(countOf(gm)).toBe(sends);
+  // Each send did all it does: the newest copy is tied, and the ones it replaced are gone.
+  expect(must(await world.admin.from('level_grid_views').select('asset_id').eq('grid_id', grid).eq('undone', false))).toEqual([{ asset_id: shown }]);
+  expect(must(await world.admin.from('assets').select('id').eq('campaign_id', campaignId).eq('kind', 'mapView'))).toEqual([{ id: shown }]);
+});
+
+it('the two requests that end a send are no free way round the limit: at the limit they do nothing but for a copy a counted request started, and only for the GM (#1925)', { timeout: 60_000 }, async () => {
+  const { gm, playerA, campaignId } = world;
+  const map = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'A plan', visibility: 'gm' }).select('id').single()).id as string;
+  const placeId = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Eel Cellar', map_asset_id: map }).select('id').single()).id as string;
+  const grid = (await as(gm, addLevelGrid, { campaignId, placeId, assetId: map, width: 10, height: 8, feet: 5, pixels: 70, walls: [], doors: [] })).id;
+  const as_of = asOfGrid(await loadTakeBacks(asDb(gm), campaignId), grid);
+  const start = () => gm.db.rpc('start_level_copy', { grid, copy_name: 'The map' });
+  const show = (person: Person, replaces: string, asset: string) => person.db.rpc('send_level_view', { grid, replaces, asset, as_of });
+  const remove = (person: Person, copies: string[]) => person.db.rpc('delete_spare_copies', { campaign: campaignId, copies });
+  const upload = async (copy: string) => expect((await gm.db.storage.from(FILES_BUCKET).upload(assetPath(campaignId, copy), new Blob([copy], { type: 'image/png' }), { contentType: 'image/png' })).error).toBeNull();
+  const copies = async () => must(await world.admin.from('assets').select('id').eq('campaign_id', campaignId).in('id', [first, second, map])).map((a) => a.id as string).sort();
+
+  const first = must(await start()) as string;
+  await upload(first);
+  await as(gm, setLevelView, { campaignId, gridId: grid, group: 1, assetId: first, asOf: as_of });
+  const second = must(await start()) as string;
+  await upload(second);
+  const fillMinute = (person: Person) =>
+    runSql(sqlTarget(), `insert into private.recent_writes (user_id, written_at) select '${person.id}', clock_timestamp() from generate_series(1, ${MOST})`);
+  fillMinute(gm);
+  fillMinute(playerA);
+
+  // No player, at the limit or not, and nothing of it is done.
+  for (const refused of [await show(playerA, first, second), await remove(playerA, [first, second])]) expect(refused.error).toMatchObject({ code: '42501' });
+  // No new copy at the limit, and none that was never started.
+  expect((await start()).error).toMatchObject({ code: 'GR429' });
+  expect((await show(gm, first, crypto.randomUUID())).error).not.toBeNull();
+  expect((await show(gm, first, map)).error).not.toBeNull();
+  // Nothing in use, just started or the GM's own is deleted.
+  expect(await remove(gm, [first, second, map])).toMatchObject({ data: 0, error: null });
+  expect(await copies()).toEqual([first, second, map].sort());
+  // The copy that was started and counted before the limit is shown, once.
+  expect(await show(gm, first, second)).toMatchObject({ data: [first], error: null });
+  expect((await show(gm, second, second)).error).not.toBeNull();
+  expect((await show(gm, first, second)).error).not.toBeNull();
+  // The one it replaced goes, once its file is gone.
+  expect((await gm.db.storage.from(FILES_BUCKET).remove([assetPath(campaignId, first)])).error).toBeNull();
+  expect(await remove(gm, [first, second, map])).toMatchObject({ data: 1, error: null });
+  expect(await remove(gm, [first, second, map])).toMatchObject({ data: 0, error: null });
+  expect(await copies()).toEqual([second, map].sort());
 });
 
 it('three people on one address each write 110 times in a minute, and none is refused', { timeout: 60_000 }, async () => {

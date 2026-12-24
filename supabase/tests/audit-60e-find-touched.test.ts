@@ -3,7 +3,8 @@
 //   * a find that is worn, pinned or has charges used stops the Undo, and stands;
 //   * a find with a thing put inside it stops the Undo, and both stand;
 //   * a find given away and given back stops it too: those changes stand;
-//   * an untouched find still goes, and so does one whose later change was undone.
+//   * an untouched find still goes, and so does one whose later change was undone;
+//   * a find whose count the clean-up of #1995 hid, with no log line, is untouched; one whose count a GM hid is not.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -14,6 +15,8 @@ import { applyActivity, undoActivity } from '../../src/modules/expedition/activi
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { startTravelDay } from '../../src/modules/expedition/travelPlay.ts';
 import { moveItem } from '../../src/modules/inventory/inventory.ts';
+import { runSql } from './sqlQuery.mjs';
+import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -125,6 +128,28 @@ describe('undoing an activity whose find was touched (#2006)', () => {
     expect(await undo(f.run)).toMatchObject({ ok: true });
     expect(await lineOf(f.line)).toEqual([]);
     expect(await undone(f.run)).toBe(true);
+  });
+
+  // Purpose: the clean-up of #1995 hides the count of an unidentified find with no log line and no new version; nobody
+  // touched the find, so its Undo still works. A GM who hides the count leaves a log line, and that still stops it.
+  it('takes out a find whose count the clean-up of #1995 hid, not one whose count a GM hid', async () => {
+    const quiet = await find();
+    runSql(
+      sqlTarget(),
+      `do $$ begin
+        alter table public.inventory_lines disable trigger user;
+        update public.inventory_lines set charges_hidden = true where id = '${quiet.line}';
+        alter table public.inventory_lines enable trigger user;
+      end $$`,
+    );
+    expect((await lineOf(quiet.line))[0]!.version).toBe(1);
+    expect(await undo(quiet.run)).toMatchObject({ ok: true });
+    expect(await lineOf(quiet.line)).toEqual([]);
+
+    const hidden = await find();
+    must(await world.admin.from('inventory_lines').update({ charges_hidden: true }).eq('id', hidden.line).select('id'));
+    expect(await undo(hidden.run)).toMatchObject({ ok: false, message: expect.stringContaining('was used or moved') });
+    expect(await lineOf(hidden.line)).toHaveLength(1);
   });
 
   // Purpose: the refusal says "Undo the later change first", so once that change is undone, the activity's Undo works.

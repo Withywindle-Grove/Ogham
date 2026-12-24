@@ -45,10 +45,11 @@ begin
     if as_made is null then
       touched := line.version > 1;
     else
-      -- A column added since the find was made is not in the log's copy, so it is not compared.
+      -- A column added since the find was made is not in the log's copy, so it is not compared. Nor is whether its count
+      -- is hidden: #1995's clean-up sets that with no log line, and a person's change of it has one (asked below).
       touched := exists (
         select 1 from jsonb_each(to_jsonb(line)) now_is
-        where now_is.key not in ('updated_at', 'version') and as_made ? now_is.key
+        where now_is.key not in ('updated_at', 'version', 'charges_hidden') and as_made ? now_is.key
           and now_is.value is distinct from (as_made -> now_is.key)
       );
     end if;

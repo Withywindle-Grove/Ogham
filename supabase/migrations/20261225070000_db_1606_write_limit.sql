@@ -6,8 +6,8 @@
 -- "Securing your API", pre-request function). The function counts the signed-in person's writes of the last minute and
 -- refuses one over the limit with status 429, before anything of it runs.
 --   - Not counted: a read of rows; a call of a function the database marks as read-only (stable or immutable: it cannot
---     write); a request with no signed-in person (signed out, or the service key); sign-in, files and live updates,
---     which PostgREST does not serve.
+--     write); the two requests that end the send of a map picture, whose start is counted (#1925); a request with no
+--     signed-in person (signed out, or the service key); sign-in, files and live updates, which PostgREST does not serve.
 --   - A write that is refused later, or fails, takes its count back with it: it left nothing behind.
 --   - One row a write, and not one counter a minute: two writes of one person at the same moment would wait for each
 --     other on a counter, for as long as the slower one runs. Two at once can both pass the last place; that is fine.
@@ -51,6 +51,12 @@ begin
     select bool_and(p.provolatile <> 'v') from pg_catalog.pg_proc p
     where p.proname = called and p.pronamespace = 'public'::regnamespace
   ) then
+    return;
+  end if;
+  -- One map picture sent to a group is one write, as it was before #1925 made it three requests: its start is counted
+  -- (public.start_level_copy). These two end the same send. The first shows a started copy once, so it can't run more
+  -- often than copies start; the second deletes only copies that were replaced or never shown.
+  if called in ('send_level_view', 'delete_spare_copies') then
     return;
   end if;
 
