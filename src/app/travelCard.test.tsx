@@ -5,7 +5,7 @@
 //   The GM's Scene shows "<name> N of M" from the slowest member, and the day starts by itself.
 //   Move previews the cost, writes the move with an Undo toast, and a short move leaves points owed tomorrow.
 //   A player sees the points left, the ground around them and Force march (counts once); Lost is secret unless Open.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openLog, openTab } from '../testing/playerTabs.ts';
 import { nextStep } from '../testing/nextStep.ts';
 import { typePlace } from '../testing/pickPlace.ts';
@@ -122,6 +122,42 @@ describe('The travel card (M5b step 1)', () => {
     await user.click(screen.getByRole('button', { name: /^Strides 9 of 9/ }));
     const why = within(await screen.findByRole('dialog', { name: 'Strides today' }));
     expect(why.getByText('Slowest: Ash (speed 95)')).toBeTruthy();
+  });
+
+  // Purpose (SB1; #1680): where the GM explores the party's place as a Dungeon, weather that costs points costs none, on
+  // the card and in the day's budget it keeps, and no smaller budget is written on the way there; in the Wilderness it does.
+  it('the weather costs the day no points where the GM explores the place as a Dungeon', async () => {
+    const { gm, campaign, wren, ash } = table();
+    withRules(campaign, gm);
+    carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
+    const user = await openScene(gm, true);
+    await startTrip(user);
+    const place = world.tables.group_places.find((g) => !g.moved_on)!.place_id;
+    const at = new Date().toISOString();
+    const choice = { id: 'choice-field', campaign_id: campaign, place_id: place, way: 'dungeon', over_mark: false, undone: false, created_at: at, updated_at: at };
+    world.tables.exploration_choices.push(choice);
+    world.tables.weather_rolls.push({
+      id: 'weather-mud', campaign_id: campaign, expedition_id: world.tables.expeditions[0]!.id, period: 0, starts_at: 0, table_id: 'mire-weather', roll: '2', result: 'Sucking mud', tags: ['mired'],
+      entered_by: gm, entered_at: at, updated_at: at, corrected_by: null, undone: false, version: 1,
+    });
+    /** His Scene opened afresh. */
+    const reopen = async () => {
+      cleanup();
+      render(<Root db={world.db} />);
+      await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+      await openTab(user, 'Scene');
+    };
+    const budgets = () => world.tables.events.filter((e) => String(e.type).startsWith('travel.')).length;
+    const before = budgets();
+    await reopen();
+    expect(await screen.findByRole('button', { name: /^Strides 9 of 9/ })).toBeTruthy();
+    await act(async () => new Promise((done) => setTimeout(done, 400)));
+    expect([rowOf().total, budgets()]).toEqual([9, before]);
+
+    choice.way = 'wilderness';
+    await reopen();
+    expect(await screen.findByRole('button', { name: /^Strides 7 of 7/ })).toBeTruthy();
+    expect(rowOf().total).toBe(7);
   });
 
   // Purpose: the expedition's first day is stored as day 0 (the card says "Day 1" by adding one).

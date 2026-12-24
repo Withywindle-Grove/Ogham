@@ -1,8 +1,8 @@
-// The jetty as a pack marks it for the Scene (PF1), for the layout page (`&bookRows=1|folds|long`) and the gallery's specimen
-// (#1671): `1` the words of page 97 (97-G1, 97-H2), `folds` the long store of page 102 (102-G1, 102-G2, 102-H1) with its
-// headings, `long` the messy one, with the longest text, names and numbers.
-// Invented (hard rule 2).
-import { CRAB_ALT } from './shownPictures.ts';
+// The jetty as a pack marks it for the Scene (PF1), for the layout page (`&bookRows=1|folds|long|pictures|picturesLong`) and the
+// gallery's specimen (#1671): `1` the words of page 97 (97-G1, 97-H2), `folds` the long store of page 102 (102-G1, 102-G2,
+// 102-H1) with its headings, `long` the messy one, with the longest text, names and numbers; `pictures` and `picturesLong`
+// the last two with pictures in their text (#2043). Invented (hard rule 2).
+import { BINS_ALT, CRAB_ALT, LAMPS_ALT } from './shownPictures.ts';
 
 interface BookPlace {
   /** What the place's pack entry gets on top of its own. */
@@ -179,7 +179,77 @@ const LONG: BookPlace = {
   ],
 };
 
-export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG } as const;
+/** A place with these pictures in its text (#2043): each stands before the block at its place in the text, counted from 0. */
+function withPictures({ place, entries }: BookPlace, pictures: readonly { before: number; id: string; type?: 'art' | 'crop'; alt?: string; title?: string }[]): BookPlace {
+  const blocks = (place.gm as { text: { blocks: Record<string, unknown>[] } }).text.blocks;
+  return {
+    place: {
+      ...place,
+      gm: { text: { blocks: blocks.flatMap((block, at) => [...pictures.filter((p) => p.before === at).map((p) => ({ picture: p.id })), block]) } },
+      // As the import keeps them: one the pack holds no image for has no words here.
+      bookPictures: pictures.filter((p) => p.type).map(({ id, type, alt = '', title = '' }) => ({ id, type, alt, title })),
+    },
+    entries,
+  };
+}
+
+/** Page 102's own (102-G1, 102-G2): the lamps as a picture, the bins as a diagram, and in the crack one that the pack names and has no file of. */
+const PICTURES = withPictures(FOLDS, [
+  { before: 2, id: 'store-art-lamps', type: 'art', alt: LAMPS_ALT, title: 'The drifting lamps' },
+  { before: 6, id: 'store-art-lost', type: 'art', alt: 'A crack in a stone floor.' },
+  { before: 9, id: 'store-crop-bins', type: 'crop', alt: BINS_ALT },
+]);
+
+/** The messy one: a tall picture before any heading, with no title; under the long heading a picture and a diagram, and last an image that the pack doesn't hold. */
+const PICTURES_LONG = withPictures(LONG, [
+  { before: 1, id: 'long-art-tower', type: 'art', alt: `A tower on a sandbank, taller than it should be. ${TIDES}` },
+  { before: 4, id: 'store-art-lamps', type: 'art', alt: LAMPS_ALT, title: `What drifts under the jetty of ${LONG_NAME}` },
+  { before: 5, id: 'store-crop-bins', type: 'crop', alt: BINS_ALT },
+  { before: 6, id: 'long-gone' },
+]);
+
+export const BOOK_PLACES = { '1': PLAIN, folds: FOLDS, long: LONG, pictures: PICTURES, picturesLong: PICTURES_LONG } as const;
+
+/** The jetty's traps (#1697; page 97, 97-G70 to 97-G75; `&traps=1`), as rows after the straw: each a hazard that names its row. */
+const TRAP_BLOCKS = [
+  { id: 'loose-planks', lead: 'Loose planks', text: 'Trap. The third plank tips under a step: a fall on the rocks, 1d6 damage. The planks on either side are sound.' },
+  { id: 'oil-jar', lead: 'Oil jar', text: 'Trap. A wire across the planks tips a jar of burning oil: 1d6 damage, and save vs breath or catch fire for 3 turns.' },
+  { id: 'iron-box', lead: 'Iron box', text: 'Locked. A needle in the clasp pricks whoever forces it without the key: save vs poison or sleep. Inside, 60 herons.' },
+];
+const TRAP_HAZARDS = [
+  { name: 'Loose planks', row: 'loose-planks', kind: 'room', chance: { die: 'd6', on: [1, 2] } },
+  { name: 'Oil jar', row: 'oil-jar', kind: 'room', chance: { die: 'd6', on: [1, 2] } },
+  { name: 'Iron box', row: 'iron-box', kind: 'treasure', chance: { die: 'd6', on: [1, 2, 3] } },
+  { name: 'Bad air', effect: 'A torch burns low.' },
+];
+/** `&traps=1` with `&bookRows=long`: a very long name with no kind and no chance, words with no name, a hoard's box. */
+const LONG_TRAP_HAZARDS = [
+  { name: `The ledger of ${LONG_NAME}`, row: 'long' },
+  { name: 'The cut pile', row: 'word', kind: 'room', chance: { die: 'd20', on: [1, 3, 5, 7, 9, 11] } },
+  { name: 'The strongbox’s needle', row: 'chest', kind: 'treasure', chance: { die: 'd6', on: [1] } },
+];
+
+/** A place of BOOK_PLACES with its traps, and the conditions and the rule that they name; `folds` has one, a heading. */
+export function withTraps(of: keyof typeof BOOK_PLACES): BookPlace {
+  const { place, entries } = BOOK_PLACES[of];
+  const { gm } = place as { gm: { text: { blocks: Record<string, unknown>[] } } };
+  if (of === 'folds') {
+    const headed = gm.text.blocks.map((b) => (b.h === 'Crack in the Floor' ? { ...b, id: 'crack' } : b));
+    return { place: { ...place, gm: { text: { blocks: headed } }, hazards: [{ name: 'Crack in the Floor', row: 'crack', kind: 'room', chance: { die: 'd6', on: [1] } }] }, entries };
+  }
+  const blocks = of === 'long' ? gm.text.blocks : gm.text.blocks.flatMap((b) => (b.id === 'straw' ? [b, ...TRAP_BLOCKS] : [b]));
+  return {
+    place: { ...place, gm: { text: { blocks } }, hazards: of === 'long' ? LONG_TRAP_HAZARDS : TRAP_HAZARDS },
+    entries: [
+      ...entries,
+      { kind: 'condition', id: 'on-fire', name: 'On fire', data: { notes: '1d6 damage each turn.' } },
+      { kind: 'condition', id: 'bog-poison', name: 'Bog poison', data: { notes: 'Sweats, then sleeps.', family: 'Poisoned' } },
+      { kind: 'condition', id: 'viper-poison', name: 'Viper poison', data: { notes: 'The arm goes dead.', family: 'Poisoned' } },
+      { kind: 'gmReferencePanel', id: 'reed-dark', name: 'In the dark', data: { title: 'In the dark', rulesFor: 'adventuring', entries: [{ heading: 'Light', text: 'A torch burns for six turns.' }] } },
+      { kind: 'gmReferencePanel', id: 'reed-traps', name: 'Traps', data: { title: 'Traps', rulesFor: 'adventuring', entries: [{ heading: 'Finding one', text: 'Whoever prods the floor ahead finds a trap on a 1 in 6.' }] } },
+    ],
+  };
+}
 
 /** Slick planks at its messiest, for "Who slipped?" (#1912; `&caught=ten`): a long question and ending, and hit points. */
 export const LONG_HITS = { ask: `Who slipped off the jetty of ${LONG_NAME}?`, done: 'in the water under the seaward half, with the eels', condition: 'numbed', damage: true };

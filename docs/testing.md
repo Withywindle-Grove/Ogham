@@ -731,7 +731,7 @@ Approved by Francis from pictures of the real screens on 2026-11-25 ("5 approved
 | Screen | Ruling | Step |
 |---|---|---|
 | The rest prompt in the players' prompt slot | p2p-flag3 (09, 2026-11-18) | 24 |
-| The players' "End expedition" pop-up (the row's tap; covered by `playersWhereTo.test.tsx` only) | d5-2 (09, 2026-11-20) | 52 |
+| The players' "End expedition" pop-up (the row's tap; drawn by no screen since #1690) | d5-2 (09, 2026-11-20) | 52 |
 | The picture button on the players' Location card | ppf-6 (c) (`design/rulings/p4-p2-flags-2026-11-20.md`) | 33 |
 
 ### M6 — encounters and fights (items so far)

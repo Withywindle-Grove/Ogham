@@ -104,7 +104,10 @@ describe('editing a piece (gp-1, gp-2)', () => {
     await ok(as(world.gm, editPiece, { campaignId: t.campaignId, piece: await t.pieceOf(arch), kind: 'clue', text: 'An archway to the east, dark beyond' }));
     // The player sees the new words in the same place of the order; the signal ticked so their screen re-reads.
     expect(await texts(world.playerA, t.campaignId)).toEqual(['An archway to the east, dark beyond', 'Stairs up, to the north']);
-    expect((await scene(world.playerA, t.campaignId))!.get(1)!.pieces[0]!.kind).toBe('clue');
+    // What kind of thing the GM filed it under stays with the GM, by every road (#2042).
+    expect((await scene(world.playerA, t.campaignId))!.get(1)!.pieces[0]!.kind).toBe('other');
+    for (const road of ['scene_pieces', 'known_places_campaign', 'known_places']) expect((must(await world.playerA.db.rpc(road, { campaign: t.campaignId })) as { kind: string }[]).map((r) => r.kind), road).toEqual(['other', 'other']);
+    expect((await t.pieceOf(arch)).kind).toBe('clue');
     expect(await tick(t.campaignId)).toBe(before + 1);
     // No show row was touched; the piece's position stands; its version moved on.
     expect(must(await world.admin.from('piece_shows').select('id, shown, shown_at, undone').eq('group_place_id', row.id).order('shown_at'))).toEqual(showsBefore);

@@ -1,0 +1,100 @@
+/* A trap's pop-up (TrapPopUp.tsx; page 97, 97-G71 to 97-G74, 97-H27 to 97-H30). Tokens only. */
+.trap-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--ink);
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+}
+
+/* The ring takes the state's colour; its glow is for show, the filled state under it says the word. */
+.trap-kind__ring {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  border: var(--line-selected) solid currentcolor;
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+/* 52 px on a tablet, 44 px on a phone (97-G71, 97-H27). */
+@media (min-width: 600px) {
+  .trap-kind {
+    font-size: var(--text-24);
+  }
+
+  .trap-kind__ring {
+    inline-size: calc(var(--tap) + var(--space-2));
+    block-size: calc(var(--tap) + var(--space-2));
+  }
+}
+
+.trap-kind__ring--armed {
+  color: var(--danger);
+}
+
+.trap-kind__ring--disarmed {
+  color: var(--safe);
+}
+
+.trap-kind__ring--sprung {
+  color: var(--spent);
+}
+
+.trap-kind__ring--armed,
+.trap-kind__ring--disarmed,
+.trap-kind__ring--sprung {
+  box-shadow: 0 0 var(--space-3) var(--glow-still) color-mix(in srgb, currentcolor 45%, transparent);
+}
+
+/* The ring, the kind and the three tools on one line, their middles level (97-G71). */
+.dialog__head:has(.trap-kind) {
+  align-items: center;
+}
+
+.dialog__lead:has(> .trap-kind) {
+  padding-block-start: 0;
+}
+
+/* 8 px between the eye, the book and the ✕: a tap that slips off the book must not open the trap to the players. */
+.trap-sheet__tools {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.trap-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.trap-sheet__words {
+  min-inline-size: 0;
+}
+
+.trap-sheet__chance {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+}
+
+.trap-sheet__chance strong {
+  font-weight: var(--weight-book-name);
+  white-space: nowrap;
+}
+
+.trap-sheet__chance .die-glyph {
+  flex: none;
+}

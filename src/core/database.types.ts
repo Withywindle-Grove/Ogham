@@ -2143,6 +2143,7 @@ export type Database = {
           campaign_id: string
           grid_id: string
           pack_id: string | null
+          shape: string | null
           ties: Json
           updated_at: string
           ways: Json
@@ -2151,6 +2152,7 @@ export type Database = {
           campaign_id: string
           grid_id: string
           pack_id?: string | null
+          shape?: string | null
           ties?: Json
           updated_at?: string
           ways?: Json
@@ -2159,6 +2161,7 @@ export type Database = {
           campaign_id?: string
           grid_id?: string
           pack_id?: string | null
+          shape?: string | null
           ties?: Json
           updated_at?: string
           ways?: Json
@@ -7994,6 +7997,13 @@ export type Database = {
         Args: { grid: string; party_group?: number }
         Returns: Json
       }
+      level_take_backs: {
+        Args: { campaign: string }
+        Returns: {
+          grid_id: string
+          take_backs: number
+        }[]
+      }
       levels_for_players: {
         Args: { campaign: string; party_group?: number }
         Returns: {
@@ -8459,15 +8469,20 @@ export type Database = {
         }
       }
       send_door_ties: {
-        Args: { grid: string; sights?: Json; ties: Json; ways: Json }
+        Args: { grid: string; shape?: string; sights?: Json; ties: Json; ways: Json }
         Returns: undefined
       }
       send_level_view: {
-        Args: { asset: string; grid: string }
-        Returns: undefined
+        Args: { as_of: number; asset: string; grid: string; replaces: string }
+        Returns: string[]
       }
       set_level_group_view: {
-        Args: { asset: string; grid: string; party_group: number }
+        Args: {
+          as_of?: number
+          asset: string
+          grid: string
+          party_group: number
+        }
         Returns: {
           asset_id: string | null
           campaign_id: string
@@ -9883,6 +9898,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      delete_spare_copies: {
+        Args: { campaign: string; copies: string[] }
+        Returns: number
+      }
       dismiss_check: {
         Args: { campaign: string; check_key: string; name: string }
         Returns: {
@@ -10022,6 +10041,7 @@ export type Database = {
           word: string
         }[]
       }
+      door_shape: { Args: { campaign: string; pack: string }; Returns: string }
       edit_item_look: {
         Args: {
           appears_as: string
@@ -12727,6 +12747,14 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      shown_images: {
+        Args: { as_player?: string; campaign: string }
+        Returns: {
+          id: string
+          kind: string
+          name: string
+        }[]
+      }
       shown_mentors: {
         Args: { campaign: string }
         Returns: {
@@ -12854,6 +12882,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      start_level_copy: {
+        Args: { copy_name: string; grid: string }
+        Returns: string
       }
       start_night: {
         Args: { campaign: string; ends_at: number; party_group: number }

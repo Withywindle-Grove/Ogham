@@ -71,6 +71,8 @@ export type IconName =
   // The Scene's top folds (sf-18; page 44, PS2 A and C, EN1): the chevron points up while open and down while folded.
   | 'chevron-up'
   | 'chevron-down'
+  // Archive a hook on the players' Quest sheet (page 97, 97-P10): a box with its lid and a slot for its label.
+  | 'archive'
   // An item's sheet pins it to the top with a star (plan m5b-players-screens-standard C): empty, then filled.
   | 'star'
   | 'star-filled'
@@ -90,7 +92,11 @@ export type IconName =
   | 'gem'
   // The Encounter tile's sheet (#1678; frames 97-G12, 97-G45): a wand for Ad-hoc, a small house for what isn't built yet.
   | 'wand'
-  | 'house';
+  | 'house'
+  // A trap by its kind (trp-1; frames 97-G70 to 97-G75, 97-P36; #1697): a pit with its stakes, the mark of a room trap and of
+  // the caught player's alert (a stand-in until its own picture comes); a jaw trap, where the pack marks no kind.
+  | 'pit-trap'
+  | 'jaw-trap';
 
 const PATHS: Record<IconName, ReactNode> = {
   // A paw print, filled: four toes and the pad.
@@ -138,6 +144,22 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M2.5 11.5L12 4l9.5 7.5" />
       <path d="M5 9.5V20h14V9.5" />
       <path d="M9 20v-6h6v6" />
+    </>
+  ),
+  // A pit in the floor, its stakes, and an arrow down into it.
+  'pit-trap': (
+    <>
+      <path d="M2 7h5v13h10V7h5" />
+      <path d="M9 20l1-6 1 6M11.5 20l1-6 1 6M14 20l.8-6 .7 6" />
+      <path d="M12 3v6M9.8 7L12 9.2 14.2 7" />
+    </>
+  ),
+  // A jaw trap laid open: two toothed jaws over their plate.
+  'jaw-trap': (
+    <>
+      <path d="M3 17a9 9 0 0 1 18 0z" />
+      <path d="M5.5 11l2.8 2 .7-3.6L12 12l3-2.6.7 3.6 2.8-2" />
+      <path d="M12 17v3M8 20h8" />
     </>
   ),
   // A key lying on its side: the round bow at the left, the shaft and two teeth (82-2's Key).
@@ -322,6 +344,13 @@ const PATHS: Record<IconName, ReactNode> = {
   chevron: <path d="M9 6l6 6-6 6" />,
   'chevron-up': <path d="M6 15l6-6 6 6" />,
   'chevron-down': <path d="M6 9l6 6 6-6" />,
+  archive: (
+    <>
+      <rect x="2.5" y="3.5" width="19" height="5" rx="1" />
+      <path d="M4 8.5v12h16v-12" />
+      <rect x="9" y="11.5" width="6" height="2.4" rx="1.2" />
+    </>
+  ),
   // Player (slice E): a crown, three points over its band.
   crown: (
     <>

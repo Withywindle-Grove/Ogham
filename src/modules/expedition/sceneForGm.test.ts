@@ -8,9 +8,8 @@
 //   3. The switches, the requests, the pins, the reveals and the undone dismissals are turned row by row; a part that is
 //      missing or not a list gives an empty list.
 // The place, the travel, the rest and the camp (ST3c, #1203), turned by gmPlaceOf:
-//   4. Where the expedition under way started, the recent start places (each name once, five), the newest place rows
-//      and the region of the first group's place, as loadStartPlace, loadRecentPlaces, loadRecentPlaceRows and
-//      loadRegionNow gave them; an answer with none gives none.
+//   4. Where the expedition under way started, the newest place rows and the region of the first group's place, as
+//      loadStartPlace, loadRecentPlaceRows and loadRegionNow gave them; an answer with none gives none.
 //   5. The party is in a settlement only when each group's newest visit stands in one (loadLastPlaces, fno-1).
 //   6. The parts both Scenes read are turned as the players' read turns them; the recharging lines keep only those
 //      that recharge; the secret timers, the people who enter the weather and who went are turned row by row; a trap
@@ -76,13 +75,11 @@ describe("the GM's place, travel, rest and camp from his Scene's one read (ST3c,
   const time = { clock: { campaign_id: 'c', seconds: 600 }, session: null, expedition: { id: 'trip', campaign_id: 'c', mode: 'creep', started_at: 0 }, latest_session: null, last_expedition: null };
 
   // Purpose 4.
-  it('gives where it started, the recent places (each name once, five), the newest place rows and the region, as their loaders did', () => {
-    const starts = ['Fenwick Hole', 'fenwick hole ', 'The Jetty', 'Reed Isle', 'Mud Steps', 'Old Weir', 'Gull Rock'].map((name, i) => ({ expedition_id: `t${i}`, name, mode: 'creep', created_at: `2026-12-0${7 - i}T10:00:00Z` }));
+  it('gives where it started, the newest place rows and the region, as their loaders did', () => {
     const placed = gmPlaceOf(
       {
         scene_time: time,
         start_place: { name: 'Fenwick Hole', mode: 'creep' },
-        expedition_places: starts,
         recent_places: [{ ...place('place-jetty', 'pack-reed'), region_id: 'region-marsh', updated_at: '2026-12-01T10:00:00Z' }],
         group_places: [visit(1, 'place-jetty', '2026-12-01T11:00:00Z'), visit(2, 'place-reeds', '2026-12-01T12:00:00Z')],
         places_here: [{ ...place('place-jetty', 'pack-reed'), region_id: 'region-marsh' }, place('place-reeds', null)],
@@ -91,24 +88,14 @@ describe("the GM's place, travel, rest and camp from his Scene's one read (ST3c,
     );
     expect(placed.trip).toBe('trip');
     expect(placed.startPlace).toEqual({ name: 'Fenwick Hole', mode: 'creep' });
-    expect(placed.recentPlaces.map((p) => p.name)).toEqual(['Fenwick Hole', 'The Jetty', 'Reed Isle', 'Mud Steps', 'Old Weir']);
     expect(placed.recentRows.map((p) => [p.id, p.name])).toEqual([['place-jetty', 'place-jetty']]);
     expect(placed.regionNow).toBe('region-marsh');
     const none = gmPlaceOf({}, {});
-    expect([none.time, none.trip, none.startPlace, none.regionNow, none.inSettlement]).toEqual([null, null, null, null, false]);
-    expect([none.recentPlaces, none.recentRows, none.recharging, none.whoWent]).toEqual([[], [], [], []]);
+    expect([none.time, none.trip, none.startPlace, none.regionNow]).toEqual([null, null, null, null]);
+    expect([none.recentRows, none.recharging, none.whoWent]).toEqual([[], [], []]);
   });
 
   // Purpose 5.
-  it('says the party is in a settlement only when every group’s newest visit stands in one', () => {
-    const town = { ...place('place-town', null), settlement: { size: 'village' } };
-    const both = [visit(1, 'place-town', '2026-12-01T11:00:00Z'), visit(1, 'place-jetty', '2026-12-01T09:00:00Z'), visit(2, 'place-town', '2026-12-01T12:00:00Z')];
-    expect(gmPlaceOf({ group_places: both, places_here: [town, place('place-jetty', null)] }, {}).inSettlement).toBe(true);
-    const one = [visit(1, 'place-town', '2026-12-01T11:00:00Z'), visit(2, 'place-jetty', '2026-12-01T12:00:00Z')];
-    expect(gmPlaceOf({ group_places: one, places_here: [town, place('place-jetty', null)] }, {}).inSettlement).toBe(false);
-  });
-
-  // Purpose 6.
   it('turns the shared parts as the players’ read does, and the recharging lines, secret timers, people and who went', () => {
     const placed = gmPlaceOf(
       {

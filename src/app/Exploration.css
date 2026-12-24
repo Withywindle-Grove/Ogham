@@ -1,0 +1,12 @@
+/* The Exploration pop-up (#1680; page 97, 97-G47): the chosen way alone is bold. */
+.exploration-sheet button[aria-pressed='false'] {
+  font-weight: 400;
+}
+
+/* Off the phone, room for each word. */
+@media (min-width: 700px) {
+  .dialog:has(.exploration-sheet) {
+    --exploration-sheet-width: 560px;
+    width: min(var(--exploration-sheet-width), 100%);
+  }
+}

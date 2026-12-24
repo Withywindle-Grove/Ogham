@@ -1,7 +1,7 @@
 // The stand-in's copy of a dungeon's doors (M11 of the Scene build, #1791, #1802; …_m11_1791_dungeon_doors.sql): which
 // door is which way, which doors no player may know of, a door's state, and what each group saw. Held to the database by
 // src/testing/scenarios/dungeonDoors.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.way_hidden from 20261223200000_m11_1791_dungeon_doors.sql
+// mirrors: private.way_hidden from 20261226020450_doors_1955_updates_and_own_states.sql
 // mirrors: private.route_ids_before from 20261224034000_ways_1822_renamed_ways.sql
 // mirrors: private.way_shown from 20261224034000_ways_1822_renamed_ways.sql
 // mirrors: private.way_state_kept from 20261224034000_ways_1822_renamed_ways.sql
@@ -9,20 +9,22 @@
 // mirrors: private.door_now from 20261224034000_ways_1822_renamed_ways.sql
 // mirrors: private.hide_copies_of_renamed_way from 20261224034000_ways_1822_renamed_ways.sql
 // mirrors: private.place_under from 20261223200000_m11_1791_dungeon_doors.sql
-// mirrors: private.level_unsafe from 20261223200000_m11_1791_dungeon_doors.sql
+// mirrors: private.pack_shape from 20261226020450_doors_1955_updates_and_own_states.sql
+// mirrors: private.level_unsafe from 20261226020450_doors_1955_updates_and_own_states.sql
 // mirrors: private.hidden_doors from 20261223200000_m11_1791_dungeon_doors.sql
-// mirrors: private.door_open from 20261223200000_m11_1791_dungeon_doors.sql
+// mirrors: private.door_open from 20261226020450_doors_1955_updates_and_own_states.sql
 // mirrors: private.door_look from 20261223200000_m11_1791_dungeon_doors.sql
 // mirrors: private.keep_sight from 20261223200000_m11_1791_dungeon_doors.sql
 // mirrors: private.keep_sights from 20261223200000_m11_1791_dungeon_doors.sql
 // mirrors: private.key_carried from 20261223200000_m11_1791_dungeon_doors.sql
 // mirrors: private.walls_joined from 20261223200000_m11_1791_dungeon_doors.sql
-// mirrors: public.send_door_ties from 20261223200000_m11_1791_dungeon_doors.sql
-// mirrors: public.set_door_state from 20261224034000_ways_1822_renamed_ways.sql
+// mirrors: public.send_door_ties from 20261226020450_doors_1955_updates_and_own_states.sql
+// mirrors: public.set_door_state from 20261226020450_doors_1955_updates_and_own_states.sql
 import type { GridWall } from '../../modules/expedition/dungeonMaps.ts';
 import { wallPieces } from '../../modules/expedition/levelFile.ts';
-import { idNow, ROUTE_FIELDS } from '../../modules/expedition/packWays.ts';
+import { idNow, isHiddenWay, ROUTE_FIELDS } from '../../modules/expedition/packWays.ts';
 import { marksNow } from '../../modules/expedition/renamedWays.ts';
+import { wayType } from '../../modules/library/routes.ts';
 
 type Row = Record<string, unknown>;
 type Refusal = { message: string; code?: string };
@@ -66,6 +68,7 @@ interface Tie {
   door: number;
   route: string;
   hidden: boolean;
+  guess?: true;
 }
 
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -73,6 +76,7 @@ const said = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 const doorsOf = (level: Row) => (level.doors as Row[] | undefined) ?? [];
 /** A JSON value as text, an object's fields in one order (Postgres compares jsonb so). */
 const asText = (raw: unknown): string => JSON.stringify(isRow(raw) ? Object.entries(raw).sort(([a], [b]) => a.localeCompare(b)) : (raw ?? null));
+const SHAPE_FIELDS = [...ROUTE_FIELDS, 'replaces', 'parentId', 'vtt'];
 const onlyKeys = (row: Row, keys: readonly string[]) => Object.keys(row).every((k) => keys.includes(k));
 
 type End = [number, number];
@@ -129,8 +133,7 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
   const wayHidden = (pack: unknown, route: unknown): boolean => {
     const entry = routeOf(pack, route);
     if (!entry) return false;
-    const whole = wholeOf(entry);
-    return whole.type === 'secret' || whole.hidden === true || ROUTE_FIELDS.some((f) => f in (secretsOf(entry) ?? {}));
+    return isHiddenWay(wholeOf(entry)) || ROUTE_FIELDS.some((f) => f in (secretsOf(entry) ?? {}));
   };
   /** A way's live mark in one of the three tables, through the pack's renames: the app's rule (`marksNow`), which the
    *  scenarios hold to the database. */
@@ -159,7 +162,18 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
     return isRow(whole.locked) ? 'locked' : whole.stuck === true ? 'stuck' : 'open';
   };
 
-  /** private.level_unsafe: a hidden way, not shown, touches the level (or may), and the GM's device has not looked at it. */
+  /** private.pack_shape: what the doors of a pack's levels are worked out from; null for no pack. */
+  const packShape = (pack: unknown): string | null => {
+    const entries = [...entriesOf(pack, 'route'), ...entriesOf(pack, 'location')];
+    const parts = entries.map((e) => {
+      const whole = wholeOf(e);
+      return JSON.stringify([e.kind, e.pack_entry_id, e.removed === true, SHAPE_FIELDS.filter((f) => f in whole).map((f) => [f, asText(whole[f]), f in (secretsOf(e) ?? {})])]);
+    });
+    return parts.length > 0 ? parts.sort().join() : null;
+  };
+
+  /** private.level_unsafe: a hidden way, not shown, touches the level (or may), and the GM's device has not looked at it as
+   *  the pack is now. */
   const unsafe = (level: Row): boolean => {
     const place = tables.places.find((p) => p.id === level.place_id);
     const pack = place?.pack_id;
@@ -177,7 +191,7 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
       }
       return true;
     };
-    const sent = tables.level_door_ties.find((t) => t.grid_id === level.id && t.pack_id === pack)?.ways as Row | undefined;
+    const sent = tables.level_door_ties.find((t) => t.grid_id === level.id && t.pack_id === pack && t.shape === packShape(pack))?.ways as Row | undefined;
     return entriesOf(pack, 'route').some((e) => {
       const id = String(e.pack_entry_id);
       if (e.removed === true || !wayHidden(pack, id) || wayShown(level.campaign_id, pack, id)) return false;
@@ -199,9 +213,9 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
     );
   };
 
-  /** private.door_open: its way's state, a plain way before a hidden one; else its own; else open. */
+  /** private.door_open: its way's state (a `guess` is none), a plain way before a hidden one; else its own; else open. */
   const doorOpen = (level: Row, door: number): boolean => {
-    const own = tiesOf(level).filter((t) => t.door === door);
+    const own = tiesOf(level).filter((t) => t.door === door && !t.guess);
     const tie = own.find((t) => !t.hidden) ?? own[0];
     const state = tie ? doorNow(level.campaign_id, tiesRow(level)?.pack_id, tie.route) : (tables.door_states.find((d) => d.grid_id === level.id && d.door_number === door && !d.undone)?.state ?? 'open');
     return ['open', 'spiked', 'broken'].includes(String(state));
@@ -287,18 +301,22 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
     : was === 'blocked' && to === (under === 'spiked' ? 'open' : (under ?? 'open'));
 
   const rpcs: Record<string, (args: Row, tag: Tag) => Result> = {
+    // Like public.door_shape: the shape of a pack the campaign has places of, for the GM alone.
+    door_shape: ({ campaign, pack }) => ({ data: parts.isGm(campaign) && tables.places.some((p) => p.campaign_id === campaign && p.pack_id === pack) ? packShape(pack) : null, error: null }),
     // Like public.send_door_ties (map.sendDoors): the GM's device says which door is which way; unlogged.
-    send_door_ties: ({ grid, ties, ways, sights }, tag) => {
+    send_door_ties: ({ grid, ties, ways, sights, shape }, tag) => {
       const level = tables.level_grids.find((g) => g.id === grid);
       if (!level || !parts.isGm(level.campaign_id)) return denied;
       if (level.replaced || level.undone) return fail('That map has changed since.');
       const pack = tables.places.find((p) => p.id === level.place_id)?.pack_id ?? null;
       const isTie = (t: unknown) =>
-        isRow(t) && onlyKeys(t, ['door', 'route', 'hidden']) && Number.isInteger(t.door) && Number(t.door) >= 0 && Number(t.door) < doorsOf(level).length && typeof t.hidden === 'boolean' && !!routeOf(pack, t.route);
+        isRow(t) && onlyKeys(t, ['door', 'route', 'hidden', 'guess']) && (!('guess' in t) || t.guess === true) &&Number.isInteger(t.door) && Number(t.door) >= 0 && Number(t.door) < doorsOf(level).length && typeof t.hidden === 'boolean' && !!routeOf(pack, t.route);
       if (!Array.isArray(ties) || !ties.every(isTie) || !isRow(ways) || (pack === null && (ties.length > 0 || Object.keys(ways).length > 0))) return fail("Those doors aren't on this map.");
-      const before = hidden(level);
-      const next = { pack_id: pack, ties: structuredClone(ties), ways: structuredClone(ways) };
+      const now = packShape(pack);
+      if ((shape ?? null) !== now) return fail('The adventure has changed since. Open the map again.');
       const row = tiesRow(level);
+      const before = row && row.shape !== now ? new Set<number>() : hidden(level);
+      const next = { pack_id: pack, ties: structuredClone(ties), ways: structuredClone(ways), shape: now };
       if (row) Object.assign(row, next, { updated_at: new Date().toISOString() });
       else tables.level_door_ties.push({ grid_id: level.id, campaign_id: level.campaign_id, ...next, updated_at: new Date().toISOString() });
       if ([...hidden(level)].some((d) => !before.has(d))) parts.holdCopies(level.id);
@@ -321,7 +339,7 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
       if (grid !== undefined && grid !== null) {
         const level = liveLevel(grid, campaign);
         if (!level) return fail('That map has changed since.');
-        if (way || !Number.isInteger(door) || Number(door) < 0 || Number(door) >= doorsOf(level).length || !tiesRow(level) || tiesOf(level).some((t) => t.door === door)) return fail("That door isn't on this map.");
+        if (way || !Number.isInteger(door) || Number(door) < 0 || Number(door) >= doorsOf(level).length || !tiesRow(level) || tiesOf(level).some((t) => t.door === door && !t.guess)) return fail("That door isn't on this map.");
         standing = tables.door_states.find((d) => d.grid_id === level.id && d.door_number === door && !d.undone);
         kept = standing;
         was = String(standing?.state ?? 'open');
@@ -330,7 +348,7 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
         const entry = way && way.length <= 200 ? routeOf(pack, way) : undefined;
         if (!entry) return fail("That isn't a way of this adventure.");
         whole = wholeOf(entry);
-        if (whole.type !== 'door' && whole.type !== 'secret' && !strict) return fail("That way isn't a door.");
+        if (!['door', 'secret'].includes(wayType(whole)) && !strict) return fail("That way isn't a door.");
         standing = tables.door_states.find((d) => d.campaign_id === campaign && d.pack_id === pack && d.route_entry_id === way && !d.undone);
         kept = doorKept(campaign, pack, way);
         was = strict ? doorNow(campaign, pack, way) : String(kept?.state ?? (isRow(whole.locked) ? 'locked' : 'stuck'));
@@ -340,7 +358,7 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
         if (way && wayHidden(pack, way) && !wayShown(campaign, pack, way)) return fail('That door is still secret. Reveal it first.');
         if (was !== said(seen)) return fail('That door has changed since. Tap it again.');
         if (!mayBecome(was, to, isRow(whole.locked), kept?.under)) return fail("That can't be done to this door now.");
-        if (to === 'locked' && !keyCarried(campaign, pack, said((whole.locked as Row).keyItemId))) return fail('Nobody in the party carries the key to this door.');
+        if (to === 'locked' && was === 'open' && !keyCarried(campaign, pack, said((whole.locked as Row).keyItemId))) return fail('Nobody in the party carries the key to this door.');
       } else if (['blocked', 'broken'].includes(was) || ['blocked', 'broken'].includes(to)) return fail('That door has changed since. Tap it again.');
       else if (was === to) return fail(`The door is ${to} already.`);
       const named = said(label).slice(0, 200) || null;

@@ -29,11 +29,6 @@ export type CampaignMenu = {
   gm?: ReactNode;
   /** The GM's campaign settings (Rules for this campaign): the gear at the drawer's top (Design on #549). A player has none. */
   settings?: () => void;
-  /**
-   * A player's Setting rules screen (the ⋯'s own item), for the players' Scene's Campaign Rules (sl-12, SC6). Absent
-   * where no player's menu stands (the GM's, and the GM's view as a player).
-   */
-  rules?: () => void;
   /** This device's rows of the screen's own, after the theme and the text size (the GM's idle fold switch, FB-14). */
   device?: ReactNode;
 };
@@ -60,13 +55,8 @@ export function PersonProvider({ name, children }: { name: string; children: Rea
  * player's Full character sheet, Company, Setting rules), `characters` the way to Your characters, `gm` the GM's
  * (Companies). `characterRows` show in the phone's drawer only.
  */
-export function CampaignMenuProvider({ items, characters, characterRows, gm, settings, rules, device, children }: CampaignMenu & { children: ReactNode }) {
-  return <CampaignItems.Provider value={{ items, characters, characterRows, gm, settings, rules, device }}>{children}</CampaignItems.Provider>;
-}
-
-/** The way to a player's Setting rules screen, as the ⋯'s item goes there; null where the menu has none (sl-12). */
-export function useCampaignRules(): (() => void) | null {
-  return useContext(CampaignItems)?.rules ?? null;
+export function CampaignMenuProvider({ items, characters, characterRows, gm, settings, device, children }: CampaignMenu & { children: ReactNode }) {
+  return <CampaignItems.Provider value={{ items, characters, characterRows, gm, settings, device }}>{children}</CampaignItems.Provider>;
 }
 
 /** The campaign's items (inside a campaign), the This device section (theme, text size) and the account section, for inside a MoreMenu. */

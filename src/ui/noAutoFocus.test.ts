@@ -63,14 +63,17 @@ const FOCUS_CALLS: Record<string, number> = {
   // (audit fix 3c on #85) the panel's first item when ⋯ is opened from the keyboard: a menu button or link, never a field.
   '/src/ui/MoreMenu.tsx': 2,
   // Help me choose (final drafts A6): the ✕ on open, the button on close; both buttons. And the stock toggle's arrow
-  // keys (TC9): from one half to the other, both buttons, only on a key press, never on open.
-  '/src/ui/parts.tsx': 2,
+  // keys (TC9): from one half to the other, both buttons, only on a key press, never on open. And the use dots (#750): when
+  // the last use is marked or given back, its button goes, so the place moves to the other one, a button, after the tap.
+  '/src/ui/parts.tsx': 3,
   // The Light pop-up's pick step (P10 audit 2–3): the first light's button as the pick opens, and Light again on Back;
   // both buttons.
   '/src/app/LightSection.tsx': 2,
   // Back to the Scene's Light fact once a light is lit (P10 audit 1): the fact, a button, never a field. And after
   // "Got it" puts a players' revealed card away (sf-7b): the next revealed card's "Got it", a button, never a field.
   '/src/app/SceneTime.tsx': 2,
+  // The next eye of the list, after a row left it (#2083): a switch.
+  '/src/app/StillShown.tsx': 1,
   // Back to the players' Light tile as "Light which?" shuts (#1692, #1228): the tile, a button, only when focus has fallen
   // to the page; never on open and never a field.
   '/src/app/PlayersSceneTiles.tsx': 1,
@@ -78,6 +81,10 @@ const FOCUS_CALLS: Record<string, number> = {
   '/src/app/PlayersNotices.tsx': 1,
   // The same for a GM's notice (#1670): the next one's ✕, else the page's first tile; buttons, never a field.
   '/src/app/gmNotices.tsx': 1,
+  // After a hook is archived (#1691): the next hook's box, else the fold; buttons, never a field.
+  '/src/app/QuestSheet.tsx': 1,
+  // The GM's timer tile (#1687): as the time is up its pause and stop go; the page's first tile, a button, never a field.
+  '/src/app/gmTimers.tsx': 1,
   // After a give that leaves things (Francis picked A, 24 Nov; #1672), the hand that took the given row's place, a
   // button, never a field. (Back to the hoard's box as its sheet closes is the Dialog's own rule now.)
   '/src/app/TreasureHere.tsx': 1,
@@ -104,6 +111,21 @@ const FOCUS_CALLS: Record<string, number> = {
   // The rule reader on a phone (#1742): the pop-up's card itself as the list turns to a page or back, since the button
   // tapped has gone; only after the tap, never on open and never a field (the reader holds none).
   '/src/app/RuleReader.tsx': 1,
+  // The encounter over the place's card (#1679): the panel or the card itself (both tabindex -1) after a swap's tap,
+  // whose button has gone; and the panel when an encounter puts the place's card, with the focus in it, out of reach.
+  // Never a field.
+  '/src/app/EncounterStage.tsx': 2,
+  // The trap's pop-up (#1697): as it opens, the state the trap is in, a button, so the first focus is not the eye that
+  // shows the row to the players; its card while the state is read. It holds no field.
+  '/src/app/TrapPopUp.tsx': 1,
+  // A row of states (#1697): the arrow keys, from one state to the next, all buttons, only on a key press.
+  '/src/ui/StateRow.tsx': 1,
+  // Hooks and rumours (#1685): back from a step, the row it came from; only after a tap, a button, never a field (the
+  // sheet holds none).
+  '/src/app/HooksAndRumours.tsx': 1,
+  // Its "Who hears it?": the list of who has it, when the End just tapped (or "Ended") has gone and the focus fell to the
+  // page; never on open and never a field.
+  '/src/app/HooksWhoHears.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

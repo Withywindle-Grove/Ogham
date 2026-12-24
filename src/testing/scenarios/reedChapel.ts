@@ -99,6 +99,12 @@ export const stateOf = (ctx: ScenarioContext, c: Chapel, trap: Row = PIT) =>
     return trapStateOf(scene.value.place.trapStates, c.chapel.id, String(trap.row));
   });
 export const alertsOf = async (ctx: ScenarioContext, who: Who, c: Chapel, asPlayer?: string) => (await ctx.read(who, (db) => loadTrapAlerts(db, c.campaign.id, asPlayer)))!;
+/** The same alerts as the one read of the players' Scene brings them (#1697): null for someone it refuses. */
+export const sceneAlertsOf = (ctx: ScenarioContext, who: Who, c: Chapel) =>
+  ctx.read(who, async (db) => {
+    const scene = await readSceneForPlayers(db, c.campaign.id);
+    return scene && scene !== 'refused' ? (scene.value.time?.trapAlerts ?? null) : null;
+  });
 /** An alert without its id. */
 export const said = ({ characterId, damage, effects }: TrapAlert) => ({ characterId, damage, effects });
 /** A status on an alert, with no time. */

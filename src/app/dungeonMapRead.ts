@@ -6,8 +6,9 @@ import { loadDoorsKept, type DoorsKept } from '../modules/expedition/doorsStandi
 import { loadGroupPlans, type GroupPlan } from '../modules/expedition/groupPlans.ts';
 import { loadGroupMembers } from '../modules/expedition/groupPlay.ts';
 import { loadPartyLights } from '../modules/expedition/lightPlay.ts';
-import { loadGroupViews, type GroupViewRow } from '../modules/expedition/playersMap.ts';
+import { loadGroupViews, loadLiveReveals, type GroupViewRow, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { loadSceneSuggestions, type SceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
+import { loadTakeBacks, type TakeBacks } from '../modules/expedition/takeBacks.ts';
 import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
 import { lightRadii } from './travelView.ts';
@@ -17,6 +18,12 @@ export interface MapRead {
   levels: BigMapLevels;
   doors: DoorsKept;
   moves: GridMoveRow[];
+  /** The live reveals (the eyes, the players' copy); null when they couldn't be read. */
+  reveals: RevealRow[] | null;
+  /** The take-backs counted before any of this was read (#1925): what a players' picture painted from it is "as of". */
+  asOf: TakeBacks;
+  /** When this read began (`performance.now()`): a send of this device that ended later is not in it (#1925). */
+  readAt: number;
   /** The plans that stand, by group. */
   plans: Map<number, GroupPlan>;
   /** The lines players drew that are with the GM, the newest first. */
@@ -34,9 +41,14 @@ export interface MapRead {
 /** Reads the map; 'none' when the place is on no level, null when a read it can't do without failed. */
 export async function loadMapRead(db: Db, userId: string, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }): Promise<MapRead | 'none' | null> {
   if (!place.pack) return 'none';
+  const readAt = performance.now();
+  // First and alone (hard rule 5): counted beside the reads, a take-back between the two would pass unseen. Without the
+  // count nothing painted from this read could be sent, so it fails as any other part of it does.
+  const asOf = await loadTakeBacks(db, campaignId);
+  if (!asOf) return null;
   const membersRead = loadGroupMembers(db, campaignId);
   const groupsRead = membersRead.then((members) => [...new Set([1, ...(members?.values() ?? [])])].sort((a, b) => a - b));
-  const [levels, doors, moves, plans, lines, groups, familiar, lights, members, setting, views] = await Promise.all([
+  const [levels, doors, moves, plans, lines, groups, familiar, lights, members, setting, views, reveals] = await Promise.all([
     loadBigMapLevels(db, campaignId, place),
     loadDoorsKept(db, campaignId, place.pack.packId),
     loadGridMoves(db, campaignId),
@@ -48,8 +60,9 @@ export async function loadMapRead(db: Db, userId: string, campaignId: string, pl
     membersRead,
     loadCampaignSetting(db, userId, campaignId),
     loadGroupViews(db, campaignId),
+    loadLiveReveals(db, campaignId),
   ]);
   if (levels === 'none') return 'none';
   if (!levels || !doors || !moves || !plans || !views) return null;
-  return { levels, doors, moves, plans, lines: (lines ?? []).filter((s) => s.to === 'gm' && s.path !== null), familiar: new Set(familiar.flat()), radii: lightRadii(setting, lights ?? [], members), views, groups };
+  return { levels, doors, moves, reveals, asOf, readAt, plans, lines: (lines ?? []).filter((s) => s.to === 'gm' && s.path !== null), familiar: new Set(familiar.flat()), radii: lightRadii(setting, lights ?? [], members), views, groups };
 }

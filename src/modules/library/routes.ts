@@ -145,6 +145,9 @@ export function travelFor(route: Pick<Route, 'ways'>, mode: WayMode): RouteWay |
   return route.ways.find((way) => way.mode === mode) ?? route.ways.find((way) => way.mode === undefined) ?? null;
 }
 
+/** A way's `type` as the pack means it: without blanks, in small letters (#1955); '' for none. */
+export const wayType = (data: Record<string, unknown>): string => (typeof data.type === 'string' ? data.type.trim().toLowerCase() : '');
+
 /** A route entry's data as the app reads it; null without an id, a `from` or a `to`. */
 export function readRoute(id: string, data: Record<string, unknown>): Route | null {
   const from = words(data.from);
@@ -166,7 +169,7 @@ export function readRoute(id: string, data: Record<string, unknown>): Route | nu
     ...(opensAfter ? { opensAfter } : {}),
     ...(data.added === true ? { added: true as const } : {}),
     ...(locked ? { locked } : {}),
-    ...(data.stuck === true && (data.type === 'door' || data.type === 'secret') ? { stuck: true as const } : {}),
+    ...(data.stuck === true && ['door', 'secret'].includes(wayType(data)) ? { stuck: true as const } : {}),
     ...(onlyAfter ? { onlyAfter } : {}),
     ...(door ? { door } : {}),
     ...(fromSquare ? { fromSquare } : {}),

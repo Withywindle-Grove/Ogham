@@ -317,9 +317,9 @@ const SCENES: Scene[] = [
       await page.getByRole('dialog', { name: 'Modifier for Wandering check' }).getByRole('button', { name: '+1 face' }).click();
       await expect(due.getByText('Roll 1d6, on 1–2')).toBeVisible();
       await due.getByRole('button', { name: 'Hit, Wandering check' }).click();
-      // Since sf-4 the hit is the encounter's one card (no table here, so no row picked yet); it waits behind the "!".
+      // Since sf-4 the hit is the encounter's one panel (no table here, so no row picked yet); it waits behind the "!".
       const card = (await openDoor(page, 'Urgent')).getByRole('region', { name: 'Encounter waiting, Wandering check, no row yet' });
-      await expect(card.getByRole('heading', { name: 'An encounter' })).toBeVisible();
+      await expect(card.getByRole('heading', { name: 'Wandering check' })).toBeVisible();
       await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
     },
     doors: true,
@@ -421,8 +421,8 @@ const SCENES: Scene[] = [
     doors: true,
   },
   {
-    // An encounter's card with its row picked: the row's full text and its count, read-only (M5b; the fight is M6). Since
-    // sf-4 there is no Start: the one card, behind the "!" since #1334, shows the row whole, with Change… and its answers.
+    // An encounter's panel with its row picked: the row's full text and its count, read-only (M5b; the fight is M6). Since
+    // sf-4 there is no Start: the one panel, behind the "!" since #1334, shows the row whole, with Change › and its answers.
     name: 'gm-encounter-started',
     open: async (page) => {
       await page.goto('/layout.html?as=gm&tables=1');
@@ -439,8 +439,7 @@ const SCENES: Scene[] = [
       await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: 'Close' }).click();
       // The encounter's card waits behind the "!" (notices-for-the-gm), reading the picked row whole.
       const card = (await openDoor(page, 'Urgent')).getByRole('region', { name: /^Encounter waiting, Wandering check, Mortal: Pilgrims lost/ });
-      await expect(card.getByRole('heading', { name: 'An encounter' })).toBeVisible();
-      await expect(card.locator('.waiting-encounter__line')).toHaveText(/^Pilgrims lost on the causeway with a lame mule/);
+      await expect(card.getByRole('heading', { name: /^Pilgrims lost on the causeway with a lame mule/ })).toBeVisible();
       await expect(card.getByText('How many: 999')).toBeVisible();
       await expect(card.getByRole('button', { name: /^Change/ })).toBeVisible();
       await expect(card.getByRole('button', { name: 'Done' })).toBeVisible();
@@ -711,14 +710,14 @@ const SCENES: Scene[] = [
     },
   },
   {
-    // The GM's Where? between expeditions, with recent places as chips (M5 step 10, DG1).
+    // The GM's Where between expeditions, in Start expedition's sheet (SB2, #1695).
     name: 'gm-where',
     open: async (page) => {
       await page.goto('/layout.html?as=gm');
       await page.getByRole('button', { name: /The Reedmouth Delve/ }).click();
       await page.getByRole('button', { name: 'Start session' }).click(); // p2p-4: Depart shows only while a session runs
       await page.getByRole('button', { name: 'Depart' }).click();
-      await expect(page.getByRole('button', { name: /^Where\?:/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Where: / })).toBeVisible();
     },
   },
   {

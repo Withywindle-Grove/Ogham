@@ -141,11 +141,11 @@ describe("the import keeps a creature's or a person's picture with the pack", ()
     if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
     const pictures = await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-hut', ownerUserId: gm }, read.pack, read.bundle, asItCame);
     expect(pictures.out).toEqual([
-      { id: 'sl-map-cellar', file: 'maps/cellar-labelled.webp', name: 'The cellar, with its labels', kind: 'map', why: 'absent' },
-      { id: 'sl-map-cellar-blank', file: 'maps/cellar-blank.webp', name: 'The cellar, blank', kind: 'map', why: 'absent' },
-      { id: 'sl-art-wight', file: 'art/heron-wight.webp', name: 'Heron wight', kind: 'picture', why: 'absent' },
-      { id: 'sl-art-lantern', file: 'art/lantern.webp', name: 'The swinging lantern', kind: 'picture', why: 'absent' },
-      { id: 'sl-crop-bolt', file: 'crops/bolt.webp', name: 'How the bolt works', kind: 'picture', why: 'absent' },
+      { id: 'sl-map-cellar', file: 'maps/cellar-labelled.webp', name: 'The cellar, with its labels', kind: 'map', type: 'map', why: 'absent' },
+      { id: 'sl-map-cellar-blank', file: 'maps/cellar-blank.webp', name: 'The cellar, blank', kind: 'map', type: 'map', why: 'absent' },
+      { id: 'sl-art-wight', file: 'art/heron-wight.webp', name: 'Heron wight', kind: 'picture', type: 'art', why: 'absent' },
+      { id: 'sl-art-lantern', file: 'art/lantern.webp', name: 'The swinging lantern', kind: 'picture', type: 'art', why: 'absent' },
+      { id: 'sl-crop-bolt', file: 'crops/bolt.webp', name: 'How the bolt works', kind: 'picture', type: 'crop', why: 'absent' },
     ]);
     expect([...world.files.keys()]).toEqual(['pack-files/pack-hut/sl-art-osk']);
     expect(await world.files.get('pack-files/pack-hut/sl-art-osk')?.text()).toBe('osk');
@@ -154,13 +154,26 @@ describe("the import keeps a creature's or a person's picture with the pack", ()
   });
 
   // Purpose (#2046): a picture that a place's text names is kept with the pack like any other, the GM's diagram too, and
-  // so are both pictures of a level.
-  it("keeps the pictures of a place's text and of a level", async () => {
+  // so are both pictures of a level. Each file goes with what the pack says it is, which is what lets the database keep a
+  // map and a diagram from players in every later version (#2082; hard rule 5).
+  it("keeps the pictures of a place's text and of a level, each sent with what it is", async () => {
+    const sent: Record<string, unknown> = {};
+    const from = world.db.storage.from.bind(world.db.storage);
+    vi.spyOn(world.db.storage, 'from').mockImplementation((bucket) => {
+      const files = from(bucket);
+      const upload = files.upload.bind(files);
+      files.upload = (path, file, options) => {
+        sent[path.replace('pack-hut/', '')] = options?.metadata;
+        return upload(path, file, options);
+      };
+      return files;
+    });
     const zip = await makeZip({ 'slate-hut.pack.json': FIXTURE, 'art/lantern.webp': 'lantern', 'crops/bolt.webp': 'bolt', 'maps/cellar-labelled.webp': 'labels', 'maps/cellar-blank.webp': 'blank' });
     const read = await readChosenPack(chosen(new File([zip as BlobPart], 'slate-hut.zip')));
     if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
     await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-hut', ownerUserId: gm }, read.pack, read.bundle, asItCame);
     expect([...world.files.keys()].sort()).toEqual(['sl-art-lantern', 'sl-crop-bolt', 'sl-map-cellar', 'sl-map-cellar-blank'].map((id) => `pack-files/pack-hut/${id}`));
+    expect(sent).toEqual({ 'sl-art-lantern': { imageType: 'art' }, 'sl-crop-bolt': { imageType: 'crop' }, 'sl-map-cellar': { imageType: 'map' }, 'sl-map-cellar-blank': { imageType: 'map' } });
   });
 });
 

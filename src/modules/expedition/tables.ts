@@ -45,6 +45,10 @@ export interface TableRow {
   creatures?: RowCreature[];
   /** The table this row opens next by terrain (07 `next: { byTerrain, default }`, ga-2); null for a plain row. */
   next: RowNext | null;
+  /** What the row's encounter has with it (07 `treasure`, the hoard's shape), the GM's alone; absent when it has none. */
+  treasure?: unknown[];
+  /** The row's place in the table as the pack writes it, from 0 (`tableKey`); given with `treasure`. */
+  at?: number;
 }
 
 /** One creature of a row's `statBlockIds` (pf-2): a plain id, or { statBlockId | statBlockRef, count }. */
@@ -180,7 +184,12 @@ export function readRow(data: Record<string, unknown>): TableRow | null {
 
 /** A table entry's data, read leniently; null when it has no rows that can be read. */
 export function readTable(id: string, name: string, data: Record<string, unknown>): ReadTable | null {
-  const rows = (Array.isArray(data.rows) ? data.rows : []).filter(isRecord).flatMap((r) => readRow(r) ?? []);
+  const rows = (Array.isArray(data.rows) ? (data.rows as unknown[]) : []).flatMap((r, at): TableRow[] => {
+    const row = isRecord(r) ? readRow(r) : null;
+    if (!row) return [];
+    const treasure = isRecord(r) && Array.isArray(r.treasure) ? (r.treasure as unknown[]) : [];
+    return [treasure.length > 0 ? { ...row, treasure, at } : row];
+  });
   if (rows.length === 0) return null;
   const die = text(data.die) ?? text(data.roll);
   return {
@@ -350,4 +359,17 @@ export function rowLabel(row: TableRow): string {
   if (row.max === null || row.max === row.min) return String(row.min);
   if (row.min === Number.MIN_SAFE_INTEGER) return `≤${row.max}`;
   return row.max === Number.MAX_SAFE_INTEGER ? `${row.min}+` : `${row.min}–${row.max}`;
+}
+
+/**
+ * A table whole, for a text that names it (pp-9): the die over the rows' ranges, then each row's result (a matrix's
+ * results under its columns' names), every row as the one row reader gives it. Words as the pack writes them, link
+ * marks kept.
+ */
+export function wholeTable(table: ReadTable): { columns: string[]; rows: string[][] } {
+  const matrix = pickColumns(table);
+  return {
+    columns: [table.die ?? '', ...(matrix.length > 0 ? matrix : [''])],
+    rows: table.rows.map((row) => [rowLabel(row), ...(matrix.length > 0 ? matrix.map((column) => resultOf(table, row, column) ?? '') : [rowText(table, row, null)])]),
+  };
 }

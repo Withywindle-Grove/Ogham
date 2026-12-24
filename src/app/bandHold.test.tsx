@@ -67,8 +67,10 @@ describe("the band's button holds after Start expedition (st-11)", () => {
 
     await user.click(band().getByRole('button', { name: 'Depart' }));
     // B7: Where? is picked before Start (⚑ 4).
-    await typePlace(user, 'Bog Ford', /^Where\?:/, within(screen.getByRole('dialog', { name: /Depart$/ })));
-    fireEvent.click(within(screen.getByRole('dialog', { name: /Depart$/ })).getByRole('button', { name: 'Start' }));
+    await typePlace(user, 'Bog Ford', /^Where: /, within(screen.getByRole('dialog', { name: 'Start expedition' })));
+    const sheet = within(screen.getByRole('dialog', { name: 'Start expedition' }));
+    await sheet.findByRole('group', { name: 'Way of exploring' });
+    fireEvent.click(sheet.getByRole('button', { name: 'Start' }));
     // Tap "Next day" again and again until the reload lands (the heading changes), as a hurried GM would.
     let taps = 0;
     await waitFor(

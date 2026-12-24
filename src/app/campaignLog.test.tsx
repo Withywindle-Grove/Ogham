@@ -164,13 +164,13 @@ describe('the Log button in the top row', () => {
   });
 
   // Purpose (#1602; A12): a return fires up to three events; they reload the screen behind once, at once, and open the
-  // log's two channels afresh once. A return a minute later does so again, and an entry on the new channel is heard.
+  // three channels (the log's, the rows' and, a player's alone, the timer's; #1687) afresh once. A return a minute later does so again, and an entry on the new channel is heard.
   it('coming back to the app reloads once and listens afresh once, however many events it fires', () => {
     vi.useFakeTimers();
     const joined = vi.spyOn(db, 'channel');
     try {
       app();
-      expect(joined).toHaveBeenCalledTimes(2);
+      expect(joined).toHaveBeenCalledTimes(3);
       for (let back = 1; back <= 2; back += 1) {
         act(() => {
           document.dispatchEvent(new Event('visibilitychange'));
@@ -182,7 +182,7 @@ describe('the Log button in the top row', () => {
           vi.advanceTimersByTime(60_000);
         });
         expect(screen.getByText(`Reloaded ${back} times`)).toBeTruthy();
-        expect(joined).toHaveBeenCalledTimes(2 + 2 * back);
+        expect(joined).toHaveBeenCalledTimes(3 + 3 * back);
         expect(listeners.size).toBe(1);
       }
       act(() => arrive());

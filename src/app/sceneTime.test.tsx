@@ -28,7 +28,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
-import { departModes, startExpedition } from '../testing/depart.ts';
+import { startExpedition } from '../testing/depart.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { undoClockInLog } from '../testing/stepScene.tsx';
 import fenTrek from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -197,16 +197,14 @@ describe('the time strip (M5 step 5)', () => {
     expect(screen.queryByRole('button', { name: 'Resume session' })).toBeNull();
   });
 
-  // Purpose: Start expedition is one tap plus a mode, with who went kept; the band then follows Next turn, which has no
+  // Purpose: Start expedition is a place plus a way of exploring, with who went kept; the band then follows Next turn, which has no
   // toast (pts-14), and its Undo in the Log; no "nothing due" line stands on the Scene. (The clock and the log:
   // src/modules/expedition/stepAdvance.test.ts.)
-  it('Start expedition is one tap plus a mode; the band follows Next turn, with no toast, and its Undo in the Log', async () => {
+  it('Start expedition is a place plus a way of exploring; the band follows Next turn, with no toast, and its Undo in the Log', async () => {
     const { gm, wren } = table();
     const user = await openGmScene(gm);
     // Next turn and its count need a running session (st-1, st-2), and so does Depart (p2p-4).
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    // The fallbacks, Dungeon (first, chosen once Where? is picked) and Wilderness, then the app's Point to point (B7).
-    expect((await departModes(user)).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dungeon', 'Wilderness', 'Point to point']);
     await startExpedition(user);
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
     expect(world.tables.expeditions[0]!.mode).toBe('dungeon');
@@ -460,7 +458,7 @@ describe('the time strip (M5 step 5)', () => {
       const query = from(table as never) as unknown as { select: (c: string) => unknown };
       if (table !== 'character_play') return query;
       const select = query.select.bind(query);
-      query.select = (c: string) => (c.startsWith('actor_id, prepared') ? { in: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) } : select(c));
+      query.select = (c: string) => (c.startsWith('actor_id, prepared, uses_spent') ? { in: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) } : select(c));
       return query;
     }) as typeof world.db.from);
     await user.click(full);

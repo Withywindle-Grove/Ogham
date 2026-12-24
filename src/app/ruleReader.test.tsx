@@ -100,6 +100,41 @@ describe('the rule reader (97-G69)', () => {
     expect(contents()).toEqual(['Turns and time', 'Hatches']);
   });
 
+  // Purpose (#1691: "With several packs there is one list in the packs' order, and the source line names the pack"): the
+  // setting's parts, then each other pack's in the stack's order, in one list with no pack's name in it; two parts of the
+  // same title stay two; the open page's last line says whose it is.
+  it('shows several packs in one list, and names the pack under the words', async () => {
+    const pack = (id: string, name: string, kind: string, title: string, text: string): ChapterSetting => {
+      const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 3, meta: { id, name, kind }, gmReference: [{ id: `${id}-rule`, title, rulesFor: 'adventuring', entries: [{ text, source: 'p. 3' }] }] }));
+      if (!read.ok) throw new Error(read.message);
+      const { entries, meta } = read.pack;
+      return {
+        packs: [],
+        all: entries.map((e) => ({ ...e, packId: id, alsoIn: [], preferred: false }) as ResolvedEntry),
+        ruleSources: [{ packId: id, name: meta.name, shortName: meta.name, kind, rules: readOptions(entries), choices: {}, supplement: { parts: [], entries, writtenFor: '' } }],
+      } as ChapterSetting;
+    };
+    const stack = [pack('weirs', 'The eel weirs', 'adventure', 'Weirs', 'Mind the sluice.'), settingOf(FEN), pack('zine', 'Lantern Zine', 'supplement', 'Hatches', 'Oil it first.')];
+    const setting: ChapterSetting = { packs: [], all: stack.flatMap((s) => s.all), ruleSources: stack.flatMap((s) => s.ruleSources ?? []) };
+    const { sheet } = open({ gm: false, setting });
+    expect(contents()).toEqual(['Turns and time', 'Hatches', 'Weirs', 'Hatches']);
+    await userEvent.click(sheet.getAllByRole('button', { name: 'Hatches' })[1]!);
+    expect(page()).toBe('Oil it first.Lantern Zine, p. 3');
+    await userEvent.click(sheet.getByRole('button', { name: 'Weirs' }));
+    expect(page()).toBe('Mind the sluice.The eel weirs, p. 3');
+  });
+
+  // Purpose (#1679): the parts of a pack's pursuit are the last heading of the GM's reader, with no "Only you" (a player's
+  // device has the words), and a player's reader leaves them out.
+  it('shows Pursuit to the GM with no "Only you", and leaves it out of a player’s reader', () => {
+    const setting = settingOf({ ...FEN, rulesSets: [{ id: 'fen-set', name: 'Fen set', pursuit: { note: 'Whoever is faster gets away.', parts: [{ heading: 'In the reeds', text: 'Pursuers lose a turn at each channel.' }] } }] });
+    open({ setting });
+    expect(contents().at(-1)).toBe('Pursuit');
+    cleanup();
+    open({ setting, gm: false });
+    expect(contents()).toEqual(['Turns and time', 'Hatches']);
+  });
+
   // Purpose: with no part marked it says so, and the only button is the ✕, which closes it.
   it('says so when no part is marked', async () => {
     const { sheet, onClose } = open({ setting: settingOf({ ...FEN, groups: [{ id: 'travel', name: 'Adventuring' }, { id: 'fights', name: 'Fights' }] }) });

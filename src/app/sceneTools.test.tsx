@@ -411,8 +411,8 @@ describe("the band's icon buttons (S2)", () => {
 describe("the band's menu (S3)", () => {
   // Purpose: on an expedition by the day the menu holds Encounter tables first (sf-3, ⚑ 4), then Procedure (gpp-12,
   // #1416: the place's strip, here the app's own; no Weather or Rest, as this setting has neither), then Travelling in
-  // darkness as a toggle, then Advance by, Reminders, End expedition and End session, each with its icon; Make camp,
-  // Quick camp and Encounter check are not in it.
+  // darkness as a toggle, then Advance by, Reminders, End expedition and End session, Give XP or a level and Exploration
+  // (#1680), each with its icon; Make camp, Quick camp and Encounter check are not in it.
   it('lists what the band does not hold, each with its icon', async () => {
     const t = table({ quick: true });
     await underWay(t.gm, t.campaign, 'road');
@@ -421,8 +421,9 @@ describe("the band's menu (S3)", () => {
     const panel = await openMenu(user);
     expect(within(panel).getByRole('switch', { name: /Travelling in darkness/ }).getAttribute('aria-checked')).toBe('false');
     // "Encounter tables" first during an expedition (sf-3, ⚑ 4; page 44, EN7 A); "Exploration method" (EB7, elb-13 A);
-    // "Give XP or a level" last, always (lu-28, LU6), with no "…" (06, words rule 20; #1330).
-    expect(menuWords(panel)).toEqual(['Encounter tables', 'Procedure', 'Travelling in darkness', 'Exploration method', 'Advance by', 'Reminders', 'End expedition', 'End session', 'Give XP or a level']);
+    // "Give XP or a level" always (lu-28, LU6), with no "…" (06, words rule 20; #1330); then "Timers" (SB19; #1687) and "Hooks
+    // and rumours" (SB2; #1685); the way of exploring last, with the way as it is (scene-build SB2; scn-12; #1680).
+    expect(menuWords(panel)).toEqual(['Encounter tables', 'Procedure', 'Travelling in darkness', 'Exploration method', 'Advance by', 'Reminders', 'End expedition', 'End session', 'Give XP or a level', 'Timers', 'Hooks and rumours', 'Exploration Wilderness']);
     for (const b of panel.querySelectorAll('button')) expect(b.querySelector('svg')).toBeTruthy();
   });
 
@@ -438,7 +439,8 @@ describe("the band's menu (S3)", () => {
   });
 
   // Purpose: in downtime the menu has Advance by, +1 week, To day, Reminders, End downtime and End session, then Give
-  // XP or a level… as always (LU6).
+  // XP or a level (LU6), Timers (#1687) and Hooks and rumours (#1685) as always, and Exploration with no way beside it
+  // (#1680).
   it('in downtime lists +1 week, To day and End downtime', async () => {
     const t = table();
     world.signInAs(t.gm);
@@ -446,7 +448,7 @@ describe("the band's menu (S3)", () => {
     const user = await openGm(t.gm);
     await nextStep('Next day');
     const panel = await openMenu(user);
-    expect(menuWords(panel)).toEqual(['Advance by', '+1 week', 'To day', 'Reminders', 'End downtime', 'End session', 'Give XP or a level']);
+    expect(menuWords(panel)).toEqual(['Advance by', '+1 week', 'To day', 'Reminders', 'End downtime', 'End session', 'Give XP or a level', 'Timers', 'Hooks and rumours', 'Exploration']);
   });
 
   // Purpose: Reminders opens the Reminders sheet (+ Reminder; S10); nothing of the reminders or the

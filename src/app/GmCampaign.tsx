@@ -85,11 +85,13 @@ import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { SceneLightProvider } from './sceneLight.tsx';
+import { Exploration } from './Exploration.tsx';
 import { GmScenePageProvider } from './gmScenePageNow.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
 import type { SceneTopWords } from './SceneBarWords.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
+import { GmTimers } from './gmTimers.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
@@ -633,6 +635,7 @@ export function GmCampaign({
     <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows} settings={() => setSection('rules')}>
       <HeaderFoldProvider fold={fold}>
       <GmNoticesProvider>
+      <GmTimers db={db} user={user} campaignId={campaign.id} active={onScene && !viewing}>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
@@ -700,6 +703,7 @@ export function GmCampaign({
                     return marcher.kind === 'pc' && listed ? () => setViewing({ id: marcher.id, name: marcher.name, tab: 'player', from: 'Scene' }) : null;
                   }}
                 />
+                <Exploration db={db} user={user} campaignId={campaign.id} />
                 </GmScenePageProvider>
                 </SceneLightProvider>
               </SceneMoveProvider>
@@ -860,6 +864,7 @@ export function GmCampaign({
       </div>
     </section>
           </BelowTopRowProvider>
+      </GmTimers>
       </GmNoticesProvider>
       </HeaderFoldProvider>
     </GmMenu>

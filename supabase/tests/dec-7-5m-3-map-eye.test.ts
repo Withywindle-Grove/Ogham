@@ -118,7 +118,8 @@ describe("the map's eye (dec-7 5m-3)", () => {
 
   // Today's behaviour, pinned so a later change is deliberate (the lead, 2026-11-14): a share reaches every member,
   // so a player whose group is at another place reads the shared map's row and file too (the assets' read rule as it
-  // stands; their own Scene shows only their own place's map). Sharing to one group only is Francis's to rule, after
+  // stands; their own Scene shows only their own place's map). The title names the Salt Steps, where they set out with the
+  // others, so it is one they are told (#2037). Sharing to one group only is Francis's to rule, after
   // 5 December.
   it('5. a member in another group, at another place, reads a shared map (row and file)', async () => {
     const campaign = must(await world.admin.from('campaigns').insert({ name: 'The Reed Marches', created_by: world.gm.id }).select().single());

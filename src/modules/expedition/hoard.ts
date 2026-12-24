@@ -242,6 +242,16 @@ export function thingWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty'>): C
   return Object.fromEntries(Object.entries(row.worth).map(([key, amount]) => [key, amount * row.qty]));
 }
 
+/**
+ * What is worth telling of a thing row with `left` of its single pieces still there (`thingPieces`): all of it `thingWorth`;
+ * a part, each one's worth times what is left. Null with no worth, and when part of a lot, or of a bundle, has gone: what
+ * is left is worth can't be known. The GM's alone (pg-1). Pure.
+ */
+export function leftWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty' | 'pieces'>, left: number): Coins | null {
+  if (left === thingPieces(row)) return thingWorth(row);
+  return row.valuedAs === 'lot' || row.pieces !== undefined ? null : thingWorth({ ...row, qty: left });
+}
+
 /** A thing row's words with how many, as the hoard's sheet shows it (page 30, HM2): "Swords ×4"; a single one alone. */
 export const thingWords = (row: Pick<ThingRow, 'text' | 'qty'>): string => (row.qty > 1 ? `${row.text} ×${row.qty}` : row.text);
 

@@ -43,7 +43,7 @@ export const ITEM_TRUTH_COMMANDS = [showItemTruth] as const;
  * anyone else this is empty. Lines since dropped are still listed: the database names only lines that are there. A send
  * that made more or fewer lines than it named things tells nothing: which is which would be a guess.
  */
-function sentLinesOf(events: readonly LogEvent[]): { placeId: string; itemKey: string; line: LogEvent & { targetId: string } }[] {
+function sentLinesOf(events: readonly LogEvent[]): { placeId: string; itemKey: string; sentAt: string; sentSeq: number; line: LogEvent & { targetId: string } }[] {
   const reverted = new Set(events.flatMap((e) => (e.revertsEventId ? [e.revertsEventId] : [])));
   const byRequest = new Map<string, LogEvent[]>();
   for (const e of events) {
@@ -52,14 +52,15 @@ function sentLinesOf(events: readonly LogEvent[]): { placeId: string; itemKey: s
   }
   return [...byRequest.values()].flatMap((lines) => {
     if (lines.some((e) => reverted.has(e.id))) return [];
-    const find = lines.map(findOf).find((f) => f !== null && f.placeId !== null);
+    const said = lines.find((e) => (findOf(e)?.placeId ?? null) !== null);
+    const find = said && findOf(said);
     if (!find || find.placeId === null) return [];
     const { placeId } = find;
     const made = lines.filter((e): e is LogEvent & { targetId: string } => e.targetTable === 'inventory_lines' && e.before === null && e.targetId !== null).sort((a, b) => a.seq - b.seq);
     // Coin makes no line: a hoard's coin says so in its key, a person's in its units.
     const coin = new Set(find.units.flatMap((u) => (u.coin === undefined ? [] : [u.key])));
     const things = find.rows.filter((key) => !key.endsWith(':coin') && !coin.has(key));
-    return things.length === made.length ? things.map((itemKey, at) => ({ placeId, itemKey, line: made[at]! })) : [];
+    return things.length === made.length ? things.map((itemKey, at) => ({ placeId, itemKey, sentAt: said.createdAt, sentSeq: said.seq, line: made[at]! })) : [];
   });
 }
 
@@ -76,14 +77,19 @@ export interface FoundThing {
   name: string;
   /** The setting's item it was made from, by its id in the pack; null for one that went by its words. */
   entryId: string | null;
+  /** The pack that item is in. */
+  packId: string | null;
+  /** When it was sent, and where in the log. */
+  sentAt: string;
+  sentSeq: number;
 }
 
 /** Where the GM's send found the thing that became this line; null when no send that stands made it. */
 export function foundAtOf(events: readonly LogEvent[], lineId: string): FoundThing | null {
   const sent = sentLinesOf(events).find((s) => s.line.targetId === lineId);
   if (!sent) return null;
-  const { name, source_entry_id: entryId } = sent.line.after ?? {};
-  return { placeId: sent.placeId, itemKey: sent.itemKey, name: typeof name === 'string' ? name : '', entryId: typeof entryId === 'string' ? entryId : null };
+  const { name, source_entry_id: entryId, source_pack_id: packId } = sent.line.after ?? {};
+  return { placeId: sent.placeId, itemKey: sent.itemKey, name: typeof name === 'string' ? name : '', entryId: typeof entryId === 'string' ? entryId : null, packId: typeof packId === 'string' ? packId : null, sentAt: sent.sentAt, sentSeq: sent.sentSeq };
 }
 
 /**

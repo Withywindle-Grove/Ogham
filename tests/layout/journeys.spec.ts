@@ -252,9 +252,9 @@ for (const size of [
     // with no "+ Piece" to add one), and the player's side on a seeded expedition whose place is already shown.
     test('Places: the GM starts at a typed place, with no + Piece (375 px phone, tablet)', async ({ page }) => {
       await gmScene(page, true);
-      // Through the picker (pull request 2): Where? opens it; Other… takes a typed name.
+      // Through the picker (pull request 2): Where opens it; Other… takes a typed name.
       await page.getByRole('button', { name: 'Depart' }).click();
-      await page.getByRole('button', { name: /^Where\?:/ }).click();
+      await page.getByRole('button', { name: /^Where: / }).click();
       await page.getByRole('button', { name: /^Other: / }).click();
       await page.getByRole('textbox', { name: "A place that isn't listed" }).fill('The Moth Gallery');
       await page.getByRole('button', { name: 'Set place' }).click();
@@ -317,13 +317,12 @@ for (const size of [
       hit.expectWithin({ taps: 4 + NOTICES_TAP, screens: 0 });
       await page.getByRole('dialog', { name: 'Mortal' }).getByRole('button', { name: 'Back' }).click();
       await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: 'Close' }).click();
-      // Since sf-4 one encounter is one card: it waits behind the "!" (notices-for-the-gm), reading the picked row's words.
+      // Since sf-4 one encounter is one panel: it waits behind the "!" (notices-for-the-gm), named by the picked row's words.
       const notice = page.getByRole('dialog', { name: 'Notices' });
       if (await notice.count()) await notice.getByRole('button', { name: /^Close/ }).click();
       await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
       const waiting = page.getByRole('dialog', { name: 'Urgent' });
-      await expect(waiting.getByRole('heading', { name: 'An encounter' })).toBeVisible();
-      await expect(waiting.locator('.waiting-encounter__line')).toHaveText(/Pilgrims lost/);
+      await expect(waiting.locator('.encounter-panel').getByRole('heading', { name: /^Pilgrims lost/ })).toBeVisible();
     });
 
     // M7 journeys (ruled 2026-10-29, E47; 06, Key journeys).

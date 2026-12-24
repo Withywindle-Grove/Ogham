@@ -20,7 +20,7 @@ async function openSheet(page: Page, caught: '1' | 'ten' | 'rest') {
   await page.evaluate(() => document.fonts.ready);
   await page.getByRole('button', { name: 'Open the rule: Slick planks' }).click();
   const sheet = page.getByRole('dialog', { name: /^Who slipped/ });
-  await expect(sheet.locator('.who-slipped__pick')).toHaveCount(caught === 'ten' ? 10 : 8);
+  await expect(sheet.locator('.picked-people__pick')).toHaveCount(caught === 'ten' ? 10 : 8);
   return sheet;
 }
 
@@ -42,7 +42,7 @@ for (const width of [1180, 375] as const) {
         else expect(Math.abs(at.x + at.width / 2 - width / 2)).toBeLessThanOrEqual(2);
         const list = (await sheet.getByRole('list').boundingBox())!;
         expect(Math.abs((await button.boundingBox())!.width - list.width)).toBeLessThanOrEqual(1);
-        const [first, second] = await sheet.locator('.who-slipped__person').evaluateAll((els) => els.slice(0, 2).map((e) => e.getBoundingClientRect().top));
+        const [first, second] = await sheet.locator('.picked-people__person').evaluateAll((els) => els.slice(0, 2).map((e) => e.getBoundingClientRect().top));
         expect(first === second).toBe(width === 1180);
         const book = (await sheet.getByRole('button', { name: 'Slick planks rule' }).boundingBox())!;
         const close = (await sheet.getByRole('button', { name: 'Close' }).boundingBox())!;
@@ -56,8 +56,8 @@ for (const width of [1180, 375] as const) {
       // the button in view from the first name to the last.
       test('ten people with long names, and hit points', async ({ page }) => {
         const sheet = await openSheet(page, 'ten');
-        const picks = sheet.locator('.who-slipped__pick');
-        const all = await picks.evaluateAll((els) => els.map((e) => e.querySelector('.who-slipped__name')!.textContent!));
+        const picks = sheet.locator('.picked-people__pick');
+        const all = await picks.evaluateAll((els) => els.map((e) => e.querySelector('.picked-people__name')!.textContent!));
         for (const name of [all[0]!, all.find((n) => n.startsWith('Bartholomew'))!, all.find((n) => n.startsWith('Saltmarsh'))!]) await sheet.getByRole('button', { name, exact: true }).click();
         for (let i = 0; i < 12; i += 1) await sheet.getByRole('button', { name: `More hit points ${all[0]!} loses` }).click();
         await shot(page, `ten-${width}-${scheme}`);
@@ -73,15 +73,15 @@ for (const width of [1180, 375] as const) {
         expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
         expect(await sheet.locator('.who-slipped__foot svg').evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(19.5);
         // A word that fits the tile is never broken in two.
-        const word = await sheet.locator('.who-slipped__name', { hasText: 'Bartholomew' }).evaluate((el) => {
+        const word = await sheet.locator('.picked-people__name', { hasText: 'Bartholomew' }).evaluate((el) => {
           const range = document.createRange();
           range.setStart(el.firstChild!, 0);
           range.setEnd(el.firstChild!, 'Bartholomew'.length);
           return range.getClientRects().length;
         });
         expect(word).toBe(1);
-        expect(await sheet.locator('.who-slipped__pick .stepper').count()).toBe(0);
-        const cut = await sheet.locator('.who-slipped__name').evaluateAll((els) =>
+        expect(await sheet.locator('.picked-people__pick .stepper').count()).toBe(0);
+        const cut = await sheet.locator('.picked-people__name').evaluateAll((els) =>
           els
             .filter((el) => {
               const range = document.createRange();
@@ -159,6 +159,6 @@ for (const width of [1180, 375] as const) {
     expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
     await unread(false);
     await sheet.getByRole('button', { name: 'Try again' }).click();
-    await expect(sheet.locator('.who-slipped__pick')).toHaveCount(8);
+    await expect(sheet.locator('.picked-people__pick')).toHaveCount(8);
   });
 }

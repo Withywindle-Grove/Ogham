@@ -531,6 +531,70 @@ describe('3. from the old rows, through the stand-in database', () => {
     expect(document.querySelector('.toast')).toBeNull();
   });
 
+  // Purpose (#2097): two magic things on one listed item are two rows. The first, given before the app told them apart (its
+  // send names the item), still reads as given; the second is still hers, and goes to Wren under its own words.
+  it('gives the second of two magic things on one listed item, and leaves the first as it was', async () => {
+    const user = userEvent.setup();
+    const magic = (words: string, name: string) => ({ itemId: 'iron-key', text: words, magicItem: { name, text: 'It hums.' } });
+    carrying([magic('Green glass key', 'Key of the Slate Mere'), magic('Bone key', 'Heron’s Bill')]);
+    const { row } = await atShed();
+    const view = page(row);
+    const line = () => view.container.querySelector('.person-carries')?.textContent;
+    await waitFor(() => expect(line()).toBe('Carries: Green glass key, Bone key.'));
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await user.click(within(await shedSheet()).getByText('Green glass key'));
+    await giveTo('Give the Green glass key', 'Wren');
+    await waitFor(() => expect(line()).toBe('Carries: Bone key. Green glass key sent to Wren.'));
+    const sent = () => world.tables.events.flatMap((e) => (typeof e.reason === 'string' ? (e.reason.match(/held:[a-z0-9:-]+/g) ?? []) : []));
+    expect(new Set(sent())).toEqual(new Set(['held:mother-sedge:iron-key']));
+    await user.click(within(await shedSheet()).getByText('Bone key'));
+    await giveTo('Give the Bone key', 'Wren');
+    await waitFor(() => expect(line()).toBe('Carries nothing now.'));
+    expect(new Set(sent())).toEqual(new Set(['held:mother-sedge:iron-key', 'held:mother-sedge:holds-2']));
+    expect(world.tables.inventory_lines.map((l) => l.name).filter((n) => /key$/.test(String(n)))).toEqual(['Green glass key', 'Bone key']);
+  });
+
+  // Purpose (#2073): things in words alone are rows like any other, never "isn't in your packs": a stack shows its count and
+  // its worth, two of its five go to Wren and three stay, worth less; a line longer than a name can be goes too, cut to
+  // 200 characters, so it never stops Send all.
+  it('gives part of a stack in words, and Send all takes a very long line', async () => {
+    const user = userEvent.setup();
+    const long = `A lock of hair ${'tied with red thread '.repeat(11)}`.trim();
+    carrying([{ text: 'Moon stone', qty: 5, value: { heron: 50 }, valueOf: 'each' }, { text: long }]);
+    const { row } = await atShed();
+    const view = page(row);
+    await waitFor(() => expect(view.container.querySelector('.person-carries')).not.toBeNull());
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    const first = await shedSheet();
+    expect(within(first).getByText('Worth about 250 herons')).toBeTruthy();
+    expect(within(first).queryByText(/carries (isn|aren)’t in your packs/)).toBeNull();
+    await user.click(within(first).getByText('Moon stone ×5'));
+    const give = await screen.findByRole('dialog', { name: 'Give Moon stone ×5' });
+    for (let n = 0; n < 3; n += 1) await user.click(within(give).getByRole('button', { name: 'Lower How many' }));
+    await giveTo('Give Moon stone ×2', 'Wren');
+    expect(await screen.findByText('Moon stone ×2 sent to Wren.')).toBeTruthy();
+    const left = await shedSheet();
+    await waitFor(() => expect(within(left).getByText('Moon stone ×3')).toBeTruthy());
+    expect(within(left).getByText('Worth about 150 herons')).toBeTruthy();
+    await user.click(within(left).getByRole('button', { name: 'Send all' }));
+    await giveTo('Give everything', 'Wren');
+    await waitFor(() => expect(world.tables.inventory_lines.map((l) => l.name)).toContain(long.slice(0, 200)));
+    expect(world.tables.inventory_lines.filter((l) => l.name === 'Moon stone').reduce((n, l) => n + Number(l.qty), 0)).toBe(5);
+  });
+
+  // Purpose (#2073): a magic thing in words shows its worth, as its row did before; with no worth, what the magic does.
+  it('shows a magic thing in words by its worth, else by what it does', async () => {
+    const user = userEvent.setup();
+    const magicItem = { name: 'Fang of the Reedwife', text: 'It never rusts in water.' };
+    carrying([{ text: 'A curved green dagger', value: { heron: 12 }, magicItem }, { text: 'A dull grey ring', magicItem }]);
+    const { row } = await atShed();
+    page(row);
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    const sheet = await shedSheet();
+    const rows = (await within(sheet).findAllByRole('listitem')).map((li) => li.textContent);
+    expect(rows.slice(0, 2)).toEqual(['A curved green dagger – Worth about 12 herons', 'A dull grey ring – It never rusts in water.']);
+  });
+
   // Purpose (sdq-4, 74-P7, page 74 finding 11): coin that was all she carried, once sent to Wren, leaves "Nothing now."
   // under "Carries" with focus on "Edit the piece's words", her line "Carries nothing now."; the toast names Wren.
   it('says Nothing now when her coin was all she carried', async () => {

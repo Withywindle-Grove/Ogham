@@ -6,7 +6,7 @@
 // accent, while anything can still be given; each such row ends with the give icon.
 import { useEffect, useRef } from 'react';
 import { heldGivable } from '../modules/expedition/personGive.ts';
-import { carriesUnreadWords, heldThingWords, sentHereWords, worthWords, type HeldState } from '../modules/expedition/personHolds.ts';
+import { carriesUnreadWords, heldThingWords, heldWorthWords, sentHereWords, type HeldState } from '../modules/expedition/personHolds.ts';
 import type { Denomination } from '../modules/inventory/coinWords.ts';
 import { Icon } from '../ui/icons.tsx';
 import { ListRow, RowList, SkeletonRows } from '../ui/parts.tsx';
@@ -161,8 +161,8 @@ export function PersonSheetView({
 /** One thing she carries. Its words and its open hand both open the Give sheet; coin that can't be given says why. */
 function HeldRow({ thing, info, coins, onThing }: { thing: HeldState; info: HeldInfo | undefined; coins: readonly Denomination[]; onThing: () => void }) {
   const name = heldThingWords(thing);
-  // A priced lump shows its worth, the GM's alone (69-13 B: "Worth about 160 herons").
-  const about = thing.magic?.text || info?.about || (thing.treasure === 'lump' ? worthWords(thing.worth, coins) : null);
+  // A lump shows its worth, the GM's alone (69-13 B: "Worth about 160 herons"), else, as a thing does, its magic's words.
+  const about = (thing.treasure === 'lump' ? heldWorthWords(thing, coins) : null) || thing.magic?.text || info?.about;
   return (
     <li className="treasure-row">
       <button type="button" className="treasure-row__body" onClick={onThing}>

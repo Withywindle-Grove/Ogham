@@ -25,6 +25,8 @@ export interface PackHazard {
   on: HazardOn | null;
   /** A trap's kind; null when the pack gives none or a word the app doesn't know: it then shows no kind. The GM's alone. */
   kind: HazardKind | null;
+  /** The row of the place's book text that is this trap (`gm.text[].id`, 07 §2); null for a hazard that is words only. */
+  row: string | null;
   source: string | null;
 }
 
@@ -41,6 +43,6 @@ export function readHazards(data: Record<string, unknown>): PackHazard[] {
     if (!name) return [];
     const on = typeof h.on === 'string' && (HAZARD_ON as readonly string[]).includes(h.on) ? (h.on as HazardOn) : null;
     const kind = HAZARD_KINDS.find((k) => k === h.kind) ?? null;
-    return [{ name, appearance: words(h.appearance), trigger, effect, chance: rollChanceOf(h.chance), on, kind, source: words(h.source) }];
+    return [{ name, appearance: words(h.appearance), trigger, effect, chance: rollChanceOf(h.chance), on, kind, row: words(h.row), source: words(h.source) }];
   });
 }

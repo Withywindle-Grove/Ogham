@@ -12,10 +12,10 @@ export function PersonRows({ label, children }: { label: string; children: React
   );
 }
 
-/** One row. `mark` fills the circle: a portrait, the initials or an icon. */
-export function PersonRow({ name, mark, dashed = false, checked, onPick }: { name: string; mark: ReactNode; dashed?: boolean; checked: boolean; onPick: () => void }) {
+/** One row. `mark` fills the circle: a portrait, the initials or an icon. `wide`: across both columns (the party as one, 97-G44). */
+export function PersonRow({ name, mark, dashed = false, wide = false, checked, onPick }: { name: string; mark: ReactNode; dashed?: boolean; wide?: boolean; checked: boolean; onPick: () => void }) {
   return (
-    <button type="button" role="radio" className="person-row" aria-checked={checked} onClick={onPick}>
+    <button type="button" role="radio" className={`person-row${wide ? ' person-row--wide' : ''}`} aria-checked={checked} onClick={onPick}>
       <span className={`person-row__circle${dashed ? ' person-row__circle--dashed' : ''}`} aria-hidden="true">
         {mark}
       </span>

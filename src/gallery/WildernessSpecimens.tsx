@@ -1,13 +1,14 @@
 // The wilderness parts in the component gallery (M5b gate, plan m5b-5 build order 2; docs/06 Components): the ones
 // drawn from what they're given, with invented data and no database. Encounter waiting cards, the one card a hit
 // (sf-4; page 44, EN1 B: the row's words, a creature's detail row, the picked line with Change…, Reveal…, Message… and
-// Done the accent; a camp night's Who is awake…, the watch answered; no row yet), the camp's
+// Done the accent; a camp night's Who is awake…, the watch answered; no row yet), Resolve encounter's XP tab (#1679), the camp's
 // Watches step by watch (fl-3: boxes with names as chips, + Add, a full watch, Split evenly, a caster on watch) and the
 // Open card (What we know's, and the location view's on a phone: bq-4). The budget
 // card, the Lost card, the camp card and What we know read the database, so their pictures are the layout scenes'
 // (tests/layout/layout.spec.ts, the wilderness scenes on layoutHarness.tsx's Fen treks).
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { EncounterWaitingSource } from '../app/EncounterWaiting.tsx';
+import { ResolveEncounter } from '../app/ResolveEncounter.tsx';
 import { WatchesStep } from '../app/CampNight.tsx';
 import type { CampInfo } from '../app/campView.ts';
 import '../app/CampCard.css';
@@ -76,7 +77,7 @@ export function WildernessSpecimens({ Specimen }: { Specimen: (props: { name: st
   const [watches, setWatches] = useState<string[][]>([['reed'], ['moss', 'wick', 'fern']]);
   return (
     <>
-      <Specimen name="Encounter waiting cards (GM), one encounter one card (sf-4; page 44, EN1 B): An encounter, the row's words, a creature's detail row, the picked line with Change…, Start encounter (the horn, the accent while no answer stands; EN4, 65-1), then Reveal…, Message… and Done; a card whose words stand, its pressed “Revealed” under the line “Players see: …” (EN1 C); a camp night's hit has Who is awake…; answered, it reads Awake; a long row; a hit with no row picked yet">
+      <Specimen name="Encounter panels (GM; page 97, 97-G13): the name with the eye and the open book, a creature's box, the table's row with Change ›, Start encounter (the crossed swords, the accent while no answer stands) and Done; one whose words the players see, its eye open over “Players see: …”; a camp night's hit has Who is awake, and then reads Awake; a long row; a hit with no row picked yet">
         <EncounterWaitingSource
           cards={cards}
           tables={TABLES}
@@ -98,8 +99,28 @@ export function WildernessSpecimens({ Specimen }: { Specimen: (props: { name: st
           watchChoices={(c) => (c.encounter.id === 'night' ? ['1st watch, Reed of the Long Sedge Causeway and the Nine Drowned Steps', '2nd watch, Moss, Wick'] : null)} // words: names
           accent
           // The encounter loop (EN4; 65-1): the lurkers' card names a creature, so it has Start encounter, the accent.
-          loopFor={(c) => (c.encounter.id === 'lurkers' ? { results: null, onStart: () => undefined, onAgain: () => undefined } : null)}
+          loopFor={(c) => (c.encounter.id === 'lurkers' ? { results: null, onStart: () => undefined, onAgain: () => undefined, onResolve: () => undefined, ended: 0 } : null)}
+          onRules={() => undefined}
           onWatch={(c, w) => setCards((all) => all.map((x) => (x.encounter.id === c.encounter.id ? { ...x, encounter: { ...x.encounter, watch: w } } : x)))}
+        />
+      </Specimen>
+      <Specimen name="Resolve encounter (GM; page 97, 97-G20), its XP tab: the foes met with their counts, one by dice at its average and one with no XP in the pack, Additional XP shaded, Skip and Add">
+        <ResolveEncounter
+          preview
+          ask={{
+            rows: [
+              { id: 'bog-lurker', name: 'Bog lurker', count: 2, dice: null, each: 35 },
+              { id: 'reed-wraith', name: 'Reed wraith', count: 3, dice: '1d4', each: 120 },
+              { id: 'eel-wife', name: 'Eel-wife', count: 1, dice: null, each: null },
+            ],
+            note: 'Foes driven off count as beaten.', // words: names
+            source: 'Fen Rules, p. 31',
+          }}
+          added={null}
+          treasure={null}
+          onAddXp={() => Promise.resolve(true)}
+          onEnd={() => undefined}
+          onClose={() => undefined}
         />
       </Specimen>
       <Specimen name="Camp: Watches by watch, the names as chips (✕), + Add (hidden on a full watch), Not on watch, Split evenly, a caster on watch">

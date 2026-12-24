@@ -4,7 +4,7 @@
 // test-results/layout-screens/details-*.png. Purposes, in plain words:
 //   The words. The book's own text stands whole on the card, a list under the words it belongs to, then a box for each
 //        creature, hoard and thing; the old detail rows ("Ferryman: read it") and book mode are gone.
-//   The taps. The Ferryman's box starts his encounter; the lamp oil's box opens its entry, its words whole.
+//   The taps. The Ferryman's box opens his encounter's panel; the lamp oil's box opens its entry, its words whole.
 //   Messy. A long name and a creature no pack has keep every word, with nothing cut or scrolling sideways.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 import { expect, type Page } from '@playwright/test';
@@ -21,7 +21,7 @@ async function open(page: Page, scheme: 'light' | 'dark', details: string, large
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&details=${details}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('button', { name: 'Start the encounter: Mud crab' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open the encounter: Mud crab' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -38,7 +38,7 @@ for (const size of SIZES) {
         const card = page.locator('.place-page__card');
         await expect(card.getByText(/A cog on her side/)).toBeVisible();
         await expect(card.getByText('Wants: the wreck stripped before the tide turns.')).toBeVisible();
-        for (const name of ['Start the encounter: Ferryman', 'Open the treasure: Strongbox', 'Open Lamp oil']) await expect(card.getByRole('button', { name })).toBeVisible();
+        for (const name of ['Open the encounter: Ferryman', 'Open the treasure: Strongbox', 'Open Lamp oil']) await expect(card.getByRole('button', { name })).toBeVisible();
         await expect(page.getByRole('button', { name: /: read it$/ })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'From the book', exact: true })).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
@@ -46,16 +46,22 @@ for (const size of SIZES) {
         await shot(page, 'boxes', size.width, scheme);
       });
 
-      // Purpose: the lamp oil's box opens the thing's own entry, its words whole; the Ferryman's box starts his encounter.
-      test('a thing’s box opens its entry, a creature’s starts the encounter', async ({ page }) => {
+      // Purpose: the lamp oil's box opens the thing's own entry, its words whole; the Ferryman's box opens his encounter's panel.
+      test('a thing’s box opens its entry, a creature’s opens the encounter panel', async ({ page }) => {
         await open(page, scheme, '1');
         await page.getByRole('button', { name: 'Open Lamp oil' }).click();
         await expect(page.getByRole('dialog', { name: 'Lamp oil' }).getByText(/One flask fills a lantern once\./)).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
         await page.keyboard.press('Escape');
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await page.getByRole('button', { name: 'Start the encounter: Ferryman' }).click();
-        await expect(page.getByRole('dialog', { name: 'Surprise' })).toBeVisible();
+        await page.getByRole('button', { name: 'Open the encounter: Ferryman' }).click();
+        // The panel over the place's card, with no sheet of the run yet (97-G13; #1679).
+        const panel = page.locator('.encounter-stage__panel');
+        await expect(panel.getByRole('heading', { name: /Ferryman/ })).toBeVisible();
+        await expect(panel.getByRole('button', { name: 'Start encounter' })).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        // The box tapped is out of reach now, so the focus is on the panel, for the keyboard and a screen reader.
+        await expect(panel).toBeFocused();
       });
     });
   }

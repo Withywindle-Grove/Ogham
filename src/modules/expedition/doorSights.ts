@@ -7,10 +7,11 @@ import type { GridDoor, Square } from './dungeonMaps.ts';
 import { fogCleared, type SightShape, sightGrid } from './gridFog.ts';
 import type { LevelRoom } from './levelMap.ts';
 
-/** The way a door goes by: a plain one before a hidden one, else the first; null when no way of the pack names it. The
- *  database's `private.door_open` picks the same. */
+/** The way a door goes by: a plain one before a hidden one, else the first; null when no way of the pack names it (one that
+ *  only may be behind it, `guess`, does not): the door then has a state of its own. The database's `private.door_open`
+ *  picks the same. */
 export function wayOfDoor(ties: readonly DoorTie[], door: number): string | null {
-  const own = ties.filter((t) => t.door === door);
+  const own = ties.filter((t) => t.door === door && !t.guess);
   return (own.find((t) => !t.hidden) ?? own[0])?.route ?? null;
 }
 

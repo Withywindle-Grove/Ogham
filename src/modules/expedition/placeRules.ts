@@ -27,7 +27,7 @@ import { readPackLocations, renamedLocationId, type PackLocationReads } from './
 import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../library/ruleText.ts';
 import { readCheck, type Chance, type Check } from './modes.ts';
 import { facesWords } from './partyModifiers.ts';
-import { pickColumns, readTable, resultOf, rowLabel, rowText, type ReadTable } from './tables.ts';
+import { readTable, wholeTable, type ReadTable } from './tables.ts';
 import { readRuleHits, type RuleHits } from './ruleHitField.ts';
 import { placeRuleSentence, regionSwitchSentence } from './placeLog.ts';
 
@@ -39,7 +39,7 @@ export type RuleBlock =
   | { kind: 'p'; lead: string; text: string }
   | { kind: 'h'; text: string }
   | { kind: 'list'; items: string[]; numbered?: true }
-  /** `byRoll`: a table drawn from a table entry with a die (pp-9), its first column the die's ranges, kept whole. */
+  /** `byRoll`: a table with a die, written in the text or drawn from a table entry (pp-9): its first column, the die's ranges, is kept whole. */
   | { kind: 'table'; title: string; columns: string[]; rows: string[][]; byRoll?: true }
   | { kind: 'box'; title: string; blocks: RuleBlock[] }
   | { kind: 'source'; text: string };
@@ -71,8 +71,9 @@ export interface ChainEntry {
   data: Record<string, unknown>;
   /**
    * The ids the place had before that now read as it, judged across the whole pack (`loadPlaceChain`; ticket #469): an
-   * old id still one of the pack's places, or claimed by another place too, is left out, as the players' reads do
-   * (20261203180000_switch_match_469.sql). Absent on a chain built without the pack: `oldIdsOf` then reads the chain.
+   * old id still one of the pack's places, or claimed by another place too, is left out. The players' reads do the same
+   * (private.switch_names_place, 20261226020325_fix_2064_switch_after_rename.sql), but keep one that two places claim for
+   * the place they find by it. Absent on a chain built without the pack: `oldIdsOf` then reads the chain.
    */
   oldIds?: readonly string[];
 }
@@ -214,14 +215,10 @@ export function tableEntriesOf(entries: readonly TableEntry[], home: string | nu
   };
 }
 
-/**
- * A table named by id, drawn as a titled table block (pp-9): its title the table's name, its die over the rows' ranges,
- * then each row's result (a matrix's results under its columns' names), every row as the one row reader gives it.
- */
+/** A table named by id, drawn as a titled table block (pp-9): its title the table's name, then the whole table. */
 export function tableBlock(table: ReadTable): RuleBlock {
-  const matrix = pickColumns(table);
-  const rows = table.rows.map((row) => [rowLabel(row), ...(matrix.length > 0 ? matrix.map((column) => words(resultOf(table, row, column) ?? '')) : [words(rowText(table, row, null))])]);
-  return { kind: 'table', title: words(table.name), columns: [table.die ?? '', ...(matrix.length > 0 ? matrix : [''])], rows, ...(table.die ? { byRoll: true as const } : {}) };
+  const { columns, rows } = wholeTable(table);
+  return { kind: 'table', title: words(table.name), columns, rows: rows.map(([label = '', ...results]) => [label, ...results.map(words)]), ...(table.die ? { byRoll: true as const } : {}) };
 }
 
 /**
@@ -250,7 +247,7 @@ function drawnBlock(block: ReadBlock, tableOf: TableOf | undefined): RuleBlock[]
     case 'list':
       return [{ kind: 'list', items: block.items.map(words), ...(block.numbered ? { numbered: true as const } : {}) }];
     case 'table':
-      return [{ kind: 'table', title: words(block.title), columns: block.columns.map(words), rows: block.rows.map((row) => row.map(words)) }];
+      return [{ kind: 'table', title: words(block.title), columns: block.columns.map(words), rows: block.rows.map((row) => row.map(words)), ...(block.die ? { byRoll: true as const } : {}) }];
     case 'tableRef': {
       const table = tableOf?.(block.tableId) ?? null;
       return table ? [tableBlock(table)] : [];
@@ -282,7 +279,7 @@ export function chainOf(entries: readonly ChainEntry[], packId: string, entryId:
   let at = entries.find((e) => e.packId === packId && e.entryId === entryId);
   while (at && chain.length < CHAIN_MAX && !chain.includes(at)) {
     chain.push(at);
-    const parent = typeof at.data.parentId === 'string' ? at.data.parentId : '';
+    const parent = typeof at.data.parentId === 'string' ? at.data.parentId.trim() : '';
     at = parent ? entries.find((e) => e.packId === packId && e.entryId === parent) : undefined;
   }
   return chain;
@@ -290,8 +287,7 @@ export function chainOf(entries: readonly ChainEntry[], packId: string, entryId:
 
 /**
  * The ids a place's entry had before (its `replaces`), under which a switch set before a rename is stored (#315 part c):
- * the ones `loadPlaceChain` judged across the whole pack (`oldIds`), as the players' reads do
- * (20261203180000_switch_match_469.sql; ticket #469). A chain built without the pack is judged by itself, by the one
+ * the ones `loadPlaceChain` judged across the whole pack (`oldIds`; ticket #469). A chain built without the pack is judged by itself, by the one
  * rename reader (renamedChoices.ts' `oldIdsByEntry`): trimmed, an old id two places both claim going to neither.
  */
 export function oldIdsOf(chain: readonly ChainEntry[], owner: ChainEntry): string[] {
@@ -302,7 +298,7 @@ export function oldIdsOf(chain: readonly ChainEntry[], owner: ChainEntry): strin
 
 /**
  * The GM's switch, if there is one: naming the entry's id or one it had before (`oldIds`), the first in the list, which
- * `loadRuleSwitches` gives newest first, as the players' reads take it (20261203180000_switch_match_469.sql).
+ * `loadRuleSwitches` gives newest first, as the players' reads take it.
  */
 export function switchOf(switches: readonly RuleSwitch[], packId: string, entryId: string, ruleId: string, which: RuleSwitch['which'], oldIds: readonly string[] = []): boolean | null {
   return switches.find((s) => s.packId === packId && (s.entryId === entryId || oldIds.includes(s.entryId)) && s.ruleId === ruleId && s.which === which)?.value ?? null;
@@ -320,6 +316,18 @@ export function regionAllows(chain: readonly ChainEntry[], switches: readonly Ru
     if (on !== null) return { on, owner };
   }
   return { on: true, owner: null };
+}
+
+/**
+ * The place a tap on one of the Region's switches is kept for (SB8: "the region or area the party is in"): the nearest
+ * Area or Region up the chain, else the outermost place, so it covers the places inside it. A place nearer the party
+ * that has the switch already is the one that counts, so the tap turns that one. Null for an empty chain.
+ */
+export function regionSwitchPlace(chain: readonly ChainEntry[], switches: readonly RuleSwitch[], which: RegionSwitch): ChainEntry | null {
+  const holder = chain.findIndex((e) => e.data.type === 'area' || e.data.type === 'region');
+  const at = holder === -1 ? chain.length - 1 : holder;
+  const { owner } = regionAllows(chain, switches, which);
+  return (owner && chain.indexOf(owner) < at ? owner : chain[at]) ?? null;
 }
 
 /** A place's own encounter check, as the chain gives it. */

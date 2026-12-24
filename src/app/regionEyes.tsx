@@ -3,6 +3,8 @@
 //   - A Knowledge section is shut until the GM opens it: shared with everyone in the campaign (`placeKnowledge.share`).
 //   - A rule is open unless the GM shuts it, for the whole campaign (`placeRule.eye`, mc-51); one the book keeps for the
 //     GM can't be opened, and its tap says so.
+// And the Region's two switches, Encounters and Resting (SB8; 97-G24, approved 2026-12-21; #1680): the narrowest one set
+// counts (`regionAllows`), and a tap is kept for the Area or Region the place is in (`regionSwitchPlace`).
 // A tap writes at once with no toast: the eye glows once, a second tap takes it back, and the log keeps the Undo (92-6).
 // A piece is stored under its own place's entry, so a share made here holds at every place the players' reads take it to.
 import { useEffect, useState, type ReactNode } from 'react';
@@ -10,7 +12,7 @@ import { runCommand, type CommandResult, type CurrentUser } from '../core/comman
 import type { Db } from '../core/supabase.ts';
 import type { PlaceSection } from '../modules/expedition/placeFacts.ts';
 import { loadKnowledgeShares, setKnowledgeShare, shareOf, type KnowledgeShare } from '../modules/expedition/placeKnowledge.ts';
-import { GM_ONLY_RULE_WHY, loadRuleSwitches, oldIdsOf, setRuleEye, switchOf, type ChainEntry, type PlaceRule, type RuleSwitch } from '../modules/expedition/placeRules.ts';
+import { GM_ONLY_RULE_WHY, loadRuleSwitches, oldIdsOf, regionAllows, regionSwitchPlace, setRegionSwitch, setRuleEye, switchOf, type ChainEntry, type PlaceRule, type RegionSwitch, type RuleSwitch } from '../modules/expedition/placeRules.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -28,11 +30,24 @@ export interface PieceEye {
   onTap: (button: Element | null) => void;
 }
 
+/** One of the Region's two switches (SB8). */
+export interface RegionToggle {
+  /** The Area or Region a tap is kept for. */
+  placeName: string;
+  on: boolean;
+  glowClass: (className: string) => string;
+  onTap: () => void;
+}
+
 export interface RegionEyes {
   /** A section's eye; null while the shares are not read, and for a section the pack does not list. */
   section: (owner: ChainEntry, section: PlaceSection) => PieceEye | null;
   /** A rule's eye; null while the switches are not read. */
   rule: (owner: ChainEntry, rule: PlaceRule) => PieceEye | null;
+  /** Encounters or Resting where the party is; null while the switches are not read. */
+  region: (which: RegionSwitch) => RegionToggle | null;
+  /** The switches are being read: the sheet keeps their place. */
+  switchesComing: boolean;
   /** The last read failed: the sheet says so in place of the eyes. */
   sectionsUnread: boolean;
   rulesUnread: boolean;
@@ -58,7 +73,7 @@ export function useRegionEyes({
   /** The sheet is open: nothing is read before. */
   open: boolean;
   /** Why a tap writes nothing now (reading ahead, in town between expeditions), or null. */
-  refused: (owner: ChainEntry, what: 'section' | 'rule') => { title: string; why: string } | null;
+  refused: (owner: ChainEntry, what: 'section' | 'rule' | 'switch') => { title: string; why: string } | null;
 }): RegionEyes {
   const show = useToast();
   const blocked = useBlockedSheet();
@@ -120,6 +135,19 @@ export function useRegionEyes({
         ),
       };
     },
+    region: (which) => {
+      const place = switches ? regionSwitchPlace(chain, switches, which) : null;
+      if (!switches || !place) return null;
+      const { on } = regionAllows(chain, switches, which);
+      const id = `region/${which}`;
+      return {
+        placeName: place.name,
+        on,
+        glowClass: (className) => glowClass(className, id),
+        onTap: () => tap(id, refused(place, 'switch'), () => runCommand(registry, db, user, setRegionSwitch, { campaignId, packId: place.packId, entryId: place.entryId, which, on: !on }))(null),
+      };
+    },
+    switchesComing: switches === undefined && chain.length > 0,
     sectionsUnread: shares === null,
     rulesUnread: switches === null,
     sheet: blocked.sheet,

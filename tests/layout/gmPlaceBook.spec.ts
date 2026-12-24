@@ -201,7 +201,7 @@ test('no row moves when the eyes come', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await page.goto('/gallery.html?theme=light');
   const rows = page.locator('#book-rows .book-rows');
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(6);
   await page.evaluate(() => document.fonts.ready);
   await expect(rows.nth(0).getByRole('switch').first()).toBeVisible();
   await expect(rows.nth(2).getByRole('switch')).toHaveCount(0);

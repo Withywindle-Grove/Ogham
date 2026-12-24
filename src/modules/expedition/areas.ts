@@ -112,6 +112,12 @@ export function chainAreaOf(chain: readonly ChainPlace[]): (AreaFields & { entry
   return null;
 }
 
+/**
+ * Whether a place chain is in a settlement by the pack's marks (07, Settlements): the place, or one it sits in, has a
+ * `settlement` block, or its nearest Area is played as one. Pure.
+ */
+export const chainInSettlement = (chain: readonly ChainPlace[]): boolean => chainAreaOf(chain)?.mode === 'settlement' || chain.some((place) => isRecord(place.data.settlement));
+
 /** A crossing's change of method: the method's id and the Area that plays it. */
 export interface Crossing {
   method: string;
@@ -124,7 +130,7 @@ export interface Crossing {
  * encounter-loop-b, "A crossing"). It does when the far end sits in an Area other than the party's, that Area has a
  * `mode`, and the method it is played by (`methodOfArea`, the one shared rule) is not the expedition's `current` one.
  * A move inside the same Area changes nothing, so a method picked by hand holds until the next crossing (elb-13 A); an
- * Area with no `mode`, or no Area, changes nothing (as Depart, `departAreaMethod`: "none, or no Area: as built"). The
+ * Area with no `mode`, or no Area, changes nothing. The
  * expedition's old ids ("dungeon", "wilderness") are read as the modes they stand for (`modeById`). `modes` are the
  * campaign's (`readExploration`). Pure.
  */

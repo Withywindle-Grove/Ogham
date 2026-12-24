@@ -13,6 +13,7 @@ import { useTabState } from '../ui/tabShown.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { groupName, groupOf, groupsOf, isSplit, type GroupOf, type PartyGroup } from '../core/partyGroups.ts';
 import type { Db } from '../core/supabase.ts';
+import { firstWay } from '../modules/expedition/exploration.ts';
 import { chooseGroup, joinUp, loadGroupMembers, mayChooseGroup } from '../modules/expedition/groupPlay.ts';
 import { loadMarchers, type Marcher } from '../modules/expedition/marchingPlay.ts';
 import { modeById, optionOn, readExploration } from '../modules/expedition/modes.ts';
@@ -41,11 +42,11 @@ import { isPartOfDay, type TimeUnits } from '../modules/expedition/clock.ts';
 import { TravelCard } from './TravelCard.tsx';
 import { ActivityButtons, offeredActivities, yieldItemOf } from './ActivityButtons.tsx';
 import type { ActorFacts } from '../modules/expedition/activities.ts';
-import { loadTravelView, loadTurnTravellers, terrainOf, type TravelView } from './travelView.ts';
+import { loadTravelView, loadTurnTravellers, terrainOf, travelAsExplored, type TravelView } from './travelView.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import type { DungeonTurnParts, SearchParts } from './GmPlacePage.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles } from './GmScenePage.tsx';
-import { useGmScenePage, useGmScenePageStands } from './gmScenePageNow.tsx';
+import { ExploringOffer, useGmScenePage, useGmScenePageStands } from './gmScenePageNow.tsx';
 import { useSceneMover } from './sceneMove.tsx';
 import { CampCard } from './CampCard.tsx';
 import { campInfo } from './campView.ts';
@@ -70,12 +71,15 @@ import { loadPlayersRules, type PlayersRule } from '../modules/expedition/placeR
 import { useLastGoodRules } from './PlaceRules.tsx';
 import { PlayersActivities, PlayersSceneCard, PlayersSceneFacts, PlayersSceneFactsContext, PlayersSceneLoading, PlayersScenePage, SomewhereNew } from './PlayersScenePage.tsx';
 import { PlayersBottomTiles, PlayersTopTiles } from './PlayersSceneTiles.tsx';
-import { activitiesWithRules, readPlayerActions } from '../modules/expedition/playerActions.ts';
+import { readPlayerActions } from '../modules/expedition/playerActions.ts';
 import { PlayerTurnActions, turnPartyOf } from './PlayerTurnActions.tsx';
-import { usePlayersWaysOn } from './PlayersWhereTo.tsx';
+import { usePlayersWaysOn } from './usePlayersWaysOn.tsx';
+import { PlayersSuggestions } from './PlayersSuggestions.tsx';
 import { stepNowOf } from '../modules/expedition/playersWays.ts';
+import { restRuleOf, sunToday } from '../modules/expedition/suggestionRows.ts';
+import { wayOfExploring } from '../modules/expedition/wayOfExploring.ts';
 import { PlayersAreaCard, PlayersLocationCard, usePlayersPlaceCards } from './PlayersPlaceCard.tsx';
-import { usePlayersScene } from './useCampaignStore.ts';
+import { useGmScene, usePlayersScene } from './useCampaignStore.ts';
 import { withPictures, type PlayersScene, type PlayersTime } from '../modules/expedition/sceneForPlayers.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
@@ -324,6 +328,10 @@ export function PartyGroups({
   // The GM's own Scene shows every group; in his view as the player, the player's (C15f).
   const gm = isGm(user, campaign.id) && player === undefined;
   const me = player ?? user.id;
+  // Each group's way of exploring, the GM's choices in it (#1680), from the GM's Scene that the strip reads too; undefined
+  // while it isn't read.
+  const gmScene = useGmScene(db, gm ? user.id : null, campaign.id);
+  const gmWays = gmScene.value?.place.time?.exploring;
   // The players' reads are made as the player only when that is someone else (the GM's own character reads as him).
   const readAs = player !== undefined && player !== user.id ? player : undefined;
   const ways = usePlayersWaysOn(db, campaign.id, !gm, storeUser);
@@ -444,7 +452,11 @@ export function PartyGroups({
     );
   }
 
-  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, settings, turnTravellers } = loaded;
+  const { members, marchers, expedition, places, scene, meeting, recent, setting, travel: travelRead, camps, now, lastPlaces, towns, townsHere, switches, townMode, adventure, units, settings, turnTravellers } = loaded;
+  // The weather is one for the whole party: the first group's way. The GM's day waits for the first read of the ways, as
+  // his travel card keeps the day's budget in step with what it is drawn from.
+  const waysComing = gm && gmScene.status === 'unread' && !gmScene.failed;
+  const travel = !travelRead || waysComing ? null : gm ? travelAsExplored(travelRead, firstWay(gmWays)) : travelRead;
   const camping = travel && setting ? campInfo({ setting, mode: travel.mode, modes: travel.rules.modes, units: travel.units, choices: travel.choices, gm, season: travel.season }) : null;
   const groups = groupsOf(members, marchers.map((m) => m.id));
   const split = isSplit(groups);
@@ -455,7 +467,6 @@ export function PartyGroups({
   const tripMode = expedition ? modeById(exploration.modes, expedition.mode) : null;
   const turns: TurnClock | null = expedition && units && tripMode && !isPartOfDay(tripMode.step.unit) ? turnClockOf(expedition, tripMode.step, units) : null;
   const choices = setting ? settledChoices(setting) : {};
-  const checks = expedition ? (modeById(exploration.modes, expedition.mode)?.checks ?? []).filter((c) => optionOn(c.onlyWithOption ?? null, choices)) : [];
   // The town screen (M5b step 6c): the setting's towns, and the checks of the mode the party is in (or was last in).
   const townRules = readTown(setting?.rulesSets ?? [], choices);
   const townChecks = townMode ? (modeById(exploration.modes, townMode)?.checks ?? []).filter((c) => optionOn(c.onlyWithOption ?? null, choices)) : [];
@@ -465,7 +476,7 @@ export function PartyGroups({
   const stepWords = (steps: number) =>
     townModeRead && isPartOfDay(townModeRead.step.unit) ? (steps === 1 ? 'a part of the day' : `${steps} parts of the day`) : `${steps} ${townModeRead?.step.unit ?? 'step'}${steps === 1 ? '' : 's'}`;
   // ⚑ 7: a picked place remembers its region, from the rules sets' regional tables.
-  const regionalTables = regionalTablesOfRulesSets(setting?.rulesSets ?? []);
+  const regionalTables = regionalTablesOfRulesSets(setting);
   // The town screen (delivery 5, pull request 2): a place its pack marks a settlement, or one marked Safe or Hostile.
   // Piece F: its Places in town, Things to do and Safety and encounters, inside the GM's place page.
   const townOf = (row: GroupPlace | null | undefined) =>
@@ -482,6 +493,7 @@ export function PartyGroups({
         switches={switches}
         offerSwitches={adventure}
         underWay={expedition !== null}
+        regionalTables={regionalTables}
         phone={phone}
         onChanged={() => setVersion((v) => v + 1)}
       />
@@ -677,7 +689,6 @@ export function PartyGroups({
         group={n}
         groupLabel={split ? groupName(n) : null}
         row={row}
-        checks={checks}
         recent={recent}
         regionalTables={regionalTables}
         terrain={travel ? (terrainOf(travel.mode, travel.rows.get(n)?.terrainId)?.name ?? null) : null}
@@ -690,6 +701,7 @@ export function PartyGroups({
         dungeon={dungeon}
         searching={searching}
         mode={expedition ? tripMode : null}
+        way={gmWays && (gmWays.get(n) ?? null)}
         units={units}
         callerNow={callerNow}
         onChanged={() => setVersion((v) => v + 1)}
@@ -701,6 +713,7 @@ export function PartyGroups({
     const notNow = (tile: Element) => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN, tile);
     return (
       <BookFaces>
+        <ExploringOffer now={{ placeId: null, way: null, groupLabel: split ? groupName(n) : null }} />
         <GmScenePage
           top={<GmTopTiles db={db} user={user} campaignId={campaign.id} group={n} callerNow={callerNow} notesOn={null} onNoNotes={notNow} dungeon={false} weather={strip?.weather ?? null} onWeather={() => sceneMover()?.weather()} checkDue={false} onEncounter={notNow} />}
           bottom={<GmBottomTiles db={db} user={user} campaignId={campaign.id} party={callerPeople} onRegion={notNow} accent={false} step={null} onStep={notNow} travel="Travel" onTravel={() => blocked.explain(NOT_UNDER_WAY.title, NOTHING_BETWEEN)} />}
@@ -729,7 +742,7 @@ export function PartyGroups({
     </>
   );
 
-  const moveOnCaller = callerRow ? { id: callerRow.id, name: callerRow.name, ownerUserId: callerRow.ownerUserId } : null;
+  const suggestPeople = callerPeopleRows.map((m) => ({ id: m.id, name: m.name, initials: callerInitials.get(m.id) ?? '?', portraitAssetId: m.portraitAssetId ?? null, ownerUserId: m.ownerUserId }));
   // A group's place's own activities, then its Area's (SC4, SC5; #915): from the card's read, once something of the
   // place is shown and the read is of the place the group stands at now (matched by the place's id), else none.
   const ownActivitiesOf = (n: number) => {
@@ -808,7 +821,7 @@ export function PartyGroups({
           {playersMaps.failed ? <RefreshFailedRow words={MAP_UNREAD_WORDS} onRetry={playersMaps.retry} /> : <SkeletonRows rows={3} label="Loading the map" />}
         </PlayersSceneCard>
       );
-    return (
+    const page = (
       <PlayersScenePage
         // One group's page at a time: another group's opens nothing the first had open.
         key={n}
@@ -820,7 +833,7 @@ export function PartyGroups({
             campaignId={campaign.id}
             people={callerPeople}
             caller={callerId}
-            callerRow={moveOnCaller}
+            callerRow={callerRow ?? null}
             gm={isGm(user, campaign.id)}
             view={pageFacts}
             ownLight={light}
@@ -831,22 +844,12 @@ export function PartyGroups({
         }
         bottom={
           <PlayersBottomTiles
-            common={activitiesWithRules(setting?.rulesSets ?? [])}
-            moveOn={
-              expedition && {
-                db,
-                user,
-                campaignId: campaign.id,
-                read: ways,
-                group: n,
-                here: shownHere ? card.here.name || here!.name : null,
-                caller: moveOnCaller,
-                viewing: readAs !== undefined,
-                lineAbove: errorLine,
-                // One accent a screen (review of PR 1056, finding 2): plain while the prompt slot holds one.
-                accent: pageFacts?.slotAccent !== true,
-              }
-            }
+            db={db}
+            userId={user.id}
+            campaignId={campaign.id}
+            initials={callerInitials}
+            // One accent a screen (review of PR 1056, finding 2): plain while the prompt slot holds one.
+            accent={pageFacts?.slotAccent !== true}
           />
         }
         marching={marchingOf(n, { ownGroup: mine.length === 1, callerApart: true })}
@@ -891,6 +894,34 @@ export function PartyGroups({
         }
         map={mapCard}
       />
+    );
+    // What a player may suggest, on an expedition only (SB16, scn-8; #1690).
+    if (!expedition || !units) return page;
+    const peopleHere = suggestPeople.filter((p) => groupOf(members, p.id) === n);
+    const theirs = peopleHere.filter((p) => p.ownerUserId === me);
+    return (
+      <PlayersSuggestions
+        key={n}
+        db={db}
+        user={user}
+        campaignId={campaign.id}
+        group={n}
+        people={peopleHere}
+        // One caller for the whole party: a group they are not in has none, nor has one whose caller has no player, as
+        // the database has it.
+        caller={peopleHere.find((p) => p.id === callerId && p.ownerUserId !== null) ?? null}
+        suggestsAs={theirs.find((p) => p.id === actor?.id) ?? theirs[0] ?? null}
+        viewed={readAs}
+        read={ways}
+        mode={(tripMode && wayOfExploring({ chain: [], known: storeTime?.exploring?.get(n) ?? null, method: tripMode })) ?? 'wilderness'}
+        units={units}
+        now={now}
+        sun={setting ? sunToday(setting, settings?.calendarStart, now, units) : null}
+        rest={restRuleOf(tripMode)}
+        lineAbove={errorLine}
+      >
+        {page}
+      </PlayersSuggestions>
     );
   };
 

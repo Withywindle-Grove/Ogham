@@ -20,6 +20,8 @@ import { BLOCK_MARKERS, isRuleTextBlocks, PICTURE_MARKER } from './ruleText.ts';
 export interface PackArt {
   /** The image's id: its name in `pack-files`, under the pack's id. */
   id: string;
+  /** What it is: art the GM may show, or a crop, which stays the GM's. */
+  type: (typeof BOOK_PICTURE_TYPES)[number];
   /** The file's path in the bundle, from the pack file's folder ("art/bog-lurker.webp"). */
   file: string;
   alt: string;
@@ -53,7 +55,7 @@ function whyNotKept(image: Record<string, unknown>, types: readonly string[]): s
   return ID.test(words(image.id)) ? '' : "which isn't a valid id (lowercase letters, digits and dashes)";
 }
 
-const asArt = (image: Record<string, unknown>): PackArt => ({ id: words(image.id), file: words(image.file), alt: words(image.alt), title: words(image.title) });
+const asArt = (image: Record<string, unknown>): PackArt => ({ id: words(image.id), type: words(image.type) as PackArt['type'], file: words(image.file), alt: words(image.alt), title: words(image.title) });
 
 /**
  * The pictures the pack's stat blocks and people name, each once, in the images' order; and what was off, one line each
@@ -108,6 +110,20 @@ export interface BookPicturesRead {
 
 /** The image a block of a place's text names (#2046); empty for any other block, and for one that holds words too. */
 const pictureOfBlock = (block: unknown): string => (isObject(block) && !BLOCK_MARKERS.some((m) => m in block) ? words(block[PICTURE_MARKER]) : '');
+
+/**
+ * The picture a block of a place's text names, for the GM's card (#2043): as the import kept it on the entry
+ * (`bookPictures`), or `kept: null` where the import kept none (the pack has lost it, or it can't be kept). Null for a
+ * block that is no picture. An id that isn't in the pattern of one is not kept: its path stays in the pack's folder.
+ */
+export function bookPictureAt(place: Record<string, unknown>, block: unknown): { id: string; kept: BookPicture | null } | null {
+  const id = pictureOfBlock(block);
+  if (!id) return null;
+  const kept = listOf(place.bookPictures).filter(isObject).find((p) => p.id === id);
+  const type = BOOK_PICTURE_TYPES.find((one) => one === kept?.type);
+  const alt = words(kept?.alt);
+  return { id, kept: type && alt && ID.test(id) ? { id, type, alt, title: words(kept?.title) } : null };
+}
 
 /** The pictures the text of the pack's places holds, and what was off. Never throws on odd input. */
 export function readBookPictures(file: unknown): BookPicturesRead {

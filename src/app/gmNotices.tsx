@@ -17,6 +17,8 @@ export interface GmNotice {
   words: string;
   /** ✕. Left out, the tile has none (a running vote: 97-G52). */
   onClose?: () => void;
+  /** What ✕ is called where it does more than close the line ("Stop the timer"). */
+  closeWords?: string;
   /** The line's tap where it is not ✕'s (a suggestion the tap starts). `null`: the line is no tap (a running timer). */
   onTap?: (() => void) | null;
   /** Beside the words, before ✕: a timer's time and its pause (97-G50). */
@@ -29,7 +31,7 @@ export interface GmNotice {
 const ORDER = ['rest', 'vote', 'suggestion', 'timer', 'night'];
 
 /** What a tile draws. Its acts are read at the tap, and its parts are the source's own, drawn into the tile's places. */
-interface Shown extends Pick<GmNotice, 'id' | 'icon' | 'words'> {
+interface Shown extends Pick<GmNotice, 'id' | 'icon' | 'words' | 'closeWords'> {
   key: string;
   close: boolean;
   /** The line's tap: ✕'s, its own, or none. */
@@ -87,8 +89,8 @@ export function GmNoticeSource({ source, notices }: { source: string; notices: r
     latest.current = notices;
   });
   const drawn = JSON.stringify(
-    notices.map(({ id, icon, words, onClose, onTap, side, below }) => ({
-      ...{ id, icon, words, key: `${source}/${id}`, close: onClose !== undefined },
+    notices.map(({ id, icon, words, onClose, closeWords, onTap, side, below }) => ({
+      ...{ id, icon, words, closeWords, key: `${source}/${id}`, close: onClose !== undefined },
       ...{ tap: onTap ? 'own' : onTap === undefined && onClose ? 'close' : null, side: side != null, below: below != null },
     })),
   );
@@ -110,7 +112,7 @@ export function GmNoticeSource({ source, notices }: { source: string; notices: r
 export const useGmNoticeShows = (): boolean => useContext(NoticesContext).length > 0;
 
 /** One notice (97-G39). `side` and `below`: the places of its source's own parts. */
-export function GmNoticeTile({ icon, words, tap, onTap, onClose, side, below }: Pick<GmNotice, 'icon' | 'words' | 'side' | 'below'> & { tap: Shown['tap']; onTap: () => void; onClose?: () => void }) {
+export function GmNoticeTile({ icon, words, tap, onTap, onClose, closeWords = `Close: ${words}`, side, below }: Pick<GmNotice, 'icon' | 'words' | 'closeWords' | 'side' | 'below'> & { tap: Shown['tap']; onTap: () => void; onClose?: () => void }) {
   const line = (
     <>
       <span className="notice-mark" aria-hidden="true">
@@ -133,7 +135,7 @@ export function GmNoticeTile({ icon, words, tap, onTap, onClose, side, below }: 
       )}
       {side}
       {onClose && (
-        <button type="button" className="close-button notice-tile__away" aria-label={`Close: ${words}`} onClick={onClose}>
+        <button type="button" className="close-button notice-tile__away" aria-label={closeWords} onClick={onClose}>
           <span aria-hidden="true">✕</span>
         </button>
       )}
@@ -178,6 +180,7 @@ export function GmNoticeTiles() {
           key={n.key}
           icon={n.icon}
           words={n.words}
+          closeWords={n.closeWords}
           tap={n.tap}
           onTap={() => tapped(n, n.tap === 'own' ? 'onTap' : 'onClose')}
           onClose={n.close ? () => tapped(n, 'onClose') : undefined}

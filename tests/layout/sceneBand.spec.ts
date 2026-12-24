@@ -175,8 +175,8 @@ for (const size of [
       // Purpose (pp93-1, gpp-5; 93-18C; #1385, which retired the fold's test here): the GM's band during an expedition
       // is one row with no fold mark, no facts and no strip; the menu button is the band's last, at its far right; what
       // waits is behind the "!" (no "Waiting for you" on the Scene since #1334; the phone's "!" is in its top row,
-      // #1336), and no encounter tables' row stands on the Scene (sf-3, ⚑ 4). Move on is the page's accent, and each
-      // waiting encounter's tile keeps its Done beside it (92-12, #1362).
+      // #1336), and no encounter tables' row stands on the Scene (sf-3, ⚑ 4). Move on is the page's accent, and the
+      // encounter panel keeps its Done beside it (97-G13, #1679).
       test('the band in one row, with no fold', async ({ page }) => {
         await page.goto('/layout.html?as=gm&placePage=spot&session=running&waiting=4');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
@@ -188,10 +188,10 @@ for (const size of [
         await expect(page.locator('.encounter-row, .encounter-row__none')).toHaveCount(0);
         await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
         if (size.name !== 'phone') await expect(page.getByRole('button', { name: 'Urgent, 4 waiting' })).toBeVisible();
-        // The page's own accent is Move on alone; each waiting encounter's tile keeps its Done as its accent beside it
-        // (F-059's tiers, 92-12; ⚑ 13 and 15, taken as drawn; #1362), so the four tiles' Dones are counted apart.
-        await expect(page.locator('.button-primary:visible:not(.waiting-encounter__done), .raised-tile--accent:visible')).toHaveText(['Move on']);
-        await expect(page.locator('.waiting-encounter__done.button-primary:visible')).toHaveCount(4);
+        // The page's own accent is Move on alone; the encounter panel over the place's card keeps its Done as its accent
+        // beside it (F-059's tiers; 97-G13, #1679), so it is counted apart. The other three wait as bars.
+        await expect(page.locator('.button-primary:visible:not(.encounter-panel .button-primary), .raised-tile--accent:visible')).toHaveText(['Move on']);
+        await expect(page.locator('.encounter-panel .button-primary:visible')).toHaveText(['Done']);
         const [menu, whole] = await Promise.all([page.getByRole('button', { name: 'Time options' }).boundingBox(), band.boundingBox()]);
         // At the band's far right on a tablet; on a phone inside the band (93-P8).
         if (size.name === 'tablet') expect(Math.abs(menu!.x + menu!.width - (whole!.x + whole!.width))).toBeLessThan(2);
