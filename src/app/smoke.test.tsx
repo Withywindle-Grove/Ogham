@@ -4500,6 +4500,23 @@ describe('deleting setting rules', () => {
     expect(await screen.findByText('You deleted the setting rules River Rules from your library, so they’re no longer in this campaign.')).toBeTruthy();
   });
 
+  // Purpose (#2017): a campaign keeps rows of its own that go with a pack of places (what was told, the switches, the
+  // mentors), so the warning names them, above the last line; the case above shows a pack without places doesn't.
+  it('a pack with places: the warning also names what the campaign keeps of its places', async () => {
+    const gm = gmWithRiverRules();
+    world.tables.library_entries.push({ id: 'entry-jetty', pack_id: 'pack-river', kind: 'location', pack_entry_id: 'old-jetty', name: 'The old jetty', data: { id: 'old-jetty', name: 'The old jetty' } });
+    const campaign = world.addCampaign('The Ash Barrows', gm);
+    world.tables.campaign_packs.push({ id: 'link-river', campaign_id: campaign, pack_id: 'pack-river', pack_name: 'River Rules', option_choices: {}, priority: 1 });
+    const user = openApp();
+    await openLibrary(user);
+    await deleteFromMenu(user);
+    const confirm = within(await screen.findByRole('group', { name: 'Delete River Rules' }));
+    expect(confirm.getAllByRole('listitem').map((li) => li.textContent).slice(-2)).toEqual([
+      'what the party was told of its places, your place rule switches, and its mentors',
+      'everything else in it',
+    ]);
+  });
+
   it('Cancel leaves everything as it was', async () => {
     gmWithRiverRules();
     const user = openApp();

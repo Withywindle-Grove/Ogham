@@ -25,6 +25,7 @@ import { closePopUp, notWaiting, openDue, openWaiting, waitingTitles } from '../
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { forgetFileLinks } from '../core/files.ts';
+import { SETTINGS_UNREAD_WORDS } from '../core/campaignSettingsChange.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
@@ -1095,6 +1096,40 @@ function withCalendar(campaign: string, gm: string, defaultStart?: { month: numb
 
 describe('the calendar start (ruled 2026-10-29)', () => {
   const settingsOf = (campaign: string) => world.tables.campaigns.find((c) => c.id === campaign)!.settings as Record<string, unknown>;
+
+  /** Sets the date to 10 Thawmonth in the Menu bar's own sheet. */
+  async function setTheDate(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
+    const form = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
+    await user.clear(form.getByLabelText('Day'));
+    await user.type(form.getByLabelText('Day'), '10');
+    await user.click(form.getByRole('button', { name: 'Set the date' }));
+  }
+
+  // Purpose (#1984): the settings are one record, saved whole. A setting changed on another device since this Scene
+  // loaded is kept when the GM sets the date here.
+  it('setting the date keeps a setting that another device changed since the Scene loaded', async () => {
+    const { gm, campaign } = table();
+    withCalendar(campaign, gm);
+    const user = await openGmScene(gm);
+    await screen.findByRole('button', { name: 'Day 1. Set the date' });
+    world.tables.campaigns.find((c) => c.id === campaign)!.settings = { ...settingsOf(campaign), startLevelFixed: 3 };
+    await setTheDate(user);
+    await waitFor(() => expect(settingsOf(campaign)).toMatchObject({ calendarStart: { month: 1, day: 10 }, startLevelFixed: 3 }));
+  });
+
+  // Purpose (#1984): when the settings can't be read first, nothing is saved, and the GM is told so.
+  it("saves no date while the campaign's settings can't be read, and says so", async () => {
+    const { gm, campaign } = table();
+    withCalendar(campaign, gm);
+    const user = await openGmScene(gm);
+    await screen.findByRole('button', { name: 'Day 1. Set the date' });
+    const before = settingsOf(campaign);
+    world.failTable('campaigns', 'The connection dropped.');
+    await setTheDate(user);
+    expect((await screen.findAllByText(SETTINGS_UNREAD_WORDS)).length).toBeGreaterThan(0);
+    expect(settingsOf(campaign)).toEqual(before);
+  });
 
   // Purpose (st-2, gpp-3): until it is set the Menu bar's date reads "Day N" and is itself the tap ("Day 1. Set the
   // date", no "Set date ›" link, none left in the band); the first step needing the season asks "Which season?", and a

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { isGm, runCommand, type Command, type CurrentUser } from '../core/commands.ts';
 import { onOwnWrite, runAnswered } from '../core/ownWrites.ts';
 import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
+import { SETTINGS_UNREAD_WORDS } from '../core/campaignSettingsChange.ts';
 import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { encounterKey, hitKey, revealKey, shownWordsKey } from '../modules/expedition/encounterTaps.ts';
@@ -1203,9 +1204,25 @@ export function SceneTime({
     });
   }
 
+  /**
+   * One of the campaign's settings saved, the others kept (#1984): on a fresh read of them, as `changeCampaignSettings`
+   * does, for this screen's own copy can be old, or a failed read. Through `actOn`, for the row its Undo takes back.
+   */
+  async function saveSetting(change: Record<string, Json>): Promise<{ on: ChangeTarget | null } | null> {
+    if (busy.current) return null;
+    busy.current = true;
+    const kept = await loadCampaignSettings(db, campaign.id);
+    busy.current = false;
+    if (!kept) {
+      refusal.failed(SETTINGS_UNREAD_WORDS);
+      return null;
+    }
+    return actOn(updateCampaign, { campaignId: campaign.id, settings: { ...kept, ...change } as Json });
+  }
+
   /** Calendar start, saved with the campaign's settings (logged; no toast: the date line shows it, Undo in the log, 92-7). */
   async function saveStart(next: CalendarStart): Promise<{ on: ChangeTarget | null } | null> {
-    const saved = await actOn(updateCampaign, { campaignId: campaign.id, settings: { ...(settings ?? {}), calendarStart: { month: next.month, day: next.day } } as Json });
+    const saved = await saveSetting({ calendarStart: { month: next.month, day: next.day } });
     if (saved === null) return null;
     setSettings((s) => ({ ...(s ?? {}), calendarStart: { month: next.month, day: next.day } }));
     return { on: saved.on };
@@ -1937,7 +1954,7 @@ export function SceneTime({
 
   /** Travelling in darkness (S2-7): kept with the campaign's settings, so players' screens follow it; logged, with Undo. */
   async function travelInDarkness(on: boolean) {
-    const saved = await actOn(updateCampaign, { campaignId: campaign.id, settings: { ...(settings ?? {}), travellingInDarkness: on } as Json });
+    const saved = await saveSetting({ travellingInDarkness: on });
     if (saved === null) return;
     setSettings((s) => ({ ...(s ?? {}), travellingInDarkness: on }));
     show({ text: on ? 'Travelling in darkness: players without a light see the dark' : 'Travelling in daylight again', onUndo: () => void undoNewest('campaign.update', saved.on) });

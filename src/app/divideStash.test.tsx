@@ -307,6 +307,14 @@ describe('what a player reads in Divide (review of PR 1060)', () => {
     expect(within(sheet).getByText('Treasure, 20')).toBeTruthy();
   });
 
+  it('weighs a bundle once, as the Pack does, not once a piece', async () => {
+    // Purpose (#1986): 20 darts that weigh 10 together read 10, not 200.
+    await divideWorld();
+    world.tables.inventory_lines.push({ ...line('line-darts', 'Reed darts', 'treasure', 10, { location: stashId() }), qty: 20, per_units: 20 });
+    const { sheet } = await openDivide();
+    expect(thingGroup(sheet, 'Reed darts ×20').closest('li')!.querySelector('.divide__thing-meta')!.textContent).toBe('Treasure, 10');
+  });
+
   it('after "That’s changed since" reads the coin again, so the next Divide goes through', async () => {
     // Purpose (review nit): the stash's coin changed while the sheet was open; the refusal reads it again, and a second
     // tap divides what the stash holds now instead of being refused until the sheet is closed.
