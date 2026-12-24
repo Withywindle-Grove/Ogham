@@ -197,7 +197,7 @@ Every reply re-reads the whole conversation, so a session's cost is its length t
 - Fable only as the advisor, through the `designer`, `project-review` and `reviewer` agents, and in loop step 7. If Fable passes 35% of the week at the Thursday reset, the reviews of small pull requests go back to Opus, high; spec reviews stay on Fable. A Fable session starts with the question and the files, not with history.
 - Francis watches Settings → Usage weekly: Fable stays under 35% of the week; past that, the rest of the week's design runs on Opus. **This rule is off until 2026-12-01** (a larger plan for November); design sittings stay on Fable until then.
 - If the plan drops to a smaller one: `designer` switches to `model: opus`, effort high; Fable only for one or two approved decisions a month on credits.
-- The CI review (on the **review** label only), triage and CHANGELOG draft run on the repository secret `ANTHROPIC_API_KEY`, with a monthly spend cap set in the Anthropic console. When the cap is reached, a review asked for by label says it did not run.
+- The CI review (on the **review** label only) and CHANGELOG draft run on the repository secret `ANTHROPIC_API_KEY`, with a monthly spend cap set in the Anthropic console. When the cap is reached, a review asked for by label says it did not run.
 
 ## Feedback at a sitting
 

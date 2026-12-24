@@ -1,0 +1,1 @@
+- 2026-12-24 — [process] The CI triage job in `check.yml` is off (Francis, card in the project chat: "Turn it off") — it used the same empty API credit as the review and only added a red mark. The thread that owns the work reads the failed logs itself.
