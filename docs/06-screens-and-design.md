@@ -901,7 +901,7 @@ Levels: **Atoms** (tokens and single controls) → **Molecules** (small groups w
 
 **Duplicates found (audit 2026-10-26), resolved 2026-10-26:**
 - Rules for this campaign is one part: the screen (`RulesForCampaign`, `src/app`) draws the gallery's organism (`RulesForThisCampaign`, `src/ui/organisms.tsx`).
-- Optional rules are chosen only in Rules for this campaign (one group per source since 2026-11-02, lr-7). Setting rules shows them read-only with "Change rules for this campaign"; the separate editor there is gone. `OptionalRules` stays for choosing them while adding setting rules mid-campaign (`SettingRulesAdd`); New campaign uses the shared rows (0d.3).
+- Optional rules are chosen only in Rules for this campaign (one group per source since 2026-11-02, lr-7). Setting rules shows them read-only with "Change rules for this campaign"; the separate editor there is gone. `OptionalRules` stays for choosing them while adding setting rules mid-campaign (`SettingRulesAdd`); New campaign uses the shared rows (0d.3). Setting rules that count load in another way ask first (#2100; no mockup: Francis approved the pictures of the built pop-up, 2026-12-24): `LoadQuestionDialog` (`src/app/LoadQuestion.tsx`), a `Dialog` with a `ButtonGroup`, the accent button at the right side by side and on top when stacked (this pop-up only).
 
 ### Pages
 

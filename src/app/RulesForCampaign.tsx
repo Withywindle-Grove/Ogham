@@ -50,7 +50,7 @@ import { withMoved, withoutKept, withPartAllowed, withPicks } from '../modules/l
 import { inChapters, type SupplementPart } from '../modules/library/supplementParts.ts';
 import { PickListRow, RuleKeyCard, RulePresetPreview, RulePresets, RuleRow, SupplementGroup } from '../ui/ruleRows.tsx';
 import { SettingGroup } from '../ui/settingGroup.tsx';
-import { loadMethodOf } from './loadMethod.ts';
+import { loadInUse, loadMethodOf, loadStackOf, loadSwitchesOf } from './loadMethod.ts';
 import { usePhone } from './useWide.ts';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -441,10 +441,16 @@ export function RulesForCampaign({
   // option extending another pack's (of-1) on its base's row, its choices labelled by pack.
   const built = setting?.ruleSources ?? [];
   const linkByPack = new Map(links.map((link) => [link.packId, link]));
-  const sources: (RuleSource & { link: CampaignPack })[] = built.flatMap((source) => {
+  const stored: (RuleSource & { link: CampaignPack })[] = built.flatMap((source) => {
     const link = linkByPack.get(source.packId);
     return link ? [{ ...source, link }] : [];
   });
+  // Each rule at the choice the campaign uses: the one that names how load counts follows the campaign's own setting
+  // (#2100, loadMethod.ts); `loadUnmet` are such rules with no choice that says it.
+  const entriesOf = (packId: string) => setting?.all.filter((e) => e.packId === packId) ?? [];
+  const groupPicks = ruleGroupPicksOf(settings);
+  const campaignLoad = encumbranceModeOf(settings);
+  const { sources, unmet: loadUnmet } = loadInUse(stored, entriesOf, groupPicks, campaignLoad);
   // The rules on offer (A1): an add-on whose parent hasn't the choice it needs is hidden, at its default.
   const shown = offeredSources(sources);
   // The classes and kindreds any attached pack allows, as the campaign reads them: a list's "nobody can make a
@@ -452,7 +458,7 @@ export function RulesForCampaign({
   const kindsAllowed = kindsIn(entriesInPlay(setting?.all ?? []));
   // A `ruleKey` clash: one callout before the sources, "Decided above" in their rows; the winner is the GM's pick
   // (`settings.ruleGroups`), else the pack on top (one choice per group, 07; built in #283).
-  const clashes = ruleClashes(shown, ruleGroupPicksOf(settings));
+  const clashes = ruleClashes(shown, groupPicks);
   // The choice a row's kindred line reads as current (ka-5): the row's own; on a row "Decided above", that pack's own
   // choice in force (`packChoiceOf`, from the settled choices; Francis 2026-12-08), so the line says what is in play now.
   const lineCurrent = (source: RuleSource, option: OptionalRule): string =>
@@ -461,18 +467,17 @@ export function RulesForCampaign({
 
   // A change of choices as it would be saved: each pack's (an add-on it hides back to its default, A1), the rules it
   // moves, and the load method when the setting's moves with it (A3: read as at set-up, loadMethod.ts).
-  function planOf(changes: readonly ChoicesChange[]): OptionsPlan {
+  // `picks`: the topics' packs as the change leaves them; `asked`: the GM chose the load method's own rule, so the
+  // campaign takes what it gives even where the packs' choices give the same as before (#2100).
+  function planOf(changes: readonly ChoicesChange[], picks = groupPicks, asked = false): OptionsPlan {
     const linkOf = new Map(sources.map((s) => [s.packId, s.link.id]));
-    const entriesOf = (packId: string) => setting?.all.filter((e) => e.packId === packId) ?? [];
-    const bottomUp = [...sources].reverse();
-    const before = loadMethodOf(bottomUp.map((s) => ({ entries: entriesOf(s.packId), choices: s.choices })));
-    const nextOf = (s: RuleSource) => changes.find((c) => c.packId === s.packId)?.next ?? s.choices;
-    const after = loadMethodOf(bottomUp.map((s) => ({ entries: entriesOf(s.packId), choices: nextOf(s) })));
-    const current = encumbranceModeOf(settings);
+    const before = loadMethodOf(loadStackOf(sources, entriesOf, groupPicks));
+    const after = loadMethodOf(loadStackOf(sources.map((s) => ({ ...s, choices: changes.find((c) => c.packId === s.packId)?.next ?? s.choices })), entriesOf, picks));
+    const current = campaignLoad;
     return {
       changes: changes.map((c) => ({ linkId: linkOf.get(c.packId)!, previous: c.previous, next: c.next })),
       moves: movesOf(sources, changes),
-      mode: before !== after && after !== current ? { previous: current, next: after } : null,
+      mode: (asked || before !== after) && after !== current ? { previous: current, next: after } : null,
     };
   }
 
@@ -480,12 +485,18 @@ export function RulesForCampaign({
   const planWords = (plan: OptionsPlan) =>
     [...plan.moves.map((m) => `${m.name}: ${m.to}`), ...(plan.mode ? [`Load method: ${ENCUMBRANCE_WORDS[plan.mode.next].name}`] : [])].join(', ');
 
-  function chooseOption(link: CampaignPack, option: OptionalRule, choiceId: string, button?: Element | null) {
+  function chooseOption(link: CampaignPack, option: OptionalRule, choiceId: string, button?: Element | null, picks = groupPicks) {
     const why = whyBlocked(option);
     if (why) return refuse(why, button);
-    if (busy || choiceId === choiceOf(option, link.optionChoices)) return;
-    const plan = planOf(changesWith(sources, { [link.packId]: { ...link.optionChoices, [option.id]: choiceId } }));
-    if (plan.changes.length === 0) return;
+    const choices = sources.find((s) => s.packId === link.packId)?.choices ?? link.optionChoices;
+    const same = choiceId === choiceOf(option, choices);
+    const forLoad = loadUnmet.includes(option.id) || (picks !== groupPicks && loadSwitchesOf(loadStackOf(sources, entriesOf, picks)).includes(option.id));
+    if (busy || (same && !forLoad)) return;
+    const next = { ...choices, [option.id]: choiceId };
+    const changes = changesWith(sources, { [link.packId]: next });
+    // The choice the pack has already, chosen so that the campaign counts load its way: only the load method moves.
+    const plan = planOf(changes.length > 0 ? changes : [{ packId: link.packId, previous: choices, next }], picks, forLoad);
+    if (changes.length === 0 && !plan.mode) return;
     // The rule chosen first in the words, then what moves with it.
     plan.moves.sort((a, b) => Number(b.ruleId === option.id) - Number(a.ruleId === option.id));
     // "Asks first" (warn), for the rule or any add-on it moves: the preview, then the change with Undo.
@@ -509,9 +520,14 @@ export function RulesForCampaign({
       key={option.id}
       name={option.name}
       about={withFieldsAdded(option.notes, fieldsAddedBy(setting?.all ?? [], option.id))}
-      source={own.source ?? [source.shortName, option.source, WHEN_WORDS[option.changeLater]].filter(Boolean).join(', ')}
+      source={[
+        own.source ?? [source.shortName, option.source, WHEN_WORDS[option.changeLater]].filter(Boolean).join(', '),
+        loadUnmet.includes(option.id) ? `This campaign counts load another way: ${ENCUMBRANCE_WORDS[campaignLoad].name}` : '',
+      ]
+        .filter(Boolean)
+        .join('. ')}
       choices={own.choices ?? option.choices}
-      current={choiceOf(option, source.choices)}
+      current={loadUnmet.includes(option.id) ? ENCUMBRANCE_WORDS[campaignLoad].name : choiceOf(option, source.choices)}
       defaultChoice={own.defaultChoice ?? option.defaultChoice}
       decided={decidedAbove(clashes, source.packId, option)}
       manual={option.manual}
@@ -538,10 +554,11 @@ export function RulesForCampaign({
               onPick: (choiceId: string, button: Element) => {
                 const why = whyBlocked(offer.rule);
                 if (why) return refuse(why, button);
-                chooseOption(sources.find((s) => s.packId === offer.source.packId)!.link, offer.rule, choiceId, button);
-                // That pack's rule now counts for the group (logged as a settings change).
-                if (ruleGroupPicksOf(settings)[clash.ruleKey] !== offer.source.packId)
-                  void changeSettings((now) => withRuleGroupPick(now, clash.ruleKey, offer.source.packId));
+                const picking = groupPicks[clash.ruleKey] !== offer.source.packId;
+                chooseOption(sources.find((s) => s.packId === offer.source.packId)!.link, offer.rule, choiceId, button, picking ? { ...groupPicks, [clash.ruleKey]: offer.source.packId } : groupPicks);
+                // That pack's rule now counts for the group (logged as a settings change); after the choice's own save,
+                // which may write the settings too (the load method).
+                if (picking) void saving.current.then(() => changeSettings((now) => withRuleGroupPick(now, clash.ruleKey, offer.source.packId)));
               },
             }))}
           />

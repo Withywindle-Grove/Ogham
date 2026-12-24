@@ -1,0 +1,61 @@
+// "Change how load counts?" (#2100), in a real browser on the layout page (`?la1133cA=load`): The Reed Almanac counts
+// load in slots, The Drowned Marches in coins. Purpose: adding the almanac asks first, and the pop-up fits, with nothing
+// scrolling sideways, no tap target under 44 px and no serious axe problem, at 1180 px and 375 px, light and dark.
+// The red button stands at the right where the two are side by side, and on top where they are stacked (Francis).
+// Saves `test-results/layout-screens/load-question-<width>-<theme>.png` for Francis's look.
+import { expect } from '@playwright/test';
+import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
+
+const SIZES = [
+  { width: 1180, height: 820 },
+  { width: 375, height: 812 },
+];
+
+// Purpose: the row of a rule with no choice for the campaign's way of counting chooses none, says the way in words, and
+// fits (`load-row-<width>.png`).
+for (const size of SIZES) {
+  test(`a rule's row that says how the campaign counts load, ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/layout.html?as=gm&la1133cA=loadUnmet');
+    await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+    await openTab(page, 'Rules');
+    await page.getByRole('button', { name: /^Optional rules: The Reed Almanac/ }).click();
+    const row = page.getByRole('group', { name: 'Carrying', exact: true });
+    await expect(row.getByText(/This campaign counts load another way: Coin weight/)).toBeVisible();
+    await expect(row.locator('[aria-pressed="true"]')).toHaveCount(0);
+    await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    expect(await layoutProblems(page)).toEqual([]);
+    expect(await accessibilityProblems(page)).toEqual([]);
+    await page.screenshot({ path: `test-results/layout-screens/load-row-${size.width}.png` });
+  });
+}
+
+for (const size of SIZES) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the question about load, ${size.width} px, ${theme}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto('/layout.html?as=gm&la1133cA=load');
+      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+      await openTab(page, 'Rules');
+      await page.getByRole('button', { name: 'From your library', exact: true }).click();
+      await page.getByRole('button', { name: 'Add The Reed Almanac to this campaign' }).click();
+      await page.getByRole('button', { name: 'Add to this campaign' }).click();
+      const question = page.getByRole('dialog', { name: 'Change how load counts?' });
+      await expect(question.getByRole('button', { name: 'Change to Slots' })).toBeVisible();
+      await expect(question.getByRole('button', { name: 'Keep Coin weight' })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const change = (await question.getByRole('button', { name: 'Change to Slots' }).boundingBox())!;
+      const keep = (await question.getByRole('button', { name: 'Keep Coin weight' }).boundingBox())!;
+      if (size.width > 700) {
+        expect(change.x).toBeGreaterThan(keep.x);
+        expect(change.y).toBe(keep.y);
+      } else expect(change.y).toBeLessThan(keep.y);
+      expect(await layoutProblems(page)).toEqual([]);
+      expect(await accessibilityProblems(page)).toEqual([]);
+      await page.screenshot({ path: `test-results/layout-screens/load-question-${size.width}-${theme}.png` });
+    });
+  }
+}

@@ -249,7 +249,7 @@
   },
   "src/app/SettingRules.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "tome/max-lines": {
       "count": 1
