@@ -220,9 +220,15 @@ for (const width of [375, 360] as const) {
     test.use({ viewport: { width, height: 820 }, colorScheme: 'light', reducedMotion: 'reduce' });
 
     // Purpose (#2108): on a phone a long weather name of one word stands on one line, as a plain row and as the picked,
-    // bold one; no word of an effect or a head breaks either, and each head stands over its column, clear of the next.
-    test('Weather: no word breaks inside', async ({ page }) => {
-      await openScene(page, '&sky=messy');
+    // bold one; no word of an effect or a head breaks either, and each head stands over its column, clear of the next. The
+    // same where a d100's wide ranges take room, and at the app's Large text size.
+    for (const { sky, size, words } of [
+      { sky: 'messy', size: 'standard', words: '' },
+      { sky: 'hundred', size: 'standard', words: '-d100' },
+      { sky: 'messy', size: 'large', words: '-large' },
+    ]) test(`Weather: no word breaks inside (${sky}, ${size} text)`, async ({ page }) => {
+      await page.addInitScript((chosen) => localStorage.setItem('grimoire.textSize', chosen), size);
+      await openScene(page, `&sky=${sky}`);
       const popUp = sheet(page, 'Weather');
       const storm = popUp.getByRole('radio', { name: /Thunderstorm/ });
       const table = popUp.locator('.book-tap-table');
@@ -246,7 +252,7 @@ for (const width of [375, 360] as const) {
       await tile(page, /^Weather: Freezing fog/).click();
       await popUp.getByRole('button', { name: 'Change weather' }).click();
       await expect(storm).not.toBeChecked();
-      await page.screenshot({ path: `test-results/layout-screens/gm-top-weather-long-word-${width}-light.png` });
+      await page.screenshot({ path: `test-results/layout-screens/gm-top-weather-long-word${words}-${width}-light.png` });
       await whole();
 
       await storm.click();
@@ -254,7 +260,7 @@ for (const width of [375, 360] as const) {
       await tile(page, 'Weather: Thunderstorm').click();
       await popUp.getByRole('button', { name: 'Change weather' }).click();
       await expect(storm).toBeChecked();
-      await page.screenshot({ path: `test-results/layout-screens/gm-top-weather-long-word-picked-${width}-light.png` });
+      await page.screenshot({ path: `test-results/layout-screens/gm-top-weather-long-word-picked${words}-${width}-light.png` });
       await whole();
     });
   });

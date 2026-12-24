@@ -2,6 +2,7 @@
 //   &sky=due|in|session|messy  with &outdoors=1 and &daylight=1: the setting's weather table (page 97, 97-G8 to 97-G10):
 //       `due` today's roll still to make, `in` drizzle rolled, `session` drizzle rolled before this session began,
 //       `messy` a long name, rolled, with a long effect, and a long name of one word (#2108)
+//   &sky=hundred  the same as `messy` on a d100, so its ranges are wide (#2108)
 //   &gmNotes=1  places with the GM's notes, one with a long name and a long first line
 import type { FakeWorld } from './fakeDb.ts';
 
@@ -24,16 +25,18 @@ const TAGS = {
 
 /** Call it once the expedition has started; `rules` the setting's rules set. */
 export function harbourSky(world: FakeWorld, campaign: string, expedition: string, rules: Record<string, unknown>, sky: string) {
-  const messy = sky === 'messy';
-  const rows = messy ? [...ROWS.slice(0, 3), { ...ROWS[3]!, result: 'Thunderstorm' }, { roll: '5-6', result: MESSY, tags: Object.keys(TAGS) }] : ROWS;
-  world.tables.library_entries.push({ id: 'entry-harbour-sky', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'harbour-sky', name: 'Harbour sky', data: { id: 'harbour-sky', name: 'Harbour sky', die: '1d6', rows } });
+  const hundred = sky === 'hundred';
+  const messy = sky === 'messy' || hundred;
+  const long = [...ROWS.slice(0, 3), { ...ROWS[3]!, result: 'Thunderstorm' }, { roll: '5-6', result: MESSY, tags: Object.keys(TAGS) }];
+  const rows = hundred ? long.map((row, i) => ({ ...row, roll: ['1-10', '11-40', '41-80', '81-95', '96-100'][i]! })) : messy ? long : ROWS;
+  world.tables.library_entries.push({ id: 'entry-harbour-sky', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'harbour-sky', name: 'Harbour sky', data: { id: 'harbour-sky', name: 'Harbour sky', die: hundred ? '1d100' : '1d6', rows } });
   rules.weather = { tables: { any: 'harbour-sky' }, tags: TAGS };
   if (sky === 'due') return;
   const row = rows[messy ? 4 : 3]!;
   // Before every session, or after this one began.
   const at = sky === 'session' ? '2020-01-01T09:00:00Z' : new Date(Date.now() + 1000).toISOString();
   world.tables.weather_rolls.push({
-    id: 'weather-sky', campaign_id: campaign, expedition_id: expedition, period: 0, starts_at: 0, table_id: 'harbour-sky', roll: messy ? '5' : '4', result: row.result, tags: row.tags ?? [],
+    id: 'weather-sky', campaign_id: campaign, expedition_id: expedition, period: 0, starts_at: 0, table_id: 'harbour-sky', roll: hundred ? '96' : messy ? '5' : '4', result: row.result, tags: row.tags ?? [],
     entered_by: null, entered_at: at, updated_at: at, corrected_by: null, undone: false, version: 1,
   });
 }
