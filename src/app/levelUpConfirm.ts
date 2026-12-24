@@ -148,6 +148,12 @@ export function levelConfirmOf({
   };
 }
 
+/** The picks a list holds on the sheet from earlier levels, by the list's id (#2107: a second choice is not taken again). */
+export function heldTraits(steps: readonly TraitStep[], fields: unknown): (listId: string) => TraitPick[] {
+  const held = isRecord(fields) ? fields : {};
+  return (listId) => steps.filter((s) => s.id === listId).flatMap((s) => fieldPicksOf(s, held[s.field.key]));
+}
+
 /**
  * The sheet fields a level's trait-list picks go into (#1352): for each list picked whose sheet field the campaign has
  * (`traitSteps`), the field's value with the new picks after those it holds, as a list rolled more than once keeps
@@ -164,12 +170,12 @@ export function traitFields(steps: readonly TraitStep[], fields: unknown, traits
   return out;
 }
 
-/** A trait pick as the record kept it: an entry's id, or a typed name and note. */
+/** A trait pick as the record kept it: an entry's id with its second choice, or a typed name and note. */
 function traitPicksOf(value: unknown): TraitPick[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((p): TraitPick[] => {
     if (!isRecord(p)) return [];
-    if (typeof p.entryId === 'string') return [{ entryId: p.entryId }];
+    if (typeof p.entryId === 'string') return [{ entryId: p.entryId, ...(typeof p.choice === 'string' ? { choice: p.choice } : {}) }];
     return typeof p.other === 'string' ? [{ other: p.other, note: typeof p.note === 'string' ? p.note : '' }] : [];
   });
 }

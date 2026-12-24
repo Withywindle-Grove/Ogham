@@ -1847,6 +1847,14 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
           },
     ),
   });
+  // With &foe=1 (#2107; G-207): the stone kin pick two backgrounds, and the causeway mason asks for a kind of foe under
+  // its pick, once for each take; the second background asks for one of the pack's weapon types. Only with the flag.
+  const withFoe = new URLSearchParams(window.location.search).get('foe') === '1';
+  const stoneKinWithFoe = (found: Record<string, unknown>): Record<string, unknown> => ({
+    ...found,
+    rolls: 2,
+    entries: ((found.entries ?? []) as Record<string, unknown>[]).map((e, i) => (e.id === 'causeway-mason' ? { ...e, choose: { label: 'Kind of foe', free: true } } : i === 1 ? { ...e, choose: { label: 'Weapon type', from: 'weaponTypes' } } : e)),
+  });
   // With &bare=1 (cef-9, CEF2a, #705; frame 70-F4): Deep croak has no words of its own, so its entry has nothing beyond
   // its row and the Languages step draws its row with no ⓘ. Only with the flag.
   const bareTongue = new URLSearchParams(window.location.search).get('bare') === '1';
@@ -1858,7 +1866,7 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
   for (const source of [fenPack, extras])
     for (const [list, kind] of lists)
       for (const found of source[list] ?? []) {
-        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found;
+        const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
   // With &marked=1 (CEF5, #708; FX7, fxb-1 to fxb-5): the Marsh Chaplain is marked for the methods it lists only

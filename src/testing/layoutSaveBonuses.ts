@@ -150,6 +150,12 @@ export const PICKED_LONG_HEAD = 'pickedlong';
 /** The long list name (58 letters). */
 export const P1_LONG_LIST = 'Hedge gifts of the Long Halls beneath the Drowned Causeway';
 
+// The Picked chips of an entry that asks a second choice (#2107, G-207), `?p1=pickedfoe`: Bark hide taken twice, with a
+// short foe and one of 60 letters.
+export const PICKED_FOE_HEAD = 'pickedfoe';
+export const P1_FOES = ['bog lurkers', 'Drowned wardens of the outermost causeway and their lanterns'] as const;
+const FOE_GIFTS = { ...P1_HEDGE_GIFTS, entries: P1_HEDGE_GIFTS.entries.map((e) => (e.id === 'bark-hide' ? { ...e, choose: { label: 'Kind of foe', free: true } } : e)) };
+
 /**
  * The `traits` head's list, the field that keeps the picks, and Brannoch's picks (`entry` adds a library entry to the
  * fixture pack); with `traitcounts`, the long gift first and counting every figure; with `pickedlong`, Bark hide alone
@@ -158,10 +164,11 @@ export const P1_LONG_LIST = 'Hedge gifts of the Long Halls beneath the Drowned C
 export function addTraitPicks(world: FakeWorld, campaign: string, actorId: string, entry: (kind: string, data: Record<string, unknown>) => void, head: string = TRAITS_HEAD) {
   const counts = head === TRAIT_COUNTS_HEAD;
   const long = head === PICKED_LONG_HEAD;
-  entry('traitList', counts ? COUNTS_GIFTS : isBonusHpHead(head) ? BONUS_GIFTS : long ? { ...P1_HEDGE_GIFTS, name: P1_LONG_LIST } : P1_HEDGE_GIFTS);
+  const foe = head === PICKED_FOE_HEAD;
+  entry('traitList', foe ? FOE_GIFTS : counts ? COUNTS_GIFTS : isBonusHpHead(head) ? BONUS_GIFTS : long ? { ...P1_HEDGE_GIFTS, name: P1_LONG_LIST } : P1_HEDGE_GIFTS);
   world.tables.field_definitions.push({ id: `field-p1-${P1_TRAIT_FIELD.key}`, campaign_id: campaign, applies_to: 'pc', key: P1_TRAIT_FIELD.key, label: P1_TRAIT_FIELD.label, type: 'list', choices: [], field_group: 'Who they are', sort_order: 99, show_on_card: false, hidden: false, fill: null, required: false, from_list: P1_TRAIT_FIELD.listId, created_at: '2026-11-15T12:00:00Z' });
   const actor = world.tables.actors.find((a) => a.id === actorId)!;
-  actor.fields = { ...(actor.fields as Record<string, unknown>), [P1_TRAIT_FIELD.key]: counts ? 'long-halls; bark-hide' : long ? 'bark-hide' : P1_TRAIT_FIELD.value };
+  actor.fields = { ...(actor.fields as Record<string, unknown>), [P1_TRAIT_FIELD.key]: foe ? P1_FOES.map((f) => `bark-hide (${f})`).join('; ') : counts ? 'long-halls; bark-hide' : long ? 'bark-hide' : P1_TRAIT_FIELD.value };
   if (head === 'bonushpheld') Object.assign(actor, { bonus_hp: 4, bonus_hp_source: { id: 'bark-hide', name: 'Bark hide' }, bonus_hp_until_rest: true, bonus_hp_ends_at: null });
   // #715 (B8; page 72, frame 72-E1): +4 from Bark hide that the clock ends, the P1 clock at 2 turns (1200 s): 3300 s left
   // reads "6 turns left"; 7200 s left, "2 hours left".

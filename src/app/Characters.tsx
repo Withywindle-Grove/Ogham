@@ -52,7 +52,7 @@ import { NO_PICKS, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBoo
 import { setSpellBook, spellBookOf } from '../modules/characters/spellBook.ts';
 import { pickedListOf, withSpellList } from '../modules/characters/spellListPick.ts';
 import { TraitListStep } from './TraitListStep.tsx';
-import { layoutHelp, layoutHints, notAskedAtCreation, nothingLeftToPick, overPicked, ownedByTraitList, traitListsOf, pickedGearEntry, traitLookup, traitPickName, traitPicksOf, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
+import { layoutHelp, layoutHints, notAskedAtCreation, laterKeepsPicks, nothingLeftToPick, overPicked, ownedByTraitList, traitListsOf, pickedGearEntry, traitChoicesProblem, traitLookup, traitPicksOf, traitPickWords, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
 import { gearOf } from './gearOf.ts';
 import { changeCreation } from './creationRecord.ts';
 import { gearSavedAs, settleGear } from './gearSaves.ts';
@@ -61,7 +61,7 @@ import { languageApprovals, languageDerived, languagesLine, languagesOfPlan, lan
 import { raceOrClassChanged, redoCreation } from '../modules/characters/redo.ts';
 import { undoLatest } from '../core/undo.ts';
 import { ownedByWeaponSkills, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
-import { grantedWords, grantTraitGear, traitUnchanged, undoTraitGear } from './traitGear.ts';
+import { grantedWords, grantTraitGear, traitGearStands, traitUnchanged, undoTraitGear } from './traitGear.ts';
 import { entryRollPlan, rolledSpellOf, powerSpell, rolledSpellReview, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
 import { creationTablesOf, DetailsStep, OneTableSheet, useNameRoll } from './KindredTables.tsx';
 import { detailLines, detailsOf, detailsStepExists, isLong, nameTablesOf, NO_TABLES, physicalOf, rangeOf, rollWords, rowOf, rowWords, type CharacterDetails } from '../modules/characters/kindredTables.ts';
@@ -1301,14 +1301,14 @@ function CreateCharacterSteps({
         const value = text(values[trait.field.key]);
         const picks = value ? traitPicksOf(trait, value) : [];
         const many = trait.list.rolls > 1;
-        const shownValue = value ? (many ? picks.map((p) => traitPickName(trait.list, p)).join(', ') : (traitLookup(lists)(trait.field, value) ?? value)) : 'Not picked yet';
+        const shownValue = value ? (many ? picks.map((p) => traitPickWords(trait.list, p)).join(', ') : (traitLookup(lists)(trait.field, value) ?? value)) : 'Not picked yet';
         // A picked entry's spell roll (bq3-18): the spell rolled under the pick (the first that has one), or that it's still to roll.
         const pickedEntries = picks.flatMap((p) => ('entryId' in p ? trait.list.entries.filter((e) => e.id === p.entryId) : []));
         const entry = pickedEntries.find((e) => e.spellRoll) ?? pickedEntries[0];
         const roll = entry && setting ? rolledSpellReview(entryRollPlan(entry.spellRoll, setting.all), rolledSpellOf(creation, trait.id, entry.id)) : null;
         // N picks (pf-16): every pick in its order, each list entry tappable, a typed one as words.
         const found = many && value ? fieldValues(trait.field, value) : [];
-        const manyLine = many && picks.length > 0 ? { text: '', values: picks.map((p) => ('entryId' in p ? (found.find((v) => v.entry && v.text === traitPickName(trait.list, p)) ?? { text: traitPickName(trait.list, p) }) : { text: traitValue(trait, p) })), joiner: ', ' } : null;
+        const manyLine = many && picks.length > 0 ? { text: '', values: picks.map((p) => ('entryId' in p ? (found.find((v) => v.entry && v.text === traitPickWords(trait.list, p)) ?? { text: traitPickWords(trait.list, p) }) : { text: traitValue(trait, p) })), joiner: ', ' } : null;
         parts.push({
           id: step,
           title: trait.list.name,
@@ -1316,7 +1316,7 @@ function CreateCharacterSteps({
           onChange: open(trait.id),
         });
         const left = trait.list.rolls - picks.length;
-        if (!putOffs.includes(trait.id)) checks.push({ step, problem: !value ? `Pick ${many ? trait.list.rolls : 'one'} from ${trait.list.name}.` : left > 0 ? `Pick ${left} more from ${trait.list.name}.` : (roll?.problem ?? null) });
+        if (!putOffs.includes(trait.id)) checks.push({ step, problem: !value ? `Pick ${many ? trait.list.rolls : 'one'} from ${trait.list.name}.` : left > 0 ? `Pick ${left} more from ${trait.list.name}.` : (roll?.problem ?? traitChoicesProblem(trait.list, picks)) });
       } else if (step === 'details' && kindredNow) {
         // Details (cs-1): optional, so never a check; what's filled in, or that it was left blank.
         const lines = detailLines(detailsOf(c.fields), kindredTablesNow, physicalOf(kindredNow), kindredNow.name);
@@ -1697,6 +1697,7 @@ function CreateCharacterSteps({
           return false;
         }
         setFieldInputs(next);
+        if (traitGearStands(trait, traitPicksOf(trait, fieldInputs[trait.field.key]), picks, later.creation, rolled)) return true;
         const gear = await grantTraitGear(db, user, setting, later.character, trait.id, pickedGearEntry(trait.list, picks), rolled);
         if (!gear.ok) stepFailed(gear.message);
         else if (grantedWords(gear))
@@ -1732,13 +1733,13 @@ function CreateCharacterSteps({
               ? undefined
               : (picks, rolled) =>
                   void (async () => {
-                    // Some picked (pf-16): kept with the spell rolled under one, and the step goes on To finish for
+                    // Some picked (pf-16), or a second choice still to make (#2107): kept with the spell rolled under one, and the step goes on To finish for
                     // the rest. Nothing changed since the last save (look-back review of #663): nothing is written
                     // beyond putting it on To finish.
                     const saved = traitPicksOf(trait, fieldInputs[trait.field.key]);
                     const unchanged = traitUnchanged(trait, saved, picks, later.creation, rolled);
                     if (unchanged && toFinishOf(later.creation).includes(trait.id)) return advance(later.creation);
-                    if (trait.list.rolls > 1 && picks.length > 0 && !unchanged && !(await savePicks(picks, rolled))) return;
+                    if (laterKeepsPicks(trait.list, picks) && !unchanged && !(await savePicks(picks, rolled))) return;
                     const done = await saveToFinish(db, user, later.character, trait.id, true);
                     if (!done.ok) return stepFailed(done.message);
                     advance(done.creation);
