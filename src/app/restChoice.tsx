@@ -19,7 +19,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { EntryPanel } from '../ui/creation.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { readAfterRefusal, saveChoice, usePlayNow, type Choice } from './choiceSaves.ts';
+import { saveChoice, usePlayNow, type Choice } from './choiceSaves.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { fullGroup } from './listLevelGroup.ts';
 import { fullLevelWhy, noneChosenTitle, noneChosenWhy, prepareSource } from './PrepareScreen.tsx';
@@ -157,7 +157,7 @@ export function useRestChoice({
     if (quiet) return close();
     if (!result.ok) {
       toast({ text: result.message, error: true });
-      return readAfterRefusal(owner, onChanged);
+      return onChanged();
     }
     onChanged();
     close();
@@ -167,9 +167,8 @@ export function useRestChoice({
       onUndo: () =>
         void send(before).then((undone) => {
           if (undone.quiet) return;
-          if (undone.result.ok) return onChanged();
-          toast({ text: undone.result.message, error: true });
-          void readAfterRefusal(owner, onChanged);
+          if (!undone.result.ok) toast({ text: undone.result.message, error: true });
+          onChanged();
         }),
     });
   }

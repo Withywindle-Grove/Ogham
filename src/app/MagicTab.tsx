@@ -34,7 +34,7 @@ import { PatronEntrySheet } from './PatronEntrySheet.tsx';
 import { PatronPopUp } from './GmPatronParts.tsx';
 import { useServesStanding } from './patronStandingRead.ts';
 import { MagicHead, MagicTiles, type Running } from './MagicTiles.tsx';
-import { readAfterRefusal, saveChoice, usePlayNow } from './choiceSaves.ts';
+import { saveChoice, usePlayNow } from './choiceSaves.ts';
 import { NextRestSheet } from './NextRestSheet.tsx';
 import { prepareSource, slotsToFill } from './PrepareScreen.tsx';
 import { SpellBookSheet } from './SpellBookSheet.tsx';
@@ -229,7 +229,7 @@ export function MagicTab({
     const { result, quiet } = await saveChoice(choiceOwner, row, null, (signal) => runCommand(registry, db, user, chooseSpells, { character, chosen: null, slots }, { signal }));
     if (quiet) return;
     if (!result.ok) toast({ text: result.message, error: true });
-    await (result.ok ? onChanged() : readAfterRefusal(choiceOwner, onChanged));
+    onChanged();
   }
 
   const blocked = useBlockedSheet();

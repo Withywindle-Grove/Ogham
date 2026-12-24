@@ -20,7 +20,7 @@ import { classListOf, patronInSetting } from './patronGarb.ts';
 import { cantripsOf, fullGroup, nothingInBook } from './listLevelGroup.ts';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
-import { readAfterRefusal, saveChoice, usePlayNow, type Choice } from './choiceSaves.ts';
+import { saveChoice, usePlayNow, type Choice } from './choiceSaves.ts';
 import { possessive } from '../core/nameWords.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 
@@ -178,9 +178,8 @@ export function PrepareScreen({
   async function sendSave(next: Choice, send: (signal: AbortSignal) => Promise<CommandResult<SavedChoice>>) {
     const { result, quiet } = await saveChoice(choiceOwner, row, next, send);
     if (quiet) return;
-    if (result.ok) return onChanged();
-    toast({ text: result.message, error: true });
-    await readAfterRefusal(choiceOwner, onChanged);
+    if (!result.ok) toast({ text: result.message, error: true });
+    onChanged();
   }
   const save = (next: Choice) => sendSave(next, (signal) => runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots, glimmers }, { signal }));
 

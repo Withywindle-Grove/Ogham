@@ -12,7 +12,7 @@ import { failed, type CommandResult } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { firstSpellsOpen, type SavedChoice } from '../modules/characters/magicState.ts';
 import { nextPlayEvent, READ_SENT } from '../modules/characters/playRead.ts';
-import { loadCharacterPlay, type CharacterPlay, type PreparedSpell } from '../modules/characters/playState.ts';
+import type { CharacterPlay, PreparedSpell } from '../modules/characters/playState.ts';
 
 export type Choice = PreparedSpell[] | null;
 /** Whose choice it is, and who saves it. */
@@ -112,14 +112,6 @@ export function usePlayNow(of: ChoiceOf, row: CharacterPlay, onItsWay = true): C
   useSyncExternalStore(ledger.subscribe, () => ledger.version);
   useEffect(() => noteRow(ledger, row), [ledger, row]);
   return playNow(of, row, onItsWay);
-}
-
-/**
- * After a refused save: has the screen read its row again (another device may have chosen since), once a read of it is
- * answered. When none is, the screen keeps the row it has.
- */
-export async function readAfterRefusal({ db, characterId }: ChoiceOf, onChanged: () => void): Promise<void> {
-  if (await loadCharacterPlay(db, characterId).catch(() => null)) onChanged();
 }
 
 /** A save waits this long for its answer (pst-9), then its request is cancelled, so it can't land after the next one. */
