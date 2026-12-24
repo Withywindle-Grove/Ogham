@@ -17,15 +17,16 @@
 // mirrors: private.keep_sight from 20261223200000_m11_1791_dungeon_doors.sql
 // mirrors: private.keep_sights from 20261223200000_m11_1791_dungeon_doors.sql
 // mirrors: private.key_carried from 20261223200000_m11_1791_dungeon_doors.sql
-// mirrors: private.walls_joined from 20261223200000_m11_1791_dungeon_doors.sql
 // mirrors: public.send_door_ties from 20261226020450_doors_1955_updates_and_own_states.sql
+// mirrors: public.send_doors_of_levels from 20261226020750_scene_2105_doors_in_one_request.sql
+// mirrors: public.door_levels from 20261226020750_scene_2105_doors_in_one_request.sql
 // mirrors: public.set_door_state from 20261226020450_doors_1955_updates_and_own_states.sql
 import type { GridWall } from '../../modules/expedition/dungeonMaps.ts';
-import { wallPieces } from '../../modules/expedition/levelFile.ts';
 import { idNow, isHiddenWay, ROUTE_FIELDS } from '../../modules/expedition/packWays.ts';
 import { marksNow } from '../../modules/expedition/renamedWays.ts';
 import { wayType } from '../../modules/library/routes.ts';
 import { placeInDoubt } from './bookRowShows.ts';
+import { doorAsWalls, wallsJoined } from './dungeonWalls.ts';
 
 type Row = Record<string, unknown>;
 type Refusal = { message: string; code?: string };
@@ -79,46 +80,6 @@ const doorsOf = (level: Row) => (level.doors as Row[] | undefined) ?? [];
 const asText = (raw: unknown): string => JSON.stringify(isRow(raw) ? Object.entries(raw).sort(([a], [b]) => a.localeCompare(b)) : (raw ?? null));
 const SHAPE_FIELDS = [...ROUTE_FIELDS, 'replaces', 'parentId', 'vtt'];
 const onlyKeys = (row: Row, keys: readonly string[]) => Object.keys(row).every((k) => keys.includes(k));
-
-type End = [number, number];
-const compared = (a: readonly number[], b: readonly number[]) => a[0]! - b[0]! || a[1]! - b[1]!;
-const rounded = (n: number, places: number) => Number(n.toFixed(places)) + 0;
-
-/** private.walls_joined: touching pieces of one straight line on the same squares as one, in the order of their numbers. */
-function wallsJoined(walls: readonly Pick<GridWall, 'line' | 'squares'>[]): Row[] {
-  const groups = new Map<string, { squares: End[]; parts: { lo: End; hi: End }[] }>();
-  for (const { line, squares } of walls) {
-    const [a, b] = [line[0]!, line[1]!].map(([x, y]): End => [rounded(x, 6), rounded(y, 6)]) as [End, End];
-    if (compared(a, b) === 0) continue;
-    const [lo, hi] = compared(a, b) < 0 ? [a, b] : [b, a];
-    const [dx, dy] = [hi[0] - lo[0], hi[1] - lo[1]];
-    const long = Math.hypot(dx, dy);
-    const on = squares.map(([x, y]): End => [x, y]).sort(compared);
-    const key = JSON.stringify([on, rounded(dx / long, 4), rounded(dy / long, 4), rounded((lo[0] * dy - lo[1] * dx) / long, 4)]);
-    const group = groups.get(key) ?? { squares: on, parts: [] };
-    group.parts.push({ lo, hi });
-    groups.set(key, group);
-  }
-  return [...groups.values()]
-    .flatMap(({ squares, parts }) => {
-      const runs: { lo: End; hi: End }[] = [];
-      for (const part of parts.sort((a, b) => compared(a.lo, b.lo) || compared(a.hi, b.hi))) {
-        const last = runs[runs.length - 1];
-        if (last && compared(part.lo, last.hi) <= 0) last.hi = compared(part.hi, last.hi) > 0 ? part.hi : last.hi;
-        else runs.push({ ...part });
-      }
-      return runs.map((run) => ({ ...run, squares }));
-    })
-    .sort((a, b) => compared(a.lo, b.lo) || compared(a.hi, b.hi) || JSON.stringify(a.squares).localeCompare(JSON.stringify(b.squares)))
-    .map(({ lo, hi, squares }) => ({ line: [lo, hi], squares }));
-}
-
-/** private.door_wall_pieces: a door as the walls beside it are kept. */
-function doorAsWalls(door: Row, level: Row): GridWall[] {
-  const line = door.line as End[];
-  const parts = line.slice(1).map(([x, y], i) => ({ from: { x: line[i]![0], y: line[i]![1] }, to: { x, y } }));
-  return wallPieces(parts, Number(level.width), Number(level.height));
-}
 
 export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorParts<Tag>) {
   const fail = (message: string): Result => ({ data: null, error: { message, code: 'P0001' } });
@@ -282,7 +243,7 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
   const forPlayers = (level: Row, groups: readonly number[], known: ReadonlySet<string>) => {
     const held = unsafe(level);
     const hid = held ? new Set(doorsOf(level).keys()) : hidden(level);
-    const touches = (piece: { squares?: unknown }) => (piece.squares as End[]).some(([x, y]) => known.has(`${x},${y}`));
+    const touches = (piece: { squares?: unknown }) => (piece.squares as [number, number][]).some(([x, y]) => known.has(`${x},${y}`));
     const doors = doorsOf(level).flatMap((d, i) => (!hid.has(i) && touches(d) ? [{ d, i }] : []));
     const rooms = new Map<string, unknown>();
     for (const r of sightsOf(level, groups).flatMap((s) => s.rooms as { number: string; at: unknown }[])) if (!rooms.has(r.number)) rooms.set(r.number, r.at);
@@ -336,6 +297,27 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
       if ([...hidden(level)].some((d) => !before.has(d))) parts.holdCopies(level.id);
       return { data: null, error: keepSights(level.campaign_id, sights, tag, true) };
     },
+    // Like public.send_doors_of_levels (map.sendDoorsOfLevels): the same for several; the grids refused are given back.
+    send_doors_of_levels: ({ levels }, tag) => {
+      if (!Array.isArray(levels) || levels.length > 50 || !levels.every((l) => isRow(l) && typeof l.grid === 'string')) return fail("Those doors aren't on this map.");
+      const own = (l: Row) => tables.level_grids.some((g) => g.id === l.grid && parts.isGm(g.campaign_id));
+      if (parts.me() === null || !(levels as Row[]).every(own)) return denied;
+      const inOrder = [...(levels as Row[])].sort((a, b) => String(a.grid).localeCompare(String(b.grid)));
+      return { data: inOrder.filter(({ grid, ties, ways, shape }) => rpcs.send_door_ties!({ grid, ties, ways, shape }, tag).error).map((l) => l.grid), error: null };
+    },
+    // Like public.door_levels: each level with a map file and a pack, and whether its doors are kept as the pack is now.
+    door_levels: ({ campaign }) => ({
+      data: tables.level_grids
+        .filter((g) => parts.isGm(campaign) && g.campaign_id === campaign && !g.replaced && !g.undone)
+        .flatMap((g) => {
+          const place = tables.places.find((p) => p.id === g.place_id && !p.undone);
+          if (!place?.pack_id || !place.pack_entry_id) return [];
+          const kept = tiesRow(g);
+          return [{ grid_id: g.id, pack_id: place.pack_id, pack_entry_id: place.pack_entry_id, sent: kept?.pack_id === place.pack_id && kept.shape !== null && kept.shape === packShape(place.pack_id) }];
+        })
+        .sort((a, b) => String(a.grid_id).localeCompare(String(b.grid_id))),
+      error: null,
+    }),
     // Like public.set_door_state (DT-A; M11): the GM sets a door's state. With `seen`, the state the pop-up showed, the
     // change must be one of SB21's; without it (the pop-up of before M11) a door with nothing kept is locked or stuck.
     set_door_state: ({ campaign, pack, route, state, label, seen, grid, door, sights }, tag) => {

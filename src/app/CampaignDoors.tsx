@@ -5,16 +5,16 @@
 // dungeon open there keeps its own sender and its own pictures). Draws nothing, on no screen, and says nothing of a send
 // that failed: the big map says it (`DOORS_FAILED_WORDS`). Mounted by SignedIn.tsx with the GM's campaign.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { loadBigMapLevels, loadDungeonPack, type BigMapLevels, type DungeonPack } from '../modules/expedition/bigMap.ts';
-import { loadDoorLevels, type DoorLevel } from '../modules/expedition/levelDoors.ts';
+import { loadBigMapLevels, loadDungeons, type BigMapLevels } from '../modules/expedition/bigMap.ts';
+import { doorsToSend, loadDoorLevels, MOST_LEVELS, sendDoorsOfLevels, type DoorLevel, type SendDoorsInput } from '../modules/expedition/levelDoors.ts';
 import { loadGroupViews, loadHeldAssets } from '../modules/expedition/playersMap.ts';
 import { loadTakeBacks, type TakeBacks } from '../modules/expedition/takeBacks.ts';
 import { useDoorsVersion } from './campaignLog.tsx';
 import { gridsOnScreen, onScreenChange, TURN_MOST_MS } from './copySends.ts';
 import { HeldPictures, HELD_RETRY_MS } from './HeldPictures.tsx';
-import { sendLevelDoors } from './useLevelDoors.ts';
+import { registry } from './services.ts';
 
 const gridsOf = (dungeon: BigMapLevels) => dungeon.levels.flatMap((l) => (l.grid ? [l.grid.id] : []));
 
@@ -25,25 +25,52 @@ async function inTime<T>(work: Promise<T>): Promise<T | null> {
   return Promise.race([work.catch(() => null), late]).finally(() => clearTimeout(timer));
 }
 
-/** Sends the doors of each dungeon with a level whose doors the database does not hold as the pack is now, one dungeon at
- *  a time and each pack read once. Gives back the grids whose doors did not go: the others' go all the same. */
-async function sendOwed(db: Db, user: CurrentUser, campaignId: string, levels: readonly DoorLevel[], live: () => boolean): Promise<Set<string>> {
-  const sent = new Set<string>();
+/** Sends the doors of each dungeon with a level whose doors the database does not hold as the pack is now: one set of
+ *  reads and one send a pack. Gives back the grids whose doors did not go (`failed`: the others' went all the same), and
+ *  whether some went. */
+async function sendOwed(db: Db, user: CurrentUser, campaignId: string, levels: readonly DoorLevel[], live: () => boolean): Promise<{ failed: Set<string>; some: boolean }> {
   const failed = new Set<string>();
-  const packs = new Map<string, DungeonPack | null>();
-  for (const level of levels) {
+  let some = false;
+  /** Of requests that were lost whole: one of their levels may be the cause, so each goes alone, after the other packs. */
+  const alone: SendDoorsInput[] = [];
+  const send = (asked: SendDoorsInput[]) => inTime(runCommand(registry, db, user, sendDoorsOfLevels, { campaignId, levels: asked }));
+  const owed = levels.filter((l) => !l.sent);
+  // Those the database holds already stay out: it has four seconds a request, and they would use them up at each try.
+  const holds = new Set(levels.filter((l) => l.sent).map((l) => l.gridId));
+  for (const packId of new Set(owed.map((l) => l.pack.packId))) {
     if (!live()) break;
-    if (level.sent || sent.has(level.gridId) || failed.has(level.gridId)) continue;
-    const { packId } = level.pack;
-    if (!packs.has(packId)) packs.set(packId, await inTime(loadDungeonPack(db, campaignId, packId)));
-    const pack = packs.get(packId);
-    const dungeon = pack ? await inTime(loadBigMapLevels(db, campaignId, level, pack)) : null;
-    // 'none': the pack has made the level a plain place; it has no doors to send.
-    if (dungeon === 'none') continue;
-    const went = !!dungeon && live() && !!(await inTime(sendLevelDoors(db, user, campaignId, dungeon)));
-    for (const id of dungeon ? gridsOf(dungeon) : [level.gridId]) (went ? sent : failed).add(id);
+    const own = owed.filter((l) => l.pack.packId === packId);
+    const read = await inTime(loadDungeons(db, campaignId, packId, own.map((l) => l.pack.entryId)));
+    const inputs = new Map<string, SendDoorsInput>();
+    for (const level of own) {
+      if (inputs.has(level.gridId)) continue;
+      const dungeon = read && (await inTime(loadBigMapLevels(db, campaignId, level, read)));
+      if (!dungeon) failed.add(level.gridId);
+      // 'none': the pack has made the level a plain place; it has no doors to send. Nor has the grid of a second place made
+      // for one level (two levels an update made one): the map uses the first (`loadLevelPlaces`). Neither is a failure.
+      else if (dungeon !== 'none') for (const input of doorsToSend(campaignId, dungeon)) if (!holds.has(input.gridId)) inputs.set(input.gridId, input);
+    }
+    let left = [...inputs.values()];
+    while (left.length > 0 && live()) {
+      const asked = left.slice(0, MOST_LEVELS);
+      left = left.slice(MOST_LEVELS);
+      const went = await send(asked);
+      const back = went?.ok ? asked.filter((l) => went.value.includes(l.gridId)) : asked;
+      if (back.length < asked.length) {
+        // Those given back may only not have been reached in time: again at once, as long as each request keeps some.
+        some = true;
+        left.push(...back);
+      } else if (!went?.ok && asked.length > 1) alone.push(...asked);
+      else for (const l of back) failed.add(l.gridId);
+    }
   }
-  return failed;
+  for (const level of alone) {
+    if (!live()) break;
+    const went = await send([level]);
+    if (went?.ok && went.value.length === 0) some = true;
+    else failed.add(level.gridId);
+  }
+  return { failed, some };
 }
 
 /** The grids with a players' copy that the database holds back; null when they can't be read. */
@@ -143,11 +170,13 @@ export function CampaignDoors({ db, user, campaignId }: { db: Db; user: CurrentU
     }
     const run = async () => {
       const levels = await inTime(loadDoorLevels(db, campaignId));
-      const failed = levels && (await sendOwed(db, latest.current, campaignId, levels, () => live));
+      const sent = levels && (await sendOwed(db, latest.current, campaignId, levels, () => live));
       if (!live) return;
-      if (failed?.size === 0) doors.afresh();
-      else doors.failed();
-      if (!failed || levels.length === 0) return;
+      // Some went, so the next failure is no repeat of the last: it waits the shortest.
+      if (sent && (sent.some || sent.failed.size === 0)) doors.afresh();
+      if (!sent || sent.failed.size > 0) doors.failed();
+      if (!sent || levels.length === 0) return;
+      const { failed } = sent;
       const grids = await inTime(heldGrids(db, campaignId));
       if (!live) return;
       if (!grids) return pictures.failed();

@@ -8472,6 +8472,7 @@ export type Database = {
         Args: { grid: string; shape?: string; sights?: Json; ties: Json; ways: Json }
         Returns: undefined
       }
+      send_doors_of_levels: { Args: { levels: Json }; Returns: string[] }
       send_level_view: {
         Args: { as_of: number; asset: string; grid: string; replaces: string }
         Returns: string[]
@@ -10039,6 +10040,15 @@ export type Database = {
         Returns: {
           event_id: string
           word: string
+        }[]
+      }
+      door_levels: {
+        Args: { campaign: string }
+        Returns: {
+          grid_id: string
+          pack_entry_id: string
+          pack_id: string
+          sent: boolean
         }[]
       }
       door_shape: { Args: { campaign: string; pack: string }; Returns: string }

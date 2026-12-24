@@ -2,7 +2,8 @@
 // may pass. A door tied to a way of the pack has that way's state; one no way names has a state of its own, by its number.
 // The map file's own `closed` is not read (reading 10). The database's `private.door_open` says the same.
 import type { Db } from '../../core/supabase.ts';
-import type { BigMapLevel, BigMapLevels, LevelGridRow } from './bigMap.ts';
+import type { BigMapLevel, BigMapLevels } from './bigMap.ts';
+import type { LevelGridRow } from './levelGrids.ts';
 import { doorIs, doorStandsOpen, doorStatesOf, type DoorIs } from './doors.ts';
 import { doorsNow, wayOfDoor } from './doorSights.ts';
 import { DOOR_STATES, type DoorState } from './dungeonTurn.ts';
