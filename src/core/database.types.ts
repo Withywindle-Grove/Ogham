@@ -4987,6 +4987,7 @@ export type Database = {
           face: string
           id: string
           line_ids: string[]
+          list_length: number | null
           name: string
           names: string[]
           pack_id: string
@@ -4994,6 +4995,7 @@ export type Database = {
           property_ids: string[]
           source: string
           spot: number
+          twin: boolean
           updated_at: string
         }
         Insert: {
@@ -5002,6 +5004,7 @@ export type Database = {
           face: string
           id?: string
           line_ids?: string[]
+          list_length?: number | null
           name: string
           names?: string[]
           pack_id: string
@@ -5009,6 +5012,7 @@ export type Database = {
           property_ids?: string[]
           source: string
           spot: number
+          twin?: boolean
           updated_at?: string
         }
         Update: {
@@ -5017,6 +5021,7 @@ export type Database = {
           face?: string
           id?: string
           line_ids?: string[]
+          list_length?: number | null
           name?: string
           names?: string[]
           pack_id?: string
@@ -5024,6 +5029,7 @@ export type Database = {
           property_ids?: string[]
           source?: string
           spot?: number
+          twin?: boolean
           updated_at?: string
         }
         Relationships: [

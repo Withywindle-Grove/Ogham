@@ -1,6 +1,7 @@
 // What the people of a place carry, and who can take it, for the person sheet (`PersonSheet.tsx`; #192, #1673).
 import { useEffect, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
+import type { ReadFrom } from '../modules/expedition/findSend.ts';
 import { carriesAnything, personHolds, personOf, type PersonHolds } from '../modules/expedition/personHolds.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -12,7 +13,7 @@ import type { HeldInfo } from './PersonSheetView.tsx';
 
 export interface PersonSetting {
   /** Each person who carries something: by their id, or the one whose sheet is open by `openedKey`. */
-  holds: Map<string, { name: string; holds: PersonHolds }>;
+  holds: Map<string, { name: string; holds: PersonHolds; from: ReadFrom | null }>;
   carriers: NamedCarrier[];
   coins: Denomination[];
   /** What each thing does and its icon, by the library entry it is. */
@@ -52,14 +53,15 @@ export function usePersonSetting({ db, userId, campaignId, here, opened, placePa
       if (!rows) return;
       const entries = rows.entries;
       const order = rows.packs.map((p) => p.packId);
-      const holds = new Map<string, { name: string; holds: PersonHolds }>();
+      const holds = new Map<string, { name: string; holds: PersonHolds; from: ReadFrom | null }>();
       const those = named.split(' ').filter(Boolean).map((id) => ({ key: id, id, pack: placePack }));
       if (openedId && extraKey) those.push({ key: extraKey, id: openedId, pack: openedPack });
       for (const { key, id, pack } of those) {
         const person = personOf(entries, id, order, pack);
         const found = person ? personHolds(person, entries, order) : null;
+        const rev = rows.packs.find((p) => p.packId === person?.packId)?.contentRev;
         // Her coin and priced lumps count as carried (EB4): a person who carries only coin opens her sheet too.
-        if (person && found && carriesAnything(found)) holds.set(key, { name: person.name.trim() || 'Someone', holds: found });
+        if (person && found && carriesAnything(found)) holds.set(key, { name: person.name.trim() || 'Someone', holds: found, from: rev === undefined ? null : { pack: person.packId, rev } });
       }
       // The setting's coins, for coin's words and what a send may hand out (the hoard's own reading, `hoardSettingOf`).
       const coins = denominationsOf(entries.filter((e) => e.kind === 'rulesSet' && !e.removed).map((e) => e.data as Record<string, unknown>));

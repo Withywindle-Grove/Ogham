@@ -5,10 +5,11 @@
 // magicRowsWhere, magicRowsNamed and magicRowsElsewhere.scenario.ts (src/testing/scenarios).
 // The copies, checked by the function-lineage check:
 // mirrors: private.magic_key from 20261226020602_scene_2090_encounter_magic.sql
-// mirrors: private.magic_spot from 20261223120000_m2_1665_magic_rows_shown.sql
-// mirrors: private.keep_magic_item from 20261223120000_m2_1665_magic_rows_shown.sql
+// mirrors: private.magic_spot from 20261226021122_scene_2113_sent_items_written_down.sql
+// mirrors: private.magic_item_for from 20261226021122_scene_2113_sent_items_written_down.sql
+// mirrors: private.keep_magic_item from 20261226021122_scene_2113_sent_items_written_down.sql
 // mirrors: private.tie_magic_line from 20261223120000_m2_1665_magic_rows_shown.sql
-// mirrors: private.tie_sent_magic from 20261226020816_scene_2097_which_of_two.sql
+// mirrors: private.tie_sent_magic from 20261226021122_scene_2113_sent_items_written_down.sql
 // mirrors: public.show_magic_row from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_item_rows from 20261223120000_m2_1665_magic_rows_shown.sql
 // mirrors: public.magic_rows_shown from 20261226010105_fix_2027_names_in_shown_rows.sql
@@ -117,27 +118,30 @@ function spotOf(tables: MagicTables, item: Row, all: readonly unknown[]): number
       if (!nameOf(line)) return [];
       const sameName = nameOf(line) === item.name;
       const sameFace = faceOf(tables, line, item.pack_id) === item.face;
-      const shared = rowsOf(line).filter((r) => r.id !== '' && (item.property_ids as string[]).includes(r.id)).length;
-      return sameName || (shared > 0 && (sameFace || at === item.spot)) ? [{ at, sameName, sameFace, shared }] : [];
+      const sameIds = JSON.stringify(rowsOf(line).flatMap((r) => (r.id ? [r.id] : [])).sort()) === JSON.stringify([...(item.property_ids as string[])].sort());
+      const stands = at === item.spot && item.twin !== true && (item.list_length ?? all.length) === all.length && sameIds && (item.property_ids as string[]).length > 0;
+      return (sameName && sameFace) || ((sameName || sameFace) && stands) ? [{ at, both: sameName && sameFace, sameIds }] : [];
     })
-    .sort(
-      (a, b) =>
-        Number(b.sameName) - Number(a.sameName) || b.shared - a.shared || Number(b.sameFace) - Number(a.sameFace) || Number(b.at === item.spot) - Number(a.at === item.spot) || a.at - b.at,
-    );
+    .sort((a, b) => Number(b.both) - Number(a.both) || Number(b.sameIds) - Number(a.sameIds) || Number(b.at === item.spot) - Number(a.at === item.spot) || a.at - b.at);
   return best?.at ?? -1;
 }
 
-/** private.magic_item_for: the item on record at that spot. */
-const itemAt = (tables: MagicTables, campaign: unknown, where: MagicPlace): Row | undefined =>
-  tables.magic_items
+/** private.magic_item_for: the item on record at that spot, one whose name and face both are the line's first. */
+function itemAt(tables: MagicTables, campaign: unknown, where: MagicPlace): Row | undefined {
+  const line = where.list[where.at];
+  const sure = (m: Row) => Number(m.name === nameOf(line) && m.face === faceOf(tables, line, where.pack));
+  return tables.magic_items
     .filter((m) => m.campaign_id === campaign && m.source === where.source && m.pack_id === where.pack && (m.place_id ?? null) === (where.source === 'place' ? where.placeId : null))
     .filter((m) => spotOf(tables, m, where.list) === where.at)
-    .sort((a, b) => Number(b.spot === where.at) - Number(a.spot === where.at))[0];
+    .sort((a, b) => sure(b) - sure(a) || Number(b.spot === where.at) - Number(a.spot === where.at))[0];
+}
 
 /** private.keep_magic_item: the same, made when there is none, brought up to the pack's version of it. */
-function keepItem(tables: MagicTables, campaign: unknown, where: MagicPlace, newId: () => string): Row {
+export function keepItem(tables: MagicTables, campaign: unknown, where: MagicPlace, newId: () => string): Row {
   const line = where.list[where.at];
-  const now = { spot: where.at, face: faceOf(tables, line, where.pack), name: nameOf(line), property_ids: rowsOf(line).flatMap((r) => (r.id ? [r.id] : [])) };
+  const [face, name] = [faceOf(tables, line, where.pack), nameOf(line)];
+  const twin = where.list.some((l, at) => at !== where.at && nameOf(l) && (faceOf(tables, l, where.pack) === face || nameOf(l) === name));
+  const now = { spot: where.at, list_length: where.list.length, twin, face, name, property_ids: rowsOf(line).flatMap((r) => (r.id ? [r.id] : [])) };
   const known = itemAt(tables, campaign, where);
   if (known) return Object.assign(known, now);
   const made: Row = { id: newId(), campaign_id: campaign, source: where.source, place_id: where.source === 'place' ? where.placeId : null, pack_id: where.pack, ...now, names: [], line_ids: [] };
@@ -152,7 +156,7 @@ const inFull = (tables: MagicTables, placeId: unknown, name: string): boolean =>
   );
 
 /** private.tie_magic_line: a line and every part split off it so far, unless it is another item's. */
-function tieLine(tables: MagicTables, item: Row, lineId: string): void {
+export function tieLine(tables: MagicTables, item: Row, lineId: string): void {
   if (tables.magic_items.some((m) => m !== item && ids(m).includes(lineId))) return;
   const parts = [lineId];
   for (const id of parts) {
@@ -169,11 +173,12 @@ function tieLine(tables: MagicTables, item: Row, lineId: string): void {
 }
 
 /** A name as the database keeps it: 200 letters at most, trimmed after the cut. */
-const cut = (name: string): string => [...name].slice(0, 200).join('').trim();
+export const cut = (name: string): string => [...name].slice(0, 200).join('').trim();
 
 /** private.tie_sent_magic: the lines one send of the GM's made, tied to the magic items on record. */
 export function tieSentMagic(tables: MagicTables, sent: Row): void {
-  if (tables.magic_items.every((m) => m.campaign_id !== sent.campaign_id)) return;
+  // A send that wrote down its items tied them itself (#2113; magicSends.ts).
+  if ((isObject(sent.after) && Array.isArray(sent.after.items)) || tables.magic_items.every((m) => m.campaign_id !== sent.campaign_id)) return;
   const said = isObject(sent.after) && Array.isArray(sent.after.rows) ? sent.after.rows : list((JSON.parse(String(sent.reason ?? '{}')) as { find?: Row }).find?.rows);
   const made = tables.events
     .filter((e) => e.campaign_id === sent.campaign_id && e.request_id === sent.request_id && e.type === 'find.give' && e.target_table === 'inventory_lines' && !e.before && !e.reverts_event_id)

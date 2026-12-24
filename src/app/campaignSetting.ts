@@ -116,7 +116,9 @@ async function readThroughStore(db: Db, userId: string, campaignId: string, sign
     const campaign = await readStoredCampaign(userId, campaignId);
     if (!campaign || campaign.packs.some((pack) => !copies.some((copy) => copy.packId === pack.packId))) return null;
     const entries = campaign.packs.flatMap((pack) => copies.find((copy) => copy.packId === pack.packId)?.entries ?? []).sort(byEntryId);
-    return { packs: campaign.packs, entries, asOf: campaign.savedAt };
+    // Each pack under the version of the copy that serves: a copy that could not be stored leaves an older one behind.
+    const packs = campaign.packs.map((pack) => ({ ...pack, contentRev: copies.find((copy) => copy.packId === pack.packId)?.contentRev }));
+    return { packs, entries, asOf: campaign.savedAt };
   }
   const { packs, seenRev, knownRev, sent, entries: downloaded, known, calendarRows } = rules;
   const current = (pack: CampaignPack) => copies.find((copy) => copy.packId === pack.packId && copy.contentRev === (pack.contentRev ?? 0) && copy.seenRev === seenRev);

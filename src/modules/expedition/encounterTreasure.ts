@@ -8,11 +8,12 @@
 // The GM's alone (hard rule 5). Pure: no database, no screen.
 import { amountWords, priceWords, type Denomination } from '../inventory/coinWords.ts';
 import { rowOfHit, type WaitingCard } from './encounterPlay.ts';
-import { rowKey } from './findSend.ts';
+import { rowKey, type ReadFrom } from './findSend.ts';
 import { rowTreasure, type HoardRow, type ThingRow } from './hoard.ts';
 import type { HeldTreasure } from './heldTreasure.ts';
 import { personHolds, personOf, type HeldThing, type HoldsEntry } from './personHolds.ts';
 import { magicOnSheet, type MagicOnSheet } from './magicOnSheet.ts';
+import { ofKindByRef } from '../library/stack.ts';
 import type { ReadTable } from './tables.ts';
 
 /** What reading an encounter's treasure takes from the setting (`hoardSettingOf` gives the first three). */
@@ -23,6 +24,8 @@ export interface TreasureRead {
   entries: readonly HoldsEntry[];
   /** The attached packs' ids, in the campaign's order. */
   order: readonly string[];
+  /** Each attached pack's version as these entries were read (`contentRev`). */
+  revs?: ReadonlyMap<string, number>;
 }
 
 export interface EncounterTreasure {
@@ -34,6 +37,8 @@ export interface EncounterTreasure {
   libraryIds: ReadonlyMap<string, string>;
   /** Its magic items, by `keyOf`; the GM's alone. */
   magic: ReadonlyMap<string, MagicOnSheet>;
+  /** Where a row was read: its table's pack or its person's, with the version then; null when that isn't known. */
+  fromOf: (row: HoardRow) => ReadFrom | null;
 }
 
 /** The longest item id a held key carries (the database's check). */
@@ -78,17 +83,21 @@ export function encounterTreasure(card: WaitingCard, tables: ReadonlyMap<string,
   const keys = new Map<string, string>();
   const libraryIds = new Map<string, string>();
   const magic = new Map<string, MagicOnSheet>();
-  const add = (row: HoardRow, key: string, sheet?: MagicOnSheet | null) => {
+  const from = new Map<string, ReadFrom>();
+  const add = (row: HoardRow, key: string, pack: string | undefined, sheet?: MagicOnSheet | null) => {
     rows.push(row);
     keys.set(rowKey(row), key);
+    const rev = pack === undefined ? undefined : read.revs?.get(pack);
+    if (pack !== undefined && rev !== undefined) from.set(rowKey(row), { pack, rev });
     if (sheet && row.kind === 'thing') magic.set(key, sheet);
   };
   if (card.hit !== null) {
     const found = rowOfHit(card.hit, tables);
     const list = found?.row.treasure ?? [];
+    const pack = found ? ofKindByRef(read.entries.filter((e) => e.kind === 'table'), 'table', found.table.id)?.packId : undefined;
     for (const row of rowTreasure({ treasure: list }, read.coins, read.items, read.bundles)) {
       const written = list[row.entry];
-      add(row, encounterRowKey(card.encounter.id, found!.table.id, found!.row.at ?? 0, row.entry, row.kind), isObject(written) ? magicOnSheet(written) : null);
+      add(row, encounterRowKey(card.encounter.id, found!.table.id, found!.row.at ?? 0, row.entry, row.kind), pack, isObject(written) ? magicOnSheet(written) : null);
     }
   } else {
     for (const id of new Set((card.encounter.pieces ?? []).flatMap((p) => (p.npcId ? [p.npcId] : [])))) {
@@ -97,13 +106,13 @@ export function encounterTreasure(card: WaitingCard, tables: ReadonlyMap<string,
       if (!holds) continue;
       for (const thing of holds.things) {
         if (thing.libraryEntryId) libraryIds.set(thing.key, thing.libraryEntryId);
-        add(heldThingRow(thing, rows.length), thing.key, thing.magic?.sheet);
+        add(heldThingRow(thing, rows.length), thing.key, person.packId, thing.magic?.sheet);
       }
       for (const held of holds.treasure) {
         const row = heldTreasureRow(held, rows.length, read.coins);
-        if (row) add(row, held.key, held.magic?.sheet);
+        if (row) add(row, held.key, person.packId, held.magic?.sheet);
       }
     }
   }
-  return rows.length > 0 ? { rows, keyOf: (row) => keys.get(rowKey(row)) ?? rowKey(row), libraryIds, magic } : null;
+  return rows.length > 0 ? { rows, keyOf: (row) => keys.get(rowKey(row)) ?? rowKey(row), libraryIds, magic, fromOf: (row) => from.get(rowKey(row)) ?? null } : null;
 }

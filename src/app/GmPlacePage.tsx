@@ -422,7 +422,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
     setEditing(piece);
   };
   // B15 (page 30; #1672): a hoard's box opens Treasure here; a magic item's eye also names the item wherever it is held.
-  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, turns, onEdit: editPiece, onChanged });
+  const hoards = useHoards({ db, user, campaign, row, place: readEntry?.data ?? null, from: readEntry?.from ?? null, turns, onEdit: editPiece, onChanged });
   // A person's box, and a creature's stat line, open the sheet of that entry (#1673; 97-G29, 97-G32).
   const [creature, setCreature] = useState<{ words: EntryWords; at: EntrySheetAt; onFight: (button: Element) => void } | null>(null);
   const person = usePersonThings({

@@ -343,6 +343,19 @@ describe('offline', () => {
     expect(downloads).toEqual([['pack-mire']]);
   });
 
+  // Purpose (#2113): a pack's rows that could not be stored leave an older copy behind, beside a newer list of packs. The
+  // copy serves under its own version, never the newer one, for a send says that version to the database.
+  it('a pack serves under the version of its stored copy, not that of the newer list of packs', async () => {
+    await load();
+    await storeSettled();
+    const kept = [...store.state.campaigns.values()][0]!;
+    const own = [...store.state.packs.values()][0]!.contentRev;
+    kept.packs = kept.packs.map((p) => ({ ...p, contentRev: own + 1 }));
+    broken.add('campaign_packs').add('campaign_rules_revs');
+    forgetCampaignSetting(campaignId);
+    expect((await load())?.packs.map((p) => p.contentRev)).toEqual([own]);
+  });
+
   // Purpose (SB-2, #880): offline, the stored copy serves at once, as when the stamp reads failed: the one read is
   // asked for once, with no waits for another try (those are for a database that answered). No clock in the assertion
   // (cs-34): a wait comes only before another try, so one ask means none.

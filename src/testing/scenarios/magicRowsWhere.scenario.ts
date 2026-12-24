@@ -12,7 +12,7 @@ import { hideMagicRow, loadCarriedMagicEyes, showMagicRow, tableKey, type MagicI
 import { moveItem, removeItem } from '../../modules/inventory/inventory.ts';
 import { attachPack } from '../../modules/library/campaignPacks.ts';
 import { importPack, updatePack } from '../../modules/library/library.ts';
-import { atTheLoft, bookWords, carrier, everything, eyes, FACE, findsPack, FOG_HORN, hand, keeperPack, KEEN, LETTERS, lineOf, linesOf, loftPack, mirrors, reads, readsOf, RING, SLIVER, type Loft } from './magicLoft.ts';
+import { ARROWS, atTheLoft, bookWords, carrier, COLD, everything, eyes, FACE, findsPack, FOG_HORN, GLOW, hand, keeperPack, KEEN, LETTERS, lineOf, linesOf, loftPack, mirrors, reads, readsOf, RING, SLIVER, type Loft } from './magicLoft.ts';
 import type { CharacterHandle, Row } from './sceneBuilder.ts';
 import { leaksIn, newestLine, readText, type Scenario, type Who } from './scenario.ts';
 
@@ -295,7 +295,7 @@ export const scenarios: Scenario[] = [
 
       await ctx.as('gm', showMagicRow, { ...m.dagger, rowId: KEEN.id });
       expect(leaksIn(await bookWords(ctx, 'playerA', m), ['Slate', '"spark":true']), `a property shown: the spark (${ctx.side})`).toEqual(['"spark":true']);
-      await ctx.as('gm', updatePack, { packId: m.packId, ownerUserId: ctx.who('gm').userId, pack: loftPack([{ text: FACE, magicItem: { name: 'Shard of the Low Mere', properties: [KEEN] } }, LETTERS, RING]) });
+      await ctx.as('gm', updatePack, { packId: m.packId, ownerUserId: ctx.who('gm').userId, pack: loftPack([{ text: FACE, magicItem: { name: 'Shard of the Low Mere', properties: [KEEN, GLOW, COLD] } }, LETTERS, RING, ARROWS]) });
       expect(leaksIn(await bookWords(ctx, 'playerA', m), ['Slate', 'Shard']), `the pack renamed it (${ctx.side})`).toEqual([]);
       await ctx.as('gm', showMagicRow, { ...m.dagger, rowId: '' });
       expect(await bookWords(ctx, 'playerB', m), `the name shown (${ctx.side})`).toContain('The SLIVER of the  Slate Mere lies in the straw.');

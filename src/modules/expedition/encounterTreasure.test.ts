@@ -74,6 +74,20 @@ describe('what an encounter has to give (#1679)', () => {
     expect(sendOf(found.rows, found.libraryIds, undefined, found.keyOf)).toEqual({ things: [{ name: 'A reed charm', qty: 3 }], coins: {}, rows: [{ key: 'held:sluice-keeper:holds-1', qty: 3, of: 3 }] });
   });
 
+  // Purpose (#2113): each row says its own pack and that pack's version as it was read, a table's row and a person's thing
+  // alike, and a send carries it with the row's key; a pack whose version isn't known says nothing, and the send neither.
+  // A creature of another pack under the table's id is not the table.
+  it('says where each row was read, and a send carries it', () => {
+    const revs = new Map([['fen', 4], ['beasts', 9]]);
+    const table = [{ packId: 'beasts', kind: 'statBlock', packEntryId: 'shallows', name: 'Shallows crab', data: {} }, ...entries, { packId: 'fen', kind: 'table', packEntryId: 'shallows', name: 'Shallows', data: {} }];
+    const row = encounterTreasure(hit('1–3'), tables, { ...read, entries: table, revs })!;
+    expect(sendOf(row.rows, new Map(), undefined, row.keyOf, row.fromOf).things[0]).toEqual({ name: 'A pearl button', qty: 3, from: { row: `held:${ENCOUNTER}:1.0.thing.shallows`, pack: 'fen', rev: 4 } });
+    const held = encounterTreasure(met('reed-ferryman'), tables, { ...read, revs })!;
+    expect(sendOf(held.rows, held.libraryIds, undefined, held.keyOf, held.fromOf).things[0]).toEqual({ libraryEntryId: 'lib-key', qty: 1, from: { row: 'held:reed-ferryman:iron-key', pack: 'fen', rev: 4 } });
+    const unknown = encounterTreasure(met('reed-ferryman'), tables, { ...read, revs: new Map() })!;
+    expect(sendOf(unknown.rows, unknown.libraryIds, undefined, unknown.keyOf, unknown.fromOf).things[0]).toEqual({ libraryEntryId: 'lib-key', qty: 1 });
+  });
+
   // Purpose: a row with no treasure, no row picked and people who carry nothing give null, so nothing more is read.
   it('is null with nothing to give', () => {
     expect(encounterTreasure(hit('4–6'), tables, read)).toBeNull();
