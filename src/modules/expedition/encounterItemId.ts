@@ -3,6 +3,7 @@
 // of it was shown (`loadCarriedMagicEyes`). The GM's read alone.
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
+import { ofKindByRef } from '../library/stack.ts';
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -22,7 +23,7 @@ export async function encounterItemId(db: Db, campaignId: string, { row, entry, 
   const packs = await db.from('campaign_packs').select('pack_id').eq('campaign_id', campaignId);
   if (packs.error) return null;
   const from = { packIds: packs.data.map((p) => p.pack_id), kinds: ['table'] as const };
-  const answers = rowsOf(await readEntries(db, { ...from, fields: ['replaces'], hidden: true }))?.find((t) => t.packEntryId === table || (Array.isArray(t.data.replaces) && t.data.replaces.includes(table)));
+  const answers = ofKindByRef(rowsOf(await readEntries(db, { ...from, fields: ['replaces'], hidden: true })), 'table', table);
   if (!answers) return null;
   const found = rowsOf(await readEntries(db, { ...from, packIds: [answers.packId], entryIds: [answers.packEntryId], fields: ['rows'], hidden: true }))?.[0]?.data.rows;
   const written = Array.isArray(found) ? (found as unknown[])[row] : null;
