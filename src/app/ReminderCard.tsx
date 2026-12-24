@@ -78,7 +78,7 @@ export function rollTitle(line: CardLine, tables: ReadonlyMap<string, ReadTable>
 }
 
 /** "Roll 1d6 · on 1–2", "Roll the table", "Not this time", or the GM's call. */
-export function checkWords(line: CardLine): string {
+function checkWords(line: CardLine): string {
   const check = line.check;
   if (!check) return '';
   if (check.ruledOut) return 'Not this time';

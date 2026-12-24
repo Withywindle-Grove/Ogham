@@ -2567,7 +2567,7 @@ export function SceneTime({
   // tiles hold, so the clock and the session are never out of reach.
   const stripRow = !page?.stands && (
     <div ref={folding?.setFirst} className="time-strip__controls">
-      {sessionNow === 'running' && expedition && mode && <BandTool mark="encounter" icon={<UiIcon name={ENCOUNTER_MARK} size={24} />} onTap={() => !bandHeld && checkNowNow()} />}
+      {sessionNow === 'running' && expedition && mode && <BandTool label="Encounter check" icon={<UiIcon name={ENCOUNTER_MARK} size={24} />} onTap={() => !bandHeld && checkNowNow()} />}
       {sessionNow !== 'running' && <SessionButton resume={sessionNow !== 'none'} accent={owner === 'session'} onTap={() => !bandHeld && void beginSession()} />}
       {stepButton}
     </div>
