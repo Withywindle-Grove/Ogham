@@ -79,6 +79,9 @@ function kept(block: RuleBlock, plain: (words: string) => string): Row {
   }
 }
 
+/** Whether a table's `playerView` can't be used: not an object, or only the key of the other kind of table. */
+const misshapen = (view: unknown, key: 'title' | 'name'): boolean => view !== undefined && view !== null && (!isObject(view) || (!(key in view) && ('title' in view || 'name' in view)));
+
 /** One table row after its table's title for players (#2092; else the printed one), or null: no die, no roll column, no range. `raw`: the block as the pack wrote it. */
 function tappedWords(tables: BookRowTables, place: Row, raw: Row, block: Extract<RuleBlock, { kind: 'table' | 'tableRef' }>, tapped: number, plain: (words: string) => string): { title: string; columns: string[]; cells: string[] } | null {
   if (block.kind === 'table') {
@@ -86,8 +89,9 @@ function tappedWords(tables: BookRowTables, place: Row, raw: Row, block: Extract
     if (!cells) return null;
     const from = block.die !== null || /^(roll|\d*d\d+%?)$/i.test((block.columns[0] ?? '').trim()) ? 1 : 0;
     const said = cells.slice(from);
-    const forPlayers = isObject(raw.table) && isObject(raw.table.playerView) ? raw.table.playerView.title : undefined;
-    return said.length === 0 ? null : { title: wordsForPlayers(forPlayers, plain) ?? block.title, columns: block.columns.slice(from), cells: said };
+    const view = isObject(raw.table) ? raw.table.playerView : undefined;
+    const title = misshapen(view, 'title') ? '' : (wordsForPlayers(isObject(view) ? view.title : undefined, plain) ?? block.title);
+    return said.length === 0 ? null : { title, columns: block.columns.slice(from), cells: said };
   }
   const attached = new Map(tables.campaign_packs.filter((c) => c.campaign_id === place.campaign_id).map((c) => [c.pack_id, Number(c.priority ?? 0)]));
   const replaces = (e: Row) => isObject(e.data) && list(e.data.replaces).includes(block.tableId);
@@ -103,7 +107,9 @@ function tappedWords(tables: BookRowTables, place: Row, raw: Row, block: Extract
   if (!entry || !isObject(entry.data)) return null;
   const row = list(entry.data.rows)[tapped];
   if (!isObject(row)) return null;
-  const title = playersAlias(tables, entry, plain) ?? String(entry.name);
+  // The importer names a table with no name by its id, which players never read.
+  const printed = entry.name === entry.pack_entry_id ? '' : String(entry.name);
+  const title = misshapen(entry.data.playerView, 'name') ? '' : (playersAlias(tables, entry, plain) ?? printed);
   const cellsOf = (values: unknown[]) => values.map((v) => (typeof v === 'string' || typeof v === 'number' ? String(v) : ''));
   const cells = row.results ?? row.cells ?? row.values;
   if (Array.isArray(cells)) return cells.length === 0 ? null : { title, columns: cellsOf(list(entry.data.columns)), cells: cellsOf(cells) };

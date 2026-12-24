@@ -22,6 +22,7 @@ declare
   the_table jsonb;
   table_name text;
   players_title jsonb;
+  players_view jsonb;
   heads jsonb;
   cells jsonb;
 begin
@@ -64,8 +65,9 @@ begin
       end if;
     else
       -- By id, as written (private.book_block turned its marks into words). Its name for players, as a person's
-      -- (private.players_alias): null when the pack wrote none, '' when players can't be given one.
-      select e.data, coalesce(private.players_alias(e), private.book_words(to_jsonb(e.name))) into the_table, table_name
+      -- (private.players_alias): null when the pack wrote none, '' when players can't be given one. The
+      -- importer names a table with no name by its id, which players never read.
+      select e.data, coalesce(private.players_alias(e), private.book_words(to_jsonb(nullif(e.name, e.pack_entry_id)))) into the_table, table_name
       from public.library_entries e
       join public.campaign_packs cp on cp.pack_id = e.pack_id and cp.campaign_id = campaign
       where e.kind = 'table' and (e.pack_entry_id = private.stock_trim(raw ->> 'tableRef')
@@ -82,6 +84,13 @@ begin
         cells := coalesce(cells -> 'result', cells -> 'value');
         cells := case when jsonb_typeof(cells) = 'number' or private.book_words(cells) is not null then jsonb_build_array(cells) end;
       end if;
+    end if;
+    -- A `playerView` that isn't an object, or that holds only the key of the other kind of table, is one that can't be
+    -- used: no title, never the printed one.
+    players_view := case when block ? 'table' then raw #> '{table,playerView}' else the_table -> 'playerView' end;
+    if jsonb_typeof(players_view) <> 'null' and (jsonb_typeof(players_view) <> 'object'
+      or (players_view ?| array['title', 'name'] and not players_view ? case when block ? 'table' then 'title' else 'name' end)) then
+      table_name := '';
     end if;
     -- Only words and numbers, whatever the pack wrote.
     select jsonb_agg(case when jsonb_typeof(c.value) in ('string', 'number') then c.value else '""'::jsonb end order by c.ord) into cells

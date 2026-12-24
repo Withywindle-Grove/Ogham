@@ -20,11 +20,11 @@ describe("the checker's notes on a table's title for players", () => {
     expect(sceneFormatNotes({ locations: [place('hut', inText())] })).toContain(IN_TEXT + reminder('playerView.title'));
   });
 
-  // Purpose: a table in the text with no title for players (left out, null, blank, or not in an object) is noted; one with
+  // Purpose: a table in the text with no title for players (left out, null or blank) is noted; one with
   // a title, the printed words again included, is not.
   it('reminds the writer of a table in the text with no title for players', () => {
     const notes = (table) => tableTitleNotes({ locations: [place('hut', inText(table))] });
-    for (const playerView of [undefined, null, 'In the cloakroom', {}, { title: null }, { title: ' ' }]) expect(notes({ playerView }), JSON.stringify(playerView)).toEqual([IN_TEXT + reminder('playerView.title')]);
+    for (const playerView of [undefined, null, {}, { title: null }, { title: ' ' }]) expect(notes({ playerView }), JSON.stringify(playerView)).toEqual([IN_TEXT + reminder('playerView.title')]);
     for (const title of ['In the cloakroom', TITLE, 'x'.repeat(200)]) expect(notes({ playerView: { title } }), title).toEqual([]);
     // An earlier block of the same id that the app can't read (no columns) is no row: the next one is read.
     expect(tableTitleNotes({ locations: [place('hut', inText({ columns: undefined, playerView: { title: 'In the loft' } }), inText())] })).toEqual([`locations: "hut": gm.text block 2: ${reminder('playerView.title')}`]);
@@ -52,6 +52,15 @@ describe("the checker's notes on a table's title for players", () => {
     expect(kept({ playerView: { name: 'In the cloakroom' }, gmOnly: ['playerView'] })).toEqual([BY_ID + unusable('playerView.name')]);
     expect(kept({ gmOnly: ['name'] })).toEqual([`${BY_ID}gmOnly keeps the name and there is no playerView.name; players get no title over a row the GM shows.`]);
     expect(kept({ playerView: { name: 'In the cloakroom' }, gmOnly: ['name'] })).toEqual([]);
+  });
+
+  // Purpose: a title for players written where the app doesn't read it (the other kind of table's key, or no object) gives
+  // players none, and the note names the right key. A table with no name of its own is never named by its id.
+  it('notes a title for players under the wrong key', () => {
+    const misplaced = (field) => `the title for players goes in ${field} here; until then players get no title over a row the GM shows.`;
+    for (const playerView of ['In the cloakroom', { name: 'In the cloakroom' }]) expect(tableTitleNotes({ locations: [place('hut', inText({ playerView }))] }), JSON.stringify(playerView)).toEqual([IN_TEXT + misplaced('playerView.title')]);
+    for (const playerView of ['In the cloakroom', { title: 'In the cloakroom' }]) expect(tableTitleNotes({ tables: [thefts({ playerView })], locations: [place('hut', byId())] }), JSON.stringify(playerView)).toEqual([BY_ID + misplaced('playerView.name')]);
+    for (const name of [undefined, 'thefts']) expect(tableTitleNotes({ tables: [thefts({ name })], locations: [place('hut', byId())] }), String(name)).toEqual([BY_ID + reminder('playerView.name').replace(`"${TITLE}" and `, '')]);
   });
 
   // Purpose: no note where the GM can show no row, where players read the table whole, or where the table is another pack's.
