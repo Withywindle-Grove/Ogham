@@ -40,7 +40,7 @@ describe("a magic item's eye names the item wherever it went", () => {
   // send undone and a line no send made lead nowhere.
   it('leads from a line back to the thing it was', () => {
     const undone = [...events, event('e4', 'r4', { targetId: null, revertsEventId: 'e2', requestId: 'r5' })];
-    expect(foundAtOf(undone, 'line-e1')).toEqual({ placeId: 'wreck', itemKey: '2:thing', name: '', entryId: null });
+    expect(foundAtOf(undone, 'line-e1')).toEqual({ placeId: 'wreck', itemKey: '2:thing', name: '', entryId: null, packId: null, sentAt: '2026-11-20T10:00:00Z', sentSeq: 1 });
     expect(foundAtOf(undone, 'line-e2')).toBeNull();
     expect(foundAtOf(undone, 'line-e9')).toBeNull();
   });
@@ -50,12 +50,12 @@ describe("a magic item's eye names the item wherever it went", () => {
   it('steps over a person’s coin', () => {
     const rows = ['held:sedge:holds-1', 'held:sedge:lantern', 'held:sedge:holds-3'];
     const sent = [
-      event('e1', 'r1', { after: { name: 'Lantern', source_entry_id: 'lantern' } }),
+      event('e1', 'r1', { after: { name: 'Lantern', source_entry_id: 'lantern', source_pack_id: 'reed-rules' } }),
       event('e2', 'r1', { after: { name: 'String of rings', source_entry_id: null } }),
-      event('e3', 'r1', { targetTable: 'places', targetId: 'wreck', reason: JSON.stringify({ find: { to: 'wren', placeId: 'wreck', rows } }), after: { rows, units: [{ key: rows[0], coin: 'heron', qty: 5, of: 5 }, { key: rows[1], qty: 1, of: 1 }, { key: rows[2], qty: 1, of: 1 }] } }),
+      event('e3', 'r1', { createdAt: '2026-11-20T10:00:01Z', targetTable: 'places', targetId: 'wreck', reason: JSON.stringify({ find: { to: 'wren', placeId: 'wreck', rows } }), after: { rows, units: [{ key: rows[0], coin: 'heron', qty: 5, of: 5 }, { key: rows[1], qty: 1, of: 1 }, { key: rows[2], qty: 1, of: 1 }] } }),
     ];
-    expect(foundAtOf(sent, 'line-e1')).toEqual({ placeId: 'wreck', itemKey: rows[1], name: 'Lantern', entryId: 'lantern' });
-    expect(foundAtOf(sent, 'line-e2')).toEqual({ placeId: 'wreck', itemKey: rows[2], name: 'String of rings', entryId: null });
+    expect(foundAtOf(sent, 'line-e1')).toEqual({ placeId: 'wreck', itemKey: rows[1], name: 'Lantern', entryId: 'lantern', packId: 'reed-rules', sentAt: '2026-11-20T10:00:01Z', sentSeq: 3 });
+    expect(foundAtOf(sent, 'line-e2')).toEqual({ placeId: 'wreck', itemKey: rows[2], name: 'String of rings', entryId: null, packId: null, sentAt: '2026-11-20T10:00:01Z', sentSeq: 3 });
   });
 
   // Purpose: a send whose lines and things do not count the same says nothing of any of them: no guess.

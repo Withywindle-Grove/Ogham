@@ -12,10 +12,11 @@
 //      from inside a sheet).
 //   6. Everywhere: nothing scrolls sideways, every tap is 44 px and 8 px apart, and axe finds no serious problem, at
 //      1180 × 820, the PC (1440) and 375, light and dark.
+//   7. A magic item's sheet over Resolve has its rows with an eye each, 44 px, in the book's face (97-G31, #2090).
 // It saves pictures in test-results/layout-screens for sitting C to set beside page 97's frames.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -129,6 +130,31 @@ for (const size of SIZES) {
         await expect(send).toHaveClass(/button-primary/);
         await footStands(pop.getByRole('button', { name: 'Skip' }), send);
         await page.screenshot({ path: shot('97-G21-resolve-treasure') });
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      });
+
+      // Purpose 7 (97-G31; #2090): the comb's sheet over Resolve has its rows, each with its eye, and one shown stays shown;
+      // both are in the book's face.
+      test('a magic item’s sheet over Resolve has its rows and eyes', async ({ page }) => {
+        const pop = await openResolve(page, 'give=1');
+        await pop.getByRole('button', { name: 'Treasure', exact: true }).click();
+        await pop.getByRole('button', { name: /^(?!Give).*Shell comb/ }).click();
+        const sheet = page.getByRole('dialog', { name: 'Comb of the Slack Water' });
+        await expect(sheet.locator('.magic-rows__row')).toHaveCount(2);
+        await expect(sheet.locator('.magic-rows__row p').first(), 'the book’s face, as the frame').toHaveCSS('font-family', /^"?Bitter/);
+        await expect(pop.getByRole('button', { name: 'Treasure', exact: true }), 'and Resolve’s').toHaveCSS('font-family', /^"?Bitter/);
+        const name = sheet.getByRole('switch', { name: 'Show players: Name' });
+        await expect(name).toHaveAttribute('aria-checked', 'false');
+        await expect(sheet.locator('.spark')).toHaveCount(0);
+        await name.click();
+        await expect(name).toHaveAttribute('aria-checked', 'true');
+        await expect(sheet.locator('.spark')).toHaveCount(1);
+        for (const eye of await allOf(sheet.getByRole('switch'), { atLeast: 2 })) {
+          const at = await box(eye);
+          expect(Math.min(at.width, at.height)).toBeGreaterThanOrEqual(44);
+        }
+        await page.screenshot({ path: shot('97-G31-encounter-magic') });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

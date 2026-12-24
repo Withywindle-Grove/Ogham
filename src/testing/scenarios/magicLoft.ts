@@ -31,6 +31,8 @@ const named = (text: string): Row => ({ text, magicItem: { name: SLIVER, propert
 export const NAMED_DAGGER = named(FACE);
 /** A line that names its item by `itemRef` alone, with no words of its own (#1960). */
 export const HORN: Row = { itemRef: 'heronmere-loft:sl-tin-horn', magicItem: { name: 'Horn of the Ebb', properties: [{ id: 'sl-ebb', text: 'It calls the ebb.' }] } };
+/** A magic item of a table's row that is one of the setting's items (#2090). */
+export const FOG_HORN: Row = { text: 'A dented horn', itemId: 'sl-tin-horn', magicItem: { name: 'Horn of the Long Fog', properties: [{ id: 'sl-fog', text: 'It calls the fog.' }] } };
 
 const BOX: Row = { id: 'dagger-box', title: SLIVER, box: [{ p: 'The SLIVER of the  Slate Mere lies in the straw. No slivers of glass near it.' }] };
 const RING_BOX: Row = { id: 'ring-box', p: 'The Ring of the Heron Keeper hangs on a nail.' };
@@ -77,7 +79,7 @@ export function loftPack(treasure: Row[] = LOFT, blocks: Row[] = [BOX, RING_BOX]
           die: '1d4',
           rows: [
             { min: 1, max: 2, result: 'A purse', treasure: [{ text: 'A wet purse' }] },
-            { min: 3, max: 4, result: 'A flute', treasure: [{ text: 'A reed cap' }, { text: 'A reed flute', magicItem: { name: 'Flute of the Fen', properties: [{ id: 'sl-calm', text: 'It calms a beast.' }] } }] },
+            { min: 3, max: 4, result: 'A flute', treasure: [{ text: 'A reed cap' }, { text: 'A reed flute', magicItem: { name: 'Flute of the Fen', properties: [{ id: 'sl-calm', text: 'It calms a beast.' }] } }, FOG_HORN] },
           ],
         },
       ],
@@ -87,6 +89,26 @@ export function loftPack(treasure: Row[] = LOFT, blocks: Row[] = [BOX, RING_BOX]
   if (!read.ok) throw new Error(read.message);
   return read.pack;
 }
+
+/** A second pack of the campaign, with these parts (#2090). */
+function secondPack(parts: Row): ReadPack {
+  const read = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { id: 'heronmere-finds', name: 'More Heronmere Finds', version: '1.0.0', kind: 'adventure' }, ...parts }));
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+
+/** A second pack with a table of the first one's kind, whose second row gives a magic horn (#2090). */
+export function findsPack(horn: Row, table: Row = { id: 'sl-finds' }): ReadPack {
+  const rows = [
+    { min: 1, max: 2, result: 'A purse' },
+    { min: 3, max: 4, result: 'A horn', treasure: [{ text: 'A reed cap' }, { text: 'A reed flute' }, horn] },
+  ];
+  return secondPack({ tables: [{ name: 'Finds by the weir', die: '1d4', rows, ...table }] });
+}
+
+/** A second pack with a person of the first one's kind, who holds these things (#2090). */
+export const keeperPack = (holds: Row[], person: Row = { id: 'sl-marda' }): ReadPack =>
+  secondPack({ items: [{ id: 'sl-rusty-key', name: 'Rusty key', category: 'gear', weightCoin: 1 }], npcs: [{ name: 'Marda the weir-keeper', holds, ...person }] });
 
 export interface Loft {
   campaign: CampaignHandle;

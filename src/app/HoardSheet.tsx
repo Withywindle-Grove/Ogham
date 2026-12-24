@@ -14,7 +14,7 @@ import { giveFind, goneUnits, liveSends, loadClockChanges, NOT_NAMED_WORDS, rowK
 import { hoardRows, magicPieceOf, namedThings, rowTreasure, thingPieceHoard, thingWords, type Hoard, type HoardRow } from '../modules/expedition/hoard.ts';
 import { destroyTreasure, giveOutside, leftOf, loadDestroyed, taken, type DestroyedUnits, type Take } from '../modules/expedition/hoardUnits.ts';
 import { heldLinesOf, loadHolders, loadRevealed, showItemTruth } from '../modules/expedition/itemTruth.ts';
-import { magicItemOf } from '../modules/expedition/placeFromPack.ts';
+import { magicOnSheet } from '../modules/expedition/magicOnSheet.ts';
 import { sharedStep, type TurnClock } from '../modules/expedition/placeKnowledge.ts';
 import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
 import { canGive, giveTitle, stacksLeft, stackWords, stackWorth, takeOf, theStack, treasureGone, type GivableStack, type ThingStack, type TreasureStack } from '../modules/expedition/treasureHere.ts';
@@ -23,7 +23,6 @@ import { denominationsOf, type Denomination } from '../modules/inventory/coinWor
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { loadCampaignEntries, loadCampaignPacks, type CampaignEntry } from '../modules/library/campaignPacks.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
-import { magicRowsOf } from '../modules/library/magicRows.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
 import { settingKeysOf, type SettingPack } from '../modules/expedition/settingEntries.ts';
@@ -378,7 +377,7 @@ export function useHoards({
     stack.kind === 'thing' && stack.row.magic !== null && Array.isArray(place?.treasure) ? ((place.treasure as unknown[])[stack.row.entry] as Record<string, unknown>) : null;
   const magicOf = (stack: TreasureStack): string | null => {
     const entry = magicLine(stack);
-    return entry ? (magicItemOf(entry)?.text ?? null) : null;
+    return entry ? (magicOnSheet(entry)?.does ?? null) : null;
   };
   const infoOf = (stack: TreasureStack): TreasureInfo => {
     return treasureInfoOf(stack, entryOf(stack), magicOf(stack), setting?.coins ?? []);
@@ -390,13 +389,9 @@ export function useHoards({
   const item = open?.item && (open.piece || open.at === placeId) ? stacks.find((s) => s.id === open.item) : undefined;
   const itemEntry = item && entryOf(item);
   const itemRead = itemEntry && itemFields(itemEntry, { rulesSets: setting?.rulesSets ?? [] });
-  const itemMagic = item ? magicOf(item) : null;
-  // A magic item's rows (97-G31): its own words stand in them, so the box's line says only what the pack says beside them.
   const line = item ? magicLine(item) : null;
-  const magicRows = line ? magicRowsOf(line) : null;
+  const { rows: magicRows, words: itemWords } = (line && magicOnSheet(line)) ?? { rows: null, words: '' };
   const itemEyes = useMagicEyes({ db, user, campaignId: campaign.id, at: magicRows && item && placeId ? { placeId, itemKey: rowKey(item.row) } : null, explain: blocked.explain });
-  const magicItem = line?.magicItem as Record<string, unknown> | undefined;
-  const itemWords = magicRows ? [magicItem?.text, magicItem?.noticed].find((t): t is string => typeof t === 'string' && t.trim() !== '') : itemMagic;
   const giving = open?.give ? stacks.filter(canGive).find((s) => s.id === open.give) : undefined;
   const sending = open?.send ? went.sends.find((s) => s.eventId === open.send) : undefined;
   const givable = stacks.filter(canGive);

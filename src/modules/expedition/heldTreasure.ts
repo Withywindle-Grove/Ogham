@@ -3,8 +3,8 @@
 import { plainLinks } from '../library/linkMarks.ts';
 import { heldKey } from './findSend.ts';
 import { treasureValueOf } from './hoard.ts';
+import { heldMagicOf } from './magicOnSheet.ts';
 import type { HeldThing } from './personHolds.ts';
-import { magicItemOf } from './placeFromPack.ts';
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -74,7 +74,7 @@ export function heldTreasureOf(line: unknown, index: number, personId: string): 
   const read = { key, lineId, text: words, note: text(line.note) || null, worth: amountsOf(line.value) };
   if (hasCoins) return { ...read, kind: 'coin', coins: amountsOf(line.coins) ?? {} };
   const { qty, pieces } = countsOf(line);
-  const magic = magicItemOf(line);
+  const magic = heldMagicOf(line);
   return {
     ...read,
     kind: 'lump',

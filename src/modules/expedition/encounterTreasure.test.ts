@@ -49,7 +49,29 @@ describe('what an encounter has to give (#1679)', () => {
     const stacks = stacksLeft(found.rows, goneUnits([], [], ''), COINS, found.keyOf);
     expect(stacks.map((s) => stackWords(s))).toEqual(['3 a pearl button', '22 herons', 'a shell comb']);
     expect(found.rows.map(found.keyOf)).toEqual([`held:${ENCOUNTER}:1.0.thing.shallows`, `held:${ENCOUNTER}:1.1.coin.shallows`, `held:${ENCOUNTER}:1.2.thing.shallows`]);
-    expect(found.magic.get(`held:${ENCOUNTER}:1.2.thing.shallows`)).toBe('Calms one wave.');
+    expect([...found.magic.keys()]).toEqual([`held:${ENCOUNTER}:1.2.thing.shallows`]);
+    expect(found.magic.get(`held:${ENCOUNTER}:1.2.thing.shallows`)).toEqual({ does: 'Calms one wave.', rows: null, words: 'Calms one wave.' });
+  });
+
+  // Purpose (#2090): a magic thing that a person met carries has its rows for its sheet, with no words beside them where
+  // the pack has none; a plain one has nothing.
+  it('has the rows of a magic thing a person carries', () => {
+    const magicItem = { name: 'Key of Nine Tides', properties: [{ id: 'turn', text: 'It turns in any lock at high water.' }] };
+    const found = encounterTreasure(met('sluice-keeper'), tables, { ...read, entries: [...entries, { packId: 'fen', kind: 'npc', packEntryId: 'sluice-keeper', name: 'Tamsin', data: { holds: [{ itemId: 'iron-key', magicItem }] } }] })!;
+    const sheet = found.magic.get('held:sluice-keeper:iron-key')!;
+    expect(sheet.words).toBe('');
+    expect(sheet.rows?.rows.map((r) => r.text)).toEqual(['Key of Nine Tides', 'It turns in any lock at high water.']);
+    expect(encounterTreasure(met('reed-ferryman'), tables, read)!.magic.size).toBe(0);
+  });
+
+  // Purpose (#2073, #2090): things in words that a person met carries keep how many, what each is worth and their magic
+  // here, as on the person's own sheet: with one alone the rest could not be given from the panel.
+  it('keeps the count, the worth and the magic of things a person carries in words', () => {
+    const holds = [{ text: 'A reed charm', qty: 3, value: { heron: 5 }, valueOf: 'each', magicItem: { name: 'Charm of the Ebb', text: 'Stills one ripple.' } }];
+    const found = encounterTreasure(met('sluice-keeper'), tables, { ...read, entries: [{ packId: 'fen', kind: 'npc', packEntryId: 'sluice-keeper', name: 'Tamsin', data: { holds } }] })!;
+    expect(found.rows).toMatchObject([{ kind: 'thing', text: 'A reed charm', qty: 3, worth: { heron: 5 }, valuedAs: 'each', magic: 'Charm of the Ebb' }]);
+    expect(found.magic.get('held:sluice-keeper:holds-1')?.does).toBe('Stills one ripple.');
+    expect(sendOf(found.rows, found.libraryIds, undefined, found.keyOf)).toEqual({ things: [{ name: 'A reed charm', qty: 3 }], coins: {}, rows: [{ key: 'held:sluice-keeper:holds-1', qty: 3, of: 3 }] });
   });
 
   // Purpose: a row with no treasure, no row picked and people who carry nothing give null, so nothing more is read.

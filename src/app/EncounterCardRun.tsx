@@ -41,6 +41,7 @@ import { foesXpAskOf } from './foesXpAsk.ts';
 import { characterFigures } from './fromSetting.ts';
 import { callerOf } from './partyCircles.ts';
 import { ResolveEncounter, type ResolveEncounterProps, type XpToAdd } from './ResolveEncounter.tsx';
+import { BookFacesScope } from '../ui/Dialog.tsx';
 import { useAskedRun, useAskRun } from './runAsk.tsx';
 import { useEncounterTreasure } from './useEncounterTreasure.tsx';
 
@@ -248,24 +249,27 @@ export function EncounterLoop({
     <>
       {children({ loopFor, treasureFor, onRules: rules && (() => setReadingRules(true)) })}
       {run}
-      {toResolve && (
-        <Resolving
-          key={toResolve.encounter.id}
-          db={db}
-          campaignId={campaignId}
-          card={toResolve}
-          ask={foesXpAskOf(toResolve, tables, setting)}
-          treasure={treasureFor(toResolve)}
-          refresh={refresh}
-          onAddXp={(xp) => onAddXp(toResolve, xp)}
-          onEnd={(last) => {
-            setResolving(null);
-            onEnd(toResolve, last);
-          }}
-          onClose={() => setResolving(null)}
-        />
-      )}
-      {sheets}
+      {/* Page 97 draws these in the book's faces (97-G20, 97-G21, 97-G31), as the place's own sheets. */}
+      <BookFacesScope.Provider value>
+        {toResolve && (
+          <Resolving
+            key={toResolve.encounter.id}
+            db={db}
+            campaignId={campaignId}
+            card={toResolve}
+            ask={foesXpAskOf(toResolve, tables, setting)}
+            treasure={treasureFor(toResolve)}
+            refresh={refresh}
+            onAddXp={(xp) => onAddXp(toResolve, xp)}
+            onEnd={(last) => {
+              setResolving(null);
+              onEnd(toResolve, last);
+            }}
+            onClose={() => setResolving(null)}
+          />
+        )}
+        {sheets}
+      </BookFacesScope.Provider>
       {readingRules && rules && <EncounterRulesPopUp db={db} campaignId={campaignId} rules={rules} onClose={() => setReadingRules(false)} />}
     </>
   );

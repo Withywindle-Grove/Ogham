@@ -874,7 +874,8 @@ export function createFakeDb(): FakeWorld {
       source: meta.source ?? '',
       notes: meta.notes ?? '',
       extra_meta: meta.extra ?? {},
-      updated_at: now,
+      // Later than every line of the log, as on the database: a send from before this save reads as before it (#2097).
+      updated_at: new Date(Math.max(Date.now(), ...tables.events.map((e) => (Date.parse(String(e.created_at)) || 0) + 1))).toISOString(),
     };
     let packId: string;
     if (args.replace_pack_id) {
@@ -6897,7 +6898,8 @@ export function createFakeDb(): FakeWorld {
     tables.events.push({
       id: `event-${seq}`, seq, campaign_id: campaign, type: 'find.give', level: 'simple', actor_user_id: me(), target_table: 'places', target_id: args.place,
       before: null, after: { learned, ...(units.length > 0 ? { rows: rowKeys, units: structuredClone(units) } : {}) }, fiat: false, reason: gmReason, reverts_event_id: null, audience: 'gm', owner_user_id: null, reveal_at: 'now',
-      request_id: action.tag?.requestId ?? null, created_at: new Date().toISOString(),
+      // Later than every pack's last save, even one of the same moment.
+      request_id: action.tag?.requestId ?? null, created_at: new Date(Math.max(Date.now(), ...tables.packs.map((p) => (Date.parse(String(p.updated_at)) || 0) + 1))).toISOString(),
     });
     tieSentMagic(tables, tables.events.at(-1)!);
     const first = tables.events.filter((e) => e.request_id === action.tag?.requestId && e.type === 'find.give').sort((x, y) => Number(x.seq) - Number(y.seq))[0];
