@@ -37,7 +37,7 @@ import { HowMany } from '../ui/LimitStepper.tsx';
 import { OptionRow } from '../ui/parts.tsx';
 import { Icon, type IconName } from '../ui/icons.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { forSale } from './AddItem.tsx';
+import { forSale } from '../modules/library/forSale.ts';
 import { priceText } from '../modules/inventory/coinWords.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { OpenCampaign } from './Campaigns.tsx';

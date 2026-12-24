@@ -1,0 +1,8 @@
+{
+  "name": "Print trial",
+  "short_name": "Print trial",
+  "display": "standalone",
+  "start_url": "/gallery-print.html",
+  "scope": "/gallery-print.html",
+  "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+}

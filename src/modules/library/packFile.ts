@@ -11,6 +11,7 @@ import { hookEntries } from './adventureHooks.ts';
 import { mapEntries } from './packMaps.ts';
 import { readNamedArt, withArtWords, type PackArt } from './packArt.ts';
 import { ID } from './entryId.ts';
+import { withPrintedSheets, type SheetPicture } from './printedSheet.ts';
 import { classReachNotes } from './raceReach.ts';
 import { isRumoursTable } from './rumours.ts';
 import { kindNotes, kindOf, partNotes, readParts, type SupplementPart } from './supplementParts.ts';
@@ -237,6 +238,8 @@ export interface ReadPack {
   groups?: SupplementGroup[];
   /** The art its stat blocks and people name (PF6), kept with the pack by the import; absent when none is named. */
   art?: PackArt[];
+  /** The pages of its printed character sheet (PRS2 of spec print-sheets), kept with the pack by the import; absent without one. */
+  sheet?: SheetPicture[];
   /** Things worth knowing that didn't stop anything (e.g. a mismatched version, an unknown part). */
   warnings: string[];
   /** Entries that were skipped, and why. */
@@ -634,7 +637,10 @@ export function readPackJson(fileText: string): ReadResult {
 
   // A creature's or a person's picture (PF6, packArt.ts): the art an `imageId` names, its alt and title kept on the entry.
   const { art } = readNamedArt(file);
-  entries.splice(0, entries.length, ...withArtWords(entries, art));
+  // The setting's printed character sheet (PRS2, printedSheet.ts): `printed` on a layout, and the pages it names.
+  const printed = withPrintedSheets(withArtWords(entries, art), file);
+  entries.splice(0, entries.length, ...printed.entries);
+  warnings.push(...printed.notes);
 
   const counts: Partial<Record<EntryKind, number>> = {};
   for (const entry of entries) counts[entry.kind] = (counts[entry.kind] ?? 0) + 1;
@@ -658,6 +664,7 @@ export function readPackJson(fileText: string): ReadResult {
       ...(groups ? { groups: groups.groups } : {}),
       entries,
       ...(art.length > 0 ? { art } : {}),
+      ...(printed.sheet.length > 0 ? { sheet: printed.sheet } : {}),
       counts,
       warnings,
       problems,

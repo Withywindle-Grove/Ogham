@@ -60,7 +60,7 @@ export function ImportedPictures({
           {out.map((picture) => (
             // The icon column is kept, empty: the words line up under the ticked rows'.
             <ListRow
-              key={picture.id}
+              key={`${picture.kind}/${picture.id}`}
               icon={<span />}
               title={outTitle(picture)}
               sub={sending && picture.why === 'lost' ? <span role="status">Saving it now.</span> : <WarningLine>{outWords(picture)}</WarningLine>}

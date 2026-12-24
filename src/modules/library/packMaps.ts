@@ -8,7 +8,8 @@
 // map entry from players (hard rule 5). A map reaches players only as the campaign's own copy, once the GM shares it.
 //
 // The checker's rules (5m-1): a type it knows; `alt` required; each named place is one of the pack's places. Only maps
-// are read so far: a handout, art or a crop is valid in the format and left out, said once.
+// are read here: a handout, art or a crop is valid in the format and left out, said once; a printed sheet's page
+// (type `sheet`) is read in printedSheet.ts.
 //
 // A map's keys (F15, sp-16; spec supplement-format, #312): `keys: [{ n, x, y, label, players }]`, data only (drawing
 // them over the picture waits for its own mockup). A key players may not see (`players: false`, or none given: hard
@@ -21,7 +22,7 @@ import type { PackEntry } from './packFile.ts';
 import { sourceWords } from './sourceTitles.ts';
 
 /** The types an image may have (07 §9). */
-export const IMAGE_TYPES = ['map', 'handout', 'art', 'crop'] as const;
+export const IMAGE_TYPES = ['map', 'handout', 'art', 'crop', 'sheet'] as const;
 
 /** One map as the app reads it. */
 export interface PackMap {
@@ -112,8 +113,10 @@ export function readPackMaps(file: unknown): PackMapsRead {
     const where = `images: "${id}"`;
     const type = words(raw.type);
     if (!(IMAGE_TYPES as readonly string[]).includes(type)) {
-      return notes.push(type ? `${where}: type "${type}" isn't one the app knows (map, handout, art or crop); skipped.` : `${where} has no type (map, handout, art or crop); skipped.`);
+      return notes.push(type ? `${where}: type "${type}" isn't one the app knows (map, handout, art, crop or sheet); skipped.` : `${where} has no type (map, handout, art, crop or sheet); skipped.`);
     }
+    // A printed sheet's page (PRS2, printedSheet.ts) is read with the layout that prints on it, and needs no alt.
+    if (type === 'sheet') return;
     const alt = words(raw.alt);
     if (!alt) notes.push(`${where} has no alt (words for someone who can't see the picture); alt is required, so it was skipped.`);
     if (type !== 'map') {

@@ -35,6 +35,8 @@
 //   ?playersMap=plain|long  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
 //   ?bigMap=plain|past|split|long|large|nogrid  the GM's big map on a dungeon level (#957, #958; frames 82-2, 82-2 W,
 //               82-2 D, 82-2 K, 82-12), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
+//   ?print=two|many|nopages  the Print pop-up of a character's official sheet (#1979; frames 101-5 to 101-10), for its
+//               player or `&as=gm` (src/testing/printLayout.tsx)
 //   ?crosshatch=98-1|98-2|98-3|98-4|98-5|oneRoom|threeWays|threeWaysPlayers|nothing|hundred|hundredNear  a level that the app
 //               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
@@ -4495,7 +4497,17 @@ const la1133c = new URLSearchParams(window.location.search).get('la1133c');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
 const crosshatch = new URLSearchParams(window.location.search).get('crosshatch');
 const playersMap = new URLSearchParams(window.location.search).get('playersMap');
-if (playersMap) {
+const print = new URLSearchParams(window.location.search).get('print');
+if (print) {
+  // The Print pop-up (#1979; frames 101-5 to 101-10): alone on an empty page, on a stand-in database of its own.
+  const { PrintLayoutPage, printScene } = await import('./printLayout.tsx');
+  const scene = await printScene(print, as === 'gm', new URLSearchParams(window.location.search).get('net'));
+  createRoot(root).render(
+    <StrictMode>
+      <PrintLayoutPage scene={scene} />
+    </StrictMode>,
+  );
+} else if (playersMap) {
   // The players' map in a dungeon (#959; frame 82-6): its card on an empty page, the party's copy of the ground floor
   // (src/testing/bigMapLayout.tsx); the spec taps it to open the map.
   const { openPlayersMap } = await import('./bigMapLayout.tsx');

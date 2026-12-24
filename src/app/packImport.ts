@@ -11,10 +11,11 @@ import { renamedUsers, updateNames } from '../modules/library/updateNames.ts';
 import { changelogBetween } from '../modules/library/changelogBetween.ts';
 import { loadMadePlaces } from '../modules/expedition/refreshPlaces.ts';
 import { loadOtherGmCampaigns, updatePlaces } from '../modules/expedition/updatePlaces.ts';
-import { readStoredMap, type PackMap } from '../modules/library/packMaps.ts';
 import { readPackFile } from '../modules/library/packMarkdown.ts';
 import { packRefId } from '../modules/library/packMeta.ts';
 import { namedIds, replacedNotes } from '../modules/library/replacedNotes.ts';
+import { packPictureName, type PackPicture } from '../modules/library/packPictures.ts';
+import type { SheetPicture } from '../modules/library/printedSheet.ts';
 import { packKindLabel, type Preview } from './PackPreview.tsx';
 
 // Choosing a pack file, shared by the Rules library, Campaign → Setting rules and New campaign: read it,
@@ -104,22 +105,38 @@ export async function updatePreview(db: Db, target: LibraryPack, pack: ReadPack)
 // in the Imported panel (the Rules library) and under the pack's row (New campaign), and "Import the .zip…" brings the
 // pictures to the pack already imported, without importing its words again (SB-3).
 
+/** A picture a pack names and that is not kept with it: a map's, or a page of its printed sheet (PRS2). */
+export type LeftPicture = PackPicture & { kind: 'map' | 'sheet' };
+
 /**
- * The maps a pack names whose picture is not kept with it once the import ends (SB-1, SB-2): maps only, since they are
- * the only pictures the app reads and keeps (a handout, an art picture or a crop is left out at read, so never here).
- * A fresh import keeps nothing yet (`kept` empty); an Update counts only the maps with no picture kept. A .zip brought
- * its own pictures, so it never leaves any behind here (a picture missing from it is IM1b's).
+ * The maps and the printed sheet's pages a pack names whose picture is not kept with it once the import ends (SB-1,
+ * SB-2; a page since PRS2). A handout, an art picture or a crop is never here.
+ * A fresh import keeps nothing yet (`kept` empty); an Update counts only those with no picture kept. A .zip brought its
+ * own pictures, so it never leaves any behind here (a map missing from it is IM1b's; a page, `missingSheet`, 101-11).
  */
-export function picturesLeftBehind(pack: Pick<ReadPack, 'entries'>, kept: ReadonlySet<string>, zip: boolean): PackMap[] {
+export function picturesLeftBehind(pack: Pick<ReadPack, 'entries' | 'sheet'>, kept: ReadonlySet<string>, zip: boolean): LeftPicture[] {
   if (zip) return [];
-  return pack.entries.filter((entry) => entry.kind === 'map' && !kept.has(entry.packEntryId)).map(readStoredMap);
+  const named: LeftPicture[] = [...pack.entries.filter((entry) => entry.kind === 'map').map((entry) => ({ kind: 'map' as const, id: entry.packEntryId })), ...leftPages(pack.sheet)];
+  return named.filter((picture) => !kept.has(packPictureName(picture)));
 }
+
+/** A printed sheet's pages as pictures left behind. */
+export const leftPages = (pages: readonly SheetPicture[] = []): LeftPicture[] => pages.map(({ id }) => ({ kind: 'sheet', id }));
 
 /** The notice's sentence: "4 pictures did not come with this file." */
 export const leftBehindWords = (count: number): string => `${count === 1 ? '1 picture' : `${count} pictures`} did not come with this file.`;
 
 /** Quiet under it: where the pictures are. */
 export const LEFT_BEHIND_WHERE = "A .pack.json holds the pack's words only. Its pictures are in the pack's .zip: import that file to bring them.";
+
+/** The row after a .zip that lacks pages of the printed sheet (101-11): "1 page of the printed sheet is not in this .zip." */
+export const missingPagesWords = (count: number): string => `${count === 1 ? '1 page' : `${count} pages`} of the printed sheet ${count === 1 ? 'is' : 'are'} not in this .zip.`;
+
+/** Quiet under it: what waits for them, and what to do. */
+export const missingPagesWhere = (count: number): string =>
+  count === 1
+    ? 'Characters can be printed when it is there. Add the page to the .zip, then import it again.'
+    : 'Characters can be printed when they are there. Add the pages to the .zip, then import it again.';
 
 /**
  * A pack file picked where its .zip was asked for (fxl-11, ⚑ C-1 B; page 67, 67-17, 67-19 A): the button it was picked

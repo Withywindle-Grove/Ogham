@@ -1,0 +1,66 @@
+// What the GM's paper is worked out from (playersEntries.ts; hard rule 5). The comparison with a player's own read, on
+// the stand-in and on the real database, is src/testing/scenarios/printedSheet.scenario.ts; here, each rule alone.
+import { describe, expect, it } from 'vitest';
+import type { CampaignEntry } from './campaignPacks.ts';
+import { entriesAsPlayersRead } from './playersEntries.ts';
+
+const entry = (kind: CampaignEntry['kind'], data: Record<string, unknown> & { id: string }): CampaignEntry => ({ kind, packId: 'fen', packEntryId: data.id, name: String(data.name ?? data.id), data }) as CampaignEntry;
+const read = (entries: CampaignEntry[], known: string[] = []) => entriesAsPlayersRead(entries, new Set(known));
+const ids = (entries: CampaignEntry[], known: string[] = []) => read(entries, known).map((e) => e.packEntryId);
+
+const RULES = { id: 'fen-rules', itemCategories: [{ id: 'magic-coat', name: 'Coats of power', unidentified: true }] };
+const COAT = { id: 'coat-07', name: 'Coat of the stilled heron', category: 'magic-coat', description: 'Still water.', armour: { base: 7, type: 'light', magicBonus: 3, bonusVs: { bonus: 1 } } };
+
+describe('the entries as players read them', () => {
+  // Purpose: an item reaches the paper only when the party knows it, a shop sells it, or a starting kit gives it.
+  it('keeps the items that the party knows, that a shop sells and that a kit gives, and no other', () => {
+    const charm = (id: string) => entry('item', { id, category: 'magic-misc' });
+    const kit = entry('startingKit', { id: 'kit', items: [{ itemId: 'kit-charm' }], rolls: [{ rows: [{ items: [{ itemId: 'rolled-charm' }] }] }] });
+    const all = [charm('held'), charm('kit-charm'), charm('rolled-charm'), charm('nobody-held'), entry('item', { id: 'rope', category: 'gear' }), entry('item', { id: 'idol', category: 'gear', forSale: false }), kit];
+    expect(ids(all, ['held'])).toEqual(['held', 'kit-charm', 'rolled-charm', 'rope']);
+  });
+
+  // Purpose: an item that is not identified gives its plain armour, and neither its name, its words nor its bonus.
+  it('keeps of an item that is not identified only the armour without its magic', () => {
+    const [, coat] = read([entry('rulesSet', RULES), entry('item', COAT)], ['coat-07']);
+    expect({ name: coat!.name, data: coat!.data }).toEqual({ name: '', data: { id: 'coat-07', armour: { base: 7, type: 'light' } } });
+  });
+
+  // Purpose: a cursed item is a face too, though its category is a plain one.
+  it('keeps the same of a cursed item in a plain category', () => {
+    const [blade] = read([entry('item', { id: 'blade', name: 'Weeping blade', category: 'weapon', cursed: true })]);
+    expect({ name: blade!.name, data: blade!.data }).toEqual({ name: '', data: { id: 'blade' } });
+  });
+
+  // Purpose: a part listed in gmOnly is gone, also where an option's choice would bring it back.
+  it('leaves out each part that an entry keeps for the GM, and the same part under an option', () => {
+    const [race] = read([entry('race', { id: 'stone-kin', name: 'Stone kin', abilities: [{ name: 'Drowned bargain' }], gmOnly: ['abilities'], byOption: { 'old-ways=on': { abilities: [{ name: 'Older bargain' }], speed: 20 } } })]);
+    expect(race!.data).toEqual({ id: 'stone-kin', name: 'Stone kin', byOption: { 'old-ways=on': { speed: 20 } } });
+  });
+
+  // Purpose: a rules set's own GM sections are gone without a mark, and one marked gmOnly is gone too.
+  it("leaves out a rules set's sections for the GM", () => {
+    const [rules] = read([entry('rulesSet', { id: 'fen-rules', monsters: { note: 'x' }, procedures: [], omens: { gmOnly: true, note: 'x' }, movement: { default: 30 } })]);
+    expect(rules!.data).toEqual({ id: 'fen-rules', movement: { default: 30 } });
+  });
+
+  // Purpose: a change is left out when it reaches a hidden part, an item nobody knows, or an entry that is not there.
+  it('leaves out a patch that would say what players are not told', () => {
+    const patch = (id: string, match: object, change: object) => entry('patch', { id, match, change });
+    const all = [
+      entry('race', { id: 'stone-kin', abilities: [], gmOnly: ['abilities'] }),
+      entry('item', { id: 'crown', category: 'magic-misc' }),
+      entry('item', { id: 'spear', category: 'weapon' }),
+      patch('hidden-part', { kind: 'race', ids: ['stone-kin'] }, { abilities: [{ name: 'Drowned bargain' }] }),
+      patch('unknown-item', { kind: 'item', ids: ['crown'] }, { weightCoin: 3 }),
+      patch('nobody', { kind: 'race', ids: ['heron-kin'] }, { speed: 10 }),
+      patch('plain', { kind: 'item', ids: ['spear'] }, { weightCoin: 20 }),
+    ];
+    expect(ids(all).filter((id) => !['stone-kin', 'spear'].includes(id))).toEqual(['plain']);
+  });
+
+  // Purpose: a kind that no printed sheet is worked out from is left out, whoever may read it.
+  it('leaves out the kinds that the paper does not use', () => {
+    expect(ids([entry('startingKit', { id: 'warden-kit' }), entry('condition', { id: 'heron-fever' }), entry('table', { id: 'rumours' })])).toEqual([]);
+  });
+});

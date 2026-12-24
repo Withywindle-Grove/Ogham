@@ -2,7 +2,7 @@
 import { keptBonusHpOf, type Approval, type KeptBonusHp } from './myCharacters.ts';
 import type { Db } from './supabase.ts';
 import type { Tables } from './database.types.ts';
-import { loadAlignments, withAlignment } from './alignments.ts';
+import { readAlignments, withAlignment } from './alignments.ts';
 
 export interface SheetCharacter {
   id: string;
@@ -49,8 +49,11 @@ type SheetRow = Pick<
   | 'bonus_hp_ends_at'
 >;
 
-/** Null if the character can't be seen (or couldn't be loaded). */
-export async function loadCharacterSheet(db: Db, characterId: string): Promise<SheetCharacter | null> {
+/**
+ * Null if the character can't be seen (or couldn't be loaded). An alignment that couldn't be read is left out, or, for a
+ * reader that needs the `whole` character (the printed sheet), the answer is null too.
+ */
+export async function loadCharacterSheet(db: Db, characterId: string, whole = false): Promise<SheetCharacter | null> {
   const { data, error } = await db
     .from('actors')
     .select(
@@ -59,8 +62,9 @@ export async function loadCharacterSheet(db: Db, characterId: string): Promise<S
     .eq('id', characterId)
     .maybeSingle();
   if (error || !data) return null;
-  const alignments = await loadAlignments(db, [data.id]);
-  return sheetCharacterOf(data, alignments.get(data.id));
+  const alignments = await readAlignments(db, [data.id]);
+  if (!alignments && whole) return null;
+  return sheetCharacterOf(data, alignments?.get(data.id));
 }
 
 /**

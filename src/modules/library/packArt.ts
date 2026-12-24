@@ -7,6 +7,7 @@
 //
 // Pure, shared by the app's importer (packFile.ts) and the pack checker (scripts/pack-pf6-pictures.mjs prints `notes`).
 import { packPicturePath } from '../../core/files.ts';
+import { ID } from './entryId.ts';
 import type { PackEntry } from './packFile.ts';
 
 /** One picture a stat block or a person names, as the import keeps it. */
@@ -59,7 +60,9 @@ export function readNamedArt(file: unknown): { art: PackArt[]; notes: string[] }
               ? 'which has no file'
               : !words(image.alt)
                 ? "which has no alt (words for someone who can't see the picture)"
-                : '';
+                : !ID.test(id)
+                  ? "which isn't a valid id (lowercase letters, digits and dashes)"
+                  : '';
       if (problem) notes.push(`${where}: imageId names "${id}", ${problem}; no picture is kept.`);
       else kept.add(id);
     }

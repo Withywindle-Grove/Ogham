@@ -1,0 +1,305 @@
+// The printed character sheet (PRS4 of docs/specs/print-sheets.md, #1978; hard rule 5): the paper says what the
+// character's player knows, also when the GM prints it. The GM's reads hold more (a class's hidden trait, a hidden field,
+// an item nobody has held), so one character is printed as the GM and as its player on each database, and the two papers
+// are compared word for word. The setting is the invented fen fixture with the invented pack's rings and secrets, and a
+// sheet with a box for each thing that a sheet can show; the things carried are made with the app's `addItem` command, so
+// the database's own copy rule (private.copy_item_details) makes an unidentified ring's face.
+import { expect } from 'vitest';
+import fen from '../../../scripts/fixtures/m5b-creation.fixture.json';
+import { forgetCampaignSetting } from '../../app/campaignSetting.ts';
+import { storeSettled, useCopyStore as setCopyStore, usePackStore as setPackStore } from '../../app/packCache.ts';
+import { asItsPlayerReads, loadPrintReads, printedCharacter, printedSheetOf } from '../../app/printedCharacter.ts';
+import { keepPrintedNotes, printReadsFromDevice } from '../../app/printFromDevice.ts';
+import { assignCompany } from '../../modules/characters/commands.ts';
+import { campaignUnreached, createCompany } from '../../core/campaignCommands.ts';
+import { addNote } from '../../core/notes.ts';
+import { applySheetLayout, loadFieldDefinitions, updateField } from '../../modules/characters/fields.ts';
+import { type FilledPage, filledPages } from '../../modules/characters/filledPages.ts';
+import { prepareSpells } from '../../modules/characters/playState.ts';
+import { addStatus } from '../../modules/expedition/statusPlay.ts';
+import { lightLight, loadLight } from '../../modules/expedition/lightPlay.ts';
+import { addItem, equipItem, type CarrierRef } from '../../modules/inventory/inventory.ts';
+import { addCoin, loadPurse } from '../../modules/inventory/purse.ts';
+import { attachPack, loadCampaignEntries, loadKnownItems } from '../../modules/library/campaignPacks.ts';
+import { importPack } from '../../modules/library/library.ts';
+import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
+import { entriesAsPlayersRead } from '../../modules/library/playersEntries.ts';
+import { memoryPackStore } from '../memoryPackStore.ts';
+import { memoryStoreCopy } from '../memoryStoreCopy.ts';
+import { behind, keepOnDevice } from '../printSheet/device.ts';
+import { HERON_FEVER, MAGIC_RING, SECRETS, STILLED_HERON_RING } from './inventedPack.ts';
+import { leaksIn, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
+
+const mirrors = {
+  rule: 'private.library_read and private.split_hidden_fields (what a player reads of a pack), private.copy_item_details (an unidentified item is its face)',
+  test: 'supabase/tests/scenarios.test.ts, this file; supabase/tests/pack10b-fix3.test.ts F1 to F4',
+};
+
+/** Every thing that a sheet can show (07, `printed`), with a key of the fen setting where one is needed. */
+const SHOWN = [
+  ...['name', 'class', 'race', 'title', 'company', 'level', 'hp', 'hpMax', 'ac', 'acUnarmoured', 'attack', 'xp', 'xpNext', 'xpBonus', 'load', 'coinLoad'],
+  ...['scores.LORE', 'abilityModifiers.LORE', 'abilityModifiers.LORE.saveBonus', 'abilityModifiers.WIT.extraLanguages', 'abilityModifiers.WIT.literacy', 'saves.mire', 'skills.hark', 'attackAgainst.5', 'movement.combat', 'coin.gp', 'motto'],
+];
+const LISTED = ['skills', 'traits', 'languages', 'spells', 'spellsReady', 'notes', 'worn', 'stowed', 'small', 'weapons', 'treasure', 'magicItems'];
+
+/** What the GM reads and the player does not, beside the invented pack's own secrets. */
+const HIDDEN_TRAIT = 'Drowned bargain';
+const HIDDEN_FIELD = 'Owes the heron king a name';
+const NOT_HELD = 'Crown of the drowned bell';
+const ALL_SECRETS = [...SECRETS.ring, HIDDEN_TRAIT, HIDDEN_FIELD, 'heron king', NOT_HELD, 'drowned bell', 'Weeping hook', 'turns in the hand', ...SECRETS.heronFever];
+
+const CROWN = { id: 'crown-01', name: NOT_HELD, category: 'magic-ring' };
+/** Worn and not identified: its armour is on the paper, and its bonus is the GM's (armour class 7, and not 4). */
+const COAT = { id: 'coat-07', name: 'Coat of the stilled heron', category: 'magic-coat', slot: 'armour', weightCoin: 100, appearsAs: 'Stiff grey coat', armour: { base: 7, type: 'light', magicBonus: 3 } };
+/** A cursed blade that its player takes for a good one: a weapon on the paper, under its cover name. */
+const BLADE = { id: 'blade-13', name: 'Weeping hook', category: 'weapon', slot: 'hand', weightCoin: 60, weapon: { damage: '1d6' }, cursed: true, appearsAs: 'Bright hook', description: 'It turns in the hand.' };
+const GEM = { id: 'bog-opal', name: 'Bog opal', category: 'gem', weightCoin: 1, forSale: true };
+
+/** The fen setting with a sheet, a caster's slots, a treasure and a magic category, and four things that players are not sent. */
+function printedPack(): ReadPack {
+  const [rules] = fen.rulesSets;
+  const witch = fen.classes.find(({ id }) => id === 'reed-witch')!;
+  const [layout] = fen.fieldTemplates;
+  const box = (show: string, at: number, lines: 'one' | 'many') => ({ page: 1, box: [100, 100 + at * 200, 2700, 180], show, lines, title: `The ${show}` });
+  const printed = { pages: [{ imageId: 'fen-front', paper: 'a4' }], boxes: [...SHOWN.map((show, at) => box(show, at, 'one')), ...LISTED.map((show, at) => box(show, SHOWN.length + at, 'many'))] };
+  const read = readPackJson(
+    JSON.stringify({
+      ...fen,
+      rulesSets: [
+        {
+          ...rules!,
+          abilityModifierColumns: { extraLanguages: 'value' },
+          attack: { style: 'descending', unarmouredAC: 10 },
+          itemCategories: [...rules!.itemCategories, MAGIC_RING, { id: 'magic-coat', name: 'Coats of power', singular: 'Coat of power', unidentified: true }, { id: 'gem', name: 'Gems', order: 9 }],
+          encumbrance: { ...rules!.encumbrance, mode: 'slot', treasureWeights: { gem: 1 } },
+        },
+      ],
+      classes: [
+        ...fen.classes.filter(({ id }) => id !== 'reed-witch'),
+        { ...witch, progression: witch.progression.map((row) => ({ ...row, spellSlots: [2] })), abilities: [{ name: 'Reed sense', note: 'Hears what the reeds heard.' }] },
+      ],
+      // A hidden trait: the GM's sheet shows it, and the player's does not.
+      races: fen.races.map((race) => (race.id === 'stone-kin' ? { ...race, abilities: [{ name: HIDDEN_TRAIT, note: 'The heron king holds the price.' }], gmOnly: ['abilities'] } : race)),
+      xpTables: [{ id: 'witch-xp', name: 'Witch XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 1200 }, { level: 3, xp: 2400 }, { level: 4, xp: 4800 }] }],
+      images: [{ id: 'fen-front', name: 'Fen sheet, front', type: 'sheet', file: 'images/fen-front.png' }],
+      fieldTemplates: [{ ...layout!, printed }],
+      items: [...fen.items, STILLED_HERON_RING, COAT, BLADE, CROWN, GEM],
+      conditions: [HERON_FEVER],
+      patches: [
+        // It reaches a hidden part: players are not sent it.
+        { id: 'bargain-mark', name: 'The bargain', match: { kind: 'race', ids: ['stone-kin'] }, change: { abilities: [{ name: HIDDEN_TRAIT, note: 'Twice the price for the heron king.' }] } },
+        // It names an item that nobody has held.
+        { id: 'crown-mark', name: 'The crown', match: { kind: 'item', ids: [CROWN.id] }, change: { weightCoin: 3 } },
+        // Players are sent this one.
+        { id: 'spear-mark', name: 'The spear', match: { kind: 'item', ids: ['reed-spear'] }, change: { weightCoin: 20 } },
+      ],
+    }),
+  );
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+
+interface Printed {
+  campaignId: string;
+  characterId: string;
+}
+
+/** A campaign that uses the pack, with Player A's stone kin witch, her things, her spells, her light and her notes. */
+async function witchWithEverything(ctx: ScenarioContext): Promise<Printed> {
+  const campaign = await ctx.build.campaign({ settings: { encumbrance: { mode: 'coin' } } });
+  const campaignId = campaign.id;
+  const packId = await ctx.as('gm', importPack, { pack: printedPack() });
+  await ctx.as('gm', attachPack, { campaignId, packId });
+  await ctx.as('gm', applySheetLayout, { campaignId, fields: [...fen.fieldTemplates[0]!.fields, { key: 'debt', label: 'Debt', type: 'text' }] });
+  const wren = await ctx.build.character(campaign, {
+    owner: 'playerA',
+    name: 'Wren of the Reeds',
+    level: 3,
+    hp_current: 5,
+    hp_max: 9,
+    classes: [{ classRef: 'reed-witch', level: 3, xp: 2650 }],
+    race_ref: 'stone-kin',
+    fields: { mus: 8, nim: 12, grt: 10, wit: 13, lore: 15, charm: 9, motto: 'The reeds remember.', languages: 'Fen common, Reedspeak', debt: HIDDEN_FIELD },
+    spell_book: ['glimmer', 'reed-whisper', 'mire-grip'],
+    notes: 'Keeps a dry wick in her hat.',
+  });
+  const debt = (await ctx.read('gm', (db) => loadFieldDefinitions(db, campaignId)))?.find(({ key }) => key === 'debt');
+  if (!debt) throw new Error(`No field "debt" (${ctx.side})`);
+  await ctx.as('gm', updateField, { field: debt, changes: { hidden: true } });
+  const company = await ctx.as('gm', createCompany, { campaignId, name: 'The Reedmouth Wardens' });
+  const ownerUserId = ctx.who('playerA').userId;
+  const carrier: CarrierRef = { campaignId, actorId: wren.id, locationId: null, ownerUserId, archived: false };
+  await ctx.as('gm', assignCompany, { character: { id: wren.id, campaignId, ownerType: 'user', ownerUserId, approval: 'approved', archived: false }, companyId: company.id });
+
+  const add = async (id: string, qty = 1): Promise<string> => {
+    const [entry] = await ctx.stored('library_entries', { pack_id: packId, pack_entry_id: id });
+    if (!entry) throw new Error(`No entry ${id} in the pack (${ctx.side})`);
+    const data = entry.data as { category: string; weightCoin?: number; slots?: number; stack?: number };
+    const item = { libraryEntryId: String(entry.id), name: String(entry.name), category: data.category, weightCoin: data.weightCoin ?? null, slots: data.slots ?? null, stack: data.stack ?? 1 };
+    return (await ctx.as('gm', addItem, { carrier, item, qty, howGot: 'found' })).id;
+  };
+  const spear = await add('reed-spear');
+  await ctx.as('playerA', equipItem, { line: { id: spear, carrier }, equipped: true });
+  await ctx.as('playerA', equipItem, { line: { id: await add(COAT.id), carrier }, equipped: true });
+  const lantern = await add('storm-lantern');
+  for (const [id, qty] of [['reed-whistle', 1], ['dry-rations', 3], [GEM.id, 2], [STILLED_HERON_RING.id, 1], [BLADE.id, 1]] as const) await add(id, qty);
+  // A bag with a thing in it: the paper lists the bag after the loose things, and what is in it after the bag.
+  await ctx.build.item(wren, { name: 'Bone needle', weight_coin: 1, container_line_id: await add('reed-basket') });
+  // As the app does, the purse and the light are read before a change to them.
+  const kept = await ctx.read('playerA', async (db) => ({ purse: await loadPurse(db, campaignId, wren.id), light: await loadLight(db, wren.id) }));
+  if (!kept.purse || !kept.light || kept.light === 'error') throw new Error(`No purse or no light to change (${ctx.side})`);
+  await ctx.as('gm', addCoin, { to: carrier, coins: { gp: 14, sp: 6 } });
+  const player = { id: wren.id, campaignId, ownerUserId };
+  const type = { id: 'storm-lantern', name: 'Storm lantern', seconds: 3600, warnSeconds: 600, consumed: false, fuel: null };
+  const line = { id: lantern, name: 'Storm lantern', qty: 1, version: 1, needsFuel: false, fuelLeftSeconds: null };
+  await ctx.as('playerA', lightLight, { character: player, light: kept.light, option: { line, type, unit: null, radius: null } });
+  const grip = { spell: 'mire-grip', level: 1 };
+  await ctx.as('playerA', prepareSpells, { character: player, prepared: [grip, grip], slots: [2] });
+  await ctx.as('playerA', addNote, { campaignId, aboutActorId: wren.id, text: 'Owes the ferryman two nights of light.' });
+  // A condition whose true name and time are the GM's.
+  const fever = { id: HERON_FEVER.id, name: HERON_FEVER.name, icon: HERON_FEVER.icon, stacks: false, levels: HERON_FEVER.levels, defaultRounds: null, note: HERON_FEVER.notes };
+  await ctx.as('gm', addStatus, { target: { campaignId, characters: [player], secret: false }, status: { name: HERON_FEVER.name, condition: fever, timer: null, secret: false } });
+  return { campaignId, characterId: wren.id };
+}
+
+/** How wide the words are does not matter here: both papers use the same rule. */
+const measure = (text: string, size: number) => text.length * size * 0.5;
+
+/** The paper as one person prints it, and what it was made from. */
+async function print(ctx: ScenarioContext, who: Who, { characterId }: Printed) {
+  const reads = await ctx.read(who, (db, user) => loadPrintReads(db, user.id, characterId));
+  if (!reads) throw new Error(`${who} could not read the character (${ctx.side})`);
+  const known = asItsPlayerReads(reads);
+  const found = printedSheetOf(known.setting);
+  if (!found) throw new Error(`${who} found no sheet (${ctx.side})`);
+  const character = printedCharacter(known);
+  return { reads, character, pages: filledPages(found.sheet, character, measure, () => true) };
+}
+
+const wordsOf = (pages: readonly FilledPage[]) => pages.flatMap((page) => page.words.map(({ text }) => text)).join('\n');
+
+export const scenarios: Scenario[] = [
+  {
+    says: "a character's printed sheet is the same word for word when the GM prints it and when its player does, and it holds nothing that the player isn't told",
+    mirrors,
+    async run(ctx) {
+      const made = await witchWithEverything(ctx);
+      const gm = await print(ctx, 'gm', made);
+      const player = await print(ctx, 'playerA', made);
+      // The test is worth something only if the GM's device holds the secrets to begin with.
+      expect(leaksIn(readText(gm.reads), [HIDDEN_TRAIT, HIDDEN_FIELD, NOT_HELD, BLADE.name]), `the GM's own reads hold what is hidden (${ctx.side})`).toEqual([HIDDEN_TRAIT, HIDDEN_FIELD, NOT_HELD, BLADE.name]);
+      expect(gm.character, `what the paper is made from (${ctx.side})`).toEqual(player.character);
+      expect(gm.pages, `the paper itself (${ctx.side})`).toEqual(player.pages);
+      expect(leaksIn(readText(gm.character) + wordsOf(gm.pages), ALL_SECRETS), `the GM's paper holds nothing hidden (${ctx.side})`).toEqual([]);
+    },
+  },
+  {
+    says: "a player's device keeps enough of a character to print the same sheet with no connection, and keeps nothing for the GM",
+    mirrors,
+    async run(ctx) {
+      const made = await witchWithEverything(ctx);
+      const online = await print(ctx, 'playerA', made);
+      const copy = memoryStoreCopy();
+      setPackStore(memoryPackStore());
+      setCopyStore(copy);
+      forgetCampaignSetting();
+      try {
+        // As with the campaign's tabs open, then one print, whose notes the device keeps.
+        const fromDevice = (who: Who) =>
+          ctx.read(who, async (db, { id }) => {
+            await keepOnDevice(db, id, made.campaignId);
+            keepPrintedNotes(id, (await loadPrintReads(db, id, made.characterId))!);
+            await storeSettled();
+            const { db: silent, net } = behind(db);
+            net('offline');
+            forgetCampaignSetting();
+            return { unreached: [await campaignUnreached(db, made.campaignId), await campaignUnreached(silent, made.campaignId)], reads: await printReadsFromDevice(silent, id, made.campaignId, made.characterId) };
+          });
+        const player = await fromDevice('playerA');
+        expect(player.unreached, `which database gives no answer (${ctx.side})`).toEqual([false, true]);
+        if (!player.reads) throw new Error(`The player's device could not print (${ctx.side})`);
+        expect(printedCharacter(asItsPlayerReads(player.reads)), `the same words (${ctx.side})`).toEqual(online.character);
+        // A field that the GM hides leaves the forms and the paper; its value still reaches its owner's device (09a, 2026-10-20, "Hidden fields aren't secret").
+        const secrets = ALL_SECRETS.filter((words) => !HIDDEN_FIELD.includes(words));
+        expect(leaksIn(readText([...copy.records.values()]), secrets), `nothing else that is hidden is on the device (${ctx.side})`).toEqual([]);
+        expect((await fromDevice('gm')).reads, `the GM's device has no copy (${ctx.side})`).toBeNull();
+        expect([...copy.records.keys()].filter((key) => key.includes('printed_notes')), `nor the notes of a print (${ctx.side})`).toEqual([]);
+      } finally {
+        setPackStore(null);
+        setCopyStore(null);
+        forgetCampaignSetting();
+      }
+    },
+  },
+  {
+    says: 'each thing that a printed sheet can show has its words on the paper: the figures, the skills, traits, languages, spells and notes, and the things carried, each in its own kind',
+    mirrors,
+    async run(ctx) {
+      const { character, pages } = await print(ctx, 'gm', await witchWithEverything(ctx));
+      expect(SHOWN.filter((show) => !character.figures[show]), `boxes with no words (${ctx.side})`).toEqual([]);
+      expect(character).toMatchObject({
+        figures: { name: 'Wren of the Reeds', class: 'Reed Witch', race: 'Stone kin', title: 'Witch', company: 'The Reedmouth Wardens', level: '3', hp: '5', hpMax: '9', xp: '2,650', xpNext: '4,800', xpBonus: '+10%', 'coin.gp': '14', ac: '6', acUnarmoured: '9', motto: 'The reeds remember.' },
+        traits: [{ name: 'Reed sense', text: 'Hears what the reeds heard.' }],
+        languages: ['Fen common', 'Reedspeak'],
+        spellsReady: ['Mire grip', 'Mire grip'],
+        notes: ['Owes the ferryman two nights of light.', 'Keeps a dry wick in her hat.'],
+      });
+      // A score's column: a modifier with its sign, a value the pack marks without one, a text as written. A way of
+      // moving is a number alone: the page prints the unit ("ft per round") beside its box.
+      expect(character.figures, `the figures as the page needs them (${ctx.side})`).toMatchObject({
+        'abilityModifiers.LORE.saveBonus': '+1',
+        'abilityModifiers.WIT.extraLanguages': '2',
+        'abilityModifiers.WIT.literacy': 'Reads',
+        'movement.combat': expect.stringMatching(/^\d+$/),
+      });
+      // The campaign counts in coins; the pack, attached later, says slots. The paper follows the campaign.
+      expect(character.loadBy, `the way of counting load (${ctx.side})`).toBe('coin');
+      expect(character.spells).toEqual(expect.arrayContaining(['Glimmer', 'Reed whisper', 'Mire grip']));
+      expect(character.things.map(({ name, place, small, kinds }) => ({ name, place, small, kinds }))).toEqual([
+        { name: COAT.appearsAs, place: 'worn', small: false, kinds: [] },
+        { name: 'Reed spear, in hand', place: 'worn', small: false, kinds: ['weapons'] },
+        { name: 'Bog opal × 2', place: 'stowed', small: false, kinds: ['treasure'] },
+        { name: BLADE.appearsAs, place: 'stowed', small: false, kinds: ['weapons'] },
+        { name: 'Dry rations × 3', place: 'stowed', small: false, kinds: [] },
+        { name: 'Reed whistle', place: 'stowed', small: true, kinds: [] },
+        { name: 'Storm lantern, lit', place: 'stowed', small: false, kinds: [] },
+        { name: STILLED_HERON_RING.appearsAs, place: 'stowed', small: false, kinds: [] },
+        { name: 'Reed basket', place: 'stowed', small: false, kinds: [] },
+        { name: 'Bone needle', place: 'stowed', small: false, kinds: [] },
+      ]);
+      const words = wordsOf(pages);
+      for (const { name } of character.things) expect(words, `${name} is on the paper (${ctx.side})`).toContain(name);
+    },
+  },
+  {
+    says: "the setting that the GM's paper is worked out from is the one on the player's device: the same entries, each with the same parts",
+    mirrors,
+    async run(ctx) {
+      const { campaignId } = await witchWithEverything(ctx);
+      const read = (who: Who) =>
+        ctx.read(who, async (db) => {
+          const entries = await loadCampaignEntries(db, campaignId, undefined, async () => {}, who !== 'gm');
+          const known = await loadKnownItems(db, campaignId);
+          if (!entries || !known) throw new Error(`${who} could not read the setting (${ctx.side})`);
+          return { entries, asPlayers: entriesAsPlayersRead(entries, known) };
+        });
+      const byId = (entries: readonly { kind: string; packEntryId: string; data: Record<string, unknown> }[]) => Object.fromEntries(entries.map(({ kind, packEntryId, data }) => [`${kind} ${packEntryId}`, data]));
+      const gm = await read('gm');
+      const player = await read('playerA');
+      // An item that is not identified is its face on the player's device; the GM's paper takes less of it, and nothing more.
+      const faces = [STILLED_HERON_RING, COAT, BLADE].map(({ id }) => `item ${id}`);
+      const [gms, players] = [byId(gm.asPlayers), byId(player.asPlayers)];
+      for (const id of faces) if (gms[id] && players[id]) expect(players[id], `${id} (${ctx.side})`).toMatchObject(gms[id]);
+      const others = (all: Record<string, Record<string, unknown>>) => Object.fromEntries(Object.entries(all).filter(([id]) => !faces.includes(id)));
+      expect(others(gms), `the GM's entries as players read them (${ctx.side})`).toEqual(others(players));
+      // From what the player's device holds, the rule takes away no entry of these kinds but the items nobody knows (and
+      // the patch on one), which the database never sends it (private.items_open_in).
+      const kinds = new Set(player.asPlayers.map(({ kind }) => kind));
+      const kept = byId(player.asPlayers);
+      const takenAway = Object.keys(byId(player.entries.filter(({ kind }) => kinds.has(kind)))).filter((id) => !(id in kept));
+      expect([`item ${CROWN.id}`, ...faces, 'patch crown-mark'],`what is left out (${ctx.side})`).toEqual(expect.arrayContaining(takenAway));
+      // (The rules' list of categories is every player's, so "Rings of power" is no secret here.)
+      expect(leaksIn(readText(gm.asPlayers), [...SECRETS.heronFever, 'stilled heron', HIDDEN_TRAIT, 'heron king', NOT_HELD]), `no secret in them (${ctx.side})`).toEqual([]);
+    },
+  },
+];

@@ -107,7 +107,14 @@ export function purseResult(error: { code?: string; message: string; details?: s
  * only for its own player's character (piece c, K9); the rule is the guard either way.
  */
 export async function loadPurse(db: Db, campaignId: string, actorId: string): Promise<Coins | null> {
-  return wholeCoins(await db.from('purses').select('coins').eq('campaign_id', campaignId).eq('actor_id', actorId).maybeSingle());
+  const purse = await readPurse(db, campaignId, actorId);
+  return purse === 'error' ? null : purse;
+}
+
+/** As `loadPurse`, for a reader that must tell a purse that couldn't be read ('error') from none (the printed sheet). */
+export async function readPurse(db: Db, campaignId: string, actorId: string): Promise<Coins | null | 'error'> {
+  const found = await db.from('purses').select('coins').eq('campaign_id', campaignId).eq('actor_id', actorId).maybeSingle();
+  return found.error ? 'error' : wholeCoins(found);
 }
 
 /** The Party stash's coin (K13, pu-3): every member may read it (the read rule); null when nothing came back. */

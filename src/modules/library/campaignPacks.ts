@@ -193,6 +193,20 @@ export async function loadRulesStamps(db: Db, campaignId: string): Promise<{ see
   return { seenRev: data?.seen_rev ?? 0, knownRev: data?.known_rev ?? 0 };
 }
 
+/**
+ * The ids of the items that the party knows (it has held them): what decides, with the shop's list, which items a
+ * player's own read of the library holds. Null if they couldn't be loaded.
+ */
+export async function loadKnownItems(db: Db, campaignId: string): Promise<ReadonlySet<string> | null> {
+  const ids = new Set<string>();
+  for (let from = 0; ; from += LIBRARY_PAGE) {
+    const { data, error } = await db.from('known_items').select('item_id').eq('campaign_id', campaignId).order('item_id').range(from, from + LIBRARY_PAGE - 1);
+    if (error) return null;
+    for (const { item_id } of data) ids.add(item_id);
+    if (data.length < LIBRARY_PAGE) return ids;
+  }
+}
+
 /** How many entries one request for the campaign's library asks for (the database sends at most 1,000). */
 export const LIBRARY_PAGE = 1000;
 /** How many times one page of the library is asked for at most, and the least waits between the tries (ms). */

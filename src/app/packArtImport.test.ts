@@ -5,7 +5,7 @@ import type { ChangeEvent } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { describeEntry } from '../modules/library/describe.ts';
 import { packFile } from '../modules/library/exportPack.ts';
-import { pictureOf } from '../modules/library/packArt.ts';
+import { pictureOf, readNamedArt } from '../modules/library/packArt.ts';
 import { readPackFile } from '../modules/library/packMarkdown.ts';
 import { layOutStatBlock } from '../modules/library/statBlockLayout.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
@@ -87,6 +87,19 @@ describe("the import keeps a picture's words on its stat block or person", () =>
     };
     expect(pictures([...file.images, map])).toEqual([null, null, 'The heron wight']);
     expect(pictures([map])).toEqual([null, null, null]);
+  });
+
+  // Purpose: art whose id is no pack id is not kept and is named, so no art lands under a name that a printed sheet's page
+  // has (`sheet!<id>`), which players are to read (hard rule 5); spaces round the id change nothing, before or after.
+  it.each(['sheet!keep', ' sheet!keep ', 'Sl-Art', 'sl_art', 'sl/art'])('keeps no art with the id "%s"', (id) => {
+    const file = JSON.parse(FIXTURE) as Record<'npcs' | 'images', Record<string, unknown>[]>;
+    file.npcs.find((e) => e.id === 'sl-npc-osk')!.imageId = id;
+    file.images.find((e) => e.id === 'sl-art-osk')!.id = id;
+    const read = readPackFile('slate-hut.pack.json', JSON.stringify(file));
+    if (!read.ok) throw new Error(read.message);
+    expect(read.pack.art?.map((picture) => picture.id)).toEqual(['sl-art-wight']);
+    expect(pictureOf(read.pack.entries.find((e) => e.packEntryId === 'sl-npc-osk')!, 'pack-hut')).toBeNull();
+    expect(readNamedArt(file).notes).toContain(`npcs: "sl-npc-osk": imageId names "${id.trim()}", which isn't a valid id (lowercase letters, digits and dashes); no picture is kept.`);
   });
 
   // Purpose: art that is named but not kept (Mott's GM-only face, Fern's with no alt) is counted among the pictures the
