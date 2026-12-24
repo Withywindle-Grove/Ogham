@@ -81,8 +81,13 @@ export function StillShownSheet({ db, user, shows, onClose, onUndone }: { db: Db
     mark(one.showId, true);
     show({ text: `Hidden from ${groupWords(one.group)}`, onUndo: () => void undo(one, done.target ?? null) });
     if (hidden.current.size === shows.length) return onClose();
-    // The row took the eye with it: the next one has the focus, so a keyboard stays in the list.
-    if (focused) requestAnimationFrame(() => (eyes()[at] ?? eyes().at(-1))?.focus());
+    // The row took the eye with it: the next one has the focus, so a keyboard stays in the list. On a slow device the
+    // frame can come before the row has gone, so its own eye is passed over.
+    if (focused)
+      requestAnimationFrame(() => {
+        const rest = eyes().filter((eye) => eye !== button);
+        (rest[at] ?? rest.at(-1))?.focus();
+      });
   }
 
   return (
