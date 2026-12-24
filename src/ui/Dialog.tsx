@@ -340,7 +340,7 @@ export function Dialog({
    */
   figure?: ReactNode;
   /**
-   * Variant "Book, to read" (tfb-1, tfb-2, 2026-11-19; page M2 frames M2c to M2g): a pop-up you only read (a figure
+   * Variant "Book, to read" (tfb-1, 2026-11-19; page M2 frames M2c to M2g): a pop-up you only read (a figure
    * explained, the Abilities and Traits lists). The book's red heading, wherever it opens. The ✕ closes it:
    * it has no "Got it" (onp-5, 2026-12-24, which replaces tfb-2).
    */

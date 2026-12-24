@@ -7,6 +7,7 @@
 //      page arrows and no page count; its name, ✕ and Pick stay in sight at the top and at the end of the words; a tap on
 //      Pick picks it.
 //   2. When a tablet is turned, the panel fits the room it then has: Pick stays in sight.
+//      So it does when the entry is opened on a scrolled page and the page is then scrolled back to its top.
 //   3. In creation no row of a level table is bold: there is no character's level yet.
 //   4. An entry with no spread (Stone kin) keeps today's panel.
 //   5. The messy data: the class named at 45 letters, its table running to level 999; nothing runs past the screen.
@@ -81,6 +82,21 @@ test('a tablet turned: the panel fits the screen again, Pick in sight', async ({
   await endsInSight(panel, 'Lantern Warden', 820);
   expect(await layoutProblems(page)).toEqual([]);
   await page.screenshot({ path: 'test-results/layout-screens/2118-creation-class-turned.png' });
+});
+
+// Purpose 2: opened with the page scrolled down, the panel is tall; the page scrolled back up, it shrinks to its room.
+test('an entry opened on a scrolled page keeps Pick in sight when the page scrolls back', async ({ page }) => {
+  await toKindred(page, '1', { width: 1180, height: 560 });
+  await toClass(page);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  const row = page.getByRole('button', { name: /^Lantern Warden/ }).first();
+  await row.evaluate((el) => (el as HTMLElement).click()); // a real tap would first scroll the row into view
+  const panel = entryFrame(page, 'Lantern Warden', false);
+  await expect(words(panel)).not.toBeEmpty();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(async () => { const b = (await panel.boundingBox())!; return b.y + b.height; }).toBeLessThanOrEqual(560);
+  await endsInSight(panel, 'Lantern Warden', 560);
 });
 
 // Purpose (cef-7): on a screen tall enough for the whole kindred, Pick stands alone at the foot's right.

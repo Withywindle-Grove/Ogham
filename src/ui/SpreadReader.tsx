@@ -98,7 +98,7 @@ export function SpreadReader({ name, blocks, source, foot, level, links }: { nam
   const header = headerLength(blocks);
 
   // Creation's side panel sits lower than where it sticks until the page scrolls: it takes the room it has where it is,
-  // so Pick is in sight when the entry opens (72-B7), after a size change too. An entry opened in the panel of another
+  // so Pick is in sight when the entry opens (72-B7), and after a size change or the page's scroll too. An entry opened in the panel of another
   // starts at its top.
   useLayoutEffect(() => {
     const panel = words.current?.closest<HTMLElement>('.creation-step__side > .entry-panel');
@@ -115,9 +115,11 @@ export function SpreadReader({ name, blocks, source, foot, level, links }: { nam
       if (open) fit();
     });
     window.addEventListener('resize', fit);
+    window.addEventListener('scroll', fit, { passive: true });
     return () => {
       open = false;
       window.removeEventListener('resize', fit);
+      window.removeEventListener('scroll', fit);
       side.style.removeProperty('--side-lower');
     };
   }, []);

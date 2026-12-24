@@ -2,7 +2,8 @@
 // The Player tab's pop-ups in the book's format (tfb-1, 2026-11-19; plan test-feedback-2026-11-19 row C8; page M2,
 // approved 2026-11-19 with fixes; "Got it" gone from it, onp-5, 2026-12-24). Invented words. Purposes, in plain words:
 //   1. A pop-up you only read takes the book's red heading and has no "Got it" and no foot: its ✕, Escape and a tap
-//      outside close it. It opens with the focus on the card, so the keyboard can scroll it.
+//      outside close it. It opens with the focus on the card, so the keyboard can scroll it, and each way of closing it
+//      gives the focus back to what opened it.
 //   2. A pop-up you act in, opened from the Player tab, takes the red heading and keeps its own buttons.
 //   3. The same pop-up opened anywhere else keeps the Sheet's own heading: the book's pop-ups are the Player tab's.
 //   4. A figure's pop-up (the breakdown sheet) is a pop-up to read wherever it opens, the full sheet's page too.
@@ -10,6 +11,7 @@
 //      in dark (the rose brick, cef-11, page 70; both over 4.5).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BookPopUpScope, Dialog } from './Dialog.tsx';
 import { BreakdownSheet } from './BreakdownSheet.tsx';
@@ -68,6 +70,40 @@ describe('the book format of the Player tab’s pop-ups', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
     await user.click(pop.parentElement!);
     expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it('a pop-up you only read gives the focus back to the button that opened it, closed by ✕, Escape or a tap outside', async () => {
+    const user = userEvent.setup();
+    function Opener() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Weapon skills
+          </button>
+          {open && (
+            <Dialog label="Weapon skills" onClose={() => setOpen(false)} reading>
+              <p>Reed spear.</p>
+            </Dialog>
+          )}
+        </>
+      );
+    }
+    render(<Opener />);
+    const opener = screen.getByRole('button', { name: 'Weapon skills' });
+    const ways = [
+      (pop: HTMLElement) => user.click(within(pop).getByRole('button', { name: 'Close' })),
+      () => user.keyboard('{Escape}'),
+      (pop: HTMLElement) => user.click(pop.parentElement!),
+    ];
+    for (const close of ways) {
+      await user.click(opener);
+      const pop = screen.getByRole('dialog', { name: 'Weapon skills' });
+      expect(document.activeElement).toBe(pop);
+      await close(pop);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(opener);
+    }
   });
 
   it('a pop-up you act in, from the Player tab, has the red heading and its own buttons, no "Got it"', () => {

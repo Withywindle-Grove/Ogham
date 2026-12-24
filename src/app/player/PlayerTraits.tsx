@@ -311,7 +311,7 @@ export function PlayerTraits({
   );
 
   // Its pop-up is the ability's entry in the book format (72-B2), as a row of the sheet's opens it: the words (set out
-  // block by block when the pack writes them so), its roll (53-2), its uses, the source and Got it. The uses
+  // block by block when the pack writes them so), its roll (53-2), its uses and the source. The uses
   // are the dots alone, beside "Uses per day" (Francis, 2026-12-23): tap the embers to mark a use, the rings to give one back.
   const ofBook = shown && (shown.a.from === 'class' || shown.a.from === 'race') ? shown.a.from : null;
   const home = ofBook ? packOf(ofBook) : null;

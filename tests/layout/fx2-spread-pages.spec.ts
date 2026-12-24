@@ -8,7 +8,7 @@
 //   3. 72-B6b: the advancement table shows the character's own level's row (3) bold, and the saves table's "1 to 4" row
 //      too; a table rolled on (Quelling, 2d6) has no bold row.
 //   4. A link to a thing the setting holds (the storm lantern) opens its entry; closed, the words are where they were.
-//   5. The arrow keys scroll the words as soon as the pop-up is open.
+//   5. The arrow keys scroll the words as soon as the pop-up is open, with no ring drawn round them.
 //   6. The kindred's entry reads the same way.
 //   7. The messy data: the class named at 45 letters, its table running to level 999; nothing runs past the screen.
 //   8. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem.
@@ -162,6 +162,7 @@ for (const size of SIZES) {
 test('the arrow keys scroll the words from the moment it opens', async ({ page }) => {
   const dialog = await openEntry(page, 'spread', SIZES[0], 'light', /^Class: Lantern Warden/, 'Lantern Warden');
   await expect(words(dialog)).toBeFocused();
+  await expect(words(dialog)).toHaveCSS('outline-style', 'none');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await expect.poll(() => dialog.evaluate((card) => card.scrollTop)).toBeGreaterThan(0);
