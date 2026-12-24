@@ -6,7 +6,7 @@ import type { Db } from '../core/supabase.ts';
 import type { BigMapLevel, GridMoveRow } from '../modules/expedition/bigMap.ts';
 import type { Square } from '../modules/expedition/dungeonMaps.ts';
 import { copyCleared, copyKey, wholeRooms, type RevealRow } from '../modules/expedition/playersMap.ts';
-import { makeCopyOnDevice, type CopyMaker } from './DungeonMapReveal.tsx';
+import { makeCopyOnDevice, type CopyMaker } from './usePlayersCopies.ts';
 
 /** `src`: the picture; null while it is made or when it couldn't be, and then the GM's own picture shows with every
  *  square but `cleared` dark. */

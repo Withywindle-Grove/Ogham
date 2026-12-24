@@ -78,7 +78,7 @@ async function setOut(user: User, where: string) {
   // "Next part of day" in town shows only while a session runs (st-1, st-2): the GM starts one first.
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1');
-  await typePlace(user, where, /^Where\?:/, await openDepart(user));
+  await typePlace(user, where, /^Where: /, await openDepart(user));
   await startExpedition(user);
   await screen.findByRole('heading', { name: where });
 }

@@ -6,8 +6,9 @@
 //      hand, the Scene's card, the party stash, the toast of putting it there and the log all say the face name, and no
 //      screen holds the real name anywhere; the spark stands once the property is shown.
 //   2. Once the name is shown they read it at hand, in the Pack, and on the sheet with the shown property under it.
-//   3. The shown rows are read as a tab with items opens, when a new item comes and when the device comes back, and on
-//      no other change of the campaign: a tick alone sends no request for them (scripts/perf-count.mjs).
+//   3. The GM's tap reaches a Pack that is open, name and spark, in the store's one read: the device never asks for the
+//      shown rows by themselves (#1953; scripts/perf-count.mjs counts every request).
+//   4. The Scene's card "New in your pack" follows it too.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +17,6 @@ import { showBookRow } from '../modules/expedition/bookRowShows.ts';
 import { giveFind } from '../modules/expedition/findSend.ts';
 import { hideMagicRow, showMagicRow } from '../modules/expedition/magicItemRows.ts';
 import { forgetPackPlaces, setPlace } from '../modules/expedition/placePlay.ts';
-import { addCoin } from '../modules/inventory/purse.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
@@ -130,8 +130,7 @@ async function everyScreen(user: User, name: string, never: string) {
   await says('the Player tab');
   await openTab(user, 'Scene');
   await settle();
-  // The Scene holds "New in your pack" and the log's line, which keep the face name after the show: the card until #1953
-  // (it reads the store itself), the log for good (it says what was handed over). So only the leak is held here.
+  // The log's line on the Scene keeps the face name for good (it says what was handed over), so only the leak is held here.
   expect(said(), 'the Scene').toContain(FACE);
   expect(said(), 'the Scene').not.toContain(never === FACE ? 'Its holder can never swim.' : never);
   await openTab(user, /^Pack\b/);
@@ -188,29 +187,38 @@ describe('what players call a magic item', () => {
   });
 
   // Purpose 3.
-  it('is read again as the Pack opens, a new item comes or the device comes back, and not on a tick alone', async () => {
+  it('changes on an open Pack as the GM taps the eye, with no read of its own', async () => {
     const user = await openAsSam();
     const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
-    let asked = 0;
+    const asked: string[] = [];
     vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: unknown) => {
-      if (name === 'magic_rows_shown') asked += 1;
+      asked.push(name);
       return rpc(name, args);
     }) as never);
     await openTab(user, /^Pack\b/);
     await settle();
-    expect(asked, 'the Pack opened').toBe(1);
-    // A change of the campaign with no new item: coin, and the eye itself, which tells a player's device nothing.
-    await asGm((by) => runCommand(registry, world.db, by, addCoin, { to: { campaignId: campaign, actorId: wren, locationId: null, ownerUserId: sam, archived: false }, coins: { heron: 2 } }));
+    const row = () => document.querySelector('.player__tab:not([hidden]) .pack__name')!;
+    expect(row().textContent).toContain(FACE);
     await showRow('');
-    await settle();
-    expect(asked, 'a tick alone').toBe(1);
-    expect(said()).not.toContain(REAL);
-    await hand(1, 'Tin whistle');
-    await waitFor(() => expect(said()).toContain(REAL));
-    expect(asked, 'a new item').toBe(2);
+    await waitFor(() => expect(row().textContent).toContain(REAL));
+    expect(row().querySelector('.spark')).not.toBeNull();
     await showRow('', false);
-    await act(async () => void window.dispatchEvent(new Event('focus')));
-    await waitFor(() => expect(said()).not.toContain(REAL));
-    expect(said()).toContain(FACE);
+    await waitFor(() => expect(row().textContent).toContain(FACE));
+    expect(said()).not.toContain(REAL);
+    // The stand-in's one read calls its own copy of the shown rows, once each: one more is the device's own request.
+    const times = (name: string) => asked.filter((one) => one === name).length;
+    expect(times('scene_for_players')).toBeGreaterThan(1);
+    expect(times('magic_rows_shown')).toBe(times('scene_for_players'));
+  });
+
+  // Purpose 4.
+  it('is its real name on the Scene’s card of what is new, once shown', async () => {
+    const user = await openAsSam();
+    await openTab(user, 'Scene');
+    const card = async () => (await screen.findByRole('region', { name: /New in your pack/ })).textContent;
+    await waitFor(async () => expect(await card()).toContain(FACE));
+    await showRow('');
+    await waitFor(async () => expect(await card()).toContain(REAL));
+    expect(await card()).not.toContain(FACE);
   });
 });

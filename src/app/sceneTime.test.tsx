@@ -28,7 +28,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
-import { departModes, startExpedition, timeOption } from '../testing/depart.ts';
+import { startExpedition, timeOption } from '../testing/depart.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { advanceTimeAt, undoClockInLog } from '../testing/stepScene.tsx';
 import fenTrek from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -200,16 +200,14 @@ describe('the time strip (M5 step 5)', () => {
     expect(screen.queryByRole('button', { name: 'Resume session' })).toBeNull();
   });
 
-  // Purpose: Start expedition is one tap plus a mode, with who went kept; the header then follows Next turn, which has no
-  // toast (pts-14), and its Undo in the Log; no "nothing due" line stands on the Scene. (The clock and the log:
-  // src/modules/expedition/stepAdvance.test.ts.)
-  it('Start expedition is one tap plus a mode; the header follows Next turn, with no toast, and its Undo in the Log', async () => {
+  // Purpose: Start expedition is a place plus a way of exploring, with who went kept; the header then follows Next turn,
+  // which has no toast (pts-14), and its Undo in the Log; no "nothing due" line stands on the Scene. (The clock and the
+  // log: src/modules/expedition/stepAdvance.test.ts.)
+  it('Start expedition is a place plus a way of exploring; the header follows Next turn, with no toast, and its Undo in the Log', async () => {
     const { gm, wren } = table();
     const user = await openGmScene(gm);
     // Next turn and its count need a running session (st-1, st-2), and so does Depart (p2p-4).
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    // The fallbacks, Dungeon (first, chosen once Where? is picked) and Wilderness, then the app's Point to point (B7).
-    expect((await departModes(user)).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dungeon', 'Wilderness', 'Point to point']);
     await startExpedition(user);
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
     const inHeader = () => document.querySelector('.scene-bar__session')?.textContent;

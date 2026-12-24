@@ -7,9 +7,8 @@
 //   * a search for the Area's name finds one row, "Arrive at 0. Arrival", counted with the places found;
 //   * the place picker of the party's place ("Where now?") carries Arrive and the search row too;
 //   * messy data: a 44-letter Area name and an Area of 999 places keep their Arrive;
-//   * on the Depart sheet, Arrive puts "0. Arrival" in Where? with its Area under it; the method is filled in from the
-//     Area's `mode` with "Set by <the Area>." under it; the line goes once the GM picks another; the method can still
-//     be changed and Start starts in the method chosen; an Area with no `mode` fills in Point to point as built.
+//   * on Start expedition's sheet, Arrive puts "0. Arrival" in Where with its Area under it; the Area's `mode` gives the
+//     way of exploring the row starts on, and the mode Start stores (SB2, #1695).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +16,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
 import type { PackPlace } from '../modules/expedition/placeTree.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { openDepart } from '../testing/depart.ts';
+import { openDepart, wayOfExploring, WHERE } from '../testing/depart.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { LocationsPickerBody, PlacePickerBody, type PickedPlace } from './PlacePicker.tsx';
@@ -99,10 +98,12 @@ describe('Arrive on an Area heading in "Where?" (EB2, 69-3 A)', () => {
   it('is not on an Area with no arrival place, folded or open', async () => {
     const user = userEvent.setup();
     showList();
+    // The first Area by name, so it starts open (#821).
     const fen = within(screen.getByRole('region', { name: 'Fenwick Hole' }));
-    expect(fen.queryByRole('button', { name: /arrive/i })).toBeNull();
-    await user.click(fen.getByRole('button', { name: 'Show Fenwick Hole' }));
     expect(fen.getByRole('button', { name: 'The Ford' })).toBeTruthy();
+    expect(fen.queryByRole('button', { name: /arrive/i })).toBeNull();
+    await user.click(fen.getByRole('button', { name: 'Fold Fenwick Hole' }));
+    expect(fen.getByRole('button', { name: 'Show Fenwick Hole' })).toBeTruthy();
     expect(fen.queryByRole('button', { name: /arrive/i })).toBeNull();
   });
 
@@ -204,72 +205,64 @@ async function openGm(gm: string) {
   return user;
 }
 
-const chosen = (sheet: ReturnType<typeof within>) =>
-  within(sheet.getByRole('group', { name: 'Exploration method' }))
-    .getAllByRole('button')
-    .filter((b) => b.getAttribute('aria-pressed') === 'true')
-    .map((b) => b.textContent);
-const line = () => document.querySelector('.depart-sheet__source')?.textContent ?? null;
+const chosen = async (user: ReturnType<typeof userEvent.setup>) => (await wayOfExploring(user)).getByRole('button', { pressed: true }).textContent;
+const modesStarted = () => world.tables.expeditions.filter((x) => !x.undone).map((x) => x.mode);
 
 async function arriveAt(user: ReturnType<typeof userEvent.setup>, sheet: ReturnType<typeof within>, area: string) {
-  await user.click(sheet.getByRole('button', { name: /^Where\?:/ }));
+  await user.click(sheet.getByRole('button', { name: WHERE }));
   const picker = within(await screen.findByRole('dialog', { name: /Where\?$/ }));
   await user.click(await picker.findByRole('button', { name: `${area}: arrive at ${area === 'The Sunken Mill' ? '0. Arrival' : 'The Quay'}` }));
 }
 
-describe('Depart fills in the method from the Area (EB2, 69-1, 69-16)', () => {
-  // Purpose: Arrive puts the arrival place in Where? with its Area under it, fills in the dungeon Area's marked way with
-  // "Set by The Sunken Mill." under it, and the line goes once the GM picks another way; Start starts in the way chosen.
-  it('fills in a dungeon Area’s way, says so, and lets the GM change it', async () => {
+describe('Start expedition at an Area (EB2, 69-1; SB2, #1695)', () => {
+  // Purpose: Arrive puts the arrival place in Where with its Area under it; a dungeon Area starts the way on Dungeon, and
+  // Start in the setting's mode marked for dungeons, before its first mode by the turn.
+  it('starts a dungeon Area as a Dungeon, in the mode marked for it', async () => {
     const { gm } = table();
     const user = await openGm(gm);
     const sheet = await openDepart(user);
     await arriveAt(user, sheet, 'The Sunken Mill');
-    expect(await sheet.findByRole('button', { name: 'Where?: 0. Arrival, The Sunken Mill' })).toBeTruthy();
-    expect(chosen(sheet)).toEqual(['Dungeon']);
-    expect(line()).toBe('Set by The Sunken Mill.');
-    await user.click(within(sheet.getByRole('group', { name: 'Exploration method' })).getByRole('button', { name: 'Cellars' }));
-    expect(chosen(sheet)).toEqual(['Cellars']);
-    expect(line()).toBeNull();
+    expect(await sheet.findByRole('button', { name: 'Where: 0. Arrival, The Sunken Mill' })).toBeTruthy();
+    expect(await chosen(user)).toBe('Dungeon');
     await user.click(sheet.getByRole('button', { name: 'Start' }));
     await screen.findByRole('heading', { name: /^0\. Arrival/ });
-    expect(world.tables.expeditions.filter((x) => !x.undone).map((x) => x.mode)).toEqual(['cellars']);
+    expect(modesStarted()).toEqual(['vaults']);
   });
 
-  // Purpose: a settlement Area fills in Point to point and says so; Start starts point to point.
-  it('fills in Point to point for a settlement Area, and says so', async () => {
+  // Purpose: a settlement Area starts on Wilderness, in the setting's town mode.
+  it('starts a settlement Area in the town mode', async () => {
     const { gm } = table();
     const user = await openGm(gm);
     const sheet = await openDepart(user);
     await arriveAt(user, sheet, 'Port Saltwick');
-    expect(await sheet.findByRole('button', { name: 'Where?: The Quay, Port Saltwick' })).toBeTruthy();
-    expect(chosen(sheet)).toEqual(['Point to point']);
-    expect(line()).toBe('Set by Port Saltwick.');
+    expect(await sheet.findByRole('button', { name: 'Where: The Quay, Port Saltwick' })).toBeTruthy();
+    expect(await chosen(user)).toBe('Wilderness');
     await user.click(sheet.getByRole('button', { name: 'Start' }));
     // The band's heading names the mode, never the place (la-15).
-    await screen.findByRole('heading', { name: /^Point to point, / });
-    expect(world.tables.expeditions.filter((x) => !x.undone).map((x) => x.mode)).toEqual(['app:point-to-point']);
+    await screen.findByRole('heading', { name: /^Market town, / });
+    expect(modesStarted()).toEqual(['quay']);
   });
 
-  // Purpose: a Location in an Area with no mode fills in Point to point as built, with the built line and no "Set by".
-  it('fills in Point to point as built for an Area with no mode', async () => {
+  // Purpose: an Area with no mode starts on Wilderness, by the day; a Location of the dungeon Area picked after it starts
+  // the row again.
+  it('starts an Area with no mode as Wilderness, and another place starts the row again', async () => {
     const { gm } = table();
     const user = await openGm(gm);
     const sheet = await openDepart(user);
-    await user.click(sheet.getByRole('button', { name: 'Where?: Pick a Location' }));
+    await user.click(sheet.getByRole('button', { name: 'Where: Pick a Location' }));
     const picker = within(await screen.findByRole('dialog', { name: /Where\?$/ }));
-    await user.click(picker.getByRole('button', { name: 'Show Fenwick Hole' }));
-    await user.click(picker.getByRole('button', { name: 'The Ford' }));
-    await sheet.findByRole('button', { name: 'Where?: The Ford, Fenwick Hole' });
-    expect(chosen(sheet)).toEqual(['Point to point']);
-    expect(line()).toBe('Point to point is The Ford’s own way in, from the adventure.');
-    // A Location of the dungeon Area picked after fills in the Area's way again (the latest choice wins).
-    await user.click(sheet.getByRole('button', { name: /^Where\?:/ }));
+    await user.click(await picker.findByRole('button', { name: 'Show The Sunken Mill' }));
+    await user.click(picker.getByRole('button', { name: '2. The Wheel Pit' }));
+    await sheet.findByRole('button', { name: 'Where: 2. The Wheel Pit, The Sunken Mill' });
+    expect(await chosen(user)).toBe('Dungeon');
+    await user.click(sheet.getByRole('button', { name: WHERE }));
     const again = within(await screen.findByRole('dialog', { name: /Where\?$/ }));
-    await user.click(again.getByRole('button', { name: 'Show The Sunken Mill' }));
-    await user.click(again.getByRole('button', { name: '2. The Wheel Pit' }));
-    await sheet.findByRole('button', { name: 'Where?: 2. The Wheel Pit, The Sunken Mill' });
-    expect(chosen(sheet)).toEqual(['Dungeon']);
-    expect(line()).toBe('Set by The Sunken Mill.');
+    await user.click(again.getByRole('button', { name: 'Show Fenwick Hole' }));
+    await user.click(again.getByRole('button', { name: 'The Ford' }));
+    await sheet.findByRole('button', { name: 'Where: The Ford, Fenwick Hole' });
+    expect(await chosen(user)).toBe('Wilderness');
+    await user.click(sheet.getByRole('button', { name: 'Start' }));
+    await screen.findByRole('heading', { name: /^Wilderness, day 1/ });
+    expect(modesStarted()).toEqual(['wild']);
   });
 });

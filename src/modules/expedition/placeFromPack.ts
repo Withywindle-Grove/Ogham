@@ -16,6 +16,9 @@ import { magicWordsOf } from '../library/magicRows.ts';
 import { NOTE_HEADINGS, PLACE_TEXT_MAX, toPlace, type Place, type PlaceNotes } from './placePlay.ts';
 import { PLACE_TYPES } from './placeTree.ts';
 import { fromPackSentence } from './placeLog.ts';
+import { regionOfPlace } from './placeRegion.ts';
+
+export { regionalTablesOf, regionalTablesOfRulesSets, regionOfPlace } from './placeRegion.ts';
 
 /**
  * A pack's location as players may read it (a CampaignEntry of kind `location`): what a place is made from, read ahead
@@ -122,37 +125,6 @@ export function magicItemOf(treasure: Record<string, unknown>): { name: string; 
   const name = magic ? plainLinks(text(magic.name)).slice(0, PIECE_LEAD_MAX) : '';
   const words = magic ? magicWordsOf(magic) : '';
   return name && words ? { name, text: words, noticed: plainLinks(text(magic!.noticed)) } : null;
-}
-
-/**
- * The region whose encounter tables this location's own encounter check names (⚑ 7): the key in the rules set's
- * `wildEncounters.regionalTables` whose table is the check's `tableRef` (with or without the pack's prefix). '' when
- * the location names no table, or no region has it.
- */
-export function regionOfPlace(data: Record<string, unknown>, regionalTables: Record<string, unknown> | undefined): string {
-  const check = isObject(data.encounterCheck) ? data.encounterCheck : null;
-  const ref = text(check?.tableRef);
-  if (!ref || !regionalTables) return '';
-  const bare = ref.includes(':') ? ref.slice(ref.indexOf(':') + 1) : ref;
-  const tableOf = (value: unknown) => (isObject(value) ? text(value.tableId) : text(value));
-  const found = Object.entries(regionalTables).find(([, value]) => tableOf(value) === ref || tableOf(value) === bare);
-  return found ? found[0] : '';
-}
-
-/** The regional tables the campaign's rules sets name, merged (a later rules set's region wins the same key). */
-export function regionalTablesOf(entries: readonly { kind: string; data: Record<string, unknown> }[]): Record<string, unknown> {
-  const merged: Record<string, unknown> = {};
-  for (const entry of entries) {
-    if (entry.kind !== 'rulesSet') continue;
-    const wild = isObject(entry.data.wildEncounters) ? entry.data.wildEncounters : null;
-    if (isObject(wild?.regionalTables)) Object.assign(merged, wild.regionalTables);
-  }
-  return merged;
-}
-
-/** The regional tables from the campaign's rules sets as the setting holds them (CampaignSetting.rulesSets). */
-export function regionalTablesOfRulesSets(rulesSets: readonly Record<string, unknown>[]): Record<string, unknown> {
-  return regionalTablesOf(rulesSets.map((data) => ({ kind: 'rulesSet', data })));
 }
 
 /** Text in parts no longer than `max`, broken at a line end when there is one, never dropping a character. */
@@ -328,7 +300,7 @@ export function composePackPlace(entry: PackPlaceEntry, regionalTables?: Record<
     pack_type: (PLACE_TYPES as readonly string[]).includes(type) ? type : '',
     pack_parent_id: text(data.parentId).slice(0, 200),
     pack_key: text(data.key).slice(0, 200),
-    region_id: regionOfPlace(data, regionalTables).slice(0, 200),
+    region_id: regionOfPlace(data, regionalTables, entry.packId).slice(0, 200),
     settlement: isObject(data.settlement) && text(data.settlement.size) ? { size: text(data.settlement.size).slice(0, 200), population: typeof data.settlement.population === 'number' && Number.isFinite(data.settlement.population) ? Math.trunc(data.settlement.population) : null } : null,
   };
   return { ok: true, parts: { details, notes: notes.notes, pieces } };

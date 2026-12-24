@@ -145,8 +145,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await openScene(page, 'gm', 'placePage=spot&session=running&daylight=1&marks=all');
         await openTimeOptions(page);
         const items = page.locator('.top-row .more-menu__section--items').first().getByRole('button');
-        await expect(items).toHaveText(['End expedition', 'End session', 'Rest', 'Camp', 'Grant XP', 'Advance time', 'Split party', 'Exploration Wilderness']);
-        await expect(items.locator('svg')).toHaveCount(8);
+        await expect(items).toHaveText(['End expedition', 'End session', 'Rest', 'Camp', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration Wilderness']);
+        await expect(items.locator('svg')).toHaveCount(10);
         await expect(items.locator('.more-menu__sub')).toHaveCount(0);
         const panel = (await page.locator('.top-row .more-menu__panel').boundingBox())!;
         expect(panel.x).toBeGreaterThanOrEqual(0);

@@ -737,8 +737,8 @@ export const permissionCases: PermissionCase[] = [
   rule('you can edit an entry of your own pack (Edit pack)', 'gm', editPackEntry, async (w) => ({ ...(await w.freshPack('gm')), kind: 'item' as const, packEntryId: 'rope', data: { name: 'Rope', weightCoin: 40 } }), true),
   rule("you can't edit an entry of someone else's pack", 'playerA', editPackEntry, async (w) => ({ ...(await w.freshPack('gm')), kind: 'item' as const, packEntryId: 'rope', data: { name: 'Mine' } }), false),
   // A pack's pictures, kept with the pack (B14, p2p-27): its owner's alone to keep.
-  rule("you can keep a map's picture with your own pack", 'gm', addPackPicture, async (w) => ({ ...(await w.freshPack('gm')), mapId: 'harbour-chart', image: new Blob(['chart'], { type: 'image/png' }) }), true),
-  rule("you can't keep a picture with someone else's pack", 'playerA', addPackPicture, async (w) => ({ ...(await w.freshPack('gm')), mapId: 'harbour-chart', image: new Blob(['chart'], { type: 'image/png' }) }), false),
+  rule("you can keep a map's picture with your own pack", 'gm', addPackPicture, async (w) => ({ ...(await w.freshPack('gm')), mapId: 'harbour-chart', type: 'map' as const, image: new Blob(['chart'], { type: 'image/png' }) }), true),
+  rule("you can't keep a picture with someone else's pack", 'playerA', addPackPicture, async (w) => ({ ...(await w.freshPack('gm')), mapId: 'harbour-chart', type: 'map' as const, image: new Blob(['chart'], { type: 'image/png' }) }), false),
   rule('you can update your own setting rules', 'gm', updatePack, async (w) => ({ ...(await w.freshPack('gm')), pack: tinyPack() }), true),
   rule("you can't update someone else's setting rules", 'playerA', updatePack, async (w) => ({ ...(await w.freshPack('gm')), pack: tinyPack() }), false),
   rule('you can delete your own setting rules, even ones a campaign uses (each campaign logs it)', 'gm', deletePack, async (w) => { const { packId, ownerUserId } = await w.freshAttachedPack(); return { packId, ownerUserId }; }, true),
@@ -1535,15 +1535,15 @@ export const permissionCases: PermissionCase[] = [
   rule("an outsider can't keep a map file's grid", 'outsider', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
   rule("the GM can send a group a level's fogged view", 'gm', setLevelView, async (w) => {
     const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
-    return { campaignId, gridId, group: 1, assetId: viewAssetId };
+    return { campaignId, gridId, group: 1, assetId: viewAssetId, asOf: 0 };
   }, true),
   rule("a player can't change a level's fogged view", 'playerA', setLevelView, async (w) => {
     const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
-    return { campaignId, gridId, group: 1, assetId: viewAssetId };
+    return { campaignId, gridId, group: 1, assetId: viewAssetId, asOf: 0 };
   }, false),
   // map.sendView (#959, sb-1): the players' copy of a level's picture is sent by the GM's device alone.
-  rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
-  rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
+  rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, asOf: 0, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
+  rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, asOf: 0, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
   // map.sendDoors (#1791): which door is which way of the pack is the GM's secret, sent by the GM's device alone.
   rule("the GM can send which door of a level is which way", 'gm', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), true),
   rule("a player can't send which door of a level is which way", 'playerA', sendDoors, async (w) => ({ ...(await w.freshLevelGrid()), ties: [], ways: {} }), false),

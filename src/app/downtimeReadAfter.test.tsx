@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { departModes, startExpedition } from '../testing/depart.ts';
+import { startExpedition } from '../testing/depart.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
@@ -102,7 +102,6 @@ describe('Start downtime reads a character the scene does not know yet', () => {
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     await screen.findByText('Session 1');
-    await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Market town, morning' });
     await user.click(screen.getByRole('button', { name: 'Time options' }));

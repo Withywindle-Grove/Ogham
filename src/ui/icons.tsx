@@ -92,7 +92,11 @@ export type IconName =
   | 'gem'
   // The Encounter tile's sheet (#1678; frames 97-G12, 97-G45): a wand for Ad-hoc, a small house for what isn't built yet.
   | 'wand'
-  | 'house';
+  | 'house'
+  // A trap by its kind (trp-1; frames 97-G70 to 97-G75, 97-P36; #1697): a pit with its stakes, the mark of a room trap and of
+  // the caught player's alert (a stand-in until its own picture comes); a jaw trap, where the pack marks no kind.
+  | 'pit-trap'
+  | 'jaw-trap';
 
 const PATHS: Record<IconName, ReactNode> = {
   // A paw print, filled: four toes and the pad.
@@ -140,6 +144,22 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M2.5 11.5L12 4l9.5 7.5" />
       <path d="M5 9.5V20h14V9.5" />
       <path d="M9 20v-6h6v6" />
+    </>
+  ),
+  // A pit in the floor, its stakes, and an arrow down into it.
+  'pit-trap': (
+    <>
+      <path d="M2 7h5v13h10V7h5" />
+      <path d="M9 20l1-6 1 6M11.5 20l1-6 1 6M14 20l.8-6 .7 6" />
+      <path d="M12 3v6M9.8 7L12 9.2 14.2 7" />
+    </>
+  ),
+  // A jaw trap laid open: two toothed jaws over their plate.
+  'jaw-trap': (
+    <>
+      <path d="M3 17a9 9 0 0 1 18 0z" />
+      <path d="M5.5 11l2.8 2 .7-3.6L12 12l3-2.6.7 3.6 2.8-2" />
+      <path d="M12 17v3M8 20h8" />
     </>
   ),
   // A key lying on its side: the round bow at the left, the shaft and two teeth (82-2's Key).

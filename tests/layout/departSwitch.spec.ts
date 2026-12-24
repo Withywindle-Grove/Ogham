@@ -1,14 +1,13 @@
-// The Depart sheet's Where? list (sf-2; page 44, DP3 and DP3b). The method's own checks, once the two-sided switch of
-// B7, moved to departGrid.spec.ts when it became a grid (FX2-13, fx2-24; page 72, 72-G1, P5).
+// Start expedition's Where list (sf-2; page 44, DP3 and DP3b). The sheet's own checks: startExpedition.spec.ts (#1695).
 import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
-import { departSheet, openDepartWhere } from './depart.ts';
+import { openDepartWhere, startSheet } from './depart.ts';
 
 // The Depart list as one view (sf-2; plan dec-scene-feedback C2; page 44, DP3 and DP3b, approved 2026-11-26; N4). On
 // the layout page's quay with `?places=marches`: the isle's two Areas, an Area with a long name and thirteen places,
 // and a region pack with no Location. What it checks, in plain words:
-//   * a long Area name wraps inside the list, and its thirteen places come in number order, none first;
+//   * a long Area name wraps inside the list, and its thirteen places come in number order, one with none last;
 //   * a pack unfolds where it stands: its Areas 16 px in from the pack's edge, their places' words 40 px in; its count
 //     is its places to pick;
 //   * every row and every fold mark is a 44 px tap; nothing scrolls sideways and axe finds no serious problem, at 375
@@ -31,12 +30,12 @@ for (const width of [375, 1024] as const) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
 
-        // C: the long name wraps inside the list; thirteen places in number order, the one with no number first.
+        // C: the long name wraps inside the list; thirteen places in number order, the one with no number last (#1695).
         const long = 'The Drowned Harbour and the Wrecks of the Outer Bar';
         await picker.getByRole('button', { name: 'Fold The Drowned Harbour', exact: true }).click();
         await picker.getByRole('button', { name: `Show ${long}`, exact: true }).click();
         const area = picker.getByRole('region', { name: long, exact: true });
-        const words = ['The Old Mooring', ...['The Anchorage', 'The Jetty', 'The Wreck', 'The Breakwater', 'The Customs Shed', 'The Sea Cave', 'The Sluice', 'The Net Loft', 'The Chain Tower', 'The Salt Pans', 'The Sea Gate', 'The Outer Mole'].map((name, n) => `${n}. ${name}`)];
+        const words = [...['The Anchorage', 'The Jetty', 'The Wreck', 'The Breakwater', 'The Customs Shed', 'The Sea Cave', 'The Sluice', 'The Net Loft', 'The Chain Tower', 'The Salt Pans', 'The Sea Gate', 'The Outer Mole'].map((name, n) => `${n}. ${name}`), 'The Old Mooring'];
         await expect(area.locator('.depart-pick__words')).toHaveText(words);
         const heading = area.getByRole('heading', { name: long });
         const lineHeight = await heading.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.2);
@@ -61,7 +60,7 @@ for (const width of [375, 1024] as const) {
         for (const words of await placeWords.all()) expect(Math.round((await words.boundingBox())!.x - edge)).toBe(40);
         // The pack's count is its places to pick, 4 + 3 + 45, not its Region and Areas (DP3 A, D).
         await expect(packs.getByText('52 places', { exact: true })).toBeVisible();
-        await expect(moss.locator('.depart-pick__words')).toHaveText(['The Ford', '1. The Drowned Jetty', '2. The Reeve’s Post']);
+        await expect(moss.locator('.depart-pick__words')).toHaveText(['1. The Drowned Jetty', '2. The Reeve’s Post', 'The Ford']);
         await expect(picker.getByRole('region', { name: 'Thornwater' }).getByText('45 places')).toBeVisible();
         await expect(picker.getByRole('button', { name: /Back/ })).toHaveCount(0);
         for (const tap of await allOf(picker.locator('.depart-pick__row, .depart-pick__fold'), { atLeast: 1 })) expect((await tap.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -113,8 +112,8 @@ for (const [width, height] of [[375, 667], [1024, 768]] as const) {
         await picker.getByRole('button', { name: 'Show The Reed Marches' }).click();
         await picker.getByRole('button', { name: 'Show Moss Landing' }).click();
         await picker.getByRole('button', { name: 'The Ford', exact: true }).click();
-        const sheet = departSheet(page);
-        await sheet.getByRole('button', { name: 'Where?: The Ford' }).click();
+        const sheet = startSheet(page);
+        await sheet.getByRole('button', { name: 'Where: The Ford' }).click();
         const again = page.getByRole('dialog', { name: /Where\?$/ });
         await again.getByRole('textbox', { name: 'Search places by name or map number' }).waitFor();
         await expect(again.getByRole('button', { name: 'Show The Drowned Harbour', exact: true })).toBeVisible();
@@ -126,7 +125,7 @@ for (const [width, height] of [[375, 667], [1024, 768]] as const) {
         // A place low in a long Area (Thornwater's 45th, past its first 40 rows): listed, ticked and brought on screen.
         await again.getByRole('textbox', { name: 'Search places by name or map number' }).fill('reach 45');
         await again.getByRole('button', { name: '1044. Thornwater reach 45' }).click();
-        await sheet.getByRole('button', { name: 'Where?: 1044. Thornwater reach 45' }).click();
+        await sheet.getByRole('button', { name: 'Where: 1044. Thornwater reach 45' }).click();
         const third = page.getByRole('dialog', { name: /Where\?$/ });
         await third.getByRole('textbox', { name: 'Search places by name or map number' }).waitFor();
         await expect(third.getByRole('button', { name: 'Show The Drowned Harbour', exact: true })).toBeVisible();
@@ -156,7 +155,7 @@ for (const [width, height] of [[375, 667], [1024, 768]] as const) {
         await expect(picker.getByRole('textbox', { name: "A place that isn't listed" })).toBeVisible();
         await picker.getByRole('button', { name: 'Back to the list' }).click();
         await picker.getByRole('button', { name: 'Close' }).click();
-        await expect(departSheet(page).getByRole('button', { name: 'Where?: Pick a Location' })).toBeVisible();
+        await expect(startSheet(page).getByRole('button', { name: 'Where: Pick a Location' })).toBeVisible();
       });
     });
   }

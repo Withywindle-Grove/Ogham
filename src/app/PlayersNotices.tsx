@@ -18,18 +18,19 @@ import { PlayersVoteContext } from './playersVote.ts';
 import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { SuggestionTiles } from './PlayersSuggestionTile.tsx';
 import { PlayersVoteTile } from './PlayersVoteTile.tsx';
+import { PlayersTimerContext, PlayersTimerTile } from './PlayersTimerTile.tsx';
 import { PlayersNoticesContext, type PlayersNotice, type PlayersNoticesView, type ToldWords } from './playersNotices.ts';
 import { PlayersPicturesContext } from './playersPictures.ts';
 import '../ui/RaisedTile.css';
 import './PlayersNotices.css';
 
-const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown', vote: 'vote' } as const;
+const MARK = { hook: 'stabbed-note', rumour: 'beer-stein', level: 'crown', vote: 'vote', trap: 'pit-trap' } as const;
 
-/** A notice's mark, in its colour: a call's, a rumour's or a vote's in the accent, a level's crown in the light's gold. */
+/** A notice's mark, in its colour: a call's, a rumour's or a vote's in the accent, a level's crown in the light's gold, a trap's pit in red. */
 export function Mark({ kind }: { kind: PlayersNotice['kind'] }) {
   return (
-    <span className={`notice-mark${kind === 'level' ? ' notice-mark--level' : ''}`} aria-hidden="true">
-      <Icon name={MARK[kind]} size={kind === 'vote' ? 36 : 32} />
+    <span className={`notice-mark${kind === 'level' || kind === 'trap' ? ` notice-mark--${kind}` : ''}`} aria-hidden="true">
+      <Icon name={MARK[kind]} size={kind === 'vote' || kind === 'trap' ? 36 : 32} />
     </span>
   );
 }
@@ -64,11 +65,25 @@ export const Origin = ({ told }: { told: ToldWords }) =>
 /**
  * One tile (97-P1). A hook or a rumour: its heading, its words, who gave it, where and when, "Got it". A level: its one
  * line, whose tap opens its pop-up, and ✕. A vote's result (97-P8): its one line, which opens nothing, and ✕. Got it and ✕
- * do the same: they put the tile away.
+ * do the same: they put the tile away. What a trap did (97-P36): the whole tile is one tap that puts it away, its ✕ drawn.
  */
 export function NoticeTile({ notice, onPutAway }: { notice: PlayersNotice; onPutAway: () => void }) {
   // The accent's edge and the glow are the raised tile's own.
   const look = 'notice-tile raised-tile--glowing';
+  if (notice.kind === 'trap') {
+    return (
+      <button type="button" className={`${look} notice-tile--line notice-tile--trap notice-tile__away`} aria-label={`Put away: ${[notice.title, notice.did].join(' ').trim()}`} onClick={onPutAway}>
+        <Mark kind="trap" />
+        <span className="notice-tile__lines">
+          <span className="notice-tile__title">{notice.title}</span>
+          {notice.did && <span className="notice-tile__did">{notice.did}</span>}
+        </span>
+        <span className="close-button" aria-hidden="true">
+          ✕
+        </span>
+      </button>
+    );
+  }
   if (notice.kind === 'level' || notice.kind === 'vote') {
     const line = (
       <>
@@ -150,10 +165,11 @@ export function PictureTile({ db, picture, onPutAway }: { db: Db; picture: Shown
 }
 
 /**
- * The tiles, where the players' page puts them: an open vote's first (97-P24), then a rest's (97-P19), then what the
- * players suggest to the caller (97-P17), then `group`'s pictures, then the notices; nothing outside the contexts. The
- * box stays in the page with no tile in it, without room, so a notice that arrives is announced. When a tile goes with the
- * focus, it moves to the next one's button, else to the bar's Notices, which now holds it.
+ * The tiles, where the players' page puts them: an open vote's first (97-P24), then a rest's (97-P19), then the GM's
+ * timer (97-P26), then what the players suggest to the caller (97-P17), then `group`'s pictures, then the notices;
+ * nothing outside the contexts. The box stays in the page with no tile in it, without room, so a notice that arrives is
+ * announced. When a tile goes with the focus, it moves to the next one's button, else to the bar's Notices, which now
+ * holds it.
  */
 export function PlayersNotices({ group }: { group?: number | undefined }) {
   const view = useContext(PlayersNoticesContext);
@@ -165,6 +181,7 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
   const count = (view?.open.length ?? 0) + pictures.length + (suggested ?? 0);
   const vote = useContext(PlayersVoteContext)?.vote?.held.id;
   const rest = useContext(PlayersRestContext)?.asks.join();
+  const timerClosed = useContext(PlayersTimerContext)?.closed;
   const leaves = () => {
     left.current = true;
   };
@@ -175,12 +192,13 @@ export function PlayersNotices({ group }: { group?: number | undefined }) {
     if (at && at !== document.body) return;
     const next = box.current?.querySelector<HTMLElement>('.notice-tile__away') ?? document.querySelector<HTMLElement>('.notices-button');
     next?.focus({ preventScroll: true });
-  }, [count, vote, rest]);
+  }, [count, vote, rest, timerClosed]);
   if (!view && !shown && suggested === undefined) return null;
   return (
     <div ref={box} className="players-notices" aria-live="polite" aria-relevant="additions">
       <PlayersVoteTile onGone={leaves} />
       <PlayersRestTile onGone={leaves} />
+      <PlayersTimerTile onClose={leaves} />
       <SuggestionTiles onGone={leaves} />
       {shown &&
         pictures.map((picture) => (
@@ -248,9 +266,10 @@ export function NotificationsPopUps({ view, at, setAt, others, onOthers }: { vie
                     openLabel: [notice.title, ...notice.told.origin].join(', '),
                   }
                 : {})}
+              {...(notice.kind === 'trap' && notice.did ? { sub: notice.did } : {})}
               chevron={false}
-              // A vote's result is all in its row: it opens nothing.
-              {...(notice.kind !== 'vote' && {
+              // A vote's result and what a trap did are all in the row: it opens nothing.
+              {...(notice.kind !== 'vote' && notice.kind !== 'trap' && {
                 onOpen: () => {
                   if (notice.kind === 'level') {
                     close();

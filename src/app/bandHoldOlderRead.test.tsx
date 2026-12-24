@@ -107,7 +107,8 @@ describe("the band's hold outlasts an older town read (st-11)", () => {
     await waitFor(() => expect(gate.waiting.length).toBeGreaterThan(0));
 
     const sheet = await openDepart(user);
-    await typePlace(user, 'Bog Ford', /^Where\?:/, sheet);
+    await typePlace(user, 'Bog Ford', /^Where: /, sheet);
+    await sheet.findByRole('group', { name: 'Way of exploring' });
     // The town reads begun before Start land the moment Start's command writes its event; the reload after Start waits.
     const events = world.tables.events;
     const push = events.push.bind(events);

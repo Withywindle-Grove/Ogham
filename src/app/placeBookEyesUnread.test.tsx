@@ -57,7 +57,7 @@ afterEach(cleanup);
 const card = (group = 1) => (
   <ToastHost>
     <CampaignLog db={world.db} user={gm()} campaignId={campaign}>
-      <PlaceBook db={world.db} user={gm()} campaignId={campaign} data={PIER} packId="pack-reed" read={null} eyes={{ placeId, group }} explain={() => undefined} onTap={() => undefined} onCreature={() => undefined} onTable={() => undefined} />
+      <PlaceBook db={world.db} user={gm()} campaignId={campaign} data={PIER} packId="pack-reed" read={null} eyes={{ placeId, group }} explain={() => undefined} onTap={() => undefined} onCreature={() => undefined} onTable={() => undefined} traps={{ group, placeId, party: [], held: null, onDone: () => undefined }} />
     </CampaignLog>
   </ToastHost>
 );

@@ -416,7 +416,7 @@ describe('Resumed mid-dungeon', () => {
     withSetting(t.campaign, t.gm, false);
     const user = await open(t.gm, true);
     await user.click(await screen.findByRole('button', { name: 'Start session' }));
-    await typePlace(user, 'The Drowned Stair', /^Where\?:/, await openDepart(user));
+    await typePlace(user, 'The Drowned Stair', /^Where: /, await openDepart(user));
     await departStart(user);
     // The heading names the mode and the count, never the place (st-1, la-15).
     await screen.findByRole('heading', { name: 'Creeping, turn 1' });

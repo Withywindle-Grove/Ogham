@@ -360,3 +360,16 @@ export function rowLabel(row: TableRow): string {
   if (row.min === Number.MIN_SAFE_INTEGER) return `≤${row.max}`;
   return row.max === Number.MAX_SAFE_INTEGER ? `${row.min}+` : `${row.min}–${row.max}`;
 }
+
+/**
+ * A table whole, for a text that names it (pp-9): the die over the rows' ranges, then each row's result (a matrix's
+ * results under its columns' names), every row as the one row reader gives it. Words as the pack writes them, link
+ * marks kept.
+ */
+export function wholeTable(table: ReadTable): { columns: string[]; rows: string[][] } {
+  const matrix = pickColumns(table);
+  return {
+    columns: [table.die ?? '', ...(matrix.length > 0 ? matrix : [''])],
+    rows: table.rows.map((row) => [rowLabel(row), ...(matrix.length > 0 ? matrix.map((column) => resultOf(table, row, column) ?? '') : [rowText(table, row, null)])]),
+  };
+}

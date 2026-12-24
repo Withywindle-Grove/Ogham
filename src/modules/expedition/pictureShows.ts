@@ -1,5 +1,5 @@
 // A creature's or a person's picture shown to a group (M3 of the Scene build, #1664; docs/specs/scene-build.md, SB4
-// "Pictures"). Data and logic only: the GM's sheets and the players' tile come with their own tickets.
+// "Pictures"), and one that a place's text holds (#2043). Data and logic only.
 // Players never read the pack or its files. The GM's device makes them a copy (picture.addCopy), then shows it
 // (picture.show, src/app/showEntryPicture.ts does both): the database decides whether the entry has a picture that may be
 // shown and copies its alternative text itself (public.show_picture). A player's device gets the copy and that text,
@@ -14,10 +14,13 @@ import { isPlayerOf, playersOwnLine } from './playerMarks.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
-/** A stat block or a person, as the pack that holds its picture names it. */
+/**
+ * A stat block or a person, as the pack that holds its picture names it; or, of kind `image`, a picture of a place's
+ * text, by its own id (a place may hold several).
+ */
 export interface PicturedEntry {
   packId: string;
-  kind: 'statBlock' | 'npc';
+  kind: 'statBlock' | 'npc' | 'image';
   entryId: string;
 }
 
@@ -136,6 +139,24 @@ export async function loadPictureEye(db: Db, input: PictureInput): Promise<Pictu
   const row = data?.[0];
   if (error || !row) return null;
   return { picture: row.picture_path && row.alt ? { path: row.picture_path, alt: row.alt } : null, shown: row.shown };
+}
+
+/**
+ * The ids of a pack's place pictures (kind `image`) that a group is shown now, for the GM: one read for all the eyes of a
+ * place's text. Null if it couldn't be read.
+ */
+export async function loadPlacePictureEyes(db: Db, { campaignId, group, packId }: { campaignId: string; group: number; packId: string }): Promise<string[] | null> {
+  const { data, error } = await db
+    .from('picture_shows')
+    .select('entry_id')
+    .eq('campaign_id', campaignId)
+    .eq('group_number', group)
+    .eq('pack_id', packId)
+    .eq('entry_kind', 'image')
+    .eq('shown', true)
+    .eq('undone', false)
+    .eq('replaced', false);
+  return error ? null : data.map((row) => row.entry_id);
 }
 
 /** A picture shown to a player's group, as they have it. */

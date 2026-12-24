@@ -68,7 +68,8 @@ describe("the band's button holds after Start expedition (st-11)", () => {
 
     const sheet = await openDepart(user);
     // B7: Where? is picked before Start (⚑ 4).
-    await typePlace(user, 'Bog Ford', /^Where\?:/, sheet);
+    await typePlace(user, 'Bog Ford', /^Where: /, sheet);
+    await sheet.findByRole('group', { name: 'Way of exploring' });
     fireEvent.click(sheet.getByRole('button', { name: 'Start' }));
     // Tap "Next day" again and again until the reload lands (the heading changes), as a hurried GM would.
     let taps = 0;

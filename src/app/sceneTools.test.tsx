@@ -406,7 +406,8 @@ describe('the ⋯ menu (S3; #1670, SB2)', () => {
     const user = await openGm(t.gm);
     await nextStep(/^Next /);
     const panel = await openMenu(user);
-    expect(menuWords(panel)).toEqual(['End expedition', 'End session', 'Camp', 'Grant XP', 'Advance time', 'Split party', 'Exploration Wilderness']);
+    // Timers is #1687's row, Hooks and rumours #1685's.
+    expect(menuWords(panel)).toEqual(['End expedition', 'End session', 'Camp', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration Wilderness']);
     expect(within(panel).queryByRole('switch')).toBeNull();
     for (const b of panel.querySelectorAll('button')) expect(b.querySelector('svg')).toBeTruthy();
   });
@@ -420,6 +421,6 @@ describe('the ⋯ menu (S3; #1670, SB2)', () => {
     const user = await openGm(t.gm);
     await nextStep('Next day');
     const panel = await openMenu(user);
-    expect(menuWords(panel)).toEqual(['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', 'Exploration', 'End downtime', '+1 week', 'To day']);
+    expect(menuWords(panel)).toEqual(['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration', 'End downtime', '+1 week', 'To day']);
   });
 });

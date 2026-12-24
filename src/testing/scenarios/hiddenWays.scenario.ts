@@ -9,7 +9,7 @@ import { loadWaysOn } from '../../modules/library/waysOn.ts';
 import { inTheHall, reveal, sent, type Entry } from './gullTower.ts';
 import type { Scenario } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261226000150_ways_2025_one_hidden_rule.sql';
+const MIGRATION = 'supabase/migrations/20261226020450_doors_1955_updates_and_own_states.sql';
 const mirrors = { rule: `public.campaign_ways_on in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' };
 
 /** A way from the hall to the store. */
@@ -19,12 +19,14 @@ const way = (id: string, extra: Partial<Entry> = {}): Entry => ({ id, from: 'gt-
 const HIDDEN: Entry[] = [
   way('gt-marked', { hidden: true }),
   way('gt-secret', { type: 'secret' }),
+  way('gt-loose-type', { type: ' Secret ' }),
+  way('gt-loose-mark', { hidden: 'yes' }),
   way('gt-kept-type', { type: 'door', gmOnly: ['type'] }),
   way('gt-kept-end', { gmOnly: ['to'] }),
   way('gt-kept-door', { type: 'door', door: { x: 3, y: 0.5 }, gmOnly: ['door'] }),
 ];
-/** Ways that hide nothing; the last keeps a note for the GM, which tells players nothing of the way itself. */
-const PLAIN: Entry[] = [way('gt-path'), way('gt-door', { type: 'door', hidden: false }), way('gt-noted', { notes: 'Creaks.', gmOnly: ['notes'] })];
+/** Ways that hide nothing: `null` is no mark, and a note kept for the GM tells players nothing of the way itself. */
+const PLAIN: Entry[] = [way('gt-path'), way('gt-door', { type: 'door', hidden: false }), way('gt-null', { hidden: null }), way('gt-noted', { notes: 'Creaks.', gmOnly: ['notes'] })];
 const idsOf = (ways: readonly Entry[]) => ways.map((w) => w.id).sort();
 
 export const scenarios: Scenario[] = [
@@ -53,10 +55,9 @@ export const scenarios: Scenario[] = [
     says: 'the GM’s Hidden here, Move on and the way out say of each way what the players are sent',
     mirrors,
     async run(ctx) {
-      // One way more leads out of the tower: marked only `secret`, so the party is at no way out until it is shown. And
-      // one whose hidden mark is no yes or no: players are not sent it, so Move on does not call it open.
+      // One way more leads out of the tower: marked only `secret`, so the party is at no way out until it is shown.
       const hatch = way('gt-hatch', { type: 'secret', to: 'gt-moor' });
-      const t = await inTheHall(ctx, [...HIDDEN, hatch, ...PLAIN, way('gt-odd', { hidden: 'yes' })]);
+      const t = await inTheHall(ctx, [...HIDDEN, hatch, ...PLAIN]);
       const campaignId = t.campaign.id;
       const screens = () =>
         ctx.read('gm', async (db) => {
@@ -78,10 +79,10 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    says: 'a secret way that waits for the GM is sent once the GM opened it, and a way whose hidden mark is no yes or no is never sent',
+    says: 'a secret way that waits for the GM is sent once the GM opened it',
     mirrors,
     async run(ctx) {
-      const t = await inTheHall(ctx, [way('gt-waits', { type: 'secret', onlyAfter: { note: 'when three lamps are lit' } }), way('gt-odd', { hidden: 'yes' }), way('gt-path')]);
+      const t = await inTheHall(ctx, [way('gt-waits', { type: 'secret', onlyAfter: { note: 'when three lamps are lit' } }), way('gt-path')]);
       expect(await sent(ctx, t), `closed (${ctx.side})`).toEqual(['gt-path']);
       await ctx.as('gm', openWay, { campaignId: t.campaign.id, packId: t.packId, route: 'gt-waits', label: '2. Store' });
       expect(await sent(ctx, t), `opened (${ctx.side})`).toEqual(['gt-path', 'gt-waits']);

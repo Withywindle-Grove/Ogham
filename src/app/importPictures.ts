@@ -4,7 +4,7 @@ import type { Db } from '../core/supabase.ts';
 import type { LibraryPack } from '../modules/library/library.ts';
 import type { ReadPack } from '../modules/library/packFile.ts';
 import { readStoredMap, type PackMap } from '../modules/library/packMaps.ts';
-import { addPackPicture, PICTURE_LOST } from '../modules/library/packPictures.ts';
+import { addPackPicture, PICTURE_LOST, type PackPictureType } from '../modules/library/packPictures.ts';
 import { MAX_INPUT_BYTES, PhotoError, shrinkArt, shrinkMap } from './image.ts';
 import type { ChosenBundle } from './packImport.ts';
 import { registry } from './services.ts';
@@ -25,6 +25,8 @@ export interface PictureOut {
   /** The map's title, or the creature or person the picture is of. */
   name: string;
   kind: 'map' | 'picture';
+  /** What the pack says it is, kept with its file. */
+  type: PackPictureType;
   why: WhyOut;
 }
 
@@ -53,12 +55,12 @@ function picturesOf(pack: ReadPack): { maps: PackMap[]; art: Named[] } {
   const maps = pack.entries.filter((entry) => entry.kind === 'map').map(readStoredMap);
   const art = (pack.art ?? []).map((picture): Named => {
     const of = pack.entries.find((entry) => entry.data.imageId === picture.id);
-    return { id: picture.id, file: picture.file, name: of?.name || picture.title || picture.file, kind: 'picture' };
+    return { id: picture.id, file: picture.file, name: of?.name || picture.title || picture.file, kind: 'picture', type: picture.type };
   });
   return { maps, art };
 }
 
-const namedMap = (map: PackMap): Named => ({ id: map.id, file: map.file, name: map.title, kind: 'map' });
+const namedMap = (map: PackMap): Named => ({ id: map.id, file: map.file, name: map.title, kind: 'map', type: 'map' });
 
 /** Why one picture wasn't kept, and what to say when it was picked by hand. */
 interface NotKept {
@@ -70,14 +72,14 @@ interface NotKept {
  * Keeps one picture with the pack: a map made smaller as a place's map is (mc-32), a creature's or a person's to
  * 1600 px (07 §9), then stored (library.addPicture). Null once it is kept, else why not.
  */
-async function savePicture(db: Db, user: CurrentUser, saved: SavedPack, picture: Pick<Named, 'id' | 'kind'>, file: Blob, shrink = picture.kind === 'map' ? shrinkMap : shrinkArt): Promise<NotKept | null> {
+async function savePicture(db: Db, user: CurrentUser, saved: SavedPack, picture: Pick<Named, 'id' | 'kind' | 'type'>, file: Blob, shrink = picture.kind === 'map' ? shrinkMap : shrinkArt): Promise<NotKept | null> {
   let image: Blob;
   try {
     image = await shrink(file);
   } catch (problem) {
     return { why: file.size > MAX_INPUT_BYTES ? 'tooLarge' : 'unreadable', message: problem instanceof PhotoError ? problem.message : UNREADABLE_PICTURE };
   }
-  const sent = await runCommand(registry, db, user, addPackPicture, { packId: saved.id, ownerUserId: saved.ownerUserId, mapId: picture.id, image });
+  const sent = await runCommand(registry, db, user, addPackPicture, { packId: saved.id, ownerUserId: saved.ownerUserId, mapId: picture.id, type: picture.type, image });
   if (sent.ok) return null;
   const { message } = sent;
   return { why: message === PACK_PICTURE_TOO_LARGE ? 'tooLarge' : message === typeRefusedWords('saved') ? 'unreadable' : 'lost', message };

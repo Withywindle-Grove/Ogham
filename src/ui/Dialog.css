@@ -143,9 +143,9 @@
   padding-block-start: var(--space-2);
 }
 
-/* Tabs, an even switch, a way of Travel's (#1681) or Rest's button (#1690) in it are taller than the ✕: they keep the
-   card's own edge above them, and the ✕ stands at their middle. */
-.dialog:not(.dialog--preview) > .dialog__head:has(.button-group--tabs, .button-row--even, .travel-row, .suggest-rest__send) {
+/* Tabs, an even switch, a way of Travel's (#1681), Rest's button (#1690) or the timer's length (#1687) in it are taller than the ✕:
+   they keep the card's own edge above them, and the ✕ stands at their middle. */
+.dialog:not(.dialog--preview) > .dialog__head:has(.button-group--tabs, .button-row--even, .travel-row, .suggest-rest__send, .timers-sheet__start-row) {
   align-items: center;
   padding-block-start: var(--dialog-pad);
 }

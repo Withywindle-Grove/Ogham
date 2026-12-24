@@ -1,6 +1,6 @@
 // What a group has in sight on a dungeon level, sent with a move or a door's change (SB21, SB23; #1791), on an invented
 // passage one square high. In plain words:
-//   * a door goes by a plain way before a hidden one;
+//   * a door goes by a plain way before a hidden one, and never by a hidden way that only may be behind it;
 //   * only an open door lets the marker and the light through, and one the party has not found is wall even when open;
 //   * a group has in sight the doors its light reaches, not through a shut door, and every door of a room it enters;
 //   * a room walked through counts, once, in the order entered; one with no number doesn't.
@@ -24,6 +24,14 @@ describe('the way a door goes by', () => {
     expect(wayOfDoor(ties, 0)).toBe('arch');
     expect(wayOfDoor(ties, 1)).toBe('crawl');
     expect(wayOfDoor(ties, 2)).toBeNull();
+  });
+
+  it('is never a hidden way that only may be behind it', () => {
+    // Purpose (#1955): such a way's state would be that of every door no way names, and one of them set by the GM would
+    // set them all. The door keeps a state of its own.
+    const ties = [{ door: 0, route: 'crawl', hidden: true, guess: true as const }, { door: 1, route: 'crawl', hidden: true, guess: true as const }, { door: 1, route: 'flue', hidden: true }];
+    expect(wayOfDoor(ties, 0)).toBeNull();
+    expect(wayOfDoor(ties, 1)).toBe('flue');
   });
 });
 

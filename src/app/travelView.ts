@@ -295,7 +295,7 @@ export async function loadTravelMorning(...at: Parameters<typeof loadTravelView>
   const mode = scene.expedition && modeById(readExploration(setting.rulesSets).modes, scene.expedition.mode);
   if (mode?.pace !== 'turn') return null;
   const [travellers, lights] = await Promise.all([loadTurnTravellers(db, campaignId, setting, settings, members, marchers, viewer), loadPartyLights(db, campaignId)]);
-  return lights && { rows: new Map(), starts: () => [], words: () => '', turn: { travellers, radii: lightRadii(setting, lights, members), regionalTables: regionalTablesOfRulesSets(setting.rulesSets) } };
+  return lights && { rows: new Map(), starts: () => [], words: () => '', turn: { travellers, radii: lightRadii(setting, lights, members), regionalTables: regionalTablesOfRulesSets(setting) } };
 }
 
 /** The radius text of each lit light, by the group that carries it. */

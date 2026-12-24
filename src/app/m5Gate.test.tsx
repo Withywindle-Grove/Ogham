@@ -96,7 +96,7 @@ it('a ten-turn delve: place, light, turns with a wandering check, rest, no Somet
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1');
-  await typePlace(user, 'The Drowned Stair', /^Where\?:/, await openDepart(user));
+  await typePlace(user, 'The Drowned Stair', /^Where: /, await openDepart(user));
   await startExpedition(user);
   // The band's heading names the place and the count (st-1); the separate "Started at …" line is gone.
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });

@@ -5,9 +5,9 @@
 //   In town the part of the day and its step stand under the place's card (#1669): the step reads "Advance time"
 //   (whatever its length) and is quiet, and nothing is the accent; Weather, where it has a view, is the page's tile;
 //   there is no Light fact and no safety fact.
-//   The ⋯ menu's Start expedition (#1670) opens its sheet (p2p-5; page 24, DP1, B7): Where? first and required (Locations only, under their
-//   Area, where a pack gives any), then "Exploration method" (the setting's ways and Point to point, filled in from
-//   the place), then Start; with nothing picked, Start explains in a pop-up.
+//   The ⋯ menu's Start expedition (#1670) opens its sheet (SB2, #1695; its own tests: StartExpedition.test.tsx): Where
+//   (Locations only, under their Area, where a pack gives any), then Start, in the setting's mode for the way the place
+//   is explored.
 //   Downtime: "Next day" with no accent, and Start expedition in the menu; no fact but Weather (none today: the weather
 //   is kept per expedition).
 //   The mode's own advance words stay where they were: an expedition in a town mode still says "Next part of day".
@@ -19,7 +19,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { DEPART_SHEET, departModes, openDepart, openTimeOptions, startExpedition, timeOption } from '../testing/depart.ts';
+import { openDepart, openTimeOptions, startExpedition, timeOption, wayOfExploring, WHERE } from '../testing/depart.ts';
 import { nextStep } from '../testing/nextStep.ts';
 import { typePlace } from '../testing/pickPlace.ts';
 import { forgetPackPlaces } from '../modules/expedition/placePlay.ts';
@@ -50,7 +50,7 @@ afterEach(() => {
 const MORNING = 6 * 3600;
 
 /** A GM, one player's character, invented rules: a market town by parts of the day (one, or `parts`), and cellars by the turn. */
-function table({ parts = 1, mode = 'adventure', more = [] }: { parts?: number; mode?: 'adventure' | 'downtime'; more?: string[] } = {}) {
+function table({ parts = 1, mode = 'adventure', more = [] }: { parts?: number; mode?: 'adventure' | 'downtime'; more?: [name: string, unit: string][] } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -70,7 +70,7 @@ function table({ parts = 1, mode = 'adventure', more = [] }: { parts?: number; m
         modes: [
           { id: 'quay', name: 'Market town', step: { value: parts, unit: 'partOfDay' }, procedure: [], checks: [] },
           { id: 'cellars', name: 'Under the quay', step: { value: 1, unit: 'turn' }, procedure: [], checks: [] },
-          ...more.map((name, i) => ({ id: `more-${i}`, name, step: { value: 1, unit: 'hour' }, procedure: [], checks: [] })),
+          ...more.map(([name, unit], i) => ({ id: `more-${i}`, name, step: { value: 1, unit }, procedure: [], checks: [] })),
         ],
       },
     },
@@ -176,8 +176,7 @@ describe("the town's top (S5, T4)", () => {
   it('an expedition in the town mode keeps "Next part of day"; its toast says nothing is due', async () => {
     const { gm } = table();
     const user = await openGm(gm);
-    await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
-    await startExpedition(user);
+    await startExpedition(user, undefined, 'Wilderness');
     await screen.findByRole('heading', { name: 'Market town, morning' });
     expect(world.tables.expeditions.at(-1)!.mode).toBe('quay');
     await user.click(await nextStep('Next part of day'));
@@ -235,69 +234,27 @@ describe("the top by the session's state (p2p-4; page 24, DP2)", () => {
   });
 });
 
-/** The labels of the open Start expedition sheet's fields, in the order they show. */
-const fieldLabels = () => [...document.querySelectorAll('.depart-sheet__field > .label')].map((l) => l.textContent);
-/** The sides of the sheet's "Exploration method" that read as chosen. */
-const chosen = (how: Awaited<ReturnType<typeof departModes>>) =>
-  how
-    .getAllByRole('button')
-    .filter((b: HTMLElement) => b.getAttribute('aria-pressed') === 'true')
-    .map((b: HTMLElement) => b.textContent);
-
-describe('the Start expedition sheet (S5, T6; p2p-5, page 24, DP1)', () => {
-  // Purpose (B7): the ⋯ menu's Start expedition opens the sheet of that name: Where? first, then "Exploration method" as one switch of three
-  // sides (the setting's two ways, then Point to point), unset while nothing is picked; no hour (known in town); and
-  // Start as the sheet's accent. With a place picked, Start starts the expedition in the chosen way and closes the sheet.
-  it('asks where first, then the method, and starts on Start', async () => {
+describe('Start expedition from the town (SB2, #1695)', () => {
+  // Purpose: with a place picked, Start starts one expedition in the setting's mode for the way chosen and closes the
+  // sheet (the sheet's own tests: StartExpedition.test.tsx).
+  it('starts in the mode of the way chosen, and closes', async () => {
     const { gm } = table();
     const user = await openGm(gm);
-    const sheet = await openDepart(user);
-    expect(sheet.getByRole('heading', { name: 'Start expedition' })).toBeTruthy();
-    expect(fieldLabels()).toEqual(['Where?', 'Exploration method']);
-    expect(sheet.queryByRole('group', { name: 'Exploring how?' })).toBeNull();
-    expect(sheet.getByRole('button', { name: 'Where?: Pick a Location' }).textContent).toBe('Pick a Location');
-    const how = sheet.getByRole('group', { name: 'Exploration method' });
-    expect(how.className).toContain('button-row--grid');
-    expect(within(how).getAllByRole('button').map((b) => b.textContent)).toEqual(['Market town', 'Under the quay', 'Point to point']);
-    expect(chosen(within(how))).toEqual([]);
-    expect(sheet.queryByRole('button', { name: /^(Dawn|Noon|Dusk)$/ })).toBeNull();
-    expect(sheet.queryByRole('button', { name: 'Clear' })).toBeNull();
-    const start = sheet.getByRole('button', { name: 'Start' });
-    expect(start.className).toContain('button-primary');
-    await typePlace(user, 'Bog Ford', /^Where\?:/, sheet);
-    await user.click(within(how).getByRole('button', { name: 'Under the quay' }));
-    await user.click(start);
+    await startExpedition(user, 'Bog Ford', 'Dungeon');
     expect(await screen.findByRole('heading', { name: 'Under the quay, turn 1' })).toBeTruthy();
-    expect(world.tables.expeditions.at(-1)!.mode).toBe('cellars');
-    expect(screen.queryByRole('dialog', { name: DEPART_SHEET })).toBeNull();
-    expect(world.tables.expeditions.filter((x) => !x.undone)).toHaveLength(1);
-  });
-
-  // Purpose (⚑ 4, DP1 with its fix): with nothing picked, Start stays a button; its tap opens "Pick a Location first",
-  // which says "An expedition starts at a Location." and nothing more, and starts nothing. Got it closes it.
-  it('Start with nothing picked explains in a pop-up and starts nothing', async () => {
-    const { gm } = table();
-    const user = await openGm(gm);
-    const sheet = await openDepart(user);
-    await user.click(sheet.getByRole('button', { name: 'Start' }));
-    const pop = within(await screen.findByRole('dialog', { name: 'Pick a Location first' }));
-    expect(pop.getAllByRole('paragraph').map((p) => p.textContent)).toEqual(['An expedition starts at a Location.']);
-    expect(world.tables.expeditions).toHaveLength(0);
-    await user.click(pop.getByRole('button', { name: 'Got it' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Pick a Location first' })).toBeNull());
-    // The sheet stays open, Where? still to pick.
-    expect(screen.getByRole('dialog', { name: DEPART_SHEET })).toBeTruthy();
+    expect(world.tables.expeditions.filter((x) => !x.undone).map((x) => x.mode)).toEqual(['cellars']);
+    expect(screen.queryByRole('dialog', { name: 'Start expedition' })).toBeNull();
   });
 });
 
-describe("the Start expedition sheet's Where?:Locations only (p2p-2, p2p-5; page 24, DP1)", () => {
+describe("Start expedition's Where?: Locations only (p2p-2, p2p-5; page 24, DP1)", () => {
   /** An adventure pack with Locations under two Areas (invented): The Drowned Harbour and The Shingle Beach. */
   function withLocations(campaign: string, gm: string) {
     world.tables.packs.push({ id: 'pack-isle', owner_user_id: gm, campaign_id: null, name: 'Saltwick Isle', version: '1', kind: 'adventure', format_version: 4, source: '', notes: '', updated_at: '2026-11-18T12:00:00Z' });
     world.tables.campaign_packs.push({ id: 'link-isle', campaign_id: campaign, pack_id: 'pack-isle', pack_name: 'Saltwick Isle', option_choices: {}, overrides: {}, priority: 2 });
     const places = [
       { id: 'a1-isle', name: 'Saltwick Island', type: 'region', parentId: null },
-      { id: 'a2-harbour', name: 'The Drowned Harbour', type: 'area', parentId: 'a1-isle' },
+      { id: 'a2-harbour', name: 'The Drowned Harbour', type: 'area', parentId: 'a1-isle', mode: 'pointToPoint' },
       { id: 'a3-anchorage', name: 'The Anchorage', type: 'location', parentId: 'a2-harbour' },
       { id: 'a4-jetty', name: 'The Jetty', type: 'location', parentId: 'a2-harbour', key: '1' },
       { id: 'a5-wreck', name: 'The Wreck', type: 'location', parentId: 'a2-harbour', key: '2' },
@@ -309,8 +266,7 @@ describe("the Start expedition sheet's Where?:Locations only (p2p-2, p2p-5; page
 
   // Purpose (B7, sf-2): Where? lists the Locations, each under its Area's name, the first Area open (no place played
   // yet) and the others folded, with no Area or Region as a row; the search stands over them; a pack with no Locations
-  // (a hex) unfolds in place under From your packs; Other… takes a typed name, and a typed place keeps today's start
-  // for the method (⚑ 6).
+  // (a hex) unfolds in place under From your packs; Other… takes a typed name.
   it('lists Locations under their Area, the packs with other places, then Other…', async () => {
     const { gm, campaign } = table();
     withLocations(campaign, gm);
@@ -319,10 +275,10 @@ describe("the Start expedition sheet's Where?:Locations only (p2p-2, p2p-5; page
     world.tables.library_entries.push({ id: 'entry-w-0412', pack_id: 'pack-wilds', kind: 'location', pack_entry_id: 'w-0412', name: 'Oath Isle', data: { id: 'w-0412', name: 'Oath Isle', type: 'location', parentId: null, hex: '0412', key: '0412' } });
     const user = await openGm(gm);
     const sheet = await openDepart(user);
-    await user.click(sheet.getByRole('button', { name: 'Where?: Pick a Location' }));
+    await user.click(sheet.getByRole('button', { name: 'Where: Pick a Location' }));
     const picker = within(await screen.findByRole('dialog', { name: /Where\?$/ }));
     const harbour = within(await picker.findByRole('region', { name: 'The Drowned Harbour' }));
-    expect(harbour.getAllByRole('button', { pressed: false }).map((b) => b.textContent)).toEqual(['The Anchorage', '1. The Jetty', '2. The Wreck']);
+    expect(harbour.getAllByRole('button', { pressed: false }).map((b) => b.textContent)).toEqual(['1. The Jetty', '2. The Wreck', 'The Anchorage']);
     const beach = within(picker.getByRole('region', { name: 'The Shingle Beach' }));
     expect(beach.queryAllByRole('button', { pressed: false })).toEqual([]);
     await user.click(beach.getByRole('button', { name: 'Show The Shingle Beach' }));
@@ -334,8 +290,7 @@ describe("the Start expedition sheet's Where?:Locations only (p2p-2, p2p-5; page
     await user.click(picker.getByRole('button', { name: /^Other: a place/ }));
     await user.type(picker.getByRole('textbox', { name: "A place that isn't listed" }), 'Bog Ford');
     await user.click(picker.getByRole('button', { name: 'Set place' }));
-    expect(await sheet.findByRole('button', { name: 'Where?: Bog Ford' })).toBeTruthy();
-    expect(chosen(within(sheet.getByRole('group', { name: 'Exploration method' })))).toEqual(['Market town']);
+    expect(await sheet.findByRole('button', { name: 'Where: Bog Ford' })).toBeTruthy();
   });
 
   // Purpose (B7, sf-2): nothing else stands among the Locations: the list's own buttons are the Areas' folds, the open
@@ -344,95 +299,37 @@ describe("the Start expedition sheet's Where?:Locations only (p2p-2, p2p-5; page
     const { gm, campaign } = table();
     withLocations(campaign, gm);
     const user = await openGm(gm);
-    await user.click((await openDepart(user)).getByRole('button', { name: 'Where?: Pick a Location' }));
+    await user.click((await openDepart(user)).getByRole('button', { name: 'Where: Pick a Location' }));
     const picker = within(await screen.findByRole('dialog', { name: /Where\?$/ }));
     await picker.findByRole('region', { name: 'The Drowned Harbour' });
     expect(picker.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual([
       'Close',
       'Fold The Drowned Harbour',
-      'The Anchorage',
       '1. The Jetty',
       '2. The Wreck',
+      'The Anchorage',
       'Show The Shingle Beach',
       'Other: a place that isn’t listed',
     ]);
   });
 
-  // Purpose (FX2-13, fx2-24; 72-G1, P5): the methods are one grid of equal buttons, whatever their count (3, 4 or 5;
-  // the layout check measures the two columns), each a plain button with the chosen one pressed.
-  it.each([[3, []], [4, ['By boat']], [5, ['By boat', 'Day by day']]] as const)('lays %i methods out as one grid', async (_count, more) => {
-    const { gm } = table({ more: [...more] });
-    const user = await openGm(gm);
-    const how = (await openDepart(user)).getByRole('group', { name: 'Exploration method' });
-    expect(how.className).toContain('button-row--grid');
-    expect(how.className).not.toContain('button-row--switch');
-    expect(within(how).getAllByRole('button').map((b) => b.textContent)).toEqual(['Market town', 'Under the quay', ...more, 'Point to point']);
-  });
-
-  // Purpose (FX2-13; 72-G1): a method a pack's place gave has one quiet line under the grid saying where it came from;
-  // a method the GM taps by hand, or a typed place's start, has none.
-  it('says where a method a pack gave came from, and nothing for a pick by hand', async () => {
+  // Purpose (B7, SB2): a picked Location fills in Where (its name, its Area under it), ticked when the picker opens
+  // again; in an Area played point to point Start starts there point to point, whatever the way of exploring.
+  it('a picked Location starts point to point in an Area played so', async () => {
     const { gm, campaign } = table();
     withLocations(campaign, gm);
     const user = await openGm(gm);
     const sheet = await openDepart(user);
-    const line = () => document.querySelector('.depart-sheet__source')?.textContent ?? null;
-    expect(line()).toBeNull();
-    await user.click(sheet.getByRole('button', { name: 'Where?: Pick a Location' }));
+    await user.click(sheet.getByRole('button', { name: 'Where: Pick a Location' }));
     await user.click(await screen.findByRole('button', { name: 'The Anchorage' }));
-    await sheet.findByRole('button', { name: 'Where?: The Anchorage, The Drowned Harbour' });
-    expect(line()).toBe('Point to point is The Anchorage’s own way in, from the adventure.');
-    const how = within(sheet.getByRole('group', { name: 'Exploration method' }));
-    await user.click(how.getByRole('button', { name: 'Under the quay' }));
-    expect(line()).toBeNull();
-    // Tapping the place's own way back by hand is still a pick by hand.
-    await user.click(how.getByRole('button', { name: 'Point to point' }));
-    expect(line()).toBeNull();
-    // A typed place gives no method of its own: no line.
-    await typePlace(user, 'Bog Ford', /^Where\?:/, sheet);
-    expect(line()).toBeNull();
-  });
-
-  // Purpose (B7): a picked Location fills in Where? (its name, its Area under it) and the method from the place (Point
-  // to point); a tap changes the method; Start starts at that Location in the way chosen.
-  it('a picked Location fills in Point to point, which the GM can change', async () => {
-    const { gm, campaign } = table();
-    withLocations(campaign, gm);
-    const user = await openGm(gm);
-    const sheet = await openDepart(user);
-    await user.click(sheet.getByRole('button', { name: 'Where?: Pick a Location' }));
-    await user.click(await screen.findByRole('button', { name: 'The Anchorage' }));
-    const where = await sheet.findByRole('button', { name: 'Where?: The Anchorage, The Drowned Harbour' });
+    const where = await sheet.findByRole('button', { name: 'Where: The Anchorage, The Drowned Harbour' });
     expect(where.textContent).toBe('The AnchorageThe Drowned Harbour');
-    const how = within(sheet.getByRole('group', { name: 'Exploration method' }));
-    expect(chosen(how)).toEqual(['Point to point']);
-    // The picker ticks the Location picked when it opens again.
     await user.click(where);
     expect((await screen.findByRole('button', { name: 'The Anchorage' })).getAttribute('aria-pressed')).toBe('true');
     await user.click(screen.getByRole('button', { name: 'The Anchorage' }));
-    await user.click(how.getByRole('button', { name: 'Under the quay' }));
-    expect(chosen(how)).toEqual(['Under the quay']);
-    await user.click(how.getByRole('button', { name: 'Point to point' }));
-    await user.click(sheet.getByRole('button', { name: 'Start' }));
+    await startExpedition(user, undefined, 'Dungeon');
     expect(await screen.findByRole('heading', { name: /^Point to point, turn 1$/ })).toBeTruthy();
     expect(world.tables.expeditions.filter((x) => !x.undone).map((x) => x.mode)).toEqual(['app:point-to-point']);
-  });
-
-  // Purpose (the review of #1037): a way tapped before Where? shows as chosen at once; a Location picked after it fills
-  // in Point to point, the latest choice winning, as a place started in before does (DG1).
-  it('shows a tap before Where?, and a Location picked after fills in again', async () => {
-    const { gm, campaign } = table();
-    withLocations(campaign, gm);
-    const user = await openGm(gm);
-    const sheet = await openDepart(user);
-    const how = within(sheet.getByRole('group', { name: 'Exploration method' }));
-    await user.click(how.getByRole('button', { name: 'Under the quay' }));
-    expect(chosen(how)).toEqual(['Under the quay']);
-    await user.click(sheet.getByRole('button', { name: 'Where?: Pick a Location' }));
-    await user.click(await screen.findByRole('button', { name: 'Show The Shingle Beach' }));
-    await user.click(screen.getByRole('button', { name: 'The Landing' }));
-    await sheet.findByRole('button', { name: 'Where?: The Landing, The Shingle Beach' });
-    expect(chosen(how)).toEqual(['Point to point']);
   });
 
   // Purpose (p2p-6; B8's Departures 3 and 5): once under way point to point, the GM's step is one unit of the ways
@@ -443,9 +340,9 @@ describe("the Start expedition sheet's Where?:Locations only (p2p-2, p2p-5; page
     world.tables.library_entries.push({ id: 'entry-route-anchorage-jetty', pack_id: 'pack-isle', kind: 'route', pack_entry_id: 'anchorage-jetty', name: 'anchorage-jetty', data: { from: 'a3-anchorage', to: 'a4-jetty', travel: [{ by: 'row', name: 'Rowing', value: 1, unit: 'hour' }] } });
     const user = await openGm(gm);
     const sheet = await openDepart(user);
-    await user.click(sheet.getByRole('button', { name: 'Where?: Pick a Location' }));
+    await user.click(sheet.getByRole('button', { name: 'Where: Pick a Location' }));
     await user.click(await screen.findByRole('button', { name: 'The Anchorage' }));
-    await user.click(await sheet.findByRole('button', { name: 'Start' }));
+    await startExpedition(user);
     await screen.findByRole('heading', { name: /^Point to point, / });
     const clock = () => Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds);
     const before = clock();
@@ -454,64 +351,40 @@ describe("the Start expedition sheet's Where?:Locations only (p2p-2, p2p-5; page
   });
 });
 
-describe("the Start expedition sheet's pickstays in the sheet (#864's review)", () => {
-  // Purpose: a way picked in the sheet and left with ✕ changes nothing in town: Advance time still steps a part of the
-  // day, and the part of the day's tile stays; the sheet opens again with no way chosen until Where? is picked, then on
-  // the town's own way.
+describe("Start expedition's pick stays in the sheet (#864's review)", () => {
+  // Purpose: a place and a way picked in the sheet and left with ✕ change nothing in town: Advance time still steps a
+  // part of the day, the part of the day's tile stays and no way is kept; the sheet opens again with nothing picked.
   it('a pick left with ✕ leaves the town step and the tile as they were', async () => {
     const { gm } = table();
     const user = await openGm(gm);
     const sheet = await openDepart(user);
-    await user.click(within(sheet.getByRole('group', { name: 'Exploration method' })).getByRole('button', { name: 'Under the quay' }));
-    // A tap before Where? shows at once (the review of #1037).
-    expect(chosen(within(sheet.getByRole('group', { name: 'Exploration method' })))).toEqual(['Under the quay']);
+    await typePlace(user, 'Bog Ford', WHERE, sheet);
+    await user.click((await wayOfExploring(user)).getByRole('button', { name: 'Dungeon' }));
     await user.click(sheet.getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: DEPART_SHEET })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Start expedition' })).toBeNull());
     expect(factLabels()).toEqual(['Part of the day']);
     await user.click(await nextStep('Advance time'));
     await waitFor(() => expect(within(facts()!).getByText('Afternoon')).toBeTruthy());
     expect(world.tables.events.filter((e) => e.type === 'time.partOfDay')).toHaveLength(1);
-    expect(chosen(await departModes(user))).toEqual([]);
-    await typePlace(user, 'Bog Ford', /^Where\?:/, await openDepart(user));
-    expect(chosen(await departModes(user))).toEqual(['Market town']);
+    expect(world.tables.exploration_choices).toEqual([]);
+    expect((await openDepart(user)).getByRole('button', { name: 'Where: Pick a Location' })).toBeTruthy();
   });
 });
 
-describe('the Start expedition sheet startson the right way (fno-1)', () => {
-  /** An ended expedition by the turn ("Under the quay") with its one group left at a settlement or at an ordinary place. */
-  function endedTripLeftAt(campaign: string, gm: string, where: 'town' | 'ordinary') {
-    world.tables.expeditions.push({ id: 'old-trip', campaign_id: campaign, session_id: null, mode: 'cellars', started_at: 0, ended_at: 3600, who_went: [], summary: null, started_by: gm, undone: false, version: 2 });
+describe('Start expedition in a settlement (#1695; 05 ST1)', () => {
+  // Purpose: a settlement explored as the Wilderness starts on the setting's town mode, by the part of the day, before
+  // its mode by the day; an ordinary place there starts by the day.
+  it('starts on the town mode, an ordinary place by the day', async () => {
+    const { gm, campaign } = table({ more: [['Day by day', 'day']] });
     world.tables.places.push({ id: 'quay', campaign_id: campaign, name: 'Lantern Quay', description: '', version: 1, undone: false, settlement: { size: 'small', population: null }, safety: null });
-    world.tables.places.push({ id: 'ford', campaign_id: campaign, name: 'Bog Ford', description: '', version: 1, undone: false, settlement: null, safety: null });
-    world.tables.group_places.push({ id: 'old-visit', campaign_id: campaign, expedition_id: 'old-trip', group_number: 1, place_id: where === 'town' ? 'quay' : 'ford', shown: false, moved_on: false, undone: false, created_at: '2026-11-01T12:00:00Z' });
-  }
-  /** The way the sheet starts on once a place that gives none of its own is picked (B7: unset before). */
-  async function startsOn(user: Awaited<ReturnType<typeof openGm>>) {
-    await typePlace(user, 'Reed Hollow', /^Where\?:/, await openDepart(user));
-    return chosen(await departModes(user));
-  }
-
-  // Purpose: with a town way in the setting and no expedition ever started, the sheet starts on the town way.
-  it('no expedition ever: the sheet opens on the town way', async () => {
-    const { gm } = table();
     const user = await openGm(gm);
-    expect(await startsOn(user)).toEqual(['Market town']);
-  });
-
-  // Purpose: after an expedition that ended with the group at a settlement, the sheet starts on the town way, not the last expedition's mode.
-  it('after an expedition ended in a settlement: the town way, not the last mode', async () => {
-    const { gm, campaign } = table();
-    endedTripLeftAt(campaign, gm, 'town');
-    const user = await openGm(gm);
-    expect(await startsOn(user)).toEqual(['Market town']);
-  });
-
-  // Purpose: after an expedition that ended at an ordinary place, the sheet starts on the last expedition's own mode.
-  it("after an expedition ended at an ordinary place: the last expedition's mode", async () => {
-    const { gm, campaign } = table();
-    endedTripLeftAt(campaign, gm, 'ordinary');
-    const user = await openGm(gm);
-    expect(await startsOn(user)).toEqual(['Under the quay']);
+    await startExpedition(user, 'Lantern Quay', null);
+    expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
+    cleanup();
+    world.tables.expeditions.at(-1)!.ended_at = MORNING;
+    const again = await openScene(gm);
+    await startExpedition(again, 'Bog Ford', null);
+    expect(await screen.findByRole('heading', { name: 'Day by day, day 1' })).toBeTruthy();
   });
 });
 
@@ -527,7 +400,7 @@ describe("downtime's top (S5, T5; a placeholder, dw-1)", () => {
     expect(factLabels().filter((l) => l !== 'Weather')).toEqual([]);
     expect(screen.queryByText(/light left|^Night\.$|Dusk|^Morning\.$/)).toBeNull();
     // Start expedition opens the same sheet, and starts from downtime.
-    await startExpedition(user);
+    await startExpedition(user, undefined, 'Wilderness');
     expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
   });
 });

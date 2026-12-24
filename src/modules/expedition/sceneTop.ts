@@ -2,20 +2,17 @@
 // mockups, approved 2026-11-14, st-1 to st-8). Pure: the band's session line, heading and date line (S1), the session's
 // three states (S9: none, paused, running; st-2), and the four facts with their due states (S4: Weather, Light, Rest,
 // Encounter check; st-1, st-5, mc-39b). A fact the setting has no rule for is absent (null). Also the town's top (S5:
-// `showsTownTop`, the part of the day) and the Depart sheet's starting mode (S5 and fno-1: `departModeOf`,
-// `departSheetModeOf`, `partyInSettlement`, which reads the places the screen already loaded), and the Depart sheet of
-// p2p-5 (B7: its Locations grouped under their Area, `departLocationGroups`; the method a place fills in,
-// `placeMethodOf`, `departMethodOf`). Nothing here is the GM's
+// `showsTownTop`, the part of the day; its mode, `departModeOf`), and Start expedition's Locations grouped under their
+// Area (p2p-5: `departLocationGroups`). Nothing here is the GM's
 // alone: what goes in is what the screen already holds, so the players' top (S15) can use the same words.
 import { possessive } from '../../core/nameWords.ts';
 import type { SetIconName } from '../../ui/iconSet.ts';
-import { isPartOfDay, type Amount } from './clock.ts';
-import { POINT_TO_POINT_ID, type Chance, type Mode, type WeatherIcon } from './modes.ts';
-import { isSettlement, type Place } from './placePlay.ts';
+import type { Amount } from './clock.ts';
+import type { Chance, Mode, WeatherIcon } from './modes.ts';
+import type { Place } from './placePlay.ts';
 import { checkChanceWords, checkWhenWords, ruleBlocks, type ChainEntry, type RuleBlock } from './placeRules.ts';
-import { areaOf as areaAbove, methodOfArea } from './areas.ts';
 import { isCastLight, type CharacterLight } from './lightPlay.ts';
-import { ancestorsOf, byMapNumber, childrenOf, isArea, isLocation, packsWithPlaces, rootsOf, searchPlaces, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, childrenOf, inPlaceOrder, isArea, isLocation, packsWithPlaces, rootsOf, searchPlaces, type PackPlace } from './placeTree.ts';
 
 /** The session's state (S9): never played, played before with none running (paused), or running. */
 export type SessionState = 'none' | 'paused' | 'running';
@@ -504,77 +501,11 @@ export function partOfDayFact(part: Part, next: Part, options: { advance?: boole
 }
 
 /**
- * The town's current mode: the GM's pick, else the newest expedition's mode (dt-2), else the setting's first. The Depart
- * sheet's own start adds fno-1's town way on top (`departSheetModeOf`).
+ * The town's current mode: the GM's pick, else the newest expedition's mode (dt-2), else the setting's first. An
+ * expedition stores its own (`startModeOf`, #1695).
  */
 export function departModeOf<M extends { id: string }>(modes: readonly M[], picked: string | null, last: string | null): M | undefined {
   return modes.find((m) => m.id === picked) ?? modes.find((m) => m.id === last) ?? modes[0];
-}
-
-/** The town way of exploring (07 Settlements): the setting's first mode whose step is a part of the day. */
-function townWayOf<M extends { id: string; step: { unit: string } }>(modes: readonly M[]): M | undefined {
-  return modes.find((m) => isPartOfDay(m.step.unit));
-}
-
-/**
- * The mode the Depart sheet starts on (fno-1, Francis, "A", 2026-11-15, design/rulings/dec-morning-2026-11-15.md): the
- * GM's pick on the sheet; else the town way when no expedition has ever been started (`last` null) or the party is in a
- * settlement; else today's rule (the newest expedition's mode, else the first). A setting with no town way keeps
- * today's rule. The town's own current mode is unchanged (`departModeOf`).
- */
-export function departSheetModeOf<M extends { id: string; step: { unit: string } }>(
-  modes: readonly M[],
-  input: { picked: string | null; last: string | null; inSettlement: boolean },
-): M | undefined {
-  const picked = modes.find((m) => m.id === input.picked);
-  if (picked) return picked;
-  const town = input.last === null || input.inSettlement ? townWayOf(modes) : undefined;
-  return town ?? departModeOf(modes, null, input.last);
-}
-
-/**
- * The party is in a settlement between expeditions (fno-1): every group stands at a place that is a settlement (the
- * pack's mark, or Safe or Hostile; `isSettlement`). A group with no place, or no groups, is not. Read from the newest
- * expedition's last places (`loadLastPlaces`), the town screen's own read.
- */
-export function partyInSettlement(groups: readonly { place: Pick<Place, 'settlement' | 'safety'> | null }[]): boolean {
-  return groups.length > 0 && groups.every((g) => isSettlement(g.place));
-}
-
-/**
- * The method a picked place gives the Depart sheet (p2p-5, p2p-6; page 24, DP1, approved 2026-11-18): a Location
- * (`isLocation`: a `location` that isn't a hex) is travelled point to point, along its routes' ways; any other
- * place gives none, and the sheet keeps today's start for it (`departMethodOf`). A stand-in rule: the rulings say
- * "filled in from the place" and draw The Anchorage as Point to point, without saying how other places read.
- */
-export function placeMethodOf(place: Pick<PackPlace, 'type' | 'hex'> | null | undefined): string | null {
-  return place && isLocation(place) ? POINT_TO_POINT_ID : null;
-}
-
-/**
- * The quiet line under the Depart sheet's method when a pack's place gave it (FX2-13, fx2-24; page 72, 72-G1, P5):
- * "Point to point is The Drowned Steps’ own way in, from the adventure." The pack is named by its kind (the adventure,
- * the setting), else by its own name. The sheet shows no line for a method the GM picked by hand, or one the app chose.
- */
-export function departSourceLine(method: string, place: Pick<PackPlace, 'name' | 'packKind' | 'packName'>): string {
-  const from = place.packKind === 'adventure' ? 'the adventure' : place.packKind === 'setting' ? 'the setting' : place.packName;
-  return `${method} is ${possessive(place.name)} own way in, from ${from}.`;
-}
-
-/**
- * The method the Depart sheet shows (p2p-5; page 24, DP1): the pick, which the picked place fills in
- * (`placeMethodOf`) and the GM's tap sets, shown as soon as it is made (before Where? too: the review of #1037);
- * with no pick, unset (null) until a place is picked, then today's start (`departSheetModeOf`: fno-1's town way, else
- * the newest expedition's mode, else the first).
- */
-export function departMethodOf<M extends { id: string; step: { unit: string } }>(
-  methods: readonly M[],
-  input: { picked: string | null; placed: boolean; last: string | null; inSettlement: boolean },
-): M | null {
-  const picked = methods.find((m) => m.id === input.picked);
-  if (picked) return picked;
-  if (!input.placed) return null;
-  return departSheetModeOf(methods, input) ?? null;
 }
 
 /**
@@ -606,25 +537,7 @@ export function arrivalAreasFound(places: readonly PackPlace[], query: string): 
   return searchPlaces([...arrivals.keys()], query, Infinity).map((area) => ({ area, arrival: arrivals.get(area)! }));
 }
 
-/**
- * The method the Area of a picked Location gives the Depart sheet (EB2, elb-2, elb-10, elb-11; 69-16): the Area's
- * `mode` read by EB1's one function (`methodOfArea`, a mode id of `modes` or point to point's), with that Area for its
- * line. Null where the place is no Location, sits in no Area, or its Area has no `mode`: the sheet then fills in as
- * built (`placeMethodOf`, with `departSourceLine`).
- */
-export function departAreaMethod(places: readonly PackPlace[], place: PackPlace, modes: readonly Mode[]): { method: string; area: PackPlace } | null {
-  if (!isLocation(place)) return null;
-  const area = areaAbove(place, places);
-  if (!area?.areaMode) return null;
-  return { method: methodOfArea(area.areaMode, modes), area };
-}
-
-/** The quiet line under the Depart sheet's method when the Area filled it in (EB2, finding 1; 69-16): "Set by The Sunken Mill." */
-export function departSetByLine(area: Pick<PackPlace, 'name'>): string {
-  return `Set by ${area.name}.`;
-}
-
-/** One group of the Depart sheet's Where? (page 24, DP1): its Area's name over its Locations. */
+/** One group of Start expedition's Where (page 44, DP3): its Area's name over its Locations. */
 export interface LocationGroup {
   /** "<packId>:<entryId>" of the Area, or "pack:<packId>" where a Location has no place above it. */
   key: string;
@@ -641,16 +554,16 @@ function areaOf(places: readonly PackPlace[], place: PackPlace): PackPlace | nul
   return above.find(isArea) ?? above[0] ?? null;
 }
 
-/** The Area's name under a picked Location's name on the Depart sheet (DP1: "The Anchorage", then "The Drowned Harbour"). */
+/** The Area's name under a picked Location's name in Start expedition's Where (97-G55: "The Anchorage", then "The Drowned Harbour"). */
 export function departAreaName(places: readonly PackPlace[], place: PackPlace): string | null {
   return isLocation(place) ? (areaOf(places, place)?.name ?? null) : null;
 }
 
 /**
- * The Locations the Depart sheet's Where? lists (p2p-2, p2p-5; page 24, DP1): only Locations, each group headed by its
+ * The Locations Start expedition's Where lists (p2p-2, p2p-5; page 44, DP3): only Locations, each group headed by its
  * Area's name, never an Area or a Region as a row. Groups follow each pack's own tree, depth first, in the packs'
- * order, so a Location under another Location stays in its Area's group; a group's rows are in the Locations' order
- * (`byMapNumber`, Q1: no map number first, then by number). Empty where no attached pack gives a
+ * order, so a Location under another Location stays in its Area's group; a group's rows are in the order of places the
+ * party can go to (`inPlaceOrder`, #821: by number, then by name, no number last). Empty where no attached pack gives a
  * Location (the sheet then offers today's picker, the plan's ⚑ 6).
  */
 export function departLocationGroups(places: readonly PackPlace[]): LocationGroup[] {
@@ -673,7 +586,7 @@ export function departLocationGroups(places: readonly PackPlace[]): LocationGrou
   };
   for (const pack of packsWithPlaces(places)) walk(rootsOf(places, pack.packId));
   // Within a group, the Locations' own order (Q1): a Location under another one joins its Area's group in that order too.
-  return [...groups.values()].map((group) => ({ ...group, locations: byMapNumber(group.locations, (p) => p.key) }));
+  return [...groups.values()].map((group) => ({ ...group, locations: inPlaceOrder(group.locations) }));
 }
 
 /** A group's key (`LocationGroup.key`): its Area's, else the pack's. */

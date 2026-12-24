@@ -19,12 +19,12 @@ const HARBOUR = /The Drowned Marches of the Lantern Coast/;
 const QUAY = /The Reedmouth Quay/;
 
 const STATES: { name: string; query: string; campaign: RegExp; rows: string[] }[] = [
-  { name: 'before the first session', query: 'placePage=spots', campaign: HARBOUR, rows: ['End expedition', 'Start session', 'Grant XP', 'Advance time', 'Split party', 'Exploration Wilderness'] },
-  { name: 'paused on an expedition', query: 'placePage=spot&session=paused', campaign: HARBOUR, rows: ['End expedition', 'Resume session', 'Grant XP', 'Advance time', 'Split party', 'Exploration Wilderness'] },
+  { name: 'before the first session', query: 'placePage=spots', campaign: HARBOUR, rows: ['End expedition', 'Start session', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration Wilderness'] },
+  { name: 'paused on an expedition', query: 'placePage=spot&session=paused', campaign: HARBOUR, rows: ['End expedition', 'Resume session', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration Wilderness'] },
   // Split already: no Split party, as the groups' own cards put them together again.
-  { name: 'a split party', query: 'placePage=spot&session=running&split=1', campaign: HARBOUR, rows: ['End expedition', 'End session', 'Grant XP', 'Advance time', 'Exploration Wilderness'] },
-  { name: 'in a settlement', query: 'town=town', campaign: QUAY, rows: ['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', 'Exploration', 'Start downtime'] },
-  { name: 'in downtime', query: 'town=downtime', campaign: QUAY, rows: ['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', 'Exploration', 'End downtime', '+1 week', 'To day'] },
+  { name: 'a split party', query: 'placePage=spot&session=running&split=1', campaign: HARBOUR, rows: ['End expedition', 'End session', 'Grant XP', 'Advance time', 'Timers', 'Hooks and rumours', 'Exploration Wilderness'] },
+  { name: 'in a settlement', query: 'town=town', campaign: QUAY, rows: ['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration', 'Start downtime'] },
+  { name: 'in downtime', query: 'town=downtime', campaign: QUAY, rows: ['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration', 'End downtime', '+1 week', 'To day'] },
 ];
 
 const panel = (page: Page) => page.locator('.top-row .more-menu__panel');

@@ -91,6 +91,7 @@ import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, With
 import { SceneTime } from './SceneTime.tsx';
 import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
+import { GmTimers } from './gmTimers.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
@@ -636,6 +637,7 @@ export function GmCampaign({
       <HeaderFoldProvider fold={fold}>
       <SceneHeaderProvider header={sceneHeader}>
       <GmNoticesProvider>
+      <GmTimers db={db} user={user} campaignId={campaign.id} active={onScene && !viewing}>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
@@ -865,6 +867,7 @@ export function GmCampaign({
       </div>
     </section>
           </BelowTopRowProvider>
+      </GmTimers>
       </GmNoticesProvider>
       </SceneHeaderProvider>
       </HeaderFoldProvider>

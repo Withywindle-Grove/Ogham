@@ -3,7 +3,7 @@
 //   * in town the step reads "Advance time" and is plain, and "Part of the day" stands with it under the place's card
 //     (#1669), with no Light fact; the header says the session and the day, with the sun's place in the day (#1670);
 //   * the ⋯ menu's rows between expeditions, in order (#1670; 97-G2): Start expedition first, the town's or downtime's own last;
-//   * Start expedition opens its sheet: Where?, "Exploration method" as the switch (B7), and Start as the sheet's accent;
+//   * Start expedition opens its sheet (#1695): Where alone until a place is picked, and Start as its accent;
 //   * in downtime "Next day" stands plain, nothing is the accent, and no fact shows (no weather yet);
 //   * Start expedition only while a session runs (p2p-4; B6): with no session yet (the layout page's new campaign,
 //     `?date=1`) the Move on tile is Start, the accent; with the session paused (End session in ⋯) it is Resume (97-G40);
@@ -61,7 +61,7 @@ for (const width of [375, 680, 834, 1024] as const) {
         test(`the menu in ${town}`, async ({ page }) => {
           await openQuay(page, town);
           await openTimeOptions(page);
-          await expect(menuRows(page)).toHaveText(['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Split party', 'Exploration', ...own]);
+          await expect(menuRows(page)).toHaveText(['Start expedition', 'End session', 'Grant XP', 'Advance time', 'Timers', 'Split party', 'Hooks and rumours', 'Exploration', ...own]);
           await page.screenshot({ path: `test-results/layout-screens/town-menu-${town}-${width}-${scheme}.png` });
           expect(await layoutProblems(page)).toEqual([]);
           expect(await accessibilityProblems(page)).toEqual([]);
@@ -98,12 +98,13 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose: Start expedition opens its sheet, with Where?, the method as a grid (fx2-24) and Start as its accent.
-      test('the Start expedition sheet', async ({ page }) => {
+      // Purpose (SB2, #1695): the town's ⋯ opens Start expedition's sheet: Where, no way of exploring before a place is
+      // picked, and Start as its accent.
+      test("Start expedition's sheet", async ({ page }) => {
         await openQuay(page, 'town');
         const sheet = await openDepart(page);
-        await expect(sheet.getByRole('group', { name: 'Exploration method' })).toHaveClass(/button-row--grid/);
-        await expect(sheet.getByRole('button', { name: 'Where?: Pick a Location' })).toBeVisible();
+        await expect(sheet.getByRole('button', { name: 'Where: Pick a Location' })).toBeVisible();
+        await expect(sheet.getByRole('group', { name: 'Way of exploring' })).toHaveCount(0);
         await expect(sheet.getByRole('button', { name: 'Start' })).toHaveClass(/button-primary/);
         // The sheet's only accent is its Start (sa-1).
         await expect(sheet.locator('.button-primary')).toHaveCount(1);
@@ -112,11 +113,11 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose: Where? opened from the sheet shows the place picker as its own pop-up (docs/06, Place picker), not a sheet
-      // within the sheet, and it fits.
+      // Purpose: Where opened from Start expedition's sheet shows the place picker as its own pop-up (docs/06, Place
+      // picker), not a sheet within the sheet, and it fits.
       test('the place picker from Start expedition', async ({ page }) => {
         await openQuay(page, 'town');
-        await (await openDepart(page)).getByRole('button', { name: /^Where\?:/ }).click();
+        await (await openDepart(page)).getByRole('button', { name: /^Where: / }).click();
         await expect(page.getByRole('button', { name: /^Other: / })).toBeVisible();
         await expect(page.locator('.dialog--sheet')).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/town-depart-picker-${width}-${scheme}.png` });

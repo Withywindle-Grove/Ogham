@@ -118,7 +118,7 @@ it('a 3-day trek: weather, a lost check, a forage and a camp, each step checked'
   let user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1');
-  await startExpedition(user);
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(travelRow()).toMatchObject({ day: 0, total: 12, spent: 0, forced: 0, pace: 'foot' }));
   expect(await (await travelCard()).findByRole('button', { name: /^Leagues 12 of 12/ })).toBeTruthy();
@@ -487,7 +487,7 @@ it("an encounter check by terrain shows the odds of the party's ground", async (
   const user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1');
-  await startExpedition(user);
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(live(world.tables.travel_groups)).toHaveLength(1));
   // No ground yet: the check's own odds.
@@ -523,7 +523,7 @@ it('a night check answered from the Encounter tile is not due again at Next day'
   const user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1');
-  await startExpedition(user);
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await timeOption(user, 'Camp');
   await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
@@ -549,7 +549,7 @@ it("a check made from the Encounter tile at midday doesn't answer the night chec
   const user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1');
-  await startExpedition(user);
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await user.click((await encounterSheet()).getByRole('radio', { name: /Bog lurkers/ }));
   await waitFor(() => expect(live(world.tables.check_results)).toHaveLength(1));
@@ -587,7 +587,7 @@ it("the Encounter sheet follows a move's Undo, and offers the terrain's table", 
   const user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1');
-  await startExpedition(user);
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(live(world.tables.travel_groups)).toHaveLength(1));
   const moveTo = async (terrain: RegExp) => {
@@ -644,7 +644,7 @@ it("a forced march on a day the GM started away from Scene still makes the force
   let user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1');
-  await startExpedition(user);
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(row()).toMatchObject({ day: 0, total: 12, spent: 0, forced: 0 }));
   // Day 1: a move beyond the day's points owes 11 tomorrow.
@@ -702,7 +702,7 @@ it("after Next day tapped away from Scene, a player's travel card shows the new 
   const user = await open(gm, true);
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await screen.findByText('Session 1');
-  await startExpedition(user);
+  await startExpedition(user, undefined, 'Wilderness');
   await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
   await waitFor(() => expect(row()).toMatchObject({ day: 0, total: 12, spent: 0 }));
   // Day 1: a move of 5.

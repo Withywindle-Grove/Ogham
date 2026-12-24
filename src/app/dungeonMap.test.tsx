@@ -17,19 +17,20 @@
 //   * the S of a secret door shows only while it is not found; what players don't see is dim;
 //   * a door held from players only because the app can't tell which is a hidden way's own lets the plan through, with no S;
 //   * a level with no grid says so, with nothing to move; the second group's marker shows its number.
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import { FILES_BUCKET } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
+import { loadBigMapLevels, type BigMapLevels } from '../modules/expedition/bigMap.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { DungeonMap } from './DungeonMap.tsx';
 import { PlaceMapPart } from './PlaceMap.tsx';
 import { useBigMapHere } from './useBigMapHere.tsx';
-import { DOORS_FAILED_WORDS } from './useLevelDoors.ts';
+import { DOORS_FAILED_WORDS, useSentDoors } from './useLevelDoors.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -186,6 +187,19 @@ describe('what opens the big map (DM4, stories 8 and 9)', () => {
     expect(world.tables.level_door_ties[0]).toMatchObject({ grid_id: 'grid-ground', ties: [{ door: 0, route: 'gt-store-door' }] });
   });
 
+  // Purpose (#1955): after a pack update players are sent no door here until the doors are sent again, so a map that stays
+  // open sends them again, also when the update changed nothing of this dungeon's own doors.
+  it('sends the doors again after a pack update that leaves them as they were', async () => {
+    const read = async () => (await loadBigMapLevels(db(), campaign, { pack: { packId: 'pack-gull', entryId: 'gt-ground' } })) as BigMapLevels;
+    const { result, rerender } = renderHook(({ dungeon }) => useSentDoors(db(), gm(), campaign, dungeon), { initialProps: { dungeon: await read() } });
+    await waitFor(() => expect(result.current.sent).toBe(true));
+    const { shape, ties } = structuredClone(world.tables.level_door_ties[0]!);
+    world.tables.library_entries.push({ id: 'entry-mill', pack_id: 'pack-gull', kind: 'location', pack_entry_id: 'mill', name: 'The mill', removed: false, data: { id: 'mill', name: 'The mill', type: 'area' } });
+    rerender({ dungeon: await read() });
+    await waitFor(() => expect(world.tables.level_door_ties[0]!.shape).not.toBe(shape));
+    expect(world.tables.level_door_ties[0]!.ties).toEqual(ties);
+  });
+
   // Purpose (#1791): opening the big map sends the doors too; when they don't go, the GM is told on the map that players
   // may not see them, and the next open that sends them says nothing.
   it('sends the doors when the map opens, and says on the map when they did not go', async () => {
@@ -308,7 +322,7 @@ describe('the sheet (97-G60)', () => {
     if (!point) delete (world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-store-door')!.data as Record<string, unknown>).door;
     open();
     const frame = await loaded();
-    await waitFor(() => expect(world.tables.level_door_ties[0]?.ties).toEqual([{ door: 0, route: 'gt-store-door', hidden: true }]));
+    await waitFor(() => expect(world.tables.level_door_ties[0]?.ties).toEqual([{ door: 0, route: 'gt-store-door', hidden: true, ...(point ? {} : { guess: true }) }]));
     expect(document.querySelectorAll('.big-map__door--secret')).toHaveLength(marked);
     expect(document.querySelectorAll('.gm-map__secret')).toHaveLength(marked);
     await drag(frame, [7, 3], [2, 3]);
@@ -497,6 +511,20 @@ describe('Next turn (pts-13)', () => {
     expect(onClose).not.toHaveBeenCalled();
     view.rerender(theMap({ onNextTurn, onClose, turnAt: 600 }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  // Purpose (review of #2043): the map stays up while it reads what the turn explored. A second tap in that moment must
+  // not make a second turn.
+  it('makes one turn, though it is tapped again before the map closes', async () => {
+    const [onNextTurn, onClose] = [vi.fn(() => true), vi.fn()];
+    const view = open({ onNextTurn, onClose });
+    await loaded();
+    fireEvent.click(nextTurn());
+    await waitFor(() => expect(onNextTurn).toHaveBeenCalledTimes(1));
+    view.rerender(theMap({ onNextTurn, onClose, turnAt: 600 }));
+    fireEvent.click(nextTurn());
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onNextTurn).toHaveBeenCalledTimes(1);
   });
 
   // Purpose: with no plan it works too (time passes, nobody moves); and a clock that another tap moved does not close a map
