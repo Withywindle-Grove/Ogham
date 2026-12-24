@@ -27,7 +27,7 @@ import { readPackLocations, renamedLocationId, type PackLocationReads } from './
 import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../library/ruleText.ts';
 import { readCheck, type Chance, type Check } from './modes.ts';
 import { facesWords } from './partyModifiers.ts';
-import { pickColumns, readTable, resultOf, rowLabel, rowText, type ReadTable } from './tables.ts';
+import { readTable, wholeTable, type ReadTable } from './tables.ts';
 import { placeRuleSentence } from './placeLog.ts';
 
 /**
@@ -38,7 +38,7 @@ export type RuleBlock =
   | { kind: 'p'; lead: string; text: string }
   | { kind: 'h'; text: string }
   | { kind: 'list'; items: string[]; numbered?: true }
-  /** `byRoll`: a table drawn from a table entry with a die (pp-9), its first column the die's ranges, kept whole. */
+  /** `byRoll`: a table with a die, written in the text or drawn from a table entry (pp-9): its first column, the die's ranges, is kept whole. */
   | { kind: 'table'; title: string; columns: string[]; rows: string[][]; byRoll?: true }
   | { kind: 'box'; title: string; blocks: RuleBlock[] }
   | { kind: 'source'; text: string };
@@ -187,14 +187,10 @@ export function tablesOf(entries: readonly { kind: string; packEntryId: string; 
   };
 }
 
-/**
- * A table named by id, drawn as a titled table block (pp-9): its title the table's name, its die over the rows' ranges,
- * then each row's result (a matrix's results under its columns' names), every row as the one row reader gives it.
- */
+/** A table named by id, drawn as a titled table block (pp-9): its title the table's name, then the whole table. */
 function tableBlock(table: ReadTable): RuleBlock {
-  const matrix = pickColumns(table);
-  const rows = table.rows.map((row) => [rowLabel(row), ...(matrix.length > 0 ? matrix.map((column) => words(resultOf(table, row, column) ?? '')) : [words(rowText(table, row, null))])]);
-  return { kind: 'table', title: words(table.name), columns: [table.die ?? '', ...(matrix.length > 0 ? matrix : [''])], rows, ...(table.die ? { byRoll: true as const } : {}) };
+  const { columns, rows } = wholeTable(table);
+  return { kind: 'table', title: words(table.name), columns, rows: rows.map(([label = '', ...results]) => [label, ...results.map(words)]), ...(table.die ? { byRoll: true as const } : {}) };
 }
 
 /**
@@ -223,7 +219,7 @@ function drawnBlock(block: ReadBlock, tableOf: TableOf | undefined): RuleBlock[]
     case 'list':
       return [{ kind: 'list', items: block.items.map(words), ...(block.numbered ? { numbered: true as const } : {}) }];
     case 'table':
-      return [{ kind: 'table', title: words(block.title), columns: block.columns.map(words), rows: block.rows.map((row) => row.map(words)) }];
+      return [{ kind: 'table', title: words(block.title), columns: block.columns.map(words), rows: block.rows.map((row) => row.map(words)), ...(block.die ? { byRoll: true as const } : {}) }];
     case 'tableRef': {
       const table = tableOf?.(block.tableId) ?? null;
       return table ? [tableBlock(table)] : [];

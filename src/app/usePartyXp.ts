@@ -14,9 +14,9 @@ import { xpSourcesOf } from '../modules/library/levelUpRules.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
 
-/** The name of the pack whose rules set gives the place gate, else the top one that says anything about XP; one an option switches off is left out (#936). */
+/** The name of the pack whose rules set gives the place gate, else the top one that says anything about XP. */
 export function xpPackName(setting: CampaignSetting): string {
-  const sets = (setting.rulesSetsByPack ?? []).filter((s) => !s.optionOff);
+  const sets = setting.rulesSetsByPack ?? [];
   const says = (rules: Record<string, unknown>) => rules.xp !== undefined || rules.levelUp !== undefined;
   const top = [...sets].reverse().find((s) => says(s.rules));
   return top ? (setting.packs.find((p) => p.packId === top.packId)?.shortName ?? '') : '';

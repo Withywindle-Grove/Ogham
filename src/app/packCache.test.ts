@@ -15,7 +15,7 @@ import { memoryPackStore, type MemoryPackStore } from '../testing/memoryPackStor
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { CampaignLog } from './campaignLog.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries, loadCampaignSetting } from './campaignSetting.ts';
-import { CACHE_FORMAT, CAMPAIGNS_KEPT, claimDevice, deviceCopy, deviceOwner, keepOnlyCampaigns, releaseDevice, storeCampaign, storeSettled, useCopyStore, usePackStore } from './packCache.ts';
+import { CACHE_FORMAT, CAMPAIGNS_KEPT, claimDevice, deviceCopy, deviceOwner, keepOnlyCampaigns, releaseDevice, STORE_WAIT, storeCampaign, storeSettled, useCopyStore, usePackStore } from './packCache.ts';
 import type { CopiedSlice } from '../core/storeCopy.ts';
 import { memoryStoreCopy, type MemoryStoreCopy } from '../testing/memoryStoreCopy.ts';
 import { CampaignRules } from './RulesBrowser.tsx';
@@ -181,6 +181,30 @@ describe('condition 1: one person’s copies, exactly as sent', () => {
     const rows = await load();
     expect(rows?.entries.length).toBe(2);
     expect(downloads).toEqual([['pack-mire']]);
+  });
+
+  // Purpose (#1987): a device whose storage hangs (it neither answers nor fails) still gets the setting rules, from the
+  // network, after a short wait; nothing is stored, then or once the storage answers again.
+  it('a device whose storage never answers still gets the setting rules after a short wait, and nothing is stored', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const owner = store.owner;
+      let answerAgain: () => void = () => undefined;
+      const hung = new Promise<void>((done) => (answerAgain = done));
+      store.owner = () => hung.then(owner);
+      const reading = loadCampaignSetting(world.db, gm, campaignId);
+      await vi.advanceTimersByTimeAsync(STORE_WAIT - 1);
+      expect(rulesAsked).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect((await reading)?.items.map((i) => i.packEntryId)).toEqual(['reed-lantern']);
+      expect(downloads).toEqual([['pack-mire']]);
+      answerAgain();
+      await storeSettled();
+      expect(storedPackIds()).toEqual([]);
+      expect(store.state.campaigns.size).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

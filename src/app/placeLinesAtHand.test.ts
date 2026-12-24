@@ -8,7 +8,7 @@
 //   4. A character who uses the Ferryman's block gets the short row; one with a block of their own keeps their own line.
 //   5. Each row has a name, never a machine id; a thing the packs lack on a pack-made place says so.
 //   6. A link in a fact (pw-5) opens the book entry it names, from the pack it names; one not there, or of a kind the
-//      pop-up can't show, opens nothing; for one read each entry is built once.
+//      pop-up can't show, opens nothing, nor does an item sent as its face; for one read each entry is built once.
 //   7. An item's row (fxl-7): its weapon's Damage and Range, through the reader its sheet uses, the first mode's where
 //      the block has none (SB-6), then `description`, else `notes`; a range set out in bands is one figure, its bands'
 //      far ends and its unit (FX1 ⚑ 1, ruled 2026-12-06).
@@ -199,6 +199,17 @@ describe('6. the entry a link names (pw-5, the Link in text)', () => {
     expect(linkDetail(mark('place', 'the-wreck'), PACK, read)).toBeNull();
     expect(linkDetail(mark('table', 'reed-rumours'), PACK, read)).toBeNull();
     expect(linkDetail(mark('statBlock', 'reed-eel'), null, read)).toBeNull();
+  });
+
+  // Purpose (hard rule 5; review of #750): a player's read sends an unidentified item under its own id as its face, with
+  // no name in its data (`private.item_face_data`); a link's words name what the face hides, so it opens nothing.
+  it('opens nothing for an item the reader is sent as its face', () => {
+    const face = { ...ring, name: 'Carved stick', data: { id: ring.packEntryId, category: 'wand', appearsAs: 'Carved stick' } };
+    const masked: AtHandRead = { packs: read.packs, entries: [oil, face] };
+    expect(linkDetail(mark('item', 'reed-bronze-ring'), PACK, masked)).toBeNull();
+    expect(linkDetail(mark('item', 'reed-lamp-oil'), PACK, masked)?.name).toBe('Lamp oil');
+    // Told whole, or read by the GM, it is itself again.
+    expect(linkDetail(mark('item', 'reed-bronze-ring'), PACK, read)?.name).toBe('Bronze ring');
   });
 
   // Purpose (review R2): for one read, each link's entry is built once and kept, so a re-render, a link's check and

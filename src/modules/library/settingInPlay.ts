@@ -25,6 +25,7 @@ import { choicesWithPackKeys, choiceWords } from './settingChoices.ts';
 import { entryKey, resolveStack, stackOrder, type ResolvedEntry } from './stack.ts';
 import { partOff } from './supplementParts.ts';
 import { pickOff } from './supplementGroups.ts';
+import { withFacesMarked } from './itemFace.ts';
 import { titledData } from './sourceTitles.ts';
 
 // The module's whole interface in one place: the readers it settles the choices with, and the attached packs' value.
@@ -65,12 +66,11 @@ export interface CampaignSetting {
    * (kindredLines.ts `kindredsOf`). Absent in fixtures built by hand: read as none, and no row has a line.
    */
   racesAsWritten?: ResolvedEntry[];
-  /** The rules sets in play with their optional rules applied, lowest in the stack first; one an option switches off is left out (#936). */
+  /** The rules sets with their optional rules applied, lowest in the stack first. */
   rulesSets: Record<string, unknown>[];
   /**
-   * The same rules sets, in the same order, each with its pack; here one an option switches off stays, marked
-   * `optionOff`, so a reader leaves it out itself (encounterRulesOf.ts, usePartyXp.ts `xpPackName`). Absent in
-   * fixtures built by hand: read as none.
+   * The same rules sets, in the same order, each with its pack and its `optionOff` mark (the encounter rules' pop-up
+   * reads its pack's name from it, encounterRulesOf.ts). Absent in fixtures built by hand: read as none.
    */
   rulesSetsByPack?: { packId: string; optionOff?: string; rules: Record<string, unknown> }[];
   /** The campaign's items after stacking (one per id: the winner), marked as in `all`. */
@@ -157,7 +157,9 @@ export function bookView<T extends CampaignEntry>(packs: CampaignPack[], entries
  * audit against the real packs read a stack the same way. With the setting, the settled choices, the attached packs
  * and the rule sources (spec setting-in-play).
  */
-export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], settings: Record<string, unknown> | null): SettingInPlay {
+export function settingInPlay(packs: CampaignPack[], sent: CampaignEntry[], settings: Record<string, unknown> | null): SettingInPlay {
+  // An item sent as its face is marked first, before anything below is laid over its data (hard rule 5).
+  const entries = withFacesMarked(sent);
   // The campaign's allowed parts and pick-many members (campaignAllowed.ts; sp-8, sp-11, sp-3): one gate per pack, since
   // part and member ids are each pack's own. An entry its gate keeps out is marked off below, with the reserved key that
   // keeps it out ("$part:<id>", "$pick:<id>"), and kept, so a character who has it still reads it (sp-5). A copy kept
@@ -263,7 +265,7 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
     // Every pack's copy, as the campaign plays it: its own byOption and the attached packs' patches, as for `all`.
     xpTables: entries.filter((e) => e.kind === 'xpTable').map((e) => inPlayOf({ ...e, alsoIn: [], preferred: false })),
     ruleGroups,
-    rulesSets: sets.filter((s) => !s.optionOff).map((s) => s.rules),
+    rulesSets: sets.map((s) => s.rules),
     rulesSetsByPack: sets.map((s) => ({ packId: s.pack.packId, ...(s.optionOff ? { optionOff: s.optionOff } : {}), rules: s.rules })),
     items: resolved.filter((e) => e.kind === 'item').sort((a, b) => a.name.localeCompare(b.name)),
     // The heading and each level's word from the stack (fx2-15, fx2-17): burdenWords.ts.

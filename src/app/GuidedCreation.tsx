@@ -6,6 +6,7 @@
 // keeps every value; Next checks and says what's wrong, never disabled. The app never rolls: scores are rolled at
 // the table and typed in. What's chosen then fills "Who are they?" (Characters.tsx).
 import { packAndPage } from '../modules/library/sourceTitles.ts';
+import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { readSpread, spreadPageBlocks } from '../modules/library/spread.ts';
 import { SpreadPages } from '../ui/SpreadPages.tsx';
 import { entryByRef, stackOrder } from '../modules/library/stack.ts';
@@ -196,8 +197,11 @@ export function GuidedCreation({
   labels: (key: string) => string | undefined;
   /** An ability's full name (cw-11: shown on the Scores step), when there is one; else the short name. */
   names?: (key: string) => string | undefined;
-  /** `picked`: the class's Pick ended these steps (ct-1, Pick → Next); the caller says so with Undo. */
-  onDone: (choice: GuidedChoice, picked?: boolean) => void;
+  /**
+   * `picked`: the class's Pick ended these steps (ct-1, Pick → Next); the caller says so with Undo, which puts back
+   * `before`, the choice as that Pick found it (null: no class was held).
+   */
+  onDone: (choice: GuidedChoice, picked?: { before: GuidedChoice | null }) => void;
   onBack: () => void;
   /** Back in the foot on the first of these steps too (a redo from the review: its Back returns there; cw-11). */
   backOnFirst?: boolean;
@@ -339,7 +343,7 @@ export function GuidedCreation({
     : undefined;
   /** On to Who they are: the draft takes over, so the kept picks go (cw-13), and no later pick is kept again (A12). */
   const finished = useRef(false);
-  const done = (choice: GuidedChoice, picked?: boolean) => {
+  const done = (choice: GuidedChoice, picked?: { before: GuidedChoice | null }) => {
     finished.current = true;
     if (keep) forgetKept(keep.userId, keep.campaignId);
     onDone(choice, picked);
@@ -404,10 +408,10 @@ export function GuidedCreation({
   // is bold. No spread: undefined, and the entry is today's (fx2-28, B2).
   const pagesOf = (entry: ResolvedEntry) => {
     const spread = readSpread(entry.data);
-    if (!spread) return undefined;
+    const blocks = spread ? spreadPageBlocks(spread, tablesOf(setting.all, entry.packId ?? null)) : [];
+    if (!spread || blocks.length === 0) return undefined;
     const pack = setting.packs.find((p) => p.packId === entry.packId);
     const source = spread.sources.length > 0 ? packAndPage(pack?.shortName ?? pack?.name ?? '', spread.sources.join('; '), pack?.sourceTitles) : sourceOf(entry);
-    const blocks = spreadPageBlocks(spread);
     return (foot: ReactNode) => <SpreadPages key={entry.packEntryId} name={entry.name} blocks={blocks} source={source} foot={foot} />;
   };
   // "From Fen rules" under a race's or class's name, only when another pack has one of the same name (sn-1, plan dec-1 1d).
@@ -469,7 +473,13 @@ export function GuidedCreation({
     const left = keys.filter((k) => !touched.includes(k));
     return left.length > 0 ? { scoresAverage: left } : {};
   };
-  const finish = (withTrades: Trade[], later = patronLater) => klass && done({ method: method?.id ?? null, race: kindredWith(klass), klass, rolled, scores: adjust ? tradedScores(afterRace, withTrades, adjust) : afterRace, special: specials(), ...averaged(), ...patronOf(klass, later) });
+  /** The choice as it stands, with these trades; null until a class is picked. */
+  const choiceWith = (withTrades: Trade[], later = patronLater): GuidedChoice | null =>
+    klass && { method: method?.id ?? null, race: kindredWith(klass), klass, rolled, scores: adjust ? tradedScores(afterRace, withTrades, adjust) : afterRace, special: specials(), ...averaged(), ...patronOf(klass, later) };
+  const finish = (withTrades: Trade[], later = patronLater) => {
+    const choice = choiceWith(withTrades, later);
+    if (choice) done(choice);
+  };
   /**
    * Whether this class, picked on a redo, moves the player back to the Kindred step first (cs-4): the class it replaces
    * was a kindred-class and this one isn't, on a path with a Kindred step, not yet reopened.
@@ -852,7 +862,7 @@ export function GuidedCreation({
       } else if (finishOnPick && !cleared) {
         // The last of these steps: the caller moves on and says so with Undo. A patron cleared by the change stays here
         // with its own toast and Undo instead (14-07), and Next moves on.
-        done({ method: method?.id ?? null, race: kindredWith(c), klass: c, rolled, scores: scoresWith(c), ...averaged(), patron: null, special: [race && specialApprovalOf('race', race, requirementFit(race, rolled, fullName)), specialApprovalOf('class', c, fitOf(c))].filter((s): s is SpecialApproval => !!s) }, true);
+        done({ method: method?.id ?? null, race: kindredWith(c), klass: c, rolled, scores: scoresWith(c), ...averaged(), patron: null, special: [race && specialApprovalOf('race', race, requirementFit(race, rolled, fullName)), specialApprovalOf('class', c, fitOf(c))].filter((s): s is SpecialApproval => !!s) }, { before: choiceWith(trades) });
       } else if (cleared) say();
     };
     // With no row there is no entry to open (fxb-1).

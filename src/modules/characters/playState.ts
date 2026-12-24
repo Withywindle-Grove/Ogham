@@ -5,14 +5,15 @@
 import { defineCommand, failed, fromWrite, isGm, isMember, notAllowed, ok, type CommandResult } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import type { Db } from '../../core/supabase.ts';
-import { abilityRollOf, type AbilityRoll } from '../library/abilityRoll.ts';
 import type { Filled } from '../library/fills.ts';
 import { workOut } from '../library/formula.ts';
-import { traitNoteWords } from '../library/ruleText.ts';
 import { spellIdNow } from './firstSpells.ts';
 import { nextPlayEvent, READ_SENT, type PlayRead } from './playRead.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { prepareSentence, setAcSentence, setFormSentence, useAbilitySentence } from './characterLog.ts';
+import { wearLines } from './wearLines.ts';
+
+export { limited, limitedAbilities, powersWithUses, traitsWithUsesOf, type LimitedAbility } from './limitedUses.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -190,35 +191,6 @@ export function preparedProblem(prepared: PreparedSpell[], slots: number[], grou
   return beyond ? `There are no level ${beyond.level} slots yet.` : null;
 }
 
-/** A limited-use power: from the class or the race (pack `abilities[].uses`, proposed), with its uses at this level. */
-export interface LimitedAbility {
-  name: string;
-  uses: number;
-  /** When the dots come back, in the pack's words ("rest", "day", "adventure"). */
-  refill: string;
-  note: string;
-  /** 'trait': a trait-list entry's power (07 entries[].abilities, G-213); 'item': an item's (RC-10, itemPowers.ts). */
-  from: 'class' | 'race' | 'trait' | 'item';
-  /** The one fixed chance it offers (07 `roll`, plf-5); absent without one, or when the pack's can't be read. */
-  roll?: AbilityRoll;
-}
-
-export function limited(entries: unknown, level: number, from: 'class' | 'race' | 'item'): LimitedAbility[] {
-  return (Array.isArray(entries) ? entries.filter(isRecord) : []).flatMap((a) => {
-    const name = text(a.name);
-    if (!name || (typeof a.fromLevel === 'number' && a.fromLevel > level)) return [];
-    const usesField = a.uses;
-    const byLevel = isRecord(usesField) && Array.isArray(usesField.byLevel) ? usesField.byLevel.filter(isRecord) : [];
-    const row = byLevel.filter((r) => typeof r.level === 'number' && r.level <= level).sort((x, y) => (y.level as number) - (x.level as number))[0];
-    const uses = typeof usesField === 'number' ? usesField : isRecord(usesField) && typeof usesField.count === 'number' ? usesField.count : typeof row?.count === 'number' ? row.count : 0;
-    if (!Number.isInteger(uses) || uses < 1) return [];
-    const refill = isRecord(usesField) ? text(usesField.per) || text(usesField.refill) : text(a.refill);
-    // A note in pf-18's blocks reads as its words on the trait's row and pop-up (tfb-5).
-    const roll = abilityRollOf(a.roll);
-    return [{ name, uses, refill, note: traitNoteWords(a.note) || text(a.notes), from, ...(roll ? { roll } : {}) }];
-  });
-}
-
 /**
  * Each thing once (dec-13 C8, pin-2; euf-2 to euf-4): the abilities and traits pinned, in the pins' own order (the
  * player's), and the rest in their own order. Any ability or trait, with uses or without: an ability's or a trait's pin
@@ -240,27 +212,6 @@ export function pinnedTraits<T extends { name: string }>(all: readonly T[], pins
 export function pinnedNames(pins: readonly Pin[], names: readonly string[]): string[] {
   const has = new Set(names);
   return livePins(pins, { spell: () => false, trait: (key) => has.has(key) }).map((p) => p.key);
-}
-
-/** The character's limited-use powers: the class's, then the race's. */
-export function limitedAbilities(klass: Record<string, unknown> | null, race: Record<string, unknown> | null, level: number): LimitedAbility[] {
-  return [...limited(klass?.abilities, level, 'class'), ...limited(race?.abilities, level, 'race')];
-}
-
-/**
- * The picked trait-list entries' powers with uses (07 entries[].abilities, G-213; retest 4 T9), as the Traits rows read
- * them. Pure.
- */
-export function powersWithUses(picked: readonly { name: string; note: string; uses?: { count: number; per: string }; roll?: AbilityRoll }[]): LimitedAbility[] {
-  return picked.flatMap((p) => (p.uses ? [{ name: p.name, uses: p.uses.count, refill: p.uses.per, note: p.note, from: 'trait' as const, ...(p.roll ? { roll: p.roll } : {}) }] : []));
-}
-
-/**
- * Every trait with uses, each a row with Use in the Player screen's Traits section (or At hand, pinned): the class's
- * and the race's, then the picked entries' powers (`more`). The one list the Traits rows are drawn from. Pure.
- */
-export function traitsWithUsesOf(klass: Record<string, unknown> | null, race: Record<string, unknown> | null, level: number, more: readonly LimitedAbility[] = []): LimitedAbility[] {
-  return [...limitedAbilities(klass, race, level), ...more];
 }
 
 type Target = { id: string; campaignId: string; ownerUserId: string | null };
@@ -351,6 +302,10 @@ export const setForm = defineCommand({
   run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     const form = input.form;
     if (form && (!form.id.trim() || form.id.length > FORM_ID_LIMIT || form.name.length > FORM_NAME_LIMIT)) return failed("That form's id or name is too long.");
+    // The gear the form can't use comes off first (#1990): when one piece doesn't, the form is not changed, and the
+    // same tap again takes off what is left and switches.
+    const off = await wearLines(db, input.character.id, input.takeOff ?? [], false);
+    if (!off.ok) return off;
     const saved = fromWrite(
       await db
         .from('character_play')
@@ -358,16 +313,9 @@ export const setForm = defineCommand({
         .select('actor_id'),
     );
     if (!saved.ok) return saved;
-    // The gear the form can't use comes off; the toast's Undo switches back and puts it on again (putOn).
-    for (const [lines, equipped] of [[input.takeOff ?? [], false] as const, [input.putOn ?? [], true] as const]) {
-      for (const line of lines) {
-        let query = db.from('inventory_lines').update({ equipped, container_line_id: null }).eq('id', line.id).eq('actor_id', input.character.id);
-        if (line.version !== undefined) query = query.eq('version', line.version);
-        const changed = fromWrite(await query.select('id'));
-        if (!changed.ok) return changed;
-      }
-    }
-    return ok(form?.id ?? null);
+    // The toast's Undo switches back and puts the gear on again.
+    const on = await wearLines(db, input.character.id, input.putOn ?? [], true);
+    return on.ok ? ok(form?.id ?? null) : on;
   },
 });
 
