@@ -10,12 +10,12 @@ import { allRows } from '../library/allRows.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { pictureOf } from '../library/packArt.ts';
 import { readRuleText, type RuleBlock } from '../library/ruleText.ts';
+import { ofKindByRef } from '../library/stack.ts';
 import { bookCardTable } from './bookCard.ts';
 import { hideBookRow, type BookRowInput } from './bookRowShows.ts';
 import { bookPicturesOf, bookRowsOf, sheetsOf } from './bookRows.ts';
 import { hidePicture, loadPictureEye, type PicturedEntry, type PictureInput } from './pictureShows.ts';
 import { tableEntriesOf, type TableEntry } from './placeRules.ts';
-import { renamesIn } from './renamedPlaces.ts';
 
 /** One thing that players see, as the GM showed it. */
 export interface LiveShow {
@@ -132,7 +132,6 @@ const inOrder = (a: string, b: string): number => a.localeCompare(b, 'en', { num
  */
 export function stillIn({ entries, opens }: StillShownBook): (show: LiveShow) => boolean {
   const placesOf = kept((packId: string) => entries.filter((e) => e.packId === packId && e.kind === 'location'));
-  const renamed = kept((packId: string) => renamesIn(placesOf(packId).map((e) => ({ pack_entry_id: e.packEntryId, replaces: e.data.replaces }))));
   const tables = kept((packId: string) => tableEntriesOf(entries, packId));
   const pictures = kept((packId: string) => new Set(placesOf(packId).flatMap((e) => bookPicturesOf(e.data).map(({ id }) => id))));
   const people = entries.filter((e) => e.kind === 'npc');
@@ -152,8 +151,7 @@ export function stillIn({ entries, opens }: StillShownBook): (show: LiveShow) =>
   );
   const rowsOf = kept((key: string) => {
     const [packId = '', entryId = ''] = key.split('|');
-    const own = (id: string | undefined) => placesOf(packId).find((e) => e.packEntryId === id);
-    const place = own(entryId) ?? own(renamed(packId).get(entryId));
+    const place = ofKindByRef(placesOf(packId), 'location', entryId);
     return new Map(place ? bookRowsOf(place.data, []).flatMap((row) => (row.id === null ? [] : [[row.id, row.block] as const])) : []);
   });
   return ({ packId, what }) => {
