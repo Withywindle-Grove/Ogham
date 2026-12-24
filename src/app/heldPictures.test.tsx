@@ -157,11 +157,9 @@ const DUNGEON: DungeonTurnParts = {
   turnAt: 600 * 13,
   perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' },
   members: [{ id: 'wenna', name: 'Wenna', speed: 120 }],
-  party: [],
   actions: [],
   stepAt: () => 'turn 12',
   nameOf: () => null,
-  placeName: () => null,
 };
 
 /** Every file sent since the page opened. */

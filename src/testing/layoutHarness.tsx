@@ -29,9 +29,8 @@
 //   ?popupsFit=1 every form of the pop-up, with words too long for the screen, opened from the foot of a page taller
 //               than the screen (FX2-7, #748; frame 72-B3); tests/layout/popupsFit.spec.ts
 //   ?door=states|messy  a door's pop-up in its six states, or with a long key name (#1793; 97-G101), wired to no screen (src/gallery/DoorSpecimens.tsx)
-//   ?gmTurn=tile|sheet|ready|setfor|messy  the GM's Player Actions tile and sheet (DT2, #948; frames 82-1, 82-11), placed by #952 (src/gallery/GmTurnSpecimens.tsx)
 //   ?hiddenHere=list|shown|messy|none|button  the GM's Hidden here (DT3, #949; frame 82-3), placed by #952 (src/gallery/HiddenHereSpecimens.tsx)
-//   ?playerTurn=tile|ready|sheet|messy|icons  the players' Player Actions as parts (DT2, #947; frames 82-3, 82-13 C) (src/gallery/PlayerTurnSpecimens.tsx)
+//   ?playerTurn=tile|icons  the players' time tile and top row in a dungeon, and the weather's icons (src/gallery/PlayerTurnSpecimens.tsx)
 //   ?playersMap=plain|long|rock|doors  the players' map in a dungeon (#959; frame 82-6), its card (src/testing/bigMapLayout.tsx)
 //   ?bigMap=plain|guide|wall|noplan|stair|levels|split|long|large|nogrid|ways|secrets|rock|doors|labelled|labelsOnly  the GM's dungeon map (#1792; page
 //               97: 97-G60 to G66, G100, G103), the app's DungeonMap opened at once (src/testing/bigMapLayout.tsx)
@@ -39,8 +38,8 @@
 //               draws, alone (#1861, page 98; src/gallery/CrosshatchSpecimens.tsx); `&phone=1` at a phone's size
 //   ?turnTile=plain|familiar|nospeed|messy  the GM's turn tile alone (DT1, #946; frames 82-1, 82-12), placed by #952 (src/gallery/TurnTileSpecimens.tsx)
 //   ?stepperLimit=camp|activity  a player's camp card or activity buttons alone, for their steppers' limits (#1474; src/testing/stepperLimitScenes.tsx)
-//   ?mapParts=1 the map card and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
-//               screen: `loading` or `failed` for those frames, `longTitle` the card with a long title, `&open=1` opens the pop-up at once
+//   ?mapParts=1 the map tile and the map pop-up alone (dec-7 piece 5a), on an invented harbour picture, wired to no
+//               screen: `loading` or `failed` for those frames, `&open=1` opens the pop-up at once
 //   ?moveOn=gm  Moving on as parts (dec-7 piece 4a), wired to no screen: `gm` the GM's list (a plain way has no step
 //               since sl-9: its tap moves), `frame` 97-G26's three rows, `asked` one glowing, `none`, `way-out` with End
 //               expedition, `obstacle` a way's step open on its obstacle, `locked`, `locked-none`,
@@ -4803,9 +4802,7 @@ const popupsFit = new URLSearchParams(window.location.search).get('popupsFit');
 const door = new URLSearchParams(window.location.search).get('door');
 const turnTile = new URLSearchParams(window.location.search).get('turnTile');
 const playerTurn = new URLSearchParams(window.location.search).get('playerTurn');
-const gmTurn = new URLSearchParams(window.location.search).get('gmTurn');
 const hiddenHere = new URLSearchParams(window.location.search).get('hiddenHere');
-const trap = new URLSearchParams(window.location.search).get('trap');
 // #1133 C, group f: five sheets no other scene opens, drawn alone (src/testing/la1133cScenes.tsx).
 const la1133c = new URLSearchParams(window.location.search).get('la1133c');
 const bigMap = new URLSearchParams(window.location.search).get('bigMap');
@@ -4838,15 +4835,6 @@ if (playersMap) {
       </main>
     </StrictMode>,
   );
-} else if (trap) {
-  // The trap card (DT5, #951): the GM's place page asks it on entering a place with a trap the pack gives a chance.
-  const { TrapLayoutPage } = await import('../gallery/TrapSpecimens.tsx');
-  await import('../gallery/Gallery.css');
-  createRoot(root).render(
-    <StrictMode>
-      <TrapLayoutPage state={trap} />
-    </StrictMode>,
-  );
 } else if (hiddenHere) {
   // The GM's Hidden here (DT3, #949): its pop-up and the button; the GM's place page in a dungeon (#952) places them.
   const { HiddenHereLayoutPage } = await import('../gallery/HiddenHereSpecimens.tsx');
@@ -4856,17 +4844,8 @@ if (playersMap) {
       <HiddenHereLayoutPage state={hiddenHere} />
     </StrictMode>,
   );
-} else if (gmTurn) {
-  // The GM's Player Actions (DT2, #948): the tile and its sheet; the GM's place page in a dungeon (#952) places them.
-  const { GmTurnLayoutPage } = await import('../gallery/GmTurnSpecimens.tsx');
-  await import('../gallery/Gallery.css');
-  createRoot(root).render(
-    <StrictMode>
-      <GmTurnLayoutPage state={gmTurn} />
-    </StrictMode>,
-  );
 } else if (playerTurn) {
-  // The players' Player Actions as parts (DT2, #947): the turn tile's button, its sheet and the weather icons.
+  // The players' time tile and top row in a dungeon, and the weather icons.
   const { PlayerTurnLayoutPage } = await import('../gallery/PlayerTurnSpecimens.tsx');
   await import('../gallery/Gallery.css');
   createRoot(root).render(
@@ -4884,7 +4863,7 @@ if (playersMap) {
     </StrictMode>,
   );
 } else if (door) {
-  // A door's pop-up alone (DT4, #950): no screen opens it until "Door…" in Player Actions or the door on the map.
+  // A door's pop-up alone (DT4, #950): the app opens it from the door on the map.
   const { DoorLayoutPage } = await import('../gallery/DoorSpecimens.tsx');
   await import('../gallery/Gallery.css');
   createRoot(root).render(

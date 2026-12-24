@@ -5,8 +5,8 @@
 //     and the page at the foot; Start encounter after them; Region is behind the Rules tile (#1742; 97-G67);
 //   * the turn tile stands under the card (#1669), with no encounter check tile beside it (pp93-1, gpp-2);
 //   * a room's one creature is named on its button, "Start encounter: Bog lurker ×3";
-//   * under the card Player Actions, with no Waiting for you beside it (notices-for-the-gm, #1334); its sheet's Next turn
-//     runs the band's own Next turn, and says why where no band is there to run it;
+//   * no Player Actions (pts-1, #1693) and no Waiting for you (notices-for-the-gm, #1334); Next turn under Move on runs
+//     the band's own Next turn, and says why where no band is there to run it;
 //   * at a place that is no Dungeon (its way of exploring, SB1, never the method) none of these tiles is drawn.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,6 +16,7 @@ import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Mode } from '../modules/expedition/modes.ts';
 import { forgetPackPlaces, loadGroupPlaces, setPlace } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { noCaller } from '../testing/noCaller.ts';
 import { regionTile } from '../testing/regionTile.ts';
 import { TEST_UNITS } from '../testing/travel.ts';
@@ -24,6 +25,7 @@ import { CampaignLog } from './campaignLog.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { GmPlacePage, type DungeonTurnParts } from './GmPlacePage.tsx';
+import { GmSceneNowOffer, GmScenePageProvider, type GmSceneNow } from './gmScenePageNow.tsx';
 import { NO_BOOK_TEXT } from './PlaceBook.tsx';
 import { NEXT_TURN_HELD, SceneMoveProvider, useSceneMoverListener, type SceneMover } from './sceneMove.tsx';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
@@ -80,11 +82,9 @@ const DUNGEON: DungeonTurnParts = {
   turnAt: 600 * 13,
   perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' },
   members: [{ id: 'wenna', name: 'Wenna', speed: 120 }],
-  party: [],
   actions: [],
   stepAt: () => 'turn 12',
   nameOf: () => null,
-  placeName: () => null,
 };
 
 function page(t: Awaited<ReturnType<typeof table>>, opts: { dungeon?: DungeonTurnParts; around?: (children: ReactNode) => ReactNode } = {}) {
@@ -108,6 +108,17 @@ function Band({ next }: { next: () => boolean }) {
   useSceneMoverListener(mover, null);
   return null;
 }
+
+/** The strip's offer to the page: a session runs, and the next step is Next turn. */
+function WithStep({ children }: { children: ReactNode }) {
+  return (
+    <GmScenePageProvider>
+      <GmSceneNowOffer now={STEP_NOW} />
+      {children}
+    </GmScenePageProvider>
+  );
+}
+const STEP_NOW: GmSceneNow = { weather: null, step: 'Next turn', checks: [], session: null, encounter: { tables: [], missing: [], column: null, ground: null, check: null }, nights: [] };
 
 const card = () => document.querySelector<HTMLElement>('.place-page__card')!;
 /** The card and what stands under it: the page's card area. */
@@ -148,35 +159,33 @@ describe('the GM’s place page in a dungeon', () => {
     expect(within(card()).queryByRole('button', { name: /^Start encounter/ })).toBeNull();
   });
 
-  // Purpose (DT6, DT2; 82-1; notices-for-the-gm 92-1; #1669): Player Actions stands under the card with no Waiting for
-  // you beside it, and its sheet's Next turn runs the band's own Next turn.
-  it('puts Player Actions under the card with no Waiting for you, its Next turn running the band’s', async () => {
+  // Purpose (SB14, SB18, pts-1; notices-for-the-gm 92-1; #1693): no Player Actions and no Waiting for you under the card;
+  // the page's own Next turn, under Move on, runs the band's Next turn.
+  it('has no Player Actions and no Waiting for you; Next turn under Move on runs the band’s', async () => {
     const t = await table({ playerView: { text: ROOM_WORDS } });
     const next = vi.fn(() => true);
-    const user = page(t, {
+    page(t, {
       around: (children) => (
         <SceneMoveProvider>
           <Band next={next} />
-          {children}
+          <WithStep>{children}</WithStep>
         </SceneMoveProvider>
       ),
     });
-    const row = await within(area()).findByRole('group', { name: 'This turn' });
-    expect(within(row).getByText('Player Actions')).toBeTruthy();
+    await within(area()).findByText('Dungeon, turn 14');
+    expect(screen.queryByRole('group', { name: 'This turn' })).toBeNull();
+    expect(screen.queryByText('Player Actions')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Waiting for you' })).toBeNull();
     expect(document.querySelector('.place-page__waiting-cell')).toBeNull();
-    await user.click(within(row).getByRole('button', { name: /ready|No one/ }));
-    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    await userEvent.click(await nextStep());
     expect(next).toHaveBeenCalledTimes(1);
   });
 
   // Purpose: with no band to run it (no strip on this screen), Next turn says why instead of doing nothing.
   it('says why where no band runs Next turn', async () => {
     const t = await table({ playerView: { text: ROOM_WORDS } });
-    const user = page(t);
-    const row = await within(area()).findByRole('group', { name: 'This turn' });
-    await user.click(within(row).getByRole('button', { name: /ready|No one/ }));
-    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    page(t, { around: (children) => <WithStep>{children}</WithStep> });
+    await userEvent.click(await nextStep());
     expect(await screen.findByText(NEXT_TURN_HELD)).toBeTruthy();
   });
 
@@ -202,8 +211,7 @@ describe('the GM’s place page in a dungeon', () => {
   });
 
   // Purpose (SB1; #1669): the place's way of exploring decides, not the method: at a place the pack marks Wilderness, the
-  // same expedition by turns shows no turn tiles, no Player Actions, no From the book, and (notices-for-the-gm) no
-  // Waiting for you.
+  // same expedition by turns shows no turn tiles, no From the book, and (notices-for-the-gm) no Waiting for you.
   it('draws none of the dungeon’s tiles at a place that is no Dungeon', async () => {
     const t = await table({ exploration: 'wilderness', playerView: { text: ROOM_WORDS }, contents: [{ statBlockId: 'bog-lurker', count: 3, appearance: 'Grey shapes in the water.' }] });
     page(t);

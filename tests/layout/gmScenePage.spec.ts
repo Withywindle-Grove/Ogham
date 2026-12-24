@@ -114,8 +114,8 @@ for (const width of [1180, 1024, 820, 1440, 375] as const) {
         await expect(words(page, 'top')).toHaveText(['Bartholomew Underhill', 'Light', 'Encounter']);
         await expect(page.locator('.scene-bar__session')).toHaveText('Session 12, turn 148');
         const card = (await page.locator('.place-page__card').boundingBox())!;
-        const actions = (await page.getByRole('group', { name: 'This turn' }).boundingBox())!;
-        expect(actions.y).toBeGreaterThanOrEqual(card.y + card.height);
+        const turn = (await page.getByRole('group', { name: 'The turn' }).boundingBox())!;
+        expect(turn.y).toBeGreaterThanOrEqual(card.y + card.height);
         await shot(page, `dungeon-${width}-${scheme}`);
         await clean(page);
       });

@@ -103,7 +103,7 @@ async function waysAt(user: User, way: string, name?: string) {
   });
   return ways;
 }
-const turnTiles = () => screen.queryByRole('group', { name: 'This turn' });
+const turnTiles = () => screen.queryByRole('group', { name: 'The turn' });
 
 describe('the Exploration row (#1680)', () => {
   // Purpose (scn-12; 97-G46, 97-G47): the row stands where the pack marks the way; its pop-up has the three ways, the

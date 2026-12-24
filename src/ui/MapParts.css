@@ -1,22 +1,5 @@
-/* The map card and the map pop-up (dec-7 piece 5a; mc-43, mc-43a, mc-44, mc-44a; mockup december/01, frames 2 to 6,
+/* The map tile and the map pop-up (dec-7 piece 5a; mc-43, mc-43a; mockup december/01, frames 2 to 6,
    M1 to M6, 14 and 14c). The picture is the pack's own: nothing here draws on it, tints it or crops it. */
-
-/* The card: a quiet card holding the picture alone, then one row of tools. */
-.map-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: var(--line-hair) solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--sheet);
-  min-inline-size: 0;
-  container-type: inline-size;
-}
-
-.map-card__frame-wrap {
-  position: relative;
-}
 
 /* The frame the picture sits in: the picture moved and scaled as a whole inside it, never past its edges. */
 .map-picture {
@@ -35,37 +18,6 @@
   -webkit-touch-callout: none;
 }
 
-/* The card's frame: the picture's own shape across the card, held to 420 px tall (a tall, narrow map is centred in it,
-   M2). Fitted, a finger's drag up or down scrolls the page (there's nothing to move); zoomed, it moves the map. */
-.map-picture--card {
-  inline-size: 100%;
-  max-block-size: 420px;
-  cursor: pointer;
-}
-
-.map-picture--card.map-picture--fitted {
-  touch-action: pan-y;
-}
-
-/* 14c: under the pointer the edge turns to ink; pressed, it takes the accent and thickens. A change of weight as well
-   as of colour. */
-@media (hover: hover) {
-  .map-picture--card:hover {
-    border-color: var(--ink);
-  }
-}
-
-.map-picture--card:active,
-.map-picture--card[data-pressed] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 var(--line-hair) var(--accent);
-}
-
-.map-picture--card:focus-visible {
-  outline: var(--line-selected) solid var(--outline);
-  outline-offset: var(--line-selected);
-}
-
 .map-picture__img {
   position: absolute;
   inset-block-start: 0;
@@ -78,86 +30,6 @@
 /* Until the picture has come, the still block shows in its place. */
 .map-picture__img:not([data-ready]) {
   visibility: hidden;
-}
-
-/* The row under the card's picture: the title at the left (scaled to fit, cut short with an ellipsis, never shorter
-   than its first two words), the tools at the right (mc-44a). */
-.map-tools {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-inline-size: 0;
-}
-
-/* Where the title doesn't fit beside the tools (MapTools says): a line of its own above them, whole, wrapping between
-   words; the tools stay at the right of their own row (the lead, 2026-11-15). */
-.map-tools--title-above {
-  flex-wrap: wrap;
-}
-
-.map-tools--title-above > .map-tools__title {
-  flex: 1 0 100%;
-  white-space: normal;
-  overflow: visible;
-  overflow-wrap: break-word;
-}
-
-/* The two copies MapTools measures (the whole title, its first two words): each at its own width on one line, unseen,
-   clipped to nothing so they never widen the card or the page. */
-.map-tools__measure {
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block-start: 0;
-  display: flex;
-  inline-size: 0;
-  block-size: 0;
-  overflow: hidden;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.map-tools__measure > .map-tools__title {
-  flex: none;
-  overflow: visible;
-}
-
-.map-tools__title {
-  flex: 1;
-  min-inline-size: 0;
-  font-family: var(--font-heading);
-  font-weight: var(--weight-heading);
-  font-size: var(--text-20);
-  line-height: var(--line-heading);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.map-tools__title--long {
-  font-size: var(--text-16);
-}
-
-/* A narrow card (a phone, a narrow column) has the title a step smaller, as the mockup's narrow card does. */
-@container (max-width: 420px) {
-  .map-tools__title {
-    font-size: var(--text-16);
-  }
-}
-
-.map-tools__buttons {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-inline-start: auto;
-  flex: none;
-}
-
-/* One height in a row (p2p-16, ruled 2026-11-18; page 23, frame LA1): every tool in the row stands 44 px high, the
-   magnifiers and whatever the caller hands in (the eye). */
-.map-tools__buttons > * {
-  min-block-size: var(--tap);
-  block-size: var(--tap);
 }
 
 /* A square tool button: 44 px, its icon only. */
@@ -181,7 +53,6 @@
   text-align: center;
 }
 
-.map-card__frame-wrap > .map-wait,
 .map-popup__stage > .map-wait {
   position: absolute;
   inset: 0;
@@ -215,11 +86,6 @@
 
 .map-wait__line {
   margin: 0;
-}
-
-.map-card__failed {
-  border: var(--line-control) solid var(--control);
-  background: var(--surface);
 }
 
 /* The map tile (#1669; 97-G1): a raised tile's size, corner and lift, the picture over the whole of it, cut at its edges. */

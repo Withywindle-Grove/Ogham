@@ -59,7 +59,7 @@ export interface GmPlace {
   time: PlayersTime | null;
   /** The expedition the answer read as under way (null: none), which the parts below that need one belong to. */
   trip: string | null;
-  /** loadStartPlace: where the expedition under way started; null when none was given or none is under way. */
+  /** Where the expedition under way started; null when none was given or none is under way. */
   startPlace: StartPlace | null;
   /** loadRecentPlaceRows: the places named or picked before, newest first, eight. */
   recentRows: Place[];

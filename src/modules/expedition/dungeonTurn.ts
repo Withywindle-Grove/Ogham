@@ -1,8 +1,8 @@
 // The dungeon turn's commands (DT-A, #944; docs/specs/dungeon-turn.md, DT1 to DT4;
-// supabase/migrations/20261211130000_dt_a_944_dungeon_turn.sql). No screen here: the players' sheet (DT-D), the GM's
-// tile and sheet (DT-E), the Familiar ground switch (DT-C), Hidden here (DT-F) and the door's pop-up on the map (#1793) call them.
-//   * turnAction.set / turnAction.clear: a character's Player Action for the turn. Its player, or the GM for any
-//     character ("Set for <name>"). One live line a character; a new choice closes the old one. The clock moving on
+// supabase/migrations/20261211130000_dt_a_944_dungeon_turn.sql). No screen here: the Familiar ground switch (DT-C),
+// Hidden here (DT-F) and the door's pop-up on the map (#1793) call them.
+//   * turnAction.set / turnAction.clear: a character's choice for the turn, by its player, or by the GM for any
+//     character. No screen calls them since #1693 (pts-1); they stay for the lines a campaign holds and their Undo. One live line a character; a new choice closes the old one. The clock moving on
 //     (Next turn) closes every live line in the same request, in the database.
 //   * turn.setFamiliar: the GM's Familiar ground switch for a group's turn.
 //   * way.reveal: the GM shows a `hidden` route to the players for the campaign, or hides it again.
@@ -22,11 +22,7 @@ function rowId(data: unknown): CommandResult<{ id: string }> {
   return isRecord(data) && typeof data.id === 'string' ? ok({ id: data.id }) : fromError({ code: '42501', message: '' });
 }
 
-/** The action ids the app itself gives (the sheet's last two rows, DT2): Talk and plan, and Something else… */
-export const TALK_ACTION = 'talk';
-export const OTHER_ACTION = 'other';
-
-/** A character's choice for the turn (the players' sheet, or the GM's Set for). */
+/** A character's choice for the turn (no screen asks for one since #1693; pts-1). */
 export interface TurnActionInput {
   character: CharacterRef;
   /** A common player action's id, a place's activity's, `talk`, or `other`. */

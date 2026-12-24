@@ -91,13 +91,11 @@ import { wayOfExploring, type WayOfExploring } from '../modules/expedition/wayOf
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import type { Traveller } from '../modules/expedition/travel.ts';
 import { TileGrid } from '../ui/TileGrid.tsx';
-import { GmPlayerActions } from './GmPlayerActions.tsx';
 import { GmBottomTiles, GmScenePage, GmSceneTime, GmTopTiles, type CallerNow } from './GmScenePage.tsx';
 import { NIGHT_WORDS } from './restWords.ts';
 import { checkDueFor, ExploringOffer, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup } from './gmScenePageNow.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
 import { GmHiddenHere } from './HiddenHere.tsx';
-import type { TurnActor } from './PlayerTurnActions.tsx';
 import { NEXT_TURN_HELD, useSceneMover } from './sceneMove.tsx';
 import './PlaceCard.css';
 import './GmPlacePage.css';
@@ -115,8 +113,8 @@ export interface SearchParts {
 
 /**
  * The page in a Dungeon (DT6, #952; frame 82-1): what its turn's tiles read, from the Scene around it. The page
- * composes the parts built for them: the turn (GmTurnTile, #946; no encounter check tile beside it since pp93-1, gpp-2),
- * Player Actions across its row (GmPlayerActions, #948; 92-1) and Hidden here (#949).
+ * composes the parts built for them: the turn (GmTurnTile, #946; no encounter check tile beside it since pp93-1, gpp-2)
+ * and Hidden here (#949).
  */
 export interface DungeonTurnParts extends SearchParts {
   /** The mode's name ("Dungeon"), for the turn tile's label. */
@@ -131,10 +129,6 @@ export interface DungeonTurnParts extends SearchParts {
   members: readonly Traveller[];
   /** Another group's, for the dungeon map of a split party. */
   membersOf?: (group: number) => readonly Traveller[];
-  /** Every character in play, for Player Actions (it keeps this group's). */
-  party: readonly TurnActor[];
-  /** A place's name by its campaign id, for a turn line's place. */
-  placeName: (placeId: string) => string | null;
 }
 
 export interface GmPlacePageProps {
@@ -755,8 +749,7 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
 
   // A Dungeon (DT6; frame 82-1). In the card under the head, Hidden here (#949), then the book's words, those read aloud
   // first (story 49; #1671). Under the card the turn (GmTurnTile, #946) with its distance and
-  // Familiar ground, no encounter check tile (pp93-1, gpp-2), and Player Actions (#948); both stay
-  // the party's while reading ahead.
+  // Familiar ground, and no encounter check tile (pp93-1, gpp-2). What a character does is said aloud (pts-1).
   const turn = inDungeon ? dungeon : null;
   const sceneMover = useSceneMover();
   // Held with no session: the pop-up from Next turn while it is on the page (92-8), else centred (the band's sheet closed).
@@ -778,26 +771,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       <GmHiddenHere db={db} user={user} campaignId={campaign.id} row={row} setting={searching.actions} nameOf={searching.nameOf} stepAt={searching.stepAt} onlyWhereHidden={!inDungeon} onChanged={changed} />
     </div>
   );
-  const playerActions = turn && (
-    <TileGrid label="This turn" className="place-page__turn-row">
-      <GmPlayerActions
-        db={db}
-        user={user}
-        campaignId={campaign.id}
-        storeUser={null}
-        group={group}
-        step={turn.step}
-        turnAt={turn.turnAt}
-        party={turn.party}
-        setting={turn.actions}
-        placeActivities={[]}
-        placeName={turn.placeName}
-        onNextTurn={nextTurn}
-        cols={4}
-      />
-    </TileGrid>
-  );
-
   useGmScenePageGroup(group);
   const openEncounter = useCallback(() => {
     if (!sceneMover()?.openCheckWithNoTable(group)) setEncounterOpen(true);
@@ -865,7 +838,6 @@ export function GmPlacePage({ db, user, campaign, expeditionId, group, groupLabe
       {picturePart}
       {day}
       {turnTiles}
-      {playerActions}
       {spotsCard}
       {tablesCard}
       {foot}

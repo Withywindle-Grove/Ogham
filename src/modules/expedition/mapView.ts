@@ -33,10 +33,8 @@ export interface FitOptions {
 export const ZOOM_STEP = 1.5;
 /** The largest zoom, in frame pixels per picture pixel: twice the picture's own pixels, past which a map only blurs. */
 export const MAX_ZOOM = 2;
-/** A touch that lifts within this many pixels of where it started (dp-1, "about 10 px")… */
+/** A touch that stays within this many pixels of where it started has not become a drag (dp-1, "about 10 px"). */
 export const TAP_MAX_DISTANCE = 10;
-/** …and within this many milliseconds (dp-1, "half a second") is a tap; anything further or longer is a drag. */
-export const TAP_MAX_MS = 500;
 
 const PLAIN: View = { scale: 1, x: 0, y: 0 };
 const usable = (s: Size) => Number.isFinite(s.width) && Number.isFinite(s.height) && s.width > 0 && s.height > 0;
@@ -110,20 +108,6 @@ export function zoomOut(view: View, picture: Size, frame: Size, about?: Point, o
 /** A drag's distance moves the picture with the finger, clamped. */
 export function pan(view: View, dx: number, dy: number, picture: Size, frame: Size): View {
   return clampView({ scale: view.scale, x: view.x + (Number.isFinite(dx) ? dx : 0), y: view.y + (Number.isFinite(dy) ? dy : 0) }, picture, frame);
-}
-
-/** A touch's place and time, in frame pixels and milliseconds. */
-export interface TouchMark {
-  x: number;
-  y: number;
-  t: number;
-}
-
-/** A tap told from a drag (dp-1): within TAP_MAX_DISTANCE and TAP_MAX_MS of its start, a tap; else a drag. */
-export function touchKind(start: TouchMark, end: TouchMark): 'tap' | 'drag' {
-  const distance = Math.hypot(end.x - start.x, end.y - start.y);
-  const held = end.t - start.t;
-  return distance <= TAP_MAX_DISTANCE && held <= TAP_MAX_MS ? 'tap' : 'drag';
 }
 
 /** The figure beside the magnifiers (M4): the picture's own size is 100%, one picture pixel to one screen pixel. */

@@ -1,14 +1,12 @@
-// The map card and the map pop-up (December dec-7 piece 5a; plan docs/plans/dec-7-linked-spots-screens.md, row 5;
+// The map tile and the map pop-up (December dec-7 piece 5a; plan docs/plans/dec-7-linked-spots-screens.md, row 5;
 // rulings mc-31, mc-32, mc-43, mc-43a, mc-44, mc-44a; mockup december/01, frames 2 to 6, M1 to M6, 14 and 14c).
 // Pure parts: they take a picture's address and show it, and know nothing of packs, places or who may see what.
 //
 // The picture is the pack's own, exactly as printed (mc-32): never drawn over, tinted, restyled or cropped. It is
 // moved and scaled as a whole by the view arithmetic in mapView.ts (fit, zoom about a point, drag, Fit to return).
 //
-// The card (mc-44, mc-44a): the picture alone, no heading or caption; under it one row, the map's title at the left
-// where the caller gives one and the tools at the right (zoom out, zoom in, then the caller's: the GM's eye or the
-// players' locate). Its edge changes tone under the pointer and when pressed; a tap on the picture opens it whole, a
-// drag moves it (a tap is a touch that lifts within about 10 px and half a second, dp-1).
+// The map tile (scene-build SB2, #1669) is the picture alone; a tap opens the pop-up. It took the map card's place
+// (mc-44, mc-44a), which left with the old Scene (#1693).
 //
 // The pop-up (mc-43, mc-43a; redrawn by scene-build SB5, #1676: page 97, 97-G38, 97-H8, no title since #1745): opens
 // fitted; zoom and drag; Fit to return, marked when fitted, its tools over the picture's foot; the figure at the left of
@@ -23,7 +21,6 @@ import {
   isFitted,
   mapKeyAction,
   pan,
-  touchKind,
   wheelFactor,
   zoomAbout,
   zoomIn,
@@ -120,28 +117,23 @@ function MagnifierIcon({ plus }: { plus: boolean }) {
 }
 
 /**
- * The picture in its frame: measured, placed by the view, moved by a drag or a pinch. On the card it is a button (a
- * tap, or Enter, opens it whole); in the pop-up it is the picture alone, and the wheel zooms about the pointer.
+ * The picture in its frame: measured, placed by the view, moved by a drag or a pinch. The
+ * wheel zooms about the pointer.
  */
 function MapPicture({
   source,
   map,
   load,
   setLoad,
-  onOpen,
-  wheel = false,
   attempt,
 }: {
   source: MapSource;
   map: MapViewState;
   load: Load;
   setLoad: (load: Load) => void;
-  /** The card's: a tap opens the map whole. Without it the frame is the picture alone (the pop-up). */
-  onOpen?: () => void;
-  wheel?: boolean;
   attempt: number;
 }) {
-  const frameRef = useRef<HTMLElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const { setFrame, setPicture } = map;
   // The frame's size, now and whenever it changes.
   useLayoutEffect(() => {
@@ -160,8 +152,7 @@ function MapPicture({
 
   // The touches on the frame: where each started and is now; whether this one has become a drag.
   const touches = useRef(new Map<number, Point>());
-  const gesture = useRef<{ start: Point & { t: number }; dragged: boolean; from: View; pinch: { distance: number; mid: Point } | null } | null>(null);
-  const [pressed, setPressed] = useState(false);
+  const gesture = useRef<{ start: Point; dragged: boolean; from: View; pinch: { distance: number; mid: Point } | null } | null>(null);
   // The latest view and sizes, for the handlers that outlive a render (a drag's moves, the wheel, the keys).
   const latest = useRef(map);
   useLayoutEffect(() => {
@@ -179,13 +170,11 @@ function MapPicture({
     touches.current.set(event.pointerId, at);
     event.currentTarget.setPointerCapture?.(event.pointerId);
     if (touches.current.size === 1) {
-      gesture.current = { start: { ...at, t: event.timeStamp }, dragged: false, from: latest.current.view, pinch: null };
-      setPressed(true);
+      gesture.current = { start: at, dragged: false, from: latest.current.view, pinch: null };
     } else if (touches.current.size === 2 && gesture.current) {
       // Two fingers are always a pinch (14c): never a tap.
       const [a, b] = [...touches.current.values()] as [Point, Point];
       gesture.current = { ...gesture.current, dragged: true, from: latest.current.view, pinch: { distance: Math.hypot(b.x - a.x, b.y - a.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } } };
-      setPressed(false);
     }
   };
 
@@ -207,12 +196,8 @@ function MapPicture({
     }
     const dx = at.x - g.start.x;
     const dy = at.y - g.start.y;
-    // The pressed look ends the moment a touch starts to travel (14c); until then it may still be a tap.
     if (!g.dragged && Math.hypot(dx, dy) <= TAP_MAX_DISTANCE) return;
-    if (!g.dragged) {
-      g.dragged = true;
-      setPressed(false);
-    }
+    g.dragged = true;
     latest.current.moveBy(dx, dy, g.from);
   };
 
@@ -223,45 +208,31 @@ function MapPicture({
     if (touches.current.size > 0) {
       // A pinch lost a finger: the other carries on as a drag from here.
       const [rest] = [...touches.current.values()] as [Point];
-      gesture.current = { start: { ...rest, t: g.start.t }, dragged: true, from: latest.current.view, pinch: null };
+      gesture.current = { start: rest, dragged: true, from: latest.current.view, pinch: null };
       return;
     }
-    const at = local(event);
-    // Held too long, or travelled: a drag, not a tap (dp-1). The click that follows is not an open.
-    if (!g.dragged && touchKind(g.start, { ...at, t: event.timeStamp }) === 'drag') g.dragged = true;
-    setPressed(false);
-    if (event.type === 'pointercancel') gesture.current = null;
-  };
-
-  // The card opens on a click: a tap, a mouse click or Enter. A click that ends a drag is not an open.
-  const onClick = () => {
-    const g = gesture.current;
     gesture.current = null;
-    if (g?.dragged) return;
-    onOpen?.();
   };
 
-  // The wheel zooms about the pointer (the pop-up only; on the card the wheel scrolls the page). Not passive, so the
+  // The wheel zooms about the pointer. Not passive, so the
   // page itself doesn't scroll under it.
   useEffect(() => {
     const el = frameRef.current;
-    if (!wheel || !el || load !== 'ready') return;
+    if (!el || load !== 'ready') return;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       latest.current.zoomBy(wheelFactor(event.deltaY), local(event));
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [wheel, load]);
+  }, [load]);
 
   const { view, picture } = map;
   const placed: CSSProperties = picture.width > 0 ? { width: picture.width, height: picture.height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` } : {};
-  const card = !!onOpen;
-  // The card keeps the picture's own shape (held to its tallest by the stylesheet); 4 by 3 until it's known.
-  // The pop-up's frame carries the picture's shape too, for the phone's keyed pop-up, where the frame takes the map's
+  // The frame carries the picture's shape (4 by 3 until it's known), for the phone's keyed pop-up, where the frame takes the map's
   // fitted size and the key follows under it (77-C1); elsewhere the stylesheet lets it fill what the pop-up leaves.
   const shapeWords = picture.width > 0 ? `${picture.width} / ${picture.height}` : '4 / 3';
-  const shape: CSSProperties = card ? { aspectRatio: shapeWords } : ({ '--map-shape': shapeWords } as CSSProperties);
+  const shape = { '--map-shape': shapeWords } as CSSProperties;
 
   const body =
     source.failed || load === 'failed' ? null : source.src === null ? null : (
@@ -269,7 +240,7 @@ function MapPicture({
         key={attempt}
         className="map-picture__img"
         src={source.src}
-        alt={card ? '' : source.alt}
+        alt={source.alt}
         draggable={false}
         style={placed}
         data-ready={load === 'ready' ? '' : undefined}
@@ -282,36 +253,8 @@ function MapPicture({
       />
     );
 
-  const common = {
-    className: `map-picture${card ? ' map-picture--card' : ''}${map.fitted ? ' map-picture--fitted' : ''}`,
-    style: shape,
-    'data-pressed': pressed ? '' : undefined,
-    onPointerDown,
-    onPointerMove,
-    onPointerUp: onPointerEnd,
-    onPointerCancel: onPointerEnd,
-  };
-  if (card)
-    return (
-      <button
-        type="button"
-        {...common}
-        ref={(el) => {
-          frameRef.current = el;
-        }}
-        aria-label={`${source.alt}: show the map whole`}
-        onClick={onClick}
-      >
-        {body}
-      </button>
-    );
   return (
-    <div
-      {...common}
-      ref={(el) => {
-        frameRef.current = el;
-      }}
-    >
+    <div className="map-picture" style={shape} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} ref={frameRef}>
       {body}
     </div>
   );
@@ -361,49 +304,6 @@ export function useLoad(source: MapSource, onRetry?: () => void) {
 export const FAILED_NOTE = 'Everything else about the place still works: the locations are in the list.';
 
 /**
- * The map card (mc-44, mc-44a; mockup december/01 frames 14 and 14c): the picture alone, fitted to the card's width
- * (held to its tallest, 420 px, and centred when it's tall and narrow, M2); under it the title at the left where it
- * adds something and the tools at the right: zoom out, zoom in, then `tools` (the GM's eye, the players' locate). A tap
- * on the picture calls `onOpen` (the page opens `MapPopup`). No tools under it until the picture has come (dp-3).
- */
-export function MapCard({
-  source,
-  title,
-  tools,
-  onOpen,
-  onRetry,
-  label = 'The map',
-}: {
-  source: MapSource;
-  /** The map's title (mc-44a, dp-8): where it differs from the heading it sits under; left out, the tools alone. */
-  title?: string;
-  /** After the magnifiers: the GM's eye or the players' locate. */
-  tools?: ReactNode;
-  onOpen: () => void;
-  onRetry?: () => void;
-  /** The card's name for a screen reader. */
-  label?: string;
-}) {
-  const map = useMapView({ enlarge: true });
-  const { shown, setLoad, attempt, retry } = useLoad(source, onRetry);
-  return (
-    <section className="map-card" aria-label={label}>
-      {shown === 'ready' || shown === 'loading' ? (
-        <div className="map-card__frame-wrap" data-loading={shown === 'loading' ? '' : undefined}>
-          <MapPicture source={source} map={map} load={shown} setLoad={setLoad} onOpen={onOpen} attempt={attempt} />
-          {shown === 'loading' && <MapWait load="loading" onRetry={retry} failedNote={FAILED_NOTE} />}
-        </div>
-      ) : (
-        <div className="map-card__failed">
-          <MapWait load="failed" onRetry={retry} failedNote={FAILED_NOTE} />
-        </div>
-      )}
-      {shown === 'ready' && <MapTools title={title} tools={<><Magnifiers map={map} />{tools}</>} />}
-    </section>
-  );
-}
-
-/**
  * The map tile (scene-build SB2; #1669; page 97, 97-G1, 97-U1, 97-H2): the picture alone, filling a raised tile and cut at
  * its edges, with no words and no tools. A tap opens the map whole, where its eye and its zoom are.
  * While the picture loads the part is busy, never the button: a busy button takes no tap (busyGuard.ts).
@@ -420,60 +320,6 @@ export function MapTile({ source, onOpen, onRetry, label = 'The map' }: { source
         </button>
       )}
     </section>
-  );
-}
-
-/** A title's first two words, with the ellipsis a cut title would end on; the whole title when it has two or fewer. */
-export function firstTwoWords(title: string): string {
-  const words = title.trim().split(/\s+/);
-  return words.length <= 2 ? title.trim() : `${words.slice(0, 2).join(' ')}…`;
-}
-
-/**
- * The card's row under the picture: the title at the left, the tools at the right. Where the title doesn't fit beside
- * the tools in full, or cut no shorter than its first two words, it takes a line of its own above them, whole and
- * wrapping between words, the tools staying right on their row (the lead, 2026-11-15; the spirit of ap-16's head).
- * Two hidden copies, the whole title and its first two words, are measured apart from the row, so the choice can't
- * flip the row back and forth.
- */
-function MapTools({ title, tools }: { title?: string; tools: ReactNode }) {
-  const row = useRef<HTMLDivElement>(null);
-  const buttons = useRef<HTMLSpanElement>(null);
-  const whole = useRef<HTMLSpanElement>(null);
-  const two = useRef<HTMLSpanElement>(null);
-  const [above, setAbove] = useState(false);
-  useLayoutEffect(() => {
-    const el = row.current;
-    if (!title || !el) return;
-    const measure = () => {
-      if (!row.current || !buttons.current || !whole.current || !two.current) return;
-      const gap = parseFloat(getComputedStyle(row.current).columnGap) || 0;
-      const room = row.current.clientWidth - buttons.current.offsetWidth - gap;
-      // A box that hasn't been laid out yet (width 0) keeps the title beside the tools.
-      if (row.current.clientWidth === 0) return;
-      const fits = whole.current.offsetWidth <= room || two.current.offsetWidth <= room;
-      setAbove(!fits);
-    };
-    measure();
-    const watch = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    watch?.observe(el);
-    void document.fonts?.ready.then(measure);
-    return () => watch?.disconnect();
-  }, [title]);
-  const size = title && title.length > 22 ? ' map-tools__title--long' : '';
-  return (
-    <div ref={row} className={`map-tools${above ? ' map-tools--title-above' : ''}`}>
-      {title && <span className={`map-tools__title${size}`}>{title}</span>}
-      {title && (
-        <span className="map-tools__measure" aria-hidden="true">
-          <span ref={whole} className={`map-tools__title${size}`}>{title}</span>
-          <span ref={two} className={`map-tools__title${size}`}>{firstTwoWords(title)}</span>
-        </span>
-      )}
-      <span ref={buttons} className="map-tools__buttons">
-        {tools}
-      </span>
-    </div>
   );
 }
 
@@ -525,7 +371,7 @@ export function MapPopup({
             <MapWait load="failed" onRetry={retry} failedNote={failedNote} />
           ) : (
             <>
-              <MapPicture source={source} map={map} load={shown} setLoad={setLoad} wheel attempt={attempt} />
+              <MapPicture source={source} map={map} load={shown} setLoad={setLoad} attempt={attempt} />
               {shown === 'loading' && <MapWait load="loading" onRetry={retry} failedNote={failedNote} />}
               {shown === 'ready' && (
                 <div className="map-popup__over">

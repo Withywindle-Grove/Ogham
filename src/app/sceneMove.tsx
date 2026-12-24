@@ -90,9 +90,8 @@ export interface SceneMover {
    */
   leave: () => Promise<boolean>;
   /**
-   * The band's own Next turn (the mode's main advance, with its procedure): the GM's Player Actions sheet on the place
-   * page in a dungeon (DT2, DT6; #952) runs it, and the Move on tile's step (#1669). False when it didn't run (the
-   * strip says why, from the tapped button).
+   * The band's own Next turn (the mode's main advance, with its procedure): the Move on tile's step (#1669) and the big
+   * dungeon map run it. False when it didn't run (the strip says why, from the tapped button).
    */
   next: (button?: Element | null) => boolean;
   /** The setting's tables and a row's one-line description, for the Encounter tile's sheet (#1678). */
