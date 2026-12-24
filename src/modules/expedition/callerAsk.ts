@@ -15,7 +15,7 @@ export const askedRowOf = (prompt: Pick<MoveOnPrompt, 'way'>): string => prompt.
 
 /**
  * The GM's way an ask names: its prompt's `way` is "<route row id>|<by>", the key of the players' read
- * (`playersDestinationsOf`), turned into the GM's key ("<route pack id>|<by>") through the read's `routeRows`. Null
+ * of the ways, turned into the GM's key ("<route pack id>|<by>") through the read's `routeRows`. Null
  * when no open way from here matches (the pack changed, or the party is somewhere else now).
  */
 export function askedWayOf(read: Pick<MoveOnRead, 'ways' | 'routeRows'>, prompt: Pick<MoveOnPrompt, 'way' | 'by'>): AskedWay | null {

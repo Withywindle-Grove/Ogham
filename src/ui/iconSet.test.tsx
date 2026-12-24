@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ICONS as STEP_ICON_NAMES } from '../modules/expedition/modes.ts';
 import { STATUS_SYMBOLS } from '../modules/expedition/statusLook.ts';
 import { routeWays } from '../modules/library/routes.ts';
-import { CC_BY_3, ICON_SET, SET_ICON_NAMES, isSetIconName, wayIconOf } from './iconSet.ts';
+import { CC_BY_3, ICON_SET, SET_ICON_NAMES, isSetIconName } from './iconSet.ts';
 import { Icon, packIconOf } from './icons.tsx';
 
 const fs = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (path: string, encoding: 'utf8') => string };
@@ -341,43 +341,9 @@ describe('the icon set (ds-6)', () => {
   });
 });
 
-describe('a way of travelling’s icon (pf-25’s reader; B16, p2p-30)', () => {
-  // Purpose: a way the pack calls row reads the crossed oars, swim the two fish and walk the leather boot, with no icon named by the pack.
-  it('reads row as the oars, swim as the two fish and walk as the boot', () => {
-    expect(wayIconOf({ by: 'row' })).toBe('paddles');
-    expect(wayIconOf({ by: 'swim' })).toBe('double-fish');
-    expect(wayIconOf({ by: 'walk' })).toBe('leather-boot');
-  });
-
-  // Purpose (ruled 2026-11-19, ⚑ 11: "Go with proposed"; page 18, PL7, ap-10): a way by climb shows the climber.
-  it('reads climb as the climber', () => {
-    expect(wayIconOf({ by: 'climb' })).toBe('mountain-climbing');
-  });
-
-  // Purpose: a way's own icon, where the pack names one from the app's set, wins over the picture its `by` would read.
-  it('lets a way’s own icon win over its by', () => {
-    expect(wayIconOf({ by: 'row', icon: 'water-splash' })).toBe('water-splash');
-    expect(wayIconOf({ by: 'wade', icon: 'leather-boot' })).toBe('leather-boot');
-  });
-
-  // Purpose (d5-11, ruled 2026-11-20: "A: the pins mark"; pf-25 and page 18's note on PL7): a way the app has no
-  // picture for gives the generic way mark, so its button keeps the one shape: an invented way, a route's one unnamed
-  // amount, a name that only looks like one (an object's own method), and a known id in capitals.
-  it('gives an unknown way the generic way mark', () => {
-    for (const by of ['wade', '', 'toString', 'Row', 'Climb']) expect(wayIconOf({ by }), by).toBe('way-mark');
-  });
-
-  // Purpose (d5-11; pf-25: an `icon` the set lacks "falls back to the mark"): an icon the app's set lacks gives the
-  // generic way mark; it is never swapped for the picture of the way's `by`, and a line icon's or a status symbol's
-  // name is not a name from the set.
-  it('gives the generic way mark for an icon the set lacks, even on a way it knows', () => {
-    expect(wayIconOf({ by: 'row', icon: 'lantern-moth' })).toBe('way-mark');
-    expect(wayIconOf({ by: 'swim', icon: 'scene' })).toBe('way-mark');
-    expect(wayIconOf({ by: 'walk', icon: 'toString' })).toBe('way-mark');
-  });
-
-  // Purpose: the icon a pack names on a way comes through the route's reader as written (trimmed), so the reader
-  // above gets it; a way that names none carries none, and an icon that isn't words is left out, never guessed.
+describe('a way of travelling’s icon (pf-25)', () => {
+  // Purpose: the icon a pack names on a way comes through the route's reader as written (trimmed); a way that names
+  // none carries none, and an icon that isn't words is left out, never guessed.
   it('reads a way’s icon from the pack’s route, and leaves out one that isn’t words', () => {
     const ways = routeWays([
       { by: 'wade', name: 'Wade', icon: ' leather-boot ', value: 2, unit: 'turn' },
@@ -392,7 +358,6 @@ describe('a way of travelling’s icon (pf-25’s reader; B16, p2p-30)', () => {
       { by: 'walk', name: 'Walk', value: 4, unit: 'turn' },
     ]);
     expect(ways.map((way) => 'icon' in way)).toEqual([true, false, false, false]);
-    expect(ways.map(wayIconOf)).toEqual(['leather-boot', 'paddles', 'double-fish', 'leather-boot']);
     // A route that gives one amount has one unnamed way: no icon to read, and none shown.
     expect(routeWays({ value: 2, unit: 'turn', icon: 'paddles' })).toEqual([{ by: '', name: '', value: 2, unit: 'turn' }]);
   });

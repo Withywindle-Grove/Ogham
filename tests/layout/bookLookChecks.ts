@@ -11,7 +11,6 @@ export const SUBHEADS = [
   '.book-subhead',
   '.book-type .pick-group__title',
   '.book-type .campaign-fields__legend',
-  '.where-to__heading',
   '.players-page__heading',
   '.find-card__head',
   '.waiting-card__title',

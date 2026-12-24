@@ -5,7 +5,7 @@
 // neighbours); the packs' counts; and which places are never a row to pick (p2p-2: an Area or a Region that holds
 // Locations), with every other place left as it was.
 import { describe, expect, it } from 'vitest';
-import { ancestorsOf, byMapNumber, childrenOf, countUnder, holdersOfLocations, inPlaceOrder, isArea, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeOf, placesInside, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, childrenOf, countUnder, holdersOfLocations, inPlaceOrder, isArea, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeOf, placesInside, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
 import { PLACE_TYPE_CASES } from '../../testing/placeTypeCases.ts';
 
 const fen = (entryId: string, name: string, type: string, parentId: string | null, extra: Partial<PackPlace> = {}): PackPlace => ({
@@ -90,10 +90,9 @@ describe('the tree', () => {
     expect(countUnder(PLACES, PLACES[2]!)).toBe(3);
   });
 
-  // The older order (Q1, F1 a, 2026-11-25; `byMapNumber`, the players' ways alone today): the ones with no map number
-  // first, then the rest by number as numbers; 0 is a number; a number with a letter sorts after its number; a shared
-  // number keeps the order given. Every other list of places is by number, then by name (`inPlaceOrder`, #821).
-  describe('the Locations\' order (Q1)', () => {
+  // Every list of places is by number, then by name (`inPlaceOrder`, #821): 0 is a number, and a number with a letter
+  // sorts after its number.
+  describe('the Locations\' order (#821)', () => {
     const loc = (entryId: string, key: string | null, parentId = 'harbour') => fen(entryId, `The ${entryId}`, 'location', parentId, { key });
     const HARBOUR: PackPlace[] = [
       fen('harbour', 'The Drowned Harbour', 'area', null),
@@ -111,14 +110,6 @@ describe('the tree', () => {
       fen('hex-0102', 'Reedwater', 'location', 'harbour', { key: '0102', hex: '0102' }),
       loc('far', '999'),
     ];
-
-    // Purpose: places with no number come first in the pack's order; 0 before 1; 2 before 10; "4a" after 4 and before 5;
-    // two places with one number keep the pack's order; 999 last.
-    it('sorts by map number, those with none first', () => {
-      expect(byMapNumber(HARBOUR.filter(isLocation), (p) => p.key).map((p) => p.entryId)).toEqual(['anchorage', 'steps', 'breakwater', 'jetty', 'wreck', 'twin', 'quay', 'cove', 'pier', 'shed', 'far']);
-      expect(byMapNumber([], () => null)).toEqual([]);
-      expect(byMapNumber(['b', 'a'], () => null)).toEqual(['b', 'a']);
-    });
 
     // Purpose (#1676, #821; "numerically then alphabetically", Francis 2026-12-22): the places the party can go to are by
     // number as numbers, 0 first and 2 before 10, two with one number by name; then those with no number by name, the

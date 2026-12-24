@@ -160,19 +160,6 @@ export function placeOf(places: readonly PackPlace[], packId: string, entryId: s
 }
 
 /**
- * The order of a list of Locations (F1 a, ruled 2026-11-25; plan dec-scene-quickfix Q1): those with no map number
- * first, in the order given (the pack's); then by number, as numbers ("0", "1", "2" … "9", "10"; "4a" after "4" and
- * before "5"); two with one number keep the order given. Today the players' ways alone (`playersWays.ts`); every other
- * list of places reads `inPlaceOrder`.
- */
-export function byMapNumber<T>(list: readonly T[], numberOf: (item: T) => string | null | undefined): T[] {
-  const number = (item: T) => (numberOf(item) ?? '').trim();
-  const unnumbered = list.filter((item) => !number(item));
-  const numbered = list.filter((item) => number(item)).sort((a, b) => number(a).localeCompare(number(b), undefined, { numeric: true }));
-  return [...unnumbered, ...numbered];
-}
-
-/**
  * The order of a list of places the party can go to (Francis, 2026-12-22, on #821: "numerically then alphabetically"):
  * by map number, as numbers ("2" before "10"), two with one number by name, then those with no number, by name.
  */
