@@ -208,6 +208,7 @@ Same three tabs.
 
 ### Spells (M7; M7-3, ruled 2026-10-28)
 - **The Magic tab** holds a caster's spells (Components: Magic tab head, **Spell level**, **Spell line**); the full sheet's Magic section shows them too. **Cast** spends at once with no toast, Undo in the log; only the cast that closes the choice of first spells has a toast.
+- **The Magic tab, redrawn. Ruled 2026-12-24, not built** (`specs/magic-tab.md`; `design/rulings/magic-tab-2026-12-24.md`); page 104, `design/mockups/december/104-magic-tab.html`, the tablet approved by Francis, the phone by Claude. It replaces page 84 and the lines here on the Magic tab and Next rest once it is built. The rulings file names the components and tokens that change.
 - **Cast sheet** (planned, not built), only for spells that need something: the reversed form, targets, the timer worked out, the light or condition, then **Cast**.
 - **Next rest** (Magic tab) opens **Memorise** for an arcane caster, **Pray** for a divine one, and the **Prepare sheet** only for a class that names no casting kind (Components). **Same as today** is the switch on the Magic tab's Next rest, on until other spells are chosen; Memorise and Pray have it as a button.
 - **Scrolls carried** (planned, not built): each scroll a Spell line with **Read**, and for arcane scrolls **Copy into book…** (a Detail sheet with the pack's copy rule, then **Copied** / **Failed**).

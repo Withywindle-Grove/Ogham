@@ -88,6 +88,8 @@ Anyone signed in can create a campaign and becomes its GM. Everyone else joins w
 
 **Secret conditions** (kpg-2, P-2; KG-2, #968): players read the setting's conditions, except a condition whose pack lists secret parts in `gmOnly`. No player reads that condition's entry on any road (the rules library, the campaign's library, a search, a pack update's line); the database enforces it. Once the GM puts it on a character, every player who sees that character's statuses reads the same readable parts (kpg-6), and the GM shows each secret part to the whole table when the story calls for it. A secret effect changes no player's number until the GM shows it; the GM's view shows the true numbers (kpg-7). Today no number reads a status's effect at all.
 
+**Ruled 2026-12-24, not built** (`specs/magic-tab.md`; `design/rulings/magic-tab-2026-12-24.md`): a player's own cast puts that spell's status on members of the party; it is the one status that a player adds (an exception to gms-2). Only the GM marks a spell book lost, destroyed or found, and adds or names a book. The owner copies a spell from a thing that the character carries.
+
 Players see each other's HP (while the campaign setting **Show each other's HP** is Yes, the default; the setting promises no secrecy until HP moves into its own table at the start of M6, 08), level, XP, encumbrance tier, statuses and inventory. Purse amounts are hidden from everyone but the owner and the GM, with the exception below.
 
 **Down or dead** (the named exception to hard rule 5): a character who is **Down or dead** has their pack **and purse** open to the other players, like the Party stash (per item or amount, every take logged). The database enforces it by the character's state, not the screen.
