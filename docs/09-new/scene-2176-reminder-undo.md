@@ -1,0 +1,1 @@
+- 2026-12-24 — [expedition] [ui] The log offers no Undo on a line whose Undo would start an old GM reminder — Francis ("Remove that Undo"): no screen of the new Scene can stop one (#2176). He was asked about a "stopped a reminder" line; Claude's reading: also a line that undid a reminder's start or its making, for the same reason. The lines themselves stay

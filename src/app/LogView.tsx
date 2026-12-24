@@ -55,6 +55,14 @@ const GM_UNDOES_ONLY: ReadonlySet<string> = new Set(['level.confirm']);
 const NO_UNDO: ReadonlySet<string> = new Set(['character.send']);
 
 /**
+ * Whether this line's Undo would start one of the GM's old reminders: it stopped one, by hand or by undoing its start,
+ * or undid its making. The new Scene has no screen that can stop one, so the log offers no Undo here (Francis,
+ * 2026-12-24, #2176).
+ */
+const undoStartsReminder = (entry: LogEntry): boolean =>
+  entry.events.some((e) => e.targetTable === 'reminders' && (e.after?.active === false || e.after?.undone === true));
+
+/**
  * A player's own marks and Notes (M7, #1658; #1689, #1692) and suggestions (#1661, #1690): only who did it undoes
  * it, and the database refuses the GM, so the GM's log offers none on a player's line.
  */
@@ -334,6 +342,7 @@ export function LogView({
                 (gm || !GM_UNDOES_ONLY.has(entry.main.type)) &&
                 (!gm || entry.main.actorUserId === user.id || !PLAYER_UNDOES_ONLY.has(entry.main.type)) &&
                 !NO_UNDO.has(entry.main.type) &&
+                !undoStartsReminder(entry) &&
                 (mayUndo(entry.main.type, entry.events, registry.undoKinds()) || activityRunOf(entry) !== null)
               }
               mayEdit={mayEdit}

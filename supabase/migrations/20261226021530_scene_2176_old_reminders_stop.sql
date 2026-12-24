@@ -6,8 +6,8 @@
 --      active = false. The table's own triggers also raise its version by one and set updated_at, as for any change, so
 --      a device with an old copy is refused. Nothing else in the row changes, and no row is removed.
 --   2. public.events: one new log line for each reminder stopped, as "Stop it" wrote it (reminder.edit, active from true
---      to false), but with no person on it, because nobody tapped: so the log offers no Undo of this line. (Undo of an
---      older line, from a stop by hand, still starts that reminder again, as before this migration.) The line of a
+--      to false), but with no person on it, because nobody tapped: so the log offers no Undo of this line. (Nor of an
+--      older line whose Undo would start a reminder: undoStartsReminder, src/app/LogView.tsx.) The line of a
 --      public reminder is everyone's, who could read that reminder already; the line of the GM's own is the GM's only
 --      (private.log_audience). It holds no words of the reminder.
 --   3. public.campaign_ticks: the number of each campaign with a stop goes up by one, so its devices read again.
