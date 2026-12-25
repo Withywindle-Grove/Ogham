@@ -15,6 +15,7 @@
 //   - A move the database refuses (a stale clock) leaves the sheet open: nothing tells the caller it moved.
 //   - While the party is split, nothing is sent and the caller gets the ruled words for its pop-up (pt-f3 point 3); the
 //     sheet reads from group 1's place even when group 2 arrived at its own place later.
+//   - Once the party has joined up again, the group that ended is not counted, and one tap moves the party (#2179).
 //   - At a Location the pack marks a way out, End expedition ends the expedition through the strip, with Undo; with no
 //     mark there is no such row (B10).
 //   - A check that is a roll on its table: the row's Then line names the table, never the check's id (B9, sl-9).
@@ -277,6 +278,8 @@ describe('Move on, wired to the time strip', () => {
 
   it('while the party is split, sends nothing and gives the ruled words for the pop-up', async () => {
     const t = await table();
+    const moss = world.addCharacter(t.campaign, 'Moss');
+    await world.db.rpc('choose_party_group', { actor: moss });
     t.visit('visit-g2', 'place-islet', 2);
     // Group 2 reached the Islet after group 1 reached the Jetty (a minute later, always): the sheet still reads from
     // group 1's place, the database ordering by group first. Before, both visits took the clock's millisecond, and when
@@ -287,6 +290,22 @@ describe('Move on, wired to the time strip', () => {
     await user.click(await within(await sheet()).findByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
     expect((await screen.findByTestId('blocked')).textContent).toBe(SPLIT_PARTY_WORDS);
     expect(moves(t)).toHaveLength(0);
+  }, 30000);
+
+  // Purpose (#2179): a party that split and joined up again moves on, though the group that ended keeps its last visit
+  // open, as the database leaves it.
+  it('once the split party has joined up again, one tap moves it', async () => {
+    const t = await table();
+    const moss = world.addCharacter(t.campaign, 'Moss');
+    await world.db.rpc('choose_party_group', { actor: moss });
+    t.visit('visit-g2', 'place-jetty', 2);
+    await world.db.rpc('join_party_groups', { campaign: t.campaign, from_group: 2, into_group: 1 });
+    expect(world.tables.group_places.find((g) => g.id === 'visit-g2')).toMatchObject({ moved_on: false, undone: false });
+    render(<Page t={t} />);
+    await userEvent.setup().click(await within(await sheet()).findByRole('button', { name: 'Rowing, 1 turn, to 2. The Islet' }));
+    await waitFor(() => expect(moves(t)).toHaveLength(1));
+    expect(hereNow(t)).toBe('place-islet');
+    expect(screen.queryByTestId('blocked')).toBeNull();
   }, 30000);
 
   // Purpose (B10; p2p-22, page 24 WY1d): at a Location the pack marks a way out, Move on's list ends with End
