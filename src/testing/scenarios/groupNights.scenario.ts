@@ -382,4 +382,4 @@ export const scenarios: Scenario[] = [
 ];
 
 // The table and its doors, for the mornings beside what else is under way (groupMornings.scenario.ts).
-export { atTheTable, clockOf, HOUR, kept, later, lieDown, mirrors, morning, newestWords, NIGHT, open, readClock, registry, restOf, rollBack, running, SORE, split, targetOf, undoFromLog, undoFromToast };
+export { atTheTable, clockOf, HOUR, kept, later, lieDown, mirrors, morning, newestWords, NIGHT, open, readClock, refOf, registry, restOf, rollBack, running, SORE, split, targetOf, undoFromLog, undoFromToast };

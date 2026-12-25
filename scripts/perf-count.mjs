@@ -174,18 +174,18 @@ const PHASES = [['open', 'the first open'], ...TAPS];
 
 /**
  * What fails the gate, one line each (none: it passes). Only the moved and held screens' targets are held (a held one,
- * `HELD_SCREENS`, per tap only): the measured count per tap per device (`MEASURED_PER_TAP`; 2 for a screen not named there), about 10 on the players' Scene's first open, and under 30 in all once all four screens are moved.
+ * `HELD_SCREENS`, per tap only): the measured count per tap per device (`MEASURED_PER_TAP`; 2 for a screen not named there), about 10 on the players' Scene's first open (a device's own `firstOpen` where it has one: N15), and under 30 in all once all four screens are moved.
  * Each moved screen's chain depth per phase is held to `depths` (`MEASURED_DEPTH`) where it names one (#879), with one
  * step of jitter (`DEPTH_JITTER`): a device one step over passes, two over fails.
  * This gate reads no time (pa-6, ruling B7); the speed budgets have their own gate, `timeGate` (spd-2).
  */
 export function gate(result, moved = MOVED_SCREENS, depths = MEASURED_DEPTH, held = HELD_SCREENS) {
   const fails = [];
-  for (const { id, screen } of result.devices) {
+  for (const { id, screen, firstOpen = TARGETS.sceneFirstOpen } of result.devices) {
     if (!moved.includes(screen) && !held.includes(screen)) continue;
     const opened = result.phases.open.devices[id].count;
-    if (screen === 'players-scene' && opened > TARGETS.sceneFirstOpen) {
-      fails.push(`${id} (${screen}): ${opened} requests on the first open, target about ${TARGETS.sceneFirstOpen}`);
+    if (screen === 'players-scene' && opened > firstOpen) {
+      fails.push(`${id} (${screen}): ${opened} requests on the first open, target about ${firstOpen}`);
     }
     for (const [phase, words] of TAPS) {
       const count = result.phases[phase].devices[id].count;
@@ -330,10 +330,10 @@ export function readTimeLines({ name, rounds, error }) {
 export function sceneOpenLine(result) {
   const scenes = result.devices.filter(({ screen }) => screen === 'players-scene');
   if (!scenes.length) return null;
-  const counts = scenes.map(({ id }) => [id, result.phases.open.devices[id].count]);
+  const counts = scenes.map(({ id, firstOpen }) => [id, result.phases.open.devices[id].count, firstOpen]);
   const most = Math.max(...counts.map(([, count]) => count));
-  const note = most > TARGETS.sceneFirstOpen ? ` (over about ${TARGETS.sceneFirstOpen})` : '';
-  return `A player's Scene, first open (the stop rule, pa-5; about ${TARGETS.sceneFirstOpen} per device; reported, not gated): ${counts.map(([id, count]) => `${id} ${count}`).join(', ')}; the most ${most}${note}.`;
+  const note = counts.some(([, count, held = TARGETS.sceneFirstOpen]) => count > held) ? ` (over about ${TARGETS.sceneFirstOpen})` : '';
+  return `A player's Scene, first open (the stop rule, pa-5; about ${TARGETS.sceneFirstOpen} per device; reported, not gated): ${counts.map(([id, count, held]) => `${id} ${count}${held ? ` (a sent hook: held at ${held})` : ''}`).join(', ')}; the most ${most}${note}.`;
 }
 
 /** One device's reads by name, most first: "events ×9, campaigns ×4". */
