@@ -22,6 +22,9 @@ export type PlayerSlots = {
   details: HTMLElement | null;
   /** The right's top: the scores, the saves (beside only), movement and load. */
   top: HTMLElement | null;
+  /** The new Player tab (#1833), in place of `top`: the scores, and Movement with the load, each in a place of its own. */
+  scores?: HTMLElement | null;
+  movement?: HTMLElement | null;
   /**
    * The notices box (row C1; page M1): beside, the top of the right column over Scores (frame M1a); in one column, under
    * the head's line (frames M1c, M1f). Without it (or a campaign) no box is drawn.
@@ -136,6 +139,8 @@ export function PlayerSheetParts({
               </>,
               slots.top,
             )}
+          {slots.scores && createPortal(parts?.scores, slots.scores)}
+          {slots.movement && createPortal(parts?.movement, slots.movement)}
           {slots.traits && traits && createPortal(traits(parts?.pinnable ?? []), slots.traits)}
           {slots.more &&
             createPortal(

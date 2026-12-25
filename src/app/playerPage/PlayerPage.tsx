@@ -1,0 +1,104 @@
+// The new Player tab (docs/specs/player-tab.md, PLT2; #1833; page 99, 99-P1, G1, U1, W1, Q2, H3, approved 2026-12-22),
+// behind the switch in the address (newPage.ts) until #1850. This file holds the layout only; each part is a file of its
+// own beside it:
+//   PlayerPageHeader  the Scene's header, filled for this tab, and ⋯      PlayerPageLevel  the level tile
+//   PlayerPageHead    the portrait and the rings, Down first              PlayerPageLeft   the weapon in hand, the rows
+//   PlayerPageVitals  hit points, light, Movement, Scores, Saves          PlayerPageRight  what is intrinsic
+//   PlayerPageMap     the map tile, its tap the Scene
+// Two columns from 1024 px, one under that in the order of page 99's notes. The parts are written in the order they show,
+// so reading and the keyboard follow it. The hosted sheet and At hand are read once and draw into the places here.
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { PlayerSheetParts } from '../player/PlayerSheetParts.tsx';
+import { PlayerPageHead, type HeadData } from './PlayerPageHead.tsx';
+import { PlayerPageHeader, type HeaderData } from './PlayerPageHeader.tsx';
+import { InHand, LeftRows, type LeftData } from './PlayerPageLeft.tsx';
+import { PlayerPageLevel } from './PlayerPageLevel.tsx';
+import { PlayerPageMap, usePageMap, type MapData } from './PlayerPageMap.tsx';
+import { PlayerPageRight } from './PlayerPageRight.tsx';
+import { LightAndMovement, Saves, Scores, Vitals, type VitalsData } from './PlayerPageVitals.tsx';
+import './PlayerPage.css';
+
+/** What the Player screen gives the page: each part's own data, as today's page gives it to the same built parts. */
+export type PlayerPageData = {
+  header: HeaderData;
+  head: HeadData;
+  map: MapData;
+  vitals: VitalsData;
+  left: LeftData;
+  sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'slots' | 'beside'> & Pick<ComponentProps<typeof PlayerSheetParts>['slots'], 'noticesBar'>;
+  /** Goes up on Try again: At hand and the sheet are drawn, and so read, afresh. */
+  readAgain: number;
+  onOpenScene: () => void;
+  /** The tab's own pop-ups that no part holds. */
+  popUps?: ReactNode;
+};
+
+export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: boolean; phone: boolean }) {
+  const [inHand, setInHand] = useState<HTMLElement | null>(null);
+  const [light, setLight] = useState<HTMLElement | null>(null);
+  const [movement, setMovement] = useState<HTMLElement | null>(null);
+  const [scores, setScores] = useState<HTMLElement | null>(null);
+  const [saves, setSaves] = useState<HTMLElement | null>(null);
+  const [level, setLevel] = useState<HTMLElement | null>(null);
+  const [traits, setTraits] = useState<HTMLElement | null>(null);
+  const [more, setMore] = useState<HTMLElement | null>(null);
+  const [details, setDetails] = useState<HTMLElement | null>(null);
+
+  const shownMap = usePageMap(data.map);
+  const map = shownMap && <PlayerPageMap db={data.map.db} campaignId={data.map.campaignId} shown={shownMap} onOpenScene={data.onOpenScene} />;
+
+  const vitals = <Vitals key="vitals" data={data.vitals} />;
+  const left = (
+    <>
+      <InHand key="in-hand" place={setInHand} />
+      <LeftRows key={`rows-${data.readAgain}`} data={data.left} inHand={inHand} light={light} />
+    </>
+  );
+  const lightAndMovement = <LightAndMovement light={setLight} movement={setMovement} />;
+  const right = <PlayerPageRight traits={setTraits} more={setMore} details={setDetails} />;
+  const levelTile = <PlayerPageLevel place={setLevel} />;
+
+  const { noticesBar, ...sheet } = data.sheet;
+  return (
+    <div className="player-page">
+      <PlayerPageHeader data={data.header} />
+      <div className={map && !phone ? 'player-page__top player-page__top--map' : 'player-page__top'}>
+        {/* On a phone the map stands beside the portrait and the rings under both (99-Q2). */}
+        <PlayerPageHead data={data.head} beside={phone ? map : undefined} />
+        {!phone && map}
+      </div>
+      {wide ? (
+        <div className="player-page__columns">
+          <div className="player-page__column">
+            {vitals}
+            {left}
+            {levelTile}
+          </div>
+          <div className="player-page__column">
+            {lightAndMovement}
+            <Scores place={setScores} />
+            <Saves place={setSaves} />
+            {right}
+          </div>
+        </div>
+      ) : (
+        <div className="player-page__column">
+          {vitals}
+          <Saves place={setSaves} />
+          {left}
+          {lightAndMovement}
+          <Scores place={setScores} />
+          {right}
+          {levelTile}
+        </div>
+      )}
+      <PlayerSheetParts
+        key={`sheet-${data.readAgain}`}
+        {...sheet}
+        beside={false}
+        slots={{ saves, scores, movement, level, details, traits, more, top: null, ...(noticesBar ? { noticesBar } : {}) }}
+      />
+      {data.popUps}
+    </div>
+  );
+}
