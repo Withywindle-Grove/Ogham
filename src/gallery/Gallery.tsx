@@ -81,6 +81,7 @@ import { CreationGearSpecimens } from './CreationGearSpecimens.tsx';
 import { CreationLongTablesSpecimens } from './CreationLongTablesSpecimens.tsx';
 import { EndSafetySpecimens } from './EndSafetySpecimens.tsx';
 import { NightRestSpecimens } from './NightRestSpecimens.tsx';
+import { MagicLooksSpecimens } from './MagicLooksSpecimens.tsx';
 import { MagicRulesSpecimens } from './MagicRulesSpecimens.tsx';
 import { PrepareSpecimens } from './PrepareSpecimens.tsx';
 import { PackLoadSpecimens } from './PackLoadSpecimens.tsx';
@@ -1046,6 +1047,11 @@ export function Gallery() {
       <Section id="spell-lists" title="Spell lists: every spell on every list, as the book's tables">
         {/* No BookType: the Magic tab opens Spell lists outside its book type (delta review 2 of PR 1009). */}
         <SpellListsSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* A section of its own, so the others keep their pictures (MGT4, #2131; page 104): new pictures. */}
+      <Section id="magic-looks" title="The Magic tab's icons, colours and spell books">
+        <MagicLooksSpecimens Specimen={Specimen} />
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}
