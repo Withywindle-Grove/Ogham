@@ -19,7 +19,7 @@ type Tile = MagicTabTile<Turning>;
 const nothing = () => {};
 const NO_DB = null as unknown as Db;
 const WREN = { name: 'Wren', campaignId: 'c', portraitAssetId: null };
-const SAINT = readPatron({ packId: 'fen', packEntryId: 'lantern-saint', name: 'The Lantern Saint', data: {} });
+const SAINT = readPatron({ packId: 'fen', packEntryId: 'lantern-saint', name: 'The Lantern Saint', data: {} }); // words: names
 const NO_WORDS = { rulesSets: [], all: [] };
 
 const spell = (name: string, line: string, left: number, spent: number, blocked = left === 0): PreparedSpell => ({ key: name, name, line, embers: { left, spent }, blocked });
@@ -31,7 +31,7 @@ const FRAME = [
   spell('Long stride', 'Level 3, 1 hour, touch', 0, 1),
 ];
 const MESSY = [
-  { ...spell('Spark of the Fen', 'Glimmer, at will, instant, touch', 0, 0, false), embers: null },
+  { ...spell('Spark of the Fen', 'Glimmer, at will, instant, touch', 0, 0, false), embers: null }, // words: names
   spell('Marsh light', 'Level 1, 6 turns, 30 paces', 999, 0),
   spell('The long lantern that shows the drowned road to whoever carries it after dark', 'Level 1, 6 turns, and 1 turn more for each level of the caster, everyone who stands within sight of the lantern', 7, 5),
   spell('Reedreedreedreedreedreedreedreedreedreed', 'Level 2, withheld by the Lantern Saint, ⇄ or Mire release, 0 turns, 999 paces', 1, 0, true),

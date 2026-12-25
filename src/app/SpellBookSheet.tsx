@@ -1,6 +1,5 @@
 // The mage's own spell books (specs/magic-tab.md, MGT9, #998; page 104, frames 104-D1 to D4 and Q9, the tablet approved
-// by Francis 2026-12-24): a box for each book, its spells by level. From the Magic tab's Spellbook button, until the
-// tab's page is rebuilt (#2141).
+// by Francis 2026-12-24): a box for each book, its spells by level. From the Magic tab's Grimoire tile.
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
