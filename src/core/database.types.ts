@@ -1691,6 +1691,90 @@ export type Database = {
           },
         ]
       }
+      character_switches: {
+        Row: {
+          actor_id: string
+          answered_at: string | null
+          answered_by: string | null
+          campaign_id: string
+          created_at: string
+          end_reason: string | null
+          expedition_id: string
+          id: string
+          player_user_id: string | null
+          status: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          actor_id: string
+          answered_at?: string | null
+          answered_by?: string | null
+          campaign_id: string
+          created_at?: string
+          end_reason?: string | null
+          expedition_id: string
+          id?: string
+          player_user_id?: string | null
+          status?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          actor_id?: string
+          answered_at?: string | null
+          answered_by?: string | null
+          campaign_id?: string
+          created_at?: string
+          end_reason?: string | null
+          expedition_id?: string
+          id?: string
+          player_user_id?: string | null
+          status?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_switches_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_switches_answered_by_fkey"
+            columns: ["answered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_switches_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_switches_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: false
+            referencedRelation: "expeditions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_switches_player_user_id_fkey"
+            columns: ["player_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       check_dismissals: {
         Row: {
           campaign_id: string
@@ -9119,6 +9203,30 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      answer_character_switch: {
+        Args: { approve: boolean; seen_version?: number; switch: string }
+        Returns: {
+          actor_id: string
+          answered_at: string | null
+          answered_by: string | null
+          campaign_id: string
+          created_at: string
+          end_reason: string | null
+          expedition_id: string
+          id: string
+          player_user_id: string | null
+          status: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "character_switches"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       answer_encounter: {
         Args: {
           answer: string
@@ -13216,6 +13324,54 @@ export type Database = {
           to: "table_pins"
           isOneToOne: false
           isSetofReturn: true
+        }
+      }
+      switch_character: {
+        Args: { actor: string; campaign: string }
+        Returns: {
+          actor_id: string
+          answered_at: string | null
+          answered_by: string | null
+          campaign_id: string
+          created_at: string
+          end_reason: string | null
+          expedition_id: string
+          id: string
+          player_user_id: string | null
+          status: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "character_switches"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      take_back_character_switch: {
+        Args: { seen_version?: number; switch: string }
+        Returns: {
+          actor_id: string
+          answered_at: string | null
+          answered_by: string | null
+          campaign_id: string
+          created_at: string
+          end_reason: string | null
+          expedition_id: string
+          id: string
+          player_user_id: string | null
+          status: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "character_switches"
+          isOneToOne: true
+          isSetofReturn: false
         }
       }
       take_back_check_words: {

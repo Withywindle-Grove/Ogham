@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode, useRef } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { loadCampaignSettings, loadNewCharacterRules, setActiveCharacter } from '../core/campaignCommands.ts';
+import { loadCampaignSettings, loadNewCharacterRules, setActiveCharacter, switchSentWords } from '../core/campaignCommands.ts';
 import { hpRequiredOf, joinsAtOnce, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadActiveCharacterId, loadMyCharacters, loadSentBackBy, myCharactersOf, parseHpMax, type MyCharacter, type MyCharacterRow } from '../core/myCharacters.ts';
@@ -374,7 +374,8 @@ async function joinedToast(db: Db, user: CurrentUser, campaignId: string, charac
   const playAs = async () => {
     const target = { id: character.id, ownerUserId: user.id, approval: 'approved', archived: false };
     const result = await runCommand(registry, db, user, setActiveCharacter, { campaignId, character: target });
-    show(result.ok ? { text: `${character.name} is now your active character.` } : { text: result.message, error: true });
+    if (!result.ok) show({ text: result.message, error: true });
+    else show({ text: result.value.waiting ? switchSentWords(character.name) : `${character.name} is now your active character.` });
   };
   return { text, action: { label: `Play as ${character.name}`, run: () => void playAs() } };
 }
@@ -2716,10 +2717,13 @@ export function PlayerCampaign({
     const result = await runCommand(registry, db, user, setActiveCharacter, { campaignId: campaign.id, character });
     // Making one active goes straight to its Player screen (A8, ruled 2026-10-25), which shows it: no toast (table
     // 92-T, a result the screen shows). A refusal is the pop-up from the tapped button while it is on screen.
-    if (result.ok) {
+    if (!result.ok) failed(result.message, button);
+    // On an expedition the GM answers first (#1827): the list stays, and says so.
+    else if (result.value.waiting) reload(switchSentWords(character.name));
+    else {
       reload();
       setShowList(false);
-    } else failed(result.message, button);
+    }
   }
 
   const remove = (character: MyCharacter) => (

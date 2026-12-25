@@ -22,6 +22,7 @@ import { toCharacterStatus } from '../../src/modules/expedition/statusPlay.ts';
 import { answerRequest, loadRequests, sendRequest, toRequest } from '../../src/modules/requests/requests.ts';
 import { replyRequest } from '../../src/modules/requests/townRequests.ts';
 import { loadSheetChanges } from '../../src/modules/characters/sheetChanges.ts';
+import { loadCharacterSwitches } from '../../src/modules/characters/characterSwitch.ts';
 import { permissionCases, UNLOGGED_COMMANDS as UNLOGGED, type CaseWorld, type Who } from '../../src/testing/permissionCases.ts';
 import { BUCKET, buildWorld, must, PACK_BUCKET, tearDownWorld, type World } from './world.ts';
 
@@ -909,6 +910,19 @@ beforeAll(async () => {
       const sent = await world.playerB.db.rpc('send_scene_suggestion', { actor: other.id, what: { kind: 'wait', wait: 'dusk' } });
       if (sent.error) throw sent.error;
       return { id: (sent.data as { id: string }).id, campaignId: caller.campaignId, caller };
+    },
+    async freshCharacterSwitch() {
+      // #1827: Player A plays the caller's character on an expedition, and asks for a second one of theirs.
+      const { caller } = await this.freshCaller();
+      const { campaignId } = caller;
+      const second = { campaign_id: campaignId, kind: 'pc', name: 'Moss the Ferrier', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved', status: 'active' };
+      const moss = must(await world.admin.from('actors').insert(second).select('id').single()).id as string;
+      must(await world.admin.from('members').update({ active_actor_id: caller.id }).eq('campaign_id', campaignId).eq('user_id', world.playerA.id).select('id'));
+      await this.freshExpedition(campaignId);
+      const asked = await world.playerA.db.rpc('switch_character', { campaign: campaignId, actor: moss });
+      if (asked.error) throw asked.error;
+      const [request] = (await loadCharacterSwitches(world.playerA.db as unknown as Db, campaignId)) ?? [];
+      return request!;
     },
     async freshWeather(rolledBy) {
       const campaignId = await this.freshPlayersCampaign();

@@ -950,10 +950,14 @@ export function describeEntry(entry: LogEntry, names: LogNames, sentences?: LogS
         : by('wrote a note');
     case 'note.edit':
       return by('edited a note');
-    case 'member.setActiveCharacter':
+    case 'member.setActiveCharacter': {
+      // On an expedition it sent a request to the GM (#1827), which may have taken an earlier one's place.
+      const asked = entry.events.find((e) => e.targetTable === 'character_switches' && e.before === null);
+      if (asked) return by(`asked the GM to switch to playing ${named(names.characters, asked.after?.actor_id, 'another character')}`);
       return after.active_actor_id
         ? by(`switched to playing ${named(names.characters, after.active_actor_id, 'another character')}`)
         : by('set no active character');
+    }
     case 'campaign.create':
       return by(`started the campaign ${String(after.name ?? '')}`.trim());
     case 'campaign.update': {

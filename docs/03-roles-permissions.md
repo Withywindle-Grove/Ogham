@@ -160,7 +160,7 @@ No command exists for these yet.
 | Call a charter vote (not a Scene vote, above) | ✅ | ✅ | ✅ | ✅ |
 | Cast a charter vote | ❌ | ✅ | ✅ | ✅ |
 | Sanction / overrule a vote | ✅ | — | — | — |
-| Switch the active character during an adventure (#1737; the approval has no command: `member.setActiveCharacter` switches at once) | ✅ approves | ✅ asks, own approved characters | — | — |
+| Switch the active character on an expedition (PLT12, #1827; enforced by the database). Off one, the switch is at once | ✅ says yes or no (`characterSwitch.approve`, `characterSwitch.refuse`); never chooses for a player (tfg-5) | ✅ asks for one of their own approved characters (`member.setActiveCharacter`), and takes it back (`characterSwitch.takeBack`) | — | — |
 | Refresh an ability's uses by hand | ✅ | — | — | — |
 | Restore a character from a file (arrives waiting for approval) | ✅ approves | ✅ | — | — |
 | Combat: enter initiative | ✅ | ✅ own (individual mode) | — | — |
