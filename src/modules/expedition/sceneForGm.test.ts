@@ -99,7 +99,7 @@ describe("the GM's place, travel, rest and camp from his Scene's one read (ST3c,
   });
 
   // Purpose 5.
-  it('says the party is in a settlement only when every group’s newest visit stands in one', () => {
+  it('says the party is in a settlement only when the newest visit of every group someone is in stands in one', () => {
     const town = { ...place('place-town', null), settlement: { size: 'village' } };
     const both = [visit(1, 'place-town', '2026-12-01T11:00:00Z'), visit(1, 'place-jetty', '2026-12-01T09:00:00Z'), visit(2, 'place-town', '2026-12-01T12:00:00Z')];
     expect(gmPlaceOf({ group_places: both, places_here: [town, place('place-jetty', null)] }, {}).inSettlement).toBe(true);

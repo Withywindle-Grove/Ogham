@@ -476,6 +476,23 @@ describe('the GM’s read', () => {
     expect(await groups()).toBeUndefined();
   });
 
+  // Purpose (#2179): a group nobody is in any more is nowhere: its visit still open at the party's place doesn't make a
+  // far end read "Shown" that only that group was shown; with someone in it, it does.
+  it('leaves out what only a group that has ended was shown', async () => {
+    const t = await mere();
+    const { tables } = t.world;
+    const moss = t.world.addCharacter(t.campaign, 'Moss');
+    await t.world.db.rpc('choose_party_group', { actor: moss });
+    tables.places.push({ ...tables.places.find((p) => p.id === 'place-islet')!, id: 'place-cave', name: 'The Sea Cave', pack_entry_id: 'cave' });
+    t.visit('visit-cave-g2', 'place-cave', 2, true);
+    t.visit('visit-jetty-g2', 'place-jetty', 2);
+    for (const visit of ['visit-cave-g2', 'visit-jetty-g2']) tables.piece_shows.push({ ...tables.piece_shows[0]!, id: `show-${visit}`, group_place_id: visit });
+    const cave = async () => ((await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead).farEnds.get('cave')!.shown;
+    expect(await cave()).toBe(true);
+    await t.world.db.rpc('join_party_groups', { campaign: t.campaign, from_group: 2, into_group: 1 });
+    expect(await cave()).toBe(false);
+  });
+
   // Purpose (#2179): the party's own group, group 1, always counts, as the database's check has it: with nobody left in
   // play there and the others in Group 2, the move is still refused before it is sent.
   it('counts the party’s own group though nobody in play is in it', async () => {

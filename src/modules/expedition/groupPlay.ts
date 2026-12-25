@@ -18,10 +18,11 @@ export async function loadGroupMembers(db: Db, campaignId: string): Promise<Grou
 }
 
 /**
- * Of the groups that have a visit open (`visited`), those Move on counts, as public.move_between_places counts them:
- * the party's own, group 1, and each group an approved, active character or hireling is in. A group that joined up
- * keeps its last visit open, so a visit alone says nothing of who is there. Null if it couldn't be loaded; with group
- * 1's visits only, nothing is read.
+ * The groups Move on counts, as public.move_between_places counts them: the party's own, group 1, and each group an
+ * approved, active character or hireling is in. A group that joined up keeps its last visit open, so an open visit
+ * (`visited`: their group numbers) alone says nothing of who is there. Null if it couldn't be loaded. With group 1's
+ * visits only it answers group 1 and reads nothing, so an unsplit party's Move on sends no more requests: a group split
+ * off while the party stood at no place has no visit, and there the database's refusal is the one that speaks.
  */
 export async function loadGroupsInPlay(db: Db, campaignId: string, visited: readonly number[]): Promise<Set<number> | null> {
   if (visited.every((n) => n === PARTY)) return new Set([PARTY]);
