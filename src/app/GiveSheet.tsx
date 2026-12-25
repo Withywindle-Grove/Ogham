@@ -62,7 +62,7 @@ export function GiveSheet({
   words?: string;
   /** How many there are; two or more have the count in the title, to step or type. */
   of?: number;
-  /** The kind of thing, for who got the last one on this device. */
+  /** The kind of thing, for who got the last one on this device: a line's is `keptKind`. */
   remember: string;
   people: readonly NamedCarrier[];
   busy: boolean;

@@ -1,5 +1,6 @@
 // The toasts after a give at a place (#1672), for treasure there and for what a person there carries: each with the
-// give's own Undo, and a refused Undo told in the error toast; and after a thing there is destroyed (#1674).
+// give's own Undo, and a refused Undo told in the error toast; and after a thing there is destroyed (#1674). `back`: what
+// else the Undo puts back once the thing is, where the give ended something (an encounter); it answers why it couldn't.
 import type { CurrentUser } from '../core/commands.ts';
 import { runCommand } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -11,31 +12,36 @@ import { receiverOverLimit } from './receiverLoad.ts';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
 
+type Back = () => Promise<string | null>;
+
 export function useGiveToasts({ db, user, campaignId, refresh }: { db: Db; user: CurrentUser; campaignId: string; refresh: () => void }) {
   const show = useToast();
   const swap = useToastSwap();
-  const undoneBy = (undo: () => Promise<string | null>) =>
-    void undo().then((problem) => {
+  const undoneBy = (undo: () => Promise<string | null>, back?: Back) =>
+    void undo().then(async (refused) => {
+      // Read again before `back` too: a read asked before the Undo could still say that nothing is left, and end it again.
       refresh();
+      const problem = refused ?? (back ? await back() : null);
+      if (back) refresh();
       if (problem) show({ text: problem, error: true });
     });
 
   /** Units gone from the place, not into play; `on` is the row the command wrote, for its Undo. */
-  const gone = (command: string, on: ChangeTarget | null, text: string) =>
-    void show({ text, onUndo: () => undoneBy(async () => whyNotUndone(on ? await undoLatest(registry, db, user, campaignId, command, on) : { kind: 'nothing' })) });
+  const gone = (command: string, on: ChangeTarget | null, text: string, back?: Back) =>
+    void show({ text, onUndo: () => undoneBy(async () => whyNotUndone(on ? await undoLatest(registry, db, user, campaignId, command, on) : { kind: 'nothing' }), back) });
 
   return {
     /** A send inside the party. Past the receiver's limit the same toast says so, once their load is read; never a refusal. */
-    async sent(eventId: string, to: string | null, text: string) {
+    async sent(eventId: string, to: string | null, text: string, back?: Back) {
       let undone = false;
       const toast = {
         text,
         onUndo: () => {
           undone = true;
           undoneBy(async () => {
-            const back = await runCommand(registry, db, user, undoFind, { campaignId, eventId });
-            return back.ok ? null : back.message;
-          });
+            const undid = await runCommand(registry, db, user, undoFind, { campaignId, eventId });
+            return undid.ok ? null : undid.message;
+          }, back);
         },
       };
       const id = swap.show(toast);
@@ -43,7 +49,7 @@ export function useGiveToasts({ db, user, campaignId, refresh }: { db: Db; user:
       if (warning && !undone) swap.replace(id, { ...toast, warning });
     },
     /** A gift outside the party (#1732). */
-    gaveAway: (on: ChangeTarget | null, to: string, words: string) => gone(giveOutside.name, on, `Gave ${words} away to ${to}.`),
+    gaveAway: (on: ChangeTarget | null, to: string, words: string, back?: Back) => gone(giveOutside.name, on, `Gave ${words} away to ${to}.`, back),
     /** A thing found here destroyed (#1674). */
     destroyed: (on: ChangeTarget | null, words: string) => gone(destroyTreasure.name, on, `Destroyed ${words}.`),
   };

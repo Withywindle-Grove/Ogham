@@ -149,6 +149,42 @@ async function carried(things: Parameters<typeof giveFind.run>[2]['things'], nam
   return sheet(name);
 }
 
+describe('who got the last one, as the device keeps it', () => {
+  // Purpose: a give of an unidentified thing is remembered as "treasure" from its place and as "untold" from the Pack, and
+  // who got it is kept.
+  it('keeps an unidentified thing as treasure, then as untold', async () => {
+    const stored = (id: string) => world.tables.library_entries.find((e) => e.pack_entry_id === id)!;
+    stored('tideglass').data = { ...DAGGER, category: 'magic-blade' };
+    stored('fen-rules').data = { ...RULES, itemCategories: [{ id: 'magic-blade', name: 'Magic blades', singular: 'Blade', unidentified: true }] };
+    const wren = world.addCharacter(campaign, 'Wren', {});
+    world.addCharacter(campaign, 'Ash', {});
+    localStorage.clear();
+    const giveTo = async (title: string | RegExp, who: string) => {
+      const give = await sheet(title);
+      await userEvent.click(within(give).getByRole('radio', { name: who }));
+      await userEvent.click(button(give, 'Give'));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
+    };
+    await page();
+    await userEvent.click(button(await daggerSheet(), 'Give'));
+    await giveTo('Give the green glass dagger', 'Wren');
+    await waitFor(() => expect(world.tables.inventory_lines).toHaveLength(1));
+    expect(world.tables.inventory_lines[0]).toMatchObject({ identified: false });
+    expect(localStorage.getItem('grimoire.lastPlace')).toContain(wren);
+    cleanup();
+    render(
+      <ToastHost>
+        <PackScreen db={world.db} user={gm()} campaign={openCampaign()} carrierId={wren} />
+      </ToastHost>,
+    );
+    // The GM's row says the item it truly is.
+    await userEvent.click(await screen.findByRole('button', { name: /^Glass dagger/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Give/ }));
+    await giveTo(/^Give the /, 'Ash');
+    expect(Object.keys(JSON.parse(localStorage.getItem('grimoire.lastPlace')!) as object).sort()).toEqual(['format', 'give:treasure', 'give:untold']);
+  });
+});
+
 describe('Destroy', () => {
   // Purpose (story 26; SB9): the item's sheet opens from its box; one tap on Destroy, with no question, takes the thing
   // from the place; the toast's Undo brings it back. Give keeps the one accent, Destroy at its left.
