@@ -10,6 +10,7 @@ import { addItem, type CarrierRef } from '../../modules/inventory/inventory.ts';
 import { attachPack, loadCampaignRules } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
 import { readPackJson } from '../../modules/library/packFile.ts';
+import { entryByRef } from '../../modules/library/stack.ts';
 import { leaksIn, logRead, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
@@ -121,7 +122,7 @@ export const scenarios: Scenario[] = [
       const poem = async (who: Who) => {
         const rules = await ctx.read(who, (db) => loadCampaignRules(db, campaignId, []));
         if (!rules || rules === 'unreached') throw new Error(`${who} could not read the setting (${ctx.side})`);
-        return { notes: rules.entries.find((e) => e.kind === 'spell' && e.packEntryId === POEM.id)?.data.notes, all: JSON.stringify(rules) };
+        return { notes: entryByRef(rules.entries, 'spell', POEM.id)?.data.notes, all: JSON.stringify(rules) };
       };
       for (const who of PLAYERS) {
         const read = await poem(who);
