@@ -8,7 +8,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { openP1 } from './atTimesLines.ts';
+import { openNewP1 } from './atTimesLines.ts';
 import { P1_FOES } from '../../src/testing/layoutSaveBonuses.ts';
 
 const LONG = 'Drowned wardens of the outermost causeway and their lanterns!'.slice(0, 60);
@@ -56,23 +56,22 @@ for (const size of [
   { name: 'phone', width: 375, height: 812 },
 ] as const) {
   for (const scheme of ['light', 'dark'] as const) {
-    // Purpose: the sheet's chips name each pick with its foe, a 60-letter one wrapping inside its chip, and a chip opens
-    // the entry under that name.
-    test(`the choice on the sheet (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
-      await openP1(page, 'pickedfoe', size.width, size.height, scheme);
-      const row = page.getByRole('region', { name: 'Traits' }).getByRole('button', { name: /^Traits/ });
-      await row.scrollIntoViewIfNeeded();
-      await row.click();
-      const sheet = page.getByRole('dialog', { name: 'Traits' });
-      await expect(sheet).toBeVisible();
-      await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-      const chips = sheet.getByRole('group', { name: 'Picked: Hedge gifts' }).getByRole('button');
-      await expect(chips).toHaveText(P1_FOES.map((foe) => `Bark hide (${foe})`));
+    // Purpose: the new Player tab's Abilities book (99-P10) names each pick with its foe, a 60-letter one wrapping inside
+    // its row, and a name opens its page under that name.
+    test(`the choice in the Abilities book (${size.name} ${size.width}, ${scheme})`, async ({ page }) => {
+      await openNewP1(page, 'pickedfoe', size.width, size.height, scheme);
+      await page.getByRole('button', { name: 'Character', exact: true }).click();
+      await page.getByRole('button', { name: 'Abilities', exact: true }).click();
+      const book = page.getByRole('dialog', { name: 'Abilities', exact: true });
+      await expect(book).toBeVisible();
+      await book.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const picks = book.getByRole('navigation', { name: 'Contents' }).getByRole('button', { name: /^Bark hide/ });
+      await expect(picks).toHaveText(P1_FOES.map((foe) => `Bark hide (${foe})`));
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/g207-sheet-${size.width}-${scheme}.png` });
-      await chips.nth(1).click();
-      await expect(page.getByRole('dialog', { name: `Bark hide (${P1_FOES[1]})` })).toBeVisible();
+      await picks.nth(1).click();
+      await expect(book.getByRole('article').getByRole('heading', { name: `Bark hide (${P1_FOES[1]})` })).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
     });
 
