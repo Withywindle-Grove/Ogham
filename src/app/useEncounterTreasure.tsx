@@ -229,7 +229,8 @@ export function useEncounterTreasure({
         <TreasureItemSheet
           db={db}
           campaignId={campaignId}
-          stack={item}
+          words={stackWords(item)}
+          left={item.left}
           paragraphs={[...(magicWords ? [magicWords] : []), ...(fields?.paragraphs ?? []), ...(printedOf(item) ? [printedOf(item)] : [])]}
           home={entry?.packId ?? null}
           fields={fields}

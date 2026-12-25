@@ -47,6 +47,7 @@ export function PersonSheetView({
   infoOf,
   nameOf,
   onThing,
+  onGive = onThing,
   onSendAll = null,
   onFight,
   onRetry,
@@ -61,7 +62,10 @@ export function PersonSheetView({
   carries: CarriesNow | 'reading' | 'unread' | null;
   infoOf: (thing: HeldState) => HeldInfo | undefined;
   nameOf: (id: string) => string;
+  /** A row's words. */
   onThing: (thing: HeldState) => void;
+  /** A row's open hand; left out, as its words. */
+  onGive?: (thing: HeldState) => void;
   /** Send all (fx3-12): opens the Give sheet with every row still to give; null, or nothing to give, draws none. */
   onSendAll?: (() => void) | null;
   onFight: (button: Element) => void;
@@ -116,7 +120,7 @@ export function PersonSheetView({
         {still.length > 0 && (
           <ul className="treasure-here__list" aria-label="Carries">
             {still.map((s) => (
-              <HeldRow key={s.key} thing={s} info={infoOf(s)} coins={coins} onThing={() => onThing(s)} />
+              <HeldRow key={s.key} thing={s} info={infoOf(s)} coins={coins} onThing={() => onThing(s)} onGive={() => onGive(s)} />
             ))}
           </ul>
         )}
@@ -149,8 +153,8 @@ export function PersonSheetView({
   );
 }
 
-/** One thing she carries. Its words and its open hand both open the Give sheet; coin that can't be given says why. */
-function HeldRow({ thing, info, coins, onThing }: { thing: HeldState; info: HeldInfo | undefined; coins: readonly Denomination[]; onThing: () => void }) {
+/** One thing she carries. Its open hand opens the Give sheet, and so do its words, but a magic item's open its own sheet (97-G31); coin that can't be given says why. */
+function HeldRow({ thing, info, coins, onThing, onGive }: { thing: HeldState; info: HeldInfo | undefined; coins: readonly Denomination[]; onThing: () => void; onGive: () => void }) {
   const name = heldThingWords(thing);
   // A lump shows its worth, the GM's alone (69-13 B: "Worth about 160 herons"), else, as a thing does, its magic's words.
   const about = (thing.treasure === 'lump' ? heldWorthWords(thing, coins) : null) || thing.magic?.text || info?.about;
@@ -170,7 +174,7 @@ function HeldRow({ thing, info, coins, onThing }: { thing: HeldState; info: Held
         </span>
       </button>
       {heldGivable(thing) && (
-        <button type="button" className="treasure-row__give" aria-label={`Give ${name}`} onClick={onThing}>
+        <button type="button" className="treasure-row__give" aria-label={`Give ${name}`} onClick={onGive}>
           <Icon name="open-palm" size={24} />
         </button>
       )}

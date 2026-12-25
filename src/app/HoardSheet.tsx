@@ -340,7 +340,8 @@ export function useHoards({
           <TreasureItemSheet
             db={db}
             campaignId={campaign.id}
-            stack={item}
+            words={stackWords(item)}
+            left={item.left}
             paragraphs={[...(itemWords ? [itemWords] : []), ...(itemRead?.paragraphs ?? []), ...(printedOf(item) ? [printedOf(item)] : [])]}
             home={itemEntry?.packId ?? null}
             fields={itemRead ?? null}

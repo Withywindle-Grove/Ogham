@@ -50,6 +50,7 @@ import type { OpenCampaign } from './Campaigns.tsx';
 import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
 import { useGiveToasts } from './giveToasts.tsx';
 import { SentSheet, sentPieceWords } from './HoardSheet.tsx';
+import { HeldItemSheet, hasItemSheet } from './HeldItemSheet.tsx';
 import { registry } from './services.ts';
 import { PersonSheetView } from './PersonSheetView.tsx';
 import { usePersonSetting } from './usePersonSetting.tsx';
@@ -69,11 +70,12 @@ export interface OpenedPerson {
 }
 
 /**
- * Her sheet open; over it a row's sheet (`key`: Give while she holds it, else where it went) or Send all's Give (`all`).
+ * Her sheet open; over it a magic item's own sheet (`item`, its key), a row's sheet (`key`: Give while she holds it, else
+ * where it went) or Send all's Give (`all`).
  * `focus`, as her sheet opens again after coin's row left her list (page 74, finding 11): the row that followed it, or
  * 'edit' for "Edit the piece's words".
  */
-type Open = { who: OpenedPerson; key?: string; all?: boolean; focus?: string | null } | null;
+type Open = { who: OpenedPerson; item?: string; key?: string; all?: boolean; focus?: string | null } | null;
 
 /**
  * Her things on the GM's place page (page 50). `placePack`: the place's own pack, searched first for her; `keyOf` the
@@ -275,7 +277,9 @@ export function usePersonThings({
     went.placeId === placeId ? sentPieceWords(went.to, nameOf, sentStep(went.seq)) : sentThereWords(went.to, nameOf, placeNameOf(went.placeId), sentStep(went.seq));
   // What Send all sends: every row here she can still give (fx3-12).
   const givable = here.filter(heldGivable);
-  const back = () => open && setOpen({ who: open.who });
+  /** A magic item she still has, its own sheet open (97-G31); Give over it goes back to it. */
+  const item = open && states && open.item ? (states.find((s) => s.key === open.item && hasItemSheet(s)) ?? null) : null;
+  const back = () => open && setOpen({ who: open.who, ...(open.key && open.item ? { item: open.item } : {}) });
   const giveProps = { db, campaignId: campaign.id, busy, onClose: () => void back() };
   const carriers = setting?.carriers ?? [];
   const sheets =
@@ -306,7 +310,8 @@ export function usePersonThings({
           nameOf={nameOf}
           coins={setting?.coins ?? []}
           focus={open.focus ?? null}
-          onThing={(s) => (away && s.sent === null ? away(tappedButton()) : setOpen({ who: open.who, key: s.key }))}
+          onThing={(s) => (away && s.sent === null ? away(tappedButton()) : setOpen({ who: open.who, ...(hasItemSheet(s) ? { item: s.key } : { key: s.key }) }))}
+          onGive={(s) => (away ? away(tappedButton()) : setOpen({ who: open.who, key: s.key }))}
           onSendAll={givable.length > 0 ? () => (away ? away(tappedButton()) : setOpen({ who: open.who, all: true })) : null}
           onEdit={
             piece
@@ -318,6 +323,19 @@ export function usePersonThings({
           }
           onClose={close}
         />
+        {item && placeId && (
+          <HeldItemSheet
+            db={db}
+            user={user}
+            campaignId={campaign.id}
+            placeId={placeId}
+            thing={item}
+            entry={item.libraryEntryId ? (setting?.items.get(item.libraryEntryId) ?? null) : null}
+            coins={setting?.coins ?? []}
+            onGive={() => setOpen({ who: open.who, item: item.key, key: item.key })}
+            onClose={() => void back()}
+          />
+        )}
         {open.all && givable.length > 0 && (
           // No Someone else: a gift outside the party is one treasure at a time (#1732).
           <GiveSheet

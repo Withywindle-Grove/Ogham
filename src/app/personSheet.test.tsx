@@ -588,6 +588,75 @@ describe('3. from her box on the place page, through the stand-in database', () 
     expect(rows.slice(0, 2)).toEqual(['A curved green dagger – Worth about 12 herons', 'A dull grey ring – It never rusts in water.']);
   });
 
+  const COMB = { itemId: 'iron-key', text: 'A shell comb', note: 'In her hair', magicItem: { name: 'Comb of the Tides', noticed: 'It smells of rain.', properties: [{ id: 'calm', lead: 'Calm', text: 'It calms one wave.' }] } };
+  const eye = (sheet: HTMLElement, name: string) => within(sheet).findByRole('switch', { name: `Show players: ${name}` });
+
+  // Purpose (final review of the Scene, N13; 97-G31): the words of a magic thing she carries open its own sheet, with its real
+  // name, a row and an eye for each property, Give and no Destroy; what is shown there is shown on the line it becomes once
+  // given. The ✕ of Give goes back to the item, the item's own back to her.
+  it('opens a magic thing on its own sheet, and what is shown goes with it to Wren', async () => {
+    const user = userEvent.setup();
+    carrying([COMB]);
+    const { row } = await atShed();
+    await page(row);
+    await user.click(await within(await shedSheet()).findByText('A shell comb'));
+    const item = await screen.findByRole('dialog', { name: 'Comb of the Tides' });
+    expect(within(item).getByText('It smells of rain.')).toBeTruthy();
+    expect((await eye(item, 'Name')).getAttribute('aria-checked')).toBe('false');
+    await user.click(await eye(item, 'Calm'));
+    await waitFor(() => expect(world.tables.magic_row_shows).toHaveLength(1));
+    expect([...item.querySelectorAll('.dialog__actions button')].map((b) => b.textContent)).toEqual(['Give']);
+    await user.click(within(item).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Comb of the Tides' })).toBeNull();
+    await user.click(within(await shedSheet()).getByText('A shell comb'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Comb of the Tides' })).getByRole('button', { name: 'Give' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Give a shell comb' })).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Give a shell comb' })).toBeNull();
+    await user.click(within(await screen.findByRole('dialog', { name: 'Comb of the Tides' })).getByRole('button', { name: 'Give' }));
+    await giveTo('Give a shell comb', 'Wren');
+    // The toast says the plain name, and her sheet is back with nothing over it.
+    expect(await screen.findByText('A shell comb sent to Wren.')).toBeTruthy();
+    await waitFor(() => expect(carries()).toBe('A shell comb sent to Wren.'));
+    expect(screen.queryByRole('dialog', { name: 'Comb of the Tides' })).toBeNull();
+    const line = world.tables.inventory_lines.find((l) => l.name === 'A shell comb')!;
+    expect(world.tables.magic_items.map((i) => [i.name, i.line_ids])).toEqual([['Comb of the Tides', [line.id]]]);
+  });
+
+  // Purpose (N13): the open hand of a magic thing's row still gives it at once, with no sheet between; once it is sent, its
+  // line opens where it went.
+  it('gives a magic thing at once from its open hand', async () => {
+    const user = userEvent.setup();
+    carrying([COMB]);
+    const { row } = await atShed();
+    await page(row);
+    await user.click(await within(await shedSheet()).findByRole('button', { name: 'Give A shell comb' }));
+    expect(screen.queryByRole('dialog', { name: 'Comb of the Tides' })).toBeNull();
+    await giveTo('Give a shell comb', 'Wren');
+    await waitFor(() => expect(carries()).toBe('A shell comb sent to Wren.'));
+    await user.click(within(await shedSheet()).getByText('A shell comb'));
+    expect(within(await screen.findByRole('dialog', { name: 'Mother Sedge: A shell comb' })).getByText('Take it back')).toBeTruthy();
+  });
+
+  // Purpose (N13; hard rule 5): when the database reads other words at that row than the sheet has (the pack changed since),
+  // the rows stand with no eye, for a tap would show the other words.
+  it('gives no eyes when the database reads another item there', async () => {
+    const user = userEvent.setup();
+    carrying([COMB]);
+    const { row } = await atShed();
+    await page(row);
+    const words = await within(await shedSheet()).findByText('A shell comb');
+    carrying([{ ...COMB, magicItem: { ...COMB.magicItem, properties: [{ id: 'calm', lead: 'Calm', text: 'It drowns its holder.' }] } }]);
+    const asked = vi.spyOn(world.db, 'rpc');
+    await user.click(words);
+    const item = await screen.findByRole('dialog', { name: 'Comb of the Tides' });
+    const read = () => asked.mock.calls.findIndex(([name]) => (name as string) === 'magic_item_rows');
+    await waitFor(() => expect(read()).toBeGreaterThanOrEqual(0));
+    await asked.mock.results[read()]!.value;
+    await new Promise((done) => setTimeout(done, 50));
+    expect(within(item).getByText('It calms one wave.', { exact: false })).toBeTruthy();
+    expect(within(item).queryAllByRole('switch')).toEqual([]);
+  });
+
   // Purpose (sdq-4, 74-P7, page 74 finding 11): coin that was all she carried, once sent to Wren, leaves "Nothing now."
   // under "Carries" with focus on "Edit the piece's words"; the toast names Wren.
   it('says Nothing now when her coin was all she carried', async () => {
