@@ -210,7 +210,7 @@ A player who casts spells must scroll to find them, because the six scores take 
 - **A chance reads as a percent** here, on the pinned tile and in Edit, also where the book rolls another die: the chance rounded to the nearest whole percent. A skill whose chance is not fixed (it depends on a target the GM sets) keeps the pack's own form.
 - **Readers of a skill's chance that change:** the pinned tile, this sheet, Edit's Skills. **Those that keep the pack's form** (CS-5a): the full sheet, creation, the level-up preview, the log, the Scene's rule reader, the GM's screens. The ticket searches again, and lists each one it finds.
 - **An ability not gained yet** is muted, with "At level N" at the right side.
-- **An ability with uses** has its marks on its page (`UseDots`; 99-P36, 99-Q22; ptb-29). A tap on a ring gives one use back; a tap on a green mark spends one. The book stays open and the marks follow at once. The left's pop-up keeps its own button alone.
+- **An ability with uses** has its marks on its page (`UseDots`; 99-P36, 99-Q22; ptb-29). A tap on a ring gives one use back; a tap on a green mark spends one. Past five uses, the two counts are tapped the same way. The book stays open and the marks follow at once. The left's pop-up is unchanged (PLT3).
 - The text is in the book's format where the pack writes blocks. #750 (an ability in book format) lands first or in this ticket.
 
 ### PLT6: the pack format
