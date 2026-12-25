@@ -1,7 +1,7 @@
 // The find card's hosts off the Pack tab (K18c and K18d of docs/specs/scene-pack.md, pieces E and G; page 45, approved
 // 2026-11-26; page 51, approved 2026-11-28): "Got it" as both write it, and the card on every other tab of the Player
 // screen, which keeps the reader's scroll position as it arrives (p45-19).
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { markFindsSeen } from '../modules/characters/findsSeen.ts';
@@ -69,6 +69,13 @@ function boxAfter(host: Element | null): Element | null {
   return first(host?.nextElementSibling ?? null);
 }
 
+/** The box that holds the card: the nearest around its host that is a box (a `display: contents` wrapper has no place). */
+function boxAround(host: Element | null): Element | null {
+  let box = host?.parentElement ?? null;
+  while (box && getComputedStyle(box).display === 'contents') box = box.parentElement;
+  return box;
+}
+
 /** The nearest box around `el` that has been scrolled (a column that scrolls by itself), or the page. */
 function scrollerOf(el: Element): Element | null {
   for (let box = el.parentElement; box; box = box.parentElement) if (box.scrollTop > 0) return box;
@@ -99,27 +106,26 @@ export function useTabFindCard({
 }): ReactNode {
   const { gotIt, offlineBox, tip } = useFindsGotIt(db, user, onSeen);
   const box = useRef<HTMLDivElement | null>(null);
-  // The first row after the card with a box (the tab's own content) and where it stood, noted after each draw and each scroll; when the
-  // card changes, that row is put back where it was. The browser's own anchoring (where it has it) may have done it
-  // already; this moves only what is left, as the Pack's hold does (`anchorIn`).
-  const anchor = useRef<{ el: Element; top: number } | null>(null);
-  const note = useCallback(() => {
-    const el = boxAfter(box.current);
-    anchor.current = el ? { el, top: el.getBoundingClientRect().top } : null;
-  }, []);
+  // The first row after the card with a box (the tab's own content) and how far it stood below the top of the box that
+  // holds the card, noted after each draw; when the card changes, the page scrolls by the change, so that row stays
+  // where it was. Never its place on the screen: a draw between a scroll and its scroll event would then read the
+  // reader's own scroll as a move, and undo it (#1849).
+  const anchor = useRef<{ el: Element; below: number } | null>(null);
   useLayoutEffect(() => {
     const was = anchor.current;
-    if (was?.el.isConnected && was.el === boxAfter(box.current) && scrolledDown(was.el)) {
-      const moved = was.el.getBoundingClientRect().top - was.top;
-      const scroller = scrollerOf(was.el);
-      if (moved !== 0 && scroller) scroller.scrollTop += moved;
+    const el = boxAfter(box.current);
+    const holder = boxAround(box.current);
+    if (!el || !holder) {
+      anchor.current = null;
+      return;
     }
-    note();
+    const below = el.getBoundingClientRect().top - holder.getBoundingClientRect().top;
+    if (was?.el === el && below !== was.below && scrolledDown(el)) {
+      const scroller = scrollerOf(el);
+      if (scroller) scroller.scrollTop += below - was.below;
+    }
+    anchor.current = { el, below };
   });
-  useEffect(() => {
-    window.addEventListener('scroll', note, { passive: true, capture: true });
-    return () => window.removeEventListener('scroll', note, { capture: true });
-  }, [note]);
   if (!finds) return tip;
   return (
     <div className="find-card-host" ref={box}>
