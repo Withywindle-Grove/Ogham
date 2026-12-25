@@ -57,7 +57,7 @@ const LEFT = { weapon: '.weapon-tile', rows: '.hand-row' };
 const LIGHT = { light: '.player-tiles__light' };
 const SCORES = { scores: ".page-figures[aria-label='Scores']" };
 const SAVES = { saves: ".page-figures[aria-label='Saves']" };
-const RIGHT = { traits: ".sheet__section[aria-label='Abilities and traits']", details: "[aria-label='Details']" };
+const RIGHT = { groups: '.page-groups' };
 const LEVEL = { level: '.player-page__level' };
 
 for (const scheme of ['light', 'dark'] as const) {
