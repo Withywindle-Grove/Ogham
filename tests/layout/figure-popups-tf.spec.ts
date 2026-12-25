@@ -2,12 +2,12 @@
 // approved 2026-11-19 with fixes, frames M2c, M2d, M2e), on the shared P1-like character (layout.html?as=player&p1=1,
 // Brannoch Fenward, a level 3 Lantern Warden; src/testing/layoutP1Character.ts), in a real browser on a phone (375 px)
 // and a tablet held sideways (1180 px), in light and dark. Purposes, in plain words:
-//   1. A skill's pop-up (Hark) starts with one line: "Succeeds on a 6+," in bold, then the d6's glyph and "roll 1d6"
-//      in the regular weight, the glyph on the same line as the bold lead (a wrap comes after the die, M2d case 5)
-//      and no taller than the line; nothing in the
-//      pop-up runs past the screen and nothing is under 14 px (tfs-1).
-//   2. The Level pop-up shows no number in bold under its title and none in its head: its first line is its sentence,
-//      "Level 3 Lantern Warden." (tfb-3).
+//   1. A skill's page (Hark) in the new Player tab's Skills book (99-P8; #1838) has one line on the roll: "Succeeds on a
+//      6+," in bold, then the d6's glyph and "roll 1d6" in the regular weight, the glyph on the same line as the bold
+//      lead (a wrap comes after the die, M2d case 5) and no taller than the line; nothing in the book runs past the
+//      screen and nothing is under 14 px (tfs-1).
+//   2. The Level pop-up of today's page shows no number in bold under its title and none in its head: its first line is
+//      its sentence, "Level 3 Lantern Warden." (tfb-3). It goes with #1850: the level tile opens Experience (ptb-26).
 //   3. A skill written "2-in-6" (Forage) has the same line on its low faces, "Succeeds on 1–2,"; an activity rolled on
 //      such a skill counts a bonus in the chance, never in the roll (#1891; its form is M2c's, its words new).
 import { expect, type Page } from '@playwright/test';
@@ -24,19 +24,26 @@ async function openPlayer(page: Page, width: number, height: number, scheme: 'li
   await page.evaluate(() => document.fonts.ready);
 }
 
+/** A skill's page in the new Player tab's Skills book (Character, Skills). */
+async function openSkill(page: Page, width: number, height: number, scheme: 'light' | 'dark', p1: string, skill: string) {
+  await openPlayer(page, width, height, scheme, `${p1}&new=player`);
+  await page.getByRole('button', { name: 'Character', exact: true }).click();
+  await page.getByRole('button', { name: 'Skills', exact: true }).click();
+  const book = page.getByRole('dialog', { name: 'Skills', exact: true });
+  await book.getByRole('button', { name: skill, exact: true }).click();
+  await expect(book.getByRole('heading', { name: skill, exact: true })).toBeVisible();
+  return book;
+}
+
 for (const size of [
   { name: 'phone', width: 375, height: 812 },
   { name: 'tablet held sideways', width: 1180, height: 820 },
 ] as const) {
   for (const scheme of ['light', 'dark'] as const) {
-    test(`a "2-in-6" skill's pop-up names the low faces, in the same line (${size.name}, ${scheme})`, async ({ page }) => {
-      await openPlayer(page, size.width, size.height, scheme, 'skills');
-      const forage = page.getByRole('region', { name: 'Skills' }).locator('.list-row').filter({ hasText: /^Forage/ });
-      await expect(forage).toContainText('2-in-6');
-      await forage.scrollIntoViewIfNeeded();
-      await forage.click();
-      const dialog = page.getByRole('dialog', { name: 'Forage' });
-      const top = dialog.locator('.breakdown-sheet__figure');
+    test(`a "2-in-6" skill's page names the low faces, in the same line (${size.name}, ${scheme})`, async ({ page }) => {
+      const dialog = await openSkill(page, size.width, size.height, scheme, 'skills', 'Forage');
+      await expect(dialog.locator('.book-page__chance')).toHaveText('33% or lower');
+      const top = dialog.locator('.skill-roll');
       await expect(top).toHaveText('Succeeds on 1–2, roll 1d6');
       await expect(top.locator('strong')).toHaveText('Succeeds on 1–2,');
       await expect(top.locator('.skill-roll__lead .die-glyph')).toHaveAttribute('data-die', '6');
@@ -62,21 +69,16 @@ for (const size of [
       await dialog.screenshot({ path: `test-results/layout-screens/low-faces-activity-${size.width}-${scheme}.png` });
     });
 
-    test(`a skill's pop-up starts with its one line, bold lead and the glyph with "roll 1d6" (${size.name}, ${scheme})`, async ({ page }) => {
-      await openPlayer(page, size.width, size.height, scheme);
-      const hark = page.getByRole('region', { name: 'Skills' }).locator('.list-row').filter({ hasText: /^Hark/ });
-      await hark.scrollIntoViewIfNeeded();
-      await hark.click();
-      const dialog = page.getByRole('dialog', { name: 'Hark' });
-      await expect(dialog).toBeVisible();
-      const top = dialog.locator('.breakdown-sheet__figure');
+    test(`a skill's page has one line on the roll, bold lead and the glyph with "roll 1d6" (${size.name}, ${scheme})`, async ({ page }) => {
+      const dialog = await openSkill(page, size.width, size.height, scheme, '1', 'Hark');
+      const top = dialog.locator('.skill-roll');
       await expect(top).toHaveText('Succeeds on a 6+, roll 1d6');
       await expect(dialog.getByText(/Base chance for everyone|is better|counts:/)).toHaveCount(0);
       const parts = await top.evaluate((el) => {
         const strong = el.querySelector('strong')!;
         const lead = strong.getBoundingClientRect();
         const glyph = el.querySelector('.skill-roll__lead .die-glyph')!.getBoundingClientRect();
-        const words = getComputedStyle(el.querySelector('.skill-roll')!);
+        const words = getComputedStyle(el);
         return {
           lead: Number(getComputedStyle(strong).fontWeight),
           rest: Number(words.fontWeight),
