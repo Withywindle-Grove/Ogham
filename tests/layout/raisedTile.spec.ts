@@ -22,7 +22,7 @@ const SCHEMES = ['light', 'dark'] as const;
 
 async function openGallery(page: Page, theme: string, row: number) {
   await page.goto(`/gallery.html?theme=${theme}`);
-  await expect(page.locator('#raised-tiles .raised-tiles')).toHaveCount(7);
+  await expect(page.locator('#raised-tiles .raised-tiles')).toHaveCount(9);
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -61,7 +61,7 @@ for (const size of SIZES) {
       // Purposes 1, 2 and 3.
       test('the words of a row shrink together, then wrap between words', async ({ page }) => {
         await openGallery(page, scheme, size.row);
-        const rows = await allOf(page.locator('#raised-tiles .raised-tiles'), { atLeast: 7 });
+        const rows = await allOf(page.locator('#raised-tiles .raised-tiles'), { atLeast: 9 });
         for (const row of rows) {
           const words = await wordsOf(row);
           expect(new Set(words.map((w) => w.size)).size, JSON.stringify(words)).toBe(1);

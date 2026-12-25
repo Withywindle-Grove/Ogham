@@ -74,6 +74,7 @@ import { PlayerAtHand } from './player/PlayerAtHand.tsx';
 import { PlayerSheetTiles, PlayerTiles } from './player/PlayerTiles.tsx';
 import { PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
 import { sheetPinsOf } from './player/sheetPins.tsx';
+import { turningFor } from './turnUndead.tsx';
 import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
 import { KeptTab, ShownOnly } from './player/KeptTab.tsx';
 import { playerFigures } from './player/playerFigures.ts';
@@ -914,6 +915,8 @@ export function PlayerScreen({
     more: [...traitPowers, ...itemPowers],
   };
 
+  // Turning, where the class has it, is an act with its own button (ptb-24): the new page's left.
+  const turning = newPage && setting ? turningFor(setting, figures, character.level) : null;
   const pinsRow = play && { db, user, character, play, onChanged: () => playChanged(), withUses: traitsWithUses(figures, character.level, traitPowers).map((a) => a.name), onRefused: (words: string) => toastMove({ text: words, error: true }) };
   const sheetPins = pinsRow ? sheetPinsOf(pinsRow) : undefined;
 
@@ -1094,6 +1097,21 @@ export function PlayerScreen({
                   vitals: vitalsProps,
                   left: atHandProps,
                   level: { name: character.name, xp: ownXp, nextXp, waiting: level.waiting, experience },
+                  right: {
+                    db,
+                    user,
+                    campaignId: campaign.id,
+                    character,
+                    pins: play?.pins ?? [],
+                    acts: [...traitsWithUses(figures, character.level, [...traitPowers, ...itemPowers]), ...(turning ? [{ name: turning.name, ownAct: true as const }] : [])],
+                    setting,
+                    traits: sheetProps.traits,
+                    magic,
+                    onOpenMagic: () => select('magic'),
+                    gm: isGm(user, campaign.id),
+                    asPlayer: !!view,
+                    onCoinChanged: sheetChanged,
+                  },
                   sheet: { ...sheetProps, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) },
                   readAgain,
                   onOpenScene: goToScene,

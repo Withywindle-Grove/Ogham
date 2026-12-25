@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { CharacterSheet, type LevelFigures, type PageFigures, type PinnableRow, type SheetPins, type StoredSheet } from '../CharacterSheet.tsx';
+import { CharacterSheet, type LevelFigures, type PageFigures, type PinnableRow, type SheetParts, type SheetPins, type StoredSheet } from '../CharacterSheet.tsx';
 import { BookPopUpScope } from '../../ui/Dialog.tsx';
 import { PlayerDetails } from './PlayerDetails.tsx';
 import type { PartyXpPart } from '../../modules/characters/partyXpRead.ts';
@@ -61,6 +61,7 @@ export function PlayerSheetParts({
   pins,
   traits,
   figures,
+  right,
   stored,
   partyXp = null,
   lastShare = null,
@@ -87,6 +88,11 @@ export function PlayerSheetParts({
    * into the page's places (null until they are read, with the sheet's "Opening…" or its error).
    */
   figures?: (figures: PageFigures | null, status: ReactNode) => ReactNode;
+  /**
+   * The new Player tab (#1837), in place of the traits', `more`'s and Details' blocks: what draws the right from the
+   * sheet's parts, once they are read, and the section with the rest of the sheet, which it must keep drawn.
+   */
+  right?: (parts: SheetParts, fullSheet: ReactNode) => ReactNode;
   /** The right column's list, given the sheet's foot rows (none while it opens): placed in `slots.traits`. */
   traits?: ((pinnable: readonly PinnableRow[]) => ReactNode) | undefined;
   db: Db;
@@ -146,6 +152,7 @@ export function PlayerSheetParts({
               slots.top,
             )}
           {figures?.(parts?.figures ?? null, status)}
+          {parts && right?.(parts, fullSheet)}
           {slots.traits && traits && createPortal(traits(parts?.pinnable ?? []), slots.traits)}
           {slots.more &&
             createPortal(
