@@ -42,6 +42,7 @@ import {
 import { characterDies } from '../modules/characters/dies.ts';
 import { createField, deleteField, reorderFields, updateField, applySheetLayout } from '../modules/characters/fields.ts';
 import { grantBonusHp, setHp } from '../modules/characters/hp.ts';
+import { movePoints } from '../modules/characters/movePoints.ts';
 import { clearPortrait, setPortrait } from '../modules/characters/portraits.ts';
 import { undoChange } from '../core/undo.ts';
 import { addNote, editNote } from '../core/notes.ts';
@@ -681,6 +682,14 @@ export const permissionCases: PermissionCase[] = [
   rule('a player adds an expertise point on their own approved character', 'playerA', editCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), changes: { expertise: { SB: 1 } } }), true),
   rule("a player can't spend expertise points on another player's character", 'playerA', editCharacter, (w) => ({ character: w.ash, changes: { expertise: { SB: 1 } } }), false),
   rule("the GM moves expertise points on a player's character", 'gm', editCharacter, (w) => ({ character: w.ash, changes: { expertise: { WL: 1 } } }), true),
+  // Moving them after approval (#1826): the owner alone, on an approved character that isn't archived. What the points may
+  // be is src/testing/scenarios/movePoints.scenario.ts's: these ask for the points as they are, so nothing is logged.
+  quiet(rule('a player can move the skill points of their own approved character', 'playerA', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), seen: {}, points: {} }), true)),
+  rule("a player can't move the skill points of another player's character", 'playerB', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), seen: {}, points: {} }), false),
+  rule("the GM can't use a player's move of skill points: the GM edits the character", 'gm', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), seen: {}, points: {} }), false),
+  rule("an outsider can't move a character's skill points", 'outsider', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), seen: {}, points: {} }), false),
+  rule("a player can't use the move of skill points on a draft", 'playerA', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'draft'), seen: {}, points: {} }), false),
+  rule("a player can't move the skill points of an archived character", 'playerA', movePoints, async (w) => ({ character: await w.freshCharacter('playerA', 'approved', true), seen: {}, points: {} }), false),
 
   rule('the GM can approve a pending character', 'gm', reviewCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'pending'), decision: 'approved' as const }), true),
   rule('the GM can send a pending character back with a note', 'gm', reviewCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'pending'), decision: 'rejected' as const, note: 'Try a river-town name.' }), true),

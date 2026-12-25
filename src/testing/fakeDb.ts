@@ -53,6 +53,7 @@ import { marksOn, thingMarks, writesMarks } from './fakeDb/thingMarks.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
 import { castStatusesIn } from './fakeDb/castStatuses.ts';
 import { copySpellIn } from './fakeDb/copySpell.ts';
+import { movePointsIn, takesPointsBack } from './fakeDb/movePoints.ts';
 
 type Row = Record<string, unknown>;
 
@@ -6608,16 +6609,20 @@ export function createFakeDb(): FakeWorld {
     const made = madeBy(table, tag);
     return made ? copy(tables[table].find((r) => r.id === made.target_id)) : null;
   };
-  // Like private.activity_who (ac-1): the activity's `who` in the highest rules set with a readable mode (as
-  // campaign_rules_sets orders them: the homebrew on top, then priority; a pack's secret half merged in; option choices
-  // aren't applied here); not found: 'one'.
-  const activityWho = (campaign: unknown, activityId: unknown): string => {
+  /** The campaign's rules sets as private.campaign_rules_sets orders them, the top one last (option choices aren't applied here). */
+  const rulesSetsOf = (campaign: unknown): Row[] => {
     const homebrew = (cp: Row) => (tables.packs.find((p) => p.id === cp.pack_id)?.kind === 'homebrew' ? 1 : 0);
-    const sets = tables.campaign_packs
+    return tables.campaign_packs
       .filter((link) => link.campaign_id === campaign)
       .sort((x, y) => homebrew(x) - homebrew(y) || Number(x.priority ?? 0) - Number(y.priority ?? 0))
       .flatMap((cp) => tables.library_entries.filter((e) => e.pack_id === cp.pack_id && e.kind === 'rulesSet'))
       .map((e) => ({ ...((e.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === e.id)?.data ?? {}) as Row) }));
+  };
+  // Like private.activity_who (ac-1): the activity's `who` in the highest rules set with a readable mode (as
+  // campaign_rules_sets orders them: the homebrew on top, then priority; a pack's secret half merged in; option choices
+  // aren't applied here); not found: 'one'.
+  const activityWho = (campaign: unknown, activityId: unknown): string => {
+    const sets = rulesSetsOf(campaign);
     const modesOf = (set: Row) => {
       const exploration = set.exploration as Row | undefined;
       return Array.isArray(exploration?.modes) ? (exploration.modes as Row[]) : [];
@@ -7371,7 +7376,8 @@ export function createFakeDb(): FakeWorld {
       const since = putAwayUpTo(tables, args.campaign, args.player);
       const mark = closeAddedNote(args, action.tag);
       if (!mark) return plain('That note is already put away.');
-      const { purses, lines } = takenBack(tables, playerAdds(tables, args.campaign, args.player, since, Number(mark.through_seq)));
+      const { points, purses, lines } = takenBack(tables, playerAdds(tables, args.campaign, args.player, since, Number(mark.through_seq)));
+      for (const { hero, moved } of points) movedPoints.putPointsBack(hero, moved, action.tag);
       for (const { purse, back, added } of purses) {
         const next = changedCoins(purse, back, -1);
         if ('coins' in next) writePurse(purse, next.coins, action.tag, JSON.stringify({ added }));
@@ -7921,6 +7927,14 @@ export function createFakeDb(): FakeWorld {
   // mirrors: public.cast_spell from 20261228000020_mgt3_1002_cast_statuses.sql
   const castStatuses = castStatusesIn({ tables, log, changeRow, newId, clockNow });
   const copies = copySpellIn({ tables, log, newId, mayPlay: mayPlayActor, requestTargets, entryInPlay: castStatuses.entryInPlay, listWithBookInHand: books.listWithBookInHand });
+  const movedPoints = movePointsIn({
+    actors: () => tables.actors,
+    me,
+    repeated,
+    changeActor: (row, patch, tag) => void changeRow('actors', row, patch, tag),
+    classNow: (campaign, ref) => copies.entryNow(campaign, 'class', ref, ['skills']),
+    rulesSets: rulesSetsOf,
+  });
   async function castSpellRpc(args: Row, tag: string | null): Promise<Result> {
     const spell = String(args.spell ?? '');
     const level = Number(args.spell_level);
@@ -8699,6 +8713,7 @@ export function createFakeDb(): FakeWorld {
             if (name in statusRpcs) return statusRpcs[name]!(args, readTag(headers));
             if (name in books.functions) return books.functions[name as keyof typeof books.functions](args, readTag(headers));
             if (name === 'copy_spell') return copies.copy_spell(args, readTag(headers));
+            if (name === 'move_skill_points') return movedPoints.move_skill_points(args, readTag(headers));
             if (name in purseRpcs) return purseRpcs[name]!(args, readTag(headers));
             return rpcs[name]?.(args, readTag(headers)) ?? { data: null, error: { message: `No fake for ${name}` } };
           };
@@ -9814,6 +9829,11 @@ class Query implements PromiseLike<Result> {
         if (rows.some((row) => moved(row) && !this.isGm(row.campaign_id) && row.approval === 'approved')) {
           return { data: null, error: { message: "Only the GM can change an approved character's class or race.", code: '42501' } };
         }
+      }
+      // Like the database (private.guard_expertise): after approval the owner only adds points; a move is a command of its own.
+      if (this.table === 'actors' && 'expertise' in this.patch) {
+        const points = this.patch.expertise;
+        if (rows.some((row) => !this.isGm(row.campaign_id) && takesPointsBack(row, points))) return { data: null, error: { message: 'Only the GM can move expertise points once the character is approved.', code: '42501' } };
       }
       // Like the database: an archived character keeps its company.
       if (this.table === 'actors' && 'company_id' in this.patch) {

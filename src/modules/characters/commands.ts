@@ -224,7 +224,7 @@ export function touchesRulesFigures(changes: CharacterChanges, scoreKeys: readon
  * (20261120100000_g208_expertise.sql): at most 40 skills, each under a code of 1 to 40 characters, with a whole number
  * of points from 1 to 99. Null when they're well formed.
  */
-function expertiseProblem(value: unknown): string | null {
+export function expertiseProblem(value: unknown): string | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'Each skill takes a whole number of points, from 1 to 99.';
   const entries = Object.entries(value);
   if (entries.length > 40 || entries.some(([code]) => code.trim() === '' || code.length > 40)) return "Each skill's points are kept under a short skill code.";

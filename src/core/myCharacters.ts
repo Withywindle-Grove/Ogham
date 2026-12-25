@@ -73,6 +73,8 @@ export interface MyCharacter {
   active: boolean;
   /** Removed from the campaign but kept; only the GM can restore it. */
   archived: boolean;
+  /** The GM marked it dead (`character.die`, #1828); it stays readable. */
+  dead: boolean;
   /** Values for the campaign's character fields, by key. */
   fields: unknown;
   portraitAssetId: string | null;
@@ -162,6 +164,7 @@ function toMyCharacter(row: MyCharacterRow, active: boolean, alignment: Paramete
     reviewSections: row.review_sections ?? [],
     active,
     archived: row.status === 'archived',
+    dead: row.status === 'dead',
     fields: withAlignment(row.fields, alignment),
     portraitAssetId: row.portrait_asset_id,
     companyId: row.company_id,

@@ -1,9 +1,9 @@
 // The stand-in's copy of the GM's note on what a player added, its ✕ and its Undo (PLT10; #1825, migration PM2). Held to
 // the database by src/testing/scenarios/addedNotes.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.player_adds from 20261229000060_plt10_1825_players_add_coin_and_items.sql
+// mirrors: private.player_adds from 20261230000050_ptb_1826_move_points.sql
 // mirrors: public.added_notes from 20261229000060_plt10_1825_players_add_coin_and_items.sql
 // mirrors: public.put_added_away from 20261229000060_plt10_1825_players_add_coin_and_items.sql
-// mirrors: public.take_back_added from 20261229000060_plt10_1825_players_add_coin_and_items.sql
+// mirrors: public.take_back_added from 20261230000050_ptb_1826_move_points.sql
 // mirrors: private.line_and_its_parts from 20261229000060_plt10_1825_players_add_coin_and_items.sql
 
 type Row = Record<string, unknown>;
@@ -19,7 +19,7 @@ export interface AddedNoteTables {
 /** One thing a line of the log added (private.player_adds). */
 export interface Add {
   seq: number;
-  kind: 'coin' | 'item';
+  kind: 'coin' | 'item' | 'points';
   what: string;
   qty: number;
   rowId: unknown;
@@ -28,6 +28,10 @@ export interface Add {
 }
 
 const orNull = (value: unknown) => value ?? null;
+const pointsOf = (row: unknown) => ((row as Row | null)?.expertise ?? {}) as Record<string, number>;
+/** How many points each skill gained (below 0: lost) in one line of the log. */
+const pointsMoved = (e: Row): [string, number][] =>
+  [...new Set([...Object.keys(pointsOf(e.before)), ...Object.keys(pointsOf(e.after))])].map((code): [string, number] => [code, (pointsOf(e.after)[code] ?? 0) - (pointsOf(e.before)[code] ?? 0)]).filter(([, n]) => n !== 0);
 const coinsOf = (row: unknown) => ((row as Row | null)?.coins ?? {}) as Record<string, number>;
 /** private.event_undone: an Undo of it stands. */
 const undone = (tables: AddedNoteTables, event: Row) =>
@@ -47,6 +51,7 @@ export function playerAdds(tables: AddedNoteTables, campaign: unknown, player: u
           .filter(([key, n]) => n > (had[key] ?? 0))
           .map(([key, n]) => ({ seq, kind: 'coin', what: key, qty: n - (had[key] ?? 0), rowId: purse!.id, actorId: orNull(purse!.actor_id), locationId: orNull(purse!.location_id) }));
       }
+      if (e.type === 'character.movePoints' && e.target_table === 'actors') return pointsMoved(e).map(([what, qty]) => ({ seq, kind: 'points', what, qty, rowId: e.target_id, actorId: e.target_id, locationId: null }));
       if (e.type !== 'inventory.add' || e.target_table !== 'inventory_lines' || !e.after) return [];
       const [was, now] = [e.before as Row | null, e.after as Row];
       const qty = Number(now.qty) - Number(was?.qty ?? 0);
@@ -107,8 +112,9 @@ function lineAndItsParts(tables: AddedNoteTables, line: unknown): Set<unknown> {
   return pieces;
 }
 
-/** What a take-back takes: of each purse, its coin; of each line, how many. `added` goes into the change's reason. */
+/** What a take-back takes: of each character, the points moved; of each purse, its coin; of each line, how many. `added` goes into the change's reason. */
 export interface TakeBack {
+  points: { hero: Row; moved: Record<string, number> }[];
   purses: { purse: Row; back: Record<string, number>; added: Record<string, number> }[];
   lines: { line: Row; n: number; added: number; of: unknown }[];
 }
@@ -132,6 +138,11 @@ export function takenBack(tables: AddedNoteTables, adds: readonly Add[]): TakeBa
     const back = Object.fromEntries(Object.entries(added).flatMap(([key, n]) => (coinsOf(purse)[key] ? [[key, Math.min(n, coinsOf(purse)[key]!)]] : [])));
     return Object.keys(back).length > 0 ? [{ purse, back, added }] : [];
   });
+  const moves = summed(adds.filter((a) => a.kind === 'points'), (a) => JSON.stringify([a.rowId, a.what])).filter((a) => a.qty !== 0);
+  const points = tables.actors.flatMap((hero) => {
+    const mine = moves.filter((a) => a.rowId === hero.id);
+    return mine.length > 0 ? [{ hero, moved: Object.fromEntries(mine.map((a) => [a.what, a.qty])) }] : [];
+  });
   const taken = new Map<unknown, number>();
   const lines = summed(adds.filter((a) => a.kind === 'item'), (a) => JSON.stringify([a.rowId, a.actorId, a.locationId])).flatMap((add) => {
     let still = add.qty;
@@ -146,7 +157,7 @@ export function takenBack(tables: AddedNoteTables, adds: readonly Add[]): TakeBa
         return n > 0 ? [{ line, n, added: add.qty, of: add.rowId }] : [];
       });
   });
-  return { purses, lines };
+  return { points, purses, lines };
 }
 
 /** What public.take_back_added answers, read from the log's lines of the request that made `mark`. */
@@ -159,6 +170,7 @@ export function takeBackAnswer(tables: AddedNoteTables, mark: Row): Row[] {
   const went: { kind: string; what: string; n: number }[] = [];
   for (const e of tables.events.filter((x) => x.request_id === request && x.type === 'added.takeBack')) {
     if (e.target_table === 'purses') for (const [key, n] of Object.entries(coinsOf(e.before))) went.push({ kind: 'coin', what: key, n: n - (coinsOf(e.after)[key] ?? 0) });
+    if (e.target_table === 'actors') for (const [what, n] of pointsMoved(e)) went.push({ kind: 'points', what, n: -n });
     const was = e.before as Row | null;
     if (e.target_table !== 'inventory_lines' || !was || !('qty' in was)) continue;
     const of = (JSON.parse(String(e.reason)) as { of: unknown }).of;

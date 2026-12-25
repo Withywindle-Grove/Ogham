@@ -100,16 +100,18 @@ describe('the new Player tab behind its switch (#1833)', () => {
   });
 
   // Purpose: the header says the session, the turn and the day, and no part of today's page is lost: the vitals, the
-  // weapon, the rows, the light, Movement, Scores, Saves, the level, the traits, the skills, the languages, Details.
+  // weapon, the rows, the light, Movement, Scores, Saves, the level, and the three tiles that hold what is intrinsic
+  // (playerPageRight.test.tsx opens them).
   it('has the Scene’s header and every part of today’s page', async () => {
     await setUp({ away: '1' });
     await asSam();
     await waitFor(() => expect(document.querySelector('.scene-bar__session')?.textContent).toBe('Session 12, turn 148'));
     expect(document.querySelector('.scene-bar__date')?.textContent).toMatch(/^Day 14/);
     expect(screen.getByRole('img', { name: /, 13:00$/ })).toBeTruthy();
-    for (const name of ['Vitals', 'Weapon in hand', 'Movement', 'Scores', 'Saves', 'Level', 'Skills', 'Languages', 'Abilities and traits', 'Details']) {
+    for (const name of ['Vitals', 'Weapon in hand', 'Movement', 'Scores', 'Saves', 'Level']) {
       expect(page()!.contains(screen.getByRole('region', { name })), name).toBe(true);
     }
+    for (const name of ['Character', 'Domain', 'Rules']) expect(page()!.contains(screen.getByRole('button', { name })), name).toBe(true);
     expect(page()!.querySelector('.player-tiles__light')?.textContent).toMatch(/Storm lantern/);
   });
 
