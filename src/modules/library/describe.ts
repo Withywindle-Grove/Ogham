@@ -331,6 +331,12 @@ export function hasFormula(entry: PackEntry): boolean {
  * short name isn't repeated before a title.
  */
 export function sourceLine(source: unknown, shortName: string, nameOf: (id: string) => string | undefined, classId?: string, titles: SourceTitles = {}): string | null {
+  const place = sourcePlace(source, shortName, nameOf, classId, titles);
+  return place ? `From your setting: ${place}` : null;
+}
+
+/** The source line's book and page alone ("Fen rules, p. 12"), for a page that names its own pack (104-G1). */
+export function sourcePlace(source: unknown, shortName: string, nameOf: (id: string) => string | undefined, classId?: string, titles: SourceTitles = {}): string | null {
   let page: string | null = null;
   if (typeof source === 'string' || Array.isArray(source)) page = sourceWords(source) || null;
   else if (isRecord(source)) {
@@ -343,5 +349,5 @@ export function sourceLine(source: unknown, shortName: string, nameOf: (id: stri
             .map(([id, value]) => `${nameOf(id) ?? id} ${String(value)}`)
             .join('; ') || null;
   }
-  return page ? `From your setting: ${packAndPage(shortName, titledSource(page, titles), titles)}` : null;
+  return page ? packAndPage(shortName, titledSource(page, titles), titles) : null;
 }

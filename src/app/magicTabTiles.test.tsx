@@ -80,7 +80,7 @@ async function caster(
     abilities: [{ key: 'STR', short: 'Strength', name: 'Strength' }],
     saveCategories: [{ key: 'S', name: 'Save vs spells', short: 'Spells' }],
     ...(roll ? { rolls: { save: { die: 'd20', pass: 'atOrOver' } } } : {}),
-    magic: { text: { blocks: [{ h: 'Memorising spells' }, { p: 'A caster studies at dawn.' }, { h: 'Casting spells' }, { p: 'A caster speaks the words aloud.' }] } },
+    magic: { text: { blocks: [{ h: 'Memorising spells' }, { p: 'A caster studies at dawn.' }, { h: 'Casting spells' }, { p: 'A caster speaks the words aloud.' }, { h: 'Praying for spells' }, { p: 'A warden asks at dusk.' }] }, sections: [{ heading: 'Praying for spells', castingTypes: ['divine'] }] },
   });
   const arcane = kind === 'arcane';
   entry('class', 'reed-reader', arcane ? 'Reed-reader' : 'Lantern Warden', {
@@ -272,12 +272,15 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     expect(world.tables.events).toHaveLength(events);
   });
 
-  // Purpose: the book icon opens the setting's magic rules, and they close back to the books (06, Rule book).
-  it('Spell books: the book icon opens the rules over the books', async () => {
+  // Purpose: the book icon opens the setting's magic rules as this caster reads them, without a section marked for the
+  // other kind (MGT13), and they close back to the books (06, Rule book).
+  it('Spell books: the book icon opens the caster’s own rules over the books', async () => {
     const user = await caster('arcane');
     await user.click(bento().getByRole('button', { name: 'Spellbook' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Spell book' })).getByRole('button', { name: 'Spell book rules' }));
     const rules = await screen.findByRole('dialog', { name: 'Magic rules' });
+    expect(within(rules).getByRole('button', { name: 'Casting spells' })).toBeTruthy();
+    expect(within(rules).queryByRole('button', { name: 'Praying for spells' })).toBeNull();
     await user.click(within(rules).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog', { name: 'Magic rules' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Spell book' })).toBeTruthy();

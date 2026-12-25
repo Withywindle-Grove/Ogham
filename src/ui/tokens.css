@@ -42,6 +42,10 @@
   --book-label: #b5482c; /* a stat block's labels and an entry's name (cr-c2, cef-2): brick in light, a rose brick in dark (cef-11) */
   --book-subhead: var(--ink); /* the book format's sub-headings (finding 1 of page 70): ink in light, muted in dark */
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
+  --open-book-band: #d9e8d3; /* the green band over a part of a book's page (104-G3) */
+  --open-book-shade: rgb(60 40 20 / 20%); /* the fold between two pages, and its edge */
+  --open-book-shade-faint: rgb(60 40 20 / 5%);
+  --open-book-fold-line: transparent;
   --scrim: rgb(0 0 0 / 35%);
   --fog: #3b332b; /* the players' map's fog (82-2 P, 82-6; #959): the same in light and dark, it is painted on the map's picture */
   /* a level the app draws (crosshatch-maps CM2, #1861; page 98): the GM's ground is light, the players' dark in both themes */
@@ -212,6 +216,10 @@
      On the Player tab a pop-up fits its content between the two. */
   --popup-width-min: 440px;
   --popup-width-max: 720px;
+  /* The Open book (page 104, 104-G1 to G3; MGT13): its size, and where the fold between its two pages lies. */
+  --open-book-width: 1000px;
+  --open-book-height: 640px;
+  --open-book-fold: 264px;
   /* The widest centred card (the picture pop-up, mc-43). */
   --card-widest: 1120px;
   /* A place in town's left column in two columns (the picture, then the keeper's box; page 19 TW2), scaled with the
@@ -320,6 +328,8 @@
     --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
     --book-subhead: var(--muted);
     --book-band: #36312a;
+    --open-book-band: #2c3a2a;
+    --open-book-fold-line: var(--rule);
     --scrim: rgb(0 0 0 / 55%);
     /* a level the app draws (crosshatch-maps CM2, #1861; page 98): one dark ground for the GM and the players */
     --map-ground: #1f1b16;
@@ -421,6 +431,8 @@
   --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
   --book-subhead: var(--muted);
   --book-band: #36312a;
+  --open-book-band: #2c3a2a;
+  --open-book-fold-line: var(--rule);
   --scrim: rgb(0 0 0 / 55%);
   /* a level the app draws (crosshatch-maps CM2, #1861; page 98): one dark ground for the GM and the players */
   --map-ground: #1f1b16;

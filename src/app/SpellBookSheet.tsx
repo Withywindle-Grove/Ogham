@@ -8,6 +8,7 @@ import type { Db } from '../core/supabase.ts';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { magicOf, type MagicRow } from '../modules/characters/magic.ts';
 import { magicChapter } from '../modules/characters/magicChapter.ts';
+import { castingKindOf } from '../modules/characters/magicTabView.ts';
 import { slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
 import { booksOf } from '../modules/characters/spellBook.ts';
 import { bookCapAt, spellBookRuleOf } from '../modules/characters/spellBookRule.ts';
@@ -108,6 +109,7 @@ export function SpellBookSheet({
       {rules && (
         <MagicRulesSheet
           chapter={chapter}
+          castingType={castingKindOf(figures.klass)}
           at={chapter.flatMap((pack) => pack.sections).find((s) => s.title !== null && ABOUT_BOOKS.test(s.title))?.id ?? null}
           tableOf={tablesOf(setting.all, null)}
           onClose={() => setRules(false)}

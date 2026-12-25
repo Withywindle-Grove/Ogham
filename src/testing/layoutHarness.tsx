@@ -689,7 +689,7 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         const wardenData = world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { progression: Record<string, unknown>[] };
         wardenData.progression = wardenData.progression.map((p) => ({ ...p, saves: { spells: p.level === 3 ? 13 : 15 } }));
         (world.tables.library_entries.find((e) => e.id === 'entry-fill-level')!.data as { target: string[] }).target.push('saves');
-        // Two lists Wren holds no spell from, behind "More lists ▾" on Spell lists (84-R4, 84-R4b; review of PR 1320,
+        // Two lists Wren holds no spell from, so Spell lists has neither (mgt-45; first built for review of PR 1320,
         // finding 3). Invented words.
         spell('moss-call', 'Moss call', { range: '30 ft', duration: '1 turn' });
         spell('rune-of-reeds', 'Rune of reeds', { range: 'touch', duration: 'instant' });
@@ -699,6 +699,85 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       // Memorise (loop 9b, MP-3 #991; 84-C1, 84-P2), with &memorise=1 too: the class memorises a reversible spell's way
       // (`reverseAt: "memorise"`), so Mire grip's row offers Mire grip and Mire release. Invented words.
       if (new URLSearchParams(window.location.search).get('memorise') === '1') warden.spellcasting.reverseAt = 'memorise';
+      // The open book (specs/magic-tab.md, MGT13; 104-G1 to G3, Q18 to Q20), with &openBook=1 too: the Fen rules are the
+      // campaign's setting, their chapter has sections for each kind of caster, sub-headings, a heading with no words of
+      // its own and a source; Lamp lore has three levels; the Eel Market is a second pack with a section of its own. With
+      // &openBook=messy, headings, a pack's name and a spell's facts are long, a word has no space to break at, there are
+      // twenty more sections, 999 and 0 stand in a wide table, and a level holds 40 spells. Invented words.
+      const openBookFlag = new URLSearchParams(window.location.search).get('openBook');
+      if (openBookFlag === '1' || openBookFlag === 'messy') {
+        const messy = openBookFlag === 'messy';
+        // Homebrew stacks over a setting: without its own Lantern Warden, the River rules leave Wren the Fen rules' one.
+        world.tables.packs.find((p) => p.id === 'pack-river')!.kind = 'homebrew';
+        world.tables.library_entries = world.tables.library_entries.filter((e) => !(e.pack_id === 'pack-river' && e.kind === 'class' && e.pack_entry_id === 'lantern-warden'));
+        Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-fen-magic')!.data as Record<string, unknown>, {
+          magic: {
+            source: 'p. 68',
+            sections: [
+              { heading: 'Memorising spells', castingTypes: ['arcane'] },
+              { heading: 'Spell books', castingTypes: ['arcane'] },
+              { heading: 'Praying for spells', castingTypes: ['divine'] },
+              { heading: 'A patron’s disfavour', castingTypes: ['divine'] },
+            ],
+            text: {
+              blocks: [
+                { h: 'Spells' },
+                { p: 'A spell is a set of words that the marsh answers.' },
+                { h: 'Memorising spells' },
+                { p: 'A Fen-witch reads at dawn, from a book that is their own. The reading takes one turn for each spell that they wish to hold.' },
+                { p: 'The same spell may be held twice. It then fills two places.' },
+                { lead: 'When', text: 'After a night’s rest with no alarm' },
+                { lead: 'Needs', text: 'The spell book, and light to read by' },
+                { list: ['A lost book. The spells that are held stay until they are cast. No new ones are read.', 'A two-way spell. The witch chooses its turn when they read it.'] },
+                { h: 'Praying for spells' },
+                { p: 'A Warden prays at first light, with a lit lamp and wet hands. The prayer takes one turn for each circle of prayers the Warden holds.' },
+                { lead: 'Needs', text: 'A flame and open water' },
+                { h: 'A patron’s disfavour' },
+                { p: 'A Warden who lets a flame die prays to a dark house.' },
+                { h: 'Casting a spell' },
+                { p: 'The caster speaks the words aloud and moves both hands freely.' },
+                { h: 'What a spell does' },
+                { h: 'Range', sub: true },
+                { p: 'A range is measured from the caster’s own feet.' },
+                { h: 'Two spells at once', sub: true },
+                { p: 'The second spell waits until the first one is over.' },
+                { h: 'Spell books' },
+                { p: 'A book holds as many spells as its pages allow.' },
+                ...(messy
+                  ? [
+                      { h: 'Lanterns, wards and the turning of the restless dead who walk below the drowned abbey at the year’s end' },
+                      { p: 'Reedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreedreed is one word.' },
+                      { table: { title: 'The restless turned, by the level of the Warden', columns: ['Level', '1 HD', '2 HD', '3 HD', '4 HD', '5 HD', '6 HD', '7 HD', 'Of the drowned abbey'], rows: [['0', '0', '999', '999', '999', '999', '999', '999', '999'], ['999', '7', '9', '11', '13', '15', '17', '19', 'none']] } },
+                      ...Array.from({ length: 20 }, (_, i) => [{ h: `Rule ${i + 1} of the fen` }, { p: 'The reeds keep it.' }]).flat(),
+                    ]
+                  : []),
+              ],
+            },
+          },
+        });
+        spell('hush', 'Hush', { range: 'touch', duration: { value: 6, unit: 'turn' } });
+        spell('marsh-light', 'Marsh light', { range: '30 paces', duration: '2d4 +2 turns' });
+        spell('fog-on-the-water', 'Fog on the water', { range: '120 paces', duration: '1 turn a level' });
+        spell('heron-sight', 'Heron sight', { range: 'yourself', duration: { value: 1, unit: 'hour' } });
+        spell('long-stride', 'Long stride', { range: 'touch', duration: { value: 1, unit: 'hour' } });
+        spell('tide-of-sleep', 'Tide of sleep', { range: '240 paces', duration: '4d4 turns' });
+        const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { source?: string; levels: { level: number; spells: string[] }[] };
+        lore.source = 'p. 74';
+        lore.levels = [
+          { level: 1, spells: ['glimmer', 'reed-whisper', 'mire-grip', 'damp-wick', 'hush', 'marsh-light'] },
+          { level: 2, spells: ['fog-on-the-water', 'heron-sight', 'long-lantern'] },
+          { level: 3, spells: ['long-stride', 'tide-of-sleep'] },
+        ];
+        if (messy) {
+          spell('mile-of-reeds', 'Reedreedreedreedreedreedreedreedreedreedreedreedreedreed', { range: 'a mile along still water, and 999 paces over dry land', duration: 'until the next new moon, or 0 turns by day' });
+          const many = Array.from({ length: 40 }, (_, i) => `rite-${i + 1}`);
+          many.forEach((id, i) => spell(id, `Rite ${i + 1}`, i % 3 === 0 ? {} : { range: `${i} paces` }));
+          lore.levels.push({ level: 9, spells: ['mile-of-reeds', ...many] });
+        }
+        world.tables.packs.push({ ...world.tables.packs.find((p) => p.id === 'pack-fen')!, id: 'pack-eel', name: messy ? 'The Eel Market, a zine of odd and borrowed hedge-magic from the lower fen, issue 999' : 'The Eel Market, issue 2', kind: 'homebrew' });
+        world.tables.campaign_packs.push({ id: 'campaign-pack-eel', campaign_id: campaign, pack_id: 'pack-eel', option_choices: {}, overrides: {}, priority: 9 });
+        world.tables.library_entries.push({ id: 'entry-eel-magic', pack_id: 'pack-eel', kind: 'rulesSet', pack_entry_id: 'eel-magic', name: 'Eel magic', data: { id: 'eel-magic', name: 'Eel magic', magic: { source: 'p. 4', text: { blocks: [{ h: 'Charms of the marsh' }, { p: 'A charm costs one silver eel.' }] } } } });
+      }
       if (embersFlag === 'divine') {
         world.tables.library_entries.push({ id: 'entry-lantern-saint', pack_id: 'pack-fen', kind: 'patron', pack_entry_id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', data: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', blurb: 'Keeper of the marsh lights.' } });
         Object.assign(wrenRow, { creation: { patron: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells' } } });
@@ -747,15 +826,15 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       // Turn the undead (loop 9a, RC-9 #987; 84-B1, 84-I1), with &turning=1 too: the warden sends back the restless from
       // level 1, by a table of the warden's level and the restless's Hit Dice (a d20 roll, an automatic result at 1 HD),
       // two uses a day; the chapter has a turning section; the ability is pinned At hand after Glimmer. With
-      // &turning=long, the ability's name is 70 letters. Invented words.
+      // &turning=long, the ability's name is 70 letters and so is a kind's; with &turning=999, 999 uses a day. Invented words.
       const turningFlag = new URLSearchParams(window.location.search).get('turning');
-      if (turningFlag === '1' || turningFlag === 'long') {
+      if (turningFlag === '1' || turningFlag === 'long' || turningFlag === '999') {
         const name = turningFlag === 'long' ? 'Send back the restless dead of the drowned abbey with lantern and bell' : 'Send back the restless';
         const warden2 = warden as unknown as { abilities?: Record<string, unknown>[] };
-        warden2.abilities = [...(warden2.abilities ?? []), { name, note: 'Hold up the lantern and roll; your GM says what turns.', fromLevel: 1, uses: { count: 2, per: 'day' }, turningTableId: 'fen-sending', turning: { outcomes: ['sent back', 'unmade'] } }];
+        warden2.abilities = [...(warden2.abilities ?? []), { name, note: 'Hold up the lantern and roll; your GM says what turns.', fromLevel: 1, icon: 'shambling-zombie', source: 'p. 19', uses: { count: turningFlag === '999' ? 999 : 2, per: 'day' }, turningTableId: 'fen-sending', turning: { outcomes: ['sent back', 'unmade'] } }];
         world.tables.library_entries.push({
           id: 'entry-fen-sending', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'fen-sending', name: 'Sending back the restless',
-          data: { id: 'fen-sending', name: 'Sending back the restless', gmOnly: false, kind: 'matrix', description: 'Roll d20 and reach the number for the restless one’s Hit Dice.', columns: ['1 HD', '2 HD', '3 HD', '4 HD', '5 HD'], rows: [{ level: '1-2', results: ['7', '10', '13', '16', '—'] }, { level: '3+', results: ['S', '5', '9', '13', '—'] }] },
+          data: { id: 'fen-sending', name: 'Sending back the restless', gmOnly: false, kind: 'matrix', description: 'Roll d20 and reach the number for the restless one’s Hit Dice.', columns: ['1 HD', '2 HD', '3 HD', '4 HD', turningFlag === 'long' ? 'The restless kings who lie in the barrows under the black water of the fen' : '5 HD'], rows: [{ level: '1-2', results: ['7', '10', '13', '16', '—'] }, { level: '3+', results: ['S', '5', '9', '13', '—'] }] },
         });
         const magic = (world.tables.library_entries.find((e) => e.id === 'entry-fen-magic')!.data as { magic: { text: { blocks: Record<string, unknown>[] } } }).magic.text.blocks;
         magic.push({ h: 'Turning the restless' }, { p: 'A warden holds up the lantern and rolls; the GM says which of the restless turn back.' });
