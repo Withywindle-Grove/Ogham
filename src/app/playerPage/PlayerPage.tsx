@@ -9,6 +9,7 @@
 // so reading and the keyboard follow it. The hosted sheet and At hand are read once and draw into the places here.
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { PlayerSheetParts } from '../player/PlayerSheetParts.tsx';
+import type { DownRuleData } from './DownRule.tsx';
 import { PlayerPageHead, type HeadData } from './PlayerPageHead.tsx';
 import { PlayerPageHeader, type HeaderData } from './PlayerPageHeader.tsx';
 import { InHand, LeftRows, type LeftData } from './PlayerPageLeft.tsx';
@@ -22,6 +23,8 @@ import './PlayerPage.css';
 export type PlayerPageData = {
   header: HeaderData;
   head: HeadData;
+  /** What a tap on the Down ring opens (#1841). */
+  down: DownRuleData;
   map: MapData;
   vitals: VitalsData;
   left: LeftData;
@@ -72,7 +75,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
       <PlayerPageHeader data={data.header} />
       <div className={map && !phone ? 'player-page__top player-page__top--map' : 'player-page__top'}>
         {/* On a phone the map stands beside the portrait and the rings under both (99-Q2). */}
-        <PlayerPageHead data={data.head} beside={phone ? map : undefined} />
+        <PlayerPageHead data={data.head} down={data.down} beside={phone ? map : undefined} />
         {!phone && map}
       </div>
       {wide ? (
