@@ -1,0 +1,2 @@
+- 2026-12-25 — [perm] #2139, technical: no migration MM4: the spells a scroll or a book holds (`items[].spells`) are already the GM's on an unidentified thing, because `private.face_keys()` (#2047) does not list them; tests on every road to a player hold it — the spec was written before #2047 was on `main`
+- 2026-12-25 — [items] #2139, technical: a scroll's spells show once nothing of it is hidden, not at its true name alone: a named scroll whose curse is still hidden keeps them the GM's — the stricter of the spec's words and #2047's rule, and the spells could tell the curse

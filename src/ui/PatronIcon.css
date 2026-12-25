@@ -1,0 +1,11 @@
+/* Patron icon (MGT12, #2134; page 104, 104-A2, A4, A6, A7): the icon alone, gold in favour, red in disfavour. */
+.patron-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--light-glow);
+  vertical-align: middle;
+}
+
+.patron-icon--disfavoured {
+  color: var(--disfavour);
+}

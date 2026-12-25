@@ -100,6 +100,25 @@ describe('casting', () => {
     expect(eventsOf('character.uncastSpell')).toHaveLength(1);
   });
 
+  // Purpose (#1002): the call holds only what the spell's effect gives: people and condition together, figures with a
+  // timer, and nothing at all of the effect at a take-back.
+  it('4b. a cast sends whom its status goes on and how long; the take-back sends none of it', async () => {
+    const calls: Record<string, unknown>[] = [];
+    const db = { rpc: (_name: string, args: Record<string, unknown>) => (calls.push(args), Promise.resolve({ data: {}, error: null })) } as unknown as typeof world.db;
+    const effect = { targets: [ash.id], conditionId: 'warded', length: { timer: { seconds: 1200, unit: 'turn' }, untilRest: false, figures: { level: 3 } }, cumulative: false, concentration: true };
+    const spell = { character: wren, spell: 'mire-lamp', level: 1, name: 'Mire lamp' };
+    const send = (command: typeof castSpell, more: object) => command.run(db, as(sam), { ...spell, ...more }, undefined as never);
+    await send(castSpell, { effect });
+    await send(castSpell, { effect: { targets: [], conditionId: 'warded', length: { timer: null, untilRest: true, figures: { level: 3 } }, cumulative: null, concentration: false } });
+    await send(uncastSpell as typeof castSpell, { effect });
+    const plain = { actor: wren.id, spell: 'mire-lamp', spell_level: 1 };
+    expect(calls).toEqual([
+      { ...plain, change: 1, targets: [ash.id], condition_id: 'warded', timer_seconds: 1200, timer_unit: 'turn', length_figures: { level: 3 }, cumulative: false, concentration: true, spell_name: 'Mire lamp' },
+      { ...plain, change: 1, until_rest: true, concentration: false, spell_name: 'Mire lamp' },
+      { ...plain, change: -1 },
+    ]);
+  });
+
   it('5. the last casting cast twice: the first succeeds, the second is refused in the spell’s name', async () => {
     ready([{ spell: 'mire-lamp', level: 1 }]);
     const spell = { character: wren, spell: 'mire-lamp', level: 1, name: 'Mire lamp' };

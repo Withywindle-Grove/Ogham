@@ -244,17 +244,18 @@ describe('Pray’s words', () => {
     expect(prayRule({ recover: 'prayer' }, true, true)).toBe('Until your first cast or rest, what you choose is ready at once.');
     const only = (s: Partial<typeof NO_STANDING>) => ({ ...NO_STANDING, favoured: false, ...s });
     // Only the date and a withheld level (84-D2 without the GM's why).
-    expect(displeasedWords('The Lantern Saint', only({ spellsADay: [{ level: 2, count: 0 }] }), '4 Thawmonth')).toEqual({
+    expect(displeasedWords('The Lantern Saint', only({ spellsADay: [{ level: 2, count: 0 }] }), '4 Thawmonth', 'patron')).toEqual({
       lead: 'The Lantern Saint is displeased.',
       body: 'Your GM set this on 4 Thawmonth. Level 2 spells are withheld until you atone.',
     });
     // Only −X to rolls and the GM's other words; no date known.
-    expect(displeasedWords('Old Mother Mire', only({ rolls: 2, other: 'No light after dark.' }), null)).toEqual({
+    expect(displeasedWords('Old Mother Mire', only({ rolls: 2, other: 'No light after dark.' }), null, 'patron')).toEqual({
       lead: 'Old Mother Mire is displeased.',
       body: 'Your GM set this. You take −2 to rolls until you atone. No light after dark.',
     });
-    expect(displeasedWords(null, only({}), null).lead).toBe('Your patron is displeased.');
-    expect(patronInSentence('The Lantern Saint')).toBe('the Lantern Saint');
-    expect(patronInSentence('  ')).toBe('your patron');
+    expect(displeasedWords(null, only({}), null, 'patron').lead).toBe('Your patron is displeased.');
+    expect(displeasedWords(null, only({}), null, 'circle').lead).toBe('Your circle is displeased.');
+    expect(patronInSentence('The Lantern Saint', 'patron')).toBe('the Lantern Saint');
+    expect(patronInSentence('  ', 'patron')).toBe('your patron');
   });
 });

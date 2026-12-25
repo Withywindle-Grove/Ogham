@@ -222,6 +222,8 @@ const world: CaseWorld = {
   }),
   freshLight: async (on) => `light-line-${on}`,
   freshReadySpell: async (on) => ({ spell: `mire-lamp-${on}`, level: 1 }),
+  freshSpellBook: async () => ({ character: character('actor-fresh', 'playerA', 'approved'), bookId: 'spell-book-fresh', spell: 'glimmer' }),
+  freshSpellCopy: async () => ({ character: character('actor-fresh', 'playerA', 'approved'), bookId: 'spell-book-fresh', lineId: 'line-scroll', spell: 'reed-hum', copied: true }),
   freshPins: async (on) => [`Fen sight ${on}`, `Horn charge ${on}`],
   marching: async (state = {}) => ({
     target: { campaignId, group: 1, playersReorder: state.playersReorder ?? true },

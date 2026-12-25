@@ -216,6 +216,11 @@
   color: var(--ink);
 }
 
+/* The title mark after an icon and a name (104-B1): 8 px after the name's last word. */
+.dialog__title-words > .embers {
+  margin-inline-start: var(--space-2);
+}
+
 /* Variant "Plain title" (page 32, M3f, M3f2, M3j; audit fix 4): ink, sentence case, the Sheet's title size, wherever
    it opens (the book's pop-up scope and a reading pop-up give the others the book's red heading). */
 .dialog__title--plain {

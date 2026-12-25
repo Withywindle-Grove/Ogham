@@ -39,7 +39,7 @@ import {
   patronNameOf,
   topSpellLevel,
 } from "../modules/characters/patrons.ts";
-import { classListOf, patronInSetting } from "./patronGarb.ts";
+import { classListOf, patronInSetting, patronWordsIn } from "./patronGarb.ts";
 import { usePlayerOnly } from "./playerOnly.tsx";
 import { usePlayerView } from "./playerView.ts";
 import {
@@ -195,7 +195,7 @@ import {
   type MagicRow,
 } from "../modules/characters/magic.ts";
 import { spellHeadings } from "../modules/characters/firstSpells.ts";
-import { spellBookOf } from "../modules/characters/spellBook.ts";
+import { spellsKnown } from "../modules/characters/spellBook.ts";
 import { MagicBlock } from "../ui/MagicBlock.tsx";
 import { kindredOfCharacter } from "./KindredTables.tsx";
 import { detailLines, detailsOf } from "../modules/characters/kindredTables.ts";
@@ -1390,7 +1390,7 @@ function SheetView({
         klass: classAsCast(classEntryFound, character.creation),
         race: raceAsPlayed(raceEntryFound, classEntryFound),
         level: character.level,
-        book: spellBookOf(character.spellBook),
+        book: spellsKnown(character.spellBook),
         prepared,
         slots: slotsOf(figures.filled),
         spells: setting.all.filter((e) => e.kind === "spell"),
@@ -2451,7 +2451,9 @@ function SheetView({
   // what it gives this character now: the holy symbol, the garb of every tier reached, the prayer, the strictures, the
   // swapped spells and a line for each mark reached. Only for a character with a patron an attached pack still has.
   const patron = setting ? patronInSetting(setting, character.creation) : null;
+  const patronWords = patronWordsIn(setting ?? null, character.creation);
   const patronNames = {
+    words: patronWords,
     spell: (id: string) =>
       entryByRef(setting?.all, "spell", id)
         ?.name,
@@ -2503,11 +2505,11 @@ function SheetView({
     hosted ? (
       // Beside the Player screen (dec-13 C12): a row, the patron's name in its line; it opens the ladder, with the
       // patron's own entry one row away (nothing the sheet showed is lost).
-      <SheetSection key="patron" label="Patron" row summary={patron.name}>
+      <SheetSection key="patron" label={patronWords.tile} row summary={patron.name}>
         <RowList>
           <ListRow
             title={patron.name}
-            openLabel={`Patron ${patron.name}: open its entry`}
+            openLabel={`${patronWords.tile} ${patron.name}: open its entry`}
             onOpen={openPatron}
           />
         </RowList>
@@ -2516,10 +2518,10 @@ function SheetView({
     ) : (
       <SheetSection
         key="patron"
-        label="Patron"
+        label={patronWords.tile}
         labelAction={{
           text: patron.name,
-          label: `Patron ${patron.name}: open its entry`,
+          label: `${patronWords.tile} ${patron.name}: open its entry`,
           onTap: openPatron,
         }}
       >
@@ -2529,11 +2531,11 @@ function SheetView({
   ) : patronGone ? (
     <SheetSection
       key="patron"
-      label="Patron"
+      label={patronWords.tile}
       {...(hosted ? { row: true, summary: patronGone } : {})}
     >
       <DetailsLedger
-        rows={[{ key: "patron", label: "Patron", value: patronGone }]}
+        rows={[{ key: "patron", label: patronWords.tile, value: patronGone }]}
         story=""
       />
     </SheetSection>

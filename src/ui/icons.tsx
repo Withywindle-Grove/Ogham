@@ -59,6 +59,8 @@ export type IconName =
   | 'crown'
   | 'sack'
   | 'open-book'
+  // A patron who favours the character (mgt-39; page 104, 104-A2): a golden calf on a low base, the app's own drawing.
+  | 'calf'
   // The Magic tab (mm-2, approved with mockup magic/04): a crescent moon with a spark (the star is Pin's, the flame Scene's).
   | 'magic'
   | 'menu'
@@ -84,6 +86,8 @@ export type IconName =
   | 'table'
   // "Edit marching order" in the players' ⋯ (97-P3): three in a file over an arrow.
   | 'marching'
+  // Replace, on a lost or destroyed spell book (mgt-15; page 104, 104-D4): the magnifying glass of a pack's search.
+  | 'search'
   // The big map's Key (dungeon-maps DM9; frame 82-2): a key, its bow at the left.
   | 'key'
   // The Give sheet and Treasure here (97-G27, 97-G28; #1672): an animal companion, someone else, a thing of worth.
@@ -106,6 +110,13 @@ export type IconName =
   | 'door-unlock'
   | 'door-force'
   | 'house';
+
+const SEARCH = (
+  <>
+    <circle cx="10.5" cy="10.5" r="5.5" />
+    <path d="M15 15l5 5" />
+  </>
+);
 
 const PATHS: Record<IconName, ReactNode> = {
   // A paw print, filled: four toes and the pad.
@@ -222,6 +233,7 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M8 11V8a4 4 0 0 1 7.5-2M12 15v2" />
     </>
   ),
+  search: SEARCH,
   // A key lying on its side: the round bow at the left, the shaft and two teeth (82-2's Key).
   key: (
     <>
@@ -411,6 +423,17 @@ const PATHS: Record<IconName, ReactNode> = {
       <rect x="9" y="11.5" width="6" height="2.4" rx="1.2" />
     </>
   ),
+  // Filled, on the icon set's 512 grid scaled to this one's 24, so it stands beside the set's icons: the calf (its legs,
+  // body and head; the eye and two folds cut out), its tail, and the two steps of its base.
+  calf: (
+    <g transform="scale(0.046875)" fill="currentColor" stroke="none">
+      <g transform="translate(-24 0) scale(1.12)">
+        <path fillRule="evenodd" d="M92 132C122 104 172 106 212 114C252 120 292 112 318 92C334 78 346 66 360 58C346 52 336 42 332 26C350 20 372 28 382 46L396 46C404 30 418 22 434 24C434 40 426 54 414 62C428 78 444 98 456 116C462 130 452 144 436 145C418 147 402 146 390 156C380 178 374 200 364 218C360 234 356 246 356 262L354 336L322 336L316 262L306 262L302 336L272 336L272 254C244 258 214 254 188 242C184 254 180 266 180 280L190 336L158 336L146 278L138 266L122 290L130 336L98 336L88 286C98 264 94 242 84 218C72 188 72 154 92 132ZM400 82C408 78 418 82 422 92C412 96 404 92 400 82ZM180 238C146 218 132 184 146 148C150 184 166 208 196 224ZM296 244C272 212 274 168 300 136C294 172 300 206 318 236Z" />
+        <path fill="none" stroke="currentColor" strokeWidth="16" d="M90 140C62 160 74 214 58 262" />
+      </g>
+      <path d="M24 390H488V426H24ZM68 438H444V488H68Z" />
+    </g>
+  ),
   // Player (slice E): a crown, three points over its band.
   crown: (
     <>
@@ -556,12 +579,7 @@ const STEP_PATHS: Partial<Record<string, ReactNode>> = {
     </>
   ),
   // Search: a magnifying glass.
-  search: (
-    <>
-      <circle cx="10.5" cy="10.5" r="5.5" />
-      <path d="M15 15l5 5" />
-    </>
-  ),
+  search: SEARCH,
   // Rest: a crescent moon.
   rest: <path d="M15.5 4a8 8 0 1 0 4.5 12A6.5 6.5 0 0 1 15.5 4z" />,
   // Camp: a tent.
