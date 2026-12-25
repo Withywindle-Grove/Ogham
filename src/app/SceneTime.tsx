@@ -197,7 +197,7 @@ import { EncounterLoop } from './EncounterCardRun.tsx';
 import type { XpToAdd } from './ResolveEncounter.tsx';
 import { metCardParts } from './placeMeet.ts';
 import { exploredAs, shortNameOf } from '../modules/expedition/encounterSequence.ts';
-import { firstWay, wayOfGroup } from '../modules/expedition/exploration.ts';
+import { firstWay, loadGroupWays, wayOfGroup } from '../modules/expedition/exploration.ts';
 import { wayOfExploring, wayOfMethod } from '../modules/expedition/wayOfExploring.ts';
 import { weatherIconOf } from '../modules/expedition/weatherPlay.ts';
 import { EncounterWaitingSource } from './EncounterWaiting.tsx';
@@ -1281,10 +1281,15 @@ export function SceneTime({
     };
   }
 
+  /**
+   * How the party explores its place, for the day's budget (SB1). The compact strip has no slice that says it, and `way`
+   * there knows nothing of the GM's own choice: it asks the database.
+   */
+  const wayForBudget = async () => (sliceTime || method?.pace !== 'day' ? null : firstWay(await loadGroupWays(db, campaign.id))) ?? way;
   /** The travel days a move to `at` starts; null while what they are read from is not loaded. */
   const travelMorning =
     setting && settings && members && clock
-      ? (at: number) => loadTravelMorning(db, campaign.id, { clock: { ...clock, seconds: at }, session, expedition, seasonNotNow: seasonDeclined }, setting, settings as Record<string, Json | undefined>, members, marchers, { userId: me, gm })
+      ? async (at: number) => loadTravelMorning(db, campaign.id, { clock: { ...clock, seconds: at }, session, expedition, seasonNotNow: seasonDeclined }, setting, settings as Record<string, Json | undefined>, members, marchers, { userId: me, gm, way: await wayForBudget() })
       : null;
 
   /**
@@ -1410,14 +1415,18 @@ export function SceneTime({
     show({ text: plan.toast, onUndo: () => void undoNewest(command.name, moved.on) });
   }
 
-  /** Advance time, above zero: a normal advance during an expedition; else the plain jump, with the reminders it passed. */
-  function advanceFor(value: number, unit: AdvanceUnit) {
+  /**
+   * Advance time, above zero: a normal advance during an expedition; else the plain jump, with the reminders it passed.
+   * False where a night holds it.
+   */
+  function advanceFor(value: number, unit: AdvanceUnit): boolean {
     // Held, the sheet stays: the reason stands at its button, and would go with it.
-    if (heldByNight()) return;
+    if (heldByNight()) return false;
     setAsking(null);
     const words = amountWords(value, unit);
     if (expedition && mode) void withSeason((engine) => advanceBy(engine, { value, unit }), words, 'advanceBy');
     else void downtime(value * units[unit]!, words, inDowntime ? passDowntime : advanceTimeBy);
+    return true;
   }
 
   /**
@@ -2201,14 +2210,21 @@ export function SceneTime({
   // The strip's marker (sw-2) and the players' quiet line (sw-4): the same words, never anything about the checks.
   const switchesNow = expedition || inTown ? switchesLine(switches) : null;
   // "Sunset around now" (S2-7) went with the band (S1): its date line says what is left of the light.
-  // Camp (M5b step 4, D13): the GM makes camp for the evening, for every group in play; Quick camp is one tap when
-  // the pack's quick camping rule is on. The groups' camp cards show the steps.
+  // Camp (M5b step 4, D13): the GM makes camp for the evening, for every group in play but those asleep (SB26: a
+  // group's own night gives its morning, so a camp beside it would give a second); Quick camp is one tap when the pack's
+  // quick camping rule is on. The groups' camp cards show the steps.
   const campRule = expedition && mode && setting ? campInfo({ setting, mode, modes: exploration.modes, units, choices, gm }) : null;
   async function makeCamp(quick: boolean) {
     if (!expedition || !perStep || !campRule) return;
     const day = expeditionDay(now, expedition.startedAt, perStep) ?? 0;
     const fire = campRule.fire ? { typeId: campRule.fire.typeId, name: campRule.fire.name, fuelItem: campRule.fire.fuelItem } : null;
-    for (const g of groupsInPlay) await actOn(openCamp, { target: { campaignId: campaign.id, group: g.number, mine: false }, day, quick, fire });
+    const sleepers = groupsInPlay.filter((g) => asleep.has(g.number));
+    let made = false;
+    for (const g of groupsInPlay.filter((each) => !asleep.has(each.number))) {
+      if (await actOn(openCamp, { target: { campaignId: campaign.id, group: g.number, mine: false }, day, quick, fire })) made = true;
+    }
+    // Said once the camps are sent: Make camp's own sheet has closed by then, so the reason does not go with it.
+    if (made && sleepers.length > 0) refusal.refuse(NIGHT_WORDS.noCamp(sleepers.map((g) => groupName(g.number))));
     // No toast: each group's camp card shows the camp (92-7); each camp's Undo is in the log.
   }
   // Which watch? (D18): a hit of the camp's night check while the group camps asks which watch was awake.

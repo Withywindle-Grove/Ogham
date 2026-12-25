@@ -46,7 +46,7 @@ const HELD = 'The party rests until morning. End the night, or put it away.';
 const SLEEP = { id: 'sleep', name: 'Sleep', icon: 'rest', kind: 'note', note: 'Whoever sleeps the night through wakes stronger.', source: 'Fen Rules, page 12', onGoodRest: [{ heal: 1 }], onBadRest: [{ condition: 'weary' }] };
 
 /** Wren and Ash on an expedition, both hurt, at midnight: a night is eight hours. `sleep`: the setting's sleep step. */
-async function table({ sleep = SLEEP as object | null, rest = true, check = false } = {}) {
+async function table({ sleep = SLEEP as object | null, rest = true, check = false, quick = false } = {}) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const sam = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -60,12 +60,13 @@ async function table({ sleep = SLEEP as object | null, rest = true, check = fals
   const creep = {
     id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], movement: {},
     ...(rest ? { rest: { every: { value: 3, unit: 'turn' }, length: { value: 1, unit: 'turn' }, condition: 'weary', note: 'Sit a turn in every three.', source: 'Fen Rules, page 9' } } : {}),
-    ...(sleep ? { camp: { procedure: [sleep] } } : {}),
+    ...(sleep ? { camp: { procedure: [sleep], ...(quick ? { quick: { option: 'quick-camp' } } : {}) } } : {}),
     ...(check ? { procedure: [{ id: 'wander', name: 'Prowlers', icon: 'encounter', kind: 'check', checkId: 'prowl' }], checks: [{ id: 'prowl', name: 'Prowlers', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] } }] } : {}),
   };
   entry('rulesSet', 'fen-rules', 'Fen rules', { exploration: { modes: [creep] } });
   entry('condition', 'weary', 'Weary', { stacks: true, notes: 'Slow and sore.' });
-  world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
+  if (quick) entry('option', 'quick-camp', 'Quick camp', {});
+  world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: quick ? { 'quick-camp': 'on' } : {}, overrides: {}, priority: 1 });
   world.signInAs(gm);
   for (const [name, args] of [['start_session', { campaign }], ['start_expedition', { campaign, mode_id: 'creep' }]] as const) {
     const { error } = await world.db.rpc(name as never, args as never);
@@ -162,6 +163,11 @@ describe('until morning (97-G98, 97-G95)', () => {
     expect(await screen.findByText(HELD)).toBeTruthy();
     await act(async () => document.body.appendChild(document.createElement('i')).remove());
     expect(screen.getByText(HELD)).toBeTruthy();
+    await user.click(advance.getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(screen.queryByText(HELD)).toBeNull());
+    // The button still works: a second tap says why again (hard rule 10).
+    await user.click(advance.getByRole('button', { name: /^Advance/ }));
+    expect(await screen.findByText(HELD)).toBeTruthy();
     await user.click(advance.getByRole('button', { name: /close/i }));
     await waitFor(() => expect(screen.queryByText(HELD)).toBeNull());
     await user.click(advance.getByRole('button', { name: /close/i }));
@@ -370,6 +376,30 @@ describe('a split party', () => {
     await other.click(await screen.findByRole('button', { name: 'Next turn' }));
     await waitFor(() => expect(seconds(t)).toBe(600));
     expect(screen.queryByRole('group', { name: 'Group 1 rests until morning' })).toBeNull();
+    expect(openNights()).toMatchObject([{ group_number: 1 }]);
+  });
+
+  // Purpose (final review of the Scene): a group has one night, its camp's or its own, or it would get two mornings. Camp
+  // from the awake group's page camps that group alone, leaves the sleepers' night as it was, and says who makes no camp;
+  // the words stay where the setting's two ways to camp ask in a sheet, which closes with the tap.
+  it.each([
+    ['at once', false],
+    ['from Quick camp’s sheet', true],
+  ])('camps the awake group alone, and says the sleepers make no camp: %s', async (_, quick) => {
+    const t = await table({ quick });
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    const began = await world.db.rpc('start_night' as never, { campaign: t.campaign, party_group: 1, ends_at: 8 * HOUR } as never);
+    if (began.error) throw new Error((began.error as { message: string }).message);
+    const user = scene(t, { group: 2 });
+    // The Scene's reads behind Camp land first: a tap before that says so, and makes no camp.
+    await act(async () => new Promise((done) => setTimeout(done, 300)));
+    await menu(user, 'Camp');
+    if (quick) await user.click(await screen.findByRole('button', { name: 'Quick camp' }));
+    expect(await screen.findByText('Group 1 rests until morning, so it makes no camp.')).toBeTruthy();
+    await act(async () => new Promise((done) => setTimeout(done, 100)));
+    expect(screen.getByText('Group 1 rests until morning, so it makes no camp.')).toBeTruthy();
+    expect(world.tables.camps.map((c) => c.group_number)).toEqual([2]);
     expect(openNights()).toMatchObject([{ group_number: 1 }]);
   });
 
