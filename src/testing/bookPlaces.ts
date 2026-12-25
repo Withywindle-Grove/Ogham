@@ -48,6 +48,31 @@ const ODO_STATS = {
 };
 const CLUB = { kind: 'item', id: 'odo-club', name: 'Club', data: { category: 'weapon' } };
 
+const DAGGER = { kind: 'item', id: 'glass-dagger', name: 'Glass dagger', data: { category: 'weapon', description: 'A blade of cloudy green glass, cold to the touch.' } };
+/** `&heldMagic=1|messy`: the person of `entries` also carries the dagger of 97-G31; `messy`, a long name and twelve properties. */
+export function withHeldMagic(entries: BookPlace['entries'], messy: boolean): BookPlace['entries'] {
+  const runes = Array.from({ length: 9 }, (_, at) => ({
+    id: `rune-${at}`,
+    lead: `Rune ${at + 1}`,
+    text: at === 0 ? 'Whoever holds it at low water hears the ferrymen of the Outer Bar call the count of the drowned, from 0 to 999, and may ask them one question before the tide turns.' : 'It glows at the turn of the tide.',
+  }));
+  const held = {
+    itemId: 'glass-dagger',
+    text: messy ? 'Green glass dagger in a sharkskin sheath with a cracked bone clasp' : 'Green glass dagger',
+    note: 'Wrapped in oilcloth, in his boot',
+    magicItem: {
+      name: messy ? 'Tideglass of the Nine Drowned Wardens and the Long Sedge Bell' : 'Tideglass dagger',
+      properties: [
+        { id: 'keen', lead: 'Keen', text: '+1 to hit and damage.' },
+        { id: 'gill-breath', lead: 'Gill-breath', text: 'Once a day, the holder breathes water for one turn.' },
+        { id: 'curse', lead: 'Curse', text: 'The holder can never swim. In deep water they sink like a stone.' },
+        ...(messy ? runes : []),
+      ],
+    },
+  };
+  return [...entries.map((e) => (e.kind === 'npc' ? { ...e, data: { ...e.data, holds: [held, ...((e.data.holds as unknown[] | undefined) ?? [])] } } : e)), DAGGER];
+}
+
 const PLAIN: BookPlace = {
   place: {
     rules: [

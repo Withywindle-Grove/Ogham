@@ -154,7 +154,8 @@ export interface TreasureMagic {
 export function TreasureItemSheet({
   db,
   campaignId,
-  stack,
+  words,
+  left,
   paragraphs,
   home,
   fields,
@@ -166,7 +167,10 @@ export function TreasureItemSheet({
 }: {
   db: Db;
   campaignId: string;
-  stack: TreasureStack;
+  /** The treasure's own words, with its count: its name, where it is no magic item. */
+  words: string;
+  /** How many there are, for a magic item's name. */
+  left: number;
   /** What it does: the magic item's words, else the setting's item in full. */
   paragraphs: readonly string[];
   /** The pack a link in the words is looked for in first. */
@@ -181,7 +185,7 @@ export function TreasureItemSheet({
   onClose: () => void;
 }) {
   const links = useLinkDetails(db, campaignId);
-  const name = magic ? `${magic.name}${stack.left > 1 ? ` ×${stack.left}` : ''}` : capital(stackWords(stack));
+  const name = magic ? `${magic.name}${left > 1 ? ` ×${left}` : ''}` : capital(words);
   const [first, ...rest] = paragraphs;
   const more = (
     <div className="treasure-item__more" data-toast-above>
