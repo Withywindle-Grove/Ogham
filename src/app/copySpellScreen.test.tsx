@@ -54,7 +54,10 @@ async function wenna({
   books = [{ name: 'Mossy ledger', state: null, spells: ['glimmer'] }],
   failures = [],
   asGm = false,
+  openTable = true,
 }: {
+  /** The copy table is marked open to players. */
+  openTable?: boolean;
   /** The GM, looking at Wenna's Magic tab: read off the player's store. */
   asGm?: boolean;
   scrollCopy?: Record<string, unknown> | null;
@@ -80,7 +83,7 @@ async function wenna({
   const choice = roll ? { id: 'advanced-books', name: 'Advanced books', tableId: 'book-learning', ability: 'INT', chanceColumn: 'Copy chance', capColumn: 'Spells a level', notes: 'Roll to learn the spell.' } : { id: 'standard', name: 'Standard books' };
   entry('option', 'fen-books', 'Book learning', { ruleKey: 'spell-books', default: choice.id, choices: [choice] });
   // Open to players, as a pack marks it: without the mark the table is the GM's, and no chance shows.
-  entry('table', 'book-learning', 'Book learning', { gmOnly: false, columns: ['Copy chance', 'Spells a level'], rows: [{ key: '≤12', values: ['30%', '1'] }, { key: '13+', values: ['65%', '2'] }] });
+  entry('table', 'book-learning', 'Book learning', { ...(openTable ? { gmOnly: false } : {}), columns: ['Copy chance', 'Spells a level'], rows: [{ key: '≤12', values: ['30%', '1'] }, { key: '13+', values: ['65%', '2'] }] });
   world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: {}, overrides: {}, priority: 1 });
   const actor = world.addCharacter(campaign, 'Wenna Rook', { ownerId: me });
   const inHand = [...new Set(books.filter((b) => b.state === null).flatMap((b) => b.spells))];
@@ -258,6 +261,19 @@ describe('Copy a spell: the roll (104-D7, 104-D10)', () => {
     expect(world.tables.spell_failures.map((f) => f.again_at_level)).toEqual(again === undefined ? [] : [again]);
     expect(bookOf(1)).toEqual(['glimmer']);
     expect(world.tables.inventory_lines[0]!.qty).toBe(1);
+  });
+
+  // Purpose: under the advanced rule a table that the player's device lacks (the pack left it the GM's) hides the chance,
+  // never the roll: Failed stays, and works, because the database reads the table itself.
+  it('keeps Failed where the rule rolls and the device lacks its table', async () => {
+    const user = await wenna({ openTable: false, scrollCopy: { onFailure: 'never' }, things: [{ ...REED_SCROLL, qty: 2 }] });
+    const roll = await openRoll(user);
+    expect(roll.queryByText('or lower')).toBeNull();
+    expect(roll.getByText('Roll to learn the spell.')).toBeTruthy();
+    expect(roll.getByRole('button', { name: 'Copied' })).toBeTruthy();
+    await user.click(roll.getByRole('button', { name: 'Failed' }));
+    expect(await (await dialog('Copy a spell')).findByText('Can never learn')).toBeTruthy();
+    expect(bookOf(1)).toEqual(['glimmer']);
   });
 
   // Purpose: a rule with no roll can't fail, so there is no chance and no Failed.

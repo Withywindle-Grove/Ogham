@@ -930,7 +930,9 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       lore.levels.push({ level: 9, spells: ['stone-tongue'] });
       (world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting.scrollCopy = {
         onFailure: 'never', ...(copyFlag === 'downtime' ? { when: 'downtime' } : {}),
-        note: 'Roll d100. If the roll is your chance or lower, the spell is yours and goes into the book. If it is higher, the words will not hold, and you can never learn this spell.',
+        note: bookRule === 'roll' || bookRule === '999'
+          ? 'Roll d100. If the roll is your chance or lower, the spell is yours and goes into the book. If it is higher, the words will not hold, and you can never learn this spell.'
+          : 'Write the words into the book by lamplight. The scroll crumbles when the last word is dry.',
       };
       const thing = (id: string, name: string, category: string, spells: string[], more: Record<string, unknown> = {}) =>
         world.tables.inventory_lines.push({ id: `line-${id}`, campaign_id: campaign, actor_id: wren, location_id: null, name, category, qty: 1, stack: 1, approval: 'approved', identified: true, item_data: { id, name, category, spells }, source_entry_id: null, version: 1, ...more });

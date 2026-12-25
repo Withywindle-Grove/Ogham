@@ -150,7 +150,7 @@ for (const size of SIZES) {
         await shot(page, 'D9-failed');
       });
 
-      test(`5. eight books, one full, and no roll (${at})`, async ({ page }) => {
+      test(`5. eight books, one full (${at})`, async ({ page }) => {
         const many = await openRoll(page, scheme, '8&bookRule=roll&copy=1', 'Word of the heron');
         await expect(many.locator('.copy-book')).toHaveCount(8);
         await expect(many.locator('.copy-book--full')).toHaveText('Mossy ledger, full');
@@ -159,6 +159,10 @@ for (const size of SIZES) {
         await shot(page, 'D10-eight-books');
         await many.getByRole('button', { name: 'Copied' }).scrollIntoViewIfNeeded();
         await expect(many.getByRole('button', { name: 'Copied' })).toBeInViewport({ ratio: 1 });
+      });
+
+      // Its own test: a page keeps the pack of its first load, and so that load's rule for spell books.
+      test(`5. a rule with no roll (${at})`, async ({ page }) => {
         const plain = await openRoll(page, scheme, '1&bookRule=none&copy=1', 'Heron sight');
         await expect(plain.locator('.turn-roll')).toHaveCount(0);
         await expect(plain.getByRole('button', { name: 'Failed' })).toHaveCount(0);

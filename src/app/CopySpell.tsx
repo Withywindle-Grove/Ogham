@@ -242,7 +242,8 @@ function ruleWords(setting: CampaignSetting, { rule, klass, casting }: SpellBook
 
 /**
  * The roll (104-D7, 104-D10): the die and the chance, the score that gives it, the rule's words and where they stand,
- * the books, then Failed and Copied, which touch (mgt-58). A rule with no roll has Copied alone. The first book with
+ * the books, then Failed and Copied, which touch (mgt-58). A rule with no roll has Copied alone;
+ * one that rolls keeps both, also with no chance to show. The first book with
  * room is chosen; a lost or destroyed one is not offered; a full one is grey and says why. One tap makes one copy: a
  * second tap waits for the first one's answer, and a tap after an answer that never came sends the same request again.
  */
@@ -274,6 +275,8 @@ export function CopyRoll({
   const [tapped, setTapped] = useState<string | null>(null);
   const chosen = books.find((b) => b.id === tapped && !b.full) ?? books.find((b) => !b.full) ?? null;
   const chance = copyChanceOf(rule, scores);
+  // The advanced rule rolls, also where no chance can be shown: a table that this device lacks, or a score with no row.
+  const rolls = rule.kind === 'advanced';
   const words = ruleWords(setting, source);
   const sources = [...new Set(words.map((w) => w.source).filter(Boolean))].join('; ');
 
@@ -349,7 +352,7 @@ export function CopyRoll({
             ) : (
               <p className="copy-books">You have no spell book to copy into.</p>
             )}
-            {chance === null ? (
+            {!rolls ? (
               <div className="dialog__actions cast-sheet__foot">{copiedButton}</div>
             ) : (
               <div className="dialog__actions copy-answers">
