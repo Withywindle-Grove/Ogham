@@ -1187,6 +1187,12 @@ if (divideFlag) {
   else world.tables.purses.push({ id: 'purse-stash', campaign_id: campaign, actor_id: null, location_id: `location-stash-${campaign}`, coins, version: 1 });
   if (divideFlag === 'empty') world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.location_id !== `location-stash-${campaign}`);
 }
+// The new Divide (#1882; 100-P20), only with ?divided=… (layoutDivide.ts).
+const dividedFlag = new URLSearchParams(window.location.search).get('divided');
+if (dividedFlag) {
+  const { addDivided, isDividedFlag } = await import('./layoutDivide.ts');
+  if (isDividedFlag(dividedFlag)) addDivided(world, campaign, gm, wren, dividedFlag);
+}
 void ash;
 // A long Give list (#1535; page 96, 96-1B and 96-P1), only with ?give=crowd: six more people in Wren's party, as at the
 // table of 20 Dec, one with a 52-letter name, so the Give sheet's list scrolls under its foot; Hob a hireling and Mutt an
