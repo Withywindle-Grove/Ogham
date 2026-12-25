@@ -2,7 +2,7 @@
 // with &patronPage=1 beside &magic=1&embers=divine&magicTab=1: Wren serves Old Mother Sedge, whose printed entry is the
 // one the frames draw, with a second leaf, links to her gear, her prayers and the rule on her disfavour. With
 // &patronPage=long, a long name with a word that cannot break, many parts, a wide table with 0 and 999, and long words
-// of the rule. With &patronPage=empty, a patron with no words (104-F8). Every word is invented.
+// of the rule. A card in her pack names one of the prayers. With &patronPage=empty, a patron with no words (104-F8). Every word is invented.
 import type { FakeWorld } from './fakeDb.ts';
 
 const LONG = 'Old Mother Sedge of the Seventh Drowned Sluice, Keeper-of-Reedreedreedreedreedreedreedreed';
@@ -50,6 +50,12 @@ export function addPatronPage(world: FakeWorld, flag: string, wren: Record<strin
   add('item', 'heron-hood', 'Hood of heron feathers', { notes: 'It sheds water.', cost: 20, weight: 1 });
   add('spell', 'heron-eye', 'Heron sight', { range: 'Yourself', duration: '1 hour', notes: 'You see to the bed of any still water.' });
   add('spell', 'drowned-speech', 'Speak with the drowned', { range: 'Touch', duration: '1 turn', notes: 'One of the drowned answers three questions.' });
+  // A card in Wren's pack whose notes name a prayer (#2143): its link opens the spell over the item's sheet.
+  world.tables.inventory_lines.push({
+    id: 'line-prayer-card', campaign_id: wren.campaign_id, actor_id: wren.id, location_id: null, library_entry_id: null, name: 'Prayer card', category: 'gear', weight_coin: 1, slots: null, stack: 1, qty: 1,
+    container_line_id: null, equipped: false, how_got: 'found', cost: '', notes: '', item_data: { notes: 'In a small hand: [[spell:drowned-speech|how to speak with the drowned]].' }, source_pack_id: null, source_entry_id: null,
+    charges_left: null, charges_hidden: false, charges_used: 0, spent_shown: false, last_roll: null, pinned: false, at_hand_hidden: false, approval: 'approved', per_units: 1, version: 1, created_at: '2026-10-20T10:00:00Z',
+  });
   Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-fen-magic')!.data as Record<string, unknown>, {
     patronKinds: [{ id: 'aunt', name: 'Aunt', disfavour: { label: 'A patron’s disfavour', ruleId: 'patrons-disfavour' } }],
     gmReference: [

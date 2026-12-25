@@ -12,6 +12,8 @@
 //   On the Pack tab, an item's notes draw their link marks as links: one naming a thing the player's setting holds
 //   opens its book entry, without the fields the pack keeps from players; one naming what the player may not see (a
 //   creature, GM-only) is its label in plain words, never the raw mark.
+//   On the Pack tab, a spell that an item's notes name opens the spell's pop-up, to read, with no Cast (#2143); one the
+//   player's setting lacks is its label. The item's row reads the same words with no raw mark. Where no character reads, a spell's link is its label.
 //   An item's entry (a shop row's, Add item's) draws its notes' links the same way, over what the reader's setting
 //   holds: the GM's read, which holds the creature, opens it; the screen decides nothing.
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -207,6 +209,32 @@ describe('links in an item’s notes (pp-10)', () => {
     const entry = within(await screen.findByRole('dialog', { name: 'Fen candle' }));
     expect(entry.getByText(/A stub of rush and tallow\./)).toBeTruthy();
     expect(entry.queryByText(/drowned chandler/)).toBeNull();
+  });
+
+  it('a spell an item’s notes name opens its pop-up with no Cast; one the setting lacks is its label', async () => {
+    lanternWorld();
+    const notes = 'Scratched with [[spell:marsh-light|a pale word]] and [[spell:lost-word|a lost one]].';
+    world.tables.library_entries.push({ id: 'entry-marsh-light', pack_id: 'pack-fen', kind: 'spell', pack_entry_id: 'marsh-light', name: 'Marsh light', data: { id: 'marsh-light', name: 'Marsh light', range: '30 ft', notes: 'A pale light over still water.' } });
+    (world.tables.inventory_lines[0]!.item_data as Record<string, unknown>).notes = notes;
+    const user = await openPack();
+    const rows = await screen.findAllByRole('button', { name: /^Reed lantern/ });
+    expect(rows[rows.length - 1]!.textContent).toContain('Scratched with a pale word and a lost one.');
+    expect(document.body.textContent).not.toContain('[[');
+    await user.click(rows[rows.length - 1]!);
+    const sheet = within(await screen.findByRole('dialog', { name: 'Reed lantern' }));
+    await user.click(await sheet.findByRole('link', { name: 'a pale word' }));
+    const spell = within(await screen.findByRole('dialog', { name: 'Marsh light' }));
+    expect(spell.getByText('A pale light over still water.')).toBeTruthy();
+    expect(spell.queryByRole('button', { name: /^Cast/ })).toBeNull();
+    await user.click(spell.getByRole('button', { name: 'Close' }));
+    expect(sheet.getAllByRole('link').map((l) => l.textContent)).toEqual(['a pale word']);
+    expect(sheet.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Scratched with a pale word and a lost one.')).toBeTruthy();
+    cleanup();
+
+    const lantern = { packId: 'pack-fen', kind: 'item', packEntryId: 'reed-lantern', name: 'Reed lantern', data: { notes } };
+    const word = { packId: 'pack-fen', kind: 'spell', packEntryId: 'marsh-light', name: 'Marsh light', data: { notes: 'A pale light over still water.' } };
+    render(<ItemEntry item={lantern} links={linkDetailsOf({ packs: [{ packId: 'pack-fen', shortName: 'Fen Rules' }], entries: [lantern, word] })} onClose={() => undefined} />);
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('an item’s entry (a shop row’s, Add item’s) draws them the same way, over what the reader’s setting holds', async () => {
