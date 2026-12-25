@@ -21,7 +21,7 @@ import { capitalised } from '../core/chargeUnit.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadCommandLog, type LogEvent } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import { giveFind, goneUnits, loadClockChanges, loadSentPlaces, sentHeld, secondsAtSend, undoFind, type ClockChanges } from '../modules/expedition/findSend.ts';
+import { giveFind, goneUnits, liveSends, loadClockChanges, loadSentPlaces, sentHeld, secondsAtSend, undoFind, type ClockChanges } from '../modules/expedition/findSend.ts';
 import { giveOutside, leftOf, loadDestroyed, taken, type DestroyedUnits, type Take } from '../modules/expedition/hoardUnits.ts';
 import { CANNOT_SEND_COIN_WORDS, heldAllSentWords, heldCoinSentWords, heldCount, heldGivable, heldGiveTitle, heldSendAllWords, heldSendOf, heldSomeWords } from '../modules/expedition/personGive.ts';
 import {
@@ -33,6 +33,7 @@ import {
   missingWords,
   sentBeforeWords,
   sentThereWords,
+  withPartSends,
   type HeldSend,
   type HeldState,
 } from '../modules/expedition/personHolds.ts';
@@ -135,8 +136,8 @@ export function usePersonThings({
     const sends = loadCommandLog(db, campaign.id, giveFind.name).then((found) => {
       if (!found) return failed();
       if (live) setEvents(found);
-      const went = sentHeld(found);
-      return heldKeys.split(' ').flatMap((key) => went.get(key) ?? []);
+      const keys = new Set(heldKeys.split(' '));
+      return liveSends(found).filter((s) => s.rows.some((row) => keys.has(row)));
     }, failed);
     // What was destroyed or given outside the party; unread, what was last read stands: the database counts too.
     void loadDestroyed(db, campaign.id).then((found) => live && found && setDestroyed(found), () => undefined);
@@ -150,7 +151,8 @@ export function usePersonThings({
   const sent = useMemo(() => sentHeld(read ?? []), [read]);
   const left = useMemo(() => leftOf(goneUnits(read ?? [], destroyed, placeId ?? '')), [read, destroyed, placeId]);
   // Other places' names, for "Sent before" (the numbered name, as the card says it).
-  const elsewhere = [...new Set([...sent.values()].map((s) => s.placeId).filter((id) => id !== placeId))].sort().join(' ');
+  const sends = useMemo(() => liveSends(read ?? []), [read]);
+  const elsewhere = [...new Set(sends.filter((s) => s.rows.some((row) => sent.has(row))).map((s) => s.placeId).filter((id) => id !== placeId))].sort().join(' ');
   useEffect(() => {
     if (!elsewhere) return;
     let live = true;
@@ -179,7 +181,8 @@ export function usePersonThings({
   /** Her things and where each went; null while her entry or the log is still being read (no line flashes "held"). */
   const statesOf = (id: string | null): HeldState[] | null => {
     const held = id && setting ? setting.holds.get(id) : undefined;
-    return held && read ? heldStates(held.holds, sent, setting?.coins ?? [], left) : null;
+    if (!held || !read) return null;
+    return withPartSends(heldStates(held.holds, sent, setting?.coins ?? [], left), sends);
   };
   /** Her log couldn't be read and nothing was read before: her piece says so in plain words, and offers no send. */
   const unreadOf = (id: string | null): boolean => events === 'unread' && !!id && !!setting?.holds.has(id);
@@ -254,7 +257,7 @@ export function usePersonThings({
     setBusy(false);
     if (!undone.ok) return show({ text: undone.message, error: true });
     // No toast (page 92 part 2, nfg-7g, 92-7): her sheet shows the thing back with her.
-    setOpen((was) => was && { who: was.who, focus: thing.key });
+    setOpen((was) => was && { who: was.who, focus: thing.key.split(' ')[0]! });
     refresh();
   }
 

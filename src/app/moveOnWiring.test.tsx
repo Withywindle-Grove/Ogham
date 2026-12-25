@@ -289,6 +289,24 @@ describe('Move on, wired to the time strip', () => {
     expect(moves(t)).toHaveLength(0);
   }, 30000);
 
+  // Purpose (final review of the Scene, C7 nit 4): at a place with no ways on, Somewhere else says the same words to a split
+  // party, and the picker, which would set down one group alone, does not open; the whole party gets the picker.
+  it.each([true, false])('Somewhere else asks a split party to join up first (split: %s)', async (split) => {
+    const t = await table();
+    world.tables.library_entries = world.tables.library_entries.filter((e) => e.kind !== 'route');
+    if (split) {
+      await world.db.rpc('choose_party_group', { actor: world.addCharacter(t.campaign, 'Moss') });
+      t.visit('visit-g2', 'place-islet', 2);
+      world.tables.group_places.find((g) => g.id === 'visit-g2')!.created_at = new Date(Date.now() + 60000).toISOString();
+    }
+    const onElsewhere = vi.fn();
+    render(<Page t={t} wiring={{ onElsewhere }} />);
+    await userEvent.setup().click(await within(await sheet()).findByRole('button', { name: /^Somewhere else/ }));
+    if (split) expect((await screen.findByTestId('blocked')).textContent).toBe(SPLIT_PARTY_WORDS);
+    else expect(screen.queryByTestId('blocked')).toBeNull();
+    expect(onElsewhere).toHaveBeenCalledTimes(split ? 0 : 1);
+  }, 30000);
+
   // Purpose (#2179): a party that split and joined up again moves on, though the group that ended keeps its last visit
   // open, as the database leaves it.
   it('once the split party has joined up again, one tap moves it', async () => {

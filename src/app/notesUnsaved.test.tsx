@@ -229,6 +229,24 @@ describe.each(SHEETS)('%s, closed before the save fails', (_name, sheet) => {
     expect((await page()).value).toBe('Typed here.');
   });
 
+  // Purpose 3 (final review of the Scene, C5): the sheet closed on its question unanswered saves neither page, so the toast
+  // says it as it closes; opened again, the typed words and the question are there.
+  it('says so when the sheet closes on the question of which page stays', async () => {
+    sheet.show();
+    await page();
+    sheet.elsewhere();
+    await type('Typed here.');
+    await pause();
+    await screen.findByText(sheet.asks);
+    expect(screen.queryByText(sheet.unsaved)).toBeNull();
+    shut();
+    expect(await screen.findByText(sheet.unsaved)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    open();
+    expect(await screen.findByText(sheet.asks)).toBeTruthy();
+    expect((await page()).value).toBe('Typed here.');
+  });
+
   // Purpose 4: closing the sheet on "Couldn't save" is one more try, and its failure is heard too.
   it('says so when a sheet closed on a failed save fails once more', async () => {
     sheet.show();

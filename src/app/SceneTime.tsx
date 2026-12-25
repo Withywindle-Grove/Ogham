@@ -570,6 +570,8 @@ export function SceneTime({
   // Whether "Waiting for you" holds what waits (the GM's place page, or one loading).
   const panelOn = useWaitingPanelOn();
   const busy = useRef(false);
+  /** The reveals an encounter's end took back, by the encounter: the Undo that brings it back shows them again. */
+  const takenAtEnd = useRef(new Map<string, readonly CheckReveal[]>());
   // Today's weather (M5b; ruled 2026-10-30, D1, S2-1, A8–A12): the players' card, folding away (the Weather fact keeps it, S15);
   // the GM's is the Weather fact and its sheet (S10, T6), opened by the fact or by "Weather: to roll" in Waiting for you.
   // The GM's own Scene (ST3c, #1203): the scene, the weather and its people from his Scene's slice, once per answer.
@@ -1136,6 +1138,19 @@ export function SceneTime({
     if (nightHere) refusal.refuse(NIGHT_WORDS.open);
     return nightHere !== undefined;
   };
+  /** The end of the expedition is every group's: a night open on another page holds it too, or that group gets no morning. */
+  const endHeldByNight = (): boolean => {
+    if (heldByNight()) return true;
+    const sleeping = groupsInPlay.filter((g) => nights.has(g.number));
+    if (expedition && sleeping.length > 0) refusal.refuse(NIGHT_WORDS.others(sleeping.map((g) => groupName(g.number))));
+    return !!expedition && sleeping.length > 0;
+  };
+  /** A change still on its way holds what would act on what it brings; the tap says so. `saving`: any command, for a tap that sends one. */
+  const heldBySave = (saving = false): boolean => {
+    const held = bandHeld || (saving && busy.current);
+    if (held) refusal.refuse(STILL_SAVING);
+    return held;
+  };
   const statusSecrets = statusBook && statusBook !== 'error' ? statusBook.secrets : new Map();
   // Where the party is (the first group's travel row, as ga-2's groundNow reads it): its terrain feeds the checks the
   // way the travel card's Move… does (gate walk, the night encounter, 2026-11-10). No row: no terrain. The route
@@ -1567,26 +1582,32 @@ export function SceneTime({
    * the card is marked played (encounter.start, the command M6 turns into a fight), so it leaves the queue. Logged; Undo
    * from the toast puts it back. A reveal that stands for the card is taken back too, by the same take-back as the
    * "Revealed" tap ("GM's Done ends it", Scene sitting, 27 Nov), so none is left that the GM can no longer reach; the
-   * toast's Undo brings back both the card and the reveal, with the same words.
+   * toast's Undo brings back both the card and the reveal, with the same words. False when the card still waits.
    */
-  async function doneWaiting(card: WaitingCard, { xp, said }: { xp?: XpToAdd; said?: true } = {}) {
+  async function doneWaiting(card: WaitingCard, { xp, said }: { xp?: XpToAdd; said?: true } = {}): Promise<boolean> {
+    if (busy.current) {
+      refusal.refuse(STILL_SAVING);
+      return false;
+    }
     // A card made at a place (EN5) has no hit, and so no reveal.
     const shown = card.hit ? revealOf(card) : null;
     const done = await actOn(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
-    if (!done) return;
+    if (!done) return false;
     if (card.hit && hit?.result.id === card.hit.id) setHit(null);
     const taken = shown && (await takeBackNow(shown)) ? [shown] : [];
+    takenAtEnd.current.set(card.encounter.id, taken);
     // Resolve's XP as the last thing done (#1679; lu-35): the card closed as Done closes it, then one line of party XP;
     // its toast's Undo takes the line out, and the card's own log line brings the card back. A line that can't be
     // written falls through to the card's own toast, so its Undo stays on screen (review of #1049, nit 2); that toast
     // takes the place of the failure's, so it says that no XP went in. After the last
     // treasure (`said`), the give's own toast stays, with its Undo.
-    if (said || (xp && (await addEncounterXp(card, xp)))) return;
+    if (said || (xp && (await addEncounterXp(card, xp)))) return true;
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
       ...(xp ? { warning: 'No XP was added.' } : {}),
       onUndo: () => void undoNewest('encounter.start', done.on, taken.length > 0 ? () => void showAgain(taken) : undefined),
     });
+    return true;
   }
 
   /** One line of an encounter's XP into party XP (source foes), with its toast; whether it is in. Never twice: another device may have added it. */
@@ -1920,7 +1941,7 @@ export function SceneTime({
         refusal.refuse(STILL_SAVING);
         return false;
       }
-      return heldByNight() ? false : endWithToast();
+      return endHeldByNight() ? false : endWithToast();
     },
     // Next turn from the place page (DT2, DT6; #952): only while a session runs and nothing holds the band; else it says why.
     next: (button) => {
@@ -1956,7 +1977,7 @@ export function SceneTime({
       return true;
     },
     beginSession: () => {
-      if (!bandHeld) void beginSession();
+      if (!heldBySave(true)) void beginSession();
     },
     weather: () => setWeatherOpen(true),
     rest: (group, length) => {
@@ -2218,7 +2239,7 @@ export function SceneTime({
   // quick camping rule is on. The groups' camp cards show the steps.
   const campRule = expedition && mode && setting ? campInfo({ setting, mode, modes: exploration.modes, units, choices, gm }) : null;
   async function makeCamp(quick: boolean) {
-    if (!expedition || !perStep || !campRule) return;
+    if (!expedition || !perStep || !campRule || heldBySave(true)) return;
     const day = expeditionDay(now, expedition.startedAt, perStep) ?? 0;
     const fire = campRule.fire ? { typeId: campRule.fire.typeId, name: campRule.fire.name, fuelItem: campRule.fire.fuelItem } : null;
     const sleepers = groupsInPlay.filter((g) => asleep.has(g.number));
@@ -2495,16 +2516,16 @@ export function SceneTime({
   // Last, the settlement's and downtime's own rows, until their loop: Start and End downtime, +1 week, To day, and a town
   // switch the page doesn't draw.
   const menuRows: GmSceneMenuRows = [
-    !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', onTap: () => !heldByNight() && void endWithToast() },
+    !!expedition && { id: 'end', icon: 'flag-objective', words: 'End expedition', onTap: () => !endHeldByNight() && !heldBySave(true) && void endWithToast() },
     // Only while a session runs (p2p-4), and not over the end's own card.
-    sessionNow === 'running' && (inTown || inDowntime) && !ended && { id: 'depart', icon: 'journey', words: DEPART_LABEL, onTap: () => !bandHeld && setAsking('depart') },
+    sessionNow === 'running' && (inTown || inDowntime) && !ended && { id: 'depart', icon: 'journey', words: DEPART_LABEL, onTap: () => !heldBySave() && setAsking('depart') },
     session
       ? // No toast: the Move on tile offers Resume (92-7); the Undo is in the log.
-        { id: 'session', icon: 'power-button', words: 'End session', onTap: () => void actOn(endSession, { campaignId: campaign.id, session }) }
-      : { id: 'session', icon: 'campfire', words: sessionNow === 'none' ? 'Start session' : 'Resume session', onTap: () => !bandHeld && void beginSession() },
+        { id: 'session', icon: 'power-button', words: 'End session', onTap: () => !heldBySave(true) && void actOn(endSession, { campaignId: campaign.id, session }) }
+      : { id: 'session', icon: 'campfire', words: sessionNow === 'none' ? 'Start session' : 'Resume session', onTap: () => !heldBySave(true) && void beginSession() },
     // Rest: on an expedition only; its sheet asks how long (SB26, #1805). It waits while the move's read is out (DC4).
     !!expedition && { id: 'rest', icon: 'night-sleep', words: 'Rest', onTap: () => !heldByNight() && setRestLengths({ start: null }), waiting: restWaiting },
-    sessionNow === 'running' && !!campRule && { id: 'camp', icon: 'camping-tent', words: 'Camp', onTap: () => !bandHeld && campTap() },
+    sessionNow === 'running' && !!campRule && { id: 'camp', icon: 'camping-tent', words: 'Camp', onTap: () => !heldBySave() && campTap() },
     // The GM's exception (lu-28, LU6).
     { id: 'xp', icon: 'crown', words: 'Grant XP', onTap: () => setAsking('giveXp') },
     // Forward by an amount, or back by whole moves of the clock (#1682); the time diagram's tap opens the same.
@@ -3253,7 +3274,12 @@ export function SceneTime({
               metPieces={(card) => metPartsOf(card).others}
               placeOf={encounterPlaceOf}
               onAddXp={(card, xp) => addEncounterXp(card, xp)}
-              onEnd={(card, last) => void doneWaiting(card, last)}
+              onEnd={(card, last) => doneWaiting(card, last)}
+              onReopened={(card) => {
+                const taken = takenAtEnd.current.get(card.encounter.id) ?? [];
+                takenAtEnd.current.delete(card.encounter.id); // Once: a later end takes back its own.
+                void showAgain(taken);
+              }}
               refresh={`${logVersion}:${version}`}
             >
               {(parts) => (

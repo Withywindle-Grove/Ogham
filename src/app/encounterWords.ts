@@ -29,8 +29,11 @@ export function startWords(card: EncounterCard, tables: ReadonlyMap<string, Read
   return card.hit.rowText ? rowWordsOf(card.hit.rowText, found?.table ?? null) : (note ?? '');
 }
 
-/** The words at which a name ends inside a row's words: a comma, a semicolon, a bracket, a dash, or a full stop before more. */
-const NAME_ENDS = /,|;|\(|\.\s|\s[–—-]\s/;
+/**
+ * The words at which a name ends inside a row's words: a comma, a semicolon, a bracket, a dash, or a full stop before more.
+ * The full stop of a title or an initial ("St. Wenna's geese", "J. Reed") is part of the name.
+ */
+const NAME_ENDS = /,|;|\(|(?<!\b(?:St|Ste|Mr|Mrs|Ms|Dr|Fr|Sr|Jr|Capt|Sgt|Lt|[A-Z]))\.\s|\s[–—-]\s/;
 
 /**
  * The encounter's name on its panel, and the words under it (97-G81, 97-H3): the row's words up to where the name ends,

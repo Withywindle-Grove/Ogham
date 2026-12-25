@@ -36,7 +36,7 @@ export interface NotesWriter {
   flush: () => void;
   /**
    * The sheet closes: save now, and `tell` if a save fails from here on, since no sheet says it: 'failed', or 'changed'
-   * when the page was written somewhere else since. Until the sheet opens again.
+   * when the page was written somewhere else since; at once when that was known already. Until the sheet opens again.
    */
   leave: (tell: Unsaved) => void;
   /** The page changed on another device: this one replaces it, or it is taken in this one's place. */
@@ -118,6 +118,8 @@ export function notesWriter(db: Db, user: CurrentUser, campaignId: string): Note
     flush: () => void save(),
     leave: (says) => {
       tell = says;
+      // Not answered which page stays: nothing is saved until it is, so the sheet that closes says it now.
+      if (now.status === 'changed') return says('changed');
       void save();
     },
     keepMine: () => {

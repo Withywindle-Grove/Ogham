@@ -221,7 +221,12 @@ export function MoveOnWiring({
       moveOf={(id, key) => wayMoveOf(read, id, key, check, method)}
       onMove={(id, key) => void go(id, key)}
       onAnswer={(id, key, yes) => (yes ? void go(id, key) : onClose())}
-      onElsewhere={onElsewhere}
+      onElsewhere={() => {
+        // As every way on: the place picker would set down the page's group alone.
+        const split = moveBlocked(read.groups);
+        if (split) onBlocked(split);
+        else onElsewhere();
+      }}
       onEnd={read.wayOut ? () => void leave() : undefined}
       onOpenWay={(route, to) => void openTheWay(route, to)}
       onClose={onClose}

@@ -412,6 +412,18 @@ describe('the eyes (SB20; pts-22, pts-25; 97-G60)', () => {
     expect(world.tables.grid_reveals).toEqual([whole]);
   });
 
+  it('leaves the eye off for a room that only another group walked, and shows it at a tap', async () => {
+    // Purpose (final review of the Scene, C1 nit 1): what Group 2 explored is not what the page's Group 1 sees, so the eye is
+    // closed and the GM can show the room.
+    world.tables.grid_moves.push({ ...world.tables.grid_moves[0]!, id: 'move-other', group_number: 2, explored: ROOM_1 });
+    open();
+    await loaded();
+    await waitFor(() => expect(eye(ROOM)).toBe('false'));
+    await tapEye(ROOM);
+    await waitFor(() => expect(eye(ROOM)).toBe('true'));
+    expect(liveReveals()).toHaveLength(1);
+  });
+
   it('leaves the eye off and says why when a reveal is refused', async () => {
     // Purpose: a refused reveal shows nothing as shown: its words are said, and the eye stays as players see the room.
     open();

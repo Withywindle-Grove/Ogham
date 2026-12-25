@@ -258,8 +258,19 @@ export function sentHeld(events: readonly LogEvent[]): Map<string, { to: string 
   return out;
 }
 
+/** One send that stands: to whom (null: the party stash), from which place, the rows it named, and its first line. */
+export interface LiveSend {
+  to: string | null;
+  placeId: string;
+  rows: string[];
+  /** The rows sent by count (M5, #1659). */
+  units: RowUnits[];
+  eventId: string;
+  seq: number;
+}
+
 /** The sends the GM reads the place of, oldest first, leaving out any that was undone (any of its lines reversed). */
-export function liveSends(events: readonly LogEvent[]): { to: string | null; placeId: string; rows: string[]; units: RowUnits[]; eventId: string; seq: number }[] {
+export function liveSends(events: readonly LogEvent[]): LiveSend[] {
   const reverted = new Set(events.map((e) => e.revertsEventId).filter((id): id is string => !!id));
   const sends = new Map<string, LogEvent[]>();
   for (const e of events) {
@@ -268,7 +279,7 @@ export function liveSends(events: readonly LogEvent[]): { to: string | null; pla
     sends.set(key, [...(sends.get(key) ?? []), e]);
   }
   const ordered = [...sends.values()].map((lines) => [...lines].sort((a, b) => a.seq - b.seq)).sort((a, b) => a[0]!.seq - b[0]!.seq);
-  const out: { to: string | null; placeId: string; rows: string[]; units: RowUnits[]; eventId: string; seq: number }[] = [];
+  const out: LiveSend[] = [];
   for (const lines of ordered) {
     if (lines.some((e) => reverted.has(e.id))) continue;
     // The place and the rows are on the send's GM-only line (rp-4): the GM reads them; a player's lines name neither.

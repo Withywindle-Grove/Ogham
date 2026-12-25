@@ -70,7 +70,7 @@ function Loop({ pieces, card = CARD, gone = false, setting = null, mode = FALLBA
       metPieces={() => pieces}
       placeOf={() => null}
       onAddXp={async () => true}
-      onEnd={() => undefined}
+      onEnd={async () => true}
       refresh={refresh}
     >
       {({ loopFor }) => (
