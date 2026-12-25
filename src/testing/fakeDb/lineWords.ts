@@ -4,7 +4,7 @@
 // check's name, note and row, are plain words. Only words a write changes. (A name that is nothing but a blank label gets
 // a stand-in word in the database only.) Shared with the real database by src/testing/scenarios/lineMarks.scenario.ts,
 // and checked by the function-lineage check:
-// mirrors: private.line_links_open from 20261226021541_fix_2157_link_marks_on_lines.sql
+// mirrors: private.line_links_open from 20261230000060_mgt3_2143_spell_links.sql
 // mirrors: private.line_words_for_players from 20261226021541_fix_2157_link_marks_on_lines.sql
 // mirrors: private.status_words_for_players from 20261226021541_fix_2157_link_marks_on_lines.sql
 // mirrors: private.check_words_for_players from 20261226021541_fix_2157_link_marks_on_lines.sql

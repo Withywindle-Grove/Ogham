@@ -27,6 +27,7 @@ import { campaignChoices } from './weaponSetup.ts';
 import { acStyleOf, attackStyleOption, characterFigures } from './fromSetting.ts';
 import { LogView } from './LogView.tsx';
 import { PackScreen, type StoredPack } from './PackScreen.tsx';
+import { SpellLinksContext, type SpellLinks } from './spellLinks.ts';
 import { SpendSheetHost, useSpendSheetState } from './spendSheet.tsx';
 import { PartyGroups } from './PartyGroups.tsx';
 import { loadCarriedLines, type HeldItem } from '../modules/characters/restLoad.ts';
@@ -69,6 +70,7 @@ import { BookType, useOnline } from '../ui/creation.tsx';
 import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHead.tsx';
 import { PlayerVitals } from './player/PlayerVitals.tsx';
+import { LightSpellSheet, type PinnedSpellsInput } from './player/PinnedSpells.tsx';
 import { PlayerAtHand } from './player/PlayerAtHand.tsx';
 import { PlayerSheetTiles, PlayerTiles } from './player/PlayerTiles.tsx';
 import { EntryPinStar, movePinTo, PinMoves, PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
@@ -960,7 +962,19 @@ export function PlayerScreen({
     </>
   );
 
+  const spellsInput: PinnedSpellsInput | null = play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units } : null;
+  // What a spell's link in a note opens on this character's screens (#2143): the spell as this character reads it.
+  const spellLinks: SpellLinks | null = spellsInput && {
+    spellOf: (id) => entryByRef(spellsInput.setting.all, 'spell', id)?.packEntryId ?? null,
+    sheet: (spell, onClose) => (
+      <SheetScope.Provider value>
+        <LightSpellSheet db={db} user={user} input={spellsInput} spell={spell} onClose={onClose} />
+      </SheetScope.Provider>
+    ),
+  };
+
   return (
+    <SpellLinksContext.Provider value={spellLinks}>
     <SpendSheetHost value={spendSheet.open}>
     <section className={wide ? (tab === 'scene' || current === 'magic' ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
       {top}
@@ -1078,7 +1092,7 @@ export function PlayerScreen({
               weaponLine={weaponLine}
               weaponBreakdown={weaponParts}
               weaponRolls={weaponRollsOf}
-              spells={play && setting ? { setting, figures, character, play, onChanged: () => playChanged(), lightUnits: lightView.units } : null}
+              spells={spellsInput}
               itemPowers={itemPowers}
               onRead={onPackRead}
               stored={storedPack}
@@ -1199,5 +1213,6 @@ export function PlayerScreen({
       {wide && drawn.has('pack') && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
     </section>
     </SpendSheetHost>
+    </SpellLinksContext.Provider>
   );
 }

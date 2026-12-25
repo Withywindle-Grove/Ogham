@@ -7,6 +7,7 @@ import './parts.css';
 import { hasStepIcon, Icon, StepIcon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { installBusyGuard } from './busyGuard.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import { Embers, type EmberKind } from './Embers.tsx';
 
 // Every screen imports these parts, so a busy button ignores a second tap everywhere (never disabled, 06).
@@ -2160,7 +2161,7 @@ export function DamagePad({
 
 /** One line of guidance at the top of a guided step (the named exception to "no explanations on screen"). */
 export function GuidedInstruction({ children }: { children: ReactNode }) {
-  return <p className="guided-instruction">{children}</p>;
+  return <p className="guided-instruction">{typeof children === 'string' ? plainLinks(children) : children}</p>;
 }
 
 /** "Step 3 of 8" above a guided step's title: only this character's steps count (05, M5b step 0). */

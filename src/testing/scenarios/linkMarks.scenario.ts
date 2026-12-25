@@ -1,6 +1,6 @@
 // Link marks in what players are sent (#2103, #2072; hard rule 5; docs/07-content-packs.md, Links). A pack's text may
 // hold `[[kind:id|label]]`. A player's read keeps a mark only when it names an item that same player reads by its true
-// name; any other mark is its label. Both directions: the item's mark stays for the players, and the GM reads every mark
+// name, a spell they read or a rule they are sent (#2143); any other mark is its label. Both directions: the item's mark stays for the players, and the GM reads every mark
 // as written. The setting is read as the app reads it (`loadCampaignRules`), and the items are added with the app's
 // `addItem`, so the party knows them.
 import { expect } from 'vitest';
@@ -15,6 +15,10 @@ import { leaksIn, logRead, readText, type Scenario, type ScenarioContext, type W
 const mirrors = {
   rule: 'private.links_open_to_players, private.player_link_marks and private.library_read (supabase/migrations/20261226021540_fix_2103_link_marks_for_players.sql)',
   test: 'supabase/tests/fix-2103-link-marks-for-players.test.ts L1 to L5',
+};
+const spellMirrors = {
+  rule: 'private.links_open_to_players (supabase/migrations/20261230000060_mgt3_2143_spell_links.sql)',
+  test: 'supabase/tests/mgt3-2143-spell-links.test.ts K1 to K3',
 };
 const weatherMirrors = {
   rule: 'private.weather_reading (supabase/migrations/20261226021540_fix_2103_link_marks_for_players.sql)',
@@ -35,6 +39,8 @@ const LAMP = {
   description: `Not [[npc: ${ABBOT} nor [[npc:fen-marks : ${ABBOT} but [[item:${KEY.id}|the key]].`,
   looks: `As [[item:fen-marks:${KEY.id}|a key]], or [[item:${RING.id} or item:${KEY.id}|a ring]].`,
 };
+const LULL = { id: 'lull', name: 'Lull', notes: 'All is still.', secret: 'It wakes what sleeps below.', gmOnly: ['secret'] };
+const POEM = { id: 'poem', name: 'Poem', notes: 'Rhymes with [[spell:lull|the lull]], not [[spell:lost-word|a lost word]]. By [[rule:silence|the silence]], never [[rule:abbots-truth|a truth]].' };
 const WORDS = ['notes', 'description', 'looks'] as const;
 /** The lamp's words as the players read them. */
 const PLAYERS_WORDS = [`Lost by a monk with a ring; it hangs on [[item:${KEY.id}|the key]].`, `Not  nor  but [[item:${KEY.id}|the key]].`, 'As a key, or a ring.'];
@@ -45,10 +51,15 @@ const PACK = {
   meta: { name: 'Fen Marks', version: '1.0.0' },
   items: [LAMP, KEY, RING],
   npcs: [{ id: ABBOT, name: 'The false abbot' }],
+  spells: [LULL, POEM],
   rulesSets: [
     {
       id: 'fen-rules',
       name: 'Fen rules',
+      gmReference: [
+        { id: 'silence', title: 'Silence', entries: [{ heading: '', text: 'The lamp goes out.' }] },
+        { id: 'abbots-truth', title: 'What the abbot hides', gmOnly: true, entries: [{ heading: '', text: 'He lit no lamp.' }] },
+      ],
       exploration: {
         modes: [{ id: 'fen-walk', name: 'Fen walk', step: { value: 1, unit: 'day' }, checks: [], procedure: [{ id: 'sky', name: 'Read the sky', kind: 'roll', icon: 'weather', tableId: 'fen-sky' }] }],
       },
@@ -100,6 +111,24 @@ export const scenarios: Scenario[] = [
         expect(await lampRead(ctx, who, campaignId), `${who} (${ctx.side})`).toEqual(PLAYERS_WORDS);
       }
       expect(await lampRead(ctx, 'gm', campaignId), `the GM (${ctx.side})`).toEqual(WORDS.map((key) => LAMP[key]));
+    },
+  },
+  {
+    says: "a player's read of the setting keeps a link mark to a spell they read and to a rule they are sent; a mark to a spell no pack holds or to a rule marked for the GM is its label, and neither its id nor a spell's hidden part is sent",
+    mirrors: spellMirrors,
+    async run(ctx) {
+      const { campaignId } = await marked(ctx);
+      const poem = async (who: Who) => {
+        const rules = await ctx.read(who, (db) => loadCampaignRules(db, campaignId, []));
+        if (!rules || rules === 'unreached') throw new Error(`${who} could not read the setting (${ctx.side})`);
+        return { notes: rules.entries.find((e) => e.kind === 'spell' && e.packEntryId === POEM.id)?.data.notes, all: JSON.stringify(rules) };
+      };
+      for (const who of PLAYERS) {
+        const read = await poem(who);
+        expect(read.notes, `${who} (${ctx.side})`).toBe('Rhymes with [[spell:lull|the lull]], not a lost word. By [[rule:silence|the silence]], never a truth.');
+        expect(leaksIn(read.all, ['lost-word', 'abbots-truth', LULL.secret]), `${who} (${ctx.side})`).toEqual([]);
+      }
+      expect((await poem('gm')).notes, `the GM (${ctx.side})`).toBe(POEM.notes);
     },
   },
   {

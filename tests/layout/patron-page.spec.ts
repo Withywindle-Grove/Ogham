@@ -7,13 +7,14 @@
 //      words with no raw link mark, the first part on the left page and the last on the right, the source at the end.
 //   2. The chevron turns to the next leaf, which opens with its own name, and back; a phone has one scroll and no chevron.
 //   3. In disfavour the standing opens Why, Penalty and To atone over the rule; in favour the rule alone.
-//   4. For the GM a prayer's name opens the spell over the page, and the rule's name opens the standing; for a player both
-//      are plain words until #2143, because a player is sent links to things alone (#2103).
+//   4. For a player and for the GM a prayer's name opens the spell over the page, with no Cast, and the rule's name opens
+//      the standing (#2143).
 //   5. A patron with no words is a small card with its name and its standing.
 //   6. Long words, 0 and 999, and larger text: every part can be reached by the chevrons, whole, on its page.
 //   7. On each: 44 px targets inside the book, nothing sideways, the ✕ free, and the page's own checks find nothing.
 //   8. A thing the words name opens its entry over the page.
 //   9. The GM's standing keeps the rule behind a link, which opens it in a card over the standing.
+//   10. A prayer that an item's notes name opens the same pop-up over the item's sheet, with no Cast (#2143).
 // Each run saves its pictures (`layout-screens/2136-<frame>-<width>-<scheme>.png`). Every name is invented.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -154,14 +155,35 @@ for (const size of SIZES) {
         await picture(page, 'F3');
       });
 
-      test(`4, 7. The GM opens a prayer from the page; a player reads its name (${size.width}, ${scheme})`, async ({ page }) => {
-        const book = await openPatron(page, { scheme, as: 'gm' });
-        await sound(page, book);
-        await book.getByRole('link', { name: 'Speak with the drowned' }).click();
+      for (const as of ['player', 'gm'] as const) {
+        test(`4, 7. The ${as} opens a prayer from the page (${size.width}, ${scheme})`, async ({ page }) => {
+          const book = await openPatron(page, { scheme, as });
+          await sound(page, book);
+          await book.getByRole('link', { name: 'Speak with the drowned' }).click();
+          const spell = page.getByRole('dialog', { name: 'Speak with the drowned' });
+          await expect(spell).toContainText('One of the drowned answers three questions.');
+          await expect(spell.getByRole('button', { name: /^Cast/ })).toHaveCount(0);
+          await soundCard(page, spell);
+          await picture(page, as === 'gm' ? 'F6-gm' : 'F6');
+        });
+      }
+
+      test(`7, 10. A prayer an item’s notes name opens over the item (${size.width}, ${scheme})`, async ({ page }) => {
+        if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
+        await page.goto('/layout.html?as=player&magic=1&embers=divine&magicTab=1&patronPage=1');
+        await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+        await openTab(page, 'Pack');
+        await expect(page.locator('body')).not.toContainText('[[');
+        await page.getByRole('button', { name: /^Prayer card/ }).last().click();
+        const item = page.getByRole('dialog', { name: 'Prayer card' });
+        await item.getByRole('link', { name: 'how to speak with the drowned' }).click();
         const spell = page.getByRole('dialog', { name: 'Speak with the drowned' });
         await expect(spell).toContainText('One of the drowned answers three questions.');
+        await expect(spell.getByRole('button', { name: /^Cast/ })).toHaveCount(0);
         await soundCard(page, spell);
-        await picture(page, 'F6');
+        await picture(page, 'note-spell');
+        await spell.getByRole('button', { name: 'Close' }).click();
+        await expect(item).toBeVisible();
       });
 
       test(`5, 7. A patron with no words (${size.width}, ${scheme})`, async ({ page }) => {
@@ -211,18 +233,14 @@ test.describe('1180 light, once: the gold for sitting C, the links and the GM’
     await book.screenshot({ path: 'test-results/layout-screens/2136-F1-gold-darker.png' });
   });
 
-  test('4. A spell and the rule are plain words for a player', async ({ page }) => {
-    const book = await openPatron(page);
-    await expect(book).toContainText('Speak with the drowned: 3rd circle, replaces long stride.');
-    await expect(book).toContainText('Doing so brings her disfavour.');
-    await expect(book.getByRole('link')).toHaveText(['A grey shawl', 'a hood of heron feathers']);
-  });
-
-  test('4. The rule’s name opens the standing for the GM', async ({ page }) => {
-    const book = await openPatron(page, { as: 'gm' });
-    await book.getByRole('link', { name: 'her disfavour' }).click();
-    await expect(page.getByRole('dialog', { name: 'Favoured', exact: true })).toBeVisible();
-  });
+  for (const as of ['player', 'gm'] as const) {
+    test(`4. The rule’s name opens the standing for the ${as}`, async ({ page }) => {
+      const book = await openPatron(page, { as });
+      await expect(book).toContainText('Doing so brings her disfavour.');
+      await book.getByRole('link', { name: 'her disfavour' }).click();
+      await expect(page.getByRole('dialog', { name: 'Favoured', exact: true })).toBeVisible();
+    });
+  }
 
   test('8. A thing in the words opens its entry over the page', async ({ page }) => {
     const book = await openPatron(page);

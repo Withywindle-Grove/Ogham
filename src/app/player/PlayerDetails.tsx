@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { Icon } from "../../ui/icons.tsx";
+import { plainLinks } from "../../modules/library/linkMarks.ts";
 import type { DetailEntry, DetailRow, SheetDetails } from "../CharacterSheet.tsx";
 import { DetailsLedger } from "../SheetParts.tsx";
 import { useDetailsOpen } from "./detailsOpen.ts";
@@ -61,7 +62,7 @@ export function detailsItems(
  * own and wraps with its words.
  */
 function EntryLine({ label, entry }: { label: string; entry: DetailEntry }) {
-  const line = entry.line.trim();
+  const line = plainLinks(entry.line.trim());
   const stop = /[.!?]$/.test(entry.name.trim()) ? " " : ". ";
   return (
     <button type="button" className="book-line player-details__entry" aria-label={`${label}: ${entry.name}. Open`} onClick={entry.open}>
