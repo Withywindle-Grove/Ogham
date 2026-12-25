@@ -226,6 +226,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'unpin_when_handed_on', timing: 'before' },
       // M5 small fixes: a chosen base armour must be one the item offers (after the player guard).
       { name: 'verify_base_armour', timing: 'before' },
+      // #2157: the line's words follow the players' rule for link marks; last, after every trigger that writes them.
+      { name: 'words_for_players', timing: 'before' },
       { name: 'carry_contents', timing: 'after' },
       // LU7b (#834): a treasure's counted units follow a split, and come back with an Undo (each touches only them).
       { name: 'counted_with_units', timing: 'after' },
