@@ -110,13 +110,14 @@ describe('⋯ on the new Player tab (#1844)', () => {
     expect(within(await screen.findByRole('navigation', { name: 'Menu' })).queryByRole('button', { name: /^Messages/ })).toBeNull();
   });
 
-  // Purpose: Your characters is the built page, with every character, until its pop-up is built (#1847).
-  it('opens Your characters', async () => {
+  // Purpose: Your characters is the pop-up over the page, with the character in play marked (#1847).
+  it('opens Your characters as a pop-up', async () => {
     await setUp();
     const user = await asSam();
     await menuRow(user, 'Your characters');
-    expect(await screen.findByRole('button', { name: '+ Make another character' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: `Edit ${P1_CHARACTER}` })).toBeTruthy();
+    const sheet = within(await screen.findByRole('dialog', { name: 'Your characters' }));
+    expect(sheet.getByText(P1_CHARACTER)).toBeTruthy();
+    expect(sheet.getByText('Playing now')).toBeTruthy();
   });
 
   // Purpose: the GM's view keeps its own rows and has no Edit: the GM edits on the GM's own form.

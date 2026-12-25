@@ -6,6 +6,7 @@
 //   &away=level the same as 1, the place a dungeon level the group walks on: the players' copy of it was sent.
 // &points=1|messy (#1844; 99-P28): the class's skills take points, six of them, all spent; messy: long names, nothing on
 // most, points left, and scores of 0 and 999.
+// &switch=… (#1847): the player's other characters, layoutSwitches.ts.
 // Beside &notices=…, which starts the same expedition. Every name is invented (hard rule 2).
 //   &pinned=1    what stands at the right, pinned (#1837; 99-P4): two skills, an ability, a detail and a section of the
 //                rules on characters; and an ability with uses and a section kept for the GM, which never show there;
