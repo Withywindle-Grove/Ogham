@@ -5,6 +5,8 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   inline-size: var(--who-goes-on-width);
+  /* A long spell's name widens the card: the people and Cast fill it still. */
+  min-inline-size: 100%;
   max-inline-size: 100%;
 }
 

@@ -84,6 +84,7 @@ async function sound(page: Page, sheet: Locator, people: number) {
   expect(past, 'every word ends inside its tile').toEqual([]);
   const [cast, foot] = [await boxOf(sheet.locator('.who-goes-on__foot button')), await boxOf(sheet.locator('.who-goes-on'))];
   expect(cast.width, 'Cast fills the foot').toBeCloseTo(foot.width, 0);
+  expect(edge.x + edge.width - cast.x - cast.width, 'as far from the right edge as from the left, under a long name too').toBeCloseTo(cast.x - edge.x, 0);
   expect(cast.height, 'Cast is at least 56 px tall').toBeGreaterThanOrEqual(56);
   expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth), 'the pop-up does not scroll sideways').toBeLessThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'no sideways scroll').toBeLessThanOrEqual(0);
