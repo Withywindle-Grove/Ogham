@@ -269,7 +269,7 @@ At the table on 20 December the Scene asked for too much reading and too many ta
 ### SB6: Caller, Weather, Light
 - **Caller** shows the caller's name or "No caller", and opens Elect caller and Notes. Elect caller: one circle each, and a dotted "No caller"; a tap sets it and closes. Stored where it is today (`campaigns.settings.caller`).
 - **GM Notes:** one writing box for the place on the page. It saves as the GM types, into the place's own notes. The app menu gets "GM notes": the places with notes, newest first. The clean-up of notes that old imports filled is the pack updates loop's.
-- **Weather** shows the weather's name only. A tap opens its rule and "Change weather". It asks for a roll at the start of each day and each session unless the pack says otherwise.
+- **Weather** shows the weather's name only. A tap opens its rule and "Change weather". The stored words hold a link mark's label, never its id (#2072). It asks for a roll at the start of each day and each session unless the pack says otherwise.
 - **Light** takes Weather's place in a Dungeon: glowing while someone in the group has a light, else dark. Its sheet is the built one (page 93, 93-21): the lights, or "No light." with the book's rules.
 
 ### SB7: encounters
