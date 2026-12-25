@@ -4199,6 +4199,10 @@ if (hooksRumours) await (await import('./layoutHooksRumours.ts')).addHooksRumour
 const timerFlag = new URLSearchParams(window.location.search).get('timer');
 if (timerFlag) (await import('./layoutTimer.ts')).addTimer(world, campaign, timerFlag);
 
+// &added=1|spent|points|long|many (#1843; layoutAddedNotes.ts).
+const addedFlag = new URLSearchParams(window.location.search).get('added');
+if (addedFlag) await (await import('./layoutAddedNotes.ts')).addAddedNotes(world, { campaign, gm, sam, wren, flag: addedFlag });
+
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
 if (as && people[as]) world.signInAs(people[as]);

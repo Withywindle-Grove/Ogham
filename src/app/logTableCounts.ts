@@ -1,5 +1,6 @@
 // The campaign log's counts by table: which tables a log line must be about to move each count (`CampaignLog` keeps them;
 // campaignLog.tsx's hooks read them). Moved out of campaignLog.tsx, which was over 400 lines (cs-10).
+import type { LoggedChange } from '../core/events.ts';
 
 // Party XP's lines change only by a log line about them (the level-up loop, LU3 fix, #826): an xp.* command, a treasure
 // counted at a settlement, an Undo of one. The Player tab reads them again only then (`usePartyXpVersion`), not on
@@ -19,7 +20,7 @@ const LEVEL_TABLES = ['given_levels', 'trainings', 'level_ups', 'mentors', 'requ
 // has these lines. `pictures`: a creature's or a person's picture shown to a group (#1673): the GM's show, hide or
 // Undo; a player's put away; and for players, who get no line of a show, their group's own signal, which Next turn
 // never moves. `nights`: a group's night (#1805). `traps`: a trap changed, or that undone (#1697). `bookPictures`: the eyes of a place's own pictures
-// (#2043), the GM's. `doors`: what a dungeon's doors are worked out from (#1961).
+// (#2043), the GM's. `added`: a note on what a player added put away or taken back (#1843); what adds to one, by `addsHeard`. `doors`: what a dungeon's doors are worked out from (#1961).
 export const TABLE_VERSIONS = {
   xp: PARTY_XP_TABLES,
   level: new Set(LEVEL_TABLES),
@@ -34,8 +35,17 @@ export const TABLE_VERSIONS = {
   suggestions: new Set(['scene_suggestions', 'scene_suggestions_put_away']),
   nights: new Set(['group_nights']),
   traps: new Set(['trap_changes']),
+  added: new Set(['added_note_marks']),
   doors: new Set(['campaign_packs', 'packs', 'library_entries', 'library_entry_secrets', 'level_grids', 'way_reveals']),
 } as const;
+
+// What the GM's note on what a player added is worked out from (private.player_adds). By the command and not the table:
+// a character's row changes with every hit point.
+const ADDS = new Set(['inventory.add', 'purse.add', 'character.movePoints']);
+const ADDED_TO = new Set(['inventory_lines', 'purses', 'actors']);
+/** Whether a line can change that note: an add, or an Undo in a table that holds one. */
+export const addsHeard = (event: LoggedChange | undefined): boolean => (event?.reverts ? ADDED_TO.has(event.targetTable ?? '') : ADDS.has(event?.type ?? ''));
+
 export type TableVersions = Record<keyof typeof TABLE_VERSIONS, number>;
 export const TABLE_VERSION_NAMES = Object.keys(TABLE_VERSIONS) as (keyof TableVersions)[];
 
