@@ -21,14 +21,23 @@
 //      entry does (the built `patronEntry`), its title, blurb, symbol, strictures, prayer, spells and garb, and its
 //      source line naming the pack; a plain ✕ closes it.
 //  11. With nothing ready, the list's place says so in the built words.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+//  12. (#1000; 104-D5) The GM marks a book Lost, Found and Destroyed at its foot, each at once with no toast and one log
+//      line; the Log's Undo of each puts the book back as it was, a destroyed one too, which has no Found.
+//  13. (#1000) The GM's mark on another device turns the player's tiles and the open book red without a reload, and Found
+//      turns them back; the player has no button for it, and a direct call by the player changes nothing.
+//  14. (#1000) A mark that the server refuses says why from the tapped button, and the book stays as it was.
+import { cleanup,render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
+import { markSpellBook, type SpellBookState } from '../modules/characters/spellBook.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { openSections, openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -58,7 +67,8 @@ const GLIMMER = { spell: 'glimmer', level: 1 };
 /**
  * A level 1 caster of the Fen Rules: `kind` arcane (Wenna, a book caster) or divine (Aldo, serving the Lantern Saint).
  * `noKind`: the class says neither; `prepared`: today's spells, Glimmer twice by default; `chosen`: spells chosen for the
- * next rest; `withheld`: the patron is displeased and withholds these spell levels.
+ * next rest; `withheld`: the patron is displeased and withholds these spell levels; `as`: who opens the tab, the player
+ * or the GM, from Players.
  */
 async function caster(
   kind: 'arcane' | 'divine',
@@ -69,7 +79,8 @@ async function caster(
     withheld = [],
     books = [],
     bookRule = null,
-  }: { noKind?: boolean; prepared?: Spell[]; chosen?: Spell[] | null; withheld?: number[]; /** The spell books' rows (#998). */ books?: { name: string; state: string | null; spells: string[] }[]; /** The campaign's spell-book rule. */ bookRule?: 'standard' | null } = {},
+    as = 'player',
+  }: { as?: 'player' | 'gm'; noKind?: boolean; prepared?: Spell[]; chosen?: Spell[] | null; withheld?: number[]; /** The spell books' rows (#998). */ books?: { name: string; state: string | null; spells: string[] }[]; /** The campaign's spell-book rule. */ bookRule?: 'standard' | null } = {},
 ) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
@@ -130,11 +141,14 @@ async function caster(
   if (withheld.length > 0)
     world.tables.patron_standings.push({ actor_id: actor, campaign_id: campaign, favoured: false, since: null, rolls: null, spells_a_day: withheld.map((level) => ({ level, count: 0 })), other: null, why: null, atone: null });
   world.addMember(campaign, me, 'player', actor);
-  world.signInAs(me);
+  world.signInAs(as === 'gm' ? gm : me);
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await openTab(user, 'Magic');
+  if (as === 'gm') {
+    await openTab(user, /^Players/);
+    await user.click(await screen.findByRole('button', { name: /^Open .* magic$/ }));
+  } else await openTab(user, 'Magic');
   await screen.findByRole('group', { name: 'Magic today' });
   return user;
 }
@@ -358,5 +372,98 @@ describe('what the Grimoire and Patron tiles open', () => {
     expect(entry.queryByRole('button', { name: /Pick/ })).toBeNull();
     await user.click(entry.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'The Lantern Saint' })).toBeNull());
+  });
+});
+
+describe('the GM marks a spell book (#1000; 104-D5)', () => {
+  const TWO = [{ name: 'Mossy ledger', state: null, spells: ['glimmer', 'reed-whisper'] }, { name: 'Grey folio', state: null, spells: ['glimmer'] }];
+  const campaign = () => String(world.tables.campaigns[0]!.id);
+  const person = (role: 'gm' | 'player'): CurrentUser => ({ id: String(world.tables.members.find((m) => m.base_role === role)!.user_id), roles: { [campaign()]: role } });
+  const stateOf = (id: string) => world.tables.spell_books.find((b) => b.id === id)!.state;
+  const marks = () => world.tables.events.filter((e) => e.type === 'spellBook.mark');
+  const mark = (by: 'gm' | 'player', bookId: string, state: SpellBookState) =>
+    runCommand(createAppRegistry(), world.db, person(by), markSpellBook, { character: { id: String(world.tables.spell_books[0]!.actor_id), campaignId: campaign() }, bookId, state });
+  const openBooks = async (user: Awaited<ReturnType<typeof caster>>) => {
+    await user.click(row().getByRole('button', { name: /^Grimoire/ }));
+    return within(await screen.findByRole('dialog', { name: 'Spell books' }));
+  };
+  const marksOn = (book: ReturnType<typeof within>) => book.queryAllByRole('button', { name: /^(Lost|Destroyed|Found), / }).map((b: HTMLElement) => b.textContent);
+
+  it('Lost, Found and Destroyed act at once with no toast, each one log line, and the Log’s Undo puts each back', async () => {
+    const user = await caster('arcane', { books: TWO, bookRule: 'standard', as: 'gm' });
+    const sheet = await openBooks(user);
+    const ledger = within(sheet.getByRole('region', { name: 'Mossy ledger' }));
+    const folio = within(sheet.getByRole('region', { name: 'Grey folio' }));
+    expect(marksOn(ledger)).toEqual(['Lost', 'Destroyed']);
+    const undo = () => undoNewestFromLog(world, person('gm'), campaign(), 'spellBook.mark');
+
+    await user.click(ledger.getByRole('button', { name: 'Lost, Mossy ledger' }));
+    expect(await ledger.findByText('Spell book lost')).toBeTruthy();
+    expect(marksOn(ledger)).toEqual(['Found']);
+    // The other book is untouched, and the focus stays in the pop-up, on the book's name.
+    expect(marksOn(folio)).toEqual(['Lost', 'Destroyed']);
+    expect(document.activeElement).toBe(ledger.getByRole('button', { name: /^Mossy ledger/ }));
+    expect(marks()).toHaveLength(1);
+    expect((await undo()).ok).toBe(true);
+    await waitFor(() => expect(marksOn(ledger)).toEqual(['Lost', 'Destroyed']));
+    expect(stateOf('book-1')).toBeNull();
+
+    await user.click(ledger.getByRole('button', { name: 'Lost, Mossy ledger' }));
+    await user.click(await ledger.findByRole('button', { name: 'Found, Mossy ledger' }));
+    await waitFor(() => expect(ledger.queryByText('Spell book lost')).toBeNull());
+    expect(stateOf('book-1')).toBeNull();
+    expect((await undo()).ok).toBe(true);
+    expect(await ledger.findByText('Spell book lost')).toBeTruthy();
+    expect(stateOf('book-1')).toBe('lost');
+
+    await user.click(folio.getByRole('button', { name: 'Destroyed, Grey folio' }));
+    expect(await folio.findByText('Spell book destroyed')).toBeTruthy();
+    expect(marksOn(folio)).toEqual([]);
+    expect((await undo()).ok).toBe(true);
+    await waitFor(() => expect(marksOn(folio)).toEqual(['Lost', 'Destroyed']));
+    expect(stateOf('book-2')).toBeNull();
+    expect(stateOf('book-1')).toBe('lost');
+    expect(document.querySelector('.toast')).toBeNull();
+  });
+
+  it('on the player’s device the tiles and the open book turn red, and back, without a reload; the player can mark nothing', async () => {
+    const user = await caster('arcane', { books: TWO });
+    const sheet = await openBooks(user);
+    const ledger = within(sheet.getByRole('region', { name: 'Mossy ledger' }));
+    // The tiles stand behind the pop-up, so they are read by their labels.
+    const tiles = () => [...document.querySelectorAll('[role="group"][aria-label="Magic today"] button')].map((b) => b.getAttribute('aria-label') ?? b.textContent).slice(1, 3);
+    const gmMarks = async (state: SpellBookState) => {
+      world.signInAs(person('gm').id);
+      const result = await mark('gm', 'book-1', state);
+      world.signInAs(person('player').id);
+      expect(result.ok).toBe(true);
+    };
+    expect(marksOn(sheet)).toEqual([]);
+    await gmMarks('lost');
+    expect(await ledger.findByText('Spell book lost')).toBeTruthy();
+    expect(tiles()).toEqual(['Memorise, a spell book is lost', 'Grimoire, a spell book is lost']);
+    expect(marksOn(sheet)).toEqual([]);
+    await gmMarks(null);
+    await waitFor(() => expect(ledger.queryByText('Spell book lost')).toBeNull());
+    expect(tiles()).toEqual(['Memorise', 'Grimoire']);
+
+    // A direct call: refused by the command, and by the database's own function.
+    const before = marks().length;
+    expect((await mark('player', 'book-1', 'lost')).ok).toBe(false);
+    expect((await world.db.rpc('mark_spell_book', { book: 'book-1', state: 'lost' })).error).not.toBeNull();
+    expect(stateOf('book-1')).toBeNull();
+    expect(marks()).toHaveLength(before);
+  });
+
+  it('a mark the server refuses says why from the button, and the book stays as it was', async () => {
+    const user = await caster('arcane', { books: TWO, as: 'gm' });
+    const sheet = await openBooks(user);
+    const ledger = within(sheet.getByRole('region', { name: 'Mossy ledger' }));
+    // Another device took the book away since this one read it.
+    world.tables.spell_books.find((b) => b.id === 'book-1')!.undone = true;
+    await user.click(ledger.getByRole('button', { name: 'Lost, Mossy ledger' }));
+    expect(await screen.findByText("That spell book isn't there any more.")).toBeTruthy();
+    expect(ledger.queryByText('Spell book lost')).toBeNull();
+    expect(marks()).toEqual([]);
   });
 });
