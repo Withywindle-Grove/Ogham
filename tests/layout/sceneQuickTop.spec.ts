@@ -1,27 +1,24 @@
 // The Scene's quick fixes, batch A, the top (plan docs/plans/dec-scene-quickfix.md). Q3 (F3 a, Francis 2026-11-25:
-// "'...' should be the rightmost buttons to the right of '-'"): during an expedition the menu button is the GM's band's
-// last. Since gpp-5 (#1385; 93-18C) the band has no fold mark: it reads the quick marks, Next turn, the menu button.
-// What it checks, in plain words, on the layout page's invented harbour (`?placePage=spot&session=running`):
-//   * the menu button is the band's rightmost, 52 px, and no fold mark shows;
-//   * the Tab key reaches Next turn, then the menu button;
+// "'...' should be the rightmost buttons to the right of '-'"): since #1670 the menu button is in the header, at the left
+// of the "!" (97-G2), with no fold mark. What it checks, in plain words, on the layout page's invented harbour
+// (`?placePage=spot&session=running`):
+//   * the menu button is the header's last but the "!", 44 px, and no fold mark shows;
+//   * the Tab key goes from the menu button to the "!", then to the page's first tile, Caller;
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, in light and dark.
 // Q4 (F7 a, F11 a, Francis 2026-11-25: "These buttons should be centered"; "These boxes should be centered"): fewer
-// than four facts stood centred in the band's row during an expedition. Since gpp-5 (F-046, F-027; 93-18C) the GM's band
+// than four facts stood centred in the band's row during an expedition. Since gpp-5 (F-046, F-027; 93-18C) the GM's Scene
 // draws no facts row during an expedition (the place page's tiles carry them), and the players' facts stand as the
-// page's tiles (LA-T6, #902): so this checks only that neither band draws the row, with two facts, one (&check=none)
-// and three (outdoors, the weather due), Larger text too. The row's centring between expeditions is sceneBand.spec.ts's.
+// page's tiles (LA-T6, #902): so this checks only that neither draws the row, with two facts, one (&check=none)
+// and three (outdoors, the weather due), Larger text too. The row between expeditions is sceneHeader.spec.ts's.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { openTab } from './playerTabs.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
 
-/** The band's one height for its controls (p2p-16; page 23, frame LA1). */
-const BAND_CONTROL = 52;
-
 async function openExpedition(page: Page) {
   await page.goto('/layout.html?as=gm&placePage=spot&session=running');
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('button', { name: 'Next turn' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Move on' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -34,32 +31,32 @@ for (const size of [
     test.describe(`the Scene's top, Q3 (${size.width}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
-      // Purpose (Q3, since gpp-5): during an expedition the menu button is the band's last button, and the band has no
-      // fold mark (93-18C: nothing is left in it to fold).
-      test('the menu button is last, and no fold mark', async ({ page }) => {
+      // Purpose (Q3; 97-G2, #1670): during an expedition the menu button stands at the header's right, left of the "!" alone, a
+      // 44 px target, and there is no fold mark.
+      test('the menu button beside the "!", and no fold mark', async ({ page }) => {
         await openExpedition(page);
-        const band = page.locator('.scene-band').first();
-        const menuButton = page.getByRole('button', { name: 'Time options' });
+        const header = page.locator('.top-row').first();
         await expect(page.getByRole('button', { name: /^(Fold the top away|Show the top)$/ })).toHaveCount(0);
-        const [menu, next, whole] = await Promise.all([menuButton, page.getByRole('button', { name: 'Next turn' }), band].map(async (l) => (await l.boundingBox())!));
-        expect([Math.round(menu!.width), Math.round(menu!.height)]).toEqual([BAND_CONTROL, BAND_CONTROL]);
-        // The menu button the band's rightmost button, inside it, after Next turn (on a phone the band's padding stands
-        // at its right, where the fold mark used to stand over it).
-        const rights = await band.getByRole('button').evaluateAll((all) => all.map((b) => b.getBoundingClientRect().right));
-        expect(Math.max(...rights) - (menu!.x + menu!.width)).toBeLessThan(1);
-        expect(menu!.x + menu!.width).toBeLessThanOrEqual(whole!.x + whole!.width + 1);
-        expect(menu!.x).toBeGreaterThan(next!.x);
+        const menu = (await header.getByRole('button', { name: 'Time options' }).boundingBox())!;
+        expect(Math.min(menu.width, menu.height)).toBeGreaterThanOrEqual(44);
+        const right = await header.getByRole('button').evaluateAll((all, from) => all.filter((b) => b.getBoundingClientRect().left >= from - 1).map((b) => b.getAttribute('aria-label')), menu.x + menu.width);
+        expect(right).toHaveLength(1);
+        expect(right[0]).toMatch(/^Urgent/);
         await page.screenshot({ path: `test-results/layout-screens/scene-quick-top-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
 
-      // Purpose (Q3, since gpp-5): the Tab key goes from Next turn straight to the menu button, with no fold mark between.
-      test('the Tab key reaches the menu after Next turn', async ({ page }) => {
+      // Purpose (Q3; #1669, #1670): the Tab key goes from the menu button to the "!", then straight to the page's first tile.
+      test('the Tab key goes from the menu to the "!", then the first tile', async ({ page }) => {
         await openExpedition(page);
-        await page.getByRole('button', { name: 'Next turn' }).focus();
+        await page.getByRole('button', { name: 'Time options' }).focus();
         await page.keyboard.press('Tab');
-        await expect(page.getByRole('button', { name: 'Time options' })).toBeFocused();
+        await expect(page.getByRole('button', { name: /^Urgent/ })).toBeFocused();
+        // On a phone the tab bar's four tabs come between the header and the page, on every tab.
+        for (let i = 0; i < (size.width === 375 ? 4 : 0); i++) await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name: /^Caller: / })).toBeFocused();
       });
     });
   }
@@ -89,7 +86,7 @@ for (const size of [
             // The GM's band has no facts row during an expedition (gpp-5; 93-18C). On the players' page the facts stand
             // as the page's tiles instead (LA-T6, #902; 79-12), and playersSceneTiles.spec.ts holds the tiles.
             await expect(page.locator('.scene-facts')).toHaveCount(0);
-            if (who === 'player') await expect(page.locator('.players-facts')).toBeVisible();
+            if (who === 'player') await expect(page.locator('.players-page').getByRole('group', { name: 'Scene facts' })).toBeVisible();
             await page.screenshot({ path: `test-results/layout-screens/scene-quick-facts-${who}-${text}-${size.width}-${scheme}.png` });
             expect(await layoutProblems(page)).toEqual([]);
             expect(await accessibilityProblems(page)).toEqual([]);
@@ -119,8 +116,7 @@ for (const size of [
         test(`with ${count === 1 ? 'one fact' : 'three facts'}, the GM's band draws no facts row`, async ({ page }) => {
           await page.goto(`/layout.html?as=gm&placePage=spot&session=running${flags}`);
           await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-          // (Outdoors the band's step is "Next day".)
-          await expect(page.getByRole('button', { name: /^Next (turn|day)$/ })).toBeVisible();
+          await expect(page.getByRole('button', { name: 'Move on' })).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
           await expect(page.locator('.scene-facts')).toHaveCount(0);
           await page.screenshot({ path: `test-results/layout-screens/scene-quick-facts-${count}-${size.width}-${scheme}.png` });

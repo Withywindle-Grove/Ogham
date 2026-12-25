@@ -10,7 +10,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { departStart } from './depart.ts';
+import { departStart, openDepart } from './depart.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -38,17 +38,16 @@ for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
     test.describe(`${size.name} ${size.width}, ${scheme}`, () => {
       // Purpose (75-D4): in downtime with the party back at a safe place, the GM's place page shows, and the Mentors
-      // list (Dame Orrin among them) stands under the Caller tile (the Party tile's place, GP4 #1388): its top at or below
-      // the tile's foot.
+      // list (Dame Orrin among them) stands under the Caller tile (#1669): its top at or below the tile's foot.
       test('the GM’s place page in downtime, with the Mentors list', async ({ page }) => {
         await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-town');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
         await page.evaluate(() => document.fonts.ready);
-        await expect(page.locator('.place-page')).toBeVisible();
-        const mentors = page.locator('.place-page').getByRole('region', { name: 'Mentors' });
+        await expect(page.locator('.scene-page')).toBeVisible();
+        const mentors = page.locator('.scene-page').getByRole('region', { name: 'Mentors' });
         await expect(mentors).toBeVisible();
         await expect(mentors).toContainText('Dame Orrin');
-        const caller = await page.locator('.place-page .caller-tile').boundingBox();
+        const caller = await page.getByRole('button', { name: /^Caller: / }).boundingBox();
         const list = await mentors.boundingBox();
         expect(caller).not.toBeNull();
         expect(list!.y).toBeGreaterThanOrEqual(caller!.y + caller!.height);
@@ -65,7 +64,7 @@ for (const size of SIZES) {
         await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-town');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
         await page.evaluate(() => document.fonts.ready);
-        const mentors = page.locator('.place-page').getByRole('region', { name: 'Mentors' });
+        const mentors = page.locator('.scene-page').getByRole('region', { name: 'Mentors' });
         await mentors.getByRole('button', { name: 'Shown: Brother Fenn. Tap to hide from players' }).click();
         const show = mentors.getByRole('button', { name: 'Show players: Brother Fenn' });
         await expect(show).toHaveClass(/reveal-glow/);
@@ -88,7 +87,7 @@ for (const size of SIZES) {
         await opened(page, size.width, size.height, scheme, 'as=gm&p1=1&levelUp=downtime&training=gm-town&net=live');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
         await page.evaluate(() => document.fonts.ready);
-        const mentors = page.locator('.place-page').getByRole('region', { name: 'Mentors' });
+        const mentors = page.locator('.scene-page').getByRole('region', { name: 'Mentors' });
         const fenn = mentors.getByRole('button', { name: 'Shown: Brother Fenn. Tap to hide from players' });
         await expect(fenn).toBeVisible();
         await mentors.getByRole('button', { name: 'Mark a person as a mentor' }).scrollIntoViewIfNeeded();
@@ -115,7 +114,7 @@ for (const size of SIZES) {
         await opened(page, size.width, size.height, scheme, 'as=gm&share=training');
         await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
         await page.getByRole('button', { name: 'Start session' }).click();
-        await page.getByRole('button', { name: 'Depart' }).click();
+        await openDepart(page);
         await departStart(page);
         await page.getByRole('button', { name: 'Time options' }).click();
         await page.getByRole('button', { name: 'End expedition' }).click();

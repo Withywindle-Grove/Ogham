@@ -1,8 +1,8 @@
 // Equipment rules and Equipment lists, read (spec pack-tab-lists-and-rules, The readers; B1; ticket LR-3, #1024). A pack
 // file in, what the two sheets set out. Invented packs only (hard rule 2): no real book's words, names or numbers.
 import { describe, expect, it } from 'vitest';
-import { equipmentChapter, equipmentLists, readRulesFor, RULES_FOR } from './gearRules.ts';
-import { isGearRule } from './rulesFor.ts';
+import { adventuringChapter, equipmentChapter, equipmentLists, readRulesFor, RULES_FOR } from './gearRules.ts';
+import { isRuleFor } from './rulesFor.ts';
 import { readOptions } from './options.ts';
 import { readPackJson } from './packFile.ts';
 import type { RuleSource } from './ruleGroups.ts';
@@ -64,8 +64,9 @@ describe('the gear mark', () => {
     expect(readRulesFor('gear')).toEqual({ value: 'gear', note: null });
     expect(readRulesFor('adventuring')).toEqual({ value: 'adventuring', note: null });
     expect(readRulesFor('character')).toEqual({ value: 'character', note: null });
-    expect(isGearRule({ rulesFor: 'adventuring' })).toBe(false);
-    expect(isGearRule({ rulesFor: 'character' })).toBe(false);
+    expect(isRuleFor({ rulesFor: 'adventuring' }, 'gear')).toBe(false);
+    expect(isRuleFor({ rulesFor: 'character' }, 'gear')).toBe(false);
+    expect(isRuleFor({ rulesFor: 'adventuring' }, 'adventuring')).toBe(true);
     expect(readRulesFor(undefined)).toEqual({ value: null, note: null });
     expect(readRulesFor('magic').value).toBeNull();
     expect(readRulesFor('magic').note).toBe('rulesFor "magic" isn\'t a mark the app knows; the marks are "gear", "adventuring" and "character". It is read as no mark.');
@@ -119,6 +120,16 @@ describe('the equipment chapter', () => {
     };
     const [setting] = equipmentChapter([source('fen', file)]);
     expect(setting!.sections.map((s) => s.title)).toEqual(['Equipment', 'Heavy packs']);
+  });
+
+  // Purpose: a rules set an option switches off gives none of its panels (#1971); the pack's other rules stay.
+  it('leaves out the panels of a rules set an option switches off', () => {
+    const entriesOf = (off: boolean) => () => [
+      { kind: 'rulesSet', packEntryId: 'fen-core', name: 'Fen core', data: { gmReference: FEN.gmReference }, ...(off ? { optionOff: 'heavy-packs=on' } : {}) },
+    ];
+    const titles = (off: boolean) => equipmentChapter([fen], entriesOf(off)).flatMap((p) => p.sections.map((s) => s.title));
+    expect(titles(false)).toEqual(['Equipment', 'Heavy packs', 'Loads', "Treasure's weight"]);
+    expect(titles(true)).toEqual(['Heavy packs']);
   });
 
   // Purpose: a GM-only panel says so, so a screen can keep it from a player (hard rule 5 holds in the database too).
@@ -207,8 +218,65 @@ describe('the equipment chapter', () => {
   });
 });
 
+describe('the adventuring chapter (PF7; #1742)', () => {
+  const marked = { ...FEN, groups: [FEN.groups[0], { id: 'adventuring', name: 'Adventuring', rulesFor: 'adventuring' }, FEN.groups[2]] };
+
+  // Purpose (97-G69): a marked chapter brings its parts' words whole and in the pack's order, a line that is also gear's
+  // rules in its place; a section knows its chapter's name; the gear and the fights stay out.
+  it('gives the marked chapter whole, under its chapter', () => {
+    const [setting] = adventuringChapter([source('fen', marked)]);
+    expect(setting!.sections.map((s) => [s.title, s.chapter, s.entries.map((e) => e.heading)])).toEqual([['Adventuring', 'Adventuring', ['Marching', 'Loads', "Treasure's weight"]]]);
+  });
+
+  // Purpose: several packs mark parts: the setting's come first, then each other pack's; a section takes its part's name
+  // where the pack has no chapters, and the GM's says so.
+  it("puts the setting's first, and marks a GM's panel", () => {
+    const add = {
+      ...ZINE,
+      parts: [{ id: 'zine-road', name: 'Mire roads', kind: 'rules', rulesFor: 'adventuring' }],
+      gmReference: [
+        { id: 'boats', title: 'Punting', part: 'zine-road', entries: [{ heading: 'Poles', text: 'One pole a boat.' }] },
+        { id: 'sinks', title: 'Sinkholes', part: 'zine-road', gmOnly: true, entries: [{ heading: 'Signs', text: 'Still water.' }] },
+      ],
+    };
+    const packs = adventuringChapter([source('zine', add), source('fen', marked)]);
+    expect(packs.map((p) => p.name)).toEqual(['Fen Rules', 'Mire Zine']);
+    expect(packs[1]!.sections.map((s) => [s.title, s.chapter, s.gmOnly])).toEqual([['Punting', 'Mire roads', false], ['Sinkholes', 'Mire roads', true]]);
+  });
+
+  // Purpose (#1943, #1679): the parts of a pack's pursuit stand last, left out of a player's reader and not marked as the
+  // GM's secret, with no mark needed: each part's words with its table's id trimmed; an id that is no word is left out,
+  // and so is a part with no words.
+  it("reads a pursuit's parts last, each with its table, left out for players", () => {
+    const parts = [
+      { heading: 'On open water', text: 'Row for it.', tableId: 'fen-boat-chance' },
+      { heading: 'Over the ice', text: 'Mind the cracks.', tableId: ' fen-boat-chance ' },
+      { heading: 'Underground', text: 'Put out the lamp.', tableId: 4 },
+      { text: 'Run.', tableId: '' },
+      { heading: 'In fog', tableId: 'fen-fog-chance' },
+    ];
+    const pack = source('fen', { ...marked, rulesSets: [{ id: 'fen-rules', name: 'Fen rules', pursuit: { note: 'Whoever is faster gets away.', parts, source: 'p. 12' } }] });
+    const [setting] = adventuringChapter([pack]);
+    const pursuit = setting!.sections.at(-1)!;
+    expect([pursuit.title, pursuit.gmOnly, pursuit.leftOut]).toEqual(['Pursuit', false, true]);
+    expect(pursuit.entries.map((e) => [e.heading, e.text, e.tableId, e.source])).toEqual([
+      ['On open water', 'Row for it.', 'fen-boat-chance', 'p. 12'],
+      ['Over the ice', 'Mind the cracks.', 'fen-boat-chance', 'p. 12'],
+      ['Underground', 'Put out the lamp.', undefined, 'p. 12'],
+      [null, 'Run.', undefined, 'p. 12'],
+    ]);
+    expect(equipmentChapter([pack])[0]!.sections.map((s) => s.title)).not.toContain('Pursuit');
+  });
+
+  // Purpose: with no mark there is no chapter, even where a chapter is named "Adventuring" and gear's stand-in would read
+  // "Encumbrance": the reader then says so.
+  it('is empty with no mark, whatever the names', () => {
+    expect(adventuringChapter([source('fen', FEN), source('zine', ZINE)])).toEqual([]);
+  });
+});
+
 type Entry = PackEntry & { packId: string };
-const item = (packId: string, id: string, name: string, data: Record<string, unknown>): Entry => ({ packId, kind: 'item', packEntryId: id, name, data: { id, name, ...data } });
+const item =(packId: string, id: string, name: string, data: Record<string, unknown>): Entry => ({ packId, kind: 'item', packEntryId: id, name, data: { id, name, ...data } });
 const pack = (packId: string, shortName: string): ReferencePackInput => ({ packId, name: `${shortName} pack`, shortName, kind: 'setting' });
 
 describe('the equipment lists', () => {

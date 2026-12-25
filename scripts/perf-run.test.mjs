@@ -176,6 +176,7 @@ function standIns(calls, { failDrive = false, snapshot, failTime = false } = {})
   const times = { openAt: Object.fromEntries(DEVICES.map((d) => [d.id, 0])), setupAt: 10, turnAt: 20, moveAt: 30 };
   return {
     buildWorld: async () => (calls.push('build'), { people: [] }),
+    seedHook: async (_project, _world, player) => void calls.push(`hook ${player}`),
     tearDown: async () => void calls.push('tear down'),
     startApp: async () => (calls.push('serve'), { url: 'http://localhost:5191/', stop: async () => void calls.push('stop serving') }),
     openDevices: async () => (calls.push('open'), { records: [rec('scene-1', 'actors', 25, 26)], snapshot, close: async () => void calls.push('close') }),
@@ -223,14 +224,14 @@ describe("the read function's time (the stop rule, pa-5; #727)", () => {
 });
 
 describe('a run', () => {
-  // Purpose: a run builds, serves, opens, drives, then closes, stops serving and removes the campaign, and writes its
+  // Purpose: a run builds, sends the first player a hook (N15), serves, opens, drives, then closes, stops serving and removes the campaign, and writes its
   // report; with no screen moved the gate passes. After the drive, before the browsers close, the read function is
   // timed with seven callers at once, and the report carries its time (#727).
   it('runs the steps in order and writes the report', async () => {
     const calls = [];
     const out = mkdtempSync(join(tmpdir(), 'perf-'));
     const done = await run({ argv: ['--out', out], env: LOCAL, log: () => undefined, steps: standIns(calls) });
-    expect(calls).toEqual(['build', 'serve', 'open', 'drive', 'time the read', 'close', 'stop serving', 'tear down']);
+    expect(calls).toEqual(['build', 'hook 0', 'serve', 'open', 'drive', 'time the read', 'close', 'stop serving', 'tear down']);
     expect(done.fails).toEqual([]);
     const report = readFileSync(join(out, 'report.md'), 'utf8');
     expect(report).toContain('Gate: passes (screens moved: players-scene, player-tab, pack-tab).');
@@ -273,7 +274,7 @@ describe('a run', () => {
     const calls = [];
     const out = mkdtempSync(join(tmpdir(), 'perf-'));
     await expect(run({ argv: ['--out', out], env: LOCAL, log: () => undefined, steps: standIns(calls, { failDrive: true }) })).rejects.toThrow('never went quiet');
-    expect(calls).toEqual(['build', 'serve', 'open', 'drive', 'close', 'stop serving', 'tear down']);
+    expect(calls).toEqual(['build', 'hook 0', 'serve', 'open', 'drive', 'close', 'stop serving', 'tear down']);
   });
 
   // Purpose: when the drive stops, the run prints what each device showed and saves their pictures in
@@ -285,7 +286,7 @@ describe('a run', () => {
     const snapshot = async (dir) => (calls.push(`snapshot ${dir}`), ['gm: http://localhost:5191/', '  What should we call you?']);
     const steps = standIns(calls, { failDrive: true, snapshot });
     await expect(run({ argv: ['--out', out], env: LOCAL, log: (line) => logged.push(line), steps })).rejects.toThrow('never went quiet');
-    expect(calls).toEqual(['build', 'serve', 'open', 'drive', `snapshot ${resolve(STOPPED_DIR)}`, 'close', 'stop serving', 'tear down']);
+    expect(calls).toEqual(['build', 'hook 0', 'serve', 'open', 'drive', `snapshot ${resolve(STOPPED_DIR)}`, 'close', 'stop serving', 'tear down']);
     expect(logged.join('\n')).toContain('gm: http://localhost:5191/\n  What should we call you?');
   });
 

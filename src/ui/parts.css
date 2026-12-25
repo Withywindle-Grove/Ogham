@@ -184,36 +184,94 @@
   overflow-wrap: anywhere;
 }
 
-/* The reaction rows (EN3b; page 65, 65-6, 65-12 D): the range at the left, the result in bold, its meaning under it. */
-.button-row--reaction > button {
-  display: grid;
-  grid-template-columns: 4em minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: center;
-  min-block-size: calc(var(--tap) + var(--space-2));
-  padding: var(--space-1) var(--space-3);
-  text-align: start;
+/* Button row, variant "joined answers" (page 97, 97-G14, 97-G16; #1678): the answers one pill, a line between them; as
+   the vertical list, one card. */
+.button-row--joined {
+  gap: 0;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--selected-edge);
+  border-radius: var(--radius-pill);
 }
 
-.button-row__range,
-.button-row__meaning {
-  color: var(--muted);
-  font-size: var(--text-14);
+.button-row--joined.button-row--list {
+  border-radius: var(--radius-card);
+}
+
+.button-row--joined > button {
+  min-block-size: calc(var(--tap) + var(--space-3));
+  border: 0;
+  border-radius: 0;
+  font-weight: var(--weight-bold);
+}
+
+.button-row--joined > button + button {
+  border-inline-start: var(--line-hair) solid var(--selected-edge);
+}
+
+.button-row--joined.button-row--list > button + button {
+  border-inline-start: 0;
+  border-block-start: var(--line-hair) solid var(--selected-edge);
+}
+
+/* Button row, variant "joined choice" (Start expedition, #1695; page 97, 97-G55, 97-H17): the same pill for a choice; the
+   chosen part has the selected wash, the 2 px edge and the bold name, the others stand on the card, at the regular
+   weight. On a phone its words are 16 px, so three ways stay one row (97-H17). */
+.button-row--joined > button[aria-pressed='false'] {
+  background: transparent;
   font-weight: 400;
 }
 
+@media (max-width: 599px) {
+  .button-row--joined > button[aria-pressed] {
+    font-size: var(--text-16);
+  }
+}
+
+.button-row--joined > button[aria-pressed='true'] {
+  background: var(--selected);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
+}
+
+/* The end answers are round with the pill, so their focus ring is; it stands inside, or the pill would cut it. */
+.button-row--joined:not(.button-row--list) > button:first-child {
+  border-start-start-radius: var(--radius-pill);
+  border-end-start-radius: var(--radius-pill);
+}
+
+.button-row--joined:not(.button-row--list) > button:last-child {
+  border-start-end-radius: var(--radius-pill);
+  border-end-end-radius: var(--radius-pill);
+}
+
+.button-row--joined > button:focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
+/* The reaction rows (page 97, 97-G17; #1678): the range at the left, then the result in bold and its meaning on one
+   line of words. */
+.button-row--reaction > button {
+  display: grid;
+  grid-template-columns: 3.5em minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  min-block-size: calc(var(--tap) + var(--space-1));
+  padding: var(--space-1) var(--space-3);
+  font-weight: 400;
+  text-align: start;
+}
+
 .button-row__range {
+  font-weight: 700;
+  text-align: center;
   white-space: nowrap;
 }
 
 .button-row__words {
-  display: flex;
-  flex-direction: column;
   min-inline-size: 0;
 }
 
 .button-row__result {
-  font-weight: var(--weight-bold);
+  font-weight: 700;
 }
 
 .stepper {
@@ -379,6 +437,17 @@
   border-color: var(--glow-favoured);
   background: color-mix(in srgb, var(--glow-favoured) 70%, var(--sheet));
   box-shadow: 0 0 var(--space-3) var(--line-hair) color-mix(in srgb, var(--glow-favoured) 70%, transparent);
+}
+
+/* The boxed switch (#1680; page 97, 97-G24): the row in a box, its name bold at the reading size, for switches side by
+   side. */
+.switch--boxed {
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-control) solid var(--control);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
 }
 
 /* The bare switch (tg-1, frame P1 of december/14): the track alone, centred in a 44 px target, the row naming it. */
@@ -1109,6 +1178,23 @@
   min-height: var(--tap-hp);
 }
 
+/* Variant pair (97-G27; #1672): the icon before the word, the buttons side by side from a tablet up. */
+.dialog .action-bar--pair > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+@media (min-width: 700px) {
+  .dialog .dialog__actions.action-bar--pair {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--space-3);
+  }
+}
+
 /* Open card (What we know, the location view on a phone): a card that opens its panel or sheet. On a phone the ›
    sits at the right edge, centred, and the title and summary wrap in their own column; from 600 px it follows the
    summary's last word. */
@@ -1682,27 +1768,43 @@
 
 /* Use dots (ruled 2026-10-26): an ember is a use left, a cold ring a spent one (lsc-b3); the words beside say how many. */
 .use-dots {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.use-dots__dot {
+/* The two targets stand 8 px apart, and so do the marks in them: one even row. */
+.use-dots .embers {
+  gap: var(--space-2);
+}
+
+/* The embers are one target and the rings another, each at least 44 px; their marks meet in the middle. */
+.use-dots__left,
+.use-dots__spent {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   min-width: var(--tap);
   min-height: var(--tap);
+  padding: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: none;
   cursor: pointer;
 }
 
 .use-dots__left {
-  color: var(--muted);
-  font-size: var(--text-14);
+  justify-content: flex-end;
+}
+
+.use-dots__spent {
+  justify-content: flex-start;
+}
+
+/* The first target begins at its label's end, and its first mark always stands as far from it as a lone ember's 44 px
+   asks: so the row never moves sideways as uses are marked. */
+.use-dots > button:first-child {
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline-start: var(--space-5);
 }
 
 /* A disclosure chevron: points right when closed, down when open. */
@@ -2418,6 +2520,39 @@ details[open] > summary > .disclosure::before {
   background: var(--selected);
   box-shadow: inset 0 0 0 var(--line-selected) var(--selected-edge);
   font-weight: 700;
+}
+
+/* Variant even (#1680; page 97, 97-G11, 97-G47): the sides equal parts of the row's whole width, a line between them. */
+.button-row--even {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  overflow: hidden;
+}
+
+.button-row--even > button {
+  min-inline-size: 0;
+  padding-inline: var(--space-1);
+  border-radius: 0;
+  box-shadow: none;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.button-row--even > button + button {
+  border-inline-start: var(--line-hair) solid var(--control);
+}
+
+.button-row--even > button:focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
+/* The narrow phone: three words, with their icons, on one line beside the ✕. */
+@media (max-width: 479px) {
+  .button-row--even > button {
+    gap: var(--space-1);
+    font-size: var(--text-16);
+  }
 }
 
 /* A row of things for sale (cs-21, picture creation/final 21-F5): the name in the link style, what it is and its weight

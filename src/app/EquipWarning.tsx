@@ -9,7 +9,7 @@ import type { Value } from '../modules/library/expression.ts';
 import { blockWords, castingStatus, castingStoppedBy, equipBlocksApart, equipWarnings, type CastingStop, type EquipBlock, type EquipWarning } from '../modules/inventory/equipWarnings.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { StatusSymbol } from '../ui/parts.tsx';
-import { StatusRing, type RingLayout } from '../ui/StatusRing.tsx';
+import { StatusRing } from '../ui/StatusRing.tsx';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { baseArmourChoices, wornForAc, type WornGear } from '../modules/characters/play.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -330,16 +330,15 @@ export function CastingStatus({ db, userId, campaignId, actorId, refresh = 0 }: 
 }
 
 /**
- * The casting status drawn: its symbol and words, or (`ring`, the Player screen's Statuses row, plan
- * m5b-creation-retest-3 F) a Status ring with no end (dashed, ink, its first letter: the pack names no symbol for it),
- * "while worn" under its name. The tap opens why.
+ * The casting status drawn: its symbol and words, or (`ring`, the Player screen's head) a Status ring with
+ * no end (dashed, ink, its first letter: the pack names no symbol for it). The tap opens why.
  */
-export function CastingStatusView({ status, ring = false, layout = 'tile' }: { status: NonNullable<CastingNow>; ring?: boolean; layout?: RingLayout }) {
+export function CastingStatusView({ status, ring = false }: { status: NonNullable<CastingNow>; ring?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       {ring ? (
-        <StatusRing layout={layout} name={status.statusName} fraction={null} endless words="while worn" label={`${status.statusName}, while worn. Details`} onOpen={() => setOpen(true)} />
+        <StatusRing layout="head" name={status.statusName} fraction={null} endless words="while worn" label={`${status.statusName}, while worn. Details`} onOpen={() => setOpen(true)} />
       ) : (
         <button type="button" className="casting-status" onClick={() => setOpen(true)}>
           <StatusSymbol name={status.statusName} symbol="⊘" />
@@ -352,11 +351,6 @@ export function CastingStatusView({ status, ring = false, layout = 'tile' }: { s
             <p key={reason}>{reason}</p>
           ))}
           <p>It ends when that comes off.</p>
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setOpen(false)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
     </>

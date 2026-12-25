@@ -1,24 +1,24 @@
 // @vitest-environment jsdom
 // dec5-gaps piece F (#192; G-228, dg-10 to dg-16, dg-19; page 50, approved by Francis 2026-11-28 with findings 1, 5,
-// 6): what a person carries, on the GM's place page. Seam 2, the parts drawn in a test, on the stand-in database.
+// 6): what a person carries, on their sheet, which a tap on their box in the book's words opens on the GM's place page
+// (#1671). Seam 2, the parts drawn in a test, on the stand-in database.
 // Invented names only (Mother Sedge, Old Harl, Wren, The Customs Shed). In plain words:
-//   1. Her piece shows her Carries line under no label (fxl-2): after her stat line on a tablet, above it on a phone
-//      (finding 5); a person who carries nothing is as today, with no line.
-//   2. Her sheet: the place over her name, the piece's words, "Carries", a row a thing with its note, a sent row saying
-//      where, the quiet line for a thing not in the packs (no id, finding 6), "Sent before", "Edit the piece's words"
-//      last; no "Send all" and no accent (finding 1). A thing's own sheet has no edit row.
-//   3. On the place page: her words open her sheet; a thing's row opens its sheet; To a character sends it to Wren with
-//      the toast "Warden’s lantern sent to Wren." and Undo; her sheet and her line say so; Take it back returns it.
+//   1. (The old rows of a place, with her Carries line, went with the old place card, #1693.)
+//   2. Her sheet (#1673; page 97, 97-G29): the pack's box with no title over it, "Carries", a row a thing with what it
+//      does and its note, a sent row saying where, the quiet line for a thing not in the packs (no id, finding 6), "Sent
+//      before", "Edit the piece's words", then Fight. A thing's own sheet has no edit row.
+//   3. On the place page: her box opens her sheet; a thing's row opens the one Give sheet (#1672); Wren, then Give sends
+//      it with the toast "Warden’s lantern sent to Wren." and Undo; her sheet says so; Take it back returns it.
+//      Part of a stack leaves the rest with her; a thing given to someone outside the party leaves her list.
 //   4. A failed read of the GM's log (#197's review S1): a read that worked before keeps its sends, so nothing is offered
-//      twice; with none read before, her piece says plain words, naming her (dgc-14), and opens no sheet.
+//      twice; with none read before, her sheet says plain words, naming her (dgc-14), and offers no send.
 //   5. Piece Q (#228; dgc-5, dgc-6, sb4-12, sb4-13): a "Sent before" line opens that thing's sheet, which says where it
-//      went ("Sent to Wren at 4. The Customs Shed, turn 3."); Take it back there returns it to her, her line and her sheet
-//      follow, with no toast (page 92 part 2); a refused Take it back gives the error toast.
-//   6. FX3-11 (#869; fx3-12, fx3-14, elb-8; 77-I2): Send all, her sheet's one accent, opens the Send step and sends all
-//      she can give, coin included, in one send with one Undo; one thing at a time still works; her piece keeps its arrow.
-//      A row she can give ends with the give icon; every other row keeps the arrow. (Part 2's preview has no Send all:
-//      it is drawn without one.)
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+//      went ("Sent to Wren at 4. The Customs Shed, turn 3."); Take it back there returns it to her, her sheet follows,
+//      with no toast (page 92 part 2); a refused Take it back gives the error toast.
+//   6. FX3-11 (#869; fx3-12, fx3-14, elb-8; 77-I2): Send all, her sheet's one accent, opens the Give sheet and sends all
+//      she can give, coin included, in one send with one Undo; one thing at a time still works. A row she can give has the
+//      open hand; no other row has.
+import { cleanup, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
@@ -26,15 +26,17 @@ import { runCommand } from '../core/commands.ts';
 import { giveFind } from '../modules/expedition/findSend.ts';
 import { carriesUnreadWords, type HeldState } from '../modules/expedition/personHolds.ts';
 import type { TurnClock } from '../modules/expedition/placeKnowledge.ts';
-import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace, type Piece } from '../modules/expedition/placePlay.ts';
+import { forgetPackPlaces, loadGroupPlaces, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
+import type { LinkMark } from '../modules/library/linkMarks.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { openFromBox, ScenePlace } from '../testing/scenePlace.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
-import { GmPlacePage } from './GmPlacePage.tsx';
-import { FoundThingSheet } from './HoardSheet.tsx';
-import { CarriesLine, PersonSheetView } from './PersonSheet.tsx';
-import { PieceRow } from './PlaceCard.tsx';
-import { SceneWaitingProvider } from './sceneWaiting.tsx';
+import type { EntryWords } from './entryWords.ts';
+import { SentSheet } from './HoardSheet.tsx';
+import { useLinkDetails } from './LinkedNote.tsx';
+import { PersonSheetView } from './PersonSheet.tsx';
+import { useCardLines } from './placeLinesAtHand.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -44,102 +46,106 @@ vi.mock('./services.ts', async () => {
 afterEach(cleanup);
 
 const SEDGE_WORDS = 'A tall woman in a salt-stiff coat, a lantern on a pole at her side.';
-const person = (statLine: string): Piece => ({ id: 'piece-sedge', kind: 'person', text: SEDGE_WORDS, shown: false, shownAt: null, gm: { value: '', trigger: '', statLine }, version: 1 });
-const names = { byId: new Map([['npc/mother-sedge', 'Mother Sedge']]), packId: 'pack-reed' };
-const linesOf = (item: HTMLElement) => [...item.querySelectorAll('.place-page__piece-words > span')].map((s) => s.textContent);
-
-describe('1. her piece (page 50, finding 5)', () => {
-  const line = <CarriesLine lead="Carries:" rest="Warden’s lantern, Iron key." />;
-
-  // Purpose: on a tablet her stat line comes first, then the Carries line, with no label over them (fxl-2).
-  it('puts the Carries line after her stat line on a tablet', () => {
-    render(<ul><PieceRow page piece={person('NPC: mother-sedge')} names={names} onToggle={() => {}} onEdit={() => {}} onOpen={() => {}} carries={{ line, first: false }} /></ul>);
-    expect(linesOf(screen.getByRole('listitem'))).toEqual([SEDGE_WORDS, 'The stat line never shows (NPC: Mother Sedge).', 'Carries: Warden’s lantern, Iron key.']);
-    expect(screen.queryByText(/Only you see/)).toBeNull();
-  });
-
-  // Purpose: on a phone the Carries line sits above her stat line, with no label over it (fxl-2).
-  it('puts the Carries line above her stat line on a phone', () => {
-    render(<ul><PieceRow page piece={person('NPC: mother-sedge')} names={names} onToggle={() => {}} onEdit={() => {}} onOpen={() => {}} carries={{ line, first: true }} /></ul>);
-    expect(linesOf(screen.getByRole('listitem'))).toEqual([SEDGE_WORDS, 'Carries: Warden’s lantern, Iron key.', 'The stat line never shows (NPC: Mother Sedge).']);
-    expect(screen.queryByText(/Only you see/)).toBeNull();
-  });
-
-  // Purpose: a person who carries nothing is as today: no label, no line, her arrow opens Edit piece.
-  it('leaves a person who carries nothing as today', () => {
-    render(<ul><PieceRow page piece={person('NPC: mother-sedge')} names={names} onToggle={() => {}} onEdit={() => {}} carries={null} /></ul>);
-    expect(linesOf(screen.getByRole('listitem'))).toEqual([SEDGE_WORDS, 'The stat line never shows (NPC: Mother Sedge).']);
-    expect(screen.getByRole('button', { name: `Edit piece: ${SEDGE_WORDS}` })).toBeTruthy();
-  });
-});
+/** What the drawn sheet reads of the pack for her, and where it stands: nothing in it is asked of a database here. */
+const SEDGE: EntryWords = {
+  entry: { packId: 'pack-reed', kind: 'npc', entryId: 'mother-sedge' },
+  name: 'Mother Sedge',
+  lead: 'keeper of the shed',
+  paragraphs: [SEDGE_WORDS],
+  lines: [{ label: 'Wants', text: 'her brother’s boat back.' }, { label: 'Secret', text: 'She waters the ledger ink.' }],
+  shown: null,
+  uses: null,
+  source: null,
+  picture: null,
+};
+const AT = { db: null as never, user: null as never, campaignId: 'camp', group: 1, explain: () => {}, held: null, eyeHeld: null };
 
 describe('2. her sheet, and a thing’s sheet (page 50, findings 1 and 6)', () => {
   const state = (key: string, name: string, note: string | null, sent: HeldState['sent'] = null, qty = 1): HeldState => ({ key, itemId: key, name, qty, note, libraryEntryId: null, sent });
   const nameOf = (id: string) => (id === 'actor-wren' ? 'Wren' : 'someone');
 
-  // Purpose: her sheet in the find sheet's person's dress: rows with notes or where they went, the quiet lines, the edit
-  // row last; no "Send all" and no accent button. A "Sent before" line is a row of its own that opens that thing (dgc-5).
-  it('lists her things, the quiet lines and the edit row, with no Send all and no accent', async () => {
+  // Purpose (#1673, 97-G29): her sheet has no title of its own; the pack's box says her name and her words, then Carries
+  // with a row a thing (its note, or where it went), the quiet lines and the edit row; with no Send all given, Fight is
+  // its one button, plain. A "Sent before" line is a row of its own that opens that thing (dgc-5).
+  it('shows the pack’s box, her things, the quiet lines and the edit row, with Fight and no Send all', async () => {
     const onThing = vi.fn();
+    const onFight = vi.fn();
     render(
       <PersonSheetView
-        name="Mother Sedge"
-        over="4. The Customs Shed"
-        words={SEDGE_WORDS}
-        rows={[
-          state('lantern', 'The Hooded Lantern of the Nine Drowned Wardens of Saltwick Quay', 'Carried on a pole', { to: 'actor-wren', placeId: 'shed', eventId: 'e1', seq: 1 }),
-          state('oil', 'Oil flask', 'In a crate under the desk', null, 999),
-        ]}
-        before={[{ thing: state('key', 'Iron key', 'On a cord at her neck', { to: 'actor-wren', placeId: 'watch-house', eventId: 'e0', seq: 0 }), line: 'Sent before: Iron key, to Wren, at 6. The Watch House.' }]}
-        missing="One thing Mother Sedge carries isn’t in your packs."
+        at={AT}
+        words={SEDGE}
+        carries={{
+          rows: [
+            state('lantern', 'The Hooded Lantern of the Nine Drowned Wardens of Saltwick Quay', 'Carried on a pole', { to: 'actor-wren', placeId: 'shed', eventId: 'e1', seq: 1 }),
+            state('oil', 'Oil flask', 'In a crate under the desk', null, 999),
+          ],
+          before: [{ thing: state('key', 'Iron key', 'On a cord at her neck', { to: 'actor-wren', placeId: 'watch-house', eventId: 'e0', seq: 0 }), line: 'Sent before: Iron key, to Wren, at 6. The Watch House.' }],
+          missing: 'One thing Mother Sedge carries isn’t in your packs.',
+        }}
+        infoOf={() => ({ icon: 'knapsack', about: 'Burns for a watch.' })}
         nameOf={nameOf}
         onThing={onThing}
+        onFight={onFight}
+        onRetry={() => {}}
         onEdit={() => {}}
         onClose={() => {}}
-        preview
       />,
     );
-    const sheet = screen.getByRole('group', { name: 'Mother Sedge (preview)' });
-    expect(within(sheet).getByText('4. The Customs Shed')).toBeTruthy();
-    expect(within(sheet).getByText(SEDGE_WORDS)).toBeTruthy();
-    expect(within(sheet).getByText('Carries', { selector: 'p' })).toBeTruthy();
+    const sheet = screen.getByRole('dialog', { name: 'Mother Sedge' });
+    expect(sheet.querySelector('.dialog__title')).toBeNull();
+    expect(sheet.querySelector('.entry-box')?.textContent).toBe(`Mother Sedge – keeper of the shed${SEDGE_WORDS}Wants: her brother’s boat back.Secret: She waters the ledger ink.Not in your packs: a stat line for this character.`);
+    expect(within(sheet).getByRole('heading', { name: 'Carries' })).toBeTruthy();
     expect(within(sheet).getByText('Sent to Wren.')).toBeTruthy();
     expect(within(sheet).getByText('Oil flask ×999')).toBeTruthy();
+    expect(within(sheet).getByText('Burns for a watch.')).toBeTruthy();
     expect(within(sheet).getByText('In a crate under the desk')).toBeTruthy();
     expect(within(sheet).getByText('One thing Mother Sedge carries isn’t in your packs.')).toBeTruthy();
     expect(within(sheet).getByText('Sent before: Iron key, to Wren, at 6. The Watch House.')).toBeTruthy();
     const buttons = within(sheet).getAllByRole('button').map((b) => b.textContent ?? '');
-    expect(buttons.at(-1)).toContain("Edit the piece's words");
-    expect(buttons.some((b) => b.includes('Send all'))).toBe(false);
+    expect(buttons.slice(-2)).toEqual(["Edit the piece's words", 'Fight']);
     expect(sheet.querySelector('.button-primary, .stacked-button--primary')).toBeNull();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Fight' }));
+    expect(onFight).toHaveBeenCalledTimes(1);
+    // Both the words and the open hand give it.
     await userEvent.click(within(sheet).getByText('Oil flask ×999'));
     expect(onThing).toHaveBeenCalledWith(expect.objectContaining({ key: 'oil' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Give Oil flask ×999' }));
+    expect(onThing).toHaveBeenCalledTimes(2);
     // The "Sent before" line is a button, before the edit row, and opens the thing it names.
     const before = within(sheet).getByRole('button', { name: 'Sent before: Iron key, to Wren, at 6. The Watch House.' });
     await userEvent.click(before);
     expect(onThing).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'key' }));
   });
 
-  // Purpose: a thing's own sheet (TR1's one thing) has no edit row: her sheet has it.
-  it('draws a thing’s sheet with no edit row', () => {
-    render(<FoundThingSheet hoard={{ name: 'Warden’s lantern', words: 'A lantern on a pole.', rows: [] }} over="Mother Sedge" went={null} onCharacter={() => {}} onStash={() => {}} onTakeBack={() => {}} onClose={() => {}} preview />);
-    const sheet = screen.getByRole('group', { name: 'Warden’s lantern (preview)' });
-    expect(within(sheet).getByText('To a character')).toBeTruthy();
-    expect(within(sheet).getByText('To the party stash')).toBeTruthy();
-    expect(within(sheet).queryByText(/Edit the piece/)).toBeNull();
+  // Purpose (#1673): while her things are read the sheet says so; a failed read says so with Try again; a person who
+  // never carried anything has no Carries at all, and one no piece names has no edit row.
+  it('says while her things are read, says when they can’t be, and draws no Carries for one who has none', async () => {
+    const onRetry = vi.fn();
+    const view = (carries: 'reading' | 'unread' | null) => <PersonSheetView at={AT} words={SEDGE} carries={carries} infoOf={() => undefined} nameOf={nameOf} onThing={() => {}} onFight={() => {}} onRetry={onRetry} onEdit={null} onClose={() => {}} />;
+    const { rerender } = render(view('reading'));
+    expect(screen.getByLabelText('Reading what they carry')).toBeTruthy();
+    rerender(view('unread'));
+    expect(screen.getByText(carriesUnreadWords('Mother Sedge'))).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    rerender(view(null));
+    expect(screen.queryByText('Carries')).toBeNull();
+    expect(screen.queryByText(/Edit the piece/)).toBeNull();
   });
 
   // Purpose (sitting C of loop 4, C9; 50-1): once sent, the thing's own sheet says where it went in plain type, its
-  // tick kept, never the bold a row's "Sent to …" has.
-  it('says where a sent thing went in plain type on its own sheet', () => {
-    render(<FoundThingSheet hoard={{ name: 'Warden’s lantern', words: 'A lantern on a pole.', rows: [] }} over="Mother Sedge" went="Sent to Wren, turn 6." onCharacter={() => {}} onStash={() => {}} onTakeBack={() => {}} onClose={() => {}} preview />);
-    const line = within(screen.getByRole('group', { name: 'Warden’s lantern (preview)' })).getByText('Sent to Wren, turn 6.');
+  // tick kept, never the bold a row's "Sent to …" has; it has no edit row, which her sheet has.
+  it('says where a sent thing went in plain type on its own sheet, with no edit row', () => {
+    render(<SentSheet title="Warden’s lantern" words="A lantern on a pole" over="Mother Sedge" went="Sent to Wren, turn 6." onTakeBack={() => {}} onClose={() => {}} />);
+    const sheet = screen.getByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
+    const line = within(sheet).getByText('Sent to Wren, turn 6.');
     expect(line.className).toBe('hoard-sent hoard-sent--plain');
     expect(line.querySelector('svg')).not.toBeNull();
+    expect(within(sheet).queryByText(/Edit the piece/)).toBeNull();
   });
 });
 
-describe('3. on the GM’s place page, through the stand-in database', () => {
+describe('3. from her box on the place page, through the stand-in database', () => {
   const registry = createAppRegistry();
   let world: FakeWorld;
   let gmId: string;
@@ -154,6 +160,14 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
       text: 'A low shed of tarred planks, a brazier, a ledger chained to the desk.',
       people: [{ npcId: 'mother-sedge', description: SEDGE_WORDS }, { npcId: 'old-harl', description: 'A ferryman asleep on a coil of rope.' }],
     },
+    gm: {
+      text: {
+        blocks: [
+          { title: 'Mother Sedge', box: [{ p: 'She keeps the ledger.' }], tap: { npc: 'mother-sedge' } },
+          { title: 'Old Harl', box: [{ p: 'He sleeps through the tide.' }], tap: { npc: 'old-harl' } },
+        ],
+      },
+    },
   };
   const WATCH = {
     id: 'watch-house',
@@ -161,6 +175,7 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     key: '6',
     type: 'area',
     playerView: { text: 'A stone room with a cold hearth and a bench.', people: [{ npcId: 'mother-sedge', description: SEDGE_WORDS }] },
+    gm: { text: { blocks: [{ title: 'Mother Sedge', box: [{ p: 'She waits here for the tide.' }], tap: { npc: 'mother-sedge' } }] } },
   };
   /** The expedition's step for the "turn N" words: a turn of ten minutes, the expedition started at the clock's 0. */
   const TURNS: TurnClock = { startedAt: 0, step: { value: 1, unit: 'turn' }, units: { turn: 600, hour: 3600, day: 86400 } };
@@ -196,81 +211,166 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     if (!moved.ok) throw new Error(moved.message);
     return { trip, row: (await loadGroupPlaces(world.db, campaign, trip))!.get(1)! };
   }
-  function page(trip: string, row: GroupPlace, phone = false, turns: TurnClock | null = null) {
-    return render(
-      <ToastHost>
-        <SceneWaitingProvider>
-          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={row} checks={[]} recent={[]} phone={phone} turns={turns} onChanged={() => {}} />
-        </SceneWaitingProvider>
-      </ToastHost>,
-    );
+  const drawn = (row: GroupPlace, turns: TurnClock | null) => (
+    <ToastHost>
+      <ScenePlace db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={String(world.tables.expeditions[0]!.id)} row={row} turns={turns} />
+    </ToastHost>
+  );
+  /** A tap on her box, which opens her sheet. */
+  const herBox = () => openFromBox('Open Mother Sedge', 'Mother Sedge');
+  /** The place page with her sheet open. */
+  async function page(row: GroupPlace, turns: TurnClock | null = null) {
+    const view = render(drawn(row, turns));
+    await herBox();
+    return view;
+  }
+  /**
+   * What her open sheet says she carries, as one line: "Carries: Iron key. Warden’s lantern sent to Wren.", or "Carries
+   * nothing now."; '' while it is read. What was sent at another place is on its own "Sent before" line, not here.
+   */
+  function carries(): string {
+    const sheet = screen.queryByRole('dialog', { name: 'Mother Sedge' });
+    if (!sheet || within(sheet).queryByLabelText('Reading what they carry')) return '';
+    const held = [...sheet.querySelectorAll('.treasure-row__name')].map((name) => name.textContent);
+    const sent = [...sheet.querySelectorAll('.list-row')].flatMap((line) => {
+      const went = line.querySelector('.hoard-sent')?.textContent;
+      return went ? [`${line.querySelector('.list-row__title')?.textContent} ${went.replace(/^S/, 's')}`] : [];
+    });
+    if (within(sheet).queryByText('Nothing now.')) return 'Carries nothing now.';
+    return [held.length > 0 ? `Carries: ${held.join(', ')}.` : '', ...sent].filter(Boolean).join(' ');
   }
 
-  // Purpose: her piece says what she carries; Old Harl, who carries nothing, is as today.
-  it('shows her Carries line, and leaves a person who carries nothing as today', async () => {
-    const { trip, row } = await atShed();
-    page(trip, row);
-    expect(await screen.findByText('Warden’s lantern, Iron key.', { exact: false })).toBeTruthy();
-    // Since sf-6b (#205) both hidden pieces carry a detail row (each names a person the pack has); since fxl-2 neither
-    // has a label over it; only hers has a Carries line.
-    expect(screen.queryByText(/Only you see/)).toBeNull();
-    expect(screen.getAllByText(/^Carries/)).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Edit piece: A ferryman asleep on a coil of rope.' })).toBeTruthy();
+  /** On the Give sheet named so: chooses who gets it and taps Give. */
+  async function giveTo(title: string, who: string) {
+    const sheet = await screen.findByRole('dialog', { name: title });
+    await userEvent.click(within(sheet).getByRole('radio', { name: who }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Give' }));
+  }
+  const toStash = async (title: string) => userEvent.click(within(await screen.findByRole('dialog', { name: title })).getByRole('button', { name: 'Send to party stash' }));
+
+  // Purpose: her box opens her sheet, which says what she carries; Old Harl, who carries nothing, has a sheet with no
+  // Carries at all, and his words' edit row.
+  it('says what she carries, and no Carries for a person who carries nothing', async () => {
+    const { row } = await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, Iron key.'));
     expect(screen.queryByText(/moon-bell/)).toBeNull();
+    await userEvent.click(within(await shedSheet()).getByRole('button', { name: 'Close' }));
+    const his = await openFromBox('Open Old Harl', 'Old Harl');
+    expect(within(his).queryByText('Carries')).toBeNull();
+    expect(within(his).getByRole('button', { name: "Edit the piece's words" })).toBeTruthy();
   });
 
-  // Purpose: her words open her sheet; a thing's row opens its sheet; To a character sends it to Wren with the toast and
-  // Undo; her sheet and her line say where it went; Take it back returns it, with no toast (page 92 part 2). Her piece carries no Give…
-  // (fxl-1, ⚑ 5 A: a person who carries things stays as built).
+  // Purpose: a thing's row on her sheet opens the Give sheet; Wren, then Give sends it with the toast and Undo; her sheet
+  // says where it went; Take it back returns it, with no toast (page 92 part 2).
   it('sends a thing she carries to Wren, and takes it back', async () => {
     const user = userEvent.setup();
-    const { trip, row } = await atShed();
-    const view = page(trip, row);
-    await screen.findByText('Warden’s lantern, Iron key.', { exact: false });
-    expect(screen.queryByRole('button', { name: /give its things/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
-    const sheet = await screen.findByRole('dialog', { name: '4. The Customs Shed: Mother Sedge' });
+    const { row } =await atShed();
+    await page(row);
+    const sheet = await shedSheet();
     expect(within(sheet).getByText('One thing Mother Sedge carries isn’t in your packs.')).toBeTruthy();
-    // Move on is plain while her sheet is open (finding 1, as TR1).
-    expect(screen.getByRole('button', { name: 'Move on' }).className).not.toContain('button-primary');
     await user.click(within(sheet).getByText('Warden’s lantern'));
-    const one = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
-    expect(within(one).getByText('A lantern on a pole.')).toBeTruthy();
-    await user.click(within(one).getByText('To a character'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(within(await screen.findByRole('dialog', { name: 'Give the Warden’s lantern' })).getByText('A lantern on a pole')).toBeTruthy();
+    await giveTo('Give the Warden’s lantern', 'Wren');
     expect(await screen.findByText('Warden’s lantern sent to Wren.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Undo/ })).toBeTruthy();
-    const back = await screen.findByRole('dialog', { name: '4. The Customs Shed: Mother Sedge' });
+    const back = await shedSheet();
     expect(await within(back).findByText('Sent to Wren.')).toBeTruthy();
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Iron key. Warden’s lantern sent to Wren.'));
+    await waitFor(() => expect(carries()).toBe('Carries: Iron key. Warden’s lantern sent to Wren.'));
     expect(world.tables.inventory_lines.some((l) => l.name === 'Warden’s lantern')).toBe(true);
     // Take it back, from the thing's own sheet.
     await user.click(within(back).getByText('Warden’s lantern'));
     await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).getByText('Take it back'));
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, Iron key.'));
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, Iron key.'));
     expect(screen.queryByText('Taken back from Wren: Warden’s lantern.')).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
   });
 
-  // Purpose (FX3-3, #813; fx3-7): on a tablet and the PC, her sheet, a thing's sheet and Send to open as the centred
-  // card, never the Side panel at the right.
-  it('opens her sheet and its steps as the centred card on a tablet', async () => {
+  // Purpose (#1672, #1659): of a stack she gives two; the toast counts them, her sheet names what is left and
+  // where the two went, and the toast's Undo puts the two back with her.
+  it('gives part of a stack, says where it went, and the rest stays with her', async () => {
     const user = userEvent.setup();
-    const { trip, row } = await atShed();
-    page(trip, row);
-    await screen.findByText('Warden’s lantern, Iron key.', { exact: false });
+    entry('item', 'oil-flask', 'Oil flask', {});
+    (world.tables.library_entries.find((e) => e.id === 'entry-mother-sedge')!.data as { holds: unknown[] }).holds = [{ itemId: 'oil-flask', qty: 5 }];
+    const { row } = await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×5.'));
+    await user.click(within(await shedSheet()).getByText('Oil flask ×5'));
+    const sheet = await screen.findByRole('dialog', { name: 'Give Oil flask ×5' });
+    for (let n = 0; n < 3; n += 1) await user.click(within(sheet).getByRole('button', { name: 'Lower How many' }));
+    await giveTo('Give Oil flask ×2', 'Wren');
+    expect(await screen.findByText('Oil flask ×2 sent to Wren.')).toBeTruthy();
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×3. Oil flask ×2 sent to Wren.'));
+    expect(within(await shedSheet()).getByText('Oil flask ×3')).toBeTruthy();
+    expect(world.tables.inventory_lines.filter((l) => l.name === 'Oil flask').map((l) => l.qty)).toEqual([2]);
+    await user.click(screen.getByRole('button', { name: /Undo/ }));
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×5.'));
+  });
+
+  // Purpose (final review of the Scene, C4 nit 2): each send of a part of a stack has its own line with its count, and can be
+  // taken back alone, after its toast is gone; also once nothing of the stack is left with her.
+  it('lists each part sent of a stack, and takes one back', async () => {
+    const user = userEvent.setup();
+    entry('item', 'oil-flask', 'Oil flask', {});
+    (world.tables.library_entries.find((e) => e.id === 'entry-mother-sedge')!.data as { holds: unknown[] }).holds = [{ itemId: 'oil-flask', qty: 5 }];
+    const { row } = await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×5.'));
+    const give = async (from: number, qty: number, to: string) => {
+      await user.click(within(await shedSheet()).getByText(`Oil flask ×${from}`));
+      const sheet = await screen.findByRole('dialog', { name: `Give Oil flask ×${from}` });
+      for (let n = from; n > qty; n -= 1) await user.click(within(sheet).getByRole('button', { name: 'Lower How many' }));
+      await giveTo(qty > 1 ? `Give Oil flask ×${qty}` : 'Give Oil flask', to);
+    };
+    await give(5, 2, 'Wren');
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×3. Oil flask ×2 sent to Wren.'));
+    await give(3, 1, 'Wren');
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×2. Oil flask ×2 sent to Wren. Oil flask sent to Wren.'));
+    const list = within(within(await shedSheet()).getByRole('group', { name: 'Sent, and the piece' }));
+    await user.click(list.getByText('Oil flask ×2'));
+    const went = within(await screen.findByRole('dialog', { name: 'Mother Sedge: Oil flask ×2' }));
+    await user.click(went.getByText('Take it back'));
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×4. Oil flask sent to Wren.'));
+    expect(world.tables.inventory_lines.filter((l) => l.name === 'Oil flask').map((l) => l.qty)).toEqual([1]);
+    // The rest goes too: the stack is gone, and each of its two sends still has a line of its own.
+    await give(4, 4, 'Wren');
+    await waitFor(() => expect(carries()).toBe('Oil flask sent to Wren. Oil flask ×4 sent to Wren.'));
+  });
+
+  // Purpose (#1732): a thing given to someone outside the party leaves her list, since the app tracks it no further; no
+  // one's pack gets it; the toast names who has it, and its Undo gives it back to her.
+  it('gives a thing to someone outside the party, and Undo gives it back', async () => {
+    const user = userEvent.setup();
+    const { row } = await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, Iron key.'));
+    await user.click(within(await shedSheet()).getByText('Iron key'));
+    const sheet = await screen.findByRole('dialog', { name: 'Give the Iron key' });
+    await user.click(within(sheet).getByRole('radio', { name: 'Someone else' }));
+    await user.type(within(sheet).getByLabelText('Who or what gets it'), 'Old Marrow');
+    await user.click(within(sheet).getByRole('button', { name: 'Give' }));
+    expect(await screen.findByText('Gave Iron key away to Old Marrow.')).toBeTruthy();
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern.'));
+    expect(within(await shedSheet()).queryByText('Iron key')).toBeNull();
+    expect(world.tables.inventory_lines.filter((l) => l.name === 'Iron key')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: /Undo/ }));
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, Iron key.'));
+  });
+
+  // Purpose (FX3-3, #813; fx3-7): on a tablet and the PC, her sheet and the Give sheet open as the centred card, never
+  // the Side panel at the right.
+  it('opens her sheet and the Give sheet as the centred card on a tablet', async () => {
+    const user = userEvent.setup();
+    const { row } =await atShed();
+    await page(row);
     const centred = (card: HTMLElement) => {
       expect(card.className).toContain('dialog--centred');
       expect(card.className).not.toContain('dialog--side');
     };
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
-    const sheet = await screen.findByRole('dialog', { name: '4. The Customs Shed: Mother Sedge' });
+    const sheet = await shedSheet();
     centred(sheet);
     await user.click(within(sheet).getByText('Warden’s lantern'));
-    const one = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
-    centred(one);
-    await user.click(within(one).getByText('To a character'));
-    centred(await screen.findByRole('dialog', { name: 'Send to' }));
+    centred(await screen.findByRole('dialog', { name: 'Give the Warden’s lantern' }));
   });
 
   /** The GM's log reads fail from now on while `down` is true (offline, a blip); every other read is as before. */
@@ -282,37 +382,38 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     return state;
   }
 
-  // Purpose (S1): after a good read showed the lantern sent to Wren, a failed read of the log keeps it sent, so her line
-  // never reads "warden’s lantern" again and her sheet never offers it a second time.
+  // Purpose (S1): after a good read showed the lantern sent to Wren, a failed read of the log keeps it sent, so her sheet
+  // never offers it a second time.
   it('keeps what was sent when a later read of the log fails', async () => {
-    const { trip, row } = await atShed();
+    const { row } =await atShed();
     const sent = await runCommand(registry, world.db, gm(), giveFind, { campaignId: campaign, to: world.tables.actors[0]!.id as string, placeId: row.place!.id, things: [{ libraryEntryId: 'entry-wardens-lantern', qty: 1 }], coins: {}, rows: ['held:mother-sedge:wardens-lantern'] });
     expect(sent.ok).toBe(true);
     const down = eventsDown();
-    const view = page(trip, row);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Iron key. Warden’s lantern sent to Wren.'));
+    const view = await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Iron key. Warden’s lantern sent to Wren.'));
     down.down = true;
-    view.rerender(
-      <ToastHost>
-        <SceneWaitingProvider>
-          <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={{ ...row }} checks={[]} recent={[]} onChanged={() => {}} />
-        </SceneWaitingProvider>
-      </ToastHost>,
-    );
-    await waitFor(() => expect(vi.mocked(world.db.from).mock.calls.filter(([t]) => t === 'events').length).toBeGreaterThan(1));
+    const reads = () => vi.mocked(world.db.from).mock.calls.filter(([t]) => t === 'events').length;
+    const before = reads();
+    view.rerender(drawn({ ...row }, null));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
     await new Promise((r) => setTimeout(r, 50));
-    expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Iron key. Warden’s lantern sent to Wren.');
+    expect(carries()).toBe('Carries: Iron key. Warden’s lantern sent to Wren.');
   });
 
-  // Purpose (S1, dgc-14): when the log has never been read, her piece says so in plain words, naming her, and her words
-  // open no sheet, so no send is offered on a guess.
+  // Purpose (S1, dgc-14): when the log has never been read, her sheet says so in plain words, naming her, with Try again,
+  // and offers no send on a guess; once it is read, Try again brings what she carries.
   it('says her things can’t be read when the first read of the log fails', async () => {
-    const { trip, row } = await atShed();
-    eventsDown().down = true;
-    const view = page(trip, row);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe("Couldn't read what Mother Sedge carries. Check your connection and try again."));
-    expect(carriesUnreadWords('Mother Sedge')).toBe(view.container.querySelector('.person-carries')?.textContent);
-    expect(screen.getByRole('button', { name: `Edit piece: ${SEDGE_WORDS}` })).toBeTruthy();
+    const { row } =await atShed();
+    const down = eventsDown();
+    down.down = true;
+    await page(row);
+    const sheet = await shedSheet();
+    expect(await within(sheet).findByText("Couldn't read what Mother Sedge carries. Check your connection and try again.")).toBeTruthy();
+    expect(within(sheet).queryByRole('button', { name: /^Give |Send all/ })).toBeNull();
+    expect(within(sheet).getByRole('button', { name: "Edit the piece's words" })).toBeTruthy();
+    down.down = false;
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, Iron key.'));
   });
 
   /**
@@ -329,29 +430,27 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     return { trip, row: (await loadGroupPlaces(world.db, campaign, trip))!.get(1)! };
   }
   const BEFORE = 'Sent before: Warden’s lantern, to Wren, at 4. The Customs Shed.';
-  const herSheet = () => screen.findByRole('dialog', { name: '6. The Watch House: Mother Sedge' });
+  const herSheet = () => screen.findByRole('dialog', { name: 'Mother Sedge' });
 
   // Purpose (dgc-5, sb4-13, sb4-12): at another place, a "Sent before" line opens that thing's sheet, which says where it
-  // went, the place and the turn; Take it back there returns it to her, her line and her sheet follow, with no toast
+  // went, the place and the turn; Take it back there returns it to her, her sheet follows, with no toast
   // (page 92 part 2, 92-7: the sheet shows the thing back).
   it('opens a thing sent before from its line, and takes it back from there with no toast', async () => {
     const user = userEvent.setup();
-    const { trip, row } = await sentAtShedNowAtWatch();
-    const view = page(trip, row, false, TURNS);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Iron key. Warden’s lantern sent to Wren.'));
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    const { row } =await sentAtShedNowAtWatch();
+    await page(row, TURNS);
+    await waitFor(() => expect(carries()).toBe('Carries: Iron key.'));
     await user.click(within(await herSheet()).getByRole('button', { name: BEFORE }));
     const one = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
     expect(await within(one).findByText('Sent to Wren at 4. The Customs Shed, turn 3.')).toBeTruthy();
     await user.click(within(one).getByText('Take it back'));
     await waitFor(() => expect(world.tables.inventory_lines.some((l) => l.name === 'Warden’s lantern' && !l.undone)).toBe(false));
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, Iron key.'));
-    // No toast (page 92 part 2, 92-7): her sheet and her line show the lantern back.
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, Iron key.'));
+    // No toast (page 92 part 2, 92-7): her sheet shows the lantern back.
     expect(screen.queryByText('Taken back from Wren: Warden’s lantern.')).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
     // Her sheet follows: the lantern a row of hers again, and no line says it was sent before.
-    await user.click(within(screen.getByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).getByRole('button', { name: 'Close' }));
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    expect(screen.queryByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).toBeNull();
     const again = await herSheet();
     expect(within(again).getByText('Warden’s lantern', { exact: true })).toBeTruthy();
     expect(within(again).queryByText(BEFORE)).toBeNull();
@@ -365,33 +464,35 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
     ['after', 1_000_000],
   ])('names the turn a thing was sent in, with more than 1,000 moves of the clock %s the send', async (_, from) => {
     const user = userEvent.setup();
-    const { trip, row } = await sentAtShedNowAtWatch();
+    const { row } =await sentAtShedNowAtWatch();
     const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
     const move = (seq: number, seconds: number) =>
       world.tables.events.push({ id: `move-${seq}`, seq, campaign_id: campaign, type: 'clock.advance', level: 'verbose', audience: 'all', actor_user_id: gmId, target_table: 'campaign_clocks', target_id: clock.id, before: { seconds: 0 }, after: { seconds }, fiat: false, reason: null, reverts_event_id: null, request_id: `move-request-${seq}`, created_at: '2026-12-01T10:00:00Z' });
     for (let n = 0; n < 1100; n += 1) move(from + n, 6000);
     // The newest move before the send: twenty minutes in, the third turn.
     move(-1, 1200);
-    page(trip, row, false, TURNS);
-    await user.click(await screen.findByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await page(row, TURNS);
     await user.click(await within(await herSheet()).findByRole('button', { name: BEFORE }));
     const one = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
     expect(await within(one).findByText('Sent to Wren at 4. The Customs Shed, turn 3.')).toBeTruthy();
   });
 
   // Purpose: a Take it back the log refuses (Wren's lantern has changed since) gives the error toast with its reason, and
-  // her line still says it went.
+  // her sheet still says it went.
   it('a refused Take it back gives the error toast with its reason', async () => {
     const user = userEvent.setup();
-    const { trip, row } = await sentAtShedNowAtWatch();
+    const { row } =await sentAtShedNowAtWatch();
     world.tables.inventory_lines = [];
-    const view = page(trip, row);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Iron key. Warden’s lantern sent to Wren.'));
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Iron key.'));
     await user.click(within(await herSheet()).getByRole('button', { name: BEFORE }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).getByText('Take it back'));
     expect(await screen.findByText("That's changed since. Undo the later change first.")).toBeTruthy();
-    expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Iron key. Warden’s lantern sent to Wren.');
+    const still = await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' });
+    expect(within(still).getByText(/^Sent to Wren at 4\. The Customs Shed/)).toBeTruthy();
+    await user.click(within(still).getByRole('button', { name: 'Close' }));
+    expect(within(await herSheet()).getByRole('button', { name: BEFORE })).toBeTruthy();
+    expect(carries()).toBe('Carries: Iron key.');
   });
 
   /** EB4 (#801): the setting's herons, and Mother Sedge's holds as given (her coin, a priced lump, a thing). */
@@ -401,34 +502,33 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
   }
   const COIN = { text: '240 herons', coins: { heron: 240 }, note: 'In a purse at her belt' };
   const RINGS = { text: 'A string of rings', value: { heron: 160 } };
-  const shedSheet = () => screen.findByRole('dialog', { name: '4. The Customs Shed: Mother Sedge' });
+  const shedSheet = () => screen.findByRole('dialog', { name: 'Mother Sedge' });
   const stashCoins = () => world.tables.purses.find((p) => p.location_id === `location-stash-${campaign}`)?.coins as Record<string, number> | undefined;
 
   // Purpose (EB4; sdq-1, 74-C1, 74-C3, page 74 finding 11): her coin is a row; sent to the party stash, the built toast
-  // says where with Undo, its row leaves her list with focus on the row after it, her Carries line stops naming it, and
+  // says where with Undo, its row leaves her list with focus on the row after it, and
   // no "Take it back" is offered for it; Undo puts it back on her list.
   it('sends her coin to the party stash, and its row leaves her list', async () => {
     const user = userEvent.setup();
     carrying([{ itemId: 'wardens-lantern', note: 'A lantern on a pole' }, COIN, RINGS]);
-    const { trip, row } = await atShed();
-    const view = page(trip, row);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, 240 herons, a string of rings.'));
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    const { row } =await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, 240 herons, A string of rings.'));
     const sheet = await shedSheet();
     expect(within(sheet).getByText('In a purse at her belt')).toBeTruthy();
     expect(within(sheet).getByText('Worth about 160 herons')).toBeTruthy();
     await user.click(within(sheet).getByText('240 herons'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: 240 herons' })).getByText('To the party stash'));
+    await toStash('Give 240 herons');
     expect(await screen.findByText('Put in the party stash: 240 herons.')).toBeTruthy();
     const back = await shedSheet();
     await waitFor(() => expect(within(back).queryByText('240 herons')).toBeNull());
     expect(document.activeElement?.textContent).toContain('A string of rings');
     expect(within(back).queryByText(/Sent to the party stash|Take it back/)).toBeNull();
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, a string of rings.'));
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, A string of rings.'));
     expect(stashCoins()?.heron).toBe(240);
-    // Undo from the toast puts the coin back on her list and in her line.
+    // Undo from the toast puts the coin back on her list.
     await user.click(screen.getByRole('button', { name: /Undo/ }));
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, 240 herons, a string of rings.'));
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, 240 herons, A string of rings.'));
     expect(stashCoins()?.heron ?? 0).toBe(0);
   });
 
@@ -437,67 +537,192 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
   it('sends a priced lump to Wren as a thing, and it stays as sent', async () => {
     const user = userEvent.setup();
     carrying([COIN, RINGS]);
-    const { trip, row } = await atShed();
-    const view = page(trip, row);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')).not.toBeNull());
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    const { row } =await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).not.toBe(''));
     await user.click(within(await shedSheet()).getByText('A string of rings'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: A string of rings' })).getByText('To a character'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    await giveTo('Give a string of rings', 'Wren');
     expect(await screen.findByText('A string of rings sent to Wren.')).toBeTruthy();
     const back = await shedSheet();
     expect(await within(back).findByText('Sent to Wren.')).toBeTruthy();
     expect(world.tables.inventory_lines.some((l) => l.name === 'A string of rings')).toBe(true);
     expect(Object.values((world.tables.purses.find((p) => p.actor_id !== null && p.actor_id !== undefined)?.coins ?? {}) as Record<string, number>).every((n) => n === 0)).toBe(true);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 240 herons. A string of rings sent to Wren.'));
+    await waitFor(() => expect(carries()).toBe('Carries: 240 herons. A string of rings sent to Wren.'));
     await user.click(within(back).getByText('A string of rings'));
     await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: A string of rings' })).getByText('Take it back'));
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 240 herons, a string of rings.'));
+    await waitFor(() => expect(carries()).toBe('Carries: 240 herons, A string of rings.'));
     // Taking it back has no toast (the sheet shows it back).
     expect(screen.queryByText('Taken back from Wren: A string of rings.')).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
   });
 
+  // Purpose (#2097): two magic things on one listed item are two rows. The first, given before the app told them apart (its
+  // send names the item), still reads as given; the second is still hers, and goes to Wren under its own words.
+  it('gives the second of two magic things on one listed item, and leaves the first as it was', async () => {
+    const user = userEvent.setup();
+    const magic = (words: string, name: string) => ({ itemId: 'iron-key', text: words, magicItem: { name, text: 'It hums.' } });
+    carrying([magic('Green glass key', 'Key of the Slate Mere'), magic('Bone key', 'Heron’s Bill')]);
+    const { row } = await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Green glass key, Bone key.'));
+    await user.click(within(await shedSheet()).getByText('Green glass key'));
+    await giveTo('Give the Green glass key', 'Wren');
+    await waitFor(() => expect(carries()).toBe('Carries: Bone key. Green glass key sent to Wren.'));
+    const sent = () => world.tables.events.flatMap((e) => (typeof e.reason === 'string' ? (e.reason.match(/held:[a-z0-9:-]+/g) ?? []) : []));
+    expect(new Set(sent())).toEqual(new Set(['held:mother-sedge:iron-key']));
+    await user.click(within(await shedSheet()).getByText('Bone key'));
+    await giveTo('Give the Bone key', 'Wren');
+    await waitFor(() => expect(carries()).toBe('Green glass key sent to Wren. Bone key sent to Wren.'));
+    expect(new Set(sent())).toEqual(new Set(['held:mother-sedge:iron-key', 'held:mother-sedge:holds-2']));
+    expect(world.tables.inventory_lines.map((l) => l.name).filter((n) => /key$/.test(String(n)))).toEqual(['Green glass key', 'Bone key']);
+    // Her sheet says where it read her things, so each send writes down which magic item it was (#2113).
+    const written = world.tables.events.filter((e) => e.type === 'find.give' && e.target_table === 'places').flatMap((e) => (e.after as { items?: { row: string; name: string }[] }).items ?? []);
+    expect(written.map((i) => [i.row, i.name])).toEqual([['held:mother-sedge:iron-key', 'Key of the Slate Mere'], ['held:mother-sedge:holds-2', 'Heron’s Bill']]);
+  });
+
+  // Purpose (#2073): things in words alone are rows like any other, never "isn't in your packs": a stack shows its count and
+  // its worth, two of its five go to Wren and three stay, worth less; a line longer than a name can be goes too, cut to
+  // 200 characters, so it never stops Send all.
+  it('gives part of a stack in words, and Send all takes a very long line', async () => {
+    const user = userEvent.setup();
+    const long = `A lock of hair ${'tied with red thread '.repeat(11)}`.trim();
+    carrying([{ text: 'Moon stone', qty: 5, value: { heron: 50 }, valueOf: 'each' }, { text: long }]);
+    const { row } = await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).not.toBe(''));
+    const first = await shedSheet();
+    expect(within(first).getByText('Worth about 250 herons')).toBeTruthy();
+    expect(within(first).queryByText(/carries (isn|aren)’t in your packs/)).toBeNull();
+    await user.click(within(first).getByText('Moon stone ×5'));
+    const give = await screen.findByRole('dialog', { name: 'Give Moon stone ×5' });
+    for (let n = 0; n < 3; n += 1) await user.click(within(give).getByRole('button', { name: 'Lower How many' }));
+    await giveTo('Give Moon stone ×2', 'Wren');
+    expect(await screen.findByText('Moon stone ×2 sent to Wren.')).toBeTruthy();
+    const left = await shedSheet();
+    await waitFor(() => expect(within(left).getByText('Moon stone ×3')).toBeTruthy());
+    expect(within(left).getByText('Worth about 150 herons')).toBeTruthy();
+    await user.click(within(left).getByRole('button', { name: 'Send all' }));
+    await giveTo('Give everything', 'Wren');
+    await waitFor(() => expect(world.tables.inventory_lines.map((l) => l.name)).toContain(long.slice(0, 200)));
+    expect(world.tables.inventory_lines.filter((l) => l.name === 'Moon stone').reduce((n, l) => n + Number(l.qty), 0)).toBe(5);
+  });
+
+  // Purpose (#2073): a magic thing in words shows its worth, as its row did before; with no worth, what the magic does.
+  it('shows a magic thing in words by its worth, else by what it does', async () => {
+    const magicItem = { name: 'Fang of the Reedwife', text: 'It never rusts in water.' };
+    carrying([{ text: 'A curved green dagger', value: { heron: 12 }, magicItem }, { text: 'A dull grey ring', magicItem }]);
+    const { row } = await atShed();
+    await page(row);
+    const sheet = await shedSheet();
+    const rows = (await within(sheet).findAllByRole('listitem')).map((li) => li.textContent);
+    expect(rows.slice(0, 2)).toEqual(['A curved green dagger – Worth about 12 herons', 'A dull grey ring – It never rusts in water.']);
+  });
+
+  const COMB = { itemId: 'iron-key', text: 'A shell comb', note: 'In her hair', magicItem: { name: 'Comb of the Tides', noticed: 'It smells of rain.', properties: [{ id: 'calm', lead: 'Calm', text: 'It calms one wave.' }] } };
+  const eye = (sheet: HTMLElement, name: string) => within(sheet).findByRole('switch', { name: `Show players: ${name}` });
+
+  // Purpose (final review of the Scene, N13; 97-G31): the words of a magic thing she carries open its own sheet, with its real
+  // name, a row and an eye for each property, Give and no Destroy; what is shown there is shown on the line it becomes once
+  // given. The ✕ of Give goes back to the item, the item's own back to her.
+  it('opens a magic thing on its own sheet, and what is shown goes with it to Wren', async () => {
+    const user = userEvent.setup();
+    carrying([COMB]);
+    const { row } = await atShed();
+    await page(row);
+    await user.click(await within(await shedSheet()).findByText('A shell comb'));
+    const item = await screen.findByRole('dialog', { name: 'Comb of the Tides' });
+    expect(within(item).getByText('It smells of rain.')).toBeTruthy();
+    expect((await eye(item, 'Name')).getAttribute('aria-checked')).toBe('false');
+    await user.click(await eye(item, 'Calm'));
+    await waitFor(() => expect(world.tables.magic_row_shows).toHaveLength(1));
+    expect([...item.querySelectorAll('.dialog__actions button')].map((b) => b.textContent)).toEqual(['Give']);
+    await user.click(within(item).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Comb of the Tides' })).toBeNull();
+    await user.click(within(await shedSheet()).getByText('A shell comb'));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Comb of the Tides' })).getByRole('button', { name: 'Give' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Give a shell comb' })).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Give a shell comb' })).toBeNull();
+    await user.click(within(await screen.findByRole('dialog', { name: 'Comb of the Tides' })).getByRole('button', { name: 'Give' }));
+    await giveTo('Give a shell comb', 'Wren');
+    // The toast says the plain name, and her sheet is back with nothing over it.
+    expect(await screen.findByText('A shell comb sent to Wren.')).toBeTruthy();
+    await waitFor(() => expect(carries()).toBe('A shell comb sent to Wren.'));
+    expect(screen.queryByRole('dialog', { name: 'Comb of the Tides' })).toBeNull();
+    const line = world.tables.inventory_lines.find((l) => l.name === 'A shell comb')!;
+    expect(world.tables.magic_items.map((i) => [i.name, i.line_ids])).toEqual([['Comb of the Tides', [line.id]]]);
+  });
+
+  // Purpose (N13): the open hand of a magic thing's row still gives it at once, with no sheet between; once it is sent, its
+  // line opens where it went.
+  it('gives a magic thing at once from its open hand', async () => {
+    const user = userEvent.setup();
+    carrying([COMB]);
+    const { row } = await atShed();
+    await page(row);
+    await user.click(await within(await shedSheet()).findByRole('button', { name: 'Give A shell comb' }));
+    expect(screen.queryByRole('dialog', { name: 'Comb of the Tides' })).toBeNull();
+    await giveTo('Give a shell comb', 'Wren');
+    await waitFor(() => expect(carries()).toBe('A shell comb sent to Wren.'));
+    await user.click(within(await shedSheet()).getByText('A shell comb'));
+    expect(within(await screen.findByRole('dialog', { name: 'Mother Sedge: A shell comb' })).getByText('Take it back')).toBeTruthy();
+  });
+
+  // Purpose (N13; hard rule 5): when the database reads other words at that row than the sheet has (the pack changed since),
+  // the rows stand with no eye, for a tap would show the other words.
+  it('gives no eyes when the database reads another item there', async () => {
+    const user = userEvent.setup();
+    carrying([COMB]);
+    const { row } = await atShed();
+    await page(row);
+    const words = await within(await shedSheet()).findByText('A shell comb');
+    carrying([{ ...COMB, magicItem: { ...COMB.magicItem, properties: [{ id: 'calm', lead: 'Calm', text: 'It drowns its holder.' }] } }]);
+    const asked = vi.spyOn(world.db, 'rpc');
+    await user.click(words);
+    const item = await screen.findByRole('dialog', { name: 'Comb of the Tides' });
+    const read = () => asked.mock.calls.findIndex(([name]) => (name as string) === 'magic_item_rows');
+    await waitFor(() => expect(read()).toBeGreaterThanOrEqual(0));
+    await asked.mock.results[read()]!.value;
+    await new Promise((done) => setTimeout(done, 50));
+    expect(within(item).getByText('It calms one wave.', { exact: false })).toBeTruthy();
+    expect(within(item).queryAllByRole('switch')).toEqual([]);
+  });
+
   // Purpose (sdq-4, 74-P7, page 74 finding 11): coin that was all she carried, once sent to Wren, leaves "Nothing now."
-  // under "Carries" with focus on "Edit the piece's words", her line "Carries nothing now."; the toast names Wren.
+  // under "Carries" with focus on "Edit the piece's words"; the toast names Wren.
   it('says Nothing now when her coin was all she carried', async () => {
     const user = userEvent.setup();
     carrying([COIN]);
-    const { trip, row } = await atShed();
-    const view = page(trip, row);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 240 herons.'));
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    const { row } =await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: 240 herons.'));
     await user.click(within(await shedSheet()).getByText('240 herons'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: 240 herons' })).getByText('To a character'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    await giveTo('Give 240 herons', 'Wren');
     expect(await screen.findByText('Sent to Wren: 240 herons.')).toBeTruthy();
     const back = await shedSheet();
     expect(await within(back).findByText('Nothing now.')).toBeTruthy();
     expect(document.activeElement?.textContent).toContain("Edit the piece's words");
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries nothing now.'));
+    await waitFor(() => expect(carries()).toBe('Carries nothing now.'));
   });
 
   // Purpose (#805 review finding 4's ⚑, ruled (a), 9 Dec 2026): her purse holds 2 herons and 7 of a coin the setting
   // doesn't list; sent to Wren, the toast names the 2 herons, her row stays and reads "7 zz" with no "Sent to" line,
-  // focus stays on it, and her Carries line names it; Undo puts the whole purse back.
+  // and focus stays on it; Undo puts the whole purse back.
   it('keeps the coin a send could not carry on her list, reading what is left', async () => {
     const user = userEvent.setup();
     carrying([{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }]);
-    const { trip, row } = await atShed();
-    const view = page(trip, row);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    const { row } =await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: 2 herons, 7 zz.'));
     await user.click(within(await shedSheet()).getByText('2 herons, 7 zz'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: 2 herons, 7 zz' })).getByText('To a character'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    await giveTo('Give 2 herons', 'Wren');
     expect(await screen.findByText('Sent to Wren: 2 herons.')).toBeTruthy();
     const back = await shedSheet();
     expect(await within(back).findByText('7 zz')).toBeTruthy();
     expect(within(back).queryByText(/Sent to Wren|Nothing now/)).toBeNull();
     await waitFor(() => expect(document.activeElement?.textContent).toContain('7 zz'));
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 7 zz.'));
+    await waitFor(() => expect(carries()).toBe('Carries: 7 zz.'));
     await user.click(screen.getByRole('button', { name: /Undo/ }));
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
+    await waitFor(() => expect(carries()).toBe('Carries: 2 herons, 7 zz.'));
   });
 
   // Purpose (#805 round 2's ⚑, ruled (a) by Francis, 9 Dec 2026): coin a send can't carry ("7 zz", a key the setting
@@ -506,145 +731,175 @@ describe('3. on the GM’s place page, through the stand-in database', () => {
   it('offers no send for coin the setting has no word for, and says why', async () => {
     const user = userEvent.setup();
     carrying([{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }]);
-    const { trip, row } = await atShed();
-    const view = page(trip, row);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 2 herons, 7 zz.'));
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    const { row } =await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: 2 herons, 7 zz.'));
     await user.click(within(await shedSheet()).getByText('2 herons, 7 zz'));
-    const whole = await screen.findByRole('dialog', { name: 'Mother Sedge: 2 herons, 7 zz' });
-    expect(within(whole).queryByText(/so it can’t be sent/)).toBeNull();
-    await user.click(within(whole).getByText('To a character'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(within(await screen.findByRole('dialog', { name: 'Give 2 herons' })).queryByText(/so it can’t be sent/)).toBeNull();
+    await giveTo('Give 2 herons', 'Wren');
     expect(await screen.findByText('Sent to Wren: 2 herons.')).toBeTruthy();
     await user.click(within(await shedSheet()).getByText('7 zz'));
     const left = await screen.findByRole('dialog', { name: 'Mother Sedge: 7 zz' });
     expect(within(left).getByText('The setting has no such coin, so it can’t be sent.')).toBeTruthy();
-    expect(within(left).queryByText(/To a character|To the party stash|Take it back/)).toBeNull();
+    expect(within(left).queryByText(/^Give$|Send to party stash|Take it back/)).toBeNull();
   });
 
-  // Purpose (the same ruling): a purse of nothing but a coin the setting doesn't list offers no send from the start.
+  // Purpose (#2048): a coin only a rules set an optional rule switches off lists is no coin of the setting's: no send is
+  // offered for it; with the rule on, it is sent as any other.
+  it('offers no send for a coin that only a rules set switched off lists, and one when it is on', async () => {
+    const onOff = { default: 'off', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] };
+    carrying([{ text: 'A pouch of rings', coins: { ring: 7 } }]);
+    entry('option', 'ring-money', 'Ring money', onOff);
+    entry('rulesSet', 'ring-rules', 'Ring rules', { option: 'ring-money=on', currency: [{ key: 'ring', label: 'rings', valueInBase: 1 }] });
+    const { row } = await atShed();
+    const openPouch = async (words: string, title: string) => {
+      const user = userEvent.setup();
+      await page(row);
+      await waitFor(() => expect(carries()).toBe(`Carries: ${words}.`));
+      await user.click(within(await shedSheet()).getByText(words));
+      return within(await screen.findByRole('dialog', { name: title }));
+    };
+    const off = await openPouch('7 ring', 'Mother Sedge: 7 ring');
+    expect(off.getByText('The setting has no such coin, so it can’t be sent.')).toBeTruthy();
+    expect(off.queryByText(/^Give$|Send to party stash/)).toBeNull();
+    cleanup();
+    Object.assign(world.tables.campaign_packs[0]!, { option_choices: { 'ring-money': 'on' } });
+    const on = await openPouch('7 rings', 'Give 7 rings');
+    expect(on.queryByText('The setting has no such coin, so it can’t be sent.')).toBeNull();
+    expect(on.getByRole('button', { name: 'Give' })).toBeTruthy();
+  });
+
+  // Purpose (#2048): the two readers of a linked item's pop-up, the place page's and a note's, word its category by the
+  // rules sets in force: by no rules set an optional rule switches off, and by that one again when the rule is on.
+  it.each([
+    ['the place page', () => useCardLines(world.db, campaign)?.linkDetail ?? null],
+    ['a note', () => useLinkDetails(world.db, campaign)],
+  ])('words an item’s category in %s by a rules set that is on, and not by one switched off', async (_, reader) => {
+    // Its name is in its data too, as in every item the reader may know; without it the row reads as a face (#750).
+    entry('item', 'reed-knife', 'Reed knife', { name: 'Reed knife', category: 'edge' });
+    entry('option', 'fine-cuts', 'Fine cuts', { default: 'off', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] });
+    entry('rulesSet', 'cut-rules', 'Cut rules', { option: 'fine-cuts=on', itemCategories: [{ id: 'edge', name: 'Cutting things' }] });
+    const shown = async () => {
+      const { result, unmount } = renderHook(reader);
+      await waitFor(() => expect(result.current).not.toBeNull());
+      const detail = result.current!({ kind: 'item', id: 'reed-knife', packId: '', label: 'knife' } as LinkMark, 'pack-reed');
+      unmount();
+      expect(detail).not.toBeNull();
+      return JSON.stringify(detail!.shown);
+    };
+    expect(await shown()).not.toContain('Cutting things');
+    Object.assign(world.tables.campaign_packs[0]!, { option_choices: { 'fine-cuts': 'on' } });
+    expect(await shown()).toContain('Cutting things');
+  });
+
+  // Purpose (#805, as the coin with no word above): a purse of nothing but a coin the setting doesn't list offers no send
+  // from the start.
   it('offers no send for a purse of coin the setting has no word for alone', async () => {
     const user = userEvent.setup();
     carrying([{ text: 'A pouch of rings', coins: { zz: 7 } }]);
-    const { trip, row } = await atShed();
-    const view = page(trip, row);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: 7 zz.'));
-    await user.click(screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) }));
+    const { row } =await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: 7 zz.'));
     await user.click(within(await shedSheet()).getByText('7 zz'));
     const sheet = await screen.findByRole('dialog', { name: 'Mother Sedge: 7 zz' });
     expect(within(sheet).getByText('The setting has no such coin, so it can’t be sent.')).toBeTruthy();
-    expect(within(sheet).queryByText(/To a character|To the party stash/)).toBeNull();
+    expect(within(sheet).queryByText(/^Give$|Send to party stash/)).toBeNull();
   });
 
   // FX3-11 (#869; fx3-12, fx3-14; page 77, 77-I2). Send all and the give icon.
-  const herWords = () => screen.getByRole('button', { name: new RegExp(`^${SEDGE_WORDS}`) });
 
-  // Purpose (fx3-12, 77-I2): Send all, her sheet's one accent, opens the built Send step (To a character, To the party
-  // stash) naming everything she carries; To a character, then Wren, sends it all in one send with one toast; her sheet
-  // closes, her line says she carries nothing now, and her piece keeps its arrow (no Give…) and still opens her sheet,
-  // which has no Send all left. The toast's Undo puts everything back on her.
+  // Purpose (fx3-12, 77-I2; #1672): Send all, her sheet's one accent, opens the Give sheet naming everything she carries,
+  // with no Someone else (a gift outside is one thing at a time); Wren, then Give sends it all with one toast; her sheet
+  // closes; opened again it says where everything went, with no Send all left. The toast's Undo puts everything back on her.
   it('sends everything she carries to Wren with Send all, and Undo puts it back', async () => {
     const user = userEvent.setup();
-    const { trip, row } = await atShed();
-    const view = page(trip, row);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, Iron key.'));
-    await user.click(herWords());
+    const { row } =await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, Iron key.'));
     const sheet = await shedSheet();
     const all = within(sheet).getByRole('button', { name: 'Send all' });
     expect(all.className).toContain('button-primary');
     expect(sheet.querySelectorAll('.button-primary, .stacked-button--primary')).toHaveLength(1);
     await user.click(all);
-    const step = await screen.findByRole('dialog', { name: 'Mother Sedge: Send' });
+    const step = await screen.findByRole('dialog', { name: 'Give everything' });
     expect(within(step).getByText('Warden’s lantern, Iron key.')).toBeTruthy();
-    expect(within(step).getByRole('button', { name: 'To the party stash' })).toBeTruthy();
-    await user.click(within(step).getByRole('button', { name: 'To a character' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
+    expect(within(step).getByRole('button', { name: 'Send to party stash' })).toBeTruthy();
+    expect(within(step).queryByRole('radio', { name: 'Someone else' })).toBeNull();
+    await giveTo('Give everything', 'Wren');
     expect(await screen.findByText('Sent to Wren: Warden’s lantern, Iron key.')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries nothing now.'));
     expect(world.tables.inventory_lines.filter((l) => ['Warden’s lantern', 'Iron key'].includes(l.name as string))).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: /give its things/ })).toBeNull();
     // Undo on the toast, tapped while it stands (any tap elsewhere closes it, page 92 part 2, ⚑ 9), puts it back.
     await user.click(screen.getByRole('button', { name: /Undo/ }));
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, Iron key.'));
-    expect(world.tables.inventory_lines.filter((l) => ['Warden’s lantern', 'Iron key'].includes(l.name as string) && !l.removed_at)).toHaveLength(0);
-    // Sent all again: her sheet then has no Send all.
-    await user.click(herWords());
+    await waitFor(() => expect(world.tables.inventory_lines.filter((l) => ['Warden’s lantern', 'Iron key'].includes(l.name as string) && !l.removed_at)).toHaveLength(0));
+    await herBox();
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, Iron key.'));
+    // Sent all again: her sheet then says where everything went, and has no Send all.
     await user.click(within(await shedSheet()).getByRole('button', { name: 'Send all' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Send' })).getByRole('button', { name: 'To a character' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Send to' })).getByText('Wren'));
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries nothing now.'));
-    await user.click(herWords());
+    await giveTo('Give everything', 'Wren');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await herBox();
+    await waitFor(() => expect(carries()).toBe('Warden’s lantern sent to Wren. Iron key sent to Wren.'));
     expect(within(await shedSheet()).queryByRole('button', { name: 'Send all' })).toBeNull();
   });
 
   // Purpose (fx3-12, elb-8): Send all to the party stash takes her coin with her things, in the one send; a lump goes
-  // as a thing; Back from the Send step returns to her sheet.
+  // as a thing; Close on the Give sheet returns to her sheet.
   it('sends her coin with her things when Send all goes to the party stash', async () => {
     const user = userEvent.setup();
     carrying([{ itemId: 'wardens-lantern', note: 'A lantern on a pole' }, COIN, RINGS]);
-    const { trip, row } = await atShed();
-    const view = page(trip, row);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries: Warden’s lantern, 240 herons, a string of rings.'));
-    await user.click(herWords());
+    const { row } =await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Warden’s lantern, 240 herons, A string of rings.'));
     await user.click(within(await shedSheet()).getByRole('button', { name: 'Send all' }));
-    const step = await screen.findByRole('dialog', { name: 'Mother Sedge: Send' });
+    const step = await screen.findByRole('dialog', { name: 'Give everything' });
     expect(within(step).getByText('Warden’s lantern, 240 herons, A string of rings.')).toBeTruthy();
-    await user.click(within(step).getByRole('button', { name: 'Back' }));
+    await user.click(within(step).getByRole('button', { name: 'Close' }));
     await user.click(within(await shedSheet()).getByRole('button', { name: 'Send all' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Send' })).getByRole('button', { name: 'To the party stash' }));
+    await toStash('Give everything');
     expect(await screen.findByText('Put in the party stash: Warden’s lantern, 240 herons, A string of rings.')).toBeTruthy();
     expect(stashCoins()?.heron).toBe(240);
-    await waitFor(() => expect(view.container.querySelector('.person-carries')?.textContent).toBe('Carries nothing now.'));
+    await herBox();
+    await waitFor(() => expect(carries()).toBe('Warden’s lantern sent to the party stash. A string of rings sent to the party stash.'));
   });
 
   // Purpose (fx3-12, story 47): one thing at a time still works from its row, and Send all then offers only what is left.
   it('still sends one thing from its row, and Send all then names only what is left', async () => {
     const user = userEvent.setup();
-    const { trip, row } = await atShed();
-    page(trip, row);
-    await screen.findByText('Warden’s lantern, Iron key.', { exact: false });
-    await user.click(herWords());
+    const { row } =await atShed();
+    await page(row);
     await user.click(within(await shedSheet()).getByText('Warden’s lantern'));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Warden’s lantern' })).getByText('To the party stash'));
+    await toStash('Give the Warden’s lantern');
     await screen.findByText('Warden’s lantern sent to the party stash.');
+    await waitFor(async () => expect(within(await shedSheet()).getByText('Sent to the party stash.')).toBeTruthy());
     await user.click(within(await shedSheet()).getByRole('button', { name: 'Send all' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Mother Sedge: Send' })).getByText('Iron key.')).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Give everything' })).getByText('Iron key.')).toBeTruthy();
   });
 });
 
 describe('4. the give icon on her sheet’s rows (fx3-14; 77-I2)', () => {
   const state = (key: string, name: string, sent: HeldState['sent'] = null, extra: Partial<HeldState> = {}): HeldState => ({ key, itemId: key, name, qty: 1, note: null, libraryEntryId: null, sent, ...extra });
-  const end = (row: HTMLElement) => row.querySelector('.list-row__chevron');
+  const drawn = (rows: HeldState[], before: { thing: HeldState; line: string }[]) => (
+    <PersonSheetView at={AT} words={SEDGE} carries={{ rows, before, missing: null }} infoOf={() => undefined} nameOf={() => 'Wren'} onThing={() => {}} onSendAll={() => {}} onFight={() => {}} onRetry={() => {}} onEdit={() => {}} onClose={() => {}} />
+  );
 
-  // Purpose: a thing she still holds ends with the give icon in place of the arrow; a sent thing, coin a send can't carry,
-  // a "Sent before" line and "Edit the piece's words" keep the arrow; Send all shows only with an action to run.
-  it('ends a row she can give with the give icon, every other row with the arrow', () => {
+  // Purpose (#1673, 97-G29): a thing she still holds has the open hand, Give, beside its words; a sent thing, coin a send
+  // can't carry, a "Sent before" line and "Edit the piece's words" have none; Send all shows only with something to give.
+  it('puts the open hand on a row she can give, and on no other', () => {
+    const sent = state('key', 'Iron key', { to: 'actor-wren', placeId: 'shed', eventId: 'e1', seq: 1 });
     const { rerender } = render(
-      <PersonSheetView
-        name="Mother Sedge"
-        words={SEDGE_WORDS}
-        rows={[state('lantern', 'Warden’s lantern'), state('key', 'Iron key', { to: 'actor-wren', placeId: 'shed', eventId: 'e1', seq: 1 }), state('zz', '7 zz', null, { treasure: 'coin', coins: {} })]}
-        before={[{ thing: state('bell', 'Moon bell', { to: null, placeId: 'watch', eventId: 'e0', seq: 0 }), line: 'Sent before: Moon bell, to the party stash.' }]}
-        missing={null}
-        nameOf={() => 'Wren'}
-        onThing={() => {}}
-        onSendAll={() => {}}
-        onEdit={() => {}}
-        onClose={() => {}}
-        preview
-      />,
+      drawn(
+        [state('lantern', 'Warden’s lantern'), sent, state('zz', '7 zz', null, { treasure: 'coin', coins: {} })],
+        [{ thing: state('bell', 'Moon bell', { to: null, placeId: 'watch', eventId: 'e0', seq: 0 }), line: 'Sent before: Moon bell, to the party stash.' }],
+      ),
     );
-    const sheet = screen.getByRole('group', { name: 'Mother Sedge (preview)' });
-    const rowOf = (words: string | RegExp) => within(sheet).getByRole('button', { name: words });
-    expect(end(rowOf(/^Warden’s lantern/))?.className).toContain('list-row__chevron--icon');
-    expect(end(rowOf(/^Warden’s lantern/))?.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 512 512');
-    for (const words of [/^Iron key/, /^7 zz/, /^Sent before/, /^Edit the piece's words/]) expect(end(rowOf(words))?.className).toBe('list-row__chevron');
+    const sheet = screen.getByRole('dialog', { name: 'Mother Sedge' });
+    const gives = () => within(sheet).queryAllByRole('button', { name: /^Give / }).map((b) => b.getAttribute('aria-label'));
+    expect(gives()).toEqual(['Give Warden’s lantern']);
+    for (const words of [/^Iron key/, /^7 zz/, /^Sent before/, /^Edit the piece's words/]) expect(within(sheet).getByRole('button', { name: words })).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: 'Send all' })).toBeTruthy();
     // Nothing left to give: no Send all (never a disabled button).
-    rerender(
-      <PersonSheetView name="Mother Sedge" words={SEDGE_WORDS} rows={[state('key', 'Iron key', { to: 'actor-wren', placeId: 'shed', eventId: 'e1', seq: 1 })]} before={[]} missing={null} nameOf={() => 'Wren'} onThing={() => {}} onSendAll={() => {}} onEdit={() => {}} onClose={() => {}} preview />,
-    );
+    rerender(drawn([sent], []));
     expect(screen.queryByRole('button', { name: 'Send all' })).toBeNull();
   });
 });

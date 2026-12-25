@@ -195,7 +195,7 @@ describe('a pack that arrives with its pictures in one bundled file (B14)', () =
     if (!read?.ok || !read.bundle) throw new Error('the bundle should read');
     const pictures = await savePackPictures(world.db, { id: gm, roles: {} }, { id: 'pack-salt', ownerUserId: gm }, read.pack, read.bundle, asItCame);
     expect(pictures.found.map((m) => m.title)).toEqual(['The Drowned Harbour']);
-    expect(pictures.out).toEqual([{ id: 'map-beach', file: 'images/map-beach.png', name: 'The Shingle Beach', kind: 'map', why: 'absent' }]);
+    expect(pictures.out).toEqual([{ id: 'map-beach', file: 'images/map-beach.png', name: 'The Shingle Beach', kind: 'map', type: 'map', why: 'absent' }]);
     const kept = world.files.get('pack-files/pack-salt/map-harbour');
     expect(kept?.type).toBe('image/png');
     expect(await kept?.text()).toBe('harbour');

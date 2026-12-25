@@ -7,7 +7,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { departStart } from './depart.ts';
+import { departStart, openDepart } from './depart.ts';
 
 type Scheme = 'light' | 'dark';
 
@@ -23,7 +23,7 @@ async function openSheet(page: Page, width: number, height: number, scheme: Sche
   await page.goto(`/layout.html?as=gm&share=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
   await page.getByRole('button', { name: 'Start session' }).click();
-  await page.getByRole('button', { name: 'Depart' }).click();
+  await openDepart(page);
   await departStart(page);
   await page.getByRole('button', { name: 'Time options' }).click();
   await page.getByRole('button', { name: 'End expedition' }).click();
@@ -65,9 +65,9 @@ for (const size of SIZES) {
       await expect(pop).toBeVisible();
       await expect(pop.getByRole('table', { name: 'Wren of the Lantern Wardens’ share' })).toBeVisible();
       await expect(pop.getByText(/^Foes: share of /)).toBeVisible();
-      await expect(pop.getByRole('button', { name: 'Got it' })).toBeVisible();
+      await expect(pop.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
       // The pop-up keeps its own form (SheetScope.Provider value={false}): nothing of it lands in the sheet's foot.
-      await expect(page.locator('.share-xp__foot').getByRole('button', { name: 'Got it' })).toHaveCount(0);
+      await expect(page.locator('.share-xp__foot').getByRole('dialog')).toHaveCount(0);
       await page.screenshot({ path: `test-results/layout-screens/75-B3-where-from-${size.width}-${scheme}.png` });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);

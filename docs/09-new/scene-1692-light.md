@@ -1,0 +1,10 @@
+- 2026-12-22 — [ui] On the players' Scene one light to light still opens "Light which?" with its one row — built so (Claude, #1692): SB17 names the question for "not lit", and the row says what lighting it takes
+- 2026-12-22 — [ui] Lighting and putting out from the Scene's Light tile each say so in a toast with Undo — built so (Claude, #1692): SB17 asks for Undo, and an act begun off the Player tab's own light tile has always had one
+- 2026-12-22 — [ui] The players' Light pop-up with the group's light lines and "The rule." (PL8, 64-B2, 64-B4) leaves the Scene; the light type's rule stays in the GM's Light tile — the approved tile acts at once and has no place for it (scene-build SB17, #1692)
+- 2026-12-22 — [ui] A light spell cast at will reads "At will" in "Light which?", with no embers — built so (Claude, #1692): it has no castings to count, and one ember would say one is left
+- 2026-12-22 — [ui] Another character's summary has no box for what the campaign does not track or the viewer may not see, and shows no titles and no map keeper — built so (Claude, #1692): the app holds neither yet, and an empty box says nothing
+- 2026-12-22 — [ui] The GM's own Scene keeps the character overview, with + Status; only a player, and the GM in the view of a player, gets the summary — the GM's page is its own ticket, and + Status has no other place there yet (#1692)
+- 2026-12-22 — [ui] The Caller tile of a player opens to Notes, so "Can't change the caller" goes; Vote joins it with #1686 — 97-P1's open tile (scene-build SB14, #1692)
+- 2026-12-22 — [data] A player's Notes save after 2 seconds without a key, as the sheet closes and as the app goes to the back; a save without an answer keeps the words on the device's open app only — technical (Claude, #1692): a save on each key would write a log line a letter
+- 2026-12-22 — [ui] Notes written on two devices ask which page stays, and neither is dropped before the answer — built so (Claude, #1692): the database refuses a stale save, and joining two pages by itself could spoil both
+- 2026-12-22 — [perm] The log offers the GM no Undo on a player's Notes line — the database refuses it (#1658, #1692)

@@ -169,10 +169,13 @@ const lostGroup = (groups: readonly RuleGroup[], packId: string, rule: OptionalR
   return group && group.winner.source.packId !== packId && group.offers.some((o) => o.source.packId === packId && o.rule.id === rule.id) ? group : null;
 };
 
-/** "Decided above · Zine · Item counts" for a rule another pack decides, else undefined (the row's own buttons). */
-export function decidedAbove(groups: readonly RuleGroup[], packId: string, rule: OptionalRule): string | undefined {
+/** "Decided above · Zine · Item counts" for a rule another pack decides, else undefined (the row's own buttons).
+ *  `unmet`: the rules none of whose choices the campaign uses (#2100); where one of them wins, the topic's card says
+ *  nothing is picked, and so does this. */
+export function decidedAbove(groups: readonly RuleGroup[], packId: string, rule: OptionalRule, unmet: readonly string[] = []): string | undefined {
   const lost = lostGroup(groups, packId, rule);
-  return lost ? `Decided above: ${lost.winner.source.shortName}, ${lost.winner.choiceName}` : undefined;
+  if (!lost) return undefined;
+  return unmet.includes(lost.winner.rule.id) ? 'Decided above: nothing picked yet' : `Decided above: ${lost.winner.source.shortName}, ${lost.winner.choiceName}`;
 }
 
 /** The picked packs as they will stack once attached in pick order: top first (homebrew on top, the last picked highest). */

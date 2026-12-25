@@ -5,7 +5,7 @@
 // one accent), which re-runs every step's check and lands on the first failing step with its message (cr-2); Save and
 // leave (quiet, here only). It reads the draft as saved, so it is the same whether the walk just ended or the draft
 // was reopened from Your characters. What the cards say and the checks come from CreateCharacter (`build`).
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import { loadMyCharacters, type MyCharacter } from '../core/myCharacters.ts';
@@ -52,6 +52,7 @@ export function CreationReview({
   characterId,
   version,
   counter,
+  onRead,
   build,
   onOpen,
   onBack,
@@ -68,6 +69,8 @@ export function CreationReview({
   /** Bumped when a step changed the draft: the review reads it again. */
   version: number;
   counter?: { at: number; of: number };
+  /** The draft as read, just before the review draws it. */
+  onRead: (character: MyCharacter) => void;
   build: (data: ReviewData) => ReviewBuilt;
   /** Change, Do it now, and Send landing on a failing step. */
   onOpen: (step: string, data: ReviewData) => void;
@@ -94,12 +97,14 @@ export function CreationReview({
   const toast = useToast();
   // Start over asks once, in a sheet (final drafts D): the one confirm in creation.
   const [askingStartOver, setAskingStartOver] = useState(false);
+  const tellRead = useEffectEvent(onRead);
   useEffect(() => {
     let current = true;
     void Promise.all([loadMyCharacters(db, campaignId, user.id), loadInventory(db, campaignId), loadInventorySettings(db, campaignId), loadEquipContext(db, user.id, campaignId, characterId).catch(() => null), loadTreasureSwitch(db, characterId).catch(() => null)]).then(
       ([mine, inventory, settings, equip, treasureSwitch]) => {
         if (!current) return;
         const character = mine?.find((c) => c.id === characterId);
+        if (character) tellRead(character);
         setData(character ? { character, lines: (inventory?.lines ?? []).filter((l) => l.actorId === characterId), mode: settings?.mode ?? 'none', equip, treasureSwitch } : 'error');
       },
       () => current && setData('error'),
@@ -239,14 +244,9 @@ export function CreationReview({
       {breakdown && (
         <Dialog label={breakdown.title} onClose={() => setBreakdown(null)}>
           <Breakdown lines={breakdown.lines} />
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setBreakdown(null)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
-      {entry && <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setEntry(null)} backLabel="Got it" asSheet />}
+      {entry && <EntryPanel name={entry.name} meta={entry.meta} lead={entry.lead} description={entry.description} headings={entry.headings} onClose={() => setEntry(null)} asSheet />}
       <ToFinishCard title={`To finish: ${n}. You can do ${n === 1 ? 'it' : 'these'} later, from your sheet`} action="Do it now" steps={built.toFinish} onOpen={(id) => onOpen(id, data)} />
     </CreationStep>
   );

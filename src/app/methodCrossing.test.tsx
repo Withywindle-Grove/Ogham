@@ -3,25 +3,27 @@
 // hand"; elb-2 C, elb-12 A, elb-13 A; frames 69-17, 69-18 A, B and E, 69-19 B to D), clicked through against the
 // stand-in database: Move on's sheet beside the time strip, as the place page puts it. Invented places, rules and people.
 // The tests, purpose first:
-//   - Before the tap, the row of a way into an Area played another way says "Changes to Trekking, as The Shingle Beach is played" (sl-9);
-//     a way inside the same Area says nothing of the method.
+//   - Before the tap, the row of a way into another Area says that it leads out of this one; a way inside the same Area
+//     says nothing of it (97-G26: the change of method is the toast's to say).
 //   - The move changes the method in the same request: one log line; no time passes for the change (the clock moves by
 //     the way's turns only); the toast says "Now exploring by Trekking."; the band reads the new method from step 1.
 //   - One Undo puts back the party, the clock and the method; the toast's Undo and the log's Undo leave the same state.
-//   - "Exploration method" in the band's ⋯ opens the method switch; a pick acts at once, with no toast (the band names
-//     the method, #1342) and the log's Undo; the method in force again changes nothing; the pick holds over a move
-//     inside the same Area.
+//   - Changed by hand (the command alone: the ⋯ menu lost its row, #1670) no time passes and the log's Undo puts the
+//     method back; the method in force again changes nothing; the change holds over a move inside the same Area.
 //   - The log's lines: the GM's names the method; a player's says "Exploring by Trekking now." after the move.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CurrentUser } from '../core/commands.ts';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { changeMethod } from '../modules/expedition/play.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
+import { travelList, travelProps, travelRow } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
+import { createAppRegistry } from './commandRegistry.ts';
 import { LogView } from './LogView.tsx';
 import { MoveOnWiring } from './MoveOn.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
@@ -102,7 +104,7 @@ function Page({ t, startOpen = true }: { t: Table; startOpen?: boolean }) {
         <button type="button" onClick={() => setOpen(true)}>
           Open Move on
         </button>
-        {open && <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} onClose={() => setOpen(false)} onElsewhere={() => undefined} onBlocked={() => undefined} onMoved={() => setOpen(false)} />}
+        {open && <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} {...travelProps} onClose={() => setOpen(false)} onBlocked={() => undefined} onMoved={() => setOpen(false)} />}
       </SceneMoveProvider>
     </ToastHost>
   );
@@ -114,29 +116,20 @@ const hereNow = (t: Table) => world.tables.group_places.find((g) => g.campaign_i
 const placeOf = (t: Table, entryId: string) => world.tables.places.find((p) => p.campaign_id === t.campaign && p.pack_entry_id === entryId && !p.undone)?.id;
 /** What a crossing changes, and its Undo puts back. */
 const state = (t: Table) => ({ clock: clock(t), place: hereNow(t), mode: expeditionRow(t).mode, stepsFrom: expeditionRow(t).steps_from ?? null });
-/** How many Move on pop-ups are open: the list alone, since a plain way has no step (sl-9). */
-const moveSheetsOpen = () => screen.queryAllByRole('dialog', { name: /^Move on:/ }).length;
 
 async function crossToTheBeach(t: Table, user: ReturnType<typeof userEvent.setup>) {
-  const list = within(await screen.findByRole('dialog'));
-  const row = await list.findByRole('group', { name: '0. Arrival' });
-  // The row says it before the tap (sl-9; 81-4): the tap then moves at once.
-  await waitFor(() => expect(row.textContent).toContain('Changes to Trekking, as The Shingle Beach is played'));
-  await user.click(within(row).getByRole('button', { name: 'Walk, 2 turns, to 0. Arrival' }));
+  // The tap moves at once (sl-9): no step stands between.
+  await user.click(await screen.findByRole('button', { name: travelRow('0. Arrival', 'walk, 20 minutes, out of the Sunken Mill') }));
   await waitFor(() => expect(expeditionRow(t).mode).toBe('trek'));
 }
 
 describe('The method at a crossing (EB7)', () => {
-  it('a way inside the same Area says nothing of the method; a way into the beach says what changes', async () => {
+  it('a way into the beach says it leads out of the mill; a way inside the mill does not', async () => {
     const t = await table();
     render(<Page t={t} />);
-    const list = within(await screen.findByRole('dialog'));
-    // The rows say it (sl-9; 81-4): the crossing line under the beach's row once the strip's method is known, none under
-    // the Sluice Gate's, which stays in the same Area.
-    const across = await list.findByRole('group', { name: '0. Arrival' });
-    await waitFor(() => expect(across.querySelector('.destination-row__sub--changes')?.textContent).toBe('Changes to Trekking, as The Shingle Beach is played'));
-    expect(list.getByRole('group', { name: '2. The Sluice Gate' }).textContent).not.toContain('Changes');
-    expect(moveSheetsOpen()).toBe(1);
+    const list = within(await travelList());
+    expect(list.getByRole('button', { name: travelRow('0. Arrival', 'walk, 20 minutes, out of the Sunken Mill') })).toBeTruthy();
+    expect(list.getByRole('button', { name: travelRow('2. The Sluice Gate', 'wading, 10 minutes') })).toBeTruthy();
   }, 30000);
 
   it('the move changes the method in its own request; no time passes for it; the toast says so and the band counts from 1', async () => {
@@ -198,44 +191,34 @@ describe('The method at a crossing (EB7)', () => {
 });
 
 describe('The method by hand (EB7)', () => {
-  async function pickByHand(user: ReturnType<typeof userEvent.setup>, name: string) {
-    await user.click(await screen.findByRole('button', { name: 'Time options' }));
-    await user.click(await screen.findByRole('button', { name: /^Exploration method/ }));
-    const pop = await screen.findByRole('dialog', { name: /Exploration method$/ });
-    // Over the switch, the name of the Area the party is in.
-    await waitFor(() => expect(pop.textContent).toContain('The Sunken Mill'));
-    await user.click(within(pop).getByRole('button', { name }));
+  /** The GM changes the method by hand, by its command: the ⋯ menu lost its row (SB2, #1670). */
+  async function byHand(t: Awaited<ReturnType<typeof table>>, mode: string) {
+    const done = await runCommand(createAppRegistry(), world.db, t.user, changeMethod, { campaignId: t.campaign, expedition: { id: String(expeditionRow(t).id) }, mode });
+    if (!done.ok) throw new Error(done.message);
   }
 
-  it("a pick acts at once, with no toast and the log's Undo; the method in force again changes nothing", async () => {
+  it("changes the method alone, and the log's Undo puts it back; the method in force again changes nothing", async () => {
     const t = await table();
     const start = state(t);
-    render(<Page t={t} startOpen={false} />);
-    const user = userEvent.setup();
-    await pickByHand(user, 'Trekking');
-    await waitFor(() => expect(expeditionRow(t).mode).toBe('trek'));
+    await byHand(t, 'trek');
+    expect(expeditionRow(t).mode).toBe('trek');
     expect(clock(t)).toBe(start.clock);
-    expect(screen.queryByText('Now exploring by Trekking.')).toBeNull();
     expect(world.tables.events.filter((e) => e.type === 'expedition.method')).toHaveLength(1);
     expect((await undoNewestFromLog(world, t.user, t.campaign, 'expedition.method')).ok).toBe(true);
-    await waitFor(() => expect(expeditionRow(t).mode).toBe('delve'));
+    expect(expeditionRow(t).mode).toBe('delve');
     expect(state(t)).toEqual(start);
-    // Delving again, picked while Delving is in force: nothing changes, nothing is logged.
-    await pickByHand(user, 'Delving');
-    await new Promise((r) => setTimeout(r, 200));
+    // Delving again while Delving is in force: nothing changes, nothing is logged.
+    await byHand(t, 'delve');
     expect(world.tables.events.filter((e) => e.type === 'expedition.method' && !e.reverts_event_id)).toHaveLength(1);
   }, 30000);
 
-  it('a pick by hand holds over a move inside the same Area', async () => {
+  it('a change by hand holds over a move inside the same Area', async () => {
     const t = await table();
+    await byHand(t, 'trek');
     render(<Page t={t} startOpen={false} />);
     const user = userEvent.setup();
-    await pickByHand(user, 'Trekking');
-    await waitFor(() => expect(expeditionRow(t).mode).toBe('trek'));
     await user.click(screen.getByRole('button', { name: 'Open Move on' }));
-    const inside = await within(await screen.findByRole('dialog', { name: /where to\?/ })).findByRole('group', { name: '2. The Sluice Gate' });
-    expect(inside.textContent).not.toContain('Changes');
-    await user.click(within(inside).getByRole('button', { name: 'Wading, 1 turn, to 2. The Sluice Gate' }));
+    await user.click(within(await travelList()).getByRole('button', { name: travelRow('2. The Sluice Gate') }));
     await waitFor(() => expect(hereNow(t)).toBe(placeOf(t, 'sluice')));
     expect(expeditionRow(t).mode).toBe('trek');
   }, 30000);

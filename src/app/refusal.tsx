@@ -14,6 +14,8 @@ export interface Refusal {
   sheet: ReturnType<typeof useBlockedSheet>['sheet'];
   /** The part's root's `onClickCapture`: hears which button the tap is on. */
   heard: (event: SyntheticEvent) => void;
+  /** The tapped button where it stands outside the part's tree: the GM's page's tiles act through the strip (#1669). */
+  from: (button: Element | null | undefined) => void;
   /** A refusal known at once: the pop-up from the tapped button, else the centred pop-up. */
   refuse: (title: string, why?: string) => void;
   /** An error back from a command: the pop-up from the tapped button while it is on screen, else the error toast. */
@@ -34,12 +36,18 @@ export function usePartRefusal(): Refusal {
     document.addEventListener('click', forget, true);
     return () => document.removeEventListener('click', forget, true);
   }, []);
-  const tappedOnScreen = () => (onScreen(tapped.current) ? tapped.current : null);
+  // An item of the ⋯ leaves with its menu as it is tapped, so it holds no pop-up: the reason would go with it, unread
+  // (#1805). One that stays, a pressed button, does.
+  const leaving = (button: Element) => button.closest('.more-menu__panel') !== null && !button.hasAttribute('aria-pressed');
+  const tappedOnScreen = () => (onScreen(tapped.current) && !leaving(tapped.current) ? tapped.current : null);
   return {
     sheet: blocked.sheet,
     heard: (event) => {
       const target = event.target instanceof Element ? event.target : null;
       tapped.current = target?.closest('button, [role="button"], [role="switch"]') ?? null;
+    },
+    from: (button) => {
+      if (button) tapped.current = button;
     },
     refuse: (title, why = '') => blocked.explain(title, why, tappedOnScreen()),
     failed: (words) => {

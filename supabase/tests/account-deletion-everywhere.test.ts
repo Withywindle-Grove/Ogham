@@ -6,8 +6,9 @@
 //   1. Every link starts set to the account that made the row (the GM's rows, Player A's character, note, sheet change
 //      and the question the GM asked them), so the deletions below have something to empty.
 //   2. A link to an account that still stands can't be emptied by hand, by the GM or with the secret key.
-//   3. Deleting a player who made a character, a note and a sheet change, and was asked a question, succeeds; each row
-//      stays, with its link to them emptied.
+//   3. Deleting a player who made a character, a note and a sheet change, was asked a question, and has a put-away mark
+//      and Notes of their own (#1658), a picture put away (#1664) and a trap's alert (#1796), succeeds; each row stays,
+//      with its link to them emptied.
 //   4. After that player's deletion, the GM's Undo of an earlier change to the player's character still works (the
 //      database's own lines for the emptied links are not later changes).
 //   5. After that player's deletion, another player can't read or change the GM's question to them: a question with
@@ -74,7 +75,35 @@ beforeAll(async () => {
   await make('table_reads', 'created_by', { table_id: 'bog-things', roll: '3', row_text: 'A heron' });
   await make('expedition_places', 'created_by', { expedition_id: expedition, name: 'The Drowned Stair', mode: 'dungeon' });
   await make('gm_messages', 'created_by', { body: 'The water rises.' });
-  question = await make('requests', 'created_by', { kind: 'askGm', direction: 'gmAsks', actor_id: world.wrenId, requester_id: world.playerA.id });
+  // A row of the place's book text shown (#1657): no signed-in person may insert one, so the secret key does, as the GM's.
+  const bookRow = { campaign_id: c, place_id: place, group_number: 1, row_id: 'arrive', words: { blocks: [{ p: 'Water on the stair.' }] }, book_order: 1, created_by: world.gm.id };
+  gmRows.place_row_shows = { id: (must(await world.admin.from('place_row_shows').insert(bookRow).select('id').single()) as { id: string }).id, link: 'created_by' };
+  // The GM's way of exploring for the place (#1663): made through its function alone, so the secret key does it here too.
+  const chosen = { campaign_id: c, place_id: place, way: 'waterborne', created_by: world.gm.id };
+  gmRows.exploration_choices = { id: (must(await world.admin.from('exploration_choices').insert(chosen).select('id').single()) as { id: string }).id, link: 'created_by' };
+  // The party's plan on a level's map (#1790), with the marker it was drawn from: made through its functions alone too.
+  const insert = async (table: string, row: Record<string, unknown>) => (must(await world.admin.from(table).insert({ campaign_id: c, ...row }).select('id').single()) as { id: string }).id;
+  const plan = await insert('assets', { kind: 'map', name: 'The Drowned Stair, a plan', visibility: 'gm' });
+  const grid = await insert('level_grids', { place_id: place, asset_id: plan, width: 5, height: 5, feet: 5, pixels: 70, walls: [], doors: [] });
+  const marker = await insert('grid_moves', { group_number: 1, grid_id: grid, kind: 'place', path: [[1, 1]], at_col: 1, at_row: 1, feet: 0, clock_seconds: 0, explored: [[1, 1]] });
+  gmRows.group_plans = { id: await insert('group_plans', { group_number: 1, grid_id: grid, from_move_id: marker, visit_id: visit, path: [[2, 1]], created_by: world.gm.id }), link: 'created_by' };
+  // The party's open night (#1804): made through its function alone too.
+  gmRows.group_nights = { id: await insert('group_nights', { expedition_id: expedition, group_number: 1, began_at: 0, ends_at: 32400, created_by: world.gm.id }), link: 'created_by' };
+  // Who a place's rule caught (#1911): made through its function alone too.
+  gmRows.rule_hits = {
+    id: await insert('rule_hits', {
+      group_number: 1, place_id: place, pack_id: crypto.randomUUID(), entry_id: 'drowned-stair', rule_id: 'slick-steps', rule_name: 'Slick steps', place_name: 'The Drowned Stair',
+      hits: [{ actor: world.wrenId, name: 'Wren', damage: 1 }], created_by: world.gm.id,
+    }),
+    link: 'created_by',
+  };
+  // A trap sprung on Player A's character (#1796), and the alert, which is Player A's.
+  gmRows.trap_changes = {
+    id: await insert('trap_changes', { place_id: place, row_id: 'low-step', state: 'sprung', trap_name: 'The low step', caught: [{ actor: world.wrenId, name: 'Wren', damage: 1, words: [] }], created_by: world.gm.id }),
+    link: 'created_by',
+  };
+  await insert('trap_alerts', { change_id: gmRows.trap_changes.id, actor_id: world.wrenId, player_user_id: world.playerA.id, damage: 1, effects: [] });
+  question = await make('requests', 'created_by',{ kind: 'askGm', direction: 'gmAsks', actor_id: world.wrenId, requester_id: world.playerA.id });
   // The party's request: the GM asks everyone, no player and no character.
   partyAsk = (must(await gm.from('requests').insert({ campaign_id: c, kind: 'escapeRoll', direction: 'gmAsks', text: 'Everyone: swim for it.' }).select('id').single()) as { id: string }).id;
   // A change to Player A's character, made by the GM before the player's account goes.
@@ -87,6 +116,26 @@ beforeAll(async () => {
   const asked = await a.rpc('request_sheet_change', { actor: world.wrenId, field: 'hpMax', label: 'Max HP', to_value: 12 });
   if (asked.error) throw asked.error;
   sheetChange = (must(await world.admin.from('sheet_changes').select('id').eq('actor_id', world.wrenId))[0] as { id: string }).id;
+  // Player A's own mark and Notes (#1658).
+  const away = await a.rpc('put_notice_away', { campaign: c, notice_kind: 'level', notice_about: 'level-4' });
+  if (away.error) throw away.error;
+  const wrote = await a.rpc('write_player_notes', { campaign: c, body: 'The eels know the stair.' });
+  if (wrote.error) throw wrote.error;
+  // A vote Player A called and voted in, still open (#1660).
+  const vote = (must(await world.admin.from('scene_votes').insert({ campaign_id: c, called_by: world.playerA.id, ends_at: new Date(Date.now() + 180_000).toISOString() }).select('id').single()) as { id: string }).id;
+  must(await world.admin.from('scene_ballots').insert({ vote_id: vote, campaign_id: c, player_user_id: world.playerA.id, choice: 'nay' }).select('id'));
+  // The GM's timer, paused (#1666): it is linked to no person.
+  must(await world.admin.from('campaign_timers').insert({ campaign_id: c, minutes: 7, paused_seconds: 90 }).select('id'));
+  // A suggestion Player A sent and passed on, and their own mark of putting it away (#1661).
+  const suggestion = (must(await world.admin.from('scene_suggestions').insert({ campaign_id: c, player_user_id: world.playerA.id, actor_id: world.wrenId, kind: 'wait', wait_for: 'dusk', to_gm: true, passed_by: world.playerA.id, passed_at: new Date().toISOString() }).select('id').single()) as { id: string }).id;
+  must(await world.admin.from('scene_suggestions_put_away').insert({ campaign_id: c, suggestion_id: suggestion, by_user_id: world.playerA.id, by_gm: false }).select('id'));
+  // A creature's picture shown to the party (#1664), put in as the GM's; Player A put it away.
+  const copy = (must(await world.admin.from('assets').insert({ campaign_id: c, kind: 'mapView', visibility: 'gm' }).select('id').single()) as { id: string }).id;
+  const pack = (must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: c, name: 'Reedmouth homebrew', kind: 'homebrew' }).select('id').single()) as { id: string }).id;
+  const shown = { campaign_id: c, group_number: 1, pack_id: pack, entry_kind: 'statBlock', entry_id: 'bog-lurker', entry_name: 'Bog lurker', asset_id: copy, alt: 'A pale eye.', created_by: world.gm.id };
+  gmRows.picture_shows = { id: (must(await world.admin.from('picture_shows').insert(shown).select('id').single()) as { id: string }).id, link: 'created_by' };
+  const closed = await a.rpc('put_picture_away', { campaign: c, players_copy: copy });
+  if (closed.error) throw closed.error;
 }, 300_000);
 
 afterAll(async () => {
@@ -121,6 +170,16 @@ describe('deleting an account keeps every row it is linked to', () => {
     expect(await rowOf('notes', note, 'text, created_by')).toEqual([{ text: 'The eels follow the lantern.', created_by: null }]);
     expect(await rowOf('sheet_changes', sheetChange, 'to_value, requester_id, created_by')).toEqual([{ to_value: 12, requester_id: null, created_by: null }]);
     expect(await rowOf('requests', question, 'requester_id, created_by')).toEqual([{ requester_id: null, created_by: world.gm.id }]);
+    const own = async (table: string, columns: string) => must(await world.admin.from(table).select(columns).eq('campaign_id', world.campaignId)) as unknown as Record<string, unknown>[];
+    expect(await own('player_marks', 'about, player_user_id')).toEqual([{ about: 'level-4', player_user_id: null }]);
+    expect(await own('player_notes', 'body, player_user_id')).toEqual([{ body: 'The eels know the stair.', player_user_id: null }]);
+    expect(await own('trap_alerts', 'damage, player_user_id')).toEqual([{ damage: 1, player_user_id: null }]);
+    expect(await own('scene_votes', 'called_by, state')).toEqual([{ called_by: null, state: 'open' }]);
+    expect(await own('scene_ballots', 'choice, player_user_id')).toEqual([{ choice: 'nay', player_user_id: null }]);
+    expect(await own('campaign_timers', 'minutes, paused_seconds')).toEqual([{ minutes: 7, paused_seconds: 90 }]);
+    expect(await own('scene_suggestions', 'wait_for, player_user_id, passed_by')).toEqual([{ wait_for: 'dusk', player_user_id: null, passed_by: null }]);
+    expect(await own('scene_suggestions_put_away', 'by_gm, by_user_id')).toEqual([{ by_gm: false, by_user_id: null }]);
+    expect(await own('picture_put_aways', 'undone, player_user_id')).toEqual([{ undone: false, player_user_id: null }]);
   });
 
   it("after that player's deletion, the GM's Undo of an earlier change to their character still works", async () => {
@@ -186,9 +245,9 @@ describe("deleting an account keeps a player's requests, the messages sent to th
     const toWren = await second.gm.db.rpc('send_messages', { campaign: c, to_characters: [second.wrenId], body: 'The eels are watching you.' });
     if (toWren.error) throw toWren.error;
     thread = (must(await second.admin.from('messages').select('id').eq('campaign_id', c).eq('actor_id', second.wrenId))[0] as { id: string }).id;
-    const note = await second.gm.db.rpc('send_message', { campaign: c, body: 'A cold wind off the marsh.', kind: 'text', keep: false, burn: false, to_characters: [second.wrenId] });
-    if (note.error) throw note.error;
-    recipient = (must(await second.admin.from('message_recipients').select('id').eq('campaign_id', c).eq('actor_id', second.wrenId))[0] as { id: string }).id;
+    // A message of the older kind: no function writes one any more, but its rows stay (audit row 44).
+    const note = (must(await second.admin.from('gm_messages').insert({ campaign_id: c, body: 'A cold wind off the marsh.', everyone: false }).select('id').single()) as { id: string }).id;
+    recipient = (must(await second.admin.from('message_recipients').insert({ message_id: note, campaign_id: c, actor_id: second.wrenId, user_id: second.playerA.id }).select('id').single()) as { id: string }).id;
     // The campaign's own homebrew pack, with an entry and its link to the campaign.
     homebrew = (must(await second.admin.from('packs').insert({ owner_user_id: second.gm.id, campaign_id: c, name: 'Homebrew', kind: 'homebrew' }).select('id').single()) as { id: string }).id;
     homebrewEntry = (must(await second.admin.from('library_entries').insert({ pack_id: homebrew, kind: 'item', pack_entry_id: 'bog-lantern', name: 'Bog lantern' }).select('id').single()) as { id: string }).id;

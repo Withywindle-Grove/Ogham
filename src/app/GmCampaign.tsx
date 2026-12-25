@@ -25,18 +25,20 @@ import {
 } from '../core/gmCampaign.ts';
 import { inviteLink } from '../core/invites.ts';
 import type { Db } from '../core/supabase.ts';
-import { editCharacter, restoreCharacter, reviewCharacter } from '../modules/characters/commands.ts';
+import { restoreCharacter, reviewCharacter } from '../modules/characters/commands.ts';
 import { languageList, languageText } from '../modules/characters/creationGuide.ts';
+import { changeCreation } from './creationRecord.ts';
 import { exceptionsOf, withoutException } from './creationReview.ts';
 import { creationShown } from './patronGarb.ts';
 import { patronFirstForGm, patronNeededIn } from '../modules/characters/patrons.ts';
 import { alignmentNamesOf } from '../modules/characters/whoTheyAre.ts';
-import { loadFieldDefinitions, type FieldDefinition, type FieldValues } from '../modules/characters/fields.ts';
+import { loadFieldDefinitions, type FieldDefinition } from '../modules/characters/fields.ts';
 import { CampaignHeading, EditCampaignDialog, useCampaignHeading } from './CampaignHeading.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { canShare, copyText, shareLink } from './clipboard.ts';
 import { CharacterSheet } from './CharacterSheet.tsx';
 import { CompaniesEditor } from './CompaniesEditor.tsx';
+import { GmNotesList } from './GmNotes.tsx';
 import { PackScreen } from './PackScreen.tsx';
 import { Portrait } from './Portrait.tsx';
 import { RemoveCharacter } from './RemoveCharacter.tsx';
@@ -45,7 +47,7 @@ import { RetireCampaign, RetiredBanner, RetiredRailMark } from './Retired.tsx';
 import { SettingRules } from './SettingRules.tsx';
 import { registry } from './services.ts';
 import { BelowTopRowProvider, TopRow } from './TopRow.tsx';
-import { CampaignMenuProvider, DrawerSections } from './shellMenu.tsx';
+import { CampaignMenuProvider, DrawerSections, type CampaignMenu } from './shellMenu.tsx';
 import './GmCampaign.css';
 import { LogSheet, useLogVersion } from './campaignLog.tsx';
 import { useMedia, usePhone, useWide } from './useWide.ts';
@@ -78,15 +80,19 @@ import { characterFigures } from './fromSetting.ts';
 import { hasSpells } from './MagicTab.tsx';
 import type { PlayerTab } from './navTabs.ts';
 import { PlayerScreen } from './PlayerScreen.tsx';
-import { PlayerViewContext, type WaitingTarget } from './playerView.ts';
-import { LogView } from './LogView.tsx';
+import { PlayerViewContext, type PlayerView, type WaitingTarget } from './playerView.ts';
 import { PartyGroups } from './PartyGroups.tsx';
+import { ScenePopUpScope } from '../ui/Dialog.tsx';
 import { SceneCardProvider } from './sceneCard.tsx';
 import { SceneMoveProvider } from './sceneMove.tsx';
 import { SceneLightProvider } from './sceneLight.tsx';
+import { Exploration } from './Exploration.tsx';
+import { GmScenePageProvider } from './gmScenePageNow.tsx';
 import { CardHost, SceneWaitingProvider, useWaitingSource, useWaitingState, WithoutWaiting, type SceneStub, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { SceneTime } from './SceneTime.tsx';
-import type { SceneTopWords } from './SceneBarWords.tsx';
+import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
+import { GmNoticesProvider } from './gmNotices.tsx';
+import { GmTimers } from './gmTimers.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
@@ -106,6 +112,30 @@ const SHORT = '(max-height: 500px)';
 
 // The GM's Campaign screen: Players and characters, Companies, the Party stash, Setting rules (character fields) and
 // the Log. More sections arrive later.
+/**
+ * The app menu inside a campaign, for the GM: the campaign's own items, then GM notes (scene-build SB6; #1677), whose
+ * list opens over whichever screen the menu was opened from.
+ */
+function GmMenu({ db, user, campaignId, gm, children, ...menu }: { db: Db; user: CurrentUser; campaignId: string; children: ReactNode } & CampaignMenu) {
+  const [notes, setNotes] = useState(false);
+  return (
+    <CampaignMenuProvider
+      {...menu}
+      gm={
+        <>
+          {gm}
+          <MenuItem icon="quill-ink" onClick={() => setNotes(true)}>
+            GM notes
+          </MenuItem>
+        </>
+      }
+    >
+      {children}
+      {notes && <GmNotesList db={db} user={user} campaignId={campaignId} onClose={() => setNotes(false)} />}
+    </CampaignMenuProvider>
+  );
+}
+
 export function GmCampaign({
   db,
   user,
@@ -166,8 +196,9 @@ export function GmCampaign({
   const phone = usePhone();
   const [logOpen, setLogOpen] = useState(false);
   const logOpener = useRef<HTMLElement | null>(null);
-  // The Scene's session line and date, for the Menu bar (gpp-3; 93-22): SceneTime hands them up while Scene is open.
-  const [sceneTop, setSceneTop] = useState<SceneTopWords | null>(null);
+  // The Scene's header (scene-build SB2, #1670): the top row leaves its places while Scene is open, and SceneTime fills them.
+  const sceneHeader = useSceneHeaderHost();
+  const scene = section === 'scene' ? sceneHeader : undefined;
   // Players → Party stash, opened like a character's pack.
   const [stashOpen, setStashOpen] = useState(false);
   // Bumped when setting rules add character fields, so the list below shows them.
@@ -176,8 +207,9 @@ export function GmCampaign({
   const [fieldsFocus, setFieldsFocus] = useState(0);
   // The full sheet: View sheet on a character with no Player tab yet (waiting, sent back, a draft; d5-22).
   const [sheetFor, setSheetFor] = useState<string | null>(null);
-  // The GM's view as the player (tfg-1; page 32): a row's View sheet, Pack, Magic or Scene opens it on that tab.
-  const [viewing, setViewing] = useState<{ id: string; name: string; tab: ViewTab } | null>(null);
+  // The GM's view as the player (tfg-1; page 32): a row's View sheet, Pack, Magic or Scene opens it on that tab,
+  // and a circle of the Scene's marching order on the Player tab (gms-2); its way back leads `from` where it opened.
+  const [viewing, setViewing] = useState<{ id: string; name: string; tab: ViewTab; from: NonNullable<PlayerView['back']> } | null>(null);
   // "Go to Waiting for you" from the view's player-only pop-ups (pg32-5, pg32-6): where it opens, counted so a second
   // tap at the same request opens it again.
   const [waitingAt, setWaitingAt] = useState<{ at: WaitingTarget; n: number } | null>(null);
@@ -278,7 +310,7 @@ export function GmCampaign({
         aria-label={label}
         onClick={() => {
           setWaitingAt(null);
-          setViewing({ id: character.id, name: character.name, tab });
+          setViewing({ id: character.id, name: character.name, tab, from: 'Players' });
         }}
       >
         {words}
@@ -394,7 +426,7 @@ export function GmCampaign({
   }, [atChange, changeAt]);
 
   // The GM's campaign items in every ⋯ inside the campaign (N17, ruled 2026-10-28): only what isn't a tab (ruled
-  // 2026-10-26): Parties (the drawer's word, mpd-5; the section is headed Parties too), then This device. Handouts (M5) joins it when it's built, if it isn't a tab. From a
+  // 2026-10-26): Parties (the drawer's word, mpd-5; the section is headed Parties too), GM notes (`GmMenu`, #1677), then This device. Handouts (M5) joins it when it's built, if it isn't a tab. From a
   // sub-screen (the stash, a pack, a sheet) Companies goes back to Players first.
   const campaignItems = withCompanies && (
     <MenuItem
@@ -437,7 +469,7 @@ export function GmCampaign({
 
   if (stashOpen) {
     return (
-      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
+      <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows}>
       <BelowTopRowProvider below={compactStrip}>
         <section className="gm gm--sub">
           <TopRow back="Players" onBack={() => setStashOpen(false)} />
@@ -445,14 +477,14 @@ export function GmCampaign({
           <PackScreen db={db} user={user} campaign={campaign} carrierId={null} onChanged={reload} />
         </section>
             </BelowTopRowProvider>
-    </CampaignMenuProvider>
+    </GmMenu>
     );
   }
 
   if (viewing) {
     // The GM's view as the player (tfg-1; page 32): the character's Player screen, the band under its top row.
     return (
-      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
+      <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows}>
         <CharacterView
           db={db}
           user={user}
@@ -460,6 +492,7 @@ export function GmCampaign({
           characterId={viewing.id}
           name={viewing.name}
           startTab={viewing.tab}
+          back={viewing.from}
           fieldDefs={fieldDefs}
           wide={wide}
           bar={bar}
@@ -478,7 +511,7 @@ export function GmCampaign({
             reload();
           }}
         />
-      </CampaignMenuProvider>
+      </GmMenu>
     );
   }
 
@@ -491,17 +524,17 @@ export function GmCampaign({
       reload();
     };
     return (
-      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
+      <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows}>
         <BelowTopRowProvider below={compactStrip}>
           <CharacterSheet key={editFor} db={db} user={user} characterId={editFor} backLabel="Players" onBack={back} onEdited={back} />
         </BelowTopRowProvider>
-      </CampaignMenuProvider>
+      </GmMenu>
     );
   }
 
   if (sheetFor) {
     return (
-      <CampaignMenuProvider gm={campaignItems} device={deviceRows}>
+      <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows}>
       <BelowTopRowProvider below={compactStrip}>
         <CharacterSheet
           db={db}
@@ -515,7 +548,7 @@ export function GmCampaign({
           }}
         />
             </BelowTopRowProvider>
-    </CampaignMenuProvider>
+    </GmMenu>
     );
   }
 
@@ -552,9 +585,8 @@ export function GmCampaign({
         mark: <RetiredRailMark db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />,
         ...(heading.sigilAssetId ? { sigil: <Portrait db={db} campaignId={campaign.id} assetId={heading.sigilAssetId} name={heading.name} size="small" /> } : {}),
         ...(retired ? {} : { titleTap: { label: `Rename ${heading.name} and change its sigil`, onOpen: () => setRenaming(true) } }),
-        // The Scene's session line after Notices, its date before the "!" (gpp-3; 93-22); other sections as before.
-        ...(section === 'scene' && sceneTop ? { session: sceneTop.session, date: sceneTop.date } : {}),
       }}
+      scene={scene}
       catchingUp={pill}
       fold={foldParts(fold, heading.name)}
       scrollAway={!sceneFold}
@@ -568,6 +600,7 @@ export function GmCampaign({
       drawer={campaign.name}
       logTab
       catchingUp={pill}
+      scene={scene}
       fold={foldParts(fold, campaign.name)}
       scrollAway={!sceneFold}
       phoneRow={{
@@ -601,8 +634,11 @@ export function GmCampaign({
     <WaitingPopUps playersRead={playersCount.read} />
     <HeaderFoldAlerts fold={fold} />
     {/* The drawer's gear opens the campaign's settings, Rules for this campaign (Design on #549). */}
-    <CampaignMenuProvider gm={campaignItems} device={deviceRows} settings={() => setSection('rules')}>
+    <GmMenu db={db} user={user} campaignId={campaign.id} gm={campaignItems} device={deviceRows} settings={() => setSection('rules')}>
       <HeaderFoldProvider fold={fold}>
+      <SceneHeaderProvider header={sceneHeader}>
+      <GmNoticesProvider>
+      <GmTimers db={db} user={user} campaignId={campaign.id} active={onScene && !viewing}>
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}
@@ -624,8 +660,9 @@ export function GmCampaign({
         // A phone (and a phone on its side): the campaign's heading, the retired banner and the tab bar (Log among
         // its tabs). A tablet and a PC have none of them: the Menu bar holds the name, the mark and the drawer.
         <div className="gm__side">
-          {/* The big heading carries the campaign's name and the way into editing it (2026-10-23). */}
-          <CampaignHeading db={db} user={user} campaign={campaign} editable={!retired} titleClassName="gm__title" />
+          {/* The big heading carries the campaign's name and the way into editing it (2026-10-23). Not on the Scene, whose
+              header names no campaign (scene-build SB2; #1670; 97-H1). */}
+          {section !== 'scene' && <CampaignHeading db={db} user={user} campaign={campaign} editable={!retired} titleClassName="gm__title" />}
           <RetiredBanner db={db} user={user} campaign={campaign} onChanged={onRetiredChange} />
           {/* Players carries a quiet count of what waits for the GM: one-off items and characters to approve. */}
           <SectionNav label="Campaign sections" tabs={phone ? gmPhoneTabs(gmWaiting) : gmTabs(gmWaiting)} current={section} onSelect={select} />
@@ -653,19 +690,29 @@ export function GmCampaign({
             {/* A Move…'s checks (alsoWhen) go from the travel card to the time strip's card (build order 8). */}
             {/* Move on (5b-0) runs its moves through the time strip's advance; the GM's place page (5b) mounts it, and
                 its "Waiting for you" holds the strip's encounter cards (sceneWaiting.tsx). */}
+            <ScenePopUpScope.Provider value>
             <SceneCardProvider>
               <SceneMoveProvider>
                 <SceneLightProvider>
+                <GmScenePageProvider>
                 <PartyGroups
                   db={db}
                   user={user}
                   campaign={campaign}
-                  lead={<SceneTime db={db} user={user} campaign={campaign} onTopActions={bar ? setSceneTop : undefined} />}
+                  lead={<SceneTime db={db} user={user} campaign={campaign} />}
+                  // A hireling has no Player tab, and the view has none to show for a character on no one's list (it would
+                  // close at once, pg32-7b): their tap keeps the details, with + Status.
+                  openTab={(marcher) => {
+                    const listed = !Array.isArray(players) || !gmRead || whoseIs(marcher.id, players, gmCharacters) !== 'gone';
+                    return marcher.kind === 'pc' && listed ? () => setViewing({ id: marcher.id, name: marcher.name, tab: 'player', from: 'Scene' }) : null;
+                  }}
                 />
+                <Exploration db={db} user={user} campaignId={campaign.id} />
+                </GmScenePageProvider>
                 </SceneLightProvider>
               </SceneMoveProvider>
             </SceneCardProvider>
-            <LogView db={db} user={user} campaignId={campaign.id} recent={5} />
+            </ScenePopUpScope.Provider>
           </>
         ) : section === 'rules' ? (
           <>
@@ -821,8 +868,11 @@ export function GmCampaign({
       </div>
     </section>
           </BelowTopRowProvider>
+      </GmTimers>
+      </GmNoticesProvider>
+      </SceneHeaderProvider>
       </HeaderFoldProvider>
-    </CampaignMenuProvider>
+    </GmMenu>
     </SceneWaitingProvider>
   );
 }
@@ -901,6 +951,7 @@ function CharacterView({
   characterId,
   name,
   startTab,
+  back,
   fieldDefs,
   wide,
   bar,
@@ -918,6 +969,8 @@ function CharacterView({
   /** The character's name from its row, until the character has read. */
   name: string;
   startTab: ViewTab;
+  /** Where its way back leads ("‹ Players", "‹ Scene"). */
+  back: NonNullable<PlayerView['back']>;
   fieldDefs: FieldDefinition[];
   wide: boolean;
   /** A tablet or a PC: the Menu bar, while the sheet loads or can't be read too (mpd-1). */
@@ -968,6 +1021,7 @@ function CharacterView({
       value={{
         player: owner.player,
         character: shownName,
+        back,
         goToWaiting: onGoToWaiting,
         flag: <SwitchedOffLines db={db} user={user} campaign={campaign} characterId={characterId} flags={flags} onChanged={onFlagChanged} top />,
       }}
@@ -1008,13 +1062,13 @@ function CharacterView({
                   sections: null,
                   notices: (
                     <button type="button" className="button-quiet top-row__back" onClick={onBack}>
-                      ‹ Players
+                      ‹ {back}
                     </button>
                   ),
                 }}
               />
             ) : (
-              <TopRow back="Players" named onBack={onBack} menuLabel="Character options" title={shownName} logTab standard />
+              <TopRow back={back} named onBack={onBack} menuLabel="Character options" title={shownName} logTab standard />
             )}
             {character === 'error' ? (
               <div className="gm__view-error">
@@ -1385,12 +1439,15 @@ function ApprovalRow({
     if (busy || !languagesKey) return;
     const button = tappedButton();
     setBusy(true);
-    const fields = (typeof character.fields === 'object' && character.fields !== null ? character.fields : {}) as FieldValues;
-    const left = languageList(fields[languagesKey]).filter((n) => n.trim().toLowerCase() !== e.name.trim().toLowerCase());
-    const result = await runCommand(registry, db, user, editCharacter, {
-      character,
-      changes: { fields: { ...fields, [languagesKey]: languageText(left) }, creation: withoutException(character.creation, e) },
-    });
+    // Taken off the record and the languages as saved now, not as this screen loaded them (#2163); gone already, nothing is saved.
+    const result = await changeCreation(
+      { db, user, character },
+      (now) => (exceptionsOf(now).some((other) => keyOf(other) === keyOf(e)) ? withoutException(now, e) : null),
+      (fields) => {
+        const languages = languageList(fields[languagesKey]);
+        return { field: { key: languagesKey, value: languageText(languages.filter((n) => n.toLowerCase() !== e.name.trim().toLowerCase())) } };
+      },
+    );
     setBusy(false);
     // The exception's row goes and the review shows the language gone: no toast (table 92-T, a result the screen shows).
     if (result.ok) onReviewed(null);

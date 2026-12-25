@@ -113,7 +113,7 @@ async function townReady(gm: string) {
   const user = await openAs(gm);
   // The GM's band reads "No session yet" before the first session (st-2).
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
-  await typePlace(user, 'Quay Gate', /^Where\?:/, await openDepart(user));
+  await typePlace(user, 'Quay Gate', /^Where: /, await openDepart(user));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Quay Gate' });
   // A description piece: players read the town only once the place itself is shown (review finding 2, ruled B);
@@ -1180,10 +1180,10 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
     await openTab(user, 'Scene');
     return user;
   }
-  /** The pop-up by its title; "Got it" puts it away. */
+  /** The pop-up by its title; ✕ puts it away. */
   async function readAndClose(user: User, title: string) {
     const pop = await screen.findByRole('dialog', { name: title });
-    await user.click(within(pop).getByRole('button', { name: 'Got it' }));
+    await user.click(within(pop).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
   }
 
@@ -1218,7 +1218,7 @@ describe("the player-only buttons in the GM's view (C15d)", () => {
     const before = { events: world.tables.events.length, requests: JSON.stringify(world.tables.requests) };
     await user.click(within(await screen.findByRole('article', { name: 'Sent to the GM' })).getByRole('button', { name: 'Cancel' }));
     const cancel = await screen.findByRole('dialog', { name: 'Only Sam can take back this request' });
-    expect([...cancel.querySelectorAll('.dialog__got-it button')].map((b) => b.textContent)).toEqual(['Go to Waiting for you', 'Got it']);
+    expect([...cancel.querySelectorAll('.dialog__reading-foot button')].map((b) => b.textContent)).toEqual(['Go to Waiting for you']);
     await readAndClose(user, 'Only Sam can take back this request');
     for (const answer of ['Accept', 'Decline']) {
       await user.click(within(await screen.findByRole('article', { name: "The GM's answer" })).getByRole('button', { name: answer }));
@@ -1276,6 +1276,8 @@ describe("a pack's shops in Ask for, by their map numbers (town-rest piece C)", 
       id: `place-${id}`, campaign_id: campaign, name, description: '', version: 1, undone: false, players_name: playersName, pack_id: 'pack-fen', pack_entry_id: id, pack_type: 'location', pack_parent_id: 'quay-gate', pack_key: key,
       region_id: null, terrain_id: null, safety: null, town: {}, settlement: null,
     });
+    // Their own entries in the pack: a number with no entry behind it is not told (#2042).
+    for (const [id, key] of [['reed-market', '3'], ['net-loft', null], ['chapel', '1']]) world.tables.library_entries.push({ id: `loc-${id}`, pack_id: 'pack-fen', kind: 'location', pack_entry_id: id, name: id, data: { parentId: 'quay-gate', ...(key ? { key } : {}) } });
     world.tables.places.push(row('reed-market', 'Reed market', 'The Reed Market', '3'), row('net-loft', 'The Net Loft', '', null), row('chapel', 'The Lantern Chapel', '', '1'));
   }
 

@@ -249,7 +249,7 @@ function campaignOf(target: unknown): string | null {
   return named(target) ?? named(from) ?? named(to);
 }
 
-type RunContext = { reason?: string; requestId?: string };
+type RunContext = { reason?: string; requestId?: string; signal?: AbortSignal };
 
 /** Runs a command: checks permission first, never throws (errors come back as a failed result). */
 export function runCommand<Input, Target, Output>(
@@ -260,7 +260,8 @@ export function runCommand<Input, Target, Output>(
   input: Input,
   /**
    * The reason for a GM ruling, if this run is one (see Command.fiat); and the request id, when this is the same
-   * command tried again (a retry keeps its first id, so the database applies it once).
+   * command tried again (a retry keeps its first id, so the database applies it once). `signal` cancels its requests; a
+   * command shown at once has its queue's own signal in its place.
    */
   context: RunContext = {},
 ): Promise<CommandResult<Output>> {
@@ -311,7 +312,7 @@ async function send<Input, Target, Output>(
     const log = command.log ?? 'simple';
     const fiat = command.fiat?.(user, target) ?? false;
     const tagged =
-      log === 'none' ? db : taggedDb(db, { type: command.name, level: log, fiat, reason: fiat ? context.reason : undefined, requestId }, signal);
+      log === 'none' ? db : taggedDb(db, { type: command.name, level: log, fiat, reason: fiat ? context.reason : undefined, requestId }, signal ?? context.signal);
     // Its log lines will come back over the live connection: they are this page's own (ownWrites.ts).
     if (log !== 'none') noteOwnRequest(requestId);
     let done = false;
@@ -362,9 +363,15 @@ export const STALE_CODE = 'GR409';
 
 export const stale = <T>(): CommandResult<T> => ({ ok: false, reason: 'stale', message: STALE });
 
-/** A database error as a result: refused (42501), saved from an old copy (GR409), or failed with its words. */
+/** What a value over its size limit is answered with (Francis, 23 Dec 2026). */
+export const TOO_LONG = "That's too long to save. Make it shorter, then try again.";
+
+/** Whether the database refused a value for its size: each size limit's constraint is named `…_size` (#1605). */
+const tooLong = (error: { code?: string; message: string }): boolean => error.code === '23514' && /check constraint "\w+_size"/.test(error.message);
+
+/** A database error as a result: refused (42501), saved from an old copy (GR409), too long, or failed with its words. */
 export function fromError<T>(error: { code?: string; message: string }): CommandResult<T> {
-  return error.code === '42501' ? notAllowed() : error.code === STALE_CODE ? stale() : failed(error.message);
+  return error.code === '42501' ? notAllowed() : error.code === STALE_CODE ? stale() : failed(tooLong(error) ? TOO_LONG : error.message);
 }
 
 /**

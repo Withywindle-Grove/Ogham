@@ -232,6 +232,14 @@ describe('the gate (pa-6: request counts only)', () => {
     expect(gate(result({ open: 11, turn: 2, move: 2 }), ['players-scene'])).toEqual(['scene-1 (players-scene): 11 requests on the first open, target about 10']);
   });
 
+  // Purpose (N15): the device whose player has a sent hook is held to a count of its own, above 10: its notices read the
+  // marks, the sends' places, the givers and the ends beside the Scene's one read.
+  it('holds a device with a sent hook to its own count on the first open', () => {
+    const withHook = (open) => ({ ...result({ open, turn: 2, move: 2 }), devices: DEVICES.map((d) => (d.id === 'scene-1' ? { ...d, firstOpen: 14 } : d)) });
+    expect(gate(withHook(14), ['players-scene'])).toEqual([]);
+    expect(gate(withHook(15), ['players-scene'])).toEqual(['scene-1 (players-scene): 15 requests on the first open, target about 14']);
+  });
+
   // Purpose: the 30 in all for seven devices holds only once all four screens of pa-6 are moved.
   it('holds the 30 in all only once all four screens are moved', () => {
     const big = result({ open: 2, turn: 2, move: 2 });
@@ -499,7 +507,7 @@ describe('the speed budgets (spd-2, ST1 #1198)', () => {
   it('fails a timed step the run did not time, unless it is owed', () => {
     const notTimed = (step, kind, screen) => ({ step, words: step, kind, device: 'gm', screen, ms: null, untimed: true });
     const counts = result({ turn: 2, move: 2 });
-    expect(allFails({ ...counts, shown: [notTimed('reminder', 'tap', 'gm-scene')], timeGated: true }, [])).toEqual(['gm (gm-scene): reminder, the tap, not shown: not timed, and the run is meant to time it (fix the run’s mark, or list it as owed)']);
+    expect(allFails({ ...counts, shown: [notTimed('timer', 'tap', 'gm-scene')], timeGated: true }, [])).toEqual(['gm (gm-scene): timer, the tap, not shown: not timed, and the run is meant to time it (fix the run’s mark, or list it as owed)']);
     expect(allFails({ ...counts, shown: [notTimed('next-turn', 'change', 'players-scene')], timeGated: true }, [])).toEqual([]);
     expect(allFails({ ...counts, shown: [notTimed('reveal', 'tap', 'gm-scene')], timeGated: true }, [])).toEqual([]);
     expect(allFails({ ...counts, shown: [notTimed('wander', 'tap', 'gm-scene')], timeGated: true }, [])).toEqual([]);

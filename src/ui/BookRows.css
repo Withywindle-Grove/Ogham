@@ -1,0 +1,419 @@
+/* A place's book text on the Scene's card (BookRows.tsx; #1671; page 97, 97-G1 and 97-H2). Tokens only. Drawn inside
+   `.book-faces`, so its words take the book's face. */
+.book-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  font-size: var(--text-20);
+  line-height: var(--line-body);
+}
+
+.book-rows__row {
+  min-inline-size: 0;
+}
+
+/* The words, then the eye in a column of its own. */
+.book-rows__row--eye {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--tap);
+  gap: var(--space-2);
+  align-items: start;
+}
+
+/* The eye's place is kept while the eyes are being read: no row moves when they come. */
+.book-rows__eye {
+  display: flex;
+  min-block-size: var(--tap);
+  min-inline-size: var(--tap);
+}
+
+/* The quiet eye of the card (97-G1, 97-H1): smaller than the app's own, in the muted ink. */
+.book-rows__eye .eye-toggle {
+  color: var(--muted);
+}
+
+.book-rows__eye .eye-toggle > svg {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+
+.book-rows__glow {
+  display: inline-flex;
+  border-radius: var(--radius);
+}
+
+.book-rows__words {
+  position: relative;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A trap's name (97-G70): bold and underlined as the book's own names, in the ink; its tap lies over the row's own. */
+.book-rows__trap {
+  color: inherit;
+  text-decoration: underline solid currentcolor;
+  text-decoration-thickness: var(--line-control);
+  text-underline-offset: 0.15em;
+  /* A long name breaks with its line; the tap box then widens its first words only. */
+  white-space: normal;
+}
+
+.book-rows__trap::after {
+  inset-inline-start: 0;
+  transform: translateY(-50%);
+  width: var(--tap);
+}
+
+/* A tap covers the words it stands for, at least the tap size; a stat line's own button lies over it. */
+.book-rows__tap {
+  position: absolute;
+  inset: 0;
+  min-block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  cursor: pointer;
+}
+
+.book-rows__tap:active {
+  background: var(--tint);
+}
+
+.book-rows__p {
+  margin: 0;
+  /* A plain text keeps the pack's own line breaks. */
+  white-space: pre-line;
+}
+
+.book-rows__p + .book-rows__p {
+  margin-block-start: var(--space-1);
+}
+
+.book-rows__p strong,
+.book-rows__list strong,
+.book-rows__title {
+  font-weight: var(--weight-book-name);
+}
+
+.book-rows__name {
+  text-decoration: underline;
+  text-decoration-thickness: var(--line-control);
+  text-underline-offset: 0.15em;
+}
+
+.book-rows__heading {
+  margin: 0;
+  color: var(--book-subhead);
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+  line-height: var(--line-heading);
+}
+
+/* The headings that fold (102-G1): a hair rule over each, and one under the last. */
+.book-rows__section {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.book-rows__section:last-child {
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.book-rows__head {
+  align-items: center;
+}
+
+.book-rows__fold {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  inline-size: 100%;
+  min-block-size: calc(var(--tap) + var(--space-3));
+  padding: var(--space-2) 0;
+}
+
+.book-rows__fold--tap {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.book-rows__fold--tap:active {
+  background: var(--tint);
+}
+
+/* Nothing under it: no tap, its words in line with the other headings' words. */
+.book-rows__fold--none {
+  padding-inline-start: var(--space-5);
+}
+
+/* The heavy chevron of 102-G1, its box drawn out so that the words stand 24 px from the edge. */
+.book-rows__fold > .icon {
+  flex: none;
+  margin-inline-start: calc(-1 * var(--space-1));
+  stroke-width: calc(var(--line-control) * 1.5);
+}
+
+/* A trap's heading: the chevron folds alone, its words where the other headings' stand. */
+.book-rows__chevron {
+  display: grid;
+  flex: none;
+  place-items: center start;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  /* 44 px that end where the heading's words begin, so the name's own tap covers none of it. */
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * (var(--space-3) + var(--space-2)));
+  padding: 0 0 0 var(--space-4);
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.book-rows__chevron > .icon {
+  stroke-width: calc(var(--line-control) * 1.5);
+}
+
+.book-rows__fold-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.book-rows__shown {
+  flex: none;
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-text);
+}
+
+/* A shut section's first picture, small (102-G1): it fits the heading's own height, so no heading moves when it comes. */
+.book-rows__small {
+  flex: none;
+  inline-size: var(--tap-hp);
+  block-size: calc(var(--space-6) + var(--space-2));
+  margin-inline-start: var(--space-2);
+  border-radius: var(--radius);
+  object-fit: cover;
+}
+
+.book-rows__under:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding-block-end: var(--space-4);
+}
+
+/* A picture of the text (102-G2): as wide as the words at most, a small one in the middle; a tall one still fits a screen. */
+.book-rows__picture {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 80vh;
+  margin-inline: auto;
+  border-radius: var(--radius-card);
+}
+
+.book-rows__aloud {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--line-strong) solid var(--light-glow);
+}
+
+.book-rows__mark {
+  margin-inline-end: var(--space-2);
+  color: var(--book-label);
+  font-size: var(--text-16);
+}
+
+.book-rows__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.book-rows__list {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+ul.book-rows__list {
+  list-style: none;
+}
+
+ul.book-rows__list > li::before {
+  margin-inline-end: var(--space-2);
+  color: var(--book-label);
+  content: '▸' / '';
+  font-size: var(--text-14);
+}
+
+/* A player's card (97-P2): a name is bold alone. */
+.book-rows--players .book-rows__name {
+  text-decoration: none;
+}
+
+/* A box without its shade keeps its air above and below. */
+.book-rows__row--box {
+  padding-block: var(--space-2);
+}
+
+/* The shaded boxes. With an eye, the shade is the words' alone and the eye stands beside it. */
+.book-rows__box:not(.book-rows__row--eye),
+.book-rows__box.book-rows__row--eye > .book-rows__words {
+  min-block-size: var(--tap-step);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid color-mix(in srgb, var(--muted) 30%, transparent);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+/* The tap covers the box's padding too. */
+.book-rows__box:not(.book-rows__row--eye) {
+  position: relative;
+}
+
+.book-rows__box:not(.book-rows__row--eye) > .book-rows__words {
+  position: static;
+}
+
+/* A Danger box never has an eye, so its box is its row. */
+.book-rows__box--danger:not(.book-rows__row--eye) {
+  border-inline-start: var(--line-strong) solid var(--accent);
+}
+
+.book-rows__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.book-rows__inner > .book-rows__p + .book-rows__p {
+  margin-block-start: 0;
+}
+
+.book-rows__entry {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-name);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.book-rows__descriptor {
+  font-style: italic;
+}
+
+.book-rows__stat {
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid color-mix(in srgb, var(--muted) 30%, transparent);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  color: var(--ink);
+}
+
+.book-rows__stat--tap {
+  position: relative;
+  min-block-size: var(--tap);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.book-rows__stat--tap:active {
+  background: var(--tint);
+}
+
+.book-rows__table-wrap {
+  overflow-x: auto;
+}
+
+/* A table's tap covers the whole table, the part that scrolls sideways too; its eyes lie over it. */
+.book-rows__table-tap {
+  position: relative;
+  min-inline-size: min-content;
+}
+
+.book-rows__table-tap .book-rows__table-eye {
+  position: relative;
+}
+
+.book-rows__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-16);
+}
+
+.book-rows__table caption {
+  padding-block-end: var(--space-2);
+  font-size: var(--text-20);
+  text-align: start;
+}
+
+.book-rows__die {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+}
+
+.book-rows__table th,
+.book-rows__table td {
+  padding: var(--space-1) var(--space-2);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+/* A player's narrow card never breaks a word in two for another column's long one: the table scrolls (97-Q10). */
+.book-rows--players :is(.book-rows__table th, .book-rows__table td) {
+  overflow-wrap: break-word;
+}
+
+.book-rows__table td {
+  border-block-start: var(--line-hair) dotted var(--control);
+}
+
+.book-rows__table--by-roll td:first-child,
+.book-rows__table--by-roll th:first-child {
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-weight: var(--weight-heading);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.book-rows__table .book-rows__table-eye {
+  inline-size: var(--tap);
+  padding: 0;
+}
+
+.book-rows__source {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+@media (max-width: 599px) {
+  .book-rows__aloud {
+    padding-inline-start: var(--space-3);
+  }
+
+  .book-rows__box:not(.book-rows__row--eye),
+  .book-rows__box.book-rows__row--eye > .book-rows__words {
+    padding: var(--space-3);
+  }
+
+  .book-rows {
+    font-size: var(--text-16);
+  }
+
+  .book-rows__aloud,
+  .book-rows__table caption {
+    font-size: inherit;
+  }
+}

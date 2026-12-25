@@ -16,7 +16,7 @@ import { attachedPacksOf, ruleSourcesOf, type AttachedPacks } from './attachedPa
 import type { CampaignEntry, CampaignPack } from './campaignPacks.ts';
 import { isAllowedKey, partKey, pickKey } from './campaignAllowed.ts';
 import { fieldsFor, fieldsOff, optionGate, withAbilitiesInPlay, type FieldFor } from './optionGate.ts';
-import { resolveRules } from './options.ts';
+import { rulesInPlay } from './rulesSetRead.ts';
 import { applyPatches, patchesInPlay, readPatches, type Patch } from './patches.ts';
 import { ruleGroupsOf, type RuleGroup, type RuleSource } from './ruleGroups.ts';
 import { withClassReach } from './raceReach.ts';
@@ -25,6 +25,7 @@ import { choicesWithPackKeys, choiceWords } from './settingChoices.ts';
 import { entryKey, resolveStack, stackOrder, type ResolvedEntry } from './stack.ts';
 import { partOff } from './supplementParts.ts';
 import { pickOff } from './supplementGroups.ts';
+import { withFacesMarked } from './itemFace.ts';
 import { titledData } from './sourceTitles.ts';
 
 // The module's whole interface in one place: the readers it settles the choices with, and the attached packs' value.
@@ -65,11 +66,12 @@ export interface CampaignSetting {
    * (kindredLines.ts `kindredsOf`). Absent in fixtures built by hand: read as none, and no row has a line.
    */
   racesAsWritten?: ResolvedEntry[];
-  /** The rules sets with their optional rules applied, lowest in the stack first. */
+  /** The rules sets in play with their optional rules applied, lowest in the stack first; one an option switches off is left out (#936). */
   rulesSets: Record<string, unknown>[];
   /**
-   * The same rules sets, in the same order, each with its pack and its `optionOff` mark (the encounter rules' pop-up
-   * reads its pack's name from it, encounterRulesOf.ts). Absent in fixtures built by hand: read as none.
+   * The same rules sets, in the same order, each with its pack; here one an option switches off stays, marked
+   * `optionOff`, so a reader leaves it out itself (encounterRulesOf.ts, usePartyXp.ts `xpPackName`). Absent in
+   * fixtures built by hand: read as none.
    */
   rulesSetsByPack?: { packId: string; optionOff?: string; rules: Record<string, unknown> }[];
   /** The campaign's items after stacking (one per id: the winner), marked as in `all`. */
@@ -150,13 +152,29 @@ export function bookView<T extends CampaignEntry>(packs: CampaignPack[], entries
   return current.filter((e) => !off.has(ownKey(e)));
 }
 
+/** The kinds that say whether a rules set counts: itself, the optional rules, and the patches that may take it away. */
+const SAYS_IF_IN_FORCE: ReadonlySet<string> = new Set(['rulesSet', 'option', 'patch']);
+
+/**
+ * A campaign's entries as read, less the rules sets that give it nothing (one an option switches off, a part not allowed,
+ * one a pack no longer has; #2048): for a screen that reads the raw entries for something else and a rules set beside
+ * them (a coin's word, a category's), and has no setting in play. The setting in play's own answer (`bookView`), asked of
+ * the few kinds that decide it: of a rules set two packs hold, every copy in force stays, as in `bookView`.
+ */
+export function withRulesSetsInForce<T extends CampaignEntry>(packs: CampaignPack[], entries: readonly T[]): T[] {
+  const inForce = new Set(bookView(packs, entries.filter((e) => SAYS_IF_IN_FORCE.has(e.kind))));
+  return entries.filter((e) => e.kind !== 'rulesSet' || inForce.has(e));
+}
+
 /**
  * The setting in play: a campaign's setting rules from its packs and entries (the calendars already added) and its
  * settings, all held in memory (the app's loadCampaignSetting hands them in), so every screen, test and the options
  * audit against the real packs read a stack the same way. With the setting, the settled choices, the attached packs
  * and the rule sources (spec setting-in-play).
  */
-export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], settings: Record<string, unknown> | null): SettingInPlay {
+export function settingInPlay(packs: CampaignPack[], sent: CampaignEntry[], settings: Record<string, unknown> | null): SettingInPlay {
+  // An item sent as its face is marked first, before anything below is laid over its data (hard rule 5).
+  const entries = withFacesMarked(sent);
   // The campaign's allowed parts and pick-many members (campaignAllowed.ts; sp-8, sp-11, sp-3): one gate per pack, since
   // part and member ids are each pack's own. An entry its gate keeps out is marked off below, with the reserved key that
   // keeps it out ("$part:<id>", "$pick:<id>"), and kept, so a character who has it still reads it (sp-5). A copy kept
@@ -234,19 +252,37 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
   const ownChoices = (pack: CampaignPack) =>
     Object.fromEntries(Object.entries(pack.optionChoices).filter(([id]) => !isAllowedKey(id) && !stacked.some((e) => e.kind === 'option' && e.packEntryId === id && e.packId === pack.packId)));
   const bottomUp = [...stackOrder(packs)].reverse();
-  const sets = bottomUp.flatMap((pack) =>
-    resolved
-      .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !keptOut(e))
-      .map((e) => ({ pack, optionOff: e.optionOff, rules: resolveRules(e.data, { ...choices, ...ownChoices(pack) }) })),
+  // Each rules set from the copy its pack wrote: its own byOption first, then the patches (07; #1972).
+  const rulesBySet = new Map(
+    bottomUp.flatMap((pack) => {
+      const own = { ...choices, ...ownChoices(pack) };
+      return entries
+        .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId)
+        .map((e) => [ownKey(e), titledData(rulesInPlay(e, patches, own), titlesOf.get(pack.packId) ?? {})] as const);
+    }),
   );
+  const rulesOf = (e: CampaignEntry) => rulesBySet.get(ownKey(e)) ?? {};
+  // One an option switches off doesn't hide another pack's rules set of the same id: the highest of those in force counts
+  // in its place, as if the one switched off were not there (#1971).
+  const winners = resolved.filter((e) => e.kind === 'rulesSet' && !keptOut(e));
+  const inPlaceOf = (off: ResolvedEntry): ResolvedEntry[] =>
+    order
+      .flatMap((pack) => entries.filter((e) => e.packId === pack.packId && e.packId !== off.packId && entryKey(e) === entryKey(off) && !e.removed))
+      .map((e) => inPlayOf<ResolvedEntry>({ ...e, alsoIn: [], preferred: false }))
+      .filter((e) => !e.optionOff)
+      .slice(0, 1);
+  const read = [...winners, ...winners.filter((e) => e.optionOff).flatMap(inPlaceOf)];
+  const sets = bottomUp.flatMap((pack) => read.filter((e) => e.packId === pack.packId).map((e) => ({ pack, optionOff: e.optionOff, rules: rulesOf(e) })));
+  // One an option switches off says nothing: no rule below reads it (#936, #1971).
+  const inForce = sets.filter((s) => !s.optionOff).map((s) => s.rules);
   // The burden reads every pack's rules set, a copy another pack's rules set of the same id hides in the stack too
   // (FX2-5, #746, item 5): each through its own pack's choices and the patches in play, lowest first, so a higher
   // pack's section fills in only what it says, as the load method offered it (loadMethod.ts). Without it a higher
   // rules set of the same id giving only an armour key hid the lower pack's coin levels, and the tile read no load.
   const burdenSets = bottomUp.flatMap((pack) =>
     entries
-      .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !e.removed && !keptOut(e))
-      .map((e) => ({ pack, rules: resolveRules(inPlayOf({ ...e, alsoIn: [], preferred: false }).data, { ...choices, ...ownChoices(pack) }) })),
+      .filter((e) => e.kind === 'rulesSet' && e.packId === pack.packId && !e.removed && !inPlayOf<ResolvedEntry>({ ...e, alsoIn: [], preferred: false }).optionOff)
+      .map((e) => ({ pack, rules: rulesOf(e) })),
   );
   const sections = burdenSets.map(({ pack, rules }) => ({ pack, section: rules.encumbrance }));
   const giving = sections.filter((s) => s.section && typeof s.section === 'object');
@@ -262,7 +298,7 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
     // Every pack's copy, as the campaign plays it: its own byOption and the attached packs' patches, as for `all`.
     xpTables: entries.filter((e) => e.kind === 'xpTable').map((e) => inPlayOf({ ...e, alsoIn: [], preferred: false })),
     ruleGroups,
-    rulesSets: sets.map((s) => s.rules),
+    rulesSets: inForce,
     rulesSetsByPack: sets.map((s) => ({ packId: s.pack.packId, ...(s.optionOff ? { optionOff: s.optionOff } : {}), rules: s.rules })),
     items: resolved.filter((e) => e.kind === 'item').sort((a, b) => a.name.localeCompare(b.name)),
     // The heading and each level's word from the stack (fx2-15, fx2-17): burdenWords.ts.
@@ -271,11 +307,11 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
       giving.map((s) => ({ pack: s.pack.name, section: s.section })),
     ),
     encumbranceFrom: [...new Set(giving.map((s) => s.pack.name))].reverse(),
-    charges: readChargeRules(sets.map((s) => s.rules)),
+    charges: readChargeRules(inForce),
     itemCategories: new Map(
-      sets.flatMap((s) =>
-        Array.isArray(s.rules.itemCategories)
-          ? s.rules.itemCategories.flatMap((c: unknown) => {
+      inForce.flatMap((rules) =>
+        Array.isArray(rules.itemCategories)
+          ? rules.itemCategories.flatMap((c: unknown) => {
               const cat = c && typeof c === 'object' ? (c as { id?: unknown; name?: unknown; order?: unknown }) : {};
               return typeof cat.id === 'string' && typeof cat.name === 'string'
                 ? [[cat.id, { name: cat.name, order: typeof cat.order === 'number' ? cat.order : 999 }] as const]
@@ -288,9 +324,9 @@ export function settingInPlay(packs: CampaignPack[], entries: CampaignEntry[], s
     tinyCategories: new Set(
       [
         ...new Map(
-          sets.flatMap((s) =>
-            Array.isArray(s.rules.itemCategories)
-              ? s.rules.itemCategories.flatMap((c: unknown) => {
+          inForce.flatMap((rules) =>
+            Array.isArray(rules.itemCategories)
+              ? rules.itemCategories.flatMap((c: unknown) => {
                   const cat = c && typeof c === 'object' ? (c as { id?: unknown; unencumbering?: unknown }) : {};
                   return typeof cat.id === 'string' ? [[cat.id, cat.unencumbering === true] as const] : [];
                 })

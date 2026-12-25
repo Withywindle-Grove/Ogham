@@ -1,0 +1,246 @@
+// The secrets that the last tickets of the new Scene added, for the hidden-values canary (the Scene's final review, N16):
+// numbers 41 to 67 of SCENE_SECRETS (hiddenCanaryScene.ts, which says how a mark is written and found). A pack of their own,
+// one Update of it that renames what it can, a town, a split of the party, a return, and a level with a labelled map.
+// Every name is invented.
+import { expect } from 'vitest';
+import { chooseGroup, joinUp } from '../../src/modules/expedition/groupPlay.ts';
+import { loadBigMapLevels } from '../../src/modules/expedition/bigMap.ts';
+import { showBookRow } from '../../src/modules/expedition/bookRowShows.ts';
+import { addLevelGrid, loadLevelForPlayers, placeParty, stepParty } from '../../src/modules/expedition/dungeonMaps.ts';
+import { revealWay } from '../../src/modules/expedition/dungeonTurn.ts';
+import { meetEncounter } from '../../src/modules/expedition/encounterPlay.ts';
+import { giveFind } from '../../src/modules/expedition/findSend.ts';
+import { doorsToSend, sendDoors } from '../../src/modules/expedition/levelDoors.ts';
+import { showMagicRow, tableKey } from '../../src/modules/expedition/magicItemRows.ts';
+import { shareMap } from '../../src/modules/expedition/placeMap.ts';
+import { addPiece, loadGroupPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
+import { setCheckInForce, setRuleEye } from '../../src/modules/expedition/placeRules.ts';
+import type { TownPlaceRef } from '../../src/modules/expedition/town.ts';
+import { showTownPlace } from '../../src/modules/expedition/townPlaces.ts';
+import { attachPack } from '../../src/modules/library/campaignPacks.ts';
+import { importPack, updatePack } from '../../src/modules/library/library.ts';
+import { readPackJson } from '../../src/modules/library/packFile.ts';
+import type { Db } from '../../src/core/supabase.ts';
+import { CISTERN_DOOR, HALL_AND_STORE, SIZE, STORE_DOOR, WALLS } from '../../src/testing/scenarios/gullTower.ts';
+import type { SceneRun, SceneSecret, SceneTools } from './hiddenCanaryScene.ts';
+import { must } from './world.ts';
+
+const mark = (n: number) => `Q7Z${String(n).padStart(4, '0')}`;
+const idMark = (n: number) => mark(n).toLowerCase();
+/** A secret's mark where only a number can stand. */
+export const numberMark = (n: number) => 990_000_000 + n;
+/** A place's own encounter check, marked in how often it falls due. */
+export const checkEvery = (n: number) => ({ replacesScheduled: true, every: { value: numberMark(n), unit: 'turn' }, chance: { die: 'd6', on: [1] } });
+
+const MAGIC = ['function magic_rows_shown', 'function scene_for_players, part magic_rows_shown'];
+export const LATER_SECRETS: Record<number, SceneSecret> = {
+  41: { what: "a magic item's name before a pack update renamed it, said by its own shown property (#1960)", told: [], gm: 'table magic_items, column names' },
+  42: { what: "a magic item's name since that update, said by a property shown after it (#1960)", told: [], gm: 'table magic_items, column names' },
+  43: { what: 'the other words of that property (#1960)', told: ['A', 'B'], tells: 'function magic_rows_shown', by: MAGIC, gm: 'table magic_row_shows, column words' },
+  44: { what: "another magic item's name, in a shown property (#2027)", told: [], gm: 'table magic_row_shows, column others' },
+  45: { what: 'the name of a magic item held somewhere else, in a shown book row (#2027)', told: [], gm: 'table place_row_shows, column words' },
+  46: { what: "the name of a person's magic item, said by its own shown property (#1960)", told: [], gm: 'table magic_items, column name' },
+  47: { what: "the name of a table's magic item, said by its own shown property (#1960)", told: [], gm: 'table magic_items, column name' },
+  48: { what: "the name of a magic item of an encounter's treasure, said by its own shown property (#2090)", told: [], gm: 'table magic_items, column name' },
+  49: { what: 'the name of a magic item that its line names by `itemRef` alone, said by its own shown property (#1960)', told: [], gm: 'table magic_items, column name' },
+  // A player's own reads name the visit; that a shown row stands on it is the GM's.
+  50: { what: "the visit of the old group that a split group's shown row stands on (#1956)", told: ['A', 'B'], tells: 'function known_places_campaign', never: /place_row_shows|scene_place_rows/, gm: 'table place_row_shows, column stands_on' },
+  51: { what: 'what the pack said of its ways and places when the doors were sent (#1955)', told: [], gm: 'table level_door_ties, column shape' },
+  52: { what: "a hidden way with no point on the map, so it may be any door's (#1955)", told: [], gm: 'table level_door_ties, column ties' },
+  53: { what: "a town's own words, the town opened by its first place (#2098)", told: [], gm: 'table place_pieces, column body' },
+  54: { what: 'a place of that town not shown (#2098)', told: [], gm: 'table places, column town' },
+  55: { what: 'the place that opened the town (#2098)', told: ['A', 'B'], tells: 'function scene_town', gm: 'table places, column town' },
+  56: {
+    what: 'an old piece shown on an earlier visit, with no eye in the new Scene (#2019)',
+    told: ['A', 'B'],
+    tells: 'function known_places_campaign',
+    by: ['function known_places', 'function known_places_campaign', 'function scene_for_players, part known_places_campaign'],
+    gm: 'table place_pieces, column body',
+  },
+  57: { what: "a level's map with the names of its rooms on it (#2044, #2046)", told: [], gm: 'table assets, column name' },
+  58: { what: 'a way shown under its old id, hidden again under the id an update gave it (#1822)', told: [], gm: 'table library_entries, column data' },
+  59: { what: 'the plain way beside it (#1822)', told: ['A', 'B'], tells: 'function campaign_ways_on', gm: 'table library_entries, column data' },
+  60: { what: "a rule closed under a place's old id, the place renamed since (#2064)", told: [], gm: 'table library_entries, column data' },
+  61: { what: 'the open rule beside it (#2064)', told: ['A', 'B'], tells: 'function place_rules_for_players', gm: 'table library_entries, column data' },
+  62: { what: "the pack's name for players of an Area the GM named otherwise, kept under an old id that two places claim (#2077)", told: [], gm: 'table library_entries, column data' },
+  // Shown while the party is there, so on the visit it is on: the cellar's clue (hidden-canary.test.ts).
+  63: { what: 'an old piece with no eye in the new Scene, shown at the place where the party is (#2019)', told: [], gm: 'table place_pieces, column body' },
+  64: { what: "a place's encounter check that the pack keeps for the GM (#1970)", told: [], gm: 'table library_entry_secrets, column data' },
+  65: { what: 'the open check of the Area around that place, which does not stand in for it (#1970)', told: [], gm: 'table library_entries, column data' },
+  66: { what: "a check closed under a place's old id, the place renamed since (#2064)", told: [], gm: 'table library_entries, column data' },
+  67: { what: "a place's open encounter check (#1970)", told: ['A', 'B'], tells: 'function encounter_check_for_players', gm: 'table library_entries, column data' },
+};
+
+const INN: TownPlaceRef = { key: 'lodging:the inn', name: `The ${mark(55)} inn`, group: 'lodging' };
+const SMITHY: TownPlaceRef = { key: 'shop:the smithy', name: `The ${mark(54)} smithy`, group: 'shop' };
+const LABELS = `labels-${idMark(57)}`;
+/** A thing whose property says its own real name. */
+const saying = (n: number, id: string) => ({ magicItem: { name: mark(n), properties: [{ id, lead: 'Own', text: `${mark(n)} hums.` }] } });
+
+/** The pack as first read, and as its Update makes it: the hut, the lamp, the hatch and the marsh have another id or name. */
+function laterPack(updated: boolean) {
+  const travel = (name: string) => [{ by: 'walk', name, value: 1, unit: 'turn' }];
+  const hut = updated ? 'cn-house' : 'cn-hut';
+  const marsh = updated ? 'cn-marsh' : 'cn-old-marsh';
+  const read = readPackJson(
+    JSON.stringify({
+      format: 'tabletop-pack',
+      formatVersion: 4,
+      meta: { id: 'canary-heron-house', name: 'Canary Heron House', version: updated ? '1.1.0' : '1.0.0', kind: 'adventure' },
+      items: [{ id: 'cn-horn', name: 'Tin horn', category: 'gear' }],
+      images: [{ id: LABELS, file: `maps/${idMark(57)}.webp`, type: 'map', title: `Rooms ${mark(57)}`, alt: mark(57), visibility: 'gm' }],
+      npcs: [
+        { id: 'cn-odo', name: 'Odo the reed-cutter', locationId: hut, holds: [{ text: 'A grey splinter', ...saying(46, 'cn-splinter') }, { itemRef: 'canary-heron-house:cn-horn', ...saying(49, 'cn-ebb') }] },
+        { id: 'cn-far', name: 'Marda of the far weir', holds: [{ text: 'A blue key', magicItem: { name: mark(45), properties: [] } }] },
+      ],
+      tables: [
+        { id: 'cn-shelf', name: 'The shelf', die: '1d4', rows: [{ min: 1, max: 2, result: 'A blade', treasure: [{ text: 'A chipped blade', ...saying(47, 'cn-blade') }] }, { min: 3, max: 4, result: 'A flute', treasure: [{ text: 'A reed flute', ...saying(48, 'cn-flute') }] }] },
+      ],
+      locations: [
+        { id: 'cn-reeds', name: 'The reeds', type: 'area', encounterCheck: checkEvery(65) },
+        {
+          id: hut,
+          // With blanks around it, as the GM's device reads an old id too (#2064, #2077).
+          ...(updated ? { replaces: [' cn-hut '] } : {}),
+          name: 'The Heron Hut',
+          type: 'location',
+          parentId: 'cn-reeds',
+          encounterCheck: checkEvery(64),
+          gmOnly: ['encounterCheck'],
+          rules: [{ id: 'cn-damp', name: `Damp ${mark(60)}`, text: 'It drips.' }, { id: 'cn-creak', name: `Creaks ${mark(61)}`, text: 'It creaks.' }],
+          gm: { text: { blocks: [{ id: 'cn-straw', p: `The ${mark(45)} was lost in this straw.` }] } },
+          treasure: [
+            {
+              text: 'A dented tin lamp',
+              magicItem: {
+                name: updated ? mark(42) : mark(41),
+                // An update that changed the first two and the name would make it another item (#2112).
+                properties: [
+                  { id: 'cn-own', lead: 'Own', text: `The ${mark(41)} hums by ${mark(43)} water.` },
+                  { id: 'cn-both', lead: 'Both', text: `It was cast beside the ${mark(44)}.` },
+                  { id: 'cn-keen', lead: 'Keen', text: updated ? `The ${mark(42)} never dims.` : 'It never dims.' },
+                ],
+              },
+            },
+            { text: 'A cracked whistle', magicItem: { name: mark(44), properties: [] } },
+          ],
+        },
+        { id: marsh, ...(updated ? { replaces: ['cn-old-marsh'] } : {}), name: 'The marsh', playerView: { name: `The ${mark(62)} marsh` }, type: 'area' },
+        ...(updated ? [{ id: 'cn-bog', replaces: ['cn-old-marsh'], name: 'The bog', type: 'area' }] : []),
+        { id: 'cn-byre', name: 'The byre', type: 'location', parentId: marsh, gm: { text: { blocks: [{ id: 'cn-hay', p: 'Wet hay.' }] } } },
+        { id: 'cn-mere', name: 'The mere', type: 'location' },
+        { id: updated ? 'cn-market' : 'cn-old-market', ...(updated ? { replaces: ['cn-old-market'] } : {}), name: 'Stilt Market', type: 'location', encounterCheck: checkEvery(66) },
+        { id: 'cn-tower', name: 'The Heron Tower', type: 'area' },
+        { id: 'cn-floor', name: 'Lower floor', type: 'floor', parentId: 'cn-tower', vtt: { file: 'maps/lower.uvtt', gmPicture: { image: LABELS, grid: [0, 0, 100, 100] } } },
+        { id: 'cn-hall', name: 'Lower hall', type: 'room', parentId: 'cn-floor' },
+        { id: 'cn-store', name: 'Lower store', type: 'room', parentId: 'cn-floor' },
+      ],
+      routes: [
+        { id: updated ? 'cn-hatch' : 'cn-old-hatch', ...(updated ? { replaces: ['cn-old-hatch'] } : {}), from: hut, to: 'cn-mere', type: 'path', hidden: true, travel: travel(`Crawl ${mark(58)}`) },
+        { id: 'cn-path', from: hut, to: 'cn-mere', type: 'path', travel: travel(`Path ${mark(59)}`) },
+        { id: 'cn-lane', from: hut, to: 'cn-byre', type: 'path', travel: travel('Lane') },
+        { id: 'cn-gate', from: 'cn-mere', to: 'cn-hall', type: 'path', toSquare: { x: 0, y: 0 }, travel: travel('Gate') },
+        { id: `cn-guess-${idMark(52)}`, from: 'cn-hall', to: 'cn-store', type: 'secret', hidden: true, travel: travel('Behind a panel') },
+      ],
+    }),
+  );
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
+
+/** The secrets of the later tickets, each kept again where it can be. Ends with the party on the labelled level, one group. */
+export async function keepLaterSecrets({ world, did, as, sweepHere }: SceneTools, run: SceneRun): Promise<void> {
+  const { campaignId } = world;
+  const gm: <I, T, O>(command: Parameters<typeof did<I, T, O>>[1], input: I) => Promise<O> = (command, input) => did(world.gm, command, input);
+  const db = world.gm.db as unknown as Db;
+  const packId = String(await gm(importPack, { pack: laterPack(false) }));
+  run.laterPackId = packId;
+  await gm(attachPack, { campaignId, packId });
+  const placeRow = async (name: string, entryId: string, more: Record<string, unknown> = {}) =>
+    must(await world.admin.from('places').insert({ campaign_id: campaignId, name, pack_id: packId, pack_entry_id: entryId, ...more }).select('id').single()).id as string;
+  const goTo = async (placeId: string, name: string) => (await gm(setPlace, { campaignId, group: 1, name, placeId })).id!;
+  const expedition = must(await world.admin.from('expeditions').select('id').eq('campaign_id', campaignId).is('ended_at', null).eq('undone', false).single()).id as string;
+
+  // The byre, a row of it shown, in a marsh that the GM named for players, under an id that two places claim after the update.
+  await placeRow('The marsh', 'cn-old-marsh', { players_name: 'The wet hollow' });
+  const byre = await placeRow('The byre', 'cn-byre', { pack_parent_id: 'cn-old-marsh' });
+  await goTo(byre, 'The byre');
+  await gm(showBookRow, { campaignId, placeId: byre, group: 1, rowId: 'cn-hay' });
+
+  // The hut: a row of its text, its rules, its ways, an old piece, and a magic item of each source, all by the ids of before.
+  const hut = await placeRow('The Heron Hut', 'cn-hut');
+  const first = await goTo(hut, 'The Heron Hut');
+  await gm(showBookRow, { campaignId, placeId: hut, group: 1, rowId: 'cn-straw' });
+  for (const [ruleId, opens] of [['cn-creak', [true]], ['cn-damp', [true, false]]] as const) for (const open of opens) await gm(setRuleEye, { campaignId, packId, entryId: 'cn-hut', ruleId, open });
+  await gm(revealWay, { campaignId, packId, route: 'cn-old-hatch', label: 'The hatch', shown: true });
+  const nail = (await gm(addPiece, { campaignId, placeId: hut, kind: 'description', text: `A ${mark(56)} lamp swings on a nail.` }))!;
+  await gm(showPiece, { campaignId, row: { id: first }, piece: { id: nail } });
+  const met = await gm(meetEncounter, { campaignId, placeId: hut, pieces: [{ npcId: 'cn-odo' }] });
+  const horn = must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).eq('pack_entry_id', 'cn-horn').single()).id as string;
+  const lineOf = async (name: string) => must(await world.admin.from('inventory_lines').select('id').eq('campaign_id', campaignId).eq('name', name).single()).id as string;
+  const things = [
+    { itemKey: '0:thing', name: 'A dented tin lamp', rows: ['cn-own', 'cn-both'] },
+    { itemKey: 'held:cn-odo:holds-1', name: 'A grey splinter', rows: ['cn-splinter'] },
+    { itemKey: tableKey('cn-shelf', 0, 0), name: 'A chipped blade', rows: ['cn-blade'] },
+    { itemKey: `held:${String(met.id)}:1.0.thing.cn-shelf`, name: 'A reed flute', rows: ['cn-flute'] },
+    { itemKey: 'held:cn-odo:cn-horn', entry: horn, rows: ['cn-ebb'] },
+  ];
+  for (const { itemKey, name, entry, rows } of things) {
+    await gm(giveFind, { campaignId, to: world.wrenId, placeId: hut, things: [entry ? { libraryEntryId: entry, qty: 1 } : { name: name!, qty: 1 }], coins: {}, rows: itemKey.startsWith('table:') ? [] : [itemKey] });
+    // No send names a table's row, so the GM ties that line to it with the show.
+    const line = itemKey.startsWith('table:') ? { lineId: await lineOf(name!) } : {};
+    for (const rowId of rows) await gm(showMagicRow, { campaignId, placeId: hut, itemKey, ...line, rowId });
+  }
+
+  run.places.push(byre, hut);
+  // Each of the five reached its holder, under the thing's plain name: a line tied to no item would keep its secret for nothing.
+  const reads = JSON.stringify(must(await world.playerA.db.rpc('magic_rows_shown', { campaign: campaignId })));
+  for (const plain of ['The A dented tin lamp hums', 'A grey splinter hums', 'A chipped blade hums', 'A reed flute hums', 'Tin horn hums']) expect(reads).toContain(plain);
+  // The market's check, closed under the id of before.
+  await gm(setCheckInForce, { campaignId, packId, entryId: 'cn-old-market', on: false });
+
+  // The Update, then what the GM does under the ids of now: the hatch hidden, one more property shown by the lamp's line.
+  await gm(updatePack, { packId, ownerUserId: world.gm.id, pack: laterPack(true) });
+  await gm(revealWay, { campaignId, packId, route: 'cn-hatch', label: 'The hatch', shown: false });
+  await gm(showMagicRow, { campaignId, lineId: await lineOf('A dented tin lamp'), rowId: 'cn-keen' });
+
+  // A town opened by its first place; its own words and its other place stay closed.
+  const market = await placeRow('Stilt Market', 'cn-old-market', { safety: 'safe' });
+  run.town = await goTo(market, 'Stilt Market');
+  await gm(addPiece, { campaignId, placeId: market, kind: 'description', text: `Stalls of ${mark(53)} on stilts.` });
+  const eye = async (entry: TownPlaceRef, shown: boolean) => {
+    const visit = (await loadGroupPlaces(db, campaignId, expedition))!.get(1)!;
+    return (await gm(showTownPlace, { campaignId, place: visit.place!, entry, shown, visitId: shown ? visit.id : null })).townOpened;
+  };
+  await eye(SMITHY, false);
+  expect(await eye(INN, true), 'the first place opens the town').toBe(true);
+  await sweepHere('the market');
+
+  // Back at the hut, and Ash sets off alone there: the new group's rows stand on the old group's visits.
+  await goTo(hut, 'The Heron Hut');
+  const two = Number(await did(world.playerB, chooseGroup, { character: { id: world.ashId, campaignId, ownerUserId: world.playerB.id }, group: null }));
+  await sweepHere('the hut, split');
+  const stands = must(await world.admin.from('place_row_shows').select('stands_on').eq('campaign_id', campaignId).eq('place_id', hut).eq('group_number', two).single()).stands_on as string[];
+  expect(stands, "the split group's row stands on the first visit").toContain(first);
+  run.rows.set(first, 50);
+  await gm(joinUp, { campaignId, together: true, from: two, into: 1 });
+
+  // A level whose map has the names of its rooms on it, and a hidden way that may be any of its doors'.
+  const map = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: `Lower floor, with ${mark(57)}`, visibility: 'gm' }).select('id').single()).id as string;
+  const floor = await placeRow('Lower floor', 'cn-floor', { map_asset_id: map });
+  await goTo(floor, 'Lower floor');
+  const refused = await as(world.gm, shareMap, { campaignId, assetId: map, shown: true });
+  expect(refused.ok ? 'shown' : refused.message, 'the labelled map stays the GM’s').toContain('the pack keeps it for the GM');
+  const gridId = (await gm(addLevelGrid, { campaignId, placeId: floor, assetId: map, ...SIZE, walls: WALLS, doors: [STORE_DOOR, CISTERN_DOOR] })).id;
+  run.laterGridId = gridId;
+  const dungeon = await loadBigMapLevels(db, campaignId, { pack: { packId, entryId: 'cn-floor' } });
+  if (!dungeon || dungeon === 'none') throw new Error("the lower floor's doors were not read");
+  for (const doors of doorsToSend(campaignId, dungeon)) await gm(sendDoors, doors);
+  const sent = must(await world.admin.from('level_door_ties').select('ties, shape').eq('grid_id', gridId).single()) as { ties: { guess?: boolean }[]; shape: string };
+  expect(sent.ties.map((tie) => tie.guess), 'the way may be either door').toEqual([true, true]);
+  run.rows.set(sent.shape, 51);
+  await gm(placeParty, { campaignId, group: 1, gridId, at: [0, 0] });
+  await gm(stepParty, { campaignId, group: 1, gridId, path: HALL_AND_STORE, sight: { doors: [0, 1], rooms: [] } });
+  await sweepHere('the lower floor');
+  for (const person of [world.playerA, world.playerB]) expect(await loadLevelForPlayers(person.db as unknown as Db, gridId), 'no door of the lower floor').toMatchObject({ doors: [], looks: [] });
+}

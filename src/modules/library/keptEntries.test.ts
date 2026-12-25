@@ -1,10 +1,12 @@
 // A removed entry still in use is kept, marked removed (ticket #316; spec supplement-import, "A removed entry kept,
 // marked Off"): which entries a save keeps (pure, over the characters and campaigns using the pack), and how the stack
 // reads a kept one (off, by name, giving way to a live copy). Invented names.
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import type { CampaignEntry } from './campaignPacks.ts';
 import type { UsesCampaign, UsesCharacter } from './entryUses.ts';
-import { entriesToKeep } from './keptEntries.ts';
+import type { CurrentUser } from '../../core/commands.ts';
+import { entriesToKeep, keepOnSave } from './keptEntries.ts';
 import { entriesInPlay } from './optionGate.ts';
 import { entryByRef, REMOVED_OFF, resolveStack, type StackPack } from './stack.ts';
 
@@ -68,6 +70,127 @@ describe('which removed entries a save keeps', () => {
   it('keeps an item held from this pack, not one of the same id from another', () => {
     const tam = character({ id: 'a-tam', name: 'Tam', items: [{ sourcePackId: 'p-other', sourceEntryId: 'reed-lantern' }] });
     expect(entriesToKeep([entry('item', 'reed-lantern')], [entry('spell', 'reed-call')], { campaigns: [campaign()], characters: [tam] }, PACK)).toEqual([]);
+  });
+});
+
+describe('what no character carries, and what a kept class names (#1985)', () => {
+  const only = (stored: ReturnType<typeof entry>[], uses: Parameters<typeof entriesToKeep>[2]) => entriesToKeep(stored, [entry('spell', 'reed-call')], uses, PACK).map((e) => `${e.kind}/${e.packEntryId}`);
+
+  // Purpose: an item only the Party Stash holds is in use, though no character exists; one from another pack isn't.
+  it('keeps an item only the stash holds, from this pack', () => {
+    const stash = campaign({ stash: [{ sourcePackId: PACK, sourceEntryId: 'reed-lantern' }, { sourcePackId: 'p-other', sourceEntryId: 'bog-rope' }] });
+    expect(only([entry('item', 'reed-lantern'), entry('item', 'bog-rope'), entry('item', 'eel-hook')], { campaigns: [stash], characters: [] })).toEqual(['item/reed-lantern']);
+  });
+
+  // Purpose: a condition someone still has is in use, by an old id too; one no one has goes.
+  it('keeps a condition someone still has', () => {
+    const marked = campaign({ conditions: ['marsh-cough'] });
+    expect(only([entry('condition', 'fen-cough', { replaces: ['marsh-cough'] }), entry('condition', 'lamp-blind')], { campaigns: [marked], characters: [] })).toEqual(['condition/fen-cough']);
+  });
+
+  // Purpose: a class kept for Pell keeps its XP table, each list she could pick and its known spells' list; those of a
+  // class no one has go with it.
+  it('keeps the XP table and the spell lists a kept class names', () => {
+    const witch = entry('class', 'reed-witch', { xpTableId: 'witch-xp', spellcasting: { listId: ['reed-list', 'mire-list'], known: { listId: 'small-list' } } });
+    const keeper = entry('class', 'lamp-keeper', { xpTableId: 'keeper-xp', spellcasting: { listId: 'lamp-list' } });
+    const stored = [witch, keeper, ...['witch-xp', 'keeper-xp'].map((id) => entry('xpTable', id)), ...['reed-list', 'mire-list', 'small-list', 'lamp-list'].map((id) => entry('spellList', id))];
+    const tam = character({ id: 'a-tam', name: 'Tam', classes: [{ classRef: 'reed-witch', level: 1, xp: 0 }] });
+    expect(only(stored, { campaigns: [campaign()], characters: [tam] })).toEqual(['class/reed-witch', 'xpTable/witch-xp', 'spellList/reed-list', 'spellList/mire-list', 'spellList/small-list']);
+  });
+
+  // Purpose: a table the new version renames is read there, so the kept class needs no copy of the old one; a table the
+  // class names by an old id is kept.
+  it('follows a rename of the table a kept class names', () => {
+    const tam = character({ id: 'a-tam', name: 'Tam', classes: [{ classRef: 'reed-witch', level: 1, xp: 0 }] });
+    const uses = { campaigns: [campaign()], characters: [tam] };
+    const witch = entry('class', 'reed-witch', { xpTableId: 'witch-xp' });
+    expect(entriesToKeep([witch, entry('xpTable', 'witch-xp')], [entry('xpTable', 'witch-steps', { replaces: ['witch-xp'] })], uses, PACK)).toEqual([{ kind: 'class', packEntryId: 'reed-witch' }]);
+    expect(only([witch, entry('xpTable', 'witch-steps', { replaces: ['witch-xp'] })], uses)).toEqual(['class/reed-witch', 'xpTable/witch-steps']);
+  });
+});
+
+describe("what the campaigns hold, as the owner's app reads it (#1985)", () => {
+  let db: FakeWorld;
+  let campaignId: string;
+  let owner: CurrentUser;
+  /** What a save that drops every entry keeps, in order of kind and id; null when it couldn't be read. */
+  const keptOf = async (user = owner) => (await keepOnSave(db.db, user, PACK, []))?.map((e) => `${e.kind}/${e.pack_entry_id}`).sort() ?? null;
+
+  beforeEach(() => {
+    db = createFakeDb();
+    const gm = db.addPerson('priya@lantern.example', 'Priya');
+    db.signInAs(gm);
+    campaignId = db.addCampaign('The Reed Road', gm);
+    owner = { id: gm, roles: { [campaignId]: 'gm' } };
+    db.tables.packs.push({ id: PACK, owner_user_id: gm, campaign_id: null, name: 'The Reed Zine', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', extra_meta: {} });
+    db.tables.campaign_packs.push({ id: 'l-zine', campaign_id: campaignId, pack_id: PACK, pack_name: 'The Reed Zine', option_choices: {}, priority: 1 });
+    for (const [kind, id] of [['item', 'reed-lantern'], ['condition', 'marsh-cough'], ['condition', 'lamp-blind'], ['condition', 'mud-sick']] as const)
+      db.tables.library_entries.push({ id: `e-${id}`, pack_id: PACK, kind, pack_entry_id: id, name: id, data: { id } });
+    db.tables.inventory_lines.push({ id: 'line-1', campaign_id: campaignId, actor_id: null, name: 'Reed lantern', qty: 1, source_pack_id: PACK, source_entry_id: 'reed-lantern' });
+    const status = (id: string, condition: string, over: Record<string, unknown> = {}) =>
+      db.tables.character_statuses.push({ id, campaign_id: campaignId, actor_id: 'a-pell', name: condition, condition_id: condition, ended_at: null, undone: false, ...over });
+    status('s-1', 'marsh-cough');
+    status('s-2', 'lamp-blind', { ended_at: 600 });
+    status('s-3', 'mud-sick', { undone: true });
+  });
+
+  // Purpose: with no character in the campaign, an Update that drops everything keeps the stash's item and the condition
+  // still on someone; a condition that ended, or was taken back with Undo, goes.
+  it("keeps the stash's item and the open condition, not an ended or an undone one", async () => {
+    expect(await keptOf()).toEqual(['condition/marsh-cough', 'item/reed-lantern']);
+  });
+
+  // Purpose (#2035): in a campaign this person is not the GM of, the database shows only part of what is held, and says
+  // so nowhere: every entry left out stays.
+  it('keeps every entry when a campaign using the pack is not this person’s to read', async () => {
+    expect(await keptOf({ ...owner, roles: { [campaignId]: 'player' } })).toEqual(['condition/lamp-blind', 'condition/marsh-cough', 'condition/mud-sick', 'item/reed-lantern']);
+  });
+
+  // Purpose (#2035): each entry a campaign's own rows still name stays: an item it knows, the newest stock of a shop, a light
+  // still burning (its spell too) and the newest camp's fire with their fuel, the armour a magic one is made on, a reminder's and a pinned table, this pack's mentor, and the
+  // spell list and weapon skills picked at creation. What is over goes: older stock, a light burnt out, an older camp,
+  // a pin taken off, a mentor taken back, one of another pack, and a weapon typed in.
+  it("keeps what the campaign's own rows still name, and lets go what is over", async () => {
+    const t = db.tables;
+    t.inventory_lines.length = 0;
+    t.character_statuses.length = 0;
+    const row = { campaign_id: campaignId, undone: false };
+    t.known_items.push({ campaign_id: campaignId, item_id: 'known-ring' });
+    t.shop_stock.push({ ...row, id: 'k-1', service_id: 'smith', item_id: 'old-stock', day: 3 }, { ...row, id: 'k-2', service_id: 'smith', item_id: 'new-stock', day: 4 });
+    t.inventory_lines.push({ id: 'line-2', campaign_id: campaignId, actor_id: null, name: 'Coat of the Fen', qty: 1, source_pack_id: 'p-other', source_entry_id: 'fen-coat', base_armour_id: 'waxed-coat' });
+    t.character_lights.push({ ...row, id: 'g-1', actor_id: 'a-pell', type_id: 'reed-glow', fuel_item: 'eel-oil', spell_id: 'fen-light', out_at: null }, { ...row, id: 'g-2', actor_id: 'a-tam', type_id: 'spent-glow', fuel_item: null, out_at: 600 });
+    t.camps.push(
+      { ...row, id: 'm-1', group_number: 1, fire_type_id: 'old-fire', fuel_item: null, created_at: '2026-12-01T10:00:00Z' },
+      { ...row, id: 'm-2', group_number: 1, fire_type_id: 'peat-fire', fuel_item: 'peat', created_at: '2026-12-02T10:00:00Z' },
+    );
+    // A reminder's table by the pack's id (stored before), and by its library row's id.
+    t.reminders.push({ ...row, id: 'r-1', table_id: 'fen-sounds' }, { ...row, id: 'r-2', table_id: 'e-table/fen-bells' });
+    t.table_pins.push({ ...row, id: 'n-1', table_id: 'fen-weather', unpinned_at: null }, { ...row, id: 'n-2', table_id: 'loose-pin', unpinned_at: '2026-12-02T10:00:00Z' });
+    t.mentors.push(
+      { ...row, id: 'o-1', pack_id: PACK, entry_id: 'old-ferryman' },
+      { ...row, id: 'o-2', pack_id: PACK, entry_id: 'gone-mentor', undone: true },
+      { ...row, id: 'o-3', pack_id: 'p-other', entry_id: 'other-mentor' },
+    );
+    t.actors.push({ id: 'a-pell', campaign_id: campaignId, name: 'Pell', classes: [], race_ref: null, spell_book: [], fields: {}, creation: { spellList: 'reed-list' }, weapon_skills: [{ itemId: 'eel-spear' }, { itemId: 'typed-club', other: true }] });
+    const stays = ['item/known-ring', 'item/new-stock', 'item/eel-oil', 'item/peat', 'item/eel-spear', 'item/waxed-coat', 'spell/fen-light', 'lightType/reed-glow', 'lightType/peat-fire', 'table/fen-sounds', 'table/fen-bells', 'table/fen-weather', 'npc/old-ferryman', 'spellList/reed-list'];
+    const goes = ['item/old-stock', 'item/typed-club', 'lightType/spent-glow', 'lightType/old-fire', 'table/loose-pin', 'npc/gone-mentor', 'npc/other-mentor'];
+    for (const key of [...stays, ...goes]) {
+      const [kind, id] = key.split('/');
+      t.library_entries.push({ id: `e-${key}`, pack_id: PACK, kind, pack_entry_id: id, name: id, data: { id } });
+    }
+    expect(await keptOf()).toEqual([...stays].sort());
+  });
+
+  // Purpose: a row that can't be read may name anything, so nothing is answered and the save stops.
+  it.each(['known_items', 'shop_stock', 'character_lights', 'camps', 'reminders', 'table_pins', 'mentors'] as const)("answers nothing when %s can't be read", async (table) => {
+    db.failTable(table, 'The connection dropped.');
+    expect(await keptOf()).toBeNull();
+  });
+
+  // Purpose: when the statuses can't be read, what is in use isn't known, so nothing is answered and the save stops.
+  it("answers nothing when the conditions can't be read", async () => {
+    db.failTable('character_statuses', 'The connection dropped.');
+    expect(await keptOf()).toBeNull();
   });
 });
 

@@ -323,8 +323,8 @@ describe('C. a hide also hides earlier log lines that held what was told (review
     const told = await lineRow(world.gm, ring.id);
     await ok(as(world.playerA, removeItem, { line: refOf(told, wren()), qty: 1, of: 1 }));
     await undo((await lastOfType(ring.id, 'inventory.remove')).id);
-    // Whatever the Undo put back, the true name is told when the hide comes (told again if the Undo brought the face back).
-    if ((await lineRow(world.gm, ring.id)).identified === false) await ok(as(world.gm, tellItem, { line: refOf(ring, wren()), fact: 'name' }));
+    // The Undo brings the ring back told, as it was before the removal (#1510).
+    expect(await lineRow(world.gm, ring.id)).toMatchObject({ identified: true, name: 'Ring of the stilled pond' });
     // Before the hide, the removal's line holds the true name for the player (it was told then).
     expect(leaksIn(await sees(world.playerA, ring.id), ['Ring of the stilled pond'])).toEqual(['Ring of the stilled pond']);
     await ok(as(world.gm, untellItem, { line: refOf(ring, wren()), fact: 'name' }));

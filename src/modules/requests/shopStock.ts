@@ -10,9 +10,8 @@
 //     A new day has no rows, so the shop reads as before anyone answered; yesterday's rows stay.
 //   * stock.set (the GM: a thing in or out; Undo puts it back, undecided included) and stock.reset (the GM: every
 //     thing with a chance back to undecided; Undo puts the answers back). The GM's lines alone.
-//   * The players' reader (loadStockInForPlayer) returns only the things in force in, for one shop: never one out or
-//     undecided, its id, or a count. The database works that out itself (the day's row, else its own default); the
-//     device's list only narrows it.
+//   * No screen reads a shop's stock as a player: a player learns it by asking (town.askFor, townRequests.ts), and the
+//     database works the answer out itself (the day's row, else its own default).
 import { defineCommand, fromError, isGm, ok, type CommandResult } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 
@@ -131,19 +130,6 @@ export async function loadStockLines(db: Db, campaignId: string, serviceId: stri
   const { data, error } = await db.from('shop_stock').select('id, service_id, item_id, day, answer').eq('campaign_id', campaignId).eq('service_id', serviceId).eq('day', day).eq('undone', false);
   if (error) return null;
   return (data ?? []).flatMap((r) => toLine(r as Record<string, unknown>) ?? []);
-}
-
-/**
- * The things in stock at a shop on a day, as a player reads them: the items for sale whose answer in force is in (the
- * day's stored answer, else the default), as the database works it out. `offered`, when given, only narrows the answer
- * to those ids; it never adds one. Never a thing out or undecided. Null when it couldn't be read.
- * A pack's shop (a `place:<entry id>` key; sh-1 a): only the GM's stored "in" answers for the day, no default, and
- * `offered` ignored (migration 20261115150000).
- */
-export async function loadStockInForPlayer(db: Db, campaignId: string, serviceId: string, day: number, offered?: readonly string[]): Promise<string[] | null> {
-  const { data, error } = await db.rpc('shop_stock_in', { campaign: campaignId, service: serviceId, on_day: day, ...(offered ? { offered: [...offered] } : {}) });
-  if (error) return null;
-  return (data ?? []).flatMap((r: { item_id: string | null }) => (r.item_id ? [r.item_id] : [])).sort();
 }
 
 /** The input to stock.set: a thing in or out at a shop on a day. */

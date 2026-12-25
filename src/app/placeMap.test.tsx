@@ -278,9 +278,10 @@ describe("a place whose pack brought its map's picture (B14, p2p-27)", () => {
         <PlaceMapPart db={world.db} user={gm} campaignId={campaign} place={place} keyOf={keyOf} />
       </ToastHost>,
     );
+    // The tile takes the tap before its picture has come (#1669): a button marked busy would take none (busyGuard.ts).
     await userEvent.click(await screen.findByRole('button', { name: 'A silted harbour: show the map whole' }));
     const key = screen.getByRole('region', { name: 'Key' });
-    expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1. The jetty', '2. The wreck']);
+    expect(within(key).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1 The jetty', '2 The wreck']);
     expect(keyOf).toHaveBeenCalledWith('harbour');
   });
 

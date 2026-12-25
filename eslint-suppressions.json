@@ -34,11 +34,6 @@
       "count": 1
     }
   },
-  "src/app/AddItem.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 1
-    }
-  },
   "src/app/AppUpdate.test.tsx": {
     "@typescript-eslint/no-floating-promises": {
       "count": 1
@@ -229,19 +224,9 @@
       "count": 1
     }
   },
-  "src/app/SceneBand.tsx": {
-    "tome/max-lines": {
-      "count": 1
-    }
-  },
-  "src/app/SceneReminders.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    }
-  },
   "src/app/SceneTime.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 7
+      "count": 5
     },
     "tome/max-lines": {
       "count": 1
@@ -249,7 +234,7 @@
   },
   "src/app/SettingRules.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 2
+      "count": 1
     },
     "tome/max-lines": {
       "count": 1
@@ -637,11 +622,6 @@
     }
   },
   "src/ui/MapParts.tsx": {
-    "tome/max-lines": {
-      "count": 1
-    }
-  },
-  "src/ui/MoveOnParts.tsx": {
     "tome/max-lines": {
       "count": 1
     }

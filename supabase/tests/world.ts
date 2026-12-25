@@ -3,6 +3,9 @@
 // (which skips the access rules), then each person gets their own signed-in client
 // so the tests see exactly what that person would see.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { patientFetch } from '../../scripts/patient-fetch.mjs';
+import { runSql } from './sqlQuery.mjs';
+import { sqlTarget } from './sqlTarget.ts';
 import { adminClient, readTestProject, type TestProject } from './testProject.ts';
 
 export const BUCKET = 'campaign-files';
@@ -41,8 +44,12 @@ async function createPerson(project: TestProject, admin: SupabaseClient, label: 
   const email = `${label}-${runId}-${personCount}@grimoire.test`;
   const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (created.error) throw created.error;
+  // A test writes faster than a person may (120 a minute, #1606). At the limit it starts a new minute for this person
+  // and the refused write is sent again; db-1606-write-limit.test.ts, which tests the limit, uses a plain client.
+  const newMinute = async () => runSql(sqlTarget(), `delete from private.recent_writes where user_id = '${created.data.user.id}'`);
   const db = createClient(project.url, project.publishableKey, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: patientFetch(fetch, newMinute) },
   });
   // The test project limits sign-ins per few minutes; when a run hits it, wait and try again.
   for (let attempt = 1; ; attempt += 1) {

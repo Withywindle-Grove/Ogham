@@ -228,7 +228,7 @@ export function DivideSheet({
               {lines.map((line) => {
                 const to = chosen.get(line.id) ?? null;
                 const name = `${shownName(line.name)}${line.qty > 1 ? ` ×${line.qty.toLocaleString('en')}` : ''}`;
-                const weight = line.weightCoin !== null ? `, ${(line.weightCoin * line.qty).toLocaleString('en')}` : '';
+                const weight = line.weightCoin !== null ? `, ${Math.round((line.weightCoin * line.qty) / Math.max(1, line.perUnits)).toLocaleString('en')}` : '';
                 return (
                   <li key={line.id} className="divide__thing">
                     <span className="divide__thing-words">

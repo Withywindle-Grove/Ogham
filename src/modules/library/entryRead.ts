@@ -36,6 +36,8 @@ export interface EntryRow {
   removed: boolean;
   /** The entry's data; with `fields`, only those keys (a key the entry lacks is left out). */
   data: ReadableData;
+  /** Its pack's version (`packs.content_rev`) in the same moment; only when asked for (`stamp`). */
+  contentRev?: number;
 }
 
 /** One library entry read with `hidden: true`: its readable part with the hidden part laid over where this person may read it. */
@@ -64,6 +66,8 @@ export interface EntryQuery {
    * readable part only, and the hidden part is never asked for.
    */
   hidden?: boolean;
+  /** true: each row says its pack's version too (`contentRev`), read in one request with it, so it is never newer than the data. */
+  stamp?: boolean;
 }
 
 /** The three-way answer (arch1-8): the entries found, none, or a read that failed. */
@@ -108,7 +112,7 @@ export function readEntries(db: Db, query: EntryQuery & { hidden?: false }): Pro
 export function readEntries(db: Db, query: EntryQuery): Promise<EntriesRead | EntriesRead<WholeEntryRow>>;
 export async function readEntries(db: Db, query: EntryQuery): Promise<EntriesRead | EntriesRead<WholeEntryRow>> {
   if (query.packIds.length === 0 || query.entryIds?.length === 0 || query.kinds?.length === 0) return { kind: 'nothing' };
-  const columns = `${BASE}${query.fields?.length === 0 ? '' : `, ${dataColumns(query.fields)}`}`;
+  const columns = `${BASE}${query.fields?.length === 0 ? '' : `, ${dataColumns(query.fields)}`}${query.stamp ? ', packs(content_rev)' : ''}`;
   let failure = 'The setting rules could not be read.';
   const page = (from: number, to: number, ordered: boolean) => {
     let read = db.from('library_entries').select(columns).in('pack_id', [...query.packIds]);
@@ -143,6 +147,7 @@ export async function readEntries(db: Db, query: EntryQuery): Promise<EntriesRea
       name: String(row.name ?? ''),
       removed: row.removed === true,
       data: dataOf(row, query.fields),
+      ...(query.stamp && typeof (row.packs as { content_rev?: unknown } | null)?.content_rev === 'number' ? { contentRev: (row.packs as { content_rev: number }).content_rev } : {}),
     }),
   );
   if (!query.hidden || query.fields?.length === 0) return { kind: 'found', rows };
@@ -230,7 +235,7 @@ export function withSentHiddenParts<T extends { id: string; data: Record<string,
 }
 
 /** One entry by its kind, id in its pack, and which of its parts (`EntryQuery`'s fields and hidden). */
-type OneEntryQuery = { packId: string; kind: EntryKind; entryId: string; fields?: readonly string[]; hidden?: boolean };
+type OneEntryQuery = { packId: string; kind: EntryKind; entryId: string; fields?: readonly string[]; hidden?: boolean; stamp?: boolean };
 /** The three-way answer for one entry. */
 export type EntryRead<Row = EntryRow> = { kind: 'found'; row: Row } | { kind: 'nothing' } | { kind: 'couldNotRead'; message: string };
 
@@ -238,7 +243,7 @@ export type EntryRead<Row = EntryRow> = { kind: 'found'; row: Row } | { kind: 'n
 export function readEntry(db: Db, query: OneEntryQuery & { hidden: true }): Promise<EntryRead<WholeEntryRow>>;
 export function readEntry(db: Db, query: OneEntryQuery & { hidden?: false }): Promise<EntryRead>;
 export async function readEntry(db: Db, query: OneEntryQuery): Promise<EntryRead | EntryRead<WholeEntryRow>> {
-  const read = await readEntries(db, { packIds: [query.packId], kinds: [query.kind], entryIds: [query.entryId], ...(query.fields ? { fields: query.fields } : {}), ...(query.hidden ? { hidden: true } : {}) });
+  const read = await readEntries(db, { packIds: [query.packId], kinds: [query.kind], entryIds: [query.entryId], ...(query.fields ? { fields: query.fields } : {}), ...(query.hidden ? { hidden: true } : {}), ...(query.stamp ? { stamp: true } : {}) });
   if (read.kind !== 'found') return read;
   // The row is of the kind asked for (the overloads say which); the union of the two answers is not narrowed here.
   const [row] = read.rows as (EntryRow | WholeEntryRow)[];

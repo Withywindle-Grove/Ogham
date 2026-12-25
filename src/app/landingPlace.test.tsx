@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // No way back to a landing place (FX3-2, #812, fx3-1; page 77, 77-D1): once the party has left an Area's arrival place,
-// the GM's Where to? and Move on (one list, `MoveOnWiring`, which the place page draws) no longer list it. Clicked
+// the GM's Travel (`MoveOnWiring`, which the place page draws) no longer lists it. Clicked
 // against the stand-in database. Invented places. The tests, purpose first:
 //   - After the party has stood at the arrival place and moved on, the list has no row for it; its other ways stay.
 //   - Before the party has ever reached the arrival place, it is listed as it was.
@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { travelProps, travelRow } from '../testing/travel.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { MoveOnWiring } from './MoveOn.tsx';
@@ -80,41 +81,40 @@ async function waysOn(t: Awaited<ReturnType<typeof table>>) {
   render(
     <ToastHost>
       <SceneMoveProvider>
-        <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} onClose={() => undefined} onElsewhere={() => undefined} onBlocked={() => undefined} />
+        <MoveOnWiring db={world.db as unknown as Db} user={t.user} campaignId={t.campaign} expeditionId={t.expedition} {...travelProps} onClose={() => undefined} onBlocked={() => undefined} />
       </SceneMoveProvider>
     </ToastHost>,
   );
   const list = within(await screen.findByRole('dialog'));
-  await list.findByRole('button', { name: 'Walking, 2 turns, to 3. The Sea Cave' });
+  await list.findByRole('button', { name: travelRow('3. The Sea Cave', 'walking, 20 minutes') });
   return list;
 }
 
 describe('No way back to a landing place (FX3-2)', () => {
-  // Purpose: once the party has left the Area's arrival place, Where to? and Move on no longer offer the way back to it.
+  // Purpose: once the party has left the Area's arrival place, Travel no longer offers the way back to it.
   it('leaves out the arrival place the party has left, and keeps the other ways', async () => {
     const list = await waysOn(await table({ arrival: true, left: true }));
-    expect(list.queryByRole('button', { name: 'Rowing, 1 turn, to 1. The Jetty' })).toBeNull();
     expect(list.queryByText(/The Jetty/)).toBeNull();
-    // The GM's "Somewhere else…" still stands, the way back for the rare case (story 8).
-    expect(list.getByRole('button', { name: /Somewhere else/ })).toBeTruthy();
+    // Travel is the ways on alone (SB10): the rare way back is no row of it.
+    expect(list.queryByText(/Somewhere else/)).toBeNull();
   });
 
   // Purpose: before the party has ever reached the arrival place, it is offered as it was.
   it('lists the arrival place before the party first reaches it', async () => {
     const list = await waysOn(await table({ arrival: true, left: false }));
-    expect(list.getByRole('button', { name: 'Rowing, 1 turn, to 1. The Jetty' })).toBeTruthy();
+    expect(list.getByRole('button', { name: travelRow('1. The Jetty') })).toBeTruthy();
   });
 
   // Purpose: in an Area whose pack names no arrival place, a place the party has left is offered as it was.
   it('lists a place left in an Area with no arrival place', async () => {
     const list = await waysOn(await table({ arrival: false, left: true }));
-    expect(list.getByRole('button', { name: 'Rowing, 1 turn, to 1. The Jetty' })).toBeTruthy();
+    expect(list.getByRole('button', { name: travelRow('1. The Jetty') })).toBeTruthy();
   });
 
   // Purpose (story 9): in a split party, a group that never landed keeps its way in, though another group has left
   // the arrival place.
   it('lists the arrival place another group has left', async () => {
     const list = await waysOn(await table({ arrival: true, left: true, leftBy: 2 }));
-    expect(list.getByRole('button', { name: 'Rowing, 1 turn, to 1. The Jetty' })).toBeTruthy();
+    expect(list.getByRole('button', { name: travelRow('1. The Jetty') })).toBeTruthy();
   });
 });

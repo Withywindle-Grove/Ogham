@@ -3,17 +3,17 @@
 // is not drawn here: the GM's place page (`?placePage=spot`) is the screen that shows its parts.
 //   charges  the GM's charges roll (ChargesDialog: the roll prompt's Save and Cancel)
 //   wear     the wear warning with a Stow and a Swap offer (EquipWarningCard)
-//   sendto   the hoard's Send to with no character in play (WhichCharacter)
-//   moveon-none  Move on with no ways on from here (C-60: one sentence, "Somewhere else" its own row)
+//   sendto   the Give sheet with no character in play (GiveSheet)
+//   moveon-none  Travel with no ways on from here (C-60: one sentence; #2177: Somewhere else)
 //   notices  the notices sheet with two notices (Next with its chevron)
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { ChargesDialog } from '../app/ChargesDialog.tsx';
 import { EquipWarningCard, type EquipCheck } from '../app/EquipWarning.tsx';
-import { WhichCharacter } from '../app/HoardSheet.tsx';
+import { GiveSheet } from '../app/GiveSheet.tsx';
 import { NoticesSheet } from '../app/player/NoticesSheet.tsx';
-import { MoveOnSheet } from '../ui/MoveOnParts.tsx';
+import { TravelSheet } from '../ui/TravelSheet.tsx';
 
 const nothing = () => undefined;
 
@@ -59,12 +59,14 @@ function SceneAlone({ scene, db, gm, campaignId }: { scene: string; db: Db; gm: 
     } as unknown as EquipCheck;
     return <EquipWarningCard itemName="Long pike" check={check} busy={false} onAnyway={nothing} onOffer={nothing} onKeep={nothing} />;
   }
-  if (scene === 'sendto') return <WhichCharacter characters={[]} onBack={nothing} onPick={nothing} onClose={nothing} />;
+  if (scene === 'sendto') {
+    return <GiveSheet db={db} campaignId={campaignId} titleOf={() => 'Give the silver ring'} remember="treasure" people={[]} busy={false} onGive={nothing} onStash={nothing} onSomeoneElse={null} onClose={nothing} />;
+  }
   if (scene === 'moveon-none') {
     const none = () => {
       throw new Error('No way to move by: the sheet lists none.');
     };
-    return <MoveOnSheet here="the jetty" destinations={[]} moveOf={none} onMove={nothing} onAnswer={nothing} onElsewhere={nothing} onClose={nothing} />;
+    return <TravelSheet rows={[]} moveOf={none} onMove={nothing} onAnswer={nothing} onOpenWay={nothing} onElsewhere={nothing} onClose={nothing} />;
   }
   if (scene === 'notices') {
     return (

@@ -3,7 +3,7 @@
 // name with the pin star and ✕, the facts and words, then Move to as radio rows of this character's places, each with
 // what it holds (ff-7; the one it is in first, chosen; one tap moves, with Undo), then Give to, Use a charge and Drop in the leaving fill, and the
 // source line last. A container's sheet adds what it holds and weighs empty, its fill bar, its things, and Empty. Give
-// to and Drop on a stack open the MoveSheet (ItemMoves.tsx) for how many. After an action the item closes and the
+// to opens the one Give sheet (GiveSheet.tsx, #1672), and Drop on a stack the MoveSheet (ItemMoves.tsx) for how many. After an action the item closes and the
 // screen goes back to the top of the Pack (ruled 2026-10-24).
 import { useContext, useId, useState, type ReactNode } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -14,7 +14,7 @@ import { capitalised, chargeUnitOf, countOf, gmChargeUnitOf, spendOneWords, type
 import { isGm, runCommand, type ChangeTarget, type CommandResult, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { diceRange, recordRoll } from '../core/rolls.ts';
-import { chargesOf, recharge, setCharges, type ChargeRules } from '../modules/inventory/charges.ts';
+import { chargesOf, chargesWithheld, recharge, rechargeWithheld, setCharges, type ChargeRules, type HiddenCharges } from '../modules/inventory/charges.ts';
 import { useSpendCharge } from './spendCharge.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import {
@@ -33,6 +33,7 @@ import {
   type InventoryLine,
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
+import { leadWords } from '../modules/expedition/magicItemRows.ts';
 import { amountText, isContainer, isWornSlot, heldIn, rowWeight, showsAtHandByItself, stackable, withThe } from '../modules/inventory/packView.ts';
 import { moveToPlaces, placeHolds, type MovePlace } from '../modules/inventory/moveToPlaces.ts';
 import { toLoadLine } from '../modules/inventory/encumbrance.ts';
@@ -52,7 +53,9 @@ import { checkEquip, EquipWarningCard, type EquipCheck } from './EquipWarning.ts
 import { countWords, shownName, sparkShown, typeHidden } from '../modules/inventory/packView.ts';
 import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
 import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
+import { GiveSheet, OverLimitScope } from './GiveSheet.tsx';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
+import { keptKind } from './lastPlace.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { PackDressScope } from './PackParts.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
@@ -62,6 +65,7 @@ import { RollCard } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { Lines } from './RulesBrowser.tsx';
+import { MagicRows, useMagicEyes } from './magicEyes.tsx';
 import { registry } from './services.ts';
 import { AtOnce, inRefusalWords, useTapToast } from './tapShown.tsx';
 import { chargeFact, chargeShown, homebrewItem, madeHomebrewItem, runAtOnce, type ChargeShown, type Run } from './packHelpers.ts';
@@ -79,6 +83,12 @@ import { APPROVE_OFFLINE_WHY, MADE_OFFLINE_TITLE, MadeThingDoor, SEND_BACK_OFFLI
 import { WhatPlayersSee } from './WhatPlayersSee.tsx';
 import { LinkedNote, useLinkDetails } from './LinkedNote.tsx';
 
+/** An item's own recharge dice as typed text (`recharge: { amount }`); "" without any. */
+function rechargeAmount(data: Record<string, unknown> | undefined): string {
+  const amount = data?.recharge && typeof data.recharge === 'object' ? (data.recharge as { amount?: unknown }).amount : undefined;
+  return typeof amount === 'string' || typeof amount === 'number' ? String(amount) : '';
+}
+
 /**
  * The sheet's own state (which pop-up is open, what's typed). It lives with the item's row, not the sheet, so it
  * stays as it was when the item is closed and opened again.
@@ -93,8 +103,7 @@ export function useItemSheetState(line: InventoryLine) {
   // Putting something on checks the class's rules (blocked) and the setting's equip warnings first (ruled 2026-10-21, 2026-10-25).
   const [warned, setWarned] = useState<EquipCheck | null>(null);
   // The item's own recharge dice, if it has them (recharge {amount, every}); the GM can type others.
-  const ownRecharge = line.details.recharge && typeof line.details.recharge === 'object' ? (line.details.recharge as { amount?: unknown }).amount : undefined;
-  const [rechargeBy, setRechargeBy] = useState(typeof ownRecharge === 'string' || typeof ownRecharge === 'number' ? String(ownRecharge) : '');
+  const [rechargeBy, setRechargeBy] = useState(rechargeAmount(line.details));
   return { figure, setFigure, recharging, setRecharging, alsoHomebrew, setAlsoHomebrew, moving, setMoving, warned, setWarned, rechargeBy, setRechargeBy };
 }
 
@@ -194,7 +203,7 @@ interface ItemSheetProps {
    * The GM's hidden charge total for this line, if any; and the value an unidentified line whose entry is gone keeps
    * for the GM alone (pp-21).
    */
-  secret: { total: number | null; spent: boolean; value?: unknown } | null;
+  secret: HiddenCharges | null;
   /** The short name of the setting rules it came from, for the page reference. */
   packShortName: string | null;
   /** That pack's book titles by code (07 meta.sourceTitles): the page reference names the book, never its code. */
@@ -265,17 +274,24 @@ export function ItemSheet(props: ItemSheetProps) {
   // The spark before the name (MG-4, pt-25; 85-F1, 85-F1b, 85-F2): by the row's rule; the GM's own view on a magic
   // category or a thing told magic (Francis, 20 Dec).
   const spark = sparkShown(line, gmHere) ? <Spark /> : undefined;
-  const charged = chargesOf(line, chargeRules, rechargeDefault);
+  // #1995: an unidentified line withholds its charges, so the GM's own sheet reads them from the GM's copy of the entry,
+  // else from what the line keeps for the GM once its entry is gone.
+  const withheld = chargesWithheld(line);
+  // The GM's copy: its entry's charges, or the line's own kept for the GM where the entry is gone or has none any more.
+  const charged = chargesOf(line, chargeRules, rechargeDefault, gmHere ? (entry?.data.charges ? entry.data : { charges: secret?.charges }) : null);
   // The count's unit (G-233): the line's copy's on the holder's sheet and in the GM's view as the player; the GM's copy's,
   // else the line's, on the GM's own sheet and the GM's line (piece C: the GM always sees the unit).
   const unit = gmHere ? gmChargeUnitOf(entry?.data, line.details) : chargeUnitOf(line.details);
   const gmUnit = gmTruth ? gmChargeUnitOf(entry?.data, line.details) : unit;
+  const dice = charged?.dice ?? null;
   const chargeCount = !charged ? null : chargeFact(line, gmHere ? secret : null, unit);
   // Its count as plain embers beside the label (lsc-6 round 3; 91-F4, 91-FP3), or words where there are none to draw.
   const chargeMarks = !charged ? null : chargeShown(line, gmHere ? secret : null);
   const waiting = line.approval === 'pending';
-  // Give to: the Party stash first (the default), then the other characters.
-  const recipients = [...others.filter((o) => o.locationId !== null), ...others.filter((o) => o.locationId === null)];
+  // Give to: the people, and the Party stash unless the thing is in it.
+  const people = others.filter((o) => o.actorId !== null);
+  const stash = others.find((o) => o.locationId !== null) ?? null;
+  const overLimit = useContext(OverLimitScope);
   // Wear (armour) or Hold (a shield or something for the hand); Move to… only where there's somewhere to move it.
   const slot = typeof line.details.slot === 'string' ? line.details.slot : '';
   const movable = line.equipped || line.containerLineId !== null || lines.some((l) => isContainer(l) && l.id !== line.id && l.id !== line.containerLineId);
@@ -299,7 +315,13 @@ export function ItemSheet(props: ItemSheetProps) {
   const traits = toldTraits(line);
   const looks = typeof line.details.looks === 'string' && line.details.looks.trim() ? line.details.looks.trim() : null;
   const curseTold = (line.revealedFields ?? []).includes('cursed');
-  const detailData = Object.fromEntries(Object.entries(line.details).filter(([key]) => key !== 'looks' && !(key === 'cursed' && curseTold)));
+  // What it does in a line (`blurb`) is off the copy while something of the item is hidden (#2047): the GM's own sheet, which
+  // reads its true name, reads it from the entry, or from what an item whose entry is gone keeps for the GM.
+  // A part the pack itself keeps the GM's is not one of these: no line ever held it.
+  const packKeeps = Array.isArray(entry?.data.gmOnly) ? entry.data.gmOnly : [];
+  const gmsCopy: Record<string, unknown> | undefined = entry ? Object.fromEntries(Object.entries(entry.data).filter(([key]) => !packKeeps.includes(key))) : secret?.kept;
+  const gmBlurb = gmHere && !('blurb' in line.details) && typeof gmsCopy?.blurb === 'string' ? { blurb: gmsCopy.blurb } : {};
+  const detailData: Record<string, unknown> = { ...gmBlurb, ...Object.fromEntries(Object.entries(line.details).filter(([key]) => key !== 'looks' && !(key === 'cursed' && curseTold))) };
   // "Category" reads the setting's word for the line's category (fxl-5): `categorySingular`, the shared rule's word
   // (`categoryWord`), given by the Pack; without it, the stored word tidied.
   const categoryOf = (category: string) => (category === line.category && categorySingular ? categorySingular : undefined);
@@ -380,17 +402,28 @@ export function ItemSheet(props: ItemSheetProps) {
       {unidentified && <ListRow icon={<Icon name="quill-ink" size={24} />} title="Edit what players see" onOpen={() => (busy ? undefined : setEditingLook(true))} />}
     </>
   );
+  // A magic item shown row by row (#1674; scene-build SB4): what its reader was shown, each property as a line of its own;
+  // and for the GM the eyes, wherever the item is carried. Not on an item shown whole, whose words are its description.
+  const magicEyes = useMagicEyes({ db, user, campaignId: campaign.id, at: gmTruth && !preview ? { lineId: line.id } : null, explain: blocked.explain }).eyes;
+  // What players see is the name this line is stored under; an item shown whole reads by its real name already.
+  const plain = typeof line.details.truthPiece === 'string' ? null : (line.plainName ?? line.name);
+  const magicRow = magicEyes && <MagicRows face={plain ?? magicEyes.face} rows={magicEyes.rows} eyes={magicEyes} />;
+  const shownRows = (line.magicShown ?? []).map((row, n) => (
+    <p key={n}>
+      {row.lead && <span className="pack__notice">{leadWords(row.lead)}</span>} {row.text}
+    </p>
+  ));
   const oneOff = line.libraryEntryId === null && line.sourcePackId === null;
   /**
    * Runs a change that makes something leave your view, then the toast (B23; words batch 1): Undo is the log's
    * Undo of that change. Giving part of a stack inside the party splits it; Undo merges the part back (ruled
    * 2026-10-26). If the receiver used some, what's left comes back and a toast says how much was used (5b).
    */
-  async function leaving(type: string, write: () => Promise<CommandResult<unknown>>, text: string) {
+  async function leaving(type: string, write: () => Promise<CommandResult<unknown>>, text: string, warning: string | null = null) {
     const left = keepingRow(write);
     const done = await run(left.write, true);
     if (!done) return;
-    toast({ text, onUndo: undoLeaving(type, left.row()) });
+    toast({ text, ...(warning ? { warning } : {}), onUndo: undoLeaving(type, left.row()) });
   }
   /**
    * A leaving toast's Undo: the log's Undo of the newest change of that kind on that line (#711: this thing, not another
@@ -413,26 +446,35 @@ export function ItemSheet(props: ItemSheetProps) {
    * thing leaves the pack and the stash's count moves, with the toast and Undo; refused or unanswered, it comes back and
    * the toast turns into the error toast (pst-1). Saved, the pack is read as after any change.
    */
-  function giveAtOnce(input: Parameters<typeof moveItem.run>[2], text: string) {
+  function giveAtOnce(input: Parameters<typeof moveItem.run>[2], text: string, warning: string | null) {
     const tap = runCommand(registry, db, user, moveItem, input);
     onClose();
     // The toast shows before the answer: its Undo waits for it, then takes back the row the move answered (FX3-15).
-    void tapToast(tap, { text, onUndo: () => void tap.then((done) => undoLeaving(moveItem.name, answeredRow(done))()) }, { db, campaignId: campaign.id, keys: moveItem.change?.(input)?.values ?? [] }).then((done) => {
+    void tapToast(tap, { text, ...(warning ? { warning } : {}), onUndo: () => void tap.then((done) => undoLeaving(moveItem.name, answeredRow(done))()) }, { db, campaignId: campaign.id, keys: moveItem.change?.(input)?.values ?? [] }).then((done) => {
       if (done.ok) void run(async () => done);
     });
   }
+  const many = stackable(line) && line.qty > 1;
+  /** What of this stack leaves, in a toast's words: "all 3 torches", "2 torches", or the thing's name. */
+  const wordsOf = (qty: number) => (many ? `${qty === line.qty ? 'all ' : ''}${countWords(line, qty)}` : line.name);
+  /** Give to a person or the Party stash; past the receiver's limit it still goes, and the toast says so. */
+  function giveTo(qty: number, to: NamedCarrier) {
+    setMoving(null);
+    const given = { line: ref, to, qty, of: line.qty };
+    const text = `Gave ${wordsOf(qty)} to ${to.name}`;
+    const warning = overLimit?.(to, line, qty) ?? null;
+    if (atOnce) return giveAtOnce(given, text, warning);
+    return void leaving('inventory.move', () => runCommand(registry, db, user, moveItem, given), text, warning);
+  }
+  function giveOutside(qty: number, to: string) {
+    setMoving(null);
+    return void leaving('inventory.giveAway', () => runCommand(registry, db, user, giveAway, { line: ref, qty, of: line.qty, to }), `Gave ${wordsOf(qty)} away to ${to}`);
+  }
   function onMove(qty: number, place: Placement | null, action = moving) {
-    const all = qty === line.qty;
-    const words = stackable(line) && line.qty > 1 ? (all ? `all ${countWords(line, qty)}` : countWords(line, qty)) : line.name;
+    const words = wordsOf(qty);
     setMoving(null);
     if (action === 'drop') return void leaving('inventory.remove', () => runCommand(registry, db, user, removeItem, { line: ref, qty, of: line.qty }), `Dropped ${words}`);
     if (!place) return;
-    if (place.kind === 'away') return void leaving('inventory.giveAway', () => runCommand(registry, db, user, giveAway, { line: ref, qty, of: line.qty, to: place.to }), `Gave ${words} away to ${place.to}`);
-    if (place.kind === 'give') {
-      const given = { line: ref, to: place.to, qty, of: line.qty };
-      if (atOnce) return giveAtOnce(given, `Gave ${words} to ${place.to.name}`);
-      return void leaving('inventory.move', () => runCommand(registry, db, user, moveItem, given), `Gave ${words} to ${place.to.name}`);
-    }
     if (place.kind === 'equip') return void putOnOrOff();
     // Ruling 1's sentences on a refusal, once the answer is in (P7b ⚑ 4); each move with Undo in its toast (LR-7).
     if (place.kind === 'carried') return void leaving(moveItem.name, () => runCommand(registry, db, user, moveItem, { line: ref, to: carrier, qty, of: line.qty }).then(inRefusalWords), `Moved ${words} to Carried loose`);
@@ -512,7 +554,21 @@ export function ItemSheet(props: ItemSheetProps) {
     if (place.why === 'kind') return blocked.explain(`${there} can’t take ${shownName(line.name)}`, 'It holds only its own kind of thing.', row);
     return onMove(line.qty, { kind: 'container', containerId: place.line.id, name: place.line.name }, 'put');
   }
-  const moveSheet = moving && <MoveSheet action={moving} line={line} lines={lines} recipients={recipients} mode={mode} busy={busy} onClose={() => setMoving(null)} onConfirm={onMove} />;
+  const moveSheet = moving === 'give' ? (
+    <GiveSheet
+      db={db}
+      campaignId={campaign.id}
+      titleOf={(qty) => (many ? `Give ${countWords(line, qty)}` : `Give ${withThe(title)}`)}
+      of={many ? line.qty : 1}
+      remember={keptKind(line)}
+      people={people}
+      busy={busy}
+      onGive={giveTo}
+      onStash={stash && ((qty) => giveTo(qty, stash))}
+      onSomeoneElse={giveOutside}
+      onClose={() => setMoving(null)}
+    />
+  ) : moving && <MoveSheet action={moving} line={line} lines={lines} mode={mode} busy={busy} onClose={() => setMoving(null)} onConfirm={onMove} />;
 
   // The GM's view of a player's pack (#1456): a made thing opens the made-thing sheet, as from Notices (85-D2), so the GM
   // meets one way to judge it. Offline, Approve and Send back say why they wait (review of PR 1060, finding 7).
@@ -575,6 +631,7 @@ export function ItemSheet(props: ItemSheetProps) {
                   <LinkedNote text={note} home={linksHome} links={links} />
                 </p>
               ))}
+              {shownRows}
               {patchLines.length > 0 && <p className="auth__meta">Changed by your rules: {patchLines.join('; ')}.</p>}
               {source && <p className="auth__meta">{source}</p>}
             </>
@@ -658,6 +715,8 @@ export function ItemSheet(props: ItemSheetProps) {
             <LinkedNote text={note} home={linksHome} links={links} />
           </p>
         ))}
+        {/* The GM's rows with their eyes, below, already say them. */}
+        {!magicRow && shownRows}
         {notice && (
           <p>
             <span className="pack__notice">What you notice.</span> {notice}
@@ -712,11 +771,6 @@ export function ItemSheet(props: ItemSheetProps) {
             ) : (
               <Breakdown rows={weaponRows} lines={patchLines} />
             )}
-            <div className="dialog__actions">
-              <button type="button" className="button-primary" onClick={() => setFigure(false)}>
-                Got it
-              </button>
-            </div>
           </Dialog>
         )}
         {charged && (
@@ -727,18 +781,19 @@ export function ItemSheet(props: ItemSheetProps) {
               {charged.rechargeable ? ', rechargeable' : ''}
             </p>
             {/* Starting charges, from the roll: the holder for visible ones, the GM for hidden ones. */}
-            {((!line.chargesHidden && line.chargesLeft === null && may && !(chargeRules.hidden && !gmHere)) ||
-              (gmHere && (line.chargesHidden || chargeRules.hidden) && (secret?.total ?? null) === null && line.chargesLeft === null)) && (
+            {dice !== null &&
+              ((!line.chargesHidden && line.chargesLeft === null && may && !((chargeRules.hidden || withheld) && !gmHere)) ||
+                (gmHere && (line.chargesHidden || chargeRules.hidden) && (secret?.total ?? null) === null && line.chargesLeft === null)) && (
               <RollPrompt
                 label={capitalised(unit.many)}
-                expression={charged.dice}
+                expression={dice}
                 busy={busy}
                 onRolled={(value) => {
-                  const hiddenOnes = line.chargesHidden || chargeRules.hidden;
+                  const hiddenOnes = line.chargesHidden || chargeRules.hidden || withheld;
                   void run(async () => {
-                    const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: charged.dice, result: value, purpose: 'charges', gmOnly: hiddenOnes });
+                    const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: dice, result: value, purpose: 'charges', gmOnly: hiddenOnes });
                     if (!rolled.ok) return rolled;
-                    return runCommand(registry, db, user, setCharges, { line: ref, value, hidden: hiddenOnes, roll: `${charged.dice} → ${value}` });
+                    return runCommand(registry, db, user, setCharges, { line: ref, value, hidden: hiddenOnes, roll: `${dice} → ${value}` });
                   });
                 }}
               />
@@ -748,7 +803,16 @@ export function ItemSheet(props: ItemSheetProps) {
               // the GM still can, by fiat, from a quiet "Recharge (fiat)".
               <div className="pack__actions">
                 {/* The count is told from its eye row, "Its charges" (MG-5; once Reveal's pop-up, k22-8). */}
-                <button type="button" className={charged.rechargeable ? 'button-secondary' : 'button-secondary button-secondary--small'} aria-busy={busy} onClick={() => setRecharging(true)}>
+                <button
+                  type="button"
+                  className={charged.rechargeable ? 'button-secondary' : 'button-secondary button-secondary--small'}
+                  aria-busy={busy}
+                  onClick={() => {
+                    // An unidentified line holds no dice of its own (#2047): the GM's come from the setting's entry.
+                    if (rechargeBy === '') setRechargeBy(rechargeAmount(line.details) || (unidentified ? rechargeAmount(gmsCopy) : ''));
+                    setRecharging(true);
+                  }}
+                >
                   {charged.rechargeable ? 'Recharge' : 'Recharge (fiat)'}
                 </button>
               </div>
@@ -775,9 +839,12 @@ export function ItemSheet(props: ItemSheetProps) {
                     onCancel={() => setRecharging(false)}
                     onRolled={(value) => {
                       const hiddenOnes = line.chargesHidden;
+                      // The dice stay the GM's also where the holder sees the count (left from before #1995); `recharge` then
+                      // gives the line the count without its words.
+                      const rollHidden = hiddenOnes || rechargeWithheld(line);
                       const roll = `${rechargeBy.trim()} → ${value}`;
                       void run(async () => {
-                        const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: rechargeBy.trim(), result: value, purpose: 'charges', gmOnly: hiddenOnes });
+                        const rolled = await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: rechargeBy.trim(), result: value, purpose: 'charges', gmOnly: rollHidden });
                         if (!rolled.ok) return rolled;
                         return runCommand(registry, db, user, recharge, { line: ref, amount: value, hidden: hiddenOnes, roll });
                       }, true).then((done) => {
@@ -805,6 +872,7 @@ export function ItemSheet(props: ItemSheetProps) {
             <Lines lines={hiddenLines} kv />
           </div>
         )}
+        {magicRow}
         {revealRow && (!may || waiting) && <RowList label="Item actions">{revealRow}</RowList>}
         {editingLook && (
           <WhatPlayersSee line={line} carrier={carrier} singular={categorySingular} db={db} user={user} campaign={campaign} run={run} busy={busy} onClose={() => setEditingLook(false)} />
@@ -898,7 +966,7 @@ export function ItemSheet(props: ItemSheetProps) {
               </div>
             )}
             {/* Empty (pt-19), then what takes it out of the pack in the leaving fill (K1 Rose, pt-17, pt-39; no words
-                explain it): Give to, Use a charge, Drop. A stack's Give and Drop ask how many first (MoveSheet). */}
+                explain it): Give to, Use a charge, Drop. A stack's Give and Drop ask how many first (GiveSheet, MoveSheet). */}
             <div className="pack__leaving" role="group" aria-label="Out of the pack">
               <ButtonGroup rowsOfThree>
                 {inside.length > 0 && (

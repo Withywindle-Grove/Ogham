@@ -10,7 +10,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { ANY_PLACE, departModes, openDepart, startExpedition } from '../testing/depart.ts';
+import { ANY_PLACE, openDepart, startExpedition, WHERE } from '../testing/depart.ts';
 import { pickListedPlace } from '../testing/pickPlace.ts';
 
 vi.mock('./services.ts', async () => {
@@ -64,8 +64,7 @@ describe('the band heading at Start', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await screen.findByText('Session 1.');
-    await user.click((await departModes(user)).getByRole('button', { name: 'In the quay' }));
+    await screen.findByText('Session 1');
     // Every heading text the screen shows from the Start tap on, however briefly.
     const seen = new Set<string>();
     const note = () => document.querySelectorAll('h1, h2, h3').forEach((h) => seen.add(h.textContent ?? ''));
@@ -95,9 +94,8 @@ describe('the band heading at Start', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await screen.findByText('Session 1.');
-    await user.click((await departModes(user)).getByRole('button', { name: 'In the quay' }));
-    await pickListedPlace(user, /The Moth Gallery/, /^Where\?:/, await openDepart(user));
+    await screen.findByText('Session 1');
+    await pickListedPlace(user, /The Moth Gallery/, WHERE, await openDepart(user));
     const seen = new Set<string>();
     const note = () => document.querySelectorAll('h1, h2, h3').forEach((h) => seen.add(h.textContent ?? ''));
     const watch = new MutationObserver(note);

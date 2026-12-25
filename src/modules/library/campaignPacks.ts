@@ -81,7 +81,7 @@ function requiresOf(extraMeta: unknown): { requires?: string[] } {
  * newest version left it out while something here still used it, so it is kept, marked removed (#316): read by name,
  * offered nowhere (the stack marks it off, `resolveStack`).
  */
-export type CampaignEntry = PackEntry & { packId: string; entryId?: string; removed?: true };
+export type CampaignEntry = PackEntry & { packId: string; entryId?: string; removed?: true; /** An item sent as its face (`withFacesMarked`, itemFace.ts). */ face?: true };
 
 const asStrings = (value: unknown): Record<string, string> =>
   value && typeof value === 'object' && !Array.isArray(value)
@@ -145,7 +145,7 @@ type PackLinkRow = {
 };
 
 /** The setting rules from their links and the GM's exceptions, top of the stack first: the one shape both reads give. */
-function packsOf(data: readonly PackLinkRow[], secrets: ReadonlyMap<string, Record<string, string>>): CampaignPack[] {
+export function packsOf(data: readonly PackLinkRow[], secrets: ReadonlyMap<string, Record<string, string>>): CampaignPack[] {
   return stackOrder(
     data.map((row) => ({
       id: row.id,
@@ -482,19 +482,30 @@ async function writePriorities(db: Db, changes: PriorityChange[]): Promise<Comma
   return ok(null);
 }
 
+/** A pack link as the rule sources read it, its pack's meta beside it. */
+interface SourceLink {
+  pack_id: string;
+  pack_name: string;
+  priority: number;
+  option_choices: unknown;
+  packs: { kind: string; extra_meta: Json; format_version: number } | null;
+}
+
 /**
  * The campaign's optional rules by pack, top of the stack first, with each pack's own choices: what the `ruleKey`
  * groups are worked out from (07: one choice per group). Null when they couldn't be read. Its read is an adapter: the
  * links with their packs' meta and the options feed the one builder (`ruleSourcesOf`, spec setting-in-play), so a pack
  * in chapters reads as one here too. A supplement's lists are built from the options read (what a clash reads).
+ * `joining`: a pack about to be attached, read as if its link were already there.
  */
-async function loadRuleSources(db: Db, campaignId: string): Promise<RuleSource[] | null> {
+async function loadRuleSources(db: Db, campaignId: string, joining: SourceLink): Promise<RuleSource[] | null> {
   const links = await db.from('campaign_packs').select('id, pack_id, priority, pack_name, option_choices, packs(kind, extra_meta, format_version)').eq('campaign_id', campaignId);
   if (links.error) return null;
-  const ids = links.data.map((row) => row.pack_id);
+  const all: SourceLink[] = [...links.data, joining];
+  const ids = all.map((row) => row.pack_id);
   const options = rowsOf(await readEntries(db, { packIds: ids, kinds: ['option'], hidden: true }));
   if (!options) return null;
-  const packs = links.data.map((row): RuleSourcePack => {
+  const packs = all.map((row): RuleSourcePack => {
     const meta = row.packs?.extra_meta;
     const prefers = storedPrefers(meta);
     return {
@@ -532,32 +543,61 @@ export interface NewChoice {
   topic: string;
 }
 
+const ALREADY_ATTACHED_WORDS = 'Those setting rules are already in this campaign.';
+/** The choices in use couldn't be read or saved, so the pack isn't attached (#1984). */
+export const CHOICES_NOT_KEPT_WORDS = "Couldn't keep the campaign's rule choices as they are, so the setting rules weren't added. Try again.";
+
 /**
- * After attaching a pack (07, `ruleKey`): for every group the new pack joins, the choice in use stays as it was,
- * pinned as the GM's pick when there was none, so the new rule changes nothing until the GM confirms it. Returns
- * the topics with a new choice to offer. A failed read returns none (the attach itself is done).
+ * Before a pack is attached (07, `ruleKey`): for every group the new pack joins, the choice in use stays as it was,
+ * pinned as the GM's pick when there was none, so the new rule changes nothing until the GM confirms it. Gives back
+ * the topics with a new choice to offer. Saved before the link is, and a read or a save that fails refuses: once
+ * attached, the new pack's rule would decide at once (#1984). A pin left by an attach that then failed names the pack
+ * that decides already. A topic in `answered` is one the GM gave to the new pack before it was added (#2100): not
+ * pinned, not offered.
  */
-async function keepChoicesOnAttach(db: Db, campaignId: string, packId: string): Promise<NewChoice[]> {
-  const [sources, settings] = await Promise.all([loadRuleSources(db, campaignId), loadSettings(db, campaignId)]);
-  if (!sources || !settings) return [];
+async function keepChoicesBeforeAttach(db: Db, campaignId: string, joining: SourceLink, answered: readonly string[]): Promise<CommandResult<NewChoice[]>> {
+  const [sources, settings] = await Promise.all([loadRuleSources(db, campaignId, joining), loadSettings(db, campaignId)]);
+  if (!sources || !settings) return failed(CHOICES_NOT_KEPT_WORDS);
   const picks = ruleGroupPicksOf(settings);
-  const without = sources.filter((s) => s.packId !== packId);
+  const without = sources.filter((s) => s.packId !== joining.pack_id);
   const before = ruleGroupsOf(without, picks);
-  const joined = ruleGroupsOf(sources, picks).filter((g) => g.offers.length > 1 && g.offers.some((o) => o.source.packId === packId));
+  const joined = ruleGroupsOf(sources, picks).filter((g) => g.offers.length > 1 && !answered.includes(g.ruleKey) && g.offers.some((o) => o.source.packId === joining.pack_id));
   let next = settings;
   for (const group of joined) {
     const standing = before.find((g) => g.ruleKey === group.ruleKey);
     if (standing && !group.picked) next = withRuleGroupPick(next, group.ruleKey, standing.winner.source.packId);
   }
-  if (next !== settings) await db.from('campaigns').update({ settings: next as Json }).eq('id', campaignId);
-  return joined.map((g) => ({ ruleKey: g.ruleKey, topic: g.topic }));
+  if (next !== settings) {
+    const saved = fromWrite(await db.from('campaigns').update({ settings: next as Json }).eq('id', campaignId).select('id'));
+    if (!saved.ok) return failed(CHOICES_NOT_KEPT_WORDS);
+  }
+  return ok(joined.map((g) => ({ ruleKey: g.ruleKey, topic: g.topic })));
 }
 
-/** The GM attaches setting rules from their own library; optional rules start at their defaults unless given. */
+/** The campaign's load method, saved with any other `change` of its settings; nothing is written when neither moves. */
+async function saveLoadMethod(db: Db, campaignId: string, mode: EncumbranceMode, change: (settings: Record<string, unknown>) => Record<string, unknown> = (s) => s): Promise<CommandResult<null>> {
+  const settings = await loadSettings(db, campaignId);
+  if (!settings) return failed("Couldn't read the campaign's settings to change its load method. Try again.");
+  const changed = change(settings);
+  if (changed === settings && encumbranceModeOf(settings) === mode) return ok(null);
+  const encumbrance = settings.encumbrance && typeof settings.encumbrance === 'object' && !Array.isArray(settings.encumbrance) ? settings.encumbrance : {};
+  const next = { ...changed, encumbrance: { ...encumbrance, mode } };
+  const moved = fromWrite(await db.from('campaigns').update({ settings: next as Json }).eq('id', campaignId).select('id'));
+  return moved.ok ? ok(null) : moved;
+}
+
+/** The pack is in the campaign, but its way of counting load, which the GM said yes to, couldn't be saved (#2100). */
+export const LOAD_NOT_CHANGED_WORDS = "The setting rules were added, but the way load counts couldn't be changed. Change it in Rules for this campaign.";
+
+/**
+ * The GM attaches setting rules from their own library; optional rules start at their defaults unless given. `load`: the
+ * GM said yes to the pack's own way of counting load (#2100), so the campaign's load method moves in the same logged
+ * change, and the pack's rule counts for the topics (`ruleKeys`) that decide it. Without it the method never moves.
+ */
 export const attachPack = defineCommand({
   name: 'rules.attach',
   describe: rulesAttachSentence,
-  target: (input: { campaignId: string; packId: string; optionChoices?: Choices }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; packId: string; optionChoices?: Choices; load?: { mode: EncumbranceMode; ruleKeys: readonly string[] } }) => ({ campaignId: input.campaignId }),
   allowed: (user, target) => isGm(user, target.campaignId),
   run: async (db, _user, input): Promise<CommandResult<{ id: string; newChoices: NewChoice[] }>> => {
     let choices = input.optionChoices;
@@ -568,20 +608,33 @@ export const attachPack = defineCommand({
       if (!options) return failed("Couldn't read the optional rules. Try again.");
       choices = defaultChoices(readOptions(options.map((o) => ({ kind: 'option' as const, packEntryId: o.packEntryId, name: o.name, data: o.data }))));
     }
-    const [stack, pack] = await Promise.all([loadStack(db, input.campaignId), db.from('packs').select('kind').eq('id', input.packId).maybeSingle()]);
+    const [stack, pack] = await Promise.all([loadStack(db, input.campaignId), db.from('packs').select('name, kind, extra_meta, format_version').eq('id', input.packId).maybeSingle()]);
     if (typeof stack === 'string') return failed(stack);
-    // New rules go on top, under any homebrew at the top. Added first, so the log line names them.
+    if (pack.error) return failed(CHOICES_NOT_KEPT_WORDS);
+    if (stack.some((link) => link.packId === input.packId)) return failed(ALREADY_ATTACHED_WORDS);
+    // New rules go on top, under any homebrew at the top. Added before the others move, so the log line names them.
     const { priority, shift } = placeNewPack(stack, (pack.data?.kind ?? 'setting') as PackKind);
+    const kept = await keepChoicesBeforeAttach(db, input.campaignId, { pack_id: input.packId, pack_name: pack.data?.name ?? '', priority, option_choices: choices, packs: pack.data }, input.load?.ruleKeys ?? []);
+    if (!kept.ok) return kept;
     const result = await db
       .from('campaign_packs')
       .insert({ campaign_id: input.campaignId, pack_id: input.packId, option_choices: choices as Json, priority })
       .select('id');
-    if (result.error?.code === '23505') return failed('Those setting rules are already in this campaign.');
+    if (result.error?.code === '23505') return failed(ALREADY_ATTACHED_WORDS);
     const saved = fromWrite(result);
     if (!saved.ok) return saved;
     const shifted = await writePriorities(db, shift);
     if (!shifted.ok) return shifted;
-    return ok({ id: saved.value.id, newChoices: await keepChoicesOnAttach(db, input.campaignId, input.packId) });
+    if (input.load) {
+      // After the link: a pack that couldn't be added must not leave the campaign counting its way. The new pack is on
+      // top, so its rule decides its topic without a pick; a pick that names another pack moves to it.
+      const { mode, ruleKeys } = input.load;
+      const moved = await saveLoadMethod(db, input.campaignId, mode, (settings) =>
+        ruleKeys.filter((key) => ruleGroupPicksOf(settings)[key]).reduce((next, key) => withRuleGroupPick(next, key, input.packId), settings),
+      );
+      if (!moved.ok) return failed(LOAD_NOT_CHANGED_WORDS);
+    }
+    return ok({ id: saved.value.id, newChoices: kept.value });
   },
 });
 
@@ -612,12 +665,7 @@ export const setPackOptions = defineCommand({
       if (!saved.ok) return saved;
     }
     if (input.encumbranceMode === undefined) return first;
-    const settings = await loadSettings(db, input.campaignId);
-    if (!settings) return failed("Couldn't read the campaign's settings to change its load method. Try again.");
-    if (encumbranceModeOf(settings) === input.encumbranceMode) return first;
-    const encumbrance = settings.encumbrance && typeof settings.encumbrance === 'object' && !Array.isArray(settings.encumbrance) ? settings.encumbrance : {};
-    const next = { ...settings, encumbrance: { ...encumbrance, mode: input.encumbranceMode } };
-    const moved = fromWrite(await db.from('campaigns').update({ settings: next as Json }).eq('id', input.campaignId).select('id'));
+    const moved = await saveLoadMethod(db, input.campaignId, input.encumbranceMode);
     return moved.ok ? first : moved;
   },
 });

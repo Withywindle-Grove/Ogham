@@ -147,8 +147,11 @@ export function GiveXp({
   }
 
   return (
-    <Dialog label="Give XP or a level" onClose={onClose} preview={preview}>
-      <div className="give-xp">
+    <Dialog
+      label="Give XP or a level"
+      onClose={onClose}
+      preview={preview}
+      firstRow={
         <ButtonRow
           label="Give XP or a level"
           sides
@@ -162,6 +165,9 @@ export function GiveXp({
             setMissing(null);
           }}
         />
+      }
+    >
+      <div className="give-xp">
         <div className="field">
           <span className="label" id="give-xp-to">
             To

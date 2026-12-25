@@ -7,14 +7,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
 import type { LinkMark } from '../modules/library/linkMarks.ts';
+import { withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
 import { LinkInText } from '../ui/LinkInText.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
-import { linkDetailsOf } from './placeLinesAtHand.ts';
-
-/** The book entry a link names, found in the link's pack, else `home` (the text's own pack); null when there is none. */
-export type LinkDetails = (link: LinkMark, home: string | null) => BookDetail | null;
+import { linkDetailsOf, type LinkDetails } from './placeLinesAtHand.ts';
 
 /**
  * The reader of a link's book entry over this person's read of the campaign's setting (the kept copy, so offline too),
@@ -28,7 +26,7 @@ export function useLinkDetails(db: Db, campaignId: string | null): LinkDetails |
     if (!campaignId) return;
     let live = true;
     void loadCampaignPacksAndEntries(db, userId, campaignId).then(
-      (rows) => live && rows && setRead({ packs: rows.packs, entries: rows.entries }),
+      (rows) => live && rows && setRead({ packs: rows.packs, entries: withRulesSetsInForce(rows.packs, rows.entries) }),
       () => undefined,
     );
     return () => {

@@ -187,11 +187,57 @@ describe("a pack's map tied to its places with no tap", () => {
   // copied again, when this device opens another place the same map is for.
   it("another device's untied copy is reused", async () => {
     const image = new Blob(['the chart, bundled'], { type: 'image/png' });
-    const made = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: harbour, title: chart.title, image });
+    const made = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: harbour, title: chart.title, image, packMap: { packId: 'pack-marsh', mapId: chart.id } });
     expect(made.ok).toBe(true);
     const done = await tie(jetty);
     expect(done).toEqual({ ok: true, value: made.ok ? made.value : '' });
     expect(maps()).toHaveLength(1);
+  });
+
+  // Purpose (hard rule 5; final review of the Scene): the copy keeps which map of the pack it is. A level's map file left
+  // part-way under the same name keeps none, and may show the file's secrets, so it is not taken for the pack's map.
+  it("keeps the pack's map with the copy, and doesn't take another picture of the same name for it", async () => {
+    const image = new Blob(['the map file, with its secrets'], { type: 'image/png' });
+    const other = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: harbour, title: chart.title, image });
+    const done = await tie(harbour);
+    expect(done.ok && other.ok && done.value !== other.value).toBe(true);
+    expect(maps().map((a) => [a.name, a.map_entry_id])).toEqual([[chart.title, null], [chart.title, 'entry-chart']]);
+  });
+
+  // Purpose (pn-1): a map with no title of its own is made, and a copy left part-way is found, under the place's
+  // players' name; a copy stored under the place's own name, which players may not read, is not taken.
+  it("a map with no title goes by the place's players' name, when it is made and when it is found again", async () => {
+    world.tables.places.find((p) => p.id === harbour.id)!.players_name = 'The quiet bay';
+    world.tables.assets.push({ id: 'asset-old', campaign_id: campaign, kind: 'map', name: harbour.name, visibility: 'gm' });
+    world.tables.events.push({ id: 'ev-old', campaign_id: campaign, type: addPlaceMap.name, target_table: 'assets', target_id: 'asset-old', seq: 1 });
+    failTies({ n: 2 });
+    // A pack's map with no title comes with its id in the title's place (packMaps.ts); this one is the harbour's alone.
+    world.tables.library_entries[0]!.data = { ...chart, title: chart.id, locationIds: ['harbour'] };
+    const untitled = () => tiePackMap(registry, world.db, gm, campaign, harbour, chart.id, PACKED);
+    expect((await untitled()).ok).toBe(false);
+    const made = maps().filter((a) => a.id !== 'asset-old');
+    expect(made.map((a) => a.name)).toEqual(['The quiet bay']);
+    expect(await untitled()).toEqual({ ok: true, value: made[0]!.id });
+    expect(maps()).toHaveLength(2);
+  });
+
+  // Purpose (#2016's second review): the place's own name in the title gives way once, though the place itself is one of
+  // the pack's places read for it and its players' name holds its own name.
+  it("a title that holds the place's own name is stored with the players' name in it, once", async () => {
+    world.tables.places.find((p) => p.id === harbour.id)!.players_name = 'Under The Drowned Harbour';
+    expect((await tiePackMap(registry, world.db, gm, campaign, harbour, 'The Drowned Harbour, at low tide', PACKED)).ok).toBe(true);
+    expect(maps().map((a) => a.name)).toEqual(['Under The Drowned Harbour, at low tide']);
+  });
+
+  // Purpose (#2016's second review): a map with no title that several places share is "A map", as another one may be, so a
+  // copy left part-way under that name is not taken for this map: a new one is made.
+  it('a copy left part-way under the plain name is not taken for another map', async () => {
+    world.tables.library_entries[0]!.data = { ...chart, title: chart.id };
+    world.tables.assets.push({ id: 'asset-other', campaign_id: campaign, kind: 'map', name: 'A map', visibility: 'gm' });
+    world.tables.events.push({ id: 'ev-other', campaign_id: campaign, type: addPlaceMap.name, target_table: 'assets', target_id: 'asset-other', seq: 1 });
+    const done = await tiePackMap(registry, world.db, gm, campaign, harbour, chart.id, PACKED);
+    expect(done.ok && done.value).not.toBe('asset-other');
+    expect(maps().map((a) => a.name)).toEqual(['A map', 'A map']);
   });
 
   // Purpose (review, finding 1): a copy the GM untied with Undo is not taken back by the tie (the Undo holds): an untied

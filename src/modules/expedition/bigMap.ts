@@ -5,39 +5,25 @@
 //     with its campaign place, its live grid (place.addGrid) and its rooms (the pack's outlines and their places);
 //   * the live moves (party.step, party.place): each group's marker (its newest move), the squares each group has
 //     explored, the feet spent this turn (turnFeet); the revealed squares (map.reveal);
-//   * which secret doors are found (their route shown, way.reveal);
-//   * the foot line's words (DM4) and the dim the GM sees over squares players don't (DM5, story 33).
+//   * which door is which way of the pack, and which are still to be found (`doorTies.ts`; way.reveal);
+//   * the dim the GM sees over squares players don't (DM5, story 33). The words are bigMapWords.ts's.
 // The GM's alone: every read here is the GM's (level_grids, grid_moves and grid_reveals are read by the GM only).
 // Every example is invented ("The Gull Tower").
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { readArea } from './areas.ts';
-import type { GridDoor, GridWall, Square } from './dungeonMaps.ts';
-import type { TurnFeet } from './gridFeet.ts';
+import type { Square } from './dungeonMaps.ts';
+import { doorTies, hiddenWays, unfoundDoors, walledDoors, type DoorTie } from './doorTies.ts';
 import { inLevelOrder, levelOf } from './levelFile.ts';
-import { readRoute } from '../library/routes.ts';
-import { idNow, keptAsHidden, levelFinder, levelLinks, ROUTE_FIELDS, withEndsNow, type DungeonPlace, type LevelLink } from './levelLinks.ts';
-import { doorOfRoute, inRoom, readDoorPoint, readLevelMap, type LevelRoom } from './levelMap.ts';
+import { loadLevelGrids, num, squaresOf, type LevelGridRow } from './levelGrids.ts';
+import { readRoute, type RouteLock } from '../library/routes.ts';
+import { levelSources, type LevelSources } from './levelPictures.ts';
+import { levelFinder, levelLinks, type DungeonPlace, type LevelLink } from './levelLinks.ts';
+import { inRoom, readLevelMap, type LevelRoom } from './levelMap.ts';
+import { idNow, isHiddenWay, keptAsHidden, ROUTE_FIELDS, withEndsNow } from './packWays.ts';
 import { loadFormatVersions, withPlaceType } from './placePlay.ts';
-import { idsOf, loadLevelPlaces } from './renamedLevels.ts';
 import type { SquarePoint } from './vttReader.ts';
 import { loadWayReveals } from './wayStates.ts';
-
-/** A level's live grid as the GM reads it (level_grids). */
-export interface LevelGridRow {
-  id: string;
-  placeId: string;
-  /** The map's campaign copy: the picture the big map shows. */
-  assetId: string;
-  width: number;
-  height: number;
-  feet: number;
-  pixels: number;
-  walls: GridWall[];
-  doors: GridDoor[];
-  /** The players' copy of the picture (sb-1, map.sendView); null until the GM's device has sent one. */
-  viewAssetId: string | null;
-}
 
 /** A room of a level: its outline and the pack's place it is (the room a stop makes the party's place, P-3). */
 export interface BigMapRoom extends LevelRoom {
@@ -54,8 +40,15 @@ export interface BigMapLevel {
   /** The level's live grid; null while it keeps none (no map file added yet). */
   grid: LevelGridRow | null;
   rooms: BigMapRoom[];
-  /** The middles of the secret doors found on this level (their route shown, way.reveal), in squares. */
-  found: SquarePoint[];
+  /** Which of the grid's doors is which way of the pack; none without a grid. */
+  ties: DoorTie[];
+  /** The grid's doors that players may not know of yet, by number (`unfoundDoors`). */
+  unfound: ReadonlySet<number>;
+  /** Those of them that stop the GM's own marker and show as secret on the GM's map (`walledDoors`). What players are
+   *  sent, and "the whole level", go by `unfound`. */
+  walled: ReadonlySet<number>;
+  /** Where the GM's picture of the level comes from, and the one its players' copy is made from (#2044). */
+  pictures: LevelSources;
 }
 
 /** A way between two levels (07 `fromSquare`, `toSquare`; DM2, DM7): a square on each level's map, by the levels' indexes. */
@@ -80,49 +73,54 @@ export interface BigMapLevels {
   ways: LevelWay[];
   /** The routes that lead onto these levels, and the hidden ones within them (#1785). */
   links: LevelLink[];
+  /** Every hidden way of the pack, with its door point (`hiddenWays`): sent with the ties (map.sendDoors). */
+  hiddenWays: Record<string, unknown>;
+  /** The pack's shape, read before the pack itself (`loadDoorShape`): sent with the ties too. */
+  shape: string | null;
+  /** What the pack says of a way that the map asks of it, by its id: its lock or stuck mark, what a door is until the GM
+   *  changes it; and of a hidden way, the places it joins. */
+  packDoors: ReadonlyMap<string, PackDoor>;
+  /** The hidden ways the GM showed (way.reveal), by their ids now. */
+  shownWays: ReadonlySet<string>;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : Number(value));
-const squaresOf = (value: unknown): Square[] =>
-  Array.isArray(value) ? value.filter((s): s is [number, number] => Array.isArray(s) && s.length === 2 && s.every((n) => typeof n === 'number')).map((s) => [s[0], s[1]] as const) : [];
-
-/** A level_grids row as stored; null when it isn't one. Pure. */
-export function readGridRow(row: unknown): LevelGridRow | null {
-  if (!isRecord(row) || typeof row.id !== 'string') return null;
-  const pieces = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
-  return {
-    id: row.id,
-    placeId: String(row.place_id),
-    assetId: String(row.asset_id),
-    width: num(row.width),
-    height: num(row.height),
-    feet: num(row.feet),
-    pixels: num(row.pixels),
-    walls: pieces(row.walls).map((w) => ({ line: squaresOf(w.line), squares: squaresOf(w.squares) })),
-    doors: pieces(row.doors).map((d) => ({ line: squaresOf(d.line), squares: squaresOf(d.squares), closed: d.closed !== false, ...(d.secret === true ? { secret: true } : {}) })),
-    viewAssetId: typeof row.view_asset_id === 'string' ? row.view_asset_id : null,
-  };
+export interface PackDoor {
+  locked?: RouteLock;
+  stuck?: boolean;
+  /** A hidden way's two places by name, for the GM's screen alone; one the pack doesn't have is left out. */
+  joins?: string[];
 }
 
-/**
- * The levels around a pack place: the levels (places with a `vtt` block) that share the place's level's parent, in the
- * pack's order (`inLevelOrder`). Null when it couldn't be read; 'none' when the place is on no level.
- */
-export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }): Promise<BigMapLevels | 'none' | null> {
-  if (!place.pack) return 'none';
-  const { packId } = place.pack;
+/** What a pack says of its ways and places, in one short text (`public.door_shape`, #1955): it changes with each part that
+ *  doors are worked out from. Null for a pack that no place of the campaign is from; undefined when it can't be read. */
+export async function loadDoorShape(db: Db, campaignId: string, packId: string): Promise<string | null | undefined> {
+  const { data, error } = await db.rpc('door_shape', { campaign: campaignId, pack: packId });
+  return error ? undefined : (data ?? null);
+}
+
+/** What `loadBigMapLevels` reads of a pack, the same for every dungeon in it. Null when it couldn't be read. */
+async function loadDungeonPack(db: Db, campaignId: string, packId: string) {
+  // First and alone (hard rule 5): read beside the pack, an update between the two would pass unseen.
+  const shape = await loadDoorShape(db, campaignId, packId);
+  if (shape === undefined) return null;
+  const routeRead = readEntries(db, { packIds: [packId], kinds: ['route'], fields: [...ROUTE_FIELDS, 'locked', 'stuck', 'replaces'], hidden: true }).then(rowsOf);
   const [locations, wholeRoutes, openRoutes, reveals, versions] = await Promise.all([
     readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'key', 'order', 'type', 'arrivalId', 'replaces'], hidden: true }).then(rowsOf),
-    readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS, hidden: true }).then(rowsOf),
+    routeRead,
     readEntries(db, { packIds: [packId], kinds: ['route'], fields: ROUTE_FIELDS }).then(rowsOf),
-    loadWayReveals(db, campaignId, packId),
+    loadWayReveals(db, campaignId, packId, routeRead),
     loadFormatVersions(db, [packId]),
   ]);
   if (!locations || !wholeRoutes || !openRoutes || !reveals || !versions) return null;
+  return { packId, shape, locations, wholeRoutes, openRoutes, reveals, versions };
+}
+type DungeonPack = NonNullable<Awaited<ReturnType<typeof loadDungeonPack>>>;
+
+/** The dungeon a pack place is in: the pack's places as they are now, the place's level, and the levels that share its
+ *  parent, in the pack's order (`inLevelOrder`). Null when the place is on no level. Pure. */
+function dungeonAround({ packId, locations, versions }: DungeonPack, place: string) {
   const now = idNow(locations);
-  const entryId = now(place.pack.entryId) ?? '';
-  const routes = keptAsHidden(wholeRoutes, openRoutes).map((route) => withEndsNow(route, now));
+  const entryId = now(place) ?? '';
   const places: (DungeonPlace & { name: string; key: string | null; order: number | null })[] = locations.map((row) => ({
     id: row.packEntryId,
     name: row.name,
@@ -133,34 +131,61 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
     order: typeof row.data.order === 'number' && Number.isFinite(row.data.order) ? row.data.order : null,
   }));
   const byId = new Map(places.map((p) => [p.id, p]));
-  const rowOf = new Map(locations.map((row) => [row.packEntryId, row])); // the level's own row, as written
   const level = byId.get(levelOf(entryId, byId) ?? '');
-  if (!level) return 'none';
-  const siblings = inLevelOrder(places.filter((p) => p.vtt && p.parentId === level.parentId));
+  return level ? { now, entryId, places, byId, level, siblings: inLevelOrder(places.filter((p) => p.vtt && p.parentId === level.parentId)) } : null;
+}
+
+/** The most levels one read of places or grids asks for by id: a longer list is too long for one request (entryRead.ts). */
+const LEVELS_A_READ = 100;
+
+/** A pack with the grids of every dungeon that one of these places is in, without their walls, which no door is worked out
+ *  from: for several dungeons in one set of reads (`loadBigMapLevels`, `kept`). Null when it couldn't be read. */
+export async function loadDungeons(db: Db, campaignId: string, packId: string, places: readonly string[]) {
+  const pack = await loadDungeonPack(db, campaignId, packId);
+  if (!pack) return null;
+  const levels = [...new Set(places.flatMap((id) => dungeonAround(pack, id)?.siblings.map((p) => p.id) ?? []))];
+  const placeOf = new Map<string, string>();
+  const gridOf = new Map<string, LevelGridRow>();
+  for (let at = 0; at < levels.length; at += LEVELS_A_READ) {
+    const some = await loadLevelGrids(db, campaignId, pack, levels.slice(at, at + LEVELS_A_READ), false);
+    if (!some) return null;
+    for (const [id, place] of some.placeOf) placeOf.set(id, place);
+    for (const [place, grid] of some.gridOf) gridOf.set(place, grid);
+  }
+  return { pack, grids: { placeOf, gridOf } };
+}
+export type Dungeons = NonNullable<Awaited<ReturnType<typeof loadDungeons>>>;
+
+/**
+ * The levels around a pack place: the levels (places with a `vtt` block) that share the place's level's parent, in the
+ * pack's order (`inLevelOrder`). Null when it couldn't be read; 'none' when the place is on no level.
+ * `kept`: its pack and its levels' grids, read already with those of other dungeons (`loadDungeons`); then it reads nothing,
+ * and its grids have no walls.
+ */
+export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack?: { packId: string; entryId: string } | null }, kept?: Dungeons): Promise<BigMapLevels | 'none' | null> {
+  if (!place.pack) return 'none';
+  const pack = kept?.pack ?? (await loadDungeonPack(db, campaignId, place.pack.packId));
+  if (!pack) return null;
+  const { packId, shape, locations, wholeRoutes, openRoutes, reveals } = pack;
+  const around = dungeonAround(pack, place.pack.entryId);
+  if (!around) return 'none';
+  const { now, entryId, places, byId, level, siblings } = around;
+  const routes = keptAsHidden(wholeRoutes, openRoutes).map((route) => withEndsNow(route, now));
+  const rowOf = new Map(locations.map((row) => [row.packEntryId, row])); // the level's own row, as written
   const ids = siblings.map((p) => p.id);
-  const placeOf = await loadLevelPlaces(db, campaignId, packId, ids, idsOf(locations));
-  if (!placeOf) return null;
-  const placeIds = [...placeOf.values()];
-  const grids = placeIds.length
-    ? await db.from('level_grids').select('id, place_id, asset_id, width, height, feet, pixels, walls, doors, view_asset_id').in('place_id', placeIds).eq('replaced', false).eq('undone', false)
-    : { data: [], error: null };
-  if (grids.error) return null;
-  const gridOf = new Map((grids.data ?? []).flatMap((row) => {
-    const grid = readGridRow(row);
-    return grid ? [[grid.placeId, grid] as const] : [];
-  }));
-  const shownRoutes = routes.filter((r) => reveals.has(r.packEntryId) && (r.data.type === 'secret' || r.data.hidden === true));
+  const grids = kept?.grids ?? (await loadLevelGrids(db, campaignId, pack, ids, true));
+  if (!grids) return null;
+  const { placeOf, gridOf } = grids;
   const levels = siblings.map((p): BigMapLevel => {
     const own = rowOf.get(p.id);
     const map = own ? readLevelMap(own.data) : null;
     const placeId = placeOf.get(p.id) ?? null;
     const onLevel = places.filter((q) => q.id !== p.id && levelOf(q.id, byId) === p.id);
     const rooms = (map?.rooms ?? []).map((room) => ({ ...room, entryId: onLevel.find((q) => q.key === room.key)?.id ?? null }));
-    const found = shownRoutes.flatMap((r) => {
-      const door = readDoorPoint(r.data.door);
-      return door && typeof r.data.from === 'string' && levelOf(r.data.from, byId) === p.id ? [door] : [];
-    });
-    return { entryId: p.id, name: p.name, placeId, grid: placeId ? (gridOf.get(placeId) ?? null) : null, rooms, found };
+    const grid = placeId ? (gridOf.get(placeId) ?? null) : null;
+    const doors = grid?.doors ?? [];
+    const ties = doorTies(doors, p.id, byId, routes);
+    return { entryId: p.id, name: p.name, placeId, grid, rooms, ties, unfound: unfoundDoors(doors, ties, reveals), walled: walledDoors(doors, ties, reveals), pictures: levelSources(packId, own?.data.vtt, true) };
   });
   const area = level.parentId ? byId.get(level.parentId) : undefined;
   const indexOf = new Map(siblings.map((p, i) => [p.id, i]));
@@ -173,7 +198,14 @@ export async function loadBigMapLevels(db: Db, campaignId: string, place: { pack
     return [{ routeId: route.id, from: { level: from, square: [route.fromSquare.x, route.fromSquare.y] }, to: { level: to, square: [route.toSquare.x, route.toSquare.y] }, oneWay: route.oneWay }];
   });
   const links = levelLinks(routes, levels, levelFinder(ids, level.parentId, byId), reveals);
-  return { packId, entryId, dungeon: area?.name ?? '', links, levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
+  const packDoors = new Map(
+    routes.flatMap((row): [string, PackDoor][] => {
+      const route = readRoute(row.packEntryId, row.data);
+      const joins = route && isHiddenWay(row.data) ? { joins: [route.from, route.to].flatMap((id) => byId.get(id)?.name ?? []) } : null;
+      return route && (route.locked || route.stuck || joins) ? [[route.id, { locked: route.locked, stuck: route.stuck, ...joins }]] : [];
+    }),
+  );
+  return { packId, entryId, dungeon: area?.name ?? '', links, packDoors, shownWays: reveals, hiddenWays: hiddenWays(routes), shape, levels, at: Math.max(0, siblings.findIndex((p) => p.id === level.id)), ways };
 }
 
 /** A way to take from a square (DM7; 82-5): the far level, the square there, and whether it goes up or down. */
@@ -270,23 +302,10 @@ export function exploredOn(moves: readonly GridMoveRow[], gridId: string, group?
   return out;
 }
 
-/** The revealed squares of a grid (map.reveal, shown, not undone): the whole level, or the rooms' squares. */
-export interface Revealed {
-  whole: boolean;
-  squares: Square[];
-}
-
-/** A grid's live reveals (the GM's read). Null when they couldn't be read. */
-export async function loadRevealed(db: Db, gridId: string): Promise<Revealed | null> {
-  const { data, error } = await db.from('grid_reveals').select('squares, hidden, undone').eq('grid_id', gridId).eq('hidden', false).eq('undone', false);
-  if (error) return null;
-  return revealedOf(data ?? []);
-}
-
-/** The reveals' rows as one: a row with no squares reveals the whole level. Pure. */
-export function revealedOf(rows: readonly { squares?: unknown; hidden?: unknown; undone?: unknown }[]): Revealed {
-  const live = rows.filter((r) => r.hidden !== true && r.undone !== true);
-  return { whole: live.some((r) => r.squares === null || r.squares === undefined), squares: live.flatMap((r) => squaresOf(r.squares)) };
+/** The squares of a grid's live reveals (map.reveal, shown, not undone; the GM's read). Null when they couldn't be read. */
+export async function loadRevealed(db: Db, gridId: string): Promise<Square[] | null> {
+  const { data, error } = await db.from('grid_reveals').select('squares').eq('grid_id', gridId).eq('hidden', false).eq('undone', false);
+  return error ? null : (data ?? []).flatMap((r) => squaresOf(r.squares));
 }
 
 // What the map draws --------------------------------------------------------------------------------------------------
@@ -299,13 +318,13 @@ export interface DimRun {
 }
 
 /**
- * The squares players don't see, dimmed on the GM's map (DM5, story 33): every square neither explored by a group nor
- * revealed, as runs along each row (few shapes to draw on a large grid). Pure.
+ * The squares players don't see, dimmed on the GM's map (DM5, story 33): every square not among `seen` (explored by a
+ * group, or revealed), as runs along each row (few shapes to draw on a large grid). Pure.
  */
-export function dimRuns(width: number, height: number, explored: readonly Square[], revealed: Revealed): DimRun[] {
-  if (revealed.whole || width < 1 || height < 1) return [];
+export function dimRuns(width: number, height: number, seen: readonly Square[]): DimRun[] {
+  if (width < 1 || height < 1) return [];
   const clear = new Uint8Array(width * height);
-  for (const [x, y] of [...explored, ...revealed.squares]) if (x >= 0 && y >= 0 && x < width && y < height) clear[y * width + x] = 1;
+  for (const [x, y] of seen) if (x >= 0 && y >= 0 && x < width && y < height) clear[y * width + x] = 1;
   const runs: DimRun[] = [];
   for (let y = 0; y < height; y += 1) {
     let start = -1;
@@ -321,23 +340,6 @@ export function dimRuns(width: number, height: number, explored: readonly Square
   return runs;
 }
 
-/** A door's middle in squares: the middle of its line's ends. */
-export function doorMiddle(door: Pick<GridDoor, 'line'>): SquarePoint {
-  const first = door.line[0] ?? [0, 0];
-  const last = door.line[door.line.length - 1] ?? first;
-  return { x: (first[0] + last[0]) / 2, y: (first[1] + last[1]) / 2 };
-}
-
-/** The indexes of a level's secret doors still unfound: secret, and no found door point names them. Pure. */
-export function unfoundSecrets(doors: readonly GridDoor[], found: readonly SquarePoint[]): Set<number> {
-  const at = doors.map((d) => ({ at: doorMiddle(d) }));
-  const foundIndexes = new Set(found.flatMap((p) => {
-    const i = doorOfRoute(p, at);
-    return i === null ? [] : [i];
-  }));
-  return new Set(doors.flatMap((d, i) => (d.secret && !foundIndexes.has(i) ? [i] : [])));
-}
-
 /** Where a room's number stands: the middle of its first rectangle, in squares. */
 export function roomMiddle(room: Pick<LevelRoom, 'squares'>): SquarePoint | null {
   const r = room.squares[0];
@@ -348,53 +350,4 @@ export function roomMiddle(room: Pick<LevelRoom, 'squares'>): SquarePoint | null
 export function roomAt(rooms: readonly BigMapRoom[], square: Square): BigMapRoom | null {
   const key = inRoom({ rooms: [...rooms] }, { x: square[0], y: square[1] });
   return key === null ? null : (rooms.find((r) => r.key === key) ?? null);
-}
-
-/** The foot line's words (DM4; 82-2, 82-2 W), a comma for the drawn middle dot (words rule 11). */
-export const BIG_MAP_WORDS = {
-  /** Within the turn's distance. */
-  moved: (spent: number, left: number, distance: number, unit: string) => `Moved ${spent} ${unit}, ${left} of ${distance} ${unit} left this turn`,
-  /** Past it: a warning, never a block (story 13). */
-  past: (spent: number, over: number, unit: string) => `Moved ${spent} ${unit}, ${over} ${unit} past this turn. Tap Next turn when the party stops.`,
-  /** No distance for the turn (no speed, or the pack's words). */
-  movedOnly: (spent: number, unit: string) => `Moved ${spent} ${unit} this turn`,
-  /** 82-12: no light. */
-  noLight: 'No light: the party sees only its own squares',
-  /** No marker of this group on this level yet: a tap on a square sets it down there (#960, party.place). */
-  noMarker: 'The party has no marker on this level yet. Tap a square to put it there.',
-  /** A level that keeps no grid yet. */
-  noGrid: 'This level has no map file yet. Add it on the level’s place page.',
-  /** The toast after a move (an effect out of view, `redraw-17-dec`). */
-  stepped: (feet: number, unit: string, room: string | null) => (room ? `Moved ${feet} ${unit} to ${room}` : `Moved ${feet} ${unit}`),
-  /** No open path to the square. */
-  noPath: 'No open way there on this map.',
-  /** Too far for one move. */
-  tooLong: 'That is too far for one move. Move in two steps.',
-  /** Take the stairs? (DM7; 82-5): the pop-up and its buttons. */
-  stairsTitle: 'Take the stairs?',
-  way: (direction: 'up' | 'down', level: string) => (direction === 'up' ? `Up to ${level}` : `Down to ${level}`),
-  /** A level with no map file has no square to stand on: the button stays and says so. */
-  wayNoGrid: (level: string) => `${level} has no map file yet. Add it on the level’s place page, then take the way.`,
-  /** The toast after a way between levels (82-5): who, and where they stand now. */
-  tookWay: (who: string, direction: 'up' | 'down', where: string) => `${who} went ${direction} to ${where}`,
-  /** The toast after the GM put a group anywhere (82-9): where, then what did not happen. */
-  placed: (who: string, where: string) => `${who} is in ${where}`,
-  placedDetail: 'Put there by the GM. No time passed; nothing was checked.',
-  /** The ways list from the big map (Move on's sheet: Somewhere else, the ways, Leave). */
-  waysOn: 'Move on',
-  /** The legend (DM9). */
-  legendDim: 'Players don’t see',
-  legendSecret: 'Secret, not found',
-} as const;
-
-/** The foot line for a group's feet this turn against the turn's distance (null: none). */
-export function footLine(feet: TurnFeet, distance: number | null, unit: string): { words: string; past: boolean } {
-  if (distance === null || feet.left === null) return { words: BIG_MAP_WORDS.movedOnly(feet.spent, unit), past: false };
-  if (feet.over > 0) return { words: BIG_MAP_WORDS.past(feet.spent, feet.over, unit), past: true };
-  return { words: BIG_MAP_WORDS.moved(feet.spent, feet.left, distance, unit), past: false };
-}
-
-/** The turn tile's figure in a dungeon (DT1 as the dungeon-maps spec changes it): "<left> of <distance> ft left". */
-export function leftFigure(spent: number, distance: number, unit: string): string {
-  return `${Math.max(0, distance - spent)} of ${distance} ${unit} left`;
 }

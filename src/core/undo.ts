@@ -8,7 +8,7 @@
 // is made again (sw-9).
 import { showUndo, whenQueueEmpty, type StoreChange } from './commandQueue.ts';
 import { dropUndo, undoGone } from './tapUndo.ts';
-import { defineCommand, failed, isGm, isMember, notAllowed, ok, runCommand, type ChangeTarget, type CommandRegistry, type CommandResult, type CurrentUser, type UndoKinds } from './commands.ts';
+import { defineCommand, failed, fromError, isGm, isMember, notAllowed, ok, runCommand, type ChangeTarget, type CommandRegistry, type CommandResult, type CurrentUser, type UndoKinds } from './commands.ts';
 import type { Db } from './supabase.ts';
 
 // Which kinds Undo may mark undone, put back or merge back is each command's own (`Command.undo`, LW5 to LW11 of
@@ -189,7 +189,7 @@ export const undoChange = defineCommand({
   run: async (db, _user, input): Promise<CommandResult<CameBack | null>> => {
     const { data, error } = await db.rpc('undo_request_said', { event_id: input.eventId });
     if (!error) return ok(asCameBack(data));
-    if (error.code !== '42501') return failed(error.message);
+    if (error.code !== '42501') return fromError(error);
     // Refusals from the database's checks arrive as permission errors. One has its own words (gp-9, the lead,
     // 2026-11-14): a give whose Undo would hand the character back to a player who has left the campaign.
     const left = await leftPlayerOf(db, input.campaignId, input.eventId);

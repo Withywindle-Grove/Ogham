@@ -1,4 +1,5 @@
-/* A rule's text in the book's words (RuleText.tsx; moved here from PlaceRules.css with dec-8 B to be shared). Tokens only. */
+/* A rule's text in the book's words (RuleText.tsx; moved here from PlaceRules.css with dec-8 B to be shared). Tokens only.
+   A sheet meant for reading sets `--rule-text-size` (Region, the rule reader). */
 .rule-text {
   display: flex;
   flex-direction: column;
@@ -10,7 +11,7 @@
 .rule-text__p,
 .rule-text__list {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--rule-text-size, var(--text-16));
   line-height: var(--line-body);
   overflow-wrap: anywhere;
 }
@@ -40,7 +41,7 @@
 
 .rule-text__box-title {
   margin: 0;
-  font-size: var(--text-16);
+  font-size: var(--rule-text-size, var(--text-16));
   font-weight: var(--weight-heading);
   line-height: var(--line-body);
   overflow-wrap: anywhere;
@@ -59,7 +60,7 @@
 .rule-text__table {
   inline-size: 100%;
   border-collapse: collapse;
-  font-size: var(--text-16);
+  font-size: var(--rule-text-size, var(--text-16));
   line-height: var(--line-body);
 }
 

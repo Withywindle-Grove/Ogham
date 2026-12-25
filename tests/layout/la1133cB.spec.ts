@@ -6,7 +6,8 @@
 //   2. The field form (a number): Add field and Cancel with their icons, the ⓘ beside Type, and no line under it.
 //   3. The entry editor (a new item): Save and Cancel with their icons, the ⓘ beside Save and beside each hinted label,
 //      and no hint under a field.
-//   4. The encounter tables with none in the setting: the one sentence, with no second.
+//   (4, the encounter tables with none in the setting, went with the ⋯ menu's "Encounter tables", #1670: with no table a
+//   check's Hit opens none.)
 //   (Review of PR 1446, finding 1: each state the change touches, pictured.)
 //   5. The form of a made field: Save and Cancel, Type's ⓘ (R3-18, R4-23); Edit, Hide and Delete one height.
 //   6. Every field hidden: + Add a field with its ⓘ beside it (R4-21); Hidden fields with its ⓘ beside the fold,
@@ -23,7 +24,6 @@
 // Named pictures go to test-results/layout-screens for Francis to look at. Every name is invented (hard rule 2).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { departStart } from './depart.ts';
 import { layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
@@ -104,10 +104,10 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
       await shot(page, 'entry-editor', size.name);
       await category.click();
-      // 06's reading pop-up (InfoWords): titled by the field, its words, and Got it.
+      // 06's reading pop-up (InfoWords): titled by the field, its words, closed by its ✕.
       const hint = page.getByRole('dialog', { name: 'Category' });
       await expect(hint).toContainText('For example gear, weapon, armour.');
-      await expect(hint.getByRole('button', { name: 'Got it' })).toBeVisible();
+      await expect(hint.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
       await shot(page, 'entry-editor-hint', size.name);
     });
 
@@ -248,21 +248,6 @@ for (const size of SIZES) {
       await expect(library.getByText(/A pack with tables adds them here/)).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
       await shot(page, 'table-library-empty', size.name);
-    });
-
-    test('4: the encounter tables with none in the setting', async ({ page }) => {
-      await page.goto('/layout.html?as=gm');
-      await campaignRow(page).click();
-      await page.getByRole('button', { name: 'Start session' }).click();
-      await page.getByRole('button', { name: 'Depart' }).click();
-      await departStart(page);
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.getByRole('button', { name: 'Encounter tables' }).click();
-      const tables = page.getByRole('dialog', { name: 'Encounter tables' });
-      await expect(tables.getByText('No encounter tables in this setting.', { exact: true })).toBeVisible();
-      await expect(tables.getByText(/A pack with tables adds them here/)).toHaveCount(0);
-      expect(await layoutProblems(page)).toEqual([]);
-      await shot(page, 'encounter-tables-empty', size.name);
     });
   });
 }

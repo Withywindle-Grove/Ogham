@@ -7,6 +7,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { DeviceMenuSection, MenuItem, MenuItems, MoreMenu } from '../ui/MoreMenu.tsx';
 import { AppVersionSection, BuildContext, READY_WORDS, STAND_IN_BUILD } from '../app/AppUpdate.tsx';
 import { AboutThisApp } from '../app/AboutThisApp.tsx';
+import { BookRowsSpecimens } from './BookRowsSpecimens.tsx';
 import { PhoneNavSpecimens } from './PhoneNavSpecimens.tsx';
 import { PlayersStandardSpecimens } from './PlayersStandardSpecimens.tsx';
 import { PlayerStatesSpecimens } from './PlayerStatesSpecimens.tsx';
@@ -91,6 +92,13 @@ import { WildernessSpecimens } from './WildernessSpecimens.tsx';
 import { PlacesSpecimens } from './PlacesSpecimens.tsx';
 import { SourceListSpecimens, StatBlockSpecimens } from './StatBlockSpecimens.tsx';
 import { StackedButtonSpecimens } from './StackedButtonSpecimens.tsx';
+import { NoticeTileSpecimens } from './NoticeTileSpecimens.tsx';
+import { PlayersQuestSpecimens } from './PlayersQuestSpecimens.tsx';
+import { PlayersSuggestSpecimens } from './PlayersSuggestSpecimens.tsx';
+import { TrapPopUpSpecimens } from './TrapPopUpSpecimens.tsx';
+import { PlayersVoteSpecimens } from './PlayersVoteSpecimens.tsx';
+import { TimerSpecimens } from './TimerSpecimens.tsx';
+import { RaisedTileSpecimens } from './RaisedTileSpecimens.tsx';
 import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
@@ -601,10 +609,16 @@ export function Gallery() {
             />
           </div>
         </Specimen>
-        <Specimen name="Use dots (2 of 3 left, none left) and the Magic tab's spells by level (embers a casting, arcane blue and divine gold; the pin star first; a reversible spell's other way; Cast; a cast one crossed out, last)">
+        <Specimen name="Use dots beside their label, as an ability's Uses line has them (2 of 3 left, none left, 1 of 12 left) and the Magic tab's spells by level (embers a casting, arcane blue and divine gold; the pin star first; a reversible spell's other way; Cast; a cast one crossed out, last)">
           <div className="gallery__col">
-            <UseDots name="Ember ward" uses={3} spent={1} onChange={(n) => setToast(`${3 - n} left`)} />
-            <UseDots name="Reed step" uses={1} spent={1} onChange={(n) => setToast(`${1 - n} left`)} />
+            <div>
+              {([['Ember ward', 3, 1], ['Reed step', 1, 1], ['Marsh song', 12, 11]] as const).map(([name, uses, spent]) => (
+                <div key={name} className="book-line book-line--part">
+                  <span className="book-label">Uses</span>
+                  <UseDots name={name} uses={uses} spent={spent} onChange={(n) => setToast(`${uses - n} left`)} />
+                </div>
+              ))}
+            </div>
             <SpellLevel
               level={1}
               slots={2}
@@ -901,7 +915,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (plan dec-7 piece 5a, 2026-11-13); new pictures for Design. */}
-      <Section id="map-parts" title="The map: its card and its pop-up">
+      <Section id="map-parts" title="The map: its tile and its pop-up">
         <MapPartsSpecimens Specimen={Specimen} />
       </Section>
 
@@ -969,7 +983,7 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (plan dec-7 piece 6a, 2026-11-14); new pictures for Design. */}
-      <Section id="knowledge" title="A place’s Knowledge: the facts and the folded sections">
+      <Section id="knowledge" title="Region’s Knowledge: each place’s facts and headed sections, with their eyes">
         <KnowledgeSpecimens Specimen={Specimen} />
       </Section>
 
@@ -989,13 +1003,12 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (plan dec-9-the-players-scene P4): new pictures for Francis. */}
-      <Section id="players-place-card" title="The players' place card: the Location, the Area, the GM's eyes on Knowledge">
+      <Section id="players-place-card" title="The players' place card">
         <PlayersPlaceCardSpecimens Specimen={Specimen} />
       </Section>
 
-      {/* Last, so the sections above keep their pictures (plan dec-9-the-players-scene P7; page 40, approved 2026-11-24):
-          new pictures for Francis (phone and dark approved from them, p7-8). */}
-      <Section id="call-card" title="The call card: a call or a rumour reaching a player, folded after Got it">
+      {/* The section keeps its place and id; its pictures are new with #1693, for Francis. */}
+      <Section id="call-card" title="The revealed encounter's card, in the players' prompt slot">
         <CallCardSpecimens Specimen={Specimen} />
       </Section>
 
@@ -1052,19 +1065,54 @@ export function Gallery() {
         <ButtonTipSpecimens Specimen={Specimen} />
       </Section>
 
+      {/* Last, so the sections above keep their pictures (scene-build, #1654; 97-G1, 97-G5, 97-G9, 97-H1); new pictures. */}
+      <Section id="raised-tiles" title="The raised tile and the time diagram">
+        <RaisedTileSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build, #1671; 97-G1, 97-H2); new pictures. */}
+      <Section id="book-rows" title="Book rows: a place's own words, with an eye on each row">
+        <BookRowsSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB14, #1689; 97-P1); new pictures. */}
+      <Section id="notice-tiles" title="The player's notices: a call, a rumour, a level, each its own tile">
+        <NoticeTileSpecimens Specimen={Specimen} />
+      </Section>
+
       {/* Last, so the sections above keep their pictures (crosshatch-maps CM2, #1861; page 98); new pictures. */}
       <Section id="crosshatch-map" title="A level the app draws: the crosshatch map">
         <CrosshatchSpecimens Specimen={Specimen} />
       </Section>
 
+      {/* Last, so the sections above keep their pictures (scene-build SB15, #1686; 97-P24, 97-P28, 97-Q11); new pictures. */}
+      <Section id="players-vote" title="The Scene's vote: the clock, the runes, and its result">
+        <PlayersVoteSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB17, #1691; 97-P10, 97-P11, 97-P35); new pictures. */}
+      <Section id="players-quest" title="The player's Quest cards and own chances">
+        <PlayersQuestSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB16, #1690; 97-P13 to 97-P17); new pictures. */}
+      <Section id="players-suggest" title="A player's suggestions: Rest, Wait, Travel and the caller's tile">
+        <PlayersSuggestSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB24, #1697; 97-G71 to 97-G74, 97-P36); new pictures. */}
+      <Section id="trap-pop-up" title="The trap’s pop-up, and what it did">
+        <TrapPopUpSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* Last, so the sections above keep their pictures (scene-build SB19, #1687; 97-G49, 97-G50, 97-P26); new pictures. */}
+      <Section id="timers" title="The GM's timers: the sheet, the GM's tiles, a player's">
+        <TimerSpecimens Specimen={Specimen} />
+      </Section>
+
       {reason && (
         <Dialog label="Not allowed" onClose={() => setReason(null)}>
           <p>{reason}</p>
-          <div className="dialog__actions">
-            <button type="button" className="button-primary" onClick={() => setReason(null)}>
-              Got it
-            </button>
-          </div>
         </Dialog>
       )}
       {dialog && (

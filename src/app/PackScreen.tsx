@@ -12,7 +12,7 @@ import { undoLatest } from '../core/undo.ts';
 import { answeredRow, undoAnswered, whyNotUndone } from './undoWords.ts';
 import type { Db } from '../core/supabase.ts';
 import type { CharacterPlay } from '../modules/characters/playState.ts';
-import { chargesOf, loadHiddenCharges } from '../modules/inventory/charges.ts';
+import { chargesOf, loadHiddenCharges, type HiddenCharges } from '../modules/inventory/charges.ts';
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitches, nextTreasureSwitch, setCarryingTreasure, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import {
@@ -20,7 +20,6 @@ import {
   lineKey,
   loadCarriers,
   loadInventorySettings,
-  loadInventory,
   mayChangeCarrier,
   moveItem,
   pinItem,
@@ -28,6 +27,7 @@ import {
   type InventoryLine,
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
+import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
 import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isSeparate, lightCarriesUse, possessive, shownName } from '../modules/inventory/packView.ts';
 import { PackAddItem } from './PackAddItem.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -56,7 +56,8 @@ import { useTabRef, useTabShowings, useTabShown, useTabState } from '../ui/tabSh
 import { itemCount } from './packHelpers.ts';
 import { CoinLine, PackDress, PackFoot, StashRow, WaitingCard } from './PackParts.tsx';
 import { StashScreen } from './StashScreen.tsx';
-import { takeToast } from '../modules/inventory/stashTake.ts';
+import { overLimitWords, takeToast } from '../modules/inventory/stashTake.ts';
+import { OverLimitScope } from './GiveSheet.tsx';
 import { thingCount } from './stashWords.ts';
 import { PurseSheet } from './PurseSheet.tsx';
 import { useSpendSheet } from './spendSheet.tsx';
@@ -83,7 +84,7 @@ export { homebrewItem } from './packHelpers.ts';
 interface Loaded {
   lines: InventoryLine[];
   /** The GM's hidden charge totals (empty for players: the database never sends them). */
-  hidden: Map<string, { total: number | null; spent: boolean }>;
+  hidden: Map<string, HiddenCharges>;
   carriers: NamedCarrier[];
   setting: CampaignSetting;
   mode: EncumbranceMode;
@@ -390,7 +391,7 @@ function PackTab({
       return null;
     }
     const [inventory, carriers, setting, settings, hidden, treasure, findsRead] = await Promise.all([
-      loadInventory(db, campaign.id),
+      loadInventoryAsShown(db, campaign.id),
       loadCarriers(db, campaign.id),
       loadCampaignSetting(db, user.id, campaign.id),
       loadInventorySettings(db, campaign.id),
@@ -452,6 +453,14 @@ function PackTab({
     return carrierLoad(linesOf(carrier, from), carrier.actorId, rules, mode, treasureOf, coinOf(carrier.actorId));
   };
   const carried = loadOf(main);
+  /** A give past the receiver's limit, in words (#1672): their load with the thing added, a container with what it holds. */
+  const overLimit = (to: NamedCarrier, line: InventoryLine, qty: number): string | null => {
+    if (!loaded || loaded === 'error') return null;
+    const theirs = { actorId: to.actorId, locationId: to.locationId, equipped: false };
+    const whole = qty === line.qty;
+    const rest = loaded.lines.flatMap((l) => (l.id === line.id ? (whole ? [] : [{ ...l, qty: l.qty - qty }]) : whole && l.containerLineId === line.id ? [{ ...l, ...theirs }] : [l]));
+    return overLimitWords(loadOf(to, { ...loaded, lines: [...rest, { ...line, ...theirs, id: whole ? line.id : `${line.id}:given`, qty, containerLineId: null }] }));
+  };
   const treasureSuggested = carried.mode === 'armour' ? (carried.treasureSuggested ?? carried.carriesTreasure) : false;
   // N19 (ruled 2026-10-28): with something At hand the folding groups start collapsed; with nothing, Gear starts open.
   const atHand = loaded && loaded !== 'error' && mine ? atHandLines(linesOf(mine), loaded.setting.charges).length > 0 : false;
@@ -736,6 +745,7 @@ function PackTab({
     return (
       // Every pop-up here is a Sheet (plan m5b-players-screens-standard A4): the item's sheet slides up on a phone.
       <SheetScope.Provider value>
+      <OverLimitScope.Provider value={overLimit}>
       <ErrorToast message={problem} />
       {blocked.sheet}
       {inHand.length > 0 && placed(
@@ -773,6 +783,7 @@ function PackTab({
             {lightPart}
           </>,
         )}
+      </OverLimitScope.Provider>
       </SheetScope.Provider>
     );
   }
@@ -1169,6 +1180,7 @@ function PackTab({
     );
     return (
       <SheetScope.Provider value>
+      <OverLimitScope.Provider value={overLimit}>
         <h1 className={inBar ? 'visually-hidden' : 'pack__title'}>{stash.name}</h1>
         <ErrorToast message={problem} />
         <StashScreen
@@ -1225,6 +1237,7 @@ function PackTab({
           }}
         />
         {addItem}
+      </OverLimitScope.Provider>
       </SheetScope.Provider>
     );
   }
@@ -1233,6 +1246,7 @@ function PackTab({
   return (
     // Every pop-up on the Pack is a Sheet (plan m5b-players-screens-standard A4): up from the bottom on a phone.
     <SheetScope.Provider value>
+    <OverLimitScope.Provider value={overLimit}>
     <section className={layout} aria-label={mine ? `${possessive(mine.name)} pack` : 'Party Stash'}>
       {/* Got it's and Carrying treasure's refusals: the pop-up from the tapped button (92-8; review Important 5). */}
       {blocked.sheet}
@@ -1400,6 +1414,7 @@ function PackTab({
         />
       )}
     </section>
+    </OverLimitScope.Provider>
     </SheetScope.Provider>
   );
 }

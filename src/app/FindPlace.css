@@ -1,0 +1,63 @@
+/* Areas, Locations and reading ahead (#1676; page 97, 97-G35 to 97-G37). Tokens only. */
+.place-trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.place-trail li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.place-trail .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.place-trail__link {
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-14);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* The sheet keeps one width while its rows open and close. */
+.places-sheet {
+  inline-size: var(--popup-width-min);
+  max-inline-size: 100%;
+}
+
+.read-ahead > .button-secondary {
+  min-block-size: var(--tap-hp);
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+}
+
+/* "Back to the Scene" alone, a player's way back (97-P22), takes the row's width, where a lone button of a group keeps its
+   own. */
+.button-group.read-ahead:has(> :only-child) > .button-secondary {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 599px) {
+  .read-ahead > .button-secondary {
+    min-block-size: var(--tap-step);
+    font-size: var(--text-16);
+  }
+}

@@ -8,7 +8,9 @@ import { METHOD_WORDS, MOVE_ON_WORDS, WAY_LOG_WORDS } from '../../core/moveWords
 import { possessive } from '../../core/nameWords.ts';
 import { groupName } from '../../core/partyGroups.ts';
 import { timeWords } from '../../core/timeWords.ts';
+import { readRuleText, ruleTextParagraphs } from '../library/ruleText.ts';
 import { ranOutWords } from './ranOutLog.ts';
+import { WAY_NAMES, type WayOfExploring } from './wayOfExploring.ts';
 
 /** The entry's main change, and its values before and after (an empty object for none). */
 const changeOf = (entry: LogEntry) => ({ main: entry.main, before: entry.main.before ?? {}, after: entry.main.after ?? {} });
@@ -162,8 +164,9 @@ export const townPlaceSentence =
     const key = changed[0];
     const what = (key && now[key]?.name) || 'a place in town';
     const on = key ? now[key]?.[field] === true : true;
-    // The first show in a town players didn't see yet showed the town with it (its description piece, same request).
-    const withTown = field === 'shown' && entry.events.some((e) => e.targetTable === 'piece_shows');
+    // The first show in a town players didn't see yet showed the town with it, in the same request: the visit's row
+    // (#2098), or in an older line its description's show.
+    const withTown = field === 'shown' && entry.events.some((e) => e.targetTable === 'group_places' || e.targetTable === 'piece_shows');
     if (field === 'shown') return by(on ? (withTown ? `showed players ${place} and ${what}` : `showed players ${what} in ${place}`) : `hid ${what} in ${place} from players`);
     return by(on ? `opened ${what} in ${place}` : `closed ${what} in ${place}`);
   };
@@ -184,6 +187,35 @@ export const townPieceSentence =
   };
 
 /**
+ * A row of a place's book text shown or hidden (M1 of the Scene build, SB3): the GM's lines alone. The row's words and
+ * the group when this line made the record; a change of it holds only what changed (a show after a hide may hold new
+ * words, never the group).
+ */
+export const bookRowSentence =
+  (show: boolean): LogSentence =>
+  (entry, { by }) => {
+    const change = entry.events.find((e) => e.targetTable === 'place_row_shows');
+    const after = change?.after ?? {};
+    const group = typeof after.group_number !== 'number' ? 'players' : after.group_number !== 1 ? groupName(after.group_number) : 'the party';
+    const words = ruleTextParagraphs(readRuleText(after.words).value).join(' ');
+    const what = words ? `“${words.length > 80 ? `${words.slice(0, 79).trimEnd()}…` : words}”` : 'a row of a place’s book text';
+    return by(show ? `showed ${group} ${what}` : `hid ${what} from ${group}`);
+  };
+
+/**
+ * A row of a magic item shown or hidden (M2 of the Scene build, SB4): the GM's lines alone. It calls the item what
+ * players call it, never its real name, and never quotes the row; a change of the record may not say which item.
+ */
+export const magicRowSentence =
+  (show: boolean): LogSentence =>
+  (entry, { by }) => {
+    const after = entry.events.find((e) => e.targetTable === 'magic_row_shows')?.after ?? {};
+    const item = typeof after.face === 'string' && after.face ? `“${after.face}”` : 'a magic item';
+    const row = after.row_id === '' ? 'the real name' : typeof after.row_id === 'string' ? 'a property' : 'a row';
+    return by(show ? `showed players ${row} of ${item}` : `hid ${row} of ${item} from players`);
+  };
+
+/**
  * A place's rules (December dec-7 piece 3; mc-51, rg-5): the GM's lines alone; the rule and the place by the names the
  * pack gives them (kept on the switch's row). `eye`: placeRule.eye; else placeRule.inForce.
  */
@@ -198,15 +230,35 @@ export const placeRuleSentence =
     return by(on ? `put ${possessive(place)} ${rule} back in force` : `switched off ${possessive(place)} ${rule}: the setting's check applies there`);
   };
 
-// A section of a place's Knowledge shared with a group, or taken back (P4, p4s-2): the GM's line alone; the section's
-// heading and the place by the pack's words (kept on the share's row).
-export const knowledgeSentence: LogSentence = (entry, { by }) => {
+/** The Region's two switches (SB8, M4 of the Scene build): the GM's line alone. */
+export const regionSwitchSentence: LogSentence = (entry, { by }) => {
+  const row = entry.events.find((e) => e.targetTable === 'place_rule_switches')?.after ?? changeOf(entry).after;
+  const place = typeof row.place_name === 'string' && row.place_name ? row.place_name : 'a place';
+  return by(`turned ${row.which === 'resting' ? 'resting' : 'encounters'} ${row.value === true ? 'on' : 'off'} for ${place}`);
+};
+
+/** The GM's way of exploring for a place (scn-12, M4 of the Scene build): the GM's line alone. */
+export const chooseWaySentence: LogSentence = (entry, { by, names, named }) => {
+  const row = entry.events.find((e) => e.targetTable === 'exploration_choices')?.after ?? changeOf(entry).after;
+  const place = named(names.placeNames ?? new Map(), row.place_id, 'a place');
+  return by(typeof row.way === 'string' ? `set the way of exploring ${place} to ${WAY_NAMES[row.way as WayOfExploring] ?? row.way}` : `set the way of exploring ${place} back to the book's`);
+};
+
+// A section of a place's Knowledge shared, or taken back (P4, p4s-2): the GM's line alone; the section's heading and the
+// place by the pack's words (kept on the share's row).
+const knowledgeWords = (entry: Parameters<LogSentence>[0], whom: (row: Record<string, unknown>) => string): string => {
   const row = entry.events.find((e) => e.targetTable === 'knowledge_shares')?.after ?? changeOf(entry).after;
   const heading = typeof row.heading === 'string' && row.heading.trim() ? `“${row.heading.trim()}”` : 'a section';
   const place = typeof row.place_name === 'string' && row.place_name ? row.place_name : 'a place';
-  const group = typeof row.group_number === 'number' && row.group_number !== 1 ? groupName(row.group_number) : 'the party';
-  return by(row.shared === true ? `shared ${heading} of ${possessive(place)} knowledge with ${group}` : `took back ${heading} of ${possessive(place)} knowledge from ${group}`);
+  return row.shared === true ? `shared ${heading} of ${possessive(place)} knowledge with ${whom(row)}` : `took back ${heading} of ${possessive(place)} knowledge from ${whom(row)}`;
 };
+
+/** placeKnowledge.share: it reaches every player of the campaign, with the party or not (Francis, 2026-12-23). */
+export const knowledgeSentence: LogSentence = (entry, { by }) => by(knowledgeWords(entry, () => 'the players'));
+
+/** placeKnowledge.eye, retired by #1924: a share went to one group, and its lines still say to which. */
+export const groupKnowledgeSentence: LogSentence = (entry, { by }) =>
+  by(knowledgeWords(entry, (row) => (typeof row.group_number === 'number' && row.group_number !== 1 ? groupName(row.group_number) : 'the party')));
 
 export const editPlaceSentence: LogSentence = (entry, { by, names, named }) => {
   const id = entry.events.find((e) => e.targetTable === 'places' || e.targetTable === 'place_notes')?.targetId;

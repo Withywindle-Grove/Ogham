@@ -1,0 +1,115 @@
+/* The player's Quest sheet (#1691; page 97, 97-P10, 97-P11, 97-Q7, approved 2026-12-21): a box for each hook and rumour, a
+   place's name in small capitals over its rumours, a dashed row that opens a fold. Tokens only. */
+.quest-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.quest-sheet__none {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-20);
+}
+
+.quest-cards {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quest-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.quest-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--space-5);
+}
+
+.quest-card__head .notice-mark {
+  inline-size: var(--space-5);
+}
+
+.quest-card__head .notice-mark > svg {
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.quest-card__who,
+.quest-sheet__place {
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-family: var(--font-heading);
+  font-size: var(--text-14);
+  font-weight: var(--weight-heading);
+  letter-spacing: 0.04em;
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+  text-transform: uppercase;
+}
+
+.quest-card__ended {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ink);
+  font-size: var(--text-16);
+  font-weight: var(--weight-bold);
+}
+
+/* Its 44 px reach into the box's edge, so the head stands no taller for it. */
+.quest-card__archive {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.quest-card .notice-origin {
+  font-style: normal;
+}
+
+.quest-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--tap-hp);
+  padding: var(--space-2) var(--space-4);
+  border: var(--line-hair) dashed var(--control);
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-20);
+  font-weight: var(--weight-bold);
+  text-align: start;
+  cursor: pointer;
+}
+
+.quest-sheet__older {
+  display: grid;
+  gap: var(--space-2);
+}

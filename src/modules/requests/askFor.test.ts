@@ -11,7 +11,9 @@
 //   * a shop not shown, closed, or not in the town the group is in answers nothing at once (review fix, hard rule 5);
 //   * the price said is the entry's, never the device's prompt (review fix); the request stored and its log line carry
 //     the server's price, never the device's (review fix, round 2);
-//   * a thing not for sale is never answered at once, Not here included (review fix: as stock_answer_for).
+//   * a thing not for sale is never answered at once, Not here included (review fix: as stock_answer_for);
+//   * a price is written only for a thing open in the campaign, or in stock at the shop today, and it and the answer come
+//     from a copy its pack still has (#2001).
 import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand } from '../../core/commands.ts';
@@ -125,6 +127,58 @@ describe('Ask for… answered at once (TC12)', () => {
     const w = setup();
     w.fake.tables.library_entries.push({ id: 'entry-bell', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'brass-bell', name: 'brass-bell', data: { category: 'gear', availability: { chance: 'always' } } });
     expect((await ask(w, prompt('brass-bell'))).status).toBe('waiting');
+  });
+
+  // Purpose (#2001): a thing neither open to the players nor in stock at the shop is stored with no price; once the party
+  // has held it, a starting kit lists it, or a patron's garb names it, its price is written.
+  it('a thing not open to the players is stored with no price', async () => {
+    const priceOf = async (w: ReturnType<typeof setup>) => {
+      const asked = await ask(w, prompt('reed-charm', 'reed-charm', ''));
+      expect(asked.status).toBe('waiting');
+      return (w.fake.tables.requests.find((row) => row.id === asked.id)!.prompt as { price: string }).price;
+    };
+    const entry = (kind: string, data: Record<string, unknown>) => ({ id: `entry-${kind}`, pack_id: 'pack-fen', kind, pack_entry_id: kind, name: kind, data });
+    const closed = setup();
+    expect(await priceOf(closed)).toBe('');
+    closed.fake.tables.known_items.push({ campaign_id: closed.camp, item_id: 'reed-charm' });
+    expect(await priceOf(closed)).toBe('2 herons');
+    for (const opens of [
+      entry('startingKit', { items: [{ itemId: 'reed-charm' }] }),
+      entry('startingKit', { rolls: [{ rows: [{ items: [{ itemId: 'reed-charm' }] }] }] }),
+      entry('patron', { holyGarb: [{ itemIds: ['reed-charm'] }] }),
+    ]) {
+      const w = setup();
+      w.fake.tables.library_entries.push(opens);
+      expect(await priceOf(w)).toBe('2 herons');
+    }
+  });
+
+  // Purpose (#2001): a thing the players can't read as for sale, set in today at this shop, is answered at its price.
+  it('a thing for sale by a hidden mark is priced where the shop has it in stock', async () => {
+    const w = setup();
+    w.fake.tables.library_entries.push({ id: 'entry-under', pack_id: 'pack-fen', kind: 'item', pack_entry_id: 'under-counter', name: 'under-counter', data: { category: 'magic-charm', value: { herons: 30 }, availability: { chance: '1-in-6' } } });
+    w.fake.tables.library_entry_secrets.push({ id: 'entry-under', pack_id: 'pack-fen', data: { forSale: true } });
+    const waiting = await ask(w, prompt('under-counter', 'under-counter', ''));
+    expect(w.fake.tables.requests.find((row) => row.id === waiting.id)).toMatchObject({ status: 'waiting', prompt: { price: '' } });
+    await set(w, 'under-counter', 'in');
+    expect((await ask(w, prompt('under-counter', 'under-counter', ''))).answer).toEqual({ kind: 'buy', result: 'inStock', price: '30 herons', note: '' });
+  });
+
+  // Purpose (#2001, #316): a copy its pack no longer has gives way to a live copy in a lower pack, also where the GM's
+  // exception names its pack; a thing with only a dropped copy waits with no price.
+  it('the answer and the price come from a live copy', async () => {
+    const w = setup();
+    w.fake.tables.packs.push({ id: 'pack-high', kind: 'setting', owner_user_id: w.gmId, campaign_id: null });
+    w.fake.tables.campaign_packs.push({ id: 'cp-high', campaign_id: w.camp, pack_id: 'pack-high', priority: 9 });
+    w.fake.tables.campaign_pack_secrets.push({ id: 'cp-high', campaign_id: w.camp, overrides: { 'item:eel-trap': 'eel-trap' } });
+    const high = { id: 'entry-high', pack_id: 'pack-high', kind: 'item', pack_entry_id: 'eel-trap', name: 'eel-trap', removed: false, data: { category: 'gear', value: { herons: 1 }, availability: { chance: 'always' } } };
+    w.fake.tables.library_entries.push(high);
+    expect((await ask(w, prompt('eel-trap'))).answer).toMatchObject({ result: 'inStock', price: '1 herons' });
+    w.fake.tables.library_entries.find((e) => e.id === 'entry-high')!.removed = true;
+    expect((await ask(w, prompt('eel-trap'))).answer).toMatchObject({ result: 'inStock', price: '2 herons' });
+    w.fake.tables.library_entries.find((e) => e.id === 'entry-eel-trap')!.removed = true;
+    const gone = await ask(w, prompt('eel-trap'));
+    expect(w.fake.tables.requests.find((row) => row.id === gone.id)).toMatchObject({ status: 'waiting', prompt: { price: '' } });
   });
 
   // Purpose (tn-8): a later flip in the stock table does not unsend an answer already given.

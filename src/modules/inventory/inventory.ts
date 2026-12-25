@@ -119,6 +119,13 @@ export interface InventoryLine extends ItemCopy {
   noticed?: string;
   /** The facts told on this line ("magic", "name", "bonus", "cursed", "charges", "power:<n>", "fields.<label>"; K22b). */
   revealedFields?: string[];
+  /**
+   * Laid over the line, never stored: something of this magic item is shown, and the properties that are (none: its name
+   * alone; #1674; `asShown`, magicItemRows.ts).
+   */
+  magicShown?: readonly { lead: string; text: string }[];
+  /** Beside it: the name it is stored under, which its players read until its name is shown. */
+  plainName?: string;
   campaignId: string;
   actorId: string | null;
   locationId: string | null;
@@ -998,8 +1005,8 @@ async function lineNow(db: Db, lineId: string): Promise<CommandResult<InventoryL
   return ok((await withTrueCategories(db, line.campaignId, [line]))[0] ?? line);
 }
 
-/** A line whose copy may carry a face's category (MG-4 ⚑ 1, #1034): not identified, or its true name told. */
-const mayCarryFace = (line: InventoryLine) => line.identified === false || (line.revealedFields ?? []).includes('name');
+/** A line whose copy may carry a face's category (MG-4 ⚑ 1, #1034) or charges (#1995): not identified, or its true name told. */
+const mayCarryFace = (line: Pick<InventoryLine, 'identified' | 'revealedFields'>) => line.identified === false || (line.revealedFields ?? []).includes('name');
 
 /**
  * The GM's own read of the true category (public.line_true_categories; MG-4 ⚑ 1, #1034): while "That it's magic" is
@@ -1156,13 +1163,16 @@ export function inventoryOf(
   return { lines: withTruths(read, pointsAtTruth(read) ? readTruths(truthRows) : []), stashId: stash ? String(stash.id) : null };
 }
 
-/** A carrier with a name to show ("Ash", "Party Stash"). */
-export type NamedCarrier = CarrierRef & { name: string };
+/**
+ * A carrier with a name to show ("Ash", "Party Stash"). `kind` (what a character, hireling or animal is) and
+ * `portraitAssetId` are the Give sheet's; the campaign store's rows carry no portrait, so there it is left out.
+ */
+export type NamedCarrier = CarrierRef & { name: string; kind?: string; portraitAssetId?: string | null };
 
 /** Who can carry things in a campaign: approved characters still in play, and the Party stash. */
 export async function loadCarriers(db: Db, campaignId: string): Promise<NamedCarrier[] | null> {
   const [actors, places] = await Promise.all([
-    db.from('actors').select('id, name, owner_user_id, status').eq('campaign_id', campaignId).eq('approval', 'approved').neq('status', 'archived').order('name'),
+    db.from('actors').select('id, name, owner_user_id, status, kind, portrait_asset_id').eq('campaign_id', campaignId).eq('approval', 'approved').neq('status', 'archived').order('name'),
     db.from('locations').select('id, name').eq('campaign_id', campaignId).eq('kind', 'stash'),
   ]);
   if (actors.error || places.error) return null;
@@ -1175,12 +1185,12 @@ export async function loadCarriers(db: Db, campaignId: string): Promise<NamedCar
  */
 export function carriersOf(
   campaignId: string,
-  actors: readonly { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string }[],
+  actors: readonly { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string; portrait_asset_id?: string | null }[],
   places: readonly { id: string; name: string }[],
 ): NamedCarrier[] {
   const carrying = actors.filter((a) => (a.approval === undefined || a.approval === 'approved') && a.status !== 'archived');
   return [
-    ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name })),
+    ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name, ...(a.kind ? { kind: a.kind } : {}), ...(a.portrait_asset_id ? { portraitAssetId: a.portrait_asset_id } : {}) })),
     ...places.map((l) => ({ campaignId, actorId: null, locationId: l.id, ownerUserId: null, archived: false, name: shownPlaceName(l.name) })),
   ];
 }

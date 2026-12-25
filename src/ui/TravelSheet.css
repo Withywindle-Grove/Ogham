@@ -1,0 +1,117 @@
+/* The GM's Travel (#1681; page 97, frame 97-G26), and the players' Wait and Travel, whose rows are the same (#1690;
+   97-P15, 97-P16). Tokens only. */
+.travel-sheet__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.travel-sheet__none {
+  margin: 0;
+  color: var(--muted);
+}
+
+.travel-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--space-8);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-hair) solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+}
+
+button.travel-row {
+  cursor: pointer;
+}
+
+button.travel-row:active {
+  background: var(--tint);
+}
+
+.travel-row__icon {
+  display: flex;
+  flex: none;
+  color: var(--accent);
+}
+
+.travel-row__icon--gold {
+  color: var(--light-glow);
+}
+
+.travel-row__icon--brown {
+  color: var(--warning);
+}
+
+.travel-row__text {
+  flex: 1;
+  min-inline-size: 0;
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+/* All in small capitals, one height, as the frame draws the names. */
+.travel-row__name {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+  letter-spacing: var(--tracking-label);
+  text-transform: lowercase;
+}
+
+.travel-row__words {
+  font-family: var(--font-book-text);
+  font-style: italic;
+}
+
+.travel-row__asker {
+  flex: none;
+}
+
+.travel-row__open {
+  flex: none;
+}
+
+/* On a phone Open the way takes the line under the words, so the words keep the row's width (97-H4's narrow rows). */
+@media (max-width: 599px) {
+  .travel-row:has(> .travel-row__open) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .travel-row:has(> .travel-row__open) > .travel-row__text {
+    flex-basis: calc(100% - var(--space-8));
+  }
+}
+
+/* The way asked for (SB16): the raised tile's glow, its edge and its breath (RaisedTile.css). */
+.travel-row--glowing {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 var(--line-selected) var(--accent);
+}
+
+.travel-row--glowing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--tile-glow);
+  pointer-events: none;
+  animation: raised-tile-breathe var(--glow-breathe) ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .travel-row--glowing::after {
+    animation: none;
+  }
+}
+
+:root[data-motion='reduced'] .travel-row--glowing::after {
+  animation: none;
+}

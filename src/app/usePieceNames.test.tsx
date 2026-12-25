@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-// The GM's piece names (Q7) when the campaign's entries can't be read (#109's CI review, nit 1). Invented ids.
+// The campaign's entries behind the GM's place page (`useCardLines`: what a box of the book's words opens) when they
+// can't be read (#109's CI review, nit 1; the pieces' own names went with the old card, #1693). Invented ids.
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../core/supabase.ts';
-import type { Piece } from '../modules/expedition/placePlay.ts';
-import { gmFactLine, usePieceNames } from './PlaceCard.tsx';
+import { useCardLines } from './placeLinesAtHand.ts';
 
 const load = vi.hoisted(() => vi.fn());
 vi.mock('./campaignSetting.ts', async (importOriginal) => ({ ...(await importOriginal<typeof import('./campaignSetting.ts')>()), loadCampaignPacksAndEntries: load }));
@@ -17,25 +17,30 @@ afterEach(() => {
   load.mockReset();
 });
 
-const arrows: Piece = { id: 'p-arrows', kind: 'treasure', text: 'A quiver under the bench.', shown: false, shownAt: null, gm: { value: '40 herons, Item: silver-tipped-arrows', trigger: '', statLine: '' }, version: 1 };
-
-describe('the names of the pack entries a piece names (Q7)', () => {
-  // Purpose: when the campaign's entries can't be read, the read settles with no unhandled rejection, and a pack-made
-  // place keeps its value line with the unknown id left out ("Value stays yours (40 herons)."), never the id.
-  it('settles with no names when the entries cannot be read', async () => {
+describe("the campaign's entries behind the place page (Q7)", () => {
+  // Purpose: when the campaign's entries can't be read, the read settles with no unhandled rejection, and the page has
+  // nothing to open (a tap then says so), never half an answer.
+  it('settles with nothing when the entries cannot be read', async () => {
     load.mockRejectedValue(new Error('offline'));
     const unhandled: unknown[] = [];
     const note = (reason: unknown) => unhandled.push(reason);
     node.on('unhandledRejection', note);
     try {
-      const { result } = renderHook(() => usePieceNames({} as Db, 'camp-1', [arrows], 'pack-reed'));
+      const { result } = renderHook(() => useCardLines({} as Db, 'camp-1'));
       await waitFor(() => expect(load).toHaveBeenCalled());
       await new Promise((done) => setTimeout(done, 20));
       expect(unhandled).toEqual([]);
-      expect(result.current.packId).toBe('pack-reed');
-      expect(gmFactLine(arrows, result.current)).toBe('Value stays yours (40 herons).');
+      expect(result.current).toBeNull();
     } finally {
       node.off('unhandledRejection', note);
     }
+  });
+
+  // Purpose: once they are read, the page has the entries and can open the one a link names.
+  it('gives the entries once they are read', async () => {
+    load.mockResolvedValue({ packs: [{ packId: 'pack-reed', optionChoices: {}, priority: 0 }], entries: [{ packId: 'pack-reed', kind: 'item', packEntryId: 'lamp-oil', name: 'Lamp oil', data: { id: 'lamp-oil', name: 'Lamp oil', description: 'One flask fills a lantern once.' } }] });
+    const { result } = renderHook(() => useCardLines({} as Db, 'camp-1'));
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(result.current!.linkDetail({ kind: 'item', packId: '', id: 'lamp-oil', label: 'oil' }, 'pack-reed')?.name).toBe('Lamp oil');
   });
 });

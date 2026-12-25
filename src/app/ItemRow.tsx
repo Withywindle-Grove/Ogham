@@ -9,7 +9,7 @@ import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import { chargeUnitOf, spendOneWords } from '../core/chargeUnit.ts';
 import { isGm, runCommand, type ChangeTarget, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import { chargesOf, type ChargeRules } from '../modules/inventory/charges.ts';
+import { chargesOf, type ChargeRules, type HiddenCharges } from '../modules/inventory/charges.ts';
 import { useSpendCharge } from './spendCharge.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
@@ -178,7 +178,7 @@ export function ItemRow({
   entry: ResolvedEntry | null;
   chargeRules: ChargeRules;
   /** The GM's hidden charge total for this line, if any. */
-  secret: { total: number | null; spent: boolean } | null;
+  secret: HiddenCharges | null;
   /** In the GM's view as the player: the weapon's hidden figures, for the sheet's GM line (pg32-4). */
   gmFacts?: readonly string[];
   /** The item's category's singular name, for "What players see" (K22c). */

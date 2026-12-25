@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { cardLines, openMoveOn, openScene, undoStep } from '../testing/stepScene.tsx';
 import { chalice, drownedMill, fenRules, stepTable, TURN, underWay, type StepTable } from '../testing/stepWorlds.ts';
+import { travelRow } from '../testing/travel.ts';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 
 vi.mock('./services.ts', async () => {
@@ -42,7 +43,7 @@ async function inTheHall() {
   chalice(world, t);
   drownedMill(world, t, await underWay(world, t, 'creep'));
   const s = await openScene(world, t);
-  const list = await openMoveOn(s.user);
+  const list = await openMoveOn();
   await s.record.quiet();
   s.record.lines.length = 0;
   return { t, s, list };
@@ -66,7 +67,7 @@ describe('the map of a step: Move on', () => {
   // Purpose 1.
   it('makes the place, moves, then says it: the check on the card, the toast, the time; one Undo takes it back', async () => {
     const { t, s, list } = await inTheHall();
-    await s.user.click(list.getByRole('button', { name: 'Walk, 1 turn, to 2. The Reed Gallery' }));
+    await s.user.click(list.getByRole('button', { name: travelRow('2. The Reed Gallery', 'walk, 10 minutes') }));
     await s.record.quiet();
     expect(s.record.shown()).toEqual([
       'send place.fromPack',
@@ -90,7 +91,7 @@ describe('the map of a step: Move on', () => {
   // Purpose 2.
   it('into another way of exploring: the toast names it, the band counts from its first step, one Undo puts it back', async () => {
     const { t, s, list } = await inTheHall();
-    await s.user.click(list.getByRole('button', { name: 'Walk, 2 turns, to 5. The Landing' }));
+    await s.user.click(list.getByRole('button', { name: travelRow('5. The Landing', 'walk, 20 minutes, out of the Drowned Mill') }));
     await s.record.quiet();
     expect(s.record.shown()).toEqual([
       ...MOVED,
@@ -106,7 +107,7 @@ describe('the map of a step: Move on', () => {
   // Purpose 2 (its Undo).
   it('into another way of exploring: one Undo puts back the way, the place and the clock', async () => {
     const { t, s, list } = await inTheHall();
-    await s.user.click(list.getByRole('button', { name: 'Walk, 2 turns, to 5. The Landing' }));
+    await s.user.click(list.getByRole('button', { name: travelRow('5. The Landing', 'walk, 20 minutes, out of the Drowned Mill') }));
     await s.record.quiet();
     await undoStep(s);
     expect(s.record.shown()).toEqual(UNDONE);
@@ -116,8 +117,8 @@ describe('the map of a step: Move on', () => {
   // Purpose 3.
   it('through a locked door: the toast says the door is open; one Undo locks it again', async () => {
     const { t, s, list } = await inTheHall();
-    await s.user.click(list.getByRole('button', { name: 'Walk, 1 turn, to 4. The Vault' }));
-    const door = within(await screen.findByRole('dialog', { name: 'Move on: Walk to 4. The Vault' }));
+    await s.user.click(list.getByRole('button', { name: travelRow('4. The Vault') }));
+    const door = within(await screen.findByRole('dialog', { name: 'Travel: Walk to 4. The Vault' }));
     await s.record.quiet();
     expect(s.record.shown()).toEqual([]);
     await s.user.click(door.getByRole('button', { name: 'Yes' }));
@@ -140,7 +141,7 @@ describe('the map of a step: arriving at a settlement', () => {
   it('counts the treasure carried after the move, and never waits for the count', async () => {
     const { t, s, list } = await inTheHall();
     const counted = s.record.hold('xp.addToParty');
-    await s.user.click(list.getByRole('button', { name: 'Walk, 1 turn, to 3. The Eel Market' }));
+    await s.user.click(list.getByRole('button', { name: travelRow('3. The Eel Market', 'walk, 10 minutes') }));
     await s.record.quiet();
     const shown = s.record.shown();
     expect(shown.indexOf('send xp.addToParty')).toBeGreaterThan(shown.indexOf('saved place.moveOn'));
@@ -163,7 +164,7 @@ describe('the map of a step: arriving at a settlement', () => {
   it('a refused move: nothing on the card, no treasure counted, the party where it was', async () => {
     const { t, s, list } = await inTheHall();
     Object.assign(world.tables.campaign_clocks[0]!, { seconds: 2 * TURN, version: 9 });
-    await s.user.click(list.getByRole('button', { name: 'Walk, 1 turn, to 3. The Eel Market' }));
+    await s.user.click(list.getByRole('button', { name: travelRow('3. The Eel Market', 'walk, 10 minutes') }));
     await s.record.quiet();
     expect(s.record.shown()).toEqual(['send place.moveOn', 'refused place.moveOn', "toast That's changed since. Here's the latest.", 'band Creeping, turn 3']);
     expect(state(t)).toEqual({ ...BEFORE, clock: 2 * TURN });

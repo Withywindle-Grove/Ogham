@@ -1,18 +1,19 @@
 // #1169 (T3 of the menu put-away, rulings mpd-1, mpd-2, mpd-3, mpd-5, mpd-7; frames 89-D5 and 89-D6 of
 // docs/design/mockups/december/png/, approved 2026-12-11): the GM's Menu bar and drawer, at a tablet held upright and
 // sideways and a PC, light and dark. Purposes, each a plain sentence:
-//   1. The bar holds ≡ then Notices on the left, the campaign's name in the middle, the "!" and Messages on the right; no menu
-//      column, no tab row, no Log, Reference or ⋯ in the bar, and no heading row under it.
+//   1. On Players, the bar holds ≡ then Notices on the left, the campaign's name in the middle, the "!" and Messages on the
+//      right; no menu column, no tab row, no Log, Reference or ⋯ in the bar, and no heading row under it. (The Scene's
+//      header has the time and the ⋯ in place of the name and Messages, #1670: sceneMenu.spec.ts, layout.spec.ts.)
 //   2. ≡ opens the drawer: Sections first (Scene marked, Players with what waits in its words, Rules, Log), Reference
 //      first under As the GM, then Parties; a Sections row changes the section and closes the drawer.
 //   3. Notices says in its name how much waits for the GM, and a tap opens its pop-up, "Notices", in the middle
 //      (notices-for-the-gm, #1333; frame 92-2), the GM staying on Scene.
-//   4. The campaign's name in the bar is the tap that renames it: a 60-character name saved there shows in the bar,
-//      cut with "…" where it does not fit (at 820 always; at 1180 with no session it may stand whole), and nothing runs
-//      off the page.
+//   4. On Players, the campaign's name in the bar is the tap that renames it: a 60-character name saved there shows in the
+//      bar, cut with "…" where it does not fit (at 820 always; at 1180 with no session it may stand whole), and nothing
+//      runs off the page.
 //   5. A retired campaign shows its Retired mark after Notices; its pop-up holds the banner's words and Bring back, and
-//      its name is not a tap.
-//   6. A phone keeps its heading row and its tab bar, with no Menu bar.
+//      its name, on Players, is not a tap.
+//   6. A phone keeps its heading row (on Players; the Scene has none since #1670) and its tab bar, with no Menu bar.
 //   7. A section starts the Player screen's gap under the bar, and Players and Rules start where Scene does.
 //   8. With no expedition, the GM's Players on a phone keeps the 8 px empty slot under its top row, as on main.
 //   9. With no expedition, the GM's stash (a sub screen) keeps the 8 px empty slot under its top row, as on main.
@@ -22,6 +23,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { name: 'upright', width: 820, height: 1180 },
@@ -45,6 +47,12 @@ async function open(page: Page, { retired = false } = {}) {
 const bar = (page: Page) => page.locator('.top-row--menu-bar');
 const drawerOf = (page: Page) => page.locator('.dialog--drawer:not(.dialog--preview)');
 
+/** Players, by the drawer: a tab whose bar has the campaign's name and Messages (the Scene's has the time, #1670). */
+async function toPlayers(page: Page) {
+  await openTab(page, 'Players');
+  await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
+}
+
 for (const size of SIZES) {
   for (const scheme of SCHEMES) {
     test.describe(`${size.name} ${size.width}×${size.height}, ${scheme}`, () => {
@@ -54,6 +62,7 @@ for (const size of SIZES) {
         // Drawn as frame 89-D5 draws it: a campaign with no sigil (review of PR 1182 round 3, nit 7). The sigil before
         // the name (mpd-7) is layout.spec.ts's check and picture, mn2-bar-sigil-1024.png.
         await open(page);
+        await toPlayers(page);
         await expect(page.locator('.gm__side')).toHaveCount(0);
         await expect(page.locator('.campaign-heading')).toHaveCount(0);
         await expect(page.getByRole('navigation', { name: 'Campaign sections' })).toHaveCount(0);
@@ -85,7 +94,7 @@ for (const size of SIZES) {
         await expect(sections.getByRole('button', { name: 'Scene' })).toHaveAttribute('aria-current', 'page');
         expect(await drawer.locator('.nav-drawer__group').first().getAttribute('aria-label')).toBe('Sections');
         const gm = drawer.getByRole('region', { name: 'As the GM' });
-        await expect(gm.getByRole('button')).toHaveText(['Reference', 'Parties']);
+        await expect(gm.getByRole('button')).toHaveText(['Reference', 'Parties', 'GM notes']);
         await expect(drawer.getByRole('button', { name: /Compan/ })).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
@@ -150,6 +159,7 @@ for (const width of [820, 1180]) {
       const long = 'The Lanterns of the Seven Drowned Marches and Their Kin XXXX';
       expect(long).toHaveLength(60);
       await open(page);
+      await toPlayers(page);
       await bar(page).getByRole('button', { name: /^Rename .* and change its sigil$/ }).click();
       const dialog = page.getByRole('dialog', { name: 'Edit the campaign' });
       await dialog.locator('#campaign-rename').fill(long);
@@ -157,11 +167,8 @@ for (const width of [820, 1180]) {
       await expect(dialog).toHaveCount(0);
       const name = bar(page).getByRole('button', { name: `Rename ${long} and change its sigil` });
       await expect(name).toBeVisible();
-      // Cut with "…" at 820: the bar also holds the date (and with a session the session line), and the title gives
-      // way first (gpp-3, #1385; 93-22). At 1180 with no session it sits on the edge: in Chromium the name needs
-      // 551 px and has 551, so it stands whole, and one engine's wider glyphs cut it (Linux WebKit) where another's
-      // don't (Windows WebKit, Home One's run on e3202b5c). There it may be whole or cut, always with "…" if cut.
-      // Either way it ends before Messages.
+      // Cut with "…" at 820. At 1180 with no session it stands whole in Chromium (551 px); another engine's wider
+      // glyphs may cut it, always with "…". Either way it ends before Messages.
       const title = await name.locator('.top-row__title').evaluate((el) => ({ cut: el.scrollWidth > el.clientWidth + 1, ellipsis: getComputedStyle(el).textOverflow, overflow: getComputedStyle(el).overflowX }));
       if (width < 1180) expect(title.cut, 'the name cut at 820').toBe(true);
       expect(title.ellipsis, 'cut with "…"').toBe('ellipsis');
@@ -231,6 +238,8 @@ test.describe('a retired campaign (1180×820)', () => {
       const m = (await mark.boundingBox())!;
       expect(m.x).toBeGreaterThanOrEqual(notices.x + notices.width - 0.5);
       expect(m.height).toBeGreaterThanOrEqual(43.5);
+      await toPlayers(page);
+      await expect(bar(page).locator('.top-row__title:not(:empty)')).toHaveText('The Old Fen Road');
       await expect(bar(page).getByRole('button', { name: /^Rename / })).toHaveCount(0);
       await expect(page.getByRole('note', { name: 'Retired campaign' })).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
@@ -248,9 +257,11 @@ test.describe('a retired campaign (1180×820)', () => {
 test.describe('a phone (375×812)', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('6. keeps its heading row and its tab bar, with no Menu bar', async ({ page }) => {
+  test('6. keeps its heading row on Players and its tab bar, with no Menu bar', async ({ page }) => {
     await page.goto('/layout.html?as=gm');
     await page.getByRole('button', { name: /The Drowned Marches/ }).click();
+    await expect(page.locator('.campaign-heading')).toHaveCount(0); // the Scene's header names no campaign (#1670)
+    await openTab(page, 'Players');
     await expect(page.locator('.campaign-heading')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Campaign sections' })).toBeVisible();
     await expect(bar(page)).toHaveCount(0);

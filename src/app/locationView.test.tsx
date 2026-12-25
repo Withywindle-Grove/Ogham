@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // The location view's follow-up (M5b step 1, build orders 7 and 8; docs/plans/m5b-1-travel.md; 06 "Wilderness day",
 // "Location view"), clicked through against the stand-in database with the invented Mirewalk rules:
-//   the GM's wilderness day puts the time strip and the day controls in one column and the place card and marching
-//   order in the other (side by side on a landscape tablet, stacked below that);
+//   the GM's wilderness day stands on the same page as any place (#1669; spec scene-build SB2): the day controls under the
+//   place's card, the marching order in the other column;
 //   the GM's place page has no "+ Picture" (gpp-1); a place's picture is hidden, with no toast, the GM shows it with its
-//   own eye (ruled B, no toast), and the log's Undo takes it off again; a player's place line shows the picture only when the scene gives them one;
+//   own eye (ruled B, no toast), and the log's Undo takes it off again; a player's place card shows the picture only when the scene gives them one;
 //   a Move that sets off a check (alsoWhen) puts its Hit / Miss line on the time strip's card; its Undo takes it off.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { typePlace } from '../testing/pickPlace.ts';
@@ -20,7 +20,7 @@ import type { Place } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { PlaceLine } from './PlaceCard.tsx';
+import { PlayersPlaceCard, type PlayersPlaceCardProps } from './PlayersPlaceCard.tsx';
 import { startExpedition } from '../testing/depart.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { closePopUp, openDue } from '../testing/openWaiting.ts';
@@ -104,21 +104,21 @@ async function move(user: ReturnType<typeof userEvent.setup>, terrain: RegExp, r
 }
 
 describe('The wilderness day layout (build order 7)', () => {
-  // Purpose: on the GM's wilderness day the day controls (travel card) stand in the first column, and the place card
-  // with the marching order in the second; the CSS puts them side by side from 1024 px. The procedure strip left the
-  // GM's band during an expedition (gpp-5, #1385; 93-18C), so neither column has it.
-  it('puts the travel card in one column, the place and the marching order in the other, and no strip', async () => {
+  // Purpose (scene-build SB2, "Layouts"; #1669): on the GM's wilderness day the day controls (travel card) stand under the
+  // place's card, in its column, and the marching order in its own area; the CSS puts the columns side by side from
+  // 1024 px. The procedure strip left the GM's band during an expedition (gpp-5, #1385; 93-18C): the page has none.
+  it('puts the travel card under the place’s card, the marching order in the other column, and no strip', async () => {
     const { gm } = table();
     await openScene(gm);
-    const layout = (await screen.findByRole('region', { name: "The party's travel" })).closest('.groups-layout') as HTMLElement;
-    expect(layout.className).toContain('groups-layout--day');
-    const [main, side] = [layout.querySelector('.groups-layout__main') as HTMLElement, layout.querySelector('.groups-layout__side') as HTMLElement];
-    expect(within(main).getByRole('region', { name: "The party's travel" })).toBeTruthy();
-    // The procedure strip (S7's "Sequence of play") is in neither column (gpp-5).
-    expect(within(layout).queryByRole('group', { name: 'Sequence of play' })).toBeNull();
-    expect(within(side).getByRole('region', { name: 'Where the party is' }) && within(layout).getByRole('region', { name: 'The place and the marching order' })).toBeTruthy();
-    expect(within(side).getByRole('list', { name: 'Marching order, front to back' })).toBeTruthy();
-    expect(within(main).queryByRole('list', { name: 'Marching order, front to back' })).toBeNull();
+    const travel = await screen.findByRole('region', { name: "The party's travel" });
+    const page = travel.closest('.scene-page') as HTMLElement;
+    const [card, marching] = ['card', 'marching'].map((area) => page.querySelector(`[data-area="${area}"]`) as HTMLElement) as [HTMLElement, HTMLElement];
+    const place = within(card).getByRole('region', { name: 'Where the party is' });
+    expect(place.compareDocumentPosition(travel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.contains(travel)).toBe(true);
+    expect(within(page).queryByRole('group', { name: 'Sequence of play' })).toBeNull();
+    expect(within(marching).getByRole('list', { name: 'Marching order, front to back' })).toBeTruthy();
+    expect(within(card).queryByRole('list', { name: 'Marching order, front to back' })).toBeNull();
   });
 });
 
@@ -168,7 +168,7 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
   });
 
   // Purpose (TW13, ic-4): the picture row keeps the thumbnail, "Picture." and its eye, and no buttons of its own; a tap
-  // opens it large in the standing pop-up titled "Picture", whose foot has Change and Take it off as stacked buttons
+  // opens it large in the standing pop-up "Picture" (its spoken name), whose foot has Change and Take it off as stacked buttons
   // with their icons; Take it off happens at once, "Picture taken off." with Undo, which puts it back.
   it('opens the picture from its row; Change and Take it off in the pop-up; Undo puts it back', async () => {
     const { gm } = table();
@@ -201,17 +201,16 @@ describe("A place's picture (build order 7; ruled B, 2026-11-03)", () => {
     expect(await screen.findByRole('button', { name: 'Picture: open it' })).toBeTruthy();
   });
 
-  // Purpose: a player's "where you are" shows the place's picture only when the scene gives them one (the database
-  // gives it only once the GM shows the picture itself); the picture alone shows the place's name with it.
-  it("a player's place line shows the picture only when the scene gives one", async () => {
-    const db = world.db;
-    const { container, rerender } = render(<PlaceLine db={db} campaignId="c" place={{ group: 1, name: 'Moss Landing', pieces: [], pictureAssetId: null }} />);
-    expect(container.innerHTML).toBe('');
-    rerender(<PlaceLine db={db} campaignId="c" place={{ group: 1, name: 'Moss Landing', pieces: [{ id: 'p', kind: 'exit', text: 'A jetty, rotten' }], pictureAssetId: null }} />);
+  // Purpose: a player's place card shows the place's picture only when the scene gives them one (the database gives it
+  // only once the GM shows the picture itself).
+  it("a player's place card shows the picture only when the scene gives one", async () => {
+    const card = (picture: PlayersPlaceCardProps['picture']) => <PlayersPlaceCard here={{ placeId: 'p-1', name: 'Moss Landing' }} bookRows={[]} visited={[]} knowledge={[]} rules={[]} {...(picture ? { picture } : {})} />;
+    const { rerender } = render(card(undefined));
+    expect(screen.getByRole('heading', { name: 'Moss Landing' })).toBeTruthy();
     expect(screen.queryByRole('img', { name: /picture/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /picture/ })).toBeNull();
-    rerender(<PlaceLine db={db} campaignId="c" place={{ group: 1, name: 'Moss Landing', pieces: [], pictureAssetId: 'asset-1' }} />);
-    expect(screen.getByRole('heading', { name: 'Moss Landing' })).toBeTruthy();
+    expect(screen.queryByText('The picture couldn’t load.')).toBeNull();
+    rerender(card({ db: world.db, campaignId: 'c', assetId: 'asset-1' }));
     // No such file for this reader: it says so, and never shows another picture. (Changed by TC8, #270: the failed
     // link says the failed file's line, with Try again; the old words are gone.)
     expect(await screen.findByText('The picture couldn’t load.')).toBeTruthy();

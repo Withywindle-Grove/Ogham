@@ -14,14 +14,14 @@ import { encounterCardsOf, metCardsOf, type EncounterCard, type MetCard } from '
 import type { MoveOnFrom } from './wayStates.ts';
 import { toPlace, type Place } from './placePlay.ts';
 import { toRuleSwitch, type RuleSwitch } from './placeRules.ts';
-import { readScene, recentPlaces, type SceneState, type StartPlace } from './play.ts';
+import { readScene, type SceneState, type StartPlace } from './play.ts';
 import { rechargeItemsOf, type RechargeItem } from './recharging.ts';
 import { toCheckReveal, type CheckReveal } from './reminderPlay.ts';
 import { playersTimeOf, type PlayersTime } from './sceneForPlayers.ts';
-import { partyInSettlement } from './sceneTop.ts';
 import { toStatusSecret, type StatusSecret } from './statusPlay.ts';
 import { toTablePin, type TablePin } from './tablePins.ts';
 import type { TownSwitches } from './townSwitches.ts';
+import { trapStatesOf, type TrapStates } from './trapState.ts';
 import { weatherPeopleOf } from './weatherPlay.ts';
 
 /** clockHasMoved's two database facts: an expedition started and not undone; a move of the clock not undone. */
@@ -59,16 +59,12 @@ export interface GmPlace {
   time: PlayersTime | null;
   /** The expedition the answer read as under way (null: none), which the parts below that need one belong to. */
   trip: string | null;
-  /** loadStartPlace: where the expedition under way started; null when none was given or none is under way. */
+  /** Where the expedition under way started; null when none was given or none is under way. */
   startPlace: StartPlace | null;
-  /** loadRecentPlaces: where earlier expeditions started, newest first, each name once, five. */
-  recentPlaces: StartPlace[];
   /** loadRecentPlaceRows: the places named or picked before, newest first, eight. */
   recentRows: Place[];
   /** loadRegionNow: the region of the first group's place in the newest expedition; null when none is known. */
   regionNow: string | null;
-  /** loadLastPlaces, as the town reads it: whether every group of the newest expedition stands in a settlement. */
-  inSettlement: boolean;
   /** loadMoveOn's campaign rows (its pack reads stay its own, pa-9). */
   moveOnFrom: MoveOnFrom;
   /** loadRecharging. */
@@ -79,6 +75,8 @@ export interface GmPlace {
   weatherPeople: Map<string, { name: string; gm: boolean }>;
   /** loadWhoWent's rows: the characters who went on the newest expedition (the summary picks them by its snapshot). */
   whoWent: Record<string, unknown>[];
+  /** The campaign's traps that are not armed (M12, #1796): read one with `trapStateOf`. */
+  trapStates: TrapStates;
 }
 
 /** Where the first group stands in an expedition: its place's pack entry (readPlaceRulesNow's first two reads). */
@@ -128,20 +126,6 @@ function regionOf(visits: readonly Record<string, unknown>[], places: readonly R
   return typeof region === 'string' && region ? region : null;
 }
 
-/** Each group's place as the town reads it (loadLastPlaces): each group's newest visit, and its place. */
-function lastPlacesOf(visits: readonly Record<string, unknown>[], places: readonly Record<string, unknown>[]): { place: Place | null }[] {
-  const seen = new Set<number>();
-  const out: { place: Place | null }[] = [];
-  for (const v of visits) {
-    const group = Number(v.group_number);
-    if (seen.has(group)) continue;
-    seen.add(group);
-    const row = typeof v.place_id === 'string' ? places.find((p) => p.id === v.place_id) : undefined;
-    out.push({ place: row ? toPlace(row, null) : null });
-  }
-  return out;
-}
-
 /** The place's, the travel's, the rest's and the camp's parts of the answer, turned once per answer. Pure. */
 export function gmPlaceOf(parts: Record<string, unknown>, campaign: Record<string, unknown>): GmPlace {
   const time = playersTimeOf(parts, campaign);
@@ -152,15 +136,14 @@ export function gmPlaceOf(parts: Record<string, unknown>, campaign: Record<strin
     time,
     trip: time?.scene.expedition?.id ?? null,
     startPlace: start ? { name: String(start.name), mode: String(start.mode) } : null,
-    recentPlaces: recentPlaces(rowsOf(parts.expedition_places).map((r) => ({ name: String(r.name), mode: String(r.mode) }))),
     recentRows: rowsOf(parts.recent_places).map((row) => toPlace(row, null)),
     regionNow: regionOf(visits, places),
-    inSettlement: partyInSettlement(lastPlacesOf(visits, places)),
     moveOnFrom: { visits, places, wayStates: rowsOf(parts.way_states) },
     recharging: rechargeItemsOf(rowsOf(parts.recharging)),
     statusSecrets: new Map(rowsOf(parts.status_secrets).map((r) => [String(r.id), toStatusSecret(r)])),
     weatherPeople: weatherPeopleOf(rowsOf(parts.weather_people) as { user_id: unknown; base_role: unknown; display_name: unknown }[]),
     whoWent: rowsOf(parts.who_went),
+    trapStates: trapStatesOf(rowsOf(parts.trap_states)),
   };
 }
 
@@ -208,9 +191,13 @@ type GmSceneRpc = { rpc: (name: 'scene_for_gm', args: { campaign: string }) => P
  * The store's read function for the GM's Scene (a StoreReader of src/core/campaignStore.ts, which a module may not
  * import, hard rule 6). Its refusal (anyone but the campaign's GM) is 'refused'; an error is no answer (null).
  */
-export async function readSceneForGm(db: Db, campaignId: string): Promise<{ value: GmScene; tick: number } | 'refused' | null> {
+export async function readSceneForGm(db: Db, campaignId: string): Promise<{ value: GmScene; tick: number; kept: unknown } | 'refused' | null> {
   const { data, error } = await (db as unknown as GmSceneRpc).rpc('scene_for_gm', { campaign: campaignId });
   if (error || !isObject(data)) return null;
   if (data.refused === true) return 'refused';
-  return { value: gmSceneOf(data), tick: Number(data.tick ?? 0) };
+  // The device copy keeps the answer as sent, as the players' Scene does: a part this code reads in a new way is made
+  // again from it, never shown as an older app finished it (#1987).
+  return { value: gmSceneOf(data), tick: Number(data.tick ?? 0), kept: data };
 }
+/** The GM's Scene again from the device copy's answer (#1987). */
+readSceneForGm.fromKept = (kept: unknown): GmScene | null => (isObject(kept) ? gmSceneOf(kept) : null);

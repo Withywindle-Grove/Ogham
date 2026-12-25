@@ -160,7 +160,7 @@ export function SheetEdit({
     const row = builtFrom?.key === key ? movement?.rows.find((r) => r.key === rowKey(fill)) : undefined;
     return row && row.value !== '—' ? row.value : shownField(saved[key]);
   };
-  const skills = setting ? skillsOf(figures.filled, figures.klass, figures.notes, setting.rulesSets, { race: figures.race, raceRef: character.raceRef, bests: figures.bests }) : [];
+  const skills = setting ? skillsOf(figures.filled, figures.klass, figures.notes, setting.rulesSets, { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests }) : [];
   const skillShown = (code: string) => {
     // A class skill folded into another's row (Skill.hides) shows its own figure, not that row's.
     const skill = everySkill(skills).find((s) => s.code === code);

@@ -16,6 +16,7 @@ import { ImportedPictures } from './ImportedPictures.tsx';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { loadKeptPictures } from '../modules/library/packPictures.ts';
 import { ImportCard } from './ImportCard.tsx';
+import { StillShownRow } from './StillShown.tsx';
 import { PackPreview, type Preview } from './PackPreview.tsx';
 import { RulesBrowser, type BrowsedEntry } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
@@ -554,6 +555,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
           onRetry={() => card.state === 'failed' && void save(card.preview)}
           onUndo={() => done && undoFromCard(done)}
           zipPicker={done && <ZipPicker name={done.name} onZip={(file) => void addZip(file)} />}
+          stillShown={done?.updated && <StillShownRow db={db} user={user} packId={done.saved.id} version={`${done.found.length}|${done.out.length}|${done.leftBehind.length}`} />}
         />
       )}
       {done?.sheet && (
@@ -805,6 +807,8 @@ function losses(counts: LibraryPack['counts']): string[] {
     has('option') && 'its optional rules, and the choices made',
     has('class', 'race') && "the rules behind characters' classes and races (characters keep their names)",
     content.length > 0 && `its ${content.length === 1 ? content[0] : `${content.slice(0, -1).join(', ')} and ${content.at(-1)}`}`,
+    // Kept by the campaign, but keyed to the pack, so they go with it (#2017).
+    has('location') && 'what the party was told of its places, your place rule switches, and its mentors',
     'everything else in it',
   ].filter((line): line is string => Boolean(line));
 }

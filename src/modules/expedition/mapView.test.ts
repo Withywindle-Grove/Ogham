@@ -1,10 +1,9 @@
 // The map's view arithmetic (December step 7, pieces 5 and 8, the arithmetic only): fit, opened on the party (mc-37),
-// zoom about a point and pan (mc-43), back to the party or to Fit, and a tap told from a drag (dp-1). Sizes are made up.
+// zoom about a point and pan (mc-43), back to the party or to Fit, and how far a touch goes before it drags (dp-1). Sizes are made up.
 import { describe, expect, it } from 'vitest';
 import {
   MAX_ZOOM,
   TAP_MAX_DISTANCE,
-  TAP_MAX_MS,
   ZOOM_STEP,
   clampView,
   fitView,
@@ -15,7 +14,6 @@ import {
   minScale,
   pan,
   partyView,
-  touchKind,
   wheelFactor,
   zoomAbout,
   zoomIn,
@@ -180,21 +178,11 @@ describe('Back to the party, and Fit', () => {
   });
 });
 
-describe('A tap told from a drag (dp-1)', () => {
-  const at = (x: number, y: number, t: number) => ({ x, y, t });
-
-  // Purpose: 9 px in 0.3 s is a tap; 11 px is a drag; 5 px held 0.7 s is a drag.
-  it('reads 9 px in 0.3 s as a tap, 11 px or 0.7 s as a drag', () => {
-    expect(touchKind(at(100, 100, 0), at(109, 100, 300))).toBe('tap');
-    expect(touchKind(at(100, 100, 0), at(111, 100, 300))).toBe('drag');
-    expect(touchKind(at(100, 100, 0), at(103, 104, 700))).toBe('drag');
-  });
-
-  // Purpose: the limits are the named constants: exactly at them is still a tap.
-  it('counts a touch exactly at the limits as a tap', () => {
+describe('How far a touch goes before it drags (dp-1)', () => {
+  // Purpose: the limit that the map pop-up and the party's marker share is 10 px. (The tap by its time was the old map
+  // card's; it left with the card, #1693.)
+  it('is 10 px', () => {
     expect(TAP_MAX_DISTANCE).toBe(10);
-    expect(TAP_MAX_MS).toBe(500);
-    expect(touchKind(at(0, 0, 0), at(6, 8, 500))).toBe('tap');
   });
 });
 

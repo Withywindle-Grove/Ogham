@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode, useRef } from 'react';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { loadCampaignSettings, loadNewCharacterRules, setActiveCharacter } from '../core/campaignCommands.ts';
 import { hpRequiredOf, joinsAtOnce, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { loadActiveCharacterId, loadMyCharacters, loadSentBackBy, myCharactersOf, parseHpMax, type MyCharacter, type MyCharacterRow } from '../core/myCharacters.ts';
-import { loadSavedExpertise } from '../core/characterSheet.ts';
+import { loadCreationRecord, loadSavedExpertise } from '../core/characterSheet.ts';
 import { whenWords } from './SheetParts.tsx';
 import type { Db } from '../core/supabase.ts';
 import { classXpTable, startingXp } from '../modules/characters/startingXp.ts';
@@ -52,17 +52,20 @@ import { NO_PICKS, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBoo
 import { setSpellBook, spellBookOf } from '../modules/characters/spellBook.ts';
 import { pickedListOf, withSpellList } from '../modules/characters/spellListPick.ts';
 import { TraitListStep } from './TraitListStep.tsx';
-import { layoutHelp, layoutHints, notAskedAtCreation, ownedByTraitList, traitListsOf, pickedGearEntry, traitLookup, traitPickName, traitPicksOf, traitRequired, traitSteps, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick } from '../modules/characters/traitLists.ts';
+import { layoutHelp, layoutHints, notAskedAtCreation, laterKeepsPicks, nothingLeftToPick, overPicked, ownedByTraitList, traitListsOf, pickedGearEntry, traitChoicesProblem, traitLookup, traitPicksOf, traitPickWords, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
+import { gearOf } from './gearOf.ts';
+import { changeCreation } from './creationRecord.ts';
+import { gearSavedAs, settleGear } from './gearSaves.ts';
 import { saveToFinish } from './toFinish.ts';
 import { languageApprovals, languageDerived, languagesLine, languagesOfPlan, languagesPlan, languagesProblem, languagesStepExists, picksFromSaved, type LanguagePicks } from '../modules/characters/languagesStep.ts';
 import { raceOrClassChanged, redoCreation } from '../modules/characters/redo.ts';
 import { undoLatest } from '../core/undo.ts';
 import { ownedByWeaponSkills, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
-import { grantedWords, grantTraitGear, traitUnchanged, undoTraitGear } from './traitGear.ts';
+import { grantedWords, grantTraitGear, traitGearStands, traitUnchanged, undoTraitGear } from './traitGear.ts';
 import { entryRollPlan, rolledSpellOf, powerSpell, rolledSpellReview, type RolledSpell } from '../modules/characters/traitSpellRoll.ts';
 import { creationTablesOf, DetailsStep, OneTableSheet, useNameRoll } from './KindredTables.tsx';
 import { detailLines, detailsOf, detailsStepExists, isLong, nameTablesOf, NO_TABLES, physicalOf, rangeOf, rollWords, rowOf, rowWords, type CharacterDetails } from '../modules/characters/kindredTables.ts';
-import { APP_WHY, languageText, laterSteps, packWhy, requiredSteps, settingLanguages, stepGuide, toFinishName, toFinishOf, type GuideStep } from '../modules/characters/creationGuide.ts';
+import { APP_WHY, languageText, laterSteps, packWhy, requiredSteps, settingLanguages, stepGuide, toFinishName, toFinishOf, type GuideStep, withToFinish } from '../modules/characters/creationGuide.ts';
 import { abilityNames, classKindredId, classLevelCap, classRace, holdsAbility, kindredAndClassNamed, raceAsPlayed } from '../modules/characters/creation.ts';
 import { kindredItems } from '../modules/characters/startingGear.ts';
 import { GEAR_TITLE, coinsOf, kitsOffered, startingEquipment, startingPicks } from '../modules/characters/startingGear.ts';
@@ -103,12 +106,13 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { PinnedNote, ReviewScreen } from '../ui/organisms.tsx';
 import { NoticeToast, useErrorToast, useToast, type ToastRequest } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
-import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
+import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { reviewDetails } from './reviewDetails.ts';
 import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
 import { possessive } from '../core/nameWords.ts';
-import { entryByRef, resolveReplaced } from '../modules/library/stack.ts';
+import { entryByRef, idsOfRef, resolveReplaced } from '../modules/library/stack.ts';
 
 /** The spells step's name (cs-2): Magic for glamours, runes and knacks, else the pack's, else "First spells". */
 const spellsTitle = (rulesSets: readonly Record<string, unknown>[], plan: FirstSpellsPlan | null) => spellsStepTitle(plan, guideTitle(rulesSets, 'spells', STEP_TITLES.spells));
@@ -320,6 +324,29 @@ function languagesOf(choice: GuidedChoice, fieldDefs: readonly FieldDefinition[]
   return startingLanguages([choice.race?.data.languages, choice.klass.data.languages], fieldDefs, inputs, languageNamer(rulesSets));
 }
 
+/** What the setting fills in the fields for a guided choice at a level, by field key, as a field shows it. */
+function fieldFills(setting: CampaignSetting, choice: GuidedChoice, level: number, fieldDefs: FieldDefinition[]): Record<string, string> {
+  const { filled, links } = settingFills(setting, { level, scores: choice.scores, classRef: choice.klass.packEntryId, raceRef: choice.race?.packEntryId ?? null }, fieldDefs);
+  const fills: Record<string, string> = {};
+  for (const def of fieldDefs) {
+    const name = links.get(def.key);
+    // A fill name may reach into a row ("abilityModifiers.WIT.literacy"): filledAt finds it (m5b-0c slice 3).
+    const value = name ? filledAt(filled, name) : undefined;
+    if (value !== undefined) fills[def.key] = showFilled(value);
+  }
+  return fills;
+}
+
+/**
+ * What the rules had filled in a saved draft, by field key (#2102): the saved figure where the draft does not mark it as
+ * typed, also when the pack gives another one since; where it does, what the rules give now.
+ */
+function savedFills(setting: CampaignSetting, choice: GuidedChoice, saved: MyCharacter, fieldDefs: FieldDefinition[]): Record<string, string> {
+  const inputs = fieldInputsFrom(fieldDefs, saved.fields);
+  const fills = Object.entries(fieldFills(setting, choice, saved.level, fieldDefs));
+  return Object.fromEntries(fills.map(([key, value]) => [key, saved.editedFields.includes(key) ? value : String(inputs[key] ?? '')]));
+}
+
 /**
  * A new character's starting level from the campaign's setting (B21, ruled 2026-10-25): set by the campaign
  * ("You start at level N") or proposed by the player with a stepper, and what the line under it says.
@@ -386,7 +413,12 @@ function CreateCharacterSteps({
   onLeave?: () => void;
 }) {
   const [name, setName] = useState('');
-  const [level, setLevel] = useState(1);
+  // The level (#2102). Once the draft is saved its own level is the one that counts, and the steps and the review go by
+  // it; `who` holds the one being changed on Who they are, and goes when that step closes, by whatever way out.
+  const [newLevel, setNewLevel] = useState(1);
+  const [draftLevel, setDraftLevel] = useState<number | null>(draft?.level ?? null);
+  const [who, setWho] = useState<{ level: number } | null>(null);
+  const level = who?.level ?? draftLevel ?? newLevel;
   const [hp, setHp] = useState('');
   // Whether the hit points' average stepper was touched (final drafts A5, C): untouched, the average stands and the
   // draft says so ("the average, not rolled"). A flag, never a comparison of values.
@@ -395,6 +427,11 @@ function CreateCharacterSteps({
   const resetHp = () => {
     setHp('');
     setHpTouched(false);
+  };
+  /** Saved on the draft: that figure stands, and the box is empty until a new roll is typed (#2124). */
+  const hpSaved = (saved: number | null | undefined) => {
+    if (saved) setKeptHp(saved);
+    resetHp();
   };
   // The roll the player chose to keep after the re-roll callout (cf-1): the callout stays hidden for it.
   const [keptRoll, setKeptRoll] = useState<string | null>(null);
@@ -464,7 +501,7 @@ function CreateCharacterSteps({
   // One exit button (follow-up E, nit 4): once the draft exists the top button reads "Save and leave".
   useLeaveWord(draftRef ? 'Save and leave' : 'Leave');
   const hostLeave = useCreationLeave();
-  const [whoChange, setWhoChange] = useState(false);
+  const whoChange = who !== null;
   const [keptHp, setKeptHp] = useState<number | null>(null);
   const [savedPortrait, setSavedPortrait] = useState<string | null>(draft?.portraitAssetId ?? null);
   const [reviewVersion, setReviewVersion] = useState(0);
@@ -480,6 +517,8 @@ function CreateCharacterSteps({
   // Change › on Scores, Race or Class from the review (cf-7, follow-up C): the draft being redone, as saved when the
   // step was opened; the re-walk runs on the guided steps with every value kept, then `creation.redo` writes it.
   const [redo, setRedo] = useState<{ ref: CharacterRef; character: MyCharacter } | null>(null);
+  // What Send said last of what can't go in the pack (#1986): said once, and the next tap sends.
+  const gearTold = useRef('');
   // After a race or class change (ruled B, 2026-11-02): Who they are first, for the new hit-point roll, then these steps.
   const [afterWho, setAfterWho] = useState<{ character: CharacterRef; creation: Record<string, unknown>; steps: string[] } | null>(null);
   // Walking back before the review (ct3-5): Back from the first step after Who they are reopens it on the draft, and
@@ -523,18 +562,11 @@ function CreateCharacterSteps({
     };
     setChosen(choice);
     setName(found.name);
-    setLevel(found.level);
+    setDraftLevel(found.level);
     setBackstory(found.backstory);
     setKeptHp(found.hpMax);
-    // What the setting fills now, so a value the player changed is still told apart (keep-or-use, edited fields).
-    const { filled, links } = settingFills(setting, { level: found.level, scores: choice.scores, classRef: klass.packEntryId, raceRef: race?.packEntryId ?? null }, fieldDefs);
-    const fills: Record<string, string> = {};
-    for (const def of fieldDefs) {
-      const link = links.get(def.key);
-      const value = link ? filledAt(filled, link) : undefined;
-      if (value !== undefined) fills[def.key] = showFilled(value);
-    }
-    setFilledInputs(fills);
+    // What the rules filled, so a value the player changed is still told apart (keep-or-use, edited fields).
+    setFilledInputs(savedFills(setting, choice, found, fieldDefs));
     setFieldInputs(fieldInputsFrom(fieldDefs, found.fields));
     if (typeof creation.startingMoney === 'number') setMoney(String(creation.startingMoney));
     setStepPicks({ weaponSkills: weaponSkillsOf(found.weaponSkills), expertise: readExpertise(found.expertise), details: detailsOf(found.fields) });
@@ -553,7 +585,7 @@ function CreateCharacterSteps({
     void loadNewCharacterRules(db, campaign.id).then((found) => {
       if (!current || !found) return;
       setRules(found);
-      setLevel(startLevelLimit(startLevelOf(found.settings), found.lowest, startLevelFixedOf(found.settings)) ?? found.lowest);
+      setNewLevel(startLevelLimit(startLevelOf(found.settings), found.lowest, startLevelFixedOf(found.settings)) ?? found.lowest);
     });
     // Guided is offered when the setting rules have classes; until they're read (or without them), freeform.
     void loadCampaignSetting(db, user.id, campaign.id).then((found) => {
@@ -575,25 +607,29 @@ function CreateCharacterSteps({
     // Once per campaign (a reopened draft is read once, as it opens).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db, campaign.id, user.id]);
-  // The setting's fills for the guided choice at a level: linked fields follow until the player edits them.
-  function refill(choice: GuidedChoice, atLevel: number, base: FieldInputs) {
+  /**
+   * The setting's fills for the guided choice at a level: linked fields follow until the player edits them. `before`:
+   * what the rules had filled in `base`, so a figure of theirs is told from one the player typed.
+   */
+  function refill(choice: GuidedChoice, atLevel: number, base: FieldInputs, before = filledInputs) {
     if (!setting) return base;
-    const { filled, links } = settingFills(setting, { level: atLevel, scores: choice.scores, classRef: choice.klass.packEntryId, raceRef: choice.race?.packEntryId ?? null }, fieldDefs);
-    const next: Record<string, string> = {};
-    for (const def of fieldDefs) {
-      const name = links.get(def.key);
-      // A fill name may reach into a row ("abilityModifiers.WIT.literacy"): filledAt finds it (m5b-0c slice 3).
-      const value = name ? filledAt(filled, name) : undefined;
-      if (value !== undefined) next[def.key] = showFilled(value);
-    }
+    const next = fieldFills(setting, choice, atLevel, fieldDefs);
     const updated = { ...base };
-    for (const [key, value] of Object.entries(next)) if (base[key] === undefined || base[key] === '' || base[key] === filledInputs[key]) updated[key] = value;
+    for (const [key, value] of Object.entries(next)) if (base[key] === undefined || base[key] === '' || base[key] === before[key]) updated[key] = value;
     setFilledInputs(next);
     setFieldInputs(updated);
     return updated;
   }
+  /** The screen as the draft is saved (#2102): its level, its fields (the hidden ones' too, cs-3) and what the rules filled in them. */
+  function showSaved(saved: MyCharacter, choice = chosen) {
+    setDraftLevel(saved.level);
+    setFieldInputs(fieldInputsFrom(campaignFields, saved.fields));
+    if (choice && setting) setFilledInputs(savedFills(setting, choice, saved, fieldDefs));
+  }
   const changeLevel = (value: number) => {
-    setLevel(value);
+    if (busy) return; // The level being saved is the one that counts (#2102).
+    if (who) setWho({ level: value });
+    else setNewLevel(value);
     if (chosen) refill(chosen, value, fieldInputs);
   };
   // A set starting level is capped at the class's highest (B21; the race may lower it).
@@ -784,7 +820,7 @@ function CreateCharacterSteps({
     // Expertise (G-208, ex-3, ct-10): only while the class's points are in force (its option on).
     const expertise = choice ? expertiseSetup(choice.klass.data, rs) : null;
     const raceId = choice && setting ? (choice.race?.packEntryId ?? classRace(choice.klass.data, setting.all.filter((e) => e.kind === 'race'))?.packEntryId ?? null) : null;
-    const traits = traitSteps(defs.filter((def) => !notAsked.has(def.key)), lists, setting ? { layout: layoutHints(setting.all), raceId, choices: campaignChoices(setting) } : {});
+    const traits = traitSteps(defs.filter((def) => !notAsked.has(def.key)), lists, setting ? { layout: layoutHints(setting.all), raceId, choices: campaignChoices(setting), ...(choice ? { taker: { classIds: idsOfRef(setting.all, 'class', choice.klass.packEntryId), level: atLevel } } : {}) } : {});
     const spellPlan =
       choice && setting
         ? firstSpellsPlan(choice.klass, atLevel, {
@@ -830,15 +866,32 @@ function CreateCharacterSteps({
   const ownSteps = setting ? guidedStepCount(setting, chosen ?? null, alignmentNames) : 0;
   const totalSteps = ownSteps + 1 + laterPlanned.length + 1;
 
+  /** The trait-list steps whatever the class and level give: every list whose picks the draft may hold (#2102). */
+  const everyTraitStep = () => (setting ? traitSteps(fieldDefs.filter((def) => !notAsked.has(def.key)), lists, { layout, raceId: planned.raceId, choices: campaignChoices(setting) }) : []);
+  /** What the picks of these trait lists granted comes off the draft (#2102); null, or what went wrong. */
+  async function takeTraitGrants(character: CharacterRef, steps: readonly TraitStep[]): Promise<string | null> {
+    if (!setting) return null;
+    for (const { id } of steps) {
+      const gear = await grantTraitGear(db, user, setting, character, id, null);
+      if (!gear.ok) return gear.message;
+    }
+    return null;
+  }
+  /** The picks of these trait lists, off the draft now, come off the screen too, and a toast says so. */
+  function forgetTraitPicks(steps: readonly TraitStep[], inputs: FieldInputs) {
+    if (steps.length === 0) return;
+    const gone = new Set(steps.map((s) => s.id));
+    const without = <T,>(all: Record<string, T> | undefined) => Object.fromEntries(Object.entries(all ?? {}).filter(([id]) => !gone.has(id)));
+    setFieldInputs(inputs);
+    setStepPicks((was) => ({ ...was, traits: without(was.traits), traitSpells: without(was.traitSpells) }));
+    toast({ text: `Level changed: the ${steps.map((s) => s.list.name).join(' and ')} picks are cleared.` });
+  }
+
   /**
    * The draft's creation record with its alignment approval (step "alignment") replaced by this one, if any, and the
-   * hit points' average flag set (`hpAverage`: true, false, or null to keep it); null when unchanged or unread.
+   * hit points' average flag set (`hpAverage`: true, false, or null to keep it); null when unchanged.
    */
-  async function draftCreationWith(id: string, special: readonly SpecialApproval[], hpAverage: boolean | null = null): Promise<Record<string, unknown> | null> {
-    const mine = await loadMyCharacters(db, campaign.id, user.id);
-    const saved = mine?.find((c) => c.id === id);
-    if (!saved) return null;
-    const record = asRecord(saved.creation);
+  function draftCreationWith(record: Record<string, unknown>, special: readonly SpecialApproval[], hpAverage: boolean | null = null): Record<string, unknown> | null {
     const was = Array.isArray(record.specialApprovals) ? (record.specialApprovals as SpecialApproval[]) : [];
     // Who they are owns the alignment's approval (cs-3); the patron's is the Patron step's (pt-10), kept as saved.
     const whos = (s: SpecialApproval) => s.step === 'alignment';
@@ -869,7 +922,9 @@ function CreateCharacterSteps({
     const hpRolled = !!hpAsk && !!hitDice && !!hpMax && !hpLeftAverage;
     // Starting money is typed on the Gear step (cr-14); freeform has none. Changed from the review, the languages
     // picked since stay (the given ones are only filled in when the draft is made).
-    const inputs = whoChange ? fieldInputs : withGivenLanguages(fieldInputs);
+    // A level lowered after its picks (#2102): a list with set levels that holds more than the level gives is picked again.
+    const tooMany = whoChange && chosen && level !== draftLevel ? overPicked(everyTraitStep(), traits, fieldInputs) : [];
+    const inputs = whoChange ? { ...fieldInputs, ...Object.fromEntries(tooMany.map((t) => [t.field.key, ''])) } : withGivenLanguages(fieldInputs);
     const fields = readFieldInputs(fieldDefs, inputs, { creating: true });
     if (!fields.ok) return setError(fields.message);
     setBusy(true);
@@ -882,28 +937,39 @@ function CreateCharacterSteps({
     const editedFields = speedMarks(fieldDefs, Object.keys(filledInputs).filter((key) => String(fieldInputs[key] ?? '') !== filledInputs[key]), fieldInputs, filledInputs);
     // Who they are changed from the review (cr-18): the draft is edited, then the review again.
     if (whoChange && draftRef) {
+      // First what the picks granted: a failure stops here with the picks still saved, so Next tries it again.
+      const picked = chosen ? lists.filter((l) => nothingLeftToPick(l.id, lists, traits, inputs)) : [];
+      const stuck = await takeTraitGrants(draftRef, tooMany);
+      if (stuck) return (setBusy(false), failed(stuck));
       // An alignment a soft limit leaves out is flagged for the GM (cs-3): the draft's record says so, or no longer does.
-      const creation = alignmentLimit || !kept ? await draftCreationWith(draftRef.id, special, kept ? null : hpLeftAverage) : null;
-      const edited = await runCommand(registry, db, user, editCharacter, {
-        character: draftRef,
-        changes: { name, level, hpMax: hpMax ?? null, hpCurrent: hpMax ?? null, backstory: backstory.trim(), fields: { ...hiddenValues(fieldInputs), ...fields.values }, editedFields, ...(creation ? { creation } : {}) },
-      });
+      const changes = { name, level, hpMax: hpMax ?? null, hpCurrent: hpMax ?? null, backstory: backstory.trim(), fields: { ...hiddenValues(fieldInputs), ...fields.values }, editedFields };
+      const recorded = alignmentLimit || !kept ? await changeCreation({ db, user, character: draftRef }, (now) => draftCreationWith(now, special, kept ? null : hpLeftAverage), changes) : null;
+      const edited = recorded ?? (await runCommand(registry, db, user, editCharacter, { character: draftRef, changes }));
       if (edited.ok) {
         const problem = await applyPortrait(db, user, draftRef, portrait);
         if (problem) setSentNote(`The portrait didn't upload: ${problem} You can add it from your campaign page.`);
         else setPortraitChoice(null);
         // A new roll is kept (docs/05, Dice entry), labelled with the draft (ruled 2026-10-26).
         if (!kept && hpRolled && hitDice && hpMax) await runCommand(registry, db, user, recordRoll, { campaignId: campaign.id, expression: hitDice, result: hpRule ? Number(hpText.trim()) : hpMax, purpose: 'hp', gmOnly: false, label: draftRollLabel(name) });
-        if (hpMax) setKeptHp(hpMax);
+        hpSaved(hpMax);
+        forgetTraitPicks(tooMany, inputs);
+        // Those put off with no pick left to make at this level leave To finish, on the GM's card too (#2102).
+        const putOff = picked.length > 0 ? toFinishOf((await loadCreationRecord(db, draftRef.id))?.creation) : [];
+        for (const l of picked) if (putOff.includes(l.id)) await saveToFinish(db, user, draftRef, l.id, false);
       }
       setBusy(false);
       if (!edited.ok) return failed(edited.message);
-      setWhoChange(false);
+      setWho(null);
+      setDraftLevel(level);
       // The new roll after a race or class change (ruled B), or a walk back (ct3-5): on to the steps after it, else the review.
       if (afterWho) {
         setAfterWho(null);
         setWalkBack(false);
-        if (afterWho.steps.length > 0) return setLater({ ...afterWho, at: 0 });
+        // A trait list may come or go with the level (#2102). The steps after go on from the record as it is saved now: without
+        // what was cleared, and without an average since replaced by a roll (#2124).
+        const steps = withTraitStepsOf(planned.walked, afterWho.steps);
+        const goesOn = picked.reduce((record, l) => withToFinish(record, l.id, false), withoutTraitGrants(recorded?.ok ? recorded.value : afterWho.creation, tooMany.map((t) => t.id)));
+        if (steps.length > 0) return setLater({ ...afterWho, creation: goesOn, steps, at: 0 });
       }
       setReviewVersion((v) => v + 1);
       return;
@@ -945,6 +1011,8 @@ function CreateCharacterSteps({
     if (result.ok) {
       setJoined(result.value.approval === 'approved');
       if (chosen) setDraftRef(result.value);
+      if (chosen) setDraftLevel(level);
+      if (chosen) hpSaved(hpMax);
       // The given languages are the draft's now (F22): a later step that saves the fields (a trait list) keeps them.
       if (chosen) setFieldInputs(inputs);
       const steps = planned.walked;
@@ -965,12 +1033,14 @@ function CreateCharacterSteps({
     const c = data.character;
     const ref = refOf(c);
     setDraftRef(ref);
-    // A step opened from the review starts from what's saved (another device may have changed it since); the hidden
-    // fields' values too, so they're kept (cs-3).
-    setFieldInputs(fieldInputsFrom(campaignFields, c.fields));
+    // A step opened from the review starts from what's saved (another device may have changed it since).
+    showSaved(c);
+    // The hit points as saved, and no roll left in the box from a time Who they are was not saved (#2124).
+    setKeptHp(c.hpMax);
+    resetHp();
     setStepPicks({ weaponSkills: weaponSkillsOf(c.weaponSkills), expertise: readExpertise(c.expertise), details: detailsOf(c.fields) });
     // The list as saved (cl-4): the review's Change reopens the step with it.
-    const savedPlan = plannedFor(chosen, level, pickedListOf(c.creation)).spellPlan;
+    const savedPlan = plannedFor(chosen, c.level, pickedListOf(c.creation)).spellPlan;
     if (savedPlan) setSpellPicks(picksFromBook(savedPlan, spellBookOf(c.spellBook)));
     const saved = asRecord(c.creation);
     // The patron as saved (another device may have changed it): the Patron step and Who they are read it from the choice.
@@ -978,16 +1048,11 @@ function CreateCharacterSteps({
     setMoney(typeof saved.startingMoney === 'number' ? String(saved.startingMoney) : '');
     if (step === 'who') {
       setName(c.name);
-      setLevel(c.level);
       setBackstory(c.backstory);
-      if (c.hpMax !== null && c.hpMax !== keptHp) {
-        setKeptHp(c.hpMax);
-        resetHp();
-      }
       setSavedPortrait(data.character.portraitAssetId);
       setPortraitChoice(null);
       setError(null);
-      setWhoChange(true);
+      setWho({ level: c.level });
       return;
     }
     // Scores, race and class (cf-7): the guided steps again, from the one tapped, with every value kept; the end of
@@ -1237,22 +1302,22 @@ function CreateCharacterSteps({
         const value = text(values[trait.field.key]);
         const picks = value ? traitPicksOf(trait, value) : [];
         const many = trait.list.rolls > 1;
-        const shownValue = value ? (many ? picks.map((p) => traitPickName(trait.list, p)).join(', ') : (traitLookup(lists)(trait.field, value) ?? value)) : 'Not picked yet';
+        const shownValue = value ? (many ? picks.map((p) => traitPickWords(trait.list, p)).join(', ') : (traitLookup(lists)(trait.field, value) ?? value)) : 'Not picked yet';
         // A picked entry's spell roll (bq3-18): the spell rolled under the pick (the first that has one), or that it's still to roll.
         const pickedEntries = picks.flatMap((p) => ('entryId' in p ? trait.list.entries.filter((e) => e.id === p.entryId) : []));
         const entry = pickedEntries.find((e) => e.spellRoll) ?? pickedEntries[0];
         const roll = entry && setting ? rolledSpellReview(entryRollPlan(entry.spellRoll, setting.all), rolledSpellOf(creation, trait.id, entry.id)) : null;
         // N picks (pf-16): every pick in its order, each list entry tappable, a typed one as words.
         const found = many && value ? fieldValues(trait.field, value) : [];
-        const manyLine = many && picks.length > 0 ? { text: '', values: picks.map((p) => ('entryId' in p ? (found.find((v) => v.entry && v.text === traitPickName(trait.list, p)) ?? { text: traitPickName(trait.list, p) }) : { text: traitValue(trait, p) })), joiner: ', ' } : null;
+        const manyLine = many && picks.length > 0 ? { text: '', values: picks.map((p) => ('entryId' in p ? (found.find((v) => v.entry && v.text === traitPickWords(trait.list, p)) ?? { text: traitPickWords(trait.list, p) }) : { text: traitValue(trait, p) })), joiner: ', ' } : null;
         parts.push({
           id: step,
           title: trait.list.name,
-          lines: [{ ...(manyLine ?? (value ? listedLine('', trait.field, value, shownValue) : { text: shownValue })), why: putOff(trait.id) }, ...(roll ? [{ text: roll.text, strong: roll.strong }] : [])],
+          lines: [{ ...(manyLine ?? (value ? listedLine('', trait.field, value, shownValue) : { text: shownValue })), why: nothingLeftToPick(trait.id, lists, traits, values) ? undefined : putOff(trait.id) }, ...(roll ? [{ text: roll.text, strong: roll.strong }] : [])],
           onChange: open(trait.id),
         });
         const left = trait.list.rolls - picks.length;
-        if (!putOffs.includes(trait.id)) checks.push({ step, problem: !value ? `Pick ${many ? trait.list.rolls : 'one'} from ${trait.list.name}.` : left > 0 ? `Pick ${left} more from ${trait.list.name}.` : (roll?.problem ?? null) });
+        if (!putOffs.includes(trait.id)) checks.push({ step, problem: !value ? `Pick ${many ? trait.list.rolls : 'one'} from ${trait.list.name}.` : left > 0 ? `Pick ${left} more from ${trait.list.name}.` : (roll?.problem ?? traitChoicesProblem(trait.list, picks)) });
       } else if (step === 'details' && kindredNow) {
         // Details (cs-1): optional, so never a check; what's filled in, or that it was left blank.
         const lines = detailLines(detailsOf(c.fields), kindredTablesNow, physicalOf(kindredNow), kindredNow.name);
@@ -1268,7 +1333,7 @@ function CreateCharacterSteps({
     if (exceptions) parts.unshift(exceptions);
     return {
       parts,
-      toFinish: putOffs.map((id) => ({ id, name: lists.find((l) => l.id === id)?.name ?? (id === 'expertise' && planned.expertise ? planned.expertise.rule.name : toFinishName(id)) })),
+      toFinish: putOffs.filter((id) => !nothingLeftToPick(id, lists, traits, values)).map((id) => ({ id, name: lists.find((l) => l.id === id)?.name ?? (id === 'expertise' && planned.expertise ? planned.expertise.rule.name : toFinishName(id)) })),
       problem: firstProblem(checks),
     };
   };
@@ -1282,6 +1347,8 @@ function CreateCharacterSteps({
         characterId={drafted}
         version={reviewVersion}
         counter={draft ? undefined : { at: totalSteps, of: totalSteps }}
+        // The draft's level as read now: another device, or the GM, may have changed it (#2102).
+        onRead={(c) => setDraftLevel(c.level)}
         build={buildReview}
         onOpen={openFromReview}
         // Back (cs-39a): the last step walked, opened as an ordinary step of the walk, not as Change › opens it: its Back
@@ -1298,6 +1365,13 @@ function CreateCharacterSteps({
           }
         }}
         onSend={async (data) => {
+          // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
+          const owed = setting ? await settleGear(gearOf(db, user, refOf(data.character), setting), data.character.creation) : null;
+          if (owed && owed !== gearTold.current) {
+            gearTold.current = owed;
+            stepFailed(owed);
+            return false;
+          }
           const sent = await runCommand(registry, db, user, sendCharacter, { character: refOf(data.character) });
           if (!sent.ok) {
             stepFailed(sent.message);
@@ -1369,17 +1443,11 @@ function CreateCharacterSteps({
     const back = (creation: Record<string, unknown> = later.creation) => {
       if (later.review) return setLater(null);
       if (later.at > 0) return setLater({ ...later, at: later.at - 1, back: true });
-      // The roll typed is the draft's hit points now: kept, so going forward again doesn't log it twice.
-      const typedHp = hpRule ? (hpRule.dice ? hpFromRoll(hpText, hpRule) : parseHpMax(hpText)) : null;
-      if (hpText.trim() !== '' && typeof typedHp === 'number') {
-        setKeptHp(typedHp);
-        resetHp();
-      }
       setDrafted(later.character.id);
       setDraftRef(later.character);
       setAfterWho({ character: later.character, creation, steps: later.steps });
       setWalkBack(true);
-      setWhoChange(true);
+      setWho({ level });
       setLater(null);
     };
     // No counter on a step opened from the review (its Next comes back).
@@ -1612,7 +1680,8 @@ function CreateCharacterSteps({
     const trait = step?.startsWith('trait:') ? traits.find((t) => t.id === step.slice('trait:'.length)) : undefined;
     if (trait) {
       const kept = stepPicks.traits?.[trait.id];
-      const pickNow = kept !== undefined ? kept : traitPicksOf(trait, fieldInputs[trait.field.key]);
+      // Picks ticked and not saved before the level went down may be more than it gives now: picked again (#2102).
+      const pickNow = kept !== undefined && (!trait.list.levels || kept.length <= trait.list.rolls) ? kept : traitPicksOf(trait, fieldInputs[trait.field.key]);
       const keptRoll = stepPicks.traitSpells?.[trait.id];
       // Saves the picks on the field and fills the gear they grant (cr-17), with Undo; an earlier pick's gear goes back
       // out. Next saves all N; Decide later saves the ones made so far (pf-16) and the step goes on To finish.
@@ -1629,6 +1698,7 @@ function CreateCharacterSteps({
           return false;
         }
         setFieldInputs(next);
+        if (traitGearStands(trait, traitPicksOf(trait, fieldInputs[trait.field.key]), picks, later.creation, rolled)) return true;
         const gear = await grantTraitGear(db, user, setting, later.character, trait.id, pickedGearEntry(trait.list, picks), rolled);
         if (!gear.ok) stepFailed(gear.message);
         else if (grantedWords(gear))
@@ -1664,13 +1734,13 @@ function CreateCharacterSteps({
               ? undefined
               : (picks, rolled) =>
                   void (async () => {
-                    // Some picked (pf-16): kept with the spell rolled under one, and the step goes on To finish for
+                    // Some picked (pf-16), or a second choice still to make (#2107): kept with the spell rolled under one, and the step goes on To finish for
                     // the rest. Nothing changed since the last save (look-back review of #663): nothing is written
                     // beyond putting it on To finish.
                     const saved = traitPicksOf(trait, fieldInputs[trait.field.key]);
                     const unchanged = traitUnchanged(trait, saved, picks, later.creation, rolled);
                     if (unchanged && toFinishOf(later.creation).includes(trait.id)) return advance(later.creation);
-                    if (trait.list.rolls > 1 && picks.length > 0 && !unchanged && !(await savePicks(picks, rolled))) return;
+                    if (laterKeepsPicks(trait.list, picks) && !unchanged && !(await savePicks(picks, rolled))) return;
                     const done = await saveToFinish(db, user, later.character, trait.id, true);
                     if (!done.ok) return stepFailed(done.message);
                     advance(done.creation);
@@ -1827,7 +1897,7 @@ function CreateCharacterSteps({
       if (def.key.toLowerCase() === 'race') filled[def.key] = choice.race?.name ?? classRace(choice.klass.data, setting.all.filter((e) => e.kind === 'race'))?.name ?? '';
     }
     if (changed) {
-      for (const t of [...traits, ...next.traits]) filled[t.field.key] = '';
+      for (const t of [...everyTraitStep(), ...next.traits]) filled[t.field.key] = '';
       if (languagesField && next.languagePlan) {
         const picks = languagePlan ? picksFromSaved(languagePlan, base[languagesField.key]) : { chosen: [], others: [] };
         const kept = picks.chosen.filter((id) => next.languagePlan!.offered.some((o) => o.id === id));
@@ -1839,17 +1909,19 @@ function CreateCharacterSteps({
     const patronChanged = (savedPatron.patron?.id ?? null) !== (choice.patron?.id ?? null) || !!savedPatron.patronLater !== !!choice.patronLater;
     const byPatron = patronChanged ? patronFills(choice, base, savedPatron.patron?.name ?? '') : null;
     if (byPatron) Object.assign(filled, byPatron.fields);
-    const updated = refill(choice, atLevel, { ...base, ...filled });
+    const updated = refill(choice, atLevel, { ...base, ...filled }, was ? savedFills(setting, was, c, fieldDefs) : undefined);
     // Only what this changes goes to the command: the fields above and the rules' fills; a field given as '' is cleared.
     const keys = new Set([...Object.keys(filled), ...fieldDefs.filter((def) => def.fill).map((def) => def.key)]);
     const fields = Object.fromEntries([...keys].map((key) => [key, typeof updated[key] === 'boolean' ? updated[key] : String(updated[key] ?? '')]));
     setBusy(true);
+    await settleGear(gearOf(db, user, redo.ref, setting), c.creation);
     const done = await runCommand(registry, db, user, redoCreation, {
       character: redo.ref,
       choice: { classRef: choice.klass.packEntryId, raceRef: choice.race?.packEntryId ?? null, method: choice.method, rolled: choice.rolled, scores: choice.scores, ...(choice.special?.length ? { specialApprovals: choice.special } : {}), ...(choice.scoresAverage?.length ? { scoresAverage: choice.scoresAverage } : {}), patron: choice.patron ?? null, patronLater: !!choice.patronLater },
       level: atLevel,
       fields,
     });
+    if (done.ok) gearSavedAs({ db, user, character: redo.ref }, asRecord(done.value.creation));
     // The patron changed alone (pt-6, pt-11; Francis's report, 2026-11-12): its garb follows it in the pack now, not
     // only when the Gear step next opens, which a change from the review never reaches. Change patron and Next with
     // the same patron runs it too: that is how a swap that failed is tried again (gs-5); with the garb already right
@@ -1863,7 +1935,7 @@ function CreateCharacterSteps({
     setRedo(null);
     setResumeAt(null);
     setChosen(choice);
-    setLevel(atLevel);
+    setDraftLevel(atLevel);
     setDraftRef(done.value.character);
     setFieldInputs(updated);
     setPath('form');
@@ -1871,7 +1943,7 @@ function CreateCharacterSteps({
       // Walking back (ct3-5): forward again to Who they are, then the same steps, every pick kept.
       if (walkBack) {
         setAfterWho({ character: done.value.character, creation: redone, steps: next.walked });
-        setWhoChange(true);
+        setWho({ level: atLevel });
         if (garbFailed) toast({ text: GARB_SWAP_FAILED, error: true });
         return;
       }
@@ -1905,9 +1977,9 @@ function CreateCharacterSteps({
           if (was) setChosen(was);
           setLater(null);
           setAfterWho(null);
-          setWhoChange(false);
+          setWho(null);
           setKeptHp(c.hpMax);
-          setFieldInputs(base);
+          showSaved(c, was);
           // The review shows it as it was: no toast (table 92-T, a result the screen shows).
           setReviewVersion((v) => v + 1);
         })();
@@ -1918,7 +1990,6 @@ function CreateCharacterSteps({
     // steps; otherwise straight to those.
     if (hpAsk && done.value.classChanged) {
       setName(c.name);
-      setLevel(atLevel);
       setBackstory(c.backstory);
       setKeptHp(null);
       resetHp();
@@ -1927,7 +1998,7 @@ function CreateCharacterSteps({
       setPortraitChoice(null);
       setError(null);
       setAfterWho({ character: done.value.character, creation: done.value.creation, steps: next.walked });
-      setWhoChange(true);
+      setWho({ level: atLevel });
     } else if (next.walked.length > 0) setLater({ character: done.value.character, creation: done.value.creation, steps: next.walked, at: 0 });
     else setReviewVersion((v) => v + 1);
   }
@@ -1989,7 +2060,7 @@ function CreateCharacterSteps({
           }
           const highest = classLevelCap(choice.klass, raceAsPlayed(choice.race ?? null, choice.klass));
           const atLevel = highest !== null && level > highest ? highest : level;
-          setLevel(atLevel);
+          setNewLevel(atLevel);
           // The patron picked on its step (pt-10) sets or narrows the alignment and fills the affiliation (pt-3, pt-7);
           // Who they are's alignment line says why.
           const base = { ...fieldInputs, ...filled };
@@ -2139,13 +2210,16 @@ function CreateCharacterSteps({
               setRedo({ ref, character: c });
               setResumeAt('adjust');
               setResumeUnpick(false);
-              setWhoChange(false);
+              setWho(null);
+              showSaved(c);
+              setKeptHp(c.hpMax);
+              resetHp();
               setError(null);
               setPath('guided');
             });
           }
           // Changed from the review (cr-18): back to it, as saved.
-          if (whoChange) return void (setWhoChange(false), setAfterWho(null), setError(null));
+          if (whoChange) return void (setWho(null), setAfterWho(null), setError(null));
           // Back to the adjustments (or the class, without them), with everything here kept.
           setResumeAt('adjust');
           setResumeUnpick(false);
@@ -2416,11 +2490,6 @@ function CreateCharacterSteps({
         {breakdown && (
           <Dialog label={breakdown.title} onClose={() => setBreakdown(null)}>
             <Breakdown lines={breakdown.lines} />
-            <div className="dialog__actions">
-              <button type="button" className="button-primary" onClick={() => setBreakdown(null)}>
-                Got it
-              </button>
-            </div>
           </Dialog>
         )}
         {refusalTip}
@@ -2703,7 +2772,7 @@ export function PlayerCampaign({
     </>
   );
   const wrap = (screen: ReactNode) => (
-    <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows} rules={() => go('rules')}>
+    <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows}>
       {screen}
     </CampaignMenuProvider>
   );
@@ -3037,7 +3106,7 @@ function CharacterReview({
   }, [db, user.id, character.id, character.campaignId]);
   useEffect(() => {
     let current = true;
-    void loadInventory(db, character.campaignId).then((inventory) => current && setGear(inventory?.lines ?? []));
+    void loadInventoryAsShown(db, character.campaignId).then((inventory) => current && setGear(inventory?.lines ?? []));
     return () => {
       current = false;
     };
@@ -3093,6 +3162,9 @@ function CharacterReview({
   // The sent-back screen's words (cs-53, 22-G5): "Send to the GM" whether sent before or not; "Add to the party" (cs-24).
   const actionWords = atOnce && draft ? 'Add to the party' : 'Send to the GM';
 
+  // What Send said last of what can't go in the pack (#1986): said once, and the next tap sends.
+  const gearTold = useRef('');
+
   // Table 92-T: a name, HP or field to fix opens its step (the tapped Send is covered), so its toast stays; the patron
   // held and a refusal back from the server are the pop-up from the tapped Send while it is on screen.
   async function send() {
@@ -3107,6 +3179,13 @@ function CharacterReview({
     const fields = readFieldInputs(fieldDefs, inputs);
     if (!fields.ok) return (setEditing('details'), toast({ text: fields.message }));
     setBusy(true);
+    // What the Gear step still owed the pack goes in first (#1986): what can't is said once, and the next tap sends.
+    const owed = setting ? await settleGear(gearOf(db, user, character, setting), character.creation) : null;
+    if (owed && owed !== gearTold.current) {
+      gearTold.current = owed;
+      setBusy(false);
+      return failed(owed, button);
+    }
     const edited = await runCommand(registry, db, user, editCharacter, {
       character,
       changes: {

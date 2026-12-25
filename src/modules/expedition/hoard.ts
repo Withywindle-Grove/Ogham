@@ -51,7 +51,7 @@ export interface ThingRow {
   /**
    * The single pieces the row sends, when that isn't `qty` (KG-6, P-7; 07 items: "A `qty` counts bundles"): the entry's
    * `units` (a whole number of 1 or more, which wins over `qty`), else `qty` times the item's `bundle`. Left out when it
-   * is `qty`; read it with `thingPieces`. The row's words keep the pack's `qty` (`thingWords`).
+   * is `qty`; read it with `thingPieces`. Treasure here words the row (`stackWords`).
    */
   pieces?: number;
   /**
@@ -242,20 +242,18 @@ export function thingWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty'>): C
   return Object.fromEntries(Object.entries(row.worth).map(([key, amount]) => [key, amount * row.qty]));
 }
 
-/** A thing row's words with how many, as the hoard's sheet shows it (page 30, HM2): "Swords ×4"; a single one alone. */
-export const thingWords = (row: Pick<ThingRow, 'text' | 'qty'>): string => (row.qty > 1 ? `${row.text} ×${row.qty}` : row.text);
+/**
+ * What is worth telling of a thing row with `left` of its single pieces still there (`thingPieces`): all of it `thingWorth`;
+ * a part, each one's worth times what is left. Null with no worth, and when part of a lot, or of a bundle, has gone: what
+ * is left is worth can't be known. The GM's alone (pg-1). Pure.
+ */
+export function leftWorth(row: Pick<ThingRow, 'worth' | 'valuedAs' | 'qty' | 'pieces'>, left: number): Coins | null {
+  if (left === thingPieces(row)) return thingWorth(row);
+  return row.valuedAs === 'lot' || row.pieces !== undefined ? null : thingWorth({ ...row, qty: left });
+}
 
 /** How many single pieces a thing row sends (KG-6, P-7): its `pieces`, else its `qty`. Pure. */
 export const thingPieces = (row: Pick<ThingRow, 'qty' | 'pieces'>): number => row.pieces ?? row.qty;
-
-/**
- * The one thing a Treasure piece hands out (sf-8; page 44, TR1 "One thing"): a hoard of a single thing row, one of it.
- * Null for a count: several rows, a thing that sends more than one piece (a bundle too, KG-6), or coin. Pure.
- */
-export function oneThing(hoard: Pick<Hoard, 'rows'>): ThingRow | null {
-  const [only, ...more] = hoard.rows;
-  return only && more.length === 0 && only.kind === 'thing' && thingPieces(only) === 1 ? only : null;
-}
 
 /**
  * The thing a magic item's piece tells the truth of (B15, p2p-29): the piece is led by the item's real name, and the
@@ -286,95 +284,4 @@ export function namedThings(
     const piece = thing.magic ? pieces.find((p) => revealed.has(p.id) && magicPieceOf(p, place)?.entry === thing.entry) : undefined;
     return piece ? [{ piece: piece.id, thing: at }] : [];
   });
-}
-
-// K21's logic half (docs/plans/dec-6-the-whole-pack-tab.md, row K21 and "The first-night seven"; pf-6, pf-24, pf-24a,
-// pk-11, pu-3, pu-5; frames PK3 and PK5 of pack/08, ap-6, 2026-11-14). Coin in a hoard, and on the find card, as data;
-// no word here reaches a screen in this step. What isn't ruled is never guessed: it is refused, by its reason, and the
-// status file asks.
-
-/** The most of one coin a send may carry: the database's own limit (public.give_find takes 1 to 9 digits). */
-export const MOST_COIN = 999_999_999;
-
-/** Why an amount of coin can't be handed out: never guessed, never dropped silently (the status file's ⚑). */
-export type CoinRefusal = 'notACoin' | 'notWhole' | 'tooMuch';
-
-/** A hoard's coin, all of it, as it would land in a purse. */
-export interface HoardCoin {
-  /** What lands in the purse: each of the setting's coins, the hoard's whole amounts added up, none at 0. */
-  coins: Coins;
-  /** The same amounts in the setting's order and coin words ("40 herons"). */
-  amounts: CoinAmount[];
-  /**
-   * Each coin row's own words as the book prints them, with the pack's note where it reads an odd coin word
-   * (pk-11, pf-24a: "200 hn." and the note); kept as written, never reworded.
-   */
-  printed: { entry: number; text: string; readAs: { printed: string; note: string } | null }[];
-  /** What can't be handed out, by entry and coin key, and why: left out of `coins`, never guessed. */
-  refused: { entry: number | null; key: string; why: CoinRefusal }[];
-}
-
-/**
- * A hoard's coin (K21; pf-6, pf-24): from the hoard's rows (`hoardRows`), the coin it holds in the purse's own units,
- * the setting's coins at whole amounts added up across its coin rows; and each coin row's printed words with pk-11's
- * note where the pack gives one. Only a `coins` map is coin (pf-24): a thing's `value` is never counted. A coin at 0 is
- * left out, and a hoard with no coin to hand out gives null (never a "0" line). An amount the setting can't hand out (a
- * key that isn't one of its coins, an amount that isn't a whole number of 0 or more, a total past the database's
- * limit) is refused by its reason and left out.
- */
-export function hoardCoin(rows: readonly HoardRow[], setting: readonly Denomination[]): HoardCoin | null {
-  const known = new Set(setting.map((coin) => coin.key));
-  const totals: Coins = {};
-  const printed: HoardCoin['printed'] = [];
-  const refused: HoardCoin['refused'] = [];
-  for (const row of rows) {
-    if (row.kind !== 'coin') continue;
-    for (const key of row.notCoins) refused.push({ entry: row.entry, key, why: known.has(key) ? 'notWhole' : 'notACoin' });
-    const gives = Object.values(row.coins).some((n) => n > 0);
-    if (gives || row.notCoins.length > 0) printed.push({ entry: row.entry, text: row.text, readAs: row.readAs });
-    for (const [key, n] of Object.entries(row.coins)) if (n > 0) totals[key] = (totals[key] ?? 0) + n;
-  }
-  const coins: Coins = {};
-  const amounts: CoinAmount[] = [];
-  for (const coin of setting) {
-    const n = totals[coin.key];
-    if (n === undefined || n <= 0) continue;
-    if (n > MOST_COIN) {
-      refused.push({ entry: null, key: coin.key, why: 'tooMuch' });
-      continue;
-    }
-    coins[coin.key] = n;
-    amounts.push({ key: coin.key, amount: n, words: amountWords(coin, n)! });
-  }
-  return amounts.length > 0 || refused.length > 0 ? { coins, amounts, printed, refused } : null;
-}
-
-/** The coin a find card names (PK3), for the one player it goes to. */
-export interface FindCardCoin {
-  /** One line each, in the setting's order and coin words ("40 herons"); a coin at 0 is left out. */
-  lines: string[];
-  /** Coin counts as one on the Pack icon's count (PK3), however many coins; 0 when no line can be shown. */
-  countsAs: 0 | 1;
-  /** Keys in what was received that aren't a whole amount of one of the setting's coins: refused, not shown. */
-  refused: string[];
-}
-
-/**
- * The coin lines of a find card (K21, PK3), from the coin the find put in the purse (`findCoinOf`, read from the log
- * lines the reader may read). Only the receiver's player and the GM read a purse's line (pu-9), so for anyone else
- * `received` is null and there is no line here: their log line says "coin", with no amount (K28). The coin lands in the
- * purse, not in the lists: these are lines of the card, never things. Null when nothing was received.
- */
-export function findCardCoin(received: Coins | null, setting: readonly Denomination[]): FindCardCoin | null {
-  if (received === null) return null;
-  const lines: string[] = [];
-  for (const coin of setting) {
-    const n = received[coin.key];
-    if (whole(n) && n > 0) lines.push(amountWords(coin, n)!);
-  }
-  const known = new Set(setting.map((coin) => coin.key));
-  const refused = Object.entries(received)
-    .filter(([key, n]) => !known.has(key) || !whole(n))
-    .map(([key]) => key);
-  return lines.length > 0 || refused.length > 0 ? { lines, countsAs: lines.length > 0 ? 1 : 0, refused } : null;
 }

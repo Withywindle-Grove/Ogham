@@ -50,6 +50,24 @@ describe('a person who can join, and a pet without its stats', () => {
   });
 });
 
+describe("a pet whose stat block is a required pack's", () => {
+  // Purpose: a pet that names its stat block by `statBlockRef` (07, ZS-T9) has one, so it earns no note; a pet whose ref
+  // names no entry ("mill-rules:") has none and keeps the note.
+  it('says nothing of a pet with a statBlockRef, and notes one whose ref names nothing', () => {
+    const npcs = [
+      { id: 'sm-tansy', name: 'Tansy the otter', canJoin: 'pet', statBlockRef: 'mill-rules:otter' },
+      { id: 'sm-pell', name: 'A ferret named Pell', canJoin: 'pet', statBlockRef: 'mill-rules:' },
+    ];
+    expect(adventureMarkNotes(pack({ npcs }))).toEqual([expect.stringContaining('npcs: "sm-pell": canJoin is "pet"')]);
+  });
+
+  // Purpose: a ref the app can't read hides a good `statBlockId` beside it, so the note names the ref, not the id.
+  it('names a statBlockRef that is not "<pack id>:<id>", even beside a statBlockId', () => {
+    const npcs = [{ id: 'sm-bram', name: 'Bram the goose', canJoin: 'pet', statBlockRef: 'mill-rules:', statBlockId: 'otter' }];
+    expect(adventureMarkNotes(pack({ npcs }))).toEqual(['npcs: "sm-bram": canJoin is "pet" but its statBlockRef "mill-rules:" names no stat block (write "<pack id>:<id>"); a pet needs its stat block.']);
+  });
+});
+
 describe('a link the Pack Creator added', () => {
   // Purpose: only a plain `added: true` is the mark: "yes" and false are each named; true and no mark say nothing.
   it('notes added written as anything but true', () => {
@@ -90,6 +108,30 @@ describe('a link the Pack Creator added', () => {
     const required = pack({ items, routes: [routes[4]] });
     expect(adventureMarkNotes({ ...required, meta: { ...required.meta, requires: [{ packId: 'fen-rules' }] } })).toEqual([]);
     expect(adventureMarkNotes(pack({ items, routes: routes.slice(0, 2) }))).toEqual([]);
+  });
+
+  // Purpose (G-314, #1791): a `stuck` that isn't true, one on a route that is no door, and one beside `locked` are each
+  // named; a stuck door, a stuck secret door and a door without the mark earn no note. Beside a `locked` the app can't
+  // read the door is stuck, so the lock's own note is the only one (#1795).
+  it('notes a stuck mark written wrong', () => {
+    const way = { from: 'sm-wheel', to: 'sm-sluice', travel: turn };
+    const routes = [
+      { id: 'sm-ok', ...way, type: 'door', stuck: true },
+      { id: 'sm-panel', ...way, type: 'secret', stuck: true },
+      { id: 'sm-plain', ...way, type: 'door' },
+      { id: 'sm-word', ...way, type: 'door', stuck: 'yes' },
+      { id: 'sm-stairs', ...way, type: 'stairs', stuck: true },
+      { id: 'sm-both', ...way, type: 'door', stuck: true, locked: {} },
+      { id: 'sm-false', ...way, type: 'door', stuck: false },
+      { id: 'sm-badlock', ...way, type: 'door', stuck: true, locked: 'barred' },
+    ];
+    expect(adventureMarkNotes(pack({ routes }))).toEqual([
+      'routes: "sm-word": stuck should be true (a door the book calls stuck) or left out; "yes" is read as not stuck.',
+      'routes: "sm-stairs": stuck is only for a route of type "door" or "secret"; it is not read here.',
+      'routes: "sm-both": has both locked and stuck; the door is read as locked.',
+      'routes: "sm-false": stuck should be true (a door the book calls stuck) or left out; false is read as not stuck.',
+      'routes: "sm-badlock": locked should be { "keyItemId", "note" } (either may be left out); it is read as not locked.',
+    ]);
   });
 
   // Purpose: the added links are counted and listed under the Area of each route's `from` (by areaOf, a room two

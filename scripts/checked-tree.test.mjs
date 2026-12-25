@@ -65,7 +65,7 @@ console.log(JSON.stringify(run
   for (const hook of ['pre-commit', 'pre-merge-commit', 'commit-msg']) chmodSync(join(dir, '.githooks', hook), 0o755);
   cpSync(here('./checked-tree.mjs'), join(dir, 'scripts', 'checked-tree.mjs'));
   // The Scene's switch is on in it, whatever the real one says.
-  const repeatsOn = readFileSync(here('./github-repeats.mjs'), 'utf8').replace(/export const REPEATS_LOOP = [^;]+;/, "export const REPEATS_LOOP = 'scene-build';");
+  const repeatsOn = readFileSync(here('./github-repeats.mjs'), 'utf8').replace(/export const REPEATS_LOOPS = [^;]+;/, `export const REPEATS_LOOPS = ${SCENE_LOOP};`);
   writeFileSync(join(dir, 'scripts', 'github-repeats.mjs'), repeatsOn);
   // The repository's own .gitignore: what it leaves untracked decides whether a commit gets its trailer.
   cpSync(here('../.gitignore'), join(dir, '.gitignore'));

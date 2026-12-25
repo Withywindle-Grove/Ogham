@@ -13,6 +13,7 @@ import { basename, dirname } from 'node:path';
 import { checkEntry, EDITABLE } from '../src/modules/library/editor.ts';
 import { readPackFile } from '../src/modules/library/packMarkdown.ts';
 import { conditionLookNotes, conditionNoteNotes, tablesWithoutDescription } from './pack-descriptions.mjs';
+import { entrySizeErrors, entrySizeNotes } from './pack-entry-size.mjs';
 import { FORMAT_ONLY_PARTS, USES_PER, formatCounts, formatNotes, rumourWeatherErrors, rumourWeatherLibraryErrors } from './pack-format.mjs';
 import { kitDiceFinding } from './pack-additions.mjs';
 import { bundlePictures, readPackOrBundle } from './pack-bundle.mjs';
@@ -48,7 +49,7 @@ import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from 
 import { tableRowErrors } from './pack-stack.mjs';
 import { printStack } from './pack-stack-report.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
-import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
+import { areaAddedLinks, areaEntrances, areaNotes, explorationErrors } from './pack-areas.mjs';
 import { arrivalPlaceNotes, beingTwiceNotes, placeActionNotes } from './pack-place-notes.mjs';
 import { classMarkErrors, classMarkNotes } from './pack-class-marks.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
@@ -127,7 +128,7 @@ async function checkOne(path) {
   // (as the carry-bonus notes are): an uncommon spell's list and place ids (us-1), a save modifier's raceField (pf-21), a
   // weapon rule's bars and a narrowing armourAllowed (pp-11, pp-12), minor spells known (pp-13), an ability's cap (pp-17).
   const togetherLater = paths.length > 1 ? new Set([...uncommonReferenceNotes([file]), ...knownListNotes([file]), ...abilityCapNotes([file]), ...thingReferenceNotes([file]), ...exceptClassNotes([file]), ...weaponBarAndArmourLibraryNotes([file]), ...saveModifierNotes([file]).filter((n) => n.includes('no kindred'))]) : new Set();
-  const notes = formatNotes(file).filter((n) => !togetherLater.has(n));
+  const notes = [...formatNotes(file).filter((n) => !togetherLater.has(n)), ...entrySizeNotes(entries)];
   // A Markdown pack's conditions need their brief effect too (07, conditions): checked on what the reader made of them.
   if (file === null) {
     const markdownConditions = entries
@@ -255,8 +256,8 @@ async function checkOne(path) {
   // A shop naming no location of its pack (tsn-5): the app can't find it, nor its map number.
   // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
   // two entries claim. A group's `replaces` the same (07 groups[].replaces).
-  // A table whose rows the app can't all show (T9), named by pack and table id.
-  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...classMarkErrors(entries), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file)]);
+  // A table whose rows the app can't all show (T9), by pack and table id; a place's unknown `exploration` (SB1).
+  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...classMarkErrors(entries), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file), ...explorationErrors(file), ...entrySizeErrors(entries)]);
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   accepts.errors(problems);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);

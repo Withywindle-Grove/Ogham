@@ -5,7 +5,7 @@
 //     character has the XP for its next level (a given level raises the XP to it), so a tap on the Player tab of a
 //     character who isn't ready sends no request for it (scripts/perf-count.mjs).
 //   LevelPopUp: the notice's book pop-up. Ready (75-C2): one line and Level up. Held (75-C1): a row a need, ticked or
-//     empty, with Rules › where the gate has words, the rule's own words and page, Got it; in downtime with the training
+//     empty, with Rules › where the gate has words, the rule's own words and page; in downtime with the training
 //     still to plan, Plan training (75-C3). Given (75-G4): the GM's reason in italics, the XP line, Level up.
 // Level up opens the level-up preview (LU11, #833; `LevelUpPreview`) for the next level; its Confirm closes back here,
 // and the notice reads the gate again for the level after, if one waits (review of #1049, Important 1). Plan training opens the
@@ -32,7 +32,8 @@ import { levelNoticeOf, type LevelNotice, type NeedRow, type RunningTraining } f
 import type { LevelUpCharacter } from './levelUpPickers.tsx';
 import { LevelUpPreview } from './LevelUpPreview.tsx';
 import { TrainingPlanHost } from './TrainingPlan.tsx';
-import type { Notice } from './player/NoticesSheet.tsx';
+import { LEVEL_NOTICE_KEY, type Notice } from './player/NoticesSheet.tsx';
+import type { LevelTile } from './playersNotices.ts';
 import { xpPackName } from './usePartyXp.ts';
 import './LevelNotice.css';
 
@@ -53,7 +54,8 @@ function xpLevelsOf(table: unknown): { level: number; xp: number }[] | null {
  * The level notice and the pop-up its one tap opens, or none: while the character isn't ready, the facts are unread or
  * couldn't be read, or `active` is false (the Player tab isn't showing). `readKey` changes when they should be read
  * again (a line about levels, trainings, mentors, requests or the campaign's time, `useLevelVersion`; Try again), and
- * so does the character's level.
+ * so does the character's level. `tile`: the same notice as the Scene's tile (#1689; 97-P1), whose tap opens the level-up
+ * preview when nothing else is asked (75-E1), else the pop-up.
  */
 export function useLevelNotice({
   db,
@@ -78,7 +80,7 @@ export function useLevelNotice({
   readKey: unknown;
   /** The campaign's sheet fields, for the level's trait-list pick (#1352); left out, the pick stays off the sheet. */
   fieldDefs?: readonly FieldDefinition[];
-}): { notice: Notice | null; popUp: ReactNode } {
+}): { notice: Notice | null; tile: LevelTile | null; popUp: ReactNode } {
   const xpLevels = useMemo(() => xpLevelsOf(xpTable), [xpTable]);
   const nextXp = xpLevels?.find((r) => r.level === character.level + 1)?.xp ?? null;
   const xp = character.xp ?? 0;
@@ -125,7 +127,7 @@ export function useLevelNotice({
     });
   }, [enough, facts, setting, character.level, xp, xpLevels, weekSeconds]);
   const view = useMemo(() => (gate ? levelNoticeOf(gate, character.name, facts?.running ?? null) : null), [gate, character.name, facts]);
-  if (!view || !gate || taken === character.level + 1) return { notice: null, popUp: null };
+  if (!view || !gate || taken === character.level + 1) return { notice: null, tile: null, popUp: null };
   const levelUp = () => {
     setOpen(false);
     setLevelling(true);
@@ -163,13 +165,20 @@ export function useLevelNotice({
         )
       : undefined;
   const notice: Notice = {
-    key: 'level-up',
+    key: LEVEL_NOTICE_KEY,
     title: view.title,
     body: view.lead,
     quick: { words: view.action, heard: `${view.action}, open it`, run: () => setOpen(true) },
     action: <LevelNoticeAction view={view} sourceOf={sourceOf} onLevelUp={levelUp} trainingSheet={trainingSheet} />,
   };
-  return { notice, popUp: preview ?? (open ? <LevelPopUp view={view} sourceOf={sourceOf} onLevelUp={levelUp} trainingSheet={trainingSheet} onClose={() => setOpen(false)} /> : null) };
+  // What it waits on is in the tile's key: a level put away while it waited is a new tile once it is ready.
+  const stage = gate.given ? 'given' : gate.ready ? 'ready' : view.progress ? 'training' : 'waits';
+  const tile: LevelTile = {
+    about: `${character.id}:${gate.level}:${stage}`,
+    title: stage === 'ready' ? `Level ${gate.level} is ready` : view.popTitle,
+    open: stage === 'ready' ? levelUp : () => setOpen(true),
+  };
+  return { notice, tile, popUp: preview ?? (open ? <LevelPopUp view={view} sourceOf={sourceOf} onLevelUp={levelUp} trainingSheet={trainingSheet} onClose={() => setOpen(false)} /> : null) };
 }
 
 /** The facts the notice reads: the gate reader's, and the training under way's mentor (75-D5). */

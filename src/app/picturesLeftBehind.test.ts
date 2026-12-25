@@ -103,6 +103,20 @@ describe('"Import the .zip…": reading the picked file (SB-3)', () => {
     expect(got.ok).toBe(true);
   });
 
+  // Purpose (#2082; hard rule 5): a file that another version's .zip keeps as another type, or doesn't keep, counts as
+  // not in it, so that version's map or diagram never goes in as a picture; a file of the same type in both is found.
+  it("finds no file that is of another type in the .zip's own version", async () => {
+    const art = (id: string, type = 'art') => ({ ...map(id, type), visibility: 'revealable' });
+    const text = (...ids: string[]) => ({ locations: [{ id: 'sluice', name: 'The Sluice', type: 'location', gm: { text: { blocks: ids.map((picture) => ({ picture })) } } }] });
+    const version = (images: object[], ...ids: string[]) => JSON.stringify({ ...(JSON.parse(millFile(images)) as object), formatVersion: 4, ...text(...ids) });
+    const now = read(version([art('wheel'), art('lamp'), art('stair'), art('loft'), map('cellar')], 'wheel', 'lamp', 'stair', 'loft'));
+    const before = version([art('wheel', 'crop'), art('lamp'), map('stair'), art('loft'), map('cellar')], 'wheel', 'lamp');
+    const files = Object.fromEntries(['wheel', 'lamp', 'stair', 'loft', 'cellar'].map((id) => [`images/${id}.png`, id]));
+    const got = await readPackZip(await zipOf({ 'the-sunken-mill.pack.json': before, ...files }), now);
+    if (!got.ok) throw new Error(got.message);
+    expect(Object.keys(files).filter((path) => got.bundle.picture(path))).toEqual(['images/lamp.png', 'images/cellar.png']);
+  });
+
   // Purpose: a .zip of another pack is refused in the app's words, naming the pack whose .zip to pick.
   it("refuses another pack's .zip", async () => {
     const other = JSON.stringify({ format: 'tabletop-pack', meta: { id: 'the-shingle-beach', name: 'The Shingle Beach', kind: 'adventure' }, locations: [{ id: 'beach', name: 'The Beach' }] });

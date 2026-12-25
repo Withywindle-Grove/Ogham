@@ -1,0 +1,4 @@
+- 2026-12-22 — [expedition] The group's one answer writes each character's own rest row, as today's answers do; no table is added — technical (Claude, #1662): Next turn, the statuses, the log and today's pop-up read it with no change
+- 2026-12-22 — [expedition] Every rest answer and called rest of a campaign is cleared when an expedition starts, and the Undo of the start gives them back — fix (Claude, #1662; closes #1517): the clock can't tell an old answer from a new one, since one expedition may end and the next start at the same moment
+- 2026-12-22 — [expedition] The GM may give the group's one answer too, and is the only one who can while the group has no caller — built so (Claude, #1662): SB11 names the caller; the GM answers for anyone today
+- 2026-12-22 — [expedition] A caller undoes their own answer for the group only while they are still the caller of everyone it was for; the GM's Undo works as ever — built so (Claude, #1662)

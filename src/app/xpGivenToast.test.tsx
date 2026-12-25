@@ -8,7 +8,7 @@ import { cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
-import type { HeardShare } from './campaignLog.tsx';
+import type { HeardShare } from './heardShares.ts';
 
 const state = vi.hoisted(() => ({
   heard: [] as HeardShare[],

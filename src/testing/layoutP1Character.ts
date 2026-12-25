@@ -14,8 +14,9 @@ import type { FakeWorld } from './fakeDb.ts';
 import { WARD_ABILITY } from './layoutCapWards.ts';
 import { addHeadStatuses, headConditions } from './layoutHeadStatuses.ts';
 import { ROLL_CLASS_ABILITIES, ROLL_KINDRED_ABILITIES, ROLL_PLAY } from './layoutP1Rolls.ts';
-import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, isStarHead, PICKED_LONG_HEAD, starPins, TRAIT_COUNTS_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
+import { AC_BY_LEVEL_HEAD, addTraitPicks, isBonusHpHead, isStarHead, PICKED_FOE_HEAD, PICKED_LONG_HEAD, starPins, TRAIT_COUNTS_HEAD, TRAITS_HEAD, withAcByLevel, withSaveBonuses, withTraitBonuses } from './layoutSaveBonuses.ts';
 import { addBurden } from './layoutP1Burden.ts';
+import { abilityBookPlay, addAbilityBook, withAbilityBook } from './layoutP1Ability.ts';
 import { withSpread } from './layoutP1Spread.ts';
 import { addBurnsOutCandles, lscPlay, withLscHeads } from './layoutP1Lsc.ts';
 
@@ -65,8 +66,7 @@ const TURN = 600;
  * a day, one spent, 35%) and Ward of light (at level 5, a roll not shown). Water sense, Marsh sight, Lantern oath and
  * the long one pinned; Ward of light on the foot's rows. Invented names and numbers.
  * `savenotes`, the save notes (l5b-6; frames 42-29, 42-28 and 42-19): the rules set above gives a general rule for saves
- * (so the Saves roll line ends with its ⓘ) and Fever its own line; the other saves have none. Invented words.
- * `1`, the four of P1. */
+ * (so the Saves roll line ends with its ⓘ) and Fever its own line; the other saves have none. Invented words. `1`, the four of P1. */
 /** The general rule for saves (`savenotes`), long enough to wrap in its pop-up. */
 export const P1_SAVE_RULE = 'Meet or beat the number and the harm is thrown off, or halved where the harm says so; a lower roll and it takes hold in full.';
 /** Fever's own line (`savenotes`). */
@@ -86,7 +86,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'unrolled', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'secret', 'secretmessy', 'paces999', 'embersfoot', 'burnsout', // paces999, embersfoot, burnsout: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts); unrolled: layoutP1Unrolled.ts, set by the layout page (FB-2)
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'unrolled', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'pickedfoe', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'abilitybook', 'abilitybookmessy', 'secret', 'secretmessy', 'paces999', 'embersfoot', 'burnsout', // paces999, embersfoot, burnsout: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); abilitybook, abilitybookmessy: layoutP1Ability.ts (FX2-9); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts); unrolled: layoutP1Unrolled.ts, set by the layout page (FB-2)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -183,7 +183,7 @@ export async function addP1Character(
   // `detailslong`: the kindred named at length (frame 53-3 B's messy data; invented); `rolls`: its abilities with a roll (53-1).
   const withLongKindred = (data: Record<string, unknown>) =>
     head === 'detailslong' && data.id === 'bog-folk' ? { ...data, name: P1_LONG_KINDRED } : head === 'rolls' && data.id === 'bog-folk' ? { ...data, abilities: [...(Array.isArray(data.abilities) ? data.abilities : []), ...ROLL_KINDRED_ABILITIES] } : data;
-  for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, withLscHeads(head, kind, withSpread(head, kind, withTraitBonuses(head, kind, withAcByLevel(head, kind, withSaveBonuses(head, kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : kind === 'race' ? withLongKindred(data) : data))))));
+  for (const [list, kind] of lists) for (const data of fenPack[list] ?? []) entry('pack-p1-fen', kind, withAbilityBook(head, kind, withLscHeads(head, kind, withSpread(head, kind, withTraitBonuses(head, kind, withAcByLevel(head, kind, withSaveBonuses(head, kind, kind === 'class' ? withFiveSaves(data) : kind === 'rulesSet' ? withMoreSkills(inPaces(data)) : kind === 'race' ? withLongKindred(data) : data)))))));
   entry('pack-p1-fen', 'xpTable', { id: 'warden-xp', name: 'Warden XP', levels: [{ level: 1, xp: 0 }, { level: 2, xp: 1500 }, { level: 3, xp: 3000 }, { level: 4, xp: 6000 }] });
   world.tables.campaign_packs.push({ id: 'campaign-pack-p1-fen', campaign_id: campaign, pack_id: 'pack-p1-fen', option_choices: {}, overrides: {}, priority: 1 });
 
@@ -239,8 +239,7 @@ export async function addP1Character(
     ...(head === 'spells' ? { spell_book: ['marsh-light', 'lady-lanterns', 'hush', 'reed-whisper'] } : {}),
     ...(fromClass ? { expertise: { EAR: 2 } } : {}),
   });
-  const details = head === 'details' || head === 'detailslong';
-  // Details as P3 draws it (pib-3), its messy data: long words, and a Background with an entry. Invented.
+  const details = head === 'details' || head === 'detailslong'; // as P3 draws it (pib-3), messy: long words, a Background with an entry
   if (details) {
     const actor = world.tables.actors.find((a) => a.id === brannoch)!;
     Object.assign(actor, {
@@ -251,7 +250,8 @@ export async function addP1Character(
   world.addMember(campaign, sam, 'player', brannoch);
   // A score sent to the GM and waiting (the sheet's waiting-change line, drawn on the Player screen since C1; dec-13 C11).
   // Two notices for the notices box (row C1): the languages put off for later ("To finish") and the change below.
-  if (head === TRAITS_HEAD || head === TRAIT_COUNTS_HEAD || isBonusHpHead(head) || head === PICKED_LONG_HEAD || isStarHead(head)) addTraitPicks(world, campaign, brannoch, (kind, data) => entry('pack-p1-fen', kind, data), head);
+  if (head === TRAITS_HEAD || head === TRAIT_COUNTS_HEAD || isBonusHpHead(head) || head === PICKED_LONG_HEAD || head === PICKED_FOE_HEAD || isStarHead(head)) addTraitPicks(world, campaign, brannoch, (kind, data) => entry('pack-p1-fen', kind, data), head);
+  addAbilityBook(world, campaign, brannoch, (kind, data) => entry('pack-p1-fen', kind, data), head);
   if (head === 'finish') Object.assign(world.tables.actors.find((a) => a.id === brannoch)!, { creation: { toFinish: ['languages'] } });
   if (head === 'bare' || head === 'finish') {
     world.tables.sheet_changes.push({
@@ -268,7 +268,7 @@ export async function addP1Character(
     form_id: null,
     version: 1,
     ...(head === 'pins' ? { pins: [{ kind: 'trait', key: 'Oath of light' }, { kind: 'trait', key: 'Steady flame' }] } : isStarHead(head) ? { pins: starPins(head) } : {}),
-    ...(head === 'rolls' ? ROLL_PLAY : lscPlay(head)),
+    ...(head === 'rolls' ? ROLL_PLAY : { ...lscPlay(head), ...abilityBookPlay(head) }),
     // `spells`: Marsh light ready twice, one cast; the long-named spell ready twice, both cast; Hush once; Reed whisper
     // only in the book; a pin whose spell is gone (ignored).
     ...(head === 'spells'

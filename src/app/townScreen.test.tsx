@@ -16,7 +16,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { openDepart, startExpedition } from '../testing/depart.ts';
+import { openDepart, openTimeOptions, startExpedition } from '../testing/depart.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -90,7 +90,7 @@ async function openAs(person: string) {
 async function setOut(user: User, where: string) {
   // The GM's band reads "No session yet" before the first session (st-2).
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
-  await typePlace(user, where, /^Where\?:/, await openDepart(user));
+  await typePlace(user, where, /^Where: /, await openDepart(user));
   await startExpedition(user);
   await screen.findByRole('heading', { name: where });
 }
@@ -102,8 +102,8 @@ async function markSafe() {
   await screen.findByRole('heading', { name: 'Places in town' });
 }
 
-/** The GM's town on the place card (piece F: its places, things to do and Safety and encounters stand in the card). */
-const town = () => screen.getByRole('region', { name: 'Where the party is' });
+/** The GM's town: the place card and, under it, its places, things to do and Safety and encounters (SB2, #1669). */
+const town = () => screen.getByRole('region', { name: 'Where the party is' }).closest<HTMLElement>('[data-area="card"]')!;
 const events = (type: string) => world.tables.events.filter((e) => e.type === type);
 /** The town's place eyes, and those open (the "N of M shown" count went in #1133 B, G3). */
 const eyes = (checked?: boolean) =>
@@ -188,6 +188,22 @@ describe('the town screen (M5b step 6c)', () => {
     expect(await within(town()).findByText('Closed today.')).toBeTruthy();
   });
 
+  // Purpose (#1670): one way to the town's switch at a time: ⋯ has its row while the page draws no town, and loses it once
+  // the page draws the fact that holds it.
+  it('⋯ has Out and about today only while the page does not draw it', async () => {
+    const { gm } = table();
+    const user = await openAs(gm);
+    await setOut(user, 'Quay Gate');
+    await openTimeOptions(user);
+    const row = { name: /^Out and about today/ };
+    const menu = () => within(document.querySelector<HTMLElement>('.more-menu__panel')!);
+    expect(await menu().findByRole('button', row)).toBeTruthy();
+    await markSafe();
+    if (!document.querySelector('.more-menu__panel')) await openTimeOptions(user);
+    expect(menu().getByRole('button', { name: 'Advance time' })).toBeTruthy();
+    await waitFor(() => expect(menu().queryByRole('button', row)).toBeNull());
+  });
+
   // Purpose (step 6d, sw-2; page 92 part 2, 92-6): the town screen's switch is the strip's own: On there is one Simple
   // `town.outDay` line, the campaign keeps it, the strip shows its marker, no toast, and Off turns it off again.
   it("flips Out and about today from the town screen, as the strip's ⋯ does, with no toast", async () => {
@@ -235,11 +251,11 @@ describe('the town screen (M5b step 6c)', () => {
     await setOut(user, 'Quay Gate');
     addDescription();
     await markSafe();
-    // The first place shown shows the town with it (its description): one line of two changes.
+    // The first place shown opens the town with it, not its description (#2098): one line of two changes.
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }));
     await screen.findByText('Shown: Quay Gate and The Tinker’s Stall');
     expect(events('town.showPlace').map((e) => e.level)).toEqual(['verbose', 'verbose']);
-    expect(descriptionShows()).toHaveLength(1);
+    expect(descriptionShows()).toHaveLength(0);
     await closePlace(user, 'The Pelt Buyer');
     await waitFor(() => expect(events('town.openPlace')).toHaveLength(1));
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Pelt Buyer' }));
@@ -279,10 +295,10 @@ describe('the town screen (M5b step 6c)', () => {
     await waitFor(() => openWaiting(user, 'Expedition ended'));
     await closePopUp(user);
     // Piece E of loop 5b (TC1): the GM's place page stays where the party stayed, its name on top and Safe in its
-    // Overview; the town's places stand in its card.
+    // Overview; the town's places stand under its card (#1669).
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Where now?' })).toBeNull());
     const card = await screen.findByRole('region', { name: 'Where the party is' });
-    expect(await within(card).findByRole('group', { name: 'Places in town' })).toBeTruthy();
+    expect(await within(town()).findByRole('group', { name: 'Places in town' })).toBeTruthy();
     expect(within(card).getByRole('heading', { name: 'Quay Gate', level: 2 })).toBeTruthy();
     expect(within(card).getByRole('group', { name: 'Overview' }).textContent).toBe('Overview. Safe.');
     // When the checks come due opens from the ⓘ beside Encounters (#1133 rule 4, R4-48), not as a line.
@@ -300,34 +316,25 @@ describe('the town screen (M5b step 6c)', () => {
     expect(within(line).getByText('The Lantern Rest')).toBeTruthy();
   });
 
-  // Purpose (review finding 2, ruled B): players read a town only once the place itself is shown. The first Show
-  // players in a town they don't see yet shows the town (its description piece) in the same tap, as one log line with
-  // one Undo that hides both; with no description to show, the tap explains and changes nothing; an entry marked shown
-  // in a town that isn't never reaches a player's device.
-  it('the first place shown shows the town with it, one line and one Undo; without a description it explains', async () => {
+  // Purpose (review finding 2, ruled B; #2098): players read a town only once the place itself is shown. The first Show
+  // players in a town they don't see yet opens the town in the same tap, also a town with no description, as one log
+  // line with one Undo that closes both; an entry marked shown in a town that isn't never reaches a player's device.
+  it('the first place shown opens the town with it, a town with no description too; one line and one Undo', async () => {
     const { gm, sam, campaign } = table();
     const user = await openAs(gm);
     await setOut(user, 'Quay Gate');
     await markSafe();
-    // No description yet: nothing to show the town with.
-    await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }));
-    await screen.findByText('Players see Quay Gate once a piece of it is shown: add a Description to the place first.');
-    expect(events('town.showPlace')).toHaveLength(0);
-    expect(placeRow().town ?? {}).toEqual({});
-
-    addDescription();
-    // Any change re-reads the place (the card now knows the piece): Closed on the buyer.
-    await closePlace(user, 'The Pelt Buyer');
-    await waitFor(() => expect(events('town.openPlace')).toHaveLength(1));
+    const townOpen = () => world.tables.group_places.some((g) => g.place_id === placeRow().id && !!g.town_shown_at);
+    expect(townOpen()).toBe(false);
     await user.click(within(town()).getByRole('switch', { name: 'Shown to players: The Tinker’s Stall' }));
     const toast = (await screen.findByText('Shown: Quay Gate and The Tinker’s Stall')).closest('.toast') as HTMLElement;
     const shows = events('town.showPlace');
     expect(new Set(shows.map((e) => e.request_id)).size).toBe(1);
-    expect(shows.map((e) => e.target_table).sort()).toEqual(['piece_shows', 'places']);
-    expect(descriptionShows()).toHaveLength(1);
-    // One Undo hides both.
+    expect(shows.map((e) => e.target_table).sort()).toEqual(['group_places', 'places']);
+    expect(townOpen()).toBe(true);
+    // One Undo closes both.
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(descriptionShows()).toHaveLength(0));
+    await waitFor(() => expect(townOpen()).toBe(false));
     expect((placeRow().town as Record<string, { shown: boolean }>)['service:buy-gear']?.shown ?? false).toBe(false);
     await waitFor(() => expect(eyes(true)).toHaveLength(0));
     expect(eyes()).toHaveLength(3);

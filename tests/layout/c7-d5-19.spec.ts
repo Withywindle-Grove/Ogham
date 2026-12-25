@@ -53,13 +53,13 @@ async function toGear(page: Page) {
   await page.getByRole('checkbox', { name: "Pick Warden's kit" }).click();
 }
 
-/** The Burden pop-up in its own form: the Sheet, in the book's format (red heading, "Got it"), as on the Player tab. */
+/** The Burden pop-up in its own form: the Sheet, in the book's format (red heading), as on the Player tab. */
 async function expectBurden(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveClass(/\bdialog--sheet\b/);
   await expect(dialog).toHaveClass(/\bdialog--book\b/);
-  await expect(dialog.getByRole('button', { name: 'Got it' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
   await expect(dialog.getByRole('region', { name: 'Encumbrance by weight' })).toBeVisible();
   await expect(dialog.locator('.book-table__marked')).toHaveCount(1);
   await expect(page.locator('.pack__explain')).toHaveCount(0);
@@ -72,7 +72,8 @@ for (const size of [
 ] as const) {
   for (const scheme of ['light', 'dark'] as const) {
     test(`GM's overview: the burden opens its levels in a pop-up of its own form, over the overview (${size.name}, ${scheme})`, async ({ page }) => {
-      await setUp(page, size.width, size.height, scheme, '/layout.html?as=gm');
+      // A hireling's: a character's circle opens their Player tab (SB25; #1797).
+      await setUp(page, size.width, size.height, scheme, '/layout.html?as=gm&hireling=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await page.getByRole('button', { name: /^Wren of the Lantern Wardens\b.*\. Details$/ }).click();
       const overview = page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' });

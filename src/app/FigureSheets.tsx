@@ -3,7 +3,7 @@
 // (bq-2) and the landscape tablet can move them from the play column to the sheet beside it without a copy.
 import { useState } from 'react';
 import './FigureSheets.css';
-import { skillLines, type SkillRoll } from '../modules/characters/explain.ts';
+import { skillLines, succeedsOn, type SkillRoll } from '../modules/characters/explain.ts';
 import { saveGeneralRule, saveModifierLines, saveRules, type Save, type Skill } from '../modules/characters/play.ts';
 import { saveWorking } from '../modules/characters/saveWorking.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -223,7 +223,7 @@ export function savesGeneralRule(rulesSets: readonly Record<string, unknown>[]):
 
 /**
  * The ⓘ's pop-up, in the book's format (the Breakdown sheet's, as a save's own sheet; 42-19's fourth drawing):
- * "Saves", the roll line with its die, the general rule in the pack's words, the source, "Got it". Focus goes back to
+ * "Saves", the roll line with its die, the general rule in the pack's words, the source. Focus goes back to
  * the ⓘ as it closes (the Dialog's own rule).
  */
 export function SavesRuleSheet({ general, source, onClose }: { general: { line: RollLine; rule: string }; source: string | null; onClose: () => void }) {
@@ -231,8 +231,8 @@ export function SavesRuleSheet({ general, source, onClose }: { general: { line: 
 }
 
 /**
- * A skill's top line when it is rolled the target or higher on one die (tfs-1; mockup december/26 frames M2c, M2d):
- * "Succeeds on a 5+," in bold, then the die's glyph and "roll 1d6" plain. When the line wraps it wraps after the die
+ * A skill's top line when it is rolled on one die (tfs-1; mockup december/26 frames M2c, M2d): "Succeeds on a 5+,", or
+ * "Succeeds on 1–2," for "2-in-6" (#1891), in bold, then the die's glyph and "roll 1d6" plain. When the line wraps it wraps after the die
  * (M2d, case 5): the glyph stays with the bold lead. A screen reader hears "Succeeds on a 5+, roll 1d6" (the glyph is
  * decorative).
  */
@@ -240,7 +240,7 @@ export function SkillRollLine({ roll }: { roll: SkillRoll }) {
   return (
     <span className="skill-roll">
       <span className="skill-roll__lead">
-        <strong>Succeeds on a {roll.target}+,</strong>
+        <strong>Succeeds on {succeedsOn(roll)},</strong>
         <DieGlyph die={roll.sides} size={20} />
       </span>{' '}
       roll 1d{roll.sides}
@@ -273,7 +273,7 @@ export function SkillSheet({
    * before the source, "Expertise 2 points. Every skill starts at 1-in-6; at best 4-in-6.".
    */
   expertise?: { label: string; words: string } | null;
-  /** The GM's view (ex-6): a plain Move points beside Got it, opening the step with − and + free. */
+  /** The GM's view (ex-6): a plain Move points at the foot, opening the step with − and + free. */
   onMovePoints?: () => void;
   onClose: () => void;
 }) {

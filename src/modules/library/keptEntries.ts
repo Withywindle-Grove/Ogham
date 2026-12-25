@@ -4,10 +4,12 @@
 // (hard rule 4); one no one uses goes, as before. Which entries are still used is found here, by the one stored-id
 // reader (`entryUses`, #314) and the one rename lookup (`replacedBy`, `idsOfEntry`, #315): the database is told which
 // to keep (`meta.keep`), never asked to read characters a second way.
+import { isGm, type CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { allRows } from './allRows.ts';
 import { readEntries, rowsOf } from './entryRead.ts';
 import { entryUses, type UsesCampaign, type UsesCharacter } from './entryUses.ts';
+import { namedByCampaigns } from './namedByCampaigns.ts';
 import type { Choices } from './optionGate.ts';
 import { replacedBy } from './replaces.ts';
 import { idsOfEntry } from './stack.ts';
@@ -23,9 +25,12 @@ export interface UsesWorld {
 /**
  * The entries a save keeps, marked removed: of the pack's stored entries (those already kept included), each the new
  * entries leave out (not by its kind and id, nor as an old id one of them `replaces`: that is a rename) and that is
- * still used by any id it goes by (its own, or an old one its `replaces` lists that no new entry has or claims). Pure.
+ * still used by any id it goes by (its own, or an old one its `replaces` lists that no new entry has or claims). A class
+ * kept so keeps the XP table and the spell lists it names too, where the new entries leave them out (#1985): without
+ * them its character hears of no new level, and the list is gone for good. `alsoNamed`: the entries the campaigns' own
+ * rows name (`namedByCampaigns`), in use as much. Pure.
  */
-export function entriesToKeep(stored: readonly Entry[], incoming: readonly Entry[], world: UsesWorld, packId: string): { kind: string; packEntryId: string }[] {
+export function entriesToKeep(stored: readonly Entry[], incoming: readonly Entry[], world: UsesWorld, packId: string, alsoNamed: ReadonlySet<string> = new Set()): { kind: string; packEntryId: string }[] {
   const kept = new Set(incoming.map((e) => `${e.kind}/${e.packEntryId}`));
   const renamed = replacedBy(incoming);
   // An id the new version answers (its own entry, or a rename) is read there, not on the dropped entry.
@@ -33,14 +38,25 @@ export function entriesToKeep(stored: readonly Entry[], incoming: readonly Entry
   const dropped = stored.filter((e) => !answered(`${e.kind}/${e.packEntryId}`));
   const keysOf = new Map(dropped.map((e) => [e, idsOfEntry(e).map((id) => `${e.kind}/${id}`).filter((key, i) => i === 0 || !answered(key))]));
   const uses = entryUses([...new Set([...keysOf.values()].flat())], world, packId);
-  return dropped.filter((e) => keysOf.get(e)!.some((key) => (uses.get(key) ?? []).length > 0)).map((e) => ({ kind: e.kind, packEntryId: e.packEntryId }));
+  const inUse = new Set(dropped.filter((e) => keysOf.get(e)!.some((key) => alsoNamed.has(key) || (uses.get(key) ?? []).length > 0)));
+  const named = new Set([...inUse].filter((e) => e.kind === 'class').flatMap((e) => namedByClass(e.data)));
+  return dropped.filter((e) => inUse.has(e) || keysOf.get(e)!.some((key) => named.has(key))).map((e) => ({ kind: e.kind, packEntryId: e.packEntryId }));
+}
+
+/** The XP table and the spell lists a class names, as "<kind>/<id>": one list or several to pick from, and its known spells' list. */
+function namedByClass(klass: Record<string, unknown>): string[] {
+  const casting = record(klass.spellcasting);
+  const lists = [...(Array.isArray(casting.listId) ? casting.listId : [casting.listId]), record(casting.known).listId];
+  const keys = [['xpTable', klass.xpTableId], ...lists.map((id) => ['spellList', id])] as const;
+  return keys.flatMap(([kind, id]) => (typeof id === 'string' && id.trim() ? [`${kind as string}/${id.trim()}`] : []));
 }
 
 const record = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
 /**
  * What the campaigns using a pack hold (the owner's reads: the owner is the GM of each campaign the pack is attached
- * to): their characters' stored ids, field definitions, rule choices and places made in play. Null if any part
+ * to): their characters' stored ids, field definitions, rule choices, places made in play, the items no character
+ * carries and the conditions still on someone (a secret one stores no condition: #1233). Null if any part
  * couldn't be read.
  */
 export async function loadUsesWorld(db: Db, packId: string): Promise<UsesWorld | null> {
@@ -50,15 +66,16 @@ export async function loadUsesWorld(db: Db, packId: string): Promise<UsesWorld |
   const using = uses.data.map((row) => ({ campaignId: row.campaign_id, campaignName: row.campaigns?.name ?? 'A campaign' }));
   if (using.length === 0) return { campaigns: [], characters: [] };
   const ids = using.map((u) => u.campaignId);
-  const [actors, play, lines, fields, links, places] = await Promise.all([
+  const [actors, play, lines, fields, links, places, statuses] = await Promise.all([
     allRows((from, to) => db.from('actors').select('id, campaign_id, name, classes, race_ref, spell_book, creation, fields').in('campaign_id', ids).order('id').range(from, to)),
     allRows((from, to) => db.from('character_play').select('actor_id, prepared, chosen').in('campaign_id', ids).order('actor_id').range(from, to)),
-    allRows((from, to) => db.from('inventory_lines').select('id, actor_id, source_pack_id, source_entry_id').in('campaign_id', ids).order('id').range(from, to)),
+    allRows((from, to) => db.from('inventory_lines').select('id, campaign_id, actor_id, source_pack_id, source_entry_id').in('campaign_id', ids).order('id').range(from, to)),
     allRows((from, to) => db.from('field_definitions').select('id, campaign_id, key, label, type, from_list').in('campaign_id', ids).order('id').range(from, to)),
     db.from('campaign_packs').select('campaign_id, pack_id, option_choices').in('campaign_id', ids),
     allRows((from, to) => db.from('places').select('id, campaign_id, name, pack_id, pack_entry_id, undone').in('campaign_id', ids).order('id').range(from, to)),
+    allRows((from, to) => db.from('character_statuses').select('id, campaign_id, condition_id').in('campaign_id', ids).is('ended_at', null).eq('undone', false).order('id').range(from, to)),
   ]);
-  if (!actors || !play || !lines || !fields || links.error || !places) return null;
+  if (!actors || !play || !lines || !fields || links.error || !places || !statuses) return null;
   const campaigns: UsesCampaign[] = using.map((u) => ({
     id: u.campaignId,
     name: u.campaignName,
@@ -67,6 +84,8 @@ export async function loadUsesWorld(db: Db, packId: string): Promise<UsesWorld |
       .filter((l) => l.campaign_id === u.campaignId)
       .map((l) => ({ packId: l.pack_id, optionChoices: Object.fromEntries(Object.entries(record(l.option_choices)).map(([k, v]) => [k, String(v)])) as Choices })),
     places: places.filter((p) => p.campaign_id === u.campaignId).map((p) => ({ name: p.name, packId: p.pack_id, packEntryId: p.pack_entry_id, undone: p.undone })),
+    stash: lines.filter((l) => l.campaign_id === u.campaignId && !l.actor_id).map((l) => ({ sourcePackId: l.source_pack_id, sourceEntryId: l.source_entry_id })),
+    conditions: statuses.filter((s) => s.campaign_id === u.campaignId).flatMap((s) => (s.condition_id ? [s.condition_id] : [])),
   }));
   const characters: UsesCharacter[] = actors.map((a) => {
     const row = play.find((p) => p.actor_id === a.id);
@@ -88,14 +107,20 @@ export async function loadUsesWorld(db: Db, packId: string): Promise<UsesWorld |
 
 /**
  * The entries a save of this pack keeps, marked removed (what `import_pack` takes as `meta.keep`): its stored entries,
- * those already kept included, against the new ones and what the campaigns using it hold. Null if they couldn't be read.
+ * those already kept included, against the new ones and what the campaigns using it hold. A campaign that this person is not the GM of shows only
+ * part of what it holds, and no error: then every entry left out is kept (#2035). Null if they couldn't be read.
  */
-export async function keepOnSave(db: Db, packId: string, incoming: readonly Entry[]): Promise<{ kind: string; pack_entry_id: string }[] | null> {
+export async function keepOnSave(db: Db, user: CurrentUser, packId: string, incoming: readonly Entry[]): Promise<{ kind: string; pack_entry_id: string }[] | null> {
   const [stored, world] = await Promise.all([
     readEntries(db, { packIds: [packId], order: 'id', hidden: true }).then(rowsOf),
     loadUsesWorld(db, packId),
   ]);
   if (!stored || !world) return null;
+  const ids = world.campaigns.map((c) => c.id);
+  const named = ids.every((id) => isGm(user, id)) ? await namedByCampaigns(db, ids, packId) : new Set(stored.map((row) => `${row.kind}/${row.packEntryId}`));
+  if (!named) return null;
+  // A reminder names its table by the library row's id (the Scene's final review, N3).
+  const held = new Set([...named, ...stored.filter((row) => named.has(`table/${row.id}`)).map((row) => `table/${row.packEntryId}`)]);
   const entries = stored.map((row) => ({ kind: row.kind, packEntryId: row.packEntryId, data: row.data }));
-  return entriesToKeep(entries, incoming, world, packId).map((e) => ({ kind: e.kind, pack_entry_id: e.packEntryId }));
+  return entriesToKeep(entries, incoming, world, packId, held).map((e) => ({ kind: e.kind, pack_entry_id: e.packEntryId }));
 }

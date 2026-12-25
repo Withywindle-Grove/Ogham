@@ -2,9 +2,10 @@
 // 92-P5s and 92-P5r, approved by Claude 2026-12-17 17:20 UTC), on the layout page's invented harbour, the GM signed in
 // with two encounters waiting (urgent) and a caller's ask (slow). What it checks, in plain words:
 //   1. 92-P5 and 92-P5s: the GM's row on a phone (375 × 812) and a phone on its side (667 × 375) is ≡, Notices, the
-//      campaign's name, the "!" and ✉, left to right on one line; no Reference and no back link in it; every button
-//      at least 44 px; the long name ends in "…" and keeps room (at least 90 px at 375); a tap on Notices or the "!"
-//      opens its pop-up, the whole screen on a phone, inside the window on its side (the Wide pop-up as built).
+//      campaign's name, the "!" and ✉, left to right on one line, on the Players tab (the Scene has the time in its
+//      header, #1670: scenePhone.spec.ts); no Reference and no back link in it; every button at least 44 px; the long
+//      name ends in "…" and keeps room (at least 90 px at 375). On the Scene, a tap on Notices or the "!" opens its
+//      pop-up, the whole screen on a phone, inside the window on its side (the Wide pop-up as built).
 //   2. 92-P5r: ≡ opens the drawer, and Reference is the first row of As the GM; it opens the reference.
 //   3. 92-P5: the player's row on a phone is ≡, the character's name, the "!" then ✉ (#1335's, unchanged here).
 //   4. Nothing scrolls sideways, no target under 44 px, nothing too small, and axe finds no serious problem, light and
@@ -13,6 +14,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { openTab } from './playerTabs.ts';
 
 const FLAGS = 'placePage=spot&session=running&waiting=2&callerAsk=1';
 
@@ -43,9 +45,11 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
       // Purpose 1 and 4: ≡, Notices, the name, the "!" and ✉ in that order on one line, each 44 px; no Reference and no
-      // back link; the long name cut with "…" and keeping room.
-      test('≡, Notices, the name, the "!", ✉, in the Menu bar\'s order', async ({ page }) => {
+      // back link; the long name cut with "…" and keeping room. On Players: the Scene's header has no name.
+      test('Players: ≡, Notices, the name, the "!", ✉, in the Menu bar\'s order', async ({ page }) => {
         await openGm(page);
+        await openTab(page, 'Players');
+        await expect(page.getByRole('heading', { name: 'Players and characters' })).toBeVisible();
         const top = row(page);
         const parts = [
           top.getByRole('button', { name: 'Menu' }),

@@ -14,22 +14,42 @@
 /* Pop-ups fit the screen (FX2-7, #748; item 11; frame 72-B3, approved 2026-12-07): every form but the full screen is
    never taller than the screen less its margins and the safe areas (B20), wherever the page is scrolled; a short one is
    as high as its words. `--dialog-ground` is the card's colour, which its head and foot take while they stay in view
-   (below); `--dialog-pad-end` its bottom padding, which a form changes (the safe area under it) and its foot matches. */
+   (below); `--dialog-pad`, `--dialog-pad-side` and `--dialog-pad-foot` the space inside it at the top, the sides and the
+   foot; `--dialog-pad-end` its bottom padding, which a form changes (the safe area under it) and its foot matches. */
 .dialog {
   --dialog-ground: var(--popup);
-  --dialog-pad-end: var(--pad);
+  --dialog-pad: var(--pad);
+  --dialog-pad-side: var(--pad);
+  --dialog-pad-foot: var(--pad);
+  --dialog-pad-end: var(--dialog-pad-foot);
   display: flex;
   flex-direction: column;
   gap: var(--gap);
   width: min(var(--popup-width-min), 100%);
   max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
-  padding: var(--pad) var(--pad) var(--dialog-pad-end);
+  padding: var(--dialog-pad) var(--dialog-pad-side) var(--dialog-pad-end);
   border-radius: var(--radius-sheet);
   background: var(--dialog-ground);
   color: var(--ink);
   box-shadow: var(--shadow-popup);
   outline: none;
+}
+
+/* The Scene's own pop-ups (`ScenePopUpScope`; page 97: 97-G8, 97-H7): more space inside. Francis approved it for the Scene
+   alone, so every other pop-up keeps `--pad`. */
+.dialog--scene {
+  --dialog-pad: calc(var(--space-4) + var(--space-1));
+  --dialog-pad-side: var(--space-5);
+  --dialog-pad-foot: var(--space-5);
+}
+
+@media (max-width: 699px) {
+  .dialog--scene {
+    --dialog-pad: var(--space-4);
+    --dialog-pad-side: var(--space-4);
+    --dialog-pad-foot: calc(var(--space-5) + var(--space-1));
+  }
 }
 
 /* The title and Close (✕) on one line, Close at the top right (tf-8). */
@@ -56,10 +76,10 @@
    unscrolled is unchanged. */
 .dialog:not(.dialog--preview) > .dialog__head {
   position: sticky;
-  top: calc(0px - var(--pad));
+  top: calc(0px - var(--dialog-pad));
   z-index: 2;
-  margin-block-start: calc(0px - var(--pad));
-  padding-block-start: calc(var(--pad) - var(--space-2));
+  margin-block-start: calc(0px - var(--dialog-pad));
+  padding-block-start: calc(var(--dialog-pad) - var(--space-2));
   background: var(--dialog-ground);
 }
 
@@ -83,7 +103,7 @@
   margin-block-end: 0;
 }
 
-/* The foot stays in view (FX2-7): the card's last row of buttons (ft-1's foot, Got it's), directly in the card or at
+/* The foot stays in view (FX2-7): the card's last row of buttons (ft-1's foot, a reading pop-up's), directly in the card or at
    the end of its form, stays at its bottom, on the card's colour, over the words, and fills the card's bottom padding. */
 .dialog:not(.dialog--preview, .dialog--full) > .dialog__actions:last-child,
 .dialog:not(.dialog--preview, .dialog--full) > :last-child > .dialog__actions:last-child {
@@ -96,8 +116,8 @@
 }
 
 /* Words longer than the card (`.dialog--overflows`, Dialog.tsx measures it): the foot has a hair rule over it, as 72-B3
-   draws it, so the words are seen to go on under it. Got it's foot too: cef-7 took its rule away only where nothing
-   scrolls under it (Francis, 9 Dec, decision card: a long Got it pop-up gets the line, as FX2-7 gives every other). */
+   draws it, so the words are seen to go on under it. A reading pop-up's foot too: cef-7 took its rule away only where nothing
+   scrolls under it (Francis, 9 Dec, decision card: a long pop-up to read gets the line, as FX2-7 gives every other). */
 .dialog--overflows > .dialog__actions:last-child,
 .dialog--overflows > :last-child > .dialog__actions:last-child {
   padding-block-start: var(--space-2);
@@ -109,6 +129,49 @@
   min-inline-size: 0;
   padding-block-start: var(--space-2);
   overflow-wrap: anywhere;
+}
+
+/* Variant "First row" (#1742): the sheet's own first row takes what the ✕ leaves. */
+.dialog__first-row {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Words in it: their first line level with the ✕'s middle, as a title's is, and no margin under them (#1677). */
+.dialog__first-row > p {
+  margin: 0;
+  padding-block-start: var(--space-2);
+}
+
+/* Tabs, an even switch, a way of Travel's (#1681), Rest's button (#1690), the timer's length (#1687) or Camp's two buttons (#1745) in it are taller than the ✕:
+   they keep the card's own edge above them, and the ✕ stands at their middle. */
+.dialog:not(.dialog--preview) > .dialog__head:has(.button-group--tabs, .button-row--even, .travel-row, .rest-lengths, .timers-sheet__start-row, > .dialog__first-row > .stacked-group) {
+  align-items: center;
+  padding-block-start: var(--dialog-pad);
+}
+
+/* A time row in it (#1682, 97-G3) keeps the same edge above it. The ✕ stands at its middle while it is one line, and at
+   the number's line on a phone, where the units go under it (TimeRow.css, 699 px). */
+.dialog:not(.dialog--preview) > .dialog__head:has(> .dialog__first-row > .time-row) {
+  padding-block-start: var(--pad);
+}
+
+@media (min-width: 700px) {
+  .dialog__head:has(> .dialog__first-row > .time-row) {
+    align-items: center;
+  }
+}
+
+/* Variant "Head row" (page 97, 97-G77; SB25; `Dialog`'s `headRow`): controls in the title's place, on one line with ✕. */
+.dialog__head--row {
+  align-items: center;
+  gap: var(--space-3);
+  margin-inline-end: 0;
+}
+
+/* Its fields are taller than a title, so they keep the card's whole padding over them. */
+.dialog:not(.dialog--preview) > .dialog__head--row {
+  padding-block-start: var(--dialog-pad);
 }
 
 /* Variant "Figure head" (plan dec-player-figure-sheet; mockup december/14, P7 and P7b): a figure's sheet (a save, a
@@ -215,10 +278,10 @@
   width: auto;
 }
 
-/* A reading pop-up's foot (tfb-2, 2026-11-19; page M2, approved 2026-11-19): "Got it", the plain button, alone at the
+/* A reading pop-up's foot, only where it has a button of its own ("Go to …", "Move points"; onp-5): plain, at the
    right with no rule over it (cef-7), as an entry from the book ends (`.entry-panel__foot` in creation.css); when its
    words scroll under it, the rule over a long pop-up's foot (above) is its too (Francis, 9 Dec). */
-.dialog__got-it {
+.dialog__reading-foot {
   padding-block-start: var(--space-3);
 }
 
@@ -291,8 +354,8 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    padding-top: calc(var(--pad) + env(safe-area-inset-top));
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 
   .dialog--picture.dialog--preview {
@@ -310,8 +373,8 @@
     height: 100dvh;
     max-height: none;
     border-radius: 0;
-    padding-top: calc(var(--pad) + env(safe-area-inset-top));
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
   }
 }
 
@@ -329,8 +392,8 @@
     height: auto;
     max-height: 90dvh;
     border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-    padding-top: var(--pad);
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    padding-top: var(--dialog-pad);
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
     animation: sheet-up 200ms ease-out;
   }
 }
@@ -358,7 +421,19 @@
 @media (min-width: 700px) {
   .dialog--sheet {
     max-height: calc(100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    --dialog-pad-end: calc(var(--pad) + env(safe-area-inset-bottom));
+    --dialog-pad-end: calc(var(--dialog-pad-foot) + env(safe-area-inset-bottom));
+  }
+}
+
+/* At the foot (97-G63, 97-H24; #1793): over another pop-up, which stays bright; on a phone a hair rule parts the two. */
+.dialog__backdrop--foot {
+  align-items: flex-end;
+  background: transparent;
+}
+
+@media (max-width: 699px) {
+  .dialog__backdrop--foot > .dialog {
+    border-block-start: var(--line-hair) solid var(--rule);
   }
 }
 
@@ -459,6 +534,31 @@
   max-width: 1024px;
 }
 
+/* Variant "Menu" (#1689; 97-P23): it drops from the top row's left end, under the row (`--top-row-h`, TopRow.tsx). */
+.dialog__backdrop--menu {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding-block-start: calc(var(--top-row-h, 0px) + var(--space-5));
+}
+
+@media (min-width: 600px) {
+  .dialog__backdrop--menu {
+    padding-inline-start: var(--space-6);
+  }
+}
+
+.dialog--menu {
+  width: min(520px, 100%);
+  max-height: 100%;
+}
+
+.dialog--menu .dialog__title {
+  color: var(--muted);
+  font-size: var(--text-14);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 /* Drawer (the phone's navigation, final drafts A11, slice E; mockup creation/17): the whole height at the left, over
    the dimmed page, clear of the notch and the home indicator. Its rows scroll inside it when they don't fit. */
 .dialog__backdrop--drawer {
@@ -475,7 +575,7 @@
   border-radius: 0;
   --dialog-ground: var(--sheet);
   border-inline-end: var(--line-hair) solid var(--rule);
-  padding-top: calc(var(--pad) + env(safe-area-inset-top));
+  padding-top: calc(var(--dialog-pad) + env(safe-area-inset-top));
   --dialog-pad-end: env(safe-area-inset-bottom);
   overscroll-behavior: contain;
 }

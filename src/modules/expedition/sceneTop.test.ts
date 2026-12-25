@@ -1,26 +1,18 @@
 // The Scene's top as words (plan dec-9-the-whole-scene rows S1, S4 and S9; page 16, approved 2026-11-14, st-1 to
 // st-8): the band's session line, heading and date line, and the four facts with their states.
 import { describe, expect, it } from 'vitest';
-import { methodsOf, POINT_TO_POINT_ID, readExploration } from './modes.ts';
+import { POINT_TO_POINT_ID } from './modes.ts';
 import type { PackPlace } from './placeTree.ts';
 import {
   bandHeading,
   checkFact,
   noneCheckFact,
-  noneSheetLines,
-  checkRule,
-  checkSheetLines,
   dateWords,
   departAreaName,
   departAreaOf,
   departLocationGroups,
   departOpenGroup,
-  departMethodOf,
   departModeOf,
-  departSheetModeOf,
-  departSourceLine,
-  partyInSettlement,
-  placeMethodOf,
   partOfDayFact,
   partOfDayWords,
   showsDowntimeTop,
@@ -40,7 +32,6 @@ import {
   seasonIconOf,
   sessionLine,
   sessionStateOf,
-  settingRule,
   weatherFact,
   type LightTypeRule,
 } from './sceneTop.ts';
@@ -123,6 +114,8 @@ describe('the facts (S4)', () => {
     expect(weatherFact({ kind: 'due', table: 'Marsh weather, spring' })).toMatchObject({ value: 'To roll', sub: 'Marsh weather, spring.', state: 'due' });
     expect(weatherFact({ kind: 'in', result: 'Drizzle', line: 'Wet.' })).toMatchObject({ value: 'Drizzle', sub: 'Wet.', state: 'quiet' });
     expect(weatherFact({ kind: 'none' })).toBeNull();
+    // A session's roll due over the day's weather (SB6; #1677) reads as due.
+    expect(weatherFact({ kind: 'in', again: true, result: 'Drizzle', line: 'Wet.' })).toMatchObject({ value: 'To roll', state: 'due' });
   });
 
   // Purpose: the light fact names the light that runs out first and its time; a group in the dark is "No light", dark and with the warning sign.
@@ -150,6 +143,14 @@ describe('the facts (S4)', () => {
     expect(restFact({ stepWord: 'turn', day: false, ruleWords: '1 turn in 6.', groups: [{ group: 1, name: 'Group 1', open: true, stepsLeft: 0 }] })).toMatchObject({ value: 'Rest due', state: 'due' });
     expect(restFact({ stepWord: 'day', day: true, ruleWords: null, groups: [{ group: 1, name: 'Group 1', open: true, stepsLeft: 0 }] })).toMatchObject({ value: 'Rest day', state: 'due' });
     expect(restFact({ stepWord: 'turn', day: false, ruleWords: null, groups: [] })).toBeNull();
+  });
+
+  // Purpose (SB8, #1670): where the GM switched Resting off nothing falls due, so the fact says so and counts nothing; a
+  // rest that was called there still shows.
+  it('says that resting is off here, but shows a called rest', () => {
+    const at = (open: boolean) => restFact({ stepWord: 'turn', day: false, ruleWords: '1 turn in 6.', off: true, groups: [{ group: 1, name: 'Group 1', open, stepsLeft: 4 }] });
+    expect(at(false)).toMatchObject({ value: 'Off here', sub: 'Resting is switched off for this place.', state: 'quiet' });
+    expect(at(true)).toMatchObject({ value: 'Rest due', state: 'due' });
   });
 
   // Purpose: with a split party the rest fact names the group whose rest is due, or the group whose rest comes first.
@@ -180,13 +181,11 @@ describe('the facts (S4)', () => {
     expect(noneCheckFact()).toMatchObject({ id: 'check', label: 'Encounter check', value: 'None here', sub: 'Its own rule.', die: null, state: 'quiet', warn: false });
   });
 
-  // Purpose (G-27 piece B): a player's tap on that tile reads the GM's words, with the place as the player knows it
-  // (its whole name, which the tile leaves out): "None here. Worn steps' own rule."
-  it('says whose rule it is in the pop-up, by the name the player knows', () => {
-    expect(noneSheetLines('Worn steps')).toEqual([{ label: 'None here.', words: 'Worn steps’ own rule.' }]);
-    expect(noneSheetLines('The Quay')).toEqual([{ label: 'None here.', words: 'The Quay’s own rule.' }]);
-  });
-});
+  // Purpose (SB8; #1680's hand-off to #1670): where the GM's Encounters switch holds the check back, the words name the
+  // switch, not a rule of the place's own.
+  it('says when encounters are switched off there', () => {
+    expect(noneCheckFact(true)).toMatchObject({ id: 'check', value: 'Off here', sub: 'Encounters are switched off for this place.', die: null, state: 'quiet' });
+  });});
 
 describe("the town's and downtime's top (S5)", () => {
   // Purpose: the town's top shows only with no expedition open in adventure time; downtime's only in downtime.
@@ -204,86 +203,22 @@ describe("the town's and downtime's top (S5)", () => {
     expect(TOWN_STEP_LABEL).toBe('Advance time');
   });
 
-  // Purpose: the part of the day says now and next, and its tap is said as Advance by; the date line's words end in a stop.
+  // Purpose: the part of the day says now and next, and its tap is said as Advance time; the date line's words end in a stop.
   it('says the part of the day and the next', () => {
-    expect(partOfDayFact('morning', 'afternoon')).toMatchObject({ id: 'part', label: 'Part of the day', value: 'Morning', sub: 'Afternoon comes next.', state: 'quiet', tap: 'Advance by' });
+    expect(partOfDayFact('morning', 'afternoon')).toMatchObject({ id: 'part', label: 'Part of the day', value: 'Morning', sub: 'Afternoon comes next.', state: 'quiet', tap: 'Advance time' });
     expect(partOfDayFact('night', 'morning')).toMatchObject({ value: 'Night', sub: 'Morning comes next.' });
     expect(partOfDayWords('afternoon')).toBe('Afternoon.');
   });
 
-  // Purpose: the Depart sheet starts on the GM's pick, else the newest expedition's mode, else the setting's first.
-  it("starts the sheet on the GM's pick, else the last mode, else the first", () => {
+  // Purpose: the town's mode is the GM's pick, else the newest expedition's mode, else the setting's first; point to
+  // point, which is none of the setting's own, never becomes it.
+  it("the town's mode is the GM's pick, else the last mode, else the first", () => {
     const modes = [{ id: 'quay' }, { id: 'cellars' }];
     expect(departModeOf(modes, 'cellars', 'quay')?.id).toBe('cellars');
     expect(departModeOf(modes, null, 'cellars')?.id).toBe('cellars');
     expect(departModeOf(modes, 'gone', 'gone')?.id).toBe('quay');
     expect(departModeOf([], null, null)).toBeUndefined();
-  });
-
-  // fno-1 (Francis, "A", 2026-11-15): the Depart sheet starts on the town way when no expedition has ever been started
-  // and whenever the party is in a settlement; the GM's own pick still wins. The town way is a mode whose step is a part
-  // of the day (07 Settlements). Invented modes: "Lantern crawl" by turns, "Market rounds" by parts of the day.
-  const crawl = { id: 'crawl', step: { value: 1, unit: 'turn' } };
-  const rounds = { id: 'rounds', step: { value: 1, unit: 'partOfDay' } };
-  const trek = { id: 'trek', step: { value: 1, unit: 'day' } };
-
-  // Purpose: a campaign that has never started an expedition opens the Depart sheet on the town way, not the setting's first mode.
-  it('starts on the town way when no expedition was ever started', () => {
-    expect(departSheetModeOf([crawl, rounds, trek], { picked: null, last: null, inSettlement: false })?.id).toBe('rounds');
-  });
-
-  // Purpose: once an expedition has been started, outside a settlement the sheet starts on the newest expedition's mode, as before.
-  it('keeps the last mode outside a settlement once an expedition was started', () => {
-    expect(departSheetModeOf([crawl, rounds, trek], { picked: null, last: 'trek', inSettlement: false })?.id).toBe('trek');
-  });
-
-  // Purpose: a party in a settlement opens the sheet on the town way even when the last expedition used another mode.
-  it('starts on the town way while the party is in a settlement', () => {
-    expect(departSheetModeOf([crawl, rounds, trek], { picked: null, last: 'crawl', inSettlement: true })?.id).toBe('rounds');
-  });
-
-  // Purpose: the GM's own pick on the sheet always wins over the town way.
-  it("keeps the GM's pick over the town way", () => {
-    expect(departSheetModeOf([crawl, rounds, trek], { picked: 'crawl', last: null, inSettlement: true })?.id).toBe('crawl');
-  });
-
-  // Purpose: a setting with no town way falls back to today's rule (the last mode, else the first).
-  it('falls back to the last mode, else the first, without a town way', () => {
-    expect(departSheetModeOf([crawl, trek], { picked: null, last: null, inSettlement: true })?.id).toBe('crawl');
-    expect(departSheetModeOf([crawl, trek], { picked: null, last: 'trek', inSettlement: true })?.id).toBe('trek');
-    expect(departSheetModeOf([], { picked: null, last: null, inSettlement: false })).toBeUndefined();
-  });
-
-  // Purpose: "parts of the day" (plural) also reads as the town way, and the first such mode is the one taken.
-  it('takes the first mode whose step is a part of the day', () => {
-    const evening = { id: 'evening', step: { value: 2, unit: 'partsOfDay' } };
-    expect(departSheetModeOf([crawl, evening, rounds], { picked: null, last: null, inSettlement: false })?.id).toBe('evening');
-  });
-
-  // Point to point (plan scene-point-to-point, piece B8; p2p-6): offered beside the setting's modes (`methodsOf`).
-  // Purpose: given the methods, the Depart sheet can start on point to point (the GM's pick, or the method of the
-  // newest expedition), while the town's own current mode, read from the setting's modes alone, never becomes it.
-  it('starts the sheet on point to point when it is picked or was the last method', () => {
-    const modes = readExploration([{ exploration: { modes: [crawl, trek] } }]).modes;
-    const methods = methodsOf(modes);
-    expect(departSheetModeOf(methods, { picked: POINT_TO_POINT_ID, last: 'trek', inSettlement: false })?.id).toBe(POINT_TO_POINT_ID);
-    expect(departSheetModeOf(methods, { picked: null, last: POINT_TO_POINT_ID, inSettlement: false })?.id).toBe(POINT_TO_POINT_ID);
-    expect(departSheetModeOf(methods, { picked: 'crawl', last: POINT_TO_POINT_ID, inSettlement: false })?.id).toBe('crawl');
-    // Point to point's step is never a part of the day: it is not the town way.
-    expect(departSheetModeOf(methods, { picked: null, last: null, inSettlement: true })?.id).toBe('crawl');
-    expect(departModeOf(modes, null, POINT_TO_POINT_ID)?.id).toBe('crawl');
-  });
-
-  // Purpose: the party is in a settlement only when every group between expeditions stands at a settlement place (marked
-  // a settlement, Safe or Hostile); a group at an ordinary place, a group with no place, or no groups at all is not.
-  it('reads the party as in a settlement only when every group is at one', () => {
-    const town = { settlement: { size: 'small', population: null }, safety: null };
-    const safe = { settlement: null, safety: 'safe' as const };
-    const ford = { settlement: null, safety: null };
-    expect(partyInSettlement([{ place: town }, { place: safe }])).toBe(true);
-    expect(partyInSettlement([{ place: town }, { place: ford }])).toBe(false);
-    expect(partyInSettlement([{ place: town }, { place: null }])).toBe(false);
-    expect(partyInSettlement([])).toBe(false);
+    expect(departModeOf(modes, null, POINT_TO_POINT_ID)?.id).toBe('quay');
   });
 });
 
@@ -312,61 +247,29 @@ describe('the Depart sheet of p2p-5 (plan scene-point-to-point B7; page 24, DP1)
   const hex = place('hex-0412', 'Oath Isle', 'location', 'isle', { hex: '0412', key: '0412' });
   const room = place('vault', 'The Vault', 'room', 'harbour');
   const lone = place('rock', 'The Lone Rock', 'location', null);
-  const crawl = { id: 'crawl', name: 'Crawl', step: { value: 1, unit: 'turn' } };
-  const trek = { id: 'trek', name: 'Trek', step: { value: 1, unit: 'day' } };
-  const rounds = { id: 'rounds', step: { value: 1, unit: 'partOfDay' } };
 
-  // Purpose: only a Location fills in a method, Point to point; a hex, a room, an Area or no place gives none.
-  it('a Location gives Point to point; any other place gives none', () => {
-    expect(placeMethodOf(anchorage)).toBe(POINT_TO_POINT_ID);
-    for (const other of [hex, room, harbour, isle, null, undefined]) expect(placeMethodOf(other)).toBeNull();
-  });
-
-  // Purpose (FX2-13, 72-G1): the line under the method says the method is the place's own way in and which kind of
-  // pack gave it; a name keeps its own "The" (words rule 13) and takes the mark alone after a final s.
-  it('says where a method a pack gave came from', () => {
-    const steps = place('steps', 'The Drowned Steps', 'location', 'harbour');
-    expect(departSourceLine('Point to point', steps)).toBe('Point to point is The Drowned Steps’ own way in, from the adventure.');
-    expect(departSourceLine('Point to point', anchorage)).toBe('Point to point is The Anchorage’s own way in, from the adventure.');
-    expect(departSourceLine('By boat', { ...anchorage, packKind: 'setting', packName: 'Fen Almanac' })).toBe('By boat is The Anchorage’s own way in, from the setting.');
-    expect(departSourceLine('By boat', { ...anchorage, packKind: 'homebrew', packName: 'Fen Almanac' })).toBe('By boat is The Anchorage’s own way in, from Fen Almanac.');
-  });
-
-  // Purpose: the pick (the GM's tap, or the one the place filled in) shows at once, before Where? too; with none, the
-  // method is unset until a place is picked, then today's start (the town way where nothing was started before, else
-  // the newest expedition's way).
-  it('shows the pick at once; else unset until a place is picked, then the start of fno-1', () => {
-    const methods = methodsOf(readExploration([{ exploration: { modes: [crawl, trek] } }]).modes);
-    expect(departMethodOf(methods, { picked: null, placed: false, last: 'trek', inSettlement: false })).toBeNull();
-    expect(departMethodOf(methods, { picked: 'crawl', placed: false, last: 'trek', inSettlement: false })?.id).toBe('crawl');
-    expect(departMethodOf(methods, { picked: POINT_TO_POINT_ID, placed: true, last: 'trek', inSettlement: false })?.id).toBe(POINT_TO_POINT_ID);
-    expect(departMethodOf(methods, { picked: null, placed: true, last: 'trek', inSettlement: false })?.id).toBe('trek');
-    expect(departMethodOf([crawl, rounds], { picked: null, placed: true, last: null, inSettlement: false })?.id).toBe('rounds');
-    expect(departMethodOf([], { picked: null, placed: true, last: null, inSettlement: false })).toBeNull();
-  });
-
-  // Purpose: Where? lists only Locations, each under its Area's name, the groups in the pack's own order; a Location
-  // inside a Location stays in its Area's group (in the Locations' order, Q1: no number first); an Area, a Region, a hex
-  // or a room is never a row.
+  // Purpose: Where? lists only Locations, each under its Area's name, the groups in the tree's order; a Location
+  // inside a Location stays in its Area's group (in the order of places, #821: by number, then by name); an Area, a
+  // Region, a hex or a room is never a row.
   it('groups Locations under their Area, in the pack tree order', () => {
     const groups = departLocationGroups([isle, harbour, anchorage, jetty, steps, room, beach, landing, hex]);
     expect(groups.map((g) => [g.name, g.locations.map((p) => p.name)])).toEqual([
-      ['The Drowned Harbour', ['The Anchorage', 'The Jetty Steps', 'The Jetty']],
+      ['The Drowned Harbour', ['The Jetty', 'The Anchorage', 'The Jetty Steps']],
       ['The Shingle Beach', ['The Landing']],
     ]);
     expect(departAreaName([isle, harbour, jetty, steps], steps)).toBe('The Drowned Harbour');
     expect(departAreaName([isle, harbour, room], room)).toBeNull();
   });
 
-  // Purpose (Q1, F1 a): a group's Locations have the ones with no map number first, in the pack's order, then by number
-  // as numbers (0 before 1, 2 before 10); a Location inside a numbered Location takes its own number's place.
-  it("orders each group's Locations by map number, those with none first", () => {
+  // Purpose (#821; Francis, 2026-12-22): a group's Locations are by number as numbers (0 before 1, 2 before 10), then the
+  // ones with no map number, by name; a Location inside a numbered Location takes its own number's place.
+  it("orders each group's Locations by map number, those with none last, by name", () => {
     const shed = place('shed', 'The Shed', 'location', 'harbour', { key: '10' });
     const wreck = place('wreck', 'The Wreck', 'location', 'harbour', { key: '2' });
     const zero = place('zero', 'The Breakwater', 'location', 'harbour', { key: '0' });
     const inner = place('inner', 'The Inner Steps', 'location', 'jetty', { key: '3' });
     const groups = departLocationGroups([isle, harbour, shed, jetty, inner, wreck, anchorage, steps, zero]);
-    expect(groups.map((g) => g.locations.map((p) => p.name))).toEqual([['The Anchorage', 'The Jetty Steps', 'The Breakwater', 'The Jetty', 'The Wreck', 'The Inner Steps', 'The Shed']]);
+    expect(groups.map((g) => g.locations.map((p) => p.name))).toEqual([['The Breakwater', 'The Jetty', 'The Wreck', 'The Inner Steps', 'The Shed', 'The Anchorage', 'The Jetty Steps']]);
   });
 
   // Purpose: a Location with no Area above it heads its group with the nearest place above it, else the pack's name;
@@ -474,59 +377,10 @@ describe("a player's tap on a fact (plan dec-9-the-players-scene P10; page 18, P
     ]);
   });
 
-  // Purpose: the Rest pop-up says when the next rest falls, whole; the small line that only repeats the rule is left
-  // to "The rule", and one that says more ("You pushed on.") stays.
+  // Purpose: the Rest sheet's count says when the next rest falls, whole, without the small line that only repeats the rule.
   it('says when the next rest falls', () => {
     const rule = 'One turn in six.';
     expect(restSheetLines(restFact({ groups: [{ group: 1, name: 'Group 1', open: false, stepsLeft: 4 }], ruleWords: rule, stepWord: 'turn', day: false })!, rule)).toEqual([{ label: 'Next.', words: 'In 4 turns.' }]);
-    expect(restSheetLines(restFact({ groups: [{ group: 1, name: 'Group 1', open: false, stepsLeft: 4 }], ruleWords: rule, stepWord: 'turn', day: false, pushedOn: true })!, rule)).toEqual([{ label: 'Next.', words: 'Rest due. You pushed on.' }]);
-  });
-
-  // Purpose: the Encounter check pop-up says when it is rolled and its chance; a check with no chance has no chance line.
-  it('says when the check is rolled and its chance', () => {
-    const fact = checkFact({ name: null, eachMove: true, every: null, chance: { die: 'd6', on: [1] }, fallbackUnit: 'turn' });
-    expect(checkSheetLines(fact)).toEqual([
-      { label: 'When.', words: 'On every move.' },
-      { label: 'Chance.', words: '1 in 6.' },
-    ]);
-    expect(checkSheetLines(checkFact({ name: null, eachMove: true, every: null, chance: null, fallbackUnit: 'turn' }))).toHaveLength(1);
-  });
-
-  // Purpose: a rule shows the pack's words and then its page as the setting's; with no words there is no rule at all,
-  // not even a source line.
-  it('ends a rule with its source, and has none without words', () => {
-    expect(settingRule(['The party rests one turn in every six.'], 'Fen Rules, p. 50')).toEqual([
-      { kind: 'p', lead: '', text: 'The party rests one turn in every six.' },
-      { kind: 'source', text: 'From your setting: Fen Rules, p. 50' },
-    ]);
-    expect(settingRule([null], 'Fen Rules, p. 50')).toEqual([]);
-  });
-
-  // Purpose: the check's words a player reads are the note of the procedure step that runs it, and only while the rules
-  // set opens its procedures to players; the check's own note (the GM's) is never among them.
-  it('reads the check step’s words only where the procedures are open to players', () => {
-    const [mode] = readExploration([
-      {
-        exploration: {
-          playerReadable: true,
-          modes: [
-            {
-              id: 'creep',
-              name: 'Creeping',
-              step: { value: 1, unit: 'turn' },
-              procedure: [{ id: 'wander-step', name: 'Wandering', kind: 'check', checkId: 'wander', note: 'The GM rolls for what wanders the fen.', source: 'Fen Rules, p. 40' }],
-              checks: [{ id: 'wander', name: 'Wandering things', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] }, note: 'Only the GM reads this.' }],
-            },
-          ],
-        },
-      },
-    ]).modes;
-    expect(checkRule(mode!, 'wander', true)).toEqual([
-      { kind: 'p', lead: '', text: 'The GM rolls for what wanders the fen.' },
-      { kind: 'source', text: 'From your setting: Fen Rules, p. 40' },
-    ]);
-    expect(checkRule(mode!, 'wander', false)).toEqual([]);
-    expect(JSON.stringify(checkRule(mode!, 'wander', true))).not.toContain('Only the GM');
   });
 });
 

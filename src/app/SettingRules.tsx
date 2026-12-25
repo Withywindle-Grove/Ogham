@@ -3,10 +3,10 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { asOfWords, forgetCampaignSetting, loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { ruleSourcesOf } from '../modules/library/settingInPlay.ts';
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { loadCampaignSettings, updateCampaign } from '../core/campaignCommands.ts';
-import { ruleGroupPicksOf, withRuleGroupPick } from '../core/campaignSettings.ts';
+import { loadCampaignSettings } from '../core/campaignCommands.ts';
+import { changeCampaignSettings, SETTINGS_UNREAD_WORDS, type CampaignSettings } from '../core/campaignSettingsChange.ts';
+import { encumbranceModeOf, ENCUMBRANCE_WORDS, ruleGroupPicksOf, withRuleGroupPick } from '../core/campaignSettings.ts';
 import { runCommand, type CommandResult, type CurrentUser } from '../core/commands.ts';
-import type { Json } from '../core/database.types.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadFieldDefinitions, applySheetLayout } from '../modules/characters/fields.ts';
 import {
@@ -23,8 +23,8 @@ import { EDITABLE } from '../modules/library/editor.ts';
 import { layoutFields } from '../modules/library/sheetLayout.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../modules/library/homebrew.ts';
 import { importPack, loadLibrary, loadPackEntries, updateWithUndo, type LibraryPack } from '../modules/library/library.ts';
-import { defaultChoices, readOptions } from '../modules/library/options.ts';
-import type { EntryKind, PackEntry, ReadPack } from '../modules/library/packFile.ts';
+import { defaultChoices, readOptions, type Choices } from '../modules/library/options.ts';
+import type { EntryKind, PackEntry, PackKind, ReadPack } from '../modules/library/packFile.ts';
 import { missingFromCampaign, notAttachedWords, ruleClashes, type RuleSource } from '../modules/library/ruleGroups.ts';
 import { metaIdOf } from './CampaignSetupSteps.tsx';
 import { entryKey, stackOrder } from '../modules/library/stack.ts';
@@ -33,6 +33,8 @@ import { RuleClashCallout } from '../ui/ruleRows.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { EntryEditor } from './EntryEditor.tsx';
 import { readChosenPack, withReplacedNotes, updatePreview } from './packImport.ts';
+import { loadInUse } from './loadMethod.ts';
+import { loadQuestion, LoadQuestionDialog, type Adding, type LoadAnswer, type LoadQuestion } from './LoadQuestion.tsx';
 import { KIND_WORDS, PackPreview, type Preview } from './PackPreview.tsx';
 import { RulesBrowser, type OnPrefer } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
@@ -46,6 +48,9 @@ import { possessive } from '../core/nameWords.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
+
+/** A pack read from a file, whose add to the campaign the GM stopped. */
+const notAddedWords = (name: string) => `${name} was added to your library, not to this campaign.`;
 
 // GM: Campaign → Setting rules. The packs this campaign uses (newest on top, one SettingRulesPack each: its
 // optional rules, updating from a newer file, removing it from the campaign); adding more from your library or by
@@ -80,7 +85,8 @@ export function SettingRules({
   const [entries, setEntries] = useState<CampaignEntry[]>([]);
   // The campaign's settings (the ruleKey group picks live there) and, after adding a pack that brings a rival rule,
   // the topics with a "New choice for <topic>" to offer (07): the choice in use stays until the GM confirms.
-  const [settings, setSettings] = useState<Record<string, Json | undefined>>({});
+  // Null while unread: the picks aren't known then, so no choice is offered (#1984).
+  const [settings, setSettings] = useState<CampaignSettings | null>(null);
   const [newChoices, setNewChoices] = useState<NewChoice[]>([]);
   const [library, setLibrary] = useState<LibraryPack[]>([]);
   const [version, setVersion] = useState(0);
@@ -115,6 +121,8 @@ export function SettingRules({
   const [layoutFor, setLayoutFor] = useState<LayoutOffer | null>(null);
   const [fieldsVersion, setFieldsVersion] = useState(0);
   const [choosing, setChoosing] = useState<Choosing | null>(null);
+  // A pack being added counts load in another way than the campaign (#2100): the GM is asked before anything is saved.
+  const [askingLoad, setAskingLoad] = useState<LoadQuestion | null>(null);
   // After "Edit as homebrew": the GM's edit must take effect (ruled 2026-10-24). When a higher homebrew pack has the
   // same entry, or an exception picks another pack for it, ask once.
   const [afterEdit, setAfterEdit] = useState<{ key: string; name: string; higher: CampaignPack | null; exception: CampaignPack | null } | null>(null);
@@ -140,7 +148,7 @@ export function SettingRules({
         setAttached(foundPacks ?? 'error');
         setEntries(foundEntries ?? []);
         setLibrary(foundLibrary ?? []);
-        setSettings(foundSettings ?? {});
+        setSettings(foundSettings);
       },
       () => current && setAttached('error'),
     );
@@ -172,11 +180,66 @@ export function SettingRules({
   };
 
   /** Attaches a pack; a rival rule it brings is offered afterwards as "New choice for <topic>" (07). */
-  const attach = (packId: string, optionChoices?: Record<string, string>) => async () => {
-    const result = await runCommand(registry, db, user, attachPack, { campaignId: campaign.id, packId, optionChoices });
-    if (result.ok) setNewChoices(result.value.newChoices);
+  const attach = (packId: string, optionChoices?: Choices, load?: LoadAnswer) => async () => {
+    const result = await runCommand(registry, db, user, attachPack, {
+      campaignId: campaign.id,
+      packId,
+      optionChoices,
+      ...(load?.change ? { load: { mode: load.mode, ruleKeys: load.ruleKeys } } : {}),
+    });
+    // The question just answered isn't asked again as "New choice for <topic>".
+    if (result.ok) setNewChoices(result.value.newChoices.filter((c) => !load?.ruleKeys.includes(c.ruleKey)));
     return result;
   };
+
+  /** Adds the pack with these choices, asking first when it counts load in another way than the campaign does (#2100). */
+  async function addAsking(adding: Adding) {
+    setBusy(true);
+    setNotice(null);
+    // From a file, the pack is in the library by now: its preview is done with, and would hide the question.
+    setPreview(null);
+    const [rows, now] = await Promise.all([loadCampaignPacksAndEntries(db, user.id, campaign.id), loadCampaignSettings(db, campaign.id)]);
+    setBusy(false);
+    // Unread, the app can't know whether to ask: nothing is added.
+    if (!rows || !now) {
+      setProblem(adding.imported && !choosing ? "Couldn't read this campaign's rules." : SETTINGS_UNREAD_WORDS);
+      return keptInLibrary(adding);
+    }
+    const question = loadQuestion(rows.packs, rows.entries, adding, encumbranceModeOf(now));
+    if (question) return setAskingLoad(question);
+    await finishAdd(adding);
+  }
+
+  /** The add itself, once there is nothing (more) to ask. */
+  async function finishAdd({ packId, name, imported, entries: found, choices }: Adding, load?: LoadAnswer) {
+    setAskingLoad(null);
+    // Added to the campaign only: its row shows in the list (the quiet "Saved"); from a file, the library's copy is out
+    // of sight, so the toast stays.
+    const added = await run(attach(packId, choices, load), imported ? `${name} was added to your library and this campaign.` : null);
+    if (added) await offerLayout(packId, name, found);
+    else if (imported) keptInLibrary({ name, imported });
+  }
+
+  /** Not added to the campaign: a pack from a file is in the library all the same, so its list is read again and, with
+   *  no step left to try from, the words say where the pack is. Imported again, it would be there twice. */
+  function keptInLibrary({ name, imported }: Pick<Adding, 'name' | 'imported'>) {
+    if (!imported) return;
+    if (!choosing) setProblem((why) => [why, notAddedWords(name), 'Try again with "From your library".'].filter(Boolean).join(' '));
+    setVersion((v) => v + 1);
+  }
+  const loadPopUp = askingLoad && (
+    <LoadQuestionDialog
+      question={askingLoad}
+      busy={busy}
+      onChange={() => void finishAdd(askingLoad.adding, { change: true, mode: askingLoad.next, ruleKeys: askingLoad.ruleKeys })}
+      onKeep={() => void finishAdd({ ...askingLoad.adding, choices: askingLoad.keepChoices }, { change: false, ruleKeys: askingLoad.ruleKeys })}
+      onClose={() => {
+        setAskingLoad(null);
+        // From a file with no optional rules, no step is left to go back to: say where the pack is.
+        if (askingLoad.adding.imported && !choosing) done(notAddedWords(askingLoad.adding.name));
+      }}
+    />
+  );
 
   /** The GM's answer to "New choice for <topic>": that pack's rule now counts for the group (logged as a settings change). */
   async function pickGroup(ruleKey: string, packId: string, already: boolean) {
@@ -187,7 +250,7 @@ export function SettingRules({
     }
     // Saved: the offer goes and the rule's row says which pack decides; the quiet "Saved", no toast.
     const saved = await run(
-      () => runCommand(registry, db, user, updateCampaign, { campaignId: campaign.id, settings: withRuleGroupPick(settings, ruleKey, packId) as Json }),
+      () => changeCampaignSettings(registry, db, user, campaign.id, (now) => withRuleGroupPick(now, ruleKey, packId)),
       null,
     );
     if (saved) setNewChoices((all) => all.filter((c) => c.ruleKey !== ruleKey));
@@ -225,7 +288,7 @@ export function SettingRules({
   const missing = missingFromCampaign([...attachedIds], library, metaIdOf);
 
   /** Adds a pack to the campaign, or first opens its optional rules if it has any. */
-  async function add(packId: string, name: string, imported: boolean, known?: ReadPack['entries']) {
+  async function add(packId: string, name: string, kind: PackKind, imported: boolean, known?: ReadPack['entries']) {
     setBusy(true);
     setNotice(null);
     const found = known ?? (await loadPackEntries(db, packId));
@@ -236,12 +299,9 @@ export function SettingRules({
     if (options.length > 0) {
       setProblem(null);
       setPreview(null);
-      return setChoosing({ packId, name, options, choices: defaultChoices(options), imported });
+      return setChoosing({ packId, name, kind, options, choices: defaultChoices(options), imported, entries: found });
     }
-    // Added to the campaign only: its row shows in the list (the quiet "Saved"); from a file, the library's copy is out
-    // of sight, so the toast stays.
-    const added = await run(attach(packId), imported ? `${name} was added to your library and this campaign.` : null);
-    if (added) await offerLayout(packId, name, found);
+    await addAsking({ packId, name, kind, imported, entries: found });
   }
 
   async function readFile(event: ChangeEvent<HTMLInputElement>): Promise<ReadPack | null> {
@@ -267,7 +327,7 @@ export function SettingRules({
       const made = await runCommand(registry, db, user, importPack, { pack: preview.pack });
       setBusy(false);
       if (!made.ok) return setProblem(made.message);
-      return add(made.value, preview.pack.meta.name, true, preview.pack.entries);
+      return add(made.value, preview.pack.meta.name, preview.pack.meta.kind, true, preview.pack.entries);
     }
     // The Rules library's Update and its Undo (#317), from here too (#468; ruling 7 of supplement-import's sitting C).
     const updated = await updateWithUndo(registry, db, user, preview.target, preview.pack);
@@ -288,22 +348,17 @@ export function SettingRules({
 
   if (choosing) {
     return (
-      <ChooseOptions
-        choosing={choosing}
-        busy={busy}
-        problem={problem}
-        onChange={(choices) => setChoosing({ ...choosing, choices })}
-        onAdd={async () => {
-          const { packId, name } = choosing;
-          const added = await run(
-            attach(packId, choosing.choices),
-            choosing.imported ? `${name} was added to your library and this campaign.` : null,
-          );
-          const found = added ? await loadPackEntries(db, packId) : null;
-          if (found) await offerLayout(packId, name, found);
-        }}
-        onCancel={() => (choosing.imported ? done(`${choosing.name} was added to your library, not to this campaign.`) : setChoosing(null))}
-      />
+      <>
+        <ChooseOptions
+          choosing={choosing}
+          busy={busy}
+          problem={problem}
+          onChange={(choices) => setChoosing({ ...choosing, choices })}
+          onAdd={() => void addAsking(choosing)}
+          onCancel={() => (choosing.imported ? done(notAddedWords(choosing.name)) : setChoosing(null))}
+        />
+        {loadPopUp}
+      </>
     );
   }
 
@@ -319,7 +374,10 @@ export function SettingRules({
   // topics just added, and only while they still clash.
   // The sources from the one builder (spec setting-in-play), so a pack in chapters reads as one here too.
   const sources: RuleSource[] = Array.isArray(attached) ? ruleSourcesOf(attached, (packId) => entries.filter((e) => e.packId === packId)) : [];
-  const offered = newChoices.length > 0 ? ruleClashes(sources, ruleGroupPicksOf(settings)).filter((clash) => newChoices.some((c) => c.ruleKey === clash.ruleKey)) : [];
+  const offered = settings && newChoices.length > 0 ? ruleClashes(sources, ruleGroupPicksOf(settings)).filter((clash) => newChoices.some((c) => c.ruleKey === clash.ruleKey)) : [];
+  // Each pack's choices as the campaign uses them: the rule that names how load counts says the campaign's own way (#2100).
+  const loadNow = encumbranceModeOf(settings);
+  const used = settings ? loadInUse(sources, (packId) => entries.filter((e) => e.packId === packId), ruleGroupPicksOf(settings), loadNow) : null;
   /**
    * Dragging a pack several places is that many one-step moves (each logged), then one reload. The pack shows in its
    * new place at once; should a save fail, the reload shows the order as saved (the steps before it stay) and the
@@ -502,7 +560,7 @@ export function SettingRules({
     // A retired campaign keeps the line and has no Attach, as the page has no add of any kind there (rq-1 departure,
     // agreed in review: nothing in a retired campaign can change).
     const attachable = campaign.retiredAt ? [] : found.needs.flatMap((n) => (n.packId ? [{ packId: n.packId, name: n.name }] : []));
-    return { line: notAttachedWords(found), attach: attachable, onAttach: (pack) => void add(pack.packId, pack.name, false) };
+    return { line: notAttachedWords(found), attach: attachable, onAttach: (pack) => void add(pack.packId, pack.name, library.find((p) => p.id === pack.packId)?.kind ?? 'setting', false) };
   };
 
   const layouts: Layouts = {
@@ -519,6 +577,8 @@ export function SettingRules({
       user={user}
       campaign={campaign}
       link={link}
+      choices={used?.sources.find((s) => s.packId === link.packId)?.choices}
+      otherWay={used ? { ruleIds: used.unmet, words: ENCUMBRANCE_WORDS[loadNow].name } : undefined}
       entries={entries}
       attached={all}
       own={library.find((p) => p.id === link.packId)}
@@ -554,6 +614,7 @@ export function SettingRules({
         shown={quiet.shown}
       />
       {followUp}
+      {loadPopUp}
       {blocked.sheet}
       {/* The result as a toast where the eye is (T1, retest 4), not a line at the top of a long list. */}
       <NoticeToast message={notice} />
@@ -672,7 +733,7 @@ export function SettingRules({
           key={settled}
           notYetAttached={notYetAttached}
           busy={busy}
-          onAdd={(pack) => void add(pack.id, pack.name, false)}
+          onAdd={(pack) => void add(pack.id, pack.name, pack.kind, false)}
           onFile={async (event) => {
             const pack = await readFile(event);
             if (pack) setPreview({ mode: 'import', pack });

@@ -177,7 +177,8 @@ describe('what is new, read from the log (K20a)', () => {
     return new Date().toISOString();
   };
   /** What Wren's player's device reads: the log it was sent, the lines and Wren's purse it holds. */
-  async function newForWren(seenAt: string | null = null): Promise<FindEntry[]> {
+  /** `real`: the real names she was shown of her magic items, by the name each is stored under. */
+  async function newForWren(seenAt: string | null = null, real: Record<string, string> = {}): Promise<FindEntry[]> {
     world.signInAs(sam.id);
     const log = await loadLog(world.db, campaign, { verbose: true });
     const rows = (await world.db.from('inventory_lines').select('id, actor_id, name, qty').eq('campaign_id', campaign)).data as Row[];
@@ -186,7 +187,7 @@ describe('what is new, read from the log (K20a)', () => {
       character: { id: wren.id, ownerUserId: sam.id, purseId: (purse[0]?.id as string | undefined) ?? null },
       gmUserIds: new Set([gm.id]),
       events: log!.events,
-      lines: rows.map((r) => ({ id: String(r.id), actorId: (r.actor_id as string | null) ?? null, name: String(r.name), qty: Number(r.qty) })),
+      lines: rows.map((r) => ({ id: String(r.id), actorId: (r.actor_id as string | null) ?? null, name: String(r.name), qty: Number(r.qty), ...(real[String(r.name)] && { name: real[String(r.name)]!, plainName: String(r.name) }) })),
       seenAt,
     });
   }
@@ -335,6 +336,17 @@ describe('what is new, read from the log (K20a)', () => {
     expect(things(await newForWren(next))).toMatchObject([{ arrived: 1, now: 10, who: { kind: 'character', characterId: moss.id } }]);
     world.tables.inventory_lines = world.tables.inventory_lines.filter((l) => l.id !== morePearls);
     expect(things(await newForWren(next))).toMatchObject([{ who: { kind: 'unknown' } }]);
+  });
+
+  // Purpose (#1953): a find she then merged onto her stack of a magic item stays new once its real name is shown: the log
+  // has the name it is stored under, the Pack its real one.
+  it('a find merged onto a stack whose real name is shown stays new, under that name', async () => {
+    const had = kit(wren.id, 'River pearls', 1, 'entry-pearl');
+    const seenAt = markNow();
+    await sendId([{ libraryEntryId: 'entry-pearl', qty: 2 }]);
+    const sent = world.tables.inventory_lines.find((l) => l.actor_id === wren.id && l.id !== had)!.id as string;
+    await intoStack(sam, sent, 2);
+    expect(things(await newForWren(seenAt, { 'River pearls': 'Tears of the Drowned Reeve' }))).toMatchObject([{ name: 'Tears of the Drowned Reeve', arrived: 2, now: 3 }]);
   });
 
   // Purpose: a send undone before the mark stays, marked taken back by the GM and out of the count, under the name it

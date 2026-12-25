@@ -29,7 +29,6 @@ import { Icon } from '../ui/icons.tsx';
 import { Stepper } from '../ui/parts.tsx';
 import { useOnline } from '../ui/creation.tsx';
 import { useErrorToast, useToast } from '../ui/ToastHost.tsx';
-import { forSale } from './AddItem.tsx';
 import { useStuckUnderHead } from './stuckUnderHead.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -37,7 +36,8 @@ import { checkEquip, EquipWarningCard, type EquipCheck, type EquipLine } from '.
 import { MakeItemFields, MakeItemSheet, useMadeWaits } from './MakeItemSheet.tsx';
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
 import { PLACE_ICON, placeKey, placeName, PlacesSheet, placeWords } from './AddItemPlaces.tsx';
-import { bundleOf, copyOf } from './itemCopy.ts';
+import { acStyleOf } from './fromSetting.ts';
+import { bundleOf, copyOf, forSale } from './itemCopy.ts';
 import { homebrewItem } from './packHelpers.ts';
 import { registry } from './services.ts';
 import { answeredRow } from './undoWords.ts';
@@ -114,7 +114,7 @@ export function PackAddItem({
   const rows = addItemRows(offered, packs, { search: query, packs: ticked, type }, lines, setting);
   const searched = query.trim();
 
-  const makeRules: MakeRules = { mode, denominations: denominationsOf(setting.rulesSets), ascending: acDirection(setting.rulesSets) === 'ascending', categories: setting.itemCategories };
+  const makeRules: MakeRules = { mode, denominations: denominationsOf(setting.rulesSets), ascending: acDirection(setting.rulesSets, acStyleOf(setting)) === 'ascending', categories: setting.itemCategories };
   const drafted = draft ? checkMake(draft, makeRules) : null;
 
   // Where it goes (B5): the first place LR-2's reader chooses, until the person picks another that the thing can take.

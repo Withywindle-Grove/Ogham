@@ -64,15 +64,16 @@ function cut(blocks: readonly RuleBlock[]): { title: string | null; blocks: Rule
 /**
  * Every attached pack's magic rules (84-G1). `packs` are the campaign's stack, top first, as every campaign reader
  * takes them; `entries` the campaign's, each with its pack. The setting (the lowest setting pack) comes first, then the
- * others from the bottom of the stack up. A pack with no magic rules, or none that can be read, is left out.
+ * others from the bottom of the stack up. A pack with no magic rules, or none that can be read, is left out,
+ * and so is a rules set an option switches off (#1971).
  */
-export function magicChapter(packs: readonly ChapterPackInput[], entries: readonly { packId: string; kind: string; data: Record<string, unknown> }[]): ChapterPack[] {
+export function magicChapter(packs: readonly ChapterPackInput[], entries: readonly { packId: string; kind: string; data: Record<string, unknown>; optionOff?: string }[]): ChapterPack[] {
   const lowestFirst = [...packs].reverse();
   const setting = lowestFirst.find((pack) => pack.kind === 'setting') ?? null;
   const ordered = setting ? [setting, ...lowestFirst.filter((pack) => pack !== setting)] : lowestFirst;
   return ordered.flatMap((pack): ChapterPack[] => {
     const sections = entries
-      .filter((entry) => entry.packId === pack.packId && entry.kind === 'rulesSet' && entry.data.magic !== undefined)
+      .filter((entry) => entry.packId === pack.packId && entry.kind === 'rulesSet' && !entry.optionOff && entry.data.magic !== undefined)
       .flatMap((entry) => {
         const magic = entry.data.magic;
         const source = isRecord(magic) ? sourceLine(magic.source, pack.shortName, () => undefined, undefined, pack.sourceTitles ?? {}) : null;

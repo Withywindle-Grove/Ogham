@@ -28,12 +28,17 @@ import { MenuItem } from './MoreMenu.tsx';
 import { ButtonRow, CloseButton, GuidedInstruction, HelpMeChoose, OptionRow, SkeletonRows, StackedButton, StatTile, StepCounter, TapValue, TypedStepper, WarningLine } from './parts.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { useRefusal } from './refusal.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import { nameFromWords } from '../modules/library/namesakes.ts';
 import type { RuleTextBlocks } from '../modules/library/ruleText.ts';
 import type { TableOf } from '../modules/expedition/placeRules.ts';
+import { BookBlocks, BookWords, type BookLinks } from './BookBlocks.tsx';
+import { BookTable } from './BookTable.tsx';
 import { RuleText } from './RuleText.tsx';
 import { entryHasMore, type EntryContent } from './entryHasMore.ts';
 import './creation.css';
+
+export { BookTable };
 
 export interface FitPart {
   text: string;
@@ -806,6 +811,8 @@ export interface EntrySection {
   chips?: { id: string; name: string }[];
   /** A part as the line's value, after its words (an ability's Roll line: the figure and how to read the die, plf-9). */
   content?: ReactNode;
+  /** Outside the book format, the value stands beside its label, not under it (an ability's uses, Francis, 2026-12-23). */
+  beside?: boolean;
   /** A class of the line's own, for the book format's line (an ability's Roll line, `ABILITY_ROLL_LINE`). */
   lineClass?: string;
   /**
@@ -828,7 +835,7 @@ function leadIn(name: string): string {
  * small-capitals line, the paragraphs, the labelled lines (a label in the book's label colour, the value on its line;
  * gathered before the lists, ruled with A2), then each list under its sub-heading with bold lead-ins, chips under theirs.
  */
-function BookBody({ tagline, lead, description, headings, onChip, tableOf }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf }) {
+function BookBody({ tagline, lead, description, headings, onChip, tableOf, links }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
   const isList = (h: EntrySection) => !h.lines && ((h.bullets?.length ?? 0) > 0 || (h.chips?.length ?? 0) > 0);
   const warns = headings.filter((h) => h.warn && h.text);
   const lines = headings.filter((h) => !(h.warn && h.text) && !isList(h));
@@ -839,7 +846,15 @@ function BookBody({ tagline, lead, description, headings, onChip, tableOf }: { t
       {warns.map((h) => (
         <WarningLine key={h.label}>{h.text}</WarningLine>
       ))}
-      {typeof lead === 'string' ? lead && <p className="book-paragraph">{lead}</p> : lead && <RuleText text={lead} tableOf={tableOf} className="rule-text--book" />}
+      {typeof lead === 'string' ? (
+        lead && (
+          <p className="book-paragraph">
+            <BookWords text={lead} links={links} />
+          </p>
+        )
+      ) : (
+        lead && <BookBlocks text={lead} tableOf={tableOf} links={links} />
+      )}
       {description?.map((paragraph, n) => (
         <p key={n} className="book-paragraph">
           {paragraph}
@@ -898,81 +913,6 @@ function BookBody({ tagline, lead, description, headings, onChip, tableOf }: { t
   );
 }
 
-/**
- * A table in the book's style (ds-8, dec-10 S3): a filled title bar with the table's name, a head row over a rule, the
- * rows banded. It reads as one table to a screen reader, named by its title.
- */
-export function BookTable({
-  title,
-  head,
-  rows,
-  marked,
-  markedSpoken,
-  wordsColumn,
-  titleStart = false,
-  bar = true,
-  stack,
-  className,
-}: {
-  title: string;
-  head: readonly string[];
-  /** Each row's cells: words, or a part (a link, a toggle) in the stock table's. */
-  rows: readonly (readonly ReactNode[])[];
-  /**
-   * Variant "title at the start": the title bar's words left-aligned, as frame M2h draws the Burden pop-up's tables
-   * (tfb-4; Francis's fix of 2026-11-20). Off, the title stays centred as creation's tables draw it.
-   */
-  titleStart?: boolean;
-  /** A row drawn in bold (the character's own band, B4); `markedSpoken` is said after its first cell, not shown. */
-  marked?: number;
-  markedSpoken?: string;
-  /** A table's one column of words (a level table's titles), the only one that wraps; every other column stays on one
-   * line, and a table of figures alone (no words column) keeps every cell on one line (cs-40a, F8: a cell never wraps
-   * its value); its box scrolls sideways when it cannot fit. */
-  wordsColumn?: number;
-  /** Off: no title bar drawn (the title still names the table for a screen reader): the stock table's folds (TW8). */
-  bar?: boolean;
-  /**
-   * Variant "stacked" (TW8k, ap-13): in a narrow box each row stacks, the first cell on its own line and the others on
-   * the line under it, the heads the same way; each column's class (`stack[m]`) lets the caller place it on that line.
-   */
-  stack?: readonly string[];
-  className?: string;
-}) {
-  const cellClass = (m: number) => [m !== wordsColumn ? 'book-table__figure' : '', stack?.[m] ?? ''].filter(Boolean).join(' ') || undefined;
-  const tableClass = ['book-table', titleStart ? 'book-table--title-start' : '', stack ? 'book-table--stack' : '', className ?? ''].filter(Boolean).join(' ');
-  return (
-    // Its own box scrolls sideways when the table truly cannot fit (the largest text size), never the page.
-    <div className={stack ? 'book-table__box book-table__box--stack' : 'book-table__box'} role="region" aria-label={title} tabIndex={0}>
-      <table className={tableClass}>
-        <caption className={bar ? undefined : 'visually-hidden'}>{title}</caption>
-        <thead>
-          <tr>
-            {head.map((cell, m) => (
-              // Keyed by place: a head may be empty, and two may be (Add item's last two columns, 85-C1).
-              <th key={m} scope="col" className={cellClass(m)}>
-                {cell}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, n) => (
-            <tr key={n} className={n === marked ? 'book-table__marked' : undefined}>
-              {row.map((cell, m) => (
-                <td key={m} className={cellClass(m)}>
-                  {cell}
-                  {n === marked && m === 0 && markedSpoken && <span className="visually-hidden">{markedSpoken}</span>}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 /** One row of a list inside an entry (ct-7, a spell book's spells): the name, the line under it, the facts small. */
 export interface EntryListRow {
   key: string;
@@ -1026,7 +966,6 @@ export function EntryPanel({
   onPick,
   onChip,
   onClose,
-  backLabel,
   asSheet,
   closed,
   extra,
@@ -1035,10 +974,10 @@ export function EntryPanel({
   preview = false,
   backTo,
   action,
-  backIcon,
   headAction,
   tableOf,
-  pages,
+  spread,
+  links,
   foot,
 }: {
   /**
@@ -1047,11 +986,11 @@ export function EntryPanel({
    */
   foot?: ReactNode;
   /**
-   * The entry as the book's spread, in pages (FX2-11b, #758; frame 72-B7): the caller draws the pages (`SpreadPages`)
-   * with the foot's one button it is handed (Pick, Ask the GM to allow it, or the way back), in place of the headings.
+   * The entry as the book's spread (FX2-11b, #758; frame 72-B7; #2118): the caller draws the words (`SpreadReader`)
+   * with the foot's one button it is handed (Pick, or Ask the GM to allow it), in place of the headings.
    * The closed sign and the way back to another entry stay above them. Without it, today's entry (fx2-28, B2).
    */
-  pages?: (foot: ReactNode) => ReactNode;
+  spread?: (foot: ReactNode) => ReactNode;
   /**
    * A button beside ✕ in the sheet's head (the Player tab's Pin star on an ability's or trait's entry, row P4 of plan
    * test-feedback-2026-11-19; euf-2, page 26's fix 1). Only as a sheet.
@@ -1062,8 +1001,6 @@ export function EntryPanel({
    * with Cast): the foot's one button, in place of the way back (the sheet's ✕ closes it). Not with `onPick`.
    */
   action?: { label: string; spoken?: string; /** Its icon at the left of the word (ic-2; the shared `StackedButton`). */ icon?: SetIconName; onAction: () => void };
-  /** The way out's icon at the left of `backLabel` (ic-2: "Got it" with the tick); without, the plain word button. */
-  backIcon?: SetIconName;
   name: string;
   /** The source line: "Fen rules · p. 12". */
   meta?: string;
@@ -1083,7 +1020,8 @@ export function EntryPanel({
   backTo?: string;
   /**
    * The entry's one line under the name (its blurb). A trait's note written in blocks (tfb-5) is set out block by
-   * block, each on its own line, by `RuleText`; plain words read as before.
+   * block, each on its own line: in the book format in the book's own faces (`BookBlocks`; 72-B2), elsewhere by
+   * `RuleText`; plain words stay one paragraph.
    */
   lead?: EntryLead;
   /**
@@ -1103,8 +1041,6 @@ export function EntryPanel({
   /** A chip tapped (an open class): the step opens that entry. */
   onChip?: (id: string) => void;
   onClose: () => void;
-  /** An entry to read in a sheet: its foot button's words ("Back to Bog folk"); without, only the sheet's ✕. */
-  backLabel?: string;
   /** A sheet (phone) rather than a panel beside the list (wide screen). */
   asSheet: boolean;
   /**
@@ -1121,6 +1057,8 @@ export function EntryPanel({
    * lacks (a GM-only one on a player's device), nothing.
    */
   tableOf?: TableOf;
+  /** In the book format: the links in the lead that this reader can open (72-B2); without it a link is its label. */
+  links?: BookLinks;
 }) {
   // Inside creation's book type the entry reads as the book prints it (dec-10 S3; cs-4); elsewhere, as before.
   const book = useContext(BookTypeScope);
@@ -1136,13 +1074,12 @@ export function EntryPanel({
       {picked ? (pickedLabel ?? 'Picked ✓') : book ? 'Pick' : `Pick ${name}`}
     </button>
   );
-  // A way back to another entry sits at the top in the book format (C3); any other way out (the review's "Got it")
-  // keeps the foot.
+  // A way back to another entry sits at the top in the book format (C3).
   const backTop = !onPick && asSheet && backTo ? backTo : null;
   // The act variant's button takes the foot; the sheet's ✕ is then the way out (no Close beside an X, 2026-11-12).
   const act = !onPick && action ? action : null;
   const ownFoot = !onPick && foot ? foot : null;
-  const footWord = act || ownFoot ? undefined : (backLabel ?? (backTo ? `Back to ${backTo}` : undefined));
+  const footWord = act || ownFoot ? undefined : backTo ? `Back to ${backTo}` : undefined;
   const actButton = ownFoot ? (
     <div className={book ? 'entry-panel__foot entry-panel__foot--own book-foot' : 'entry-panel__foot entry-panel__foot--own'}>{ownFoot}</div>
   ) : act && (
@@ -1156,15 +1093,6 @@ export function EntryPanel({
       )}
     </div>
   );
-  // The way out by its word ("Got it"), its icon at the left of the word where one is given (ic-2).
-  const wayOut = (word: string) =>
-    backIcon && word === backLabel ? (
-      <StackedButton icon={backIcon} label={word} onClick={onClose} />
-    ) : (
-      <button type="button" className="button-secondary" onClick={onClose}>
-        {word}
-      </button>
-    );
   const bookBody = (
     <>
       {backTop && (
@@ -1179,14 +1107,11 @@ export function EntryPanel({
           <p className="book-paragraph">{closed.note}</p>
         </div>
       )}
-      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} onChip={onChip} tableOf={tableOf} />
+      <BookBody tagline={tagline} lead={lead} description={description} headings={headings} onChip={onChip} tableOf={tableOf} links={links} />
       {!entryHasMore({ lead, description, headings, list, part: extra }) && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
       {extra}
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
       {sourceWords && <p className="book-source">{`From your setting\u2019s rules: ${sourceWords}${/[.!?]$/.test(sourceWords) ? '' : '.'}`}</p>}
-      {!onPick && asSheet && backLabel && !backTop && !act && !ownFoot && (
-        <div className="entry-panel__foot book-foot">{wayOut(backLabel)}</div>
-      )}
       {closed?.onAsk && !onPick && (
         <div className="entry-panel__foot book-foot">
           <button type="button" className="button-secondary" onClick={closed.onAsk}>
@@ -1199,13 +1124,13 @@ export function EntryPanel({
       {pickButton && <div className="entry-panel__foot book-foot">{pickButton}</div>}
     </>
   );
-  // The spread in pages (FX2-11b): the foot's one button beside the page count, as the entry's own foot would hold it.
+  // The book's spread (FX2-11b): the foot's one button, as the entry's own foot would hold it.
   const askButton = closed?.onAsk && !onPick && (
     <button type="button" className="button-secondary" onClick={closed.onAsk}>
       Ask the GM to allow it
     </button>
   );
-  const pagedBody = pages && (
+  const spreadBody = spread && (
     <>
       {backTop && (
         <button type="button" className="button-quiet book-back" onClick={onClose}>
@@ -1218,11 +1143,11 @@ export function EntryPanel({
           <p className={book ? 'book-paragraph' : 'entry-panel__lead'}>{closed.note}</p>
         </div>
       )}
-      {pages(pickButton || askButton || (!onPick && asSheet && footWord && !backTop ? wayOut(footWord) : null))}
+      {spread(pickButton || askButton || null)}
     </>
   );
-  const body = pagedBody ? (
-    pagedBody
+  const body = spreadBody ? (
+    spreadBody
   ) : book ? (
     bookBody
   ) : (
@@ -1233,7 +1158,7 @@ export function EntryPanel({
           <p className="entry-panel__lead">{closed.note}</p>
         </div>
       )}
-      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{lead}</p> : lead && <RuleText text={lead} tableOf={tableOf} />}
+      {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{plainLinks(lead)}</p> : lead && <RuleText text={lead} tableOf={tableOf} />}
       {description?.map((paragraph, n) => (
         <p key={n} className="entry-panel__lead entry-panel__description">
           {paragraph}
@@ -1243,7 +1168,7 @@ export function EntryPanel({
       {headings.length > 0 && (
         <dl className="entry-panel__list">
           {headings.map((h) => (
-            <div key={h.label} className="entry-panel__row">
+            <div key={h.label} className={h.beside ? 'entry-panel__row entry-panel__row--beside' : 'entry-panel__row'}>
               <dt>{h.label}</dt>
               <dd>
                 {h.warn && h.text ? <WarningLine>{h.text}</WarningLine> : h.text}
@@ -1278,7 +1203,11 @@ export function EntryPanel({
       {list && list.length > 0 && <EntryList label={`In ${name}`} rows={list} />}
       {!onPick && asSheet && footWord && (
         // An entry to read (a chip's class, a spell of a book) in a sheet: its way back (the sheet's ✕ closes it).
-        <div className="entry-panel__foot">{wayOut(footWord)}</div>
+        <div className="entry-panel__foot">
+          <button type="button" className="button-secondary" onClick={onClose}>
+            {footWord}
+          </button>
+        </div>
       )}
       {closed?.onAsk && !onPick && (
         <div className="entry-panel__foot">
@@ -1706,17 +1635,25 @@ export function PickGroup({ title, meta, info, children }: { title: string; meta
  * table's name as the filled title bar (left out when the pack names none; nothing invented), then a head row naming the
  * die, with its glyph, and the column over a strong rule. Read aloud by the rows' group, so hidden from a screen reader.
  */
-export function BookTapHead({ title, die, column, aside }: { title?: string; die: string; column: string; aside?: ReactNode }) {
+export function BookTapHead({ title, die, column, aside, effect, rangeWidth }: { title?: string; die: string; column: string; aside?: ReactNode; effect?: string; rangeWidth?: number }) {
   const glyph = dieOf(die);
   return (
     <div className="book-tap-head" aria-hidden="true">
       {title && <p className="book-tap-head__bar">{title}</p>}
       <p className="book-tap-head__row">
-        <span className="book-tap-head__die">
-          {glyph && <DieGlyph die={glyph} />}
-          {die}
-        </span>
+        {effect ? (
+          // As wide as the rows' ranges, so the columns stand under their names; the die's glyph is on the roll's line.
+          <span className="book-tap-head__die" style={rangeWidth ? { minInlineSize: `${rangeWidth}ch` } : undefined}>
+            <span className="book-tap-head__die-name">{die}</span>
+          </span>
+        ) : (
+          <span className="book-tap-head__die">
+            {glyph && <DieGlyph die={glyph} />}
+            {die}
+          </span>
+        )}
         <span>{column}</span>
+        {effect && <span>{effect}</span>}
         {/* A last column's head at the row's end (the rumour table's crossed eye and "Truth", dec-12 E). */}
         {aside && <span className="book-tap-head__aside">{aside}</span>}
       </p>
@@ -1769,13 +1706,15 @@ export function rangeWidthOf(ranges: readonly string[], dash = false): number | 
  * or checkboxes with `multiple` (a list where more than one is taken), in a named group (a plain group, since a row's ⓘ
  * sits beside it and a radio group holds only radios); every row is a 44 px tap and says its state. The banding, the rules and the picked row's wash come from creation's book rows (`.table-sheet__rows`).
  * `dash` (the encounter tables' pages, ET1; sitting C of loop 4, C4): each row writes its range as the toast does,
- * "57–58", not "57 to 58".
+ * "57–58", not "57 to 58". `head` false: the caller draws the head (a place's table, 97-G34: it is the pop-up's first row).
+ * Variant **Effect column** (`effect`, the column's name; #1677, page 97, frame 97-G10, the weather table): each row's
+ * `line` stands in a column of its own beside the name, not under it, and the head names it.
  */
-export function BookTapTable({ title, die, column, label, rows, multiple = false, dash = false }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean; dash?: boolean }) {
+export function BookTapTable({ title, die, column, label, rows, multiple = false, dash = false, head = true, effect }: { title?: string; die: string; column: string; label: string; rows: readonly BookTapRow[]; multiple?: boolean; dash?: boolean; head?: boolean; effect?: string }) {
   const rangeWidth = rangeWidthOf(rows.map((row) => row.range), dash);
   return (
-    <div className="book-tap-table">
-      <BookTapHead title={title} die={die} column={column} />
+    <div className={effect ? 'book-tap-table book-tap-table--effect' : 'book-tap-table'}>
+      {head && <BookTapHead title={title} die={die} column={column} effect={effect} rangeWidth={rangeWidth} />}
       <div className="table-sheet__rows" role="group" aria-label={label}>
         {rows.map((row) => (
           <BookTapCell key={row.key} row={row} rangeWidth={rangeWidth} multiple={multiple} dash={dash} />

@@ -18,6 +18,7 @@ export function DrawerStart({
   bare = false,
   after,
   named,
+  grouped = false,
 }: {
   title: string;
   drawerTitle?: string;
@@ -26,15 +27,19 @@ export function DrawerStart({
   after?: ReactNode;
   /** In the title's place (FB-6, 94-P2): the folded strip's turn, the campaign's name kept for screen readers. */
   named?: ReactNode;
+  /** The Scene's header on a phone (#1670; 97-H1): ≡ and what follows it in one rounded group, as the Menu bar's. */
+  grouped?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const reference = useReferenceMenuItem();
   return (
     <div className="top-row__start">
-      <button type="button" className="top-row__menu" aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-        <Icon name="menu" />
-      </button>
-      {after}
+      <span className={grouped ? 'top-row__group' : 'top-row__start-pair'}>
+        <button type="button" className="top-row__menu" aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+          <Icon name="menu" />
+        </button>
+        {after}
+      </span>
       {/* The standard bar (A1) puts the title in its own centred column instead (`bare`). */}
       {!bare && <span className="top-row__title">{named ?? title}</span>}
       {open && (

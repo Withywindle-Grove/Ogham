@@ -41,6 +41,8 @@ async function scene(options: { townShown?: boolean } = {}) {
   const ids = { town: `reedmouth-${tag}`, chapel: `lantern-chapel-${tag}`, market: `reed-market-${tag}`, loft: `net-loft-${tag}`, cellar: `cellar-${tag}`, mill: `far-mill-${tag}` };
   const campaign = world.campaignId;
   must(await world.admin.from('library_entries').insert([
+    // The chapel's own entry, which holds its number for everyone: a number with no entry behind it is not told (#2042).
+    { pack_id: packId, kind: 'location', pack_entry_id: ids.chapel, name: GM_NAME, data: { parentId: ids.town, key: '1' } },
     { pack_id: packId, kind: 'location', pack_entry_id: ids.market, name: 'Reed market', data: { parentId: ids.town, key: '3', playerView: { name: 'The Reed Market' } } },
     { pack_id: packId, kind: 'location', pack_entry_id: ids.mill, name: 'Far mill', data: { parentId: `saltford-${tag}`, key: '9' } },
   ]).select('id'));

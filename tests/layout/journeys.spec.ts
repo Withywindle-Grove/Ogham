@@ -7,7 +7,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { expectTab, openTab } from './playerTabs.ts';
-import { departStart } from './depart.ts';
+import { departStart, openDepart } from './depart.ts';
+import { stepTile } from './gmTiles.ts';
 
 interface Budget {
   taps: number;
@@ -113,26 +114,33 @@ for (const size of [
       journey.expectWithin({ taps: 1, screens: 0 });
     });
 
-    test('2. Turn, nothing due (GM): 1 tap, 0 screen changes', async ({ page }) => {
-      // Next turn (the fallback Dungeon mode has no checks, so nothing falls due).
+    test('2. Turn, nothing due (GM): 2 taps the first time, then 1, 0 screen changes', async ({ page }) => {
+      // Move on, Next turn (97-G25, #1669); the small tiles stay open, so each turn after it is one tap. (The fallback
+      // Dungeon mode has no checks, so nothing falls due.)
       await gmScene(page, true);
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
+      await journey.tap(page.getByRole('button', { name: 'Move on' }));
       await journey.tap(page.getByRole('button', { name: 'Next turn' }));
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
-      journey.expectWithin({ taps: 1, screens: 0 });
+      journey.expectWithin({ taps: 2, screens: 0 });
+      const next = new Journey(page);
+      await next.start();
+      await next.tap(page.getByRole('button', { name: 'Next turn' }));
+      await expect(page.getByRole('heading', { name: 'Dungeon, turn 3' })).toBeVisible();
+      next.expectWithin({ taps: 1, screens: 0 });
     });
 
     test('3. Turn, a check due (GM): 4 taps with Notices, 0 screen changes', async ({ page }) => {
       // Next turn → Notices → a modifier → outcome on the reminder card (M5 step 6; ruled 2026-10-29: the ±1 chips sit
       // on the check's line, one tap). The harness's GM reminder is a check every 2 turns, so the second turn brings it.
       await gmScene(page, true);
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
@@ -174,25 +182,25 @@ for (const size of [
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Chalk/ }));
       await journey.tap(page.getByRole('button', { name: 'Give to' }));
-      // The Party Stash is first and chosen (ruled 2026-10-23), so choosing the person is already done.
-      await journey.tap(page.getByRole('dialog', { name: 'Give Chalk' }).getByRole('button', { name: 'Give to Party Stash' }));
+      // The Party Stash has its own button (97-G27, #1672), so nobody needs choosing.
+      await journey.tap(page.getByRole('dialog', { name: 'Give the Chalk' }).getByRole('button', { name: 'Send to party stash' }));
       // It's left the pack; the Pack's Party Stash tile (K11; LR-6) counts one more.
       await expect(page.getByRole('button', { name: /^Chalk/ })).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Party Stash: 2 things/ })).toBeVisible();
       journey.expectWithin({ taps: 4, screens: 1 });
     });
 
-    test('6b. Give part of a stack (player): 5 taps, 1 screen change', async ({ page }) => {
+    test('6b. Give part of a stack to someone (player): 5 taps, 1 screen change', async ({ page }) => {
       await pack(page);
       const journey = new Journey(page);
       await journey.start();
       await journey.tap(page.getByRole('button', { name: /^Reed arrows/ }));
       await journey.tap(page.getByRole('button', { name: 'Give to' }));
-      const give = page.getByRole('dialog', { name: 'Give Reed arrows' });
-      await journey.tap(give.getByRole('button', { name: 'Less how many' }));
-      await journey.tap(give.getByRole('radio', { name: /^Party Stash/ }));
-      await journey.tap(give.getByRole('button', { name: 'Give 17 to Party Stash' }));
-      await expect(page.getByText('Gave Reed arrows ×17 to Party Stash')).toBeVisible();
+      const give = page.getByRole('dialog', { name: /^Give Reed arrows/ });
+      await journey.tap(give.getByRole('button', { name: 'Lower How many' }));
+      await journey.tap(give.getByRole('radio', { name: 'Ash' }));
+      await journey.tap(give.getByRole('button', { name: 'Give', exact: true }));
+      await expect(page.getByText('Gave Reed arrows ×17 to Ash')).toBeVisible();
       journey.expectWithin({ taps: 5, screens: 1 });
     });
 
@@ -224,9 +232,9 @@ for (const size of [
       // ⋯ → End expedition (summary with Undo, no confirm) → Full rest (ruled 2026-10-29, D22). No dungeon-exit
       // rule here, so no escape rolls (they arrive in M5 step 12).
       await gmScene(page, true);
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const journey = new Journey(page);
       await journey.start();
@@ -244,9 +252,9 @@ for (const size of [
     // with no "+ Piece" to add one), and the player's side on a seeded expedition whose place is already shown.
     test('Places: the GM starts at a typed place, with no + Piece (375 px phone, tablet)', async ({ page }) => {
       await gmScene(page, true);
-      // Through the picker (pull request 2): Where? opens it; Other… takes a typed name.
-      await page.getByRole('button', { name: 'Depart' }).click();
-      await page.getByRole('button', { name: /^Where\?:/ }).click();
+      // Through the picker (pull request 2): Where opens it; Other… takes a typed name.
+      await openDepart(page);
+      await page.getByRole('button', { name: /^Where: / }).click();
       await page.getByRole('button', { name: /^Other: / }).click();
       await page.getByRole('textbox', { name: "A place that isn't listed" }).fill('The Moth Gallery');
       await page.getByRole('button', { name: 'Set place' }).click();
@@ -261,14 +269,13 @@ for (const size of [
       await expect(page.getByRole('button', { name: 'Show players' })).toHaveCount(0);
     });
 
-    test('Places: a player sees the place the GM has shown on Scene (375 px phone, tablet)', async ({ page }) => {
+    test('Places: a player sees where the party is on Scene (375 px phone, tablet)', async ({ page }) => {
       await page.goto('/layout.html?as=player');
       await page.getByRole('button', { name: /The Lantern Hall/ }).click();
       await openTab(page, 'Scene');
-      const where = page.getByRole('region', { name: 'Where you are' });
-      await expect(where.getByRole('heading', { name: 'The Moth Gallery' })).toBeVisible();
-      await expect(where.getByText('Dusty frames line the walls and a draught stirs the cobwebs.')).toBeVisible();
-      await expect(where.getByText('A narrow stair down, to the west')).toBeVisible();
+      // A place the GM typed has no book text, so its name stands alone; the rows shown of a pack's place are checked by
+      // playersPlaceCard.spec.ts (#1688).
+      await expect(page.getByRole('region', { name: 'Where you are: The Moth Gallery' })).toHaveText('The Moth Gallery');
       // The GM's notes and a hidden piece never reach the player.
       await expect(page.getByText('A loose flagstone.')).toHaveCount(0);
       await expect(page.getByText('Moth wings swept into one corner')).toHaveCount(0);
@@ -282,9 +289,9 @@ for (const size of [
       await page.goto('/layout.html?as=gm&tables=1');
       await campaignRow(page).click();
       await page.getByRole('button', { name: 'Start session' }).click(); // S9: Next turn needs a session running
-      await page.getByRole('button', { name: 'Depart' }).click();
+      await openDepart(page);
       await departStart(page);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeVisible();
       const miss = new Journey(page);
       await miss.start();
@@ -295,7 +302,7 @@ for (const size of [
       miss.expectWithin({ taps: 2 + NOTICES_TAP, screens: 0 });
       await page.getByRole('dialog', { name: 'Notices' }).getByRole('button', { name: /^Close/ }).click();
 
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await expect(page.getByRole('heading', { name: 'Dungeon, turn 4' })).toBeVisible();
       const hit = new Journey(page);
       await hit.start();
@@ -309,13 +316,12 @@ for (const size of [
       hit.expectWithin({ taps: 4 + NOTICES_TAP, screens: 0 });
       await page.getByRole('dialog', { name: 'Mortal' }).getByRole('button', { name: 'Back' }).click();
       await page.getByRole('dialog', { name: 'Wandering check, Hit' }).getByRole('button', { name: 'Close' }).click();
-      // Since sf-4 one encounter is one card: it waits behind the "!" (notices-for-the-gm), reading the picked row's words.
+      // Since sf-4 one encounter is one panel: it waits behind the "!" (notices-for-the-gm), named by the picked row's words.
       const notice = page.getByRole('dialog', { name: 'Notices' });
       if (await notice.count()) await notice.getByRole('button', { name: /^Close/ }).click();
       await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
       const waiting = page.getByRole('dialog', { name: 'Urgent' });
-      await expect(waiting.getByRole('heading', { name: 'An encounter' })).toBeVisible();
-      await expect(waiting.locator('.waiting-encounter__line')).toHaveText(/Pilgrims lost/);
+      await expect(waiting.locator('.encounter-panel').getByRole('heading', { name: /^Pilgrims lost/ })).toBeVisible();
     });
 
     // M7 journeys (ruled 2026-10-29, E47; 06, Key journeys).

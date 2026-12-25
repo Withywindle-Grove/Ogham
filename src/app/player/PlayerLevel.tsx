@@ -27,7 +27,7 @@ const joined = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? ''
 /**
  * The Party XP pop-up (frame 75-A2): a book pop-up, its words first; one row a source that holds XP, in the pack's order,
  * with what fed it and its sum, and the total (bold) last; the treasure carried and not counted yet; the pack's own words
- * and page; Got it.
+ * and page.
  */
 export function PartyXpSheet({ part, onClose, preview = false }: { part: PartyXpPart; onClose: () => void; preview?: boolean }) {
   const { view } = part;

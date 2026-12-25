@@ -37,12 +37,17 @@ const PlayerCampaign = lazyScreen<ComponentProps<typeof PlayerCampaignScreen>>((
   import('./Characters.tsx').then((m) => m.PlayerCampaign),
 );
 const LibraryScreen = lazyScreen<ComponentProps<typeof LibraryScreenType>>(() => import('./LibraryScreen.tsx').then((m) => m.LibraryScreen));
-/** The GM's campaign inside its reference provider; both pieces load side by side. */
+/** The GM's campaign inside its reference provider; the pieces load side by side. */
 const GmCampaign = lazyScreen<ComponentProps<typeof GmCampaignScreen>>(async () => {
-  const [{ GmReferenceProvider }, { GmCampaign: Screen }] = await Promise.all([import('./GmReference.tsx'), import('./GmCampaign.tsx')]);
+  const [{ GmReferenceProvider }, { GmCampaign: Screen }, { CampaignDoors }] = await Promise.all([
+    import('./GmReference.tsx'),
+    import('./GmCampaign.tsx'),
+    import('./CampaignDoors.tsx'),
+  ]);
   return function GmCampaignWithReference(props: ComponentProps<typeof GmCampaignScreen>) {
     return (
       <GmReferenceProvider db={props.db} campaign={props.campaign}>
+        <CampaignDoors db={props.db} user={props.user} campaignId={props.campaign.id} />
         <Screen {...props} />
       </GmReferenceProvider>
     );

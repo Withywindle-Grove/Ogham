@@ -12,7 +12,7 @@
 // `lead`), as well as words; `suits`, the book's "may suit" line in words or blocks, is always the GM's (a send carries
 // the text alone, hard rule 5); `giver: { name, role?, placeId? }` names a giver with no person entry, and is not read
 // when the hook has a `giverNpcId`.
-import { ID } from './entryId.ts';
+import { ID, NAME_MAX, nameLength } from './entryId.ts';
 import { plainLinks } from './linkMarks.ts';
 import type { PackEntry } from './packFile.ts';
 import { readWordsOrBlocks, type RuleTextBlocks } from './ruleText.ts';
@@ -31,7 +31,7 @@ export interface AdventureHook {
   giverNpcId: string | null;
   /**
    * The id of the one place the hook is given at (`givenAt`; spec adventure-format, B2, #373), trimmed; absent when the
-   * pack names none (given anywhere). The GM's alone: a send carries the GM's words only. Nothing reads it yet.
+   * pack names none (given anywhere). The GM's alone: a send carries the GM's words only.
    */
   givenAt?: string;
   /** The id of the pack's part the hook is in (`part`, as every entry names it; #1100), trimmed; absent when it names none. */
@@ -139,6 +139,8 @@ export interface HookGiver {
   role: string;
   /** The place the npc is at, as the pack names it (its map key first, "3 The Reed Market"); empty without one. */
   place: string;
+  /** That place's id, for a giver the pack names in words (PF7); absent for a person, whose own entry says it. */
+  placeId?: string;
 }
 
 /** A hook as kept in the library: as read, with its giver's words, read from the file at import (so a hook shows its giver without
@@ -156,14 +158,36 @@ function placeWords(file: Record<string, unknown>, placeId: string): string {
   return place ? [words(place.key), words(place.name)].filter(Boolean).join(' ') : '';
 }
 
+/** The pack's npc of that id: the first, as the importer keeps it. */
+const npcOf = (file: Record<string, unknown>, npcId: string): Record<string, unknown> | undefined =>
+  (Array.isArray(file.npcs) ? (file.npcs as unknown[]).filter(isObject) : []).find((n) => words(n.id) === npcId);
+
+/** Whether a `gmOnly` hides one of these fields. Any mark but a list or `false` hides all, `null` too (#1951): a mark that can't be read never sends a name. */
+const marksAny = (mark: unknown, fields: readonly string[]): boolean =>
+  Array.isArray(mark) ? mark.some((field) => fields.includes(String(field))) : mark !== undefined && mark !== false;
+
+/**
+ * Whether the giver is the GM's alone (hard rule 5; #1906): then the hook hides its `giver` field, which the GM still
+ * reads and a send doesn't copy (private.keep_send_giver). So for a hook whose own `gmOnly` names its `giver` or
+ * `giverNpcId`, for a person the pack marks whole as the GM's, and one whose name it hides. A hidden role alone the database leaves out itself, by the person's entry; but a person the
+ * importer refuses (their id, or a name too long) has none, so there the role hides the giver too, and so does a
+ * name for players (07 §5, `playerView.name`; #2058), which the database could read from no entry.
+ */
+function giverIsGms(file: Record<string, unknown>, hook: Record<string, unknown>, npcId: string | null): boolean {
+  if (marksAny(hook.gmOnly, ['giver', 'giverNpcId'])) return true;
+  const npc = npcId ? npcOf(file, npcId) : undefined;
+  if (!npc) return false;
+  const refused = !ID.test(npcId!) || nameLength(words(npc.name)) > NAME_MAX;
+  if (refused && isObject(npc.playerView) && String(npc.playerView.name ?? '').trim()) return true;
+  return marksAny(npc.gmOnly, refused ? ['name', 'role'] : ['name']);
+}
+
 /** The pack's npc of that id, with the place it is at, as words for a hook's giver. */
 function giverOf(file: Record<string, unknown>, npcId: string | null): HookGiver | null {
   if (!npcId) return null;
-  const listOf = (part: string) => (Array.isArray(file[part]) ? (file[part] as unknown[]).filter(isObject) : []);
-  const npc = listOf('npcs').find((n) => words(n.id) === npcId);
-  if (!npc) return null;
-  const name = words(npc.name);
-  if (!name) return null;
+  const npc = npcOf(file, npcId);
+  const name = npc ? words(npc.name) : '';
+  if (!npc || !name) return null;
   return { name, role: words(npc.role), place: placeWords(file, words(npc.locationId)) };
 }
 
@@ -171,7 +195,7 @@ function giverOf(file: Record<string, unknown>, npcId: string | null): HookGiver
  * A pack's own giver (PF7) as a stored hook keeps it: its words as a person's are (name, role, place), and its place's
  * id, so an export writes the pack's `giver` back.
  */
-function bookGiverOf(file: Record<string, unknown>, giver: BookGiver): HookGiver & { placeId?: string } {
+function bookGiverOf(file: Record<string, unknown>, giver: BookGiver): HookGiver {
   return { name: giver.name, role: giver.role, place: placeWords(file, giver.placeId), ...(giver.placeId ? { placeId: giver.placeId } : {}) };
 }
 
@@ -179,7 +203,9 @@ function bookGiverOf(file: Record<string, unknown>, giver: BookGiver): HookGiver
  * The importer's entries for a pack's hooks (dec-12 piece B): one `adventureHook` entry each, its data the hook's
  * words and its part (#1100: the part notes read it there); and, both dropped again on export, its giver's (`giver`,
  * found from the pack's npcs and locations as it is read) and its place in the book (`order`; library entries keep no
- * order of their own). A giver the pack names in words (PF7) is kept in `giver` too, with its place's id, and is the
+ * order of their own). A giver who is the GM's alone is hidden by the entry's `gmOnly`, which an export keeps, so the pack
+ * read again hides them still. A giver
+ * the pack names in words (PF7) is kept in `giver` too, with its place's id, and is the
  * one giver an export writes back (exportPack.ts). Also the reader's notes for the import's warnings.
  */
 export function hookEntries(file: unknown): { entries: PackEntry[]; notes: string[] } {
@@ -202,6 +228,7 @@ export function hookEntries(file: unknown): { entries: PackEntry[]; notes: strin
       ...(hook.part ? { part: hook.part } : {}),
       ...(hook.suits ? { suits: hook.suitsBlocks ? written.get(hook.id)!.suits : hook.suits } : {}),
       giver: hook.giver ? bookGiverOf(record, hook.giver) : giverOf(record, hook.giverNpcId),
+      ...(giverIsGms(record, written.get(hook.id)!, hook.giverNpcId) ? { gmOnly: ['giver'] } : {}),
       order,
     },
   }));
@@ -213,6 +240,8 @@ export function readStoredHook(entry: { packEntryId: string; name: string; data:
   const data = isObject(entry.data) ? entry.data : {};
   const raw = isObject(data.giver) ? data.giver : null;
   const giverName = raw ? words(raw.name) : '';
+  const giverPlace = raw ? words(raw.placeId) : '';
+  const givenAt = words(data.givenAt);
   const book = readWordsOrBlocks(data.text);
   const suits = readWordsOrBlocks(data.suits);
   return {
@@ -223,7 +252,8 @@ export function readStoredHook(entry: { packEntryId: string; name: string; data:
     ...(suits.words ? { suits: suits.words, ...(suits.blocks ? { suitsBlocks: suits.blocks } : {}) } : {}),
     pays: words(data.pays),
     giverNpcId: words(data.giverNpcId) || null,
-    giver: raw && giverName ? { name: giverName, role: words(raw.role), place: words(raw.place) } : null,
+    ...(givenAt ? { givenAt } : {}),
+    giver: raw && giverName ? { name: giverName, role: words(raw.role), place: words(raw.place), ...(giverPlace ? { placeId: giverPlace } : {}) } : null,
     order: typeof data.order === 'number' && Number.isInteger(data.order) && data.order >= 0 ? data.order : Number.MAX_SAFE_INTEGER,
   };
 }

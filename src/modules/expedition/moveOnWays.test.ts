@@ -1,6 +1,6 @@
-// Move on's wiring, its data and rules (piece 5b-0; dec-4 pieces b and d; pt-f2, pt-f3): the ways from here, what
-// players know of each far end, each way's time in turns, the split party's refusal, and the GM's read through the
-// stand-in database. Invented places, links and people only.
+// Move on's wiring, its data and rules (piece 5b-0; dec-4 pieces b and d; pt-f2, pt-f3): the ways from here, each way's
+// time in turns, the split party's refusal, and the GM's read through the stand-in database, as Travel lists it (the
+// words of its rows alone: travelRows.test.ts). Invented places, links and people only.
 import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../core/supabase.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
@@ -8,13 +8,23 @@ import type { Barrier, Route } from '../library/routes.ts';
 import { loadWaysOn } from '../library/waysOn.ts';
 import { timeUnits } from './clock.ts';
 import { FALLBACK_MODES, pointToPoint } from './modes.ts';
-import { areaSections, destinationsOf, PLAYERS_READ_WORDS, wayMoveOf } from './moveOnRows.ts';
+import { wayMoveOf } from './moveOnRows.ts';
 import { loadReadablePlaceEntry } from './placePlay.ts';
 import { farEntryOf, loadMoveOnChecked } from './moveOnOpen.ts';
-import { loadMoveOn, moveBlocked, openRoutes, moveTime, shownOf, SPLIT_PARTY_WORDS, stepUnitHere, stepUnitOfWays, waysFrom, type MoveOnRead } from './moveOnWays.ts';
+import { loadMoveOn, moveBlocked, openRoutes, moveTime, SPLIT_PARTY_WORDS, stepUnitHere, stepUnitOfWays, waysFrom, type MoveOnRead } from './moveOnWays.ts';
+import { travelRowsOf } from './travelRows.ts';
 
 const route = (id: string, from: string, to: string, extra: Partial<Route> = {}): Route => ({ id, from, to, hidden: false, oneWay: false, ways: [{ by: 'row', name: 'Rowing', value: 1, unit: 'turn' }], ...extra });
 const plain = (r: Route) => ({ route: r, barrier: null as Barrier | null });
+/** Travel's rows of a read, each as its place and its words; turns of 10 minutes. */
+const listed = (read: MoveOnRead) => travelRowsOf(read, 'dungeon', timeUnits({ roundSeconds: 10, turnMinutes: 10, dayHours: 24 })).map((r) => [r.place, r.words]);
+/** The mere's own rows from the Jetty, as `listed` gives them. */
+const FROM_THE_JETTY = [
+  ['2. The Islet', 'rowing, 10 minutes'],
+  ['2. The Islet', 'swimming, 30 minutes'],
+  ['3. The Sea Cave', '40 minutes, past the weir’s gap'],
+  ['5. The Tower', '10 minutes, hidden from players'],
+];
 
 describe('the ways from here', () => {
   // Purpose: a link from here leads to its far end, a link to here leads back to its start, and a one-way link to here
@@ -27,17 +37,12 @@ describe('the ways from here', () => {
     ]);
   });
 
-  // Purpose: a link that gives no time has no way to tap, and a link from a place to itself goes nowhere: neither is listed.
-  it('leaves out a link with no time and a link to itself', () => {
-    expect(waysFrom([plain(route('a', 'jetty', 'islet', { ways: [] })), plain(route('b', 'jetty', 'jetty'))], 'jetty')).toEqual([]);
-  });
-
-  // Purpose: the GM's line under a destination says "hidden" for a hidden link whatever was shown, else whether a piece
-  // of the far end has been shown to the players.
-  it('marks a hidden link hidden, else shown or not yet shown', () => {
-    expect(shownOf(true, true)).toBe('hidden');
-    expect(shownOf(false, true)).toBe('shown');
-    expect(shownOf(false, false)).toBe('unshown');
+  // Purpose (SB10): a link that gives no time is listed for Travel alone, which asks for it (`untimed`); a link from a
+  // place to itself goes nowhere and is never listed.
+  it('leaves out a link to itself, and a link with no time unless it is asked for', () => {
+    const links = [plain(route('a', 'jetty', 'islet', { ways: [] })), plain(route('b', 'jetty', 'jetty'))];
+    expect(waysFrom(links, 'jetty')).toEqual([]);
+    expect(waysFrom(links, 'jetty', 'jetty', new Map(), true).map((w) => w.route.id)).toEqual(['a']);
   });
 });
 
@@ -115,28 +120,6 @@ describe('a way’s time in the campaign’s turns', () => {
   it('refuses no time and part of a turn', () => {
     expect(moveTime({ value: 0, unit: 'turn' }, 0, units)).toEqual({ refusal: expect.stringMatching(/at least 1 turn/) });
     expect(moveTime({ value: 3, unit: 'round' }, 0, units)).toEqual({ refusal: expect.stringMatching(/whole number of turns/) });
-  });
-});
-
-describe('rows under their Areas (sf-9; WT1)', () => {
-  // Purpose (⚑ 8; WT1): rows of no Area first, then the first-named Area, the others in the order their first row comes,
-  // the last-named last; each section keeps its rows' order; one section only has no heading.
-  it('orders the sections and heads them only where there are two or more', () => {
-    const rows = [
-      { id: 'a', k: 'beach' },
-      { id: 'b', k: null },
-      { id: 'c', k: 'out' },
-      { id: 'd', k: 'harbour' },
-      { id: 'e', k: 'beach' },
-    ];
-    const sections = areaSections(rows, (r) => r.k, { first: 'harbour', last: 'out' });
-    expect(sections.map((s) => [s.heading, s.rows.map((r) => r.id).join('')])).toEqual([
-      [null, 'b'],
-      ['harbour', 'd'],
-      ['beach', 'ae'],
-      ['out', 'c'],
-    ]);
-    expect(areaSections([{ k: 'harbour' }, { k: 'harbour' }], (r) => r.k).map((s) => s.heading)).toEqual([null]);
   });
 });
 
@@ -277,26 +260,14 @@ async function mere({ jettyShown = true }: { jettyShown?: boolean } = {}) {
 }
 
 describe('the GM’s read', () => {
-  // Purpose: the GM reads the ways from where the party is, each far end with its name and number, whether the
-  // campaign has made it and whether it was shown; a hidden link is marked and a one-way link to here is left out.
-  it('reads the ways on, their far ends and what players know', async () => {
+  // Purpose: the GM reads the ways from where the party is, each far end with its name and number, and whether the
+  // campaign has made it; a hidden link is marked and a one-way link to here is left out.
+  it('reads the ways on and their far ends', async () => {
     const t = await mere();
     const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
     expect(read.here).toEqual({ placeId: 'place-jetty', packId: 'pack-mere', entryId: 'jetty', name: 'The Jetty' });
     expect(read.groups).toBe(1);
-    const rows = destinationsOf(read);
-    expect(rows.map((r) => [r.number, r.name, r.shown])).toEqual([
-      ['2', 'The Islet', 'shown'],
-      ['3', 'The Sea Cave', 'unshown'],
-      ['5', 'The Tower', 'hidden'],
-    ]);
-    expect(rows[0]!.ways.map((w) => [w.word, w.time])).toEqual([
-      ['Rowing', '1 turn'],
-      ['Swimming', '3 turns'],
-    ]);
-    // A link that names no way says Move on its button; its obstacle is the row's warning.
-    expect(rows[1]!.ways.map((w) => w.word)).toEqual(['Move']);
-    expect(rows[1]!.obstacle).toBe('An obstacle, the weir’s gap: 2 turns more; you decide.');
+    expect(listed(read)).toEqual(FROM_THE_JETTY);
     // Not made yet: the move makes it from the pack first.
     expect(read.farEnds.get('cave')!.placeId).toBeNull();
     expect(read.farEnds.get('islet')!.placeId).toBe('place-islet');
@@ -362,30 +333,24 @@ describe('the GM’s read', () => {
     expect((await openRoutes(db, t.campaign, 'pack-mere', [{ route: waits }], new Map()))?.map((r) => r.route.id)).toEqual(['jetty-crypt']);
   });
 
-  // Purpose (Q1, F1 a): the GM's "Where to?" rows are in the Locations' order: a far end with no map number first, in
-  // the pack's order of its links, then by number as numbers (0 before 2, 2 before 10).
-  it('orders the GM’s rows by map number, those with none first', async () => {
+  // Purpose (SB10): Travel's rows are in the Scene's one order of places: by number as numbers (0 before 2, 2 before
+  // 10), then the far ends with no map number.
+  it('orders the GM’s rows by map number, those with none last', async () => {
     const t = await mere();
     const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
     read.farEnds.get('islet')!.number = '10';
     read.farEnds.get('cave')!.number = null;
     read.farEnds.get('tower')!.number = '0';
-    expect(destinationsOf(read).map((r) => [r.number, r.name])).toEqual([
-      [null, 'The Sea Cave'],
-      ['0', 'The Tower'],
-      ['10', 'The Islet'],
-    ]);
+    expect(listed(read).map(([place]) => place)).toEqual(['0. The Tower', '10. The Islet', '10. The Islet', 'The Sea Cave']);
   });
 
-  // Purpose (B16; pf-25): each way's button is given the way's short id, which its picture is read from, and the icon
-  // the pack names where it names one; a link that names no way has no id and no icon.
-  it('passes each way’s short id, and the icon its pack names, to its button', async () => {
+  // Purpose (SB10): a route the pack gives no time for reaches the GM's list, and says so.
+  it('reads a route with no time, for Travel to say so', async () => {
     const t = await mere();
+    const tower = t.world.tables.library_entries.find((e) => e.pack_entry_id === 'jetty-tower')!;
+    tower.data = { ...(tower.data as Record<string, unknown>), travel: undefined };
     const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
-    expect(destinationsOf(read)[0]!.ways.map((w) => [w.by, 'icon' in w])).toEqual([['row', false], ['swim', false]]);
-    expect(destinationsOf(read)[1]!.ways.map((w) => [w.by, 'icon' in w])).toEqual([['', false]]);
-    read.ways.find((w) => w.farEnd === 'islet')!.route.ways[1]!.icon = 'water-splash';
-    expect(destinationsOf(read)[0]!.ways.map((w) => [w.by, w.icon])).toEqual([['row', undefined], ['swim', 'water-splash']]);
+    expect(listed(read).at(-1)).toEqual(['5. The Tower', 'no time given, hidden from players']);
   });
 
   // Purpose: a way's step says how long with the obstacle, and the check after it with the chance of the place the
@@ -394,11 +359,10 @@ describe('the GM’s read', () => {
   it('words a way’s step, the passing place’s chance in its Then line', async () => {
     const t = await mere();
     const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
-    const key = destinationsOf(read)[1]!.ways[0]!.key;
-    const move = wayMoveOf(read, 'cave', key, { name: 'Lurkers', chance: { die: 'd6', on: [1] } });
+    const move = wayMoveOf(read, 'cave', 'cave-jetty|',{ name: 'Lurkers', chance: { die: 'd6', on: [1] } });
     expect(move.title).toBe('Move to 3. The Sea Cave');
     expect('where' in move).toBe(false);
-    expect(wayMoveOf(read, 'islet', destinationsOf(read)[0]!.ways[0]!.key, null).title).toBe('Rowing to 2. The Islet');
+    expect(wayMoveOf(read, 'islet', 'jetty-islet|row', null).title).toBe('Rowing to 2. The Islet');
     expect(move.takes).toBe('2 turns, and 2 more for the obstacle: 4 turns.');
     expect(move.then).toBe('Lurkers, with the Weir’s chance: 2 in 6.');
     expect(move.obstacle).toEqual({ name: 'the weir’s gap', extra: '2 turns more.', note: 'Only at slack water.', needsApproval: true });
@@ -417,65 +381,67 @@ describe('the GM’s read', () => {
     expect(((await loadMoveOn(db, t.campaign, t.expedition)) as MoveOnRead).wayOut).toBe(true);
   });
 
-  // Purpose: while nothing of the place the party is in has been shown, players get no ways at all (mc-28b), so no
-  // GM row may say the players know a far end, even one shown on an earlier visit.
-  it('says no far end is shown while nothing of here has been shown', async () => {
+  // Purpose: the GM's ways don't wait for anything to be shown: the same rows while nothing of here has been.
+  it('lists the same ways while nothing of here has been shown', async () => {
     const t = await mere({ jettyShown: false });
-    const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
-    expect(destinationsOf(read).map((r) => r.shown)).toEqual(['unshown', 'unshown', 'hidden']);
+    expect(listed((await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead)).toEqual(FROM_THE_JETTY);
   });
 
-  // Purpose (#805's ⚑ 1, ruled A, 9 Dec 2026): a hidden way that waits for the GM (`onlyAfter`) reads "hidden" while
-  // closed; once the GM opens it the players are sent it, so the row no longer says hidden; its Undo makes it hidden again.
+  // Purpose (#805's ⚑ 1, ruled A, 9 Dec 2026): a hidden way that waits for the GM (`onlyAfter`) reads "not open" while
+  // closed; once the GM opens it the players are sent it, so the row doesn't say hidden; its Undo closes it again.
   it('stops calling an opened `onlyAfter` way hidden, as campaign_ways_on sends it', async () => {
     const t = await mere();
     const db = t.world.db as unknown as Db;
     const tower = t.world.tables.library_entries.find((e) => e.pack_entry_id === 'jetty-tower')!;
     tower.data = { ...(tower.data as Record<string, unknown>), onlyAfter: {} };
-    const towerRow = async () => destinationsOf((await loadMoveOn(db, t.campaign, t.expedition)) as MoveOnRead).find((r) => r.name === 'The Tower')!;
-    expect((await towerRow()).shown).toBe('hidden');
+    const towerWords = async () => listed((await loadMoveOn(db, t.campaign, t.expedition)) as MoveOnRead).find(([place]) => place === '5. The Tower')![1];
+    expect(await towerWords()).toMatch(/^not open/);
     const opened = { id: 'state-tower', campaign_id: t.campaign, pack_id: 'pack-mere', route_entry_id: 'jetty-tower', state: 'opened', label: '5. The Tower', undone: false };
     t.world.tables.way_states.push(opened);
-    expect((await towerRow()).shown).toBe('unshown');
+    expect(await towerWords()).toBe('10 minutes');
     opened.undone = true;
-    expect((await towerRow()).shown).toBe('hidden');
+    expect(await towerWords()).toMatch(/^not open/);
   });
 
-  // Purpose: a piece shown during an expedition that was later undone doesn't count, as campaign_ways_on has it.
-  it('doesn’t count a far end shown only in an undone expedition', async () => {
+  // Purpose: the read counts the party's groups, so Move on knows the party is split before it sends anything. A group
+  // counts while someone in play is in it: one that joined up again, or whose only member is out of play, keeps its last
+  // visit open and is not counted (#2179); where the groups can't be read, there is no read.
+  it('counts a split party’s groups, each with someone in it', async () => {
     const t = await mere();
-    t.world.tables.expeditions.push({ ...t.world.tables.expeditions.find((x) => x.id === t.expedition)!, id: 'expedition-undone', undone: true });
-    const islet = t.world.tables.group_places.find((g) => g.id === 'visit-islet')!;
-    islet.expedition_id = 'expedition-undone';
-    const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
-    expect(destinationsOf(read)[0]!.shown).toBe('unshown');
-  });
-
-  // Purpose: the read counts the party's groups, so Move on knows the party is split before it sends anything.
-  it('counts a split party’s groups', async () => {
-    const t = await mere();
+    const db = t.world.db as unknown as Db;
+    const groups = async () => (await loadMoveOn(db, t.campaign, t.expedition))?.groups;
+    const moss = t.world.addCharacter(t.campaign, 'Moss');
+    await t.world.db.rpc('choose_party_group', { actor: moss });
     t.visit('visit-g2', 'place-islet', 2);
-    const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
-    expect(read.groups).toBe(2);
-    expect(moveBlocked(read.groups)).toBe(SPLIT_PARTY_WORDS);
+    expect(await groups()).toBe(2);
+    expect(moveBlocked(2)).toBe(SPLIT_PARTY_WORDS);
+    const row = t.world.tables.actors.find((a) => a.id === moss)!;
+    row.status = 'dead';
+    expect(await groups()).toBe(1);
+    row.status = 'active';
+    expect(await groups()).toBe(2);
+    await t.world.db.rpc('join_party_groups', { campaign: t.campaign, from_group: 2, into_group: 1 });
+    expect(t.world.tables.group_places.find((g) => g.id === 'visit-g2')).toMatchObject({ moved_on: false, undone: false });
+    expect(await groups()).toBe(1);
+    const real = db.from.bind(db);
+    vi.spyOn(db, 'from').mockImplementation(((name: string) => (name === 'party_group_members' ? { select: () => ({ eq: () => Promise.resolve({ data: null, error: { message: 'offline' } }) }) } : real(name as never))) as never);
+    expect(await groups()).toBeUndefined();
   });
 
-  // Purpose (sf-9, F22, finding 21; WT1 A): under a place not shown, the GM's row says what the party's players read,
-  // from their own read: "3. Unexplored" in a pack with no Areas; nothing under a place shown or a hidden way.
-  it('says under a place not shown what its players read', async () => {
+  // Purpose (#2179): the party's own group, group 1, always counts, as the database's check has it: with nobody left in
+  // play there and the others in Group 2, the move is still refused before it is sent.
+  it('counts the party’s own group though nobody in play is in it', async () => {
     const t = await mere();
-    const rows = destinationsOf((await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead);
-    expect(rows.map((r) => [r.name, r.players, r.area])).toEqual([
-      ['The Islet', null, null],
-      ['The Sea Cave', '3. Unexplored', null],
-      ['The Tower', null, null],
-    ]);
+    const moss = t.world.addCharacter(t.campaign, 'Moss');
+    await t.world.db.rpc('choose_party_group', { actor: moss });
+    t.visit('visit-g2', 'place-jetty', 2);
+    t.world.tables.actors.find((a) => a.name === 'Wren')!.status = 'dead';
+    expect((await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition))!.groups).toBe(2);
   });
 
-  // Purpose (sf-9; WT1 A, ⚑ 8, sf-19): where the ways lead into two Areas, the GM's rows stand under each Area's name,
-  // the party's own first; a place in an Area the players have not been to reads "Unexplored, under “Elsewhere”", one
-  // in theirs "4. Unexplored".
-  it('heads the GM’s rows by Area, the party’s first, and says Elsewhere where the players read it', async () => {
+  // Purpose (97-G26): Travel has no Area headings. A way that leads out of the party's Area says so in its line, and the
+  // order stays the one order of places.
+  it('says which way leads out of the party’s Area', async () => {
     const t = await mere();
     const entries = t.world.tables.library_entries;
     const setParent = (id: string, parentId: string) => {
@@ -489,45 +455,32 @@ describe('the GM’s read', () => {
     setParent('cave', 'beach');
     const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
     expect(read.hereArea).toBe('harbour');
-    expect(destinationsOf(read).map((r) => [r.area, r.number, r.name, r.players])).toEqual([
-      ['The Drowned Harbour', '2', 'The Islet', null],
-      ['The Drowned Harbour', '4', 'The Weir', '4. Unexplored'],
-      ['The Drowned Harbour', '5', 'The Tower', null],
-      ['The Shingle Beach', '3', 'The Sea Cave', PLAYERS_READ_WORDS.elsewhere],
+    expect(listed(read).slice(2)).toEqual([
+      ['3. The Sea Cave', '40 minutes, past the weir’s gap, out of the Drowned Harbour'],
+      ['4. The Weir', 'walking, 20 minutes'],
+      ['5. The Tower', '10 minutes, hidden from players'],
     ]);
-    expect(PLAYERS_READ_WORDS.elsewhere).toBe('Unexplored, under “Elsewhere”');
-    expect(PLAYERS_READ_WORDS.eye).toBe('Not shown yet. Players read:');
   });
 
-  // Purpose (review nit 4): a far end whose parent the pack doesn't have gets no Area heading, never the parent's raw id.
-  it('gives no heading for a parent the pack does not have', async () => {
+  // Purpose (review nit 4): a far end whose parent the pack doesn't have never shows the parent's raw id.
+  it('never says a parent the pack does not have', async () => {
     const t = await mere();
     const cave = t.world.tables.library_entries.find((x) => x.kind === 'location' && x.pack_entry_id === 'cave')!;
     cave.data = { ...(cave.data as Record<string, unknown>), parentId: 'gone-area' };
-    const rows = destinationsOf((await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead);
-    expect(rows.find((r) => r.name === 'The Sea Cave')?.area).toBeNull();
+    const rows = listed((await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead);
+    expect(rows).toEqual(FROM_THE_JETTY);
     expect(JSON.stringify(rows)).not.toContain('gone-area');
   });
 
-  // Purpose (cs-22): when the players' own read fails, the GM's read still comes back, says that read failed, and its
-  // lines go by the far end's number.
-  it('says when the players’ read failed, and goes by the number', async () => {
+  // Purpose (97-G26): Travel says nothing of what the players read, so it asks for none of it: not their own ways, not
+  // what was shown to them.
+  it('reads nothing of what the players were shown', async () => {
     const t = await mere();
     const db = t.world.db as unknown as Db;
-    const real = db.rpc.bind(db);
-    vi.spyOn(db, 'rpc').mockImplementation(((name: string, args: never) => (name === 'campaign_ways_on' ? Promise.resolve({ data: null, error: { message: 'offline' } }) : real(name as never, args))) as never);
-    const read = (await loadMoveOn(db, t.campaign, t.expedition)) as MoveOnRead;
-    expect(read.playersUnread).toBe(true);
-    expect(destinationsOf(read).map((r) => r.players)).toEqual([null, '3. Unexplored', null]);
-  });
-
-  // Purpose: while the players have no ways (nothing of here shown yet), the GM's line says the far end by its number,
-  // as they will read it in a known Area, and never fails the read.
-  it('says a far end by its number while the players have no ways yet', async () => {
-    const t = await mere({ jettyShown: false });
-    const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
-    expect(read.playersUnread).toBe(false);
-    expect(destinationsOf(read).map((r) => r.players)).toEqual(['2. Unexplored', '3. Unexplored', null]);
+    const [rpc, from] = [vi.spyOn(db, 'rpc'), vi.spyOn(db, 'from')];
+    expect(await loadMoveOn(db, t.campaign, t.expedition)).not.toBeNull();
+    expect(rpc.mock.calls.map(([name]) => name)).not.toContain('campaign_ways_on');
+    expect(from.mock.calls.map(([table]) => table)).not.toContain('piece_shows');
   });
 
   // Purpose: a player's device gets no ways from this read: routes are the GM's (pt-f3), so the far ends and the
@@ -563,11 +516,7 @@ describe('a place made before its entry was renamed (#315 part c)', () => {
     rename(t, 'islet', 'islet-camp');
     const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
     expect(read.here).toEqual({ placeId: 'place-jetty', packId: 'pack-mere', entryId: 'jetty-landing', name: 'The Jetty' });
-    expect(destinationsOf(read).map((r) => [r.number, r.name, r.shown])).toEqual([
-      ['2', 'The Islet', 'shown'],
-      ['3', 'The Sea Cave', 'unshown'],
-      ['5', 'The Tower', 'hidden'],
-    ]);
+    expect(listed(read)).toEqual(FROM_THE_JETTY);
     expect(read.farEnds.get('islet-camp')!.placeId).toBe('place-islet');
     expect(t.world.tables.places.map((p) => p.pack_entry_id)).toEqual(['jetty', 'islet']);
   });
@@ -578,7 +527,7 @@ describe('a place made before its entry was renamed (#315 part c)', () => {
     const t = await mere();
     rename(t, 'islet', 'islet-camp', false);
     const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
-    expect(destinationsOf(read).find((r) => r.name === 'The Islet')?.number).toBe('2');
+    expect(listed(read)[0]![0]).toBe('2. The Islet');
   });
 
   // Purpose: a route that opens after a visit to a renamed place opens on a visit to the place made under its old id.
@@ -643,11 +592,7 @@ describe('a place made before its entry was renamed (#315 part c)', () => {
     const t = await mere();
     rename(t, 'islet', 'islet-camp', false);
     const { read, gm, players } = await bothRead(t);
-    expect(destinationsOf(read).map((r) => [r.number, r.name, r.shown])).toEqual([
-      ['2', 'The Islet', 'shown'],
-      ['3', 'The Sea Cave', 'unshown'],
-      ['5', 'The Tower', 'hidden'],
-    ]);
+    expect(listed(read)).toEqual(FROM_THE_JETTY);
     expect(read.farEnds.get('islet-camp')!.placeId).toBe('place-islet');
     expect(gm).toEqual(players);
   });
@@ -679,16 +624,16 @@ describe('a hidden way the GM shows (DT3, way.reveal; #949)', () => {
       t.world.signInAs(t.gm);
       return (ways ?? []).map((w) => w.routeId);
     };
-    const gmRow = async () => destinationsOf((await loadMoveOn(db, t.campaign, t.expedition)) as MoveOnRead).find((r) => r.name === 'The Tower')?.shown;
+    const gmRow = async () => listed((await loadMoveOn(db, t.campaign, t.expedition)) as MoveOnRead).find(([place]) => place === '5. The Tower')?.[1];
     expect(await playersSee()).not.toContain('entry-route-jetty-tower');
-    expect(await gmRow()).toBe('hidden');
+    expect(await gmRow()).toBe('10 minutes, hidden from players');
     const shown = await db.rpc('reveal_way', { campaign: t.campaign, pack: 'pack-mere', route: 'jetty-tower', shown: true, label: '5. The Tower' });
     expect(shown.error).toBeNull();
     expect(await playersSee()).toContain('entry-route-jetty-tower');
-    expect(await gmRow()).toBe('unshown');
+    expect(await gmRow()).toBe('10 minutes');
     expect((await db.rpc('reveal_way', { campaign: t.campaign, pack: 'pack-mere', route: 'jetty-tower', shown: false })).error).toBeNull();
     expect(await playersSee()).not.toContain('entry-route-jetty-tower');
-    expect(await gmRow()).toBe('hidden');
+    expect(await gmRow()).toBe('10 minutes, hidden from players');
   });
 });
 
@@ -717,11 +662,11 @@ describe('how long Move on’s read waits (FB-3)', () => {
     wayStates: t.world.tables.way_states.filter((w) => w.campaign_id === t.campaign && !w.undone),
   });
 
-  // Purpose: Move on's read waits at most 7 round trips in a row read afresh (12 before FB-3) and 5 from the GM's
+  // Purpose: Move on's read waits at most 6 round trips in a row read afresh (12 before FB-3) and 4 from the GM's
   // Scene's slice (10 before); with Areas over its places and a lock whose key the party carries, 10 and 8 (16 and 14
-  // before). It sends no more requests than before (36 and 65), so the per-tap count the speed gate holds stays.
+  // before). It sends 31 and 60 requests (36 and 65 before #1681: Travel's rows say nothing of what players know).
   it('waits fewer round trips in a row, with no more requests', async () => {
-    for (const [make, fresh, fromSlice, requests] of [[mere, 7, 5, 36], [deep, 10, 8, 65]] as const) {
+    for (const [make, fresh, fromSlice, requests] of [[mere, 6, 4, 31], [deep, 10, 8, 60]] as const) {
       const t = await make();
       const slow = rounds(t.world.db as unknown as Db);
       expect(await loadMoveOn(slow.db, t.campaign, t.expedition)).not.toBeNull();
@@ -740,7 +685,7 @@ describe('how long Move on’s read waits (FB-3)', () => {
     const fresh = await loadMoveOn(db, t.campaign, t.expedition);
     expect(fresh).not.toBeNull();
     expect(fresh!.keys.get('brass-key')).toEqual({ name: 'Brass key', carriers: ['Wren'] });
-    expect(destinationsOf(fresh!).map((d) => d.name)).toContain('The Vault');
+    expect(listed(fresh!)).toContainEqual(['7. The Vault', '10 minutes, locked']);
     expect(await loadMoveOnChecked(db, t.campaign, t.expedition, sliceOf(t))).toEqual(fresh);
   });
 
