@@ -90,6 +90,15 @@ describe("the Magic tab's pack fields (#1738)", () => {
     expect(magicTabNotes(fen({ patrons: [{ id: 'reed-warden', imageId: 'warden' }] }))).toEqual([`patrons: "reed-warden": has a picture (imageId) and no imageCredit; name its artist.`]);
   });
 
+  // Purpose: an item's `spells` that is no list of ids is named, and so is each id that points to nothing (#2139). A pack
+  // that needs another may name that pack's spells, so an id is not noted there; a wrong shape still is.
+  it("notes an item's spells that are no list of ids, or name nothing", () => {
+    const items = [{ id: 'damp-scroll', spells: ['mist', 'ex-frost'] }, { id: 'torn-scroll', spells: 'mist' }, { id: 'odd-scroll', spells: [{ spellId: 'mist' }] }, { id: 'reed-scroll', spells: ['lamp'] }];
+    const shape = [`items: "torn-scroll": spells should be a list of spell ids.`, `items: "odd-scroll": spells should be a list of spell ids.`];
+    expect(magicTabNotes(fen({ items }))).toEqual([`items: "damp-scroll": spells names "ex-frost", which isn't a spell in this pack.`, ...shape]);
+    expect(magicTabNotes({ meta: { requires: ['fen-rules'] }, items })).toEqual(shape);
+  });
+
   // Purpose: npm run pack:check prints these among its Format notes and still ends with exit code 0.
   it('is printed by pack:check, which still passes', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'magic-tab-')), 'fen.pack.json');

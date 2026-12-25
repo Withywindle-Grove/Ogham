@@ -1,6 +1,6 @@
 // The Magic tab's pack fields (#1738; specs/magic-tab.md, MGT1; 07, "The Magic tab's fields"): one reader for each, with
 // what stands in when a pack leaves it out. No screen reads them yet. Pure; never throws on odd input. The patron's
-// picture is `pictureOf` (packArt.ts) with the artist's name read here. Not `items[].spells`: that is #2139.
+// picture is `pictureOf` (packArt.ts) with the artist's name read here.
 import { isSetIconName, type SetIconName } from '../../ui/iconSet.ts';
 import { pictureOf, type EntryPicture } from './packArt.ts';
 import type { PackEntry } from './packFile.ts';
@@ -117,6 +117,12 @@ export function magicActivitiesOf(downtime: unknown, caster: { classIds: readonl
     .filter((a) => texts(a.castingTypes).includes(caster.castingType) || texts(a.classes).some((id) => caster.classIds.includes(id)))
     .map((a) => ({ id: text(a.id), name: text(a.name) || text(a.id), icon: icon(a.icon) ?? 'hourglass', button: text(a.button) || 'Downtime', data: a }));
 }
+
+/**
+ * The ids of the spells that a scroll or a book holds, each once; none when the pack names none. `item` is a line's copy
+ * or a library entry's data: the database leaves `spells` off both for a player while anything of the thing is hidden.
+ */
+export const heldSpellsOf = (item: Record<string, unknown>): string[] => [...new Set(texts(item.spells))];
 
 export const SCROLL_COPY_FAILURES = ['never', 'nextLevel', 'again'] as const;
 export const SCROLL_COPY_TIMES = ['anyTime', 'downtime'] as const;

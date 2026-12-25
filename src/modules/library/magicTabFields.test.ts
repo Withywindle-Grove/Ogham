@@ -2,7 +2,7 @@
 // content only: the Fen rules' reed circle and its Warden.
 import { describe, expect, it } from 'vitest';
 import { packFile } from './exportPack.ts';
-import { magicActivitiesOf, magicSectionShown, patronKindOf, patronPictureOf, powerIconOf, powerLimitOf, scrollCopyOf } from './magicTabFields.ts';
+import { heldSpellsOf, magicActivitiesOf, magicSectionShown, patronKindOf, patronPictureOf, powerIconOf, powerLimitOf, scrollCopyOf } from './magicTabFields.ts';
 import { readPackJson } from './packFile.ts';
 import { storedDowntime, withStoredLists } from './storedLists.ts';
 
@@ -96,6 +96,14 @@ describe("the Magic tab's pack fields (#1738)", () => {
     expect(patronPictureOf({ kind: 'patron', data: {} }, 'p1')).toBeNull();
     const { file } = packFile({ name: 'Fen rules', version: '1', kind: 'setting' }, pack.entries);
     expect((file.patrons as Record<string, unknown>[])[0]).not.toHaveProperty('imageAlt');
+  });
+
+  // Purpose: the spells a scroll holds are read from its imported entry, each once; a thing with none, or with a wrong
+  // shape, holds none (#2139).
+  it('reads the spells a scroll holds', () => {
+    const pack = read({ items: [{ id: 'damp-scroll', name: 'Damp scroll', spells: ['mist', ' lamp ', 'mist', 3] }, { id: 'reed-token', name: 'Reed token' }, { id: 'torn-scroll', name: 'Torn scroll', spells: 'mist' }] });
+    const held = (id: string) => heldSpellsOf(pack.entries.find((e) => e.kind === 'item' && e.packEntryId === id)!.data);
+    expect([held('damp-scroll'), held('reed-token'), held('torn-scroll')]).toEqual([['mist', 'lamp'], [], []]);
   });
 
   // Purpose: a top-level downtime is kept with its activities, stored with the pack, and exported again; the file's own
