@@ -1,10 +1,10 @@
-// The GM's note on what a player added (PLT10; ptb-26; #1825, migration PM2). Data and logic only: the tile is #1843.
+// The GM's note on what a player added (PLT10; ptb-26; #1825, migration PM2). The tile: src/app/GmAddedNotes.tsx (#1843).
 // A player's coin and items count at once. The GM reads one note for each player, worked out by the database from the
 // log (public.added_notes): only that it was put away is stored. No player reads any of it.
 //   added.putAway   the GM puts a player's note away (✕), on all the GM's devices; Undo opens it again
 //   added.takeBack  the note's Undo: what is left of what the player added goes, in one step
 import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
-import { coinChange, type LogEvent, type LogSentence } from '../../core/events.ts';
+import { coinChange, groupEntries, loadCommandLog, type LogEntry, type LogEvent, type LogSentence } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 
 /** What kind of thing was added; `points`: skill points the player moved (#1826). */
@@ -148,3 +148,16 @@ export const takeBackAdded = defineCommand({
     );
   },
 });
+
+/**
+ * The lines of one take-back as a player reads them, when it took what they had added themselves; null for anyone else,
+ * and when nothing was left to take. A line in the log says what went and from where, never whose note it was.
+ */
+export async function loadTakenFrom(db: Db, campaignId: string, requestId: string, playerUserId: string): Promise<LogEntry | null> {
+  const lines = await loadCommandLog(db, campaignId, 'added.takeBack');
+  const [entry] = groupEntries((lines ?? []).filter((e) => e.requestId === requestId));
+  if (!entry) return null;
+  const rows = [...new Set(entry.events.map((e) => (e.targetTable === 'inventory_lines' ? addedOf(e).of : String(e.targetId))))];
+  const { data } = await db.from('events').select('id').eq('campaign_id', campaignId).eq('actor_user_id', playerUserId).in('type', ['inventory.add', 'purse.add', 'character.movePoints']).in('target_id', rows).limit(1);
+  return data && data.length > 0 ? entry : null;
+}
