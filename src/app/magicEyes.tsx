@@ -27,7 +27,11 @@ export interface MagicEyes {
 /** What names the item: its key in the log and the place it is at (none: an encounter's, away from one), or the line someone carries. */
 export type MagicAt = { placeId?: string; itemKey: string } | { lineId: string };
 
-/** One item's eyes, read again after a change of any device of the GM's. `eyes` null: being read, unread, or no magic item with rows. */
+/**
+ * One item's eyes, read again after a change of any device of the GM's. `eyes` null: being read, unread, or no magic item
+ * with rows. `failed`: they couldn't be read, or the database has no such item at the place. A line that is no magic item
+ * is no failure: every line someone carries is asked.
+ */
 export function useMagicEyes({ db, user, campaignId, at, explain }: { db: Db; user: CurrentUser; campaignId: string; at: MagicAt | null; explain: Explain }): { eyes: MagicEyes | null; failed: boolean; retry: () => void } {
   const { asked, tap, glowClass } = useEyeTaps(explain);
   const version = useMagicRowVersion();
@@ -47,7 +51,7 @@ export function useMagicEyes({ db, user, campaignId, at, explain }: { db: Db; us
       .then((found) => {
         if (mine !== reads.current) return;
         if (found === null) setRead((was) => ({ here, found: was?.here === here ? was.found : null, failed: true }));
-        else setRead({ here, found: found === 'none' ? null : found, failed: false });
+        else setRead(found === 'none' ? { here, found: null, failed: !('lineId' in at) } : { here, found, failed: false });
       });
     const newest = reads;
     return () => {
