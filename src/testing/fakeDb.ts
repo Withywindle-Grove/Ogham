@@ -6798,8 +6798,9 @@ export function createFakeDb(): FakeWorld {
     // Like public.campaign_ways_on (mc-28, …_dec_hd2_ways_on_read.sql): for each group the reader is in (the GM:
     // every group), the routes leaving its current place when that place came from a pack still attached. Never a
     // hidden route (anything but a plain false or absent `hidden`, read on the whole entry); the far end's place and
-    // players' name only once a piece of it has been shown to the group, else null; no pack ids. And no row at all
-    // for a group until a piece of the place it is at now has been shown to it (mc-28b), on any visit (mc-28c).
+    // players' name only once something of it has been shown to the group, else null; no pack ids. And no row at all
+    // for a group until something of the place it is at now has been shown to it (mc-28b), on any visit (mc-28c). Shown: as
+    // private.place_shown says, a row of the book's text or an old piece (the final review of the Scene, N7).
     // Since sf-9 (…_sf_9_ways_on_number_elsewhere.sql; sf-19): `to_number`, the far place's map number (its location's
     // `key`, when text), only for a place explored or whose container (`parentId`) the group knows: one of its visits
     // stood at that container or inside it, at any depth, shown or not; with no container, at a place that has none
@@ -6808,7 +6809,7 @@ export function createFakeDb(): FakeWorld {
     // `playerView.name` when text; never the container's own name, and null when it was given neither.
     // Since the review of #122: the container is named only when it is an Area (its `type`, as every reader reads it,
     // trimmed and read by its pack's format version, is an Area: a version 1 to 3 pack's `site`, a version 4 pack's
-    // `area`; p2p-1, lb-18; …_place_words_357_stored_types.sql) or the group has itself explored it (a piece of it
+    // `area`; p2p-1, lb-18; …_place_words_357_stored_types.sql) or the group has itself explored it (something of it
     // shown): a visit alone names an Area only, never a Location.
     // A far place whose `parentId` the pack files among its GM-only fields leads elsewhere unless explored, and has no
     // number either way; a visited place that hides its own does not count as standing in no Area. A players' name
@@ -6816,7 +6817,7 @@ export function createFakeDb(): FakeWorld {
     // Each of the campaign's places is matched by the id its entry has now (…_renamed_place_reads_465.sql), and so are the
     // ids a route names (…_renamed_route_ends_465.sql).
     // `to_number` is the GM's own, null for a player and where the GM reads as one (sfm-3, #2045).
-    // mirrors: public.campaign_ways_on from 20261226021642_scene_2045_no_room_numbers.sql
+    // mirrors: public.campaign_ways_on from 20261227000032_scene_review_ways_on_book_rows.sql
     campaign_ways_on: ({ campaign, as_player }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       withGroupRows();
@@ -6832,14 +6833,8 @@ export function createFakeDb(): FakeWorld {
           .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
         const here = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone && p.pack_entry_id);
         if (!here || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === here.pack_id)) continue;
-        // Whether a piece of a place has been shown to this group, on any visit (as What we know decides).
-        const shownToGroup = (placeId: unknown) =>
-          tables.group_places.some(
-            (v) =>
-              v.campaign_id === campaign && v.place_id === placeId && Number(v.group_number) === group && !v.undone &&
-              tables.expeditions.some((x) => x.id === v.expedition_id && !x.undone) &&
-              visitShown(v.id),
-          );
+        // Whether something of a place is shown to this group, as the place's card decides it: a row of the book's text too.
+        const shownToGroup = (placeId: unknown) => placeShown(campaign, group, placeId);
         // mc-28b and mc-28c (2026-11-12): no ways at all for a group until something of the place it is at now has
         // been shown to it, on this visit or an earlier one.
         if (!shownToGroup(here.id)) continue;
