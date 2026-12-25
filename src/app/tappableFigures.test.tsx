@@ -29,7 +29,7 @@ beforeEach(() => {
   forgetFileLinks();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -144,7 +144,9 @@ async function toSheet(user: User) {
 describe('every worked-out figure tappable wherever it appears (bq-2)', () => {
   it("the Player screen's skill pop-up has the full sheet's breakdown for the same skill", async () => {
     // Purpose: a skill opens the same breakdown on the Player screen as on the full sheet (the rules, the class, the
-    // kindred, which counts), not only its odds.
+    // kindred, which counts), not only its odds. Today's Skills list, which goes with #1850: the new page's Skills book
+    // says a percent and the book's roll (ptb-3; playerPageRight.test.tsx, skillOneRow.test.tsx).
+    window.history.replaceState(null, '', '/');
     fenWorld('descending-sum');
     const user = await openPlayer();
     const skills = within(await screen.findByRole('region', { name: 'Skills' }));
@@ -191,6 +193,8 @@ describe('every worked-out figure tappable wherever it appears (bq-2)', () => {
     // Purpose: sq-4 as the At hand pop-up keeps it (tfh-1, 2026-11-19; page M2, frame M2l): on the Player tab the weapon's
     // name opens its pop-up, which holds the same rolls as the Attack view (as-1: the class at this level, the score's
     // modifier, the weapon's die, each its own figure), agreeing with the block's roll lines; no Attack row to open.
+    // Today's pop-up, which goes with #1850: the new one is ptb-24's (itemPopUpPage.test.tsx, "a weapon in the one pop-up").
+    window.history.replaceState(null, '', '/');
     const { campaign, tam } = fenWorld('ascending');
     spearInHand(campaign, tam);
     const user = await openPlayer();
@@ -215,7 +219,9 @@ describe('every worked-out figure tappable wherever it appears (bq-2)', () => {
   it("At hand's Attack opens the Attack sheet with the same parts and their sources and the rules, and no fight rules line", async () => {
     // Purpose: ah-1 as reordered by as-1: Attack is a sheet until M6, holding every to-hit and damage part with its own
     // figure (the class at this level, the score, the weapon's die); it ends with its rows, with no line that rolling
-    // comes later (tfw-3, 2026-11-19).
+    // comes later (tfw-3, 2026-11-19). Today's button, which goes with #1850 (the spec's PLT13): the new page's weapon has
+    // its rolls and their parts in the pop-up behind its name (ptb-24; itemPopUpPage.test.tsx).
+    window.history.replaceState(null, '', '/');
     const { campaign, tam } = fenWorld('ascending');
     spearInHand(campaign, tam);
     const user = await openPlayer();
