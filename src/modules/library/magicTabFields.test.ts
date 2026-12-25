@@ -1,0 +1,123 @@
+// The Magic tab's pack fields, imported and read back with their fallbacks (#1738; specs/magic-tab.md, MGT1). Invented
+// content only: the Fen rules' reed circle and its Warden.
+import { describe, expect, it } from 'vitest';
+import { packFile } from './exportPack.ts';
+import { magicActivitiesOf, magicSectionShown, patronKindOf, patronPictureOf, powerIconOf, powerLimitOf, scrollCopyOf } from './magicTabFields.ts';
+import { readPackJson } from './packFile.ts';
+import { storedDowntime, withStoredLists } from './storedLists.ts';
+
+const CIRCLE = { id: 'circle', name: 'Reed circle', tile: 'Circle', word: 'circle', disfavour: { label: 'Silence', ruleId: 'circle-disfavour' }, icons: { favoured: 'sun', disfavoured: 'moon' }, realmLabel: 'Water', symbolItemId: 'reed-token' };
+const RESEARCH = { id: 'research', name: 'Research', classes: ['reed-speaker'], icon: 'calendar', button: 'Study' };
+const PRAY = { id: 'vigil', name: 'Vigil', castingTypes: ['divine'] };
+
+const read = (more: Record<string, unknown>) => {
+  const result = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { id: 'fen-rules', name: 'Fen rules', version: '1', kind: 'setting' }, items: [{ id: 'reed-token', name: 'Reed token' }], ...more }));
+  if (!result.ok) throw new Error(result.message);
+  return result.pack;
+};
+
+describe("the Magic tab's pack fields (#1738)", () => {
+  // Purpose: the import keeps each field on its entry as written, and the readers give it back.
+  it('keeps the fields through the import', () => {
+    const pack = read({
+      rulesSets: [{ id: 'fen-settings', name: 'Fen', patronKinds: [CIRCLE], magic: { text: 'x', sections: [{ heading: 'Praying', castingTypes: ['divine'] }] } }],
+      classes: [{ id: 'reed-speaker', name: 'Reed speaker', abilities: [{ name: 'Fen sight', icon: 'moon' }], spellcasting: { scrollCopy: { onFailure: 'never', when: 'downtime' } } }],
+      spells: [{ id: 'mist', name: 'Mist', icon: 'moon', usage: { per: 'week', times: 3 } }],
+    });
+    const data = (kind: string) => pack.entries.find((e) => e.kind === kind)!.data;
+    expect(patronKindOf([data('rulesSet')], 'circle')).toEqual(CIRCLE);
+    expect(magicSectionShown(data('rulesSet').magic, 'Praying', 'arcane')).toBe(false);
+    expect(powerIconOf((data('class').abilities as Record<string, unknown>[])[0]!)).toBe('moon');
+    expect(scrollCopyOf(data('class').spellcasting)).toEqual({ onFailure: 'never', when: 'downtime' });
+    expect(powerIconOf(data('spell'))).toBe('moon');
+    expect(powerLimitOf(data('spell'), { usesPerDay: 1 }, 1)).toEqual({ per: 'week', times: 3 });
+  });
+
+  // Purpose: a patron with no kind, or an unknown one, takes the first kind; with no kinds, the app's words and its own
+  // icons (null); a kind that leaves a field out takes that word alone.
+  it('falls back for a kind of patron', () => {
+    const set = { patronKinds: [CIRCLE, { id: 'demon', word: 'demon' }] };
+    expect(patronKindOf([set], undefined).id).toBe('circle');
+    expect(patronKindOf([set], 'nothing').id).toBe('circle');
+    expect(patronKindOf([set], 'demon')).toMatchObject({ word: 'demon', tile: 'Patron', disfavour: { label: 'Disfavour', ruleId: '' } });
+    expect(patronKindOf([{}], 'demon')).toEqual({ id: '', name: 'Patron', tile: 'Patron', word: 'deity', disfavour: { label: 'Disfavour', ruleId: '' }, icons: { favoured: null, disfavoured: null }, realmLabel: '', symbolItemId: '' });
+  });
+
+  // Purpose: a section no kind of caster is given is for every caster.
+  it('shows an unmarked section to every caster', () => {
+    const magic = { sections: [{ heading: 'Praying', castingTypes: ['divine'] }] };
+    expect(magicSectionShown(magic, 'Praying', 'divine')).toBe(true);
+    expect(magicSectionShown(magic, 'Casting', 'arcane')).toBe(true);
+    expect(magicSectionShown(undefined, 'Casting', 'arcane')).toBe(true);
+  });
+
+  // Purpose: a power's icon is the sun without one, or with one the app lacks.
+  it("falls back to the sun for a power's icon", () => {
+    expect(powerIconOf({})).toBe('sun');
+    expect(powerIconOf({ icon: 'ex-fog' })).toBe('sun');
+  });
+
+  // Purpose: the spell's own usage wins over known.usesPerDay (the order, turned round, fails here); byLevel takes the
+  // highest row reached; with no row reached the class's count stands; with neither there is no limit.
+  it("reads a power's limit, the spell's usage first", () => {
+    const spell = { usage: { per: 'week', byLevel: [{ level: 5, times: 3 }, { level: 2, times: 2 }] } };
+    expect(powerLimitOf(spell, { usesPerDay: 1 }, 4)).toEqual({ per: 'week', times: 2 });
+    expect(powerLimitOf(spell, { usesPerDay: 1 }, 5)).toEqual({ per: 'week', times: 3 });
+    expect(powerLimitOf(spell, { usesPerDay: 1 }, 1)).toEqual({ per: 'day', times: 1 });
+    expect(powerLimitOf({}, { usesPerDay: 4 }, 1)).toEqual({ per: 'day', times: 4 });
+    expect(powerLimitOf({}, {}, 1)).toBeNull();
+  });
+
+  // Purpose: an activity is shown to the classes or the kind of caster it names, and to nobody when it names neither;
+  // without an icon and a button it takes the hourglass and "Downtime".
+  it('gives a caster their downtime activities', () => {
+    const downtime = { activities: [RESEARCH, PRAY, { id: 'rest', name: 'Rest' }] };
+    expect(magicActivitiesOf(downtime, { classIds: ['reed-speaker'], castingType: 'arcane' })).toEqual([{ id: 'research', name: 'Research', icon: 'calendar', button: 'Study', data: RESEARCH }]);
+    expect(magicActivitiesOf(downtime, { classIds: [], castingType: 'divine' })).toEqual([{ id: 'vigil', name: 'Vigil', icon: 'hourglass', button: 'Downtime', data: PRAY }]);
+    expect(magicActivitiesOf(undefined, { classIds: [], castingType: 'divine' })).toEqual([]);
+  });
+
+  // Purpose: without them, a failed copy may be tried again and a copy is made at any time.
+  it('falls back for a copy from a scroll', () => {
+    expect(scrollCopyOf({ scrollCopy: { note: 'x', onFailure: 'later' } })).toEqual({ onFailure: 'again', when: 'anyTime' });
+    expect(scrollCopyOf(undefined)).toEqual({ onFailure: 'again', when: 'anyTime' });
+  });
+
+  // Purpose: a patron's art is kept by the import as a creature's is, read back with its artist, and exported without
+  // the words the import added.
+  it("keeps a patron's picture and its artist", () => {
+    const pack = read({
+      images: [{ id: 'warden', type: 'art', visibility: 'revealable', file: 'art/warden.webp', alt: 'A figure in the reeds' }],
+      patrons: [{ id: 'reed-warden', name: 'Reed Warden', imageId: 'warden', imageCredit: 'A. Painter' }],
+    });
+    expect(pack.art?.map((a) => a.id)).toEqual(['warden']);
+    const patron = pack.entries.find((e) => e.kind === 'patron')!;
+    expect(patronPictureOf(patron, 'p1')).toMatchObject({ alt: 'A figure in the reeds', credit: 'A. Painter' });
+    expect(patronPictureOf({ kind: 'patron', data: {} }, 'p1')).toBeNull();
+    const { file } = packFile({ name: 'Fen rules', version: '1', kind: 'setting' }, pack.entries);
+    expect((file.patrons as Record<string, unknown>[])[0]).not.toHaveProperty('imageAlt');
+  });
+
+  // Purpose: a top-level downtime is kept with its activities, stored with the pack, and exported again; the file's own
+  // meta can't write the stored key.
+  it('keeps a top-level downtime through import, storage and export', () => {
+    const pack = read({ downtime: { activities: [RESEARCH] } });
+    expect(pack.downtime).toEqual({ activities: [RESEARCH] });
+    expect(pack.warnings).toEqual([]);
+    const extra = withStoredLists(pack.meta.extra, pack);
+    expect(storedDowntime(extra)).toEqual({ activities: [RESEARCH] });
+    const { file } = packFile({ name: 'Fen rules', version: '1', kind: 'setting', extra }, []);
+    expect(file.downtime).toEqual({ activities: [RESEARCH] });
+    expect(file.meta).not.toHaveProperty('$downtime');
+    expect(read({ meta: { name: 'Fen rules', $downtime: { activities: [RESEARCH] } } }).meta.extra).not.toHaveProperty('$downtime');
+  });
+
+  // Purpose: every member of a campaign can read what is stored, so an activity with a GM mark or secret steps is left
+  // out and said (hard rule 5).
+  it('leaves out an activity that keeps something from players', () => {
+    const pack = read({ downtime: { activities: [RESEARCH, { id: 'dig', progress: { secret: true, steps: [{ name: 'The vault' }] } }, { id: 'plot', gmOnly: ['rules'] }] } });
+    expect(pack.downtime).toEqual({ activities: [RESEARCH] });
+    expect(pack.warnings).toHaveLength(2);
+    expect(JSON.stringify(withStoredLists(pack.meta.extra, pack))).not.toContain('The vault');
+  });
+});
