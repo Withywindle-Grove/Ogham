@@ -202,6 +202,7 @@ import { firstWay, loadGroupWays, wayOfGroup } from '../modules/expedition/explo
 import { wayOfExploring, wayOfMethod } from '../modules/expedition/wayOfExploring.ts';
 import { weatherIconOf } from '../modules/expedition/weatherPlay.ts';
 import { EncounterWaitingSource } from './EncounterWaiting.tsx';
+import { isShownRevealId } from './predictions/encounters.ts';
 import { REVEAL_BUSY, REVEAL_FAILED } from './RevealToPlayers.tsx';
 import { accentOwner, useAccentHeld, useStripPaused, useWaitingAccentItem, useWaitingPanelOn, useWaitingState, WaitingSource, type WaitingSourceItem } from './sceneWaiting.tsx';
 import { firstAnswer, HitPanel, hitTitle, ReminderCard, rollsTable, rollTitle, type CardRoll } from './ReminderCard.tsx';
@@ -572,7 +573,7 @@ export function SceneTime({
   const busy = useRef(false);
   /** The reveals an encounter's end took back, by the encounter: the Undo that brings it back shows them again. */
   const takenAtEnd = useRef(new Map<string, readonly CheckReveal[]>());
-  /** How many `showAgain` run: until its answer a reveal shown again has no id to take it back by, so Done and the eye wait. */
+  /** How many Undos that show words again are on their way (`whileShowing`). */
   const showingAgain = useRef(0);
   // Today's weather (M5b; ruled 2026-10-30, D1, S2-1, A8–A12): the players' card, folding away (the Weather fact keeps it, S15);
   // the GM's is the Weather fact and its sheet (S10, T6), opened by the fact or by "Weather: to roll" in Waiting for you.
@@ -1159,7 +1160,7 @@ export function SceneTime({
   };
   /** A change still on its way holds what would act on what it brings; the tap says so. `saving`: any command, for a tap that sends one. */
   const heldBySave = (saving = false): boolean => {
-    const held = bandHeld || (saving && busy.current);
+    const held = bandHeld || (saving && (busy.current || showingAgain.current > 0));
     if (held) refusal.refuse(STILL_SAVING);
     return held;
   };
@@ -1597,12 +1598,9 @@ export function SceneTime({
    * toast's Undo brings back both the card and the reveal, with the same words. False when the card still waits.
    */
   async function doneWaiting(card: WaitingCard, { xp, said }: { xp?: XpToAdd; said?: true } = {}): Promise<boolean> {
-    if (busy.current || showingAgain.current > 0) {
-      refusal.refuse(STILL_SAVING);
-      return false;
-    }
     // A card made at a place (EN5) has no hit, and so no reveal.
     const shown = card.hit ? revealOf(card) : null;
+    if (revealHeld(shown)) return false;
     const done = await actOn(startEncounter, { campaignId: campaign.id, encounter: card.encounter });
     if (!done) return false;
     if (card.hit && hit?.result.id === card.hit.id) setHit(null);
@@ -1617,7 +1615,7 @@ export function SceneTime({
     show({
       text: taken.length > 0 ? 'Encounter closed. Taken back from the players.' : 'Encounter closed.',
       ...(xp ? { warning: 'No XP was added.' } : {}),
-      onUndo: () => void undoNewest('encounter.start', done.on, taken.length > 0 ? () => void showAgain(taken) : undefined),
+      onUndo: () => void (taken.length > 0 ? whileShowing(() => undoNewest('encounter.start', done.on, () => void showAgain(taken))) : undoNewest('encounter.start', done.on)),
     });
     return true;
   }
@@ -1687,9 +1685,34 @@ export function SceneTime({
    * (check.takeBackWords); players stop reading its words. From "Revealed", the toast's Undo shows the same words again.
    */
   async function takeBack(reveal: CheckReveal, offerUndo = true) {
-    if (showingAgain.current > 0) return refusal.refuse(STILL_SAVING);
+    if (revealHeld(reveal)) return;
     if (!(await takeBackNow(reveal)) || !offerUndo) return;
     show({ text: 'Taken back from the players.', onUndo: () => void showAgain([reveal]) });
+  }
+
+  /**
+   * What would take `reveal` back waits, and the tap says so: while a change saves, while words are being shown again, and
+   * while the reveal is the device's stand-in, which a read sent before the answer can bring back after it.
+   */
+  function revealHeld(reveal: CheckReveal | null): boolean {
+    const held = busy.current || showingAgain.current > 0 || (reveal !== null && isShownRevealId(reveal.id));
+    if (held) refusal.refuse(STILL_SAVING);
+    // Nothing else may be on its way then (that read failed): this asks for the one that has the words' own id.
+    if (reveal && isShownRevealId(reveal.id)) retryGmScene();
+    return held;
+  }
+
+  /**
+   * An Undo that shows words again, from its tap until they are back: Done, the eye and End expedition wait meanwhile, or
+   * words shown after one of them would stay with the players.
+   */
+  async function whileShowing(undo: () => Promise<unknown>) {
+    showingAgain.current += 1;
+    try {
+      await undo();
+    } finally {
+      showingAgain.current -= 1;
+    }
   }
 
   /** One reveal taken back (check.takeBackWords), with no toast of its own; true when it was. */
@@ -1704,12 +1727,12 @@ export function SceneTime({
    * running by then (Next turn or Hit, tapped while the encounter came back), so it goes beside that one (`send`).
    */
   async function showAgain(taken: readonly CheckReveal[]) {
-    showingAgain.current += 1;
-    for (const reveal of taken) {
-      const made = (await send(showCheckWords, { campaignId: campaign.id, resultId: reveal.checkResultId, words: reveal.words }, () => REVEAL_FAILED))?.value;
-      if (made) setReveals((was) => [made, ...was.filter((r) => r.id !== made.id)]);
-    }
-    showingAgain.current -= 1;
+    await whileShowing(async () => {
+      for (const reveal of taken) {
+        const made = (await send(showCheckWords, { campaignId: campaign.id, resultId: reveal.checkResultId, words: reveal.words }, () => REVEAL_FAILED))?.value;
+        if (made) setReveals((was) => [made, ...was.filter((r) => r.id !== made.id)]);
+      }
+    });
   }
 
   /**
@@ -1955,7 +1978,7 @@ export function SceneTime({
     // with no escape rolls: the pack says the party is at a way out. While the last change is still saving, it says so
     // rather than nothing (the sheet stays open; #1086's review, finding 5), in the words the place's rules use.
     leave: async () => {
-      if (busy.current) {
+      if (busy.current || showingAgain.current > 0) {
         refusal.refuse(STILL_SAVING);
         return false;
       }
@@ -2178,7 +2201,7 @@ export function SceneTime({
   /** End expedition itself (⋯): the end, and its toast with Undo (S19, T11). */
   async function endWithToast(): Promise<boolean> {
     const ending = await endNow();
-    if (ending) endToast.current = toasts.show({ text: `Expedition ended. ${tookWords(ending.done)}`, onUndo: () => void undoNewest('expedition.end', ending.on, unEnd(ending.taken)) });
+    if (ending) endToast.current = toasts.show({ text: `Expedition ended. ${tookWords(ending.done)}`, onUndo: () => void whileShowing(() => undoNewest('expedition.end', ending.on, unEnd(ending.taken))) });
     return !!ending;
   }
 
@@ -3293,6 +3316,7 @@ export function SceneTime({
               placeOf={encounterPlaceOf}
               onAddXp={(card, xp) => addEncounterXp(card, xp)}
               onEnd={(card, last) => doneWaiting(card, last)}
+              whileUndoing={whileShowing}
               onReopened={(card) => {
                 const taken = takenAtEnd.current.get(card.encounter.id) ?? [];
                 takenAtEnd.current.delete(card.encounter.id); // Once: a later end takes back its own.
