@@ -12,6 +12,7 @@ import {
   reviewCharacter,
   sendCharacter,
 } from './commands.ts';
+import { characterDies } from './dies.ts';
 import { createField, deleteField, reorderFields, updateField, applySheetLayout } from './fields.ts';
 import { grantBonusHp, setHp } from './hp.ts';
 import { arrangeScreen } from './screenLayout.ts';
@@ -39,6 +40,7 @@ export function registerCharacters(registry: CommandRegistry): void {
     archiveCharacter,
     restoreCharacter,
     reassignCharacter,
+    characterDies,
     createField,
     applySheetLayout,
     updateField,

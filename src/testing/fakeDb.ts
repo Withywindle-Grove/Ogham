@@ -3604,6 +3604,18 @@ export function createFakeDb(): FakeWorld {
       logPause: (vote, timer, paused, tag) =>
         log('campaign_timers', { id: timer.id, campaign_id: timer.campaign_id, paused_seconds: vote.paused_seconds }, { id: timer.id, campaign_id: timer.campaign_id, vote: vote.id, paused_seconds: paused }, tag),
     }),
+    // Dies (#1828; …_ptb_1828_character_dies.sql): the GM marks a character dead, once for each request.
+    // mirrors: public.character_dies from 20261229000040_ptb_1828_character_dies.sql
+    character_dies: (args, tag) => {
+      const who = tables.actors.find((a) => a.id === args.actor);
+      if (!who || !isGmOf(who.campaign_id)) return refused("You don't have permission to do that.");
+      if (repeated(tag, who.id)) return { data: null, error: null };
+      if (who.approval !== 'approved' || who.status === 'archived') return refused("You don't have permission to do that.");
+      if (who.status === 'dead') return plain(`${String(who.name)} is dead already.`);
+      if (tables.campaigns.some((c) => c.id === who.campaign_id && c.retired_at)) return plain(RETIRED);
+      changeRow('actors', who, { status: 'dead' }, tag);
+      return { data: null, error: null };
+    },
     // A player's suggestions (M8 part 2 of the Scene build): sent, passed on and put away; and the read.
     ...sceneSuggestionRpcs<Tag>(tables, {
       me,
