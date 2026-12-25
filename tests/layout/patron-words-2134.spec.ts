@@ -135,6 +135,23 @@ for (const size of SIZES) {
         await entry.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
         await expectClean(page);
         await page.screenshot(picture('circle-entry'));
+
+        // Next with nothing picked asks for one, in the pack's word.
+        await entry.getByRole('button', { name: 'Close' }).click();
+        await page.getByRole('button', { name: 'Next', exact: true }).click();
+        const ask = page.getByRole('dialog', { name: 'Pick a circle first' });
+        await expect(ask).toContainText('A Reed Witch follows a circle.');
+        await ask.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+        await expectClean(page);
+        await page.screenshot(picture('circle-first'));
+        await ask.getByRole('button', { name: 'Choose a circle' }).click();
+
+        // Another class clears the pick, and the toast says so in the pack's word.
+        await page.getByRole('checkbox', { name: 'Pick The Drowned Lamp' }).click();
+        await page.getByRole('button', { name: 'Back to the step before' }).click();
+        await page.getByRole('checkbox', { name: /^Pick (?!Reed Witch)/ }).first().click();
+        await expect(page.getByText(/Your circle was cleared\./)).toBeVisible();
+        await page.screenshot(picture('circle-cleared'));
       });
     });
   }
