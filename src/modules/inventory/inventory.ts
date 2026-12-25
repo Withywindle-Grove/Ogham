@@ -1171,10 +1171,14 @@ export function inventoryOf(
 /**
  * A carrier with a name to show ("Ash", "Party Stash"). `kind` (what a character, hireling or animal is) and
  * `portraitAssetId` are the Give sheet's; the campaign store's rows carry no portrait, so there it is left out.
+ * `dead`: a dead character keeps its page and its name, but nothing is offered to it (`living`; #1870).
  */
-export type NamedCarrier = CarrierRef & { name: string; kind?: string; portraitAssetId?: string | null };
+export type NamedCarrier = CarrierRef & { name: string; kind?: string; portraitAssetId?: string | null; dead?: true };
 
-/** Who can carry things in a campaign: approved characters still in play, and the Party stash. */
+/** The carriers a thing or coin may go to: all but the dead (PKT2; the database refuses one that dies meanwhile). */
+export const living = (carriers: readonly NamedCarrier[]): NamedCarrier[] => carriers.filter((c) => !c.dead);
+
+/** Who carries things in a campaign: approved characters that are not archived (the dead are marked), and the Party stash. */
 export async function loadCarriers(db: Db, campaignId: string): Promise<NamedCarrier[] | null> {
   const [actors, places] = await Promise.all([
     db.from('actors').select('id, name, owner_user_id, status, kind, portrait_asset_id').eq('campaign_id', campaignId).eq('approval', 'approved').neq('status', 'archived').order('name'),
@@ -1195,7 +1199,7 @@ export function carriersOf(
 ): NamedCarrier[] {
   const carrying = actors.filter((a) => (a.approval === undefined || a.approval === 'approved') && a.status !== 'archived');
   return [
-    ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name, ...(a.kind ? { kind: a.kind } : {}), ...(a.portrait_asset_id ? { portraitAssetId: a.portrait_asset_id } : {}) })),
+    ...carrying.map((a) => ({ campaignId, actorId: a.id, locationId: null, ownerUserId: a.owner_user_id, archived: false, name: a.name, ...(a.kind ? { kind: a.kind } : {}), ...(a.portrait_asset_id ? { portraitAssetId: a.portrait_asset_id } : {}), ...(a.status === 'dead' ? { dead: true as const } : {}) })),
     ...places.map((l) => ({ campaignId, actorId: null, locationId: l.id, ownerUserId: null, archived: false, name: shownPlaceName(l.name) })),
   ];
 }

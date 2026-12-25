@@ -10,8 +10,8 @@
 //   5. A take-back's line keeps how much was added, and only the purse's player and the GM read it.
 //   6. A take-back can't be undone, and its reversal can't make coin.
 //   7. A player can't put a line's approval up themselves, nor add one as given.
-//   8. A player's own Undo of their coin (private.undo_own_coin_add) is refused once the coin moved on, and to anyone
-//      else. Until the join adds its branch to public.undo_request, the app's Undo of it is refused and changes nothing.
+//   8. A player's own Undo of their coin (public.undo_request, private.undo_own_coin_add) takes back all of it, once. It is
+//      refused once the coin moved on, and to anyone else.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { taggedDb } from '../../src/core/eventTags.ts';
 import type { Db } from '../../src/core/supabase.ts';
@@ -124,8 +124,7 @@ describe('what a player adds, on the database', () => {
     const request = crypto.randomUUID();
     await add(world.playerA, mine, { heron: 9 }, request);
     const line = await lineOf(request);
-    const undone = await world.playerA.db.rpc('undo_request', { event_id: line.id });
-    expect(undone.error?.code).toBe('42501');
+    expect((await world.playerB.db.rpc('undo_request', { event_id: line.id })).error).not.toBeNull();
     expect(await herons(mine)).toBe(9);
 
     /** The inner step as a person signed in; every call is taken back, by its own refusal or by "done". */
@@ -146,5 +145,13 @@ describe('what a player adds, on the database', () => {
     expect(inner(world.playerB, line.id)).toContain("You don't have permission to do that.");
     must(await world.admin.from('purses').update({ coins: { heron: 5 } }).eq('actor_id', mine).select('id'));
     expect(inner(world.playerA, line.id)).toContain("That's changed since. Undo the later change first.");
+    expect((await world.playerA.db.rpc('undo_request', { event_id: line.id })).error?.message).toBe("That's changed since. Undo the later change first.");
+    // While it is still there, the app's Undo takes back all of it (KM2, #1870), and once.
+    const again = crypto.randomUUID();
+    await add(world.playerA, mine, { heron: 2 }, again);
+    const last = await lineOf(again);
+    expect((await world.playerA.db.rpc('undo_request', { event_id: last.id })).error).toBeNull();
+    expect((await world.playerA.db.rpc('undo_request', { event_id: last.id })).error?.message).toBe('That was already undone.');
+    expect(await herons(mine)).toBe(5);
   });
 });

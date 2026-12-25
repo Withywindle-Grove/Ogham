@@ -6,9 +6,11 @@ import { useRef } from 'react';
 import { runCommand, type ChangeTarget, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
-import { undoLatest } from '../../core/undo.ts';
+import { cameBackText, undoLatest } from '../../core/undo.ts';
 import { characterDies } from '../../modules/characters/dies.ts';
 import { downAtOf } from '../../modules/characters/hp.ts';
+import { denominationsOf } from '../../modules/inventory/coinWords.ts';
+import { coinAmountIn } from '../../modules/inventory/purse.ts';
 import type { ChapterEntry, ChapterSection } from '../../modules/library/gearRules.ts';
 import { readRuleText } from '../../modules/library/ruleText.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
@@ -81,9 +83,14 @@ export function DownRule({ db, user, character, downAt, data, onClose }: { db: D
   }
 
   async function undoDies(row: ChangeTarget | null) {
-    const notUndone = whyNotUndone(await undoAnswered((on) => undoLatest(registry, db, user, character.campaignId, characterDies.name, on), row));
+    const undone = await undoAnswered((on) => undoLatest(registry, db, user, character.campaignId, characterDies.name, on), row);
     data.onCharacterChanged();
-    if (notUndone) show({ text: notUndone, error: true });
+    const notUndone = whyNotUndone(undone);
+    if (notUndone) return show({ text: notUndone, error: true });
+    // What the Party Stash no longer had stays where it is, and the GM reads which (#1870).
+    const back = undone.kind === 'undone' && undone.result.ok ? (undone.result.value ?? null) : null;
+    const notBack = cameBackText(back, undefined, coinAmountIn(denominationsOf(data.setting?.rulesSets ?? [])));
+    if (notBack) show({ text: notBack });
   }
 
   return (

@@ -143,6 +143,30 @@ describe('the Down ring and its rule (#1841)', () => {
     await waitFor(() => expect(within(again).queryByRole('button', { name: 'Dies' })).toBeNull());
   });
 
+  // Purpose (#1870): what someone took from the Party Stash since the death stays theirs, and the toast's Undo names each
+  // thing and coin that did not come back, the coin in the setting's own words.
+  it('says after Undo what did not come back, and who took it', async () => {
+    setDown(0);
+    const wren = 'actor-wren';
+    world.tables.actors.push({ ...row(), id: wren, name: 'Wren', status: 'active' });
+    const rules = world.tables.library_entries.find((e) => e.kind === 'rulesSet' && e.pack_entry_id === 'lantern-road-rules')!;
+    rules.data = { ...(rules.data as Record<string, unknown>), currency: [{ key: 'heron', label: 'hr', unitName: 'heron', pluralName: 'herons', valueInBase: 1 }] };
+    world.tables.purses.push({ id: 'purse-brannoch', campaign_id: row().campaign_id, actor_id: brannoch, location_id: null, coins: { heron: 12 }, version: 1 });
+    const user = await asGm();
+    await user.click(await screen.findByRole('button', RING));
+    await user.click(await within(await rule()).findByRole('button', { name: 'Dies' }));
+    await waitFor(() => expect(world.tables.inventory_lines.some((l) => l.actor_id === brannoch)).toBe(false));
+
+    const taken = await world.db!.from('inventory_lines').update({ actor_id: wren, location_id: null }).eq('id', 'line-p1-spear');
+    expect(taken.error).toBeNull();
+    Object.assign(world.tables.purses.find((p) => p.location_id)!, { coins: {} });
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Reed spear did not come back. Wren took it. 12 herons did not come back.')).toBeTruthy();
+    expect(row().status).toBe('active');
+    expect(world.tables.inventory_lines.find((l) => l.id === 'line-p1-spear')!.actor_id).toBe(wren);
+    expect(world.tables.inventory_lines.find((l) => l.id === 'line-p1-knife')!.actor_id).toBe(brannoch);
+  });
+
   // Purpose: a refusal is said in words, and the rule stays open.
   it('says why when Dies is refused', async () => {
     setDown(0);

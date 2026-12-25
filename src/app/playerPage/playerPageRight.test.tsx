@@ -181,6 +181,20 @@ describe('Character, Domain and Rules (99-P4 to P7)', () => {
     expect(await screen.findByRole('dialog', { name: 'Notes' })).toBeTruthy();
   });
 
+  // Purpose (#1870): the purse offers its coin to the living alone; the dead stand in no Give list of this page.
+  it('offers no coin to a dead character', async () => {
+    const user = await open();
+    const own = world.tables.actors.find((a) => a.id === brannoch)!;
+    world.tables.actors.push({ ...own, id: 'actor-wren', name: 'Wren', status: 'active' }, { ...own, id: 'actor-osk', name: 'Osk', status: 'dead' });
+    world.tables.purses.find((p) => p.actor_id === brannoch)!.coins = { gp: 9 };
+    await user.click(tile('Domain'));
+    await user.click(tile('Purse'));
+    await user.click(await screen.findByRole('button', { name: 'Give to' }));
+    const list = await screen.findByRole('radiogroup', { name: 'Give to' });
+    expect(within(list).getByRole('radio', { name: 'Wren' })).toBeTruthy();
+    expect(within(list).queryByRole('radio', { name: 'Osk' })).toBeNull();
+  });
+
   // Purpose: with no answer (offline) the purse's pop-up says so, and what to do.
   it('says when the purse can’t be read', async () => {
     const user = await open();

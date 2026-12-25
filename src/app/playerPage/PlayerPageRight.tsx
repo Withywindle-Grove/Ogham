@@ -10,7 +10,7 @@ import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { PinnableAbility } from '../../modules/characters/pinPlaces.ts';
 import type { Pin } from '../../modules/characters/playState.ts';
-import { loadCarriers, type NamedCarrier } from '../../modules/inventory/inventory.ts';
+import { living, loadCarriers, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { denominationsOf } from '../../modules/inventory/coinWords.ts';
 import { loadPurse, type Coins } from '../../modules/inventory/purse.ts';
 import { characterRules } from '../../modules/library/gearRules.ts';
@@ -215,7 +215,7 @@ function PagePurse({ data: { db, user, campaignId, character, setting, gm, onCoi
       db={db}
       user={user}
       carrier={carrier}
-      recipients={read.carriers.filter((c) => c !== carrier)}
+      recipients={living(read.carriers).filter((c) => c !== carrier)}
       denominations={denominationsOf(setting?.rulesSets ?? [])}
       coins={read.coins}
       gm={gm && carrier.ownerUserId !== user.id}

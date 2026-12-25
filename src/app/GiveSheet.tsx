@@ -5,7 +5,7 @@
 // its own toast.
 import { createContext, useId, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
-import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
+import { living, type InventoryLine, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { readTake } from '../modules/inventory/stashTake.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -30,9 +30,9 @@ const besideCount = (title: string) => {
 const RANK: Record<string, number> = { pc: 0, hireling: 1, animal: 2 };
 const rankOf = (c: NamedCarrier) => RANK[c.kind ?? 'pc'] ?? 3;
 
-/** Who treasure at a place can go to: characters, hirelings and animal companions; coin to no animal, which has no purse. */
+/** Who treasure at a place can go to: characters, hirelings and animal companions; coin to no animal, which has no purse; nothing to the dead. */
 export const treasureTakers = (carriers: readonly NamedCarrier[], coin: boolean): NamedCarrier[] =>
-  carriers.filter((c) => c.actorId !== null && rankOf(c) <= (coin ? 1 : 2));
+  living(carriers).filter((c) => c.actorId !== null && rankOf(c) <= (coin ? 1 : 2));
 
 /**
  * What the Pack knows of a receiver's load with this thing added: "Over the limit: 1,263 of 1,200.", or null within it.

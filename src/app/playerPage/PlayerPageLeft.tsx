@@ -4,7 +4,7 @@
 // name opens its item's pop-up.
 import { useEffect, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
-import type { InventoryLine } from '../../modules/inventory/inventory.ts';
+import { living, type InventoryLine } from '../../modules/inventory/inventory.ts';
 import { leftLines } from '../../modules/inventory/leftLines.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { SheetScope } from '../../ui/Dialog.tsx';
@@ -55,7 +55,7 @@ export function PlayerPageLeft({ data, light: lightPlace }: { data: LeftData; li
         rules={pack.setting.encumbrance}
         user={user}
         campaign={campaign}
-        others={pack.carriers.filter((c) => c !== mine)}
+        others={living(pack.carriers).filter((c) => c !== mine)}
         open={open}
         setOpen={setOpen}
         busy={busy}
