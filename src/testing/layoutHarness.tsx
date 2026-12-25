@@ -879,17 +879,17 @@ if (magicFlag === '1' || magicFlag === 'empty') {
     world.tables.library_entries.push({
       id: 'entry-fen-books', pack_id: 'pack-fen', kind: 'option', pack_entry_id: 'fen-books', name: 'Book learning',
       data: {
-        id: 'fen-books', name: 'Book learning', ruleKey: 'spell-books', default: bookRule === '999' ? 'advanced-books' : bookRule === 'none' ? 'off' : 'standard',
+        id: 'fen-books', name: 'Book learning', ruleKey: 'spell-books', default: bookRule === '999' || bookRule === 'roll' ? 'advanced-books' : bookRule === 'none' ? 'off' : 'standard',
         choices: [{ id: 'standard', name: 'Standard books' }, { id: 'advanced-books', name: 'Advanced books', tableId: 'fen-book-learning', ability: 'STR', chanceColumn: 'Copy chance', capColumn: 'Spells a level' }, { id: 'off', name: 'No limit' }],
       },
     });
     world.tables.library_entries.push({
       id: 'entry-fen-book-learning', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'fen-book-learning', name: 'Book learning',
       // Open to players, as a pack marks it: without the mark the table is the GM's, and a book shows no count.
-      data: { id: 'fen-book-learning', name: 'Book learning', gmOnly: false, columns: ['Copy chance', 'Spells a level'], rows: [{ key: '3-18', values: ['50%', '999'] }] },
+      data: { id: 'fen-book-learning', name: 'Book learning', gmOnly: false, columns: ['Copy chance', 'Spells a level'], rows: [{ key: '3-18', values: bookRule === 'roll' ? ['65%', '3'] : ['50%', '999'] }] },
     });
     // The limit is read by STR: the River rules, on top of the stack, name two scores, STR and DEX.
-    if (bookRule === '999') wrenRow.creation = { ...(wrenRow.creation as object | null), scores: { STR: 9, DEX: 9 } };
+    if (bookRule === '999' || bookRule === 'roll') wrenRow.creation = { ...(wrenRow.creation as object | null), scores: { STR: 9, DEX: 9 } };
     const ledger = { name: 'Mossy ledger', spells: ['fen-hush', 'marsh-light', 'reed-wall', 'mud-grip'] };
     const folio = { name: 'Grey folio', spells: ['fen-hush', 'quiet-reeds'] };
     const eel = { name: 'Eel-skin book', spells: ['fen-hush', 'water-fog'] };
@@ -909,6 +909,43 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       world.tables.spell_books.push({ id: `book-${i + 1}`, campaign_id: campaign, actor_id: wren, name, state, spells, place: i + 1, undone: false, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z' }),
     );
     wrenRow.spell_book = [...new Set(shown.flatMap((b) => b.spells))];
+    // Copy a spell (MGT10 #999; page 104, 104-D6 to D10, Q10, Q11), with &copy=… too: 1, a scroll and a book in Wren's
+    // pack with a spell of each kind of grey plus, and an unidentified scroll that no list shows; long, a scroll and a
+    // spell of 80 letters; many, a book of 40 spells; 0, only the unidentified scroll; downtime, a copy takes downtime.
+    // The chance is 65% by STR, and three spells a level fit in a book, with &bookRule=roll. Invented names.
+    const copyFlag = new URLSearchParams(window.location.search).get('copy');
+    if (copyFlag) {
+      const longSpell = 'The word that calls the grey heron over the black water of the drowned abbey fen';
+      spell('heron-word', 'Word of the heron', { range: 'yourself', duration: '3 turns' });
+      spell('heron-sight', 'Heron sight', { range: 'yourself', duration: '1 hour' });
+      spell('stone-tongue', 'Stone tongue', { range: '10 paces', duration: '1 turn' });
+      spell('fen-spark', 'Spark of the fen', { range: '10 paces', duration: 'instant' });
+      spell('moth-call', 'Moth call', { range: '10 paces', duration: '1 turn' });
+      spell('saint-word', 'The saint’s word', { range: 'touch', duration: 'instant' });
+      if (copyFlag === 'long') spell('heron-long', longSpell, { range: 'everyone who stands within sight of the lantern', duration: '6 turns, and 1 turn more for each level of the caster' });
+      const verses = Array.from({ length: 40 }, (_, i) => `copy-verse-${i + 1}`);
+      if (copyFlag === 'many') verses.forEach((id, i) => spell(id, `Reed verse ${i + 1}`, { range: '30 paces', duration: '1 turn' }));
+      lore.levels[0]!.spells.push('heron-word', 'fen-spark', 'moth-call', ...(copyFlag === 'long' ? ['heron-long'] : []), ...(copyFlag === 'many' ? verses : []));
+      lore.levels[1]!.spells.push('heron-sight');
+      lore.levels.push({ level: 9, spells: ['stone-tongue'] });
+      (world.tables.library_entries.find((e) => e.id === 'entry-fen-warden')!.data as { spellcasting: Record<string, unknown> }).spellcasting.scrollCopy = {
+        onFailure: 'never', ...(copyFlag === 'downtime' ? { when: 'downtime' } : {}),
+        note: 'Roll d100. If the roll is your chance or lower, the spell is yours and goes into the book. If it is higher, the words will not hold, and you can never learn this spell.',
+      };
+      const thing = (id: string, name: string, category: string, spells: string[], more: Record<string, unknown> = {}) =>
+        world.tables.inventory_lines.push({ id: `line-${id}`, campaign_id: campaign, actor_id: wren, location_id: null, name, category, qty: 1, stack: 1, approval: 'approved', identified: true, item_data: { id, name, category, spells }, source_entry_id: null, version: 1, ...more });
+      if (copyFlag === 'long') thing('heron-scroll', 'Scroll of the grey heron that stands in the black water below the drowned abbey', 'scroll', ['heron-long', 'heron-word']);
+      else if (copyFlag === 'many') thing('verse-book', 'Book of reed verses', 'book', verses);
+      else if (copyFlag !== '0') {
+        thing('heron-scroll', 'Scroll of the heron', 'scroll', ['heron-word', 'heron-sight']);
+        thing('eel-book', 'Eel-skin notes', 'book', ['quiet-reeds', 'fen-spark', 'moth-call', 'stone-tongue', 'saint-word']);
+      }
+      thing('damp-scroll', 'Damp scroll', 'scroll', ['heron-sight'], { identified: false });
+      const failed = (spellId: string, again: number | null) =>
+        world.tables.spell_failures.push({ id: `failure-${spellId}`, campaign_id: campaign, actor_id: wren, spell: spellId, again_at_level: again, undone: false, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z' });
+      failed('fen-spark', null);
+      failed('moth-call', 14);
+    }
   }
   // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
   // from the whole class list (no book), each spell its own row. 999: level 1 holds 999 spells, Glimmer chosen twice
