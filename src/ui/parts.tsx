@@ -324,6 +324,7 @@ export function TypedStepper({
   wide = false,
   describedBy,
   average = false,
+  joined = false,
 }: {
   id?: string;
   label: string;
@@ -337,11 +338,13 @@ export function TypedStepper({
   wide?: boolean;
   /** The average stepper's untouched look (final drafts A5): the number in the lighter weight, muted. */
   average?: boolean;
+  /** Variant **joined** (page 100, 100-P23): −, the number and + inside one edge, as wide as its caller makes it. */
+  joined?: boolean;
 }) {
   return (
     // No group name of its own: the box already carries `label`, and a second element named the same would make
     // "the field labelled Muscle" ambiguous (the caller's tile or row names the group).
-    <span className="typed-stepper">
+    <span className={joined ? 'typed-stepper typed-stepper--joined' : 'typed-stepper'}>
       {/* #1133 R3-51 (Francis, 2026-12-19): − and + drawn as icons, as on the HP box (I3). */}
       <button type="button" className="button-secondary typed-stepper__step" aria-label={`Lower ${label}`} onClick={() => onStep(-1)}>
         <Icon name="minus" size={20} />

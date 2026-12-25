@@ -1,28 +1,19 @@
-// Make an item (spec pack-tab-make-give-reveal, Solution: Make an item; The screens: the make sheet; page 85, 85-D1,
-// approved 2026-12-10, redrawn to the app-wide rules and approved 17 Dec 2026; ticket MG-2 #1032). A wide sheet with
-// a plain ✕, opened from the Pack tab's foot and from Add item's "Not here? Make an item": Name; Type as a J2 group,
-// each type with its icon; the type's own field (a weapon's damage, armour's armour class, a container's room);
-// Weight in coins as a stepper, or small; How many; Value (optional; B2: counted in no total); What it is; and "Copy
-// from an item in the lists", which fills the form from an item of the Equipment lists for the player to change.
-// The foot: where it goes (Add item's place button; Add item owns the places and the add) and Add: a player's thing
-// counts at once, as the GM's does (ptb-26, #1825).
-//   `MakeItemFields` is the form alone, controlled: the GM's made-thing sheet (MG-3) opens it for Edit with a line's
-// values (`valuesOfLine`, src/modules/inventory/makeItem.ts).
-import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+// The form of a made thing (spec pack-tab-make-give-reveal, The screens: the make sheet; page 85, 85-D1; ticket MG-2
+// #1032), controlled: the GM's made-thing sheet (MG-3, MadeThingSheet.tsx) opens it for Edit with a line's values
+// (`valuesOfLine`, src/modules/inventory/makeItem.ts). Name; Type as a J2 group, each type with its icon; the type's own
+// field; Weight in coins as a stepper, or small; How many; Value; What it is. The sheet that made a new thing with it is
+// gone: the custom item's form (CustomItem.tsx, #1884) took its place.
+import { useId } from 'react';
 import type { EncumbranceMode } from '../core/campaignSettings.ts';
-import type { InventoryLine } from '../modules/inventory/inventory.ts';
-import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { MAKE_MOST, MAKE_TYPES, makeAsks, type MakeType, type MakeValues } from '../modules/inventory/makeItem.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
-import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
-import { Chip, ListRow, RowList, StackedButton, TypedStepper } from '../ui/parts.tsx';
-import { EquipmentLists } from './EquipmentSheets.tsx';
+import { Chip, TypedStepper } from '../ui/parts.tsx';
 import './MakeItemSheet.css';
 
 /** Each type's icon (85-D1, as redrawn 17 Dec). */
-export const MAKE_TYPE_ICON: Record<MakeType, SetIconName> = {
+const MAKE_TYPE_ICON: Record<MakeType, SetIconName> = {
   gear: 'knapsack',
   weapon: 'broadsword',
   armour: 'robe',
@@ -31,7 +22,8 @@ export const MAKE_TYPE_ICON: Record<MakeType, SetIconName> = {
   other: 'jigsaw-piece',
 };
 
-const bump = (text: string, by: 1 | -1, min: number, max: number) => {
+/** A tap on a typed box's − or +: one less or more of what is typed, inside its limits. */
+export const bump = (text: string, by: 1 | -1, min: number, max: number) => {
   const now = /^\d+$/.test(text.trim()) ? Number(text.trim()) : min;
   return String(Math.min(max, Math.max(min, now + by)));
 };
@@ -144,52 +136,5 @@ export function MakeItemFields({ values, onChange, mode, coins }: {
         <textarea id={`${id}-words`} className="field__input field__textarea" rows={3} maxLength={2000} value={values.words} onChange={(event) => set({ words: event.target.value })} />
       </div>
     </div>
-  );
-}
-
-/**
- * The make sheet (85-D1): the form (`children`), "Copy from an item in the lists" over it, then the foot: where it
- * goes (the caller's place button) and the accent, Add.
- */
-export function MakeItemSheet({ busy, onAdd, place, onClose, onBack, lists, children }: {
-  busy: boolean;
-  onAdd: () => void;
-  place: ReactNode;
-  onClose: () => void;
-  /** Opened from Add item: back to it. */
-  onBack?: () => void;
-  /** The Equipment lists Copy from opens, and what a pick does with the item. */
-  lists: { setting: ComponentProps<typeof EquipmentLists>['setting']; gm: boolean; lines: readonly InventoryLine[]; onPick: (entry: ResolvedEntry) => void };
-  /** The form, and anything the sheet opens over itself. */
-  children: ReactNode;
-}) {
-  const [copying, setCopying] = useState(false);
-  return (
-    <Dialog label="Make an item" wide onClose={onClose} onBack={onBack} backTo={onBack ? 'Add item' : undefined} onEscape={onBack}>
-      {children}
-      <RowList>
-        <ListRow title="Copy from an item in the lists" onOpen={() => setCopying(true)} />
-      </RowList>
-      {copying && (
-        // Opened from inside the make sheet, so it keeps its own form (CLAUDE.md, Things Claude gets wrong).
-        <SheetScope.Provider value={false}>
-          <EquipmentLists
-            setting={lists.setting}
-            gm={lists.gm}
-            lines={lists.lines}
-            onClose={() => setCopying(false)}
-            onPick={(entry) => {
-              lists.onPick(entry);
-              setCopying(false);
-            }}
-          />
-        </SheetScope.Provider>
-      )}
-      <div className="dialog__actions make-item__foot">
-        {place}
-        {/* #1133 C-73 (Francis, 2026-12-19): the one-off's Add has Add item's plus. */}
-        <StackedButton variant="primary" icon="plus" label={busy ? 'Adding…' : 'Add'} busy={busy} onClick={onAdd} />
-      </div>
-    </Dialog>
   );
 }

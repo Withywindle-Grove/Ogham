@@ -1,0 +1,135 @@
+/* The custom item's form (CustomItem.tsx; #1884; page 100, 100-P23, 100-Q23). Tokens only. */
+.custom-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.custom-item__name {
+  flex: 1;
+  min-inline-size: 0;
+  font-weight: var(--weight-book-name);
+}
+
+/* What a box waits for is quiet, never bold. */
+.custom-item__name::placeholder {
+  color: var(--muted);
+  font-weight: var(--weight-book-text);
+}
+
+.custom-item .field__input::placeholder {
+  color: var(--muted);
+}
+
+/* The six types: Raised tiles at a strip's size. One row on a tablet, two rows of three on a phone. */
+.custom-item__types {
+  --tile-word: var(--text-14);
+  --tile-height: calc(var(--tap) + var(--space-5));
+  --tile-height-phone: var(--tile-height);
+  --tile-icon: var(--space-5);
+  --tile-icon-phone: var(--tile-icon);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.custom-item__types .raised-tile {
+  padding-inline: var(--space-1);
+}
+
+/* The panel: one row for each figure, a hair rule between. */
+.custom-item__panel {
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+}
+
+.custom-item__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+}
+
+.custom-item__row + .custom-item__row {
+  border-block-start: var(--line-hair) solid var(--rule);
+}
+
+.custom-item__label {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  /* A word is never broken: what is left of the row is always more than the longest. */
+  min-inline-size: min-content;
+  font-weight: var(--weight-book-name);
+}
+
+.custom-item__unit {
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-text);
+}
+
+/* Every box and stepper has one width, so their edges line up. */
+.custom-item__row > :is(.custom-item__box, .typed-stepper) {
+  flex: none;
+  inline-size: 164px;
+}
+
+.custom-item__box {
+  font-weight: var(--weight-book-name);
+  text-align: end;
+}
+
+/* 100-P23 draws Small with round ends. */
+.custom-item__small {
+  flex: none;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-pill);
+}
+
+.custom-item__foot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block-start: var(--space-1);
+}
+
+.custom-item__foot > .stacked-button {
+  white-space: normal;
+}
+
+@media (min-width: 700px) {
+  /* What stands under the name ends where its box ends: the ✕ has a column of its own. */
+  .custom-item,
+  .custom-item__foot {
+    padding-inline-end: calc(var(--tap) + var(--space-3));
+  }
+
+  .custom-item__types {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .custom-item__panel {
+    padding-inline: var(--space-3);
+  }
+
+  .custom-item__small {
+    padding-inline: var(--space-3);
+  }
+
+  .custom-item__label {
+    font-size: var(--text-20);
+  }
+
+  .custom-item__row > :is(.custom-item__box, .typed-stepper) {
+    inline-size: 180px;
+  }
+
+  .custom-item__foot {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+  }
+}
