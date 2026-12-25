@@ -218,6 +218,8 @@ describe('the triggers on inventory lines', () => {
       // (which sets a player's own add shown where the setting shows charges).
       { name: 'hide_face_charges', timing: 'before' },
       { name: 'keep_campaign', timing: 'before' },
+      // KM2 (#1870): nothing goes to a dead character; after guard_lines_from_players, so who may is said first. It writes nothing.
+      { name: 'no_things_for_the_dead', timing: 'before' },
       { name: 'note_fizzle', timing: 'before' },
       // #2047: so does one after a recharge by the item's own dice, on an item with no charges of its own.
       { name: 'refuse_recharged_untell', timing: 'before' },
