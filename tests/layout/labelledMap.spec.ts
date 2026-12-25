@@ -65,12 +65,19 @@ async function read(picture: Locator, squares: readonly (readonly [number, numbe
   return picture.evaluate(
     async (img, asked) => {
       const image = img as HTMLImageElement;
-      await image.decode();
       const canvas = document.createElement('canvas');
-      [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
-      const pen = canvas.getContext('2d')!;
-      pen.drawImage(image, 0, 0);
-      const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
+      const drawn = async () => {
+        await image.decode();
+        [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
+        const pen = canvas.getContext('2d')!;
+        pen.drawImage(image, 0, 0);
+        return pen.getImageData(0, 0, canvas.width, canvas.height).data;
+      };
+      // Safari's first drawing of a picture on the page can leave the canvas untouched, though the picture says it is
+      // decoded; the next one has it (#2191: 48 of 276 tries, the picture's own file whole in each). So a canvas with no
+      // drawn pixel is drawn once more. A picture that is itself empty stays empty, and the checks fail on it.
+      let data = await drawn();
+      if (data.every((value) => value === 0)) data = await drawn();
       let [red, pink] = [0, 0];
       for (let i = 0; i < data.length; i += 4) {
         const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
