@@ -116,12 +116,14 @@ describe.skipIf(process.platform === 'win32')('the check slot', () => {
   });
 
   // Purpose: in the GitHub check trial (#1899) a ticket's commits had the quick check only, and on the Scene (#1913) and
-  // the Magic tab a ticket's merges may owe their repeat runs. A fast-forward runs no hook, so the slot refuses a merge
-  // there without --no-ff, on any machine (this one is not a cloud session). Elsewhere a fast-forward goes through, as before.
+  // the Magic, Player and Pack tabs a ticket's merges may owe their repeat runs. A fast-forward runs no hook, so the slot
+  // refuses a merge there without --no-ff, on any machine (this one is not a cloud session). Elsewhere a fast-forward goes
+  // through, as before.
   it.each([
     ['the GitHub check trial', 'player-tab', 'player-tab-7-lamp'],
     ['the Scene', 'scene-build', 'scene-7-lamp'],
     ['the Magic tab', 'magic-tab', 'magic-tab-7-lamp'],
+    ['the Pack tab', 'pack-tab', 'pack-tab-7-lamp'],
   ].filter(([, loop]) => Object.hasOwn(TRIAL_LOOPS, loop) || Object.hasOwn(REPEATS_LOOPS, loop)))('refuses a merge without --no-ff in %s, and not elsewhere', { timeout: 60_000 }, (_, ...branches) => {
     const { git, run, log } = withMergeHook('#!/bin/sh\n', { CLAUDE_CODE_REMOTE: '' });
     const start = git('rev-parse', 'HEAD');
