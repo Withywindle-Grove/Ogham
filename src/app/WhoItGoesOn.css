@@ -1,0 +1,22 @@
+/* Who a spell's effect goes on (WhoItGoesOn.tsx; page 104, 104-H1 to H3, Q22, Q23): the people are PickedPeople.css's;
+   Cast fills the foot. Tokens only. */
+.who-goes-on {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  inline-size: var(--who-goes-on-width);
+  max-inline-size: 100%;
+}
+
+.who-goes-on__line {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-weather-line);
+  overflow-wrap: anywhere;
+}
+
+.who-goes-on__foot > .stacked-button {
+  flex: 1;
+  min-block-size: var(--tap-hp);
+  font-size: var(--text-20);
+}

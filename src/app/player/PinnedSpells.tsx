@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -7,15 +7,18 @@ import { pinnedSpellBlocks, type PinnedSpellBlock } from '../../modules/characte
 import type { CharacterPlay } from '../../modules/characters/playState.ts';
 import type { TimeUnits } from '../../modules/expedition/clock.ts';
 import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
-import { Embers } from '../../ui/Embers.tsx';
+import { Embers, type EmberKind } from '../../ui/Embers.tsx';
 import { PinnedName, StackedButton } from '../../ui/parts.tsx';
-import { castingKindOf } from '../../modules/characters/magicTabView.ts';
+import { castingKindOf, withheldLevels } from '../../modules/characters/magicTabView.ts';
+import { patronOf } from '../../modules/characters/patrons.ts';
 import type { CampaignSetting } from '../../modules/library/settingInPlay.ts';
 import type { characterFigures } from '../fromSetting.ts';
 import { chooseIn } from '../chooseWords.ts';
 import { SpellSheet, useCast } from '../MagicTab.tsx';
+import { useServesStanding } from '../patronStandingRead.ts';
 import { prepareSource } from '../PrepareScreen.tsx';
 import { spellFacts } from '../spellFacts.ts';
+import { withheldCastWords } from '../withheldWords.ts';
 import { diceFace, FaceLines, type RollFace } from '../WeaponInHand.tsx';
 
 /** What the Player screen hands At hand for its pinned spells (Player sitting piece 2). */
@@ -46,24 +49,35 @@ function cantCastWords(block: PinnedSpellBlock, name: string, choosesAtOnce: boo
 /**
  * The pinned spells as At hand shows them, in the pins' order (`pinnedSpellBlocks`): a spell pin is live while the
  * spell is ready today or in the caster's book (Prepare's candidates: a book caster's book, any other caster's list).
+ * `withheld`: the levels the patron withholds, which Cast passes over.
  */
-export function pinnedSpellsOf({ setting, figures, character, play }: Omit<PinnedSpellsInput, 'onChanged'>) {
+export function pinnedSpellsOf({ setting, figures, character, play }: Omit<PinnedSpellsInput, 'onChanged'>, withheld: ReadonlySet<number> = new Set()) {
   if (!play.pins.some((p) => p.kind === 'spell')) return [];
   const source = prepareSource(setting, figures, character);
   const bookLevel = (spell: string) => [...source.candidates].find(([, ids]) => ids.includes(spell))?.[0] ?? null;
   // An always-ready glimmer reads through the cantrip group, as on the Magic tab (MG3; review finding 2).
-  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
+  return pinnedSpellBlocks(play.pins, play, (spell) => bookLevel(spell) !== null, source.cantrips, withheld).map((block) => ({ ...block, readAt: (block.ready ? block.level : bookLevel(block.spell)) ?? 1 }));
 }
 
-/**
- * The pinned spells' blocks, first in At hand (pss-5, euf-6, pg28-2; page 28, frame M4g, approved 2026-11-20): the
- * **Weapon in hand** block's spell variant (06's inventory), its ink edge and its parts, not a copy. Each block: the
- * small filled star and the name, a tap that opens the spell's sheet (the Magic tab's own, its star filled); the state
- * line; the roll line when the spell's duration is rolled ("d6 +2 turns") and the range line when it has one ("30 paces
- * range"), each on its own line; Cast at the right. Cast runs the Magic tab's cast, its toast and Undo; with none
- * left, or not ready today, Cast stays a button and says why in a pop-up (hard rule 10, psb-5). No handle (pg28-2).
- */
-export function PinnedSpells({
+type PinnedSpellsProps = PinnedSpellsInput & { db: Db; user: CurrentUser; blocks: ReturnType<typeof pinnedSpellsOf> };
+
+/** One pinned spell as a screen draws it: At hand's block, and the new Player tab's row (#1835). */
+export interface PinnedSpellView {
+  block: ReturnType<typeof pinnedSpellsOf>[number];
+  /** The reversed name while the casting Cast spends is memorised that way. */
+  name: string;
+  /** "Ready, 1 of 2 left", "At will", "Not ready today". */
+  state: string;
+  kind: EmberKind;
+  embers: ReactNode;
+  /** The roll, then the range, each where the spell has one. */
+  faces: { key: string; face: RollFace }[];
+  onOpen: () => void;
+  onCast: () => void;
+}
+
+/** The pinned spells' views, their cast and their pop-ups, for whichever shape draws them. */
+export function usePinnedSpells({
   db,
   user,
   setting,
@@ -71,13 +85,18 @@ export function PinnedSpells({
   character,
   play,
   onChanged,
-  blocks,
+  blocks: given,
   lightUnits = null,
-}: PinnedSpellsInput & { db: Db; user: CurrentUser; blocks: ReturnType<typeof pinnedSpellsOf> }) {
+}: PinnedSpellsProps): { views: PinnedSpellView[]; popUps: ReactNode } {
   const [open, setOpen] = useState<string | null>(null);
   const blocked = useBlockedSheet();
   const facts = spellFacts(setting, figures, character);
-  const castNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
+  const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits });
+  // A level the patron withholds casts nothing here either, as on the Magic tab (#2141, #1005); read only with a patron.
+  const patron = useMemo(() => patronOf(character.creation, setting.all.filter((e) => e.kind === 'patron')), [character.creation, setting]);
+  const [standing] = useServesStanding(db, character.id, castingKindOf(figures.klass) === 'divine' && patron !== null);
+  const withheld = withheldLevels(standing);
+  const blocks = withheld.size > 0 ? pinnedSpellsOf({ setting, figures, character, play }, withheld) : given;
   const choiceOf = (b: (typeof blocks)[number]) => facts.choiceOf(b.spell, b.readAt, facts.packSpells.has(b.spell));
   const shown = open ? blocks.find((b) => b.spell === open) : undefined;
   // The embers, as the spell's Magic tab row draws them (loop 9a, RC-5; mt-23): in the caster chip's colour, for a
@@ -95,6 +114,7 @@ export function PinnedSpells({
   function cast(b: (typeof blocks)[number], { reversed = false, fromBlock = false }: { reversed?: boolean; fromBlock?: boolean } = {}) {
     const name = choiceOf(b).name;
     const level = b.ready ? b.castLevel : null;
+    if (b.ready && b.withheld !== undefined) return blocked.explain(`Can't cast ${name}`, withheldCastWords(setting, patron, b.withheld).join(' '));
     if (level === null) return blocked.explain(`Can't cast ${name}`, cantCastWords(b, name, firstSpellsOpen(play), chooseIn(castingKindOf(figures.klass))));
     // A reversible spell whose way is chosen at the cast asks which way first, on its sheet (G-250; 84-F1).
     if (fromBlock && facts.packSpells.has(b.spell) && facts.reverseOf(b.spell)?.at === 'cast') return setOpen(b.spell);
@@ -112,37 +132,26 @@ export function PinnedSpells({
     return facts.reversedOf(choice)?.name || `${choice.name}, reversed`;
   };
 
-  return (
+  const views = blocks.map((b): PinnedSpellView => {
+    const choice = choiceOf(b);
+    const roll = facts.rollOf(choice);
+    const range = facts.headingsOf(choice).find((h) => h.label === 'Range')?.text ?? '';
+    return {
+      block: b,
+      name: nameOf(b),
+      state: pinnedSpellState(b),
+      kind,
+      embers: embersOf(b),
+      faces: [
+        ...(roll ? [{ key: 'roll', face: diceFace(roll.dice, roll.words) }] : []),
+        ...(range ? [{ key: 'range', face: { die: null, figure: range, label: 'range' } }] : []),
+      ],
+      onOpen: () => setOpen(b.spell),
+      onCast: () => cast(b, { fromBlock: true }),
+    };
+  });
+  const popUps = (
     <>
-      <ul className="pack__rows pinned-spells" aria-label="Pinned spells">
-        {blocks.map((b) => {
-          const choice = choiceOf(b);
-          const name = nameOf(b);
-          const roll = facts.rollOf(choice);
-          const range = facts.headingsOf(choice).find((h) => h.label === 'Range')?.text ?? '';
-          const faces: { key: string; face: RollFace }[] = [
-            ...(roll ? [{ key: 'roll', face: diceFace(roll.dice, roll.words) }] : []),
-            ...(range ? [{ key: 'range', face: { die: null, figure: range, label: 'range' } }] : []),
-          ];
-          return (
-            <li key={b.spell} className="pack__item weapon-in-hand weapon-in-hand--spell">
-              <div className="weapon-in-hand__top">
-                <button type="button" className="pack__row-main" aria-haspopup="dialog" onClick={() => setOpen(b.spell)}>
-                  <span className="pack__name">
-                    <PinnedName>{name}</PinnedName>
-                    {embersOf(b)}
-                  </span>{' '}
-                  <span className="auth__meta pack__sub">{pinnedSpellState(b)}</span>
-                </button>
-                <div className="weapon-in-hand__actions">
-                  <StackedButton icon="magic-palm" label="Cast" aria-label={`Cast ${name}`} className="pack__use" onClick={() => cast(b, { fromBlock: true })} />
-                </div>
-              </div>
-              <FaceLines faces={faces} stacked />
-            </li>
-          );
-        })}
-      </ul>
       {shown && (
         <SpellSheet
           db={db}
@@ -162,6 +171,43 @@ export function PinnedSpells({
         />
       )}
       {blocked.sheet}
+    </>
+  );
+  return { views, popUps };
+}
+
+/**
+ * The pinned spells' blocks, first in At hand (pss-5, euf-6, pg28-2; page 28, frame M4g, approved 2026-11-20): the
+ * **Weapon in hand** block's spell variant (06's inventory), its ink edge and its parts, not a copy. Each block: the
+ * small filled star and the name, a tap that opens the spell's sheet (the Magic tab's own, its star filled); the state
+ * line; the roll line when the spell's duration is rolled ("d6 +2 turns") and the range line when it has one ("30 paces
+ * range"), each on its own line; Cast at the right. Cast runs the Magic tab's cast, its toast and Undo; with none
+ * left, or not ready today, Cast stays a button and says why in a pop-up (hard rule 10, psb-5). No handle (pg28-2).
+ */
+export function PinnedSpells(props: PinnedSpellsProps) {
+  const { views, popUps } = usePinnedSpells(props);
+  return (
+    <>
+      <ul className="pack__rows pinned-spells" aria-label="Pinned spells">
+        {views.map(({ block, name, state, embers, faces, onOpen, onCast }) => (
+          <li key={block.spell} className="pack__item weapon-in-hand weapon-in-hand--spell">
+            <div className="weapon-in-hand__top">
+              <button type="button" className="pack__row-main" aria-haspopup="dialog" onClick={onOpen}>
+                <span className="pack__name">
+                  <PinnedName>{name}</PinnedName>
+                  {embers}
+                </span>{' '}
+                <span className="auth__meta pack__sub">{state}</span>
+              </button>
+              <div className="weapon-in-hand__actions">
+                <StackedButton icon="magic-palm" label="Cast" aria-label={`Cast ${name}`} className="pack__use" onClick={onCast} />
+              </div>
+            </div>
+            <FaceLines faces={faces} stacked />
+          </li>
+        ))}
+      </ul>
+      {popUps}
     </>
   );
 }

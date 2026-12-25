@@ -29,6 +29,8 @@ import { LogView } from './LogView.tsx';
 import { PackScreen, type StoredPack } from './PackScreen.tsx';
 import { SpellLinksContext, type SpellLinks } from './spellLinks.ts';
 import { SpendSheetHost, useSpendSheetState } from './spendSheet.tsx';
+import { useWhoItGoesOn } from './WhoItGoesOn.tsx';
+import { WhoItGoesOnContext } from './whoItGoesOnContext.ts';
 import { PartyGroups } from './PartyGroups.tsx';
 import { loadCarriedLines, type HeldItem } from '../modules/characters/restLoad.ts';
 import { carriesUnreadWords } from '../modules/expedition/personHolds.ts';
@@ -275,6 +277,9 @@ export function PlayerScreen({
   // A purchase toast's Spend (Buy it on the Scene, Add item on the Pack): the sheet is hosted here, above the tabs, so
   // it opens wherever the player is when they tap Spend (TC13 piece C, sb5-5; spendSheet.tsx).
   const spendSheet = useSpendSheetState(db, user);
+  // Who a spell's effect goes on (#1005), hosted here for the Cast of every tab and of the light ring, whose own pop-up
+  // has closed by then.
+  const whoItGoesOn = useWhoItGoesOn(db);
   const messaging = useMessaging();
   const waiting = messaging && messaging.user.roles[campaign.id] !== 'gm' ? messaging.unread : 0;
   // Log in a phone's tab bar (slice E) opens the whole log full screen, as the top row's Log does elsewhere (06: full
@@ -795,7 +800,8 @@ export function PlayerScreen({
       <section className="player">
         {topRow(character.name)}
         <CompanyPage db={db} user={user} campaign={campaign} character={character} onDone={onCompanyDone} />
-        {lightRing}
+        <WhoItGoesOnContext.Provider value={whoItGoesOn.ask}>{lightRing}</WhoItGoesOnContext.Provider>
+        {whoItGoesOn.sheet}
       </section>
     );
   }
@@ -975,6 +981,7 @@ export function PlayerScreen({
 
   return (
     <SpellLinksContext.Provider value={spellLinks}>
+    <WhoItGoesOnContext.Provider value={whoItGoesOn.ask}>
     <SpendSheetHost value={spendSheet.open}>
     <section className={wide ? (tab === 'scene' || current === 'magic' ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
       {top}
@@ -1213,6 +1220,8 @@ export function PlayerScreen({
       {wide && drawn.has('pack') && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
     </section>
     </SpendSheetHost>
+    {whoItGoesOn.sheet}
+    </WhoItGoesOnContext.Provider>
     </SpellLinksContext.Provider>
   );
 }

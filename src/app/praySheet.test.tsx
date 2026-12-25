@@ -26,7 +26,8 @@ import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { displeasedWords, patronInSentence } from './PrayScreen.tsx';
+import { displeasedWords } from './PrayScreen.tsx';
+import { patronInSentence } from './withheldWords.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');

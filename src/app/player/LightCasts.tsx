@@ -1,6 +1,6 @@
 // The light ring's casts (#1326, lsc-3; page 91, frame 91-R4): the spells the character can cast now that make light
 // (MG6's cast light), as one more way to light in the ring's pop-up, "Cast ‹spell›", from the tile or the toast (lsc-b1). The cast is the Magic tab's own
-// (`useCast`): the same command, toast and Undo.
+// (`useCast`): the same command, toast and Undo, and the same question of who it goes on (#1005).
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { magicTabLevels } from '../../modules/characters/magicView.ts';
@@ -59,7 +59,7 @@ export function LightRingWithCasts({ db, user, spells, view }: { db: Db; user: C
   // while open.
   const facts = spellFacts(setting, figures, character);
   const found = lightSpellsOf({ setting, figures, character, play, lightUnits }, facts);
-  const castNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined });
+  const castNow = useCast({ db, user, character, play, onChanged, facts, lightUnits });
   const kind = castingKindOf(figures.klass);
   const casts: LightCast[] = found.map((s) => ({ key: s.spell, name: s.name, castings: s.castings && { ...s.castings, kind }, run: () => castNow(s.spell, s.level, s.name, s.usesPerDay) }));
   return <LightPopUp view={view} casts={casts} />;
