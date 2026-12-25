@@ -546,6 +546,43 @@ describe("Resolve encounter on the GM's Scene", () => {
     await waitFor(() => expect(shown()).toEqual(['Grey shapes in the reeds']));
   });
 
+  // Purpose (final review of the Scene, the joined look's nit 2): a tap on Next turn while the encounter comes back does not
+  // cost the players the row: it is shown to them again once that save is done, and the turn is moved as well.
+  it('shows players the row again when another save runs as the encounter comes back', async () => {
+    const { campaign, user, encounter, resolve } = await answered([{ text: 'A shell comb' }]);
+    const shown = () => world.tables.check_reveals.filter((r) => !r.taken_back).map((r) => r.words);
+    const told = await world.db.rpc('show_check_words' as never, { campaign, result: encounter.check_result_id, words: 'Grey shapes in the reeds' } as never);
+    expect(told.error).toBeNull();
+    await screen.findByRole('heading', { name: /, turn 2$/, hidden: true });
+    await resolve();
+    await user.click(await dialog().findByRole('button', { name: 'Skip' }));
+    await user.click(await dialog().findByRole('button', { name: 'Send to party stash' }));
+    await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' }));
+    await waitFor(() => expect(shown()).toEqual([]));
+    // The Undo that brings the encounter back is held on its way, so the tap on Next turn is saving when it lands.
+    const endId = world.tables.events.find((e) => e.type === 'encounter.start')!.id;
+    const real = world.db.rpc.bind(world.db);
+    let land = () => undefined as void;
+    const held = new Promise<void>((done) => (land = done));
+    let onItsWay = false;
+    const rpc = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => {
+      const call = real(name as never, args);
+      if (name !== 'undo_request_said' || (args as { event_id: string }).event_id !== endId) return call;
+      onItsWay = true;
+      const send = call.then.bind(call);
+      call.then = ((onDone: never, onFail: never) => held.then(() => send(onDone, onFail))) as never;
+      return call;
+    }) as never);
+    await user.click(await undoOf('Put in the party stash: a shell comb.')());
+    await waitFor(() => expect(onItsWay).toBe(true));
+    await user.click(await nextStep());
+    land();
+    await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' }));
+    expect(await screen.findByRole('heading', { name: /, turn 3$/, hidden: true })).toBeTruthy();
+    await waitFor(() => expect(shown()).toEqual(['Grey shapes in the reeds']));
+    rpc.mockRestore();
+  });
+
   // Purpose (N8): Undo of a give that ended nothing leaves the encounter waiting, and says nothing went wrong.
   it('Undo of a give that was not the last leaves the encounter as it is', async () => {
     const { user, resolve } = await answered([{ text: 'A shell comb' }, { text: 'Pearl buttons', qty: 3 }]);
