@@ -185,6 +185,20 @@ describe('who got the last one, as the device keeps it', () => {
   });
 });
 
+describe('who is offered', () => {
+  // Purpose (#1879, #1870): treasure at a place is offered to no dead character.
+  it('offers a thing at a place to no dead character', async () => {
+    world.addCharacter(campaign, 'Wren', {});
+    const osk = world.addCharacter(campaign, 'Osk', {});
+    Object.assign(world.tables.actors.find((a) => a.id === osk)!, { status: 'dead' });
+    await page();
+    await userEvent.click(button(await daggerSheet(), 'Give'));
+    const give = await sheet('Give the green glass dagger');
+    expect(within(give).getByRole('radio', { name: 'Wren' })).toBeTruthy();
+    expect(within(give).queryByRole('radio', { name: 'Osk' })).toBeNull();
+  });
+});
+
 describe('Destroy', () => {
   // Purpose (story 26; SB9): the item's sheet opens from its box; one tap on Destroy, with no question, takes the thing
   // from the place; the toast's Undo brings it back. Give keeps the one accent, Destroy at its left.

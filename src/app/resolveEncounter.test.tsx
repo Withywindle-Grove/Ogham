@@ -479,6 +479,20 @@ describe("Resolve encounter on the GM's Scene", () => {
     expect(screen.queryByRole('dialog', { name: 'Resolve encounter' })).toBeNull();
   });
 
+  // Purpose (#1879, #1870): the encounter's treasure is offered to no dead character.
+  it('offers the encounter’s treasure to no dead character', async () => {
+    const { user, resolve } = await answered([{ text: 'A shell comb' }]);
+    const osk = world.addCharacter(String(world.tables.waiting_encounters[0]!.campaign_id), 'Osk', {});
+    Object.assign(world.tables.actors.find((a) => a.id === osk)!, { status: 'dead' });
+    await resolve();
+    await user.click(await dialog().findByRole('button', { name: 'Add 70 XP' }));
+    await waitFor(() => expect(tab()).toBe('Treasure'));
+    await user.click(await dialog().findByRole('button', { name: 'Give a shell comb' }));
+    const give = within(await screen.findByRole('dialog', { name: 'Give a shell comb' }));
+    expect(give.getByRole('radio', { name: 'Wren' })).toBeTruthy();
+    expect(give.queryByRole('radio', { name: 'Osk' })).toBeNull();
+  });
+
   // Purpose (final review of the Scene, N8): the last thing given ends the encounter, and only a waiting encounter shows its
   // treasure, so the give's Undo brings both back: the comb is offered in Resolve again, whoever it went to, and the
   // XP that went in stays in.

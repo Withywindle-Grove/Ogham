@@ -2587,6 +2587,9 @@ if (p1Page && p1Head) {
   const packPageFlag = new URLSearchParams(window.location.search).get('packPage');
   const packPage = packPageFlag ? await import('./layoutPackPage.ts') : null;
   if (packPage?.isPackPageFlag(packPageFlag)) packPage.addPackPage(world, p1Id, packPageFlag);
+  // &packParty=1|long (#1879; layoutPackPage.ts): the people a thing can be given to.
+  const packParty = new URLSearchParams(window.location.search).get('packParty');
+  if (packParty) (await import('./layoutPackPage.ts')).addPackParty(world, p1Id, packParty);
   const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
   const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
   if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });
