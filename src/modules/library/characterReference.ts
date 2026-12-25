@@ -6,6 +6,7 @@
 // rule 5); it is left out for the GM too, whose view is the player's own page.
 import { characterChapters, type MarkedPiece } from './characterChapters.ts';
 import { characterRules, inCampaign, placeOfMark, type ChapterSection } from './gearRules.ts';
+import { readablePart } from './entryRead.ts';
 import { panelOpenToPlayers } from './packFile.ts';
 import type { RuleSource } from './ruleGroups.ts';
 import type { ResolvedEntry } from './stack.ts';
@@ -36,14 +37,17 @@ function entrySections(source: RuleSource, setting: RuleSource | undefined, entr
   const own = source.supplement?.groups ?? [];
   // A supplement's class can name the setting's group, whose list it joins.
   const groups = [...own, ...(setting?.supplement?.groups ?? []).filter((g) => !groupNamed(own, g.id))];
-  return entries.flatMap((entry): MarkedPiece<ReferenceSection>[] => {
-    if (entry.kind !== 'class' && entry.kind !== 'race') return [];
+  return entries.flatMap((whole): MarkedPiece<ReferenceSection>[] => {
+    if (whole.kind !== 'class' && whole.kind !== 'race') return [];
+    // The GM's device has the fields a `gmOnly` list hides (the import lists a credit line there); a player's has not.
+    // Read as players read it, so the GM's view is their page. A mark that is no list still shuts the entry.
+    const entry = Array.isArray(whole.data.gmOnly) ? { ...whole, data: readablePart(whole.data) } : whole;
     const state = inCampaign(entry);
     if (state === 'out' || !panelOpenToPlayers(entry.data)) return [];
     const part = source.supplement?.parts.find((p) => p.id === partOf(entry.data));
     const stands = placeOfMark([{ group: groupOf(entry.data) }], groups) ?? placeOfMark([part], groups);
     if (!stands) return [];
-    return [{ mark: { rulesFor: 'character', ...stands }, piece: { packId: source.packId, key: `${entry.kind}:${entry.packEntryId}`, title: entry.name, off: state === 'off', of: { kind: entry.kind, entry } } }];
+    return [{ mark: { rulesFor: 'character', ...stands }, piece: { packId: source.packId, key: `${entry.kind}:${entry.packEntryId}`, title: entry.name, off: state === 'off', of: { kind: whole.kind, entry } } }];
   });
 }
 

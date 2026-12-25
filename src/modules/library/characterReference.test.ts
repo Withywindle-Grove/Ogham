@@ -80,6 +80,18 @@ describe('what stands in Reference (#1840)', () => {
     expect(said).not.toMatch(/drowned|Bribe/);
   });
 
+  // Purpose: the GM's device holds a class with the fields the pack hides and the list that names them (the import lists
+  // a credit line there), a player's holds neither: both read the same section. A mark that is no list shuts the class.
+  it('reads a class with hidden fields as the player does', () => {
+    const file = (more: Record<string, unknown>) => ({ ...FEN, classes: [klass('warden', 'Warden', { group: 'classes', blurb: 'Keeps the lamps.', ...more })] });
+    const gm = pack('fen', file({ provenance: 'Drawn by a friend', secret: 'The lamps are bait.', gmOnly: ['secret'] }));
+    expect(gm.entries.find((e) => e.kind === 'class')!.data.gmOnly).toEqual(['secret', 'provenance']);
+    const said = JSON.stringify(chaptersOf(gm));
+    expect(said).toContain('Keeps the lamps.');
+    expect(said).toBe(JSON.stringify(chaptersOf(pack('fen', file({})))));
+    expect(keys(pack('fen', file({ gmOnly: true }))).filter((key) => key.startsWith('class:'))).toEqual([]);
+  });
+
   // Purpose: what an option switches off is read, marked off; what the campaign does not allow, or its pack no longer
   // has, is not read at all.
   it('marks a switched-off rule, and leaves out what the campaign does not have', () => {
