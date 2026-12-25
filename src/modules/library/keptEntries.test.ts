@@ -163,7 +163,8 @@ describe("what the campaigns hold, as the owner's app reads it (#1985)", () => {
       { ...row, id: 'm-1', group_number: 1, fire_type_id: 'old-fire', fuel_item: null, created_at: '2026-12-01T10:00:00Z' },
       { ...row, id: 'm-2', group_number: 1, fire_type_id: 'peat-fire', fuel_item: 'peat', created_at: '2026-12-02T10:00:00Z' },
     );
-    t.reminders.push({ ...row, id: 'r-1', table_id: 'fen-sounds' });
+    // A reminder's table by the pack's id (stored before), and by its library row's id.
+    t.reminders.push({ ...row, id: 'r-1', table_id: 'fen-sounds' }, { ...row, id: 'r-2', table_id: 'e-table/fen-bells' });
     t.table_pins.push({ ...row, id: 'n-1', table_id: 'fen-weather', unpinned_at: null }, { ...row, id: 'n-2', table_id: 'loose-pin', unpinned_at: '2026-12-02T10:00:00Z' });
     t.mentors.push(
       { ...row, id: 'o-1', pack_id: PACK, entry_id: 'old-ferryman' },
@@ -171,7 +172,7 @@ describe("what the campaigns hold, as the owner's app reads it (#1985)", () => {
       { ...row, id: 'o-3', pack_id: 'p-other', entry_id: 'other-mentor' },
     );
     t.actors.push({ id: 'a-pell', campaign_id: campaignId, name: 'Pell', classes: [], race_ref: null, spell_book: [], fields: {}, creation: { spellList: 'reed-list' }, weapon_skills: [{ itemId: 'eel-spear' }, { itemId: 'typed-club', other: true }] });
-    const stays = ['item/known-ring', 'item/new-stock', 'item/eel-oil', 'item/peat', 'item/eel-spear', 'item/waxed-coat', 'spell/fen-light', 'lightType/reed-glow', 'lightType/peat-fire', 'table/fen-sounds', 'table/fen-weather', 'npc/old-ferryman', 'spellList/reed-list'];
+    const stays = ['item/known-ring', 'item/new-stock', 'item/eel-oil', 'item/peat', 'item/eel-spear', 'item/waxed-coat', 'spell/fen-light', 'lightType/reed-glow', 'lightType/peat-fire', 'table/fen-sounds', 'table/fen-bells', 'table/fen-weather', 'npc/old-ferryman', 'spellList/reed-list'];
     const goes = ['item/old-stock', 'item/typed-club', 'lightType/spent-glow', 'lightType/old-fire', 'table/loose-pin', 'npc/gone-mentor', 'npc/other-mentor'];
     for (const key of [...stays, ...goes]) {
       const [kind, id] = key.split('/');

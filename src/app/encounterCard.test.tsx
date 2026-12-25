@@ -81,15 +81,16 @@ async function table() {
   const started = await world.db.rpc('start_expedition', { campaign, mode_id: 'creep' });
   if (started.error) throw new Error(started.error.message);
   const expedition = (started.data as { id: string }).id;
-  const card = (id: string, roll: string, rowText: string, at: string) => {
+  const card = (id: string, roll: string, rowText: string, at: string, tableId: string) => {
     world.tables.check_results.push({
       id: `check-${id}`, campaign_id: campaign, expedition_id: expedition, check_key: `place:harbour:${id}`, name: 'Encounter check', source: 'place', outcome: 'hit', at_seconds: 0, modifiers: [], note: null,
-      table_id: 'harbour', roll, row_text: rowText, secret: true, revealed: false, revealed_by_hand: false, created_by: gm, undone: false, version: 1, created_at: at,
+      table_id: tableId, roll, row_text: rowText, secret: true, revealed: false, revealed_by_hand: false, created_by: gm, undone: false, version: 1, created_at: at,
     });
     world.tables.waiting_encounters.push({ id: `waiting-${id}`, campaign_id: campaign, expedition_id: expedition, check_result_id: `check-${id}`, watch: null, state: 'waiting', started_at: null, dismissed_at: null, created_by: gm, undone: false, version: 1, created_at: at });
   };
-  card('mist', '1–10', MIST_ROW, '2026-12-05T10:00:00Z');
-  card('lurkers', '11–20', LURKERS_ROW, '2026-12-05T10:01:00Z');
+  // The mist's hit was stored before the table was kept by its library row's id; the lurkers' after.
+  card('mist', '1–10', MIST_ROW, '2026-12-05T10:00:00Z', 'harbour');
+  card('lurkers', '11–20', LURKERS_ROW, '2026-12-05T10:01:00Z', 'entry-harbour');
   return { gm, sam, campaign, user: { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser };
 }
 
