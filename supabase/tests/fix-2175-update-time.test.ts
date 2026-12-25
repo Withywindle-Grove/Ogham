@@ -81,9 +81,14 @@ describe('#2175: a change of an entry goes to the item lines only for charges', 
   });
 
   it('finds the lines of an entry through the index', () => {
-    // A small table is read whole whatever its indexes, so that way is switched off here.
+    // In a table of a few lines every way costs the same, and the database takes any index. So the campaign first gets a
+    // thousand lines of another entry, and the tables are counted; the lines are taken back with the change.
     const reads = `pg_stat_get_xact_numscans('public.inventory_lines_source_idx'::regclass)`;
-    expect(readsOfLines('shown', reads, `perform set_config('enable_seqscan', 'off', true);`)).toBeGreaterThan(0);
+    const many = `insert into public.inventory_lines (campaign_id, actor_id, library_entry_id, name, category, qty, how_got)
+          select '${world.campaignId}', '${world.wrenId}', '${entries.plain}', 'x', 'x', 1, 'found' from generate_series(1, 1000);
+        analyze public.inventory_lines;
+        analyze public.campaigns;`;
+    expect(readsOfLines('shown', reads, many)).toBeGreaterThan(0);
   });
 
   it('keeps for the GM alone what a deleted entry with no charges left out of its line', async () => {
