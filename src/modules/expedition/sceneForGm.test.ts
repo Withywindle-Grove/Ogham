@@ -11,7 +11,8 @@
 //   4. Where the expedition under way started, the recent start places (each name once, five), the newest place rows
 //      and the region of the first group's place, as loadStartPlace, loadRecentPlaces, loadRecentPlaceRows and
 //      loadRegionNow gave them; an answer with none gives none.
-//   5. The party is in a settlement only when each group's newest visit stands in one (loadLastPlaces, fno-1).
+//   5. The party is in a settlement only when each group's newest visit stands in one (loadLastPlaces, fno-1); a
+//      group nobody is in any more has no say, though its last visit stays open (#2179).
 //   6. The parts both Scenes read are turned as the players' read turns them; the recharging lines keep only those
 //      that recharge; the secret timers, the people who enter the weather and who went are turned row by row.
 //   7. Move on starts from the slice's rows with no read of its own: the expedition's visits only, and the first
@@ -98,12 +99,18 @@ describe("the GM's place, travel, rest and camp from his Scene's one read (ST3c,
   });
 
   // Purpose 5.
-  it('says the party is in a settlement only when every group’s newest visit stands in one', () => {
+  it('says the party is in a settlement only when the newest visit of every group someone is in stands in one', () => {
     const town = { ...place('place-town', null), settlement: { size: 'village' } };
     const both = [visit(1, 'place-town', '2026-12-01T11:00:00Z'), visit(1, 'place-jetty', '2026-12-01T09:00:00Z'), visit(2, 'place-town', '2026-12-01T12:00:00Z')];
     expect(gmPlaceOf({ group_places: both, places_here: [town, place('place-jetty', null)] }, {}).inSettlement).toBe(true);
     const one = [visit(1, 'place-town', '2026-12-01T11:00:00Z'), visit(2, 'place-jetty', '2026-12-01T12:00:00Z')];
     expect(gmPlaceOf({ group_places: one, places_here: [town, place('place-jetty', null)] }, {}).inSettlement).toBe(false);
+    // Group 2 at the Jetty counts while Moss is in it, and not once Moss is back in group 1, its visit still open (#2179).
+    const people = ['Wren', 'Moss'].map((name) => ({ id: name, campaign_id: 'c', name, kind: 'pc', owner_user_id: null, approval: 'approved', status: 'active', level: 1, classes: [] }));
+    const inTown = (mossIn: number) =>
+      gmPlaceOf({ scene_time: time, marchers: people, party_group_members: [{ actor_id: 'Wren', group_number: 1 }, { actor_id: 'Moss', group_number: mossIn }], group_places: one, places_here: [town, place('place-jetty', null)] }, {}).inSettlement;
+    expect(inTown(2)).toBe(false);
+    expect(inTown(1)).toBe(true);
   });
 
   // Purpose 6.
