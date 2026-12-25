@@ -2576,6 +2576,9 @@ if (p1Page && p1Head) {
   const awayFlag = new URLSearchParams(window.location.search).get('away');
   const awayPage = awayFlag ? await import('./layoutPlayerPage.ts') : null;
   if (awayPage?.isAwayFlag(awayFlag)) await awayPage.addAway(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), flag: awayFlag });
+  // &points=1|messy (#1844; layoutPlayerPage.ts): skill points on the class, for Edit.
+  const pointsFlag = new URLSearchParams(window.location.search).get('points');
+  if (pointsFlag === '1' || pointsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addPoints(world, { character: p1Id, flag: pointsFlag });
   // &left=ten|uses|long|popup|popuplong with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
   const leftFlag = new URLSearchParams(window.location.search).get('left');
   const leftPage = leftFlag ? await import('./layoutPlayerLeft.ts') : null;

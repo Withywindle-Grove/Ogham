@@ -16,6 +16,8 @@ export interface OpenBookSection {
   sub?: boolean;
   /** The section whose words a tap shows, for a heading with none of its own; left out, itself. */
   opens?: string;
+  /** A section with no page here: its tap runs this instead (Edit's parts that open today's form, #1844). */
+  leaves?: () => void;
 }
 
 export interface OpenBookGroup {
@@ -33,6 +35,7 @@ export function OpenBook({
   twoPages,
   backTo,
   children,
+  foot,
   onClose,
   preview = false,
 }: {
@@ -50,6 +53,8 @@ export function OpenBook({
   backTo: string;
   /** One section's words, under its name. */
   children: (id: string) => ReactNode;
+  /** One section's foot, which stays while its page scrolls (Edit's Done, #1844). */
+  foot?: (id: string) => ReactNode;
   onClose: () => void;
   /** Drawn in place for the gallery. */
   preview?: boolean;
@@ -59,7 +64,7 @@ export function OpenBook({
   const [chosen, setChosen] = useState<string | null>(at);
   const [lastRead, setLastRead] = useState<string | null>(null);
   const find = (id: string | null) => sections.find((s) => s.id === id);
-  const tapped = find(chosen) ?? (twoPages ? (find(start) ?? sections[0]) : undefined);
+  const tapped = find(chosen) ?? (twoPages ? (find(start) ?? sections.find((s) => !s.leaves)) : undefined);
   const shown = tapped && (find(tapped.opens ?? tapped.id) ?? tapped);
   const shownId = shown?.id ?? null;
 
@@ -100,7 +105,7 @@ export function OpenBook({
                   ref={section.id === (shownId ?? lastRead) ? current : undefined}
                   className={section.sub ? 'open-book__entry open-book__entry--sub' : 'open-book__entry'}
                   aria-current={section.id === shownId ? 'true' : undefined}
-                  onClick={() => read(section.id)}
+                  onClick={section.leaves ?? (() => read(section.id))}
                 >
                   {section.title}
                 </button>
@@ -127,6 +132,7 @@ export function OpenBook({
         {shown.title}
       </h3>
       <div className="open-book__words">{children(shown.id)}</div>
+      {foot && <div className="open-book__foot">{foot(shown.id)}</div>}
     </article>
   );
 

@@ -23,6 +23,7 @@ import { HpInPlace } from "./HpInPlace.tsx";
 import { BonusHpTake, takeableAt, withBonusTake } from "./BonusHpTake.tsx";
 import { PortraitTap } from "./PortraitSheet.tsx";
 import { SheetEdit } from "./SheetEdit.tsx";
+import type { SheetEditing } from "./playerPage/EditBook.tsx";
 import {
   DetailsLedger,
   LanguageBoxes,
@@ -440,6 +441,8 @@ export type SheetHost = (view: {
   status: ReactNode;
   /** Where the read stands, for a host that waits for it (the Player screen's one loading state, dec-13 C11). */
   phase: "opening" | "error" | "ready";
+  /** What the new Player tab's Edit works on (#1844); null while the sheet opens or fails. */
+  editing: SheetEditing | null;
 }) => ReactNode;
 
 /**
@@ -1198,13 +1201,24 @@ export function CharacterSheet({
 
   // Hosted by the Player screen (dec-13 C1): its parts by name, and this section with the rest.
   if (host) {
+    const forEdit = sheetOf && {
+      character: sheetOf,
+      fieldDefs,
+      setting,
+      points: expertiseHere,
+      waiting,
+      onSaved: () => {
+        setVersion((v) => v + 1);
+        onSaved?.();
+      },
+    };
     return (
       <SheetScope.Provider value>
         {playerOnly.sheet}
         {tip}
         {viewing
           ? sheetView((parts) =>
-              host({ parts, fullSheet: page(parts.rest), notices: [...changeNotices, ...finishNotice], status: null, phase: "ready" }),
+              host({ parts, fullSheet: page(parts.rest), notices: [...changeNotices, ...finishNotice], status: null, phase: "ready", editing: forEdit }),
             )
           : host({
               parts: null,
@@ -1212,6 +1226,7 @@ export function CharacterSheet({
               notices: [],
               status,
               phase: character === null ? "opening" : character === "error" ? "error" : "ready",
+              editing: null,
             })}
       </SheetScope.Provider>
     );
