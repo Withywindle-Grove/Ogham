@@ -82,10 +82,20 @@ export type IconName =
   | 'refresh'
   // A table's row on the place page's Tables card (loop 5b piece E; page 19, TW1, approved ap-8): a grid of rows.
   | 'table'
+  // Replace, on a lost or destroyed spell book (mgt-15; page 104, 104-D4): the magnifying glass of a pack's search.
+  | 'search'
   // The big map's Key (dungeon-maps DM9; frame 82-2): a key, its bow at the left.
   | 'key';
 
+const SEARCH = (
+  <>
+    <circle cx="10.5" cy="10.5" r="5.5" />
+    <path d="M15 15l5 5" />
+  </>
+);
+
 const PATHS: Record<IconName, ReactNode> = {
+  search: SEARCH,
   // A key lying on its side: the round bow at the left, the shaft and two teeth (82-2's Key).
   key: (
     <>
@@ -424,12 +434,7 @@ const STEP_PATHS: Partial<Record<string, ReactNode>> = {
     </>
   ),
   // Search: a magnifying glass.
-  search: (
-    <>
-      <circle cx="10.5" cy="10.5" r="5.5" />
-      <path d="M15 15l5 5" />
-    </>
-  ),
+  search: SEARCH,
   // Rest: a crescent moon.
   rest: <path d="M15.5 4a8 8 0 1 0 4.5 12A6.5 6.5 0 0 1 15.5 4z" />,
   // Camp: a tent.

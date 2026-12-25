@@ -61,7 +61,15 @@ const TURN = 600;
  * A level 1 caster of the Fen Rules: `kind` arcane (Wenna, a book caster) or divine (Aldo, serving the Lantern Saint).
  * `roll`: the rules carry a d20 roll for saves, at or over; `chosen`: spells chosen for the next rest.
  */
-async function caster(kind: 'arcane' | 'divine', { roll = false, chosen = null }: { roll?: boolean; chosen?: { spell: string; level: number }[] | null } = {}) {
+async function caster(
+  kind: 'arcane' | 'divine',
+  {
+    roll = false,
+    chosen = null,
+    books = [],
+    bookRule = null,
+  }: { roll?: boolean; chosen?: { spell: string; level: number }[] | null; /** The spell books' rows (#998). */ books?: { name: string; state: string | null; spells: string[] }[]; /** The campaign's spell-book rule. */ bookRule?: 'standard' | null } = {},
+) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
   const campaign = world.addCampaign('The Ash Barrows', gm);
@@ -107,6 +115,8 @@ async function caster(kind: 'arcane' | 'divine', { roll = false, chosen = null }
     spell_book: arcane ? ['glimmer', 'reed-whisper'] : [],
     creation: arcane ? {} : { patron: { id: 'lantern-saint', name: 'The Lantern Saint' } },
   });
+  if (bookRule) entry('option', 'fen-books', 'Book learning', { ruleKey: 'spell-books', default: bookRule, choices: [{ id: 'standard', name: 'Standard books' }] });
+  books.forEach((book, i) => world.tables.spell_books.push({ id: `book-${i + 1}`, campaign_id: campaign, actor_id: actor, ...book, place: i + 1, undone: false, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z' }));
   world.tables.character_play.push({
     actor_id: actor,
     campaign_id: campaign,
@@ -212,7 +222,65 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     await user.click(bento().getByRole('button', { name: 'Spellbook' }));
     const book = within(await screen.findByRole('dialog', { name: 'Spell book' }));
     await user.click(book.getByRole('button', { name: /^Reed whisper/ }));
-    expect(await screen.findByRole('dialog', { name: 'Reed whisper' })).toBeTruthy();
+    const spell = within(await screen.findByRole('dialog', { name: 'Reed whisper' }));
+    // From a book a spell is only to read (MGT5).
+    expect(spell.queryByRole('button', { name: /^Cast/ })).toBeNull();
+  });
+
+  // Purpose: each book shows its own spells, folds by its name, and counts them only where the rule has a limit (MGT9).
+  it('Spell books: a box for each, its count under the rule’s limit, and its name folding it', async () => {
+    const books = [{ name: 'Mossy ledger', state: null, spells: ['glimmer', 'reed-whisper'] }, { name: 'Grey folio', state: null, spells: ['glimmer'] }];
+    const user = await caster('arcane', { books, bookRule: 'standard' });
+    await user.click(bento().getByRole('button', { name: 'Spellbook' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Spell books' }));
+    const ledger = within(sheet.getByRole('region', { name: 'Mossy ledger' }));
+    expect(ledger.getByRole('heading', { name: /^Level 1 ?, 2 of 2$/ })).toBeTruthy();
+    const folio = within(sheet.getByRole('region', { name: 'Grey folio' }));
+    expect(folio.getByRole('heading', { name: /^Level 1 ?, 1 of 2$/ })).toBeTruthy();
+    expect(folio.queryByRole('button', { name: /^Reed whisper/ })).toBeNull();
+    await user.click(folio.getByRole('button', { name: 'Grey folio', expanded: true }));
+    expect(folio.getByRole('button', { name: 'Grey folio', expanded: false })).toBeTruthy();
+    expect(folio.queryByRole('button', { name: /^Glimmer/ })).toBeNull();
+    // The other book stays open; a player has no button that marks a book.
+    expect(sheet.getByRole('button', { name: /^Reed whisper/ })).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: /lost|destroyed|found/i })).toBeNull();
+  });
+
+  // Purpose: with no rule about books there is no limit, so no count shows (MGT9).
+  it('Spell books: no count without a limit', async () => {
+    const user = await caster('arcane');
+    await user.click(bento().getByRole('button', { name: 'Spellbook' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Spell book' }));
+    expect(sheet.getByRole('heading', { name: 'Level 1' })).toBeTruthy();
+    expect(sheet.queryByText(/\d\/\d/)).toBeNull();
+  });
+
+  // Purpose: a lost or destroyed book says so in words and in its spoken name, shows no count, and Replace stores nothing (MGT9, MGT11).
+  it('Spell books: a lost and a destroyed book, and what Replace says', async () => {
+    const books = [{ name: 'Mossy ledger', state: 'lost', spells: ['glimmer'] }, { name: 'Grey folio', state: 'destroyed', spells: ['glimmer'] }];
+    const user = await caster('arcane', { books, bookRule: 'standard' });
+    await user.click(bento().getByRole('button', { name: 'Spellbook' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Spell books' }));
+    expect(sheet.getByText('Spell book lost')).toBeTruthy();
+    expect(sheet.getByText('Spell book destroyed')).toBeTruthy();
+    expect(sheet.getByRole('button', { name: /^Mossy ledger ?, spell book lost$/ })).toBeTruthy();
+    expect(sheet.queryByText(/\d\/\d/)).toBeNull();
+    const events = world.tables.events.length;
+    await user.click(sheet.getByRole('button', { name: 'Replace Mossy ledger' }));
+    const said = await screen.findByText('Downtime is not in the app yet.');
+    expect(said.closest('.button-tip, [role="dialog"]')?.textContent).toContain('Tell your GM what you want to do.');
+    expect(world.tables.events).toHaveLength(events);
+  });
+
+  // Purpose: the book icon opens the setting's magic rules, and they close back to the books (06, Rule book).
+  it('Spell books: the book icon opens the rules over the books', async () => {
+    const user = await caster('arcane');
+    await user.click(bento().getByRole('button', { name: 'Spellbook' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Spell book' })).getByRole('button', { name: 'Spell book rules' }));
+    const rules = await screen.findByRole('dialog', { name: 'Magic rules' });
+    await user.click(within(rules).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Magic rules' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Spell book' })).toBeTruthy();
   });
 
   it('Spell save: "Save 13" with no roll for saves in the rules; no chevron, no tap, no casting needs', async () => {

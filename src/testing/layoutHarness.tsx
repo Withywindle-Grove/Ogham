@@ -779,6 +779,58 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       }
     }
   }
+  // The spell books (MGT9 #998; page 104, 104-D1 to D4, Q9), only with ?magic=1&embers=arcane&magicTab=1&books=…: 1, 2,
+  // 3 or 8 books; lost, the first of two lost and the second destroyed with &both=1; long, a name of 80 letters and a
+  // spell's of 78; many, a book of 40 spells; 0, no book; blank, a book with no spells. The rule is standard books (as many spells a level as a day's), or with
+  // &bookRule=none no limit, or with &bookRule=999 a limit of 999. Invented names.
+  const booksFlag = new URLSearchParams(window.location.search).get('books');
+  if (magicFlag === '1' && booksFlag) {
+    const bookRule = new URLSearchParams(window.location.search).get('bookRule') ?? 'standard';
+    spell('fen-hush', 'Hush', { range: 'touch', duration: { value: 6, unit: 'turn' }, notes: 'No sound leaves the thing you touch.' });
+    spell('marsh-light', 'Marsh light', { range: '30 paces', duration: '2d4 +2 turns' });
+    spell('reed-wall', 'Reed wall', { range: '60 paces', duration: '1 turn a level' });
+    spell('quiet-reeds', 'Quiet the reeds', { range: '60 paces', duration: '1 hour' });
+    spell('mud-grip', 'Mud grip', { range: '70 paces', duration: '2 rounds' });
+    spell('water-fog', 'Fog on the water', { range: '120 paces', duration: '1 turn a level' });
+    const many = Array.from({ length: 36 }, (_, i) => `fen-verse-${i + 1}`);
+    if (booksFlag === 'many') many.forEach((id, i) => spell(id, `Fen verse ${i + 1}`, { range: '30 paces', duration: '1 turn' }));
+    const lore = world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] };
+    lore.levels[0]!.spells.push('fen-hush', 'marsh-light', 'reed-wall', 'quiet-reeds', ...(booksFlag === 'many' ? many : []));
+    lore.levels[1]!.spells.push('mud-grip', 'water-fog');
+    world.tables.library_entries.push({
+      id: 'entry-fen-books', pack_id: 'pack-fen', kind: 'option', pack_entry_id: 'fen-books', name: 'Book learning',
+      data: {
+        id: 'fen-books', name: 'Book learning', ruleKey: 'spell-books', default: bookRule === '999' ? 'advanced-books' : bookRule === 'none' ? 'off' : 'standard',
+        choices: [{ id: 'standard', name: 'Standard books' }, { id: 'advanced-books', name: 'Advanced books', tableId: 'fen-book-learning', ability: 'STR', chanceColumn: 'Copy chance', capColumn: 'Spells a level' }, { id: 'off', name: 'No limit' }],
+      },
+    });
+    world.tables.library_entries.push({
+      id: 'entry-fen-book-learning', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'fen-book-learning', name: 'Book learning',
+      // Open to players, as a pack marks it: without the mark the table is the GM's, and a book shows no count.
+      data: { id: 'fen-book-learning', name: 'Book learning', gmOnly: false, columns: ['Copy chance', 'Spells a level'], rows: [{ key: '3-18', values: ['50%', '999'] }] },
+    });
+    // The limit is read by STR: the River rules, on top of the stack, name two scores, STR and DEX.
+    if (bookRule === '999') wrenRow.creation = { ...(wrenRow.creation as object | null), scores: { STR: 9, DEX: 9 } };
+    const ledger = { name: 'Mossy ledger', spells: ['fen-hush', 'marsh-light', 'reed-wall', 'mud-grip'] };
+    const folio = { name: 'Grey folio', spells: ['fen-hush', 'quiet-reeds'] };
+    const eel = { name: 'Eel-skin book', spells: ['fen-hush', 'water-fog'] };
+    const others = ['Tin psalter', 'Heron daybook', 'Black water notes', 'Lamp roll', 'Ferry book'].map((name) => ({ name, spells: ['marsh-light'] }));
+    const long = { name: 'The long account of the drowned abbey bells, kept by its last lantern warden there', spells: ['long-lantern', 'fen-hush'] };
+    const shown: { name: string; spells: string[]; state?: string }[] =
+      booksFlag === '0' ? []
+      : booksFlag === 'blank' ? [{ name: 'Mossy ledger', spells: [] }]
+      : booksFlag === '1' ? [ledger]
+      : booksFlag === '3' ? [ledger, folio, eel]
+      : booksFlag === '8' ? [ledger, folio, eel, ...others]
+      : booksFlag === 'lost' ? [{ ...ledger, state: 'lost' }, { ...folio, ...(new URLSearchParams(window.location.search).get('both') === '1' ? { state: 'destroyed' } : {}) }]
+      : booksFlag === 'long' ? [{ ...long, state: 'destroyed' }, long]
+      : booksFlag === 'many' ? [{ name: 'Mossy ledger', spells: [...many, ...ledger.spells] }, folio]
+      : [ledger, folio];
+    shown.forEach(({ name, spells, state = null as string | null }, i) =>
+      world.tables.spell_books.push({ id: `book-${i + 1}`, campaign_id: campaign, actor_id: wren, name, state, spells, place: i + 1, undone: false, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z' }),
+    );
+    wrenRow.spell_book = [...new Set(shown.flatMap((b) => b.spells))];
+  }
   // Prepare's full list (FX2-12, #753; fx2-14; page 72, 72-C1 and P6), only with ?magic=1&prepareList=…: Wren chooses
   // from the whole class list (no book), each spell its own row. 999: level 1 holds 999 spells, Glimmer chosen twice
   // (bold, first); long: level 1 holds the four as given plus a 70-letter spell, chosen once (bold, wrapping beside its

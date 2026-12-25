@@ -1,17 +1,13 @@
-// Two more readers of the embers (LSC-6 #1324, LSC-7 #1351; lsc-6; review of PR 1349, finding 5), pictured from the
-// app for sitting C. No frame of page 91 draws either; both are the same parts the framed screens use.
-//   1. The spell book's pop-up (Magic tab, Spellbook; `SpellBookSheet` draws `MagicBlock`): its spells a day are
-//      embers in the caster's colour (blue for Wren made an arcane caster: only an arcane caster has the Spellbook
-//      tile, magicTabView.ts), never the plain green, and no use pip is left.
-//   2. A trait's own sheet (tap Second wind on the Player tab, `p1=embersfoot`): its Use dots (`UseDots`, lsc-b3) are
+// One more reader of the embers (LSC-6 #1324, LSC-7 #1351; lsc-6; review of PR 1349, finding 5), pictured from the
+// app for sitting C. No frame of page 91 draws it; it is the same part the framed screens use. (The spell book's
+// pop-up was another; since MGT9 #998 it draws no spells a day: spell-books.spec.ts.)
+//   1. A trait's own sheet (tap Second wind on the Player tab, `p1=embersfoot`): its Use dots (`UseDots`, lsc-b3) are
 //      plain embers, two glowing and one cold ring in one even row; the glowing ones are one 44 px tap, the ring another.
-//   3. Nothing spills sideways, and the layout and accessibility checks find nothing.
-// At 1180 and 375, light and dark. Pictures: `layout-screens/lsc-embers-spell-book-<width>-<scheme>.png` and
-// `layout-screens/lsc-embers-use-dots-<width>-<scheme>.png`.
+//   2. Nothing spills sideways, and the layout and accessibility checks find nothing.
+// At 1180 and 375, light and dark. Pictures: `layout-screens/lsc-embers-use-dots-<width>-<scheme>.png`.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
-import { openTab } from './playerTabs.ts';
 
 const SIZES = [
   { width: 1180, height: 820 },
@@ -29,27 +25,7 @@ for (const { width, height } of SIZES) {
     test.describe(`embers' other readers (${width}, ${scheme})`, () => {
       test.use({ viewport: { width, height } });
 
-      test(`1, 3. the spell book's spells a day are the caster's embers (${width}, ${scheme})`, async ({ page }) => {
-        await dark(page, scheme);
-        await page.goto('/layout.html?as=player&magic=1&embers=arcane&magicTab=1');
-        await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-        await page.evaluate(() => document.fonts.ready);
-        await openTab(page, 'Magic');
-        await page.getByRole('button', { name: 'Spellbook' }).click();
-        const book = page.getByRole('dialog', { name: 'Spell book' });
-        await expect(book).toBeVisible();
-        await book.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-        const levels = book.getByRole('list', { name: 'Spells a day' });
-        await expect(levels.locator('.embers--arcane .embers__ember').first()).toBeVisible();
-        await expect(levels.locator('.embers--plain')).toHaveCount(0);
-        await expect(book.locator('.use-pips')).toHaveCount(0);
-        expect(await noSidewaysScroll(page)).toBe(true);
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await page.screenshot({ path: `test-results/layout-screens/lsc-embers-spell-book-${width}-${scheme}.png` });
-      });
-
-      test(`2, 3. a trait's sheet draws its Use dots as plain embers, each a tap (${width}, ${scheme})`, async ({ page }) => {
+      test(`1, 2. a trait's sheet draws its Use dots as plain embers, each a tap (${width}, ${scheme})`, async ({ page }) => {
         await dark(page, scheme);
         await page.goto('/layout.html?as=player&p1=embersfoot');
         await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();

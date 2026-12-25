@@ -219,6 +219,9 @@
   --sheet-side-column: calc(320px * var(--text-scale, 1));
   /* An encounter table's page (sf-14; page 44, ET1): its tapped table, capped so a row's range and words stay close. */
   --tapped-table-max: 640px;
+  /* The spell books' pop-up (page 104, 104-D1, D2): one book in one column, two or more in two. */
+  --spell-book-width: 520px;
+  --spell-books-width: 880px;
 
   /* Tap targets */
   --tap: 44px;
