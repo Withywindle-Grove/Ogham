@@ -1,7 +1,8 @@
 // Which door of a level is which way of the pack, and which doors players may not know of (SB21; #1791, #1802), on invented
 // levels of "The Gull Tower". In plain words:
 //   * a way's door is the nearest within half a square of its point;
-//   * a hidden way that misses every door hides each door touching its square, a plain one ties none;
+//   * a hidden way that misses every door hides each door touching its square, and finds none marked secret; a plain one
+//     ties none;
 //   * a hidden door or secret way with no point hides each door that no other way names, and finds none marked secret;
 //   * a hidden way counts on the level it ends on too; its point is read there only when it starts on no level (#1961);
 //   * a hidden way from a place the pack doesn't have counts on every level;
@@ -48,6 +49,17 @@ describe('which door is which way', () => {
     // on both sides count.
     expect(ground([door(2), door(3)], way('a', { ...at(1.5, 0.95), hidden: true }))).toEqual([{ door: 0, route: 'a', hidden: true }]);
     expect(ground([door(2), door(4), door(6)], way('a', { ...at(3), type: 'secret' })).map((t) => t.door)).toEqual([0, 1]);
+  });
+
+  it('only guesses at a door marked secret that such a way comes near, and leaves it to a way that names it', () => {
+    // Purpose (hard rule 5; final review of the Scene): a point that misses says nothing of a secret door beside it. The
+    // plain door on the other side is tied as before. The order of the ways changes nothing.
+    const doors = [door(2), door(4, true)];
+    const near = way('a', { ...at(3), hidden: true });
+    const own = way('b', { ...at(4), hidden: true });
+    expect(ground(doors, near)).toEqual([{ door: 0, route: 'a', hidden: true }, { door: 1, route: 'a', hidden: true, guess: true }]);
+    for (const ways of [[near, own], [own, near]])
+      expect(ground(doors, ...ways)).toEqual([{ door: 0, route: 'a', hidden: true }, { door: 1, route: 'b', hidden: true }]);
   });
 
   it('ties a hidden door with no point to every door that no other way names by its point', () => {
@@ -157,6 +169,15 @@ describe('which doors players may not know of', () => {
     const ties = ground(doors, way('a', { type: 'secret' }), way('b', { ...at(6), hidden: true }));
     const left = (...shown: string[]) => [...unfoundDoors(doors, ties, new Set(shown))];
     expect([left(), left('a'), left('b'), left('a', 'b')]).toEqual([[0, 1, 2], [1, 2], [0, 1], [1]]);
+  });
+
+  it('finds no door marked secret by a hidden way whose point misses it, and finds the plain one beside it', () => {
+    // Purpose (hard rule 5; final review of the Scene): that way may be the plain door's, so shown it gives no secret away.
+    // The GM's own marker is stopped at both until it is shown, and at the secret one after.
+    const doors = [door(2), door(4, true)];
+    const ties = ground(doors, way('a', { ...at(3), hidden: true }));
+    const left = (...shown: string[]) => [unfoundDoors(doors, ties, new Set(shown)), walledDoors(doors, ties, new Set(shown))].map((s) => [...s]);
+    expect([left(), left('a')]).toEqual([[[0, 1], [0, 1]], [[1], [1]]]);
   });
 });
 

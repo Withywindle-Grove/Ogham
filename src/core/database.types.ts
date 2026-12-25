@@ -635,6 +635,7 @@ export type Database = {
           created_by: string | null
           id: string
           kind: string
+          map_entry_id: string | null
           name: string
           revealed_at: string | null
           storage_path: string | null
@@ -649,6 +650,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           kind: string
+          map_entry_id?: string | null
           name?: string
           revealed_at?: string | null
           storage_path?: string | null
@@ -663,6 +665,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           kind?: string
+          map_entry_id?: string | null
           name?: string
           revealed_at?: string | null
           storage_path?: string | null

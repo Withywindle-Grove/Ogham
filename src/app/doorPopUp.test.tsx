@@ -298,6 +298,17 @@ describe('a secret door', () => {
     expect(world.tables.way_reveals).toEqual([]);
   });
 
+  // Purpose (hard rule 5; final review of the Scene): the pack's point only comes near this door and the file marks it
+  // secret, so the way may be another door's: Reveal shows neither, and says why. Nothing goes to players.
+  it('reveals no way whose point only comes near a door that the file marks secret', async () => {
+    Object.assign(world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-cell-way')!.data as object, { door: { x: 2.5, y: 4.9 } });
+    world.tables.level_grids[0]!.doors = [STORE, { ...CELL, secret: true }, PLAIN];
+    tap(await theMap(), ...AT.cell);
+    await userEvent.click((await popUp('secret')).getByRole('button', { name: 'Reveal' }));
+    await waitFor(() => expect(said()).toMatch(/The adventure doesn’t say which way it is/));
+    expect(world.tables.way_reveals).toEqual([]);
+  });
+
   // Purpose: the same mark on a door that the pack has as an open way. "The adventure doesn't say which way it is" would
   // be false there.
   it('says that there is nothing to reveal where the pack has the way as an open one', async () => {

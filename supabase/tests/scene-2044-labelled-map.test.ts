@@ -5,7 +5,9 @@
 //     or where the level stands in the entry's hidden part;
 //   * the copy of a level's map file can't be shown where the level gives players another picture or none, whatever map the
 //     pack names for the level or its dungeon (20261227000030_scene_review_level_copy_stays_gm.sql);
-//   * a blank map, a room's own map, a level with only a map file, a pack that names no level picture and a place made by hand are as before;
+//   * the level's blank picture and a room's own map are shown there only from a copy that keeps which map it is, and a copy
+//     that keeps a labelled one is refused anywhere (20261227000036_scene_review_map_copy_keeps_its_map.sql);
+//   * a blank map, a level with only a map file, a pack that names no level picture and a place made by hand are as before;
 //   * one that players see already can be hidden, and then not shown again, by an Undo either;
 //   * a player reads nothing of a refused one.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -31,9 +33,13 @@ const FILES_OWN = 'Players don’t get this level’s map file: the pack keeps i
 /** A message with straight or curly apostrophes, the same words. */
 const plain = (words: string) => words.replaceAll('’', "'");
 
-/** A place of the pack (or one made by hand) with a copy of a map tied to it, the GM's alone. */
-async function tied(entryId: string | null, visible = 'gm'): Promise<string> {
-  const id = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'map', name: 'A map', visibility: visible }).select('id').single()).id as string;
+/** A place of the pack (or one made by hand) with a copy of a map tied to it, the GM's alone. `copyOf`: the pack's map that
+ *  the copy keeps as its own. */
+async function tied(entryId: string | null, visible = 'gm', copyOf: string | null = null): Promise<string> {
+  const map = copyOf && (must(await world.admin.from('library_entries').select('id').eq('pack_id', pack).eq('kind', 'map').eq('pack_entry_id', copyOf).single()).id as string);
+  const id = must(await world.gm.db.from('assets').insert({ campaign_id: world.campaignId, kind: 'map', name: 'A map', visibility: visible, map_entry_id: map }).select('id').single()).id as string;
+  // One place for each entry of the pack: the one of an earlier case is put away.
+  if (entryId) must(await world.admin.from('places').update({ undone: true }).eq('campaign_id', world.campaignId).eq('pack_id', pack).eq('pack_entry_id', entryId).eq('undone', false).select('id'));
   must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: entryId ?? 'By hand', description: '', map_asset_id: id, ...(entryId ? { pack_id: pack, pack_entry_id: entryId } : {}) }).select('id'));
   return id;
 }
@@ -117,14 +123,21 @@ describe('the eye of a labelled map, in the database', () => {
     ['the map file beside a picture that can’t be read', 'odd', FILES_OWN],
     ['the map file of a level with both pictures, in a dungeon with a map', 'keep-both', FILES_OWN],
     ['the map file of a level with labels only, in a dungeon with a map', 'keep-labels', FILES_OWN],
-    ['a room’s own map with the labelled picture’s file', 'keep-cell', LABELLED],
-    ['a level’s blank picture with the labelled picture’s file', 'false-blank', LABELLED],
+    ['a room’s own map with the labelled picture’s file', 'keep-cell', LABELLED, 'cell-map'],
+    ['a level’s blank picture with the labelled picture’s file', 'false-blank', LABELLED, 'false-blank-map'],
     ['a room of that level', 'keep-hall', FILES_OWN],
     ['a room whose level the pack keeps for the GM', 'keep-crawl', FILES_OWN],
     ['the map file of a level whose own map is the blank picture', 'keep-blank-file', FILES_OWN],
-    ['the copy of a level the app draws, whose own map is the blank picture', 'keep-drawn', FILES_OWN],
-  ])('refuses %s', async (_, entryId, words) => {
-    const asset = await tied(entryId);
+    ['the copy of a level the app draws, whose own map is the blank picture', 'keep-drawn', FILES_OWN, 'keep-blank-map'],
+    // The copy says which map it is, or that it says nothing.
+    ['a copy that keeps no map, on a level whose own map is the blank picture', 'keep-blank', FILES_OWN],
+    ['a copy that keeps no map, of a room with a map of its own on a level with labels', 'keep-vault', FILES_OWN],
+    ['the copy of another map, at that room', 'keep-vault', FILES_OWN, 'keep-map'],
+    ['the copy of the dungeon’s map, on a level with labels', 'keep-labels', FILES_OWN, 'keep-map'],
+    ['a copy of the labelled picture, where the pack names another map now', 'garden', LABELLED, 'labels'],
+    ['a copy of a map with the labelled picture’s file, on a level with nothing else', 'file-only', LABELLED, 'labels-again'],
+  ])('refuses %s', async (_, entryId, words, copyOf: string | null = null) => {
+    const asset = await tied(entryId, 'gm', copyOf);
     const shown = await eye(asset, true);
     expect(shown.ok).toBe(false);
     expect(plain(shown.ok ? '' : shown.message)).toContain(plain(words));
@@ -142,13 +155,22 @@ describe('the eye of a labelled map, in the database', () => {
     ['a place made by hand', null],
     ['the map of a dungeon', 'keep'],
     ['the map file of a level with nothing else, in a dungeon with a map', 'keep-plain'],
-    ['the blank picture of a level with no map file', 'keep-blank'],
-    ['a room’s own map, on a level with labels', 'keep-vault'],
-  ])('shows and hides %s', async (_, entryId) => {
-    const asset = await tied(entryId);
+    ['the blank picture of a level with no map file', 'keep-blank', 'keep-blank-map'],
+    ['the blank picture of a level, beside its map file', 'keep-blank-file', 'keep-blank-map'],
+    ['a room’s own map, on a level with labels', 'keep-vault', 'vault-map'],
+  ])('shows and hides %s', async (_, entryId, copyOf: string | null = null) => {
+    const asset = await tied(entryId, 'gm', copyOf);
     expect((await eye(asset, true)).ok).toBe(true);
     expect(await playerReads(asset)).toBe(1);
     expect((await eye(asset, false)).ok).toBe(true);
+    expect(await playerReads(asset)).toBe(0);
+  });
+
+  // Purpose: a map that has left its pack leaves its copy with nothing to go by, so on such a level the copy stays the GM's.
+  it('refuses a copy whose map has left the pack', async () => {
+    const asset = await tied('keep-vault', 'gm', 'vault-map');
+    must(await world.admin.from('assets').update({ map_entry_id: crypto.randomUUID() }).eq('id', asset).select('id'));
+    expect((await eye(asset, true)).ok).toBe(false);
     expect(await playerReads(asset)).toBe(0);
   });
 

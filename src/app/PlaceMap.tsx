@@ -18,7 +18,7 @@ import { levelFileGrid, levelFileLines, loadLevelFile, type LevelFile, type Leve
 import { NOT_A_MAP_FILE, readVtt, tooLargeWords, UNREADABLE_MAP_PICTURE } from '../modules/expedition/vttReader.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PackMap } from '../modules/library/packMaps.ts';
-import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PlaceMapRead, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
+import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PackMapRef, type PlaceMapRead, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
 import { LevelFileFound, LevelFileTile, MapPopup, MapTile, MapWanted, type MapSource } from '../ui/MapParts.tsx';
 import { EyeToggle } from '../ui/parts.tsx';
@@ -69,6 +69,7 @@ export function AddPlaceMap({
   campaignId,
   place,
   map,
+  packMap,
   packed,
   fetchFailed = false,
   onChanged,
@@ -79,6 +80,8 @@ export function AddPlaceMap({
   place: Pick<Place, 'id' | 'name' | 'version'>;
   /** The map the pack names for this place, not added yet. */
   map: Pick<PackMap, 'title' | 'file'>;
+  /** Which map of the pack it is, for the copy to keep, whether the picture is the pack's or one the GM picks for it. */
+  packMap?: PackMapRef;
   /** The picture came with the pack (B14, p2p-27; its path there): "+ Map" adds it at once, with no file to pick. */
   packed?: string;
   /** The place's own tie of the pack's picture failed (its fetch): "or choose a file…" shows under the retry. */
@@ -114,7 +117,7 @@ export function AddPlaceMap({
       setSending(false);
       return show({ text: problem instanceof PhotoError ? problem.message : "Couldn't read that picture. Try a JPEG or PNG.", error: true });
     }
-    const added = await runCommand(registry, db, user, addPlaceMap, { campaignId, place, title: map.title, image });
+    const added = await runCommand(registry, db, user, addPlaceMap, { campaignId, place, title: map.title, image, packMap });
     if (!added.ok) {
       setSending(false);
       return show({ text: added.message, error: true });
@@ -338,7 +341,7 @@ export function PlaceMapPart({
   // A level's file brings its own picture, so the tile stands where "+ Map" would (nothing until the level is read).
   if (state.kind === 'wanted' && gm && levelHere === undefined) return null;
   if (state.kind === 'wanted' && levelFile) return addLevelFile(state.map.title, null);
-  if (state.kind === 'wanted') return <AddPlaceMap db={db} user={user} campaignId={campaignId} place={place} map={state.map} packed={state.packed} fetchFailed={!!tieFailed} onChanged={again} />;
+  if (state.kind === 'wanted') return <AddPlaceMap db={db} user={user} campaignId={campaignId} place={place} map={state.map} packMap={place.pack ? { packId: place.pack.packId, mapId: state.map.id } : undefined} packed={state.packed} fetchFailed={!!tieFailed} onChanged={again} />;
 
   const linked = link && assetId && link.key.startsWith(`${assetId}:`) ? link : null;
   const source: MapSource = { src: linked?.src ?? null, alt: state.alt, failed: !!linked && !linked.src };
@@ -536,6 +539,7 @@ export async function keepLevelFile(
       done.hid = requestId;
     }
   }
+  // With no `packMap`, whatever map the pack names here: this is the map file's own picture, which may show its secrets.
   const added = await runCommand(registry, db, user, addPlaceMap, { campaignId, place, title, image });
   if (!added.ok) return { ok: false, message: added.message, done };
   const tied = await runCommand(registry, db, user, setPlaceMap, { campaignId, place, assetId: added.value });
