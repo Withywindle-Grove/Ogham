@@ -239,6 +239,9 @@ const NO_REQUESTS: readonly string[] = [];
 /** Goes up by one after a log line that can change the GM's note on what a player added (`addsHeard`), or on coming back. */
 export const useAddedVersion = (): number => useVersionOf('added');
 
+/** Goes up by one after a log line about a request to switch characters (from any device), or on coming back. */
+export const useSwitchesVersion = (): number => useVersionOf('switches');
+
 /** The share-outs whose "+N XP" has been shown this visit (kept beside `useHeardShares`); null outside a campaign. */
 export function useShownShares(): Set<string> | null {
   return useContext(Context)?.shownShares ?? null;

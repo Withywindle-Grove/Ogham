@@ -8,6 +8,7 @@
 // most, points left, and scores of 0 and 999.
 // &parts=1|messy (#1845): every part of Edit has something in it: the kindred's looks, names and measures, a save typed
 // over the setting's, a backstory; messy: long words in each, and figures of 0 and 999.
+// &switch=… (#1847): the player's other characters, layoutSwitches.ts.
 // Beside &notices=…, which starts the same expedition. Every name is invented (hard rule 2).
 //   &pinned=1    what stands at the right, pinned (#1837; 99-P4): two skills, an ability, a detail and a section of the
 //                rules on characters; and an ability with uses and a section kept for the GM, which never show there;

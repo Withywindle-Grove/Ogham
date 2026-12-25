@@ -186,9 +186,6 @@ export const setActiveCharacter = defineCommand({
   },
 });
 
-/** What both callers of `setActiveCharacter` say when it sent a request, until #1847 draws the waiting row. */
-export const switchSentWords = (name: string) => `Request to play ${name} sent to your GM.`;
-
 const NO_COMPANY_NAME = 'Give the party a name.';
 
 export const createCompany = defineCommand({
