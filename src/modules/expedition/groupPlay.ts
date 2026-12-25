@@ -5,15 +5,29 @@
 // (M5 step 11: placePlay.ts; the database checks it). One clock for everyone. Every change is logged (Simple) and undoable;
 // with one group left the database makes it the party again. src/core/partyGroups.ts is the pure part.
 import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
-import type { GroupOf } from '../../core/partyGroups.ts';
+import { groupsOf, PARTY, type GroupOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import { groupSentence } from './clockLog.ts';
+import { loadMarchers } from './marchingPlay.ts';
 
 /** Which group each character and hireling of the campaign is in, or null if it couldn't be loaded. */
 export async function loadGroupMembers(db: Db, campaignId: string): Promise<GroupOf | null> {
   const { data, error } = await db.from('party_group_members').select('actor_id, group_number').eq('campaign_id', campaignId);
   if (error) return null;
   return new Map((data ?? []).map((m) => [String(m.actor_id), Number(m.group_number)]));
+}
+
+/**
+ * Of the groups that have a visit open (`visited`), those Move on counts, as public.move_between_places counts them:
+ * the party's own, group 1, and each group an approved, active character or hireling is in. A group that joined up
+ * keeps its last visit open, so a visit alone says nothing of who is there. Null if it couldn't be loaded; with group
+ * 1's visits only, nothing is read.
+ */
+export async function loadGroupsInPlay(db: Db, campaignId: string, visited: readonly number[]): Promise<Set<number> | null> {
+  if (visited.every((n) => n === PARTY)) return new Set([PARTY]);
+  const [members, marchers] = await Promise.all([loadGroupMembers(db, campaignId), loadMarchers(db, campaignId)]);
+  if (!members || !marchers) return null;
+  return new Set([PARTY, ...groupsOf(members, marchers.map((m) => m.id)).map((g) => g.number)]);
 }
 
 /** Who a group change is for: the character (its owner) and its campaign. */

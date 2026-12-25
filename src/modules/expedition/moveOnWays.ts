@@ -14,6 +14,7 @@ import { ofKindByRef } from '../library/stack.ts';
 import { loadWaysOn } from '../library/waysOn.ts';
 import { toSeconds, type TimeUnits } from './clock.ts';
 import { leftLandingsOf, loadLeftPlaces } from './leftLandings.ts';
+import { loadGroupsInPlay } from './groupPlay.ts';
 import { shownToGroups } from './shownToGroups.ts';
 import { POINT_TO_POINT_UNIT } from './modes.ts';
 import { loadPlaceChain, loadRuleSwitches, wayOutHere, type ChainEntry, type RuleSwitch } from './placeRules.ts';
@@ -196,7 +197,7 @@ export interface MoveOnRead {
   here: { placeId: string; packId: string; entryId: string; name: string };
   ways: WayFromHere[];
   farEnds: Map<string, FarEnd>;
-  /** How many groups the party is in now (more than one: the move is refused, `moveBlocked`). */
+  /** How many groups the party is in now, each with someone in it (more than one: the move is refused, `moveBlocked`). */
   groups: number;
   /** The chain of each place an obstacle's crossing passes (`barrier.through`), by its id, for its name and check. */
   throughs: Map<string, ChainEntry[]>;
@@ -242,18 +243,8 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const start = await moveOnStart(db, campaignId, expeditionId, from);
   if (!start) return null;
   const { visits, herePlace } = start;
-  const groups = new Set((visits.data ?? []).map((v) => Number(v.group_number)));
   const packId = String(herePlace.data.pack_id);
   const herePlaceId = String(herePlace.data.id);
-  // The groups whose current place is this one (each group's newest visit not moved on).
-  const groupsHere = new Set<number>();
-  const seenGroups = new Set<number>();
-  for (const v of visits.data ?? []) {
-    const g = Number(v.group_number);
-    if (seenGroups.has(g)) continue;
-    seenGroups.add(g);
-    if (String(v.place_id) === herePlaceId) groupsHere.add(g);
-  }
   // The place's entry: by the id it was made with, else the entry that replaced that id (#315 part c; nothing rewritten).
   const madeAs = String(herePlace.data.pack_entry_id);
   let hereEntry = madeAs;
@@ -266,15 +257,25 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const early = Promise.all([loadRuleSwitches(db, campaignId), loadPlaceChain(db, packId, madeAs, oldIdsReads), loadWaysOn(db, campaignId)]);
   // A load that stops early leaves them unwaited: never an unhandled failure.
   early.catch(() => undefined);
-  const [routeRead, firstHere, renames, states, doors, reveals] = await Promise.all([
+  const [routeRead, firstHere, renames, states, doors, reveals, groups] = await Promise.all([
     readEntries(db, { packIds: [packId], kinds: ['route'], hidden: true }),
     hereLocation(madeAs),
     loadRenames(db, packId, oldIdsReads),
     from ? wayStatesOf(from.wayStates.filter((w) => w.pack_id === packId)) : loadWayStates(db, campaignId, packId), loadDoorStates(db, campaignId, packId), loadWayReveals(db, campaignId, packId),
+    loadGroupsInPlay(db, campaignId, visits.data.map((v) => Number(v.group_number))),
   ]);
   let hereRow = firstHere;
   const whole = rowsOf(routeRead);
-  if (!whole || hereRow.kind === 'couldNotRead' || !renames || !states || !doors || !reveals) return null;
+  if (!whole || hereRow.kind === 'couldNotRead' || !renames || !states || !doors || !reveals || !groups) return null;
+  // The groups whose current place is this one (each group's newest visit not moved on); a group nobody is in is nowhere.
+  const groupsHere = new Set<number>();
+  const seenGroups = new Set<number>();
+  for (const v of visits.data ?? []) {
+    const g = Number(v.group_number);
+    if (seenGroups.has(g)) continue;
+    seenGroups.add(g);
+    if (String(v.place_id) === herePlaceId && groups.has(g)) groupsHere.add(g);
+  }
   const renamed = renames.get(madeAs);
   if (hereRow.kind === 'nothing' && renamed) {
     hereEntry = renamed;
@@ -391,6 +392,6 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const farChains = chainOfId(farIds, throughIds.length);
   // No way back to a landing place (fx3-1): a far end that is its Area's arrival place, left, is not offered at all.
   for (const id of leftLandingsOf(farChains, left ?? new Set())) [farEnds, farChains, players].forEach((m) => m.delete(id));
-  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways: offered.filter((w) => farEnds.has(w.farEnd)), farEnds, groups: Math.max(1, groups.size), throughs, farChains, hereChain, switches, wayOut, hereArea, players, playersUnread, keys, routeRows: new Map(whole.map((r) => [r.id, r.packEntryId])) };
+  return { here: { placeId: String(herePlace.data.id), packId, entryId: hereEntry, name: text(herePlace.data.name) }, ways: offered.filter((w) => farEnds.has(w.farEnd)), farEnds, groups: groups.size, throughs, farChains, hereChain, switches, wayOut, hereArea, players, playersUnread, keys, routeRows: new Map(whole.map((r) => [r.id, r.packEntryId])) };
 }
 

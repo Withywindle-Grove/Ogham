@@ -451,13 +451,40 @@ describe('the GM’s read', () => {
     expect(destinationsOf(read)[0]!.shown).toBe('unshown');
   });
 
-  // Purpose: the read counts the party's groups, so Move on knows the party is split before it sends anything.
-  it('counts a split party’s groups', async () => {
+  // Purpose: the read counts the party's groups, so Move on knows the party is split before it sends anything. A group
+  // counts while someone in play is in it: one that joined up again, or whose only member is out of play, keeps its last
+  // visit open and is not counted (#2179); where the groups can't be read, there is no read.
+  it('counts a split party’s groups, each with someone in it', async () => {
     const t = await mere();
+    const db = t.world.db as unknown as Db;
+    const groups = async () => (await loadMoveOn(db, t.campaign, t.expedition))?.groups;
+    const moss = t.world.addCharacter(t.campaign, 'Moss');
+    await t.world.db.rpc('choose_party_group', { actor: moss });
     t.visit('visit-g2', 'place-islet', 2);
-    const read = (await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition)) as MoveOnRead;
-    expect(read.groups).toBe(2);
-    expect(moveBlocked(read.groups)).toBe(SPLIT_PARTY_WORDS);
+    expect(await groups()).toBe(2);
+    expect(moveBlocked(2)).toBe(SPLIT_PARTY_WORDS);
+    const row = t.world.tables.actors.find((a) => a.id === moss)!;
+    row.status = 'dead';
+    expect(await groups()).toBe(1);
+    row.status = 'active';
+    expect(await groups()).toBe(2);
+    await t.world.db.rpc('join_party_groups', { campaign: t.campaign, from_group: 2, into_group: 1 });
+    expect(t.world.tables.group_places.find((g) => g.id === 'visit-g2')).toMatchObject({ moved_on: false, undone: false });
+    expect(await groups()).toBe(1);
+    const real = db.from.bind(db);
+    vi.spyOn(db, 'from').mockImplementation(((name: string) => (name === 'party_group_members' ? { select: () => ({ eq: () => Promise.resolve({ data: null, error: { message: 'offline' } }) }) } : real(name as never))) as never);
+    expect(await groups()).toBeUndefined();
+  });
+
+  // Purpose (#2179): the party's own group, group 1, always counts, as the database's check has it: with nobody left in
+  // play there and the others in Group 2, the move is still refused before it is sent.
+  it('counts the party’s own group though nobody in play is in it', async () => {
+    const t = await mere();
+    const moss = t.world.addCharacter(t.campaign, 'Moss');
+    await t.world.db.rpc('choose_party_group', { actor: moss });
+    t.visit('visit-g2', 'place-jetty', 2);
+    t.world.tables.actors.find((a) => a.name === 'Wren')!.status = 'dead';
+    expect((await loadMoveOn(t.world.db as unknown as Db, t.campaign, t.expedition))!.groups).toBe(2);
   });
 
   // Purpose (sf-9, F22, finding 21; WT1 A): under a place not shown, the GM's row says what the party's players read,
