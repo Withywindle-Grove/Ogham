@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "supabase/tests", "tests", "vite.config.ts", "vitest.db.config.ts", "playwright.config.ts"]
+  "include": ["src", "supabase/tests", "tests", "vite.config.ts", "vitest.db.config.ts", "vitest.links.config.ts", "playwright.config.ts"]
 }

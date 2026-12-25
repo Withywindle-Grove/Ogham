@@ -1,5 +1,5 @@
 // Copy a spell (specs/magic-tab.md, MGT10, #999; page 104, frames 104-D1, D6 to D10 and Q9 to Q11, approved
-// 2026-12-24), in the app: layout.html's ?magic=1&embers=arcane&magicTab=1&books=…&copy=…, the Magic tab, Spellbook,
+// 2026-12-24), in the app: layout.html's ?magic=1&embers=arcane&magicTab=1&books=…&copy=…, the Magic tab, Grimoire,
 // Copy a spell. At 1440, 1180, 1024, 820 and 375 px, light and dark. Purposes, each a plain sentence:
 //   1. The tile stands under the shorter column of books; on a phone it is the last thing in the one column.
 //   2. The list has a box for each thing, a grey plus with the reason in a pop-up, a failed copy in red, and no word of an
@@ -34,7 +34,7 @@ async function openBooks(page: Page, scheme: Scheme, scene: string, larger = fal
   await page.goto(`/layout.html?as=player&magic=1&embers=arcane&magicTab=1&books=${scene}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Magic');
-  await page.getByRole('button', { name: 'Spellbook' }).click();
+  await page.getByRole('button', { name: /^Grimoire/ }).click();
   const sheet = page.getByRole('dialog', { name: /^Spell books?$/ });
   await expect(sheet).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

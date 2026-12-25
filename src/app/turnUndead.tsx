@@ -1,5 +1,5 @@
 // Turn the undead (loop 9a, RC-9 #987; mt-10, mt-30; page 84, frames 84-B1 and 84-I1; its pop-up MGT11, #2133; mgt-30;
-// page 104, frames 104-E9 and 104-Q16). The line the tile and the pinned block share, and the pop-up both open. The app
+// page 104, frames 104-E9 and 104-Q16). The pinned block's line, and the pop-up that it and Divinity's row open. The app
 // rolls nothing: the player rolls at the table. The turning's data is RC-2's reader (`turningOf`), read once here for the
 // tab and At hand.
 import './MagicTab.css';
@@ -21,6 +21,7 @@ import { EntryPinStar } from './player/PlayerTraits.tsx';
 import { registry } from './services.ts';
 import { PowerSheet } from './SpellSheet.tsx';
 import { targetsWords } from './turnWords.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /** The character's turning at its level (RC-2's reader), its table read from the setting by id; null: it doesn't turn. */
 export function turningFor(setting: Pick<CampaignSetting, 'all'>, figures: Pick<ReturnType<typeof characterFigures>, 'klass'>, level: number): Turning | null {
@@ -31,12 +32,12 @@ export function turningFor(setting: Pick<CampaignSetting, 'all'>, figures: Pick<
 }
 
 /**
- * The tile's and the pinned block's second line (84-B1, 84-I1): the targets at the turner's level, then the die with its
+ * The pinned block's second line (84-I1): the targets at the turner's level, then the die with its
  * glyph before it (la-12), "2 HD: 5+, 3 HD: 9+, 4 HD: 13+ on ⬡ d20" (84-B1 draws middle dots; words rule 11). With no matrix, the ability's words, then the
  * die. Null when there is nothing to say.
  */
 export function TurnTargets({ turning }: { turning: Turning }) {
-  const lead = turning.targets === null ? turning.words : targetsWords(turning);
+  const lead = turning.targets === null ? plainLinks(turning.words) : targetsWords(turning);
   const die = turning.die ? dieOf(turning.die) : null;
   if (!lead && !turning.die) return null;
   return (
@@ -85,7 +86,7 @@ function TurnRoll({ turning }: { turning: Turning }) {
 }
 
 /**
- * Turn the undead opened (MGT11, #2133; mgt-30; 104-E9 with 104-Q16's first row), from the Magic tab's tile and the
+ * Turn the undead opened (MGT11, #2133; mgt-30; 104-E9 with 104-Q16's first row), from Divinity's row and the
  * pinned block: the power's pop-up with the roll, the pack's words, and Turn. The player rolls at the table and the GM
  * says what is turned (mt-30). Turn closes the pop-up and spends a use through `character.useAbility`, with no toast:
  * the Log says it and has its Undo. With no limit of uses the same command counts the turnings, only so that the Log has

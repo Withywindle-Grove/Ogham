@@ -25,7 +25,7 @@ for (const size of [
       await page.evaluate(() => document.fonts.ready);
       await openTab(page, 'Players');
       await page.getByRole('button', { name: /^Open Wren.*magic$/ }).click();
-      await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Serves/ }).click();
+      await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Patron/ }).click();
       await page.getByRole('dialog', { name: NAME }).getByRole('button', { name: 'Disfavoured' }).click();
       const card = page.getByRole('dialog', { name: 'Disfavoured' });
       await expect(card).toBeVisible();

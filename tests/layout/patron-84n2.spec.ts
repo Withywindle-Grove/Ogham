@@ -36,7 +36,7 @@ async function openPopUp(page: Page, scheme: 'light' | 'dark', flag: string) {
   await openTab(page, 'Players');
   await page.getByRole('button', { name: /^Open Wren.*magic$/ }).click();
   await expect(page.getByRole('group', { name: 'Magic today' })).toBeVisible();
-  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Serves/ }).click();
+  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Patron/ }).click();
   await page.getByRole('dialog', { name: NAME }).getByRole('button', { name: /^(Favoured|Disfavoured)$/ }).click();
   const card = page.getByRole('dialog', { name: /^(Favoured|Disfavoured)$/ });
   await expect(card).toBeVisible();

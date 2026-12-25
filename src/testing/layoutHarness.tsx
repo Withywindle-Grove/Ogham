@@ -79,6 +79,8 @@ import { applyTextSize, getTextSize } from '../ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';
 import { BOOK_PLACES, LONG_HITS, markPlace, withHeldMagic, withTraps } from './bookPlaces.ts';
 import { createFakeDb } from './fakeDb.ts';
+import { addArcana } from './layoutArcana.ts';
+import { addMagicPage } from './layoutMagicPage.ts';
 import { addPatronPage } from './layoutPatronPage.ts';
 import { addSpellLevels } from './layoutSpellLevels.ts';
 import { addSetting } from './layoutSetting.ts';
@@ -872,6 +874,12 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       if (levelsFlag) addSpellLevels(world, levelsFlag, wrenRow);
     }
   }
+  // The Magic tab's page (MGT6, #2141; 104-A1 to A7, Q1 to Q5), with &magicPage=… beside &embers=… and &magicTab=1:
+  // layoutMagicPage.ts.
+  const search = new URLSearchParams(window.location.search);
+  if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('magicPage')) addMagicPage(world, search, wrenRow);
+  // Arcana and Divinity (MGT11, #2142; 104-E1 to E8, Q12 to Q15), with &arcana=… too: layoutArcana.ts.
+  if (magicFlag === '1' && search.get('magicTab') === '1' && search.get('arcana')) addArcana(world, search);
   // The spell books (MGT9 #998; page 104, 104-D1 to D4, Q9), only with ?magic=1&embers=arcane&magicTab=1&books=…: 1, 2,
   // 3 or 8 books; lost, the first of two lost and the second destroyed with &both=1; long, a name of 80 letters and a
   // spell's of 78; many, a book of 40 spells; 0, no book; blank, a book with no spells. The rule is standard books (as many spells a level as a day's), or with

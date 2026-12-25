@@ -185,7 +185,7 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
       if (plain.has(itemKey)) continue;
       plain.add(itemKey);
     }
-    const note = isObject(line) ? text(line.note) : '';
+    const note = isObject(line) ? plainLinks(text(line.note)) : '';
     const magic = isObject(line) ? heldMagicOf(line) : null;
     const bookName = magic && isObject(line) ? plainLinks(text(line.text)) : '';
     const bundle = isObject(found.data) && whole(found.data.bundle) && found.data.bundle > 1 ? found.data.bundle : 1;

@@ -37,11 +37,11 @@ async function openWren(page: Page, scheme: Scheme, flags: string, larger = fals
   await page.evaluate(() => document.fonts.ready);
 }
 
-const servesTile = (page: Page) => page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Serves/ });
+const patronTile = (page: Page) => page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^(Patron|Circle)/ });
 
 /** The standing's pop-up in disfavour, opened from the patron's page and at rest. */
 async function openPopup(page: Page) {
-  await servesTile(page).click();
+  await patronTile(page).click();
   await page.getByRole('dialog', { name: NAME }).getByRole('button', { name: 'Disfavoured', exact: true }).click();
   const card = page.getByRole('dialog', { name: 'Disfavoured', exact: true });
   await expect(card).toBeVisible();
@@ -71,8 +71,8 @@ for (const size of SIZES) {
       test(`1, 6. A circle in disfavour on the tile and in its pop-up (${size.name}, ${scheme})`, async ({ page }) => {
         await openWren(page, scheme, 'magicTab=1&patron=displeased&patronKind=circle');
         await openTab(page, 'Magic');
-        await expect(servesTile(page).getByRole('img', { name: 'Circle, in disfavour' })).toBeVisible();
-        await expectTarget(servesTile(page), 'the tile');
+        await expect(patronTile(page)).toHaveAccessibleName('Circle, in disfavour');
+        await expectTarget(patronTile(page), 'the tile');
         await expectClean(page);
         await page.screenshot(picture('circle-tile'));
 
@@ -87,7 +87,7 @@ for (const size of SIZES) {
       test(`2, 6. A circle in disfavour in Pray (${size.name}, ${scheme})`, async ({ page }) => {
         await openWren(page, scheme, 'magicTab=1&pray=displeased&patronKind=circle');
         await openTab(page, 'Magic');
-        await page.locator('.magic-rest').getByRole('button', { name: 'Pray' }).click();
+        await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Pray/ }).click();
         const sheet = page.getByRole('dialog', { name: 'Pray' });
         await expect(sheet.getByRole('note').getByRole('img', { name: 'Circle, in disfavour' })).toBeVisible();
         await expect(sheet).not.toContainText(/patron|deity/i);
@@ -164,7 +164,7 @@ for (const size of SIZES.filter((s) => s.name === '1180' || s.name === '375')) {
       test(`4, 6. A demon in disfavour (${size.name}, ${scheme})`, async ({ page }) => {
         await openWren(page, scheme, 'magicTab=1&patron=displeased&patronKind=demon');
         await openTab(page, 'Magic');
-        await expect(servesTile(page).getByRole('img', { name: 'Patron, in disfavour' })).toBeVisible();
+        await expect(patronTile(page)).toHaveAccessibleName('Patron, in disfavour');
         const card = await openPopup(page);
         await expect(card).toContainText('Left the shrine burning.');
         await expectClean(page);
@@ -174,7 +174,7 @@ for (const size of SIZES.filter((s) => s.name === '1180' || s.name === '375')) {
       test(`5, 6. Larger text and 999 of a spell (${size.name}, ${scheme})`, async ({ page }) => {
         await openWren(page, scheme, 'magicTab=999&patron=displeased&patronKind=circle', true);
         await openTab(page, 'Magic');
-        await expectTarget(servesTile(page), 'the tile');
+        await expectTarget(patronTile(page), 'the tile');
         await expectClean(page);
         await page.screenshot({ path: `test-results/layout-screens/2134-larger-tile-${size.name}-${scheme}.png` });
         await openPopup(page);

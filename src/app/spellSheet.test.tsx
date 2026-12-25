@@ -105,7 +105,7 @@ async function aldo(casting: Record<string, unknown> = {}, { pins = [] as { kind
   return user;
 }
 
-const level = async () => within(await screen.findByRole('region', { name: 'Level 1, 3 a day' }));
+const level = async () => within(await screen.findByRole('region', { name: 'Spells' }));
 
 async function openUnmakeFear(user: ReturnType<typeof userEvent.setup>) {
   await user.click((await level()).getByRole('button', { name: /^Unmake fear, \d of 2 left/ }));
@@ -199,7 +199,7 @@ describe('the spell’s pop-up (104-B1)', () => {
   it('keeps Cast with none left, and says why', async () => {
     const user = await aldo();
     await user.click((await level()).getByRole('button', { name: 'Cast Marsh light' }));
-    await user.click(await (await level()).findByRole('button', { name: 'Marsh light, cast' }));
+    await user.click(await (await level()).findByRole('button', { name: /^Marsh light, 0 of 1 left today/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Marsh light, 0 of 1 left today' });
     expect(dialog.querySelectorAll('.dialog__title .embers__spent')).toHaveLength(1);
     await user.click(within(dialog).getByRole('button', { name: 'Cast Marsh light' }));

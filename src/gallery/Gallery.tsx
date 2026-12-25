@@ -104,6 +104,7 @@ import { SheetFootSpecimens } from './SheetFootSpecimens.tsx';
 import { LevelNameSpecimens } from './LevelNameSpecimens.tsx';
 import { WeatherSheetSpecimens } from './WeatherSheetSpecimens.tsx';
 import { StockToggleSpecimens } from './StockToggleSpecimens.tsx';
+import { PreparedSpellsSpecimens } from './PreparedSpellsSpecimens.tsx';
 import { SpellListsSpecimens } from './SpellListsSpecimens.tsx';
 import { MagicBlock } from '../ui/MagicBlock.tsx';
 import { magicOf } from '../modules/characters/magic.ts';
@@ -1058,6 +1059,11 @@ export function Gallery() {
       {/* A section of its own, so the others keep their pictures (MGT4, #2131; page 104): new pictures. */}
       <Section id="magic-looks" title="The Magic tab's icons, colours and spell books">
         <MagicLooksSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* A section of its own, so the others keep their pictures (MGT6, #2141; page 104, 104-A1 to A7): new pictures. */}
+      <Section id="prepared-spells" title="The Magic tab: the portrait and its tiles, the prepared spells">
+        <PreparedSpellsSpecimens Specimen={Specimen} />
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}

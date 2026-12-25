@@ -7,6 +7,7 @@
 // never count. A bag with `weightEmpty` and `weightFull` weighs by how full it is, and its contents never count
 // either (eq-5); an item's `carryBonus` raises its wearer's limit while worn or held (eq-6).
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
+import { plainTrimmed } from '../library/linkMarks.ts';
 
 export interface Tier {
   /** The level's name; empty when the pack gives none (kept, not dropped: B16), unless another pack's names fill it (burdenWords.ts). */
@@ -243,7 +244,7 @@ export function combineEncumbrance(sections: unknown[]): EncumbranceRules {
       ? {
           maxLoadCoin: wholeOrNull(coinRaw.maxLoadCoin),
           tiers: readTiers(coinRaw.tiers, 'max'),
-          overMax: text(coinRaw.overMax),
+          overMax: plainTrimmed(coinRaw.overMax),
           miscGearCoin: wholeOrNull(coinRaw.miscGearCoin) ?? 0,
           miscGearCategories: Array.isArray(coinRaw.miscGearCategories) ? coinRaw.miscGearCategories.map(String) : [],
           ...readUnit(coinRaw.unit),
@@ -253,7 +254,7 @@ export function combineEncumbrance(sections: unknown[]): EncumbranceRules {
       ? {
           baseSlots: wholeOrNull(slotRaw.baseSlots),
           tiers: readTiers(slotRaw.tiers, 'maxSlots'),
-          overMax: text(slotRaw.overMax),
+          overMax: plainTrimmed(slotRaw.overMax),
           bands: readBands(slotRaw, raw.labels),
           ...readUnit(slotRaw.unit),
           ...(isWhole(slotRaw.coinsPerSlot) && slotRaw.coinsPerSlot > 0 ? { coinsPerSlot: slotRaw.coinsPerSlot } : {}),

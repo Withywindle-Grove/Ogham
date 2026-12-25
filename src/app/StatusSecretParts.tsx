@@ -9,6 +9,7 @@ import { secretPartRows } from '../modules/expedition/statusTruth.ts';
 import { EyeToggle, ListRow, RowList } from '../ui/parts.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 export function SecretPartsGroup({
   truth,
@@ -45,7 +46,7 @@ export function SecretPartsGroup({
             key={row.part}
             label
             title={row.title}
-            sub={row.words}
+            sub={plainLinks(row.words)}
             control={<EyeToggle label={`Shown to players: ${row.title}`} shown={row.shown} onChange={(next) => tap(row.part, next)} />}
           />
         ))}

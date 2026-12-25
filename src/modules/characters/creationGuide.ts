@@ -2,6 +2,7 @@
 // `blurb`). Pure: each step's why-line (the pack's, else the app's own), the longer help behind Help me choose, which
 // steps the pack makes required, a choice's one-line blurb, the order of the steps after "Who are they?", the step
 // counter, and the To finish list kept on the character's creation record.
+import { plainTrimmed } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -51,8 +52,8 @@ function packGuide(rulesSets: readonly Record<string, unknown>[], step: GuideSte
   const guide = top(rulesSets, 'creationGuide');
   if (!isRecord(guide)) return { why: null, help: null, title: null };
   const entry = guide[step];
-  if (typeof entry === 'string') return { why: entry.trim() || null, help: null, title: null };
-  if (isRecord(entry)) return { why: text(entry.why) || null, help: text(entry.help) || null, title: text(entry.title) || null };
+  if (typeof entry === 'string') return { why: plainTrimmed(entry) || null, help: null, title: null };
+  if (isRecord(entry)) return { why: plainTrimmed(entry.why) || null, help: plainTrimmed(entry.help) || null, title: plainTrimmed(entry.title) || null };
   return { why: null, help: null, title: null };
 }
 
@@ -168,7 +169,7 @@ export function abilityBlurb(rulesSets: readonly Record<string, unknown>[], key:
   let found = '';
   for (const rules of rulesSets) {
     if (!Array.isArray(rules.abilities)) continue;
-    for (const a of rules.abilities) if (isRecord(a) && a.key === key && blurbOf(a)) found = blurbOf(a);
+    for (const a of rules.abilities) if (isRecord(a) && a.key === key && blurbOf(a)) found = plainTrimmed(blurbOf(a));
   }
   return found;
 }

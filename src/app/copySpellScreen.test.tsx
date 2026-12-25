@@ -109,7 +109,7 @@ async function wenna({
     await openTab(user, /^Players/);
     await user.click(await screen.findByRole('button', { name: /^Open Wenna.*magic$/ }));
   } else await openTab(user, 'Magic');
-  await user.click(await screen.findByRole('button', { name: 'Spellbook' }));
+  await user.click(await screen.findByRole('button', { name: /^Grimoire/ }));
   await screen.findByRole('dialog', { name: /^Spell books?$/ });
   return user;
 }

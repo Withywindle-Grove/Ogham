@@ -4,10 +4,10 @@
 // Types and parsing only: no reader of party XP, no command, no screen (LU3 onwards read these). Each reader takes the
 // pack data as written and gives the spec's default where the pack says nothing; a value in a shape the app can't read
 // is passed over, never guessed, and `pack:check` names it (scripts/pack-level-up.mjs). Pure.
+import { plainTrimmed as text } from './linkMarks.ts';
 import { specText } from './optionGate.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const orNull = (value: unknown) => text(value) || null;
 const isWhole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value);
 const isLevel = (value: unknown): value is number => isWhole(value) && value >= 1;

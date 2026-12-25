@@ -4,6 +4,7 @@
 // The app never rolls: scores are rolled at the table and typed in.
 import { raceClassLimit } from '../library/classLimits.ts';
 import { idsOfEntry, ofKindByRef } from '../library/stack.ts';
+import { plainTrimmed } from '../library/linkMarks.ts';
 
 export interface CreationEntry {
   packEntryId: string;
@@ -313,7 +314,8 @@ export function abilityBlurb(rulesSets: readonly Record<string, unknown>[], key:
   for (const rules of [...rulesSets].reverse()) {
     if (!Array.isArray(rules.abilities)) continue;
     const found = rules.abilities.find((a) => isRecord(a) && a.key === key);
-    if (isRecord(found) && typeof found.blurb === 'string' && found.blurb.trim()) return found.blurb.trim();
+    const said = isRecord(found) ? plainTrimmed(found.blurb) : '';
+    if (said) return said;
   }
   return '';
 }
@@ -327,7 +329,8 @@ export function abilityDescription(rulesSets: readonly Record<string, unknown>[]
   for (const rules of [...rulesSets].reverse()) {
     if (!Array.isArray(rules.abilities)) continue;
     const found = rules.abilities.find((a) => isRecord(a) && a.key === key);
-    if (isRecord(found) && typeof found.description === 'string' && found.description.trim()) return found.description.trim();
+    const said = isRecord(found) ? plainTrimmed(found.description) : '';
+    if (said) return said;
   }
   return abilityBlurb(rulesSets, key);
 }
@@ -339,7 +342,8 @@ export function abilityDescription(rulesSets: readonly Record<string, unknown>[]
 export function abilityNote(rulesSets: readonly Record<string, unknown>[], key: string): string {
   for (const rules of [...rulesSets].reverse()) {
     const notes = rules.abilityModifierNotes;
-    if (isRecord(notes) && typeof notes[key] === 'string' && notes[key].trim()) return notes[key].trim();
+    const said = isRecord(notes) ? plainTrimmed(notes[key]) : '';
+    if (said) return said;
   }
   return '';
 }
@@ -348,8 +352,8 @@ export function abilityNote(rulesSets: readonly Record<string, unknown>[], key: 
 export function adjustmentText(rulesSets: readonly Record<string, unknown>[]): string {
   for (const rules of [...rulesSets].reverse()) {
     const text = rules.abilityAdjustment;
-    if (typeof text === 'string' && text.trim()) return text.trim();
-    if (isRecord(text) && typeof text.text === 'string') return text.text.trim();
+    const said = plainTrimmed(isRecord(text) ? text.text : text);
+    if (said) return said;
   }
   return '';
 }

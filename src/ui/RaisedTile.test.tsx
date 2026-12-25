@@ -10,6 +10,7 @@
 //   5. The row never shrinks under 16 px, however long a word is: two thirds of 24, and less of a shrink from a phone's 19.
 //   6. A word that changes after the row was drawn is measured again.
 //   7. The row is measured again when the fonts arrive, in WebKit too, which fires no `loadingdone`.
+//   8. Beside a portrait the tiles are a named group; a washed tile and a red or gold icon take their tone's class.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RaisedTile, RaisedTiles } from './RaisedTile.tsx';
@@ -81,6 +82,21 @@ describe('the raised tile', () => {
       </RaisedTiles>,
     );
     expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-expanded'))).toEqual(['false', 'true', null]);
+  });
+});
+
+describe('the tiles beside a portrait (#2141; 104-A1)', () => {
+  it('stand in a named group, and the washed one takes its tone', () => {
+    render(
+      <RaisedTiles columns="portrait" label="Magic today">
+        <button type="button">Portrait</button>
+        <RaisedTile look="washed" tone="arcane" icon={<svg />} word="Memorise" onClick={() => {}} />
+        <RaisedTile tone="disfavour" icon={<svg />} word="Patron" onClick={() => {}} />
+      </RaisedTiles>,
+    );
+    expect(screen.getByRole('group', { name: 'Magic today' }).className).toBe('raised-tiles raised-tiles--portrait');
+    expect(screen.getByRole('button', { name: 'Memorise' }).className).toBe('raised-tile raised-tile--washed raised-tile--arcane-icon');
+    expect(screen.getByRole('button', { name: 'Patron' }).className).toBe('raised-tile raised-tile--quiet raised-tile--disfavour-icon');
   });
 });
 

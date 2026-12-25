@@ -18,10 +18,23 @@ function codeLines(text: string): string[] {
     .map((line) => line.replace(/(^|[^:'"`])\/\/.*$/, '$1'));
 }
 
+/** Every line of these files that names the app, as "path: line". */
+const namesIn = (files: [path: string, text: string][]) => files.flatMap(([path, text]) => codeLines(text).filter((line) => NAMES.test(line)).map((line) => `${path}: ${line.trim()}`));
+// One old name is also the word on the Magic tab's tile for a mage's spell books (mgt-45, #2141): this one line only.
+const TILE_LINE = "./app/magicTabWords.ts: export const SPELL_BOOKS_TILE = 'Grimoire';";
+
 describe('the app name lives in one place (src/brand.ts)', () => {
-  it('no screen text names the app or its persona directly', () => {
-    const found = sources.flatMap(([path, text]) => codeLines(text).filter((line) => NAMES.test(line)).map((line) => `${path}: ${line.trim()}`));
-    expect(found).toEqual([]);
+  it('no screen text names the app or its persona directly, but for the one line of the spell books’ tile', () => {
+    expect(namesIn(sources)).toEqual([TILE_LINE]);
+  });
+
+  // Purpose (#2141): the allowed line is that line in that file only: the same line in another file, or another line
+  // with the word in the same file, still fails the check above.
+  it('the spell books’ tile lets the word in nowhere else', () => {
+    const line = "export const SPELL_BOOKS_TILE = 'Grimoire';";
+    expect(namesIn([['./app/magicTabWords.ts', line]])).toEqual([TILE_LINE]);
+    expect(namesIn([['./app/MagicTiles.tsx', line]])).not.toEqual([TILE_LINE]);
+    expect(namesIn([['./app/magicTabWords.ts', `${line}\nexport const TITLE = 'Grimoire';`]])).not.toEqual([TILE_LINE]);
   });
 
   it('the page title and the installed app name come from it too', () => {

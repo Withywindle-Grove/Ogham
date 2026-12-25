@@ -6,8 +6,8 @@
 // month Thawmonth. Purposes, each a plain sentence:
 //   1. Pray opens Memorise's pop-up with the class's list: a tile a level, the spells by name, a reversible spell saying
 //      "⇄ reversible, chosen at the cast" with no ways to pick; no title and no button that saves.
-//   2. Each tap saves the choice with no toast, and turning the tab's Same as today switch off opens Pray.
-//   3. The rule book opens Magic rules at Divine magic.
+//   2. Each tap saves the choice with no toast.
+//   3. The rule book opens Spellcasting at Divine magic.
 //   4. In disfavour the pop-up opens with the standing: "The Lantern Saint is displeased.", when and why the GM set it,
 //      and the penalty in words (−1 to attack, words only: B1); a reduced level counts its new number; a withheld level
 //      says so in its tile's spoken name, and its spells' grey plus says by whom; the rule book is at Deity disfavour.
@@ -112,10 +112,10 @@ async function aldo({
 }
 
 const play = () => world.tables.character_play[0]!;
-const rest = () => screen.getByRole('group', { name: 'Magic today' }).querySelector('.magic-rest') as HTMLElement;
 
+/** By the tab's tile: "Pray", or "Pray, in disfavour" (#2141). */
 async function openPray(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(within(rest()).getByRole('button', { name: 'Pray' }));
+  await user.click(await within(screen.getByRole('group', { name: 'Magic today' })).findByRole('button', { name: /^Pray(, in disfavour)?$/ }));
   return within(await screen.findByRole('dialog', { name: 'Pray' }));
 }
 
@@ -143,10 +143,9 @@ describe('Pray (MGT8 #2138; 104-C2)', () => {
     expect(sheet.queryByRole('button', { name: /^(Pray|Same as today)$/ })).toBeNull();
   });
 
-  it('2. each tap saves the choice, with no toast; turning Same as today off opens Pray', async () => {
+  it('2. each tap saves the choice, with no toast', async () => {
     const user = await aldo();
-    await user.click(within(rest()).getByRole('switch', { name: 'Same as today' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Pray' }));
+    const sheet = await openPray(user);
     await user.click(sheet.getByRole('button', { name: 'Less Glimmer' }));
     await user.click(sheet.getByRole('button', { name: 'More Unmake fear' }));
     await waitFor(() =>
@@ -159,11 +158,11 @@ describe('Pray (MGT8 #2138; 104-C2)', () => {
     expect(document.querySelector('.toast')).toBeNull();
   });
 
-  it('3. the rule book opens Magic rules at Divine magic', async () => {
+  it('3. the rule book opens Spellcasting at Divine magic', async () => {
     const user = await aldo();
     const sheet = await openPray(user);
     await user.click(sheet.getByRole('button', { name: 'Divine magic rules' }));
-    const rules = await screen.findByRole('dialog', { name: 'Magic rules' });
+    const rules = await screen.findByRole('dialog', { name: 'Spellcasting' });
     expect(within(rules).getByText('A warden prays at dusk.')).toBeTruthy();
     expect(within(rules).queryByText('A caster speaks the words aloud.')).toBeNull();
   });

@@ -22,7 +22,7 @@ async function openForm(page: Page, scheme: Scheme, { patron = '', larger = fals
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Players');
   await page.getByRole('button', { name: /^Open Wren.*magic$/ }).click();
-  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Serves/ }).click();
+  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Patron/ }).click();
   const word = patron ? 'Disfavoured' : 'Favoured';
   await page.getByRole('dialog', { name: 'Old Mother Sedge' }).getByRole('button', { name: word, exact: true }).click();
   const form = page.getByRole('dialog', { name: word, exact: true });
