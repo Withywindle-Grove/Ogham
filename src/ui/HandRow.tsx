@@ -3,7 +3,7 @@
 // words are the caller's; a tap on them opens the thing's pop-up, and the button does the act at once.
 import type { ReactNode } from 'react';
 import './HandRow.css';
-import { Icon } from './icons.tsx';
+import { Icon, type IconName } from './icons.tsx';
 import type { SetIconName } from './iconSet.ts';
 import { StackedButton, WarningLine } from './parts.tsx';
 
@@ -30,7 +30,7 @@ export function HandRow({
   act = null,
   onOpen,
 }: {
-  icon: SetIconName;
+  icon: IconName | SetIconName;
   tone?: 'spell' | 'quiet';
   name: ReactNode;
   line?: ReactNode;

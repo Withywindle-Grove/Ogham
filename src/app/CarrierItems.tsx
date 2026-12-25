@@ -19,7 +19,7 @@ import { lineInPlay, offReasonOf } from './lineInPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { asItem, equippedProblems, loadEquipContext, type EquipContext, type EquipSheet } from './EquipWarning.tsx';
 import { allowedByRule, castingStoppedBy, classAllowsWeapon, equipBlocks } from '../modules/inventory/equipWarnings.ts';
-import { ItemRow } from './ItemRow.tsx';
+import { ItemRow, type PlaceRow } from './ItemRow.tsx';
 import { usePlayerView } from './playerView.ts';
 import { rollFace } from './WeaponInHand.tsx';
 import { lightActsOf, lightFactsOf } from './AtHandSheets.tsx';
@@ -177,6 +177,7 @@ export function CarrierItems({
   playerAtHand = false,
   inHand = false,
   pageRow = false,
+  placeRow,
   sheetOnly = null,
   sheetAlone = false,
   light = null,
@@ -214,6 +215,8 @@ export function CarrierItems({
   rowNote?: (line: InventoryLine) => string | null;
   /** What ends each row in place of its chevron (the stash's Take, K12). */
   rowEnd?: (line: InventoryLine) => ReactNode;
+  /** The new Pack tab's rows (#1873): what the page knows of each thing in its place (ItemRow's `placeRow`). */
+  placeRow?: (line: InventoryLine) => PlaceRow;
   /** With `flat`: the rows are Tiny things' (the Pack tab's fold, LR-6), so they show no weight. */
   tinyRows?: boolean;
   /** What starts each row (the Pack tab's pin star, LR-6). */
@@ -474,6 +477,7 @@ export function CarrierItems({
                     playerAtHand={playerAtHand}
                     inHand={inHand}
                     pageRow={pageRow}
+                    placeRow={placeRow?.(line) ?? null}
                     sheetOnly={line.id === sheetOnly}
                     sheetAlone={line.id === sheetOnly && sheetAlone}
                     lightAction={atHand ? lightFor(line) : null}
