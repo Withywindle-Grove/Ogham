@@ -835,7 +835,7 @@ function leadIn(name: string): string {
  * small-capitals line, the paragraphs, the labelled lines (a label in the book's label colour, the value on its line;
  * gathered before the lists, ruled with A2), then each list under its sub-heading with bold lead-ins, chips under theirs.
  */
-function BookBody({ tagline, lead, description, headings, onChip, tableOf, links }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
+export function BookBody({ tagline, lead, description, headings, onChip, tableOf, links }: { tagline?: string; lead?: EntryLead; description?: readonly ReactNode[]; headings: readonly EntrySection[]; onChip?: (id: string) => void; tableOf?: TableOf; links?: BookLinks }) {
   const isList = (h: EntrySection) => !h.lines && ((h.bullets?.length ?? 0) > 0 || (h.chips?.length ?? 0) > 0);
   const warns = headings.filter((h) => h.warn && h.text);
   const lines = headings.filter((h) => !(h.warn && h.text) && !isList(h));

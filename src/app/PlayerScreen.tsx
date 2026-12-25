@@ -8,7 +8,7 @@ import { downAtOf } from '../modules/characters/hp.ts';
 import { useShownHp } from './HpInPlace.tsx';
 import { combatFields, skillsOf } from '../modules/characters/play.ts';
 import { BookFacesScope, SheetScope } from '../ui/Dialog.tsx';
-import { limitedAbilities, loadCharacterPlay, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
+import { limitedAbilities, loadCharacterPlay, noPlayRow, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
 import { itemPowersOf } from '../modules/characters/itemPowers.ts';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -72,7 +72,7 @@ import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHe
 import { PlayerVitals } from './player/PlayerVitals.tsx';
 import { PlayerAtHand } from './player/PlayerAtHand.tsx';
 import { PlayerSheetTiles, PlayerTiles } from './player/PlayerTiles.tsx';
-import { PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
+import { EntryPinStar, PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
 import { sheetPinsOf } from './player/sheetPins.tsx';
 import { turningFor } from './turnUndead.tsx';
 import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
@@ -1105,7 +1105,7 @@ export function PlayerScreen({
                     pins: play?.pins ?? [],
                     acts: [...traitsWithUses(figures, character.level, [...traitPowers, ...itemPowers]), ...(turning ? [{ name: turning.name, ownAct: true as const }] : [])],
                     setting,
-                    traits: sheetProps.traits,
+                    star: (kind, key, name) => play && <EntryPinStar db={db} user={user} character={character} kind={kind} pinKey={key} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={() => playChanged()} named />,
                     magic,
                     onOpenMagic: () => select('magic'),
                     gm: isGm(user, campaign.id),

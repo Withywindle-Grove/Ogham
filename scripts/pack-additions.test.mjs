@@ -372,7 +372,9 @@ describe('the pack format checks (2026-11-01 additions)', () => {
     expect(at({ ...base, notes: { snare: 'Catching small game.', fly: 'Not a skill here.' } })).toEqual([
       `classes: "reed-singer": skills.notes names "fly", not a skill in this class's skills.names or skills.byLevel; the sheet shows no words for it.`,
     ]);
-    expect(at({ ...base, notes: { snare: 3 } })).toEqual([`classes: "reed-singer": skills.notes "snare" should be words (what the skill does).`]);
+    expect(at({ ...base, notes: { snare: 3 } })).toEqual([`classes: "reed-singer": skills.notes "snare" should be words or { "blocks": [ … ] } (what the skill does).`]);
+    // Words in blocks (#1838) are the rule text check's, well formed or not.
+    expect(at({ ...base, notes: { snare: { blocks: [{ p: 'Catching small game.' }] } } })).toEqual([]);
     expect(at({ ...base, notes: ['Catching small game.'] })).toEqual([
       `classes: "reed-singer": skills.notes should map a skill key to its words, like { "snare": "Catching small game." } (the class-wide line is skills.note).`,
     ]);

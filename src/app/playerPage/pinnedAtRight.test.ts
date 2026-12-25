@@ -8,14 +8,15 @@ import { detailsByKey, pinnedAtRight } from './pinnedAtRight.ts';
 
 const skill = (code: string, name: string, hits: number, more: object = {}) =>
   ({ code, name, shown: `${hits}-in-6`, odds: null, chance: { hits, sides: 6 }, gmRolls: false, group: 'everyone', ...more }) as unknown as Skill;
-const onOpenSkill = vi.fn();
 const openOath = vi.fn();
+const openFaith = vi.fn();
 const openClass = vi.fn();
 const openPatron = vi.fn();
 const HARK = skill('hark', 'Hark', 2, { hides: [skill('EAR', 'Sharp ears', 1)] });
 const parts = {
-  pinnable: [{ key: 'a', name: 'Oath of light', onOpen: openOath }, { key: 'b', name: 'Lamp-friend' }, { key: 'c', name: 'Steady flame' }],
-  pinned: { skills: [HARK, skill('climb', 'Climb', 3)], onOpenSkill, languages: { label: 'Tongues', value: 'Marsh, Old Reed' }, patron: { label: 'Patron', value: 'Old Mother Sedge', onOpen: openPatron } },
+  pinnable: [{ key: 'a', name: 'Oath of light', onOpen: openOath }, { key: 'b', name: 'Lamp-friend' }, { key: 'c', name: 'Steady flame' }, { key: 'd', name: 'Lantern faith', onOpen: openFaith }],
+  books: { abilities: [{ id: 'class:0', name: 'Oath of light' }] },
+  pinned: { skills: [HARK, skill('climb', 'Climb', 3)], languages: { label: 'Tongues', value: 'Marsh, Old Reed' }, patron: { label: 'Patron', value: 'Old Mother Sedge', onOpen: openPatron } },
   details: {
     rows: [{ key: 'motto', label: 'Motto', value: 'The beacon first.' }, { key: 'eyes', label: 'Eyes', value: '—' }, { key: 'reach', label: 'Reach', value: { drawn: 'as a tap' } as never, words: '7' }],
     who: [{ key: 'who:class', label: 'Calling', value: 'Lantern Warden', entry: { name: 'Lantern Warden', line: 'Keeps the light.', open: openClass } }, { key: 'who:kindred', label: 'Kindred', value: 'Bog folk' }],
@@ -46,12 +47,14 @@ describe('the tiles pinned at the right (#1837)', () => {
     expect(at({ kind: 'trait', key: 'Steady flame' }, { kind: 'trait', key: 'Turn the drowned' }, { kind: 'spell', key: 'hush' }, { kind: 'skill', key: 'gone' }, { kind: 'reference', key: 'fen:drowned' }, { kind: 'detail', key: 'eyes' })).toEqual([]);
   });
 
-  // Purpose: a tap opens the thing's own entry; an ability with none gives null, so the page opens the Abilities sheet.
-  it('opens each thing’s own entry', () => {
-    const opens = at({ kind: 'skill', key: 'climb' }, { kind: 'trait', key: 'Oath of light' }, { kind: 'detail', key: 'class' }, { kind: 'detail', key: 'patron' }).map((t) => t.open);
+  // Purpose: a tap opens the book at the thing's page (a folded skill's at the row that stands for it), and a thing with
+  // no page there its own entry; one with neither gives null, so the page opens Details.
+  it('opens each thing’s own page or entry', () => {
+    expect(at({ kind: 'skill', key: 'EAR' }, { kind: 'trait', key: 'Oath of light' }).map((t) => t.open)).toEqual([{ book: 'skills', at: 'hark' }, { book: 'abilities', at: 'class:0' }]);
+    expect(openOath).not.toHaveBeenCalled();
+    const opens = at({ kind: 'trait', key: 'Lantern faith' }, { kind: 'detail', key: 'class' }, { kind: 'detail', key: 'patron' }).map((t) => t.open);
     for (const open of opens) (open as () => void)();
-    expect(onOpenSkill).toHaveBeenCalledWith(parts.pinned.skills[1]);
-    for (const opened of [openOath, openClass, openPatron]) expect(opened).toHaveBeenCalledOnce();
+    for (const opened of [openFaith, openClass, openPatron]) expect(opened).toHaveBeenCalledOnce();
     expect(at({ kind: 'trait', key: 'Lamp-friend' }, { kind: 'detail', key: 'languages' }).map((t) => t.open)).toEqual([null, null]);
     expect(at({ kind: 'reference', key: 'fen:years' })[0]!.open).toEqual({ rule: 'fen:years' });
   });

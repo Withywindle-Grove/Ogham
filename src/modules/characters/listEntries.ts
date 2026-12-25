@@ -244,3 +244,15 @@ export function traitEntry(trait: Trait, packName = '', counts?: CountsContext):
     ...(trait.grantsTempHp ? { grantsTempHp: { grant: trait.grantsTempHp, sourceId: trait.key } } : {}),
   };
 }
+
+/**
+ * The same trait as a page of the new Player tab's Abilities (#1838; 99-P10, 99-P11): where it is from stands in the
+ * source line ("Fen rules, Lantern Warden, p. 18"), and the level it starts at is the page's own line.
+ */
+export function traitPage(trait: Trait, packName: string, counts: CountsContext): ValueEntry {
+  return {
+    ...traitEntry(trait, packName),
+    meta: join(packName, trait.sourceName, trait.source),
+    headings: [...countsHeading(trait, counts), ...(trait.kind === 'disadvantage' ? [{ label: 'Kind', text: 'A drawback' }] : [])],
+  };
+}

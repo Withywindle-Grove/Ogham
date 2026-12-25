@@ -10,6 +10,7 @@
 // The figures and rules are the pure module's (src/modules/characters/expertise.ts).
 import { useState, type ReactNode } from 'react';
 import { atItsBest, classSkillCodes, mayTakeBack, pointsAllowed, pointsRule, pointsSpent, pointsToBest, readExpertise, skillDirection, skillFigure, type Direction, type Expertise, type PointsRule } from '../modules/characters/expertise.ts';
+import { readWordsOrBlocks } from '../modules/library/ruleText.ts';
 import { skillOdds } from '../modules/characters/skillOdds.ts';
 import { classSkillScale } from '../modules/library/skillChance.ts';
 import { CreationStep, EntryPanel } from '../ui/creation.tsx';
@@ -82,7 +83,7 @@ export function expertiseSetup(klass: Record<string, unknown> | null | undefined
       return {
         code,
         name: text(def?.name) || text(names[code]) || code,
-        text: text(def?.notes) || text(words[code]),
+        text: readWordsOrBlocks(def?.notes).words || readWordsOrBlocks(words[code]).words,
         direction: skillDirection(klass, code, rulesSets),
         // As the Player screen reads it (play.ts skillsOf): a class's own skill on its die in `skills.dice`, if any (F11).
         die: def ? (def.die ?? skills.die) : classSkillScale(skills, code).die,
