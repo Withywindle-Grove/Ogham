@@ -4,7 +4,7 @@
 // Magic rules and Spell lists as one button group across the column (la-4). A tile that opens a rule carries a chevron
 // and the whole tile is the tap (mt-14). No "x of y" (mt-15): the embers say it. The data is `magicTabView`'s (RC-1);
 // the words are here. Turn the undead (RC-9 #987; 84-B1) goes after Running now, before the button group: its value
-// the Hit Dice reached by a roll, its targets line, and Turn; the rest of the tile opens the turning rules.
+// the Hit Dice reached by a roll, its targets line, and Turn; Turn and the rest of the tile open its pop-up (#2133).
 import type { ReactNode } from 'react';
 import type { MagicTabTile } from '../modules/characters/magicTabView.ts';
 import type { Patron } from '../modules/characters/patrons.ts';
@@ -83,8 +83,7 @@ export function MagicTiles({
   servesFavoured = null,
   onRules,
   onLists,
-  onTurn = null,
-  onTurnRules = null,
+  onTurn,
 }: {
   /** The view model's tiles (`magicTabView`), in page 84's order. */
   tiles: readonly MagicTabTile<Turning>[];
@@ -117,10 +116,8 @@ export function MagicTiles({
   servesFavoured?: boolean | null;
   onRules: () => void;
   onLists: () => void;
-  /** Turn on the Turn the undead tile (RC-9): rolls, toasts, spends a use. Null: no Turn button (nobody may turn here). */
-  onTurn?: ((turning: Turning) => void) | null;
-  /** The Turn the undead tile's tap: Magic rules at its turning section. Null: no magic rules to open (no chevron). */
-  onTurnRules?: (() => void) | null;
+  /** The Turn the undead tile, its tap and its Turn: the turning's pop-up (`TurnSheet`, #2133). */
+  onTurn: () => void;
 }) {
   const memory = tiles.find((t) => t.kind === 'inMemory');
   // "In memory today" is as tall as its levels (84-B1's fix): two rows of the grid from three levels.
@@ -227,35 +224,24 @@ export function MagicTiles({
               <Tile key="running" cols={2} label="Running now" figure={running ? running.name : 'Nothing running'} {...(running ? { line: running.left } : {})} />
             );
           case 'turnUndead': {
-            // 84-B1: across the bento, the tap to the turning rules at the left, Turn at the right (two buttons side by
-            // side, never one inside the other).
+            // 84-B1: across the bento, the tap at the left, Turn at the right (two buttons side by side, never one inside
+            // the other). Both open the pop-up, where the use is spent.
             const turning = tile.turning;
-            const face = (
-              <>
-                <span className="magic-tile__head">
-                  <span className="tile__label">Turn the undead</span>
-                  {onTurnRules && <Icon name="chevron" size={20} />}
-                </span>
-                <span className="tile__figure">{reachWords(turning)}</span>
-                <span className="tile__line">
-                  <TurnTargets turning={turning} />
-                </span>
-              </>
-            );
             return (
               <Tile key="turn" flush cols={4} phone="full" className="magic-tile magic-turn">
-                {onTurnRules ? (
-                  <button type="button" className="magic-tile__tap magic-turn__tap" aria-haspopup="dialog" onClick={onTurnRules}>
-                    {face}
-                  </button>
-                ) : (
-                  <span className="magic-turn__face">{face}</span>
-                )}
-                {onTurn && (
-                  <span className="magic-turn__action">
-                    <StackedButton beside icon="sun" label="Turn" onClick={() => onTurn(turning)} />
+                <button type="button" className="magic-tile__tap magic-turn__tap" aria-haspopup="dialog" onClick={onTurn}>
+                  <span className="magic-tile__head">
+                    <span className="tile__label">Turn the undead</span>
+                    <Icon name="chevron" size={20} />
                   </span>
-                )}
+                  <span className="tile__figure">{reachWords(turning)}</span>
+                  <span className="tile__line">
+                    <TurnTargets turning={turning} />
+                  </span>
+                </button>
+                <span className="magic-turn__action">
+                  <StackedButton beside icon="sun" label="Turn" aria-haspopup="dialog" onClick={onTurn} />
+                </span>
               </Tile>
             );
           }

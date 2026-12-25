@@ -745,15 +745,15 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       // Turn the undead (loop 9a, RC-9 #987; 84-B1, 84-I1), with &turning=1 too: the warden sends back the restless from
       // level 1, by a table of the warden's level and the restless's Hit Dice (a d20 roll, an automatic result at 1 HD),
       // two uses a day; the chapter has a turning section; the ability is pinned At hand after Glimmer. With
-      // &turning=long, the ability's name is 70 letters. Invented words.
+      // &turning=long, the ability's name is 70 letters and so is a kind's; with &turning=999, 999 uses a day. Invented words.
       const turningFlag = new URLSearchParams(window.location.search).get('turning');
-      if (turningFlag === '1' || turningFlag === 'long') {
+      if (turningFlag === '1' || turningFlag === 'long' || turningFlag === '999') {
         const name = turningFlag === 'long' ? 'Send back the restless dead of the drowned abbey with lantern and bell' : 'Send back the restless';
         const warden2 = warden as unknown as { abilities?: Record<string, unknown>[] };
-        warden2.abilities = [...(warden2.abilities ?? []), { name, note: 'Hold up the lantern and roll; your GM says what turns.', fromLevel: 1, uses: { count: 2, per: 'day' }, turningTableId: 'fen-sending', turning: { outcomes: ['sent back', 'unmade'] } }];
+        warden2.abilities = [...(warden2.abilities ?? []), { name, note: 'Hold up the lantern and roll; your GM says what turns.', fromLevel: 1, icon: 'shambling-zombie', source: 'p. 19', uses: { count: turningFlag === '999' ? 999 : 2, per: 'day' }, turningTableId: 'fen-sending', turning: { outcomes: ['sent back', 'unmade'] } }];
         world.tables.library_entries.push({
           id: 'entry-fen-sending', pack_id: 'pack-fen', kind: 'table', pack_entry_id: 'fen-sending', name: 'Sending back the restless',
-          data: { id: 'fen-sending', name: 'Sending back the restless', gmOnly: false, kind: 'matrix', description: 'Roll d20 and reach the number for the restless one’s Hit Dice.', columns: ['1 HD', '2 HD', '3 HD', '4 HD', '5 HD'], rows: [{ level: '1-2', results: ['7', '10', '13', '16', '—'] }, { level: '3+', results: ['S', '5', '9', '13', '—'] }] },
+          data: { id: 'fen-sending', name: 'Sending back the restless', gmOnly: false, kind: 'matrix', description: 'Roll d20 and reach the number for the restless one’s Hit Dice.', columns: ['1 HD', '2 HD', '3 HD', '4 HD', turningFlag === 'long' ? 'The restless kings who lie in the barrows under the black water of the fen' : '5 HD'], rows: [{ level: '1-2', results: ['7', '10', '13', '16', '—'] }, { level: '3+', results: ['S', '5', '9', '13', '—'] }] },
         });
         const magic = (world.tables.library_entries.find((e) => e.id === 'entry-fen-magic')!.data as { magic: { text: { blocks: Record<string, unknown>[] } } }).magic.text.blocks;
         magic.push({ h: 'Turning the restless' }, { p: 'A warden holds up the lantern and rolls; the GM says which of the restless turn back.' });

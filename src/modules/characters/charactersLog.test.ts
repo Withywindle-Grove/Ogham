@@ -93,6 +93,13 @@ describe('the character lines no test read before LW9', () => {
     expect(say(event('character.useAbility', { ...play, before: { uses_spent: {} }, after: { uses_spent: {} } }))).toBe('Priya gave back a use of Wren’s an ability.');
   });
 
+  // Purpose: a turning's line reads the same whether the app rolled it (before #2133: the roll was only in the toast,
+  // never in the Log) or the player rolled at the table, and a turning with no limit counts on past any number.
+  it('a turning of the undead, an old line and a new one', () => {
+    expect(say(event('character.useAbility', { ...play, before: { uses_spent: {} }, after: { uses_spent: { 'Send back the restless': 1 } } }))).toBe('Priya used Wren’s Send back the restless.');
+    expect(say(event('character.useAbility', { ...play, before: { uses_spent: { 'Send back the restless': 41 } }, after: { uses_spent: { 'Send back the restless': 42 } } }))).toBe('Priya used Wren’s Send back the restless.');
+  });
+
   // Purpose: a character sent and approved at once (no review) reads as made and joined.
   it('a character sent that joined the party at once', () => {
     expect(say(event('character.send', { before: { approval: 'draft' }, after: { approval: 'approved' } }))).toBe('Priya made Wren, who joined the party.');
