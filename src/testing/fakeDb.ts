@@ -49,6 +49,7 @@ import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts
 import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
+import { characterDeath, deadReceiver } from './fakeDb/characterDies.ts';
 import { marksOn, thingMarks, writesMarks } from './fakeDb/thingMarks.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
 import { castStatusesIn } from './fakeDb/castStatuses.ts';
@@ -1009,9 +1010,11 @@ export function createFakeDb(): FakeWorld {
       // Like the database: one action's changes share its request id AND its author.
       .filter((e) => e.id === picked.id || (picked.request_id && e.request_id === picked.request_id && e.actor_user_id === picked.actor_user_id))
       .sort((a, b) => Number(b.seq) - Number(a.seq));
-    // mirrors: public.undo_request from 20261230000020_km1_1869_conditions_stored.sql
+    // mirrors: public.undo_request from 20261230000070_km2_1870_dead_to_stash.sql
     const partBack = marks.undoMarkedPart(picked, tag);
     if (partBack) return partBack;
+    const deathBack = death.undo(picked, !!gm, { type: 'event.undo', level: tag?.level ?? 'simple', requestId: crypto.randomUUID() } as Tag);
+    if (deathBack) return deathBack;
     const rowOf = (e: Row) => tables[e.target_table as (typeof LOGGED)[number]].find((r) => (r.id ?? r.actor_id) === e.target_id);
     // A night (#1804): the Undo stands on what came after it.
     // mirrors: private.undo_as_gm from 20261226021555_m13_1804_group_nights.sql
@@ -1071,8 +1074,8 @@ export function createFakeDb(): FakeWorld {
         changes.every((e) => e.target_table === 'purses' && e.type === picked.type && !e.reverts_event_id) &&
         (single ? changes.length === 1 : changes.length === 2 && new Set(changes.map((e) => e.target_id)).size === 2 && balanced);
       if (!shaped) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
-      // Like public.undo_request: no branch takes back a player's own purse.add yet (#1869 adds private.undo_own_coin_add).
-      if (!gm && picked.type === 'purse.add') return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
+      // mirrors: private.undo_own_coin_add from 20261229000060_plt10_1825_players_add_coin_and_items.sql
+      if (!gm && picked.type === 'purse.add' && !ownsPurse(tables.purses.find((p) => p.id === picked.target_id) ?? {})) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
       // For a player, as the purses are now: their own side still theirs and in play, a give's receiver still open.
       if (!gm) {
         const way = (e: Row) => {
@@ -1382,6 +1385,16 @@ export function createFakeDb(): FakeWorld {
           return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
         }
       }
+    }
+    // Like private.no_things_for_the_dead and private.no_coin_for_the_dead (KM2, #1870): an Undo of what is older than the death
+    // brings the dead nothing.
+    for (const change of changes.filter((e) => e.before)) {
+      const was = change.before as Row;
+      const row = rowOf(change);
+      const more = change.target_table === 'purses' && Object.entries((was.coins ?? {}) as Record<string, number>).some(([key, n]) => n > Number(((row?.coins ?? {}) as Row)[key] ?? 0));
+      const comes = change.target_table === 'inventory_lines' && !!was.actor_id && row?.actor_id !== was.actor_id;
+      const dead = more || comes ? deadReceiver(tables.actors, more ? row?.actor_id : was.actor_id, { line: change, events: tables.events }) : null;
+      if (dead) return dead;
     }
     // The dropped lines come back first (containers before what was in them), then their GM-only rows.
     const comeBack = [
@@ -3662,18 +3675,8 @@ export function createFakeDb(): FakeWorld {
       logPause: (vote, timer, paused, tag) =>
         log('campaign_timers', { id: timer.id, campaign_id: timer.campaign_id, paused_seconds: vote.paused_seconds }, { id: timer.id, campaign_id: timer.campaign_id, vote: vote.id, paused_seconds: paused }, tag),
     }),
-    // Dies (#1828; …_ptb_1828_character_dies.sql): the GM marks a character dead, once for each request.
-    // mirrors: public.character_dies from 20261229000040_ptb_1828_character_dies.sql
-    character_dies: (args, tag) => {
-      const who = tables.actors.find((a) => a.id === args.actor);
-      if (!who || !isGmOf(who.campaign_id)) return refused("You don't have permission to do that.");
-      if (repeated(tag, who.id)) return { data: null, error: null };
-      if (who.approval !== 'approved' || who.status === 'archived') return refused("You don't have permission to do that.");
-      if (who.status === 'dead') return plain(`${String(who.name)} is dead already.`);
-      if (tables.campaigns.some((c) => c.id === who.campaign_id && c.retired_at)) return plain(RETIRED);
-      changeRow('actors', who, { status: 'dead' }, tag);
-      return { data: null, error: null };
-    },
+    // Dies (#1828, KM2 #1870): src/testing/fakeDb/characterDies.ts.
+    character_dies: (args, tag) => death.dies(args, tag),
     // A player's suggestions (M8 part 2 of the Scene build): sent, passed on and put away; and the read.
     ...sceneSuggestionRpcs<Tag>(tables, {
       me,
@@ -7090,6 +7093,8 @@ export function createFakeDb(): FakeWorld {
   /** The purse's coin after the change, or the refusal; checks every coin before changing any. */
   const changedCoins = (p: Row, coins: Record<string, number>, sign: 1 | -1): { coins: Row } | { refusal: Result } => {
     const held = { ...((p.coins ?? {}) as Record<string, number>) };
+    const dead = sign === 1 ? deadReceiver(tables.actors, p.actor_id) : null;
+    if (dead) return { refusal: dead };
     const name = String(actorOfPurse(p)?.name ?? (p.location_id ? 'The stash' : 'That purse'));
     for (const key of Object.keys(coins).sort()) {
       const has = Number(held[key] ?? 0);
@@ -7202,6 +7207,8 @@ export function createFakeDb(): FakeWorld {
     // Every check first, as the database does (its refusal rolls the request back): the purse and its new coin.
     const p = Object.keys(wanted).length > 0 ? purseOf(campaign, to, stash?.id ?? null) : null;
     if (Object.keys(wanted).length > 0 && !p) return refused("You don't have permission to do that.");
+    const dead = deadReceiver(tables.actors, to);
+    if (dead) return dead;
     const next = p ? changedCoins(p, wanted, 1) : null;
     if (next && 'refusal' in next) return next.refusal;
     const learned: string[] = [];
@@ -7489,8 +7496,9 @@ export function createFakeDb(): FakeWorld {
       if ('refusal' in out) return out.refusal;
       const into = changedCoins(to, args.coins, 1);
       if ('refusal' in into) {
-        // Like the database (the lead, 2026-11-13): to a giver who can't read the receiver's purse, nothing of it.
-        return mayReadPurseRow(to) ? into.refusal : { data: null, error: { message: "That give didn't go through. Nothing changed.", code: 'GR424' } as never };
+        // Like the database (the lead, 2026-11-13): to a giver who can't read the receiver's purse, nothing of it. That the
+        // receiver is dead, everyone may read (KM2, #1870).
+        return mayReadPurseRow(to) || deadReceiver(tables.actors, to.actor_id) ? into.refusal : { data: null, error: { message: "That give didn't go through. Nothing changed.", code: 'GR424' } as never };
       }
       movePurse(from, out.coins, action.tag, to);
       movePurse(to, into.coins, action.tag, from);
@@ -7515,8 +7523,8 @@ export function createFakeDb(): FakeWorld {
       movePurse(to, into.coins, action.tag, from);
       return { data: null, error: null };
     },
-    // Like public.divide_stash (MG-1, …_mg1_1031_divide_and_hide_again.sql): the GM or any member divides the stash
-    // among approved, unarchived characters (each once): each coin divided and rounded down, the rest left; each thing
+    // Like public.divide_stash (MG-1; KM2, #1870): the GM or any member divides the stash
+    // among approved, unarchived, living characters (each once): each coin divided and rounded down, the rest left; each thing
     // named goes loose to one of them. All checked first, so a refusal changes nothing. Answers the stash's purse.
     divide_stash: (args, header) => {
       const pot = purseOf(args.campaign, null, args.stash);
@@ -7524,8 +7532,10 @@ export function createFakeDb(): FakeWorld {
       if (!pot || !isStash || !(isGmOf(args.campaign) || isMemberOf(args.campaign))) return refused("You don't have permission to do that.");
       const sharers = Array.isArray(args.sharers) ? (args.sharers as string[]) : [];
       if (sharers.length === 0) return plain('Choose who shares.');
+      const deadSharer = sharers.map((id) => deadReceiver(tables.actors, id)).find((no) => no);
       const openPc = (id: string) => tables.actors.some((a) => a.id === id && a.campaign_id === args.campaign && a.kind === 'pc' && a.approval === 'approved' && a.status !== 'archived');
       if (new Set(sharers).size !== sharers.length || !sharers.every(openPc)) return refused("You don't have permission to do that.");
+      if (deadSharer) return deadSharer;
       const things = Array.isArray(args.things) ? (args.things as Row[]) : [];
       if (new Set(things.map((t) => t.line)).size !== things.length) return plain("That can't be divided.");
       if (things.some((t) => !sharers.includes(String(t.to)))) return refused("You don't have permission to do that.");
@@ -7864,6 +7874,20 @@ export function createFakeDb(): FakeWorld {
     tieMagicSplit(tables, lineId, row.id);
     return { data: row.id, error: null };
   }
+
+  // A death (KM2, #1870): src/testing/fakeDb/characterDies.ts.
+  const death = characterDeath<Tag>(tables, {
+    isGm: isGmOf,
+    repeated,
+    purseOf,
+    begin: (tag) => coinAction(tag, 'character.die'),
+    douse: (actor, tag) => void lightRpcs.douse_light!({ actor }, tag),
+    changed: changedCoins,
+    said: (tag, words) => (tag ? { ...tag, whatFor: words } : tag),
+    log,
+    newLineId: () => `line-${crypto.randomUUID()}`,
+    retired: { data: null, error: { message: RETIRED } },
+  });
 
   // Conditions on things (KM1, #1869): src/testing/fakeDb/thingMarks.ts.
   const marks = thingMarks<Tag>(tables, {
@@ -9085,6 +9109,9 @@ class Query implements PromiseLike<Result> {
       }));
       // Like private.guard_conditions (KM1): only a split carries a line's conditions on.
       if (!splittingLine && list.some((row) => writesMarks(row, null))) return this.failWith({ message: "You don't have permission to do that.", code: '42501' });
+      // Like private.no_things_for_the_dead (KM2, #1870).
+      const dead = splittingLine ? null : list.map((row) => deadReceiver(this.tables.actors, row.actor_id)).find((no) => no);
+      if (dead) return this.failWith(dead.error!);
       // Like the database: a line's id is its own; the same add sent twice makes one line (a duplicate key).
       if (copied.some((row) => row && this.tables.inventory_lines.some((l) => l.id === row.id))) {
         return this.failWith({ message: 'duplicate key value violates unique constraint "inventory_lines_pkey"', code: '23505' });
@@ -9771,6 +9798,11 @@ class Query implements PromiseLike<Result> {
       }
       // Like private.guard_conditions (KM1): a device never writes a line's conditions itself.
       if (this.table === 'inventory_lines' && rows.some((row) => writesMarks(patch, row))) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
+      // Like private.no_things_for_the_dead (KM2, #1870).
+      if (this.table === 'inventory_lines' && patch.actor_id && rows.some((row) => row.actor_id !== patch.actor_id)) {
+        const dead = deadReceiver(this.tables.actors, patch.actor_id);
+        if (dead) return dead;
+      }
       // Like the database (M5 small fixes): magic armour's base is one of its own choices, picked once by a player.
       if (this.table === 'inventory_lines' && 'base_armour_id' in this.patch) {
         const picked = this.patch.base_armour_id;
