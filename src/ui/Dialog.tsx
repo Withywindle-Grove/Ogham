@@ -316,7 +316,7 @@ export function Dialog({
   titleIcon?: ReactNode;
   /**
    * Variant "Title mark" (page 84, frames 84-N1 and 84-N1b; MP-5 #993): a mark after the title's words, read with them
-   * (the patron's mask, read "Favoured" or "Disfavoured"); a long title wraps before it.
+   * (the patron's icon, read "Patron, favoured"); a long title wraps before it.
    */
   titleMark?: ReactNode;
   /**

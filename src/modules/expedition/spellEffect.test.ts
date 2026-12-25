@@ -2,7 +2,8 @@
 // a cast asks "on whom?", and renew or add. Invented spells only (Wenna Rook, Unmake fear reversed as Make fear, Ward of
 // the fen, Phantom lantern; the condition Frightened, Warded).
 import { describe, expect, it } from 'vitest';
-import { castAsks, inPlayFacts, renewOrAdd, spellInPlay } from './spellEffect.ts';
+import { CAST_AGAIN_CASES } from '../../testing/castAgainCases.ts';
+import { castAsks, castLength, inPlayFacts, renewOrAdd, spellInPlay } from './spellEffect.ts';
 import type { Condition } from './statusPlay.ts';
 
 const TURN = 600;
@@ -132,6 +133,31 @@ describe('whether a cast asks "on whom?"', () => {
   });
 });
 
+// Purpose (#1002): the length a cast sends is worked out at the caster's level and the way cast, in the shape the
+// database takes: figures only with a timer, a rest as a rest, and no timer for words, concentration or dice not rolled.
+describe('the length a cast sends', () => {
+  const none = { timer: null, untilRest: false, figures: null };
+  it.each([
+    ['a number', { value: 6, unit: 'turn' }, {}, { ...none, timer: { seconds: 6 * TURN, unit: 'turn' } }],
+    ["a formula at the caster's level", { formula: '6 + level', unit: 'turns' }, { level: 3 }, { ...none, timer: { seconds: 9 * TURN, unit: 'turn' }, figures: { level: 3 } }],
+    ['dice, rolled', { roll: '1d6', unit: 'hour' }, { roll: 4 }, { ...none, timer: { seconds: 24 * TURN, unit: 'hour' }, figures: { roll: 4 } }],
+    ['dice, not rolled yet', { roll: '1d6', unit: 'hour' }, { level: 3 }, none],
+    ['a rest', { value: 1, unit: 'rest' }, {}, { ...none, untilRest: true }],
+    ['concentration', 'concentration', { level: 3 }, none],
+    ['words', 'until the moon sets', {}, none],
+    ['nothing', undefined, {}, none],
+  ])('%s', (_says, duration, answers, length) => {
+    expect(castLength({ duration }, keys, units, answers)).toEqual(length);
+  });
+
+  it("reads the reversed way's own length, else the spell's, by class", () => {
+    const spell = { duration: { wardens: { value: 1, unit: 'turn' }, others: { value: 9, unit: 'turn' } }, reversed: { duration: { value: 2, unit: 'turn' } } };
+    expect(castLength(spell, keys, units, {}).timer?.seconds).toBe(TURN);
+    expect(castLength(spell, keys, units, {}, true).timer?.seconds).toBe(2 * TURN);
+    expect(castLength({ ...spell, reversed: {} }, keys, units, {}, true).timer?.seconds).toBe(TURN);
+  });
+});
+
 describe('renew or add', () => {
   const on = [{ actorId: 'pell', conditionId: 'frightened', endedAt: null }];
 
@@ -148,6 +174,14 @@ describe('renew or add', () => {
     expect(renewOrAdd({ cumulative: true, condition: frightened }, on, 'pell')).toBe('asCondition');
     expect(renewOrAdd({ cumulative: null, condition: frightened }, on, 'pell')).toBe('renew');
     expect(renewOrAdd({ cumulative: null, condition: warded }, [{ actorId: 'pell', conditionId: 'warded', endedAt: null }], 'pell')).toBe('asCondition');
+  });
+
+  // Purpose: the device answers each case of the table that the database's cast is tested on too (#1002).
+  it.each(CAST_AGAIN_CASES.map((c) => [c.says, c] as const))('%s', (_says, c) => {
+    const levels = c.grows === 'levels' ? [{ id: 'slow', name: 'Slow' }, { id: 'stuck', name: 'Stuck' }] : null;
+    const condition = { ...frightened, stacks: c.grows === 'stacks', levels };
+    const statuses = c.before === 'none' ? [] : [{ actorId: 'pell', conditionId: 'frightened', endedAt: c.before === 'ended' ? 60 : null }];
+    expect(renewOrAdd({ cumulative: c.cumulative, condition }, statuses, 'pell')).toBe(c.answer);
   });
 
   // Purpose: a status that has ended no longer counts, so the cast adds a fresh one.

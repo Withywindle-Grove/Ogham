@@ -99,6 +99,31 @@
   --neutral-5: #8a8886;
   --neutral-6: #5c5b58;
   --neutral-7: #191714;
+  /* the Magic tab (MGT4, #2131; page 104, approved 2026-12-24): the red of disfavour and of a lost book, an icon or an
+     edge and never words; the pale band behind an open book's headings */
+  --disfavour: #a81c1c;
+  --open-book-band: #d9e8d3;
+  /* the six spell books' covers, each with its shaded edge, their gold symbol, their brass and their leaves (104-D7,
+     104-D10): the same in light and dark. scripts/draw-book-covers.mjs draws the pictures from these */
+  --cover-moss: #5d6f5b;
+  --cover-moss-edge: #45543f;
+  --cover-slate: #566a78;
+  --cover-slate-edge: #3f505c;
+  --cover-russet: #7d5450;
+  --cover-russet-edge: #5f3e3a;
+  --cover-umber: #7a6450;
+  --cover-umber-edge: #5c4a39;
+  --cover-plum: #6b5d70;
+  --cover-plum-edge: #504554;
+  --cover-iron: #62676b;
+  --cover-iron-edge: #494e52;
+  --cover-gold: #cbb27c;
+  --cover-brass: #b59d6b;
+  --cover-brass-side: #91794a;
+  --cover-brass-end: #7d683e;
+  --cover-leaves: #e4dac3;
+  --cover-leaves-end: #c9bda0;
+  --cover-leaves-line: #a99c7c;
   /* embers (loop 9a, RC-5; mt-23, mt-25; 84-M): a casting left glows in the caster chip's colour, its core on the
      glow's pale heart and middle. Divine's core is the lit-light glow's 3:1 gold (st-10), a shade under 84-M's drawn one */
   --ember-arcane: #3a78c2;
@@ -349,6 +374,9 @@
     --neutral-5: #827d74;
     --neutral-6: #aea99e;
     --neutral-7: #f1eadc;
+    /* the Magic tab (MGT4; page 104): the red of disfavour, and the open book's band */
+    --disfavour: #ea5a4c;
+    --open-book-band: #2c3a2a;
     /* embers (RC-5; 84-M1d): the cores lighter in dark, the glows the same */
     --ember-arcane: #6fa6e4;
     --ember-arcane-heart: #e6f1ff;
@@ -449,6 +477,9 @@
   --neutral-5: #827d74;
   --neutral-6: #aea99e;
   --neutral-7: #f1eadc;
+  /* the Magic tab (MGT4; page 104): the red of disfavour, and the open book's band */
+  --disfavour: #ea5a4c;
+  --open-book-band: #2c3a2a;
   /* embers (RC-5; 84-M1d): the cores lighter in dark, the glows the same */
   --ember-arcane: #6fa6e4;
   --ember-arcane-heart: #e6f1ff;

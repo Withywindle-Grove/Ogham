@@ -296,7 +296,7 @@ export function MagicTab({
             spellSave={{ line: saveLine ? { die: saveLine.sides, words: saveLine.words } : null, value: saveValue }}
             onSpellSave={() => setSheet({ kind: 'save' })}
             onServes={(patron) => setSheet({ kind: 'patron', patron })}
-            servesFavoured={standing ? standing.favoured : null}
+            serves={standing ? { favoured: standing.favoured, setting } : null}
             onRules={() => setSheet({ kind: 'rules', at: null })}
             onLists={() => setSheet({ kind: 'lists' })}
             onTurn={() => setSheet({ kind: 'turn' })}

@@ -186,7 +186,7 @@ describe('Spells learned above level 1 (dec-1b)', () => {
     expect(tam().spell_book).toEqual(['glimmer', 'reed-whisper', 'mire-grip', 'damp-wick', 'frog-chorus', 'knot-charm']);
     expect((tam().creation as { toFinish?: string[] }).toFinish).toEqual(['spells']);
     // The GM's card builds its sections with reviewSections: the open step is on its To finish line.
-    const sections = reviewSections({ name: 'Tam', level: 2, hpMax: null, backstory: '', fields: {}, fieldDefs: [], editedFields: [], creation: tam().creation, made: { way: 'guided', kinds: [], scores: null, gear: null, over: null }, flagged: [], showHidden: true });
+    const sections = reviewSections({ name: 'Tam', level: 2, hpMax: null, backstory: '', fields: {}, fieldDefs: [], editedFields: [], creation: tam().creation, made: { way: 'guided', kinds: [], scores: null, gear: null, over: null }, flagged: [], showHidden: true, patronTile: 'Patron' });
     expect(sections.find((s) => s.id === 'details')!.lines.map((l) => l.text)).toContain('To finish: First spells');
   });
 });

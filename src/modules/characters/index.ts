@@ -19,7 +19,7 @@ import { movePin, pinToAtHand } from './pins.ts';
 import { prepareSpells, setAc, setForm, useAbility } from './playState.ts';
 import { MAGIC_STATE_COMMANDS } from './magicState.ts';
 import { clearPortrait, setPortrait } from './portraits.ts';
-import { setSpellBook } from './spellBook.ts';
+import { SPELL_BOOK_COMMANDS } from './spellBook.ts';
 import { redoCreation } from './redo.ts';
 import { SHEET_CHANGE_COMMANDS } from './sheetChanges.ts';
 import { FINDS_SEEN_COMMANDS } from './findsSeen.ts';
@@ -48,7 +48,7 @@ export function registerCharacters(registry: CommandRegistry): void {
     clearPortrait,
     setHp,
     grantBonusHp,
-    setSpellBook,
+    ...SPELL_BOOK_COMMANDS,
     redoCreation,
     arrangeScreen,
     prepareSpells,

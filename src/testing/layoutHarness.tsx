@@ -781,6 +781,8 @@ if (magicFlag === '1' || magicFlag === 'empty') {
       if (embersFlag === 'divine') {
         world.tables.library_entries.push({ id: 'entry-lantern-saint', pack_id: 'pack-fen', kind: 'patron', pack_entry_id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', data: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells', blurb: 'Keeper of the marsh lights.' } });
         Object.assign(wrenRow, { creation: { patron: { id: 'lantern-saint', name: 'The Lantern Saint of the Drowned Abbey Bells' } } });
+        // The patron's own words (MGT12 #2134; 104-A4, A6, A7), with &patronKind=demon or circle too.
+        givePatronKind('entry-fen-magic', 'entry-lantern-saint');
         // Pray (loop 9b, MP-4 #992; 84-D1, 84-D2), with &pray=1 too: the warden prays for any spell of the whole list;
         // with &pray=displeased, the saint is displeased since the clock's start (−1 to rolls, level 2 withheld, the
         // GM's why). Invented words.
@@ -1444,6 +1446,27 @@ if (new URLSearchParams(window.location.search).get('crowd') === '1') {
   names.forEach((name, i) => status(`status-bram-${i}`, { campaign_id: causeway, actor_id: bram, name }));
 }
 /**
+ * With &patronKind=demon or circle (MGT12 #2134): the setting names a demon and a circle, and this patron is of that
+ * kind, with a symbol of its own. New objects, so the fixture files stay as they were. Invented words.
+ */
+function givePatronKind(rulesEntryId: string, patronEntryId: string) {
+  const kind = new URLSearchParams(window.location.search).get('patronKind');
+  if (!kind) return;
+  const add = (id: string, more: Record<string, unknown>) => {
+    const row = world.tables.library_entries.find((e) => e.id === id)!;
+    row.data = { ...(row.data as Record<string, unknown>), ...more };
+    return row;
+  };
+  const rules = add(rulesEntryId, {
+    patronKinds: [
+      { id: 'demon', name: 'Demon', word: 'demon', disfavour: { label: 'Demon’s wrath' } },
+      { id: 'circle', name: 'Circle', tile: 'Circle', word: 'circle', disfavour: { label: 'Disfavour' }, icons: { favoured: 'dolmen', disfavoured: 'dolmen' }, realmLabel: 'Waters', symbolItemId: 'reed-token' },
+    ],
+  });
+  add(patronEntryId, { kind, holySymbol: 'Worn at the belt, never hidden.', realm: 'The low fen' });
+  world.tables.library_entries.push({ id: 'entry-reed-token', pack_id: rules.pack_id, kind: 'item', pack_entry_id: 'reed-token', name: 'Token of plaited reed and heron bone', data: { id: 'reed-token', name: 'Token of plaited reed and heron bone' } });
+}
+/**
  * A session under way in a campaign whose expedition is running (plan dec-9-the-whole-scene S9: with no session the
  * GM's band offers Start session in Next turn's place, so the harness's adventures are mid-session, as at the table).
  */
@@ -1948,6 +1971,7 @@ if (new URLSearchParams(window.location.search).get('creation') === 'full') {
         const data = kind === 'rulesSet' ? withBareTongue({ ...found, ...addRules }) : found.id === 'fen-backgrounds-stone-kin' && withPowers ? stoneKinWithPowers(found) : found.id === 'fen-backgrounds-stone-kin' && withFoe ? stoneKinWithFoe(found) : found;
         world.tables.library_entries.push({ id: `entry-full-${kind}-${String(data.id)}`, pack_id: 'pack-fen-full', kind, pack_entry_id: String(data.id), name: String(data.name ?? data.id), data });
       }
+  givePatronKind(world.tables.library_entries.find((e) => e.pack_id === 'pack-fen-full' && e.kind === 'rulesSet')!.id as string, 'entry-full-patron-the-drowned-lamp');
   // With &marked=1 (CEF5, #708; FX7, fxb-1 to fxb-5): the Marsh Chaplain is marked for the methods it lists only
   // (`creationMethodsOnly`, offered by "Kindred, then calling" alone), and a third method the players choose among,
   // "Point buy", leaves it out, so it is hidden there and a pick of Point buy over it clears it with Undo. New objects

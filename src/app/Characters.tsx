@@ -93,10 +93,11 @@ import { AVERAGE_LINE, ApprovalFold, AverageStepper, BookType, CreationLeave, Cr
 import { alignmentEntry, fieldEntries, languageEntries, type EntryContext } from '../modules/characters/listEntries.ts';
 import { languageList } from '../modules/characters/creationGuide.ts';
 import { useFoldOpen } from './packOpen.ts';
-import { classListOf, creationShown, patronGarbFor, patronInSetting } from './patronGarb.ts';
-import { GARB_SWAP_FAILED, swapPatronGarb } from './patronGarbSwap.ts';
+import { classListOf, creationShown, patronGarbFor, patronInSetting, patronWordsIn } from './patronGarb.ts';
+import { garbSwapFailed, swapPatronGarb } from './patronGarbSwap.ts';
 import { alignmentClosedReason, alignmentLine, alignmentNamed, alignmentNamesOf, alignmentOffer, alignmentOfferSet, alignmentProblem, alignmentRequirement, alignmentRows, alignmentSetBy, alignmentSetProblem, alsoFillsField, derivedRows, diceRange, filledAt, hpAskLine, hpAverageLine, hpFromRoll, hpMinimum, hpProblem, hpReroll, hpWorkedLine, mayAlsoFill, rerollOffered, tableAlsoFills, tableFields, tablePickToast, whoHint, type HpRoll } from '../modules/characters/whoTheyAre.ts';
 import { alignmentVisibility, diceAverage, languageNamer } from '../modules/characters/creationRules.ts';
+import { patronWordsOf, patronsWordOf } from '../modules/library/magicTabFields.ts';
 import { patronAskedIn, patronProblemIn, patronNameOf, patronAlignmentChange, patronAlignmentOffer, patronAlignmentProblem, offeredPatronApproval, patronFitTo, patronPickToast, patronsFor, type Patron } from '../modules/characters/patrons.ts';
 import { APP_HELP, ASK_GM_NOTE, SPECIAL_NOTE, STEP_TITLES, withStepApprovals, type SpecialApproval } from '../modules/characters/creationSteps.ts';
 import { alignmentFit, classAlignmentLimit } from '../modules/library/classLimits.ts';
@@ -1127,12 +1128,14 @@ function CreateCharacterSteps({
       const patronName = patronNameOf(creationShown(setting, creation));
       // Asked only when a patron is open to the class (review of #665, nit 2): the same fit rule as Send's check.
       const patronAsked = !!setting && patronAskedIn(setting.all, chosen.klass.packEntryId, alignmentNames);
+      // In the patron's own word (MGT12), or before one is picked in the word of those on offer.
+      const patronWord = patronName ? patronWordsIn(setting, creation) : patronsWordOf(setting, patronsOffered.map((o) => o.patron));
       const patronLine = patronName
-        ? [{ text: `Patron: ${patronName}`, onChange: open('patron'), changeLabel: 'Change patron' }]
+        ? [{ text: `${patronWord.tile}: ${patronName}`, onChange: open('patron'), changeLabel: `Change ${patronWord.said}` }]
         : patronAsked && putOffs.includes('patron')
-          ? [{ text: 'Patron: Not picked yet', why: putOff('patron'), onChange: open('patron'), changeLabel: 'Change patron' }]
+          ? [{ text: `${patronWord.tile}: Not picked yet`, why: putOff('patron'), onChange: open('patron'), changeLabel: `Change ${patronWord.said}` }]
           : [];
-      const title = patronLine.length > 0 ? `${raceTitle}, ${classTitle.toLowerCase()} and patron` : `${raceTitle} and ${classTitle.toLowerCase()}`;
+      const title = patronLine.length > 0 ? `${raceTitle}, ${classTitle.toLowerCase()} and ${patronWord.said}` : `${raceTitle} and ${classTitle.toLowerCase()}`;
       // A kindred-class reads once (1c); each name read keeps its " (from <pack>)" when it has a namesake (1d).
       const oneLine = `${kindredAndClassNamed(chosen.race, chosen.klass, fromWords)}, level ${c.level}`;
       // Two lines, each with its own Change (cw-11, Design 2026-11-06): the kindred's opens Kindred (a changed one walks
@@ -1201,7 +1204,7 @@ function CreateCharacterSteps({
     });
     // A patron left on Decide later must not reach approval unfinished (the lead's ruling, 2026-11-11): Send to the GM
     // stays tappable, says why, and opens the Patron step (pt-10). So must a closed one kept from before (nit 1 of #665).
-    checks.push({ step: 'patron', problem: patronProblemIn(setting?.all ?? [], c.classRef, creation, alignmentNames) });
+    checks.push({ step: 'patron', problem: patronProblemIn(setting?.all ?? [], c.classRef, creation, alignmentNames, setting?.rulesSets ?? []) });
     // Only the fields with a value (ct-5): no "—".
     const derived = derivedRows(fieldDefs, guidedFills, derivedNotes).filter((r) => r.value !== '');
     // Each one opens its breakdown (bq-2).
@@ -1943,7 +1946,7 @@ function CreateCharacterSteps({
       if (walkBack) {
         setAfterWho({ character: done.value.character, creation: redone, steps: next.walked });
         setWho({ level: atLevel });
-        if (garbFailed) toast({ text: GARB_SWAP_FAILED, error: true });
+        if (garbFailed) toast({ text: garbSwapFailed(patronWordsIn(setting, redone).said), error: true });
         return;
       }
       // A patron changed (pt-10) says what it changed, as its pick did on Who they are (pt-7). Garb that couldn't
@@ -1955,8 +1958,8 @@ function CreateCharacterSteps({
       const alignment = byPatron?.change && 'set' in byPatron.change ? { word: (alignmentField?.label ?? 'alignment').toLowerCase(), name: byPatron.change.set } : null;
       const cleared = byPatron?.change && 'clear' in byPatron.change ? { word: (alignmentField?.label ?? 'alignment').toLowerCase(), name: byPatron.wasAlignment } : null;
       const also = byPatron?.also?.label ?? null;
-      if (garbFailed) toast({ text: GARB_SWAP_FAILED, error: true });
-      else if (byPatron?.patron && (alignment || cleared || also)) toast({ text: patronPickToast({ name: byPatron.patron.name, alignment, cleared, also }) });
+      if (garbFailed) toast({ text: garbSwapFailed(patronWordsIn(setting, redone).said), error: true });
+      else if (byPatron?.patron && (alignment || cleared || also)) toast({ text: patronPickToast({ tile: patronWordsOf(setting, byPatron.patron).tile, name: byPatron.patron.name, alignment, cleared, also }) });
       setReviewVersion((v) => v + 1);
       return;
     }
@@ -2095,7 +2098,7 @@ function CreateCharacterSteps({
     const tableKeys = new Set(fromTables.map((f) => f.key));
     const setBy = alignmentSetBy(fromTables, fieldInputs);
     // A patron picked leaves only the alignments its followers may have (pt-3), after the liege's.
-    const offered = patronAlignmentOffer(alignmentOfferSet(alignmentOffered, alignments.length > 0 ? setBy : null, klassWord, alignmentWord), alignments.length > 0 ? patron : null, alignmentWord);
+    const offered = patronAlignmentOffer(alignmentOfferSet(alignmentOffered, alignments.length > 0 ? setBy : null, klassWord, alignmentWord), alignments.length > 0 ? patron : null, alignmentWord, patronWordsOf(setting, patron).said);
     // A pick from a table (cw-5, cw-12; Design's answers 2026-11-06): the field gets the row's plain name (else its
     // words); a row carrying an alignment sets the character's; the layout's `alsoFills` field (the knight's
     // affiliation) gets the same name while it's empty or still holds what the previous pick wrote. The toast says what
@@ -2142,7 +2145,7 @@ function CreateCharacterSteps({
               set: typeof fieldInputs[alignmentKey] === 'string' && fieldInputs[alignmentKey] !== '',
               required: !!alignmentField?.required,
               label: alignmentField?.label ?? 'alignment',
-              problem: (alignmentAskedFor(alignmentPicked(fieldInputs)) ? null : alignmentProblem(alignmentLimit, alignmentPicked(fieldInputs), klassWord, alignmentWord)) ?? alignmentSetProblem(setBy, alignmentPicked(fieldInputs), alignments, klassWord, alignmentWord) ?? patronAlignmentProblem(patron, alignmentPicked(fieldInputs), alignments, alignmentWord),
+              problem: (alignmentAskedFor(alignmentPicked(fieldInputs)) ? null : alignmentProblem(alignmentLimit, alignmentPicked(fieldInputs), klassWord, alignmentWord)) ?? alignmentSetProblem(setBy, alignmentPicked(fieldInputs), alignments, klassWord, alignmentWord) ?? patronAlignmentProblem(patron, alignmentPicked(fieldInputs), alignments, alignmentWord, patronWordsOf(setting, patron).said),
             }
           : null,
     });
@@ -3151,6 +3154,7 @@ function CharacterReview({
     editedFields: character.editedFields,
     // A patron switched off by its option is hidden here, kept on the record (pt-9).
     creation: creationShown(setting, character.creation),
+    patronTile: patronWordsIn(setting, character.creation).tile,
     made,
     flagged: character.reviewSections,
     abilityName: (key) => abilityNames(setting?.rulesSets ?? [], fieldDefs)(key).long,
@@ -3173,7 +3177,7 @@ function CharacterReview({
     if (!name.trim()) return (setEditing('who'), toast({ text: 'Give your character a name.' }));
     if (hpNow === null) return (setEditing('hp'), toast({ text: HP_ERROR }));
     // No patron yet (the lead's ruling, 2026-11-11), or a closed one kept from before: never sent so.
-    const patronHeld = patronProblemIn(setting?.all ?? [], character.classRef, creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []));
+    const patronHeld = patronProblemIn(setting?.all ?? [], character.classRef, creation, alignmentNamesOf(fieldDefs, setting?.rulesSets ?? []), setting?.rulesSets ?? []);
     if (patronHeld) return refuse(patronHeld, button);
     const fields = readFieldInputs(fieldDefs, inputs);
     if (!fields.ok) return (setEditing('details'), toast({ text: fields.message }));

@@ -1,0 +1,2 @@
+- 2026-12-25 — [ui] Each of the six spell books' covers ships as one picture, used in light and in dark (#2131, technical, Claude's) — the approved drawing has the same colours in both, on a clear ground; a second file would be the same file.
+- 2026-12-25 — [ui] The icon set's `key` is kept as `book-key` (#2131, technical, Claude's) — `key` is the app's own line icon, on the big map's Key; the set's name would have replaced that drawing.

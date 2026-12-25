@@ -28,6 +28,10 @@ import {
   type PatronEntry,
 } from './patrons.ts';
 import { redoRecord } from './redo.ts';
+import { patronWordsOf } from '../library/magicTabFields.ts';
+
+/** The app's own words, as a pack with no `patronKinds` reads. */
+const WORDS = patronWordsOf(null, null);
 
 const WARDEN: PatronEntry = {
   packEntryId: 'ex-patron-lantern-warden',
@@ -109,23 +113,23 @@ describe('what a pick does to the alignment (pt-3)', () => {
 
   it('leaves only the allowed rows open, with a line saying why; a patron naming no alignment the campaign has hides nothing', () => {
     const offer = { rows: ROWS, line: '' };
-    expect(patronAlignmentOffer(offer, warden, 'leaning')).toEqual({ rows: [{ name: 'Lantern' }, { name: 'Reed' }], line: 'A follower of The Lantern Warden is Lantern or Reed: their leaning follows their patron.' });
-    expect(patronAlignmentOffer(offer, null, 'leaning')).toBe(offer);
-    expect(patronAlignmentOffer(offer, readPatron({ ...HERON, data: { followers: { classes: ['x'], alignments: ['Elsewhere'] } } }), 'leaning')).toBe(offer);
+    expect(patronAlignmentOffer(offer, warden, 'leaning', 'patron')).toEqual({ rows: [{ name: 'Lantern' }, { name: 'Reed' }], line: 'A follower of The Lantern Warden is Lantern or Reed: their leaning follows their patron.' });
+    expect(patronAlignmentOffer(offer, null, 'leaning', 'patron')).toBe(offer);
+    expect(patronAlignmentOffer(offer, readPatron({ ...HERON, data: { followers: { classes: ['x'], alignments: ['Elsewhere'] } } }), 'leaning', 'patron')).toBe(offer);
   });
 
   it("Next says so when the alignment picked isn't one the patron's followers may have", () => {
-    expect(patronAlignmentProblem(warden, 'Mire', ROWS, 'leaning')).toBe('A follower of The Lantern Warden is Lantern or Reed: pick another leaning, or another patron.');
-    expect(patronAlignmentProblem(warden, 'reed', ROWS, 'leaning')).toBeNull();
-    expect(patronAlignmentProblem(warden, '', ROWS, 'leaning')).toBeNull();
-    expect(patronAlignmentProblem(null, 'Mire', ROWS, 'leaning')).toBeNull();
+    expect(patronAlignmentProblem(warden, 'Mire', ROWS, 'leaning', 'patron')).toBe('A follower of The Lantern Warden is Lantern or Reed: pick another leaning, or another patron.');
+    expect(patronAlignmentProblem(warden, 'reed', ROWS, 'leaning', 'patron')).toBeNull();
+    expect(patronAlignmentProblem(warden, '', ROWS, 'leaning', 'patron')).toBeNull();
+    expect(patronAlignmentProblem(null, 'Mire', ROWS, 'leaning', 'patron')).toBeNull();
   });
 
   it('the toast says what the pick set', () => {
-    expect(patronPickToast({ name: 'The Still Heron', alignment: { word: 'leaning', name: 'Mire' }, also: 'Affiliation' })).toBe('Patron: The Still Heron. Your leaning is now Mire, as their followers are, and your affiliation is The Still Heron.');
-    expect(patronPickToast({ name: 'The Lantern Warden', cleared: { word: 'leaning', name: 'Mire' } })).toBe("Patron: The Lantern Warden. Their followers can't be Mire: pick your leaning again.");
-    expect(patronPickToast({ name: 'The Lantern Warden', also: 'Affiliation' })).toBe('Patron: The Lantern Warden. Your affiliation is The Lantern Warden.');
-    expect(patronPickToast({ name: 'The Lantern Warden' })).toBe('Patron: The Lantern Warden.');
+    expect(patronPickToast({ tile: 'Patron', name: 'The Still Heron', alignment: { word: 'leaning', name: 'Mire' }, also: 'Affiliation' })).toBe('Patron: The Still Heron. Your leaning is now Mire, as their followers are, and your affiliation is The Still Heron.');
+    expect(patronPickToast({ tile: 'Patron', name: 'The Lantern Warden', cleared: { word: 'leaning', name: 'Mire' } })).toBe("Patron: The Lantern Warden. Their followers can't be Mire: pick your leaning again.");
+    expect(patronPickToast({ tile: 'Patron', name: 'The Lantern Warden', also: 'Affiliation' })).toBe('Patron: The Lantern Warden. Your affiliation is The Lantern Warden.');
+    expect(patronPickToast({ tile: 'Patron', name: 'The Lantern Warden' })).toBe('Patron: The Lantern Warden.');
   });
 });
 
@@ -178,7 +182,7 @@ describe("a patron the GM must approve (approval: 'gm')", () => {
     expect(patronNeeded([WARDEN, HERON], 'lantern-warden', {})).toBe(false);
     expect(patronNeeded([{ ...WARDEN, optionOff: 'ex-opt-patrons' }], 'marsh-chaplain', {})).toBe(false);
     expect(patronNeeded([WARDEN], null, {})).toBe(false);
-    expect(patronFirstLine('Acolyte')).toBe('Choose a patron first: an acolyte needs one before your GM can approve.');
+    expect(patronFirstLine('Acolyte', 'patron')).toBe('Choose a patron first: an acolyte needs one before your GM can approve.');
   });
 
   it('the creation record keeps the patron by id and name, and reads it back', () => {
@@ -266,7 +270,7 @@ describe("the class's spell list with the patron's swaps (pt-5)", () => {
     expect(swapped.list.get(1)).toEqual(['ex-spell-mend-cup', 'lantern-blessing']);
     expect(swapped.list.get(3)).toEqual(['ex-spell-road-home']);
     expect(swapped.from.has('ex-spell-guiding-glow')).toBe(false);
-    const names = { spell: (id: string) => ({ 'ex-spell-mend-cup': 'Mend Cup', 'ex-spell-road-home': 'Road Home', 'ex-spell-calm-beasts': 'Calm Beasts' })[id] };
+    const names = { spell: (id: string) => ({ 'ex-spell-mend-cup': 'Mend Cup', 'ex-spell-road-home': 'Road Home', 'ex-spell-calm-beasts': 'Calm Beasts' })[id], words: WORDS };
     const lines = patronLines(warden, 3, 'marsh-chaplain', names);
     expect(lines.find((l) => l.key === 'spells')?.value).toBe(`Level 1: ex-spell-guiding-glow (${NOT_ATTACHED}) in place of Mend Cup; Level 3: Road Home in place of Calm Beasts`);
   });
@@ -280,8 +284,8 @@ describe("the class's spell list with the patron's swaps (pt-5)", () => {
     expect(withSwaps(list, both, 'fen-acolyte', () => true, listOf).list.get(1)).toEqual(['ex-spell-guiding-glow', 'lantern-blessing']);
     expect(withSwaps(list, both, 'bog-seer', () => true, listOf).list).toEqual(list);
     expect(withSwaps(list, both, 'fen-acolyte', () => true).list).toEqual(list);
-    expect(patronLines(both, 1, 'bog-seer', { spell: () => undefined }, listOf).some((l) => l.key === 'spells')).toBe(false);
-    expect(patronLines(both, 1, 'fen-acolyte', { spell: () => undefined }, listOf).some((l) => l.key === 'spells')).toBe(true);
+    expect(patronLines(both, 1, 'bog-seer', { spell: () => undefined, words: WORDS }, listOf).some((l) => l.key === 'spells')).toBe(false);
+    expect(patronLines(both, 1, 'fen-acolyte', { spell: () => undefined, words: WORDS }, listOf).some((l) => l.key === 'spells')).toBe(true);
     expect(withSwaps(list, warden, 'reed-witch', () => true).list).toEqual(list);
     expect(withSwaps(list, null, 'marsh-chaplain', () => true).list).toEqual(list);
   });
@@ -303,6 +307,7 @@ describe('the entry and the sheet lines', () => {
   const names = {
     spell: (id: string) => ({ 'ex-spell-mend-cup': 'Mend Cup', 'ex-spell-guiding-glow': 'Guiding Glow', 'ex-spell-road-home': 'Road Home', 'ex-spell-calm-beasts': 'Calm Beasts' })[id],
     klass: (id: string) => ({ 'marsh-chaplain': 'Marsh Chaplain' })[id],
+    words: WORDS,
   };
 
   // Purpose (Francis, 2026-11-12: the sheet shows the book's whole ladder): the sheet's Patron section lists every

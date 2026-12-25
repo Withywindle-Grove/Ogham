@@ -138,6 +138,20 @@ describe('character lines in plain words', () => {
     expect(sayS(event('character.castSpell', { ...play, before: { spells_cast: {} }, after: { spells_cast: { '1:mire-lamp': 1 } } }))).toBe('Priya cast Mire lamp for Wren.');
     expect(say(event('character.castSpell', { ...play, before: { spells_cast: { '2:fog-ring': 1 } }, after: { spells_cast: { '2:fog-ring': 2 } } }))).toBe('Priya cast a level 2 spell for Wren.');
     expect(sayS(event('character.uncastSpell', { ...play, before: { spells_cast: { '1:mire-lamp': 1 } }, after: { spells_cast: {} } }))).toBe('Priya took back a cast of Mire lamp for Wren.');
+    // A cast that puts its status on people (#1002) names them, each once: the ring on the caster, and a status it
+    // ended on someone, name nobody.
+    const status = (id: string, before: Record<string, unknown> | null, after: Record<string, unknown>) => event('character.castSpell', { targetTable: 'character_statuses', targetId: id, requestId: 'req-ward', before, after });
+    const warded = [
+      event('character.castSpell', { ...play, requestId: 'req-ward', before: { spells_cast: {} }, after: { spells_cast: { '1:mire-lamp': 1 } } }),
+      status('ring', null, { actor_id: 'actor-wren', name: 'Mire lamp', concentration_id: 'ring' }),
+      status('old', { ended_at: null }, { ended_at: 60, end_reason: 'removed' }),
+      status('new', null, { actor_id: 'actor-wren', name: 'Warded', concentration_id: 'ring' }),
+    ];
+    expect(sayS(...warded.slice(0, 3))).toBe('Priya cast Mire lamp for Wren.');
+    expect(sayS(...warded)).toBe('Priya cast Mire lamp for Wren, on Wren.');
+    // One started again logs only its new time: its wearer comes from its row.
+    const withRow: LogNames = { ...withSpells, statuses: new Map([['again', { who: 'Ash', name: 'Warded' }]]) };
+    expect(describeEntry(groupEntries([...warded, status('again', { started_at: 0 }, { started_at: 60 })])[0]!, withRow, registry)).toBe('Priya cast Mire lamp for Wren, on Wren and Ash.');
     // A cast that lights the caster's light (MG6) changes the light in the same request: the line still names the
     // spell and the caster, from the play row, not the light.
     const lit = (type: string, castBefore: Record<string, number>, castAfter: Record<string, number>) => [
@@ -184,6 +198,18 @@ describe('character lines in plain words', () => {
       "Jo edited Ash’s alignment.",
     );
     expect(say(event('creation.spellBook.set', { actorUserId: 'user-jo', targetId: 'actor-ash', before: { spell_book: [] }, after: { spell_book: ['glimmer'] } }))).toBe("Jo set Ash’s spell book.");
+  });
+
+  // Purpose (#996): a book marked destroyed or found says so, a spell put in a second book names no character it can't
+  // read, and an Undo on a book says what went back, never "something".
+  it("words a change of a spell book, and its Undo, by what the line holds", () => {
+    const book = (type: string, before: Record<string, unknown> | null, after: Record<string, unknown>) => say(event(type, { actorUserId: 'user-jo', targetTable: 'spell_books', targetId: 'book-1', before, after }));
+    expect(book('spellBook.mark', { state: null }, { state: 'destroyed' })).toBe('Jo marked a spell book destroyed.');
+    expect(book('spellBook.mark', { state: 'lost' }, { state: null })).toBe('Jo marked a spell book found.');
+    expect(book('spellBook.putSpell', { spells: [] }, { spells: ['glimmer'] })).toBe('Jo put a spell in a spell book.');
+    expect(say(event('spellBook.takeSpell', { actorUserId: 'user-jo', targetId: 'actor-ash', before: { spell_book: ['glimmer'] }, after: { spell_book: [] } }))).toBe('Jo took a spell out of Ash’s spell book.');
+    expect(book('event.undo', { state: 'lost' }, { state: null })).toBe('Jo undid a change to a spell book.');
+    expect(book('event.undo', { undone: false }, { undone: true })).toBe('Jo undid adding a spell book.');
   });
 
   // G-208: a change to the expertise points names them in the log, not a bare "edited".
