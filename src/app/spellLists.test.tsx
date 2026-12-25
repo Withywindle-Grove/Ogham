@@ -6,7 +6,7 @@
 //   rows' marks saying what is in memory (with how many times) and what is in the book.
 //   The filters' choices come from the rows: the lists, the list's levels, and the packs as a pick with "All packs".
 //   Picking a level, a pack, another list or typing part of a name narrows the rows; nothing left says so.
-//   A row opens the spell's sheet, read for that row's list; Cast is at its foot only where the caller says it is ready.
+//   A row opens the spell's pop-up, read for that row's list, to read only: no embers and no Cast (MGT5, #2132).
 //   Packs with no spell lists say so, with no filters.
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -58,7 +58,7 @@ const wenna = { id: 'wenna', campaignId: 'camp', name: 'Wenna Rook', level: 5, c
 const play: CharacterPlay = { pins: [], prepared: [], usesSpent: {}, acOverride: null, formId: null, chosen: null, spellsCast: {}, restedOnce: true };
 const user: CurrentUser = { id: 'sam', roles: { camp: 'player' } };
 
-function open(all?: unknown[], castOf?: (spell: string) => (() => void) | null) {
+function open(all?: unknown[]) {
   const onClose = vi.fn();
   render(
     <ToastHost>
@@ -73,7 +73,6 @@ function open(all?: unknown[], castOf?: (spell: string) => (() => void) | null) 
           ['glimmer', 2],
           ['reed-whisper', 1],
         ])}
-        {...(castOf ? { castOf } : {})}
         onChanged={() => undefined}
         onClose={onClose}
       />
@@ -148,37 +147,23 @@ describe('Spell lists (84-H1)', () => {
     expect(sheet.queryByRole('combobox', { name: 'Pack' })).toBeNull();
   });
 
-  it('opens the spell’s sheet from a row, without Cast unless the caller says it is ready', async () => {
+  // Purpose (MGT5, #2132): from a list a spell is only to read. Glimmer is ready twice today, and still has no embers,
+  // no count in its spoken name and no Cast.
+  it('opens the spell’s pop-up from a row, with no embers and no Cast, a ready spell too', async () => {
     const { user, sheet } = open();
-    await user.click(sheet.getByRole('button', { name: 'Murmur of moths' }));
-    const spell = within(await screen.findByRole('dialog', { name: 'Murmur of moths' }));
-    expect(spell.getByText((_, el) => !!el?.classList.contains('spell-sheet__facts')).textContent).toContain('Range 60 ft');
+    await user.click(sheet.getByRole('button', { name: 'Glimmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Glimmer' });
+    const spell = within(dialog);
+    expect([...dialog.querySelectorAll('.cast-sheet__fact')].map((l) => l.textContent)).toEqual(['Duration 5 turns', 'Range 30 ft']);
+    expect(dialog.querySelector('.embers')).toBeNull();
     expect(spell.queryByRole('button', { name: /^Cast/ })).toBeNull();
     await user.click(spell.getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog', { name: 'Murmur of moths' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Glimmer' })).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Spell lists' })).toBeTruthy();
   });
 
-  // Review of PR 1009, Important 1: a spell on another kind's list never takes the caster's own kind after its level.
-  it('gives the caster’s kind after the level on the caster’s own list only, never on another list', async () => {
-    const { user, sheet } = open();
-    const factsOf = async (name: string) => {
-      await user.click(sheet.getByRole('button', { name }));
-      const spell = within(await screen.findByRole('dialog', { name }));
-      const line = spell.getByText((_, el) => !!el?.classList.contains('spell-sheet__facts')).textContent;
-      await user.click(spell.getByRole('button', { name: 'Close' }));
-      return line;
-    };
-    expect(await factsOf('Glimmer')).toContain('Level 1, arcane');
-    await user.click(within(sheet.getByRole('group', { name: 'Spell list' })).getByRole('button', { name: 'Divine spells' }));
-    const divine = await factsOf('Mend wounds');
-    expect(divine).toContain('Level 1');
-    expect(divine).not.toContain('arcane');
-  });
-
   // Purpose (#1503, MGT5): a spell that two lists write differently opens with the words of the list it was tapped in:
-  // its text and page, its range and duration, and its reversed form. A cast stays the character's own: the divine list's
-  // reversed way is not offered to a class whose own spell has none.
+  // its text, its range and duration, and its reversed form with that form's own words (#1293).
   it('opens a spell with the words of the list it was tapped in', async () => {
     const byList = (fen: unknown, lamp: unknown) => ({ 'fen-list': fen, 'lamp-list': lamp });
     const stillWaters = entry('spell', 'almanac', 'still-waters', 'Still waters', {
@@ -187,9 +172,9 @@ describe('Spell lists (84-H1)', () => {
       duration: byList({ value: 2, unit: 'turn' }, { value: 3, unit: 'hour' }),
       notes: byList('A pool lies flat as slate.', 'A fevered sleeper grows calm.'),
       reversible: byList(false, true),
-      reversed: byList({}, { name: 'Troubled sleep', range: '10 ft' }),
+      reversed: byList({}, { name: 'Troubled sleep', range: '10 ft', text: 'The sleeper wakes weeping.' }),
     });
-    const { user, sheet } = open([...ALL, stillWaters], () => () => undefined);
+    const { user, sheet } = open([...ALL, stillWaters]);
     const wordsFrom = async (list: string) => {
       await user.click(within(sheet.getByRole('group', { name: 'Spell list' })).getByRole('button', { name: list }));
       await user.click(sheet.getByRole('button', { name: 'Still waters' }));
@@ -199,12 +184,10 @@ describe('Spell lists (84-H1)', () => {
       return words;
     };
     const arcane = await wordsFrom('Arcane spells');
-    for (const words of ['Range 30 ft, Duration 2 turns', 'A pool lies flat as slate.']) expect(arcane).toContain(words);
+    for (const words of ['Duration 2 turns', 'Range 30 ft', 'A pool lies flat as slate.']) expect(arcane).toContain(words);
     expect(arcane).not.toContain('Reversed');
     const divine = await wordsFrom('Divine spells');
-    // The page is not checked: a sheet draws it only inside the book's type, which this test does not draw.
-    for (const words of ['Range touch, Duration 3 hours', 'A fevered sleeper grows calm.', 'Reversed: Troubled sleep', 'Range 10 ft']) expect(divine).toContain(words);
-    expect(divine).not.toContain('Cast Troubled sleep');
+    for (const words of ['Duration 3 hours', 'Range touch', 'A fevered sleeper grows calm.', 'Reversed: Troubled sleep', 'Range 10 ft', 'The sleeper wakes weeping.']) expect(divine).toContain(words);
   });
 
   // Purpose (#1503): the pack format keys a differing field by class id (07), so another list's words are also found by
@@ -223,16 +206,6 @@ describe('Spell lists (84-H1)', () => {
     await user.click(within(sheet.getByRole('group', { name: 'Spell list' })).getByRole('button', { name: 'Divine spells' }));
     await user.click(sheet.getByRole('button', { name: 'Still waters' }));
     expect((await screen.findByRole('dialog', { name: 'Still waters' })).textContent).toContain('A fevered sleeper grows calm.');
-  });
-
-  it('casts from the spell’s sheet where the caller gives Cast, and closes the spell', async () => {
-    const cast = vi.fn();
-    const { user, sheet } = open(undefined, (spell) => (spell === 'glimmer' ? cast : null));
-    await user.click(sheet.getByRole('button', { name: 'Glimmer' }));
-    const spell = within(await screen.findByRole('dialog', { name: 'Glimmer' }));
-    await user.click(spell.getByRole('button', { name: 'Cast Glimmer' }));
-    expect(cast).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('dialog', { name: 'Glimmer' })).toBeNull();
   });
 
   // Purpose (F-045; 84-R4, 84-R4b): a list the character casts nothing from waits behind More lists ▾; a tap shows it

@@ -395,3 +395,55 @@
 .gallery {
   --top-row-h: initial;
 }
+
+/* The Magic tab's looks (MGT4): each icon or book over its words, in the colours page 104 gives them. */
+.magic-looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.magic-looks__one {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-1);
+  inline-size: 124px;
+  text-align: center;
+}
+
+.magic-looks__icon {
+  display: flex;
+}
+
+.magic-looks__icon--arcane {
+  color: var(--info);
+}
+
+.magic-looks__icon--gold {
+  color: var(--light-glow);
+}
+
+.magic-looks__icon--disfavour {
+  color: var(--disfavour);
+}
+
+.magic-looks__icon--muted {
+  color: var(--muted);
+}
+
+.magic-looks__band {
+  align-self: stretch;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--open-book-band);
+  font-weight: var(--weight-bold);
+}
+
+.magic-looks__book {
+  inline-size: 124px;
+  block-size: auto;
+}

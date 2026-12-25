@@ -1,0 +1,2 @@
+- 2026-12-25 — [packs] Every screen reads the patron's words from one place, `patronWordsOf` (`src/modules/library/magicTabFields.ts`), the one fallback in the app; a pack with no `patronKinds` keeps "Deity disfavour" and "Realm" — its words must not change (#2134; technical, Claude's)
+- 2026-12-25 — [ui] A creation step whose patrons are of several kinds keeps "Patron"; the pop-up leaves out the kind's line where its two words are one — "Circle circle" says nothing (#2134; technical, Claude's)

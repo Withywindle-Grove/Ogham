@@ -95,7 +95,7 @@ async function reedOnTheMagicTab() {
   await openTab(user, 'Magic');
   const level = within(await screen.findByRole('region', { name: 'Level 1, 2 a day' }));
   await user.click(await level.findByRole('button', { name: /^Marsh light, / }));
-  return within(await screen.findByRole('dialog', { name: 'Marsh light' }));
+  return within(await screen.findByRole('dialog', { name: 'Marsh light, 1 of 1 left today' }));
 }
 
 /** A table's words as drawn: its caption, then each row's cells, header row first. */
