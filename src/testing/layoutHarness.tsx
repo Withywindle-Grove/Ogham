@@ -2579,6 +2579,9 @@ if (p1Page && p1Head) {
   // &points=1|messy (#1844; layoutPlayerPage.ts): skill points on the class, for Edit.
   const pointsFlag = new URLSearchParams(window.location.search).get('points');
   if (pointsFlag === '1' || pointsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addPoints(world, { character: p1Id, flag: pointsFlag });
+  // &parts=1|messy (#1845; layoutPlayerPage.ts): something in every part of Edit.
+  const partsFlag = new URLSearchParams(window.location.search).get('parts');
+  if (partsFlag === '1' || partsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addParts(world, { character: p1Id, fenPack, flag: partsFlag });
   // &left=ten|uses|long|popup|popuplong with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
   const leftFlag = new URLSearchParams(window.location.search).get('left');
   const leftPage = leftFlag ? await import('./layoutPlayerLeft.ts') : null;
