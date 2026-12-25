@@ -38,7 +38,7 @@ import { SpellBookSheet } from './SpellBookSheet.tsx';
 import { SpellcastingBook } from './SpellcastingBook.tsx';
 import { chooseAtOnce, nothingChosen } from './chooseWords.ts';
 import { SpellSheet } from './SpellSheet.tsx';
-import { turningFor, useTurn } from './turnUndead.tsx';
+import { turningFor, TurnSheet } from './turnUndead.tsx';
 
 /** The spell's sheet, in its own file since RC-6; read here by the pinned spell's block At hand. */
 export { SpellSheet };
@@ -166,7 +166,7 @@ export function MagicTab({
   const play = usePlayNow(choiceOwner, row, false);
   const [open, setOpen] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
-  const [sheet, setSheet] = useState<null | { kind: 'rules'; at: string | null } | { kind: 'lists' } | { kind: 'book' } | { kind: 'patron' | 'patronEntry'; patron: Patron } | { kind: 'save' }>(null);
+  const [sheet, setSheet] = useState<null | { kind: 'rules'; at: string | null } | { kind: 'lists' } | { kind: 'book' } | { kind: 'patron' | 'patronEntry'; patron: Patron } | { kind: 'save' } | { kind: 'turn' }>(null);
   const slots = slotsOf(figures.filled);
   const caster = !!figures.klass?.spellcasting && slots.some((n) => n > 0);
   // A spell's facts as the class reads them, shared with Prepare (`spellFacts`: the list's own range or duration, its
@@ -192,6 +192,8 @@ export function MagicTab({
   const casting: unknown = figures.klass?.spellcasting;
   const listId = typeof casting === 'object' && casting !== null && 'listId' in casting && typeof casting.listId === 'string' ? casting.listId : '';
   const classKeys = [character.classRef ?? '', listId].filter(Boolean);
+  // Turn the undead (RC-9; 84-B1): the class's turning at the character's level (RC-2's reader), else no tile.
+  const turning = turningFor(setting, figures, character.level);
   const view = magicTabView({
     klass: figures.klass,
     filled: figures.filled,
@@ -204,14 +206,11 @@ export function MagicTab({
     saves: savesOf(figures.filled, setting.rulesSets, figures.notes),
     spellData: (spell) => entryByRef(spells, 'spell', spell)?.data ?? null,
     classKeys,
-    // Turn the undead (RC-9; 84-B1): the class's turning at the character's level (RC-2's reader), else no tile.
-    turning: turningFor(setting, figures, character.level),
+    turning,
   });
   // A turner with no spells (RC-2): no spell tiles, only Turn the undead and the rule buttons.
   const tiles = caster || rows.length > 0 ? view.tiles : view.tiles.filter((t) => t.kind === 'turnUndead');
   const chapter = magicChapter(setting.packs, setting.all);
-  const turningAt = chapterSection(chapter, 'turning');
-  const turnNow = useTurn({ db, user, character, play, onChanged });
   // The Serves tile's mask (MP-5; 84-N1): the standing, read only where the tile shows.
   const [standing, setStanding] = useServesStanding(db, character.id, tiles.some((t) => t.kind === 'serves'));
   const toast = useToast();
@@ -300,8 +299,7 @@ export function MagicTab({
             servesFavoured={standing ? standing.favoured : null}
             onRules={() => setSheet({ kind: 'rules', at: null })}
             onLists={() => setSheet({ kind: 'lists' })}
-            onTurn={turnNow.turn}
-            onTurnRules={chapter.length > 0 ? () => setSheet({ kind: 'rules', at: turningAt }) : null}
+            onTurn={() => setSheet({ kind: 'turn' })}
           />
           <section className="magic-tab__spells" aria-labelledby="magic-spells">
             {/* No screen title (mt-2, 84-A1): the levels head the column; the heading stays for a screen reader. */}
@@ -383,7 +381,7 @@ export function MagicTab({
         <PatronPopUp db={db} user={user} slots={slots} character={character} setting={setting} patron={sheet.patron} onRead={setStanding} onFullEntry={() => setSheet({ kind: 'patronEntry', patron: sheet.patron })} onRules={chapter.length > 0 ? () => setSheet({ kind: 'rules', at: chapterSection(chapter, 'disfavour') }) : null} onClose={() => setSheet(null)} />
       )}
       {sheet?.kind === 'patronEntry' && <PatronEntrySheet patron={sheet.patron} setting={setting} onClose={() => setSheet(null)} />}
-      {turnNow.sheet}
+      {sheet?.kind === 'turn' && turning && <TurnSheet {...{ db, user, setting, character, play, turning, onChanged }} onClose={() => setSheet(null)} />}
       {blocked.sheet}
     </>
   );
