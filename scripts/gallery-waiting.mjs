@@ -21,6 +21,7 @@ export const WAITING = {
   'notice-tiles': 'new section (scene-build, #1689; 97-P1): the labelled CI run draws its four pictures',
   'trap-pop-up': 'new section (scene-build, #1697; 97-G70 to 97-G75): the labelled CI run draws its four pictures',
   'magic-looks': 'new section (MGT4, #2131; page 104): the labelled CI run draws its four pictures',
+  'prepared-spells': 'new section (MGT6, #2141; page 104): the labelled CI run draws its four pictures',
 };
 
 /** The four views each gallery section is drawn in. */

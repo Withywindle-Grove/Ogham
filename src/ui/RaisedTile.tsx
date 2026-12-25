@@ -39,8 +39,12 @@ function fitRow(row: HTMLElement) {
  * One row of raised tiles, `columns` wide. The words of the row shrink together, their icons with them, until each fits
  * its tile on one line; at 16 px a word that still does not fit wraps between words. `label` names the group for a
  * screen reader, where the row is a tile's own small tiles.
+ *
+ * `columns="portrait"` (#2141; page 104, 104-A1 to A7, Q1 to Q5): a round portrait first, then lower tiles that share
+ * the rest of the row, however many there are. On a phone the first tile stands beside the portrait and the others share
+ * the second row.
  */
-export function RaisedTiles({ columns = 3, label, children }: { columns?: 2 | 3; label?: string; children: ReactNode }) {
+export function RaisedTiles({ columns = 3, label, children }: { columns?: 2 | 3 | 'portrait'; label?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const row = ref.current;
@@ -87,13 +91,17 @@ export function RaisedTilePlaceholder({ icon }: { icon: ReactNode }) {
   );
 }
 
-/** Quiet; glowing, for the one thing that needs the person now; accent, for the page's one accent button. */
-export type RaisedTileLook = 'quiet' | 'glowing' | 'accent';
+/**
+ * Quiet; glowing, for the one thing that needs the person now; accent, for the page's one accent button; washed, for
+ * Memorise and Pray alone (mgt-3, mgt-33): the tone's pale wash and its edge, with no glow.
+ */
+export type RaisedTileLook = 'quiet' | 'glowing' | 'accent' | 'washed';
 
 /**
  * One tile. `word` is what it shows, never ending in "…"; `name` is its spoken name where the word is not enough, and
  * holds the word ("Caller: No caller"). `open` is for a tile that shows its own small tiles under the row: whether they
- * show now (the ink ring, on any look). `tone` is the quiet icon's colour. `wide` spans two columns.
+ * show now (the ink ring, on any look). `tone` is the quiet icon's colour, and a washed tile's: `arcane`, `gold` or
+ * `disfavour`. `wide` spans two columns.
  */
 export function RaisedTile({
   look = 'quiet',
@@ -111,13 +119,13 @@ export function RaisedTile({
   word: string;
   name?: string;
   open?: boolean;
-  tone?: 'muted' | 'info' | 'accent' | 'gold' | 'brown';
+  tone?: 'muted' | 'info' | 'accent' | 'gold' | 'brown' | 'arcane' | 'disfavour';
   wide?: boolean;
   /** A name for its caller to find it by (the Scene puts the focus back on Light), never a look. */
   className?: string;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', tone === 'accent' && 'raised-tile--accent-icon', (tone === 'gold' || tone === 'brown') && `raised-tile--${tone}-icon`, open && 'raised-tile--open', wide && 'raised-tile--wide', className];
+  const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', tone === 'accent' && 'raised-tile--accent-icon', (tone === 'gold' || tone === 'brown' || tone === 'arcane' || tone === 'disfavour') && `raised-tile--${tone}-icon`, open && 'raised-tile--open', wide && 'raised-tile--wide', className];
   return (
     <button type="button" className={classes.filter(Boolean).join(' ')} aria-label={name} aria-expanded={open} onClick={onClick}>
       <span className="raised-tile__icon" aria-hidden="true">

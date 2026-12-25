@@ -3,7 +3,7 @@
 // ?magic=1&embers=divine&magicTab=1&patronEntry=1: Wren, a divine Lantern Warden serving the Lantern Saint of the
 // Drowned Abbey Bells (a 44-letter name), whose entry holds a long title, garb by tier, strictures, prayer, two swapped
 // spells (one with a 78-letter name) and a mark. At 1180 and 375 px, light and dark. Purposes, each a plain sentence:
-//   1. The whole Serves tile is one 44 px tap; it opens the patron's page, named for the patron.
+//   1. The whole Patron tile is one 44 px tap; it opens the patron's page, named for the patron.
 //   2. The page reads in the pack's words: the title line, the fields, and the source line naming the pack last.
 //   3. Its plain ✕ is a 44 px target and closes it, back to the tab.
 //   4. The long name, title and spell names wrap inside the sheet; nothing spills sideways, and the layout and
@@ -41,13 +41,12 @@ for (const size of SIZES) {
     test.describe(`${size.name} ${scheme}`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      test(`1-4. Serves opens the patron's page, its fields in the pack's words, closed by ✕ (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`1-4. the Patron tile opens the patron's page, its fields in the pack's words, closed by ✕ (${size.name}, ${scheme})`, async ({ page }) => {
         await openMagic(page, scheme);
 
         // 1. The whole tile is the tap.
-        const tile = page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Serves/ });
-        await expect(tile).toContainText(NAME);
-        await expectTarget(tile, 'the Serves tile');
+        const tile = page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Patron/ });
+        await expectTarget(tile, 'the Patron tile');
         await tile.click();
         const sheet = page.getByRole('dialog', { name: NAME });
         await expect(sheet).toBeVisible();

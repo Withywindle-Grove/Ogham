@@ -13,7 +13,7 @@
 //   4. A class with `duplicates: false` refuses a second copy with a pop-up (never a disabled button).
 //   5. A reversible spell under `reverseAt: "memorise"` offers its two ways; the way picked is saved, the tab says
 //      "⇄ memorised as Make fear", and Cast casts that way; a choice holding both ways shows neither pressed (5c).
-//   6. "Rules: Memorising spells ›" opens Magic rules at that section.
+//   6. "Rules: Memorising spells ›" opens Spellcasting at that section.
 //   7. A divine caster's Pray opens the Pray sheet (MP-4), never Memorise or Prepare.
 //   8. The rule's words follow the class's recovery and say a book caster memorises only from the book at hand.
 //   9. With no book at hand the sheet says why and what stays, offers Spellbook and "Rules: Lost spell books ›", and has
@@ -56,11 +56,11 @@ type Spell = { spell: string; level: number; reversed?: true };
 /**
  * A level 1 caster of the Fen Rules with 2 spells a day: `kind` arcane (Wenna, a book of Glimmer, Reed whisper and
  * Unmake fear) or divine (Aldo). `duplicates`: the class's `spellcasting.duplicates`; `memoriseWay`: `reverseAt:
- * "memorise"`; `prepared` and `chosen`: the play row's.
+ * "memorise"`; `noKind`: a class that says neither arcane nor divine; `prepared` and `chosen`: the play row's.
  */
 async function caster(
   kind: 'arcane' | 'divine',
-  { duplicates, memoriseWay = false, prepared = [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }], chosen = null }: { duplicates?: boolean; memoriseWay?: boolean; prepared?: Spell[]; chosen?: Spell[] | null } = {},
+  { duplicates, memoriseWay = false, prepared = [{ spell: 'glimmer', level: 1 }, { spell: 'glimmer', level: 1 }], chosen = null, noKind = false }: { noKind?: boolean; duplicates?: boolean; memoriseWay?: boolean; prepared?: Spell[]; chosen?: Spell[] | null } = {},
 ) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
@@ -76,7 +76,7 @@ async function caster(
   const arcane = kind === 'arcane';
   entry('class', 'reed-reader', arcane ? 'Reed-reader' : 'Lantern Warden', {
     spellcasting: arcane
-      ? { listId: 'fen-list', type: 'book', castingType: 'arcane', recover: 'restAndStudy', ...(duplicates === undefined ? {} : { duplicates }), ...(memoriseWay ? { reverseAt: 'memorise' } : {}) }
+      ? { listId: 'fen-list', type: 'book', ...(noKind ? {} : { castingType: 'arcane' }), recover: 'restAndStudy', ...(duplicates === undefined ? {} : { duplicates }), ...(memoriseWay ? { reverseAt: 'memorise' } : {}) }
       : { listId: 'fen-list', type: 'divine', castingType: 'divine', recover: 'prayer' },
     progression: [{ level: 1, hitDice: '1d8', thac0: 19, saves: { S: 13 }, spellSlots: [2] }],
   });
@@ -107,10 +107,12 @@ async function caster(
 }
 
 const play = () => world.tables.character_play[0]!;
-const rest = () => screen.getByRole('group', { name: 'Magic today' }).querySelector('.magic-rest') as HTMLElement;
+const tiles = () => within(screen.getByRole('group', { name: 'Magic today' }));
+/** The Next rest tile's switch, which only a class with no casting kind keeps (#2141, until #2145). */
+const sameAsToday = () => within(screen.getByRole('group', { name: 'More magic' })).getByRole('switch', { name: 'Same as today' });
 
 async function openMemorise(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(within(rest()).getByRole('button', { name: 'Memorise' }));
+  await user.click(screen.getByRole('button', { name: 'Memorise' }));
   return within(await screen.findByRole('dialog', { name: 'Memorise' }));
 }
 
@@ -140,11 +142,10 @@ describe('Memorise (MP-3; 84-C1, 84-P2)', () => {
     await user.click(sheet.getByRole('button', { name: 'Less Glimmer' }));
     await user.click(sheet.getByRole('button', { name: 'More Reed whisper' }));
     expect(play().chosen).toBeNull();
-    // ✕ leaves the choice as it was: nothing saved, the switch still on.
+    // ✕ leaves the choice as it was: nothing saved.
     await user.click(sheet.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Memorise' })).toBeNull());
     expect(play().chosen).toBeNull();
-    expect(within(rest()).getByRole('switch', { name: 'Same as today' }).getAttribute('aria-checked')).toBe('true');
     // Again, and Memorise saves it.
     sheet = await openMemorise(user);
     await user.click(sheet.getByRole('button', { name: 'Less Glimmer' }));
@@ -153,7 +154,6 @@ describe('Memorise (MP-3; 84-C1, 84-P2)', () => {
     await waitFor(() => expect(play().chosen).toEqual([{ spell: 'glimmer', level: 1 }, { spell: 'reed-whisper', level: 1 }]));
     expect(screen.queryByRole('dialog', { name: 'Memorise' })).toBeNull();
     expect(await screen.findByText('Chosen for your next rest')).toBeTruthy();
-    await waitFor(() => expect(within(rest()).getByRole('switch', { name: 'Same as today' }).getAttribute('aria-checked')).toBe('false'));
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(play().chosen).toBeNull());
   });
@@ -189,17 +189,30 @@ describe('Memorise (MP-3; 84-C1, 84-P2)', () => {
   const glimmerAnd = (spell: string) => [{ spell: 'glimmer', level: 1 }, { spell, level: 1 }];
 
   // Purpose (#1991, second pass): while the row read after a save is still on its way, Same as today, in the sheet and on
-  // the tab, knows the choice just saved and drops it.
-  it.each(['in the sheet', 'on the tab'])('3b. Same as today %s drops a choice just saved, though the row on screen holds none', async (where) => {
+  // the tab (a class with no casting kind keeps its switch there, and chooses in Prepare), knows the choice just saved
+  // and drops it.
+  it('3b. Same as today in the sheet drops a choice just saved, though the row on screen holds none', async () => {
     const user = await caster('arcane');
     playReadsHeld();
     await memoriseWith(user, 'Reed whisper');
     await waitFor(() => expect(play().chosen).toEqual(glimmerAnd('reed-whisper')));
-    await waitFor(() => expect(within(rest()).getByRole('switch', { name: 'Same as today' }).getAttribute('aria-checked')).toBe('false'));
-    if (where === 'on the tab') await user.click(within(rest()).getByRole('switch', { name: 'Same as today' }));
-    else await user.click((await openMemorise(user)).getByRole('button', { name: 'Same as today' }));
+    await user.click((await openMemorise(user)).getByRole('button', { name: 'Same as today' }));
     await waitFor(() => expect(play().chosen).toBeNull());
-    await waitFor(() => expect(within(rest()).getByRole('switch', { name: 'Same as today' }).getAttribute('aria-checked')).toBe('true'));
+  });
+
+  it('3b. Same as today on the tab drops a choice just saved, though the row on screen holds none', async () => {
+    const user = await caster('arcane', { noKind: true });
+    playReadsHeld();
+    await user.click(screen.getByRole('button', { name: 'Memorise' }));
+    const prepare = within(await screen.findByRole('dialog', { name: 'Prepare' }));
+    await user.click(prepare.getByRole('button', { name: 'Less Glimmer' }));
+    await user.click(prepare.getByRole('button', { name: 'More Reed whisper' }));
+    await waitFor(() => expect(play().chosen).toEqual(glimmerAnd('reed-whisper')));
+    await user.click(prepare.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(sameAsToday().getAttribute('aria-checked')).toBe('false'));
+    await user.click(sameAsToday());
+    await waitFor(() => expect(play().chosen).toBeNull());
+    await waitFor(() => expect(sameAsToday().getAttribute('aria-checked')).toBe('true'));
   });
 
   // Purpose (#1991, second pass): the sheet opened again starts from the choice just saved, and Undo of the second choice
@@ -290,24 +303,24 @@ describe('Memorise (MP-3; 84-C1, 84-P2)', () => {
 
   it('5b. a spell ready its reversed way: "⇄ memorised as Make fear" on its row, and Cast casts it that way', async () => {
     const user = await caster('arcane', { memoriseWay: true, prepared: [{ spell: 'unmake-fear', level: 1, reversed: true }] });
-    const level = within(screen.getByRole('region', { name: 'Level 1, 2 a day' }));
-    expect(level.getByText(/⇄ memorised as Make fear/)).toBeTruthy();
-    await user.click(level.getByRole('button', { name: 'Cast Unmake fear' }));
+    const list = within(screen.getByRole('region', { name: 'Spells' }));
+    expect(list.getByText(/⇄ memorised as Make fear/)).toBeTruthy();
+    await user.click(list.getByRole('button', { name: 'Cast Unmake fear' }));
     await waitFor(() => expect(play().spells_cast).toEqual({ '~1:unmake-fear': 1 }));
   });
 
-  it('6. "Rules: Memorising spells ›" opens Magic rules at that section', async () => {
+  it('6. "Rules: Memorising spells ›" opens Spellcasting at that section', async () => {
     const user = await caster('arcane');
     const sheet = await openMemorise(user);
     await user.click(sheet.getByRole('button', { name: 'Rules: Memorising spells ›' }));
-    const rules = await screen.findByRole('dialog', { name: 'Magic rules' });
+    const rules = await screen.findByRole('dialog', { name: 'Spellcasting' });
     expect(within(rules).getByText('A caster studies at dawn.')).toBeTruthy();
     expect(within(rules).queryByText('A caster speaks the words aloud.')).toBeNull();
   });
 
   it('7. a divine caster’s Pray opens the Pray sheet, never Memorise or Prepare', async () => {
     const user = await caster('divine');
-    await user.click(within(rest()).getByRole('button', { name: 'Pray' }));
+    await user.click(tiles().getByRole('button', { name: 'Pray' }));
     expect(await screen.findByRole('dialog', { name: 'Pray' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Prepare' })).toBeNull();
     expect(screen.queryByRole('dialog', { name: 'Memorise' })).toBeNull();

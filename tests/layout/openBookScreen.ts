@@ -1,7 +1,7 @@
 // The open book on the app's own screen, for the layout checks of the magic rules, the spell lists and their look
 // (specs/magic-tab.md, MGT13; page 104, frames 104-G1 to G3 and Q18 to Q20). The world is layout.html's
 // ?magic=1&embers=<kind>&magicTab=1&openBook=1 (or =messy): Wren, a level 3 Lantern Warden, reading the invented Fen
-// rules from the Magic tab's own two buttons.
+// rules from the Magic tab's Spellcasting tile (MGT6, #2141).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
 import { openTab } from './playerTabs.ts';
@@ -16,16 +16,32 @@ export const SIZES = [
 export const SCHEMES = ['light', 'dark'] as const;
 export type Scheme = (typeof SCHEMES)[number];
 
-/** Opens the book from the Magic tab; at a phone's width it starts at the contents, or at a list. */
-export async function openBook(page: Page, button: 'Magic rules' | 'Spell lists', { scheme = 'light', kind = 'arcane', world = '1', larger = false }: { scheme?: Scheme; kind?: 'arcane' | 'divine'; world?: '1' | 'messy'; larger?: boolean } = {}): Promise<Locator> {
+/** From the open Magic tab: its Spellcasting tile, and the book it opens. */
+async function openSpellcasting(page: Page): Promise<Locator> {
+  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: 'Spellcasting' }).click();
+  const book = page.getByRole('dialog', { name: 'Spellcasting' });
+  await expect(book).toBeVisible();
+  return book;
+}
+
+/** From the open Magic tab: Wren's own spell list, Lamp lore, from the contents of Spellcasting. */
+export async function openCasterList(page: Page): Promise<Locator> {
+  const book = await openSpellcasting(page);
+  await book.getByRole('navigation', { name: 'Contents' }).getByRole('button', { name: 'Lamp lore' }).click();
+  return book;
+}
+
+/**
+ * Opens the book from the Magic tab. `rules`: as it opens, at the caster's own section (a phone starts at the contents);
+ * `list`: then the caster's own spell list, Lamp lore, from the contents.
+ */
+export async function openBook(page: Page, at: 'rules' | 'list', { scheme = 'light', kind = 'arcane', world = '1', larger = false }: { scheme?: Scheme; kind?: 'arcane' | 'divine'; world?: '1' | 'messy'; larger?: boolean } = {}): Promise<Locator> {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=player&magic=1&embers=${kind}&magicTab=1&openBook=${world}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Magic');
-  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: button }).click();
-  const book = page.getByRole('dialog', { name: button });
-  await expect(book).toBeVisible();
+  const book = at === 'list' ? await openCasterList(page) : await openSpellcasting(page);
   await page.evaluate(() => document.fonts.ready);
   await waitForSettled(page, 'the open book');
   await book.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));

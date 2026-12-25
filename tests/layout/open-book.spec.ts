@@ -30,7 +30,7 @@ for (const scheme of SCHEMES) {
     test.use({ viewport: { width: 1180, height: 820 } });
 
     test(`1, 3. a page of rules looks as 104-G1 draws it (${scheme})`, async ({ page }) => {
-      const book = await openBook(page, 'Magic rules', { scheme });
+      const book = await openBook(page, 'rules', { scheme });
       const name = book.getByRole('heading', { name: 'Memorising spells' });
       expect(await css(name, 'color')).toBe(await token(page, 'color', '--book-label'));
       expect(await css(name, 'font-size')).toBe(await token(page, 'font-size', '--text-24'));
@@ -44,7 +44,7 @@ for (const scheme of SCHEMES) {
     });
 
     test(`2. a list looks as 104-G3 draws it (${scheme})`, async ({ page }) => {
-      const book = await openBook(page, 'Spell lists', { scheme });
+      const book = await openBook(page, 'list', { scheme });
       const band = book.getByRole('heading', { name: 'Level 1' });
       expect(await css(band, 'background-color')).toBe(await token(page, 'color', '--open-book-band'));
       const name = book.getByText('Glimmer', { exact: true });
@@ -56,13 +56,13 @@ for (const scheme of SCHEMES) {
 
 test('3. a phone has no fold (375 px)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  const book = await openBook(page, 'Spell lists');
+  const book = await openBook(page, 'list');
   expect(await css(book.locator('.open-book'), 'background-image')).toBe('none');
 });
 
 test('4. keys alone read a long page (1180 px)', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
-  const book = await openBook(page, 'Spell lists', { world: 'messy' });
+  const book = await openBook(page, 'list', { world: 'messy' });
   const list = book.getByRole('article');
   // The last stop in the contents, then the page itself.
   await book.getByRole('button', { name: 'Charms of the marsh' }).focus();
@@ -80,7 +80,7 @@ test('4. keys alone read a long page (1180 px)', async ({ page }) => {
 for (const phone of [false, true]) {
   test(`5. the page's first line stays while its words scroll (${phone ? '375' : '1180'} px)`, async ({ page }) => {
     await page.setViewportSize(phone ? { width: 375, height: 812 } : { width: 1180, height: 820 });
-    const book = await openBook(page, 'Spell lists', { world: 'messy' });
+    const book = await openBook(page, 'list', { world: 'messy' });
     await book.getByRole('button', { name: 'Rite 40' }).scrollIntoViewIfNeeded();
     const stays = phone ? book.getByRole('button', { name: 'Back to Spells' }) : book.getByRole('heading', { name: 'Lamp lore' });
     await expect(stays).toBeInViewport({ ratio: 1 });

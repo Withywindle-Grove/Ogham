@@ -1118,7 +1118,7 @@ export function PlayerScreen({
           <KeptTab shown={current === 'magic'}>
             {/* The find card above the tab's own content (FD1c B); the tab takes the whole width (84-A1, RC-6). */}
             {tabCard}
-            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} lines={storeLines} onChanged={() => playChanged()} onCopied={sheetChanged} lightUnits={lightView.units} light={lightView} />}
+            {setting && play && <MagicTab db={db} user={user} character={character} setting={setting} figures={figures} play={play} lines={storeLines} onChanged={() => playChanged()} onCopied={sheetChanged} onPlayer={() => select('player')} lightUnits={lightView.units} />}
           </KeptTab>
         )}
         {drawn.has('scene') && (

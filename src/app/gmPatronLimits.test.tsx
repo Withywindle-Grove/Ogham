@@ -84,7 +84,7 @@ async function aldoAsGm(standing: Record<string, unknown>, db: (world: FakeWorld
   await openTab(user, /^Players/);
   await user.click(await screen.findByRole('button', { name: 'Open Brother Aldo’s magic' }));
   const today = await screen.findByRole('group', { name: 'Magic today' });
-  await user.click(within(today).getByRole('button', { name: /^Serves/ }));
+  await user.click(within(today).getByRole('button', { name: /^Patron/ }));
   await user.click(await within(await screen.findByRole('dialog', { name: 'The Lantern Saint' })).findByRole('button', { name: /^(Favoured|Disfavoured)$/ }));
   const popUp = await screen.findByRole('dialog', { name: /^(Favoured|Disfavoured)$/ });
   const gmUser = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;

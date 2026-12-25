@@ -42,7 +42,7 @@ async function openPatron(page: Page, { scheme = 'light', as = 'player', page: f
     await openTab(page, 'Players');
     await page.getByRole('button', { name: /^Open Wren.*magic$/ }).click();
   } else await openTab(page, 'Magic');
-  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Serves/ }).click();
+  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Patron/ }).click();
   const book = page.getByRole('dialog', { name: NAME });
   await expect(book).toBeVisible();
   await expect(standing(book)).toBeVisible();

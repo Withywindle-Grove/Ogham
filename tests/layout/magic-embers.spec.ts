@@ -2,12 +2,12 @@
 // frames 84-L1 and 84-M, approved 2026-12-10). The world is layout.html's ?magic=1&embers=<kind>: Wren, a level 3
 // Lantern Warden, has Glimmer ready twice with one cast and pinned, Mire grip reversible ("Mire release"), and the long
 // lantern's 78-letter name ready twice at level 2. At 1180 and 375 px, light and dark. Purposes, each a plain sentence:
-//   1. A row ready more than once shows embers beside its name, in the caster's colour, with the glow visible around
+//   1. A row shows embers beside its words (MGT6, #2141: one casting too), in the caster's colour, with the glow visible around
 //      the core (the ember wider than its core), and a spent casting as a ring.
 //   2. Each row starts with its pin star, a 44 px target left of the row's words, and Cast stays a 44 px target.
 //   3. The 78-letter name wraps beside its embers and Cast, never under the star or past Cast, and nothing spills
 //      sideways; the page's layout and accessibility checks find nothing.
-//   4. Mire grip's line says its other way, "⇄ or Mire release, chosen at the cast".
+//   4. Mire grip's line says its other way, "⇄ or Mire release".
 //   5. The pinned Glimmer's block At hand shows the same embers as its row.
 // Each run saves a picture of the tab (`magic-embers-<size>-<kind>-<scheme>.png`) and of At hand, the built screen
 // beside frames 84-L1 and 84-M.
@@ -42,7 +42,7 @@ for (const size of SIZES) {
         test(`1-4. a ${kind} caster's rows: embers, the star first, a long name, the other way (${size.name}, ${scheme})`, async ({ page }) => {
           await openMagic(page, kind, scheme);
           await toMagicTab(page);
-          const glimmer = page.locator('.list-row', { has: page.getByRole('button', { name: /^Glimmer, 1 of 2 left/ }) });
+          const glimmer = page.locator('.prepared-spell', { has: page.getByRole('button', { name: /^Glimmer, 1 of 2 left/ }) });
 
           // 1. Embers in the caster's colour: one lit, one ring; the glow reaches past the core.
           await expect(glimmer.locator(`.embers--${kind} .embers__ember`)).toHaveCount(1);
@@ -63,8 +63,8 @@ for (const size of SIZES) {
           expect(Math.round(cast.height)).toBeGreaterThanOrEqual(44);
 
           // 3. The long name wraps between the star and Cast.
-          const lanternRow = page.locator('.list-row', { has: page.getByRole('button', { name: /^The long lantern.*2 of 2 left/ }) });
-          const title = (await lanternRow.locator('.list-row__title').boundingBox())!;
+          const lanternRow = page.locator('.prepared-spell', { has: page.getByRole('button', { name: /^The long lantern.*2 of 2 left/ }) });
+          const title = (await lanternRow.locator('.prepared-spell__name').boundingBox())!;
           const lanternStar = (await lanternRow.getByRole('button', { name: /^Pin The long lantern/ }).boundingBox())!;
           const lanternCast = (await lanternRow.getByRole('button', { name: /^Cast The long lantern/ }).boundingBox())!;
           expect(title.x).toBeGreaterThanOrEqual(lanternStar.x + lanternStar.width - 0.5);
@@ -77,7 +77,7 @@ for (const size of SIZES) {
           expect(await accessibilityProblems(page)).toEqual([]);
 
           // 4. The other way.
-          await expect(page.getByRole('button', { name: /^Mire grip, / })).toContainText('⇄ or Mire release, chosen at the cast');
+          await expect(page.getByRole('button', { name: /^Mire grip, / })).toContainText('⇄ or Mire release');
           await page.screenshot({ path: test.info().outputPath(`magic-embers-${size.name}-${kind}-${scheme}.png`), fullPage: true });
         });
       }

@@ -6,15 +6,15 @@
 // sentence:
 //   1. The icon reads "Patron, favoured" or "Patron, in disfavour" to a screen reader, and draws the calf or the ogre
 //      mask; a circle keeps one shape, and its spoken name still says which.
-//   2. In favour, the Serves tile shows the calf beside the patron's name; its page says "Favoured", which opens the
-//      rule on disfavour alone: no Why, no Penalty, no To atone.
-//   3. In disfavour, the tile shows the ogre mask, the page says "Disfavoured", and it opens Why, Penalty and To atone
-//      with the GM's words, then the rule, in that order.
+//   2. In favour, the Patron tile says "Patron, favoured"; its page says "Favoured", which opens the rule on disfavour
+//      alone: no Why, no Penalty, no To atone.
+//   3. In disfavour, the Patron and Pray tiles both say so, the page says "Disfavoured", and it opens Why, Penalty and
+//      To atone with the GM's words, then the rule, in that order.
 //   4. Why, Penalty and To atone show only where the GM set them.
 //   5. The page reads the pack's printed entry word for word, no link mark shown raw; a thing it names opens; a spell and
 //      the rule are plain words for a player, who is sent links to things alone (#2103) until #2143. The standing holds
 //      the rule, the one the kind names.
-//   6. The tile's icon follows the page's fresher read of the standing.
+//   6. The tile follows the page's fresher read of the standing.
 //   7. Pray's disfavour Notice is led by the ogre mask, read "Patron, in disfavour".
 //   8. A patron with no words is a small card with its name and its standing; the standing still opens.
 //   9. In a setting with a god, a demon and a circle, the Magic tab's icon, the patron's page and Pray each say
@@ -121,10 +121,10 @@ async function aldo(standing: Record<string, unknown> | null = null, kind: strin
   return user;
 }
 
-const serves = () => within(screen.getByRole('group', { name: 'Magic today' })).getByRole('button', { name: /^Serves/ });
+const tiles = () => within(screen.getByRole('group', { name: 'Magic today' }));
 
 async function openPage(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(serves());
+  await user.click(tiles().getByRole('button', { name: /^(Patron|Circle)/ }));
   return await screen.findByRole('dialog', { name: 'The Lantern Saint' });
 }
 
@@ -154,10 +154,11 @@ describe('the patron’s icon (MGT12 #2134; 104-A2, A4, A6, A7)', () => {
   });
 });
 
-describe('the Serves tile and the patron’s page (#2136; 104-F1 to F5, F8)', () => {
-  it('2. in favour: the calf, "Favoured" on the page, and the rule alone behind it', async () => {
+describe('the Patron tile and the patron’s page (#2136, #2141; 104-A2, A4, F1 to F5, F8)', () => {
+  it('2. in favour: the tile says so, "Favoured" on the page, and the rule alone behind it', async () => {
     const user = await aldo();
-    expect(await within(serves()).findByRole('img', { name: 'Patron, favoured' })).toBeTruthy();
+    expect(await tiles().findByRole('button', { name: 'Patron, favoured' })).toBeTruthy();
+    expect(tiles().getByRole('button', { name: 'Pray' })).toBeTruthy();
     const popUp = await openStanding(user, 'Favoured');
     // The setting names no rule for this kind: the magic chapter's own section on disfavour, and no other.
     expect(headings(popUp)).toEqual(['Favoured', 'Deity disfavour']);
@@ -165,9 +166,10 @@ describe('the Serves tile and the patron’s page (#2136; 104-F1 to F5, F8)', ()
     expect(within(popUp).queryByText('A caster speaks the words aloud.')).toBeNull();
   });
 
-  it('3. in disfavour: the ogre mask, "Disfavoured" on the page, and Why, Penalty and To atone over the rule', async () => {
+  it('3. in disfavour: the Patron and Pray tiles say so, "Disfavoured" on the page, and Why, Penalty and To atone over the rule', async () => {
     const user = await aldo(DISPLEASED);
-    expect(await within(serves()).findByRole('img', { name: 'Patron, in disfavour' })).toBeTruthy();
+    expect(await tiles().findByRole('button', { name: 'Patron, in disfavour' })).toBeTruthy();
+    expect(tiles().getByRole('button', { name: 'Pray, in disfavour' })).toBeTruthy();
     const popUp = await openStanding(user, 'Disfavoured');
     expect(headings(popUp)).toEqual(['Disfavoured', 'Why', 'Penalty', 'To atone', 'Deity disfavour']);
     const card = within(popUp);
@@ -227,18 +229,18 @@ describe('the Serves tile and the patron’s page (#2136; 104-F1 to F5, F8)', ()
     expect(card.textContent).toBe('The Lantern Saint✕Favoured');
   });
 
-  it('6. the tile’s icon follows the page’s fresher read', async () => {
+  it('6. the tile follows the page’s fresher read', async () => {
     const user = await aldo({ favoured: true });
-    expect(await within(serves()).findByRole('img', { name: 'Patron, favoured' })).toBeTruthy();
+    expect(await tiles().findByRole('button', { name: 'Patron, favoured' })).toBeTruthy();
     // The GM marks him disfavoured meanwhile; the page reads it as it opens, and the tile follows.
     Object.assign(world.tables.patron_standings[0]!, { favoured: false, since: 0 });
     expect(await within(await openPage(user)).findByRole('button', { name: 'Disfavoured' })).toBeTruthy();
-    expect(within(serves()).getByRole('img', { name: 'Patron, in disfavour' })).toBeTruthy();
+    expect(tiles().getByRole('button', { name: 'Patron, in disfavour' })).toBeTruthy();
   });
 
   it('7. Pray’s disfavour Notice is led by the ogre mask', async () => {
     const user = await aldo(DISPLEASED);
-    await user.click(within(screen.getByRole('group', { name: 'Magic today' })).getByRole('button', { name: 'Pray' }));
+    await user.click(await tiles().findByRole('button', { name: 'Pray, in disfavour' }));
     const sheet = await screen.findByRole('dialog', { name: 'Pray' });
     const notice = within(sheet).getByRole('note');
     expect(within(notice).getByRole('img', { name: 'Patron, in disfavour' })).toBeTruthy();
@@ -253,12 +255,12 @@ describe('the patron’s own words (MGT12 #2134; mgt-67)', () => {
     { kind: 'circle', icon: 'Circle, in disfavour', rules: 'Rules: Disfavour ›', symbol: 'Reed token' },
   ])('9. a caster who serves a $kind reads its words on the tab, the patron’s page and Pray', async ({ kind, icon, rules, symbol }) => {
     const user = await aldo(DISPLEASED, kind);
-    expect(await within(serves()).findByRole('img', { name: icon })).toBeTruthy();
+    expect(await tiles().findByRole('button', { name: icon })).toBeTruthy();
     const entry = await openPage(user);
     expect(within(entry).getByText(symbol)).toBeTruthy();
     await user.click(within(entry).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await user.click(within(screen.getByRole('group', { name: 'Magic today' })).getByRole('button', { name: 'Pray' }));
+    await user.click(tiles().getByRole('button', { name: 'Pray, in disfavour' }));
     const pray = within(await screen.findByRole('dialog', { name: 'Pray' }));
     expect(within(pray.getByRole('note')).getByRole('img', { name: icon })).toBeTruthy();
     expect(pray.getByRole('button', { name: rules })).toBeTruthy();

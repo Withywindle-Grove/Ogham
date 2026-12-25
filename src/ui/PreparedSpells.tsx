@@ -1,0 +1,77 @@
+import type { ReactNode } from 'react';
+import { Embers, type EmberKind } from './Embers.tsx';
+import { Icon } from './icons.tsx';
+import './PreparedSpells.css';
+
+/** One prepared spell: a row whatever the times it is ready. */
+export interface PreparedSpell {
+  key: string;
+  name: string;
+  /** "Level 1, 6 turns, touch"; the reason first where the row is grey for one other than its embers. */
+  line: string;
+  /** Its castings; null for a spell that never runs out. */
+  embers: { left: number; spent: number } | null;
+  /** The row and its Cast are grey; the tap on Cast says why (`onCast` is still called). */
+  blocked: boolean;
+}
+
+/**
+ * **Prepared spells** (specs/magic-tab.md, MGT6, #2141; mgt-22, mgt-44; page 104, 104-A1 to A7 and Q1 to Q5, approved
+ * 2026-12-24): every prepared spell in one list, two cards side by side from a landscape tablet's width, the left one
+ * filled first; one card under it. A row: the pin star, the spell's icon (not on a phone), its name and small line, its
+ * embers at the right, **Cast**. A tap on the row opens the spell. A row with none left keeps its place, grey, with a
+ * cold ring for each casting; its Cast looks unavailable and still answers (hr10-1).
+ */
+export function PreparedSpells({
+  spells,
+  kind,
+  star,
+  onOpen,
+  onCast,
+}: {
+  spells: readonly PreparedSpell[];
+  /** The caster's kind, the embers' colour (mt-25). */
+  kind: EmberKind;
+  star: (key: string) => ReactNode;
+  onOpen: (key: string) => void;
+  onCast: (key: string) => void;
+}) {
+  const half = Math.ceil(spells.length / 2);
+  const columns = [spells.slice(0, half), spells.slice(half)].filter((column) => column.length > 0);
+  return (
+    <div className="prepared-spells">
+      {columns.map((column) => (
+        <ul key={column[0]!.key} className="prepared-spells__column">
+          {column.map((spell) => (
+            <Row key={spell.key} spell={spell} kind={kind} star={star(spell.key)} onOpen={() => onOpen(spell.key)} onCast={() => onCast(spell.key)} />
+          ))}
+        </ul>
+      ))}
+    </div>
+  );
+}
+
+function Row({ spell, kind, star, onOpen, onCast }: { spell: PreparedSpell; kind: EmberKind; star: ReactNode; onOpen: () => void; onCast: () => void }) {
+  const { name, line, embers, blocked } = spell;
+  const count = embers && `${embers.left} of ${embers.left + embers.spent} left today`;
+  return (
+    <li className={blocked ? 'prepared-spell prepared-spell--blocked' : 'prepared-spell'}>
+      {star}
+      <button type="button" className="prepared-spell__open" aria-label={[name, count, line].filter(Boolean).join(', ')} onClick={onOpen}>
+        <span className="prepared-spell__icon" aria-hidden="true">
+          <Icon name="crystal-shine" size={24} />
+        </span>
+        <span className="prepared-spell__words">
+          <span className="prepared-spell__name">{name}</span>
+          {line && <span className="prepared-spell__line">{line}</span>}
+        </span>
+        {embers && <Embers left={embers.left} spent={embers.spent} kind={kind} />}
+      </button>
+      {/* The stacked button's own look; drawn here because only this row's Cast may look unavailable (hr10-1). */}
+      <button type="button" className="button-secondary stacked-button prepared-spell__cast" aria-label={`Cast ${name}`} aria-disabled={blocked ? true : undefined} onClick={onCast}>
+        <Icon name="magic-palm" size={24} />
+        <span>Cast</span>
+      </button>
+    </li>
+  );
+}

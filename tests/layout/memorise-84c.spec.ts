@@ -3,7 +3,7 @@
 // ?magic=1&embers=arcane&magicTab=1&memorise=1: Wren, a level 3 Lantern Warden with a spell book (3 a day at level 1, 2
 // at level 2), the long lantern's 78-letter name in the book, and Mire grip reversible, its way memorised. At 1180 and
 // 375 px, light and dark. Purposes, each a plain sentence:
-//   1. Next rest's Memorise opens the Memorise sheet, each level headed "Level 1, 3 a day" (the frame's "·" a comma, words rule 11).
+//   1. The Memorise tile opens the Memorise sheet, each level headed "Level 1, 3 a day" (the frame's "·" a comma, words rule 11).
 //   2. The foot's Same as today and Memorise are one group: 56 px high, one width, whole inside the sheet.
 //   3. Every stepper's buttons and both ways of Mire grip are 44 px or more, whole inside the sheet; the long name wraps
 //      beside its stepper and nothing spills sideways.
@@ -25,7 +25,7 @@ async function openMemorise(page: Page, scheme: 'light' | 'dark') {
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await page.evaluate(() => document.fonts.ready);
   await openTab(page, 'Magic');
-  await page.locator('.magic-rest').getByRole('button', { name: 'Memorise' }).click();
+  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: 'Memorise' }).click();
   const sheet = page.getByRole('dialog', { name: 'Memorise' });
   await expect(sheet).toBeVisible();
   return sheet;
