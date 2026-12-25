@@ -176,6 +176,55 @@ describe('Spell lists (84-H1)', () => {
     expect(divine).not.toContain('arcane');
   });
 
+  // Purpose (#1503, MGT5): a spell that two lists write differently opens with the words of the list it was tapped in:
+  // its text and page, its range and duration, and its reversed form. A cast stays the character's own: the divine list's
+  // reversed way is not offered to a class whose own spell has none.
+  it('opens a spell with the words of the list it was tapped in', async () => {
+    const byList = (fen: unknown, lamp: unknown) => ({ 'fen-list': fen, 'lamp-list': lamp });
+    const stillWaters = entry('spell', 'almanac', 'still-waters', 'Still waters', {
+      lists: byList(1, 1),
+      range: byList('30 ft', 'touch'),
+      duration: byList({ value: 2, unit: 'turn' }, { value: 3, unit: 'hour' }),
+      notes: byList('A pool lies flat as slate.', 'A fevered sleeper grows calm.'),
+      reversible: byList(false, true),
+      reversed: byList({}, { name: 'Troubled sleep', range: '10 ft' }),
+    });
+    const { user, sheet } = open([...ALL, stillWaters], () => () => undefined);
+    const wordsFrom = async (list: string) => {
+      await user.click(within(sheet.getByRole('group', { name: 'Spell list' })).getByRole('button', { name: list }));
+      await user.click(sheet.getByRole('button', { name: 'Still waters' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Still waters' });
+      const words = dialog.textContent ?? '';
+      await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+      return words;
+    };
+    const arcane = await wordsFrom('Arcane spells');
+    for (const words of ['Range 30 ft, Duration 2 turns', 'A pool lies flat as slate.']) expect(arcane).toContain(words);
+    expect(arcane).not.toContain('Reversed');
+    const divine = await wordsFrom('Divine spells');
+    // The page is not checked: a sheet draws it only inside the book's type, which this test does not draw.
+    for (const words of ['Range touch, Duration 3 hours', 'A fevered sleeper grows calm.', 'Reversed: Troubled sleep', 'Range 10 ft']) expect(divine).toContain(words);
+    expect(divine).not.toContain('Cast Troubled sleep');
+  });
+
+  // Purpose (#1503): the pack format keys a differing field by class id (07), so another list's words are also found by
+  // the class that casts from that list.
+  it('finds a list’s words by the class that casts from it', async () => {
+    const stillWaters = entry('spell', 'almanac', 'still-waters', 'Still waters', {
+      lists: { 'fen-list': 1, 'lamp-list': 1 },
+      notes: { 'fen-mage': 'A pool lies flat as slate.', 'lamp-priest': 'A fevered sleeper grows calm.' },
+    });
+    const lampPriest = entry('class', 'almanac', 'lamp-priest', 'Lamp priest', { spellcasting: { listId: ['moss-list', 'lamp-list'] } });
+    const { user, sheet } = open([...ALL, stillWaters, lampPriest]);
+    await user.click(sheet.getByRole('button', { name: 'Still waters' }));
+    const own = await screen.findByRole('dialog', { name: 'Still waters' });
+    expect(own.textContent).toContain('A pool lies flat as slate.');
+    await user.click(within(own).getByRole('button', { name: 'Close' }));
+    await user.click(within(sheet.getByRole('group', { name: 'Spell list' })).getByRole('button', { name: 'Divine spells' }));
+    await user.click(sheet.getByRole('button', { name: 'Still waters' }));
+    expect((await screen.findByRole('dialog', { name: 'Still waters' })).textContent).toContain('A fevered sleeper grows calm.');
+  });
+
   it('casts from the spell’s sheet where the caller gives Cast, and closes the spell', async () => {
     const cast = vi.fn();
     const { user, sheet } = open(undefined, (spell) => (spell === 'glimmer' ? cast : null));
