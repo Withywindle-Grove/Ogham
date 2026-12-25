@@ -466,6 +466,29 @@ describe('Edit, the parts saved at once (#1845)', () => {
     expect(box('Motto').value).toBe('Dry boots.');
   });
 
+  // Purpose: when a later save of one Done is refused, the book stays open and says why, what was saved before it is
+  // not sent again, and what was refused is still typed, for a second Done.
+  it('keeps what a refused save did not take', async () => {
+    await setUp();
+    const user = await asSam();
+    const edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Name' }));
+    await retype(user, 'Name', 'Brannoch the Dry');
+    await user.click(edit.getByRole('button', { name: 'Background' }));
+    await retype(user, 'Motto', 'Dry boots.');
+    world.failTable('field_definitions', 'Failed to fetch');
+    await user.click(edit.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText("Couldn't check the campaign's fields. Try again.")).toBeTruthy();
+    expect(actor().name).toBe('Brannoch the Dry');
+    expect(fields().motto).toBe('The beacon before the bed.');
+    expect(box('Motto').value).toBe('Dry boots.');
+    world.failTable('field_definitions', null);
+    await user.click(edit.getByRole('heading', { name: 'Background' }));
+    await done(user);
+    expect(fields().motto).toBe('Dry boots.');
+    expect(lines('character.edit').filter((e) => (e.after as { name?: string }).name)).toHaveLength(1);
+  });
+
   // Purpose: the kindred's details and measures are the Looks part. A measure typed there is no longer the average, so
   // the sheet shows it (FB-2), and a growth goes back into the list the sheet reads.
   it('changes the looks, a measure at the average and a growth', async () => {
