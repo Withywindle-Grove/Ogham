@@ -2,7 +2,7 @@
 // through real git, is in scripts/checked-tree.test.mjs.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { REPEAT_JOBS, REPEATS_LOOP, repeatPlan, repeatsRole, repeatsVerdict } from './github-repeats.mjs';
+import { REPEAT_JOBS, REPEATS_LOOPS, repeatPlan, repeatsRole, repeatsVerdict } from './github-repeats.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -17,20 +17,33 @@ const github = (runs, jobs) => (path) =>
 const verdictFor = (jobs, run = {}) => repeatsVerdict(SHA, github([byHand(run)], { 1: jobs })).state;
 
 describe('where the five runs on GitHub apply', () => {
-  // Purpose: only the Scene's integration branch and its numbered ticket branches are covered; every other loop keeps
-  // its repeats on the machine that merges.
-  it('covers scene-build and its numbered ticket branches, and no other branch', () => {
-    expect(repeatsRole('scene-build', 'scene-build')).toBe('loop');
-    expect(repeatsRole('scene-1742', 'scene-build')).toBe('ticket');
-    expect(repeatsRole('scene-1742-tiles', 'scene-build')).toBe('ticket');
-    for (const branch of ['main', 'scene-advance', 'scene-build-1742', 'scene-1742b', 'fix-scene-1742', 'player-tab', 'claude/scene-1742', '', null])
-      expect(repeatsRole(branch, 'scene-build'), String(branch)).toBeNull();
+  // Purpose: only a loop's integration branch and its numbered ticket branches are covered; every other loop keeps its
+  // repeats on the machine that merges.
+  it('covers a loop and its numbered ticket branches, and no other branch', () => {
+    const loops = { 'bog-loop': /^bog-loop-\d+(-|$)/ };
+    expect(repeatsRole('bog-loop', loops)).toBe('loop');
+    expect(repeatsRole('bog-loop-1742', loops)).toBe('ticket');
+    expect(repeatsRole('bog-loop-1742-tiles', loops)).toBe('ticket');
+    for (const branch of ['main', 'bog-loop-fixes', 'bog-loop-1742b', 'fix-bog-loop-1742', 'scene-build', 'claude/bog-loop-1742', '', null])
+      expect(repeatsRole(branch, loops), String(branch)).toBeNull();
   });
 
-  // Purpose: the switch set to null turns it off everywhere.
+  // Purpose: a switch that names no loop turns it off everywhere.
   it('covers nothing when the switch is off', () => {
-    for (const branch of ['scene-build', 'scene-1742', 'null']) expect(repeatsRole(branch, null)).toBeNull();
-    expect([null, 'scene-build']).toContain(REPEATS_LOOP);
+    for (const branch of ['scene-build', 'scene-1742', 'magic-tab-1002', 'null']) expect(repeatsRole(branch, {})).toBeNull();
+  });
+
+  // Purpose: the switch covers the Scene and the Magic tab at most, the loops Francis said yes to, each with its own
+  // ticket branches. The Player tab repeats its tests on the machine that merges.
+  it('names the Scene and the Magic tab at most', () => {
+    const tickets = { 'scene-build': 'scene-1742-tiles', 'magic-tab': 'magic-tab-1002-cast-statuses' };
+    for (const loop of Object.keys(REPEATS_LOOPS)) {
+      expect(Object.keys(tickets)).toContain(loop);
+      expect(repeatsRole(loop)).toBe('loop');
+      expect(repeatsRole(tickets[loop])).toBe('ticket');
+    }
+    for (const branch of ['main', 'player-tab', 'player-tab-1833', 'scene-advance', 'scene-build-1742', 'scene-1742b', 'magic-tab-page', 'magic-tab-1002b', 'fix-magic-tab-1002'])
+      expect(repeatsRole(branch), branch).toBeNull();
   });
 });
 
