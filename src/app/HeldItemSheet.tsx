@@ -29,8 +29,8 @@ export function HeldItemSheet({
   db: Db;
   user: CurrentUser;
   campaignId: string;
-  /** The place the party is at with her, which the eyes are read for. */
-  placeId: string;
+  /** The place the party is at with her, which the eyes are read for; null at a place read ahead, where nothing is shown. */
+  placeId: string | null;
   thing: HeldState;
   /** The setting's item it is; null for a thing in words alone. */
   entry: { home: string; fields: ItemFields } | null;
@@ -39,10 +39,12 @@ export function HeldItemSheet({
   onClose: () => void;
 }) {
   const blocked = useBlockedSheet();
-  const eyes = useMagicEyes({ db, user, campaignId, at: { placeId, itemKey: thing.key }, explain: blocked.explain });
+  const eyes = useMagicEyes({ db, user, campaignId, at: placeId === null ? null : { placeId, itemKey: thing.key }, explain: blocked.explain });
   const sheet = thing.magic?.sheet;
   if (!sheet?.rows) return null;
   const { rows, words } = sheet;
+  // Two packs may have a person of one id: an eye is drawn only where the database reads these very rows (#2090).
+  const same = !!eyes.eyes && sameRows(rows, eyes.eyes.rows);
   return (
     <>
       <TreasureItemSheet
@@ -54,8 +56,7 @@ export function HeldItemSheet({
         home={entry?.home ?? null}
         fields={entry?.fields ?? null}
         worth={thing.treasure === 'lump' ? heldWorthWords(thing, coins) : null}
-        // Two packs may have a person of one id: an eye is drawn only where the database reads these very rows (#2090).
-        magic={{ name: rows.rows[0]!.text, face: rows.face, rows: rows.rows, eyes: eyes.eyes && sameRows(rows, eyes.eyes.rows) ? eyes.eyes : null, retry: eyes.failed ? eyes.retry : null }}
+        magic={{ name: rows.rows[0]!.text, face: rows.face, rows: rows.rows, eyes: same ? eyes.eyes : null, retry: eyes.failed || (eyes.eyes && !same) ? eyes.retry : null }}
         onGive={onGive}
         onDestroy={null}
         onClose={onClose}

@@ -4693,6 +4693,12 @@ function harnessDb(db: typeof world.db): typeof world.db {
       return rpc(name, args);
     };
   }
+  // `&eyes=unread` (#2191): the eyes of a magic item at a place are not read.
+  if (params.get('eyes') === 'unread') {
+    const rpc = db.rpc.bind(db) as (name: string, args: unknown) => unknown;
+    (db as unknown as { rpc: unknown }).rpc = (name: string, args: unknown) =>
+      name === 'magic_item_rows' ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : rpc(name, args);
+  }
   if (params.get('net')) netHeld(db, params.get('net')!);
   if (params.get('taps')) tapsAnswered(db, params.get('taps')!);
   if (params.get('actors') === 'live') actorsFail(db);

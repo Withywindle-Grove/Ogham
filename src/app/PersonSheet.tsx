@@ -1,21 +1,22 @@
 // dec5-gaps piece F (#192; G-228, dg-10 to dg-16, dg-19): what a person carries, on the GM's place page. Page 50,
 // approved by Francis 2026-11-28 with findings 1, 5 and 6. Her sheet is the find sheet (TR1, `HoardSheet.tsx`) in the
 // person's dress: the pack's box, "Carries" and a row a thing (the book's note under it), "Sent before" for things sent
-// at another place, "Edit the piece's words" last; no "Send all" and no
-// accent (finding 1). A thing she still holds opens the one Give sheet (97-G27; #1672), through piece E's held key
-// (`find.give`), or `find.giveOutside` for someone outside the party; once sent, its sheet says where it went, with Take it
-// back (`find.undo`). What she still holds is counted from the GM's log (dg-12), never stored. Everything here is the
-// GM's: her entry is GM-only, so nothing reaches a player.
+// at another place, "Edit the piece's words" last. A row's open hand gives the thing on the one Give sheet (97-G27; #1672),
+// through piece E's held key (`find.give`), or `find.giveOutside` for someone outside the party; so do its words, but a
+// magic item's open its own sheet first (`HeldItemSheet`, 97-G31). Once sent, a line for each send opens a sheet that says
+// where it went, with Take it back (`find.undo`). What she still holds is counted from the GM's log (dg-12), never
+// stored. Everything here is the GM's: her entry is GM-only, so nothing reaches a player.
 // Piece Q (#228; dgc-5, dgc-6, dgc-14, sb4-11 to sb4-13): each "Sent before" line is a row that opens that thing's sheet,
-// "Sent to Wren at 4. The Customs Shed, turn 3.", with Take it back wherever she is now; Take it back's toast has Undo
-// (the built send again); the names keep the pack's capitals; a failed read names her, not "she".
+// "Sent to Wren at 4. The Customs Shed, turn 3.", with Take it back wherever she is now; the
+// names keep the pack's capitals; a failed read names her, not "she".
 // FX3-11 (#869; fx3-12, fx3-14; page 77, 77-I2): her sheet's Send all, the one accent, opens the Give sheet for every row
 // she can still give, coin included (elb-8); one send, one Undo.
 // EB4 (#801; sdq-1, sitting B): her coin is a row sent as coin by the built send, and leaves her list once sent; a
 // priced lump is a thing by its words and stays as sent. The drawn sheet is in `PersonSheetView.tsx`.
 // #1673 (scene-build SB4; page 97, 97-G29): her box in the place's words opens the sheet, whether she carries anything or
 // not and with or without a piece, at a place read ahead too (there Give, Send all and Fight say that the party isn't
-// here). It shows the pack's box, then Carries, then Fight and Send all. Hire waits for its own approved picture.
+// here, and a magic item's sheet has no eyes). It shows the pack's box, then Carries, then Fight and Send all. Hire
+// waits for its own approved picture.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { capitalised } from '../core/chargeUnit.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
@@ -259,7 +260,9 @@ export function usePersonThings({
     setBusy(false);
     if (!undone.ok) return show({ text: undone.message, error: true });
     // No toast (page 92 part 2, nfg-7g, 92-7): her sheet shows the thing back with her.
-    setOpen((was) => was && { who: was.who, focus: thing.key.split(' ')[0]! });
+    // The line of a part sent has the send's id after its row's own key (`withPartSends`).
+    const [row = thing.key] = thing.key.split(' ');
+    setOpen((was) => was && { who: was.who, focus: row });
     refresh();
   }
 
@@ -313,7 +316,7 @@ export function usePersonThings({
           nameOf={nameOf}
           coins={setting?.coins ?? []}
           focus={open.focus ?? null}
-          onThing={(s) => (away && s.sent === null ? away(tappedButton()) : setOpen({ who: open.who, ...(hasItemSheet(s) ? { item: s.key } : { key: s.key }) }))}
+          onThing={(s) => (hasItemSheet(s) ? setOpen({ who: open.who, item: s.key }) : away && s.sent === null ? away(tappedButton()) : setOpen({ who: open.who, key: s.key }))}
           onGive={(s) => (away ? away(tappedButton()) : setOpen({ who: open.who, key: s.key }))}
           onSendAll={givable.length > 0 ? () => (away ? away(tappedButton()) : setOpen({ who: open.who, all: true })) : null}
           onEdit={
@@ -326,16 +329,16 @@ export function usePersonThings({
           }
           onClose={close}
         />
-        {item && placeId && (
+        {item && (away || placeId) && (
           <HeldItemSheet
             db={db}
             user={user}
             campaignId={campaign.id}
-            placeId={placeId}
+            placeId={away ? null : placeId}
             thing={item}
             entry={item.libraryEntryId ? (setting?.items.get(item.libraryEntryId) ?? null) : null}
             coins={setting?.coins ?? []}
-            onGive={() => setOpen({ who: open.who, item: item.key, key: item.key })}
+            onGive={() => (away ? away(tappedButton()) : setOpen({ who: open.who, item: item.key, key: item.key }))}
             onClose={() => void back()}
           />
         )}

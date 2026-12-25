@@ -423,6 +423,25 @@ describe('a split party', () => {
     expect(openNights()).toMatchObject([{ group_number: 1 }]);
   });
 
+  // Purpose (#2191): another device began Group 1's night a moment ago, which this one has not read yet. Camp from Group 2's
+  // page is refused for Group 1 by the database, and the words name Group 1, as End expedition's do; from Group 1's own
+  // page they are the page's own words.
+  it.each([
+    [2, 'Group 1 rests until morning. End the night there first, or put it away.'],
+    [1, HELD],
+  ])('says which group’s night refused the camp, from Group %s’s page', async (group, words) => {
+    const t = await table();
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    const user = scene(t, { group });
+    await act(async () => new Promise((done) => setTimeout(done, 300)));
+    const began = await world.db.rpc('start_night' as never, { campaign: t.campaign, party_group: 1, ends_at: 8 * HOUR } as never);
+    if (began.error) throw new Error((began.error as { message: string }).message);
+    await menu(user, 'Camp');
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(world.tables.camps.map((c) => c.group_number)).toEqual([2]);
+  });
+
   // Purpose (SB26): while the others play past the third turn, when a rest falls due, the sleepers are not asked, and the
   // turn after puts the setting's harm on the awake group alone, which gave no answer.
   it('brings the sleepers no rest and no harm while the others play on', async () => {
