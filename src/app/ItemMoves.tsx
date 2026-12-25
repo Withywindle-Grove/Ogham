@@ -11,7 +11,7 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { ActionBar, DestinationList, type Destination } from '../ui/parts.tsx';
 import { HowMany } from '../ui/LimitStepper.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
-import { rememberPlace, startingPlace } from './lastPlace.ts';
+import { keptKind, rememberPlace, startingPlace } from './lastPlace.ts';
 import { withTheStart } from '../core/nameWords.ts';
 import { tappedButton } from '../ui/onScreen.ts';
 
@@ -68,7 +68,7 @@ export function MoveSheet({
         : [];
   // It starts on the last place used for this kind of item, else the first with room (B19).
   const [picked, setPicked] = useState<string | null>(() =>
-    action === 'drop' ? null : startingPlace(action, line.category, destinations),
+    action === 'drop' ? null : startingPlace(action, keptKind(line), destinations),
   );
   const chosen = destinations.find((d) => d.id === picked) ?? null;
 
@@ -88,7 +88,7 @@ export function MoveSheet({
     if (action === 'drop') return onConfirm(qty, null);
     if (!chosen) return setWhy('Choose where it goes.', button);
     if (chosen.blocked) return setWhy(chosen.blocked === 'Full' ? `${withTheStart(chosen.name)} is full.` : chosen.blocked, button);
-    rememberPlace(action, line.category, chosen.id);
+    rememberPlace(action, keptKind(line), chosen.id);
     if (chosen.id === CARRIED) return onConfirm(qty, { kind: 'carried' });
     return onConfirm(qty, { kind: 'container', containerId: chosen.id, name: chosen.name });
   }

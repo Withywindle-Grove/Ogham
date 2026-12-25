@@ -20,6 +20,7 @@ import type { TreasureToGive } from './EncounterPanel.tsx';
 import { foesOnCard, foesXpAskOf, type FoesXpAsk } from './foesXpAsk.ts';
 import { PackScreen } from './PackScreen.tsx';
 import { ResolveEncounter, type ResolveEncounterProps } from './ResolveEncounter.tsx';
+import { NOT_REOPENED, REOPEN_UNREAD } from './useEncounterTreasure.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { openTab } from '../testing/playerTabs.ts';
 import { nextStep } from '../testing/nextStep.ts';
@@ -478,7 +479,90 @@ describe("Resolve encounter on the GM's Scene", () => {
     expect(screen.queryByRole('dialog', { name: 'Resolve encounter' })).toBeNull();
   });
 
-  // Purpose (#1674's Destroy on an encounter's treasure): the item's own sheet destroys all that is left of it: it
+  // Purpose (final review of the Scene, N8): the last thing given ends the encounter, and only a waiting encounter shows its
+  // treasure, so the give's Undo brings both back: the comb is offered in Resolve again, whoever it went to, and the
+  // XP that went in stays in.
+  it.each(['the party stash', 'Wren', 'someone outside the party'])('Undo of the last give, to %s, brings the encounter back with the thing', async (whom) => {
+    const { user, resolve } = await answered([{ text: 'A shell comb' }]);
+    await resolve();
+    await user.click(await dialog().findByRole('button', { name: 'Add 70 XP' }));
+    await waitFor(() => expect(tab()).toBe('Treasure'));
+    await user.click(await dialog().findByRole('button', { name: 'Give a shell comb' }));
+    const give = within(await screen.findByRole('dialog', { name: 'Give a shell comb' }));
+    if (whom === 'the party stash') await user.click(give.getByRole('button', { name: 'Send to party stash' }));
+    else {
+      await user.click(give.getByRole('radio', { name: whom === 'Wren' ? 'Wren' : 'Someone else' }));
+      if (whom !== 'Wren') await user.type(give.getByRole('textbox', { name: 'Who or what gets it' }), 'the ferryman');
+      await user.click(give.getByRole('button', { name: 'Give' }));
+    }
+    await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' }));
+    expect(screen.queryByRole('region', { name: /^Encounter waiting, / })).toBeNull();
+    await user.click(await undoOf(whom === 'the party stash' ? 'Put in the party stash: a shell comb.' : whom === 'Wren' ? 'Sent to Wren: a shell comb.' : 'Gave a shell comb away to the ferryman.')());
+    await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' }));
+    await openWaiting(user, /^Bog lurkers/);
+    await resolve();
+    expect(await dialog().findByRole('button', { name: 'Give a shell comb' })).toBeTruthy();
+    expect(world.tables.inventory_lines.filter((l) => l.how_got === 'found')).toEqual([]);
+    expect(world.tables.party_xp_lines).toHaveLength(1);
+  });
+
+  // Purpose (N8): Undo of a give that ended nothing leaves the encounter waiting, and says nothing went wrong.
+  it('Undo of a give that was not the last leaves the encounter as it is', async () => {
+    const { user, resolve } = await answered([{ text: 'A shell comb' }, { text: 'Pearl buttons', qty: 3 }]);
+    await resolve();
+    await user.click(dialog().getByRole('button', { name: 'Treasure' }));
+    await user.click(await dialog().findByRole('button', { name: 'Give a shell comb' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Give a shell comb' })).getByRole('button', { name: 'Send to party stash' }));
+    await user.click(await undoOf('Put in the party stash: a shell comb.')());
+    expect(await dialog().findByRole('button', { name: 'Give a shell comb' })).toBeTruthy();
+    expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
+    expect(document.querySelector('.toast')).toBeNull();
+  });
+
+  // Purpose (N8): an Undo tapped while the encounter's end is still on its way waits for it, then brings the encounter back.
+  it('waits for an end still on its way before it brings the encounter back', async () => {
+    const { user, resolve } = await answered([{ text: 'A shell comb' }]);
+    await resolve();
+    await user.click(await dialog().findByRole('button', { name: 'Skip' }));
+    const real = world.db.rpc.bind(world.db);
+    let land = () => undefined as void;
+    const held = new Promise<void>((done) => (land = done));
+    const rpc = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => {
+      const call = real(name as never, args);
+      const send = call.then.bind(call);
+      if (name === 'start_encounter') call.then = ((onDone: never, onFail: never) => held.then(() => send(onDone, onFail))) as never;
+      return call;
+    }) as never);
+    await user.click(await dialog().findByRole('button', { name: 'Send to party stash' }));
+    await waitFor(() => expect(rpc.mock.calls.map(([name]) => name as string)).toContain('start_encounter'));
+    await user.click(await undoOf('Put in the party stash: a shell comb.')());
+    const ended = () => world.tables.events.filter((e) => e.type === 'encounter.start').length;
+    expect(ended()).toBe(0);
+    land();
+    await waitFor(() => expect(ended()).toBe(1));
+    await waitFor(() => expect(world.tables.inventory_lines.filter((l) => l.how_got === 'found')).toEqual([]));
+    await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' }));
+  });
+
+  // Purpose (N8): when the encounter's end can't be undone, the toast says that the treasure is back and what to do; when
+  // the encounter can't be read, it says that instead.
+  it.each([
+    ['can’t come back', NOT_REOPENED],
+    ['can’t be read', REOPEN_UNREAD],
+  ])('says so when the last give is undone but the encounter %s', async (how, words) => {
+    const { user, resolve } = await answered([{ text: 'A shell comb' }]);
+    await resolve();
+    await user.click(await dialog().findByRole('button', { name: 'Skip' }));
+    await user.click(await dialog().findByRole('button', { name: 'Send to party stash' }));
+    await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' }));
+    const undo = await undoOf('Put in the party stash: a shell comb.')();
+    if (words === REOPEN_UNREAD) world.failTable('waiting_encounters', 'Failed to fetch');
+    else world.tables.events.splice(0, Infinity, ...world.tables.events.filter((e) => e.type !== 'encounter.start'));
+    await user.click(undo);
+    expect(await screen.findByText(words), how).toBeTruthy();
+  });
+
+  // Purpose (#1674's Destroy on an encounter's treasure):the item's own sheet destroys all that is left of it: it
   // leaves the list, no one gets it, the other item stays, and Undo puts it back.
   it('destroys a thing of the encounter, with Undo', async () => {
     const { user, resolve } = await answered([{ text: 'Pearl buttons', qty: 3 }, { text: 'A shell comb' }]);
