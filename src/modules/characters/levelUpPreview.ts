@@ -11,6 +11,7 @@
 //     `learnByLevel` (none for a book-only caster, lu-24); new level-0 spells (`known.byLevel`); new expertise points.
 // The figures come in worked out at each level by the caller (the sheet's own `characterFigures`), so the preview reads
 // exactly what the sheet will. Pure.
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 import { rowAtLevel } from '../library/byLevel.ts';
 import { showFilled, type Filled } from '../library/fills.ts';
 import { abilityLevelsOf, hpGainOf, traitListLevelsOf } from '../library/levelUpRules.ts';
@@ -23,7 +24,6 @@ import { possessive } from '../../core/nameWords.ts';
 import type { HpRoll } from './whoTheyAre.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const records = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isRecord) : []);
 
 export interface LevelUpPreviewInput {

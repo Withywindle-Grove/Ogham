@@ -97,6 +97,7 @@ import { tappedButton, useRefusal } from '../ui/refusal.tsx';
 import { blurbOf } from '../modules/characters/creationGuide.ts';
 import { patronGarbGiven } from './patronGarb.ts';
 import { garbMissingLine } from '../modules/characters/patrons.ts';
+import { plainTrimmed } from '../modules/library/linkMarks.ts';
 
 type Picks = (number | undefined)[][];
 
@@ -830,7 +831,7 @@ export function StartingGear({
   }
 
   /** A kit's own notes (07, startingKits): its `notes` as text, or nothing. */
-  const kitNote = (kit: ResolvedEntry) => (typeof kit.data.notes === 'string' ? kit.data.notes.trim() : '');
+  const kitNote = (kit: ResolvedEntry) => plainTrimmed(kit.data.notes);
   const openKit = kits.find((k) => k.packEntryId === opened) ?? null;
   const panel = openKit ? kitPanel(openKit) : null;
   function kitPanel(kit: ResolvedEntry) {

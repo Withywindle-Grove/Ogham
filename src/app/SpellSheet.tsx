@@ -17,6 +17,7 @@ import { InfoWords } from '../ui/InfoWords.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { EntryPinStar } from './player/PlayerTraits.tsx';
 import type { spellFacts } from './spellFacts.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /** Behind the ⓘ on a spell's To cast line (#1133 C-75, Francis 2026-12-19). */
 export const LEAVES_MEMORY = 'Once cast, it leaves your memory.';
@@ -116,7 +117,7 @@ function CastSheet({
 function Facts({ facts }: { facts: readonly Fact[] }) {
   return facts.map((f) => (
     <p key={f.label} className="book-line cast-sheet__fact">
-      <span className="book-label">{f.label}</span> {f.text}
+      <span className="book-label">{f.label}</span> {plainLinks(f.text)}
     </p>
   ));
 }

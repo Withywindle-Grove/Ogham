@@ -15,6 +15,7 @@ import { useToast } from '../../ui/ToastHost.tsx';
 import { sayFailed, tappedButton } from '../../ui/onScreen.ts';
 import { registry } from '../services.ts';
 import { PinnedActionBlock } from './PinnedTurn.tsx';
+import { plainLinks } from '../../modules/library/linkMarks.ts';
 
 /** The item powers pinned, in the player's own order (euf-4); a pin whose item is gone is ignored (`livePins`). */
 export function pinnedItemPowersOf(powers: readonly LimitedAbility[], play: Pick<CharacterPlay, 'pins'>): LimitedAbility[] {
@@ -67,7 +68,7 @@ export function PinnedItemPowers({
    */
   const line = (p: LimitedAbility) => (
     <>
-      {p.note}
+      {p.note && plainLinks(p.note)}
       <span className="visually-hidden">{`${p.note ? ', ' : ''}${itemPowerUsesWords(p, spentOf(p))}`}</span>
     </>
   );

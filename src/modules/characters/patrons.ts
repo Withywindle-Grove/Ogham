@@ -10,9 +10,9 @@ import { entryByRef, ofKindByRef } from '../library/stack.ts';
 import type { SpecialApproval } from './creationSteps.ts';
 import { alignmentRequirement } from './whoTheyAre.ts';
 import { possessive } from '../../core/nameWords.ts';
+import { plainLinks, plainTrimmed as text } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const texts = (value: unknown): string[] => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
 const wholeNumber = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -98,7 +98,8 @@ export function readPatron(entry: PatronEntry): Patron {
     name: entry.name,
     kind: text(d.kind),
     title: text(d.title),
-    blurb: text(d.blurb),
+    // Its links kept: the entry's first line draws them (`patronEntry`).
+    blurb: typeof d.blurb === 'string' ? d.blurb.trim() : '',
     description: text(d.description),
     depiction: text(d.depiction),
     realm: text(d.realm),
@@ -302,7 +303,8 @@ export function patronRowLine(patron: Patron): string {
   const who = patron.alignments.length > 0 ? `${orList(patron.alignments)} followers` : '';
   // A blurb with no end punctuation gets a full stop before the followers (cp-1 d); one ending in . ! ? or …, a closing
   // quote after it included, is left as it stands.
-  return [patron.blurb || patron.title, who].filter(Boolean).join(patron.blurb && !ENDS_SENTENCE.test(patron.blurb) ? '. ' : ' ');
+  const blurb = plainLinks(patron.blurb);
+  return [blurb || patron.title, who].filter(Boolean).join(blurb && !ENDS_SENTENCE.test(blurb) ? '. ' : ' ');
 }
 
 /** A sentence's end: . ! ? or …, with any closing quotes or brackets after it. */

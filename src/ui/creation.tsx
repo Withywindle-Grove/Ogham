@@ -711,7 +711,7 @@ export function PickRow({
       {fit && fit.length > 0 && <FitLine parts={fit} />}
       {note && (
         <span className="pick-row__note">
-          <strong>Note:</strong> {note}
+          <strong>Note:</strong> {plainLinks(note)}
         </span>
       )}
       {source && <span className="pick-row__source">{source}</span>}

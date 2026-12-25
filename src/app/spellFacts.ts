@@ -10,6 +10,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { reversedForm, reverseAtOf, spellReverse } from '../modules/characters/magicTabView.ts';
+import { plainTrimmed } from '../modules/library/linkMarks.ts';
 
 type Figures = ReturnType<typeof characterFigures>;
 
@@ -95,7 +96,7 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     return { name: form.name, facts, blocks: blocksOfRead(form.text, tablesOf(setting.all, choice.entry?.packId ?? null)) };
   };
   /** What casting needs, in the pack's words (07 `spellcasting.castingNeeds`, sitting B, B3); null where it writes none. */
-  const castingNeeds = typeof casting?.castingNeeds === 'string' && casting.castingNeeds.trim() ? casting.castingNeeds.trim() : null;
+  const castingNeeds = plainTrimmed(casting?.castingNeeds) || null;
   return {
     packSpells: new Set(spells.map((e) => e.packEntryId)),
     choiceOf,

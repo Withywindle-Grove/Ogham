@@ -4,6 +4,7 @@
 // pack's own order (the importer's `order`, 07 §5: the pack's writer puts the keeper first; a pack imported before it
 // lists its people by name). Each as the box draws them: "Name—Role", the description, then the pack's lead-in lines,
 // the alignment after "Demeanour" only (pf-27). No "Carries" line (l5-3). Nothing is written.
+import { plainTrimmed as text } from '../library/linkMarks.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 
@@ -26,7 +27,6 @@ export interface Keeper {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
-const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
 // U+2060, the word joiner: no line may break between the name and the dash, so the dash never starts a line; a line may
 // still end "Name—" with the role on the next (TW2c).

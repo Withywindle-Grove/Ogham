@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Dialog, SheetScope } from './Dialog.tsx';
 import { RollRow, type DieSize } from './dice.tsx';
 import { Breakdown, SourceLine } from './parts.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import './BreakdownSheet.css';
 
 /**
@@ -25,7 +26,7 @@ function WorkingRowLine({ row, atTimes }: { row: WorkingRow; atTimes: boolean })
   return (
     <p className={`breakdown-sheet__row breakdown-sheet__row--${atTimes ? 'at-times' : 'counted'}`}>
       <span className="breakdown-sheet__row-words">
-        {row.words}
+        {plainLinks(row.words)}
         {row.quiet && <span className="breakdown-sheet__quiet">{row.quiet}</span>}
       </span>
       <b className="breakdown-sheet__row-number">
@@ -125,7 +126,7 @@ export function BreakdownSheet({
     <SheetScope.Provider value>
       <Dialog label={title} onClose={onClose} preview={preview} reading readingAction={footAction} {...(figureHead ? { figure } : {})}>
         <div className="breakdown-sheet">
-          {lead && <p className="reading breakdown-sheet__lead">{lead}</p>}
+          {lead && <p className="reading breakdown-sheet__lead">{plainLinks(lead)}</p>}
           {!figureHead && figure !== undefined && figure !== null && figure !== '' && <p className="breakdown-sheet__figure">{figure}</p>}
           {roll && <RollRow die={roll.die}>{roll.words}</RollRow>}
           {moreRolls?.map((r) => (
@@ -153,7 +154,7 @@ export function BreakdownSheet({
                 <h3 className="breakdown-sheet__heading">Modifiers</h3>
                 {modifiers.map((line, i) => (
                   <p key={`${i}:${line}`} className="reading">
-                    {line}
+                    {plainLinks(line)}
                   </p>
                 ))}
               </section>
@@ -165,7 +166,7 @@ export function BreakdownSheet({
             <div className="breakdown-sheet__rule">
               {rule.map((line, i) => (
                 <p key={`${i}:${line}`} className="reading">
-                  {line}
+                  {plainLinks(line)}
                 </p>
               ))}
             </div>

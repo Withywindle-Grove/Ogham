@@ -7,13 +7,25 @@
 //   2. A pick row's blurb, and a guided step's instruction.
 //   3. An item's fields, and a Details line's own words.
 //   4. A status's effect: a condition's text is its words, and the same words kept on the status match it.
+//   5. A figure's breakdown, the help for a choice, a warning and a blocked action's reason (#2203).
+//   6. The readers whose words go to a screen as a plain line; and the first lines that keep their mark for its tap.
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { abilityBlurb } from '../modules/characters/creation.ts';
+import { blurbOf, stepGuide } from '../modules/characters/creationGuide.ts';
+import { alignmentAbout, literacyAbout } from '../modules/characters/guidance.ts';
+import { partyXpWords } from '../modules/characters/partyXpRead.ts';
+import { readPatron } from '../modules/characters/patrons.ts';
+import { alignmentLine } from '../modules/characters/whoTheyAre.ts';
+import { healingText } from '../modules/expedition/play.ts';
 import { statusEffect } from '../modules/expedition/statusPlay.ts';
 import type { ItemFields } from '../modules/library/itemFields.ts';
+import { readStoredMap } from '../modules/library/packMaps.ts';
+import { BlockedSheet } from '../ui/BlockedSheet.tsx';
+import { BreakdownSheet } from '../ui/BreakdownSheet.tsx';
 import { BookTypeScope } from '../ui/Dialog.tsx';
 import { EntryPanel, PickRow } from '../ui/creation.tsx';
-import { GuidedInstruction } from '../ui/parts.tsx';
+import { GuidedInstruction, HelpMeChoose, WarningLine } from '../ui/parts.tsx';
 import { ItemFieldLines } from './ItemFields.tsx';
 import { PlayerDetails } from './player/PlayerDetails.tsx';
 import { setDetailsOpen } from './player/detailsOpen.ts';
@@ -77,5 +89,53 @@ describe('a link mark in a pack’s text is its words where no link is drawn', (
     const condition = { id: 'numb', name: 'Numb', note: RAW } as Parameters<typeof statusEffect>[1][number];
     expect(statusEffect({ conditionId: 'numb', note: SAID }, [condition])).toBe(SAID);
     expect(statusEffect({ conditionId: null, note: SAID }, [condition])).toBe(SAID);
+  });
+
+  it('a figure’s breakdown: its first line, a worked-out line, a modifier and the rule', () => {
+    render(<BreakdownSheet title="Wit" lead={RAW} modifiers={[RAW]} lines={[RAW]} rule={[RAW]} onClose={nothing} preview />);
+    says(4);
+  });
+
+  it('the help for a choice, a warning and a blocked action’s reason', () => {
+    render(
+      <>
+        <HelpMeChoose help={RAW} defaultOpen />
+        <HelpMeChoose help={null} choices={[{ name: 'Bog folk', blurb: RAW }]} defaultOpen />
+        <WarningLine>{RAW}</WarningLine>
+        <BlockedSheet title="Not now" why={RAW} onClose={nothing} />
+      </>,
+    );
+    says(4);
+  });
+
+  const rules = [
+    {
+      alignmentNotes: { general: RAW },
+      literacyNote: RAW,
+      healing: RAW,
+      abilities: [{ key: 'WIT', blurb: RAW }],
+      xp: { treasure: { note: RAW } },
+      creationGuide: { who: { why: RAW, help: RAW } },
+    },
+  ];
+  it.each([
+    ['the alignment’s line', () => alignmentLine(rules)],
+    ['the alignment’s ⓘ', () => alignmentAbout(rules).replace(/^general: /, '')],
+    ['literacy’s ⓘ', () => literacyAbout(rules)],
+    ['an ability’s blurb', () => abilityBlurb(rules, 'WIT')],
+    ['the healing rule', () => healingText(rules)],
+    ['the party XP rule', () => partyXpWords(rules).rule[0]],
+    ['a creation step’s why', () => stepGuide(rules, 'who').why],
+    ['a creation step’s help', () => stepGuide(rules, 'who').help],
+    ['a patron’s holy symbol', () => readPatron({ packId: 'fen', packEntryId: 'heron', name: 'The Still Heron', data: { holySymbol: RAW } }).holySymbol],
+    ['a map’s words for who can’t see it', () => readStoredMap({ packEntryId: 'weir', name: 'Weir', data: { alt: RAW } }).alt],
+  ])('%s', (_, read) => {
+    expect(read()).toBe(SAID);
+  });
+
+  // An entry's first line draws its links (EntryPanel's `lead`): a reader that made them words would take the tap away.
+  it('keeps the mark in a kindred’s and a patron’s first line, which draw it as a tap', () => {
+    expect(blurbOf({ blurb: RAW })).toBe(RAW);
+    expect(readPatron({ packId: 'fen', packEntryId: 'heron', name: 'The Still Heron', data: { blurb: RAW } }).blurb).toBe(RAW);
   });
 });

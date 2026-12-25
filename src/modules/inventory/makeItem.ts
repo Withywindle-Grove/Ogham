@@ -6,6 +6,7 @@
 //   A made thing's value rides its item data as `madeValue`, never `value` (B2): `value` is the price the shop, the
 // stock table and treasure's XP read, and a made thing's counts in no total until the money loop.
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 import { priceWords, readCost, type Denomination } from './coinWords.ts';
 import type { ApproveEdits, ItemCopy } from './inventory.ts';
 
@@ -33,8 +34,10 @@ export interface MakeValues {
   qty: string;
   /** Optional, in the setting's coin words ("2 silver"). */
   value: string;
-  /** What it is. */
+  /** What it is, a pack's link mark as its words (#2203). */
   words: string;
+  /** The text as stored, when it holds a link mark: saved again when the words are unchanged. */
+  storedWords?: string;
   damage: string;
   armourClass: string;
   holds: string;
@@ -87,7 +90,8 @@ export function checkMake(values: MakeValues, rules: MakeRules): Made {
   if (qty === null || qty < 1 || qty > MAKE_MOST) return failed(`How many must be a whole number, 1 to ${MAKE_MOST}.`);
   const details: Record<string, unknown> = {};
   const words = values.words.trim();
-  if (words) details.description = words;
+  const stored = values.storedWords ?? '';
+  if (words) details.description = words === plainLinks(stored).trim() ? stored : words;
   const asks = makeAsks(values.type);
   if (values.type === 'weapon') {
     const damage = values.damage.trim();
@@ -146,13 +150,15 @@ function valuesOf(name: string, data: Record<string, unknown>, category: string,
   const armour = isRecord(data.armour) ? data.armour : {};
   const container = isRecord(data.container) ? data.container : {};
   const shown = figure(weight);
+  const stored = text(data.description) || text(data.blurb) || text(data.notes);
   return {
     ...blankMake(name),
     type,
     weight: rules.mode === 'none' ? blankMake().weight : shown,
     small: rules.mode !== 'none' && shown === '',
     value: priceWords(rules.denominations, isRecord(data.madeValue) ? data.madeValue : data.value),
-    words: text(data.description) || text(data.blurb) || text(data.notes),
+    words: plainLinks(stored).trim(),
+    ...(stored.includes('[[') ? { storedWords: stored } : {}),
     damage: type === 'weapon' ? text(weapon.damage) : '',
     armourClass: type === 'armour' ? figure(rules.ascending ? (armour.aac ?? armour.base) : (armour.ac ?? armour.base)) : '',
     holds: type === 'container' ? figure(rules.mode === 'slot' ? container.capacitySlots : container.capacityCoin) : '',

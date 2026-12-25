@@ -209,6 +209,7 @@ import {
   fieldsOffFor,
 } from "../modules/library/optionGate.ts";
 import { entryByRef, resolveReplaced, idsOfRef } from "../modules/library/stack.ts";
+import { plainTrimmed } from '../modules/library/linkMarks.ts';
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -3000,7 +3001,7 @@ export function firstSentence(text: string): string {
 export function literacySentence(value: unknown): string {
   // Words only: a checkbox's true or a number is no sentence (the review of #910).
   if (typeof value !== "string") return "";
-  const words = value.trim();
+  const words = plainTrimmed(value);
   if (!words || words === "—" || !/\p{L}/u.test(words)) return "";
   const capital = words.charAt(0).toUpperCase() + words.slice(1);
   return /[.!?]$/.test(capital) ? capital : `${capital}.`;
@@ -3030,15 +3031,15 @@ export function literacyLine(
       break;
     }
   }
-  let words = "";
+  let words: string;
   if (isPlainRecord(note)) {
     const found = Object.entries(note).find(
       ([k, v]) =>
         k.trim().toLowerCase() === value.trim().toLowerCase() &&
         typeof v === "string",
     );
-    words = found ? String(found[1]).trim() : "";
-  } else if (typeof note === "string") words = note.trim();
+    words = found ? plainTrimmed(found[1]) : "";
+  } else words = plainTrimmed(note);
   if (!words) return "";
   const sentence = firstSentence(words);
   return `Literacy: ${value}, ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`;

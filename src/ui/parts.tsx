@@ -51,7 +51,7 @@ export function WarningLine({ children }: { children: ReactNode }) {
   return (
     <span className="warning-line">
       <WarningSign />
-      <span>{children}</span>
+      <span>{typeof children === 'string' ? plainLinks(children) : children}</span>
     </span>
   );
 }
@@ -1474,7 +1474,7 @@ export function OptionRow({
           {name}
           {marks && <span className="option-row__marks"> {marks}</span>}
         </span>
-        {summary && <span className="option-row__summary">{summary}</span>}
+        {summary && <span className="option-row__summary">{plainLinks(summary)}</span>}
         {notAllowed && (
           <span className="option-row__not-allowed">
             <strong>
@@ -1718,8 +1718,8 @@ export function Breakdown({
         <dl className="breakdown">
           {rows.map((row) => (
             <div key={row.label} className="breakdown__row">
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
+              <dt>{plainLinks(row.label)}</dt>
+              <dd>{plainLinks(row.value)}</dd>
             </div>
           ))}
         </dl>
@@ -1728,7 +1728,7 @@ export function Breakdown({
       )}
       {lines.map((line, i) => (
         <p key={`${i}:${line}`} className="reading">
-          {line}
+          {plainLinks(line)}
         </p>
       ))}
       {toHit && toHit.length > 0 && (
@@ -1758,7 +1758,7 @@ export function Breakdown({
           </div>
         </div>
       )}
-      {ending && <p className="reading auth__meta">{ending}</p>}
+      {ending && <p className="reading auth__meta">{plainLinks(ending)}</p>}
     </>
   );
 }
@@ -2209,7 +2209,7 @@ export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }:
           {help ? (
             help.split(/\n\s*\n/).map((paragraph, n) => (
               <p key={n} className="help-choose__text">
-                {paragraph}
+                {plainLinks(paragraph)}
               </p>
             ))
           ) : withBlurbs.length === 0 ? null : (
@@ -2217,7 +2217,7 @@ export function HelpMeChoose({ help, choices = [], defaultOpen = false, extra }:
               {withBlurbs.map((c) => (
                 <li key={c.name} className="help-choose__choice">
                   <span className="help-choose__name">{c.name}</span>
-                  <span className="help-choose__blurb">{c.blurb}</span>
+                  <span className="help-choose__blurb">{plainLinks(c.blurb)}</span>
                 </li>
               ))}
             </ul>

@@ -5,6 +5,7 @@
 // request's id, so a step sent twice is done once; an added line's id is its step's id.
 import type { InventoryLine, ItemCopy } from '../modules/inventory/inventory.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 export type Rec = Record<string, unknown>;
 export type AddPlace = 'carried' | 'bag' | 'on';
@@ -71,7 +72,7 @@ export function owedOf(record: unknown): OwedGroup[] {
   const all = isRecord(record) && Array.isArray(record.gearOwed) ? record.gearOwed.filter(isRecord) : [];
   return all.map((group) => ({
     ...(typeof group.cost === 'string' ? { cost: group.cost } : {}),
-    ...(typeof group.note === 'string' ? { note: group.note } : {}),
+    ...(typeof group.note === 'string' ? { note: plainLinks(group.note) } : {}),
     ...(typeof group.bag === 'string' ? { bag: group.bag } : {}),
     ...(typeof group.base === 'string' ? { base: group.base } : {}),
     ...(group.hidden === true ? { hidden: true as const } : {}),

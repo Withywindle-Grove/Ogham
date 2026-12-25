@@ -10,6 +10,7 @@ import type { InventoryLine } from '../inventory/inventory.ts';
 import { levelGatesOf, xpRulesOf, type XpRules, type XpSource } from '../library/levelUpRules.ts';
 import { optionSpecOn } from '../library/optionGate.ts';
 import type { PartyXpLine } from './partyXp.ts';
+import { plainTrimmed } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -150,7 +151,7 @@ export function foesXpOf(statBlock: Record<string, unknown>, count: number): num
 export function partyXpWords(rulesSets: readonly Record<string, unknown>[]): { rule: string[]; page: string | null } {
   const place = levelGatesOf(rulesSets).gates.find((g) => g.kind === 'place');
   let treasureNote = '';
-  for (const rules of rulesSets) if (isRecord(rules.xp) && isRecord(rules.xp.treasure) && text(rules.xp.treasure.note)) treasureNote = text(rules.xp.treasure.note);
+  for (const rules of rulesSets) if (isRecord(rules.xp) && isRecord(rules.xp.treasure) && text(rules.xp.treasure.note)) treasureNote = plainTrimmed(rules.xp.treasure.note);
   const rule = [...new Set([place?.note ?? '', treasureNote].filter(Boolean))];
   return { rule, page: place?.source ?? null };
 }

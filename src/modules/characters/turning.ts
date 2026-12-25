@@ -5,6 +5,7 @@
 // (the result-band shape) gives its words and its die only. A turning matrix carries no `die` (ds4-Fa): the die is the
 // table's own where it has one (a band table), else the one die its description, or the ability's words, names; two
 // different dice named, or none, is no die (never guessed). No words of the app's own: the screens hold them. Pure.
+import { plainTrimmed } from '../library/linkMarks.ts';
 import { readTable, rangeOf } from '../expedition/tables.ts';
 import { powerIconOf } from '../library/magicTabFields.ts';
 import { readTraitNote, type RuleText } from '../library/ruleText.ts';
@@ -12,7 +13,7 @@ import type { SetIconName } from '../../ui/iconSet.ts';
 import { limitedAbilities } from './playState.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
+const text = (value: unknown): string | null => plainTrimmed(value) || null;
 
 /** One Hit Dice column the turner can affect: a number to reach on the die, or the pack's automatic result as written. */
 export type TurnTarget = { column: string; roll: number } | { column: string; auto: string };
