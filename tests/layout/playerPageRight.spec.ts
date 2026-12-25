@@ -138,15 +138,15 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
           await save(page, `player-right-sheet-${name.toLowerCase()}-${at}`);
           await clean(page);
-          if (name === 'Skills') {
-            await page.getByRole('dialog').getByRole('button', { name: /^Hark/ }).click();
-            const inner = page.getByRole('dialog', { name: 'Hark' });
+          if (name === 'Details') {
+            await page.getByRole('dialog').getByRole('button', { name: /^Class: / }).click();
+            const inner = page.getByRole('dialog', { name: 'Lantern Warden' });
             await expect(inner).toBeInViewport({ ratio: 1 });
-            await save(page, `player-right-sheet-skill-${at}`);
+            await save(page, `player-right-sheet-class-${at}`);
             await clean(page);
             await page.keyboard.press('Escape');
             await expect(inner).toHaveCount(0);
-            await expect(page.getByRole('dialog', { name: 'Skills' })).toBeVisible();
+            await expect(page.getByRole('dialog', { name: 'Details' })).toBeVisible();
           }
           await page.keyboard.press('Escape');
           await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -9,12 +9,13 @@ import { pinnedAtRight } from './pinnedAtRight.ts';
 
 const skill = (code: string, name: string, hits: number, more: object = {}) =>
   ({ code, name, shown: `${hits}-in-6`, odds: null, chance: { hits, sides: 6 }, gmRolls: false, group: 'everyone', ...more }) as unknown as Skill;
-const onOpenSkill = vi.fn();
 const openOath = vi.fn();
+const openFaith = vi.fn();
 const HARK = skill('hark', 'Hark', 2, { hides: [skill('EAR', 'Sharp ears', 1)] });
 const parts = {
-  pinnable: [{ key: 'a', name: 'Oath of light', onOpen: openOath }, { key: 'b', name: 'Lamp-friend' }, { key: 'c', name: 'Steady flame' }],
-  pinned: { skills: [HARK, skill('climb', 'Climb', 3)], onOpenSkill },
+  pinnable: [{ key: 'a', name: 'Oath of light', onOpen: openOath }, { key: 'b', name: 'Lamp-friend' }, { key: 'c', name: 'Steady flame' }, { key: 'd', name: 'Lantern faith', onOpen: openFaith }],
+  books: { abilities: [{ id: 'class:0', name: 'Oath of light' }] },
+  pinned: { skills: [HARK, skill('climb', 'Climb', 3)] },
 };
 const page = (key: string, label: string, words: string, more: Partial<DetailPage> = {}): DetailPage => ({ key, label, heading: label, words, blocks: [], source: '', packId: null, ...more });
 const pages: DetailPages = {
@@ -45,14 +46,15 @@ describe('the tiles pinned at the right (#1837)', () => {
     expect(at({ kind: 'trait', key: 'Steady flame' }, { kind: 'trait', key: 'Turn the drowned' }, { kind: 'spell', key: 'hush' }, { kind: 'skill', key: 'gone' }, { kind: 'reference', key: 'fen:drowned' }, { kind: 'detail', key: 'eyes' })).toEqual([]);
   });
 
-  // Purpose: a tap opens the thing's own entry, a detail's being its page of the Details book (#1839); an ability with
-  // none gives null, so the page opens the Abilities sheet.
-  it('opens each thing’s own entry', () => {
-    const opens = at({ kind: 'skill', key: 'climb' }, { kind: 'trait', key: 'Oath of light' }).map((t) => t.open);
-    for (const open of opens) (open as () => void)();
-    expect(onOpenSkill).toHaveBeenCalledWith(parts.pinned.skills[1]);
-    expect(openOath).toHaveBeenCalledOnce();
+  // Purpose: a tap opens the book at the thing's page (a folded skill's at the row that stands for it; a detail's in the
+  // Details book, #1839), and an ability with no page there its own entry; one with neither gives null, so the page
+  // opens Details.
+  it('opens each thing’s own page or entry', () => {
+    expect(at({ kind: 'skill', key: 'EAR' }, { kind: 'trait', key: 'Oath of light' }).map((t) => t.open)).toEqual([{ book: 'skills', at: 'hark' }, { book: 'abilities', at: 'class:0' }]);
+    expect(openOath).not.toHaveBeenCalled();
     expect(at({ kind: 'detail', key: 'class' }, { kind: 'detail', key: 'detail:looks' }).map((t) => t.open)).toEqual([{ detail: 'class' }, { detail: 'detail:looks' }]);
+    (at({ kind: 'trait', key: 'Lantern faith' })[0]!.open as () => void)();
+    expect(openFaith).toHaveBeenCalledOnce();
     expect(at({ kind: 'trait', key: 'Lamp-friend' })[0]!.open).toBeNull();
     expect(at({ kind: 'reference', key: 'fen:years' })[0]!.open).toEqual({ rule: 'fen:years' });
   });

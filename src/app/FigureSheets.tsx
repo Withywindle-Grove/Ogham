@@ -251,6 +251,9 @@ export function SkillRollLine({ roll }: { roll: SkillRoll }) {
   );
 }
 
+/** What stands in the place of a skill's words where the pack has none. */
+export const NO_SKILL_WORDS = "Your setting doesn't describe what this skill does. Ask your GM how it works at your table.";
+
 /**
  * A skill's breakdown sheet (tfs-1, 2026-11-19): one top line on what succeeds and what to roll ("Succeeds on a 5+,",
  * the die's glyph, "roll 1d6"; a skill rolled another way keeps today's words, ⚑ 13), whether the GM rolls it, then
@@ -286,7 +289,7 @@ export function SkillSheet({
       title={skill.name}
       figure={roll ? <SkillRollLine roll={roll} /> : top}
       lines={skill.text ? [...parts, skill.text] : parts}
-      {...(skill.text ? {} : { ending: "Your setting doesn't describe what this skill does. Ask your GM how it works at your table." })}
+      {...(skill.text ? {} : { ending: NO_SKILL_WORDS })}
       source={source}
       footAction={
         onMovePoints ? (

@@ -3,7 +3,8 @@
 //   - The star line and the pinned half tiles, two across; with nothing pinned, neither (`pinnedAtRight`).
 //   - Character, Domain, Rules. One open at a time, its three tiles under the row; a second tap closes it.
 //   - A tile not built yet, or with nothing behind it, looks unavailable and says why on its tap.
-// Until #1838 and #1840 the Skills, Abilities and Reference tiles open the parts today's page draws.
+// Skills and Abilities open one book each (#1838; `PinnableBook`), Details its own (#1839; `DetailsBook`), a pinned one's
+// tile at its page. Until #1840 the Reference tile opens the part today's page draws.
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
@@ -22,13 +23,14 @@ import { Icon } from '../../ui/icons.tsx';
 import { scrollIntoViewOwn } from '../../ui/ownScroll.ts';
 import { RaisedTile, RaisedTiles } from '../../ui/RaisedTile.tsx';
 import { StarLine } from '../../ui/StarLine.tsx';
-import type { PinnableRow, SheetParts } from '../CharacterSheet.tsx';
+import type { SheetParts } from '../CharacterSheet.tsx';
 import { PlayerNotesSheet } from '../player/PlayerNotesSheet.tsx';
 import { PurseSheet } from '../PurseSheet.tsx';
 import { chapterFor } from '../RuleChapter.tsx';
 import { RuleReader } from '../RuleReader.tsx';
 import { DetailsBook } from './DetailsBook.tsx';
-import { pinnedAtRight } from './pinnedAtRight.ts';
+import { PinnableBook } from './PinnableBook.tsx';
+import { pinnedAtRight, type BookPlace } from './pinnedAtRight.ts';
 import './PlayerPageRight.css';
 
 /** What the Player screen gives the right, beside the sheet's own parts. */
@@ -38,13 +40,11 @@ export type RightData = {
   campaignId: string;
   character: { id: string; name: string; ownerUserId: string | null; level: number };
   pins: readonly Pin[];
-  /** The Pin star of one thing, named; null before the play state is read. */
-  star: (kind: PinKind, key: string, name: string) => ReactNode;
   /** The abilities with uses and the acts with their own button: pinned, they stand at the left (#1835). */
   acts: readonly PinnableAbility[];
   setting: CampaignSetting | null;
-  /** Today's list of the abilities with uses, for the Abilities tile until #1839. */
-  traits: ((pinnable: readonly PinnableRow[]) => ReactNode) | undefined;
+  /** The star that pins a thing by its kind and key, or takes its pin off; its name is said with it. None before the play state is read. */
+  star: (kind: PinKind, key: string, name: string) => ReactNode;
   /** The character has a Magic tab. */
   magic: boolean;
   onOpenMagic: () => void;
@@ -63,7 +63,7 @@ export function RightPlace({ place }: { place: Ref<HTMLDivElement> }) {
 
 type TileIcon = ComponentProps<typeof Icon>['name'];
 type Group = 'character' | 'domain' | 'rules';
-type Sheet = 'skills' | 'abilities' | 'purse' | 'notes' | { rule: string | null } | { detail: string | null };
+type Sheet = BookPlace | 'purse' | 'notes' | { rule: string | null } | { detail: string | null };
 
 /** `place` is where the page has it (`RightPlace`). What is open is held here, over it: turning a tablet moves the place. */
 export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTMLElement | null; data: RightData; parts: SheetParts; fullSheet: ReactNode }) {
@@ -109,7 +109,7 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
                 aria-label={[p.name, p.percent ?? p.words].filter(Boolean).join(', ')}
                 onClick={() => {
                   if (typeof p.open === 'function') p.open();
-                  else setSheet(p.open ?? 'abilities');
+                  else setSheet(p.open ?? { detail: null });
                 }}
               >
                 <span>
@@ -132,8 +132,8 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
           <div ref={tiles} className="page-groups__tiles">
             {group === 'character' && (
               <RaisedTiles key={group} label="Character">
-                {tile('Skills', 'bullseye', () => setSheet('skills'))}
-                {tile('Abilities', 'heraldic-sun', () => setSheet('abilities'))}
+                {tile('Skills', 'bullseye', () => setSheet({ book: 'skills', at: null }))}
+                {tile('Abilities', 'heraldic-sun', () => setSheet({ book: 'abilities', at: null }))}
                 {tile('Details', 'scroll-unfurled', () => setSheet({ detail: null }))}
               </RaisedTiles>
             )}
@@ -159,19 +159,16 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
   return (
     <>
       {place && createPortal(shown, place)}
-      {sheet === 'skills' && (
-        <Dialog label="Skills" firstRow={null} onClose={close}>
-          {parts.skills || <p className="auth__meta">No skills.</p>}
-        </Dialog>
-      )}
-      {/* The rest of the sheet's rows stay drawn, hidden, while Abilities is shut: the sheet's own pop-ups open from there. */}
-      {sheet === 'abilities' ? (
-        <Dialog label="Abilities" firstRow={null} onClose={close}>
-          {data.traits?.(parts.pinnable)}
-          {fullSheet}
-        </Dialog>
-      ) : (
-        <div hidden>{fullSheet}</div>
+      {/* The sheet's own rows stay drawn, hidden: the pop-ups it opens over a page or for a detail are theirs. */}
+      <div hidden>{fullSheet}</div>
+      {sheet !== null && typeof sheet === 'object' && 'book' in sheet && (
+        <PinnableBook
+          label={sheet.book === 'skills' ? 'Skills' : 'Abilities'}
+          pages={parts.books[sheet.book]}
+          at={sheet.at}
+          star={({ kind, pinKeys, name }) => data.star(kind, pinKeys.find((key) => data.pins.some((p) => p.kind === kind && p.key === key)) ?? pinKeys[0], name)}
+          onClose={close}
+        />
       )}
       {sheet !== null && typeof sheet === 'object' && 'detail' in sheet && (
         <DetailsBook db={db} campaignId={campaignId} setting={setting} pages={details} level={character.level} at={sheet.detail} star={(key, name) => data.star('detail', key, name)} onClose={close} />

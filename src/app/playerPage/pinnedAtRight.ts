@@ -9,9 +9,13 @@ import type { ChapterPack } from '../../modules/library/gearRules.ts';
 
 /** The sheet's parts this reads; `SheetParts` (CharacterSheet.tsx) has them. */
 export interface PinnableParts {
-  pinned: { skills: readonly Skill[]; onOpenSkill: (skill: Skill) => void };
+  pinned: { skills: readonly Skill[] };
   pinnable: readonly { name: string; onOpen?: () => void }[];
+  books: { abilities: readonly { id: string; name: string }[] };
 }
+
+/** Skills or Abilities, open at a page; null: at its first. */
+export type BookPlace = { book: 'skills' | 'abilities'; at: string | null };
 
 /** One pinned tile: its name; a skill's percent at its right, or a detail's words under it. */
 export interface PinnedTile {
@@ -19,9 +23,10 @@ export interface PinnedTile {
   name: string;
   percent?: string;
   words?: string;
-  /** What its tap opens; null: the Abilities sheet. */
-  open: (() => void) | { rule: string } | { detail: string } | null;
+  /** What its tap opens; null: Details. */
+  open: (() => void) | { rule: string } | BookPlace | { detail: string } | null;
 }
+
 /**
  * The tiles, in the player's order. `acts` are the abilities with uses and the acts with their own button, which stand at
  * the left. `chapters` are the rules this reader may read. A skill folded into another's row (`Skill.hides`) shows as
@@ -31,7 +36,7 @@ export interface PinnedTile {
 export function pinnedAtRight(pins: readonly Pin[], parts: PinnableParts, pages: DetailPages<unknown>, acts: readonly PinnableAbility[], chapters: readonly ChapterPack[]): PinnedTile[] {
   const details = new Map([...pages.who, ...pages.own].map((page) => [page.key, page]));
   const rules = new Map(chapters.flatMap((pack) => pack.sections.map((s) => [referencePinKey(pack.packId, s.key), s.title] as const)));
-  const { skills, onOpenSkill } = parts.pinned;
+  const { skills } = parts.pinned;
   const codes = new Set(everySkill(skills).map((s) => s.code));
   const { right } = placePins(pins, {
     // A spell stands at the left alone (#1835).
@@ -44,14 +49,16 @@ export function pinnedAtRight(pins: readonly Pin[], parts: PinnableParts, pages:
   const tiles = right.map(({ kind, key }): PinnedTile => {
     if (kind === 'skill') {
       const skill = skills.find((s) => s.code === key) ?? skills.find((s) => s.hides?.some((h) => h.code === key))!;
-      return { key: `skill:${skill.code}`, name: skill.name, percent: skillPercent(skill), open: () => onOpenSkill(skill) };
+      return { key: `skill:${skill.code}`, name: skill.name, percent: skillPercent(skill), open: { book: 'skills', at: skill.code } };
     }
     if (kind === 'detail') {
       const { label, words } = details.get(key)!;
       return { key: `detail:${key}`, name: label, words, open: { detail: key } };
     }
     if (kind === 'reference') return { key: `reference:${key}`, name: rules.get(key)!, open: { rule: key } };
-    return { key: `trait:${key}`, name: key, open: parts.pinnable.find((r) => r.name === key)?.onOpen ?? null };
+    // The alignment has no page among the abilities: its own entry, else Details.
+    const page = parts.books.abilities.find((p) => p.name === key);
+    return { key: `trait:${key}`, name: key, open: page ? { book: 'abilities', at: page.id } : (parts.pinnable.find((r) => r.name === key)?.onOpen ?? null) };
   });
   return tiles.filter((t, i) => tiles.findIndex((other) => other.key === t.key) === i);
 }

@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { playerActionTextFields, ruleTextCheck, ruleTextContext, ruleTextFields, ruleTextFileCheck, traitNoteFields } from './pack-rule-text.mjs';
+import { playerActionTextFields, ruleTextCheck, ruleTextContext, ruleTextFields, ruleTextFileCheck, skillNoteFields, traitNoteFields } from './pack-rule-text.mjs';
 import { RULE_TEXT_PATH } from './pack-town.mjs';
 import { formatNotes } from './pack-format.mjs';
 
@@ -311,6 +311,23 @@ describe('pack:check on a trait note (tfb-5)', () => {
     p.classes[0].abilities[1].note = { blocks: [{ p: 'See [[table:eel-weirs|the weirs]].' }] };
     expect(ruleTextFileCheck(p).warnings).toEqual([]);
     expect(formatNotes(p).filter((n) => n.includes('eel-weirs'))).toHaveLength(1);
+  });
+});
+
+describe("pack:check on a skill's words in blocks (#1838)", () => {
+  // Purpose: a skill's words in blocks are checked on the rules set and on the class, a malformed block is refused with
+  // its place, and plain words need nothing.
+  it('checks both places a skill is described, and leaves plain words alone', () => {
+    const p = {
+      ...traitPack(),
+      rulesSets: [{ id: 'reed-rules', skills: [{ id: 'hark', notes: 'Hears a door.' }, { id: 'climb', notes: { blocks: [{ p: 'Climbs.' }, { lead: 'Alone' }] } }] }],
+    };
+    p.classes[0].skills = { names: { snare: 'Set a snare' }, notes: { snare: { blocks: [{ list: ['By night'] }, { quote: 'No.' }] }, creep: 'Moves unheard.' } };
+    expect(skillNoteFields(p).map(([path]) => path)).toEqual(['rulesSets[0].skills[1].notes', 'classes[0].skills.notes.snare']);
+    const { errors } = ruleTextFileCheck(p);
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toBe('rulesSets[0].skills[1].notes: block 2 (lead "Alone") has no text; left out.');
+    expect(errors[1]).toMatch(/^classes\[0\]\.skills\.notes\.snare: block 2 .*no known marker/);
   });
 });
 

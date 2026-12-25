@@ -165,6 +165,15 @@
   background: none;
 }
 
+/* Its colours as drawn (99-P8, 99-Q5): quiet until it is pinned. */
+.open-book__led > .pin-star {
+  color: var(--muted);
+}
+
+.open-book__led > .pin-star[aria-pressed='true'] {
+  color: var(--accent);
+}
+
 .open-book__page {
   flex: 1;
   min-inline-size: 0;

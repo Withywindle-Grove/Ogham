@@ -52,7 +52,7 @@ import {
 import { downAtOf } from "../modules/characters/hp.ts";
 import { LoadSummary } from "./LoadSummary.tsx";
 import { BURDEN_HEADING } from "../modules/inventory/burdenWords.ts";
-import { PrimeXpTable } from "../ui/creation.tsx";
+import { PrimeXpTable, type EntrySection } from "../ui/creation.tsx";
 import { Embers } from "../ui/Embers.tsx";
 import { primeXpBands } from "../modules/characters/creationSteps.ts";
 import { Portrait } from "./Portrait.tsx";
@@ -99,6 +99,7 @@ import {
   languageEntries,
   raceEntry,
   traitEntry,
+  traitPage,
   type EntryContext,
   type ValueEntry,
 } from "../modules/characters/listEntries.ts";
@@ -120,6 +121,7 @@ import { languageList } from "../modules/characters/creationGuide.ts";
 import { detailPages, type DetailPages } from "../modules/characters/detailPages.ts";
 import { moreLanguages } from "./moreLanguages.ts";
 import { useOnline } from "../ui/creation.tsx";
+import { EntryPage, FigurePage, SkillPage, type BookPage } from "./BookPages.tsx";
 import { LinkedEntry } from "./LinkedEntry.tsx";
 import { SpreadEntry } from "./SpreadEntry.tsx";
 import {
@@ -331,10 +333,12 @@ export type SheetParts = {
    * to the Player tab's list, each with the tap that opens its own pop-up (its entry, or how it's worked out).
    */
   pinnable: PinnableRow[];
-  /** What the new Player tab's pinned tiles need (#1837): the skills as listed, and a tap on one. */
-  pinned: { skills: readonly Skill[]; onOpenSkill: (skill: Skill) => void };
+  /** What the new Player tab's pinned tiles need (#1837): the skills as listed. */
+  pinned: { skills: readonly Skill[] };
   /** The new Player tab's Details (#1839), worked out when asked for: today's tab has its own lines (`details`). */
   detailPages: () => DetailPages<ReactNode>;
+  /** The new Player tab's Skills and Abilities (#1838): each name with its page. */
+  books: { skills: readonly BookPage[]; abilities: readonly BookPage[] };
 };
 
 /**
@@ -360,6 +364,8 @@ type FootRow = {
   roll?: AbilityRoll;
   /** Its uses, as plain embers after the name (lsc-6 round 3; 91-F1, 91-F2): left an ember each, spent a ring each. */
   uses?: { left: number; spent: number };
+  /** Its page in the new Player tab's Abilities (#1838), and the level it comes at when not gained yet. */
+  book?: { entry: ValueEntry; later: number | null };
 };
 
 /**
@@ -1362,7 +1368,7 @@ function SheetView({
   // A value from a pack list opens its entry (ct3-11): the kindred, the calling, the alignment, each language, a trait.
   const [entry, setEntry] = useState<ValueEntry | null>(null);
   // A trait's bonus hit points asked for (pp-33; page 66, 66-B1): the ask in its entry's place.
-  const [askingBonus, setAskingBonus] = useState<ValueEntry | null>(null);
+  const [askingBonus, setAskingBonus] = useState<{ entry: ValueEntry; inBook: boolean } | null>(null);
   const entryCtx: EntryContext | null = setting
     ? {
         all: setting.all,
@@ -1595,7 +1601,7 @@ function SheetView({
     return found && entryCtx ? entryCtx.packName(found.packId) : "";
   };
   const traits = traitsOf(figures.race, figures.klass);
-  const traitEntryOf = (key: string) => {
+  const traitEntryOf = (key: string, asPage = false) => {
     const t = traits.find((x) => x.key === key);
     if (!t) return null;
     const [kind, ref] =
@@ -1603,7 +1609,7 @@ function SheetView({
         ? ["class", character.classRef]
         : ["race", character.raceRef];
     // Its Counts line (pp-14, #627): a kindred's trait's bonus hit points for this level.
-    const opened = traitEntry(
+    const opened = (asPage ? traitPage : traitEntry)(
       t,
       packOf(kind, ref),
       countsContext(rulesSets, character.level),
@@ -1648,6 +1654,8 @@ function SheetView({
       .filter(Boolean)
       .join(", ");
   };
+  /** What a row's page in the Player tab's Abilities reads (#1838); none for a figure that is worked out. */
+  const bookOf = (entry: ValueEntry | null | undefined, later: number | null = null) => (entry ? { book: { entry, later } } : {});
   // A gained ability with a roll (plf-8; frame 53-1) shows the skill row's figure in the place, alone (pfb-3): its uses
   // and "drawback" stay in its pop-up and in what is heard, the chance after the name. Not gained yet: "at level N".
   const traitRows = (ids: readonly string[]): FootRow[] =>
@@ -1667,6 +1675,7 @@ function SheetView({
           ...(chip.uses > 0 && chip.laterLevel === null
             ? { uses: { left: chip.uses - chip.spent, spent: chip.spent } }
             : {}),
+          ...bookOf(traitEntryOf(chip.key, true), chip.laterLevel),
         };
       });
   // Advancement (sr-5): the experience bar under Level, the prime bonus as an Abilities row, the title by the name.
@@ -2375,6 +2384,7 @@ function SheetView({
       onOpen: () => setEntry(opened),
       ...(p.roll ? { roll: p.roll } : {}),
       ...(p.uses ? { uses: { left: p.uses.count - spent, spent } } : {}),
+      ...bookOf(opened),
     };
   });
   // Abilities (A2): the class's abilities (and those from options), the experience bonus, the secondary skill.
@@ -2403,6 +2413,7 @@ function SheetView({
             figure: shown(secondaryField.key),
             said: `${secondaryField.label} ${shown(secondaryField.key)}`,
             onOpen: secondaryOpen(secondaryField),
+            ...bookOf(entryCtx && fieldEntries(entryCtx, secondaryField, values[secondaryField.key], fieldDefs)[0]),
           },
         ]
       : []),
@@ -2899,6 +2910,100 @@ function SheetView({
     });
   };
 
+  // An entry's labelled lines, in its pop-up and on its page: its roll (plf-9; frame 53-2; a page draws its own), what is
+  // left of its uses, the pack's, and after a Counts line the bonus hit points to take (pp-33; page 66, 66-A1).
+  const entryHeadings = (
+    of: ValueEntry,
+    withRoll: boolean,
+    take: { onAsk: () => void; onClose: () => void },
+  ): EntrySection[] =>
+    withBonusTake<EntrySection>(
+      [
+        ...(withRoll && of.roll
+          ? [
+              {
+                label: "Roll",
+                content: <AbilityRollWords roll={of.roll} />,
+                lineClass: ABILITY_ROLL_LINE,
+              },
+            ]
+          : []),
+        ...(of.uses
+          ? [
+              {
+                label: of.uses.label,
+                beside: true,
+                content: (
+                  <Embers
+                    left={of.uses.left}
+                    spent={of.uses.spent}
+                    kind="plain"
+                    said={`${of.uses.left} of ${of.uses.left + of.uses.spent} left`}
+                  />
+                ),
+              },
+            ]
+          : []),
+        ...of.headings,
+      ],
+      bonusTake?.(of, { asking: false, onBack: () => undefined, ...take }),
+    );
+
+  // The new Player tab's Skills and Abilities (#1838; 99-P8 to P11). Abilities: what is gained, the setting's own
+  // figures, then what comes at a later level. The alignment is a detail (#1839).
+  const skillPages = skills.map((skill): BookPage => ({
+    id: skill.code,
+    name: skill.name,
+    kind: "skill",
+    pinKeys: [skill.code, ...(skill.hides ?? []).map((h) => h.code)],
+    later: false,
+    page: () => (
+      <SkillPage
+        skill={skill}
+        roll={skillRollOf(skill.code, explaining, rulesSets)}
+        raceWord={stepTitle(rulesSets, "race", STEP_TITLES.race)}
+        expertise={expertiseOf(skill)}
+        source={skill.group === "class" ? classSource : figureSourceOf(setting, "skills", character.classRef)}
+      />
+    ),
+  }));
+  const abilityRowsInBook = [
+    ...abilityRows,
+    ...traitsRows.filter((r) => r.key !== "alignment"),
+    ...pickedGroups.flatMap((g) => g.entries.map((e): FootRow => ({ key: `picked:${e.key}`, name: e.name, figure: "", said: e.name, ...bookOf(e) }))),
+  ];
+  // 0 gained, 1 worked out, then the later ones by their level (always 2 or more).
+  const placeInBook = (r: FootRow) => (!r.book ? 1 : (r.book.later ?? 0));
+  const abilityPages = [...abilityRowsInBook]
+    .sort((a, b) => placeInBook(a) - placeInBook(b))
+    .map((r): BookPage => {
+      const { book } = r;
+      const key = r.key === "xp-bonus" ? "explain:xpBonus" : r.key === "secondary" && secondaryField ? `figure:${secondaryField.key}` : r.key;
+      return {
+        id: r.key,
+        name: r.name,
+        kind: "trait",
+        pinKeys: [r.name],
+        later: !!book && book.later !== null,
+        page: () =>
+          book ? (
+            <EntryPage
+              entry={book.entry}
+              headings={entryHeadings(book.entry, false, { onAsk: () => setAskingBonus({ entry: book.entry, inBook: true }), onClose: () => undefined })}
+              later={book.later}
+              db={linksFrom.db}
+              campaignId={linksFrom.campaignId}
+              tableOf={setting ? tablesOf(setting.all, book.entry.packId ?? null) : undefined}
+              onChip={(id) => entryCtx && setEntry(classEntry(entryCtx, id))}
+            />
+          ) : (
+            <FigurePage figure={r.figure} lines={(explained[key]?.lines ?? []).map(commas)} source={explained[key] ? figureSource(key) : null}>
+              {key === "explain:xpBonus" && <PrimeXpTable bands={classEntryFound ? primeXpBands(rulesSets, classEntryFound, scores) : null} />}
+            </FigurePage>
+          ),
+      };
+    });
+
   // Hosted (dec-13 C1): the same blocks, placed by the Player screen; the sheets they open stay here.
   const body = hosted ? (
     hosted({
@@ -2926,9 +3031,9 @@ function SheetView({
       pinnable: pinnableRows,
       pinned: {
         skills,
-        onOpenSkill: setOpenSkill,
       },
       detailPages: pagesOfDetails,
+      books: { skills: skillPages, abilities: abilityPages },
     })
   ) : (
     <>
@@ -2976,46 +3081,13 @@ function SheetView({
           lead={entry.lead}
           description={entry.description}
           // An ability's roll (plf-9; frame 53-2): one labelled line, "Roll", between its words and "From".
-          headings={withBonusTake(
-            [
-              ...(entry.roll
-                ? [
-                    {
-                      label: "Roll",
-                      content: <AbilityRollWords roll={entry.roll} />,
-                      lineClass: ABILITY_ROLL_LINE,
-                    },
-                  ]
-                : []),
-              ...(entry.uses
-                ? [
-                    {
-                      label: entry.uses.label,
-                      beside: true,
-                      content: (
-                        <Embers
-                          left={entry.uses.left}
-                          spent={entry.uses.spent}
-                          kind="plain"
-                          said={`${entry.uses.left} of ${entry.uses.left + entry.uses.spent} left`}
-                        />
-                      ),
-                    },
-                  ]
-                : []),
-              ...entry.headings,
-            ],
-            // After its Counts line, a trait's bonus hit points to take (pp-33; page 66, 66-A1).
-            bonusTake?.(entry, {
-              asking: false,
-              onAsk: () => {
-                setAskingBonus(entry);
-                setEntry(null);
-              },
-              onBack: () => undefined,
-              onClose: () => setEntry(null),
-            }),
-          )}
+          headings={entryHeadings(entry, true, {
+            onAsk: () => {
+              setAskingBonus({ entry, inBook: false });
+              setEntry(null);
+            },
+            onClose: () => setEntry(null),
+          })}
           onChip={(id) => entryCtx && setEntry(classEntry(entryCtx, id))}
           onClose={() => setEntry(null)}
           asSheet
@@ -3028,11 +3100,12 @@ function SheetView({
         />
       )}
       {askingBonus &&
-        bonusTake?.(askingBonus, {
+        bonusTake?.(askingBonus.entry, {
           asking: true,
           onAsk: () => undefined,
           onBack: () => {
-            setEntry(askingBonus);
+            // Asked from its page, the book is still open under this.
+            if (!askingBonus.inBook) setEntry(askingBonus.entry);
             setAskingBonus(null);
           },
           onClose: () => setAskingBonus(null),

@@ -106,7 +106,12 @@ export function OpenBook({
           <ul className="open-book__list" {...(group.name !== null ? { 'aria-labelledby': `${nameId}-${group.id}` } : {})}>
             {group.sections.map((section) => (
               <li key={section.id} className={section.lead ? 'open-book__led' : undefined}>
-                {section.lead}
+                {/* What a lead opens (why a star could not pin) is a pop-up of its own form, not the book's. */}
+                {section.lead && (
+                  <SheetScope.Provider value={false}>
+                    <BookTypeScope.Provider value={false}>{section.lead}</BookTypeScope.Provider>
+                  </SheetScope.Provider>
+                )}
                 <button
                   type="button"
                   ref={section.id === (shownId ?? lastRead) ? current : undefined}
