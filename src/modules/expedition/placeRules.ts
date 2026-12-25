@@ -69,7 +69,7 @@ export interface ChainEntry {
   /**
    * The ids the place had before that now read as it, judged across the whole pack (`loadPlaceChain`; ticket #469): an
    * old id still one of the pack's places, or claimed by another place too, is left out. The players' reads do the same
-   * (private.switch_names_place, 20261226020325_fix_2064_switch_after_rename.sql), but keep one that two places claim for
+   * (private.switch_names_place, 20261226021625_fix_2064_switch_after_rename.sql), but keep one that two places claim for
    * the place they find by it. Absent on a chain built without the pack: `oldIdsOf` then reads the chain.
    */
   oldIds?: readonly string[];

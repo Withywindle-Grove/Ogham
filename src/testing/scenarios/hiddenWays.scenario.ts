@@ -8,7 +8,7 @@ import { loadWaysOn } from '../../modules/library/waysOn.ts';
 import { inTheHall, reveal, sent, type Entry } from './gullTower.ts';
 import type { Scenario } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261226020450_doors_1955_updates_and_own_states.sql';
+const MIGRATION = 'supabase/migrations/20261226021627_doors_1955_updates_and_own_states.sql';
 const mirrors = { rule: `public.campaign_ways_on in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' };
 
 /** A way from the hall to the store. */

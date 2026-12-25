@@ -14,7 +14,7 @@ import { atTheLoft, everything, eyes, GLOW, KEEN, keeperPack, LETTERS, loftPack,
 import type { Row } from './sceneBuilder.ts';
 import type { Scenario, ScenarioContext } from './scenario.ts';
 
-const mirrors = { rule: 'public.give_find, private.write_down_sent, private.magic_spot in supabase/migrations/20261226021122_scene_2113_sent_items_written_down.sql', test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/scene-2113-sent-items.test.ts' };
+const mirrors = { rule: 'public.give_find, private.write_down_sent, private.magic_spot in supabase/migrations/20261226021638_scene_2113_sent_items_written_down.sql', test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/scene-2113-sent-items.test.ts' };
 
 const magic = (text: string | undefined, name: string, ...properties: Row[]): Row => ({ ...(text === undefined ? {} : { text }), itemId: 'sl-rusty-key', magicItem: { name, properties } });
 const HERON = 'Key of the Grey Heron';

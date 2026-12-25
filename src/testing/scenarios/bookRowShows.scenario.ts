@@ -17,9 +17,9 @@ import { BOOK_ROW_BLOCKS, BOOK_ROW_CASES, BOOK_ROW_CREATURES, BOOK_ROW_HAZARDS, 
 import type { CampaignHandle, CharacterHandle, PlaceHandle, Row } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223010000_m1_1657_place_rows_shown.sql';
-const PERSON_BOX = 'supabase/migrations/20261226010405_scene_2058_person_box.sql';
-const TABLE_TITLES = 'supabase/migrations/20261226020921_scene_2092_table_titles.sql';
+const MIGRATION = 'supabase/migrations/20261226021542_m1_1657_place_rows_shown.sql';
+const PERSON_BOX = 'supabase/migrations/20261226021621_scene_2058_person_box.sql';
+const TABLE_TITLES = 'supabase/migrations/20261226021635_scene_2092_table_titles.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m1-1657-place-rows-shown.test.ts' });
 
 /** The invented pack: the mill whose text is `blocks`, its people, and a town with a place in it. */

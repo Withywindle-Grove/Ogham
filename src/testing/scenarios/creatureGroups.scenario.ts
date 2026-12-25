@@ -31,7 +31,7 @@ const REEDS = {
 export const scenarios: Scenario[] = [
   {
     says: 'an encounter with two groups of one creature keeps both, each with its number and its hit points; the other side goes by the creature’s name, its XP is one row with the sum, and no player reads a group’s mark or its hit points',
-    mirrors: { rule: 'public.meet_encounter in supabase/migrations/20261226010414_fight_2074_multiplied_count.sql, and the policies of public.waiting_encounters', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    mirrors: { rule: 'public.meet_encounter in supabase/migrations/20261226021622_fight_2074_multiplied_count.sql, and the policies of public.waiting_encounters', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const campaign = await ctx.build.campaign({ mode: 'adventure' });
       await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });

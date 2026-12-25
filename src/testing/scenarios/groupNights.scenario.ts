@@ -21,7 +21,7 @@ import { addStatus } from '../../modules/expedition/statusPlay.ts';
 import type { CampaignHandle, CharacterHandle } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223210000_m13_1804_group_nights.sql';
+const MIGRATION = 'supabase/migrations/20261226021555_m13_1804_group_nights.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m13-1804-group-nights.test.ts' });
 const registry = createAppRegistry();
 

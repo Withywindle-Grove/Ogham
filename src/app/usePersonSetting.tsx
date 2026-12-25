@@ -6,6 +6,7 @@ import { carriesAnything, personHolds, personOf, type PersonHolds } from '../mod
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
+import { rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
 import { withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { treasureIcon } from './HoardSheet.tsx';
@@ -64,8 +65,9 @@ export function usePersonSetting({ db, userId, campaignId, here, opened, placePa
         // Her coin and priced lumps count as carried (EB4): a person who carries only coin opens her sheet too.
         if (person && found && carriesAnything(found)) holds.set(key, { name: person.name.trim() || 'Someone', holds: found, from: rev === undefined ? null : { pack: person.packId, rev } });
       }
-      // The setting's coins, for coin's words and what a send may hand out: of the rules sets in force (#2048).
-      const coins = denominationsOf(withRulesSetsInForce(rows.packs, entries).flatMap((e) => (e.kind === 'rulesSet' ? [e.data] : [])));
+      // The setting's coins, for coin's words and what a send may hand out: of the rules sets in force, in the
+      // order of the stack (#2048).
+      const coins = denominationsOf(rulesSetsLowestFirst(rows.packs, withRulesSetsInForce(rows.packs, entries)));
       // What each thing does and its icon, by the library entry a held line names.
       const carried = new Set([...holds.values()].flatMap(({ holds: h }) => h.things.flatMap((t) => t.libraryEntryId ?? [])));
       const info = new Map(entries.flatMap((e): [string, HeldInfo][] => (e.entryId && carried.has(e.entryId) ? [[e.entryId, { icon: treasureIcon({ kind: 'thing' }, e), about: plainLinks(itemRowParts(e.data).rule ?? '') }]] : [])));

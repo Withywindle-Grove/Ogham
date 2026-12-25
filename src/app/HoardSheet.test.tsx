@@ -36,6 +36,16 @@ describe("the setting a hoard reads", () => {
     expect(sendOf(doll.rows, setting.libraryIds).things).toEqual([{ name: 'A rag doll.', qty: 1 }]);
   });
 
+  // Purpose (#2048): two packs that each list a coin: the top pack's word is read, in whatever order their entries came;
+  // a rules set marked as switched off gives none.
+  it('reads the coins by the order of the packs, and by no rules set switched off', () => {
+    const rules = (packId: string, label: string, optionOff?: string) => ({ packId, kind: 'rulesSet' as const, packEntryId: `${packId}-rules`, name: 'Rules', data: { currency: [{ key: 'ring', label, valueInBase: 1 }] }, ...(optionOff ? { optionOff } : {}) });
+    const packs = [{ packId: 'pack-top' }, { packId: 'pack-low' }];
+    const [top, low] = [rules('pack-top', 'rings'), rules('pack-low', 'loops')];
+    for (const entries of [[top, low], [low, top]]) expect(hoardSettingOf(entries, [], packs).coins.map((c) => c.label)).toEqual(['rings']);
+    expect(hoardSettingOf([rules('pack-top', 'rings', 'ring-money=on'), low], [], packs).coins.map((c) => c.label)).toEqual(['loops']);
+  });
+
   // Purpose (KG-6, P-7): the setting tells the hoard each item's bundle, by its bare id and by the setting's "<meta.id>:
   // <id>", so a find of one bundle of ten reed arrows sends ten; an item with no bundle, or one that isn't a whole
   // number over 1, counts one.

@@ -10,7 +10,7 @@ import { readPackJson } from '../../modules/library/packFile.ts';
 import { ARROWS, arrows, destroy, left, send, type Mill } from './partOfAStack.scenario.ts';
 import { leaksIn, readText, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const mirrors = { rule: 'public.scene_place_rows in supabase/migrations/20261223010000_m1_1657_place_rows_shown.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' };
+const mirrors = { rule: 'public.scene_place_rows in supabase/migrations/20261226021542_m1_1657_place_rows_shown.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' };
 const WORDS = 'Twelve reed arrows lie under a loose board, beside a wet cloak.';
 
 /** The party at a mill whose row tells of the arrows and of more, and the row's address. */

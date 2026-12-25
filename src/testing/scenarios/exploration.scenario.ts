@@ -17,7 +17,7 @@ import { WAY_CASES, type WayCasePlace } from '../wayOfExploringCases.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle, Row } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223113000_m4_1663_region_switches_and_way.sql';
+const MIGRATION = 'supabase/migrations/20261226021548_m4_1663_region_switches_and_way.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m4-1663-region-switches-and-way.test.ts' });
 
 function fenPack(locations: Row[]): ReadPack {

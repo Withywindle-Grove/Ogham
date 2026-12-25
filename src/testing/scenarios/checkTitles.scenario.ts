@@ -9,7 +9,7 @@ import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import type { Row } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261226021025_scene_2155_check_titles.sql';
+const MIGRATION = 'supabase/migrations/20261226021637_scene_2155_check_titles.sql';
 const mirrors = { rule: `private.check_players_titles in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/hidden-canary.test.ts' };
 
 const rows = [{ min: 1, max: 4, result: 'A wet boot' }];

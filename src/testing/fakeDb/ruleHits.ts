@@ -1,11 +1,11 @@
 // The stand-in's copy of a rule's hit and the harm it does (M14 of the Scene build, #1911; …_m14_1911_rule_hits.sql,
 // and #1954's …_m14_1954_until_rest.sql). Held to the database by src/testing/scenarios/ruleHits.scenario.ts.
 // The copies, checked by the function-lineage check:
-// mirrors: private.harm_part_ok from 20261226010112_m14_1954_until_rest.sql
-// mirrors: private.harm_people from 20261226010112_m14_1954_until_rest.sql
-// mirrors: private.condition_to_put_on from 20261226010112_m14_1954_until_rest.sql
-// mirrors: private.keep_rule_hit from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
-// mirrors: public.hit_by_rule from 20261226010112_m14_1954_until_rest.sql
+// mirrors: private.harm_part_ok from 20261226021610_m14_1954_until_rest.sql
+// mirrors: private.harm_people from 20261226021610_m14_1954_until_rest.sql
+// mirrors: private.condition_to_put_on from 20261226021610_m14_1954_until_rest.sql
+// mirrors: private.keep_rule_hit from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
+// mirrors: public.hit_by_rule from 20261226021610_m14_1954_until_rest.sql
 import { bonusHpNow, shownHp, splitHpChange, type BonusHpColumns } from '../../modules/characters/hp.ts';
 
 type Row = Record<string, unknown>;

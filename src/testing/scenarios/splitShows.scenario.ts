@@ -8,7 +8,7 @@ import { apart, arrive, atTheHeron, beenAt, cardKinds, everything, type Heron, h
 import type { PlaceHandle } from './sceneBuilder.ts';
 import { leaksIn, newestLine, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20261226010125_fix_1956_split_shows.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/fix-1956-split-shows.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20261226021613_fix_1956_split_shows.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/fix-1956-split-shows.test.ts' });
 
 const POSTS = 'Two posts lean together.';
 const KNIFE = 'A knife is stuck in the mud.';

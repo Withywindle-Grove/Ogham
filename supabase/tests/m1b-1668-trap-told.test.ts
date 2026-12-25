@@ -1,4 +1,4 @@
-// #1668 (migration 20261224020000_m1b_1668_trap_told.sql): a trap's answer is told only to the group that was shown the
+// #1668 (migration 20261226021559_m1b_1668_trap_told.sql): a trap's answer is told only to the group that was shown the
 // trap's row. The rules a player and a GM meet through the app are the shared scenarios'
 // (src/testing/scenarios/trapTold.scenario.ts, run on this database by scenarios.test.ts). Here: what only the real
 // database can answer, and what the older shows (place.showPiece) still tell. A local stack or the TEST project; invented names.

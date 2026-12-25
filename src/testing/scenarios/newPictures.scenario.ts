@@ -13,7 +13,7 @@ import { alts, copyOf, everything, fenPack, inTheFen, keepPicture, PNG, refusal,
 import type { Row } from './sceneBuilder.ts';
 import { leaksIn, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261226020407_scene_2082_new_pictures_only.sql';
+const MIGRATION = 'supabase/migrations/20261226021626_scene_2082_new_pictures_only.sql';
 const mirrors = { rule: `private.keep_pack_gm_images, private.entry_picture in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/scene-2082-new-pictures.test.ts' };
 
 const NO_PICTURE = "There's no picture of that to show.";

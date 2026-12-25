@@ -2,14 +2,14 @@
 // build, #1664; …_m3_1664_shown_picture.sql), and of a picture in a place's text (#2043). Held to the database by
 // pictureShows.scenario.ts and placePictures.scenario.ts (src/testing/scenarios). The copies, checked by the
 // function-lineage check:
-// mirrors: private.entry_picture from 20261226020407_scene_2082_new_pictures_only.sql
-// mirrors: private.keep_pack_gm_images from 20261226020407_scene_2082_new_pictures_only.sql
-// mirrors: private.put_picture_shows_aside from 20261223145000_m3_1664_shown_picture.sql
-// mirrors: private.carry_picture_shows from 20261223145000_m3_1664_shown_picture.sql
-// mirrors: private.can_read_shown_picture from 20261223145000_m3_1664_shown_picture.sql
-// mirrors: public.show_picture from 20261223145000_m3_1664_shown_picture.sql
-// mirrors: public.shown_pictures from 20261223145000_m3_1664_shown_picture.sql
-// mirrors: public.put_picture_away from 20261223145000_m3_1664_shown_picture.sql
+// mirrors: private.entry_picture from 20261226021626_scene_2082_new_pictures_only.sql
+// mirrors: private.keep_pack_gm_images from 20261226021626_scene_2082_new_pictures_only.sql
+// mirrors: private.put_picture_shows_aside from 20261226021551_m3_1664_shown_picture.sql
+// mirrors: private.carry_picture_shows from 20261226021551_m3_1664_shown_picture.sql
+// mirrors: private.can_read_shown_picture from 20261226021551_m3_1664_shown_picture.sql
+// mirrors: public.show_picture from 20261226021551_m3_1664_shown_picture.sql
+// mirrors: public.shown_pictures from 20261226021551_m3_1664_shown_picture.sql
+// mirrors: public.put_picture_away from 20261226021551_m3_1664_shown_picture.sql
 import { rowMoment } from './bookRowShows.ts';
 
 type Row = Record<string, unknown>;

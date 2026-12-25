@@ -3,11 +3,11 @@
 // own reader's (`wayOfExploring`), so only the database holds a second copy of it, under the case table
 // src/testing/wayOfExploringCases.ts. Held to the database by src/testing/scenarios/exploration.scenario.ts. The copies,
 // checked by the function-lineage check:
-// mirrors: private.exploration_chain from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
-// mirrors: private.exploration_choice_of from 20261223113000_m4_1663_region_switches_and_way.sql
-// mirrors: private.way_of_place from 20261223113000_m4_1663_region_switches_and_way.sql
-// mirrors: public.choose_exploration from 20261223113000_m4_1663_region_switches_and_way.sql
-// mirrors: public.group_exploration from 20261223113000_m4_1663_region_switches_and_way.sql
+// mirrors: private.exploration_chain from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
+// mirrors: private.exploration_choice_of from 20261226021548_m4_1663_region_switches_and_way.sql
+// mirrors: private.way_of_place from 20261226021548_m4_1663_region_switches_and_way.sql
+// mirrors: public.choose_exploration from 20261226021548_m4_1663_region_switches_and_way.sql
+// mirrors: public.group_exploration from 20261226021548_m4_1663_region_switches_and_way.sql
 import type { ChainPlace } from '../../modules/expedition/areas.ts';
 import { withPlaceType } from '../../modules/expedition/placePlay.ts';
 import { explorationMark, WAYS_OF_EXPLORING, wayOfExploring, type WayChoice, type WayOfExploring } from '../../modules/expedition/wayOfExploring.ts';

@@ -1,4 +1,4 @@
-// M10 of the Scene build (#1790; migration 20261223160000_m10_1790_group_plans.sql): a group's plan on a dungeon map, and
+// M10 of the Scene build (#1790; migration 20261226021552_m10_1790_group_plans.sql): a group's plan on a dungeon map, and
 // the one call that carries every group's plan out with the clock. The rules a GM and a player meet through the app are
 // the shared scenarios' (src/testing/scenarios/groupPlans.scenario.ts, run on this database by scenarios.test.ts).
 // Here: what only the real database can answer. A local stack or the TEST project; invented names.

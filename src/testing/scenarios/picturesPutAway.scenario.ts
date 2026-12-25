@@ -8,7 +8,7 @@ import { alts, copyOf, hasLink, inTheFen, LURKER_ALT, OSK_ALT, refusal, run, sho
 import type { CharacterHandle } from './sceneBuilder.ts';
 import { logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223145000_m3_1664_shown_picture.sql';
+const MIGRATION = 'supabase/migrations/20261226021551_m3_1664_shown_picture.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m3-1664-shown-picture.test.ts' });
 
 const whoOf = (c: CharacterHandle) => ({ id: c.id, campaignId: c.campaignId, ownerUserId: c.ownerId });

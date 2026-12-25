@@ -10,7 +10,7 @@ import { giveOutside, loadDestroyed, type RowUnits } from '../../modules/expedit
 import { ARROWS, arrows, atTheMill, COIN, destroy, left, letters, send, type Mill } from './partOfAStack.scenario.ts';
 import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223100000_give_1732_outside_the_party.sql';
+const MIGRATION = 'supabase/migrations/20261226021546_give_1732_outside_the_party.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/give-1732-outside-the-party.test.ts' });
 
 const MARROW = 'Old Marrow the ferryman';
@@ -37,7 +37,7 @@ export const scenarios: Scenario[] = [
     // and its names are exactly what they were before; no player reads the table, or gives, or undoes; and nothing they
     // read holds the person, the thing or the command. The GM's log holds all of it.
     says: 'keeps who has it, what it was and that it was given to the GM',
-    mirrors: mirrors('policy "place units gone: the GM reads" in supabase/migrations/20261223030000_m5_1659_part_of_a_stack.sql; public.give_treasure_outside'),
+    mirrors: mirrors('policy "place units gone: the GM reads" in supabase/migrations/20261226021544_m5_1659_part_of_a_stack.sql; public.give_treasure_outside'),
     run: async (ctx) => {
       const m = await atTheMill(ctx);
       const before = { playerA: await logRead(ctx, 'playerA', m.campaign.id), playerB: await logRead(ctx, 'playerB', m.campaign.id) };

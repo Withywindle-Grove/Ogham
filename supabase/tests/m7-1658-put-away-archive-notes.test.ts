@@ -1,4 +1,4 @@
-// M7 of the Scene build (#1658; migration 20261223020000_m7_1658_put_away_archive_notes.sql): a player's own marks and
+// M7 of the Scene build (#1658; migration 20261226021543_m7_1658_put_away_archive_notes.sql): a player's own marks and
 // Notes, and where a hook was given. The rules a player and a GM meet through the app are the shared scenarios'
 // (src/testing/scenarios/playerMarks.scenario.ts, run on this database by scenarios.test.ts). Here: what only the real
 // database can answer. A local stack or the TEST project; invented names.

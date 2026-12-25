@@ -1,19 +1,19 @@
 // The stand-in's copy of a group's open night and the morning that ends it (M13 of the Scene build, #1804;
 // …_m13_1804_group_nights.sql). Held to the database by src/testing/scenarios/groupNights.scenario.ts.
 // The copies, checked by the function-lineage check:
-// mirrors: private.night_rewound from 20261223210000_m13_1804_group_nights.sql
-// mirrors: private.standing_night from 20261223210000_m13_1804_group_nights.sql
-// mirrors: public.group_nights_now from 20261223210000_m13_1804_group_nights.sql
-// mirrors: private.group_night_rules from 20261223210000_m13_1804_group_nights.sql
-// mirrors: public.start_night from 20261223210000_m13_1804_group_nights.sql
-// mirrors: private.change_night from 20261223210000_m13_1804_group_nights.sql
-// mirrors: public.break_night from 20261223210000_m13_1804_group_nights.sql
-// mirrors: public.put_night_away from 20261223210000_m13_1804_group_nights.sql
-// mirrors: private.night_spells_ok from 20261223210000_m13_1804_group_nights.sql
-// mirrors: private.night_result_ok from 20261223210000_m13_1804_group_nights.sql
-// mirrors: public.end_night from 20261223210000_m13_1804_group_nights.sql
-// mirrors: private.is_night_result from 20261223210000_m13_1804_group_nights.sql
-// mirrors: private.undo_check_night from 20261223210000_m13_1804_group_nights.sql
+// mirrors: private.night_rewound from 20261226021555_m13_1804_group_nights.sql
+// mirrors: private.standing_night from 20261226021555_m13_1804_group_nights.sql
+// mirrors: public.group_nights_now from 20261226021555_m13_1804_group_nights.sql
+// mirrors: private.group_night_rules from 20261226021555_m13_1804_group_nights.sql
+// mirrors: public.start_night from 20261226021555_m13_1804_group_nights.sql
+// mirrors: private.change_night from 20261226021555_m13_1804_group_nights.sql
+// mirrors: public.break_night from 20261226021555_m13_1804_group_nights.sql
+// mirrors: public.put_night_away from 20261226021555_m13_1804_group_nights.sql
+// mirrors: private.night_spells_ok from 20261226021555_m13_1804_group_nights.sql
+// mirrors: private.night_result_ok from 20261226021555_m13_1804_group_nights.sql
+// mirrors: public.end_night from 20261226021555_m13_1804_group_nights.sql
+// mirrors: private.is_night_result from 20261226021555_m13_1804_group_nights.sql
+// mirrors: private.undo_check_night from 20261226021555_m13_1804_group_nights.sql
 import { splitHpChange } from '../../modules/characters/hp.ts';
 
 type Row = Record<string, unknown>;

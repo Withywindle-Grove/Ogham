@@ -11,7 +11,7 @@ import { atTheLoft, carrier, everything, KEEN, lineOf, loftPack, readsOf, type L
 import type { CharacterHandle, Row } from './sceneBuilder.ts';
 import { newestLine, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20261226010316_scene_2075_book_name.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20261226021619_scene_2075_book_name.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
 const REAL = 'Key of Nine Tides';
 const PLAIN = 'A crooked green key';

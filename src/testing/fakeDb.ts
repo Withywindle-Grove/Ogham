@@ -756,7 +756,7 @@ export function createFakeDb(): FakeWorld {
             (table === 'reminders' && !((!before || before.is_public === true) && (!after || after.is_public === true)))
         ? 'gm'
         : // Like private.log_audience (M13 of the Scene build): what a character got in a night, and every Undo of it.
-          // mirrors: private.log_audience from 20261223210000_m13_1804_group_nights.sql
+          // mirrors: private.log_audience from 20261226021555_m13_1804_group_nights.sql
           (table === 'actors' || carried) && (!approved || (table !== 'character_rests' && (tag?.type === 'night.slept' || isNightResult(tables.events, reverting))))
           ? (table === 'actors' ? row.owner_type : carrier?.owner_type) === 'user'
             ? 'owner'
@@ -815,7 +815,7 @@ export function createFakeDb(): FakeWorld {
       // mirrors: private.tick_town_piece_show from 20261115130000_dec_3_w4b_w4c_place_in_town.sql
       if (watcher.campaignId === campaignId && (watcher.ticks || mayRead(event, watcher.me) || table === 'place_rule_switches' || table === 'town_piece_shows' || table === 'place_row_shows')) queueMicrotask(() => watcher.onNew(watcher.log ? { new: structuredClone(event) } : undefined));
       // A picture shown, hidden or undone (#1673) moves its group's signal, and only that reaches the players.
-      // mirrors: private.tick_picture_show from 20261223145000_m3_1664_shown_picture.sql
+      // mirrors: private.tick_picture_show from 20261226021551_m3_1664_shown_picture.sql
       if (table === 'picture_shows' && watcher.campaignId === campaignId && watcher.onSignal) queueMicrotask(watcher.onSignal);
     }
   };
@@ -985,14 +985,14 @@ export function createFakeDb(): FakeWorld {
       .sort((a, b) => Number(b.seq) - Number(a.seq));
     const rowOf = (e: Row) => tables[e.target_table as (typeof LOGGED)[number]].find((r) => (r.id ?? r.actor_id) === e.target_id);
     // A night (#1804): the Undo stands on what came after it.
-    // mirrors: private.undo_as_gm from 20261223210000_m13_1804_group_nights.sql
+    // mirrors: private.undo_as_gm from 20261226021555_m13_1804_group_nights.sql
     const nightStays = nightUndoRefusal(tables, changes);
     if (nightStays) return { data: null, error: { message: nightStays } };
     // Like private.trap_change_rules (#1796): a trap changed since stays as it is.
     const trapStays = gm ? trapUndoRefusal(tables, changes) : null;
     if (trapStays) return { data: null, error: { message: trapStays } };
     // A group's one answer (#1662): the player who gave it, while they are the caller of everyone it was for.
-    // mirrors: private.undo_group_rest from 20261223185000_m6_1662_group_rest.sql
+    // mirrors: private.undo_group_rest from 20261226021553_m6_1662_group_rest.sql
     if (picked.type === 'rest.answerGroup' && !picked.reverts_event_id && !gm) {
       const theirs = changes.every((e) => e.target_table === 'character_rests' && callerOf(tables, picked.campaign_id, groupNumberOf(rowOf(e)?.actor_id)) === user);
       if (!theirs) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
@@ -1408,7 +1408,7 @@ export function createFakeDb(): FakeWorld {
       if (modeMoved && row.mode === 'downtime') openCheckResults(row.id, true);
       if (modeMoved && was.mode === 'downtime') closeCheckResults(row.id);
     }
-    // mirrors: private.undo_put_back from 20261226010111_scene_1682_clock_went_back.sql
+    // mirrors: private.undo_put_back from 20261226021609_scene_1682_clock_went_back.sql
     if (changes.some((e) => e.target_table === 'campaign_clocks' && Number((e.before as Row).seconds) < Number((e.after as Row | null)?.seconds))) clockWentBack(picked.campaign_id, tag);
     return { data: cameBack, error: null };
   };
@@ -1849,7 +1849,7 @@ export function createFakeDb(): FakeWorld {
   const copy = (row: Row | undefined): Result => ({ data: row ? { ...row } : null, error: null });
   // The clock went back, by a move of it or by the Undo of one (#1682): lights lit and timed statuses given after its time
   // start at it, whole (ruled 2026-10-29); what ended stays ended.
-  // mirrors: private.clock_went_back from 20261226010111_scene_1682_clock_went_back.sql
+  // mirrors: private.clock_went_back from 20261226021609_scene_1682_clock_went_back.sql
   const clockWentBack = (campaign: unknown, tag: Tag) => {
     const now = Number(tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds);
     for (const l of tables.character_lights) if (l.campaign_id === campaign && l.lit_at !== null && Number(l.lit_at) > now) changeRow('character_lights', l, { lit_at: now }, tag);
@@ -2090,7 +2090,7 @@ export function createFakeDb(): FakeWorld {
     tables.library_entries.filter((e) => e.pack_id === pack && e.kind === 'location').map((row) => ({ row, kind: 'location', packEntryId: String(row.pack_entry_id), data: (row.data ?? {}) as Row }));
   // A pack's location by a stored id, as the GM's device finds it: the entry with that id, else the one entry that claims it
   // (locationNow, fakeDb/bookRowShows.ts).
-  // mirrors: private.location_now from 20261226020625_fix_2077_place_in_doubt.sql
+  // mirrors: private.location_now from 20261226021630_fix_2077_place_in_doubt.sql
   const fakeLocationNow = (pack: unknown, entryId: unknown): Row | undefined => locationNow(tables, pack, entryId);
   // The id a stored id's entry has now; one nothing replaced, or two entries claim, as stored (…_renamed_place_reads_465.sql).
   const entryNow = (pack: unknown, entryId: unknown): unknown => fakeLocationNow(pack, entryId)?.pack_entry_id ?? entryId;
@@ -2723,7 +2723,7 @@ export function createFakeDb(): FakeWorld {
       return copy(row);
     },
     // A place in town shown at the group's visit (#2098): the town's list, and the town opened with it, both or neither.
-    // mirrors: public.show_town_place from 20261226021305_scene_2098_town_opens.sql
+    // mirrors: public.show_town_place from 20261226021641_scene_2098_town_opens.sql
     show_town_place: ({ visit, list, seen_version }, tag) => {
       const here = tables.group_places.find((g) => g.id === visit);
       if (!here || !isGmOf(here.campaign_id)) return refused("You don't have permission to do that.");
@@ -2983,7 +2983,7 @@ export function createFakeDb(): FakeWorld {
       if (!found.undone) changeRow('place_pieces', found, { undone: true }, tag);
       return copy(found);
     },
-    // mirrors: public.back_at_place from 20261226021205_scene_2019_return_visits.sql
+    // mirrors: public.back_at_place from 20261226021639_scene_2019_return_visits.sql
     back_at_place: ({ visit }, tag) => {
       const here = tables.group_places.find((g) => g.id === visit);
       if (!here || !isGmOf(here.campaign_id)) return refused("You don't have permission to do that.");
@@ -3007,7 +3007,7 @@ export function createFakeDb(): FakeWorld {
       }
       return { data: shows.length, error: null };
     },
-    // mirrors: public.scene_pieces from 20261226021205_scene_2019_return_visits.sql
+    // mirrors: public.scene_pieces from 20261226021639_scene_2019_return_visits.sql
     scene_pieces: ({ campaign, as_player }) => {
       withGroupRows();
       const groups = [...new Set(activeIn(campaign).filter((a) => a.owner_user_id === readerAs(campaign, as_player)).map((a) => groupNumberOf(a.id)))].sort((a, b) => a - b);
@@ -3307,7 +3307,7 @@ export function createFakeDb(): FakeWorld {
     // A player's read of a place in town's shown pieces and pictures (W4b, W4c), like private.town_parts_for in
     // …_scene_2019_return_visits.sql: a live piece (never a person) of a place one level under the group's shown town, shown
     // on the visit, while the place's row in the town's list is shown (tri-2).
-    // mirrors: private.town_parts_for from 20261226021205_scene_2019_return_visits.sql
+    // mirrors: private.town_parts_for from 20261226021639_scene_2019_return_visits.sql
     scene_town_pieces: ({ campaign, as_player }) => ({
       data: townPartsFor(campaign, as_player).map((t) => ({ group_number: t.group, place_name: plainText(t.placeName), piece_id: t.piece.id, kind: toldPieceKind(t.piece.kind), body: t.piece.body ?? '', lead: t.piece.lead ?? '', entry_key: t.entryKey })),
       error: null,
@@ -3833,7 +3833,7 @@ export function createFakeDb(): FakeWorld {
         stockAnswer = null;
       }
     },
-    // A rumour given (dec-12 piece E), like supabase/migrations/20261226020503_scene_2087_rumours_of_every_pack.sql: the
+    // A rumour given (dec-12 piece E), like supabase/migrations/20261226021628_scene_2087_rumours_of_every_pack.sql: the
     // GM gives the row of a rumours table of any attached pack whose range is row_min to row_max; only its words are
     // copied (never its truth or note), as a send of kind 'rumour'; one live give of a row to each hearer.
     give_rumour: ({ campaign, pack, table_key, row_min, row_max, to_actor }, tag) => {
@@ -4230,7 +4230,7 @@ export function createFakeDb(): FakeWorld {
   // countdown restarts for everyone in the flow. Logged rest.applied (Simple) in the move's request.
   // `night` (M13 of the Scene build): a night's end; everyone in it has rested, whatever they answered. One that names no
   // next rest leaves the countdown as it is, with a called rest and its answer (#2106).
-  // mirrors: private.apply_rest_flow from 20261226020909_scene_2106_night_keeps_rest_day.sql
+  // mirrors: private.apply_rest_flow from 20261226021634_scene_2106_night_keeps_rest_day.sql
   const applyRests = (campaign: unknown, from: number, rest: unknown, tag: Tag, night = false) => {
     withRestRows();
     if (!rest || typeof rest !== 'object' || !Array.isArray((rest as Row).actors)) return;
@@ -4578,7 +4578,7 @@ export function createFakeDb(): FakeWorld {
       return { data: touched.map((r) => ({ ...r })), error: null };
     },
     // The group's one answer (M6 of the Scene build, #1662): the caller's player, or the GM, for everyone in play in it.
-    // mirrors: public.answer_group_rest from 20261223185000_m6_1662_group_rest.sql
+    // mirrors: public.answer_group_rest from 20261226021553_m6_1662_group_rest.sql
     answer_group_rest: ({ campaign, group_no, answer }, tag) => {
       withRestRows();
       const done = requestTargets('character_rests', tag);
@@ -5435,7 +5435,7 @@ export function createFakeDb(): FakeWorld {
     },
     // Like public.open_way (EB8, …_eb8_805_way_states.sql): the GM opens a way that waits for an event (`onlyAfter`);
     // refused for another route, or one open already (through a rename, #1822).
-    // mirrors: public.open_way from 20261224034000_ways_1822_renamed_ways.sql
+    // mirrors: public.open_way from 20261226021601_ways_1822_renamed_ways.sql
     open_way: ({ campaign, pack, route, label }, tag) => {
       const made = madeBy('way_states', tag);
       if (made) return copy(tables.way_states.find((w) => w.id === made.target_id));
@@ -5562,7 +5562,7 @@ export function createFakeDb(): FakeWorld {
     step_party: (args, tag) => gridMove(args, 'step', args.path, tag),
     place_party: (args, tag) => gridMove(args, 'place', [[args.x, args.y]], tag),
     // Squares, always given, shown to every player, with the doors on them; `whole`: the whole level (#1816).
-    // mirrors: public.reveal_grid from 20261223230000_rock_1816_found_map.sql
+    // mirrors: public.reveal_grid from 20261226021556_rock_1816_found_map.sql
     reveal_grid: ({ grid, label, squares, whole }, tag) => {
       const made = madeBy('grid_reveals', tag);
       if (made) return copy(tables.grid_reveals.find((r) => r.id === made.target_id));
@@ -5601,7 +5601,7 @@ export function createFakeDb(): FakeWorld {
     // explored (the reader's groups') and revealed squares, the walls and doors touching one (never a secret door),
     // the reader's groups' markers, and the players' copy of the picture. A level shown whole sends no squares and no
     // walls, only that it is a found map (#1816); `fresh`: when the newest of the squares seen was first seen.
-    // mirrors: public.level_for_players from 20261226021424_scene_2045_no_room_numbers.sql
+    // mirrors: public.level_for_players from 20261226021642_scene_2045_no_room_numbers.sql
     level_for_players: ({ grid, party_group }) => {
       const level = tables.level_grids.find((g) => g.id === grid);
       if (!level || !gridKnown(level, party_group)) return { data: null, error: null };
@@ -5710,7 +5710,7 @@ export function createFakeDb(): FakeWorld {
     },
     // Like public.reveal_way (DT-A; M11): the GM shows a route the pack hides to the players, or hides it again (`shown`).
     // Hide again changes the newest mark under an old id when none is under the id now (#1822).
-    // mirrors: public.reveal_way from 20261224034000_ways_1822_renamed_ways.sql
+    // mirrors: public.reveal_way from 20261226021601_ways_1822_renamed_ways.sql
     reveal_way: ({ campaign, pack, route, label, shown, sights }, tag) => {
       const made = madeBy('way_reveals', tag);
       if (made) return copy(tables.way_reveals.find((w) => w.id === made.target_id));
@@ -6340,7 +6340,7 @@ export function createFakeDb(): FakeWorld {
       tables.expeditions.push(row);
       log('expeditions', null, structuredClone(row), tag);
       // No answer, and no called rest, outlives its expedition (#1517, #1662).
-      // mirrors: private.clear_rest_answers from 20261223185000_m6_1662_group_rest.sql
+      // mirrors: private.clear_rest_answers from 20261226021553_m6_1662_group_rest.sql
       for (const r of tables.character_rests) {
         if (r.campaign_id === campaign && [r.chosen_at, r.pushing_at, r.called_at, r.called_by].some((v) => v !== null)) {
           changeRow('character_rests', r, { chosen_at: null, pushing_at: null, called_at: null, called_by: null }, tag);
@@ -6816,7 +6816,7 @@ export function createFakeDb(): FakeWorld {
     // Each of the campaign's places is matched by the id its entry has now (…_renamed_place_reads_465.sql), and so are the
     // ids a route names (…_renamed_route_ends_465.sql).
     // `to_number` is the GM's own, null for a player and where the GM reads as one (sfm-3, #2045).
-    // mirrors: public.campaign_ways_on from 20261226021424_scene_2045_no_room_numbers.sql
+    // mirrors: public.campaign_ways_on from 20261226021642_scene_2045_no_room_numbers.sql
     campaign_ways_on: ({ campaign, as_player }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       withGroupRows();
@@ -6942,7 +6942,7 @@ export function createFakeDb(): FakeWorld {
       return { data: rows, error: null };
     },
     // What we know: the places shown to the reader's groups across the campaign, the current expedition's first.
-    // mirrors: public.known_places_campaign from 20261226021205_scene_2019_return_visits.sql
+    // mirrors: public.known_places_campaign from 20261226021639_scene_2019_return_visits.sql
     known_places_campaign: ({ campaign, as_player }) => {
       const rows: Row[] = [];
       const readsGroup = (group: number) =>
@@ -7047,7 +7047,7 @@ export function createFakeDb(): FakeWorld {
    * stash in one request, every line `find.give` with one ids-only reason; the shape checked first; the purse's line
    * read by its readers alone. A row may be counted, and an animal given things (M5 of the Scene build, #1659).
    */
-  // mirrors: public.give_find from 20261226021122_scene_2113_sent_items_written_down.sql
+  // mirrors: public.give_find from 20261226021638_scene_2113_sent_items_written_down.sql
   const giveFind = (args: Row, header: Tag): Result => {
     // Like the database: every character's and the stash's purse is there (the stand-in makes them on first read).
     withPurseRows();
@@ -7250,7 +7250,7 @@ export function createFakeDb(): FakeWorld {
     give_find: giveFind,
     undo_find: undoFind,
     // Like public.destroy_treasure (M5 of the Scene build): the GM marks units of a thing at a place as gone.
-    // mirrors: public.destroy_treasure from 20261223030000_m5_1659_part_of_a_stack.sql
+    // mirrors: public.destroy_treasure from 20261226021544_m5_1659_part_of_a_stack.sql
     destroy_treasure: ({ campaign, the_place, the_key, how_many, of_all, thing_name }, tag) => {
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
       if (!tables.places.some((p) => p.id === the_place && p.campaign_id === campaign && !p.undone)) return plain("That place isn't in this campaign.");
@@ -7270,7 +7270,7 @@ export function createFakeDb(): FakeWorld {
       return copy(row);
     },
     // Like public.give_treasure_outside (#1732): the GM gives units of a treasure to someone outside the party.
-    // mirrors: public.give_treasure_outside from 20261223100000_give_1732_outside_the_party.sql
+    // mirrors: public.give_treasure_outside from 20261226021546_give_1732_outside_the_party.sql
     give_treasure_outside: ({ campaign, the_place, to_whom, units, thing_name }, tag) => {
       if (!isGmOf(campaign)) return refused("You don't have permission to do that.");
       if (!tables.places.some((p) => p.id === the_place && p.campaign_id === campaign && !p.undone)) return plain("That place isn't in this campaign.");

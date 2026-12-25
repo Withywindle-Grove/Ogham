@@ -1,4 +1,4 @@
-// Three faults of the new Scene's data (#1957; migration 20261225120000_fix_1957_suggestions_and_hidden_parent.sql). The
+// Three faults of the new Scene's data (#1957; migration 20261226021603_fix_1957_suggestions_and_hidden_parent.sql). The
 // rules people meet through the app are the shared scenarios' (sceneSuggestions, exploration and ruleHits, run on this
 // database by scenarios.test.ts). Here: what only the real database can answer. A local stack; invented names.
 //   Purpose:

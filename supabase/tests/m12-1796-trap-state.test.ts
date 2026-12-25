@@ -1,4 +1,4 @@
-// M12 of the Scene build (#1796; migration 20261226010000_m12_1796_trap_state.sql): a trap armed, sprung and disarmed, and
+// M12 of the Scene build (#1796; migration 20261226021607_m12_1796_trap_state.sql): a trap armed, sprung and disarmed, and
 // the caught player's alert. The rules people meet through the app, the leak first, are the shared scenarios'
 // (trapAlert.scenario.ts and trapState.scenario.ts in src/testing/scenarios/, run on this database by scenarios.test.ts).
 // Here: what only the real database can answer. A local stack; invented names.

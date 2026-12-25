@@ -15,7 +15,7 @@ import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle, Row, VisitHandle } from './sceneBuilder.ts';
 import { logRead, readText, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261226010000_m12_1796_trap_state.sql';
+const MIGRATION = 'supabase/migrations/20261226021607_m12_1796_trap_state.sql';
 export const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m12-1796-trap-state.test.ts' });
 export const registry = createAppRegistry();
 export const CHANGED = "That's changed since. Undo the later change first.";

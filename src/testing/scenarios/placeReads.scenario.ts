@@ -181,7 +181,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: "of the encounter rules and checks up a place's chain players read the narrowest level's alone, whoever that level's rule or check is kept for, and nothing says that a wider one was replaced",
-    mirrors: { ...mirrors('public.place_rules_for_players, private.encounter_marks'), rule: `${mirrors('public.place_rules_for_players, private.encounter_marks').rule}; public.encounter_check_for_players in supabase/migrations/20261226010214_reads_1970_players_check.sql` },
+    mirrors: { ...mirrors('public.place_rules_for_players, private.encounter_marks'), rule: `${mirrors('public.place_rules_for_players, private.encounter_marks').rule}; public.encounter_check_for_players in supabase/migrations/20261226021615_reads_1970_players_check.sql` },
     async run(ctx) {
       const idOf = (at: number, depth: number) => `case-${at}-${depth}`;
       const locations = ENCOUNTER_RULE_CASES.flatMap(({ chain }, at) =>

@@ -1,4 +1,4 @@
-// The book's name of a magic item (#2075; migration 20261226010316_scene_2075_book_name.sql; hard rule 5). The rules as a
+// The book's name of a magic item (#2075; migration 20261226021619_scene_2075_book_name.sql; hard rule 5). The rules as a
 // player and a GM meet them are the shared scenarios of bookName.scenario.ts (src/testing/scenarios, run on this database
 // by scenarios.test.ts). Here: what only the real database can answer. A local stack or the TEST project; invented names.
 //   Purpose:

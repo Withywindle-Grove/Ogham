@@ -14,7 +14,7 @@ import { advanceTime, loadScene } from '../../modules/expedition/play.ts';
 import { CISTERN_DOOR, CISTERN_WAY, keepMap, level, linesOf, PLACES, ROAD, sendCopy, sendTies, SIZE, STAIR, STORE_DOOR, STORE_WAY, tower, TUNNEL, upright, walkIn, WALLS, type Entry, type Tower } from './gullTower.ts';
 import { logRead, newestLine, readText, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223200000_m11_1791_dungeon_doors.sql';
+const MIGRATION = 'supabase/migrations/20261226021554_m11_1791_dungeon_doors.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
 /** "The whole level", as Reveal sends it for the ground floor. */

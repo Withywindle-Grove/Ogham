@@ -1,4 +1,4 @@
-// Who gave a sent hook, and the GM ending one (#1728; migration 20261223110000_hook_1728_giver_and_end.sql). The rules a
+// Who gave a sent hook, and the GM ending one (#1728; migration 20261226021547_hook_1728_giver_and_end.sql). The rules a
 // player and a GM meet through the app are the shared scenarios' (src/testing/scenarios/sentHooks.scenario.ts, run on this
 // database by scenarios.test.ts). Here: what only the real database can answer. A local stack or the TEST project;
 // invented names.

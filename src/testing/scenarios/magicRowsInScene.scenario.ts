@@ -6,7 +6,7 @@ import { readSceneForPlayers } from '../../modules/expedition/sceneForPlayers.ts
 import { atTheLoft, FACE, hand, KEEN, linesOf, SLIVER, undoLast, type Loft } from './magicLoft.ts';
 import { type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const mirrors = { rule: 'public.scene_for_players in supabase/migrations/20261226020316_scene_1953_shown_rows_in_scene.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' };
+const mirrors = { rule: 'public.scene_for_players in supabase/migrations/20261226021624_scene_1953_shown_rows_in_scene.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' };
 
 type Answer = { refused?: boolean; tick?: number; parts?: Record<string, unknown> } | null;
 const sceneOf = (ctx: ScenarioContext, who: Who, m: Loft, args: { as_player?: string } = {}) =>

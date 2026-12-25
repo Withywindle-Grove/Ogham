@@ -16,9 +16,9 @@ import { importPack, updatePack } from '../../modules/library/library.ts';
 import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import { leaksIn, logRead, newestLine, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261226010405_scene_2058_person_box.sql';
+const MIGRATION = 'supabase/migrations/20261226021621_scene_2058_person_box.sql';
 /** `private.encounter_players_name` as #2164 has it since. */
-const MET_NAME = 'private.encounter_players_name (in supabase/migrations/20261226021227_scene_2164_met_name.sql)';
+const MET_NAME = 'private.encounter_players_name (in supabase/migrations/20261226021640_scene_2164_met_name.sql)';
 const mirrors = (rule: string) => ({ rule: `${rule}, private.pack_being, private.players_alias, private.person_shown_name in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/hidden-canary.test.ts' });
 
 /** The printed name, which no player may read. */
@@ -161,7 +161,7 @@ export const scenarios: Scenario[] = [
     // name, the one with a name for players counts. A name that none of them goes by any more (the pack was updated) is
     // read by the id; an id may name its pack (#2126); a short name kept for the GM gives the plain name.
     says: "an encounter's line names the creature the GM met where two packs have one id, in both orders of the packs",
-    mirrors: { rule: 'private.encounter_players_name, private.goes_by in supabase/migrations/20261226021227_scene_2164_met_name.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    mirrors: { rule: 'private.encounter_players_name, private.goes_by in supabase/migrations/20261226021640_scene_2164_met_name.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const campaign = await ctx.build.campaign();
       await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' });

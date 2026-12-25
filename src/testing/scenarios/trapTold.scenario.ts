@@ -18,7 +18,7 @@ import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle, Row, VisitHandle } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261224020000_m1b_1668_trap_told.sql';
+const MIGRATION = 'supabase/migrations/20261226021559_m1b_1668_trap_told.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m1b-1668-trap-told.test.ts' });
 
 const FLAGSTONE: Row = { name: 'The mud pit', trigger: 'Stepped on', effect: 'Mud floods in', row: 'flagstone' };

@@ -1,8 +1,8 @@
 // The stand-in's copy of who gave a sent hook, and of the GM ending one (#1728; …_hook_1728_giver_and_end.sql;
 // #1951, …_hook_1951_giver_guard.sql; #2058, a person's name for players). Held to the database by src/testing/scenarios/sentHooks.scenario.ts. The copies,
 // checked by the function-lineage check:
-// mirrors: private.keep_send_giver from 20261226010405_scene_2058_person_box.sql
-// mirrors: public.end_hook from 20261223110000_hook_1728_giver_and_end.sql
+// mirrors: private.keep_send_giver from 20261226021621_scene_2058_person_box.sql
+// mirrors: public.end_hook from 20261226021547_hook_1728_giver_and_end.sql
 import { playersAlias } from './personNames.ts';
 
 type Row = Record<string, unknown>;

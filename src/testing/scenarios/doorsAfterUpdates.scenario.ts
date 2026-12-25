@@ -9,7 +9,7 @@ import { updatePack } from '../../modules/library/library.ts';
 import { CISTERN_DOOR, CISTERN_WAY, keepMap, level, linesOf, PLACES, readTies, ROAD, sendCopy, sendTies, STORE_DOOR, STORE_WAY, tower, towerPack, walkIn, type Entry } from './gullTower.ts';
 import { logRead, type Scenario } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261226020450_doors_1955_updates_and_own_states.sql';
+const MIGRATION = 'supabase/migrations/20261226021627_doors_1955_updates_and_own_states.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
 /** Each other manner in which an update makes the cistern's door one players may not know of: the pack's ways (and places)

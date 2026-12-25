@@ -1,4 +1,4 @@
-// M13 of the Scene build (#1804; migration 20261223210000_m13_1804_group_nights.sql): a group's open night and the morning
+// M13 of the Scene build (#1804; migration 20261226021555_m13_1804_group_nights.sql): a group's open night and the morning
 // that ends it. The rules people meet through the app are the shared scenarios' (src/testing/scenarios/
 // groupNights.scenario.ts, run on this database by scenarios.test.ts). Here: the trap first, and then what only the real
 // database can answer. A local stack or the TEST project; invented names.

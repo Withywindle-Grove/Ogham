@@ -16,7 +16,7 @@ import { atTheLoft, everything, eyes, findsPack, FOG_HORN, GLOW, KEEN, LETTERS, 
 import type { Row } from './sceneBuilder.ts';
 import type { Scenario, ScenarioContext } from './scenario.ts';
 
-const mirrors = { rule: 'private.magic_key, private.tie_sent_magic in supabase/migrations/20261223120000_m2_1665_magic_rows_shown.sql and 20261226020816_scene_2097_which_of_two.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' };
+const mirrors = { rule: 'private.magic_key, private.tie_sent_magic in supabase/migrations/20261226021549_m2_1665_magic_rows_shown.sql and 20261226021633_scene_2097_which_of_two.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' };
 
 const GREEN = { words: 'A green glass key', real: 'Key of Nine Tides', row: KEEN };
 const BONE = { words: 'A bone key', real: 'Bill of the Heron', row: GLOW };

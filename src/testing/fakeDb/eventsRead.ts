@@ -18,13 +18,13 @@
 // mirrors: private.note_ground from 20261222122000_fix_1585_note_follows_line.sql
 // mirrors: private.note_line_readable from 20261222122000_fix_1585_note_follows_line.sql
 // A trap's answer is told only to the group that was shown its row (#1668), caught by src/testing/scenarios/trapTold.scenario.ts.
-// mirrors: private.trap_revealed from 20261226010315_scene_2070_trap_answer_name.sql
-// mirrors: private.trap_row_shown from 20261224020000_m1b_1668_trap_told.sql
-// mirrors: private.keep_trap_row from 20261226010315_scene_2070_trap_answer_name.sql
-// mirrors: private.trap_answer_name from 20261226021424_scene_2045_no_room_numbers.sql
+// mirrors: private.trap_revealed from 20261226021618_scene_2070_trap_answer_name.sql
+// mirrors: private.trap_row_shown from 20261226021559_m1b_1668_trap_told.sql
+// mirrors: private.keep_trap_row from 20261226021618_scene_2070_trap_answer_name.sql
+// mirrors: private.trap_answer_name from 20261226021642_scene_2045_no_room_numbers.sql
 // A spring's line waits for its row the same way (#1796), by a policy of its own: "events: a sprung trap waits for its row",
 // caught by src/testing/scenarios/trapAlert.scenario.ts.
-// mirrors: private.trap_line_told from 20261226010000_m12_1796_trap_state.sql
+// mirrors: private.trap_line_told from 20261226021607_m12_1796_trap_state.sql
 // The lines of a message or a call to adventure taken back (audit row 87, #2032), newest text of the policy in
 // supabase/migrations/20261226000810_audit_87_taken_back_lines.sql, caught by src/testing/scenarios/takenBack.scenario.ts:
 // mirrors: private.taken_back_line_hidden from 20261226000810_audit_87_taken_back_lines.sql

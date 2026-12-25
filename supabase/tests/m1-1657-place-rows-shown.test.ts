@@ -1,4 +1,4 @@
-// M1 of the Scene build (#1657; migration 20261223010000_m1_1657_place_rows_shown.sql): what the GM has shown of a
+// M1 of the Scene build (#1657; migration 20261226021542_m1_1657_place_rows_shown.sql): what the GM has shown of a
 // place's book text. The rules a player and a GM meet through the app are the shared scenarios'
 // (src/testing/scenarios/bookRowShows.scenario.ts, run on this database by scenarios.test.ts). Here: what only the real
 // database can answer. A local stack or the TEST project; invented names.

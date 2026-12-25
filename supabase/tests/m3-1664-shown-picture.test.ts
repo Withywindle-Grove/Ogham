@@ -1,4 +1,4 @@
-// M3 of the Scene build (#1664; migration 20261223145000_m3_1664_shown_picture.sql): a creature's or a person's picture
+// M3 of the Scene build (#1664; migration 20261226021551_m3_1664_shown_picture.sql): a creature's or a person's picture
 // shown to a group. The rules a player and a GM meet through the app are the shared scenarios'
 // (pictureShows.scenario.ts and picturesPutAway.scenario.ts in src/testing/scenarios, run on this database by
 // scenarios.test.ts). Here: what only the real database can answer. A local stack or the TEST project; invented names.

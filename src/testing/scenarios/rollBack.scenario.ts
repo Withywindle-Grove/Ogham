@@ -19,7 +19,7 @@ import { atTheTable, HOUR, later, lieDown, morning, NIGHT, readClock, registry, 
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { CharacterHandle } from './sceneBuilder.ts';
 
-const MIGRATION = 'supabase/migrations/20261226010111_scene_1682_clock_went_back.sql';
+const MIGRATION = 'supabase/migrations/20261226021609_scene_1682_clock_went_back.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 const units = timeUnits({ roundSeconds: 10, turnMinutes: 10, dayHours: 24 });
 const TURN = units.turn!;

@@ -1,26 +1,26 @@
 // The stand-in's copy of a dungeon's doors (M11 of the Scene build, #1791, #1802; …_m11_1791_dungeon_doors.sql): which
 // door is which way, which doors no player may know of, a door's state, and what each group saw. Held to the database by
 // src/testing/scenarios/dungeonDoors.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.way_hidden from 20261226020450_doors_1955_updates_and_own_states.sql
-// mirrors: private.route_ids_before from 20261224034000_ways_1822_renamed_ways.sql
-// mirrors: private.way_shown from 20261224034000_ways_1822_renamed_ways.sql
-// mirrors: private.way_state_kept from 20261224034000_ways_1822_renamed_ways.sql
-// mirrors: private.door_kept from 20261224034000_ways_1822_renamed_ways.sql
-// mirrors: private.door_now from 20261224034000_ways_1822_renamed_ways.sql
-// mirrors: private.hide_copies_of_renamed_way from 20261224034000_ways_1822_renamed_ways.sql
-// mirrors: private.place_under from 20261226020625_fix_2077_place_in_doubt.sql
-// mirrors: private.pack_shape from 20261226020450_doors_1955_updates_and_own_states.sql
-// mirrors: private.level_unsafe from 20261226020625_fix_2077_place_in_doubt.sql
-// mirrors: private.hidden_doors from 20261223200000_m11_1791_dungeon_doors.sql
-// mirrors: private.door_open from 20261226020450_doors_1955_updates_and_own_states.sql
-// mirrors: private.door_look from 20261223200000_m11_1791_dungeon_doors.sql
-// mirrors: private.keep_sight from 20261223200000_m11_1791_dungeon_doors.sql
-// mirrors: private.keep_sights from 20261223200000_m11_1791_dungeon_doors.sql
-// mirrors: private.key_carried from 20261223200000_m11_1791_dungeon_doors.sql
-// mirrors: public.send_door_ties from 20261226020450_doors_1955_updates_and_own_states.sql
-// mirrors: public.send_doors_of_levels from 20261226020750_scene_2105_doors_in_one_request.sql
-// mirrors: public.door_levels from 20261226020750_scene_2105_doors_in_one_request.sql
-// mirrors: public.set_door_state from 20261226020450_doors_1955_updates_and_own_states.sql
+// mirrors: private.way_hidden from 20261226021627_doors_1955_updates_and_own_states.sql
+// mirrors: private.route_ids_before from 20261226021601_ways_1822_renamed_ways.sql
+// mirrors: private.way_shown from 20261226021601_ways_1822_renamed_ways.sql
+// mirrors: private.way_state_kept from 20261226021601_ways_1822_renamed_ways.sql
+// mirrors: private.door_kept from 20261226021601_ways_1822_renamed_ways.sql
+// mirrors: private.door_now from 20261226021601_ways_1822_renamed_ways.sql
+// mirrors: private.hide_copies_of_renamed_way from 20261226021601_ways_1822_renamed_ways.sql
+// mirrors: private.place_under from 20261226021630_fix_2077_place_in_doubt.sql
+// mirrors: private.pack_shape from 20261226021627_doors_1955_updates_and_own_states.sql
+// mirrors: private.level_unsafe from 20261226021630_fix_2077_place_in_doubt.sql
+// mirrors: private.hidden_doors from 20261226021554_m11_1791_dungeon_doors.sql
+// mirrors: private.door_open from 20261226021627_doors_1955_updates_and_own_states.sql
+// mirrors: private.door_look from 20261226021554_m11_1791_dungeon_doors.sql
+// mirrors: private.keep_sight from 20261226021554_m11_1791_dungeon_doors.sql
+// mirrors: private.keep_sights from 20261226021554_m11_1791_dungeon_doors.sql
+// mirrors: private.key_carried from 20261226021554_m11_1791_dungeon_doors.sql
+// mirrors: public.send_door_ties from 20261226021627_doors_1955_updates_and_own_states.sql
+// mirrors: public.send_doors_of_levels from 20261226021632_scene_2105_doors_in_one_request.sql
+// mirrors: public.door_levels from 20261226021632_scene_2105_doors_in_one_request.sql
+// mirrors: public.set_door_state from 20261226021627_doors_1955_updates_and_own_states.sql
 import type { GridWall } from '../../modules/expedition/dungeonMaps.ts';
 import { idNow, isHiddenWay, ROUTE_FIELDS } from '../../modules/expedition/packWays.ts';
 import { marksNow } from '../../modules/expedition/renamedWays.ts';

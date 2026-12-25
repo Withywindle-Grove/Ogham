@@ -22,7 +22,7 @@ import { readPackJson } from '../../modules/library/packFile.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle, Row } from './sceneBuilder.ts';
 import { leaksIn, logRead, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223233000_m14_1911_rule_hits.sql (three of its functions replaced in 20261226010112_m14_1954_until_rest.sql)';
+const MIGRATION = 'supabase/migrations/20261226021557_m14_1911_rule_hits.sql (three of its functions replaced in 20261226021610_m14_1954_until_rest.sql)';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m14-1911-rule-hits.test.ts' });
 const registry = createAppRegistry();
 const REFUSED = "You don't have permission to do that.";

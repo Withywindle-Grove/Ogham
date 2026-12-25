@@ -2,16 +2,16 @@
 // …_m12_1796_trap_state.sql). Held to the database by trapState.scenario.ts and trapAlert.scenario.ts
 // (src/testing/scenarios/). Who reads a spring's line is ./eventsRead.ts's (private.trap_line_told).
 // The copies, checked by the function-lineage check:
-// mirrors: private.trap_state_now from 20261226010000_m12_1796_trap_state.sql
-// mirrors: private.trap_step_ok from 20261226010000_m12_1796_trap_state.sql
-// mirrors: private.trap_change_rules from 20261226010000_m12_1796_trap_state.sql
-// mirrors: private.trap_in_place from 20261226010000_m12_1796_trap_state.sql
-// mirrors: private.keep_trap_change from 20261226010000_m12_1796_trap_state.sql
-// mirrors: private.tell_caught from 20261226010000_m12_1796_trap_state.sql
-// mirrors: public.spring_trap from 20261226010000_m12_1796_trap_state.sql
-// mirrors: public.change_trap from 20261226010000_m12_1796_trap_state.sql
-// mirrors: public.trap_alerts_for_me from 20261226010000_m12_1796_trap_state.sql
-// mirrors: private.gm_scene_part_trap_states from 20261226010000_m12_1796_trap_state.sql
+// mirrors: private.trap_state_now from 20261226021607_m12_1796_trap_state.sql
+// mirrors: private.trap_step_ok from 20261226021607_m12_1796_trap_state.sql
+// mirrors: private.trap_change_rules from 20261226021607_m12_1796_trap_state.sql
+// mirrors: private.trap_in_place from 20261226021607_m12_1796_trap_state.sql
+// mirrors: private.keep_trap_change from 20261226021607_m12_1796_trap_state.sql
+// mirrors: private.tell_caught from 20261226021607_m12_1796_trap_state.sql
+// mirrors: public.spring_trap from 20261226021607_m12_1796_trap_state.sql
+// mirrors: public.change_trap from 20261226021607_m12_1796_trap_state.sql
+// mirrors: public.trap_alerts_for_me from 20261226021607_m12_1796_trap_state.sql
+// mirrors: private.gm_scene_part_trap_states from 20261226021607_m12_1796_trap_state.sql
 import { statusRowName } from '../../core/events.ts';
 
 type Row = Record<string, unknown>;

@@ -112,7 +112,7 @@ export const scenarios: Scenario[] = [
   },
   {
     says: 'a party that sleeps outdoors each night gets its rest day when it is due: a night that names no next rest leaves the countdown and an answer given, only the rest day starts it again, and a dungeon counts from the night',
-    mirrors: { rule: 'private.apply_rest_flow in supabase/migrations/20261226020909_scene_2106_night_keeps_rest_day.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    mirrors: { rule: 'private.apply_rest_flow in supabase/migrations/20261226021634_scene_2106_night_keeps_rest_day.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
     async run(ctx) {
       const t = await atTheTable(ctx, { out: false });
       const campaignId = t.campaign.id;

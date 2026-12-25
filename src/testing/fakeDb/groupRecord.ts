@@ -2,7 +2,7 @@
 // They go by the group's number: whoever has the number next reads the record it has (Francis, gk-1; "Keep all five",
 // #1663). Held to the database by src/testing/scenarios/placeReadsGroups.scenario.ts. The copy, checked by the
 // function-lineage check:
-// mirrors: private.group_visits from 20261223235000_reads_1924_new_eyes.sql
+// mirrors: private.group_visits from 20261226021558_reads_1924_new_eyes.sql
 
 type Row = Record<string, unknown>;
 

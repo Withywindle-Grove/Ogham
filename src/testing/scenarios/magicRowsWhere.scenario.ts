@@ -158,7 +158,7 @@ export const scenarios: Scenario[] = [
     // same row is the same item. No player reads its name before that, or gets anything by the encounter's key. The key of
     // another campaign's encounter, of a row or a thing the table lacks, and of an id that is no encounter's point at nothing.
     says: "a magic item of an encounter's treasure is shown row by row, before it is given and after, and another campaign's encounter shows nothing",
-    mirrors: { ...mirrors('private.magic_key'), rule: 'private.magic_key in supabase/migrations/20261226020602_scene_2090_encounter_magic.sql' },
+    mirrors: { ...mirrors('private.magic_key'), rule: 'private.magic_key in supabase/migrations/20261226021629_scene_2090_encounter_magic.sql' },
     async run(ctx) {
       const m = await atTheLoft(ctx);
       const meet = async (at: Loft) => String((await ctx.as('gm', meetEncounter, { campaignId: at.campaign.id, placeId: at.placeId, pieces: [{ npcId: 'sl-marda' }] })).id);
@@ -210,7 +210,7 @@ export const scenarios: Scenario[] = [
     // holder. A line made from another item of the setting has none, and neither has this one while a second pack's table
     // of that id, or one that took the id's place, gives another thing there: a tap would show players another's words.
     says: "a magic item given first from an encounter has its rows on the line it became, and none where two tables give different things",
-    mirrors: { ...mirrors('private.magic_key, private.tie_sent_magic'), rule: 'private.magic_key in supabase/migrations/20261226020602_scene_2090_encounter_magic.sql' },
+    mirrors: { ...mirrors('private.magic_key, private.tie_sent_magic'), rule: 'private.magic_key in supabase/migrations/20261226021629_scene_2090_encounter_magic.sql' },
     async run(ctx) {
       const m = await atTheLoft(ctx);
       const met = await ctx.as('gm', meetEncounter, { campaignId: m.campaign.id, placeId: m.placeId, pieces: [{ npcId: 'sl-marda' }] });
@@ -249,7 +249,7 @@ export const scenarios: Scenario[] = [
     // same thing, or does not hold it at all. It has none while that person, or one who took the id's place, holds a thing
     // with other magic under the same item: the key does not say whose it was, and a tap would show another's words.
     says: "a person's magic item has its rows while two packs agree on what they hold, and none where they don't",
-    mirrors: { ...mirrors('private.magic_key'), rule: 'private.magic_key in supabase/migrations/20261226020602_scene_2090_encounter_magic.sql' },
+    mirrors: { ...mirrors('private.magic_key'), rule: 'private.magic_key in supabase/migrations/20261226021629_scene_2090_encounter_magic.sql' },
     async run(ctx) {
       const m = await atTheLoft(ctx);
       const key: MagicItemRef = { ...m.dagger, itemKey: 'held:sl-marda:sl-rusty-key' };

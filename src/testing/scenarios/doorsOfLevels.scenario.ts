@@ -9,7 +9,7 @@ import { updatePack } from '../../modules/library/library.ts';
 import { CISTERN_DOOR, CISTERN_WAY, keepMap, level, linesOf, PLACES, ROAD, SIZE, STORE_DOOR, STORE_WAY, tower, towerPack, TUNNEL, WALLS, walkIn, type Entry, type Tower } from './gullTower.ts';
 import type { Scenario, ScenarioContext } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261226020750_scene_2105_doors_in_one_request.sql';
+const MIGRATION = 'supabase/migrations/20261226021632_scene_2105_doors_in_one_request.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 const ROUTES = [ROAD, STORE_WAY, CISTERN_WAY, TUNNEL];
 const DENIED = "You don't have permission to do that.";
