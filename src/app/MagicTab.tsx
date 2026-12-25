@@ -23,6 +23,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { CastLight } from '../modules/expedition/spellLight.ts';
+import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import type { CharacterLightView } from './LightSection.tsx';
@@ -146,6 +147,8 @@ export function MagicTab({
   figures,
   play: row,
   onChanged,
+  lines,
+  onCopied = onChanged,
   lightUnits = null,
   light = null,
 }: {
@@ -156,6 +159,10 @@ export function MagicTab({
   figures: Figures;
   play: CharacterPlay;
   onChanged: () => void;
+  /** The campaign's lines, for Copy a spell (`SpellBookSheet`): undefined off the store. */
+  lines?: readonly InventoryLine[] | null | undefined;
+  /** After a copied spell, or a failed one: what reads the character again. */
+  onCopied?: () => void;
   /** The campaign's time units, for the length of a light a cast starts (MG6); null: a cast lights nothing. */
   lightUnits?: TimeUnits | null;
   /** The character's light (Running now, sitting B, B1: a lit light a cast started); null: nothing runs. */
@@ -374,7 +381,7 @@ export function MagicTab({
         <SpellcastingBook {...{ db, user, character, setting, figures, play, chapter, onChanged }} ready={rows.map((r) => r.spell)} at={sheet.kind === 'lists' ? 'lists' : { section: sheet.at }} onClose={() => setSheet(null)} />
       )}
       {sheet?.kind === 'book' && (
-        <SpellBookSheet db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={onChanged} onClose={() => setSheet(null)} />
+        <SpellBookSheet db={db} user={user} character={character} setting={setting} figures={figures} play={play} lines={lines} onChanged={onChanged} onCopied={onCopied} onClose={() => setSheet(null)} />
       )}
       {sheet?.kind === 'save' && saveTile && saveSheet && <SaveSheet save={saveTile.save} {...saveSheet} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'patron' && (

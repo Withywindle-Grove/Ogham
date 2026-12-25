@@ -20,11 +20,18 @@ const code = Object.keys(import.meta.glob(['/src/**/*.{ts,tsx,css}', '!/src/**/*
 /** A file's text with its comments taken out (a comment may say "never disabled"). */
 const uncommented = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 
+/**
+ * The files whose grey button is on an approved picture, so it may carry `aria-disabled` (hr10-1): the plus and the full
+ * book of Copy a spell (104-D6, approved 2026-12-24; #999). `copySpellScreen.test.tsx` holds that a tap says why.
+ */
+const GREY_APPROVED = ['/src/app/CopySpell.tsx'];
+
 describe('no disabled buttons anywhere', () => {
-  it('no control in the app is given `disabled` or `aria-disabled`, and no style greys out a disabled one', () => {
+  it('no control in the app is given `disabled`, none outside an approved picture `aria-disabled`, and no style greys out a disabled one', () => {
     const found = code.flatMap(([path, text]) =>
       uncommented(text)
         .split(/\r?\n/)
+        .map((line) => (GREY_APPROVED.includes(path) ? line.replaceAll('aria-disabled=', '') : line))
         .filter((line) => /\bdisabled=|\bdisabled>|\bdisabled\s*$|aria-disabled|:disabled\b/.test(line))
         .map((line) => `${path}: ${line.trim()}`),
     );
