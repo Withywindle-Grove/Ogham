@@ -1,7 +1,8 @@
 // The mage's own spell books (specs/magic-tab.md, MGT9, #998; page 104, frames 104-D1 to D4 and Q9, the tablet approved
-// by Francis 2026-12-24): a box for each book, its spells by level. From the Magic tab's Grimoire tile.
+// by Francis 2026-12-24): a box for each book, its spells by level. From the Magic tab's Grimoire tile. The GM marks a
+// book lost, destroyed or found at its foot (#1000; 104-D5, approved 2026-12-23).
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import type { CurrentUser } from '../core/commands.ts';
+import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
@@ -9,20 +10,24 @@ import { magicOf, type MagicRow } from '../modules/characters/magic.ts';
 import { magicChapter } from '../modules/characters/magicChapter.ts';
 import { castingKindOf } from '../modules/characters/magicTabView.ts';
 import type { CharacterPlay } from '../modules/characters/playState.ts';
+import { markSpellBook, type SpellBookState } from '../modules/characters/spellBook.ts';
 import { bookPages, type BookPage } from '../modules/characters/spellBookView.ts';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { scrollCopyOf } from '../modules/library/magicTabFields.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entryByRef } from '../modules/library/stack.ts';
+import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { BookTypeScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { tappedButton } from '../ui/onScreen.ts';
+import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { StackedButton } from '../ui/parts.tsx';
+import { useToast } from '../ui/ToastHost.tsx';
 import { CopyList, CopyRoll, type CopyPick } from './CopySpell.tsx';
 import { useDowntimeNotYet } from './downtimeNotYet.tsx';
 import type { characterFigures } from './fromSetting.ts';
 import { MagicRulesSheet } from './MagicRulesSheet.tsx';
+import { registry } from './services.ts';
 import { spellBookSource, type SpellBookSource } from './spellBookSource.ts';
 import { spellFacts } from './spellFacts.ts';
 import { SpellSheet } from './SpellSheet.tsx';
@@ -40,6 +45,8 @@ const ABOUT_BOOKS = /\bspell ?books?\b/i;
  * first box. One book is one column; two or more fill two columns, left, right, left, right; a phone has one. Copy
  * a spell stands under the shorter column (mgt-65), where the class's rules let it copy (MGT10): its list, then its roll,
  * take the books' place, and each ✕ goes one step back. A row opens the spell, to read (MGT5: from a book there is no Cast).
+ * The GM alone has Lost, Destroyed and Found at a book's foot (mgt-12); they act at once, with no toast: the box shows it,
+ * and Undo is the Log's.
  */
 export function SpellBookSheet({
   db,
@@ -62,7 +69,7 @@ export function SpellBookSheet({
   /** The campaign's lines from the store (null until its first read); undefined off the store, where Copy reads its own. */
   lines: readonly InventoryLine[] | null | undefined;
   onChanged: () => void;
-  /** After Copied or Failed: the books, the failures and the pack are read again. */
+  /** After Copied or Failed, or a book marked: the books, the failures and the pack are read again. */
   onCopied: () => void;
   onClose: () => void;
 }) {
@@ -71,6 +78,10 @@ export function SpellBookSheet({
   const [copying, setCopying] = useState<'no' | 'list' | CopyPick>('no');
   const wide = useCreationSplit();
   const downtime = useDowntimeNotYet();
+  const blocked = useBlockedSheet();
+  const toast = useToast();
+  // The book whose mark is on its way: a second tap meanwhile does nothing.
+  const [marking, setMarking] = useState<string | null>(null);
   const facts = spellFacts(setting, figures, character);
   const source = spellBookSource(character, setting, figures);
   const pages = pagesOf(character, setting, play, source);
@@ -84,6 +95,19 @@ export function SpellBookSheet({
     if (scrollCopyOf(source.casting).when === 'downtime') downtime.ask(tappedButton());
     else setCopying('list');
   }
+  async function mark(bookId: string, state: SpellBookState) {
+    if (marking) return;
+    const button = tappedButton();
+    setMarking(bookId);
+    const result = await runCommand(registry, db, user, markSpellBook, { character, bookId, state });
+    setMarking(null);
+    if (!result.ok) return sayFailed(blocked.explain, toast, result.message, button);
+    // The tapped button leaves with the change: the focus goes to its book's name, not out of the pop-up.
+    if (button && button === document.activeElement) button.closest('.spell-book')?.querySelector<HTMLElement>('.spell-book__fold')?.focus();
+    onCopied();
+  }
+  // Only on books that were read as stored: the old list alone has no book to mark.
+  const onMark = isGm(user, character.campaignId) && character.spellBooks ? (bookId: string, state: SpellBookState) => void mark(bookId, state) : null;
   const copyTile = copies && (
     <button type="button" className="copy-tile" aria-haspopup="dialog" onClick={copy}>
       <Icon name="quill-ink" size={40} />
@@ -121,7 +145,7 @@ export function SpellBookSheet({
                 {columns.map((column, n) => (
                   <div key={n} className="spell-books__column">
                     {column.map((page) => (
-                      <SpellBook key={page.id} page={page} facts={facts} onOpen={setOpen} onReplace={() => downtime.ask(tappedButton())} />
+                      <SpellBook key={page.id} page={page} facts={facts} onOpen={setOpen} onReplace={() => downtime.ask(tappedButton())} onMark={onMark} busy={marking === page.id} />
                     ))}
                     {pages.length === 0 && (
                       <div className="spell-book spell-book--none">
@@ -147,6 +171,7 @@ export function SpellBookSheet({
         />
       )}
       {downtime.sheet}
+      {blocked.sheet}
     </>
   );
 }
@@ -171,8 +196,27 @@ function pagesOf(character: MyCharacter, setting: CampaignSetting, play: Charact
   return bookPages(books, (book) => magicOf({ ...caster, book: book.spells })?.tabs.find((t) => t.id === 'book')?.rows ?? [], capAt, slots);
 }
 
-/** One book (104-D1): its name folds it; lost or destroyed, the red box and Replace come first (104-D4). */
-function SpellBook({ page, facts, onOpen, onReplace }: { page: BookPage; facts: Facts; onOpen: (choice: MagicRow['choice']) => void; onReplace: () => void }) {
+/**
+ * One book (104-D1): its name folds it; lost or destroyed, the red box and Replace come first (104-D4). At its foot the
+ * GM's marks (104-D5): Lost and Destroyed; Found on a lost one; none on a destroyed one, which only the Log's Undo gives back.
+ */
+function SpellBook({
+  page,
+  facts,
+  onOpen,
+  onReplace,
+  onMark,
+  busy,
+}: {
+  page: BookPage;
+  facts: Facts;
+  onOpen: (choice: MagicRow['choice']) => void;
+  onReplace: () => void;
+  /** Null for a player: only the GM marks a book. */
+  onMark: ((bookId: string, state: SpellBookState) => void) | null;
+  /** This book's mark is on its way. */
+  busy: boolean;
+}) {
   const [folded, setFolded] = useState(false);
   const bodyId = useId();
   const state = page.state && `Spell book ${page.state}`;
@@ -230,6 +274,18 @@ function SpellBook({ page, facts, onOpen, onReplace }: { page: BookPage; facts: 
               )}
             </div>
           ))}
+          {onMark && page.state !== 'destroyed' && (
+            <div className="spell-book__marks">
+              {page.state === 'lost' ? (
+                <StackedButton icon="confirmed" label="Found" aria-label={`Found, ${page.name}`} busy={busy} onClick={() => onMark(page.id, null)} />
+              ) : (
+                <>
+                  <StackedButton icon="exit-door" label="Lost" aria-label={`Lost, ${page.name}`} busy={busy} onClick={() => onMark(page.id, 'lost')} />
+                  <StackedButton icon="campfire" label="Destroyed" aria-label={`Destroyed, ${page.name}`} busy={busy} onClick={() => onMark(page.id, 'destroyed')} />
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
     </section>
