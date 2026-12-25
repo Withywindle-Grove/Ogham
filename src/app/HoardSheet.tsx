@@ -358,7 +358,7 @@ export function useHoards({
             campaignId={campaign.id}
             titleOf={(qty) => giveTitle(giving, qty)}
             of={giving.left}
-            remember={giving.kind === 'coin' ? 'coin' : String(entryOf(giving)?.data.category ?? 'treasure')}
+            remember={giving.kind === 'coin' ? 'coin' : 'treasure'}
             people={treasureTakers(setting?.carriers ?? [], giving.kind === 'coin')}
             busy={busy}
             onGive={(qty, to) => void send(to.actorId!, [{ stack: giving, qty }])}

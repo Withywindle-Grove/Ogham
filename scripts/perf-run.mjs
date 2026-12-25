@@ -21,6 +21,7 @@ import { timeGmEncounter } from './perf-encounter.mjs';
 import { delayed, menu, openStep, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
 import { readyToGive } from './perf-give.mjs';
+import { seedHook } from './perf-hook.mjs';
 
 export { envFromStatus };
 import { timeRead } from './perf-read-time.mjs';
@@ -34,10 +35,10 @@ const stop = (message) => {
   throw new PerfStop(message);
 };
 
-/** The seven devices: who each is and which screen it shows. Player n is the nth of PLAYERS. */
+/** The seven devices: who each is and which screen it shows. Player n is the nth of PLAYERS. The one with `firstOpen` has a sent hook, and is held to that count on its first open (N15). */
 export const DEVICES = [
   { id: 'gm', screen: 'gm-scene', player: null },
-  { id: 'scene-1', screen: 'players-scene', player: 0 },
+  { id: 'scene-1', screen: 'players-scene', player: 0, firstOpen: 14 },
   { id: 'scene-2', screen: 'players-scene', player: 1 },
   { id: 'scene-3', screen: 'players-scene', player: 2 },
   { id: 'player-1', screen: 'player-tab', player: 3 },
@@ -303,7 +304,7 @@ export function resultOf(records, { openAt, setupAt, turnAt, moveAt, reopenAt = 
   return {
     dungeon: dungeonResult(before, dungeon, ids),
     shown,
-    devices: DEVICES.map(({ id, screen }) => ({ id, screen })),
+    devices: DEVICES.map(({ id, screen, firstOpen }) => ({ id, screen, ...(firstOpen ? { firstOpen } : {}) })),
     phases: {
       open: tally(before(setupAt), { at: openAt, devices: ids }),
       turn: tally(before(moveAt), { at: turnAt, devices: ids }),
@@ -315,7 +316,7 @@ export function resultOf(records, { openAt, setupAt, turnAt, moveAt, reopenAt = 
 }
 
 /** The real steps; the tests give their own to check the order and that the campaign is always removed. */
-export const perfRunSteps = { buildWorld, tearDown, startApp: (project) => serveApp(project, stop), openDevices, drive, timeRead };
+export const perfRunSteps = { buildWorld, tearDown, startApp: (project) => serveApp(project, stop), openDevices, drive, timeRead, seedHook };
 
 /** When the drive stops: what each device shows, printed, with its picture saved under STOPPED_DIR. */
 async function describeStop(browsers, log) {
@@ -337,6 +338,7 @@ export async function run({ argv, env, log = console.log, steps = perfRunSteps }
   mkdirSync(out, { recursive: true });
   const world = await steps.buildWorld(project);
   try {
+    await steps.seedHook(project, world, DEVICES.find((d) => d.firstOpen).player);
     const app = await steps.startApp(project);
     try {
       const browsers = await steps.openDevices(args.browser, project, world, { delayMs: REQUEST_DELAY_MS });

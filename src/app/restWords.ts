@@ -1,4 +1,5 @@
 // The words of a rest (scene-build SB11; #1684; page 97, 97-P19, 97-P20, approved 2026-12-21), for the players and the GM.
+import { andList } from '../modules/characters/kindredTables.ts';
 import type { GroupAnswer } from '../modules/expedition/restFlow.ts';
 import type { LinkDetails } from './placeLinesAtHand.ts';
 
@@ -17,7 +18,11 @@ export interface RestRuleText {
 /** A night's rest (SB26, #1805). `open`: why a tap that would move a sleeping group does nothing. */
 export const NIGHT_WORDS = {
   open: 'The party rests until morning. End the night, or put it away.',
+  /** End expedition, tapped on an awake group's page while others sleep. */
+  others: (groups: readonly string[]) => `${andList(groups)} ${groups.length === 1 ? 'rests' : 'rest'} until morning. End the night there first, or put it away.`,
   camp: { title: 'Until morning', why: 'The party has made camp. The camp’s own night gives the morning.' },
+  /** Camp, tapped for the awake groups while others sleep. */
+  noCamp: (groups: readonly string[]) => `${andList(groups)} ${groups.length === 1 ? 'rests until morning, so it makes' : 'rest until morning, so they make'} no camp.`,
   unread: 'The party couldn’t be read. Check your connection and try again.',
   who: 'Who slept well?',
 } as const;

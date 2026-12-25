@@ -17,8 +17,9 @@ export const ADVANCE_TIME_WORDS = {
 
 /**
  * No title is drawn, and the ✕ stands at the right of the first row. `onForward` and `onBack` close the sheet
- * themselves; `onBack` answers why nothing went back, and the sheet then stays open and says it. Neither runs twice for
- * two quick taps.
+ * themselves. `onForward` answers false where the advance was held: the sheet then stays, and its button works again.
+ * `onBack` answers why nothing went back, and the sheet then stays open and says it. Neither moves
+ * the clock twice for two quick taps.
  */
 export function AdvanceTimeSheet({
   units,
@@ -30,7 +31,7 @@ export function AdvanceTimeSheet({
 }: {
   /** Those the campaign's clock has, the first picked. */
   units: readonly TimeUnit<AdvanceUnit>[];
-  onForward: (value: number, unit: AdvanceUnit) => void;
+  onForward: (value: number, unit: AdvanceUnit) => boolean;
   onBack: (value: number, unit: AdvanceUnit) => Promise<string | null>;
   onClose: () => void;
   /** Opens at this amount, with these words said (the gallery and the layout page). */
@@ -46,7 +47,10 @@ export function AdvanceTimeSheet({
     if (sent.current) return;
     if (amount === 0) return setSaid(ADVANCE_TIME_WORDS.zero);
     sent.current = true;
-    if (amount > 0) return onForward(amount, time.unit);
+    if (amount > 0) {
+      sent.current = onForward(amount, time.unit);
+      return;
+    }
     try {
       setSaid(await onBack(-amount, time.unit));
     } finally {

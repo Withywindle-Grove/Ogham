@@ -555,4 +555,19 @@ describe('Next turn (pts-13)', () => {
     fireEvent.click(nextTurn());
     await waitFor(() => expect(onNextTurn).toHaveBeenCalledTimes(1));
   });
+
+  // Purpose (final review of the Scene, C1 nit 11): a plan refused before the tap has been said, and its line is gone; the
+  // first tap on Next turn after that makes the turn, never nothing.
+  it('goes at the first tap after a refusal already said', async () => {
+    const onNextTurn = vi.fn(() => true);
+    open({ onNextTurn });
+    const frame = await loaded();
+    const rpc = world.db.rpc.bind(world.db);
+    vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) =>
+      name === 'set_group_plan' ? Promise.resolve({ data: null, error: { message: 'No connection.' } }) : rpc(name as never, args)) as never);
+    await drag(frame, [8, 1]);
+    expect(await screen.findByText('No connection.')).toBeTruthy();
+    fireEvent.click(nextTurn());
+    await waitFor(() => expect(onNextTurn).toHaveBeenCalledTimes(1));
+  });
 });

@@ -73,6 +73,7 @@ import {
   type StatusTruth,
   defaultRoundsTimer,
 } from '../modules/expedition/statusPlay.ts';
+import { restWarning } from '../modules/expedition/ruleHitField.ts';
 import { playersSeeWords, withTruths } from '../modules/expedition/statusTruth.ts';
 import { SecretPartsGroup } from './StatusSecretParts.tsx';
 import { saveHomebrewEntry } from '../modules/library/homebrew.ts';
@@ -451,18 +452,19 @@ export function CharacterStatuses({
   const opened = mine.find((s) => s.id === open) ?? null;
 
   /**
-   * Runs a status command. Sorted by page 92 part 2 (table 92-T): `words` is the toast with Undo (the same Undo as the
+   * Runs a status command. Sorted by page 92 part 2 (table 92-T): `wording`, or what it reads from the answer, is the toast with Undo (the same Undo as the
    * log) for a status that leaves the view (removed, ended by its last step); null for a change the screen shows (a
    * level, a time, an eye, a status added), which has no toast and its Undo in the log. A refusal is the pop-up from
    * the tapped `button` while it is on screen, else the error toast.
    */
-  async function act<I, T, O>(command: Command<I, T, O>, input: I, words: string | null, button: Element | null = tappedButton()): Promise<boolean> {
+  async function act<I, T, O>(command: Command<I, T, O>, input: I, wording: string | null | ((value: O) => string | null), button: Element | null = tappedButton()): Promise<boolean> {
     const result = await runCommand(registry, db, user, command, input);
     onChanged();
     if (!result.ok) {
       sayFailed(blocked.explain, show, result.message, button);
       return false;
     }
+    const words = typeof wording === 'function' ? wording(result.value) : wording;
     if (words === null) return true;
     show({
       text: words,
@@ -477,6 +479,9 @@ export function CharacterStatuses({
     });
     return true;
   }
+
+  /** What no rest will end, for the toast, read from the answer: "until rest" on a condition whose length is the GM's goes on with no end (#1274). */
+  const noRestEnds = (status: NewStatus, rows: readonly CharacterStatus[]) => (status.untilRest && rows.some((row) => !row.untilRest) ? restWarning(status.name.trim(), false, []) : null);
 
   const sheets = (
     <>
@@ -533,7 +538,7 @@ export function CharacterStatuses({
             onChanged();
             setAsking(null);
             // One toast, with no Undo: the caster has just chosen it (pp-17); the log's Undo takes both back.
-            show(result.ok ? { text: statusesEndedWords([shownName(ending)], book.names?.get(ending.actorId) ?? 'someone') } : { text: result.message, error: true });
+            show(result.ok ? { text: [statusesEndedWords([shownName(ending)], book.names?.get(ending.actorId) ?? 'someone'), noRestEnds(asking.status, result.value)].filter(Boolean).join(' ') } : { text: result.message, error: true });
           }}
         />
       )}
@@ -557,8 +562,8 @@ export function CharacterStatuses({
               setAsking({ ask, status });
               return;
             }
-            // The status shows in the list as the sheet shuts (92-7): no toast; Undo in the log.
-            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null, button)) setAdding(false);
+            // The status shows in the list as the sheet shuts (92-7): no toast; Undo in the log. Only what the list can't say has one.
+            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, (rows) => noRestEnds(status, rows), button)) setAdding(false);
           }}
           onCustom={async (custom) => {
             const button = tappedButton();
@@ -566,7 +571,7 @@ export function CharacterStatuses({
             if (!kept.ok) return sayFailed(blocked.explain, show, kept.message, button);
             const { condition } = kept;
             const status: NewStatus = { name: condition.name, condition, timer: custom.timer, secret: custom.secret, note: custom.does.trim() || null, untilRest: custom.untilRest };
-            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, null, button)) setAdding(false);
+            if (await act(addStatus, { target: { campaignId: character.campaignId, characters: [character], secret: status.secret }, status }, (rows) => noRestEnds(status, rows), button)) setAdding(false);
           }}
         />
       )}

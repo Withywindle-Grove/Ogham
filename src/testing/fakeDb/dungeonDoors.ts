@@ -11,7 +11,7 @@
 // mirrors: private.place_under from 20261226021630_fix_2077_place_in_doubt.sql
 // mirrors: private.pack_shape from 20261226021627_doors_1955_updates_and_own_states.sql
 // mirrors: private.level_unsafe from 20261226021630_fix_2077_place_in_doubt.sql
-// mirrors: private.hidden_doors from 20261226021554_m11_1791_dungeon_doors.sql
+// mirrors: private.hidden_doors from 20261227000031_scene_review_own_way_finds_door.sql
 // mirrors: private.door_open from 20261226021627_doors_1955_updates_and_own_states.sql
 // mirrors: private.door_look from 20261226021554_m11_1791_dungeon_doors.sql
 // mirrors: private.keep_sight from 20261226021554_m11_1791_dungeon_doors.sql
@@ -176,14 +176,14 @@ export function dungeonDoors<Tag>(tables: DungeonDoorTables, parts: DungeonDoorP
     });
   };
 
-  /** private.hidden_doors: the doors no player may know of, by number. */
+  /** private.hidden_doors: the doors no player may know of, by number. A `guess` holds one back, and finds none. */
   const hidden = (level: Row): Set<number> => {
     const pack = tiesRow(level)?.pack_id;
-    const ways = tiesOf(level).filter((t) => t.hidden || wayHidden(pack, t.route)).map((t) => ({ door: t.door, shown: wayShown(level.campaign_id, pack, t.route) }));
+    const ways = tiesOf(level).filter((t) => t.hidden || wayHidden(pack, t.route)).map((t) => ({ door: t.door, guess: t.guess === true, shown: wayShown(level.campaign_id, pack, t.route) }));
     return new Set(
       doorsOf(level).flatMap((door, i) => {
         const own = ways.filter((t) => t.door === i);
-        return own.some((t) => !t.shown) || (door.secret === true && own.length === 0) ? [i] : [];
+        return own.some((t) => !t.shown) || (door.secret === true && own.every((t) => t.guess)) ? [i] : [];
       }),
     );
   };

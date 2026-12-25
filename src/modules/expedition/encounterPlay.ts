@@ -254,6 +254,12 @@ export const queueEncounter = defineCommand({
   run: (db, _user, input) => rpcRow(db.rpc('queue_encounter', { result: input.result.id })),
 });
 
+/** Whether an encounter was ended (`startEncounter`) and that stands; null when it couldn't be read. */
+export async function encounterHasEnded(db: Db, id: string): Promise<boolean | null> {
+  const { data, error } = await db.from('waiting_encounters').select('state').eq('id', id).maybeSingle();
+  return error ? null : data?.state === 'started';
+}
+
 /** Start: in M5b it marks the card started and opens the row's text (M6 turns it into a fight). Logged Simple; Undo puts it back. */
 export const startEncounter = defineCommand({
   name: 'encounter.start',

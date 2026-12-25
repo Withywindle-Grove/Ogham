@@ -4415,6 +4415,8 @@ export function createFakeDb(): FakeWorld {
       // put on from the GM's own read of it; the row keeps only what players may read, the truth goes to
       // status_hidden_parts, and a secret length is a secret timer.
       const secretOf = condition ? secretConditionIn(args.campaign, condition) : null;
+      // A length until a rest that is the GM's alone is not written on the row (20261227000037_scene_review_table_and_rest_kept.sql).
+      const restTold = args.until_rest === true && args.secret !== true && !secretOf?.parts.includes('duration') && !(condition && conditionWholeIn(args.campaign, condition)?.durationHidden === true);
       if (secretOf && secretOf.parts.includes('name') && !secretOf.playersName) return plain("This condition's name is secret and its pack gives no name for players.");
       const truthOf = (st: Row) => tables.status_hidden_parts.find((h) => h.id === st.id);
       const touched: Row[] = [];
@@ -4437,7 +4439,7 @@ export function createFakeDb(): FakeWorld {
         const row: Row = {
           id: newId('status'), campaign_id: args.campaign, actor_id: who, name, condition_id: condition, icon: args.icon ?? null, stacks: 1, stacking: args.stacking === true,
           levels, level: levels ? 0 : null, source, note: args.note ?? null, started_at: now, ends_at: timer !== null && !secretly ? now + timer : null,
-          total_seconds: secretly ? null : timer, unit: timer !== null && !secretly ? (args.timer_unit ?? null) : null, secret: secretly, until_rest: args.until_rest === true, ended_at: null, end_reason: null,
+          total_seconds: secretly ? null : timer, unit: timer !== null && !secretly ? (args.timer_unit ?? null) : null, secret: secretly, until_rest: restTold, ended_at: null, end_reason: null,
           caster_id: caster, length_figures: secretly ? null : figures, ended_for: null,
           undone: false, version: 1, created_at: new Date().toISOString(),
         };
@@ -5028,15 +5030,28 @@ export function createFakeDb(): FakeWorld {
       .filter((p) => p.campaign_id === campaign && !p.undone && p.unpinned_at === null && Date.parse(String(p.pinned_at)) > last)
       .sort((a, b) => String(a.pinned_at).localeCompare(String(b.pinned_at)));
   };
-  const campaignTable = (campaign: unknown, tableId: unknown): Row | null => {
+  const campaignTableEntry = (campaign: unknown, tableId: unknown): Row | null => {
     const links = tables.campaign_packs
       .filter((cp) => cp.campaign_id === campaign)
       .sort((a, b) => Number(tables.packs.find((p) => p.id === b.pack_id)?.kind === 'homebrew') - Number(tables.packs.find((p) => p.id === a.pack_id)?.kind === 'homebrew') || Number(b.priority ?? 0) - Number(a.priority ?? 0));
     for (const cp of links) {
       const e = tables.library_entries.find((x) => x.pack_id === cp.pack_id && x.kind === 'table' && x.pack_entry_id === tableId);
-      if (e) return (e.data ?? {}) as Row;
+      if (e) return e;
     }
     return null;
+  };
+  const campaignTable = (campaign: unknown, tableId: unknown): Row | null => {
+    const e = campaignTableEntry(campaign, tableId);
+    return e && ((e.data ?? {}) as Row);
+  };
+  // A table by its library row's id, as a check's result and a reminder keep it: a row's id already, or gone, stays.
+  // Here a row's id need not be shaped as a uuid, so a table row's own id passes too; no GM check: only the GM's functions ask it.
+  // mirrors: private.table_row_id from 20261227000037_scene_review_table_and_rest_kept.sql
+  const tableRowId = (campaign: unknown, tableId: unknown): string | null => {
+    const asked = trimmed(tableId);
+    const found = campaignTableEntry(campaign, asked);
+    if (found) return String(found.id);
+    return asked !== null && (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(asked) || tables.library_entries.some((e) => e.id === asked && e.kind === 'table')) ? asked : null;
   };
   const rangeOfSpec = (value: unknown): [number, number] | null => {
     const said = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
@@ -5197,7 +5212,7 @@ export function createFakeDb(): FakeWorld {
         active: true,
         is_public: args.is_public === true,
         chance: check && args.chance && typeof args.chance === 'object' ? args.chance : null,
-        table_id: check ? trimmed(args.table_id) : null,
+        table_id: check ? tableRowId(args.campaign, args.table_id) : null,
         note: trimmed(args.note),
         created_by: me(),
         undone: false,
@@ -5217,7 +5232,7 @@ export function createFakeDb(): FakeWorld {
       const c = (changes ?? {}) as Row;
       const patch: Row = {};
       for (const key of ['label', 'kind', 'encounter_check', 'every_value', 'every_unit', 'is_public', 'chance', 'table_id', 'note', 'active']) if (key in c) patch[key] = c[key];
-      if ('table_id' in patch) patch.table_id = trimmed(patch.table_id);
+      patch.table_id = tableRowId(row.campaign_id, 'table_id' in patch ? patch.table_id : row.table_id);
       if ('note' in patch) patch.note = trimmed(patch.note);
       const kind = (patch.kind ?? row.kind) === 'check' ? 'check' : 'reminder';
       if (kind !== 'check') Object.assign(patch, { encounter_check: false, chance: null, table_id: null });
@@ -5282,7 +5297,7 @@ export function createFakeDb(): FakeWorld {
       if (row.outcome !== 'hit') return plain('Only a hit rolls a table.');
       if (repeated(tag, row.id)) return copy(row);
       if (isStale(row, seen_version)) return staleResult;
-      changeRow('check_results', row, { table_id: trimmed(table_id), roll: trimmed(roll), row_text: rowTextForPlayers(tables, row.campaign_id, trimmed(row_text), plainText) }, tag);
+      changeRow('check_results', row, { table_id: tableRowId(row.campaign_id, table_id), roll: trimmed(roll), row_text: rowTextForPlayers(tables, row.campaign_id, trimmed(row_text), plainText) }, tag);
       return copy(row);
     },
     // A reveal's words (sf-7a), like supabase/migrations/20261126200000_sf_7a_reveal_words.sql: the GM shows the players
@@ -6655,6 +6670,8 @@ export function createFakeDb(): FakeWorld {
       withGroupRows();
       const open = tables.camps.find((c) => c.expedition_id === trip.id && c.group_number === group && c.day === a.day && !c.undone);
       if (open) return copy(open);
+      // The GM alone is refused beside an open night: a player's refusal would tell of it (20261227000035_scene_n10_no_camp_beside_night.sql).
+      if (((groupRpcs.group_nights_now!({ campaign: a.campaign }, null).data ?? []) as Row[]).some((n) => Number(n.group_number) === group)) return plain('The party rests until morning. End the night, or put it away.');
       const row: Row = {
         id: newId('camp'), campaign_id: a.campaign, expedition_id: trip.id, group_number: group, day: a.day, quick: a.quick === true, fire_type_id: clip(a.fire_type_id, 200),
         fire_name: clip(a.fire_name, 200), fuel_item: clip(a.fuel_item, 200), applied_at: null, created_by: me(), undone: false, version: 1, created_at: stamp(), updated_at: stamp(),
@@ -6798,8 +6815,9 @@ export function createFakeDb(): FakeWorld {
     // Like public.campaign_ways_on (mc-28, …_dec_hd2_ways_on_read.sql): for each group the reader is in (the GM:
     // every group), the routes leaving its current place when that place came from a pack still attached. Never a
     // hidden route (anything but a plain false or absent `hidden`, read on the whole entry); the far end's place and
-    // players' name only once a piece of it has been shown to the group, else null; no pack ids. And no row at all
-    // for a group until a piece of the place it is at now has been shown to it (mc-28b), on any visit (mc-28c).
+    // players' name only once something of it has been shown to the group, else null; no pack ids. And no row at all
+    // for a group until something of the place it is at now has been shown to it (mc-28b), on any visit (mc-28c). Shown: as
+    // private.place_shown says, a row of the book's text or an old piece (the final review of the Scene, N7).
     // Since sf-9 (…_sf_9_ways_on_number_elsewhere.sql; sf-19): `to_number`, the far place's map number (its location's
     // `key`, when text), only for a place explored or whose container (`parentId`) the group knows: one of its visits
     // stood at that container or inside it, at any depth, shown or not; with no container, at a place that has none
@@ -6808,7 +6826,7 @@ export function createFakeDb(): FakeWorld {
     // `playerView.name` when text; never the container's own name, and null when it was given neither.
     // Since the review of #122: the container is named only when it is an Area (its `type`, as every reader reads it,
     // trimmed and read by its pack's format version, is an Area: a version 1 to 3 pack's `site`, a version 4 pack's
-    // `area`; p2p-1, lb-18; …_place_words_357_stored_types.sql) or the group has itself explored it (a piece of it
+    // `area`; p2p-1, lb-18; …_place_words_357_stored_types.sql) or the group has itself explored it (something of it
     // shown): a visit alone names an Area only, never a Location.
     // A far place whose `parentId` the pack files among its GM-only fields leads elsewhere unless explored, and has no
     // number either way; a visited place that hides its own does not count as standing in no Area. A players' name
@@ -6816,7 +6834,7 @@ export function createFakeDb(): FakeWorld {
     // Each of the campaign's places is matched by the id its entry has now (…_renamed_place_reads_465.sql), and so are the
     // ids a route names (…_renamed_route_ends_465.sql).
     // `to_number` is the GM's own, null for a player and where the GM reads as one (sfm-3, #2045).
-    // mirrors: public.campaign_ways_on from 20261226021642_scene_2045_no_room_numbers.sql
+    // mirrors: public.campaign_ways_on from 20261227000032_scene_review_ways_on_book_rows.sql
     campaign_ways_on: ({ campaign, as_player }) => {
       if (!isMemberOf(campaign)) return { data: [], error: null };
       withGroupRows();
@@ -6832,14 +6850,8 @@ export function createFakeDb(): FakeWorld {
           .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
         const here = visit && tables.places.find((p) => p.id === visit.place_id && !p.undone && p.pack_entry_id);
         if (!here || !tables.campaign_packs.some((cp) => cp.campaign_id === campaign && cp.pack_id === here.pack_id)) continue;
-        // Whether a piece of a place has been shown to this group, on any visit (as What we know decides).
-        const shownToGroup = (placeId: unknown) =>
-          tables.group_places.some(
-            (v) =>
-              v.campaign_id === campaign && v.place_id === placeId && Number(v.group_number) === group && !v.undone &&
-              tables.expeditions.some((x) => x.id === v.expedition_id && !x.undone) &&
-              visitShown(v.id),
-          );
+        // Whether something of a place is shown to this group, as the place's card decides it: a row of the book's text too.
+        const shownToGroup = (placeId: unknown) => placeShown(campaign, group, placeId);
         // mc-28b and mc-28c (2026-11-12): no ways at all for a group until something of the place it is at now has
         // been shown to it, on this visit or an earlier one.
         if (!shownToGroup(here.id)) continue;

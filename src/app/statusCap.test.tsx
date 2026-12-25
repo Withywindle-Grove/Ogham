@@ -154,6 +154,24 @@ describe('the cap that asks first (pp-17)', () => {
     expect(on(t.cole)).toHaveLength(1);
   });
 
+  // Purpose: a ward put on at the cap whose rest is the GM's alone has no end of its own, and the one toast says both.
+  it('at the cap, a secret length until a rest: the one toast names the ward that ended, then what to take off', async () => {
+    const t = table();
+    const lamp = world.tables.library_entries.find((e) => e.id === 'entry-lamp-ward')!;
+    lamp.data = { ...(lamp.data as Record<string, unknown>), duration: { value: 1, unit: 'rest' }, durationHidden: true };
+    ward(t, 'ward-bram', t.bram, 'mist-ward', 2, '2026-12-06T09:00:00Z');
+    ward(t, 'ward-cole', t.cole, 'lamp-ward', 5, '2026-12-06T09:10:00Z');
+    marching(t);
+    const user = userEvent.setup();
+    const { add } = await plusStatus(user, 'Ada Fenwright');
+    await user.click(within(add).getByRole('button', { name: 'Add Lamp ward' }));
+    await user.click(await within(add).findByRole('button', { name: /^Ada Fenwright, Lantern wards/ }));
+    const ask = await screen.findByRole('dialog', { name: 'Which ward ends?' });
+    await user.click(within(ask).getAllByRole('button', { name: /Mist ward/ })[0]!);
+    expect(await screen.findByText('Mist ward ended for Bram Underhollow. Lamp ward won’t end at a rest by itself. Take it off then.')).toBeTruthy();
+    expect(on(t.ada).map((s) => [s.name, s.until_rest])).toEqual([['Lamp ward', false]]);
+  });
+
   // Purpose (#631 ⚑2, ruled A): once "Whose?" is answered, the length's ask starts "Caster's level" at that caster's
   // level, not at the last answer given for the condition.
   it("the length's ask starts at the picked caster's level", async () => {

@@ -4,9 +4,11 @@
 // place. Nothing is read while no encounter waiting has any. The GM's alone.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { whenQueueEmpty } from '../core/commandQueue.ts';
 import { loadCommandLog } from '../core/events.ts';
 import type { Db } from '../core/supabase.ts';
-import type { WaitingCard } from '../modules/expedition/encounterPlay.ts';
+import { undoLatest } from '../core/undo.ts';
+import { encounterHasEnded, startEncounter, type WaitingCard } from '../modules/expedition/encounterPlay.ts';
 import { encounterTreasure, type EncounterTreasure } from '../modules/expedition/encounterTreasure.ts';
 import { giveFind, goneUnits, sendOf } from '../modules/expedition/findSend.ts';
 import { destroyTreasure, giveOutside, leftOf, loadDestroyed, taken, type GoneUnits } from '../modules/expedition/hoardUnits.ts';
@@ -21,6 +23,7 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { SheetScope } from '../ui/Dialog.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useLogChanged } from './campaignLog.tsx';
 import type { TreasureToGive } from './EncounterPanel.tsx';
 import { GiveSheet, treasureTakers } from './GiveSheet.tsx';
 import { useGiveToasts } from './giveToasts.tsx';
@@ -28,6 +31,7 @@ import { hoardSettingOf, printedOf, treasureInfoOf } from './HoardSheet.tsx';
 import { useMagicEyes } from './magicEyes.tsx';
 import { registry } from './services.ts';
 import { TreasureItemSheet } from './TreasureHere.tsx';
+import { whyNotUndone } from './undoWords.ts';
 
 /** What went, everywhere: an encounter's keys are counted at whatever place they were given. */
 interface Went {
@@ -36,6 +40,11 @@ interface Went {
 }
 
 export const NO_PLACE_TO_GIVE = { title: 'No place to give it at.', why: 'Treasure is given at the place the party is at. Set their place first, then give it.' } as const;
+
+/** The thing is back, but not its encounter. */
+export const NOT_REOPENED = "The treasure is back, but its encounter isn't. Undo the encounter's end in the Log.";
+/** The thing is back; whether its encounter is couldn't be read. */
+export const REOPEN_UNREAD = "The treasure is back. Couldn't check its encounter: if it isn't on the Scene, undo its end in the Log.";
 
 export function useEncounterTreasure({
   db,
@@ -46,6 +55,7 @@ export function useEncounterTreasure({
   setting,
   refresh,
   placeOf,
+  onReopened,
 }: {
   db: Db;
   user: CurrentUser;
@@ -58,6 +68,8 @@ export function useEncounterTreasure({
   refresh: unknown;
   /** The place a card's group is at, which the log's line of a give names; null at none. */
   placeOf: (card: WaitingCard) => string | null;
+  /** The Undo of a give brought this encounter back. */
+  onReopened?: (card: WaitingCard) => void;
 }): { treasureFor: (card: WaitingCard) => TreasureToGive | null; sheets: ReactNode } {
   const show = useToast();
   const blocked = useBlockedSheet();
@@ -94,6 +106,23 @@ export function useEncounterTreasure({
 
   const again = () => setTick((t) => t + 1);
   const toasts = useGiveToasts({ db, user, campaignId, refresh: again });
+  const logChanged = useLogChanged();
+  /**
+   * Undo of a give whose encounter has ended since: the last thing given ends it (Resolve), and only a waiting
+   * encounter shows its treasure, so the Undo brings the encounter back too. One that still waits is left as it is.
+   */
+  const reopened = (card: WaitingCard) => async (): Promise<string | null> => {
+    const on = { table: 'waiting_encounters', id: card.encounter.id } as const;
+    // An end asked for just after the Undo may still be on its way.
+    await whenQueueEmpty(db, campaignId);
+    const ended = await encounterHasEnded(db, card.encounter.id);
+    if (ended === false) return null;
+    if (ended === null) return REOPEN_UNREAD;
+    const back = whyNotUndone(await undoLatest(registry, db, user, campaignId, startEncounter.name, on)) === null;
+    logChanged();
+    if (back) onReopened?.(card);
+    return back ? null : NOT_REOPENED;
+  };
   const nameOf = (id: string) => went?.carriers.find((c) => c.actorId === id)?.name ?? 'someone';
   const stacksOf = (treasure: EncounterTreasure): TreasureStack[] => (went ? stacksLeft(treasure.rows, went.gone, read?.coins ?? [], treasure.keyOf) : []);
   const entryOf = (treasure: EncounterTreasure, stack: TreasureStack): CampaignEntry | undefined => {
@@ -130,7 +159,7 @@ export function useEncounterTreasure({
     setOpen(null);
     setDestroyedIn(null);
     again();
-    void toasts.sent(result.value.eventId, to, `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${giving.map((g) => stackWords(g.stack, g.qty)).join(', ')}.`);
+    void toasts.sent(result.value.eventId, to, `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${giving.map((g) => stackWords(g.stack, g.qty)).join(', ')}.`, reopened(card));
     return true;
   }
 
@@ -147,7 +176,7 @@ export function useEncounterTreasure({
     setOpen(null);
     setDestroyedIn(null);
     again();
-    toasts.gaveAway(result.target ?? null, to, words);
+    toasts.gaveAway(result.target ?? null, to, words, reopened(card));
   }
 
   /** A thing of the encounter destroyed, as one found at a place (#1674): all that is left of it, with Undo in the toast. */
@@ -221,7 +250,7 @@ export function useEncounterTreasure({
           campaignId={campaignId}
           titleOf={(qty) => giveTitle(giving, qty)}
           of={giving.left}
-          remember={giving.kind === 'coin' ? 'coin' : String(entryOf(treasure, giving)?.data.category ?? 'treasure')}
+          remember={giving.kind === 'coin' ? 'coin' : 'treasure'}
           people={treasureTakers(went?.carriers ?? [], giving.kind === 'coin')}
           busy={busy}
           onGive={(qty, to) => void send(card, treasure, to.actorId!, [{ stack: giving, qty }])}

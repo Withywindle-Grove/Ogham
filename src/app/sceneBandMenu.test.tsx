@@ -168,6 +168,55 @@ describe("the GM's ⋯ menu during an expedition (gpp-12)", () => {
     await waitFor(() => expect(document.querySelector('.sync-tag--waiting')).toBeNull(), { timeout: 3000 });
   });
 
+  // Purpose (hard rule 10; final review of the Scene, C7 nit 2): while a save is on its way, a row that sends a change
+  // says so and sends nothing: End session while the turn saves.
+  it('says Still saving… for End session tapped while the turn is on its way', async () => {
+    const t = await table();
+    const user = gmScene(t);
+    await screen.findByRole('heading', { name: /^Creeping, turn 1/ });
+    await act(async () => new Promise((done) => setTimeout(done, 500)));
+    const sessions = () => world.tables.events.filter((e) => /^session\./.test(String(e.type))).length;
+    const before = sessions();
+    const release = holdRpc('advance_clock');
+    await user.click(band().getByRole('button', { name: 'Next turn' }));
+    await user.click((await openMenu(user)).getByRole('button', { name: 'End session' }));
+    expect(await screen.findByText('Still saving…')).toBeTruthy();
+    release();
+    await screen.findByRole('heading', { name: /^Creeping, turn 2/ });
+    expect(sessions()).toBe(before);
+  });
+
+  // Purpose (hard rule 10; the same): Camp tapped while the turn saves says so, and makes no camp.
+  it('says Still saving… for Camp tapped while the turn is on its way', async () => {
+    const t = await table();
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-fen-rules')!.data as { exploration: { modes: Record<string, unknown>[] } };
+    rules.exploration.modes[0]!.camp = { procedure: [{ id: 'sleep', name: 'Sleep', icon: 'rest', kind: 'note', note: 'Sleep by turns.' }] };
+    const user = gmScene(t);
+    await screen.findByRole('heading', { name: /^Creeping, turn 1/ });
+    await act(async () => new Promise((done) => setTimeout(done, 500)));
+    const release = holdRpc('advance_clock');
+    await user.click(band().getByRole('button', { name: 'Next turn' }));
+    await user.click((await openMenu(user)).getByRole('button', { name: 'Camp' }));
+    expect(await screen.findByText('Still saving…')).toBeTruthy();
+    release();
+    await screen.findByRole('heading', { name: /^Creeping, turn 2/ });
+    expect(world.tables.camps).toHaveLength(0);
+  });
+
+  // Purpose (hard rule 10; the same): Resume session tapped again while the first tap saves says so, and one session starts.
+  it('says Still saving… for Resume session tapped twice', async () => {
+    const t = await table();
+    const running = world.tables.sessions[0]!;
+    running.ended_at = new Date().toISOString();
+    const user = gmScene(t);
+    const release = holdRpc('start_session');
+    await user.click((await openMenu(user)).getByRole('button', { name: /^(Start|Resume) session$/ }));
+    await user.click((await openMenu(user)).getByRole('button', { name: /^(Start|Resume) session$/ }));
+    expect(await screen.findByText('Still saving…')).toBeTruthy();
+    release();
+    await waitFor(() => expect(world.tables.sessions.filter((s) => s.ended_at === null)).toHaveLength(1));
+  });
+
   // Purpose: the ⋯ has no Procedure row (SB2, #1670). A player's read of the place never carries the procedure step the
   // pack keeps for the GM (hard rule 5).
   it("has no Procedure, and the place's hidden step never reaches a player", async () => {

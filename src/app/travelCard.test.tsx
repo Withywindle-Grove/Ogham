@@ -166,6 +166,44 @@ describe('The travel card (M5b step 1)', () => {
     expect(rowOf().total).toBe(7);
   });
 
+  // Purpose (SB1; final review of the Scene): Next day keeps the new day's budget by the way the GM explores the place. With
+  // weather that costs points on the new day, a Dungeon's day is written whole and never smaller; a Wilderness's is less.
+  // So too from the compact strip of his other tabs, where no travel card is there to correct the day.
+  it.each([
+    ['dungeon', 9, 'Scene'],
+    ['wilderness', 7, 'Scene'],
+    ['dungeon', 9, 'Players'],
+    ['wilderness', 7, 'Players'],
+  ])('Next day writes the new day’s budget as the place is explored: %s, %i strides, from %s', async (way, total, tab) => {
+    const { gm, campaign, wren, ash } = table();
+    withRules(campaign, gm);
+    carry(campaign, { [wren]: 'Light', [ash]: 'Heavy' });
+    const user = await openScene(gm, true);
+    await startTrip(user);
+    const place = world.tables.group_places.find((g) => !g.moved_on)!.place_id;
+    const at = new Date().toISOString();
+    world.tables.exploration_choices.push({ id: 'choice-field', campaign_id: campaign, place_id: place, way, over_mark: false, undone: false, created_at: at, updated_at: at });
+    world.tables.weather_rolls.push({
+      id: 'weather-mud', campaign_id: campaign, expedition_id: world.tables.expeditions[0]!.id, period: 1, starts_at: 86400, table_id: 'mire-weather', roll: '2', result: 'Sucking mud', tags: ['mired'],
+      entered_by: gm, entered_at: at, updated_at: at, corrected_by: null, undone: false, version: 1,
+    });
+    // His Scene opened afresh, so that it has read the way.
+    cleanup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await openTab(user, 'Scene');
+    await screen.findByRole('button', { name: /^Strides 9 of 9/ });
+    if (tab !== 'Scene') await openTab(user, tab);
+    const before = world.tables.events.length;
+    await user.click(tab === 'Scene' ? await nextStep('Next day') : await screen.findByRole('button', { name: 'Next day' }));
+    await waitFor(() => expect(rowOf().day).toBe(1));
+    await act(async () => new Promise((done) => setTimeout(done, 400)));
+    // An event holds the total only where it changed: a whole day (9, as day 1's) writes none.
+    const written = world.tables.events.slice(before).filter((e) => e.target_table === 'travel_groups').flatMap((e) => (e.after as { total?: number }).total ?? []);
+    expect(written).toEqual(total === 9 ? [] : [total]);
+    expect(rowOf().total).toBe(total);
+  });
+
   // Purpose: the expedition's first day is stored as day 0 (the card says "Day 1" by adding one).
   // KNOWN BUG, reported to the builder: travelView.ts counts the day with elapsedSteps, which starts at 1, so the first
   // day is stored as 1 and the toasts say "Day 2". Remove `.fails` once travelView.ts subtracts one.

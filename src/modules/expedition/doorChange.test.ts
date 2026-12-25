@@ -67,11 +67,13 @@ describe('what Reveal shows', () => {
     const maybe = [tie('maybe', { guess: true }), tie('perhaps', { guess: true })];
     // Its own way is shown, and two others that may be this door are not: one of them, then neither.
     expect(staysHidden(level({ ties: [tie('cell'), ...maybe] }), 0, new Set(['cell']))).toEqual({ why: 'held', ways: ['maybe', 'perhaps'] });
-    expect(staysHidden(level({ grid: secret, ties: maybe }), 0, new Set(['maybe']))).toEqual({ why: 'held', ways: ['perhaps'] });
+    expect(staysHidden(level({ ties: maybe }), 0, new Set(['maybe']))).toEqual({ why: 'held', ways: ['perhaps'] });
     expect(staysHidden(level({ grid: secret, ties: [tie('cell'), ...maybe] }), 0, new Set(['cell', 'maybe', 'perhaps']))).toBeNull();
     // Secret in the map's file alone: the pack has its way as an open one, or has none for it.
     expect(staysHidden(level({ grid: secret, ties: [tie('hall', { hidden: false })] }), 0, new Set())).toEqual({ why: 'open way' });
     expect(staysHidden(level({ grid: secret, ties: [tie('other', { door: 1 })] }), 0, new Set())).toEqual({ why: 'no way' });
+    // Ways that only may be its own never find it, shown or not: the GM is not sent to show one for nothing.
+    for (const shown of [[], ['maybe', 'perhaps']]) expect(staysHidden(level({ grid: secret, ties: maybe }), 0, new Set(shown))).toEqual({ why: 'no way' });
     expect(staysHidden(level({ grid: secret }), 1, new Set())).toBeNull();
   });
 });

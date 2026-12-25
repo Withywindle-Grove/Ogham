@@ -104,6 +104,7 @@ export function EncounterLoop({
   placeOf,
   onAddXp,
   onEnd,
+  onReopened,
   refresh,
   children,
 }: {
@@ -127,8 +128,10 @@ export function EncounterLoop({
   placeOf: (card: WaitingCard) => string | null;
   /** Resolve's XP, added to party XP while the encounter waits; whether it went in. */
   onAddXp: (card: WaitingCard, xp: XpToAdd) => Promise<boolean>;
-  /** Resolve is done: the encounter ends, with the XP to add; `said` when another toast already says what was done. */
-  onEnd: (card: WaitingCard, last: { xp?: XpToAdd; said?: true }) => void;
+  /** Resolve is done: the encounter ends, with the XP to add; `said` when another toast already says what was done. False when it still waits (refused, and said so). */
+  onEnd: (card: WaitingCard, last: { xp?: XpToAdd; said?: true }) => Promise<boolean>;
+  /** The Undo of its last give brought the encounter back: what its end took from the players is shown again. */
+  onReopened?: (card: WaitingCard) => void;
   /** Changes when the log changes, so the answers are read again (an Undo from the log or a toast). */
   refresh: unknown;
   children: (parts: EncounterLoopParts) => ReactNode;
@@ -140,6 +143,8 @@ export function EncounterLoop({
   // How many runs of an encounter ended here: a new one brings its panel's results into view (97-G81).
   const [runs, setRuns] = useState<ReadonlyMap<string, number>>(new Map());
   const [resolving, setResolving] = useState<string | null>(null);
+  // The encounter whose end is on its way: Resolve goes at the tap, and keeps its counts here in case the end is refused.
+  const [ending, setEnding] = useState<WaitingCard | null>(null);
   const [readingRules, setReadingRules] = useState(false);
   const ids = useMemo(() => (cards ?? []).map((c) => c.encounter.id), [cards]);
   const idsKey = ids.join(',');
@@ -240,11 +245,19 @@ export function EncounterLoop({
       onChanged={changed}
     />
   ) : null;
-  const { treasureFor, sheets } = useEncounterTreasure({ db, user, campaignId, cards, tables, setting, refresh, placeOf });
+  const { treasureFor, sheets } = useEncounterTreasure({ db, user, campaignId, cards, tables, setting, refresh, placeOf, onReopened });
   const rules = useMemo(() => encounterRulesOf(setting), [setting]);
-  const toResolve = resolving === null ? undefined : (cards ?? []).find((c) => c.encounter.id === resolving);
+  const toResolve = resolving === null ? undefined : ((cards ?? []).find((c) => c.encounter.id === resolving) ?? (ending?.encounter.id === resolving ? ending : undefined));
   // Its card gone another way (another device, Notices): an Undo that brings the card back doesn't open Resolve again.
   if (resolving !== null && cards !== null && !toResolve) setResolving(null);
+  async function end(card: WaitingCard, last: { xp?: XpToAdd; said?: true }) {
+    setEnding(card);
+    try {
+      if (await onEnd(card, last)) setResolving((was) => (was === card.encounter.id ? null : was));
+    } finally {
+      setEnding(null);
+    }
+  }
   return (
     <>
       {children({ loopFor, treasureFor, onRules: rules && (() => setReadingRules(true)) })}
@@ -257,14 +270,12 @@ export function EncounterLoop({
             db={db}
             campaignId={campaignId}
             card={toResolve}
+            away={ending?.encounter.id === toResolve.encounter.id}
             ask={foesXpAskOf(toResolve, tables, setting)}
             treasure={treasureFor(toResolve)}
             refresh={refresh}
             onAddXp={(xp) => onAddXp(toResolve, xp)}
-            onEnd={(last) => {
-              setResolving(null);
-              onEnd(toResolve, last);
-            }}
+            onEnd={(last) => void end(toResolve, last)}
             onClose={() => setResolving(null)}
           />
         )}

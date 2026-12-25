@@ -55,6 +55,7 @@ import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
 import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { GiveSheet, OverLimitScope } from './GiveSheet.tsx';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
+import { keptKind } from './lastPlace.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { PackDressScope } from './PackParts.tsx';
 import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
@@ -559,7 +560,7 @@ export function ItemSheet(props: ItemSheetProps) {
       campaignId={campaign.id}
       titleOf={(qty) => (many ? `Give ${countWords(line, qty)}` : `Give ${withThe(title)}`)}
       of={many ? line.qty : 1}
-      remember={line.category}
+      remember={keptKind(line)}
       people={people}
       busy={busy}
       onGive={giveTo}

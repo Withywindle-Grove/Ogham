@@ -15,8 +15,7 @@ const UNITS: readonly TimeUnit<AdvanceUnit>[] = [
 
 afterEach(cleanup);
 
-function show({ units = UNITS, opening, onBack = vi.fn(() => Promise.resolve<string | null>(null)) }: { units?: typeof UNITS; opening?: { unit: AdvanceUnit; amount: number }; onBack?: (value: number, unit: AdvanceUnit) => Promise<string | null> } = {}) {
-  const onForward = vi.fn();
+function show({ units = UNITS, opening, onForward = vi.fn(() => true), onBack = vi.fn(() => Promise.resolve<string | null>(null)) }: { units?: typeof UNITS; opening?: { unit: AdvanceUnit; amount: number }; onForward?: (value: number, unit: AdvanceUnit) => boolean; onBack?: (value: number, unit: AdvanceUnit) => Promise<string | null> } = {}) {
   render(<AdvanceTimeSheet units={units} onForward={onForward} onBack={onBack} onClose={vi.fn()} {...(opening ? { opening } : {})} />);
   return { onForward, onBack, user: userEvent.setup() };
 }
@@ -78,8 +77,21 @@ describe('Advance time', () => {
   });
 
   it('sends one advance for two quick taps', async () => {
-    const { user, onForward } = show({ opening: { unit: 'day', amount: 3 } });
+    const onForward = vi.fn(() => true);
+    const { user } = show({ opening: { unit: 'day', amount: 3 }, onForward });
     await user.dblClick(go());
     expect(onForward.mock.calls).toEqual([[3, 'day']]);
+  });
+
+  // Purpose (hard rule 10; final review of the Scene): an advance that is held, here by a night, leaves the button
+  // working: the next tap asks again, and a roll back still goes.
+  it('can be tapped again after an advance that did not go', async () => {
+    const { user, onForward, onBack } = show({ opening: { unit: 'hour', amount: 1 }, onForward: vi.fn(() => false) });
+    await user.click(go());
+    await user.click(go());
+    expect(onForward).toHaveBeenCalledTimes(2);
+    for (let i = 0; i < 2; i += 1) await user.click(screen.getByRole('button', { name: 'Less hours' }));
+    await user.click(go());
+    expect(onBack).toHaveBeenCalledWith(1, 'hour');
   });
 });

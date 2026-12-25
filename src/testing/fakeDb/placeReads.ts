@@ -4,7 +4,7 @@
 // Which rules carry the mark is the app's own reader's (`encounterRuleIds`), so only the database holds a second copy of
 // it, under the case table src/testing/encounterRuleCases.ts. Held to the database by
 // src/testing/scenarios/placeReads.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.place_shown from 20261226021613_fix_1956_split_shows.sql
+// mirrors: private.place_shown from 20261227000034_scene_n14_shown_place_reads.sql
 // mirrors: private.place_number from 20261226021558_reads_1924_new_eyes.sql
 // mirrors: private.encounter_marks from 20261226021558_reads_1924_new_eyes.sql
 // mirrors: public.visited_place_names from 20261226021642_scene_2045_no_room_numbers.sql

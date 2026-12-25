@@ -286,9 +286,9 @@ describe('3. from her box on the place page, through the stand-in database', () 
     expect(document.querySelector('.toast')).toBeNull();
   });
 
-  // Purpose (#1672, #1659): of a stack she gives two; the toast counts them, her sheet names what is left, and
-  // the toast's Undo puts the two back with her.
-  it('gives part of a stack, and the rest stays with her', async () => {
+  // Purpose (#1672, #1659): of a stack she gives two; the toast counts them, her sheet names what is left and
+  // where the two went, and the toast's Undo puts the two back with her.
+  it('gives part of a stack, says where it went, and the rest stays with her', async () => {
     const user = userEvent.setup();
     entry('item', 'oil-flask', 'Oil flask', {});
     (world.tables.library_entries.find((e) => e.id === 'entry-mother-sedge')!.data as { holds: unknown[] }).holds = [{ itemId: 'oil-flask', qty: 5 }];
@@ -300,11 +300,41 @@ describe('3. from her box on the place page, through the stand-in database', () 
     for (let n = 0; n < 3; n += 1) await user.click(within(sheet).getByRole('button', { name: 'Lower How many' }));
     await giveTo('Give Oil flask ×2', 'Wren');
     expect(await screen.findByText('Oil flask ×2 sent to Wren.')).toBeTruthy();
-    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×3.'));
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×3. Oil flask ×2 sent to Wren.'));
     expect(within(await shedSheet()).getByText('Oil flask ×3')).toBeTruthy();
     expect(world.tables.inventory_lines.filter((l) => l.name === 'Oil flask').map((l) => l.qty)).toEqual([2]);
     await user.click(screen.getByRole('button', { name: /Undo/ }));
     await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×5.'));
+  });
+
+  // Purpose (final review of the Scene, C4 nit 2): each send of a part of a stack has its own line with its count, and can be
+  // taken back alone, after its toast is gone; also once nothing of the stack is left with her.
+  it('lists each part sent of a stack, and takes one back', async () => {
+    const user = userEvent.setup();
+    entry('item', 'oil-flask', 'Oil flask', {});
+    (world.tables.library_entries.find((e) => e.id === 'entry-mother-sedge')!.data as { holds: unknown[] }).holds = [{ itemId: 'oil-flask', qty: 5 }];
+    const { row } = await atShed();
+    await page(row);
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×5.'));
+    const give = async (from: number, qty: number, to: string) => {
+      await user.click(within(await shedSheet()).getByText(`Oil flask ×${from}`));
+      const sheet = await screen.findByRole('dialog', { name: `Give Oil flask ×${from}` });
+      for (let n = from; n > qty; n -= 1) await user.click(within(sheet).getByRole('button', { name: 'Lower How many' }));
+      await giveTo(qty > 1 ? `Give Oil flask ×${qty}` : 'Give Oil flask', to);
+    };
+    await give(5, 2, 'Wren');
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×3. Oil flask ×2 sent to Wren.'));
+    await give(3, 1, 'Wren');
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×2. Oil flask ×2 sent to Wren. Oil flask sent to Wren.'));
+    const list = within(within(await shedSheet()).getByRole('group', { name: 'Sent, and the piece' }));
+    await user.click(list.getByText('Oil flask ×2'));
+    const went = within(await screen.findByRole('dialog', { name: 'Mother Sedge: Oil flask ×2' }));
+    await user.click(went.getByText('Take it back'));
+    await waitFor(() => expect(carries()).toBe('Carries: Oil flask ×4. Oil flask sent to Wren.'));
+    expect(world.tables.inventory_lines.filter((l) => l.name === 'Oil flask').map((l) => l.qty)).toEqual([1]);
+    // The rest goes too: the stack is gone, and each of its two sends still has a line of its own.
+    await give(4, 4, 'Wren');
+    await waitFor(() => expect(carries()).toBe('Oil flask sent to Wren. Oil flask ×4 sent to Wren.'));
   });
 
   // Purpose (#1732): a thing given to someone outside the party leaves her list, since the app tracks it no further; no

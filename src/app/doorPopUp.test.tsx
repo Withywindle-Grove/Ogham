@@ -287,10 +287,23 @@ describe('a secret door', () => {
   });
 
   // Purpose (hard rule 10): the map file calls this door secret and the pack has no way for it, so nothing can be shown.
-  // The button is not dead: it says so, and how to go through.
-  it('says why one that the map’s file alone calls secret stays so', async () => {
+  // The button is not dead: it says so, and how to go through. Another hidden way with no point on the map changes nothing:
+  // to show it would not find this door, so the words never send the GM to it.
+  it.each([false, true])('says why one that the map’s file alone calls secret stays so (another way with no point: %s)', async (another) => {
+    if (another) entry('route', 'gt-old-way', 'gt-old-way', { type: 'secret', hidden: true, from: 'gt-2', to: 'gt-3' });
     world.tables.level_grids[0]!.doors = [STORE, CELL, { ...PLAIN, secret: true }];
     tap(await theMap(), ...AT.plain);
+    await userEvent.click((await popUp('secret')).getByRole('button', { name: 'Reveal' }));
+    await waitFor(() => expect(said()).toMatch(/The adventure doesn’t say which way it is/));
+    expect(world.tables.way_reveals).toEqual([]);
+  });
+
+  // Purpose (hard rule 5; final review of the Scene): the pack's point only comes near this door and the file marks it
+  // secret, so the way may be another door's: Reveal shows neither, and says why. Nothing goes to players.
+  it('reveals no way whose point only comes near a door that the file marks secret', async () => {
+    Object.assign(world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-cell-way')!.data as object, { door: { x: 2.5, y: 4.9 } });
+    world.tables.level_grids[0]!.doors = [STORE, { ...CELL, secret: true }, PLAIN];
+    tap(await theMap(), ...AT.cell);
     await userEvent.click((await popUp('secret')).getByRole('button', { name: 'Reveal' }));
     await waitFor(() => expect(said()).toMatch(/The adventure doesn’t say which way it is/));
     expect(world.tables.way_reveals).toEqual([]);
@@ -306,9 +319,23 @@ describe('a secret door', () => {
     expect(world.tables.way_reveals).toEqual([]);
   });
 
-  // Purpose: the pack hides another way and gives it no point on the map, so any door may be its own and players are told
-  // of none. A Reveal that closed without a word would leave the GM believing that players see this one.
+  // Purpose: the pack hides another way and gives it no point on the map. This door has its own way, by its point, so the
+  // other never keeps it from players: once shown it is an ordinary open door.
+  it('is an open door once shown, though another hidden way gives no point on the map', async () => {
+    entry('route', 'gt-old-way', 'gt-old-way', { type: 'secret', hidden: true, from: 'gt-2', to: 'gt-3' });
+    tap(await theMap(), ...AT.cell);
+    await userEvent.click((await popUp('secret')).getByRole('button', { name: 'Reveal' }));
+    await closed();
+    expect(world.tables.way_reveals.map((r) => r.route_entry_id)).toEqual(['gt-cell-way']);
+    expect(world.tables.group_sights.at(-1)!.looks).toContainEqual({ door: 1, open: true });
+    await waitFor(() => expect(looks()[1]).toBe('open'));
+    expect(screen.queryByRole('dialog', { name: 'Players still can’t see this door' })).toBeNull();
+  });
+
+  // Purpose: this door's way has a point that only comes near it, so the way with no point may be its own too, and players
+  // are told of none. A Reveal that closed without a word would leave the GM believing that players see this one.
   it('says which other hidden way still keeps a revealed door from players', async () => {
+    Object.assign(world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-cell-way')!.data as object, { door: { x: 2.5, y: 4.9 } });
     entry('route', 'gt-old-way', 'gt-old-way', { type: 'secret', hidden: true, from: 'gt-2', to: 'gt-3' });
     tap(await theMap(), ...AT.cell);
     await userEvent.click((await popUp('secret')).getByRole('button', { name: 'Reveal' }));

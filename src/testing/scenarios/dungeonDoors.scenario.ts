@@ -363,7 +363,7 @@ export const scenarios: Scenario[] = [
     mirrors: mirrors('public.level_for_players and private.hidden_doors'),
     async run(ctx) {
       // From the moor the way's point is on this level; from the cellar it is on the cellar's, where the same squares hold
-      // the store's door, so the cistern's is held back as the one door that no plain way names (#1961).
+      // the store's door, so the cistern's is held back as the one door that no way names by its point (#1961).
       for (const way of [{ ...CISTERN_WAY, from: 'gt-moor' }, { ...CISTERN_WAY, from: 'gt-cellar', door: STORE_WAY.door }]) {
         const t = await tower(ctx, [ROAD, STORE_WAY, way]);
         const gridId = await keepMap(ctx, t, [STORE_DOOR, CISTERN_DOOR]);
