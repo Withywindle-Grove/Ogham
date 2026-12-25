@@ -115,7 +115,7 @@ async function openUnmakeFear(user: ReturnType<typeof userEvent.setup>) {
 /** The pop-up's labelled lines from its top ("Range 60 ft"), the reversed form's and To cast with them. */
 const linesOf = (sheet: Pick<typeof screen, 'getAllByText'>) => sheet.getAllByText((_, el) => !!el?.classList.contains('cast-sheet__fact')).map((l) => l.textContent);
 /** Its foot's buttons from the left: their words, and which are the accent. */
-const footOf = (dialog: HTMLElement) => [...dialog.querySelectorAll('.cast-sheet__foot button')].map((b) => [b.textContent, b.className.includes('primary')]);
+const footOf = (dialog: HTMLElement) => [...dialog.querySelectorAll('.thing-popup__foot button')].map((b) => [b.textContent, b.className.includes('primary')]);
 
 describe('the spell’s pop-up (104-B1)', () => {
   // Purpose: the first row has the name with its embers right after it; the count is spoken, never written.

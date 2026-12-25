@@ -1,0 +1,53 @@
+/* The one pop-up of a thing (ThingPopUp.tsx; #1836; page 99, 99-P18 to P21; page 100, 100-P26). Tokens only. */
+.thing-popup__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.thing-popup__icon--spell {
+  color: var(--info);
+}
+
+.thing-popup__icon--power {
+  color: var(--light-glow);
+}
+
+.thing-popup__icon--weapon {
+  color: var(--ink);
+}
+
+/* What is left now, and an item's own button at the right of it (100-P26); too little room, and the button goes under
+   the words, still at the right. */
+.thing-popup__now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.thing-popup__left {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* A long word on a button wraps rather than push the pop-up wider. */
+.thing-popup__foot .stacked-button {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.thing-popup__foot .stacked-button > svg {
+  flex: none;
+}
+
+/* A phone: the foot's buttons share the whole width (99-Q10). */
+@media (max-width: 599px) {
+  .thing-popup__foot > .stacked-group {
+    inline-size: 100%;
+  }
+}
