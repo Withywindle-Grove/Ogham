@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
@@ -953,7 +953,7 @@ export function PlayerScreen({
     onAcSaved: () => playChanged(),
     units: lightView.units,
   };
-  const atHandProps: PlayerPageData['left'] = {
+  const atHandProps: ComponentProps<typeof PlayerAtHand> = {
     db,
     user,
     campaign,
@@ -1092,7 +1092,7 @@ export function PlayerScreen({
                   map: { db, campaignId: campaign.id, characterId: character.id, scene: storeValue },
                   head: headProps,
                   vitals: vitalsProps,
-                  left: atHandProps,
+                  left: { ...atHandProps, abilities: traitsProps },
                   level: { name: character.name, xp: ownXp, nextXp, waiting: level.waiting, experience },
                   sheet: { ...sheetProps, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) },
                   readAgain,

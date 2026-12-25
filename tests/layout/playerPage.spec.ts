@@ -53,7 +53,7 @@ async function tops(page: Page, parts: Record<string, string>) {
 }
 
 const HP = { 'hit points': '.vitals__hp' };
-const LEFT = { weapon: '.player-tiles__in-hand', rows: '.pack--at-hand, .player-page .pack__group-title' };
+const LEFT = { weapon: '.weapon-tile', rows: '.hand-row' };
 const LIGHT = { light: '.player-tiles__light' };
 const SCORES = { scores: ".page-figures[aria-label='Scores']" };
 const SAVES = { saves: ".page-figures[aria-label='Saves']" };

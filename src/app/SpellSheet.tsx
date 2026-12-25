@@ -58,6 +58,7 @@ function CastSheet({
   blocks,
   source,
   children,
+  moves,
   foot,
   onClose,
 }: {
@@ -74,6 +75,8 @@ function CastSheet({
   blocks: readonly RuleBlock[];
   source: string;
   children?: ReactNode;
+  /** A pinned one's place in the player's order (`PinMoves`), after the source (the Player tab, #1835). */
+  moves?: ReactNode;
   foot?: ReactNode;
   onClose: () => void;
 }) {
@@ -107,6 +110,7 @@ function CastSheet({
         {facts.length === 0 && blocks.length === 0 && !roll && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
         {children}
         {source && <p className="book-source">{source}</p>}
+        {moves}
         {foot && <div className="dialog__actions cast-sheet__foot">{foot}</div>}
       </Dialog>
     </BookTypeScope.Provider>
@@ -142,6 +146,7 @@ export function SpellSheet({
   staysReady = false,
   memorisedReversed = false,
   countInWords = false,
+  moves,
 }: {
   db: Db;
   user: CurrentUser;
@@ -164,6 +169,8 @@ export function SpellSheet({
   memorisedReversed?: boolean;
   /** The Player tab's pop-up says the count in words (99-P19; question 6 of specs/magic-tab.md is open). */
   countInWords?: boolean;
+  /** Its moves among the pinned spells (the Player tab). */
+  moves?: ReactNode;
 }) {
   const described = facts.describe(choice);
   const lines = facts.linesOf(choice);
@@ -195,6 +202,7 @@ export function SpellSheet({
       facts={first.facts}
       blocks={first.blocks}
       source={described.source}
+      moves={moves}
       onClose={onClose}
       foot={cast && (twoWay ? [castButton(reversedName, reversedName, true, false), castButton(choice.name, choice.name, false, false)] : castButton('Cast', title, false, true))}
     >
@@ -242,6 +250,7 @@ export function PowerSheet({
   roll,
   act,
   countInWords = false,
+  moves,
   onUse,
   onClose,
 }: {
@@ -253,6 +262,8 @@ export function PowerSheet({
   act?: { icon: SetIconName; label: string };
   /** As a spell's (`SpellSheet`): the Player tab's pop-up. */
   countInWords?: boolean;
+  /** Its moves among the pinned abilities (the Player tab). */
+  moves?: ReactNode;
   onUse: () => void;
   onClose: () => void;
 }) {
@@ -270,6 +281,7 @@ export function PowerSheet({
       facts={power.facts}
       blocks={power.blocks}
       source={power.source}
+      moves={moves}
       onClose={onClose}
       foot={(uses || act) && <StackedButton icon={icon} label={label} variant="primary" aria-label={`${label} ${power.name}`} onClick={onUse} />}
     />
