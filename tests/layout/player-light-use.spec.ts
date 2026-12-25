@@ -5,7 +5,7 @@
 //   The lantern shows once: the light's tile, its ring and its name; no second item row.
 //   The tile holds no Use and no Refill, and no words for the charges or refills, with oil or without: both are rows of
 //   the light's own pop-up, opened from its name (91-R5; tests/layout/lsc-light-popup-rows.spec.ts draws them).
-//   The ring keeps its 96 px target, the name at least 8 px from it. Pictures: 1325-light-use-<width>-<scheme>.
+//   On the new page (`new=player`; 99-P1, Q2, approved 2026-12-22) the ring is 76 px, the name at least 8 px from it. Pictures: 1325-light-use-<width>-<scheme>.
 //   A long name with 999 turns, refills and charges: nothing overlaps, the name inside the tile.
 //   At Larger text the same holds. No sideways scroll anywhere.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -21,9 +21,9 @@ const LONG = 'Hooded lantern of the drowned bell';
 
 async function openPlayer(page: Page, head: string, larger = false) {
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
-  await page.goto(`/layout.html?as=player&p1=${head}`);
+  await page.goto(`/layout.html?as=player&new=player&p1=${head}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  // The light's own tile, beside the level (79-11, la-5); `atHand` is that tile here.
+  // The light's own tile, beside Movement (99-P1); `atHand` is that tile here.
   const atHand = page.locator('.player-tiles__light');
   await expect(atHand.locator('.light-block--at-hand')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -41,8 +41,8 @@ async function tileWithCharges(page: Page, atHand: Locator, light: Locator, name
   await expect(light.getByText(/charges|refills? left|Lit,/)).toHaveCount(0);
   const ring = await boxOf(light.getByRole('button', { name: `Put out ${name}` }));
   const title = await boxOf(light.getByRole('button', { name, exact: true }));
-  expect(Math.round(ring.width)).toBe(96);
-  expect(Math.round(ring.height)).toBe(96);
+  expect(Math.round(ring.width)).toBe(76);
+  expect(Math.round(ring.height)).toBe(76);
   expect(title.x - (ring.x + ring.width)).toBeGreaterThanOrEqual(7.5);
   const tile = await boxOf(atHand);
   expect(title.x + title.width).toBeLessThanOrEqual(tile.x + tile.width + 0.5);
