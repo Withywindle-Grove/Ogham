@@ -27,7 +27,7 @@ export const PAGE_GM_RULE = 'What the drowned remember';
 export function addPinned(world: FakeWorld, { actor, flag }: { actor: string; flag: PinnedFlag }): void {
   const pack = 'pack-p1-lantern';
   const panel = (id: string, title: string, more: Record<string, unknown> = {}) =>
-    world.tables.library_entries.push({ id: `entry-${pack}-${id}`, pack_id: pack, kind: 'gmReferencePanel', pack_entry_id: id, name: title, data: { id, title, rulesFor: 'character', entries: [{ text: 'Each winter counts for two, and the reeds do not forget a promise.', source: 'p. 31' }], ...more } });
+    world.tables.library_entries.push({ id: `entry-${pack}-${id}`, pack_id: pack, kind: 'gmReferencePanel', pack_entry_id: id, name: title, data: { id, title, rulesFor: 'character', chapter: 'Growing older', entries: [{ text: 'Each winter counts for two, and the reeds do not forget a promise.', source: 'p. 31' }], ...more } });
   panel('winters', PAGE_RULE);
   panel('long-winter', PAGE_LONG_RULE);
   panel('drowned', PAGE_GM_RULE, { gmOnly: true });

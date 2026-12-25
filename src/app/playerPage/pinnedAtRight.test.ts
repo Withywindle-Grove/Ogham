@@ -3,7 +3,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Skill } from '../../modules/characters/play.ts';
 import type { Pin } from '../../modules/characters/playState.ts';
-import type { ChapterPack } from '../../modules/library/gearRules.ts';
 import type { DetailPage, DetailPages } from '../../modules/characters/detailPages.ts';
 import { pinnedAtRight } from './pinnedAtRight.ts';
 
@@ -23,8 +22,8 @@ const pages: DetailPages = {
   own: [page('detail:looks', 'Looks', 'Wet hair')],
   hidden: [page('curse', 'Curse', 'The drowned know him', { hidden: true })],
 };
-const chapters = [{ packId: 'fen', name: 'Fen', setting: true, sections: [{ key: 'years', title: 'Growing older' }] }] as unknown as ChapterPack[];
-const at = (...pins: Pin[]) => pinnedAtRight(pins, parts, pages, [{ name: 'Steady flame', uses: 1 }, { name: 'Turn the drowned', ownAct: true }], chapters);
+const rules = new Map([['fen:years', 'Growing older']]);
+const at = (...pins: Pin[]) => pinnedAtRight(pins, parts, pages, [{ name: 'Steady flame', uses: 1 }, { name: 'Turn the drowned', ownAct: true }], rules);
 
 describe('the tiles pinned at the right (#1837)', () => {
   // Purpose: each kind's words: a skill its percent alone, an ability and a rule the name, a detail its words; in the

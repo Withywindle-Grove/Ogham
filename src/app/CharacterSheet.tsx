@@ -101,6 +101,7 @@ import {
   traitEntry,
   traitPage,
   type EntryContext,
+  type ListedEntry,
   type ValueEntry,
 } from "../modules/characters/listEntries.ts";
 import { traitsOf } from "../modules/characters/bonuses.ts";
@@ -118,7 +119,7 @@ import {
 import { campaignChoices, weaponSetup } from "./weaponSetup.ts";
 import { ownedByWeaponSkills } from "../modules/characters/weaponSkills.ts";
 import { languageList } from "../modules/characters/creationGuide.ts";
-import { detailPages, type DetailPages } from "../modules/characters/detailPages.ts";
+import { detailPages, wholeEntry, type DetailPages, type WholeEntry } from "../modules/characters/detailPages.ts";
 import { moreLanguages } from "./moreLanguages.ts";
 import { useOnline } from "../ui/creation.tsx";
 import { EntryPage, FigurePage, SkillPage, type BookPage } from "./BookPages.tsx";
@@ -339,6 +340,8 @@ export type SheetParts = {
   detailPages: () => DetailPages<ReactNode>;
   /** The new Player tab's Skills and Abilities (#1838): each name with its page. */
   books: { skills: readonly BookPage[]; abilities: readonly BookPage[] };
+  /** A class's or a race's whole entry, for Reference (#1840). */
+  wholeEntry: (kind: 'class' | 'race', entry: ListedEntry) => WholeEntry;
 };
 
 /**
@@ -2878,6 +2881,7 @@ function SheetView({
       : []),
   ];
 
+  const pageCtx: EntryContext = entryCtx ?? { all: [], rulesSets, packName: () => "", scores, label: (k) => k, raceRef: null, classRef: null };
   const pagesOfDetails = (): DetailPages<ReactNode> => {
     const row = ({ key, label, value }: { key: string; label: string; value: string }) => {
       const words = commas(value);
@@ -2885,7 +2889,7 @@ function SheetView({
     };
     const written = (key: string, label: string, words: string) => ({ key, label, words, own: words });
     return detailPages<ReactNode>({
-      ctx: entryCtx ?? { all: [], rulesSets, packName: () => "", scores, label: (k) => k, raceRef: null, classRef: null },
+      ctx: pageCtx,
       fieldDefs,
       values,
       race: { label: stepTitle(rulesSets, "race", STEP_TITLES.race), name: raceShown ?? "" },
@@ -3038,6 +3042,7 @@ function SheetView({
       },
       detailPages: pagesOfDetails,
       books: { skills: skillPages, abilities: abilityPages },
+      wholeEntry: (kind, of) => wholeEntry(pageCtx, className ?? "", kind, of),
     })
   ) : (
     <>

@@ -28,6 +28,11 @@ export interface OpenBookGroup {
   id: string;
   /** The small name over the group ("Spell lists", another pack's name); null for the book's own sections, first. */
   name: string | null;
+  /**
+   * The chapter it stands in (Reference; 99-P15, 99-Q8): groups of one chapter stand together under its heading, which
+   * folds. One chapter is open at a time; a second tap closes it, and the page at the right stays.
+   */
+  chapter?: { id: string; name: string };
   sections: readonly OpenBookSection[];
 }
 
@@ -72,6 +77,20 @@ export function OpenBook({
   const shown = tapped && (find(tapped.opens ?? tapped.id) ?? tapped);
   const shownId = shown?.id ?? null;
 
+  // The chapter that is open: the read section's, else the first.
+  const [openChapter, setOpenChapter] = useState(() => (groups.find((g) => g.sections.some((s) => s.id === (find(at) ?? find(start))?.id)) ?? groups[0])?.chapter?.id ?? null);
+  const chapters = groups.reduce<{ chapter: OpenBookGroup['chapter']; groups: OpenBookGroup[] }[]>((found, group) => {
+    const last = found.at(-1);
+    if (last && last.chapter?.id === group.chapter?.id) last.groups.push(group);
+    else found.push({ chapter: group.chapter, groups: [group] });
+    return found;
+  }, []);
+  const heading = useRef<HTMLButtonElement>(null);
+  // The one that shut above it takes its sections away: the heading just tapped stays in sight.
+  useLayoutEffect(() => {
+    heading.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [openChapter]);
+
   const current = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const turned = useRef(false);
@@ -92,38 +111,52 @@ export function OpenBook({
     (shownId ? back : current).current?.focus();
   }, [shownId, twoPages]);
 
+  const listOf = (shownGroups: readonly OpenBookGroup[]) =>
+    shownGroups.map((group) => (
+      <div key={group.id} className="open-book__group">
+        {group.name !== null && (
+          <p id={`${nameId}-${group.id}`} className="open-book__group-name">
+            {group.name}
+          </p>
+        )}
+        <ul className="open-book__list" {...(group.name !== null ? { 'aria-labelledby': `${nameId}-${group.id}` } : {})}>
+          {group.sections.map((section) => (
+            <li key={section.id} className={section.lead ? 'open-book__led' : undefined}>
+              {/* What a lead opens (why a star could not pin) is a pop-up of its own form, not the book's. */}
+              {section.lead && (
+                <SheetScope.Provider value={false}>
+                  <BookTypeScope.Provider value={false}>{section.lead}</BookTypeScope.Provider>
+                </SheetScope.Provider>
+              )}
+              <button
+                type="button"
+                ref={section.id === (shownId ?? lastRead) ? current : undefined}
+                className={`open-book__entry${section.sub ? ' open-book__entry--sub' : ''}${section.quiet ? ' open-book__entry--quiet' : ''}`}
+                aria-current={section.id === shownId ? 'true' : undefined}
+                onClick={() => read(section.id)}
+              >
+                {section.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ));
   const contents = (
     <nav className="open-book__contents" aria-label="Contents">
-      {groups.map((group) => (
-        <div key={group.id} className="open-book__group">
-          {group.name !== null && (
-            <p id={`${nameId}-${group.id}`} className="open-book__group-name">
-              {group.name}
-            </p>
-          )}
-          <ul className="open-book__list" {...(group.name !== null ? { 'aria-labelledby': `${nameId}-${group.id}` } : {})}>
-            {group.sections.map((section) => (
-              <li key={section.id} className={section.lead ? 'open-book__led' : undefined}>
-                {/* What a lead opens (why a star could not pin) is a pop-up of its own form, not the book's. */}
-                {section.lead && (
-                  <SheetScope.Provider value={false}>
-                    <BookTypeScope.Provider value={false}>{section.lead}</BookTypeScope.Provider>
-                  </SheetScope.Provider>
-                )}
-                <button
-                  type="button"
-                  ref={section.id === (shownId ?? lastRead) ? current : undefined}
-                  className={`open-book__entry${section.sub ? ' open-book__entry--sub' : ''}${section.quiet ? ' open-book__entry--quiet' : ''}`}
-                  aria-current={section.id === shownId ? 'true' : undefined}
-                  onClick={() => read(section.id)}
-                >
-                  {section.title}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      {chapters.map(({ chapter, groups: inIt }) => {
+        if (!chapter) return listOf(inIt);
+        const open = chapter.id === openChapter;
+        return (
+          <div key={chapter.id}>
+            <button type="button" ref={open ? heading : undefined} className="open-book__chapter" aria-expanded={open} onClick={() => setOpenChapter(open ? null : chapter.id)}>
+              {chapter.name}
+              <Icon name={open ? 'chevron-down' : 'chevron'} size={20} />
+            </button>
+            {open && listOf(inIt)}
+          </div>
+        );
+      })}
     </nav>
   );
 
