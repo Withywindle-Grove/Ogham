@@ -17,7 +17,7 @@ import { OpenBook } from '../../ui/OpenBook.tsx';
 import { Stepper } from '../../ui/parts.tsx';
 import { tappedButton, useRefusal } from '../../ui/refusal.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
-import { cleanExpertise, doneWords, figureWords, sameExpertise, stepRefusal, type ExpertiseSetup, type ExpertiseSkill } from '../ExpertiseStep.tsx';
+import { cleanExpertise, doneWords, figurePercent, sameExpertise, stepRefusal, type ExpertiseSetup, type ExpertiseSkill } from '../ExpertiseStep.tsx';
 import { characterFigures } from '../fromSetting.ts';
 import { pointsToast } from '../pointsToast.ts';
 import { registry } from '../services.ts';
@@ -79,7 +79,7 @@ function Book({ db, user, character, fieldDefs, setting, points: setup, waiting,
   const changed = rows.filter((r) => r.shown !== (r.request?.to ?? r.was));
 
   function step(skill: ExpertiseSkill, by: 1 | -1) {
-    const why = stepRefusal(setup!.rule, skill, now, { left, allowed }, by);
+    const why = stepRefusal(setup!.rule, skill, now, { left, allowed }, by, figurePercent);
     if (why) return refuse(why);
     setMoved({ seen: saved, now: cleanExpertise({ ...now, [skill.code]: (now[skill.code] ?? 0) + by }) });
   }
@@ -94,7 +94,7 @@ function Book({ db, user, character, fieldDefs, setting, points: setup, waiting,
         return result.message;
       }
       setMoved(null);
-      void pointsToast(toast, { db, user, campaignId: character.campaignId, command: movePoints.name, target: result.target, text: doneWords(setup, saved, now), onUndone: onSaved });
+      void pointsToast(toast, { db, user, campaignId: character.campaignId, command: movePoints.name, target: result.target, text: doneWords(setup, saved, now, figurePercent), onUndone: onSaved });
     }
     // Stepped back to the figure on the sheet, a request that waits is taken back.
     for (const { request, was, shown } of changed) {
@@ -151,8 +151,8 @@ function Book({ db, user, character, fieldDefs, setting, points: setup, waiting,
                       value={on}
                       min={0}
                       max={on + left}
-                      figure={figureWords(setup.rule, skill, on)}
-                      {...(on === before ? {} : { was: figureWords(setup.rule, skill, before) })}
+                      figure={figurePercent(setup.rule, skill, on)}
+                      {...(on === before ? {} : { was: figurePercent(setup.rule, skill, before) })}
                       onChange={(value) => !busy && step(skill, value > on ? 1 : -1)}
                       onLimit={(side) => !busy && step(skill, side === 'max' ? 1 : -1)}
                     />

@@ -2579,6 +2579,13 @@ if (p1Page && p1Head) {
   // &points=1|messy (#1844; layoutPlayerPage.ts): skill points on the class, for Edit.
   const pointsFlag = new URLSearchParams(window.location.search).get('points');
   if (pointsFlag === '1' || pointsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addPoints(world, { character: p1Id, flag: pointsFlag });
+  // &left=ten|uses|long with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
+  const leftFlag = new URLSearchParams(window.location.search).get('left');
+  const leftPage = leftFlag ? await import('./layoutPlayerLeft.ts') : null;
+  if (leftPage?.isLeftFlag(leftFlag)) leftPage.addLeft(world, p1Id, leftFlag);
+  const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
+  const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
+  if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });
   // &trapped=1|two|bare (#1697; 97-P36; layoutTrapAlert.ts): a trap caught him; `two`, and his player's other character;
   // `bare`, with no damage and no effect.
   const trapped = new URLSearchParams(window.location.search).get('trapped');

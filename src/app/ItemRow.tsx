@@ -35,7 +35,10 @@ import { ChargeCount, ItemSheet, useItemSheetState } from './ItemSheet.tsx';
 import { ItemAction } from './ItemAction.tsx';
 import { usePlayerView } from './playerView.ts';
 import { useRevealGlow, withRevealGlow } from './revealGlow.ts';
-import { RollFigures, RollLines } from './WeaponInHand.tsx';
+import { RollFigures, RollLines, rollWords, WeaponTile } from './WeaponInHand.tsx';
+import { HandRow, type HandRowAct } from '../ui/HandRow.tsx';
+import { itemKindIcon } from './itemKindIcon.ts';
+import { actionIcon } from './ItemAction.tsx';
 import { registry } from './services.ts';
 import { chargeFact, chargeShown, chargeWords, runAtOnce, type Run } from './packHelpers.ts';
 import { AtOnce } from './tapShown.tsx';
@@ -60,6 +63,7 @@ export function ItemRow({
   stackedButtons = false,
   playerAtHand = false,
   inHand = false,
+  pageRow = false,
   sheetOnly = false,
   sheetAlone = false,
   busy,
@@ -213,6 +217,11 @@ export function ItemRow({
    * under it, read from `weaponRolls`. Its buttons, sheets and commands are the row's own.
    */
   inHand?: boolean;
+  /**
+   * The new Player tab's left (#1835; page 99, 99-P1, P2): with `inHand` the weapon's tile (`WeaponTile`), else the
+   * pinned thing's row (`HandRow`) with its one button. The acts, the pop-up and the refusals are the row's own.
+   */
+  pageRow?: boolean;
   /** Its sheet only, with no row (dec-13 C9): the burning light's line in At hand, opened from the light's name. */
   sheetOnly?: boolean;
   /**
@@ -589,6 +598,41 @@ export function ItemRow({
       <ItemAction key="attack" word="Attack" hidden={`with ${line.name}`} stacked={stack} opensSheet beside={inHand} onClick={onAttack} />
     ),
   ].filter(Boolean);
+
+  if (pageRow) {
+    // The name alone: a stack's count is in its line ("2 left").
+    const face = (
+      <>
+        {marker === 'magic' && <Spark />}
+        {shownName(gmHere && line.identified === false && entry ? entry.name : line.name)}
+      </>
+    );
+    const act = (word: string, run: () => void, of = line.name, spoken = word): HandRowAct => ({ icon: actionIcon(word), word, name: `${spoken} ${of}`, onAct: run });
+    const own = action
+      ? act('Use', () => void spendCharge(), `of ${line.name}`, spendOneWords(chargeUnitOf(line.details)))
+      : light
+        ? act(light.label, () => (busy ? undefined : light.run()))
+        : verb
+          ? act(verb, () => void spendOne(verb))
+          : // A torch that can't be lit now (another light burns) is still a weapon to take in hand (99-P2).
+            wield || (kind === 'light' && !inHand && isWeapon(line))
+            ? act('Wield', () => void wieldIt())
+            : null;
+    // What a choice or a rule changes on it, always said; then what it is for now.
+    const changed = [off ?? '', ...(weaponRolls.length > 0 ? patchLines : []), modeWords, castingNote ?? '', ruleNote ?? '', ...weaponNotes, waiting ? 'Waiting for the GM' : ''];
+    const words = [inHand ? '' : rollWords(weaponRolls), verb || (charged && stackable(line)) ? `${line.qty} left` : '', chargeText, ...changed].filter(Boolean).join(', ');
+    return (
+      <li className={withRevealGlow('player-left__item', told)}>
+        {inHand ? (
+          <WeaponTile name={face} rolls={weaponRolls} line={[problem ? 'Not allowed' : '', words].filter(Boolean).join(', ')} onOpen={onToggle} />
+        ) : (
+          <HandRow icon={itemKindIcon(line)} name={face} warning={problem ? 'Not allowed' : null} line={words || wornText(line)} act={own} onOpen={onToggle} />
+        )}
+        {blocked.sheet}
+        {itemSheet}
+      </li>
+    );
+  }
 
   return (
     <li className={withRevealGlow(inHand ? 'pack__item weapon-in-hand' : 'pack__item', told)}>

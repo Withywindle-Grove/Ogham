@@ -7,7 +7,36 @@
 // &points=1|messy (#1844; 99-P28): the class's skills take points, six of them, all spent; messy: long names, nothing on
 // most, points left, and scores of 0 and 999.
 // Beside &notices=…, which starts the same expedition. Every name is invented (hard rule 2).
+//   &pinned=1    what stands at the right, pinned (#1837; 99-P4): two skills, an ability, a detail and a section of the
+//                rules on characters; and an ability with uses and a section kept for the GM, which never show there;
+//   &pinned=long the same, with long names and long words. Best with &p1=skills, which has the skills.
+import type { Pin } from '../modules/characters/playState.ts';
 import type { FakeWorld } from './fakeDb.ts';
+
+const PINNED_FLAGS = ['1', 'long'] as const;
+export type PinnedFlag = (typeof PINNED_FLAGS)[number];
+export const isPinnedFlag = (flag: string | null): flag is PinnedFlag => PINNED_FLAGS.some((f) => f === flag);
+
+export const PAGE_RULE = 'Growing older in the fen';
+export const PAGE_LONG_RULE = 'What the marsh asks of those who keep a light burning through the long winter';
+export const PAGE_GM_RULE = 'What the drowned remember';
+
+/** Pins on the character, and three sections of the rules on characters in the campaign's second pack, one the GM's. */
+export function addPinned(world: FakeWorld, { actor, flag }: { actor: string; flag: PinnedFlag }): void {
+  const pack = 'pack-p1-lantern';
+  const panel = (id: string, title: string, more: Record<string, unknown> = {}) =>
+    world.tables.library_entries.push({ id: `entry-${pack}-${id}`, pack_id: pack, kind: 'gmReferencePanel', pack_entry_id: id, name: title, data: { id, title, rulesFor: 'character', entries: [{ text: 'Each winter counts for two, and the reeds do not forget a promise.', source: 'p. 31' }], ...more } });
+  panel('winters', PAGE_RULE);
+  panel('long-winter', PAGE_LONG_RULE);
+  panel('drowned', PAGE_GM_RULE, { gmOnly: true });
+  const rule = (id: string): Pin => ({ kind: 'reference', key: `${pack}:${id}` });
+  const pins: Pin[] =
+    flag === '1'
+      ? [{ kind: 'skill', key: 'climb' }, { kind: 'trait', key: 'Steady flame' }, { kind: 'skill', key: 'hark' }, { kind: 'trait', key: 'Oath of light' }, rule('drowned'), { kind: 'detail', key: 'languages' }, rule('winters')]
+      : [{ kind: 'skill', key: 'eel-runs' }, { kind: 'skill', key: 'fen-way' }, { kind: 'detail', key: 'backstory' }, rule('long-winter'), { kind: 'detail', key: 'motto' }];
+  world.tables.character_play.find((p) => p.actor_id === actor)!.pins = pins;
+  if (flag === 'long') Object.assign(world.tables.actors.find((a) => a.id === actor)!, { backstory: 'Brannoch kept the Seven Drowned Cairns beacon for nine winters, until the winter the oil boats did not come up the channel. He has not said what he found at the last cairn.' });
+}
 
 const AWAY_FLAGS = ['1', 'long', 'nomap', 'level'] as const;
 export type AwayFlag = (typeof AWAY_FLAGS)[number];

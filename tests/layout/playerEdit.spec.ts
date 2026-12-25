@@ -118,7 +118,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await book.getByRole('button', { name: 'Less points on Climb a mast' }).click();
         await book.getByRole('button', { name: 'Done' }).click();
         await expect(book).toBeHidden();
-        await expect(page.getByText('Expertise: Climb a mast 3-in-6.')).toBeVisible();
+        await expect(page.getByText('Expertise: Climb a mast 50%.')).toBeVisible();
         await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
         await shot(page, `player-edit-done-${at}`);
         await clean(page);

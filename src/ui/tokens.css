@@ -156,6 +156,15 @@
      the level can be taken; 3:1 on the tile as a graphic */
   --level-waits: #2f5d7c;
   --level-ready: #b97f1c;
+  /* The Player tab's three groups (#1837; page 99, 99-P4 to P7, approved 2026-12-22; the Pack tab's top row, #1874, too):
+     the icon's colour alone, never a wash. */
+  --group-gold: #b97f1c;
+  --group-red: #6e2a1f;
+  --group-blue: #2f5d7c;
+  /* The star line over what is pinned (99-P4): its ink, and the light and dark edges that carve it into the page. */
+  --star-line: color-mix(in srgb, var(--control) 48%, var(--page));
+  --star-line-light: #ffffff;
+  --star-line-dark: rgb(60 45 30 / 55%);
   --moon: #5b6b85; /* the time diagram's moon; its sun is the lit-light glow (#1654; page 97) */
 
   /* Spacing scale: space-1…space-8 = 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64. No other values. */
@@ -443,6 +452,11 @@
     --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
     --level-waits: #8db4d0;
     --level-ready: #e6ba66;
+    --group-gold: #e6ba66;
+    --group-red: #c9875a;
+    --group-blue: #8db4d0;
+    --star-line-light: rgb(255 255 255 / 22%);
+    --star-line-dark: rgb(0 0 0 / 90%);
     --moon: #dfe5ef;
   }
 }
@@ -555,5 +569,10 @@
   --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
   --level-waits: #8db4d0;
   --level-ready: #e6ba66;
+  --group-gold: #e6ba66;
+  --group-red: #c9875a;
+  --group-blue: #8db4d0;
+  --star-line-light: rgb(255 255 255 / 22%);
+  --star-line-dark: rgb(0 0 0 / 90%);
   --moon: #dfe5ef;
 }

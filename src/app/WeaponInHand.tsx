@@ -2,7 +2,9 @@
 // the weapon's name, the roll to hit and the damage, each its die's glyph, the die and what the line adds in bold, and a
 // small muted word ("d20 +2 to hit", "d8 +1 damage"). The sum is the Attack sheet's own (weaponRolls' `adds`), never added
 // again here. The block itself is ItemRow's `inHand` variant ("the weapon in hand", 06's inventory).
+import type { ReactNode } from 'react';
 import type { AttackRoll } from '../modules/characters/play.ts';
+import { Icon } from '../ui/icons.tsx';
 import { DieGlyph, dieOf, type DieSize } from '../ui/dice.tsx';
 import './WeaponInHand.css';
 
@@ -92,5 +94,40 @@ export function FaceLines({ faces, stacked = false }: { faces: readonly { key: s
         ))}
       </ul>
     </div>
+  );
+}
+
+/** The rolls in words, as a pinned weapon's quiet line says them ("d20 +3 to hit, d4 damage"; 99-P2). */
+export const rollWords = (rolls: readonly AttackRoll[]): string => rolls.map((r) => faceWords(rollFace(r))).join(', ');
+
+/** One face in words: the figure, then its small word where it has one ("d6 +2 turns"). */
+export const faceWords = (face: RollFace): string => [face.figure, face.label].filter(Boolean).join(' ');
+
+/**
+ * The weapon in hand on the new Player tab (#1835; page 99, 99-P1, Q2): one tile with the ink edge, the sword, the name
+ * and the rolls at its right (under the name on a phone). The whole tile is one tap, which opens the weapon's pop-up; it
+ * has no button of its own. `line` is a quiet line, only where there is something to say.
+ */
+export function WeaponTile({ name, rolls, line = null, onOpen }: { name: ReactNode; rolls: readonly AttackRoll[]; line?: ReactNode; onOpen: () => void }) {
+  return (
+    <button type="button" className="weapon-tile" aria-haspopup="dialog" onClick={onOpen}>
+      <span className="weapon-tile__icon">
+        <Icon name="broadsword" size={32} />
+      </span>
+      <span className="weapon-tile__words">
+        <span className="weapon-tile__name">{name}</span>{' '}
+        {line && <span className="weapon-tile__line">{line} </span>}
+      </span>
+      <span className="weapon-tile__rolls">
+        {rolls.map((r, at) => {
+          const face = rollFace(r);
+          return (
+            <span key={`${at}:${r.line}`} className="weapon-tile__roll">
+              <b>{face.figure}</b> {face.label}{' '}
+            </span>
+          );
+        })}
+      </span>
+    </button>
   );
 }

@@ -147,20 +147,20 @@ describe('Edit, Skills (99-P28)', () => {
     await user.click(edit.getByRole('button', { name: 'Less points on Climb a mast' }));
     expect(edit.getByText(/point left/).textContent).toBe('1 point left');
     await user.click(edit.getByRole('button', { name: 'More points on Move unheard' }));
-    expect(figure('points on Climb a mast')).toBe('was 4-in-6 3-in-6');
-    expect(figure('points on Move unheard')).toBe('was 2-in-6 3-in-6');
-    expect(figure('points on Hark')).toBe('2-in-6');
+    expect(figure('points on Climb a mast')).toBe('was 67% 50%');
+    expect(figure('points on Move unheard')).toBe('was 33% 50%');
+    expect(figure('points on Hark')).toBe('33%');
     expect(actor().expertise).toEqual({ HK: 1, MU: 1, CM: 3, RW: 1 });
     await user.click(edit.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit' })).toBeNull());
     expect(actor().expertise).toEqual({ HK: 1, MU: 2, CM: 2, RW: 1 });
     expect(lines('character.movePoints')).toHaveLength(1);
-    const toast = (await screen.findByText('Expertise: Move unheard 3-in-6, Climb a mast 3-in-6.')).closest('.toast') as HTMLElement;
+    const toast = (await screen.findByText('Expertise: Move unheard 50%, Climb a mast 50%.')).closest('.toast') as HTMLElement;
     await user.click(within(toast).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(actor().expertise).toEqual({ HK: 1, MU: 1, CM: 3, RW: 1 }));
     // Opened again, it starts from the points as they are now.
     await openEdit(user);
-    await waitFor(() => expect(figure('points on Climb a mast')).toBe('4-in-6'));
+    await waitFor(() => expect(figure('points on Climb a mast')).toBe('67%'));
   });
 
   // Purpose: a step that can't be taken says why and changes nothing, whatever stops it: no point left, none to take
@@ -180,8 +180,8 @@ describe('Edit, Skills (99-P28)', () => {
     await user.click(heading);
     await user.click(edit.getByRole('button', { name: 'Less points on Hark' }));
     await user.click(edit.getByRole('button', { name: 'More points on Climb a mast' }));
-    expect(await screen.findByText('Climb a mast is at its best: 5-in-6.')).toBeTruthy();
-    expect(figure('points on Climb a mast')).toBe('5-in-6');
+    expect(await screen.findByText('Climb a mast is at its best: 83%.')).toBeTruthy();
+    expect(figure('points on Climb a mast')).toBe('83%');
   });
 
   // Purpose: ✕ saves nothing, and Done with nothing changed writes nothing.
@@ -192,7 +192,7 @@ describe('Edit, Skills (99-P28)', () => {
     await user.click(edit.getByRole('button', { name: 'Less points on Hark' }));
     await user.click(edit.getByRole('button', { name: 'Close' }));
     edit = await openEdit(user);
-    expect(figure('points on Hark')).toBe('2-in-6');
+    expect(figure('points on Hark')).toBe('33%');
     await user.click(edit.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog', { name: 'Edit' })).toBeNull();
     expect(lines('character.movePoints')).toHaveLength(0);
@@ -207,7 +207,7 @@ describe('Edit, Skills (99-P28)', () => {
     actor().expertise = { MU: 2, CM: 3, RW: 1 };
     await user.click(edit.getByRole('button', { name: 'Done' }));
     expect(await screen.findByText("That's changed since. Here's the latest.")).toBeTruthy();
-    await waitFor(() => expect(figure('points on Move unheard')).toBe('3-in-6'));
+    await waitFor(() => expect(figure('points on Move unheard')).toBe('50%'));
     expect(actor().expertise).toEqual({ MU: 2, CM: 3, RW: 1 });
   });
 
@@ -298,7 +298,7 @@ describe('Edit, the parts that open today’s form until #1845', () => {
     await user.click(edit.getByRole('button', { name: 'Less points on Hark' }));
     await user.click(edit.getByRole('button', { name: 'Hit points' }));
     expect(await screen.findByText('Tap Done first, so your changes are kept.')).toBeTruthy();
-    expect(figure('points on Hark')).toBe('was 2-in-6 1-in-6');
+    expect(figure('points on Hark')).toBe('was 33% 17%');
   });
 
   // Purpose: before the GM approves a character nothing waits, so Edit is today's form, which saves at once.

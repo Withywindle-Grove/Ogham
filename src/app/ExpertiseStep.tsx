@@ -11,7 +11,8 @@
 import { useState, type ReactNode } from 'react';
 import { atItsBest, classSkillCodes, mayTakeBack, pointsAllowed, pointsRule, pointsSpent, pointsToBest, readExpertise, skillDirection, skillFigure, type Direction, type Expertise, type PointsRule } from '../modules/characters/expertise.ts';
 import { skillOdds } from '../modules/characters/skillOdds.ts';
-import { classSkillScale } from '../modules/library/skillChance.ts';
+import { skillPercent } from '../modules/characters/skillPercent.ts';
+import { classSkillScale, successChance } from '../modules/library/skillChance.ts';
 import { CreationStep, EntryPanel } from '../ui/creation.tsx';
 import { DieGlyph, type DieSize } from '../ui/dice.tsx';
 import { Stepper } from '../ui/parts.tsx';
@@ -97,6 +98,11 @@ export function figureWords(rule: PointsRule, skill: ExpertiseSkill, points: num
   return skillOdds(skillFigure(rule, skill.direction, points), skill.die, skill.rollMode).shown;
 }
 
+/** The same as a percent ("33%"), as the new Player tab shows a skill (#1844). */
+export function figurePercent(rule: PointsRule, skill: ExpertiseSkill, points: number): string {
+  return skillPercent({ chance: successChance(skillFigure(rule, skill.direction, points), skill), shown: figureWords(rule, skill, points) });
+}
+
 /** Where one skill starts and its best, in the pack's style: { base: "1-in-6", best: "4-in-6" }. */
 const skillBaseAndBest = (rule: PointsRule, skill: ExpertiseSkill) => ({ base: figureWords(rule, skill, 0), best: figureWords(rule, skill, pointsToBest(rule, skill.direction)) });
 
@@ -139,9 +145,9 @@ export function expertiseReviewLine(setup: ExpertiseSetup, expertise: Expertise,
 }
 
 /** The toast after Done (ex-5): "Expertise: Work locks 3-in-6." naming each skill that changed. */
-export function doneWords(setup: ExpertiseSetup, saved: Expertise, now: Expertise): string {
+export function doneWords(setup: ExpertiseSetup, saved: Expertise, now: Expertise, figure = figureWords): string {
   const changed = setup.skills.filter((s) => (saved[s.code] ?? 0) !== (now[s.code] ?? 0));
-  return `${setup.rule.name}: ${changed.map((s) => `${s.name} ${figureWords(setup.rule, s, now[s.code] ?? 0)}`).join(', ')}.`;
+  return `${setup.rule.name}: ${changed.map((s) => `${s.name} ${figure(setup.rule, s, now[s.code] ?? 0)}`).join(', ')}.`;
 }
 
 /** Points with the empty ones left out (a skill with no points has no key, 04). */
@@ -157,10 +163,10 @@ export const sameExpertise = (a: Expertise, b: Expertise) => {
 };
 
 /** Why a point can't go on the skill (`by` 1) or come off it (-1); null when it can (ex-3; X2, X3). */
-export function stepRefusal(rule: PointsRule, skill: ExpertiseSkill, points: Expertise, { left, allowed }: { left: number; allowed: number }, by: 1 | -1): string | null {
+export function stepRefusal(rule: PointsRule, skill: ExpertiseSkill, points: Expertise, { left, allowed }: { left: number; allowed: number }, by: 1 | -1, figure = figureWords): string | null {
   const on = points[skill.code] ?? 0;
   if (by < 0) return on <= 0 ? `${skill.name} has no points to take back.` : null;
-  if (atItsBest(rule, skill.direction, on)) return `${skill.name} is at its best: ${figureWords(rule, skill, on)}.`;
+  if (atItsBest(rule, skill.direction, on)) return `${skill.name} is at its best: ${figure(rule, skill, on)}.`;
   return left < 1 ? `All ${pointWords(allowed)} spent: take one back first.` : null;
 }
 

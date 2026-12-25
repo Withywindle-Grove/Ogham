@@ -54,12 +54,13 @@ export const readerKey = (pack: { packId: string }, section: { key: string }) =>
 
 /**
  * `setting` is undefined while it loads, null when it could not be loaded. `figures` stand over a rule's words. `openAt`:
- * the page it opens at (`readerKey`), for a tap that names one rule.
+ * the page it opens at (`readerKey`), for a tap that names one rule. `read` and `label`: which chapter, and its spoken
+ * name; the Player tab's Reference tile gives the rules on characters (#1837, until #1840's own book).
  */
-export function RuleReader({ setting, gm, figures, openAt, onClose }: { setting: ChapterSetting | null | undefined; gm: boolean; figures?: (section: ChapterSection, stacked: boolean) => ReactNode; openAt?: string; onClose: () => void }) {
+export function RuleReader({ setting, gm, figures, openAt, read = adventuringChapter, label = 'Adventure', onClose }: { setting: ChapterSetting | null | undefined; gm: boolean; figures?: (section: ChapterSection, stacked: boolean) => ReactNode; openAt?: string; read?: typeof adventuringChapter; label?: string; onClose: () => void }) {
   const all = useMemo(
-    () => (setting ? chapterFor(adventuringChapter, setting, gm) : []).flatMap((pack) => pack.sections.map((section) => ({ pack, section, key: readerKey(pack, section) }))),
-    [setting, gm],
+    () => (setting ? chapterFor(read, setting, gm) : []).flatMap((pack) => pack.sections.map((section) => ({ pack, section, key: readerKey(pack, section) }))),
+    [setting, gm, read],
   );
   const oneStep = useMedia(ONE_STEP);
   const [at, setAt] = useState<string | null>(openAt ?? null);
@@ -89,7 +90,7 @@ export function RuleReader({ setting, gm, figures, openAt, onClose }: { setting:
   return (
     <BookFacesScope.Provider value>
       <SheetScope.Provider value>
-        <Dialog label="Adventure" table firstRow={heading ?? null} onBack={back} onEscape={back} onClose={onClose}>
+        <Dialog label={label} table firstRow={heading ?? null} onBack={back} onEscape={back} onClose={onClose}>
           <div ref={body} className="rule-reader">
             {all.length === 0 && (
               <p className="rule-reader__none" role="status">
