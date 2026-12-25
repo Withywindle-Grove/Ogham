@@ -170,7 +170,7 @@ for (const size of SIZES) {
         await sheet.getByRole('button', { name: /^Quiet the reeds/ }).click();
         const spell = page.getByRole('dialog', { name: 'Quiet the reeds', exact: true });
         await expect(spell).toBeVisible();
-        await expect(spell.locator('.cast-sheet__foot button')).toHaveCount(0);
+        await expect(spell.locator('.thing-popup__foot button')).toHaveCount(0);
         await spell.getByRole('button', { name: 'Close' }).click();
         await sheet.getByRole('button', { name: 'Spell book rules' }).click();
         const rules = page.getByRole('dialog', { name: 'Magic rules' });

@@ -195,6 +195,7 @@ function useLeftPowers({ db, user, spells, abilities, moves }: Props & { moves: 
               }
             : {})}
           countInWords
+          back={power.refill.trim() ? `back each ${power.refill.trim()}` : ''}
           moves={moves(power.name, power.name)}
           onUse={() => void use(power)}
           onClose={() => setShown(null)}

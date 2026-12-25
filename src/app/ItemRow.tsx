@@ -15,12 +15,12 @@ import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
 import { equipItem, noteRuleSkipped, setWeaponMode, useItem } from '../modules/inventory/inventory.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
-import { drawnLines, hasModeButton, modeLine, modeVerb, MODE_BUTTON_WORDS, type InflictedCondition, type ModeState, type WeaponRange } from '../modules/inventory/weaponModes.ts';
+import { carriedModes, drawnLines, emptyWords, hasModeButton, modeLine, modeVerb, MODE_BUTTON_WORDS, type InflictedCondition, type ModeState, type WeaponMode, type WeaponRange } from '../modules/inventory/weaponModes.ts';
 import type { AttackRoll } from '../modules/characters/play.ts';
 import { checkEquip } from './EquipWarning.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { AtHandFacts, AttackSheet, AttackView, LightPopupRows, ModeSheet, SpentSheet, type AtHandFact, type LightRefill } from './AtHandSheets.tsx';
-import { atHandAction, isWeapon, markerOf, packRowLine, rowWeight, shownName, stackable, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
+import { atHandAction, countWords, isWeapon, markerOf, packRowLine, rowWeight, shownName, stackable, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
 import { itemRowParts } from './placeLinesAtHand.ts';
 import { usedWords } from '../core/useWords.ts';
 import { undoLatest } from '../core/undo.ts';
@@ -30,9 +30,11 @@ import type { SourceTitles } from '../modules/library/sourceTitles.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { PinnedMark, PinnedName, Spark, StackedGroup, WarningLine } from '../ui/parts.tsx';
+import { PinnedMark, PinnedName, RowList, Spark, StackedGroup, WarningLine } from '../ui/parts.tsx';
+import { Embers } from '../ui/Embers.tsx';
 import { ChargeCount, ItemSheet, useItemSheetState } from './ItemSheet.tsx';
 import { ItemAction } from './ItemAction.tsx';
+import type { ItemPopUpPart } from './ItemPopUp.tsx';
 import { usePlayerView } from './playerView.ts';
 import { useRevealGlow, withRevealGlow } from './revealGlow.ts';
 import { RollFigures, RollLines, rollWords, WeaponTile } from './WeaponInHand.tsx';
@@ -331,9 +333,9 @@ export function ItemRow({
    * Use one up (Fire, Drink, Eat, Use): its own command, `item.use` (Design on #552), logged with Undo; the last one
    * leaves play, with a toast and Undo, and the log keeps a copy (hard rule 4). A weapon mode's use (ah-3) spends
    * from its stack (`target`), the count it says being the mode's whole stack (`left`); when that was the last, the toast
-   * says the mode is now disengaged.
+   * says the mode is now disengaged. `close`: from the thing's pop-up, which a saved use closes (#1836).
    */
-  async function spendOne(word: UseVerb, target: InventoryLine = line, left = line.qty - 1) {
+  async function spendOne(word: UseVerb, target: InventoryLine = line, left = line.qty - 1, close = false) {
     if (held) return;
     if (offReason) return onNote(offReason);
     // The mode's last one (ah-3; Design on #569, round 3): the mode stays disengaged ("nothing chosen"). A fresh
@@ -341,7 +343,7 @@ export function ItemRow({
     const spentMode = target !== line && left === 0 && modeView !== null;
     const keep = spentMode && modeView && !modeView.chosen && modeView.mode ? { keepModeOf: { id: line.id, modeId: modeView.mode.id } } : {};
     const used = keepingRow(() => runCommand(registry, db, user, useItem, { line: { id: target.id, carrier, version: target.version }, of: target.qty, verb: word, ...keep }));
-    const done = await tapRun(used.write);
+    const done = await tapRun(used.write, close);
     if (!done) return;
     // The count on the row shows a use (page 92 part 2, 92-7: no toast, the log keeps its Undo); the last of a stack
     // leaves the view, so its toast and Undo stay (92-9).
@@ -353,9 +355,10 @@ export function ItemRow({
   /**
    * Wield (ah-2): in hand at once, through the item sheet's own equip check: a class that can't hold it says why; a
    * warning opens the item's sheet with its card. Logged (inventory.equip), with the log's Undo, which puts it back where
-   * it was; a toast with that Undo only when it puts something away or stops casting (page 92 part 2).
+   * it was; a toast with that Undo only when it puts something away or stops casting (page 92 part 2). `close`: as
+   * `spendOne`'s.
    */
-  async function wieldIt() {
+  async function wieldIt(close = false) {
     if (held) return;
     const cantWield = () => blocked.explain(`Can't wield ${withThe(line.name)}`, blockedEquip ?? offReason ?? '');
     // An item that is off keeps its own pop-up and line.
@@ -377,7 +380,7 @@ export function ItemRow({
     // Sent at once behind a waiting tap too: the put-away's versions are taken at send time, as the wielded line's are
     // (#1064; RunMeta.seenVersions).
     const equipped = keepingRow(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: true, lines }));
-    const done = await tapRun(equipped.write);
+    const done = await tapRun(equipped.write, close);
     if (!done) return;
     // In hand is a result the row shows (page 92 part 2, 92-7: no toast, the log keeps its Undo); what it put away leaves
     // the weapon's block, and stopping casting is a change elsewhere (the warning), so those keep the toast (92-9).
@@ -444,6 +447,63 @@ export function ItemRow({
   // first, above Give to and Drop. Each closes the pop-up, then acts as the tile's button did.
   const lightUse = lightActs && action ? { words: spendOneWords(chargeUnitOf(line.details)), left: line.chargesHidden ? null : line.chargesLeft, run: () => void spendCharge({ countHidden: true }) } : null;
   const first = lightActs && (lightActs.refill || lightUse) ? <LightPopupRows refill={lightActs.refill} use={lightUse} onClose={() => open && onToggle()} /> : null;
+  // The new Player tab's own button (#1836): one act, on the row and in the pop-up. From the pop-up (`close`) a saved act
+  // closes it; one that can't be done says why and leaves it open.
+  const pageAct = (close: boolean): HandRowAct | null => {
+    const act = (word: string, run: () => void, of = line.name, spoken = word): HandRowAct => ({ icon: actionIcon(word), word, name: `${spoken} ${of}`, onAct: run });
+    const spend = spendOneWords(chargeUnitOf(line.details));
+    if (action) return { ...act('Use', () => void spendCharge({ close }), `of ${line.name}`, spend), ...(close ? { word: spend } : {}) };
+    if (light) {
+      return act(light.label, () => {
+        if (busy) return;
+        if (close) onToggle();
+        light.run();
+      });
+    }
+    if (verb) return act(verb, () => void spendOne(verb, line, line.qty - 1, close));
+    // A torch that can't be lit now (another light burns) is still a weapon to take in hand (99-P2).
+    return wield || (kind === 'light' && !inHand && isWeapon(line)) ? act('Wield', () => void wieldIt(close)) : null;
+  };
+  /** The one pop-up of a thing (`ItemPopUp`), on the new Player tab: what this row knows of it. */
+  const pagePart = (): ItemPopUpPart => {
+    const drawing = modeView?.modes.list.some((m) => m.draws) ? modeView : null;
+    const ways = modes ? carriedModes(modes.modes, lines, carrier.actorId) : [];
+    const ownDie = (line.details.weapon as { damage?: unknown } | undefined)?.damage;
+    // The way's own die, where it differs and no rule sets every weapon's ("Two hands, d8").
+    const wayName = (m: WeaponMode) => (m.damage && m.damage !== ownDie && !ruleDamage ? `${m.name}, ${m.damage.replace(/^1(?=d\d)/i, '')}` : m.name);
+    const fire = drawing?.engaged && drawing.stack ? drawing.stack : null;
+    const word = drawing && modeVerb(drawing.modes.button);
+    // The burning light's acts are its rows (91-R5); a bow's is to spend one of what it draws.
+    const own = lightActs ? null : (pageAct(true) ?? (word && fire && inHand ? { icon: actionIcon(word), word, name: `${word} one from ${line.name}`, onAct: () => void spendOne(word, fire, drawing.left - 1, true) } : null));
+    const drawn = !drawing ? '' : fire ? countWords(fire, drawing.left) : drawing.why === 'empty' ? emptyWords(drawing.modes) : 'Nothing chosen';
+    const said = [lightFacts[0]?.value, chargeText, verb || (charged && stackable(line)) ? `${line.qty} left` : '', drawn].filter(Boolean).join(', ');
+    return {
+      icon: inHand ? 'broadsword' : itemKindIcon(line),
+      inHand,
+      left: said && (
+        <>
+          {chargeMarks && <Embers left={chargeMarks.left} spent={chargeMarks.spent} kind="plain" />} {said}
+        </>
+      ),
+      act: own,
+      weapon: asWeapon
+        ? {
+            // One way is a choice only while none is chosen (a quiver whose last kind ran out).
+            choice:
+              modes && ways.length > (modes.engaged ? 1 : 0)
+                ? { label: MODE_BUTTON_WORDS[modes.modes.button], options: ways.map((m) => ({ value: m.id, label: wayName(m) })), value: modes.engaged ? (modes.mode?.id ?? null) : null, onPick: (id) => void pickMode(id) }
+                : null,
+            rolls: weaponRolls,
+            figure: weapon,
+            range: attackRange,
+            // Why it is held against the rules has its own line in the pop-up.
+            qualities: attackRules.filter((rule) => rule !== problem),
+            inflicts,
+          }
+        : null,
+      rows: first && <RowList label="Item actions">{first}</RowList>,
+    };
+  };
   const popupTop = !popup
     ? null
     : asWeapon
@@ -493,6 +553,7 @@ export function ItemRow({
           offReason={offReason}
           onNote={onNote}
           atHand={popupTop}
+          page={pageRow && open ? pagePart() : null}
           insideRows={insideRows}
         />
   );
@@ -600,6 +661,7 @@ export function ItemRow({
   ].filter(Boolean);
 
   if (pageRow) {
+    const own = pageAct(false);
     // The name alone: a stack's count is in its line ("2 left").
     const face = (
       <>
@@ -607,17 +669,6 @@ export function ItemRow({
         {shownName(gmHere && line.identified === false && entry ? entry.name : line.name)}
       </>
     );
-    const act = (word: string, run: () => void, of = line.name, spoken = word): HandRowAct => ({ icon: actionIcon(word), word, name: `${spoken} ${of}`, onAct: run });
-    const own = action
-      ? act('Use', () => void spendCharge(), `of ${line.name}`, spendOneWords(chargeUnitOf(line.details)))
-      : light
-        ? act(light.label, () => (busy ? undefined : light.run()))
-        : verb
-          ? act(verb, () => void spendOne(verb))
-          : // A torch that can't be lit now (another light burns) is still a weapon to take in hand (99-P2).
-            wield || (kind === 'light' && !inHand && isWeapon(line))
-            ? act('Wield', () => void wieldIt())
-            : null;
     // What a choice or a rule changes on it, always said; then what it is for now.
     const changed = [off ?? '', ...(weaponRolls.length > 0 ? patchLines : []), modeWords, castingNote ?? '', ruleNote ?? '', ...weaponNotes, waiting ? 'Waiting for the GM' : ''];
     const words = [inHand ? '' : rollWords(weaponRolls), verb || (charged && stackable(line)) ? `${line.qty} left` : '', chargeText, ...changed].filter(Boolean).join(', ');
