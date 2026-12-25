@@ -2,9 +2,10 @@
 // GM's fields and creation. Moved word for word from core's describeEntry, with the one value only these lines use
 // (the review note's "Allowed: "). Who did it, the character's name, a party's, a field's, and the words for a
 // character's changed columns are LogWords'.
-import type { LogSentence } from '../../core/events.ts';
+import type { LogNames, LogSentence } from '../../core/events.ts';
 import { possessive } from '../../core/nameWords.ts';
 import { castOn } from '../expedition/castLog.ts';
+import type { PinKind } from './playState.ts';
 
 /** The review note an approval writes when it allowed exceptions (final drafts D): "Allowed: Croak and Starting coin 190". */
 export const ALLOWED_PREFIX = 'Allowed: ';
@@ -101,11 +102,24 @@ export const castSentence: LogSentence = (entry, words) => {
   return main.type === 'character.castSpell' ? by(`cast ${spell} for ${caster}${on}`) : by(`took back a cast of ${spell} for ${caster}`);
 };
 
+/** What a pin of each kind is called when the log has no name for it (a skill's code and a section's id are no names). */
+const PIN_WORDS: Record<PinKind, string> = { spell: 'a spell', trait: 'a trait', skill: 'a skill', detail: 'a detail', reference: 'a rule' };
+
+/** The pin's own name, null without one: an ability's or a trait's key is its name; a spell's is the pack's, looked up. */
+const pinName = (p: { kind?: unknown; key?: unknown } | undefined, names: LogNames): string | null => {
+  if (typeof p?.key !== 'string' || !p.key) return null;
+  if (p.kind === 'trait') return p.key;
+  return (p.kind === 'spell' && names.spells?.get(p.key)) || null;
+};
+// Read off PIN_WORDS, not playState's `isPinKind`: playState takes its log lines from here, so a value from there is a cycle.
+const pinWords = (p: { kind?: unknown; key?: unknown } | undefined, names: LogNames): string =>
+  pinName(p, names) ?? Object.entries(PIN_WORDS).find(([kind]) => kind === p?.kind)?.[1] ?? 'a pin';
+
 export const pinSentence: LogSentence = ({ main }, { by, character, names }) => {
   const before = main.before ?? {};
   const after = main.after ?? {};
-  // A spell pinned to At hand, an ability or a trait pinned to the Player tab's list (pin-2, euf-2), or unpinned: the
-  // one entry that came or went. An ability's or a trait's key is its name.
+  // A spell pinned to At hand, a thing of another kind pinned to the Player tab (pin-2, euf-2, ptb-2), or unpinned: the
+  // one entry that came or went.
   const list = (row: Record<string, unknown>) => (Array.isArray(row.pins) ? (row.pins as { kind?: unknown; key?: unknown }[]) : []);
   const id = (p: { kind?: unknown; key?: unknown }) => `${String(p.kind)}:${String(p.key)}`;
   const was = new Set(list(before).map(id));
@@ -113,13 +127,8 @@ export const pinSentence: LogSentence = ({ main }, { by, character, names }) => 
   const added = list(after).find((p) => !was.has(id(p)));
   const gone = list(before).find((p) => !now.has(id(p)));
   const entry = added ?? gone;
-  const named =
-    entry?.kind === 'trait'
-      ? typeof entry.key === 'string' && entry.key
-        ? entry.key
-        : 'a trait'
-      : ((typeof entry?.key === 'string' ? names.spells?.get(entry.key) : undefined) ?? 'a spell');
-  if (entry?.kind === 'trait') return added ? by(`pinned ${named} for ${character()}`) : by(`unpinned ${named} for ${character()}`);
+  const named = entry ? pinWords(entry, names) : 'a spell';
+  if (entry && entry.kind !== 'spell') return added ? by(`pinned ${named} for ${character()}`) : by(`unpinned ${named} for ${character()}`);
   return added ? by(`pinned ${named} to At hand for ${character()}`) : by(`unpinned ${named} from ${possessive(character())} At hand`);
 };
 
@@ -129,17 +138,17 @@ export const movePinSentence: LogSentence = ({ main }, words) => {
   const after = main.after ?? {};
   // A pin moved in the player's order (euf-4; the detailed log), named as the command was given it. A move of one
   // pin by two places or more shifts that pin alone by more than one, so it is the one named. Moved by one place, it
-  // and its neighbour simply swap and the stored lists can't tell which was moved: both are named.
+  // and its neighbour simply swap and the stored lists can't tell which was moved: both are named, when both have a name.
   const list = (row: Record<string, unknown>) => (Array.isArray(row.pins) ? (row.pins as { kind?: unknown; key?: unknown }[]) : []);
   const id = (p: { kind?: unknown; key?: unknown }) => `${String(p.kind)}:${String(p.key)}`;
-  const nameOf = (p: { key?: unknown }) => (typeof p.key === 'string' && p.key ? p.key : 'a pin');
   const beforeIds = list(before).map(id);
   const shifts = list(after)
     .map((p, i) => ({ p, by: beforeIds.indexOf(id(p)) - i }))
     .filter((s) => s.by !== 0);
   const far = shifts.filter((s) => Math.abs(s.by) > 1);
-  if (far.length === 1) return words.by(`moved ${nameOf(far[0]!.p)} ${far[0]!.by > 0 ? 'up' : 'down'} in ${possessive(character())} pins`);
-  if (shifts.length === 2) return words.by(`swapped ${nameOf(shifts[0]!.p)} and ${nameOf(shifts[1]!.p)} in ${possessive(character())} pins`);
+  if (far.length === 1) return words.by(`moved ${pinWords(far[0]!.p, words.names)} ${far[0]!.by > 0 ? 'up' : 'down'} in ${possessive(character())} pins`);
+  const swapped = shifts.length === 2 ? shifts.map((s) => pinName(s.p, words.names)) : [];
+  if (swapped[0] && swapped[1]) return words.by(`swapped ${swapped[0]} and ${swapped[1]} in ${possessive(character())} pins`);
   return words.by(`changed the order of ${possessive(character())} pins`);
 };
 
