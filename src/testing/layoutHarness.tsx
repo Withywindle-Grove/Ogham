@@ -2586,6 +2586,10 @@ if (p1Page && p1Head) {
   const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
   const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
   if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });
+  // &details=1|long with ?p1=details (#1839; layoutDetails.ts): the ?new=player page's Details book.
+  const detailsFlag = new URLSearchParams(window.location.search).get('details');
+  const detailsPage = detailsFlag ? await import('./layoutDetails.ts') : null;
+  if (detailsPage?.isDetailsFlag(detailsFlag)) detailsPage.addDetails(world, { actor: p1Id, flag: detailsFlag });
   // &trapped=1|two|bare (#1697; 97-P36; layoutTrapAlert.ts): a trap caught him; `two`, and his player's other character;
   // `bare`, with no damage and no effect.
   const trapped = new URLSearchParams(window.location.search).get('trapped');

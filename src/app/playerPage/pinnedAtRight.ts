@@ -4,20 +4,12 @@ import { placePins, type PinnableAbility } from '../../modules/characters/pinPla
 import { everySkill, type Skill } from '../../modules/characters/play.ts';
 import { referencePinKey, type Pin } from '../../modules/characters/playState.ts';
 import { skillPercent } from '../../modules/characters/skillPercent.ts';
+import type { DetailPages } from '../../modules/characters/detailPages.ts';
 import type { ChapterPack } from '../../modules/library/gearRules.ts';
 
-/** A detail as the sheet hands it over: its words are its entry's name, else `words`, else a value that is words. */
-type SheetRow = { key: string; label: string; value: unknown; words?: string; entry?: { name: string; open: () => void } };
-
-/** The sheet's parts this reads; `SheetParts` (CharacterSheet.tsx) has them. The GM's hidden fields are left out. */
+/** The sheet's parts this reads; `SheetParts` (CharacterSheet.tsx) has them. */
 export interface PinnableParts {
-  details: { rows: readonly SheetRow[]; who?: readonly SheetRow[]; tables?: readonly SheetRow[]; story: string };
-  pinned: {
-    skills: readonly Skill[];
-    onOpenSkill: (skill: Skill) => void;
-    languages: Detail | null;
-    patron: Detail | null;
-  };
+  pinned: { skills: readonly Skill[]; onOpenSkill: (skill: Skill) => void };
   pinnable: readonly { name: string; onOpen?: () => void }[];
 }
 
@@ -27,41 +19,17 @@ export interface PinnedTile {
   name: string;
   percent?: string;
   words?: string;
-  /** What its tap opens; null: the sheet of its own group (Abilities, Details). */
-  open: (() => void) | { rule: string } | null;
+  /** What its tap opens; null: the Abilities sheet. */
+  open: (() => void) | { rule: string } | { detail: string } | null;
 }
-
-type Detail = { label: string; value: string; onOpen?: () => void };
-
-/** The pin keys of who they are; every other detail's key is its field's. #1839's Details pins by the same ones. */
-const WHO_KEYS: Readonly<Record<string, string>> = { 'who:kindred': 'race', 'who:class': 'class', 'who:alignment': 'alignment' };
-
-/** The details this character has, by their pin's key: only those with words. None is a field the GM keeps hidden. */
-export function detailsByKey({ details, pinned }: Pick<PinnableParts, 'details' | 'pinned'>): ReadonlyMap<string, Detail> {
-  const found = new Map<string, Detail>();
-  const add = (key: string, detail: Detail) => {
-    if (detail.value.trim() && detail.value.trim() !== '—' && !found.has(key)) found.set(key, detail);
-  };
-  const row = (r: SheetRow): Detail => ({
-    label: r.label,
-    value: r.entry?.name ?? r.words ?? (typeof r.value === 'string' || typeof r.value === 'number' ? String(r.value) : ''),
-    ...(r.entry ? { onOpen: r.entry.open } : {}),
-  });
-  for (const r of details.who ?? []) add(WHO_KEYS[r.key] ?? r.key, row(r));
-  if (pinned.languages) add('languages', pinned.languages);
-  if (pinned.patron) add('patron', pinned.patron);
-  for (const r of [...details.rows, ...(details.tables ?? [])]) add(r.key, row(r));
-  add('backstory', { label: 'Backstory', value: details.story });
-  return found;
-}
-
 /**
  * The tiles, in the player's order. `acts` are the abilities with uses and the acts with their own button, which stand at
  * the left. `chapters` are the rules this reader may read. A skill folded into another's row (`Skill.hides`) shows as
- * the row that stands for it, once.
+ * the row that stands for it, once. `pages` are Details' own, so a tile's words are its page's; a field the GM keeps
+ * hidden is never offered.
  */
-export function pinnedAtRight(pins: readonly Pin[], parts: PinnableParts, acts: readonly PinnableAbility[], chapters: readonly ChapterPack[]): PinnedTile[] {
-  const details = detailsByKey(parts);
+export function pinnedAtRight(pins: readonly Pin[], parts: PinnableParts, pages: DetailPages<unknown>, acts: readonly PinnableAbility[], chapters: readonly ChapterPack[]): PinnedTile[] {
+  const details = new Map([...pages.who, ...pages.own].map((page) => [page.key, page]));
   const rules = new Map(chapters.flatMap((pack) => pack.sections.map((s) => [referencePinKey(pack.packId, s.key), s.title] as const)));
   const { skills, onOpenSkill } = parts.pinned;
   const codes = new Set(everySkill(skills).map((s) => s.code));
@@ -79,8 +47,8 @@ export function pinnedAtRight(pins: readonly Pin[], parts: PinnableParts, acts: 
       return { key: `skill:${skill.code}`, name: skill.name, percent: skillPercent(skill), open: () => onOpenSkill(skill) };
     }
     if (kind === 'detail') {
-      const { label, value, onOpen } = details.get(key)!;
-      return { key: `detail:${key}`, name: label, words: value, open: onOpen ?? null };
+      const { label, words } = details.get(key)!;
+      return { key: `detail:${key}`, name: label, words, open: { detail: key } };
     }
     if (kind === 'reference') return { key: `reference:${key}`, name: rules.get(key)!, open: { rule: key } };
     return { key: `trait:${key}`, name: key, open: parts.pinnable.find((r) => r.name === key)?.onOpen ?? null };

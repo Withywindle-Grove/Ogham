@@ -134,6 +134,37 @@
   font-weight: var(--weight-bold);
 }
 
+.open-book__entry--quiet {
+  color: var(--muted);
+}
+
+/* A name with something before it (the Pin star; 99-P8, 99-Q5): the chosen one's frame goes round both. */
+.open-book__led {
+  display: flex;
+  align-items: center;
+  border: var(--line-selected) solid transparent;
+  border-radius: var(--radius-card);
+}
+
+.open-book__led > .open-book__entry {
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline-start: var(--space-1);
+  border: 0;
+  background: none;
+}
+
+.open-book__led:has(> .open-book__entry[aria-current='true']) {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+}
+
+/* The star's fill alone says that it is pinned: no wash beside the chosen one's. */
+.open-book__led > .pin-star {
+  flex: none;
+  background: none;
+}
+
 .open-book__page {
   flex: 1;
   min-inline-size: 0;
