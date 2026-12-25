@@ -27,6 +27,7 @@ import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
 import { castStatusesIn } from './fakeDb/castStatuses.ts';
+import { copySpellIn } from './fakeDb/copySpell.ts';
 
 type Row = Record<string, unknown>;
 
@@ -6937,6 +6938,7 @@ export function createFakeDb(): FakeWorld {
   // With `targets` or a concentration spell it puts statuses on people too (#1002; fakeDb/castStatuses.ts).
   // mirrors: public.cast_spell from 20261228000020_mgt3_1002_cast_statuses.sql
   const castStatuses = castStatusesIn({ tables, log, changeRow, newId, clockNow });
+  const copies = copySpellIn({ tables, log, newId, mayPlay: mayPlayActor, requestTargets, entryInPlay: castStatuses.entryInPlay, listWithBookInHand: books.listWithBookInHand });
   async function castSpellRpc(args: Row, tag: string | null): Promise<Result> {
     const spell = String(args.spell ?? '');
     const level = Number(args.spell_level);
@@ -7689,6 +7691,7 @@ export function createFakeDb(): FakeWorld {
             if (name in campRpcs) return campRpcs[name]!(args, readTag(headers));
             if (name in statusRpcs) return statusRpcs[name]!(args, readTag(headers));
             if (name in books.functions) return books.functions[name as keyof typeof books.functions](args, readTag(headers));
+            if (name === 'copy_spell') return copies.copy_spell(args, readTag(headers));
             if (name in purseRpcs) return purseRpcs[name]!(args, readTag(headers));
             return rpcs[name]?.(args, readTag(headers)) ?? { data: null, error: { message: `No fake for ${name}` } };
           };

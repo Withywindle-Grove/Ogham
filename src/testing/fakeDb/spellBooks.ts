@@ -139,6 +139,12 @@ export function spellBooksIn(host: BooksHost) {
     hero.spell_book = list;
     host.log('actors', was, structuredClone(hero), tag);
   };
+  /** A new list written with one book in hand: its new spells go into that book. */
+  const listWithBookInHand = (hero: Row, list: string[], book: Row, tag: Tag) => {
+    inHand = book.id;
+    changeList(hero, list, tag);
+    inHand = null;
+  };
   const inAnother = (book: Row, spell: unknown) => booksOf(book.actor_id).some((b) => b.id !== book.id && listOf(b.spells).includes(String(spell)));
 
   const functions = {
@@ -171,9 +177,7 @@ export function spellBooksIn(host: BooksHost) {
       const listed = listOf(hero.spell_book);
       if (listed.includes(spell)) return changeBook(book, { spells: [...listOf(book.spells), spell] }, tag);
       if (listed.length >= MAX_SPELLS) return raised(`A character's spell books hold at most ${MAX_SPELLS} different spells.`);
-      inHand = book.id;
-      changeList(hero, [...listed, spell], tag);
-      inHand = null;
+      listWithBookInHand(hero, [...listed, spell], book, tag);
       return given(book);
     }),
     take_spell_from_book: onBook((book, hero, { spell }, tag) => {
@@ -185,7 +189,7 @@ export function spellBooksIn(host: BooksHost) {
     }),
   };
 
-  return { settleQuietly, booksFollowList, listFollowsBooks, functions };
+  return { settleQuietly, booksFollowList, listFollowsBooks, listWithBookInHand, functions };
 }
 
 /** The access rule of both tables: a row not undone, to the GM or the character's player. */

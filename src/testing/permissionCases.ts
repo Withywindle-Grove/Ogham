@@ -143,7 +143,7 @@ import { markFindsSeen } from '../modules/characters/findsSeen.ts';
 import { answerRequest, askRequests, enterRequest, sendRequest, withdrawRequest, type Request } from '../modules/requests/requests.ts';
 import { approveSheetChange, HP_MAX_FIELD, refuseSheetChange, requestSheetChange, takeBackSheetChange, type SheetChange } from '../modules/characters/sheetChanges.ts';
 import { askFor, chooseStay, replyRequest, undoBuy } from '../modules/requests/townRequests.ts';
-import { addSpellBook, markSpellBook, putSpellInBook, renameSpellBook, setSpellBook, takeSpellFromBook } from '../modules/characters/spellBook.ts';
+import { addSpellBook, copySpell, markSpellBook, putSpellInBook, renameSpellBook, setSpellBook, takeSpellFromBook, type SpellCopy } from '../modules/characters/spellBook.ts';
 import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
 import { showItemTruth } from '../modules/expedition/itemTruth.ts';
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type TakeFrom } from '../modules/inventory/purse.ts';
@@ -307,6 +307,8 @@ export interface CaseWorld {
   freshReadySpell(on: 'wren' | 'ash', cast?: boolean): Promise<{ spell: string; level: number }>;
   /** A new character of Player A's with one spell book, neither lost nor destroyed, and a spell in it (#996). */
   freshSpellBook(): Promise<{ character: CharacterRef; bookId: string; spell: string }>;
+  /** The same character, carrying a scroll of a spell that its book lacks, and the copy of it, Copied (#2140). */
+  freshSpellCopy(): Promise<SpellCopy>;
   /**
    * A new campaign the GM runs, Players A and B in it, with invented setting rules whose weather rolls on the table
    * "fen-sky" (d6), "Weather rolled by" set as given, and an expedition under way (M5b).
@@ -1819,6 +1821,13 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't take a spell out of their own character's book", 'playerA', takeSpellFromBook, (w) => w.freshSpellBook(), false),
   rule("another player can't take a spell out of a book", 'playerB', takeSpellFromBook, (w) => w.freshSpellBook(), false),
   rule("an outsider can't take a spell out of a book", 'outsider', takeSpellFromBook, (w) => w.freshSpellBook(), false),
+  // The copy (#2140): the character's player too, once it is approved.
+  rule('a player copies a spell into the book of their approved character', 'playerA', copySpell, (w) => w.freshSpellCopy(), true),
+  rule('the GM copies a spell into any book', 'gm', copySpell, (w) => w.freshSpellCopy(), true),
+  rule("another player can't copy a spell into someone else's book", 'playerB', copySpell, (w) => w.freshSpellCopy(), false),
+  rule("an outsider can't copy a spell", 'outsider', copySpell, (w) => w.freshSpellCopy(), false),
+  rule("a player can't copy a spell for their draft", 'playerA', copySpell, async (w) => ({ ...(await w.freshSpellCopy()), character: await w.freshCharacter('playerA', 'draft') }), false),
+  rule("a player can't copy a spell for their archived character", 'playerA', copySpell, async (w) => ({ ...(await w.freshSpellCopy()), character: await w.freshCharacter('playerA', 'approved', true) }), false),
 
   // M5b step 0c, follow-up C: Change › on Scores, Race or Class after the draft exists (cf-7).
   rule('a player redoes the scores, race or class of their draft', 'playerA', redoCreation, async (w) => ({ character: await w.freshCharacter('playerA', 'draft'), choice: redoChoice }), true),
