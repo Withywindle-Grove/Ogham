@@ -79,6 +79,7 @@ const world: CaseWorld = {
   freshSceneVote: async () => ({ id: 'vote-fresh', campaignId }),
   freshTimer: async () => campaignId,
   freshSceneSuggestion: async () => ({ id: 'suggestion-fresh', campaignId, caller: character('actor-caller', 'playerA', 'approved') }),
+  freshCharacterSwitch: async () => ({ id: 'switch-fresh', campaignId, playerUserId: users.playerA.id, actorId: 'actor-moss', status: 'waiting', endReason: null, createdAt: '2026-12-25T09:00:00Z', version: 1 }),
   freshAttachedPack: async () => ({ campaignPackId: 'campaign-pack-fresh', packId: 'pack-fresh', ownerUserId: users.gm.id }),
   freshHomebrewEntry: async () => 'dazed',
   carrier: async (of) => carriers[of],
@@ -90,7 +91,10 @@ const world: CaseWorld = {
       ? { campaignId, actorId: 'actor-fallen', locationId: null, ownerUserId: users.playerB.id, archived: false, downOrDead: true }
       : on === 'archived'
         ? { campaignId, actorId: 'actor-archived', locationId: null, ownerUserId: users.playerA.id, archived: true, downOrDead: false }
-        : { ...carriers[on], downOrDead: false },
+        : on === 'pip'
+          ? { campaignId, actorId: 'actor-pip', locationId: null, ownerUserId: users.playerA.id, archived: false, kind: 'hireling', downOrDead: false }
+          : { ...carriers[on], downOrDead: false },
+  freshAddedNote: async () => ({ campaignId, playerUserId: users.playerA.id, through: 7 }),
   freshCompanyInvitation: async () => 'invitation-fresh',
   clockOf: async (id) => ({ id: `clock-${id}`, campaignId: id, seconds: 0, version: 1 }),
   freshSession: async (id) => ({ id: 'session-fresh', campaignId: id, number: 1, startedAt: '2026-10-29T19:00:00Z', endedAt: null, version: 1 }),
@@ -222,6 +226,8 @@ const world: CaseWorld = {
   }),
   freshLight: async (on) => `light-line-${on}`,
   freshReadySpell: async (on) => ({ spell: `mire-lamp-${on}`, level: 1 }),
+  freshSpellBook: async () => ({ character: character('actor-fresh', 'playerA', 'approved'), bookId: 'spell-book-fresh', spell: 'glimmer' }),
+  freshSpellCopy: async () => ({ character: character('actor-fresh', 'playerA', 'approved'), bookId: 'spell-book-fresh', lineId: 'line-scroll', spell: 'reed-hum', copied: true }),
   freshPins: async (on) => [`Fen sight ${on}`, `Horn charge ${on}`],
   marching: async (state = {}) => ({
     target: { campaignId, group: 1, playersReorder: state.playersReorder ?? true },

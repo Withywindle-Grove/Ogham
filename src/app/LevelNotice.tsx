@@ -28,7 +28,7 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords, RULE_SOURCE_TITLE } from '../ui/InfoWords.tsx';
-import { levelNoticeOf, type LevelNotice, type NeedRow, type RunningTraining } from './levelNotice.ts';
+import { levelNoticeOf, waitingLevelOf, type LevelNotice, type NeedRow, type RunningTraining, type WaitingLevel } from './levelNotice.ts';
 import type { LevelUpCharacter } from './levelUpPickers.tsx';
 import { LevelUpPreview } from './LevelUpPreview.tsx';
 import { TrainingPlanHost } from './TrainingPlan.tsx';
@@ -55,7 +55,9 @@ function xpLevelsOf(table: unknown): { level: number; xp: number }[] | null {
  * couldn't be read, or `active` is false (the Player tab isn't showing). `readKey` changes when they should be read
  * again (a line about levels, trainings, mentors, requests or the campaign's time, `useLevelVersion`; Try again), and
  * so does the character's level. `tile`: the same notice as the Scene's tile (#1689; 97-P1), whose tap opens the level-up
- * preview when nothing else is asked (75-E1), else the pop-up.
+ * preview when nothing else is asked (75-E1), else the pop-up. `waiting`: the same for the new Player tab's level tile
+ * (#1842), whose tap opens the preview once every need is met, else the pop-up; `experience`: what that tab draws for the
+ * needs' experience row, whose tap opens it. Left out, the row opens nothing.
  */
 export function useLevelNotice({
   db,
@@ -67,6 +69,7 @@ export function useLevelNotice({
   active,
   readKey,
   fieldDefs,
+  experience,
 }: {
   db: Db;
   /** Who asks, for Plan training's sheet (LU10); absent: Plan training says why it can't open. */
@@ -80,7 +83,8 @@ export function useLevelNotice({
   readKey: unknown;
   /** The campaign's sheet fields, for the level's trait-list pick (#1352); left out, the pick stays off the sheet. */
   fieldDefs?: readonly FieldDefinition[];
-}): { notice: Notice | null; tile: LevelTile | null; popUp: ReactNode } {
+  experience?: ExperienceOf | undefined;
+}): { notice: Notice | null; tile: LevelTile | null; waiting: (WaitingLevel & { open: () => void }) | null; popUp: ReactNode } {
   const xpLevels = useMemo(() => xpLevelsOf(xpTable), [xpTable]);
   const nextXp = xpLevels?.find((r) => r.level === character.level + 1)?.xp ?? null;
   const xp = character.xp ?? 0;
@@ -127,7 +131,7 @@ export function useLevelNotice({
     });
   }, [enough, facts, setting, character.level, xp, xpLevels, weekSeconds]);
   const view = useMemo(() => (gate ? levelNoticeOf(gate, character.name, facts?.running ?? null) : null), [gate, character.name, facts]);
-  if (!view || !gate || taken === character.level + 1) return { notice: null, tile: null, popUp: null };
+  if (!view || !gate || taken === character.level + 1) return { notice: null, tile: null, waiting: null, popUp: null };
   const levelUp = () => {
     setOpen(false);
     setLevelling(true);
@@ -169,7 +173,7 @@ export function useLevelNotice({
     title: view.title,
     body: view.lead,
     quick: { words: view.action, heard: `${view.action}, open it`, run: () => setOpen(true) },
-    action: <LevelNoticeAction view={view} sourceOf={sourceOf} onLevelUp={levelUp} trainingSheet={trainingSheet} />,
+    action: <LevelNoticeAction view={view} sourceOf={sourceOf} onLevelUp={levelUp} trainingSheet={trainingSheet} experience={experience} />,
   };
   // What it waits on is in the tile's key: a level put away while it waited is a new tile once it is ready.
   const stage = gate.given ? 'given' : gate.ready ? 'ready' : view.progress ? 'training' : 'waits';
@@ -178,11 +182,15 @@ export function useLevelNotice({
     title: stage === 'ready' ? `Level ${gate.level} is ready` : view.popTitle,
     open: stage === 'ready' ? levelUp : () => setOpen(true),
   };
-  return { notice, tile, popUp: preview ?? (open ? <LevelPopUp view={view} sourceOf={sourceOf} onLevelUp={levelUp} trainingSheet={trainingSheet} onClose={() => setOpen(false)} /> : null) };
+  const waiting = { ...waitingLevelOf(gate), open: gate.ready ? levelUp : () => setOpen(true) };
+  return { notice, tile, waiting, popUp: preview ?? (open ? <LevelPopUp view={view} sourceOf={sourceOf} onLevelUp={levelUp} trainingSheet={trainingSheet} experience={experience} onClose={() => setOpen(false)} /> : null) };
 }
 
 /** The facts the notice reads: the gate reader's, and the training under way's mentor (75-D5). */
 type NoticeFacts = LevelFacts & { running: RunningTraining | null };
+
+/** The Experience pop-up, opened over the gate pop-up from its experience row (#1842; 99-P34). */
+type ExperienceOf = (onClose: () => void) => ReactNode;
 
 /** Plan training's sheet, drawn in the gate pop-up's place: `back` returns to the pop-up, `done` closes both. */
 type TrainingSheetOf = (back: () => void, done: () => void) => ReactNode;
@@ -203,7 +211,7 @@ async function withAnswers(db: Db, facts: LevelFacts): Promise<NoticeFacts> {
 }
 
 /** The notice's button inside the Notices sheet: its pop-up opens over the sheet, in its own form. */
-function LevelNoticeAction({ view, sourceOf, onLevelUp, trainingSheet }: { view: LevelNotice; sourceOf: (source: string | null) => string | null; onLevelUp: () => void; trainingSheet?: TrainingSheetOf }) {
+function LevelNoticeAction({ view, sourceOf, onLevelUp, trainingSheet, experience }: { view: LevelNotice; sourceOf: (source: string | null) => string | null; onLevelUp: () => void; trainingSheet?: TrainingSheetOf; experience?: ExperienceOf | undefined }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -220,6 +228,7 @@ function LevelNoticeAction({ view, sourceOf, onLevelUp, trainingSheet }: { view:
               onLevelUp();
             }}
             trainingSheet={trainingSheet}
+            experience={experience}
             onClose={() => setOpen(false)}
           />
         </SheetScope.Provider>
@@ -250,6 +259,26 @@ function NeedLine({ need, onRules }: { need: NeedRow; onRules: () => void }) {
   );
 }
 
+/** The experience's need where its tap opens the Experience pop-up (#1842; ptb-27): the same row, one button, a chevron last. */
+function ExperienceLine({ need, onOpen }: { need: NeedRow; onOpen: () => void }) {
+  return (
+    <li>
+      <button type="button" className="level-need level-need--opens" aria-label={`${need.words}, done, ${need.sub}: open Experience`} onClick={onOpen}>
+        <span className="level-need__mark level-need__mark--met">
+          <Icon name="tick" size={16} />
+        </span>
+        <span className="level-need__words">
+          <span>{need.words}</span>
+          <span className="level-need__sub">{need.sub}</span>
+        </span>
+        <span className="list-row__chevron" aria-hidden="true">
+          <Icon name="chevron" size={20} />
+        </span>
+      </button>
+    </li>
+  );
+}
+
 /** The notice's pop-up (75-C1, C2, C3, G4). `preview`: drawn in place, for the gallery. Level up opens the preview (LU11). */
 export function LevelPopUp({
   view,
@@ -258,6 +287,7 @@ export function LevelPopUp({
   onClose,
   preview = false,
   trainingSheet,
+  experience,
 }: {
   view: LevelNotice;
   sourceOf: (source: string | null) => string | null;
@@ -266,9 +296,12 @@ export function LevelPopUp({
   preview?: boolean;
   /** Plan training's sheet (LU10); absent, Plan training says why it can't open. */
   trainingSheet?: TrainingSheetOf;
+  experience?: ExperienceOf | undefined;
 }) {
   const [rules, setRules] = useState<NeedRow['rules']>(null);
   const [planning, setPlanning] = useState(false);
+  const [experienceOpen, setExperienceOpen] = useState(false);
+  const needs = view.needs.length === 0 && experience && view.experience ? [view.experience] : view.needs;
   const blocked = useBlockedSheet();
   const source = view.rule ? sourceOf(view.rule.source) : null;
   const accent =
@@ -297,11 +330,15 @@ export function LevelPopUp({
           </span>
         )}
         {view.after && <p className="reading">{view.after}</p>}
-        {view.needs.length > 0 && (
+        {needs.length > 0 && (
           <ul className="level-notice__needs" aria-label="What the level needs">
-            {view.needs.map((need) => (
-              <NeedLine key={need.key} need={need} onRules={() => setRules(need.rules)} />
-            ))}
+            {needs.map((need) =>
+              need.key === 'xp' && experience ? (
+                <ExperienceLine key={need.key} need={need} onOpen={() => setExperienceOpen(true)} />
+              ) : (
+                <NeedLine key={need.key} need={need} onRules={() => setRules(need.rules)} />
+              ),
+            )}
           </ul>
         )}
         {view.rule && <p className="reading level-notice__quote">{view.rule.note}</p>}
@@ -312,6 +349,7 @@ export function LevelPopUp({
       {/* Pop-ups opened from inside keep their own form (CLAUDE.md; #864, #877). */}
       <SheetScope.Provider value={false}>
         {blocked.sheet}
+        {experienceOpen && experience?.(() => setExperienceOpen(false))}
         {rules && (
           <Dialog label={rules.title} bookHeading onClose={() => setRules(null)} reading>
             <p className="reading level-notice__quote">{rules.note}</p>

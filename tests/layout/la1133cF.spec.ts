@@ -66,7 +66,7 @@ for (const size of SIZES) {
   test.describe(`#1133 C, group f (${size.name}, light)`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, colorScheme: 'light', reducedMotion: 'reduce' });
 
-    // C-75: the spell's To cast Notice keeps "To cast"; "Once cast, it leaves your memory." is behind an ⓘ.
+    // C-75: the spell's To cast line (MGT5) keeps "To cast"; "Once cast, it leaves your memory." is behind an ⓘ.
     test('the spell sheet: To cast with its ⓘ', async ({ page }) => {
       await page.goto('/layout.html?as=player&magic=1&embers=arcane&spellSheet=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
@@ -74,10 +74,10 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: /^Mire grip, / }).click();
       const sheet = page.getByRole('dialog', { name: 'Mire grip' });
       await settled(page, 'spell sheet');
-      const notice = sheet.getByRole('note');
-      await expect(notice).toContainText('To cast: Speak the words aloud');
-      await expect(notice).not.toContainText('leaves your memory');
-      await expect(notice.getByRole('button', { name: 'Once cast, it leaves your memory.' })).toBeVisible();
+      const line = sheet.locator('.cast-sheet__fact', { hasText: 'To cast' });
+      await expect(line).toContainText('To cast Speak the words aloud');
+      await expect(line).not.toContainText('leaves your memory');
+      await expect(line.getByRole('button', { name: 'Once cast, it leaves your memory.' })).toBeVisible();
       await page.screenshot({ path: shot('spell-sheet', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
@@ -322,9 +322,8 @@ for (const size of SIZES) {
     });
 
     // C-31 and C-73: Add item's accent with the plus ("Add 1" on a phone, 85-P2). Pack 10b's make sheet replaces C-73's
-    // one-off form: a player's sheet keeps who approves it behind the head's ⓘ and its accent has its icon first; the
-    // sheet that asks no approval adds at once, and its Add has the plus.
-    test("Add item's accent, and the make sheet's ⓘ and accent with their icons", async ({ page }) => {
+    // one-off form: a player's thing counts at once (#1825), so its accent is Add, with the plus.
+    test("Add item's accent, and the make sheet's, with the plus", async ({ page }) => {
       await page.goto('/layout.html?as=player&lr7=1&lr8=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Pack');
@@ -338,27 +337,11 @@ for (const size of SIZES) {
       expect(await layoutProblems(page)).toEqual([]);
       await sheet.getByRole('button', { name: /Make an item/ }).click();
       const make = page.getByRole('dialog', { name: 'Make an item' });
-      const waits = /^Your GM sees it first\./;
-      await expect(make.getByRole('button', { name: waits })).toBeVisible();
-      await expect(make.getByText(waits)).toHaveCount(0);
-      await iconFirst(make.getByRole('button', { name: 'Send to the GM', exact: true }));
+      await iconFirst(make.getByRole('button', { name: 'Add', exact: true }));
       await settled(page, 'one-off');
       await page.screenshot({ path: shot('one-off', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
-    });
-
-    test("the make sheet where the GM does not approve: its Add has the plus", async ({ page }) => {
-      await page.goto('/layout.html?as=player&lr7=1&lr8=1&noApprove=1');
-      await page.getByRole('button', { name: /The Drowned Marches/ }).click();
-      await openTab(page, 'Pack');
-      await page.getByRole('button', { name: 'Add item' }).click();
-      await page.getByRole('dialog', { name: 'Add item' }).getByRole('button', { name: /Make an item/ }).click();
-      const make = page.getByRole('dialog', { name: 'Make an item' });
-      await iconFirst(make.getByRole('button', { name: 'Add', exact: true }));
-      await settled(page, 'gm make');
-      await page.screenshot({ path: shot('one-off-gm', size.width) });
-      expect(await layoutProblems(page)).toEqual([]);
     });
 
     // C-61: the place picker with no pack that lists places: the fact kept, how to get places behind an ⓘ.

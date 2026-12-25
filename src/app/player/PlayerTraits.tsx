@@ -39,7 +39,7 @@ export function traitsWithUses(figures: ReturnType<typeof characterFigures>, lev
 export async function movePinTo(db: Db, user: CurrentUser, character: MyCharacter, pins: readonly Pin[], live: readonly string[], from: number, to: number): Promise<CommandResult<Pin[]>> {
   const key = live[from]!;
   const at = pins.findIndex((p) => p.kind === 'trait' && p.key === live[to]);
-  return runCommand(registry, db, user, movePin, { character, key, at });
+  return runCommand(registry, db, user, movePin, { character, kind: 'trait', key, at });
 }
 
 /**

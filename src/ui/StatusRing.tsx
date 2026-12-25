@@ -119,11 +119,12 @@ const LIGHT_RING = { size: 96, stroke: 8, symbol: 40 } as const;
  * name), the flame in the muted colour. Lit: the arc is the share of the burn left, in `--light-glow`, and the ring
  * glows (a halo round it and a faint wash inside it, from `--light-glow`); a light with no end, the track dashed and
  * no arc. Not lit: the track alone, no arc, no glow. `label` is the button's name ("Put out Storm lantern", "Light
- * Storm lantern"); the tap opens the ring's pop-up.
+ * Storm lantern"); the tap opens the ring's pop-up, or with `acts` puts the light out at once (the Player page).
  */
 export function LightRing({
   label,
   onTap,
+  acts = false,
   lit,
   fraction,
   endless = false,
@@ -132,6 +133,7 @@ export function LightRing({
 }: {
   label: string;
   onTap: () => void;
+  acts?: boolean;
   lit: boolean;
   /** The arc's share while lit (null: no arc). */
   fraction: number | null;
@@ -147,7 +149,7 @@ export function LightRing({
   const centre = size / 2;
   const style = { '--ring-tone': `var(${lit ? '--light-glow' : '--muted'})` } as CSSProperties;
   return (
-    <button type="button" className="light-ring" aria-label={label} aria-haspopup="dialog" onClick={onTap}>
+    <button type="button" className="light-ring" aria-label={label} {...(acts ? {} : { 'aria-haspopup': 'dialog' as const })} onClick={onTap}>
       <span className={lit ? 'status-ring__mark light-ring__mark light-ring__mark--lit' : 'status-ring__mark light-ring__mark'} style={style} data-tone="light" aria-hidden="true">
         <svg className="status-ring__svg" viewBox={`0 0 ${size} ${size}`} width={size} height={size} focusable="false">
           <circle className={lit && endless ? 'status-ring__track status-ring__track--endless' : 'status-ring__track'} cx={centre} cy={centre} r={arc.radius} strokeWidth={stroke} />

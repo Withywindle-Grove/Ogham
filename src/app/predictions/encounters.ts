@@ -58,6 +58,8 @@ export function putBack<C extends EncounterCard | MetCard>(now: readonly C[], be
 
 /** The stand-in id of a reveal shown at once, until the read gives the database's. Each tap has its own. */
 export const shownRevealId = (resultId: string, tap: number): string => `shown:words:${resultId}:${tap}`;
+/** Whether a reveal's id is that stand-in: the database knows no such reveal, so nothing can take it back yet. */
+export const isShownRevealId = (id: string): boolean => id.startsWith('shown:words:');
 let shownTaps = 0;
 
 /** "Show players": the reveal of `change` stands, newest first, at the device's time. */

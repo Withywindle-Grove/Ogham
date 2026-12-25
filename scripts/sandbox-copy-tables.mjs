@@ -32,6 +32,8 @@ export const COPY_TABLES = [
   'character_lights',
   'character_play',
   'patron_standings',
+  'spell_books',
+  'spell_failures',
   'character_rests',
   'character_statuses',
   'status_secrets',
@@ -157,6 +159,8 @@ export const SKIP_TABLES = [
   'player_notes',
   // M3 (#1664): the pictures each player put away, one of a kind for each player too.
   'picture_put_aways',
+  // #1825: up to which line of the log the GM put a player's note away; the copy has none of those lines.
+  'added_note_marks',
   // M8 of the Scene build (#1660): votes and secret ballots. The copy folds every player into one account, which would
   // then read each player's ballot; and a vote without its ballots says nothing.
   'scene_votes',
@@ -167,6 +171,8 @@ export const SKIP_TABLES = [
   // into one account, which may have one at a time and would read every player's.
   'scene_suggestions',
   'scene_suggestions_put_away',
+  // PM4 of the Player tab (#1827): a player's request to switch characters, which the GM answers or the expedition ends.
+  'character_switches',
 ];
 
 /**

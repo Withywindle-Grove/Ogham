@@ -1,112 +1,93 @@
-// The Magic rules sheet (loop 9a, RC-3 #981; page 84, frame 84-G1, approved 2026-12-10; mt-9, mt-35, mt-37), in a
-// real browser, opened from the component gallery's "Open Magic rules" at its turning section (an invented chapter with
-// a 47-character heading and a pack named at length, issue 999). Purposes, each a plain sentence:
-//   1. On a tablet held sideways (1180 px), light and dark, the contents sit at the left and the chosen section at the
-//      right, beside them, never under; the section named is the one open; every contents entry and ✕ is a 44 px target;
-//      the long heading and the long pack name wrap inside the card; nothing spills sideways and the layout and
-//      accessibility checks find nothing.
-//   2. On a phone (375 px), light and dark, the sheet opens on the section named, with Back (44 px; the back icon left
-//      of the word since #1133 R3-52, Francis 2026-12-19, in place of "‹") to the contents;
-//      the contents are 44 px entries; nothing spills sideways, and the checks find nothing on either screen.
-// The pictures go to test-results/layout-screens/magic-rules-* for sitting C, beside 84-G1.
-import { expect, type Locator, type Page } from '@playwright/test';
+// The magic rules as an open book (specs/magic-tab.md, MGT13; page 104, frames 104-G1, G2, Q18, Q19, the tablet approved
+// by Francis 2026-12-23), opened from the Magic tab's own "Magic rules" button, in a real browser. Purposes, each a
+// plain sentence:
+//   1. At 1440, 1180, 1024 and 820 px, light and dark, the contents stand at the left and the caster's own section is
+//      open beside them; a mage and a cleric each find their own sections; the book is no larger than drawn.
+//   2. On a phone the book opens at the contents; a section opens in their place, "Back to Spells" returns.
+//   3. A heading with no words opens at its first sub-heading, and a second pack stands under its own name.
+//   4. Messy data fits at every width, also with larger text on a phone: a heading of 100 letters, a word with no
+//      space, 0 and 999 in a table wider than the page (it scrolls in its own frame), thirty sections (the one that is
+//      read is in sight when the book opens).
+//   Each: 44 px targets, nothing past the book, and the layout and accessibility checks find nothing.
+// Named pictures go to test-results/layout-screens (2135-*), beside the approved frames.
+import { expect } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { openBook, picture, SCHEMES, SIZES, sound } from './openBookScreen.ts';
 
-const LONG = 'Lanterns, wards and the turning of the restless';
+for (const size of SIZES) {
+  const phone = size.width === 375;
+  for (const scheme of SCHEMES) {
+    const at = `${size.width} px, ${scheme}`;
+    test.describe(at, () => {
+      test.use({ viewport: size });
 
-async function openSheet(page: Page, scheme: 'light' | 'dark') {
-  await page.goto(`/gallery.html?theme=${scheme}`);
-  await expect(page.getByRole('heading', { name: 'Component gallery' })).toBeVisible();
-  await page.getByRole('button', { name: 'Open Magic rules' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Magic rules' });
-  await expect(sheet).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-  // The sheet's own animations only: the gallery also draws the Menu bar's drawer, whose Sections row breathes forever.
-  await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-  return sheet;
-}
+      for (const kind of ['arcane', 'divine'] as const) {
+        const own = kind === 'arcane' ? 'Memorising spells' : 'Praying for spells';
+        const others = kind === 'arcane' ? 'Praying for spells' : 'Memorising spells';
 
-/** Every one at least 44 px tall and wide enough to tap. */
-async function expectTargets(buttons: Locator, what: string) {
-  for (const button of await allOf(buttons, { atLeast: 1 })) {
-    const box = (await button.boundingBox())!;
-    expect(Math.round(box.height), `${what} "${await button.textContent()}" is 44 px tall`).toBeGreaterThanOrEqual(44);
-    expect(Math.round(box.width), `${what} "${await button.textContent()}" is 44 px wide`).toBeGreaterThanOrEqual(44);
+        test(`1-2. the rules for ${kind === 'arcane' ? 'a mage' : 'a cleric'} (${at})`, async ({ page }) => {
+          const book = await openBook(page, 'Magic rules', { scheme, kind });
+          const contents = book.getByRole('navigation', { name: 'Contents' });
+          await expect(contents.getByRole('button', { name: own })).toBeVisible();
+          await expect(contents.getByRole('button', { name: others })).toHaveCount(0);
+          await sound(page, book);
+          if (phone) {
+            await expect(book.getByRole('article')).toHaveCount(0);
+            if (kind === 'arcane') await picture(page, `Q18-contents-375-${scheme}`);
+            await contents.getByRole('button', { name: own }).click();
+          }
+          const section = book.getByRole('article', { name: own });
+          await expect(section).toBeVisible();
+          if (phone) {
+            await expect(contents).toHaveCount(0);
+            await sound(page, book);
+            if (kind === 'arcane') await picture(page, `Q19-section-375-${scheme}`);
+            await book.getByRole('button', { name: 'Back to Spells' }).click();
+            await expect(contents).toBeVisible();
+          } else {
+            await expect(contents.getByRole('button', { name: own })).toHaveAttribute('aria-current', 'true');
+            const [card, c, s] = [(await book.boundingBox())!, (await contents.boundingBox())!, (await section.boundingBox())!];
+            expect(c.x + c.width, 'the contents end where the section starts').toBeLessThanOrEqual(s.x + 0.5);
+            expect(Math.round(card.width), 'no wider than drawn').toBeLessThanOrEqual(1000);
+            expect(Math.round(card.height), 'as tall as drawn').toBe(640);
+            await picture(page, `${kind === 'arcane' ? 'G1' : 'G2'}-${size.width}-${scheme}`);
+          }
+        });
+      }
+
+      test(`3. a heading with no words, a sub-heading, a second pack (${at})`, async ({ page }) => {
+        const book = await openBook(page, 'Magic rules', { scheme });
+        const contents = book.getByRole('navigation', { name: 'Contents' });
+        const [head, sub] = [contents.getByRole('button', { name: 'What a spell does' }), contents.getByRole('button', { name: 'Range' })];
+        const left = (el: Element) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft);
+        expect(await sub.evaluate(left), 'the sub-heading stands in a step').toBeGreaterThan(await head.evaluate(left));
+        await head.click();
+        await expect(book.getByRole('article', { name: 'Range' })).toContainText('measured from the caster’s own feet');
+        await sound(page, book);
+        if (phone) await book.getByRole('button', { name: 'Back to Spells' }).click();
+        await contents.getByRole('list', { name: 'The Eel Market, issue 2' }).getByRole('button', { name: 'Charms of the marsh' }).click();
+        await expect(book.getByRole('article', { name: 'Charms of the marsh' })).toContainText('one silver eel');
+      });
+
+      for (const larger of phone ? [false, true] : [false]) {
+        test(`4. messy data${larger ? ', larger text' : ''} (${at})`, async ({ page }) => {
+          const book = await openBook(page, 'Magic rules', { scheme, world: 'messy', larger });
+          const contents = book.getByRole('navigation', { name: 'Contents' });
+          await sound(page, book);
+          await contents.getByRole('button', { name: /^Lanterns, wards/ }).click();
+          const section = book.getByRole('article', { name: /^Lanterns, wards/ });
+          await expect(section).toContainText('999');
+          await sound(page, book);
+          await picture(page, `messy-rules${larger ? '-larger' : ''}-${size.width}-${scheme}`);
+        });
+      }
+    });
   }
 }
 
-/** Nothing inside the card reaches past its right edge, nor the page past the screen. */
-async function expectFits(page: Page, sheet: Locator, width: number) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  const spill = await sheet.evaluate((card) => {
-    const edge = card.getBoundingClientRect().right + 1;
-    return [...card.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > edge).map((el) => el.className || el.tagName);
-  });
-  expect(spill, 'nothing spills past the card').toEqual([]);
-  expect(await layoutProblems(page)).toEqual([]);
-  expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
-}
-
-for (const scheme of ['light', 'dark'] as const) {
-  test.describe(scheme, () => {
-    test.describe('tablet', () => {
-      test.use({ viewport: { width: 1180, height: 820 } });
-
-      test(`1. contents at the left, the section named at the right (1180 px, ${scheme})`, async ({ page }) => {
-        const sheet = await openSheet(page, scheme);
-        const contents = sheet.getByRole('navigation', { name: 'Contents' });
-        const section = sheet.getByRole('article', { name: LONG });
-        await expect(section).toBeVisible();
-        await expect(contents.getByRole('button', { name: LONG })).toHaveAttribute('aria-current', 'true');
-        const [c, s] = [(await contents.boundingBox())!, (await section.boundingBox())!];
-        expect(c.x + c.width, 'the contents end before the section starts').toBeLessThanOrEqual(s.x);
-        expect(Math.abs(c.y - s.y), 'the two columns start on one line').toBeLessThanOrEqual(2);
-        await expectTargets(contents.getByRole('button'), 'the contents entry');
-        await expectTargets(sheet.getByRole('button', { name: 'Close' }), '✕');
-        await expectFits(page, sheet, 1180);
-        await page.screenshot({ path: `test-results/layout-screens/magic-rules-1180-${scheme}.png` });
-      });
-    });
-
-    test.describe('phone', () => {
-      test.use({ viewport: { width: 375, height: 812 } });
-
-      test(`2. the section named, then the contents (375 px, ${scheme})`, async ({ page }) => {
-        const sheet = await openSheet(page, scheme);
-        await expect(sheet.getByRole('article', { name: LONG })).toBeVisible();
-        await expectTargets(sheet.getByRole('button', { name: 'Back to Contents' }), 'Back');
-        await expect(sheet.getByRole('button', { name: 'Back to Contents' }).locator('svg.icon:first-child')).toHaveCount(1);
-        await expect(sheet.getByRole('button', { name: 'Back to Contents' })).not.toContainText('‹');
-        await expectTargets(sheet.getByRole('button', { name: 'Close' }), '✕');
-        await expectFits(page, sheet, 375);
-        await page.screenshot({ path: `test-results/layout-screens/magic-rules-375-${scheme}-section.png` });
-
-        await sheet.getByRole('button', { name: 'Back to Contents' }).click();
-        const contents = sheet.getByRole('navigation', { name: 'Contents' });
-        await expect(contents).toBeVisible();
-        await expectTargets(contents.getByRole('button'), 'the contents entry');
-        await expectFits(page, sheet, 375);
-        await page.screenshot({ path: `test-results/layout-screens/magic-rules-375-${scheme}-contents.png` });
-      });
-    });
-  });
-}
-
-// Delta review 1 of PR 1009 (Important 2). Purpose, as a plain sentence:
-//   The Magic rules title is 24 px in ink, as 84-G1 draws it (`.ptitle`, `--text-24`), the same title as Spell lists.
-test('the Magic rules title is 24 px in ink (tablet 1180 px, light)', async ({ page }) => {
+// Purpose (4): a book of thirty sections, opened at a list after them, shows that list's name in the contents.
+test('4. the section that is read is in sight in long contents (1180 px, light)', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
-  const sheet = await openSheet(page, 'light');
-  const title = sheet.locator('.dialog__title');
-  const want = await page.evaluate(() => {
-    const probe = document.createElement('span');
-    probe.style.fontSize = 'var(--text-24)';
-    probe.style.color = 'var(--ink)';
-    document.body.append(probe);
-    const look = { size: getComputedStyle(probe).fontSize, colour: getComputedStyle(probe).color };
-    probe.remove();
-    return look;
-  });
-  expect(await title.evaluate((el) => ({ size: getComputedStyle(el).fontSize, colour: getComputedStyle(el).color })), 'the title is 24 px in ink').toEqual(want);
+  const book = await openBook(page, 'Spell lists', { world: 'messy' });
+  await expect(book.getByRole('navigation', { name: 'Contents' }).getByRole('button', { name: 'Lamp lore' })).toBeInViewport({ ratio: 1 });
 });

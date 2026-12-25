@@ -6,7 +6,6 @@ import type { ReactNode } from 'react';
 import { BRAND } from '../brand.ts';
 import {
   characterApprovalOf,
-  oneOffApprovalOf,
   playersReorderOf,
   playersSeeHpOf,
   rechargeDefaultOf,
@@ -121,7 +120,6 @@ export function appRuleGroups(
       id: 'items',
       name: 'Items and treasure',
       rules: [
-        yesNo('oneOffApproval', 'One-off items need approval', oneOffApprovalOf(settings), true),
         yesNo('rechargeDefault', 'Charged items can be recharged', rechargeDefaultOf(settings), false),
       ],
     },

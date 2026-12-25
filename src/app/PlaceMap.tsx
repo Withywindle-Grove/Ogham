@@ -439,7 +439,8 @@ function useMapsRead(db: Db, campaignId: string, player: boolean): PlayersMapsRe
  * picture alone, cropped to fill it, and a tap opens the pop-up, which holds the title and the magnifiers. A map carries
  * no positions yet (07 §9, pins are R2), so there is no locate tool and nothing to open it on.
  */
-export function PlayersMapCard({ db, campaignId, map, label }: { db: Db; campaignId: string; map: PlayersMap; label?: string }) {
+/** `onOpenScene`: the Player tab's tile (#1833), whose tap opens the Scene; without it, a tap opens the map. */
+export function PlayersMapCard({ db, campaignId, map, label, onOpenScene }: { db: Db; campaignId: string; map: PlayersMap; label?: string; onOpenScene?: () => void }) {
   const [link, setLink] = useState<{ key: string; src: string | null } | null>(null);
   const [round, setRound] = useState(0);
   const [open, setOpen] = useState(false);
@@ -461,7 +462,7 @@ export function PlayersMapCard({ db, campaignId, map, label }: { db: Db; campaig
   };
   return (
     <>
-      <MapTile source={source} label={label} onOpen={() => setOpen(true)} onRetry={retry} />
+      <MapTile source={source} label={label} onOpen={onOpenScene ?? (() => setOpen(true))} {...(onOpenScene ? { opens: 'open the Scene' } : {})} onRetry={retry} />
       {open && <MapPopup source={source} place={map.title} onClose={() => setOpen(false)} onRetry={retry} />}
     </>
   );

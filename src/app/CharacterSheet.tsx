@@ -39,7 +39,7 @@ import {
   patronNameOf,
   topSpellLevel,
 } from "../modules/characters/patrons.ts";
-import { classListOf, patronInSetting } from "./patronGarb.ts";
+import { classListOf, patronInSetting, patronWordsIn } from "./patronGarb.ts";
 import { usePlayerOnly } from "./playerOnly.tsx";
 import { usePlayerView } from "./playerView.ts";
 import {
@@ -125,6 +125,7 @@ import {
   classSkillsNote,
   combatFieldKeys,
   combatFields,
+  saveGeneralRule,
   savesOf,
   skillsOf,
   type Skill,
@@ -142,7 +143,10 @@ import {
 import { movementOf } from "../modules/characters/movement.ts";
 import {
   loadSpeed,
+  speedOf,
+  unladenSpeed,
   type CarriedLoad,
+  type EncumbranceRules,
 } from "../modules/inventory/encumbrance.ts";
 import { SheetScope } from "../ui/Dialog.tsx";
 import {
@@ -172,7 +176,8 @@ import {
   SkillSheet,
   savesGeneralRule,
 } from "./FigureSheets.tsx";
-import { savesLine, scoresLine, skillsLine } from "../modules/library/rolls.ts";
+import { tierWords } from "./packHelpers.ts";
+import { savesLine, savesShortLine, scoresLine, scoresShortLine, skillsLine, type RollLine } from "../modules/library/rolls.ts";
 import { saidWithRoll, targetFigure } from "../modules/characters/skillOdds.ts";
 import type { AbilityRoll } from "../modules/library/abilityRoll.ts";
 import { ABILITY_ROLL_LINE, AbilityRollWords, rollRowValue } from "../ui/AbilityRoll.tsx";
@@ -195,7 +200,7 @@ import {
   type MagicRow,
 } from "../modules/characters/magic.ts";
 import { spellHeadings } from "../modules/characters/firstSpells.ts";
-import { spellBookOf } from "../modules/characters/spellBook.ts";
+import { spellsKnown } from "../modules/characters/spellBook.ts";
 import { MagicBlock } from "../ui/MagicBlock.tsx";
 import { kindredOfCharacter } from "./KindredTables.tsx";
 import { detailLines, detailsOf } from "../modules/characters/kindredTables.ts";
@@ -235,6 +240,9 @@ export function speedBoxes(speeds: readonly { key: string; value: string }[], un
   return [...(fight ? [box('In a fight', fight.value)] : []), ...(speed ? [box('Out of a fight', speed.value)] : [])];
 }
 
+/** The one Movement sheet of the new Player tab (#1834): the speed now, and every other one. */
+const MOVEMENT_NOW = "movement:movement.now";
+
 /** A figure of five characters or more ("9,999"): the card's figures may shrink to stay whole in a narrow box. */
 export const LONG_SPEED_FIGURE = 5;
 
@@ -273,6 +281,24 @@ export type LevelFigures = {
 };
 
 /**
+ * What the new Player tab's tiles say (#1834; page 99, 99-P1), from the readers the sheet's own blocks use: the score and
+ * save tiles with no heading, each line of a heading in short, the general rule for saves, Movement and the load.
+ */
+export type PageFigures = {
+  /** `across`: the most tiles in a row. Null: the character has none. */
+  scores: ((across: number) => ReactNode) | null;
+  scoresLine: string;
+  saves: ((across: number) => ReactNode) | null;
+  savesLine: string;
+  /** The rules set's own words on saves (`saveRule`), and where they stand; null for none. */
+  saveRule: { line: RollLine | null; words: string; source: string | null } | null;
+  setting: CampaignSetting | null;
+  /** The speed that counts now, what slows it ("Laden: down from 120"; '' for nothing), and the tap that says how. */
+  movement: (SpeedBox & { heading: string; slowed: string; onOpen: () => void }) | null;
+  load: { load: Exclude<CarriedLoad, { mode: "none" }>; rules: EncumbranceRules } | null;
+};
+
+/**
  * The sheet's parts, handed by name to the Player screen, which places them in its own two columns (dec-13 C1, ps-2,
  * ps-2a: hosted, never rebuilt). Each is the block the full sheet shows, or nothing when the character has none.
  */
@@ -286,6 +312,8 @@ export type SheetParts = {
   scores: ReactNode;
   /** Movement and the load with its bar. */
   movement: ReactNode;
+  /** The same figures as data and bare tiles, for the new Player tab's own tiles (#1834). */
+  figures: PageFigures;
   languages: ReactNode;
   skills: ReactNode;
   /**
@@ -1390,7 +1418,7 @@ function SheetView({
         klass: classAsCast(classEntryFound, character.creation),
         race: raceAsPlayed(raceEntryFound, classEntryFound),
         level: character.level,
-        book: spellBookOf(character.spellBook),
+        book: spellsKnown(character.spellBook),
         prepared,
         slots: slotsOf(figures.filled),
         spells: setting.all.filter((e) => e.kind === "spell"),
@@ -2010,6 +2038,14 @@ function SheetView({
   const savesGeneral = savesGeneralRule(rulesSets);
   // What a save's sheet reads (FigureSheets.tsx `saveSheetInput`), shared with the Magic tab's Spell save (84-R1).
   const saveSheet = setting ? saveSheetInput(setting, character, figures) : null;
+  const saveTiles = (across?: number) => (
+    <SaveTiles
+      saves={saves}
+      {...(saveSheet ?? { rules: [], rulesSets, source: classSource })}
+      {...(across ? { across } : {})}
+      lineInHeading
+    />
+  );
   const savesBlock =
     saves.length > 0 ? (
       <SheetSection
@@ -2029,11 +2065,7 @@ function SheetView({
             onClose={() => setSavesRuleOpen(false)}
           />
         )}
-        <SaveTiles
-          saves={saves}
-          {...(saveSheet ?? { rules: [], rulesSets, source: classSource })}
-          lineInHeading
-        />
+        {saveTiles()}
       </SheetSection>
     ) : (
       savesSections.map((s) => (
@@ -2042,6 +2074,26 @@ function SheetView({
         </SheetSection>
       ))
     );
+  const scoreTiles = (across?: number) => (
+    <ScoreRow
+      {...(across ? { across } : {})}
+      scores={shownAbilities.map((k) => {
+        const modifier =
+          scoreValue(k) === "—" ? { shown: "", said: "" } : modifierOf(k);
+        return {
+          key: k,
+          name: abilityName(k).long,
+          value: scoreValue(k),
+          modifier: modifier.shown,
+          modifierSaid: modifier.said,
+        };
+      })}
+      onOpen={(k) => setOpen(k)}
+    />
+  );
+  const scoresRest = abilitySections.map((s) => (
+    <DetailsLedger key={s.name} rows={ledgerRows(s.rows)} story="" />
+  ));
   const scoresBlock = shownAbilities.length > 0 && (
     // Six tiles in two rows of three: the pack's short name, the score, the plain modifier under. A score with a change
     // waiting for the GM keeps its old figure and its modifier and says nothing of the change, which the waiting line at
@@ -2050,26 +2102,11 @@ function SheetView({
     // The scores' line in the heading's row (sv-3; plan dec-13 C5): "Roll d20: your score or lower succeeds." from the
     // rules set's `rolls.abilityCheck`; a setting with no such check shows the heading alone.
     <SheetSection key="scores" label="Scores" labelLine={scoresLine(rulesSets)}>
-      <ScoreRow
-        scores={shownAbilities.map((k) => {
-          const modifier =
-            scoreValue(k) === "—" ? { shown: "", said: "" } : modifierOf(k);
-          return {
-            key: k,
-            name: abilityName(k).long,
-            value: scoreValue(k),
-            modifier: modifier.shown,
-            modifierSaid: modifier.said,
-          };
-        })}
-        onOpen={(k) => setOpen(k)}
-      />
+      {scoreTiles()}
       {!hosted && (
         <p className="auth__meta">Tap a score for everything it changes</p>
       )}
-      {abilitySections.map((s) => (
-        <DetailsLedger key={s.name} rows={ledgerRows(s.rows)} story="" />
-      ))}
+      {scoresRest}
     </SheetSection>
   );
   // Movement (A2): two cards side by side, the speeds (a tap for the rest) and the load tier with its bar.
@@ -2123,6 +2160,27 @@ function SheetView({
       )}
     </SheetSection>
   );
+  // The new Player tab's figures (#1834): one speed, out of a fight (else the only one there is), how it's worked out with
+  // the other a tap away; what slows it, when the load does.
+  const speedNow = speeds.find((r) => r.key !== "movement.combat") ?? speeds[0];
+  const unladen = load && showLoad ? unladenSpeed(load, setting!.encumbrance!) : null;
+  const slowedBy = load && speedNow && unladen !== null && unladen > (speedOf(load) ?? unladen) && speedNow.value === String(speedOf(load)) ? tierWords(load) || "Your load" : null;
+  if (speedNow)
+    explained[MOVEMENT_NOW] = {
+      title: "Movement",
+      lines: [...speedNow.lines, ...speeds.filter((r) => r !== speedNow).map((r) => `${r.label}: ${r.value}.`)],
+    };
+  const generalSaveRule = saveGeneralRule(rulesSets);
+  const pageFigures: PageFigures = {
+    scores: shownAbilities.length > 0 ? (across) => <>{scoreTiles(across)}{scoresRest}</> : null,
+    scoresLine: scoresShortLine(rulesSets),
+    saves: saves.length > 0 ? saveTiles : savesSections.length > 0 ? () => savesSections.map((s) => <DetailsLedger key={s.name} rows={ledgerRows(s.rows)} story="" />) : null,
+    savesLine: savesShortLine(rulesSets),
+    saveRule: generalSaveRule ? { line: savesLine(rulesSets), words: generalSaveRule, source: figureSourceOf(setting, "saveRule", character.classRef) } : null,
+    setting,
+    movement: speedNow ? { ...speedBoxes([speedNow], movement.unit)[0]!, heading: "Movement", slowed: slowedBy ? `${slowedBy}: down from ${unladen!.toLocaleString("en")}` : "", onOpen: () => setOpen(MOVEMENT_NOW) } : null,
+    load: load && load.mode !== "none" && setting?.encumbrance ? { load, rules: setting.encumbrance } : null,
+  };
   const languageNames =
     languagesField && shown(languagesField.key) !== "—"
       ? languageList(values[languagesField.key])
@@ -2451,7 +2509,9 @@ function SheetView({
   // what it gives this character now: the holy symbol, the garb of every tier reached, the prayer, the strictures, the
   // swapped spells and a line for each mark reached. Only for a character with a patron an attached pack still has.
   const patron = setting ? patronInSetting(setting, character.creation) : null;
+  const patronWords = patronWordsIn(setting ?? null, character.creation);
   const patronNames = {
+    words: patronWords,
     spell: (id: string) =>
       entryByRef(setting?.all, "spell", id)
         ?.name,
@@ -2503,11 +2563,11 @@ function SheetView({
     hosted ? (
       // Beside the Player screen (dec-13 C12): a row, the patron's name in its line; it opens the ladder, with the
       // patron's own entry one row away (nothing the sheet showed is lost).
-      <SheetSection key="patron" label="Patron" row summary={patron.name}>
+      <SheetSection key="patron" label={patronWords.tile} row summary={patron.name}>
         <RowList>
           <ListRow
             title={patron.name}
-            openLabel={`Patron ${patron.name}: open its entry`}
+            openLabel={`${patronWords.tile} ${patron.name}: open its entry`}
             onOpen={openPatron}
           />
         </RowList>
@@ -2516,10 +2576,10 @@ function SheetView({
     ) : (
       <SheetSection
         key="patron"
-        label="Patron"
+        label={patronWords.tile}
         labelAction={{
           text: patron.name,
-          label: `Patron ${patron.name}: open its entry`,
+          label: `${patronWords.tile} ${patron.name}: open its entry`,
           onTap: openPatron,
         }}
       >
@@ -2529,11 +2589,11 @@ function SheetView({
   ) : patronGone ? (
     <SheetSection
       key="patron"
-      label="Patron"
+      label={patronWords.tile}
       {...(hosted ? { row: true, summary: patronGone } : {})}
     >
       <DetailsLedger
-        rows={[{ key: "patron", label: "Patron", value: patronGone }]}
+        rows={[{ key: "patron", label: patronWords.tile, value: patronGone }]}
         story=""
       />
     </SheetSection>
@@ -2788,6 +2848,7 @@ function SheetView({
       saves: savesBlock,
       scores: scoresBlock,
       movement: movementBlock,
+      figures: pageFigures,
       languages: languagesBlock,
       skills: skillsBlock,
       details: {

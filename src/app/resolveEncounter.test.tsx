@@ -575,6 +575,11 @@ describe("Resolve encounter on the GM's Scene", () => {
     }) as never);
     await user.click(await undoOf('Put in the party stash: a shell comb.')());
     await waitFor(() => expect(onItsWay).toBe(true));
+    // End expedition waits for it: words shown after the end would stay with the players.
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
+    await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+    await screen.findByText('Still saving…');
+    await user.keyboard('{Escape}');
     await user.click(await nextStep());
     land();
     await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' }));

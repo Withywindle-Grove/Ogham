@@ -1,4 +1,5 @@
 // The inventory's commands and the shop's stock, each with the row it answers (FX3-15, #866; answeredRows.ts).
+import { putAddedAway } from '../../modules/inventory/addedNotes.ts';
 import { recharge, useCharge } from '../../modules/inventory/charges.ts';
 import {
   addItem,
@@ -32,6 +33,13 @@ const stockRow = (w: RowWorld, itemId: string, answer: 'in' | 'out' | 'undecided
 };
 
 export const INVENTORY_ROW_CASES: RowCase[] = [
+  // The GM's note on what a player added (#1825): the event is on its mark.
+  rowCase('the GM puts away the note on what a player added', putAddedAway, 'gm', (w) => {
+    const line = w.line(w.wren);
+    const whole = { ...w.fake.tables.inventory_lines.find((l) => l.id === line.id), how_got: 'found', approval: 'approved' };
+    w.fake.tables.events.push({ id: 'event-add', seq: 1, campaign_id: w.campaignId, type: 'inventory.add', level: 'simple', actor_user_id: w.player.id, target_table: 'inventory_lines', target_id: line.id, before: null, after: whole, reverts_event_id: null, audience: 'all', reveal_at: 'now', created_at: '2026-12-25T12:00:00Z' });
+    return { campaignId: w.campaignId, playerUserId: w.player.id, through: 1 };
+  }, { table: 'added_note_marks' }),
   // Making a line can't be undone (hard rule 4: inventory.add names no undo kind); its row still holds the event.
   rowCase('a player adds a thing to their pack', addItem, 'player', (w) => ({ carrier: w.wren, item: rope, qty: 2, howGot: 'found' as const }), { noUndo: true }),
   // A thing that joins a same-name stack (Q2, sw-4): the stack holds the event, and Undo takes the added count back off.

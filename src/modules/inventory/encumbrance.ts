@@ -593,6 +593,13 @@ export function loadSpeed(load: CarriedLoad): { speed: number | null; why: strin
   return { speed, why: load.tier?.label ? `${load.tier.label} (your load)` : 'your load', ...(unit ? { unit } : {}) };
 }
 
+/** The speed with no load (the first level's), in coin and slot modes; null when the levels give none, with slot bands and by armour. */
+export function unladenSpeed(load: CarriedLoad, rules: EncumbranceRules): number | null {
+  if (load.mode !== 'coin' && (load.mode !== 'slot' || load.bands)) return null;
+  const found = (load.mode === 'coin' ? rules.coin : rules.slot)?.tiers[0]?.movement?.match(/\d+/);
+  return found ? Number(found[0]) : null;
+}
+
 /**
  * The unit of the load's speed, in the pack's words: the one short word right after the first number in its movement
  * text ("125 ft" → "ft", "40 paces" → "paces", "125 ft / 41 ft" → "ft"). Empty when anything else follows the word

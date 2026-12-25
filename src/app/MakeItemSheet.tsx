@@ -4,14 +4,12 @@
 // each type with its icon; the type's own field (a weapon's damage, armour's armour class, a container's room);
 // Weight in coins as a stepper, or small; How many; Value (optional; B2: counted in no total); What it is; and "Copy
 // from an item in the lists", which fills the form from an item of the Equipment lists for the player to change.
-// "Your GM sees it first…" is behind ⓘ (the 17 Dec redraw, D6). The foot: where it goes (Add item's place button;
-// Add item owns the places and the add) and Send to the GM.
+// The foot: where it goes (Add item's place button; Add item owns the places and the add) and Add: a player's thing
+// counts at once, as the GM's does (ptb-26, #1825).
 //   `MakeItemFields` is the form alone, controlled: the GM's made-thing sheet (MG-3) opens it for Edit with a line's
 // values (`valuesOfLine`, src/modules/inventory/makeItem.ts).
-import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react';
-import { loadCampaignSettings } from '../core/campaignCommands.ts';
-import { oneOffApprovalOf, type EncumbranceMode } from '../core/campaignSettings.ts';
-import type { Db } from '../core/supabase.ts';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import type { ResolvedEntry } from '../modules/library/stack.ts';
 import { MAKE_MOST, MAKE_TYPES, makeAsks, type MakeType, type MakeValues } from '../modules/inventory/makeItem.ts';
@@ -19,7 +17,6 @@ import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import type { SetIconName } from '../ui/iconSet.ts';
-import { InfoWords } from '../ui/InfoWords.tsx';
 import { Chip, ListRow, RowList, StackedButton, TypedStepper } from '../ui/parts.tsx';
 import { EquipmentLists } from './EquipmentSheets.tsx';
 import './MakeItemSheet.css';
@@ -33,9 +30,6 @@ export const MAKE_TYPE_ICON: Record<MakeType, SetIconName> = {
   treasure: 'two-coins',
   other: 'jigsaw-piece',
 };
-
-/** The ⓘ's words at the sheet's head, for a player whose made things wait for the GM (85-D1, D6). */
-export const MAKE_WAITS = 'Your GM sees it first. Until then it waits under “Made by you” and counts in nothing.';
 
 const bump = (text: string, by: 1 | -1, min: number, max: number) => {
   const now = /^\d+$/.test(text.trim()) ? Number(text.trim()) : min;
@@ -154,33 +148,12 @@ export function MakeItemFields({ values, onChange, mode, coins }: {
 }
 
 /**
- * Whether a player's made thing waits for the GM: the campaign's "One-off items need approval" (on until read, as
- * the database's own default). Read once the sheet opens (`on`).
- */
-export function useMadeWaits(db: Db, campaignId: string, on: boolean): boolean {
-  const [waits, setWaits] = useState(true);
-  useEffect(() => {
-    if (!on) return;
-    let current = true;
-    void loadCampaignSettings(db, campaignId).then((settings) => {
-      if (current && settings) setWaits(oneOffApprovalOf(settings));
-    });
-    return () => {
-      current = false;
-    };
-  }, [db, campaignId, on]);
-  return waits;
-}
-
-/**
  * The make sheet (85-D1): the form (`children`), "Copy from an item in the lists" over it, then the foot: where it
- * goes (the caller's place button) and the accent. A player's thing that waits for the GM (`sends`): the accent reads
- * Send to the GM and the head's ⓘ says what that means; otherwise it is added at once, as the GM's own is.
+ * goes (the caller's place button) and the accent, Add.
  */
-export function MakeItemSheet({ sends, busy, onSend, place, onClose, onBack, lists, children }: {
-  sends: boolean;
+export function MakeItemSheet({ busy, onAdd, place, onClose, onBack, lists, children }: {
   busy: boolean;
-  onSend: () => void;
+  onAdd: () => void;
   place: ReactNode;
   onClose: () => void;
   /** Opened from Add item: back to it. */
@@ -192,15 +165,7 @@ export function MakeItemSheet({ sends, busy, onSend, place, onClose, onBack, lis
 }) {
   const [copying, setCopying] = useState(false);
   return (
-    <Dialog
-      label="Make an item"
-      wide
-      onClose={onClose}
-      onBack={onBack}
-      backTo={onBack ? 'Add item' : undefined}
-      onEscape={onBack}
-      headAction={sends ? <InfoWords title="Made by you" words={MAKE_WAITS} /> : undefined}
-    >
+    <Dialog label="Make an item" wide onClose={onClose} onBack={onBack} backTo={onBack ? 'Add item' : undefined} onEscape={onBack}>
       {children}
       <RowList>
         <ListRow title="Copy from an item in the lists" onOpen={() => setCopying(true)} />
@@ -222,12 +187,8 @@ export function MakeItemSheet({ sends, busy, onSend, place, onClose, onBack, lis
       )}
       <div className="dialog__actions make-item__foot">
         {place}
-        {sends ? (
-          <StackedButton variant="primary" icon="scroll-quill" label={busy ? 'Sending…' : 'Send to the GM'} busy={busy} onClick={onSend} />
-        ) : (
-          // #1133 C-73 (Francis, 2026-12-19): the one-off's Add has Add item's plus.
-          <StackedButton variant="primary" icon="plus" label={busy ? 'Adding…' : 'Add'} busy={busy} onClick={onSend} />
-        )}
+        {/* #1133 C-73 (Francis, 2026-12-19): the one-off's Add has Add item's plus. */}
+        <StackedButton variant="primary" icon="plus" label={busy ? 'Adding…' : 'Add'} busy={busy} onClick={onAdd} />
       </div>
     </Dialog>
   );

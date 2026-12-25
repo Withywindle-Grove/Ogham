@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { CharacterSheet, type PinnableRow, type SheetPins, type StoredSheet } from '../CharacterSheet.tsx';
+import { CharacterSheet, type LevelFigures, type PageFigures, type PinnableRow, type SheetPins, type StoredSheet } from '../CharacterSheet.tsx';
 import { BookPopUpScope } from '../../ui/Dialog.tsx';
 import { PlayerDetails } from './PlayerDetails.tsx';
 import type { PartyXpPart } from '../../modules/characters/partyXpRead.ts';
@@ -60,15 +60,19 @@ export function PlayerSheetParts({
   onPhase,
   pins,
   traits,
+  figures,
   stored,
   partyXp = null,
   lastShare = null,
   noticesOpen,
+  levelTile,
 }: {
   /** Party XP for the level block's row (LU3, 75-A1); null or absent, no row. */
   partyXp?: PartyXpPart | null;
   /** The level block's Last share-out row (LU13, 86-C1); null or absent, no row. */
   lastShare?: LastShare | null;
+  /** The new Player tab's level tile (#1842), drawn in the level's place instead of today's block. */
+  levelTile?: (part: LevelFigures) => ReactNode;
   /**
    * The Notices sheet's open state, held by the screen (the bar's Notices on another tab opens the Player tab with it
    * open, mpd-3); left out, held here.
@@ -78,6 +82,11 @@ export function PlayerSheetParts({
   stored?: StoredSheet | null | undefined;
   /** The pins (row P3): a pinned ability or trait leaves the foot's rows' lines, and its pop-up ends with Move up and Move down. */
   pins?: SheetPins | undefined;
+  /**
+   * The new Player tab (#1834), in place of the saves', the scores' and Movement's blocks: what draws the sheet's figures
+   * into the page's places (null until they are read, with the sheet's "Opening…" or its error).
+   */
+  figures?: (figures: PageFigures | null, status: ReactNode) => ReactNode;
   /** The right column's list, given the sheet's foot rows (none while it opens): placed in `slots.traits`. */
   traits?: ((pinnable: readonly PinnableRow[]) => ReactNode) | undefined;
   db: Db;
@@ -125,7 +134,7 @@ export function PlayerSheetParts({
           {/* In one column the sheet's "Opening…", or its error with Try again, stands where the saves will be: beside,
               the full sheet's own section says it. */}
           {!beside && slots.saves && createPortal(parts ? parts.saves : status, slots.saves)}
-          {slots.level && createPortal(<PlayerLevel part={parts?.level} partyXp={partyXp} lastShare={lastShare} />, slots.level)}
+          {slots.level && createPortal(levelTile ? parts && levelTile(parts.level) : <PlayerLevel part={parts?.level} partyXp={partyXp} lastShare={lastShare} />, slots.level)}
           {slots.details && createPortal(<PlayerDetails part={parts?.details} characterId={characterId} />, slots.details)}
           {slots.top &&
             createPortal(
@@ -136,6 +145,7 @@ export function PlayerSheetParts({
               </>,
               slots.top,
             )}
+          {figures?.(parts?.figures ?? null, status)}
           {slots.traits && traits && createPortal(traits(parts?.pinnable ?? []), slots.traits)}
           {slots.more &&
             createPortal(

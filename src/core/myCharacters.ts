@@ -20,6 +20,39 @@ export function keptBonusHpOf(row: { bonus_hp?: number | null; bonus_hp_source?:
   return { bonus_hp: row.bonus_hp ?? null, bonus_hp_source: row.bonus_hp_source ?? null, bonus_hp_until_rest: row.bonus_hp_until_rest === true, bonus_hp_ends_at: row.bonus_hp_ends_at ?? null };
 }
 
+/** One of a character's spell books as its row holds it (public.spell_books, MGT2, #996). */
+export interface SpellBookRow {
+  id: string;
+  name: string;
+  state: string | null;
+  spells: unknown;
+  place: number;
+}
+/** A spell the character failed to learn, and the level at which it may try again; null: never. */
+export interface SpellFailure {
+  spell: string;
+  againAtLevel: number | null;
+}
+/** The books and the failed spells a character's row carries, where its reader may read them: the GM and its player. */
+export interface BookRows {
+  spell_books?: readonly SpellBookRow[] | null;
+  spell_failures?: readonly { spell: string; again_at_level: number | null }[] | null;
+}
+/** Their columns, as a read of `actors` asks for them. */
+export const BOOK_PARTS = 'spell_books(id, name, state, spells, place), spell_failures(spell, again_at_level)';
+
+/**
+ * A character's books in their order, and its failed spells. No book read (none there, or not this reader's to read):
+ * `spellBooks` is left out, and the old list, `spellBook`, says what there is.
+ */
+export function spellBooksOfRow(row: BookRows): { spellBooks?: readonly SpellBookRow[]; spellFailures: SpellFailure[] } {
+  const books = [...(row.spell_books ?? [])].sort((a, b) => a.place - b.place);
+  return {
+    ...(books.length > 0 ? { spellBooks: books } : {}),
+    spellFailures: (row.spell_failures ?? []).map((f) => ({ spell: f.spell, againAtLevel: f.again_at_level })),
+  };
+}
+
 export interface MyCharacter {
   id: string;
   campaignId: string;
@@ -51,6 +84,10 @@ export interface MyCharacter {
   editedFields: string[];
   /** The spell book's spell ids (m5b-0c, cr-13) and the weapon skills picked, as stored: the creation review reads them. */
   spellBook: unknown;
+  /** Its books, each with its state (MGT2, #996; `booksOf` and `spellsAtHand` read them); left out with none read. */
+  spellBooks?: readonly SpellBookRow[];
+  /** The spells it failed to learn. */
+  spellFailures?: readonly SpellFailure[];
   weaponSkills: unknown;
   /** The expertise points spent (G-208, actors.expertise): the Expertise step and the review read them. */
   expertise?: unknown;
@@ -59,7 +96,7 @@ export interface MyCharacter {
 }
 
 const COLUMNS =
-  'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, review_note, review_sections, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, spell_book, weapon_skills, expertise, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at';
+  `id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, review_note, review_sections, fields, portrait_asset_id, company_id, created_at, classes, race_ref, creation, edited_fields, spell_book, weapon_skills, expertise, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at, ${BOOK_PARTS}` as const;
 
 /** Oldest first. Null if they couldn't be loaded. */
 export async function loadMyCharacters(db: Db, campaignId: string, userId: string): Promise<MyCharacter[] | null> {
@@ -101,7 +138,7 @@ export type MyCharacterRow = {
   portrait_asset_id: string | null; company_id: string | null; classes: unknown; race_ref: string | null; creation: unknown; edited_fields: string[] | null;
   spell_book: unknown; weapon_skills: unknown; expertise: unknown;
   bonus_hp?: number | null; bonus_hp_source?: unknown; bonus_hp_until_rest?: boolean | null; bonus_hp_ends_at?: number | null;
-};
+} & BookRows;
 
 /** The first class's XP as a whole number; 0 with no class or none kept. */
 function firstClassXp(classes: unknown): number {
@@ -133,6 +170,7 @@ function toMyCharacter(row: MyCharacterRow, active: boolean, alignment: Paramete
     creation: row.creation,
     editedFields: row.edited_fields ?? [],
     spellBook: row.spell_book ?? [],
+    ...spellBooksOfRow(row),
     weaponSkills: row.weapon_skills ?? [],
     expertise: row.expertise ?? {},
     bonusHp: keptBonusHpOf(row),

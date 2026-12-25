@@ -122,6 +122,25 @@ function holdRpc(held: string) {
   }) as never);
   return { land: () => land(), sent: () => waitFor(() => expect(rpc.mock.calls.map(([name]) => name as string)).toContain(held)) };
 }
+/** Holds each answer of one of the database's functions, `count` calls of it so far, until `land()` lets those go. */
+function holdEach(held: string) {
+  const real = world.db.rpc.bind(world.db);
+  const waiting: (() => void)[] = [];
+  let count = 0;
+  let open = false;
+  vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => {
+    const call = real(name as never, args);
+    if (name !== held || open) return call;
+    count += 1;
+    const landed = new Promise<void>((done) => waiting.push(done));
+    // Its answer is what stood when it was sent.
+    const answer = Promise.resolve(call);
+    call.then = ((onDone: never, onFail: never) => landed.then(() => answer).then(onDone, onFail)) as never;
+    return call;
+  }) as never);
+  const land = () => waiting.splice(0).forEach((go) => go());
+  return { sent: (calls: number) => waitFor(() => expect(count).toBeGreaterThanOrEqual(calls)), land, count: () => count, landAll: () => ((open = true), land()) };
+}
 const waitingCards = () => screen.queryAllByRole('region', { name: /^Encounter waiting, / });
 
 /** Starts the expedition, moves one turn and taps Hit on the wandering check; then taps the first row of the table. */
@@ -301,9 +320,9 @@ describe('Encounter waiting (M5b step 2)', () => {
       await waitFor(() => expect(world.tables.waiting_encounters).toHaveLength(2));
     });
 
-    // Purpose (the same look): Done or the open eye tapped while the words are on their way to the players again says so
-    // and changes nothing; the next Done takes the words back, so none stays with the players after the encounter's end.
-    it('Done and the eye wait while the words are being shown again', async () => {
+    // Purpose (the same look): Done, the open eye or End expedition, tapped while the words are on their way to the players
+    // again, says so and changes nothing; the next Done takes the words back.
+    it('Done, the eye and End expedition wait while the words are being shown again', async () => {
       const { gm, campaign } = table();
       withSetting(campaign, gm);
       const user = await openScene(gm, true);
@@ -323,13 +342,86 @@ describe('Encounter waiting (M5b step 2)', () => {
         await waitFor(() => expect(screen.queryByText('Still saving…')).toBeNull());
       }
       expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
+      await closePopUp(user);
+      await user.click(screen.getByRole('button', { name: 'Time options' }));
+      await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+      await screen.findByText('Still saving…');
+      expect(world.tables.expeditions[0]).toMatchObject({ ended_at: null });
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByText('Still saving…')).toBeNull());
       again.land();
+      await openWaiting(user, /^Bog lurkers/);
       const standing = () => world.tables.check_reveals.filter((r) => !r.taken_back);
       await waitFor(() => expect(standing()).toHaveLength(1));
       await screen.findByText(/^Players see:/);
       await user.click(card().getByRole('button', { name: 'Done' }));
       await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' }));
       await waitFor(() => expect(standing()).toHaveLength(0));
+    });
+
+    // Purpose (the look at group 20): a read of the Scene sent before the words were shown again can answer after it, and
+    // brings the device's stand-in back. Done waits then too, until a newer read has the words' own id.
+    it('Done waits while an older read holds the words without their id, and then takes them back', async () => {
+      const { gm, campaign } = table();
+      withSetting(campaign, gm);
+      const user = await openScene(gm, true);
+      await hitAndRoll(user);
+      await user.click((await openReveal(user)).getByRole('button', { name: 'Show players' }));
+      await waitFor(() => expect(revealed()).toBe(true));
+      await user.click(card().getByRole('button', { name: 'Done' }));
+      const undo = await toastUndo('Encounter closed. Taken back from the players.');
+      const standing = () => world.tables.check_reveals.filter((r) => !r.taken_back);
+      await waitFor(() => expect(standing()).toHaveLength(0));
+      const reads = holdEach('scene_for_gm');
+      await user.click(undo);
+      await waitFor(() => expect(standing()).toHaveLength(1));
+      await reads.sent(1);
+      await openWaiting(user, /^Bog lurkers/);
+      const before = reads.count();
+      reads.land();
+      await reads.sent(before + 1);
+      const done = card().getByRole('button', { name: 'Done' });
+      await user.click(done);
+      await screen.findByText('Still saving…');
+      expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
+      await user.click(done); // The next tap closes the pop-up and does nothing else.
+      await waitFor(() => expect(screen.queryByText('Still saving…')).toBeNull());
+      reads.landAll();
+      await waitFor(async () => {
+        const again = screen.queryByRole('button', { name: 'Done' });
+        if (again) await user.click(again);
+        expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' });
+      });
+      await waitFor(() => expect(standing()).toHaveLength(0));
+    });
+
+    // Purpose (the look at group 21): Done and End expedition wait from the tap on Undo, not only from its answer: words
+    // shown after one of them would stay with the players.
+    it('Done and End expedition wait while the Undo that shows the words again is on its way', async () => {
+      const { gm, campaign } = table();
+      withSetting(campaign, gm);
+      const user = await openScene(gm, true);
+      await hitAndRoll(user);
+      await user.click((await openReveal(user)).getByRole('button', { name: 'Show players' }));
+      await waitFor(() => expect(revealed()).toBe(true));
+      await user.click(card().getByRole('button', { name: 'Done' }));
+      const undo = holdRpc('undo_request_said');
+      await user.click(await toastUndo('Encounter closed. Taken back from the players.'));
+      await undo.sent();
+      await openWaiting(user, /^Bog lurkers/);
+      const done = card().getByRole('button', { name: 'Done' });
+      await user.click(done);
+      await screen.findByText('Still saving…');
+      await user.click(done); // The next tap closes the pop-up and does nothing else.
+      await waitFor(() => expect(screen.queryByText('Still saving…')).toBeNull());
+      await closePopUp(user);
+      await user.click(screen.getByRole('button', { name: 'Time options' }));
+      await user.click(within(document.querySelector('.more-menu__panel') as HTMLElement).getByRole('button', { name: 'End expedition' }));
+      await screen.findByText('Still saving…');
+      expect(world.tables.expeditions[0]).toMatchObject({ ended_at: null });
+      undo.land();
+      await waitFor(() => expect(world.tables.check_reveals.filter((r) => !r.taken_back)).toHaveLength(1));
+      expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
     });
 
     // Purpose (EN6 E; hard rule 10, never a disabled button): with nothing written "Show players" stays a button; a tap

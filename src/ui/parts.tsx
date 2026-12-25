@@ -1847,12 +1847,13 @@ function useTileColumns(labels: string[], max: number) {
  * Scores on the full sheet (plan m5b-players-screens-standard D): the **Score tile** variant of the vitals tile, one per
  * ability in the pack's order, the ability's full name (the 2026-11-09 ruling, gate finding F8), the score and its
  * modifier under it; three to a row, so six sit in two rows at 375 px, two to a row when a name's longest word wouldn't
- * fit three across (never a word broken). A tap opens its breakdown sheet.
+ * fit three across (never a word broken). A tap opens its breakdown sheet. `across`: more to a row where the page has the
+ * room (six on an upright tablet, 99-U1).
  */
-export function ScoreRow({ scores, onOpen }: { scores: { key: string; name: string; value: string; modifier?: string; modifierSaid?: string }[]; onOpen: (key: string) => void }) {
+export function ScoreRow({ scores, onOpen, across = 3 }: { across?: number; scores: { key: string; name: string; value: string; modifier?: string; modifierSaid?: string }[]; onOpen: (key: string) => void }) {
   const { ref, style } = useTileColumns(
     scores.map((s) => s.name),
-    3,
+    across,
   );
   return (
     <div ref={ref} className="score-row" style={style}>
@@ -1878,12 +1879,13 @@ export function ScoreRow({ scores, onOpen }: { scores: { key: string; name: stri
  * phone, fewer and even (three and two) when a label's longest word wouldn't fit (never a word broken). A tap opens its
  * breakdown sheet. Under a figure, a line a bonus that holds at times (`atTimes`, pp-24), heard in the tile's label
  * ("Fever 13, 11 against venom"); only the labels set the columns, so a long at-times line never drops the row from
- * five across (ruling 7: it breaks inside a word instead).
+ * five across (ruling 7: it breaks inside a word instead). `across`: fewer to a row, from the start (three on the Player
+ * page's phone and with larger text, 99-Q2).
  */
-export function SaveRow({ saves, onOpen }: { saves: { key: string; short: string; name: string; value: string; atTimes?: readonly AtTimesLine[] }[]; onOpen: (key: string) => void }) {
+export function SaveRow({ saves, onOpen, across = 5 }: { across?: number; saves: { key: string; short: string; name: string; value: string; atTimes?: readonly AtTimesLine[] }[]; onOpen: (key: string) => void }) {
   const { ref, style } = useTileColumns(
     saves.map((s) => s.short),
-    5,
+    across,
   );
   return (
     <div ref={ref} className="save-tiles" style={style}>

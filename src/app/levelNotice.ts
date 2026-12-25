@@ -37,6 +37,8 @@ export interface LevelNotice {
   progress?: { week: number; of: number } | null;
   /** The line under the weeks (75-D5): "No XP while training. Level 4 opens when the weeks end." */
   after?: string | null;
+  /** The experience's own row while a training runs, when the pop-up lists no needs (#1842); null or absent otherwise. */
+  experience?: NeedRow | null;
   /** The training still to plan, for Plan training's sheet (LU10); null when none is. */
   plan?: RequirementGate | null;
 }
@@ -67,6 +69,35 @@ function needRow(n: LevelNeed, i: number, read: LevelGateRead, name: string): Ne
   else if (gate?.weeks && 'set' in gate.weeks) sub = gate.weeks.set === 1 ? '1 week' : `${gate.weeks.set} weeks`;
   else if (gate?.weeks && 'roll' in gate.weeks) sub = `${gate.weeks.roll} weeks, rolled`;
   return { key: `requirement-${i}`, words, sub, met: n.met, rules };
+}
+
+/** The training under way among the needs: its need and the week it is in, never past its last; null when none runs. */
+function runningOf(needs: readonly LevelNeed[]): { need: LevelNeed; week: number; of: number } | null {
+  for (const need of needs) {
+    const t = need.training;
+    if (need.kind === 'requirement' && !need.met && t?.state === 'allowed' && t.week !== null) return { need, week: Math.min(t.week, t.of), of: t.of };
+  }
+  return null;
+}
+
+/** The Player tab's level tile while a level waits (#1842; ptb-26; 99-P25, 99-P26). */
+export interface WaitingLevel {
+  /** Blue while something is still needed, gold once the level can be taken. */
+  look: 'waits' | 'ready';
+  /** "Level 4 waits", "Level up". */
+  figure: string;
+  /** "Still needed: training", "Training, week 1 of 3"; null once ready: the tile says the experience. */
+  line: string | null;
+}
+
+export function waitingLevelOf(read: LevelGateRead): WaitingLevel {
+  if (read.ready) return { look: 'ready', figure: 'Level up', line: null };
+  const running = runningOf(read.needs);
+  return {
+    look: 'waits',
+    figure: `Level ${read.level} waits`,
+    line: running ? `${needName(running.need)}, week ${running.week} of ${running.of}` : `Still needed: ${joined(read.needs.filter((n) => !n.met).map((n) => lowerFirst(needName(n))))}`,
+  };
 }
 
 /** "With Dame Orrin, at the Fenwatch keep. " (75-D5); "Alone. " */
@@ -106,10 +137,10 @@ export function levelNoticeOf(read: LevelGateRead, name: string, running: Runnin
     };
   }
   // A training under way (75-D5): the week, and what training costs in XP where the pack says so (lu-18).
-  const runs = gates.find((n) => n.kind === 'requirement' && !n.met && n.training?.state === 'allowed' && n.training.week !== null);
-  if (runs?.training && runs.gate?.kind === 'requirement') {
-    const of = runs.training.of;
-    const week = Math.min(runs.training.week!, of);
+  const underWay = runningOf(gates);
+  const runs = underWay?.need;
+  if (underWay && runs?.gate?.kind === 'requirement') {
+    const { week, of } = underWay;
     const at = `Week ${week} of ${of}`;
     return {
       title: 'Training',
@@ -123,6 +154,7 @@ export function levelNoticeOf(read: LevelGateRead, name: string, running: Runnin
       progress: { week, of },
       after: `${runs.gate.xpWhile === 'lost' ? 'No XP while training. ' : ''}Level ${level} opens when the weeks end.`,
       plan: null,
+      experience: read.needs.filter((n) => n.kind === 'xp').map((n) => needRow(n, 0, read, name))[0] ?? null,
     };
   }
   // The notice names what the level waits on: a requirement still unmet (training) first, else downtime.

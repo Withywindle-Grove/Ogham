@@ -1,0 +1,59 @@
+// The invented pack of the casts that put statuses on people (MGT3, #1002; hard rule 2: invented names only), used by
+// castStatuses.scenario.ts on both databases and by supabase/tests/mgt3-1002-cast-statuses.test.ts.
+import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
+import type { CastAgainCase } from '../castAgainCases.ts';
+
+/** What no player may read of the secret condition: its id is in the spell's own entry, its name and notes are not. */
+export const CAST_SECRETS = ['Rook-claimed', 'The rooks know the way'] as const;
+
+const CONDITIONS = [
+  { id: 'reed-warded', name: 'Reed-warded', notes: 'The reeds bend away' },
+  { id: 'fen-bold', name: 'Fen-bold', stacks: true },
+  { id: 'mud-slowed', name: 'Mud-slowed', levels: [{ id: 'slow', name: 'Slow' }, { id: 'stuck', name: 'Stuck' }, { id: 'sunk', name: 'Sunk' }] },
+  { id: 'moth-led', name: 'Moth-led', durationHidden: true },
+  { id: 'frighted', name: 'Frighted' },
+  { id: 'rook-claimed', name: 'Rook-claimed', appearsAs: 'Uneasy', notes: 'The rooks know the way', gmOnly: ['name', 'notes'] },
+  { id: 'rusted', name: 'Rusted', appliesTo: 'item' },
+];
+export const conditionFor = (grows: CastAgainCase['grows']) => ({ stacks: 'fen-bold', levels: 'mud-slowed', neither: 'reed-warded' })[grows];
+/** The spell that casts one case of CAST_AGAIN_CASES. */
+export const spellFor = (c: Pick<CastAgainCase, 'cumulative' | 'grows'>) => `again-${c.grows}-${c.cumulative ?? 'absent'}`;
+
+const FRIENDS = { text: 'up to eight friends', mayIncludeCaster: true };
+const spell = (id: string, name: string, fields: object) => ({ id, name, level: 1, targets: FRIENDS, duration: { value: 2, unit: 'turn' }, ...fields });
+
+const SPELLS = [
+  ...(['stacks', 'levels', 'neither'] as const).flatMap((grows) =>
+    [true, false, null].map((cumulative) => spell(spellFor({ grows, cumulative }), 'Reed song', { conditionId: conditionFor(grows), ...(cumulative === null ? {} : { cumulative }) })),
+  ),
+  spell('fen-ward', 'Ward of the fen', { conditionId: 'reed-warded', cumulative: false }),
+  spell('moth-call', 'Moth call', { conditionId: 'moth-led', cumulative: false }),
+  spell('own-shell', 'Own shell', { conditionId: 'reed-warded', targets: 'self' }),
+  spell('rook-mark', 'Rook mark', { conditionId: 'rook-claimed' }),
+  spell('rust-word', 'Rust word', { conditionId: 'rusted' }),
+  spell('unmake-fear', 'Unmake fear', { reversed: { name: 'Make fear', conditionId: 'frighted' } }),
+  spell('steady-flame', 'Steady flame', { conditionId: 'fen-bold', concentration: true }),
+  spell('long-gaze', 'Long gaze', { duration: 'concentration' }),
+  spell('plain-spark', 'Plain spark', {}),
+  { id: 'glimmer', name: 'Glimmer', level: 0 },
+  // Powers picked from a list, two uses a day by the class; "Heron step" has its own limit, by level; "Eel grip" is on the list at level 2.
+  spell('crow-step', 'Crow step', { conditionId: 'reed-warded' }),
+  spell('heron-step', 'Heron step', { usage: { per: 'day', byLevel: [{ level: 1, times: 1 }, { level: 3, times: 3 }] } }),
+  spell('eel-grip', 'Eel grip', { level: 2 }),
+];
+
+const PACK = {
+  format: 'tabletop-pack',
+  formatVersion: 2,
+  meta: { name: 'Heronmere Charms', version: '1.0.0' },
+  conditions: CONDITIONS,
+  spells: SPELLS,
+  spellLists: [{ id: 'mere-powers', name: 'Powers of the mere', levels: [{ level: 1, spells: ['crow-step', 'heron-step'] }, { level: 2, spells: ['eel-grip'] }] }],
+  classes: [{ id: 'mere-walker', name: 'Mere walker', spellcasting: { known: { listId: 'mere-powers', listLevel: 1, usesPerDay: 2, memorise: 'all', byLevel: [{ level: 1, count: 2 }] } } }],
+};
+
+export function castPack(): ReadPack {
+  const read = readPackJson(JSON.stringify(PACK));
+  if (!read.ok) throw new Error(read.message);
+  return read.pack;
+}
