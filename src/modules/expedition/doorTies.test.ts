@@ -2,7 +2,7 @@
 // levels of "The Gull Tower". In plain words:
 //   * a way's door is the nearest within half a square of its point;
 //   * a hidden way that misses every door hides each door touching its square, a plain one ties none;
-//   * a hidden door or secret way with no point hides each door that no plain way names;
+//   * a hidden door or secret way with no point hides each door that no other way names, and finds none marked secret;
 //   * a hidden way counts on the level it ends on too; its point is read there only when it starts on no level (#1961);
 //   * a hidden way from a place the pack doesn't have counts on every level;
 //   * a door stays unfound until every hidden way tied to it is shown; a door the file marks secret, until one of its own
@@ -50,8 +50,8 @@ describe('which door is which way', () => {
     expect(ground([door(2), door(4), door(6)], way('a', { ...at(3), type: 'secret' })).map((t) => t.door)).toEqual([0, 1]);
   });
 
-  it('ties a hidden door with no point to every door that no plain way names', () => {
-    // Purpose: the app can't tell which door is its own; a door a plain way names isn't, whichever way comes first. A
+  it('ties a hidden door with no point to every door that no other way names by its point', () => {
+    // Purpose: the app can't tell which door is its own; a door another way names isn't, whichever way comes first. A
     // hidden path or stair is no door, and hides none.
     const doors = [door(2), door(4), door(6)];
     const named = way('plain', at(4));
@@ -63,8 +63,10 @@ describe('which door is which way', () => {
     expect(ground(doors, way('a', { type: 'stairs', hidden: true }))).toEqual([]);
     // The type in words of its own is the same type (#1955).
     for (const type of [' Secret ', 'DOOR']) expect(ground(doors, way('a', { type, hidden: true })).map((t) => t.door), type).toEqual([0, 1, 2]);
-    // Another hidden way names a door: it may be this way's too.
-    expect(ground(doors, way('b', { ...at(4), hidden: true }), way('a', { type: 'secret' })).map((t) => [t.door, t.route])).toEqual([[0, 'a'], [1, 'b'], [1, 'a'], [2, 'a']]);
+    // A door another hidden way names is that way's, so it isn't this one's.
+    expect(ground(doors, way('b', { ...at(4), hidden: true }), way('a', { type: 'secret' })).map((t) => [t.door, t.route])).toEqual([[0, 'a'], [1, 'b'], [2, 'a']]);
+    // One a point only comes near may still be this way's.
+    expect(ground([door(2), door(4)], way('b', { ...at(3), hidden: true }), way('a', { type: 'secret' })).map((t) => [t.door, t.route])).toEqual([[0, 'b'], [0, 'a'], [1, 'b'], [1, 'a']]);
   });
 
   it('ties a hidden way that only ends on the level, by its point when it starts on no level', () => {
@@ -147,6 +149,15 @@ describe('which doors players may not know of', () => {
     expect([...unfoundDoors(doors, ground(doors, way('plain', at(2))), new Set(['plain']))]).toEqual([0]);
     expect([...unfoundDoors(doors, ground(doors, way('a', { ...at(2), hidden: true })), new Set(['a']))]).toEqual([]);
   });
+
+  it('finds no door marked secret by a hidden way with no point, and lets go of the plain ones it held', () => {
+    // Purpose (hard rule 5): the way shown may be any door's, so it says nothing of a secret one. A door with a hidden way
+    // of its own waits for that way alone.
+    const doors = [door(2), door(4, true), door(6, true)];
+    const ties = ground(doors, way('a', { type: 'secret' }), way('b', { ...at(6), hidden: true }));
+    const left = (...shown: string[]) => [...unfoundDoors(doors, ties, new Set(shown))];
+    expect([left(), left('a'), left('b'), left('a', 'b')]).toEqual([[0, 1, 2], [1, 2], [0, 1], [1]]);
+  });
 });
 
 describe('which doors stop the GM’s own marker', () => {
@@ -163,13 +174,13 @@ describe('which doors stop the GM’s own marker', () => {
 
   it('stops at a door tied by its way’s point, or marked secret in the file, until it is found', () => {
     // Purpose (hard rule 5): the path walked must not go through a door the app knows to be secret. A door the file
-    // marks is found with a hidden way that may be its own, as players then see it.
+    // marks is not found with a hidden way that only may be its own, as players don't see it then either.
     const doors = [door(2), door(4, true), door(6)];
     const named = way('b', { ...at(2), hidden: true });
     const lostDoor = way('a', { type: 'secret' });
     expect(walled(doors, [named, lostDoor])).toEqual([0, 1]);
     expect(walled(doors, [named, lostDoor], 'b')).toEqual([1]);
-    expect(walled(doors, [named, lostDoor], 'a')).toEqual([0]);
+    expect(walled(doors, [named, lostDoor], 'a')).toEqual([0, 1]);
   });
 });
 

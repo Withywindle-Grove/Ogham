@@ -3,8 +3,9 @@
 // refused there, whatever the app sends. Invented pack, places and words only. In plain words:
 //   * a place's own map that is a level's picture for the GM can't be shown, by its id, by its file written another way,
 //     or where the level stands in the entry's hidden part;
-//   * the copy of a level's map file can't be shown where the level gives players another picture or none;
-//   * a blank map, a level with only a map file, a pack that names no level picture and a place made by hand are as before;
+//   * the copy of a level's map file can't be shown where the level gives players another picture or none, whatever map the
+//     pack names for the level or its dungeon (20261227000030_scene_review_level_copy_stays_gm.sql);
+//   * a blank map, a room's own map, a level with only a map file, a pack that names no level picture and a place made by hand are as before;
 //   * one that players see already can be hidden, and then not shown again, by an Undo either;
 //   * a player reads nothing of a refused one.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -60,6 +61,25 @@ beforeAll(async () => {
         // As an update leaves a renamed place: the old entry stays, marked as removed.
         entry('location', 'new-gate', { type: 'site', replaces: ['old-gate'] }),
         entry('location', 'old-gate', { type: 'site' }),
+        // A dungeon with a map of its own, its levels and their rooms.
+        entry('location', 'keep', { type: 'area' }),
+        level('keep-both', { file: 'k.uvtt', gmPicture: labels, playersPicture: blank }),
+        level('keep-labels', { file: 'k.uvtt', gmPicture: labels }),
+        level('keep-plain', { file: 'k.uvtt' }),
+        level('keep-blank', { gmPicture: labels, playersPicture: { image: 'keep-blank-map', grid: [0, 0, 100, 100] } }),
+        level('keep-blank-file', { file: 'k.uvtt', gmPicture: labels, playersPicture: { image: 'keep-blank-map', grid: [0, 0, 100, 100] } }),
+        level('keep-drawn', { draw: true, playersPicture: { image: 'keep-blank-map', grid: [0, 0, 100, 100] } }),
+        entry('location', 'keep-hall', { type: 'room', parentId: 'keep-labels' }),
+        entry('location', 'keep-vault', { type: 'room', parentId: 'keep-labels' }),
+        entry('location', 'keep-crawl', { type: 'room' }),
+        map('keep-map', 'maps/keep.png', 'keep'),
+        map('keep-blank-map', 'maps/keep-blank.png', 'keep-blank', 'keep-blank-file', 'keep-drawn'),
+        map('vault-map', 'maps/vault.png', 'keep-vault'),
+        // Rule 1 comes before each of the two exceptions of rule 2.
+        entry('location', 'keep-cell', { type: 'room', parentId: 'keep-labels' }),
+        map('cell-map', 'maps/labels.png', 'keep-cell'),
+        level('false-blank', { gmPicture: labels, playersPicture: { image: 'false-blank-map', grid: [0, 0, 100, 100] } }),
+        map('false-blank-map', 'maps/labels.png', 'false-blank'),
         ...['yard', 'porch', 'cellar', 'garden', 'loft', 'shed'].map((id) => entry('location', id, { type: 'site' })),
         map('labels', 'maps/Labels.png', 'yard', 'porch', 'new-gate'),
         map('labels-again', './Maps\\labels.PNG', 'cellar'),
@@ -69,7 +89,11 @@ beforeAll(async () => {
       .select('id'),
   );
   must(await world.admin.from('library_entries').update({ removed: true }).eq('pack_id', pack).eq('pack_entry_id', 'old-gate').select('id'));
+  for (const id of ['keep-both', 'keep-labels', 'keep-plain', 'keep-blank', 'keep-blank-file', 'keep-drawn'])
+    must(await world.admin.from('library_entries').update({ data: { ...must(await world.admin.from('library_entries').select('data').eq('pack_id', pack).eq('pack_entry_id', id).single()).data as Record<string, unknown>, parentId: 'keep' } }).eq('pack_id', pack).eq('pack_entry_id', id).select('id'));
   // The importer keeps what a pack marks for the GM in the entry's hidden part.
+  const crawl = must(await world.admin.from('library_entries').select('id').eq('pack_id', pack).eq('pack_entry_id', 'keep-crawl').single()).id as string;
+  must(await world.admin.from('library_entry_secrets').upsert({ id: crawl, pack_id: pack, data: { parentId: 'keep-labels' } }).select('id'));
   const secret = must(await world.admin.from('library_entries').select('id').eq('pack_id', pack).eq('pack_entry_id', 'kept-secret').single()).id as string;
   must(await world.admin.from('library_entry_secrets').upsert({ id: secret, pack_id: pack, data: { vtt: { gmPicture: { image: 'hidden-labels', grid: [0, 0, 100, 100] } } } }).select('id'));
 }, 300_000);
@@ -91,6 +115,14 @@ describe('the eye of a labelled map, in the database', () => {
     ['the map file of a level with labels only', 'labels-only', FILES_OWN],
     ['the map file of a level the app draws', 'drawn', FILES_OWN],
     ['the map file beside a picture that can’t be read', 'odd', FILES_OWN],
+    ['the map file of a level with both pictures, in a dungeon with a map', 'keep-both', FILES_OWN],
+    ['the map file of a level with labels only, in a dungeon with a map', 'keep-labels', FILES_OWN],
+    ['a room’s own map with the labelled picture’s file', 'keep-cell', LABELLED],
+    ['a level’s blank picture with the labelled picture’s file', 'false-blank', LABELLED],
+    ['a room of that level', 'keep-hall', FILES_OWN],
+    ['a room whose level the pack keeps for the GM', 'keep-crawl', FILES_OWN],
+    ['the map file of a level whose own map is the blank picture', 'keep-blank-file', FILES_OWN],
+    ['the copy of a level the app draws, whose own map is the blank picture', 'keep-drawn', FILES_OWN],
   ])('refuses %s', async (_, entryId, words) => {
     const asset = await tied(entryId);
     const shown = await eye(asset, true);
@@ -108,6 +140,10 @@ describe('the eye of a labelled map, in the database', () => {
     ['the map file of a level with nothing else', 'file-only'],
     ['a place on no level', 'shed'],
     ['a place made by hand', null],
+    ['the map of a dungeon', 'keep'],
+    ['the map file of a level with nothing else, in a dungeon with a map', 'keep-plain'],
+    ['the blank picture of a level with no map file', 'keep-blank'],
+    ['a room’s own map, on a level with labels', 'keep-vault'],
   ])('shows and hides %s', async (_, entryId) => {
     const asset = await tied(entryId);
     expect((await eye(asset, true)).ok).toBe(true);
