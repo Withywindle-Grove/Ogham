@@ -212,6 +212,22 @@ describe('character lines in plain words', () => {
     expect(book('event.undo', { undone: false }, { undone: true })).toBe('Jo undid adding a spell book.');
   });
 
+  // Purpose (#2140): a copy says what its reader's lines show: the spell copied or failed, and the thing used up; a
+  // reader without the kept failure's line reads the used thing alone, and no spell is named.
+  it('words a copied spell, a failed one and the failure’s Undo by the lines their reader has', () => {
+    const line = (table: string, targetId: string, before: Record<string, unknown> | null, after: Record<string, unknown> | null, type = 'spellBook.copy') => event(type, { requestId: 'request-copy', actorUserId: 'user-jo', targetTable: table, targetId, before, after });
+    const list = line('actors', 'actor-ash', { spell_book: [] }, { spell_book: ['glimmer'] });
+    const failure = line('spell_failures', 'failure-1', null, { spell: 'glimmer', again_at_level: null });
+    const oneFewer = line('inventory_lines', 'line-1', { name: 'Reed scroll', qty: 2 }, { qty: 1 });
+    const lastOne = line('inventory_lines', 'line-1', { name: 'Reed scroll', qty: 1 }, null);
+    expect(say(list)).toBe('Jo copied a spell into Ash’s spell book.');
+    expect(say(list, lastOne)).toBe('Jo copied a spell into Ash’s spell book, and used up Reed scroll.');
+    expect(say(line('spell_books', 'book-2', { spells: [] }, { spells: ['glimmer'] }))).toBe('Jo copied a spell into a spell book.');
+    expect(say(failure, oneFewer)).toBe('Jo failed to copy a spell, and used up Reed scroll.');
+    expect(say(lastOne)).toBe('Jo used up Reed scroll.');
+    expect(say(line('spell_failures', 'failure-1', { undone: false }, { undone: true }, 'event.undo'))).toBe('Jo undid a failed copy of a spell.');
+  });
+
   // G-208: a change to the expertise points names them in the log, not a bare "edited".
   it('words an expertise change', () => {
     expect(say(event('character.edit', { actorUserId: 'user-jo', targetId: 'actor-ash', before: { expertise: {} }, after: { expertise: { 'work-locks': 1 } } }))).toBe("Jo edited Ash’s expertise.");

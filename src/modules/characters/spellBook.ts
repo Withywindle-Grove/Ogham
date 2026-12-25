@@ -195,4 +195,36 @@ export const takeSpellFromBook = defineCommand({
   run: (db: Db, _user, input) => bookSaved(db.rpc('take_spell_from_book', { book: input.bookId, spell: input.spell })),
 });
 
-export const SPELL_BOOK_COMMANDS = [setSpellBook, addSpellBook, renameSpellBook, markSpellBook, putSpellInBook, takeSpellFromBook] as const;
+/** A spell copied from a thing that the character carries, a scroll or a book, into one of its books. */
+export interface SpellCopy {
+  character: CharacterRef;
+  /** The inventory line of the thing. */
+  lineId: string;
+  spell: string;
+  bookId: string;
+  /** The player's word after the roll at the table: Copied, or Failed. The app rolls nothing. */
+  copied: boolean;
+}
+
+/**
+ * spellBook.copy (#2140; spec magic-tab, MGT2, "Copy is one change"): the spell joins the book, or the failure is kept,
+ * and the scroll is used up, as one change with one Undo. The database reads the pack's rule for itself
+ * (supabase/migrations/20261228000030_mgt2_2140_copy_spell.sql) and refuses a thing that is not carried, one that is not
+ * known and one without the spell in the same words. Answers whether the scroll was used up.
+ */
+export const copySpell = defineCommand({
+  name: 'spellBook.copy',
+  describe: SPELL_BOOKS_WORDS.copy,
+  describeUndo: SPELL_BOOKS_WORDS.copyUndone,
+  // Undo marks a kept failure undone and puts the last scroll back. The database lists both (20261228000030).
+  undo: ['making', 'deletion'],
+  log: 'simple',
+  target: (input: SpellCopy) => input.character,
+  allowed: (user, character: CharacterRef) => character.approval === 'approved' && !character.archived && (isGm(user, character.campaignId) || isOwner(user, character)),
+  run: async (db: Db, _user, input): Promise<CommandResult<{ usedUp: boolean }>> => {
+    const { data, error } = await db.rpc('copy_spell', { actor: input.character.id, line: input.lineId, spell: input.spell, book: input.bookId, copied: input.copied });
+    return error ? fromError(error) : ok({ usedUp: data === true });
+  },
+});
+
+export const SPELL_BOOK_COMMANDS = [setSpellBook, addSpellBook, renameSpellBook, markSpellBook, putSpellInBook, takeSpellFromBook, copySpell] as const;

@@ -223,6 +223,19 @@ export const SPELL_BOOKS_WORDS = {
   mark: ({ main }, { by }) => by(main.after?.state === 'lost' ? 'marked a spell book lost' : main.after?.state === 'destroyed' ? 'marked a spell book destroyed' : 'marked a spell book found'),
   putSpell: ({ main }, { by, character }) => by(`put a spell in ${main.targetTable === 'actors' ? `${possessive(character())} spell book` : 'a spell book'}`),
   takeSpell: ({ main }, { by, character }) => by(`took a spell out of ${main.targetTable === 'actors' ? `${possessive(character())} spell book` : 'a spell book'}`),
+  /**
+   * A copy (#2140), by the lines its reader has: another player reads neither a kept failure nor the books (hard rule 5),
+   * so their line of a failed copy says only that the thing was used up.
+   */
+  copy: (entry, { by, character, item }) => {
+    const on = (table: string) => entry.events.find((e) => e.targetTable === table);
+    const used = on('inventory_lines');
+    const usedWords = used ? `used up ${item({ ...used.before, ...used.after }, used.targetId)}` : null;
+    const did = on('actors') ? `copied a spell into ${possessive(character())} spell book` : on('spell_books') ? 'copied a spell into a spell book' : on('spell_failures') ? 'failed to copy a spell' : null;
+    return by([did, usedWords].filter(Boolean).join(', and ') || 'copied a spell');
+  },
+  /** The Undo of a copy that failed; null for any other line. */
+  copyUndone: (entry, { by }) => (entry.events.some((e) => e.targetTable === 'spell_failures') ? by('undid a failed copy of a spell') : null),
   /** The Undo of any of them on a book alone; null for any other line. */
   undone: ({ main }, { by }) => (main.targetTable !== 'spell_books' ? null : by(main.after?.undone === true ? 'undid adding a spell book' : 'undid a change to a spell book')),
 } satisfies Record<string, LogSentence>;

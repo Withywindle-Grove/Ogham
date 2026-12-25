@@ -136,7 +136,7 @@ const optionCopies = (tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_e
  * (another pack's option, an add-on, an id two packs have, a choice the option doesn't list), and, as
  * private.option_spec_stray, when no pack holds the option while one still stores a choice for it.
  */
-function optionOn(tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_entries'>, campaign: unknown, spec: string): boolean | null {
+export function optionOn(tables: Pick<ItemCopyTables, 'campaign_packs' | 'library_entries'>, campaign: unknown, spec: string): boolean | null {
   let unsure = false;
   for (const part of specParts(spec)) {
     const copies = optionCopies(tables, campaign, part.option);

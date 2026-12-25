@@ -234,6 +234,8 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('spellBook.putSpell', 'actors', 'actor-wren', { spell_book: ['spell-glow'] }, { spell_book: ['spell-glow', 'spell-mist'] })),
   row('spellBook.takeSpell', priya, 'You took a spell out of a spell book.',
     event('spellBook.takeSpell', 'spell_books', 'spell-book-2', { spells: ['spell-glow'] }, { spells: [] })),
+  row('spellBook.copy', sam, 'You copied a spell into Wren’s spell book.',
+    event('spellBook.copy', 'actors', 'actor-wren', { spell_book: ['spell-glow'] }, { spell_book: ['spell-glow', 'spell-mist'] }, bySam)),
   row('creation.redo', sam, 'You changed Wren’s race or class: the later picks were cleared.',
     event('creation.redo', 'actors', 'actor-wren', { race_ref: 'reed-folk' }, { race_ref: 'hill-folk' }, bySam)),
   row('member.setActiveCharacter', priya, 'Sam switched to playing Moss.',
