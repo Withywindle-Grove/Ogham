@@ -6,7 +6,7 @@ import { loadPackEntries } from './library.ts';
 import { withoutArtWords } from './packArt.ts';
 import { PACK_PARTS, type PackEntry, type PackKind } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
-import { STORED_GROUPS, STORED_LISTS, STORED_PARTS } from './storedLists.ts';
+import { STORED_DOWNTIME, STORED_GROUPS, STORED_LISTS, STORED_PARTS } from './storedLists.ts';
 
 export interface ExportMeta {
   name: string;
@@ -38,7 +38,7 @@ export function idFromName(name: string, fallback = 'pack'): string {
  */
 function withoutImported(kind: string, data: Record<string, unknown>): Record<string, unknown> {
   const level = kind === 'location' && isLevel(data);
-  if (kind === 'statBlock') return withoutArtWords(kind, data);
+  if (kind === 'statBlock' || kind === 'patron') return withoutArtWords(kind, data);
   if (kind !== 'adventureHook' && kind !== 'npc' && !level) return data;
   const rest = { ...withoutArtWords(kind, data) };
   if (kind === 'adventureHook') {
@@ -88,10 +88,10 @@ export function packFile(meta: ExportMeta, given: readonly Pick<PackEntry, 'kind
       .map((e) => (kind === 'gmReferencePanel' || kind === 'route' || kind === 'map' ? { ...e.data, id: e.packEntryId } : { ...withoutImported(kind, e.data), id: e.packEntryId, name: e.name }));
     if (ofKind.length > 0) parts[part] = ofKind;
   }
-  // The pack's parts and groups, stored in its extra meta under the app's own keys (storedLists.ts), go back to the
+  // The pack's parts, groups and downtime, stored in its extra meta under the app's own keys (storedLists.ts), go back to the
   // file's top level, as written; the meta keeps only what the file said about itself.
   const stored = meta.extra ?? {};
-  const lists = { ...(stored[STORED_PARTS] !== undefined ? { parts: stored[STORED_PARTS] } : {}), ...(stored[STORED_GROUPS] !== undefined ? { groups: stored[STORED_GROUPS] } : {}) };
+  const lists = { ...(stored[STORED_PARTS] !== undefined ? { parts: stored[STORED_PARTS] } : {}), ...(stored[STORED_GROUPS] !== undefined ? { groups: stored[STORED_GROUPS] } : {}), ...(stored[STORED_DOWNTIME] !== undefined ? { downtime: stored[STORED_DOWNTIME] } : {}) };
   const extra = Object.fromEntries(Object.entries(stored).filter(([key]) => !STORED_LISTS.includes(key)));
   const id = typeof extra.id === 'string' && extra.id.trim() ? extra.id.trim() : idFromName(meta.name, meta.kind === 'homebrew' ? 'homebrew' : 'pack');
   const fileMeta: Record<string, unknown> = { ...extra, name: meta.name, id, kind: meta.kind, version: meta.version || '1' };
