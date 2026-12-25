@@ -1,7 +1,8 @@
 // The pack checker's notes on the Magic tab's fields (#1738; specs/magic-tab.md, MGT1; 07, "The Magic tab's fields"):
 // an icon the app lacks, a patron's `kind` or a disfavour's `ruleId` that points to nothing, a wrong `onFailure`, `when`
-// or `usage`, a `magic.sections` heading the chapter lacks, and a patron's picture with no artist. Notes only: the app
-// falls back, nothing blocks an import, and the exit code stays. The picture itself is checked by pack-pf6-pictures.mjs.
+// or `usage`, a `magic.sections` heading the chapter lacks, a patron's picture with no artist, and an item's `spells` that
+// is no list of ids or names a spell the pack lacks (#2139). Notes only: the app falls back, nothing blocks an import, and
+// the exit code stays. The picture itself is checked by pack-pf6-pictures.mjs.
 //
 // Used by scripts/check-pack.mjs; tested in scripts/pack-magic-tab.test.mjs with invented packs.
 import { isSetIconName } from '../src/ui/iconSet.ts';
@@ -71,6 +72,13 @@ export function magicTabNotes(file) {
     for (const entry of entries(file[part])) {
       for (const ability of entries(entry.abilities)) icon(`${part}: "${label(entry)}", ability "${label(ability)}"`, ability.icon);
     }
+  }
+  const spellIds = new Set(entries(file.spells).map((spell) => words(spell.id)).filter(Boolean));
+  for (const item of entries(file.items)) {
+    if (item.spells === undefined) continue;
+    const where = `items: "${label(item)}"`;
+    if (!isWords(item.spells)) notes.push(`${where}: spells should be a list of spell ids.`);
+    else if (!lenient) for (const id of item.spells) if (!spellIds.has(words(id))) notes.push(`${where}: spells names "${id}", which isn't a spell in this pack.`);
   }
   for (const spell of entries(file.spells)) {
     icon(`spells: "${label(spell)}"`, spell.icon);

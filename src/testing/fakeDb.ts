@@ -19,7 +19,7 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
-import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
+import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable, openedByDowntime } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
@@ -6639,6 +6639,7 @@ export function createFakeDb(): FakeWorld {
       const attached = tables.campaign_packs
         .filter((cp) => cp.campaign_id === campaign && (!Array.isArray(packs) || packs.includes(cp.pack_id)))
         .map((cp) => cp.pack_id);
+      const faceOf = gm ? (e: Row) => ({ name: e.name, data: e.data }) : libraryFaces(tables, campaign);
       return {
         data: tables.library_entries
           .filter(
@@ -6652,9 +6653,10 @@ export function createFakeDb(): FakeWorld {
                 // LR-10 (G-247): a GM reference panel not marked "gmOnly": true.
                 (e.kind === 'gmReferencePanel' && panelOpenToPlayers(e.data))),
           )
-          // The row's own data, not a copy, as a read of the table gives it here (tests change an entry in place).
+          // A player reads an item that starts unidentified as its face (#2139). Any other is the row's own data, not a copy,
+          // as a read of the table gives it here (tests change an entry in place).
           // With whether it is kept, marked removed (#316; spec review, finding 9).
-          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, name: e.name, data: e.data, removed: e.removed === true }))
+          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, ...faceOf(e), removed: e.removed === true }))
           // A page by key: in id order, after `after_id`, at most `page_size` (1 to 1000).
           .sort((x, y) => (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0))
           .filter((e) => typeof after_id !== 'string' || String(e.id) > after_id)

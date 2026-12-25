@@ -235,6 +235,22 @@ function faceName(appears: string, category: string, categories: Row[]): string 
   return (tidy ? `${tidy.charAt(0).toUpperCase()}${tidy.slice(1)}` : 'Item').slice(0, 200);
 }
 
+/**
+ * How a player reads an item entry of the campaign's packs (private.library_read, …_rules_read_lists_once.sql, #2139): one
+ * that starts unidentified as its face, by the face's name, with its look and what they notice; any other as it is.
+ */
+export function libraryFaces(tables: ItemCopyTables, campaign: unknown): (entry: Row) => { name: unknown; data: unknown } {
+  const unidentified = unidentifiedCategories(tables, campaign);
+  const categories = categoriesInForce(tables, campaign);
+  return (entry) => {
+    const whole = { ...((entry.data ?? {}) as Row), ...((tables.library_entry_secrets.find((s) => s.id === entry.id)?.data as Row | undefined) ?? {}) };
+    if (entry.kind !== 'item' || !startsUnidentified(whole, unidentified)) return { name: entry.name, data: entry.data };
+    const face = itemFaceData(whole);
+    const said = Object.fromEntries(['appearsAs', 'noticed'].filter((key) => typeof whole[key] === 'string').map((key) => [key, whole[key]]));
+    return { name: faceName(typeof whole.appearsAs === 'string' ? whole.appearsAs : '', typeof face.category === 'string' ? face.category : '', categories), data: { ...face, ...said } };
+  };
+}
+
 /** private.same_face: the same facts told of the same item, under the same look (or both identified with nothing told). */
 function sameFace(a: Row, b: Row): boolean {
   // A row seeded without these columns takes the table's defaults: identified, nothing told, no look.
