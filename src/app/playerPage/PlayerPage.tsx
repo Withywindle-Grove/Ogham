@@ -12,7 +12,7 @@ import { PlayerSheetParts } from '../player/PlayerSheetParts.tsx';
 import { PlayerPageHead, type HeadData } from './PlayerPageHead.tsx';
 import { PlayerPageHeader, type HeaderData } from './PlayerPageHeader.tsx';
 import { InHand, LeftRows, type LeftData } from './PlayerPageLeft.tsx';
-import { PlayerPageLevel } from './PlayerPageLevel.tsx';
+import { LevelTile, PlayerPageLevel, type LevelTileData } from './PlayerPageLevel.tsx';
 import { PlayerPageMap, usePageMap, type MapData } from './PlayerPageMap.tsx';
 import { PlayerPageRight } from './PlayerPageRight.tsx';
 import { LightAndMovement, Saves, Scores, Vitals, type VitalsData } from './PlayerPageVitals.tsx';
@@ -25,7 +25,8 @@ export type PlayerPageData = {
   map: MapData;
   vitals: VitalsData;
   left: LeftData;
-  sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'slots' | 'beside'> & Pick<ComponentProps<typeof PlayerSheetParts>['slots'], 'noticesBar'>;
+  level: LevelTileData;
+  sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'slots' | 'beside' | 'levelTile'> & Pick<ComponentProps<typeof PlayerSheetParts>['slots'], 'noticesBar'>;
   /** Goes up on Try again: At hand and the sheet are drawn, and so read, afresh. */
   readAgain: number;
   onOpenScene: () => void;
@@ -96,6 +97,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
         key={`sheet-${data.readAgain}`}
         {...sheet}
         beside={false}
+        levelTile={(part) => <LevelTile part={part} data={data.level} />}
         slots={{ saves, scores, movement, level, details, traits, more, top: null, ...(noticesBar ? { noticesBar } : {}) }}
       />
       {data.popUps}

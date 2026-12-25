@@ -113,6 +113,17 @@ describe('the new Player tab behind its switch (#1833)', () => {
     expect(page()!.querySelector('.player-tiles__light')?.textContent).toMatch(/Storm lantern/);
   });
 
+  // Purpose (#1842): the app's own page gives the level tile its character, figures and pop-up; today's level block and
+  // its party rows are gone from it.
+  it('has the level tile in the level’s place, and Experience behind it', async () => {
+    await setUp();
+    const user = await asSam();
+    const level = screen.getByRole('region', { name: 'Level' });
+    expect(level.querySelector('.player-level')).toBeNull();
+    await user.click(within(level).getByRole('button', { name: `${P1_CHARACTER}, Lantern Warden, level 3, 3,400 of 6,000 experience: open Experience` }));
+    expect((await screen.findByRole('dialog', { name: 'Experience' })).textContent).toContain('3,400 of 6,000');
+  });
+
   // Purpose: a tap on the map tile opens the Scene, not the map; back on the tab, each header place is filled once, by
   // the tab that shows (both tabs stay drawn).
   it('opens the Scene from the map tile, and keeps one header', async () => {

@@ -123,6 +123,10 @@
   --ember-plain: #2f7a5a;
   --ember-plain-heart: #e2f4ea;
   --ember-plain-glow: #8fcfae;
+  /* the level tile's edge, bar and glow (#1842; ptb-26; 99-P25, 99-P26): blue while something is still needed, gold when
+     the level can be taken; 3:1 on the tile as a graphic */
+  --level-waits: #2f5d7c;
+  --level-ready: #b97f1c;
   --moon: #5b6b85; /* the time diagram's moon; its sun is the lit-light glow (#1654; page 97) */
 
   /* Spacing scale: space-1…space-8 = 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64. No other values. */
@@ -396,6 +400,8 @@
     /* the raised tile and the time diagram's moon (#1654; 97-G1 dark) */
     --tile-fill: color-mix(in srgb, var(--ink) 11%, var(--page));
     --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
+    --level-waits: #8db4d0;
+    --level-ready: #e6ba66;
     --moon: #dfe5ef;
   }
 }
@@ -501,5 +507,7 @@
   /* the raised tile and the time diagram's moon (#1654; 97-G1 dark) */
   --tile-fill: color-mix(in srgb, var(--ink) 11%, var(--page));
   --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
+  --level-waits: #8db4d0;
+  --level-ready: #e6ba66;
   --moon: #dfe5ef;
 }

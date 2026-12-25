@@ -57,7 +57,7 @@ const LIGHT = { light: '.player-tiles__light' };
 const SCORES = { scores: ".sheet__section[aria-label='Scores']" };
 const SAVES = { saves: '.sheet__section:has(.save-tiles)' };
 const RIGHT = { traits: ".sheet__section[aria-label='Abilities and traits']", details: "[aria-label='Details']" };
-const LEVEL = { level: '.player-tiles__level' };
+const LEVEL = { level: '.player-page__level' };
 
 for (const scheme of ['light', 'dark'] as const) {
   for (const size of SIZES) {

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
-import { CharacterSheet, type PinnableRow, type SheetPins, type StoredSheet } from '../CharacterSheet.tsx';
+import { CharacterSheet, type LevelFigures, type PinnableRow, type SheetPins, type StoredSheet } from '../CharacterSheet.tsx';
 import { BookPopUpScope } from '../../ui/Dialog.tsx';
 import { PlayerDetails } from './PlayerDetails.tsx';
 import type { PartyXpPart } from '../../modules/characters/partyXpRead.ts';
@@ -67,11 +67,14 @@ export function PlayerSheetParts({
   partyXp = null,
   lastShare = null,
   noticesOpen,
+  levelTile,
 }: {
   /** Party XP for the level block's row (LU3, 75-A1); null or absent, no row. */
   partyXp?: PartyXpPart | null;
   /** The level block's Last share-out row (LU13, 86-C1); null or absent, no row. */
   lastShare?: LastShare | null;
+  /** The new Player tab's level tile (#1842), drawn in the level's place instead of today's block. */
+  levelTile?: (part: LevelFigures) => ReactNode;
   /**
    * The Notices sheet's open state, held by the screen (the bar's Notices on another tab opens the Player tab with it
    * open, mpd-3); left out, held here.
@@ -128,7 +131,7 @@ export function PlayerSheetParts({
           {/* In one column the sheet's "Opening…", or its error with Try again, stands where the saves will be: beside,
               the full sheet's own section says it. */}
           {!beside && slots.saves && createPortal(parts ? parts.saves : status, slots.saves)}
-          {slots.level && createPortal(<PlayerLevel part={parts?.level} partyXp={partyXp} lastShare={lastShare} />, slots.level)}
+          {slots.level && createPortal(levelTile ? parts && levelTile(parts.level) : <PlayerLevel part={parts?.level} partyXp={partyXp} lastShare={lastShare} />, slots.level)}
           {slots.details && createPortal(<PlayerDetails part={parts?.details} characterId={characterId} />, slots.details)}
           {slots.top &&
             createPortal(

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
-import { attackFigures } from '../modules/characters/sheetCombat.ts';
+import { attackFigures, nextLevelXp } from '../modules/characters/sheetCombat.ts';
 import { cardLine, shortLabel, type FieldDefinition } from '../modules/characters/fields.ts';
 import { downAtOf } from '../modules/characters/hp.ts';
 import { useShownHp } from './HpInPlace.tsx';
@@ -78,6 +78,7 @@ import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
 import { KeptTab, ShownOnly } from './player/KeptTab.tsx';
 import { playerFigures } from './player/playerFigures.ts';
 import { CampaignGone, CatchingUpSay, PlayerStateLine, useCatchingUpSay } from './player/PlayerStates.tsx';
+import { ExperienceSheet } from './playerPage/ExperienceSheet.tsx';
 import { PlayerPage, type PlayerPageData } from './playerPage/PlayerPage.tsx';
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
@@ -583,6 +584,16 @@ export function PlayerScreen({
   // On the Scene, where it is a tile (#1689), a move of the clock alone reads nothing.
   const levelVersion = useLevelVersion();
   const sceneLevelVersion = useSceneLevelVersion();
+  // The new page's Experience pop-up (#1842; 99-P34), from its level tile and from the needs of a level that waits; none
+  // where there is nothing to show.
+  // A setting with no XP table and no experience recorded keeps none.
+  const ownXp = levelXpTable || character.xp ? (character.xp ?? 0) : null;
+  const nextXp = nextLevelXp(character.level, levelXpTable);
+  const hasExperience = ownXp !== null || lastShare !== null || (partyXp !== null && (partyXp.view.total > 0 || partyXp.view.notCounted.length > 0));
+  const experience =
+    newPage && hasExperience
+      ? (onClose: () => void) => <ExperienceSheet xp={ownXp} nextXp={nextXp} partyXp={partyXp} lastShare={lastShare} onClose={onClose} />
+      : undefined;
   const level = useLevelNotice({
     db,
     user,
@@ -593,6 +604,7 @@ export function PlayerScreen({
     active: tab === 'player' || onScene,
     readKey: onScene ? `scene:${sceneLevelVersion}:${readAgain}` : `${levelVersion}:${readAgain}`,
     fieldDefs,
+    experience,
   });
   const readNotices = usePlayersNotices({
     db,
@@ -1081,6 +1093,7 @@ export function PlayerScreen({
                   head: headProps,
                   vitals: vitalsProps,
                   left: atHandProps,
+                  level: { name: character.name, xp: ownXp, nextXp, waiting: level.waiting, experience },
                   sheet: { ...sheetProps, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) },
                   readAgain,
                   onOpenScene: goToScene,
