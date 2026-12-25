@@ -57,10 +57,12 @@ export interface ResolveEncounterProps {
   /** Both are done: the encounter ends, with the XP to add, or `said` when a toast of the last give already shows. */
   onEnd: (last: { xp?: XpToAdd; said?: true }) => void;
   onClose: () => void;
+  /** Its end is on its way: nothing is drawn, and the counts are kept for an end that is refused. */
+  away?: boolean;
   preview?: boolean;
 }
 
-export function ResolveEncounter({ ask, added, treasure, onAddXp, onEnd, onClose, preview = false }: ResolveEncounterProps) {
+export function ResolveEncounter({ ask, added, treasure, onAddXp, onEnd, onClose, away = false, preview = false }: ResolveEncounterProps) {
   const [skippedXp, setSkippedXp] = useState(false);
   const [treasureDone, setTreasureDone] = useState(false);
   const [picked, setPicked] = useState<Tab | null>(null);
@@ -106,6 +108,7 @@ export function ResolveEncounter({ ask, added, treasure, onAddXp, onEnd, onClose
     setPicked('xp');
   };
 
+  if (away) return null;
   return (
     <Dialog label="Resolve encounter" firstRow={<ButtonRow sides label="What to settle" options={[...TABS]} value={tab} onChange={setPicked} />} onClose={onClose} preview={preview}>
       <div className="resolve" data-toast-above>

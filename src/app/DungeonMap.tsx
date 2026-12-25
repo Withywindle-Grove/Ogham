@@ -163,7 +163,7 @@ export function DungeonMap({
 
   const now = useMemo(() => (loaded && level ? levelNow(level, loaded.levels.packDoors, loaded.doors) : null), [loaded, level]);
   const eyesRead = useLiveReveals(db, campaignId, reads);
-  const eyes = useMapEyes({ db, user, campaignId, dungeon: loaded?.levels ?? null, index, reveals: eyesRead, moves: loaded?.moves ?? [], keyOf, explain: blocked.explain, onChanged: changed });
+  const eyes = useMapEyes({ db, user, campaignId, group, dungeon: loaded?.levels ?? null, index, reveals: eyesRead, moves: loaded?.moves ?? [], keyOf, explain: blocked.explain, onChanged: changed });
   const gmDoor = useGmDoor({ db, user, campaignId, read: loaded, index, keyOf, party, explain: blocked.explain, changed });
   const busy = useRef(false);
   const putDown = usePutDown({ db, user, campaignId, group, levels: loaded?.levels ?? null, index, now, moves: loaded?.moves ?? [], radii: loaded?.radii ?? new Map(), busyRef: busy, changed, regionalTables });
@@ -175,7 +175,7 @@ export function DungeonMap({
   const [stops, setStops] = useState<ReadonlyMap<number, { path: readonly Square[]; stop: PlanStop | null }>>(new Map());
   /** The group whose plan the foot tells: the last one drawn, else the page's. */
   const [told, setTold] = useState(group);
-  /** Changes of plans go one after another; true once all are kept. */
+  /** Changes of plans go one after another; true once all are kept, or once one that failed has been said. */
   const saving = useRef<Promise<boolean>>(Promise.resolve(true));
   const planOf = (g: number): GroupPlan | null => {
     const mine = ahead.findLast((a) => a.group === g && (a.until === null || (read?.round ?? 0) < a.until));
@@ -193,16 +193,18 @@ export function DungeonMap({
       if (!done.ok) show({ text: done.message, error: true });
       return done.ok;
     });
+    // A turn that waited for this change learns that it failed; a later tap plays the plans as the map shows them.
+    const mineSaved = saving.current;
+    void mineSaved.then(() => {
+      if (saving.current === mineSaved) saving.current = Promise.resolve(true);
+    });
   }
 
   const { turned, tapped, close } = useCloseAfterTurn({ turnAt, readAt: read?.turnAt, onClose });
   async function next(button: Element) {
     if (turned) return;
     // A plan still on its way is part of this turn.
-    if (!(await saving.current)) {
-      saving.current = Promise.resolve(true);
-      return;
-    }
+    if (!(await saving.current)) return;
     tapped(onNextTurn(button));
   }
 

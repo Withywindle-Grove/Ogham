@@ -379,6 +379,26 @@ describe('a split party', () => {
     expect(openNights()).toMatchObject([{ group_number: 1 }]);
   });
 
+  // Purpose (final review of the Scene, C6): the expedition is every group's, so End expedition on the awake group's page waits for
+  // the sleepers' night and names them, or they would get no morning; once that night is put away it ends.
+  it('holds End expedition on the awake group’s page while the other group sleeps', async () => {
+    const t = await table();
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    await untilMorning(scene(t));
+    expect(await tile('Group 1 rests until morning')).toBeTruthy();
+    const other = scene(t, { group: 2 });
+    await screen.findByRole('button', { name: 'Next turn' });
+    await menu(other, 'End expedition');
+    expect(await screen.findByText('Group 1 rests until morning. End the night there first, or put it away.')).toBeTruthy();
+    expect(world.tables.expeditions[0]!.ended_at).toBeNull();
+    world.tables.group_nights.forEach((n) => Object.assign(n, { closed: 'away' }));
+    const free = scene(t, { group: 2 });
+    await screen.findByRole('button', { name: 'Next turn' });
+    await menu(free, 'End expedition');
+    await waitFor(() => expect(world.tables.expeditions[0]!.ended_at).not.toBeNull());
+  });
+
   // Purpose (final review of the Scene): a group has one night, its camp's or its own, or it would get two mornings. Camp
   // from the awake group's page camps that group alone, leaves the sleepers' night as it was, and says who makes no camp;
   // the words stay where the setting's two ways to camp ask in a sheet, which closes with the tap.

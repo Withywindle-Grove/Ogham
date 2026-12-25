@@ -6,7 +6,7 @@ import { capitalised } from '../../core/chargeUnit.ts';
 import { amountWords, priceWords, type Denomination } from '../inventory/coinWords.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { ofKindByRef } from '../library/stack.ts';
-import { heldKey } from './findSend.ts';
+import { heldKey, type LiveSend } from './findSend.ts';
 import { countsOf, heldLineId, heldTreasureOf, whole, type HeldTreasure } from './heldTreasure.ts';
 import { leftWorth, type ThingRow } from './hoard.ts';
 import type { RowUnits, Take } from './hoardUnits.ts';
@@ -271,6 +271,25 @@ export function heldStates(holds: PersonHolds, sent: ReadonlyMap<string, HeldSen
     return thing.name ? [{ ...thing, sent: null }] : [];
   });
   return [...things, ...treasure];
+}
+
+/**
+ * Her things (`heldStates`) with a line for each part sent of a stack, its count that send's, so each can be taken back.
+ * A stack she still has some of keeps its row; one gone in more than one send has the sends' lines in place of its own.
+ * Coin once sent has no line (sdq-1). Each line's key is its own; `sends`: the GM's log, oldest first (`liveSends`).
+ */
+export function withPartSends(states: readonly HeldState[], sends: readonly LiveSend[]): HeldState[] {
+  const kept: HeldState[] = [];
+  const parts: HeldState[] = [];
+  for (const thing of states) {
+    const went = thing.treasure === 'coin' ? [] : sends.flatMap((send) => send.units.filter((u) => u.key === thing.key).map(({ qty }) => ({ send, qty })));
+    const lines = went.map(({ send: { to, placeId, eventId, seq }, qty }): HeldState => ({ ...thing, key: `${thing.key} ${eventId}`, remaining: qty, sent: { to, placeId, eventId, seq } }));
+    // Gone in one send, its own line says it; so it does when a send has no count of its own.
+    const goneInParts = thing.sent !== null && went.length > 1 && went.reduce((n, w) => n + w.qty, 0) === heldPieces(thing);
+    if (!goneInParts) kept.push(thing);
+    if (goneInParts || (thing.sent === null && thing.remaining !== undefined)) parts.push(...lines);
+  }
+  return [...kept, ...parts];
 }
 
 /** Whether she carries anything her sheet lists: a thing of the packs, coin or a priced lump. */

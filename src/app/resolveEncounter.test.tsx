@@ -506,6 +506,46 @@ describe("Resolve encounter on the GM's Scene", () => {
     expect(world.tables.party_xp_lines).toHaveLength(1);
   });
 
+  // Purpose (final review of the Scene, C3 nit 5): an end the database refuses keeps the encounter, and Resolve is back with the
+  // count the GM set, so the same tap can be made again; while the answer is out Resolve is gone, as before.
+  it('comes back with its counts when the end is refused', async () => {
+    const { user, resolve } = await answered();
+    await resolve();
+    await user.click(await dialog().findByRole('button', { name: 'Raise Defeated Bog lurker' }));
+    const real = world.db.rpc.bind(world.db);
+    let refuse = () => undefined as void;
+    const refused = new Promise<unknown>((done) => (refuse = () => done({ data: null, error: { message: 'No connection.' } })));
+    const rpc = vi.spyOn(world.db, 'rpc').mockImplementation(((name: string, args: never) => (name === 'start_encounter' ? Object.assign(refused, { setHeader: () => refused }) : real(name as never, args))) as never);
+    await user.click(dialog().getByRole('button', { name: 'Add 105 XP' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Resolve encounter' })).toBeNull());
+    refuse();
+    expect(await screen.findByRole('dialog', { name: 'Resolve encounter' })).toBeTruthy();
+    expect((dialog().getByRole('textbox', { name: 'Defeated Bog lurker' }) as HTMLInputElement).value).toBe('3');
+    expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' });
+    rpc.mockRestore();
+    await user.click(dialog().getByRole('button', { name: 'Add 105 XP' }));
+    await waitFor(() => expect(world.tables.party_xp_lines).toHaveLength(1));
+    expect(screen.queryByRole('dialog', { name: 'Resolve encounter' })).toBeNull();
+  });
+
+  // Purpose (final review of the Scene, G4's open point): the encounter's end takes back what players were shown of its row;
+  // the Undo that brings the encounter back shows it to them again, as the Undo of "Encounter closed." does.
+  it('shows players the row again when the Undo of the last give brings the encounter back', async () => {
+    const { campaign, user, encounter, resolve } = await answered([{ text: 'A shell comb' }]);
+    const shown = () => world.tables.check_reveals.filter((r) => !r.taken_back).map((r) => r.words);
+    const told = await world.db.rpc('show_check_words' as never, { campaign, result: encounter.check_result_id, words: 'Grey shapes in the reeds' } as never);
+    expect(told.error).toBeNull();
+    expect(shown()).toEqual(['Grey shapes in the reeds']);
+    await resolve();
+    await user.click(await dialog().findByRole('button', { name: 'Skip' }));
+    await user.click(await dialog().findByRole('button', { name: 'Send to party stash' }));
+    await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'started' }));
+    await waitFor(() => expect(shown()).toEqual([]));
+    await user.click(await undoOf('Put in the party stash: a shell comb.')());
+    await waitFor(() => expect(world.tables.waiting_encounters[0]).toMatchObject({ state: 'waiting' }));
+    await waitFor(() => expect(shown()).toEqual(['Grey shapes in the reeds']));
+  });
+
   // Purpose (N8): Undo of a give that ended nothing leaves the encounter waiting, and says nothing went wrong.
   it('Undo of a give that was not the last leaves the encounter as it is', async () => {
     const { user, resolve } = await answered([{ text: 'A shell comb' }, { text: 'Pearl buttons', qty: 3 }]);

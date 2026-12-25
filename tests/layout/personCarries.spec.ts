@@ -192,6 +192,31 @@ for (const size of SIZES) {
         await shot(page, 'messy', size.width, scheme);
       });
 
+      // Purpose (the final review of the Scene): two parts sent of a stack of 999, to a long name: a line each with its
+      // count under what she still carries, in the look of 50-2 D, each 44 px or more, and nothing sideways.
+      test('two parts sent of a stack: a line each, with its count', async ({ page }) => {
+        await open(page, scheme, 'messy');
+        await page.getByRole('button', { name: SEDGE }).click();
+        const sheet = page.getByRole('dialog', { name: /Mother Sedge$/ });
+        for (const [has, qty] of [[999, 12], [987, 3]] as const) {
+          await sheet.getByText(`Oil flask ×${has}`).click();
+          const give = page.getByRole('dialog', { name: /^Give Oil flask/ });
+          await give.locator('input[inputmode="numeric"], input[type="number"]').first().fill(String(qty));
+          await give.getByRole('radio', { name: WREN }).click();
+          await give.getByRole('button', { name: 'Give', exact: true }).click();
+          await expect(sheet.getByText(`Oil flask ×${has - qty}`)).toBeVisible();
+        }
+        const lines = sheet.getByRole('group', { name: 'Sent, and the piece' }).getByRole('button', { name: /^Oil flask ×/ });
+        await expect(lines).toHaveText([/Oil flask ×12.*Sent to/, /Oil flask ×3.*Sent to/]);
+        for (const n of [0, 1]) {
+          await lines.nth(n).scrollIntoViewIfNeeded();
+          expect((await lines.nth(n).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        }
+        expect(await layoutProblems(page)).toEqual([]);
+        expect(await accessibilityProblems(page)).toEqual([]);
+        await shot(page, 'parts', size.width, scheme);
+      });
+
       // Purpose: 50-4 B and D, everything sent: each row says where.
       test('everything sent: each row says where', async ({ page }) => {
         await open(page, scheme, 'all');

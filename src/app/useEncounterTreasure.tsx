@@ -55,6 +55,7 @@ export function useEncounterTreasure({
   setting,
   refresh,
   placeOf,
+  onReopened,
 }: {
   db: Db;
   user: CurrentUser;
@@ -67,6 +68,8 @@ export function useEncounterTreasure({
   refresh: unknown;
   /** The place a card's group is at, which the log's line of a give names; null at none. */
   placeOf: (card: WaitingCard) => string | null;
+  /** The Undo of a give brought this encounter back. */
+  onReopened?: (card: WaitingCard) => void;
 }): { treasureFor: (card: WaitingCard) => TreasureToGive | null; sheets: ReactNode } {
   const show = useToast();
   const blocked = useBlockedSheet();
@@ -117,6 +120,7 @@ export function useEncounterTreasure({
     if (ended === null) return REOPEN_UNREAD;
     const back = whyNotUndone(await undoLatest(registry, db, user, campaignId, startEncounter.name, on)) === null;
     logChanged();
+    if (back) onReopened?.(card);
     return back ? null : NOT_REOPENED;
   };
   const nameOf = (id: string) => went?.carriers.find((c) => c.actorId === id)?.name ?? 'someone';

@@ -34,6 +34,7 @@ export function useMapEyes({
   db,
   user,
   campaignId,
+  group,
   dungeon,
   index,
   reveals,
@@ -45,6 +46,8 @@ export function useMapEyes({
   db: Db;
   user: CurrentUser;
   campaignId: string;
+  /** The page's group: a room is explored where this group walked it, not another (a split party). */
+  group: number;
   dungeon: BigMapLevels | null;
   index: number;
   /** Null: not read, so no eye says a thing it does not know. */
@@ -60,7 +63,7 @@ export function useMapEyes({
   const name = dungeon?.levels[index]?.name ?? '';
   const choices = dungeon && reveals ? revealChoices(dungeon, index, reveals, moves, keyOf) : [];
   const keys = (squares: readonly (readonly [number, number])[]) => new Set(squares.map(([x, y]) => `${x},${y}`));
-  const explored = gridId ? keys(exploredOn(moves, gridId)) : new Set<string>();
+  const explored = gridId ? keys(exploredOn(moves, gridId, group)) : new Set<string>();
   const lit = new Set([...explored, ...keys((reveals ?? []).filter((r) => r.gridId === gridId).flatMap((r) => r.squares))]);
   const all = (choice: RevealChoice, seen: ReadonlySet<string>) => choice.squares.length > 0 && [...keys(choice.squares)].every((s) => seen.has(s));
 
