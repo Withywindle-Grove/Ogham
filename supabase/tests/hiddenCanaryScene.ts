@@ -5,13 +5,14 @@
 // value can hold no such mark, and each has another that no chance makes:
 //   * a value of a fixed list (a door's state, a region's switch, a way of exploring), or a row with no words: its id;
 //   * the squares of a suggested path: squares of one column that nobody walks (SUGGESTED);
-//   * how many of a treasure there are, and a creature's hit points: a number of nine digits (FEATHERS, LURKER_HP).
+//   * how many of a treasure there are, a creature's hit points and how often a place's check falls due: a number of nine
+//     digits, 99000 and the secret's own number (`numberMark`).
 // A level's read tells doors by where they stand, so S3 compares that answer as a whole. It tells no room (#2045): the
 // number of a room entered is a mark of the fen's places ("Q7Y0015", hidden-canary.test.ts).
 // Every name is invented.
 import { showEntryPicture } from '../../src/app/showEntryPicture.ts';
 import type { createAppRegistry } from '../../src/app/commandRegistry.ts';
-import type { Command, CurrentUser } from '../../src/core/commands.ts';
+import type { Command, CommandResult, CurrentUser } from '../../src/core/commands.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { latestChange, undoChange } from '../../src/core/undo.ts';
 import type { CharacterRef } from '../../src/modules/characters/commands.ts';
@@ -41,6 +42,7 @@ import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { CISTERN_DOOR, HALL_AND_STORE, SIZE, STORE_DOOR, WALLS } from '../../src/testing/scenarios/gullTower.ts';
+import { checkEvery, LATER_SECRETS, numberMark } from './hiddenCanaryLater.ts';
 import { must, type Person, type World } from './world.ts';
 
 export type SceneReader = 'A' | 'B';
@@ -52,6 +54,8 @@ export interface SceneSecret {
   tells?: string;
   /** The only reads that may tell it to them; none named: any read. */
   by?: readonly string[];
+  /** Reads that may not tell it to them, though others do. */
+  never?: RegExp;
   /** One read of the GM's that holds it: proof that it is there to be found. */
   gm: string;
 }
@@ -118,35 +122,41 @@ export const SCENE_SECRETS: Record<number, SceneSecret> = {
     gm: 'table magic_row_shows, column words',
   },
   40: { what: 'the hit points of a creature met at a place (#2010)', told: [], gm: 'table waiting_encounters, column pieces' },
+  // 41 to 67: the last tickets' secrets, with the steps that keep them (hiddenCanaryLater.ts).
+  ...LATER_SECRETS,
 };
 /** How many feathers lie in the mill: nine digits, as a number can hold no mark (secret 37). */
-const FEATHERS = 990_000_037;
+const FEATHERS = numberMark(37);
 /** A lurker's own hit points in the encounter met at the mill, a number too (secret 40). */
-const LURKER_HP = 990_000_040;
+const LURKER_HP = numberMark(40);
 
 /** Whether a reader may have a secret from a read. */
 export const mayReadScene = (index: number, reader: string, where: string): boolean => {
   const secret = SCENE_SECRETS[index];
-  return !!secret && secret.told.some((who) => reader.startsWith(`player ${who} `)) && (!secret.by || secret.by.includes(where));
+  return !!secret && secret.told.some((who) => reader.startsWith(`player ${who} `)) && (!secret.by || secret.by.includes(where)) && !secret.never?.test(where);
 };
 
 /** The squares of the two suggested paths: from the party's square on the plan's map, one up its column and one down. */
 export const SUGGESTED: Record<'A' | 'B', Square[]> = { A: [[472, 305], [472, 304], [472, 303]], B: [[472, 307], [472, 308], [472, 309]] };
-/** What finds a mark, a square of a suggested path, or the feathers; rows found by their id are in `SceneRun.rows`. */
-const FIND = new RegExp(`Q7Z(\\d{4})|\\[472,30(?:([345])|([789]))\\]|(?<!\\d)(?:(${FEATHERS})|(${LURKER_HP}))(?!\\d)`, 'gi');
+/** What finds a mark, a square of a suggested path, or a number mark; rows found by their id are in `SceneRun.rows`. */
+const FIND = new RegExp(`Q7Z(\\d{4})|\\[472,30(?:([345])|([789]))\\]|(?<!\\d)99000(\\d{4})(?!\\d)`, 'gi');
 
 export interface SceneRun {
   /** The row ids that stand for a value of a fixed list, or for a whole row, each with its secret's number. */
   rows: Map<string, number>;
-  /** The places with one book row left shown: the mill, then the loft. */
+  /** The places with one book row left shown: the mill, the loft, then the byre and the hut (hiddenCanaryLater.ts). */
   places: string[];
   packId: string;
   gridId: string;
+  /** The later secrets' pack and level, and the visit of their town ('' until then: hiddenCanaryLater.ts). */
+  laterPackId: string;
+  laterGridId: string;
+  town: string;
 }
 
 /** Each of the Scene's secrets that some text holds, with where in it. */
 export function sceneSecretsIn(text: string, run: SceneRun): { index: number; at: number }[] {
-  const found = [...text.matchAll(FIND)].map((m) => ({ index: m[1] ? Number(m[1]) : m[2] ? 23 : m[3] ? 24 : m[4] ? 37 : 40, at: m.index }));
+  const found = [...text.matchAll(FIND)].map((m) => ({ index: m[1] ? Number(m[1]) : m[2] ? 23 : m[3] ? 24 : Number(m[4]), at: m.index }));
   for (const [id, index] of run.rows) if (text.includes(id)) found.push({ index, at: text.indexOf(id) });
   return found;
 }
@@ -157,6 +167,8 @@ export interface SceneTools {
   registry: ReturnType<typeof createAppRegistry>;
   userOf(person: Person): Promise<CurrentUser>;
   did<I, T, O>(person: Person, command: Command<I, T, O>, input: I): Promise<O>;
+  /** The same, for a command that may be refused. */
+  as<I, T, O>(person: Person, command: Command<I, T, O>, input: I): Promise<CommandResult<O>>;
   /** Asks the players' functions while the party stands at a place: most send only the place a group is at now. */
   sweepHere(place: string): Promise<void>;
 }
@@ -194,6 +206,7 @@ function scenePack(conditions: readonly SecretCondition[]) {
           name: 'The Gull Mill',
           type: 'location',
           rules: [{ id: 'cm-boards', name: 'Loose boards', text: 'Save or fall.' }],
+          encounterCheck: checkEvery(67),
           gm: {
             text: {
               blocks: [
