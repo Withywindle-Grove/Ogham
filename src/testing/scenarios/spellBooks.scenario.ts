@@ -6,6 +6,7 @@ import { expect } from 'vitest';
 import { loadCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
 import { addSpellBook, markSpellBook, putSpellInBook, renameSpellBook, setSpellBook, spellsAtHand, takeSpellFromBook, type SpellBookVolume } from '../../modules/characters/spellBook.ts';
+import { loadRestActors } from '../../modules/characters/restLoad.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
@@ -85,6 +86,10 @@ export const scenarios: Scenario[] = [
       const asRead = await ctx.read('playerA', (db: Db) => loadCharacter(db, wren.id));
       expect(asRead?.spellBook, ctx.side).toEqual(['glimmer', 'mire-lamp', 'reed-hum']);
       expect(spellsAtHand(asRead?.spellBooks), ctx.side).toEqual(['reed-hum']);
+      // The GM's rest reads the same books (#2204).
+      const [resting] = (await ctx.read('gm', (db: Db) => loadRestActors(db, [wren.id]))) ?? [];
+      const atRest = Object.fromEntries((resting?.spellBooks ?? []).map((b) => [b.name, [b.state, b.spells]]));
+      expect(atRest, `at a rest (${ctx.side})`).toEqual({ 'Spell book': ['lost', ['glimmer', 'mire-lamp']], [FIELD]: [null, ['reed-hum']] });
 
       await ctx.as('gm', markSpellBook, { character: wren, bookId: second, state: 'destroyed' });
       await setList(ctx, wren, ['glimmer', 'mire-lamp', 'reed-hum', 'mud-wink']);

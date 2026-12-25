@@ -10,7 +10,9 @@ import { chooseSpells, firstSpellsOpen } from '../modules/characters/magicState.
 import type { CharacterRef } from '../modules/characters/commands.ts';
 import type { RestRow } from '../modules/characters/magicView.ts';
 import { loadCharacterPlay } from '../modules/characters/playState.ts';
+import { nightResults } from '../modules/expedition/nightRules.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
+import { entryOf, settingOfEntries } from '../testing/settingFixture.ts';
 import { createAppRegistry } from './commandRegistry.ts';
 import { ICON_SET } from '../ui/iconSet.ts';
 import { applyNightRest, loadRestCharacters, NightRestSheet, type Rester } from './NightRest.tsx';
@@ -205,5 +207,71 @@ describe("A night's rest under the patron's penalty (MP-2)", () => {
     expect(result).toEqual({ done: true, notBack: [] });
     expect((await loadCharacterPlay(w.db, aldo))?.prepared).toEqual([{ spell: 'mend-wounds', level: 1 }]);
     expect((await loadCharacterPlay(w.db, wenna))?.prepared).toEqual(chosen);
+  });
+});
+
+// A rest with one of a mage's books lost (#2204). Wenna Rook, a book caster, holds Glimmer in the home book and Reed
+// whisper in the river book, which is lost; both are cast. Brother Aldo prays, and has the same rows by mistake.
+describe("A night's rest with a lost spell book (#2204)", () => {
+  const GLIMMER = { spell: 'glimmer', level: 1 };
+  const REED = { spell: 'reed-whisper', level: 1 };
+  const casterClass = (id: string, type: string) => entryOf('class', { id, name: id, spellcasting: { type }, progression: [{ level: 1, spellSlots: [2] }] });
+  const setting = settingOfEntries([
+    casterClass('reed-reader', 'book'),
+    casterClass('lantern-warden', 'divine'),
+    entryOf('hook', { id: 'fill-level', kind: 'fill', when: 'levelUp', from: 'classProgression', target: ['spellSlots'] }),
+  ]);
+
+  function world(state: 'lost' | 'destroyed' | null) {
+    const w = createFakeDb();
+    const gm = w.addPerson('priya@lantern.example', 'Priya');
+    const campaign = w.addCampaign('The Ash Barrows', gm);
+    const add = (name: string, classRef: string) => {
+      const id = w.addCharacter(campaign, name, { approval: 'approved' });
+      Object.assign(w.tables.actors.find((a) => a.id === id)!, { level: 1, classes: [{ classRef, level: 1, xp: 0 }], spell_book: ['glimmer', 'reed-whisper'] });
+      w.tables.character_play.push({ actor_id: id, campaign_id: campaign, prepared: [GLIMMER, REED], uses_spent: {}, chosen: null, spells_cast: { '1:glimmer': 1, '1:reed-whisper': 1 }, rested_once: true });
+      const book = (n: number, more: Record<string, unknown>) => w.tables.spell_books.push({ id: `${id}-book-${n}`, campaign_id: campaign, actor_id: id, place: n, undone: false, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z', ...more });
+      book(1, { name: 'Home book', state: null, spells: ['glimmer'] });
+      book(2, { name: 'River book', state, spells: ['reed-whisper'] });
+      return id;
+    };
+    const wenna = add('Wenna Rook', 'reed-reader');
+    const aldo = add('Brother Aldo', 'lantern-warden');
+    w.signInAs(gm);
+    const user: CurrentUser = { id: gm, roles: { [campaign]: 'gm' } };
+    return { w, user, wenna, aldo };
+  }
+
+  // Purpose: Apply rest reads the books: Wenna gets the home book's spell alone; with the book found, both. A caster who
+  // prays has no book to lose.
+  it.each([
+    ['lost', [GLIMMER]],
+    ['destroyed', [GLIMMER]],
+    [null, [GLIMMER, REED]],
+  ] as const)('Apply rest, the river book %s', async (state, back) => {
+    const { w, user, wenna, aldo } = world(state);
+    const registry = createAppRegistry();
+    const resters = (await loadRestCharacters(w.db, setting, [wenna, aldo]))!;
+    await applyNightRest({
+      resters,
+      marks: {},
+      act: async (command, input) => {
+        const done = await runCommand(registry, w.db, user, command, input);
+        return done.ok ? done.value : null;
+      },
+      fullRest: async () => true,
+    });
+    expect(await loadCharacterPlay(w.db, wenna)).toMatchObject({ prepared: back, chosen: null, spellsCast: {} });
+    expect(await loadCharacterPlay(w.db, aldo)).toMatchObject({ prepared: [GLIMMER, REED], chosen: null, spellsCast: {} });
+  });
+
+  // Purpose: the Scene's night gives the same spells in the morning as Apply rest does.
+  it("the night's morning brings back the same", async () => {
+    const { w, wenna, aldo } = world('lost');
+    const people = (await loadRestCharacters(w.db, setting, [wenna, aldo]))!.map((r) => r.rest);
+    expect(nightResults(people, new Set([wenna, aldo]), null).map((r) => [r.characterId, r.spells])).toEqual([
+      [wenna, { ready: [GLIMMER] }],
+      [aldo, { ready: [GLIMMER, REED] }],
+    ]);
   });
 });

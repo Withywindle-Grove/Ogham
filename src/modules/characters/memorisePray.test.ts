@@ -15,11 +15,14 @@
 //      and a duplicate refusal where the class forbids one; a spell only in lost books has no row and takes no place.
 //   7. Pray offers the list it is given (with the patron's swaps), says a reversible spell is chosen at the cast, lowers
 //      a reduced level and withholds a level at 0.
+//   8. With one book of several lost, the rest studies only the spells of the books at hand; a spell of the lost book
+//      stays ready only while it is in memory and has a place, and a choice that names one waits for the book (#2204).
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
-import { afterRest, castKey, castSpell, cutToCounts, firstSpellsOpen, readySpells, setSpells, trimCasts, uncastSpell } from './magicState.ts';
+import { afterRest, cutToCounts } from './afterRest.ts';
+import { castKey, castSpell, firstSpellsOpen, readySpells, setSpells, trimCasts, uncastSpell } from './magicState.ts';
 import { chooseOneFewer, chooseOneMore, countSpells, magicTabLevels, restRows, type RestCharacter } from './magicView.ts';
 import { lostBooksOf, spellSheetView, standingCut, standingView, type SpellSheetInput } from './memorisePray.ts';
 import { restApply } from './nightRest.ts';
@@ -132,9 +135,62 @@ describe('the rest under a penalty, and with no book at hand (purpose 4)', () =>
   it('with no book at hand keeps what is still in memory, clears the casts, and keeps the choice', () => {
     const prepared = [normal('reed-whisper', 1), normal('reed-whisper', 1), normal('ward-of-the-fen', 2)];
     const play = { prepared, chosen: [normal('glimmer', 1)], spellsCast: { '1:reed-whisper': 1, '2:ward-of-the-fen': 1 } };
-    expect(afterRest(play, { bookAtHand: false })).toEqual({ prepared: [normal('reed-whisper', 1)], chosen: [normal('glimmer', 1)], spellsCast: {} });
+    expect(afterRest(play, { lost: () => true }, [2, 1])).toEqual({ prepared: [normal('reed-whisper', 1)], chosen: [normal('glimmer', 1)], spellsCast: {} });
     // The book at hand (rule order: the book's rule before the choice): the choice becomes ready.
-    expect(afterRest(play, { bookAtHand: true }).prepared).toEqual([normal('glimmer', 1)]);
+    expect(afterRest(play, { lost: () => false }, [2, 1])).toEqual({ prepared: [normal('glimmer', 1)], chosen: null, spellsCast: {} });
+  });
+
+  // Purpose 8 (#2204). The river book is lost; the home book is at hand; Unmake fear stands in both.
+  describe('with one book of two lost', () => {
+    const books = (state: 'lost' | 'destroyed' | null) => [
+      { id: 'home', name: 'Home book', state: null, spells: ['glimmer', 'unmake-fear'] },
+      { id: 'river', name: 'River book', state, spells: ['reed-whisper', 'ward-of-the-fen', 'unmake-fear'] },
+    ];
+    const { lost } = lostBooksOf(books('lost'));
+
+    it('nothing chosen: a cast spell of the lost book does not come back, one in memory stays, in the same order', () => {
+      const prepared = [normal('reed-whisper', 1), normal('glimmer', 1), normal('reed-whisper', 1), normal('unmake-fear', 1)];
+      const spellsCast = { '1:reed-whisper': 1, '1:glimmer': 1, '1:unmake-fear': 1 };
+      const ready = [normal('reed-whisper', 1), normal('glimmer', 1), normal('unmake-fear', 1)];
+      expect(afterRest({ prepared, chosen: null, spellsCast }, { lost }, [4])).toEqual({ prepared: ready, chosen: null, spellsCast: {} });
+      expect(afterRest({ prepared, chosen: null, spellsCast }, { lost: lostBooksOf(books('destroyed')).lost }, [4]).prepared).toEqual(ready);
+    });
+
+    it('a choice with a spell of the lost book waits whole; the book found again, the next rest makes it ready', () => {
+      const chosen = [normal('glimmer', 1), normal('reed-whisper', 1)];
+      const night = afterRest({ prepared: [normal('unmake-fear', 1), normal('reed-whisper', 1)], chosen, spellsCast: { '1:reed-whisper': 1 } }, { lost }, [2]);
+      expect(night).toEqual({ prepared: [normal('glimmer', 1)], chosen, spellsCast: {} });
+      expect(afterRest(night, { lost: lostBooksOf(books(null)).lost }, [2])).toEqual({ prepared: chosen, chosen: null, spellsCast: {} });
+    });
+
+    it('a choice from the book at hand is used up, and a spell in memory keeps a free place only', () => {
+      const play = { prepared: [normal('reed-whisper', 1), normal('ward-of-the-fen', 2)], chosen: [normal('glimmer', 1)] };
+      // Level 1 has one place, and the choice takes it; level 2 is free.
+      expect(afterRest(play, { lost }, [1, 1])).toEqual({ prepared: [normal('glimmer', 1), normal('ward-of-the-fen', 2)], chosen: null, spellsCast: {} });
+      expect(afterRest(play, { lost }, [2, 1]).prepared).toEqual([normal('glimmer', 1), normal('reed-whisper', 1), normal('ward-of-the-fen', 2)]);
+    });
+
+    it('with one place left, the spell in memory that the choice names keeps it', () => {
+      const prepared = [normal('reed-whisper', 1), normal('ward-of-the-fen', 1)];
+      const chosen = [normal('glimmer', 1), normal('ward-of-the-fen', 1)];
+      expect(afterRest({ prepared, chosen }, { lost }, [2])).toEqual({ prepared: chosen, chosen, spellsCast: {} });
+    });
+
+    it('a spell that no book holds comes back as today', () => {
+      const prepared = [normal('old-song', 1)];
+      expect(afterRest({ prepared, chosen: null, spellsCast: { '1:old-song': 1 } }, { lost }, [1]).prepared).toEqual(prepared);
+    });
+
+    it("the GM's prompt shows what the rest writes", () => {
+      const play = { prepared: [normal('reed-whisper', 1), normal('glimmer', 1)], chosen: null, spellsCast: { '1:reed-whisper': 1 }, usesSpent: {}, restedOnce: true };
+      const wenna: RestCharacter = { id: 'wenna', slots: [2], powers: [], play, limits: { lost } };
+      expect(restRows([wenna])[0]!.becomeReady).toEqual([{ spell: 'glimmer', level: 1, count: 1 }]);
+      expect(restApply([wenna], { wenna: true }, false).spells).toEqual([{ characterId: 'wenna', ready: [normal('glimmer', 1)] }]);
+      // The slots count too: with a choice, both read the free place.
+      const chose = { ...wenna, play: { ...play, chosen: [normal('glimmer', 1)], spellsCast: {} } };
+      expect(restRows([chose])[0]!.becomeReady).toEqual([{ spell: 'glimmer', level: 1, count: 1 }, { spell: 'reed-whisper', level: 1, count: 1 }]);
+      expect(restApply([chose], { wenna: true }, false).spells).toEqual([{ characterId: 'wenna', ready: [normal('glimmer', 1), normal('reed-whisper', 1)] }]);
+    });
   });
 
   it("the GM's prompt shows what the cut leaves, and writes a cut of today's set even with nothing chosen", () => {
@@ -146,7 +202,7 @@ describe('the rest under a penalty, and with no book at hand (purpose 4)', () =>
   });
 
   it('with no book at hand the prompt writes the choice kept', () => {
-    const wenna: RestCharacter = { id: 'wenna', slots: [2], powers: [], play: { prepared: [normal('reed-whisper', 1)], chosen: [normal('glimmer', 1)], spellsCast: {}, usesSpent: {}, restedOnce: true }, limits: { bookAtHand: false } };
+    const wenna: RestCharacter = { id: 'wenna', slots: [2], powers: [], play: { prepared: [normal('reed-whisper', 1)], chosen: [normal('glimmer', 1)], spellsCast: {}, usesSpent: {}, restedOnce: true }, limits: { lost: () => true } };
     expect(restApply([wenna], { wenna: true }, false).spells).toEqual([{ characterId: 'wenna', ready: [normal('reed-whisper', 1)], chosen: [normal('glimmer', 1)] }]);
   });
 });
