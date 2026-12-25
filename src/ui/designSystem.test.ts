@@ -185,6 +185,8 @@ describe('contrast, both themes (WCAG 2.2 AA)', () => {
         ['muted (icon, quiet eye) on the fill', c.muted!, fill, 3],
         ['info icon on the fill', c.info!, fill, 3],
         ['accent icon and edge on the fill', c.accent!, fill, 3],
+        ['a waiting level (blue edge and bar, #1842) on the fill', c['level-waits']!, fill, 3],
+        ['a level to take (gold edge and bar, #1842) on the fill', c['level-ready']!, fill, 3],
         ['sun on the page', c['light-glow']!, c.page!, 3],
         ['moon on the page', c.moon!, c.page!, 3],
       ];

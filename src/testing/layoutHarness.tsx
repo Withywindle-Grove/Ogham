@@ -2576,6 +2576,10 @@ if (p1Page && p1Head) {
     if (questFlag === '1' || questFlag === 'many' || questFlag === 'unread') (await import('./layoutPlayersQuest.ts')).addPlayersQuest(world, { gm, player: sam, campaign: p1Campaign, character: p1Id, flag: questFlag === 'many' ? 'many' : '1' });
     if (questFlag === 'unread') world.failTable('hook_send_ends', 'Failed to fetch');
   }
+  // &away=1|long|nomap|level (#1833; layoutPlayerPage.ts): a session and an expedition under way, a map shared, for ?new=player.
+  const awayFlag = new URLSearchParams(window.location.search).get('away');
+  const awayPage = awayFlag ? await import('./layoutPlayerPage.ts') : null;
+  if (awayPage?.isAwayFlag(awayFlag)) await awayPage.addAway(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), flag: awayFlag });
   // &trapped=1|two|bare (#1697; 97-P36; layoutTrapAlert.ts): a trap caught him; `two`, and his player's other character;
   // `bare`, with no damage and no effect.
   const trapped = new URLSearchParams(window.location.search).get('trapped');
