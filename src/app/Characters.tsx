@@ -71,7 +71,7 @@ import { kindredItems } from '../modules/characters/startingGear.ts';
 import { GEAR_TITLE, coinsOf, kitsOffered, startingEquipment, startingPicks } from '../modules/characters/startingGear.ts';
 import { CreationReview, SEND_OFFLINE, type ReviewBuilt, type ReviewData } from './CreationReview.tsx';
 import { averageScoresLine, cantUseLine, exceptionsPart, firstProblem, gearGroups, gearLoadWords, moneyOf, scoresLine, spellSources, type StepCheck } from './creationReview.ts';
-import { carrierLoad } from '../modules/inventory/packView.ts';
+import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
 import { showFilled } from '../modules/library/fills.ts';
 import { entriesInPlay, fieldsInPlay, fieldsOffFor, type FieldFor } from '../modules/library/optionGate.ts';
 import { nameFromWords, namesakeSource } from '../modules/library/namesakes.ts';
@@ -1243,7 +1243,7 @@ function CreateCharacterSteps({
         const rules = setting?.encumbrance;
         // The load as the Pack tab counts it (C-D1), the GM's Carrying treasure switch included (C-D2).
         // No purse yet (FB-11): coin goes only to an approved character, and this is a draft.
-        const load = rules ? carrierLoad(data.lines, c.id, rules, data.mode, data.treasureSwitch, null) : null;
+        const load = rules ? readCarried({ campaign: characterLoad(rules, data.mode, c.id, data.treasureSwitch), lines: data.lines, carrierId: c.id, purse: null }).load : null;
         // The coin's "from …" names the pick that added it (cw-11, rc-2).
         const pickName = (listId: string) => {
           const trait = traits.find((t) => t.id === listId);

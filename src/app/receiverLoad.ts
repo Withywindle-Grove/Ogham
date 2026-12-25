@@ -3,7 +3,7 @@
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { loadInventory, loadInventorySettings } from '../modules/inventory/inventory.ts';
-import { carrierLoad } from '../modules/inventory/packView.ts';
+import { campaignLoad, readCarried } from '../modules/inventory/carriedReading.ts';
 import { loadPurse } from '../modules/inventory/purse.ts';
 import { overLimitWords } from '../modules/inventory/stashTake.ts';
 import { loadTreasureSwitches } from '../modules/inventory/treasureSwitch.ts';
@@ -21,5 +21,6 @@ export async function receiverOverLimit(db: Db, user: CurrentUser, campaignId: s
   ]);
   if (!inventory || !setting) return null;
   const lines = inventory.lines.filter((l) => l.actorId === actorId);
-  return overLimitWords(carrierLoad(lines, actorId, setting.encumbrance, settings.mode, switches?.get(actorId) ?? null, purse));
+  const campaign = campaignLoad(setting.encumbrance, settings.mode, switches ?? undefined);
+  return overLimitWords(readCarried({ campaign, lines, carrierId: actorId, purse }).load);
 }

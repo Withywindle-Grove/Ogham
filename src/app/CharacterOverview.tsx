@@ -13,7 +13,8 @@ import { isCastLight, leftWords, lightState, secondsLeft } from '../modules/expe
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
-import { atHandLines, carrierLoad } from '../modules/inventory/packView.ts';
+import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
+import { atHandLines } from '../modules/inventory/packView.ts';
 import { hasModeButton, modeLine, modeState, weaponModesOf } from '../modules/inventory/weaponModes.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { bonusWords } from '../modules/characters/hp.ts';
@@ -116,7 +117,7 @@ export function CharacterOverview({
   }, [db, character.campaignId, character.id, refresh]);
   const load: CarriedLoad = useMemo(() => {
     if (!rules) return { mode: 'none' };
-    return carrierLoad(lines, character.id, rules, encumbranceModeOf(settings), treasureSwitch, purse);
+    return readCarried({ campaign: characterLoad(rules, encumbranceModeOf(settings), character.id, treasureSwitch), lines, carrierId: character.id, purse }).load;
   }, [lines, character.id, rules, settings, treasureSwitch, purse]);
   const speed = load.mode === 'coin' || load.mode === 'slot' ? (load.tier?.movement ?? null) : null;
   const atHand = setting ? atHandLines(lines.filter((l) => l.approval === 'approved'), setting.charges) : [];

@@ -28,7 +28,8 @@ import {
   type NamedCarrier,
 } from '../modules/inventory/inventory.ts';
 import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
-import { atHandAction, atHandLines, carrierLoad, countWords, inWeaponBlock, isSeparate, lightCarriesUse, possessive, shownName } from '../modules/inventory/packView.ts';
+import { campaignLoad, readCarried } from '../modules/inventory/carriedReading.ts';
+import { atHandAction, atHandLines, countWords, inWeaponBlock, isSeparate, lightCarriesUse, possessive, shownName } from '../modules/inventory/packView.ts';
 import { PackAddItem } from './PackAddItem.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { forgetCampaignSetting, loadCampaignSetting, useRulesEpoch } from './campaignSetting.ts';
@@ -449,8 +450,8 @@ function PackTab({
   const coinOf = (actorId: string): Coins | null => (stored !== undefined ? (stored?.pack?.purses.get(actorId) ?? null) : read?.of === actorId ? read.coins : null);
   const loadOf = (carrier: NamedCarrier | null, from = loaded): CarriedLoad => {
     if (!rules || !carrier?.actorId) return { mode: 'none' } as CarriedLoad;
-    const treasureOf: TreasureSwitch = from && from !== 'error' ? (from.treasure.get(carrier.actorId) ?? null) : null;
-    return carrierLoad(linesOf(carrier, from), carrier.actorId, rules, mode, treasureOf, coinOf(carrier.actorId));
+    const campaign = campaignLoad(rules, mode, from && from !== 'error' ? from.treasure : undefined);
+    return readCarried({ campaign, lines: linesOf(carrier, from), carrierId: carrier.actorId, purse: coinOf(carrier.actorId) }).load;
   };
   const carried = loadOf(main);
   /** A give past the receiver's limit, in words (#1672): their load with the thing added, a container with what it holds. */
