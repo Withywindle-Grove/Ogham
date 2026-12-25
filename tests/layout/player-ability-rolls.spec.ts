@@ -12,9 +12,12 @@
 //      pop-up, the long name's included; the block's own pop-up carries it after the words.
 //   5. Reached with Tab, a row with a figure shows the app's own focus ring (finding 6).
 //   6. Nothing spills sideways, and the page's own layout checks find nothing.
+//   7. On the new page (`new=player`; page 99, 99-P1, P10, approved 2026-12-22) a pinned ability with uses shows its
+//      figure in its row at the left; its pop-up and the open book of Abilities carry the Roll line.
+// Purposes 1, 2, 4 and 5 are of today's pinned list, which goes with #1850; 3 and 7 open the new page.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { allOf, layoutProblems } from './checks.ts';
+import { allOf, layoutProblems, waitForSettled } from './checks.ts';
 import { openFullSheetFromMenu } from './fullSheetMenu.ts';
 
 const SIZES = [
@@ -29,6 +32,14 @@ async function openPlayer(page: Page) {
   await page.goto('/layout.html?as=player&p1=rolls');
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   await expect(list(page).locator('.pinned-box--block')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** The new page, its pinned ability shown. */
+async function openNewPage(page: Page) {
+  await page.goto('/layout.html?as=player&new=player&p1=rolls');
+  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+  await expect(page.locator('.player-page .hand-row').filter({ hasText: 'Lantern oath' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -103,7 +114,7 @@ for (const scheme of ['light', 'dark'] as const) {
       test(`3, 6. the full sheet's rows (${size.name}, ${scheme})`, async ({ page }) => {
         // The full sheet's own page is reached from the menu on a phone and a portrait tablet (fullSheetMenu.ts).
         await page.setViewportSize(size.name === 'tablet' ? { width: 768, height: 1024 } : { width: size.width, height: size.height });
-        await openPlayer(page);
+        await openNewPage(page);
         await openFullSheetFromMenu(page);
         const abilities = page.getByRole('region', { name: 'Abilities' });
         const traits = page.getByRole('region', { name: 'Traits' });
@@ -156,6 +167,43 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(await words.evaluate((el, other) => !!(el.compareDocumentPosition(other!) & Node.DOCUMENT_POSITION_FOLLOWING), await roll.elementHandle())).toBe(true);
         await sheet.screenshot({ path: `test-results/layout-screens/53-2-popup-block-${size.name}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
+      });
+
+      test(`7. the new page: the figure in the row, the Roll line in its pop-up and in the book (${size.name}, ${scheme})`, async ({ page }) => {
+        await page.setViewportSize({ width: size.width, height: size.height });
+        await openNewPage(page);
+        const row = page.locator('.player-page .hand-row').filter({ hasText: 'Lantern oath' });
+        const figure = row.locator('.list-row__value');
+        await expect(figure).toHaveText('35%');
+        const [f, words] = [(await figure.boundingBox())!, (await row.locator('.hand-row__words').boundingBox())!];
+        expect(f.height).toBeLessThanOrEqual(40);
+        expect(f.x + f.width).toBeLessThanOrEqual(words.x + words.width + 1);
+        expect(await layoutProblems(page)).toEqual([]);
+        const rollOf = (part: Locator) => part.locator('.book-line', { has: page.locator('.book-label', { hasText: /^Roll$/ }) });
+
+        await row.locator('.hand-row__open').click();
+        const popup = page.getByRole('dialog', { name: 'Lantern oath' });
+        await expect(rollOf(popup).locator('.roll-row')).toHaveText('Roll d100: 35 or lower succeeds.');
+        await waitForSettled(page, 'the pop-up');
+        await page.screenshot({ path: `test-results/layout-screens/player-ability-roll-popup-${size.name}-${scheme}.png` });
+        expect(await layoutProblems(page)).toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect(popup).toHaveCount(0);
+
+        await page.getByRole('button', { name: 'Character', exact: true }).click();
+        await page.getByRole('button', { name: 'Abilities', exact: true }).click();
+        const book = page.getByRole('dialog', { name: 'Abilities' });
+        for (const [name, line] of [
+          ['Water sense', 'Roll d6: 2 or lower succeeds.'],
+          [LONG, 'Roll d6: 5 or higher succeeds.'],
+        ] as const) {
+          await book.getByRole('button', { name, exact: true }).click();
+          await expect(book.getByRole('heading', { name })).toBeVisible();
+          await expect(rollOf(book).locator('.roll-row')).toHaveText(line);
+          await waitForSettled(page, 'the open book');
+          expect(await layoutProblems(page)).toEqual([]);
+          if (size.name === 'phone') await book.getByRole('button', { name: 'Back to Abilities' }).click();
+        }
       });
 
       test(`5. a row with a figure shows the focus ring (${size.name}, ${scheme})`, async ({ page }) => {

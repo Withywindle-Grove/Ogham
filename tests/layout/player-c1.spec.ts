@@ -1,18 +1,20 @@
 // Row C1 of plans/test-feedback-2026-11-19.md (tfn-1, tfn-2; mockup page M1, frames M1a to M1f, approved 2026-11-19
 // with fixes): the Player tab's notices box and its sheet, in a real browser. On a tablet and a PC the box is gone since
-// the Menu bar (mpd-3, #1168): the bar's Notices counts the notices and opens the same sheet. Purposes, each a test below:
+// the Menu bar (mpd-3, #1168): the bar's Notices counts the notices and opens the same sheet. On the new page
+// (`new=player`; page 99, 99-Q2, approved 2026-12-22) the box is gone on a phone too: every test but 3 and 6 opens the
+// new page. 3 and 6 are of today's box on a phone, which goes with #1850. Purposes, each a test below:
 //   1. Tablet: with "No light" standing (The Weary Causeway, nothing to light), the bar's Notices does not count it
 //      (it moved to the player's "!", notices-for-the-gm, 92-11), the "!" holds it, the head has no box and no strip.
 //   2. Tablet: with nothing, Notices has no badge and is named "Notices"; a tap opens "Nothing new." (never a dead
-//      button); under the head the two columns start level (la-11).
+//      button); under the head the two columns start level (99-P1).
 //   3. Phone: the box with nothing is quiet and with something lit, and the two stay apart with the hue taken away: the
 //      lit box's edge is heavier and its words bold (never the glow alone).
 //   4. "No light" is in the Urgent pop-up behind the "!" (92-11, 92-P4), the pop-up on screen, inside 375 px.
 //   5. The weather roll can be entered from the Urgent pop-up (a roll the GM asks for now, 92-11): the box for the dice
 //      and Enter roll, the item then gone.
 //   6. "Opening…" and the offline line are not in the box (the screen's own lines stay where they are).
-//   7. A change waiting for the GM and a long level title (p1=bare): the head, its line and the box stay inside the
-//      screen; the change is in the sheet. (A long name and nine statuses: player-c2.spec.ts's messy test.)
+//   7. A change waiting for the GM and a long level title (p1=bare): the header and the head stay inside the screen;
+//      Notices counts the change; the change is in the sheet. (A long name and nine statuses: player-c2.spec.ts's messy test.)
 //   8. Two notices (p1=finish): "1 of 2", Next and Back; "To finish"'s step opens as a Sheet, its own form on the
 //      Player tab before C1, over the Notices sheet, on screen and inside 375 px.
 //   9. Turning a tablet (1180 to 820 and back): an open Urgent pop-up stays open and a half-typed weather roll stays
@@ -29,13 +31,24 @@ const SIZES = [
 ] as const;
 const SCHEMES = ['light', 'dark'] as const;
 
-/** Where the notices open: the box on a phone, the bar's Notices on a tablet and a PC (mpd-3). */
-const opener = (page: Page) => page.locator('.notices-box, .top-row--menu-bar .notices-button').first();
+/** Where the notices open: the header's Notices, at every width (99-Q2; mpd-3). */
+const opener = (page: Page) => page.locator('.top-row .notices-button').first();
 
+/** The new page (page 99). */
 async function open(page: Page, url: string, campaign: RegExp) {
-  await page.goto(url);
+  await page.goto(`${url}&new=player`);
   await page.getByRole('button', { name: campaign }).click();
   await expect(opener(page)).toBeVisible();
+  await expect(page.locator('.player-page')).toBeVisible();
+  await expect(page.getByText('Opening…')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** Today's page on a phone, with its notices box: it goes with #1850. */
+async function openToday(page: Page, url: string, campaign: RegExp) {
+  await page.goto(url);
+  await page.getByRole('button', { name: campaign }).click();
+  await expect(page.locator('.notices-box')).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -68,7 +81,7 @@ for (const scheme of SCHEMES) {
       await expect(notices.locator('.notices-button__badge')).toHaveCount(0);
       await expect(page.locator('.notices-box')).toHaveCount(0);
       await expect(page.locator('.notice-strip')).toHaveCount(0);
-      await expect(page.locator('.player__pane--play .no-light')).toHaveCount(0);
+      await expect(page.locator('.player-page .no-light')).toHaveCount(0);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '.player')).toEqual([]);
     });
@@ -79,10 +92,12 @@ for (const scheme of SCHEMES) {
       const notices = page.locator('.top-row--menu-bar').getByRole('button', { name: 'Notices', exact: true });
       await expect(notices).toBeVisible();
       await expect(notices.locator('.notices-button__badge')).toHaveCount(0);
-      // Under the head the columns start level (79-11, la-5): the Scores tile tops level with the hit points (la-11).
-      const scores = await boxOf(page, ".player__right .sheet__section[aria-label='Scores']");
+      // Under the head the columns start level (99-P1): the light's tile tops level with the hit points.
+      await expect(page.locator('.player-tiles__light')).toBeVisible();
+      const light = await boxOf(page, '.player-tiles__light');
       const hp = await boxOf(page, '.vitals__hp');
-      expect(Math.abs(scores.y - hp.y)).toBeLessThanOrEqual(1);
+      expect(light.x).toBeGreaterThanOrEqual(hp.x + hp.width);
+      expect(Math.abs(light.y - hp.y)).toBeLessThanOrEqual(1);
       // A tap with nothing opens "Nothing new." (never a dead button).
       await notices.click();
       await expect(page.getByRole('dialog', { name: 'Notices' }).getByText('Nothing new.')).toBeVisible();
@@ -97,9 +112,9 @@ for (const scheme of SCHEMES) {
           const patch = getComputedStyle(el.querySelector('.notices-box__patch')!);
           return { edge: parseFloat(s.borderTopWidth), weight: Number(s.fontWeight), glow: patch.boxShadow !== 'none' };
         });
-      await open(page, '/layout.html?as=player&p1=1', /The Storm Lantern Road/);
+      await openToday(page, '/layout.html?as=player&p1=1', /The Storm Lantern Road/);
       const quiet = await look();
-      await open(page, '/layout.html?as=player&p1=bare', /The Storm Lantern Road/);
+      await openToday(page, '/layout.html?as=player&p1=bare', /The Storm Lantern Road/);
       const lit = await look();
       expect(quiet.glow).toBe(false);
       expect(lit.glow).toBe(true);
@@ -141,9 +156,10 @@ for (const scheme of SCHEMES) {
       test(`a waiting change and a long title: the head and the notices inside the screen (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await open(page, '/layout.html?as=player&p1=bare', /The Storm Lantern Road/);
-        if (size.name === 'phone') await expect(page.locator('.notices-box')).toHaveText('Waiting for your GM: Muscle 15 → 16');
-        else await expect(opener(page)).toHaveAccessibleName('Notices, 1 new');
-        for (const r of await page.locator('.player-head *, .notices-box').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right))) expect(r).toBeLessThanOrEqual(size.width);
+        await expect(opener(page)).toHaveAccessibleName('Notices, 1 new');
+        const parts = page.locator('.top-row *, .player-page__top *');
+        expect(await parts.count()).toBeGreaterThan(0);
+        for (const r of await parts.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right))) expect(r).toBeLessThanOrEqual(size.width);
         expect(await layoutProblems(page)).toEqual([]);
         await page.screenshot({ path: `test-results/c1/head-${size.name}-${scheme}.png` });
         await opener(page).click();
@@ -157,8 +173,7 @@ for (const scheme of SCHEMES) {
       test(`two notices, Next and Back; "To finish"'s step opens as a Sheet over the Notices sheet, on screen (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await open(page, '/layout.html?as=player&p1=finish', /The Storm Lantern Road/);
-        if (size.name === 'phone') await expect(page.locator('.notices-box')).toHaveText('2 notices');
-        else await expect(opener(page)).toHaveAccessibleName('Notices, 2 new');
+        await expect(opener(page)).toHaveAccessibleName('Notices, 2 new');
         await opener(page).click();
         const sheet = page.getByRole('dialog', { name: 'Notices' });
         await expect(sheet.getByText('1 of 2')).toBeVisible();
@@ -189,7 +204,7 @@ for (const scheme of SCHEMES) {
 
     test(`"Opening…" and the offline line are never in the box (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: SIZES[0].width, height: SIZES[0].height });
-      await open(page, '/layout.html?as=player&p1=messy', /The Storm Lantern Road/);
+      await openToday(page, '/layout.html?as=player&p1=messy', /The Storm Lantern Road/);
       await page.locator('.notices-box').click();
       const sheet = page.getByRole('dialog', { name: 'Notices' });
       await expect(sheet).toBeVisible();
