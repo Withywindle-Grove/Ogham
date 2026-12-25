@@ -245,6 +245,15 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   const { visits, herePlace } = start;
   const packId = String(herePlace.data.pack_id);
   const herePlaceId = String(herePlace.data.id);
+  // The groups whose current place is this one (each group's newest visit not moved on).
+  const groupsHere = new Set<number>();
+  const seenGroups = new Set<number>();
+  for (const v of visits.data ?? []) {
+    const g = Number(v.group_number);
+    if (seenGroups.has(g)) continue;
+    seenGroups.add(g);
+    if (String(v.place_id) === herePlaceId) groupsHere.add(g);
+  }
   // The place's entry: by the id it was made with, else the entry that replaced that id (#315 part c; nothing rewritten).
   const madeAs = String(herePlace.data.pack_entry_id);
   let hereEntry = madeAs;
@@ -267,15 +276,6 @@ export async function loadMoveOn(db: Db, campaignId: string, expeditionId: strin
   let hereRow = firstHere;
   const whole = rowsOf(routeRead);
   if (!whole || hereRow.kind === 'couldNotRead' || !renames || !states || !doors || !reveals || !groups) return null;
-  // The groups whose current place is this one (each group's newest visit not moved on); a group nobody is in is nowhere.
-  const groupsHere = new Set<number>();
-  const seenGroups = new Set<number>();
-  for (const v of visits.data ?? []) {
-    const g = Number(v.group_number);
-    if (seenGroups.has(g)) continue;
-    seenGroups.add(g);
-    if (String(v.place_id) === herePlaceId && groups.has(g)) groupsHere.add(g);
-  }
   const renamed = renames.get(madeAs);
   if (hereRow.kind === 'nothing' && renamed) {
     hereEntry = renamed;
