@@ -6,6 +6,7 @@ import { divideStash } from '../../modules/inventory/stashDivide.ts';
 import type { CarrierRef } from '../../modules/inventory/inventory.ts';
 import { editCharacter, type CharacterRef } from '../../modules/characters/commands.ts';
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
+import { movePoints } from '../../modules/characters/movePoints.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
 import { addToPartyXp, giveXp, shareOutPartyXp } from '../../modules/characters/partyXp.ts';
 import { giveLevel } from '../../modules/characters/levelUpData.ts';
@@ -88,6 +89,15 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
   }),
   rowCase('a player takes bonus hit points', grantBonusHp, 'player', (w) => ({ character: wrenRef(w), amount: 3, source: { name: 'Eel blessing' }, ends: 'rest' as const })),
   rowCase("a player saves a detail of their character's", editCharacter, 'player', (w) => ({ character: wrenRef(w), changes: { notes: 'Owes the ferryman a favour.' } })),
+  // Skill points moved after approval (PLT11, #1826): the character's own row.
+  rowCase("a player moves their character's skill points", movePoints, 'player', (w) => {
+    const klass = { id: 'lamplighter', name: 'Lamplighter', skills: { die: 'd6', rollMode: 'x-in-6', names: { WL: 'Wick lore', SB: 'Soft boots' }, points: { atStart: 3, perLevel: 1, base: 1, best: 3 } } };
+    w.fake.tables.packs.push({ id: 'pack-lamps', owner_user_id: w.gm.id, campaign_id: null, name: 'Lamp rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-12-25T12:00:00Z', extra_meta: {} });
+    w.fake.tables.library_entries.push({ id: 'entry-lamplighter', pack_id: 'pack-lamps', pack_entry_id: 'lamplighter', kind: 'class', name: 'Lamplighter', data: klass });
+    w.fake.tables.campaign_packs.push({ id: 'link-lamps', campaign_id: w.campaignId, pack_id: 'pack-lamps', pack_name: 'Lamp rules', option_choices: {}, overrides: {}, priority: 1 });
+    Object.assign(w.fake.tables.actors.find((a) => a.id === w.wrenId)!, { level: 1, classes: [{ classRef: 'lamplighter', level: 1, xp: 0 }], expertise: { WL: 2, SB: 1 } });
+    return { character: wrenRef(w), seen: { WL: 2, SB: 1 }, points: { WL: 1, SB: 2 } };
+  }),
   rowCase("a player changes their draft's class from the review", redoCreation, 'player', (w) => {
     const moss = w.fake.addCharacter(w.campaignId, 'Moss', { ownerId: w.player.id, approval: 'draft' });
     const draft = w.fake.tables.actors.find((a) => a.id === moss)!;
