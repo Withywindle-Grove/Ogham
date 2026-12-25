@@ -4,18 +4,18 @@
 // other magic item's in each shown row (#2027, …_fix_2027_names_in_shown_rows.sql). Held to the database by magicRows,
 // magicRowsWhere, magicRowsNamed and magicRowsElsewhere.scenario.ts (src/testing/scenarios).
 // The copies, checked by the function-lineage check:
-// mirrors: private.magic_key from 20261226020602_scene_2090_encounter_magic.sql
-// mirrors: private.magic_spot from 20261226021122_scene_2113_sent_items_written_down.sql
-// mirrors: private.magic_item_for from 20261226021122_scene_2113_sent_items_written_down.sql
-// mirrors: private.keep_magic_item from 20261226021122_scene_2113_sent_items_written_down.sql
-// mirrors: private.tie_magic_line from 20261223120000_m2_1665_magic_rows_shown.sql
-// mirrors: private.tie_sent_magic from 20261226021122_scene_2113_sent_items_written_down.sql
-// mirrors: public.show_magic_row from 20261223120000_m2_1665_magic_rows_shown.sql
-// mirrors: public.magic_item_rows from 20261223120000_m2_1665_magic_rows_shown.sql
-// mirrors: public.magic_rows_shown from 20261226010105_fix_2027_names_in_shown_rows.sql
-// mirrors: private.keep_magic_names from 20261226000105_fix_1960_magic_item_names.sql
-// mirrors: private.keep_names_in_place_row from 20261226010105_fix_2027_names_in_shown_rows.sql
-// mirrors: private.place_words_read from 20261226010105_fix_2027_names_in_shown_rows.sql
+// mirrors: private.magic_key from 20261226021629_scene_2090_encounter_magic.sql
+// mirrors: private.magic_spot from 20261226021638_scene_2113_sent_items_written_down.sql
+// mirrors: private.magic_item_for from 20261226021638_scene_2113_sent_items_written_down.sql
+// mirrors: private.keep_magic_item from 20261226021638_scene_2113_sent_items_written_down.sql
+// mirrors: private.tie_magic_line from 20261226021549_m2_1665_magic_rows_shown.sql
+// mirrors: private.tie_sent_magic from 20261226021638_scene_2113_sent_items_written_down.sql
+// mirrors: public.show_magic_row from 20261226021549_m2_1665_magic_rows_shown.sql
+// mirrors: public.magic_item_rows from 20261226021549_m2_1665_magic_rows_shown.sql
+// mirrors: public.magic_rows_shown from 20261226021608_fix_2027_names_in_shown_rows.sql
+// mirrors: private.keep_magic_names from 20261226021604_fix_1960_magic_item_names.sql
+// mirrors: private.keep_names_in_place_row from 20261226021608_fix_2027_names_in_shown_rows.sql
+// mirrors: private.place_words_read from 20261226021608_fix_2027_names_in_shown_rows.sql
 import { magicRowsOf, type MagicRow } from '../../modules/library/magicRows.ts';
 import { locationNow, type BookRowTables } from './bookRowShows.ts';
 import { covered, faceOf, isObject, itemIdOf, list, nameOf, patternOf, says, words, type Named } from './magicWords.ts';

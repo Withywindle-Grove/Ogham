@@ -19,8 +19,8 @@ import { endHook, type SendGiver } from '../../modules/library/sentHooks.ts';
 import { beside, BODY, byTheWeir, everything, MARKS, MARROW, packOf, send, tallow, TALLOW, type HookData, type Weir } from './eelWeir.ts';
 import { leaksIn, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223110000_hook_1728_giver_and_end.sql';
-const KEEP_SEND_GIVER = 'private.keep_send_giver of supabase/migrations/20261226010405_scene_2058_person_box.sql';
+const MIGRATION = 'supabase/migrations/20261226021547_hook_1728_giver_and_end.sql';
+const KEEP_SEND_GIVER = 'private.keep_send_giver of supabase/migrations/20261226021621_scene_2058_person_box.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/hook-1728-giver-and-end.test.ts' });
 const giverMirrors = { rule: KEEP_SEND_GIVER, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/hidden-canary.test.ts' };
 

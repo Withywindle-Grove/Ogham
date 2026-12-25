@@ -1,6 +1,6 @@
 // The stand-in's copy of how a hidden door is sent as plain wall (hard rule 5): the walls of a level in one form that does
 // not say where a door was. Used by dungeonDoors.ts. The copy, checked by the function-lineage check:
-// mirrors: private.walls_joined from 20261223200000_m11_1791_dungeon_doors.sql
+// mirrors: private.walls_joined from 20261226021554_m11_1791_dungeon_doors.sql
 import type { GridWall } from '../../modules/expedition/dungeonMaps.ts';
 import { wallPieces } from '../../modules/expedition/levelFile.ts';
 

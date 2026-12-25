@@ -12,7 +12,7 @@ import { loadRests } from '../../modules/expedition/statusPlay.ts';
 import type { CampaignHandle, CharacterHandle } from './sceneBuilder.ts';
 import type { Scenario, ScenarioContext, Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223185000_m6_1662_group_rest.sql';
+const MIGRATION = 'supabase/migrations/20261226021553_m6_1662_group_rest.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m6-1662-group-rest.test.ts' });
 
 const refOf = (c: CharacterHandle): CharacterRef => ({ id: c.id, campaignId: c.campaignId, ownerType: c.ownerId ? 'user' : 'gm', ownerUserId: c.ownerId, approval: 'approved', archived: false });

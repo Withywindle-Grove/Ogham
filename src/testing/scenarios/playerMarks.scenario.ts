@@ -21,7 +21,7 @@ import { giveRumour } from '../../modules/library/rumours.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223020000_m7_1658_put_away_archive_notes.sql';
+const MIGRATION = 'supabase/migrations/20261226021543_m7_1658_put_away_archive_notes.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m7-1658-put-away-archive-notes.test.ts' });
 
 const HOOK = 'Three lanterns went dark along the weir.';

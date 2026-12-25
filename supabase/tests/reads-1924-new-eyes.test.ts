@@ -1,4 +1,4 @@
-// The players' reads of a place follow the GM's new eyes (#1924; migration 20261223235000_reads_1924_new_eyes.sql). What a
+// The players' reads of a place follow the GM's new eyes (#1924; migration 20261226021558_reads_1924_new_eyes.sql). What a
 // player and a GM meet through the app are the shared scenarios' (src/testing/scenarios/placeReads.scenario.ts, run on
 // this database by scenarios.test.ts). Here: what only the real database can answer. Invented names.
 //   Purpose:

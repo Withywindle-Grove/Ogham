@@ -11,7 +11,7 @@ import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle, Row } from './sceneBuilder.ts';
 import { readText, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223235000_reads_1924_new_eyes.sql';
+const MIGRATION = 'supabase/migrations/20261226021558_reads_1924_new_eyes.sql';
 export const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/reads-1924-new-eyes.test.ts' });
 
 export function heronPack(locations: Row[], more: Row = {}): ReadPack {

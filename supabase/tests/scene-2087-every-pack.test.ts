@@ -1,5 +1,5 @@
 // The hooks and rumours of every pack, not only the adventures' (#2087; Francis, 23 Dec 2026: "Show all hooks and rumors,
-// gm decides what players see"; migration 20261226020503). A throwaway database or CI's; invented content. The setting
+// gm decides what players see"; migration 20261226021628). A throwaway database or CI's; invented content. The setting
 // pack here comes in through the database's own import, its rumours table and its hook both marked open to players
 // ("gmOnly": false), which the app's own check refuses. What it checks:
 //   1. before the GM sends anything, no player reads the setting pack's hook or its rumours table by any read of the

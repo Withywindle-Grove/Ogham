@@ -1,5 +1,5 @@
 // What comes with a sent hook (#1728; docs/specs/scene-build.md, SB17 "Quest";
-// supabase/migrations/20261223110000_hook_1728_giver_and_end.sql): who gave it, and the GM ending it. The
+// supabase/migrations/20261226021547_hook_1728_giver_and_end.sql): who gave it, and the GM ending it. The
 // players' notices and the Quest sheet read both (#1691); the GM's hooks come with their own ticket. Where and when a
 // hook was given is `loadSendPlaces` (src/modules/expedition/playerMarks.ts).
 import { defineCommand, fromError, isGm, ok, type CommandResult } from '../../core/commands.ts';

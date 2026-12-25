@@ -2,16 +2,16 @@
 // players, a person's box, a creature's title, a mentor's name, an encounter's other side, the XP of foes and a table's
 // title in a check's record (#2155). Held to the database by
 // src/testing/scenarios/personNames.scenario.ts, bookRowShows.scenario.ts and checkTitles.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.players_alias from 20261226010405_scene_2058_person_box.sql
-// mirrors: private.pack_being from 20261226010405_scene_2058_person_box.sql
-// mirrors: private.person_shown_name from 20261226010405_scene_2058_person_box.sql
-// mirrors: private.person_for_players from 20261226010405_scene_2058_person_box.sql
-// mirrors: private.mentor_players_name from 20261226010405_scene_2058_person_box.sql
-// mirrors: private.encounter_players_name from 20261226021227_scene_2164_met_name.sql
-// mirrors: private.goes_by from 20261226021227_scene_2164_met_name.sql
-// mirrors: private.met_name from 20261226021227_scene_2164_met_name.sql
-// mirrors: private.foes_players_names from 20261226010405_scene_2058_person_box.sql
-// mirrors: private.check_players_titles from 20261226021025_scene_2155_check_titles.sql
+// mirrors: private.players_alias from 20261226021621_scene_2058_person_box.sql
+// mirrors: private.pack_being from 20261226021621_scene_2058_person_box.sql
+// mirrors: private.person_shown_name from 20261226021621_scene_2058_person_box.sql
+// mirrors: private.person_for_players from 20261226021621_scene_2058_person_box.sql
+// mirrors: private.mentor_players_name from 20261226021621_scene_2058_person_box.sql
+// mirrors: private.encounter_players_name from 20261226021640_scene_2164_met_name.sql
+// mirrors: private.goes_by from 20261226021640_scene_2164_met_name.sql
+// mirrors: private.met_name from 20261226021640_scene_2164_met_name.sql
+// mirrors: private.foes_players_names from 20261226021621_scene_2058_person_box.sql
+// mirrors: private.check_players_titles from 20261226021637_scene_2155_check_titles.sql
 type Row = Record<string, unknown>;
 
 export interface PersonTables {

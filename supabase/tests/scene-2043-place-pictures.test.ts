@@ -1,4 +1,4 @@
-// A picture in a place's text, shown to a group (#2043; migration 20261226010507_scene_2043_place_pictures.sql). What a
+// A picture in a place's text, shown to a group (#2043; migration 20261226021623_scene_2043_place_pictures.sql). What a
 // player and a GM meet through the app is the shared scenarios' (placePictures.scenario.ts in src/testing/scenarios, run
 // on this database by scenarios.test.ts). Here: what no import writes, so only the real database can answer. A local
 // stack or the TEST project; invented names.

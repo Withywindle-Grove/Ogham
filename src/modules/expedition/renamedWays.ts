@@ -1,7 +1,7 @@
 // What the GM did to a way, read through a pack update's rename (#1822; hard rule 5): shown or hidden again (`way_reveals`),
 // let through or opened (`way_states`), its door's state (`door_states`). Each is kept under the route's pack id at the
 // time, and no stored id is rewritten. The same rule as the database's private.route_ids_before and the reads built on it
-// (supabase/migrations/20261224034000_ways_1822_renamed_ways.sql), so that the GM never reads "shown" of a way the
+// (supabase/migrations/20261226021601_ways_1822_renamed_ways.sql), so that the GM never reads "shown" of a way the
 // players do not have:
 //   * the mark under the route's id now decides;
 //   * with none, the marks under the ids it had before (`replaces`) count only when every one of those ids has a mark and

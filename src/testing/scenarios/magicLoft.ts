@@ -11,7 +11,7 @@ import { readPackJson, type ReadPack } from '../../modules/library/packFile.ts';
 import type { CampaignHandle, CharacterHandle, Row } from './sceneBuilder.ts';
 import { logRead, newestLine, readText, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223120000_m2_1665_magic_rows_shown.sql';
+const MIGRATION = 'supabase/migrations/20261226021549_m2_1665_magic_rows_shown.sql';
 export const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m2-1665-magic-rows-shown.test.ts' });
 
 export const KEEN = { id: 'sl-keen', lead: 'Keen', text: 'Its edge never dulls.' };

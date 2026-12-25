@@ -11,7 +11,7 @@ export const scenarios: Scenario[] = [
   {
     says: "a suggestion taken back once its writer's character is out of play is in the log of its writer and the GM, and in no other player's: not the caller's of another group",
     mirrors: {
-      rule: 'private.log_audience_scene_suggestions in supabase/migrations/20261226000425_fix_2018_suggestion_readers_and_times.sql',
+      rule: 'private.log_audience_scene_suggestions in supabase/migrations/20261226021606_fix_2018_suggestion_readers_and_times.sql',
       test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/fix-2018-suggestion-readers-and-times.test.ts',
     },
     async run(ctx) {

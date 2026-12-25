@@ -13,7 +13,7 @@ import { alts, copyOf, everything, fenPack, inTheFen, keepPicture, PNG, refusal,
 import type { Row } from './sceneBuilder.ts';
 import { leaksIn, logRead, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261226010507_scene_2043_place_pictures.sql';
+const MIGRATION = 'supabase/migrations/20261226021623_scene_2043_place_pictures.sql';
 const mirrors = { rule: `private.entry_picture, the check of public.picture_shows.entry_kind in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/scene-2043-place-pictures.test.ts' };
 
 const LAMPS_ALT = 'Two lit lamps under low beams.';

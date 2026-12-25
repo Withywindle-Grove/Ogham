@@ -1,4 +1,4 @@
-// M4 of the Scene build (#1663; migration 20261223113000_m4_1663_region_switches_and_way.sql): the GM's way of exploring
+// M4 of the Scene build (#1663; migration 20261226021548_m4_1663_region_switches_and_way.sql): the GM's way of exploring
 // for a place, the Region's two switches, and what players read of them. The rules a player and a GM meet through the app
 // are the shared scenarios' (src/testing/scenarios/exploration.scenario.ts, run on this database by scenarios.test.ts).
 // Here: what only the real database can answer. A local stack or the TEST project; invented names.

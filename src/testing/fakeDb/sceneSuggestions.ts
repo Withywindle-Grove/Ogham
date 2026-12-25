@@ -1,14 +1,14 @@
 // The stand-in's copy of a player's suggestions (M8 part 2 of the Scene build, #1661; …_m8s_1661_suggestions.sql). Held to
 // the database by src/testing/scenarios/sceneSuggestions.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.scene_player_group from 20261223140000_m8s_1661_suggestions.sql
-// mirrors: private.scene_caller from 20261223140000_m8s_1661_suggestions.sql
-// mirrors: private.suggested_travel from 20261223140000_m8s_1661_suggestions.sql
-// mirrors: private.scene_suggestion_rules from 20261223140000_m8s_1661_suggestions.sql
-// mirrors: public.send_scene_suggestion from 20261226000425_fix_2018_suggestion_readers_and_times.sql
-// mirrors: public.pass_on_scene_suggestion from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
-// mirrors: public.put_away_scene_suggestion from 20261225120000_fix_1957_suggestions_and_hidden_parent.sql
-// mirrors: public.scene_suggestions_now from 20261223140000_m8s_1661_suggestions.sql
-// mirrors: private.end_scene_suggestions from 20261223140000_m8s_1661_suggestions.sql
+// mirrors: private.scene_player_group from 20261226021550_m8s_1661_suggestions.sql
+// mirrors: private.scene_caller from 20261226021550_m8s_1661_suggestions.sql
+// mirrors: private.suggested_travel from 20261226021550_m8s_1661_suggestions.sql
+// mirrors: private.scene_suggestion_rules from 20261226021550_m8s_1661_suggestions.sql
+// mirrors: public.send_scene_suggestion from 20261226021606_fix_2018_suggestion_readers_and_times.sql
+// mirrors: public.pass_on_scene_suggestion from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
+// mirrors: public.put_away_scene_suggestion from 20261226021603_fix_1957_suggestions_and_hidden_parent.sql
+// mirrors: public.scene_suggestions_now from 20261226021550_m8s_1661_suggestions.sql
+// mirrors: private.end_scene_suggestions from 20261226021550_m8s_1661_suggestions.sql
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 

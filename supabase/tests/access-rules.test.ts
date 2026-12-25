@@ -311,8 +311,10 @@ describe('invites', () => {
     expect((await actual('invites', invite.id)).status).toBe('accepted');
     expect(await visibleCount(world.newcomer, 'campaigns', world.campaignId)).toBe(1);
 
+    // Null is "not valid": not a refusal, so that a failed try stays counted (#1608).
     const reused = await world.latecomer.db.rpc('redeem_invite', { invite_code: invite.code });
-    expect(reused.error).not.toBeNull();
+    expect(reused).toMatchObject({ data: null, error: null });
+    expect(await visibleCount(world.latecomer, 'campaigns', world.campaignId)).toBe(0);
   });
 
   it("expired, revoked or made-up codes don't let anyone join", async () => {
@@ -325,7 +327,7 @@ describe('invites', () => {
     );
     for (const code of [expired.code, revoked.code, 'NOTACODE']) {
       const attempt = await world.latecomer.db.rpc('redeem_invite', { invite_code: code });
-      expect(attempt.error).not.toBeNull();
+      expect(attempt, code).toMatchObject({ data: null, error: null });
     }
     expect(await visibleCount(world.latecomer, 'campaigns', world.campaignId)).toBe(0);
   });

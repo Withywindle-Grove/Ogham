@@ -1,5 +1,5 @@
 // The fake database walks up from a place as the real one does where the pack keeps the place's parent for the GM (#1957;
-// supabase/migrations/20261225120000_fix_1957_suggestions_and_hidden_parent.sql). Invented places.
+// supabase/migrations/20261226021603_fix_1957_suggestions_and_hidden_parent.sql). Invented places.
 import { describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';

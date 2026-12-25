@@ -19,9 +19,11 @@ import { CANNOT_SEND_COIN_WORDS } from '../modules/expedition/personGive.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { loadCampaignEntries, loadCampaignPacks, type CampaignEntry } from '../modules/library/campaignPacks.ts';
+import { rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
+import { withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
 import { settingKeysOf, type SettingPack } from '../modules/expedition/settingEntries.ts';
 import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
@@ -65,13 +67,16 @@ interface Setting {
  * item is found by its bare id, and by "<meta.id>:<id>" for a find's `itemRef` naming the setting's item (EB5), so
  * that find is given as the setting's own library entry, with its weight. A pack not attached: no such key, so its
  * find goes as a one-off by its words, as built. An item's `bundle` (a whole number over 1) is kept by the same keys, so
- * a find counts whole bundles (KG-6, P-7).
+ * a find counts whole bundles (KG-6, P-7). The rules sets give the coins' and the categories' words, lowest pack first, as
+ * the stack lays them; one an option switches off gives none (#2048): marked `optionOff` in a setting in play, or left
+ * out before by `withRulesSetsInForce` where the entries come as read.
  */
-export function hoardSettingOf(entries: readonly CampaignEntry[], carriers: NamedCarrier[], packs: readonly SettingPack[] = []): Setting {
+export function hoardSettingOf(entries: readonly (CampaignEntry & { optionOff?: string })[], carriers: NamedCarrier[], packs: readonly SettingPack[] = []): Setting {
   const all = entries.filter((e) => !e.removed);
   const items = all.filter((e) => e.kind === 'item');
   const keyed: [string, CampaignEntry][] = [...items.map((e) => [e.packEntryId, e] as [string, CampaignEntry]), ...settingKeysOf(packs, items, 'item')];
-  const rulesSets = all.filter((e) => e.kind === 'rulesSet').map((e) => e.data);
+  const inForce = all.filter((e) => e.kind === 'rulesSet' && !e.optionOff);
+  const rulesSets = packs.length > 0 ? rulesSetsLowestFirst(packs, inForce) : inForce.map((e) => e.data);
   return {
     coins: denominationsOf(rulesSets),
     rulesSets,
@@ -156,7 +161,8 @@ export function useHoards({
     let live = true;
     void Promise.all([loadCampaignEntries(db, campaign.id), loadCarriers(db, campaign.id), loadCampaignPacks(db, campaign.id).catch(() => null)]).then(([entries, carriers, packs]) => {
       if (!live) return;
-      setSetting(hoardSettingOf(entries ?? [], carriers ?? [], packs ?? []));
+      // With no packs read, nothing says which rules sets are switched off: all of them as read, until the next read.
+      setSetting(hoardSettingOf(packs ? withRulesSetsInForce(packs, entries ?? []) : (entries ?? []), carriers ?? [], packs ?? []));
     });
     return () => {
       live = false;

@@ -190,7 +190,7 @@ describe('one copy a group (HO-2, hard rule 5)', () => {
     const t = await splitTable();
     const old = must(await world.admin.from('assets').insert({ campaign_id: t.campaignId, kind: 'mapView', name: 'The players’ map', visibility: 'all' }).select('id').single()).id as string;
     expect((await world.admin.storage.from(FILES_BUCKET).upload(assetPath(t.campaignId, old), new Blob(['every group'], { type: 'image/png' }), { upsert: true })).error).toBeNull();
-    expect((await world.gm.db.rpc('set_level_view', { grid: t.grid, asset: old })).error).toBeNull();
+    must(await world.admin.from('level_grids').update({ view_asset_id: old }).eq('id', t.grid).select('id').single());
     expect([await signs(world.playerA, t, old), await signs(world.playerB, t, old), await readsRow(world.playerA, old)]).toEqual([false, false, false]);
     expect(await loadLevelForPlayers(asDb(world.playerA), t.grid)).toMatchObject({ viewAssetId: null, held: false });
   });

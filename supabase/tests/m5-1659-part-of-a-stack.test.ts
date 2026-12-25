@@ -1,4 +1,4 @@
-// M5 of the Scene build (#1659; migration 20261223030000_m5_1659_part_of_a_stack.sql): part of a stack found, and Destroy
+// M5 of the Scene build (#1659; migration 20261226021544_m5_1659_part_of_a_stack.sql): part of a stack found, and Destroy
 // at a place. The rules the GM meets through the app are the shared scenarios'
 // (src/testing/scenarios/partOfAStack.scenario.ts, run on this database by scenarios.test.ts). Here: what only the real
 // database can answer. A local stack or the TEST project; invented names.

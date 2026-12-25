@@ -1,7 +1,7 @@
 // The stand-in's copy of what a send writes down (#2113; …_scene_2113_sent_items_written_down.sql): which magic item each
 // thing is, read from the pack itself while it is the version the device read. Held to the database by
 // sentItems.scenario.ts (src/testing/scenarios).
-// mirrors: private.write_down_sent from 20261226021122_scene_2113_sent_items_written_down.sql
+// mirrors: private.write_down_sent from 20261226021638_scene_2113_sent_items_written_down.sql
 import { cut, keepItem, magicPlaceOf, tieLine, type MagicTables } from './magicRows.ts';
 import { isObject, itemIdOf, nameOf, words } from './magicWords.ts';
 

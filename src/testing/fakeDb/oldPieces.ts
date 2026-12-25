@@ -22,7 +22,7 @@ export interface OldPieceParts {
 const words = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
 export function oldPieces(tables: OldPieceTables, parts: OldPieceParts) {
-  // mirrors: private.piece_has_eye from 20261226021205_scene_2019_return_visits.sql
+  // mirrors: private.piece_has_eye from 20261226021639_scene_2019_return_visits.sql
   const pieceHasEye = (piece: Row): boolean => {
     if (piece.kind === 'picture') return true;
     if (piece.kind !== 'hazard') return false;
@@ -51,7 +51,7 @@ export function oldPieces(tables: OldPieceTables, parts: OldPieceParts) {
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
   };
 
-  // mirrors: private.group_here from 20261226021205_scene_2019_return_visits.sql
+  // mirrors: private.group_here from 20261226021639_scene_2019_return_visits.sql
   const groupHere = (campaign: unknown, group: number): unknown => (parts.currentVisit(campaign, group) ?? townVisit(campaign, group))?.id;
 
   /** Whether players read this shown piece: at the place where the group is, only a piece the GM has an eye for. */
@@ -68,7 +68,7 @@ export function visitReads(tables: Record<string, Row[]>) {
       (s) => s.group_place_id === visit && s.shown === true && !s.undone && (until === undefined || String(s.shown_at) <= String(until)) && tables.place_pieces!.some((pc) => pc.id === s.piece_id && !pc.undone),
     );
 
-  // mirrors: private.town_open from 20261226021305_scene_2098_town_opens.sql
+  // mirrors: private.town_open from 20261226021641_scene_2098_town_opens.sql
   // `came_at` is the database's alone: the stand-in puts no split group anywhere (private.follow_into_group).
   const townOpen = (visit: Row): boolean =>
     !!visit.town_shown_at ||
@@ -82,7 +82,7 @@ export function visitReads(tables: Record<string, Row[]>) {
 
   // A place is shown to a visit when a piece of it is shown on that visit (December dec-7 piece 3; scene_town's rule), or
   // it is a town and open.
-  // mirrors: private.visit_shown from 20261226021305_scene_2098_town_opens.sql
+  // mirrors: private.visit_shown from 20261226021641_scene_2098_town_opens.sql
   const visitShown = (visit: unknown): boolean => pieceShownOn(visit) || tables.group_places!.some((gp) => gp.id === visit && isTown(gp.place_id) && townOpen(gp));
 
   return { isTown, townOpen, visitShown };

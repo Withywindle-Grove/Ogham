@@ -58,13 +58,14 @@ const SHED = {
   ],
 };
 
-async function atShed(): Promise<{ trip: string; row: GroupPlace }> {
+async function atShed(extra: { text: string; coins: Record<string, number>; hoard: string }[] = []): Promise<{ trip: string; row: GroupPlace }> {
+  const shed = { ...SHED, treasure: [...SHED.treasure, ...extra] };
   world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
-  world.tables.library_entries.push({ id: 'entry-net-shed', pack_id: 'pack-reed', kind: 'location', pack_entry_id: SHED.id, name: SHED.name, data: SHED });
+  world.tables.library_entries.push({ id: 'entry-net-shed', pack_id: 'pack-reed', kind: 'location', pack_entry_id: shed.id, name: shed.name, data: shed });
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
   const trip = started.data!.id;
-  const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: SHED.id, name: SHED.name, data: SHED } });
+  const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: shed.id, name: shed.name, data: shed } });
   if (!moved.ok) throw new Error(moved.message);
   return { trip, row: (await loadGroupPlaces(world.db, campaign, trip))!.get(1)! };
 }
@@ -182,6 +183,19 @@ describe('found treasure (sf-8)', () => {
     expect(sentLines()).toEqual([]);
     await undo();
     await waitFor(() => expect(listed()).toHaveLength(4));
+  });
+
+  // Purpose (#2048): a coin that only a rules set an optional rule switches off lists has no word of the setting's in
+  // Treasure here, so the pack's own words stand; with the rule on, it reads by the setting's word.
+  it.each([['off', 'A pouch of rings'],['on', '7 rings']])('names a hoard’s coin by the rules sets in force, with the optional rule %s', async (choice, words) => {
+    const { row } = await atShed([{ text: 'A pouch of rings', coins: { ring: 7 }, hoard: 'Crate' }]);
+    Object.assign(world.tables.campaign_packs[0]!, { option_choices: { 'ring-money': choice } });
+    const rule = { default: 'off', choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }] };
+    const rings = { option: 'ring-money=on', currency: [{ key: 'ring', label: 'rings', valueInBase: 1 }] };
+    for (const [kind, id, data] of [['option', 'ring-money', rule], ['rulesSet', 'ring-rules', rings]] as const) world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name: id, data: { id, name: id, ...data } });
+    drawn(row, null);
+    await openList();
+    await waitFor(() => expect(listed().at(-1)).toBe(words));
   });
 
   // Purpose: a receiver past their limit is still given to, and the send's toast says so, as the Pack's own does; within

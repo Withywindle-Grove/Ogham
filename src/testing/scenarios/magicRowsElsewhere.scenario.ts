@@ -13,7 +13,7 @@ import { atTheLoft, bookWords, everything, eyes, FACE, KEEN, loftPack, readsOf, 
 import type { Row } from './sceneBuilder.ts';
 import { leaksIn, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20261226010105_fix_2027_names_in_shown_rows.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/fix-2027-names-in-shown-rows.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20261226021608_fix_2027_names_in_shown_rows.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/fix-2027-names-in-shown-rows.test.ts' });
 const update = (ctx: ScenarioContext, m: Loft, pack: ReadPack) => ctx.as('gm', updatePack, { packId: m.packId, ownerUserId: ctx.who('gm').userId, pack });
 
 const BEAD: Row = { text: 'A dull bead', magicItem: { name: 'Bead of the Mere', properties: [KEEN] } };

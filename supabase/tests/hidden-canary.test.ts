@@ -17,6 +17,7 @@
 //   its power                      "Q7P#### ward"                 `power:0` told
 //   its copy (what it does)        "Q7D#### hums at dusk."        once nothing is left hidden: `name` and `power:0` told
 //                                                                 (K22 pick 11; docs/04, InventoryLine)
+//   its charges (their dice)       "Q7U####"                      `name` or `charges` told (#1995)
 //   its GM-only notes              "Q7G#### marks the maker."     never
 //   a secret condition's true name "Marsh lure Q7S####"           its name shown (`shown` holds `name`)
 //   its secret effect              "Q7T#### follows the lights."  never (never shown here)
@@ -25,6 +26,7 @@
 //   a trap's answer                "Q7A####"                      never here (its hazard is never shown)
 //   a trap's row (#1668)           "flagstone-q7k####", "Q7K####" never here (its id and its words; it is never shown)
 //   a secret condition's time      18076#####                     never here (shown, then hidden again; #1682)
+//   what a link mark names         "Q7I####"                    never (a person of the pack's: players get the mark's label)
 // A GM's note on a hidden line carries the true name of its sequence (#1631), so it is told when the name is.
 // And one drawn plan of the party on a level's map (#1790), a turn of it carried out: what is left of it is the GM's alone.
 //   a square of the plan left      [473,306] to [476,306]         never (471 and 472 are walked, so the party's)
@@ -94,6 +96,9 @@
 //   level garb a level taken with a garb item, the GM's hidden charges on it, the player's Undo refused (#1356);
 //   clock      a secret condition put on after a move of the clock, its time shown, the move undone (which writes its end
 //              anew), and its time hidden again (#1682);
+//   link marks a pack whose words players read (a spell, a calendar, an open table) hold a link mark to a person of the
+//              pack's, and so do an item given out, a status put on, a homebrew spell deleted and a day's weather
+//              (#2103, #2072, #2157);
 //   trap       a trap's answer, its hazard and its row in the book's text never shown, with a GM's note on its line, read
 //              after Downtime began (#1193, #1668).
 // And after each tell and each show, the GM notes that step's own log line with the sequence's true name (#1585).
@@ -103,9 +108,9 @@
 // rows, and each shorter order is a sequence of its own). A step the database refuses (an Undo once a line changed
 // since, say) ends its sequence there; its prefix is checked as its own sequence. A fact told on any line of a sequence
 // is that sequence's: the lines of one item share its canaries. The level's garb runs before the expedition starts, the
-// homebrew, the update, the two patches and the clock after the side-by-side ones, then the trap, as it ends the
-// expedition and starts Downtime. A second expedition holds the Scene's secrets, then the plan, the hooks and the
-// suggested paths.
+// homebrew, the update, the two patches, the clock and the link marks after the side-by-side ones, then the trap, as it
+// ends the expedition and starts Downtime. A second expedition holds the Scene's secrets, then the plan, the hooks and
+// the suggested paths.
 //
 // Adding a secret or an action: add one row to ITEM_ACTIONS or STATUS_ACTIONS (its step and its check), one canary to
 // CANARIES with its told test, or for the Scene one row to SCENE_SECRETS with its step (docs/testing.md, "The hidden-values canary"; REVIEW.md, "Secret reads").
@@ -142,6 +147,7 @@ import { advanceTime, endExpedition, loadScene, startDowntime, startExpedition }
 import { recordCheck, setCheckRoll } from '../../src/modules/expedition/reminderPlay.ts';
 import { addStatus, hideStatusPart, loadStatuses, removeStatus, showStatusPart, toCharacterStatus, type Condition } from '../../src/modules/expedition/statusPlay.ts';
 import { trapKey } from '../../src/modules/expedition/traps.ts';
+import { enterWeather } from '../../src/modules/expedition/weatherPlay.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { sendHook } from '../../src/modules/library/callsToAdventure.ts';
 import { deleteHomebrewEntry, saveHomebrewEntry } from '../../src/modules/library/homebrew.ts';
@@ -199,6 +205,7 @@ const CANARIES = {
   P: { of: 'item', what: "an item's power", told: (line: LineState) => toldOn(line, 'power:0') },
   // The copy comes once nothing is left hidden: the name and the power (the spark comes with either, pick 6).
   D: { of: 'item', what: "an item's copy (what it does)", told: (line: LineState) => toldOn(line, 'name', 'power:0') },
+  U: { of: 'item', what: "an item's charges", told: (line: LineState) => toldOn(line, 'name') || toldOn(line, 'charges') },
   G: { of: 'item', what: "an item's GM-only notes", told: 'never' },
   S: { of: 'status', what: "a secret condition's true name", told: 'status' },
   T: { of: 'status', what: "a secret condition's secret effect", told: 'never' },
@@ -206,6 +213,7 @@ const CANARIES = {
   B: { of: 'status', what: "a secret condition's time", told: 'never' },
   X: { of: 'item', what: "a level's garb's hidden charges", told: 'never' },
   A: { of: 'item', what: "a trap's answer", told: 'never' },
+  I: { of: 'item', what: 'the id a link mark names', told: 'never' },
   K: { of: 'item', what: "a trap's row", told: 'never' },
   Q: { of: 'plan', what: "a square of a group's plan", told: 'never' },
   W: { of: 'plan', what: "the way at a plan's end", told: 'never' },
@@ -235,7 +243,7 @@ const CHARGES = 1_907_640_137;
 const SECRET_LENGTH = 1_807_600_000;
 /** The words that players read with the picture shown to them (#2043). */
 const PICTURE_ALT = 'Two lit lamps under low beams.';
-const FIND = new RegExp(`Q7([NPDGSTAHKMVYEJF])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDUGSTAHIKMVYEJF])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
@@ -263,6 +271,7 @@ const itemWords = (i: number) => ({
   name: `Lantern rod Q7N${num(i)}`,
   category: `magic-q7c${num(i)}`,
   power: `Q7P${num(i)} ward`,
+  charges: `Q7U${num(i)}`,
   description: `Q7D${num(i)} hums at dusk.`,
   notes: `Q7G${num(i)} marks the maker.`,
 });
@@ -353,7 +362,7 @@ function dayOrNight(): ItemAction[][] {
 const ITEM_ORDERS = dayOrNight();
 const STATUS_ORDERS = statusOrders(3);
 /** The sequences of their own (#1631): their numbers come after the item orders', the patch's after the status orders'. */
-const OWN = { homebrew: ITEM_ORDERS.length, update: ITEM_ORDERS.length + 1, garb: ITEM_ORDERS.length + 2, trap: ITEM_ORDERS.length + 3, itemPatch: ITEM_ORDERS.length + 4, patch: STATUS_ORDERS.length, caught: STATUS_ORDERS.length + 1, woken: STATUS_ORDERS.length + 2, clock: STATUS_ORDERS.length + 3 };
+const OWN = { homebrew: ITEM_ORDERS.length, update: ITEM_ORDERS.length + 1, garb: ITEM_ORDERS.length + 2, trap: ITEM_ORDERS.length + 3, itemPatch: ITEM_ORDERS.length + 4, links: ITEM_ORDERS.length + 5, patch: STATUS_ORDERS.length, caught: STATUS_ORDERS.length + 1, woken: STATUS_ORDERS.length + 2, clock: STATUS_ORDERS.length + 3 };
 
 // ---- The world -------------------------------------------------------------------------------------------------------
 
@@ -403,6 +412,12 @@ function itemPack(count: number) {
         noticed: 'Cold and smooth.',
         description: itemWords(i).description,
         properties: [{ name: itemWords(i).power }],
+        charges: { initial: itemWords(i).charges },
+        // #2047: how it recharges is told with its charges; its line of what it does, and a part the app has no word
+        // for, with the copy.
+        recharge: { amount: itemWords(i).charges, every: 'day' },
+        blurb: itemWords(i).description,
+        fenLore: { words: [itemWords(i).description] },
         notes: itemWords(i).notes,
         gmOnly: ['notes', 'properties'],
       })),
@@ -727,6 +742,36 @@ async function runGarb(): Promise<Outcome> {
   return own(OWN.garb, 'level garb > hidden charges > undo refused', undone.ok ? 'undo: it was not refused' : undone.message === refused ? null : `undo: ${undone.message}`);
 }
 
+/**
+ * Words players read with a link mark to a person of the pack's: the setting's (a spell, a calendar, an open table), an
+ * item given out, a status put on, a homebrew spell saved, changed and deleted, and a day's weather (#2103, #2072, #2157).
+ */
+async function runLinks(expedition: string): Promise<Outcome> {
+  const word = `Q7I${num(OWN.links)}`;
+  const mark = `[[npc:${word}|the ferryman]]`;
+  const packId = await attachOwn(
+    ownPack('Canary Fen Marks', '1', {
+      npcs: [{ id: word, name: 'The ferryman' }],
+      spells: [{ id: 'fen-hush', name: `Hush of ${mark}`, level: 1, description: `Taught by ${mark}.` }],
+      calendars: [{ id: 'fen-count', name: 'Fen count', months: [{ name: 'Thawmonth', days: 28 }], notes: `Kept by ${mark}.` }],
+      rulesSets: [{ id: 'fen-weather', name: 'Fen weather', weather: { tables: { any: 'canary-sky' } } }],
+      tables: [{ id: 'canary-sky', name: 'Fen sky', die: '1d6', gmOnly: false, rows: [{ roll: 1, result: `Rain, says ${mark}` }] }],
+      items: [{ id: 'marked-lamp', name: `Lamp of ${mark}`, category: 'trinket', notes: `Lost by ${mark}.`, properties: [`Burns for ${mark}`] }],
+      conditions: [{ id: 'marked-chill', name: `Chill of ${mark}`, notes: `Cured by ${mark}.` }],
+    }),
+  );
+  const [lamp] = must(await world.admin.from('library_entries').select('id').eq('pack_id', packId).eq('pack_entry_id', 'marked-lamp'));
+  const given = await did(world.gm, addItem, { carrier: carrier('W'), item: { libraryEntryId: lamp!.id as string, name: 'marked-lamp', category: 'trinket', weightCoin: null, slots: null, stack: 1 }, qty: 1, howGot: 'found' });
+  const chill: Condition = { id: 'marked-chill', name: `Chill of ${mark}`, icon: null, stacks: false, levels: null, defaultRounds: null, note: `Cured by ${mark}.` };
+  await did(world.gm, addStatus, { target: { campaignId: world.campaignId, characters: [wrenRef], secret: false }, status: { name: chill.name, condition: chill, timer: null, secret: false } });
+  const spell = { id: 'own-hush', name: 'Own hush', level: 1, description: `Taught by ${mark}.` };
+  for (const level of [1, 2]) await did(world.gm, saveHomebrewEntry, { campaignId: world.campaignId, campaignName: 'The Reedmouth Delve', kind: 'spell', data: { ...spell, level } });
+  await did(world.gm, deleteHomebrewEntry, { campaignId: world.campaignId, kind: 'spell', packEntryId: spell.id });
+  const weather = await did(world.gm, enterWeather, { campaignId: world.campaignId, expeditionId: expedition, period: 0, startsAt: 0, tableId: 'canary-sky', roll: '1', rolledBy: 'players' });
+  const wrong = given.name !== 'Lamp of the ferryman' ? `item: ${given.name}` : weather.result !== 'Rain, says the ferryman' ? `weather: ${weather.result}` : null;
+  return own(OWN.links, 'words with a link mark > item given > status > homebrew > weather', wrong);
+}
+
 /** A trap's answer whose hazard and row the GM never showed, noted, then the expedition's end and Downtime (#1193, #1668). */
 async function runTrap(expedition: Parameters<typeof endExpedition.run>[2]['expedition']): Promise<Outcome> {
   const word = `Q7A${num(OWN.trap)}`;
@@ -802,25 +847,14 @@ const ASKED_AGAIN: Record<string, () => Record<string, unknown>[]> = {
  * Leaks this test found on `main` when it was written, listed and not fixed here (#1496, point 6), each with its ticket:
  * the sequence (as the failure names it), the kinds of canary it excuses (never one that is never told) and the places
  * (a pattern over "table <name>, column <name>" or "function <name>"). The list only shrinks: S1 fails once one no
- * longer leaks, so the fix takes its line off.
+ * longer leaks, so the fix takes its line off. Empty since #1510 (told, removed, the removal undone).
  */
-const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: string }[] = [
-  // Told, removed, then the removal undone: the line comes back with its true name off its face (not identified, the
-  // name not among its told facts), while the log's lines of the removal and of the Undo still hold the truth for both
-  // players. Found 20 Dec 2026, CI run 3 of PR 1501.
-  // The GM's note on the tell's line follows its line (#1585), so it leaks with it, here and below (22 Dec 2026, #1631).
-  { sequence: 'item: tell > remove > undo', kinds: ['N', 'C'], places: /^(table events, column (before|after)|table notes, column text|function log_names)$/, ticket: '#1510' },
-  // The same path after "tell everything": the line comes back with no fact told, so its power and its copy leak too.
-  // Only the full set runs it. Found 21 Dec 2026, the full set's first run (76726f0e).
-  { sequence: 'item: all > remove > undo', kinds: ['N', 'C', 'P', 'D'], places: /^(table events, column (before|after)|table notes, column text|function log_names)$/, ticket: '#1510' },
-];
+const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: string }[] = [];
 
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
 const NOT_SWEPT: Record<string, string> = {
   town_parts_shown: "reads one town visit's shown parts by the visit's id; this world has no town",
-  shop_stock_in: "reads a shop's stock by its service or day; this world has no shop, and stock holds no line or status",
   weather_die: "reads a weather table's die by the table's id; holds no item or status",
-  peek_invite: "reads an invitation by its code, before joining; holds no campaign's items or statuses",
 };
 
 /** Swept reads that may answer a player with an error, each with why. Any other error fails S2. */
@@ -1169,7 +1203,7 @@ beforeAll(async () => {
   );
   seconds.actions = (Date.now() - begun) / 1000;
   const ownBegun = Date.now();
-  outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runClock(), await runTrap(started.value));
+  outcomes.push(garb, await runHomebrew(), await runUpdate(), await runPatch(), await runItemPatch(), await runClock(), await runLinks(started.value.id), await runTrap(started.value));
   seconds.own = (seconds.own + Date.now() - ownBegun) / 1000;
   // The trap's sequence moves the party, and a plan stands only for the visit it was drawn on (the GM's read,
   // group_plans_now), so the plan is drawn on a second expedition, after the last move of the party.
@@ -1194,7 +1228,7 @@ beforeAll(async () => {
   // The GM reads every canary: proof that each kind a player never reads is there to be found.
   await sweepAs(world.gm, 'the GM', gm);
   console.log(
-    `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s, the 7 of their own in ${seconds.own.toFixed(1)} s, the Scene's secrets with 4 sweeps on the way in ${seconds.scene.toFixed(1)} s; ` +
+    `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s, the 8 of their own in ${seconds.own.toFixed(1)} s, the Scene's secrets with 4 sweeps on the way in ${seconds.scene.toFixed(1)} s; ` +
       `swept ${readables.length} tables and views and ${reads.filter(sweepable).length} of ${reads.length} read functions for 2 players in ${seconds.sweep.toFixed(1)} s ` +
       `(${players.answered.size} reads answered, ${players.failed.length} failed; the GM's sweep: ${gm.answered.size} answered, ${gm.failed.length} failed). ` +
       `Steps run: ${[...ran].map(([a, n]) => `${a} ${n}`).join(', ')}. ` +
@@ -1314,6 +1348,7 @@ describe('the hidden-values canary (#1496)', () => {
       [OWN.patch, ['R']],
       [OWN.clock, ['S', 'T', 'B']],
       [OWN.itemPatch, ['G']],
+      [OWN.links, ['I']],
     ] as const) {
       const outcome = outcomes.find((o) => o.kind === CANARIES[kinds[0]].of && o.index === index);
       expect(outcome?.stoppedAt, outcome?.order).toBeNull();
@@ -1420,10 +1455,10 @@ describe('the hidden-values canary (#1496)', () => {
     // The told tests read each fact on its own: what each plain sequence leaves told (pick 6: a tell tells the spark).
     for (const [kind, order, told] of [
       ['item', '(added only)', []],
-      ['item', 'tell', ['N', 'C']],
-      ['item', 'tell > spark', ['N']],
+      ['item', 'tell', ['N', 'C', 'U']],
+      ['item', 'tell > spark', ['N', 'U']],
       ['item', 'tell > hide', []],
-      ['item', 'all', ['N', 'C', 'P', 'D']],
+      ['item', 'all', ['N', 'C', 'U', 'P', 'D']],
       ['item', 'all > hide', ['P']],
       ['status', 'put on', []],
       ['status', 'put on > show', ['S']],

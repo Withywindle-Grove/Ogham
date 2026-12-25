@@ -58,25 +58,28 @@ async function open(page: Page, state: 'labelled' | 'labelsOnly'): Promise<Locat
   return sheet;
 }
 
-/** The map's picture as it is on the page: its size, how many red and pink pixels it has, and the light of some squares. */
+/** The map's picture as it is on the page: its size, how many red and pink pixels it has, and the light of some squares.
+ *  It reads the drawn picture and never asks for its address again: the map drops an address when it changes pictures, and
+ *  Safari then answers "Load failed". */
 async function read(picture: Locator, squares: readonly (readonly [number, number])[]) {
   return picture.evaluate(
     async (img, asked) => {
-      const image = await createImageBitmap(await (await fetch((img as HTMLImageElement).src)).blob());
+      const image = img as HTMLImageElement;
+      await image.decode();
       const canvas = document.createElement('canvas');
-      [canvas.width, canvas.height] = [image.width, image.height];
+      [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
       const pen = canvas.getContext('2d')!;
       pen.drawImage(image, 0, 0);
-      const { data } = pen.getImageData(0, 0, image.width, image.height);
+      const { data } = pen.getImageData(0, 0, canvas.width, canvas.height);
       let [red, pink] = [0, 0];
       for (let i = 0; i < data.length; i += 4) {
         const [r, g, b] = [data[i]!, data[i + 1]!, data[i + 2]!];
         if (r > 150 && g < 60 && b < 60) red += 1;
         if (r > 180 && g < 100 && b > 180) pink += 1;
       }
-      const px = image.width / 24;
-      const light = asked.map(([x, y]) => data[(Math.floor((y! + 0.25) * px) * image.width + Math.floor((x! + 0.25) * px)) * 4]!);
-      return { width: image.width, height: image.height, red, pink, light };
+      const px = canvas.width / 24;
+      const light = asked.map(([x, y]) => data[(Math.floor((y! + 0.25) * px) * canvas.width + Math.floor((x! + 0.25) * px)) * 4]!);
+      return { width: canvas.width, height: canvas.height, red, pink, light };
     },
     squares.map((s) => [...s]),
   );
@@ -125,7 +128,8 @@ for (const size of SIZES)
 
         await map.getByRole('switch', { name: 'Players’ view' }).click();
         const theirs = map.locator('img[alt$=", the map"]');
-        await expect.poll(async () => (await read(theirs, [])).width).toBe(1200);
+        // The GM's own picture has the same name and stands until the players' one is made. Only its size is asked here.
+        await expect.poll(() => theirs.evaluate((img) => ((img as HTMLImageElement).complete ? (img as HTMLImageElement).naturalWidth : 0))).toBe(1200);
         const blank = await read(theirs, [[9, 8], [11, 9]]);
         expect(blank).toMatchObject({ height: 800, red: 0, pink: 0, light: [FLOOR, FLOOR] });
         await standsOn(map.getByRole('img', { name: 'The party’s marker' }), theirs, 11, 8);

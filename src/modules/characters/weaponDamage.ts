@@ -18,6 +18,8 @@ interface EntryLike {
   packEntryId: string;
   name: string;
   data: Record<string, unknown>;
+  /** Set when an option switches it off: it says nothing (#1971). */
+  optionOff?: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -68,7 +70,7 @@ function choiceNames(key: string, entries: readonly EntryLike[], choices: Readon
 export function weaponDamageRule(rulesSets: readonly Record<string, unknown>[], entries: readonly EntryLike[], choices: Readonly<Record<string, string>>): DamageRule | null {
   const dice = ruleWeaponDamage(rulesSets);
   if (!dice) return null;
-  const sets = entries.filter((e) => e.kind === 'rulesSet');
+  const sets = entries.filter((e) => e.kind === 'rulesSet' && !e.optionOff);
   for (const set of sets) {
     const attack = isRecord(set.data.attack) ? set.data.attack : {};
     const keyed: [string, unknown][] = [

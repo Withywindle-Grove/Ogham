@@ -6,7 +6,7 @@ import type { EntryKind } from '../../modules/library/packFile.ts';
 import { bookView } from '../../modules/library/settingInPlay.ts';
 import { replacesOf } from './library.ts';
 
-// mirrors: private.entry_in_play from 20261226020725_ways_2086_switched_off.sql
+// mirrors: private.entry_in_play from 20261226021631_ways_2086_switched_off.sql
 
 type Row = Record<string, unknown>;
 

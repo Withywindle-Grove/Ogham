@@ -1,7 +1,7 @@
 // Part of a stack, and Destroy at a place (M5 of the Scene build, #1659; docs/specs/scene-build.md, SB9), and a gift to
-// someone outside the party (#1732; supabase/migrations/20261223100000_give_1732_outside_the_party.sql). A send says how
+// someone outside the party (#1732; supabase/migrations/20261226021546_give_1732_outside_the_party.sql). A send says how
 // many units of each row it takes, of how many (`RowUnits`), and the database refuses one that asks for more than is left
-// (supabase/migrations/20261223030000_m5_1659_part_of_a_stack.sql). What is left is read from the GM's log and the units
+// (supabase/migrations/20261226021544_m5_1659_part_of_a_stack.sql). What is left is read from the GM's log and the units
 // destroyed or given away, never stored (`goneUnits` in findSend.ts, `leftOf` here). Data and logic only: the sheets come
 // with their own tickets.
 import { defineCommand, failed, fromError, isGm, isMember, ok, type CommandResult } from '../../core/commands.ts';

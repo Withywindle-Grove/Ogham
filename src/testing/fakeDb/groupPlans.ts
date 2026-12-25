@@ -1,13 +1,13 @@
 // The stand-in's copy of a group's plan on a dungeon map, and of the one call that carries a whole turn out (M10 of the
 // Scene build, #1790; …_m10_1790_group_plans.sql). Held to the database by src/testing/scenarios/groupPlans.scenario.ts.
 // The copies, checked by the function-lineage check:
-// mirrors: private.group_marker from 20261223160000_m10_1790_group_plans.sql
-// mirrors: private.standing_plan from 20261223160000_m10_1790_group_plans.sql
-// mirrors: private.add_group_plan from 20261223160000_m10_1790_group_plans.sql
-// mirrors: public.group_plans_now from 20261223160000_m10_1790_group_plans.sql
-// mirrors: public.set_group_plan from 20261223160000_m10_1790_group_plans.sql
-// mirrors: public.clear_group_plan from 20261223160000_m10_1790_group_plans.sql
-// mirrors: public.take_turn from 20261223200000_m11_1791_dungeon_doors.sql
+// mirrors: private.group_marker from 20261226021552_m10_1790_group_plans.sql
+// mirrors: private.standing_plan from 20261226021552_m10_1790_group_plans.sql
+// mirrors: private.add_group_plan from 20261226021552_m10_1790_group_plans.sql
+// mirrors: public.group_plans_now from 20261226021552_m10_1790_group_plans.sql
+// mirrors: public.set_group_plan from 20261226021552_m10_1790_group_plans.sql
+// mirrors: public.clear_group_plan from 20261226021552_m10_1790_group_plans.sql
+// mirrors: public.take_turn from 20261226021554_m11_1791_dungeon_doors.sql
 type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 type Step = [number, number];

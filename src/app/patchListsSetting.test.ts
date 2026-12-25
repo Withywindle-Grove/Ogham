@@ -75,3 +75,47 @@ describe('the order 07 states (spec creation-loop, Further Notes, Noticed)', () 
     expect(race.data.abilityModifiers).toEqual({ WIT: 3 });
   });
 });
+
+describe('a patch on a rules set, over its own byOption (#1972)', () => {
+  // Fen Rules' own figures, which its own option (`tide=high`, in force) changes at the top level and in a section.
+  const fenCore = entry('fen-rules', 'rulesSet', 'fen-core', 'Fen core', {
+    time: { turnMinutes: 10 },
+    encumbrance: { coin: { maxLoadCoin: 500 }, byOption: { 'tide=high': { coin: { maxLoadCoin: 400 } } } },
+    rest: { hours: { default: 8, byOption: { 'tide=high': 9 } } },
+    byOption: { 'tide=high': { time: { turnMinutes: 20 } } },
+  });
+  const tide = entry('fen-rules', 'option', 'tide', 'Tide', { default: 'high', choices: [{ id: 'high', name: 'High' }, { id: 'low', name: 'Low' }] });
+  const patched = (change: Record<string, unknown>, more: CampaignEntry[] = []) => settingWith([tide, fenCore, ...more, ...zine(change, 'rulesSet')]);
+  const fenRules = (change: Record<string, unknown>) => patched(change).rulesSets.find((r) => r.id === 'fen-core')!;
+
+  // Purpose: a value a patch sets wins over the rules set's own byOption, at the top level and in a section; a figure
+  // no patch touches still follows the byOption.
+  it('sets a value over the byOption', () => {
+    expect(fenRules({ 'time.turnMinutes': 30 })).toMatchObject({ time: { turnMinutes: 30 }, encumbrance: { coin: { maxLoadCoin: 400 } }, rest: { hours: 9 } });
+    expect(fenRules({ 'encumbrance.coin.maxLoadCoin': 300 })).toMatchObject({ time: { turnMinutes: 20 }, encumbrance: { coin: { maxLoadCoin: 300 } } });
+    expect(fenRules({ 'rest.hours': 6 })).toMatchObject({ rest: { hours: 6 } });
+  });
+
+  // Purpose: a patch that adds to a figure adds to the one the byOption gives, not to the one it replaces.
+  it('adds to the value the byOption gives', () => {
+    expect(fenRules({ 'time.turnMinutes': { delta: 5 }, 'encumbrance.coin.maxLoadCoin': { delta: -50 } })).toMatchObject({ time: { turnMinutes: 25 }, encumbrance: { coin: { maxLoadCoin: 350 } } });
+  });
+
+  // Purpose: the load rules read the same order, for the copy the stack keeps and for a lower pack's copy of the same id
+  // that loses it.
+  it('counts in the load rules, a losing copy included', () => {
+    const change = { 'encumbrance.coin.maxLoadCoin': 300 };
+    expect(patched(change).encumbrance.coin?.maxLoadCoin).toBe(300);
+    const over = entry('reed-zine', 'rulesSet', 'fen-core', 'Fen core, as the zine has it', { armour: { shieldBonus: 1 } });
+    expect(patched(change, [over]).encumbrance.coin?.maxLoadCoin).toBe(300);
+  });
+
+  // Purpose: a patch written on the option's own form (a path inside `byOption`, or a `default` beside one) changes that
+  // form before the choices are read, as before; so does a section a patch sets with a byOption of its own.
+  it('still changes a byOption, a default, and sets a section with its own byOption', () => {
+    expect(fenRules({ 'byOption.tide=high.time.turnMinutes': 15 })).toMatchObject({ time: { turnMinutes: 15 } });
+    const low = settingWith([{ ...tide, data: { ...tide.data, default: 'low' } }, fenCore, ...zine({ 'rest.hours.default': 7 }, 'rulesSet')]);
+    expect(low.rulesSets.find((r) => r.id === 'fen-core')).toMatchObject({ rest: { hours: 7 } });
+    expect(fenRules({ 'rest.hours': { default: 5, byOption: { 'tide=high': 4 } } })).toMatchObject({ rest: { hours: 4 } });
+  });
+});

@@ -1,7 +1,7 @@
 // What the Gear step still owes the pack (#1986): the creation record is saved first, with the price, the list and this,
 // in one write; then the pack work is done, a step at a time; then the record is saved without it. So an app that closes
 // in between finishes it at the next opening. Pure: how the record holds it, and the pack as it will be.
-//   Kept short, because the database allows the whole record 4,000 bytes. Every step's id is made at the tap and is the
+//   Kept short, because the database allows the whole record 16,000 bytes. Every step's id is made at the tap and is the
 // request's id, so a step sent twice is done once; an added line's id is its step's id.
 import type { InventoryLine, ItemCopy } from '../modules/inventory/inventory.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';

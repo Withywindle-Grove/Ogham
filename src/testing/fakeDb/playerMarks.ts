@@ -1,10 +1,10 @@
 // The stand-in's copy of where a hook or a rumour was given, a player's own marks, and a player's Notes (M7 of the Scene
 // build, #1658; …_m7_1658_put_away_archive_notes.sql). Held to the database by
 // src/testing/scenarios/playerMarks.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.keep_send_place from 20261223020000_m7_1658_put_away_archive_notes.sql
-// mirrors: public.send_places from 20261226020625_fix_2077_place_in_doubt.sql
-// mirrors: private.mark_for_me from 20261226010000_m12_1796_trap_state.sql
-// mirrors: public.write_player_notes from 20261223020000_m7_1658_put_away_archive_notes.sql
+// mirrors: private.keep_send_place from 20261226021543_m7_1658_put_away_archive_notes.sql
+// mirrors: public.send_places from 20261226021630_fix_2077_place_in_doubt.sql
+// mirrors: private.mark_for_me from 20261226021607_m12_1796_trap_state.sql
+// mirrors: public.write_player_notes from 20261226021543_m7_1658_put_away_archive_notes.sql
 import { locationNow, type BookRowTables } from './bookRowShows.ts';
 
 type Row = Record<string, unknown>;

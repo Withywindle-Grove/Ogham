@@ -1,10 +1,10 @@
 // The stand-in's copy of a map's title as players read it (#2037; …_scene_2037_map_titles.sql), and of the app's one read
 // of the maps and handouts a person may see. Held to the database by src/testing/scenarios/mapTitles.scenario.ts. The
 // copies, checked by the function-lineage check:
-// mirrors: private.place_known from 20261226010115_scene_2037_map_titles.sql
-// mirrors: private.told_title from 20261226010115_scene_2037_map_titles.sql
-// mirrors: private.title_is_told from 20261226010115_scene_2037_map_titles.sql
-// mirrors: public.shown_images from 20261226010115_scene_2037_map_titles.sql
+// mirrors: private.place_known from 20261226021612_scene_2037_map_titles.sql
+// mirrors: private.told_title from 20261226021612_scene_2037_map_titles.sql
+// mirrors: private.title_is_told from 20261226021612_scene_2037_map_titles.sql
+// mirrors: public.shown_images from 20261226021612_scene_2037_map_titles.sql
 
 type Row = Record<string, unknown>;
 

@@ -103,7 +103,7 @@ export function EquipmentLists({ setting, gm, lines, onClose, onPick }: {
   const packs = setting.packs.map((p) => ({ packId: p.packId, name: p.name, shortName: p.shortName, priority: p.priority, kind: p.kind }));
   const choices = packChoices(offered, packs);
   // The rules sets give the types' names and order and the coins' words.
-  const rulesSets = setting.all.filter((e) => e.kind === 'rulesSet');
+  const rulesSets = entriesInPlay(setting.all).filter((e) => e.kind === 'rulesSet');
   const types = equipmentLists(packs, [...offered, ...rulesSets]).map((t) => ({ id: t.id, name: t.name }));
   const words = query.trim().toLocaleLowerCase();
   const matching = offered.filter((e) => (!words || e.name.toLocaleLowerCase().includes(words)) && (ticked === null || ticked.has(e.packId)));

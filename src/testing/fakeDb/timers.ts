@@ -1,14 +1,14 @@
 // The stand-in's copy of the GM's timer and the pause of a vote (M9 of the Scene build, #1666; …_m9_1666_timers.sql).
 // Held to the database by src/testing/scenarios/timers.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.scene_vote_seconds from 20261224030000_m9_1666_timers.sql
-// mirrors: private.gm_timer from 20261224030000_m9_1666_timers.sql
-// mirrors: public.start_timer from 20261224030000_m9_1666_timers.sql
-// mirrors: public.pause_timer from 20261224030000_m9_1666_timers.sql
-// mirrors: public.go_on_timer from 20261224030000_m9_1666_timers.sql
-// mirrors: public.stop_timer from 20261224030000_m9_1666_timers.sql
-// mirrors: public.set_vote_minutes from 20261224030000_m9_1666_timers.sql
-// mirrors: private.set_vote_pause from 20261224030000_m9_1666_timers.sql
-// mirrors: public.campaign_timer_now from 20261224030000_m9_1666_timers.sql
+// mirrors: private.scene_vote_seconds from 20261226021600_m9_1666_timers.sql
+// mirrors: private.gm_timer from 20261226021600_m9_1666_timers.sql
+// mirrors: public.start_timer from 20261226021600_m9_1666_timers.sql
+// mirrors: public.pause_timer from 20261226021600_m9_1666_timers.sql
+// mirrors: public.go_on_timer from 20261226021600_m9_1666_timers.sql
+// mirrors: public.stop_timer from 20261226021600_m9_1666_timers.sql
+// mirrors: public.set_vote_minutes from 20261226021600_m9_1666_timers.sql
+// mirrors: private.set_vote_pause from 20261226021600_m9_1666_timers.sql
+// mirrors: public.campaign_timer_now from 20261226021600_m9_1666_timers.sql
 type Row = Record<string, unknown>;
 
 export interface TimerTables {

@@ -1,5 +1,5 @@
 // #2105: the doors of several levels in one request, when a level can't be reached (public.send_doors_of_levels in
-// supabase/migrations/20261226020750_scene_2105_doors_in_one_request.sql). TEST project or CI's local database; invented
+// supabase/migrations/20261226021632_scene_2105_doors_in_one_request.sql). TEST project or CI's local database; invented
 // places. The rest is in src/testing/scenarios/doorsOfLevels.scenario.ts. In plain words:
 //   * a level that another request holds is given back at once, not waited for, and the others are kept;
 //   * after four seconds the levels not reached yet are given back, and those done are kept; sent again, they go.

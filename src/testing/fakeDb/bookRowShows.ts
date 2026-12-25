@@ -2,12 +2,12 @@
 // …_m1_1657_place_rows_shown.sql): the row's words copied from the pack, the show and the hide, a group made from
 // another, and the players' read. Held to the database by src/testing/scenarios/bookRowShows.scenario.ts and its case
 // table, src/testing/bookRowCases.ts. The copies, checked by the function-lineage check:
-// mirrors: private.book_block from 20261223010000_m1_1657_place_rows_shown.sql
-// mirrors: private.place_row_words from 20261226020921_scene_2092_table_titles.sql
-// mirrors: private.put_place_rows_aside from 20261223010000_m1_1657_place_rows_shown.sql
-// mirrors: private.carry_place_rows from 20261226010125_fix_1956_split_shows.sql
-// mirrors: public.show_place_row from 20261226010125_fix_1956_split_shows.sql
-// mirrors: public.scene_place_rows from 20261226010125_fix_1956_split_shows.sql
+// mirrors: private.book_block from 20261226021542_m1_1657_place_rows_shown.sql
+// mirrors: private.place_row_words from 20261226021635_scene_2092_table_titles.sql
+// mirrors: private.put_place_rows_aside from 20261226021542_m1_1657_place_rows_shown.sql
+// mirrors: private.carry_place_rows from 20261226021613_fix_1956_split_shows.sql
+// mirrors: public.show_place_row from 20261226021613_fix_1956_split_shows.sql
+// mirrors: public.scene_place_rows from 20261226021613_fix_1956_split_shows.sql
 import { readRuleText, type RuleBlock } from '../../modules/library/ruleText.ts';
 import { attachedPacks, creatureTitle, misshapen, personForPlayers, playersAlias, wordsForPlayers } from './personNames.ts';
 

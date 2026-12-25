@@ -1,5 +1,5 @@
 // A map with the names of its rooms on it stays the GM's (#2044; sfm-3, reading 5; hard rule 5;
-// supabase/migrations/20261226021023_scene_2044_labelled_map_stays_gm.sql), in the database: the eye of a place's map is
+// supabase/migrations/20261226021636_scene_2044_labelled_map_stays_gm.sql), in the database: the eye of a place's map is
 // refused there, whatever the app sends. Invented pack, places and words only. In plain words:
 //   * a place's own map that is a level's picture for the GM can't be shown, by its id, by its file written another way,
 //     or where the level stands in the entry's hidden part;

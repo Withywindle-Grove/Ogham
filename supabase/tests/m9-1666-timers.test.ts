@@ -1,4 +1,4 @@
-// M9 of the Scene build (#1666; migration 20261224030000_m9_1666_timers.sql): the GM's timer, a vote's pause and a vote's
+// M9 of the Scene build (#1666; migration 20261226021600_m9_1666_timers.sql): the GM's timer, a vote's pause and a vote's
 // length. The rules a GM and a player meet through the app are the shared scenarios' (src/testing/scenarios/timers.scenario.ts,
 // run on this database by scenarios.test.ts). Here: what only the real database can answer. A local stack or the TEST
 // project; invented names. No test waits: a timer whose time is up is written so.

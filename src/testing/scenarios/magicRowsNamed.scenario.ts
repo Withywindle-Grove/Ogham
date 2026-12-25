@@ -12,7 +12,7 @@ import type { ReadPack } from '../../modules/library/packFile.ts';
 import { atTheLoft, bookWords, everything, eyes, FACE, hand, HORN, KEEN, linesOf, loftPack, NAMED_DAGGER, OWN_NAME, readsOf, SLIVER, undoLast, type Loft } from './magicLoft.ts';
 import { leaksIn, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20261226000105_fix_1960_magic_item_names.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/fix-1960-magic-names.test.ts' });
+const mirrors = (rule: string) => ({ rule: `${rule} in supabase/migrations/20261226021604_fix_1960_magic_item_names.sql`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/fix-1960-magic-names.test.ts' });
 const update = (ctx: ScenarioContext, m: Loft, pack: ReadPack) => ctx.as('gm', updatePack, { packId: m.packId, ownerUserId: ctx.who('gm').userId, pack });
 /** What no player may find while the name is covered: the name as the pack writes it anywhere, and the GM's record of the item. */
 const NAMES = ['liver of', 'liver  of', 'Slate', 'SLATE', 'property_ids'];

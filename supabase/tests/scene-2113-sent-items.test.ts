@@ -1,5 +1,5 @@
 // A send writes down which magic item each thing was (#2113, #2112; migration
-// 20261226021122_scene_2113_sent_items_written_down.sql; hard rule 5). The rules as a GM and a player meet them are the
+// 20261226021638_scene_2113_sent_items_written_down.sql; hard rule 5). The rules as a GM and a player meet them are the
 // shared scenarios of sentItems.scenario.ts (src/testing/scenarios, run on this database by scenarios.test.ts). Here: what
 // only the real database can answer. A local stack or the TEST project; invented names.
 //   Purpose:

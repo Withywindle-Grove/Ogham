@@ -18,7 +18,7 @@ export const scenarios: Scenario[] = [
   {
     says: "where the pack keeps for the GM which place this one sits in, a rule of that place still catches people and its way of exploring still holds, and no player's read tells of that place or its rule",
     mirrors: {
-      rule: 'private.place_chain_whole, private.exploration_chain and private.keep_rule_hit in supabase/migrations/20261225120000_fix_1957_suggestions_and_hidden_parent.sql',
+      rule: 'private.place_chain_whole, private.exploration_chain and private.keep_rule_hit in supabase/migrations/20261226021603_fix_1957_suggestions_and_hidden_parent.sql',
       test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/fix-1957-suggestions.test.ts',
     },
     async run(ctx) {

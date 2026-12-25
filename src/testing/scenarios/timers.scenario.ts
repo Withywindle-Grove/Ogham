@@ -9,7 +9,7 @@ import { goOnTimer, loadCampaignTimer, pauseTimer, setVoteLength, startTimer, st
 import type { CampaignHandle, CharacterHandle } from './sceneBuilder.ts';
 import { logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261224030000_m9_1666_timers.sql';
+const MIGRATION = 'supabase/migrations/20261226021600_m9_1666_timers.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m9-1666-timers.test.ts' });
 
 const registry = createAppRegistry();

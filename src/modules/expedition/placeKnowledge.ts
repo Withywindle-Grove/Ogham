@@ -51,7 +51,7 @@ export async function loadKnowledgeShares(db: Db, campaignId: string): Promise<K
  * The share of one section, if it is shared now; null when it isn't (never shared, or taken back). Shared on any group's
  * page, it is everyone's in the campaign (Francis, 2026-12-23). A share made before an Update renamed the place is stored
  * under an id it had (`oldIds`); where a group has one under each, the newest decides, as the players' read does
- * (20261223235000_reads_1924_new_eyes.sql; hard rule 5). `shares` newest first.
+ * (20261226021558_reads_1924_new_eyes.sql; hard rule 5). `shares` newest first.
  */
 export function shareOf(shares: readonly KnowledgeShare[], at: { packId: string; entryId: string; oldIds?: readonly string[]; sectionAt: number }): KnowledgeShare | null {
   const rows = shares.filter((s) => s.packId === at.packId && (s.entryId === at.entryId || !!at.oldIds?.includes(s.entryId)) && s.sectionAt === at.sectionAt);

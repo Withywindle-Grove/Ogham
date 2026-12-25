@@ -1,4 +1,4 @@
-// M2 of the Scene build (#1665; migration 20261223120000_m2_1665_magic_rows_shown.sql): a magic item shown row by row.
+// M2 of the Scene build (#1665; migration 20261226021549_m2_1665_magic_rows_shown.sql): a magic item shown row by row.
 // The rules a player and a GM meet through the app are the shared scenarios'
 // (magicRows.scenario.ts and magicRowsWhere.scenario.ts in src/testing/scenarios, run on this database by
 // scenarios.test.ts). Here: what only the real database can answer. A local stack or the TEST project; invented names.

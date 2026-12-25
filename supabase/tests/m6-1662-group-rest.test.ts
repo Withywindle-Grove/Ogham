@@ -1,4 +1,4 @@
-// M6 of the Scene build (#1662; migration 20261223185000_m6_1662_group_rest.sql): one rest answer for the whole group.
+// M6 of the Scene build (#1662; migration 20261226021553_m6_1662_group_rest.sql): one rest answer for the whole group.
 // The rules people meet through the app are the shared scenarios' (src/testing/scenarios/groupRest.scenario.ts, run on
 // this database by scenarios.test.ts). Here: what only the real database can answer. A local stack or the TEST project;
 // invented names.

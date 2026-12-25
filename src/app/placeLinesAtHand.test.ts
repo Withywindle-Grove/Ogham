@@ -11,6 +11,7 @@
 //      far ends and its unit (FX1 ⚑ 1, ruled 2026-12-06).
 //   8. An item's row says its bonus first (fx3-9; 77-G1): a bonus, a hidden bonus (cursed, or starting unidentified), none, "+999".
 //   9. The card keeps the book's words whole, even those a piece says (bk-1, 2026-12-20; the card's rows since #1671).
+//  10. An item's category reads by a rules set in force, never by one an option switches off (#2048).
 import { describe, expect, it } from 'vitest';
 import { bookRowsOf } from '../modules/expedition/bookRows.ts';
 import { itemFields } from '../modules/library/itemFields.ts';
@@ -29,6 +30,19 @@ const read: AtHandRead = { packs: [{ packId: PACK, shortName: 'Reed', statBlockL
 
 // Frame DT1's place, "2. The Wreck": the Ferryman ×3, an Eel, and the Bronze ring in a hoard.
 const wreck = { packId: PACK, entryId: 'the-wreck', data: { contents: [{ statBlockId: 'reed-ferryman', count: 3, appearance: 'Three men' }, { statBlockId: 'reed-eel', count: 1 }], treasure: [{ text: 'Bronze ring', hoard: 'Ring', itemId: 'reed-bronze-ring' }] } };
+
+describe('10. an item’s category', () => {
+  // Purpose: an item's pop-up words its category by a rules set in force; one an option switches off (marked by the setting
+  // in play) gives it no word (#2048).
+  it('takes no word for it from a rules set an option switches off', () => {
+    const knife = entry('item', 'reed-knife', 'Reed knife', { category: 'edge' });
+    const rules = entry('rulesSet', 'reed-rules', 'Reed rules', { itemCategories: [{ id: 'edge', name: 'Cutting things' }] });
+    const words = (more: { optionOff?: string }) =>
+      JSON.stringify(linkDetail({ kind: 'item', id: 'reed-knife', packId: '', label: 'knife' } as never, PACK, { ...read, entries: [knife, { ...rules, ...more }] })?.shown);
+    expect(words({})).toContain('Cutting things');
+    expect(words({ optionOff: 'reed-cuts=on' })).not.toContain('Cutting things');
+  });
+});
 
 describe('5. a row has a name, never a machine id', () => {
   const { lineOf } = bookReader(read, PACK);

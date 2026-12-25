@@ -3357,24 +3357,30 @@ export type Database = {
       inventory_line_secrets: {
         Row: {
           campaign_id: string
+          charges: Json | null
           charges_total: number | null
           id: string
+          kept: Json | null
           last_roll: string | null
           spent: boolean
           value: Json | null
         }
         Insert: {
           campaign_id: string
+          charges?: Json | null
           charges_total?: number | null
           id: string
+          kept?: Json | null
           last_roll?: string | null
           spent?: boolean
           value?: Json | null
         }
         Update: {
           campaign_id?: string
+          charges?: Json | null
           charges_total?: number | null
           id?: string
+          kept?: Json | null
           last_roll?: string | null
           spent?: boolean
           value?: Json | null
@@ -8515,34 +8521,6 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      set_level_view: {
-        Args: { asset: string; grid: string }
-        Returns: {
-          asset_id: string
-          campaign_id: string
-          created_at: string
-          created_by: string | null
-          doors: Json
-          feet: number
-          height: number
-          id: string
-          pixels: number
-          place_id: string
-          replaced: boolean
-          undone: boolean
-          updated_at: string
-          version: number
-          view_asset_id: string | null
-          walls: Json
-          width: number
-        }
-        SetofOptions: {
-          from: "*"
-          to: "level_grids"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
       magic_item_rows: {
         Args: { campaign: string; item_key?: string; the_line?: string; the_place?: string }
         Returns: Json
@@ -9733,7 +9711,6 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      close_message: { Args: { message: string }; Returns: number }
       clear_group_plan: {
         Args: { campaign: string; party_group: number }
         Returns: {
@@ -11322,6 +11299,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      recharging_lines: { Args: { campaign: string }; Returns: Json }
       record_check: {
         Args: {
           campaign: string
@@ -11876,35 +11854,6 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "hook_sends"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
-      send_message: {
-        Args: {
-          body: string
-          burn?: boolean
-          campaign: string
-          keep?: boolean
-          kind?: string
-          to_characters?: string[]
-        }
-        Returns: {
-          body: string
-          burn: boolean
-          campaign_id: string
-          created_at: string
-          created_by: string | null
-          everyone: boolean
-          id: string
-          keep: boolean
-          kind: string
-          undone: boolean
-          updated_at: string
-        }
-        SetofOptions: {
-          from: "*"
-          to: "gm_messages"
           isOneToOne: true
           isSetofReturn: false
         }

@@ -28,7 +28,7 @@ vi.mock('../modules/inventory/inventory.ts', async (actual) => ({
   },
 }));
 
-const { usePartyXp } = await import('./usePartyXp.ts');
+const { usePartyXp, xpPackName } = await import('./usePartyXp.ts');
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -99,5 +99,16 @@ describe("when the Party XP row reads", () => {
     rerender({ xpVersion: 0, logVersion: 1, readAgain: 0 });
     await waitFor(() => expect(reads.inventory).toBe(2));
     expect(reads.xp).toBe(1);
+  });
+});
+
+describe('the pack named beside the XP rules', () => {
+  // Purpose: a rules set an option switches off gives no XP rule, so its pack is never named as their source (#936).
+  it('passes over a rules set an option switches off', () => {
+    const packs = [{ packId: 'fen', shortName: 'Fen' }, { packId: 'moss', shortName: 'Moss' }];
+    const sets = (mossOff?: string) => [{ packId: 'fen', rules: { xp: {} } }, { packId: 'moss', ...(mossOff ? { optionOff: mossOff } : {}), rules: { xp: {} } }];
+    const named = (mossOff?: string) => xpPackName({ ...setting, packs, rulesSetsByPack: sets(mossOff) } as unknown as CampaignSetting);
+    expect(named()).toBe('Moss');
+    expect(named('moss-xp=on')).toBe('Fen');
   });
 });

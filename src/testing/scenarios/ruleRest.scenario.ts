@@ -11,7 +11,7 @@ import type { CharacterHandle } from './sceneBuilder.ts';
 import { readText, type Scenario, type Who } from './scenario.ts';
 import { ACHE, atTheCellar, CHILLED, hit, hitOf, HUSH, kept, mirrors, newest, SINGED, SOAKED, statusesOf, targetOf, undoEvent } from './ruleHits.scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261226010112_m14_1954_until_rest.sql';
+const MIGRATION = 'supabase/migrations/20261226021610_m14_1954_until_rest.sql';
 
 export const scenarios: Scenario[] = [
   {

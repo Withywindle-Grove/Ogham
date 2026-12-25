@@ -10,7 +10,7 @@ import { openSquares } from '../../modules/expedition/levelReach.ts';
 import { CISTERN_WAY, ROAD, sendCopy, sendTies, tower, upright, type Entry, type Tower } from './gullTower.ts';
 import type { Scenario, ScenarioContext } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223230000_rock_1816_found_map.sql';
+const MIGRATION = 'supabase/migrations/20261226021556_rock_1816_found_map.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
 const FLOOR = { width: 9, height: 6, feet: 5, pixels: 70 };

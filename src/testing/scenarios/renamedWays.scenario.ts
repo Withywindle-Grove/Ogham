@@ -13,7 +13,7 @@ import { updatePack } from '../../modules/library/library.ts';
 import { inTheHall, placeOf, PLACES_WITH_LOOKS, reveal, sendCopy, sendTies, sent, towerPack, walkIn, type Entry, type Hall, type Tower } from './gullTower.ts';
 import { newestLine, type Scenario, type ScenarioContext } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261224034000_ways_1822_renamed_ways.sql';
+const MIGRATION = 'supabase/migrations/20261226021601_ways_1822_renamed_ways.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario)' });
 
 const travel = [{ by: 'walk', name: 'Walk', value: 1, unit: 'turn' }];

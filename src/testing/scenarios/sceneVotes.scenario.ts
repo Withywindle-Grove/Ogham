@@ -14,7 +14,7 @@ import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioCon
 
 type Row = Record<string, unknown>;
 
-const MIGRATION = 'supabase/migrations/20261223041000_m8v_1660_votes.sql';
+const MIGRATION = 'supabase/migrations/20261226021545_m8v_1660_votes.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m8v-1660-votes.test.ts' });
 const registry = createAppRegistry();
 

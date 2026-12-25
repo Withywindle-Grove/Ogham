@@ -16,7 +16,7 @@ import { readPackJson } from '../../modules/library/packFile.ts';
 import { apart, arrive, atTheHeron, heron, heronPack, type Heron, join, moveOn, show } from './heron.ts';
 import { leaksIn, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const mirrors = { rule: 'public.send_places in supabase/migrations/20261226010114_reads_1969_send_places.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' };
+const mirrors = { rule: 'public.send_places in supabase/migrations/20261226021611_reads_1969_send_places.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' };
 
 /** Every name of the shrine and of what it stands in, the players' own name of it too. */
 const SHRINE = ['Drowned Shrine', 'sunken roof', 'Grey Fen'];

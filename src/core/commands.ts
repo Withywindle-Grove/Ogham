@@ -363,9 +363,15 @@ export const STALE_CODE = 'GR409';
 
 export const stale = <T>(): CommandResult<T> => ({ ok: false, reason: 'stale', message: STALE });
 
-/** A database error as a result: refused (42501), saved from an old copy (GR409), or failed with its words. */
+/** What a value over its size limit is answered with (Francis, 23 Dec 2026). */
+export const TOO_LONG = "That's too long to save. Make it shorter, then try again.";
+
+/** Whether the database refused a value for its size: each size limit's constraint is named `…_size` (#1605). */
+const tooLong = (error: { code?: string; message: string }): boolean => error.code === '23514' && /check constraint "\w+_size"/.test(error.message);
+
+/** A database error as a result: refused (42501), saved from an old copy (GR409), too long, or failed with its words. */
 export function fromError<T>(error: { code?: string; message: string }): CommandResult<T> {
-  return error.code === '42501' ? notAllowed() : error.code === STALE_CODE ? stale() : failed(error.message);
+  return error.code === '42501' ? notAllowed() : error.code === STALE_CODE ? stale() : failed(tooLong(error) ? TOO_LONG : error.message);
 }
 
 /**

@@ -1,5 +1,5 @@
 // Treasure given from a place to someone outside the party (#1732; migration
-// 20261223100000_give_1732_outside_the_party.sql). The rules the GM meets through the app are the shared scenarios'
+// 20261226021546_give_1732_outside_the_party.sql). The rules the GM meets through the app are the shared scenarios'
 // (src/testing/scenarios/giveOutside.scenario.ts, run on this database by scenarios.test.ts). Here: what only the real
 // database can answer. A local stack or the TEST project; invented names.
 //   Purpose:

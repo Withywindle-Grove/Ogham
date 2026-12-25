@@ -17,7 +17,7 @@ import type { PlaceHandle, Row } from './sceneBuilder.ts';
 import { logRead, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
 const mirrors = {
-  rule: 'the hides of public.show_place_row (20261226010125_fix_1956_split_shows.sql) and public.hide_picture (20261223145000_m3_1664_shown_picture.sql), and the policies of their stores',
+  rule: 'the hides of public.show_place_row (20261226021613_fix_1956_split_shows.sql) and public.hide_picture (20261226021551_m3_1664_shown_picture.sql), and the policies of their stores',
   test: 'supabase/tests/scenarios.test.ts (this scenario)',
 };
 const registry = createAppRegistry();

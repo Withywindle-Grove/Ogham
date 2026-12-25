@@ -1,4 +1,4 @@
-// M14 of the Scene build (#1911; migration 20261223233000_m14_1911_rule_hits.sql): who a place's rule caught. The rules
+// M14 of the Scene build (#1911; migration 20261226021557_m14_1911_rule_hits.sql): who a place's rule caught. The rules
 // people meet through the app, the leak first, are the shared scenarios' (src/testing/scenarios/ruleHits.scenario.ts, run
 // on this database by scenarios.test.ts). Here: what only the real database can answer. A local stack; invented names.
 //   Purpose:
@@ -9,7 +9,7 @@
 //      is refused the call, and reads nothing.
 //   4. The inner step refuses a player's call by itself, a key it doesn't know, and one status twice; and it gives the
 //      request's name back for the caller's own lines. A status may last until a rest, but not beside a timer (#1954;
-//      migration 20261226010112_m14_1954_until_rest.sql).
+//      migration 20261226021610_m14_1954_until_rest.sql).
 //   5. The functions are nobody's to call signed out, and the two triggers' nobody's at all.
 //   6. A hit and its Undo each tick the campaign.
 import { createClient } from '@supabase/supabase-js';

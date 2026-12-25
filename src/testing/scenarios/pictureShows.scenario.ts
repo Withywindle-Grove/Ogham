@@ -11,7 +11,7 @@ import { importPack, updatePack } from '../../modules/library/library.ts';
 import { alts, copyOf, everything, fenPack, hasLink, inTheFen, keepPicture, LURKER_ALT, lurkerImages, NEVER, OSK_ALT, PNG, refusal, run, show, tapShow, undoShow } from './pictureFen.ts';
 import { leaksIn, logRead, type Scenario } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223145000_m3_1664_shown_picture.sql';
+const MIGRATION = 'supabase/migrations/20261226021551_m3_1664_shown_picture.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m3-1664-shown-picture.test.ts' });
 
 const NOTHING = { read: [], stores: [[], [], []], files: [[], [], [], [], [], []] };

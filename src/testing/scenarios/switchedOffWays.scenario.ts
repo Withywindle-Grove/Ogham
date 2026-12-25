@@ -7,7 +7,7 @@ import { readPackJson } from '../../modules/library/packFile.ts';
 import { inTheHall, placeOf, PLACES_WITH_LOOKS, sent, towerPack, type Entry, type Tower } from './gullTower.ts';
 import type { Scenario, ScenarioContext } from './scenario.ts';
 
-const mirrors = { rule: 'private.entry_in_play and public.campaign_ways_on in supabase/migrations/20261226020725_ways_2086_switched_off.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' };
+const mirrors = { rule: 'private.entry_in_play and public.campaign_ways_on in supabase/migrations/20261226021631_ways_2086_switched_off.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' };
 
 /** A way from the hall, to the store when no other end is said. */
 const way = (id: string, extra: Partial<Entry> = {}): Entry => ({ id, from: 'gt-hall', to: 'gt-store', type: 'path', travel: { value: 1, unit: 'turn' }, ...extra });

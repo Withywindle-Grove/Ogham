@@ -1,5 +1,5 @@
 // After a pack's Update only the new version's own pictures are shown (#2082; migration
-// 20261226020407_scene_2082_new_pictures_only.sql). What the GM and a player meet through the app is the shared scenarios'
+// 20261226021626_scene_2082_new_pictures_only.sql). What the GM and a player meet through the app is the shared scenarios'
 // (newPictures.scenario.ts in src/testing/scenarios, run on this database by scenarios.test.ts). Here: what no import
 // does, so only the real database can answer. A local stack or the TEST project; invented names.
 //   Purpose:
@@ -13,7 +13,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/core/supabase.ts';
 import { loadPictureEye } from '../../src/modules/expedition/pictureShows.ts';
-import MIGRATION from '../migrations/20261226020407_scene_2082_new_pictures_only.sql?raw';
+import MIGRATION from '../migrations/20261226021626_scene_2082_new_pictures_only.sql?raw';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { buildWorld, must, PACK_BUCKET, tearDownWorld, type World } from './world.ts';

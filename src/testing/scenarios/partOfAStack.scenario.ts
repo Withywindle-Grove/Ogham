@@ -13,7 +13,7 @@ import { readPackJson } from '../../modules/library/packFile.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223030000_m5_1659_part_of_a_stack.sql';
+const MIGRATION = 'supabase/migrations/20261226021544_m5_1659_part_of_a_stack.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m5-1659-part-of-a-stack.test.ts' });
 
 const thing = (entry: number, text: string, qty: number): HoardRow => ({ kind: 'thing', entry, text, itemId: null, worth: null, valuedAs: 'lot', qty, magic: null, noticed: null }) as HoardRow;

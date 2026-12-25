@@ -22,7 +22,7 @@ import { readPackJson } from '../../modules/library/packFile.ts';
 import type { CampaignHandle, CharacterHandle, PlaceHandle } from './sceneBuilder.ts';
 import { leaksIn, logRead, newestLine, readText, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261223160000_m10_1790_group_plans.sql';
+const MIGRATION = 'supabase/migrations/20261226021552_m10_1790_group_plans.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m10-1790-group-plans.test.ts' });
 const registry = createAppRegistry();
 

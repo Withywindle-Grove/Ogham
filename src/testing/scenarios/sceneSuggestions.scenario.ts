@@ -26,7 +26,7 @@ import { leaksIn, logRead, readText, type Scenario, type ScenarioContext, type W
 
 type Row = Record<string, unknown>;
 
-const MIGRATION = 'supabase/migrations/20261223140000_m8s_1661_suggestions.sql';
+const MIGRATION = 'supabase/migrations/20261226021550_m8s_1661_suggestions.sql';
 const mirrors = (rule: string) => ({ rule: `${rule} in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/m8s-1661-suggestions.test.ts' });
 
 const refOf = (c: CharacterHandle): CharacterRef => ({ id: c.id, campaignId: c.campaignId, ownerType: 'user', ownerUserId: c.ownerId, approval: 'approved', archived: false });

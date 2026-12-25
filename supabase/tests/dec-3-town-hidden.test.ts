@@ -24,15 +24,14 @@
 //      tables, never stat blocks or tables…".
 //   3. A person's stat block or NPC on a person piece (gm_stat_line): m5b-place-pieces.test.ts, "…never a hidden piece
 //      or a GM-only fact".
-//   5. A stock line out or undecided, and any chance (W12; w12-1, mc-74, tn-8): dec-3-w12-shop-stock.test.ts, "the GM
-//      reads all three; a player the in line only; outsiders nothing" (its row, its thing's id, the day's answers and
-//      the log), "another campaign's rows aren't this one's", "the players' reader works the answer out itself" (an
-//      out or undecided line never comes back, whatever the device offers) and "a GM-only availability still decides"
-//      (a town size a pack keeps GM-only is not readable by a player, yet still decides what the player is shown). The players' reader, shop_stock_in, returns thing ids
-//      alone, never an answer, a count or a chance. A pack's shop: dec-3-stock-reader-narrow.test.ts, "returns a stored
-//      in, never an out or undecided, never a thing not for sale" and "an outsider reads nothing". The table read
-//      straight: fix-856-1-shop-stock-read.test.ts, "a player reads no rows from the table". Stock is the campaign's,
-//      not a group's, so there is no other group to test. A chance a pack leaves readable stays readable (av-1).
+//   5. A stock line, and any chance (W12; w12-1, mc-74, tn-8; #2001): dec-3-w12-shop-stock.test.ts, "the GM reads all
+//      three; a player none; outsiders nothing" (its row, its thing's id, the day's answers and the log), "another
+//      campaign's rows aren't this one's", "nobody signed in runs the stock read" and "a GM-only availability still
+//      decides" (a town size a pack keeps GM-only is not readable by a player). A pack's shop:
+//      dec-3-stock-reader-narrow.test.ts, "a player, the GM and an outsider are refused". The table read straight:
+//      fix-856-1-shop-stock-read.test.ts, "a player reads no rows from the table". What a player learns by asking, only at
+//      a shop shown and open where the group is: dec-16-tc12-ask-at-once.test.ts. Stock is the campaign's, not a group's,
+//      so there is no other group to test. A chance a pack leaves readable stays readable (av-1).
 //   6. A rumour's truth and notes; a rumour not given (dec-12 E; rm-1, rm-2, rm-3): dec-12e-rumours.test.ts, "is read
 //      by no player, nor an outsider, as each reads the tables", "to one character: that character's player reads it,
 //      the other player doesn't, row and log line", "stores the words alone: no truth and no note in the given row" and
@@ -201,6 +200,21 @@ describe('1. what is shown to one group, and another group (mc-15; 2c; scene_tow
       expect(await read(world.playerB, fn), `${fn} to group 2`).toEqual([]);
       expect(await read(world.outsider, fn), `${fn} to an outsider`).toEqual([]);
       expect(await read(world.newcomer, fn), `${fn} to another campaign's player`).toEqual([]);
+    }
+  });
+});
+
+describe('5. what a shop has in stock (#2001)', () => {
+  // Purpose: a shop the GM has not shown, with a thing the GM set in today, tells a player nothing: the stock read is
+  // refused to every signed-in person, at a shown shop too, and the stock table gives a player no row.
+  it('is read by no player, at a hidden shop or a shown one', async () => {
+    for (const service of ['net-loft', 'tallow']) {
+      must(await world.admin.from('shop_stock').insert({ campaign_id: campaignId, service_id: service, item_id: 'gull-feather-cloak', day: 1, answer: 'in' }).select());
+      for (const person of [world.playerA, world.playerB, world.newcomer, world.outsider]) {
+        const { data, error } = await person.db.rpc('shop_stock_in', { campaign: campaignId, service, on_day: 1 });
+        expect([service, data, error?.code]).toEqual([service, null, '42501']);
+        expect(must(await person.db.from('shop_stock').select('*').eq('campaign_id', campaignId))).toEqual([]);
+      }
     }
   });
 });

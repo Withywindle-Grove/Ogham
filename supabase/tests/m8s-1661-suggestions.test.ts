@@ -1,4 +1,4 @@
-// M8 of the Scene build, part 2 (#1661; migration 20261223140000_m8s_1661_suggestions.sql): a player's suggestions. The
+// M8 of the Scene build, part 2 (#1661; migration 20261226021550_m8s_1661_suggestions.sql): a player's suggestions. The
 // rules people meet through the app are the shared scenarios' (src/testing/scenarios/sceneSuggestions.scenario.ts, run on
 // this database by scenarios.test.ts). Here: what only the real database can answer. A local stack or the TEST project;
 // invented names.
