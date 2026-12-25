@@ -254,7 +254,7 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     const tile = await waitFor(() => bento().getByRole('button', { name: /^Running now/ }));
     expect(within(tile).getByText('6 turns left')).toBeTruthy();
     await user.click(tile);
-    expect(await screen.findByRole('dialog', { name: 'Glimmer' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: /^Glimmer, \d of \d left today$/ })).toBeTruthy();
   });
 
   it('a divine caster: the Divine caster chip, Pray, and Serves with the patron’s name', async () => {

@@ -57,7 +57,7 @@ for (const size of SIZES) {
   test.describe(`#1133 C, group f (${size.name}, light)`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, colorScheme: 'light', reducedMotion: 'reduce' });
 
-    // C-75: the spell's To cast Notice keeps "To cast"; "Once cast, it leaves your memory." is behind an ⓘ.
+    // C-75: the spell's To cast line (MGT5) keeps "To cast"; "Once cast, it leaves your memory." is behind an ⓘ.
     test('the spell sheet: To cast with its ⓘ', async ({ page }) => {
       await page.goto('/layout.html?as=player&magic=1&embers=arcane&spellSheet=1');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
@@ -65,10 +65,10 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: /^Mire grip, / }).click();
       const sheet = page.getByRole('dialog', { name: 'Mire grip' });
       await settled(page, 'spell sheet');
-      const notice = sheet.getByRole('note');
-      await expect(notice).toContainText('To cast: Speak the words aloud');
-      await expect(notice).not.toContainText('leaves your memory');
-      await expect(notice.getByRole('button', { name: 'Once cast, it leaves your memory.' })).toBeVisible();
+      const line = sheet.locator('.cast-sheet__fact', { hasText: 'To cast' });
+      await expect(line).toContainText('To cast Speak the words aloud');
+      await expect(line).not.toContainText('leaves your memory');
+      await expect(line.getByRole('button', { name: 'Once cast, it leaves your memory.' })).toBeVisible();
       await page.screenshot({ path: shot('spell-sheet', size.width) });
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);

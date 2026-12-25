@@ -663,11 +663,11 @@ if (magicFlag === '1' || magicFlag === 'empty') {
     row.spells_cast = { '1:glimmer': 1 };
     row.pins = [{ kind: 'spell', key: 'glimmer' }];
     // The spell's sheet (loop 9a, RC-7 #985; 84-F1), with &spellSheet=1 too: the class says what casting needs; Mire
-    // grip has a save and its reversed form its own range; the long lantern turns reversible, its reversed name as long
+    // grip has a save and its reversed form its own range and words (#1293); the long lantern turns reversible, its reversed name as long
     // as its own, so the two-way Cast has two long names. Invented words.
     if (new URLSearchParams(window.location.search).get('spellSheet') === '1') {
       warden.spellcasting.castingNeeds = 'Speak the words aloud and move both hands freely; see the target or the place.';
-      Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-mire-grip')!.data as Record<string, unknown>, { saves: ['spells'], reversed: { name: 'Mire release', range: '30 ft' } });
+      Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-mire-grip')!.data as Record<string, unknown>, { saves: ['spells'], reversed: { name: 'Mire release', range: '30 ft', text: 'The mud lets go of one creature it holds.' } });
       Object.assign(world.tables.library_entries.find((e) => e.id === 'entry-long-lantern')!.data as Record<string, unknown>, { reversible: true, reversedName: 'The long darkness of the drowned abbey that smothers every lantern till dawn' });
     }
     // The Magic tab rebuilt (loop 9a, RC-6 #984; 84-A1, 84-B1, 84-P1, 84-Q1 to 84-Q4), with &magicTab=1 too: the class
@@ -4733,6 +4733,14 @@ if (playersMap) {
   createRoot(root).render(
     <StrictMode>
       <La1133cBScene scene={new URLSearchParams(window.location.search).get('la1133cB')!} />
+    </StrictMode>,
+  );
+} else if (new URLSearchParams(window.location.search).get('powerSheet')) {
+  // A power's pop-up (#2132; 104-A8): no page of the app opens it until #1998 and #2142, so it is drawn alone.
+  const { PowerSheetScene } = await import('./powerSheetScenes.tsx');
+  createRoot(root).render(
+    <StrictMode>
+      <PowerSheetScene scene={new URLSearchParams(window.location.search).get('powerSheet')!} />
     </StrictMode>,
   );
 } else

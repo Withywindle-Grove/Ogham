@@ -103,7 +103,7 @@ describe('a spell memorised reversed (review of PR 1320, finding 1)', () => {
     await openTab(user, 'Magic');
     const level = await screen.findByRole('region', { name: 'Level 1, 1 a day' });
     await user.click(within(level).getByRole('button', { name: /^Unmake fear/ }));
-    const sheet = await screen.findByRole('dialog', { name: 'Make fear' });
+    const sheet = await screen.findByRole('dialog', { name: 'Make fear, 1 of 1 left today' });
     expect(within(sheet).getByRole('button', { name: 'Cast Make fear' })).toBeTruthy();
   });
 
