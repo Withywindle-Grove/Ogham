@@ -1,6 +1,6 @@
 // The players' line on the dungeon map for the layout checks (`?playersMap=line|asked`, tests/layout/playersMapLine.spec.ts;
 // #1794, SB23; 97-P32 to P34, 97-Q15, 97-Q16), on the layout page's invented Gull Tower (bigMapLayout.tsx). The app's own
-// card, map and suggestions round it, and the caller's tile over it as the Scene's notices draw it.
+// players' page with the card and the map, and the suggestions round it, so the caller's tile stands in its notices.
 //   line   Bryn's player looks, and Tam is the caller; the spec drags
 //   asked  Tam's player looks, and Bryn has drawn a line of 80 ft where a turn takes 60
 import type { ReactNode } from 'react';
@@ -8,7 +8,6 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { PlayersDungeon } from '../modules/expedition/playersMap.ts';
 import type { FakeWorld } from './fakeDb.ts';
-import '../app/PlayersNotices.css';
 
 export const LINE_STATES = ['line', 'asked'] as const;
 const PEOPLE = [
@@ -27,11 +26,12 @@ export function seedCaller(world: FakeWorld, campaign: string) {
   row.settings = { ...(row.settings as object), caller: 'gull-tam' };
 }
 
-/** The players' card with the suggestions round it, as the Scene has it. The person who looks is signed in. */
+/** The players' map card on their own Scene's page, which draws the caller's tile and the book's faces (#2191), with the
+ *  suggestions round it. The person who looks is signed in. */
 export async function drawPlayersLine(world: FakeWorld, campaign: string, state: string, db: Db, dungeon: PlayersDungeon): Promise<ReactNode> {
   const { PlayersDungeonCard } = await import('../app/PlayersDungeonMap.tsx');
   const { PlayersSuggestions } = await import('../app/PlayersSuggestions.tsx');
-  const { SuggestionTiles } = await import('../app/PlayersSuggestionTile.tsx');
+  const { PlayersScenePage } = await import('../app/PlayersScenePage.tsx');
   const { ToastHost } = await import('../ui/ToastHost.tsx');
   const [bryn, tam] = [PEOPLE[0]!, PEOPLE[1]!];
   if (state === 'asked') {
@@ -59,10 +59,7 @@ export async function drawPlayersLine(world: FakeWorld, campaign: string, state:
         rests={() => []}
         mapGrids={dungeon.levels.map((l) => l.level.gridId)}
       >
-        <div className="book-faces players-notices">
-          <SuggestionTiles onGone={() => undefined} />
-        </div>
-        <PlayersDungeonCard db={db} campaignId={campaign} dungeon={dungeon} group={1} label="The map" turn={{ unit: 'ft', distance: async () => 60 }} />
+        <PlayersScenePage group={1} map={<PlayersDungeonCard db={db} campaignId={campaign} dungeon={dungeon} group={1} label="The map" turn={{ unit: 'ft', distance: async () => 60 }} />} />
       </PlayersSuggestions>
     </ToastHost>
   );

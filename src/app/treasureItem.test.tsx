@@ -313,6 +313,24 @@ describe('a magic item’s rows', () => {
     expect(within(opened).queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
+  // Purpose (#2191; hard rule 5): the database reads other words at that row than the sheet has (the pack changed since the
+  // page was read), or no magic item: no eye stands, for a tap would show the other words, and the sheet says so.
+  it.each(['other words', 'no magic item'])('gives no eyes, and says so, when the database reads %s there', async (what) => {
+    await page();
+    const shed = world.tables.library_entries.find((e) => e.id === 'entry-net-shed')!;
+    const [dagger, ...rest] = SHED.treasure;
+    const now = what === 'other words' ? { ...dagger, magicItem: { ...dagger!.magicItem, properties: [{ id: 'keen', lead: 'Keen', text: 'It cuts only rope.' }] } } : { text: FACE };
+    shed.data = { ...SHED, treasure: [now, ...rest] };
+    await waitFor(async () => {
+      await userEvent.click(box('Open Glass dagger'));
+      expect(screen.queryByRole('dialog', { name: 'Tideglass dagger' })).not.toBeNull();
+    });
+    const opened = await sheet('Tideglass dagger');
+    expect(await within(opened).findByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(rows(opened)).toHaveLength(3);
+    expect(within(opened).queryAllByRole('switch')).toEqual([]);
+  });
+
   // Purpose: a magic item of an older pack, with no properties, keeps the sheet it had: its plain name and its words.
   it('an older pack’s magic item has no rows', async () => {
     await page();

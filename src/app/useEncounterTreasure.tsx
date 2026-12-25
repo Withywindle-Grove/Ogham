@@ -230,6 +230,7 @@ export function useEncounterTreasure({
   // encounter with the same row.
   const at = card && placeOf(card);
   const eyes = useMagicEyes({ db, user, campaignId, at: magicRows && item ? { ...(at ? { placeId: at } : {}), itemKey: item.id } : null, explain: blocked.explain });
+  const sameItem = !!magicRows && !!eyes.eyes && sameRows(magicRows, eyes.eyes.rows);
   const sheets = (
     <SheetScope.Provider value>
       {card && item && (
@@ -242,7 +243,7 @@ export function useEncounterTreasure({
           home={entry?.packId ?? null}
           fields={fields}
           worth={stackWorth(item, read?.coins ?? [])}
-          magic={magicRows && { name: magicRows.rows[0]!.text, face: magicRows.face, rows: magicRows.rows, eyes: eyes.eyes && sameRows(magicRows, eyes.eyes.rows) ? eyes.eyes : null, retry: eyes.failed ? eyes.retry : null }}
+          magic={magicRows && { name: magicRows.rows[0]!.text, face: magicRows.face, rows: magicRows.rows, eyes: sameItem ? eyes.eyes : null, retry: eyes.failed || (eyes.eyes && !sameItem) ? eyes.retry : null }}
           onGive={(button) => openGive(card, item, button)}
           onDestroy={item.kind === 'thing' ? () => void destroy(card, item) : null}
           onClose={() => setOpen(null)}

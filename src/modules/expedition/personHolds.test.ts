@@ -12,7 +12,7 @@
 //      and the failed-read line, a long name kept whole; a thing sent at another place says where on its own sheet.
 import { describe, expect, it } from 'vitest';
 import type { LogEvent } from '../../core/events.ts';
-import { heldOfKey, sentHeld } from './findSend.ts';
+import { goneUnits, heldOfKey, liveSends, sentHeld } from './findSend.ts';
 import { heldTreasureOf } from './heldTreasure.ts';
 import { leftOf } from './hoardUnits.ts';
 import { heldAllSentWords, heldCoinSentWords, heldCount, heldGivable, heldGiveTitle, heldSendAllWords, heldSendOf } from './personGive.ts';
@@ -31,6 +31,7 @@ import {
   sentBeforeWords,
   sentHereWords,
   sentThereWords,
+  withPartSends,
   worthWords,
   type HeldState,
   type HoldsEntry,
@@ -244,6 +245,23 @@ describe('3. held or sent, from the GM’s log (dg-12)', () => {
   it('leaves her thing held when someone else gave the same item', () => {
     const states = heldStates(holds, sentHeld([send('e1', 'actor-wren', 'shed', 'held:old-harl:iron-key')]));
     expect(states.every((s) => s.sent === null)).toBe(true);
+  });
+
+  // Purpose (#2191): a stack sent in parts, its rest given away or destroyed, has a line for each part, each with its own
+  // count and its own send to take back; one part sent and the rest gone says that part's count, not the whole stack's.
+  // Sent whole, or by an older send with no count, it keeps its one line.
+  it('gives each part sent its own line once the rest of the stack is gone', () => {
+    const FLASK = 'held:mother-sedge:oil-flask';
+    const flasks = personHolds(sedge([{ itemRef: 'river-rules:oil-flask', qty: 5 }]), ENTRIES, ORDER)!;
+    const part = (id: string, to: string, qty: number): LogEvent => ({ ...send(id, to, 'shed', FLASK), after: { rows: [FLASK], units: [{ key: FLASK, qty, of: 5 }] } });
+    const lines = (events: LogEvent[], gone: number) => {
+      const units = gone > 0 ? [{ placeId: 'shed', key: FLASK, qty: gone, of: 5 }] : [];
+      return withPartSends(heldStates(flasks, sentHeld(events), [], leftOf(goneUnits(events, units, 'shed'))), liveSends(events)).map((s) => [heldThingWords(s), s.sent?.to, s.sent?.eventId]);
+    };
+    expect(lines([part('e1', 'actor-wren', 2), part('e2', 'actor-ash', 1)], 2)).toEqual([['Oil flask ×2', 'actor-wren', 'e1'], ['Oil flask', 'actor-ash', 'e2']]);
+    expect(lines([part('e1', 'actor-wren', 2)], 3)).toEqual([['Oil flask ×2', 'actor-wren', 'e1']]);
+    expect(lines([part('e1', 'actor-wren', 5)], 0)).toEqual([['Oil flask ×5', 'actor-wren', 'e1']]);
+    expect(lines([send('e1', 'actor-wren', 'shed', FLASK)], 0)).toEqual([['Oil flask ×5', 'actor-wren', 'e1']]);
   });
 });
 
