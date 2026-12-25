@@ -1,0 +1,477 @@
+// @vitest-environment jsdom
+// A night's rest on the GM's Scene (scene-build SB26, #1805; page 97, 97-G95 to 97-G99), clicked through against the
+// stand-in database. Invented characters, way of exploring and condition. The tests, purpose first:
+//   - "Until morning" opens the night: the clock stays, and every tap that would move the group says why it waits; ✕
+//     puts the night away.
+//   - A quiet night is one tap: the clock goes to the night's end with the setting's healing, and the log's Undo gives
+//     the night back whole.
+//   - An encounter breaks the night: the page's Encounter opens; with it over the GM taps who slept well, and the
+//     setting's harm goes to the others alone.
+//   - Where the setting's sleepers roll, a quiet night asks first, with every circle on.
+//   - Nobody to ask: one tap to the morning. The camp has its own night. A party that can't be read has no morning.
+//   - In a split party the other group plays on. With no rest rule the sheet has the night alone.
+import { act, cleanup, render,screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { dismissEncounter, loadWaitingEncounters } from '../modules/expedition/encounterPlay.ts';
+import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { undoNewestFromLog } from '../testing/logUndo.ts';
+import { ToastHost } from '../ui/ToastHost.tsx';
+import { CampaignLog } from './campaignLog.tsx';
+import { forgetCampaignSetting } from './campaignSetting.ts';
+import { GmNoticesProvider, GmNoticeTiles } from './gmNotices.tsx';
+import { checkDueFor, GmSceneNowOffer, GmScenePageProvider, useGmScenePage, useGmScenePageEncounter, useGmScenePageGroup, useOfferSplit, type EncounterNow } from './gmScenePageNow.tsx';
+import { PartyGroups } from './PartyGroups.tsx';
+import { SceneTime } from './SceneTime.tsx';
+
+vi.mock('./services.ts', async () => {
+  const { createAppRegistry } = await import('./commandRegistry.ts');
+  return { db: null, missingSettings: [], registry: createAppRegistry() };
+});
+
+let world: FakeWorld;
+beforeEach(() => {
+  world = createFakeDb();
+  forgetCampaignSetting();
+  sessionStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const HOUR = 3600;
+const HELD = 'The party rests until morning. End the night, or put it away.';
+const SLEEP = { id: 'sleep', name: 'Sleep', icon: 'rest', kind: 'note', note: 'Whoever sleeps the night through wakes stronger.', source: 'Fen Rules, page 12', onGoodRest: [{ heal: 1 }], onBadRest: [{ condition: 'weary' }] };
+
+/** Wren and Ash on an expedition, both hurt, at midnight: a night is eight hours. `sleep`: the setting's sleep step. */
+async function table({ sleep = SLEEP as object | null, rest = true, check = false, quick = false } = {}) {
+  const gm = world.addPerson('priya@lantern.example', 'Priya');
+  const sam = world.addPerson('sam@lantern.example', 'Sam');
+  const campaign = world.addCampaign('The Ash Barrows', gm);
+  const wren = world.addCharacter(campaign, 'Wren', { ownerId: sam });
+  const ash = world.addCharacter(campaign, 'Ash', { ownerId: sam });
+  world.addMember(campaign, sam, 'player', wren);
+  for (const id of [wren, ash]) Object.assign(world.tables.actors.find((a) => a.id === id)!, { hp_current: 2, hp_max: 6 });
+  world.tables.packs.push({ id: 'pack-fen', owner_user_id: gm, campaign_id: null, name: 'Fen Rules', version: '1', kind: 'setting', format_version: 2, source: '', notes: '', updated_at: '2026-10-18T12:00:00Z' });
+  const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+    world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+  const creep = {
+    id: 'creep', name: 'Creeping', step: { value: 1, unit: 'turn' }, procedure: [], checks: [], movement: {},
+    ...(rest ? { rest: { every: { value: 3, unit: 'turn' }, length: { value: 1, unit: 'turn' }, condition: 'weary', note: 'Sit a turn in every three.', source: 'Fen Rules, page 9' } } : {}),
+    ...(sleep ? { camp: { procedure: [sleep], ...(quick ? { quick: { option: 'quick-camp' } } : {}) } } : {}),
+    ...(check ? { procedure: [{ id: 'wander', name: 'Prowlers', icon: 'encounter', kind: 'check', checkId: 'prowl' }], checks: [{ id: 'prowl', name: 'Prowlers', every: { value: 2, unit: 'turn' }, chance: { die: 'd6', on: [1] } }] } : {}),
+  };
+  entry('rulesSet', 'fen-rules', 'Fen rules', { exploration: { modes: [creep] } });
+  entry('condition', 'weary', 'Weary', { stacks: true, notes: 'Slow and sore.' });
+  if (quick) entry('option', 'quick-camp', 'Quick camp', {});
+  world.tables.campaign_packs.push({ id: 'link-fen', campaign_id: campaign, pack_id: 'pack-fen', pack_name: 'Fen Rules', option_choices: quick ? { 'quick-camp': 'on' } : {}, overrides: {}, priority: 1 });
+  world.signInAs(gm);
+  for (const [name, args] of [['start_session', { campaign }], ['start_expedition', { campaign, mode_id: 'creep' }]] as const) {
+    const { error } = await world.db.rpc(name as never, args as never);
+    if (error) throw new Error((error as { message: string }).message);
+  }
+  return { gm, campaign, wren, ash, user: { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser };
+}
+type Table = Awaited<ReturnType<typeof table>>;
+
+const nothing = () => undefined;
+/** The page a group's Scene stands on, as far as the night goes: its notices, its Encounter and Split party taps, and whose check is due. */
+function Page({ group, onEncounter, onSplit }: { group: number; onEncounter: () => void; onSplit: () => void }) {
+  useGmScenePageGroup(group);
+  useGmScenePageEncounter(onEncounter);
+  useOfferSplit(onSplit);
+  const checks = useGmScenePage()?.now?.checks ?? [];
+  return (
+    <>
+      <GmNoticeTiles />
+      <p>Check due: {[1, 2].filter((n) => checkDueFor(checks, n) !== null).join(', ') || 'none'}</p>
+    </>
+  );
+}
+
+function scene(t: Table, { group = 1, onEncounter = nothing as () => void, onSplit = nothing as () => void } = {}) {
+  cleanup();
+  world.signInAs(t.gm);
+  render(
+    <ToastHost>
+      <CampaignLog db={world.db} user={t.user} campaignId={t.campaign}>
+        <GmNoticesProvider>
+          <GmScenePageProvider>
+            <SceneTime db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
+            <Page group={group} onEncounter={onEncounter} onSplit={onSplit} />
+          </GmScenePageProvider>
+        </GmNoticesProvider>
+      </CampaignLog>
+    </ToastHost>,
+  );
+  return userEvent.setup();
+}
+type User = ReturnType<typeof userEvent.setup>;
+
+const menu = async (user: User, name: string | RegExp) => {
+  await user.click(await screen.findByRole('button', { name: 'Time options' }));
+  await user.click(within(document.querySelector<HTMLElement>('.more-menu__panel')!).getByRole('button', { name }));
+};
+const untilMorning = async (user: User) => {
+  await menu(user, 'Rest');
+  const sheet = within(await screen.findByRole('dialog', { name: 'Rest' }));
+  await user.click(sheet.getByRole('radio', { name: /^Until morning/ }));
+  await user.click(sheet.getByRole('button', { name: 'Rest' }));
+};
+const tile = async (name: string) => within(await screen.findByRole('group', { name }));
+const NIGHT = 'Party rests until morning';
+const seconds = (t: Table) => world.tables.campaign_clocks.find((c) => c.campaign_id === t.campaign)!.seconds;
+const hp = (t: Table) => [t.wren, t.ash].map((id) => world.tables.actors.find((a) => a.id === id)!.hp_current);
+const weary = (t: Table) => [t.wren, t.ash].map((id) => world.tables.character_statuses.some((s) => s.actor_id === id && s.condition_id === 'weary' && s.ended_at === null && !s.undone));
+const openNights = () => world.tables.group_nights.filter((n) => n.closed === null && !n.undone);
+const moves = () => world.tables.events.filter((e) => e.type === 'clock.advance').length;
+
+describe('until morning (97-G98, 97-G95)', () => {
+  // Purpose (SB26): the button opens the night and moves no time; while it stands, Next turn, Camp, Rest, End expedition,
+  // Split party and Advance time change nothing and say the same words; ✕ puts it away with nothing given, and Next turn
+  // and Split party work again.
+  it('opens the night with the clock still, holds what would move the group, and ✕ puts it away', async () => {
+    const t = await table();
+    const onSplit = vi.fn();
+    const user = scene(t, { onSplit });
+    await untilMorning(user);
+    const night = await tile(NIGHT);
+    expect(openNights()).toMatchObject([{ group_number: 1, ends_at: 8 * HOUR }]);
+    expect(seconds(t)).toBe(0);
+    expect(night.getByRole('button', { name: 'Night’s rest rule' })).toBeTruthy();
+
+    const held = async (tap: () => Promise<unknown>) => {
+      await tap();
+      expect(await screen.findByText(HELD)).toBeTruthy();
+      // A button still on screen has its reason beside it, which any tap closes; one from the ⋯ has a sheet.
+      const sheet = screen.queryByRole('dialog', { name: HELD });
+      await user.click(sheet ? within(sheet).getByRole('button', { name: /close/i }) : screen.getByRole('heading', { name: /turn 1/ }));
+      await waitFor(() => expect(screen.queryByText(HELD)).toBeNull());
+    };
+    await held(() => user.click(screen.getByRole('button', { name: 'Next turn' })));
+    await held(() => menu(user, 'Camp'));
+    await held(() => menu(user, 'Rest'));
+    await held(() => menu(user, 'Split party'));
+    await held(() => menu(user, /^End expedition/));
+    // Advance time's sheet stays, with the reason at its button, also when something else on the screen changes: a sheet
+    // that closed took the reason with it, unread.
+    await menu(user, /^Advance time/);
+    const advance = within(await screen.findByRole('dialog', { name: 'Advance time' }));
+    await user.click(advance.getByRole('button', { name: /^Advance/ }));
+    expect(await screen.findByText(HELD)).toBeTruthy();
+    await act(async () => document.body.appendChild(document.createElement('i')).remove());
+    expect(screen.getByText(HELD)).toBeTruthy();
+    await user.click(advance.getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(screen.queryByText(HELD)).toBeNull());
+    // The button still works: a second tap says why again (hard rule 10).
+    await user.click(advance.getByRole('button', { name: /^Advance/ }));
+    expect(await screen.findByText(HELD)).toBeTruthy();
+    await user.click(advance.getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(screen.queryByText(HELD)).toBeNull());
+    await user.click(advance.getByRole('button', { name: /close/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Advance time' })).toBeNull());
+    expect(seconds(t)).toBe(0);
+    expect(world.tables.expeditions.every((e) => e.ended_at === null)).toBe(true);
+    expect(onSplit).not.toHaveBeenCalled();
+
+    await user.click(night.getByRole('button', { name: `Close: ${NIGHT}` }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: NIGHT })).toBeNull());
+    expect([hp(t), weary(t), seconds(t)]).toEqual([[2, 2], [false, false], 0]);
+    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await waitFor(() => expect(seconds(t)).toBe(600));
+    await menu(user, 'Split party');
+    expect(onSplit).toHaveBeenCalledOnce();
+  });
+
+  // Purpose: a way of exploring with no rest rule has the night alone in its sheet; the ⋯ still has Rest there.
+  it('is the sheet’s one choice with no rest rule', async () => {
+    const t = await table({ rest: false, sleep: null });
+    const user = scene(t);
+    await menu(user, 'Rest');
+    const sheet = within(await screen.findByRole('dialog', { name: 'Rest' }));
+    expect(sheet.getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['morning']);
+    expect(sheet.queryByText(/^Next\./)).toBeNull();
+  });
+
+  // Purpose (SB26): the camp gives its own morning, so with one open the night says so and does not start.
+  it('is refused, with the reason, while the group has made camp', async () => {
+    const t = await table();
+    const { error } = await world.db.rpc('open_camp' as never, { campaign: t.campaign, group_number: 1, day: 0, quick: false, fire: null } as never);
+    if (error) throw new Error((error as { message: string }).message);
+    const user = scene(t);
+    await untilMorning(user);
+    expect(await screen.findByText(/The party has made camp/)).toBeTruthy();
+    expect(openNights()).toEqual([]);
+  });
+});
+
+describe('a quiet night', () => {
+  // Purpose (SB26): one tap ends it: the clock is at the night's end, everyone has the setting's healing, nobody its harm,
+  // no toast stands, and the log's Undo gives back the clock, the hit points and the open night, whose tile shows again.
+  it('is one tap to the morning, and the log’s Undo opens the night again', async () => {
+    const t = await table();
+    const user = scene(t);
+    await untilMorning(user);
+    await user.click((await tile(NIGHT)).getByRole('button', { name: 'Quiet night' }));
+    await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
+    expect([hp(t), weary(t)]).toEqual([[3, 3], [false, false]]);
+    await waitFor(() => expect(screen.queryByRole('group', { name: NIGHT })).toBeNull());
+    expect(document.querySelector('.toast')).toBeNull();
+    expect((await undoNewestFromLog(world, t.user, t.campaign, 'night.end')).ok).toBe(true);
+    expect(await tile(NIGHT)).toBeTruthy();
+    expect([hp(t), seconds(t)]).toEqual([[2, 2], 0]);
+  });
+
+  // Purpose (nrs-12; 97-G99): where the setting's sleepers roll, the tap asks who failed, with every circle on; the one
+  // tapped off gets the setting's harm and no healing.
+  it('asks who failed where the setting’s sleepers roll', async () => {
+    const t = await table({ sleep: { ...SLEEP, kind: 'roll' } });
+    const user = scene(t);
+    await untilMorning(user);
+    await user.click((await tile(NIGHT)).getByRole('button', { name: 'Quiet night' }));
+    const quiet = await tile('A quiet night');
+    expect(seconds(t)).toBe(0);
+    const circles = within(await quiet.findByRole('group', { name: 'Who slept well?' })).getAllByRole('button');
+    expect(circles.map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'true']);
+    expect(quiet.getByText('1 HP back.')).toBeTruthy();
+    expect(quiet.getByText('Weary, slow and sore.')).toBeTruthy();
+    await user.click(quiet.getByRole('button', { name: 'Ash' }));
+    await user.click(quiet.getByRole('button', { name: 'Morning' }));
+    await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
+    expect([hp(t), weary(t)]).toEqual([[3, 2], [false, true]]);
+  });
+
+  // Purpose: a party that cannot be read as the night ends has no morning: nothing is given and no time passes.
+  it('gives no morning when the party can’t be read', async () => {
+    const t = await table();
+    const user = scene(t);
+    await untilMorning(user);
+    const night = await tile(NIGHT);
+    const from = world.db.from.bind(world.db);
+    const failed = { data: null, error: { message: 'Failed to fetch' } };
+    const broken: object = new Proxy({}, { get: (_, key) => (key === 'then' ? (done: (v: unknown) => void) => done(failed) : () => broken) });
+    vi.spyOn(world.db, 'from').mockImplementation(((name: string) => (name === 'actors' ? broken : from(name as never))) as never);
+    await user.click(night.getByRole('button', { name: 'Quiet night' }));
+    expect(await screen.findByText(/The party couldn’t be read/)).toBeTruthy();
+    expect([seconds(t), moves(), openNights().length]).toEqual([0, 0, 1]);
+  });
+});
+
+describe('a broken night (97-G96, 97-G97)', () => {
+  // Purpose (SB26, nrs-2): Encounter breaks the night and opens the page's Encounter; no time passes. The tile then asks
+  // who slept well with every circle off, and Morning gives each one their own.
+  it('asks who slept well, nobody yet, and gives each their own', async () => {
+    const t = await table();
+    const onEncounter = vi.fn();
+    const user = scene(t, { onEncounter });
+    await untilMorning(user);
+    await user.click((await tile(NIGHT)).getByRole('button', { name: 'Encounter' }));
+    await waitFor(() => expect(onEncounter).toHaveBeenCalledOnce());
+    const broken = await tile('The night is broken');
+    expect(seconds(t)).toBe(0);
+    const circles = within(await broken.findByRole('group', { name: 'Who slept well?' }));
+    expect(circles.getAllByRole('button').map((c) => c.getAttribute('aria-pressed'))).toEqual(['false', 'false']);
+    await user.click(circles.getByRole('button', { name: 'Wren' }));
+    await user.click(broken.getByRole('button', { name: 'Morning' }));
+    await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
+    expect([hp(t), weary(t)]).toEqual([[3, 2], [false, true]]);
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'The night is broken' })).toBeNull());
+  });
+
+  // Purpose (SB26, "one glow"): while the group has an encounter open the night's tile waits; once it is put away the
+  // tile is there again.
+  it('waits while the group has an encounter open', async () => {
+    const t = await table();
+    const expedition = world.tables.expeditions.at(-1)!.id;
+    world.tables.check_results.push({
+      id: 'check-1', campaign_id: t.campaign, expedition_id: expedition, check_key: 'check:mode:prowl', name: 'Prowlers', source: 'mode', outcome: 'hit', at_seconds: 0, modifiers: [], note: null,
+      table_id: null, roll: null, row_text: null, secret: true, revealed: false, revealed_by_hand: false, created_by: t.gm, undone: false, version: 1, created_at: '2026-12-05T10:00:00Z',
+    });
+    world.tables.waiting_encounters.push({
+      id: 'waiting-1', campaign_id: t.campaign, expedition_id: expedition, check_result_id: 'check-1', watch: null, state: 'waiting', started_at: null,
+      dismissed_at: null, created_by: t.gm, undone: false, version: 1, created_at: '2026-12-05T10:00:00Z',
+    });
+    const began = await world.db.rpc('start_night' as never, { campaign: t.campaign, party_group: 1, ends_at: 8 * HOUR } as never);
+    if (began.error) throw new Error((began.error as { message: string }).message);
+    const user = scene(t);
+    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    // The night is read: Next turn is held. Its tile is not there.
+    expect(await screen.findByText(HELD)).toBeTruthy();
+    expect(screen.queryByRole('group', { name: NIGHT })).toBeNull();
+    const [card] = (await loadWaitingEncounters(world.db, t.campaign, String(expedition)))!;
+    const { registry } = await import('./services.ts');
+    expect((await runCommand(registry, world.db, t.user, dismissEncounter, { campaignId: t.campaign, encounter: card!.encounter })).ok).toBe(true);
+    expect(await tile(NIGHT)).toBeTruthy();
+  });
+
+  // Purpose: with nobody the night does anything for, there is no question: Morning alone.
+  it('has Morning alone where the night does nothing for anyone', async () => {
+    const t = await table({ sleep: null });
+    const user = scene(t);
+    await untilMorning(user);
+    const night = await tile(NIGHT);
+    // No rule on a night in this setting: no book icon either.
+    expect(night.queryByRole('button', { name: /rule/ })).toBeNull();
+    await user.click(night.getByRole('button', { name: 'Encounter' }));
+    const broken = await tile('The night is broken');
+    await user.click(await broken.findByRole('button', { name: 'Morning' }));
+    expect(broken.queryByText('Who slept well?')).toBeNull();
+    await waitFor(() => expect(seconds(t)).toBe(8 * HOUR));
+    expect(hp(t)).toEqual([2, 2]);
+  });
+});
+
+describe("the sleeping group's page", () => {
+  // Purpose (SB26): Travel, Change groups and Join up wait for the night on that group's page and say why; none of them
+  // opens. The awake group's page has them as ever. (Split party is the ⋯ menu's row, held in the first test above.)
+  it('holds Travel, Change groups and Join up', async () => {
+    const t = await table();
+    const page = async (nights: number[]) => {
+      cleanup();
+      world.signInAs(t.gm);
+      render(
+        <ToastHost>
+          <GmNoticesProvider>
+            <GmScenePageProvider>
+              <GmSceneNowOffer now={{ weather: null, step: null, checks: [], session: null, encounter: { words: '', die: null, tables: [], columnFor: () => null } as unknown as EncounterNow, nights }} />
+              <PartyGroups db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
+            </GmScenePageProvider>
+          </GmNoticesProvider>
+        </ToastHost>,
+      );
+      return userEvent.setup();
+    };
+    const held = async (user: User, name: string) => {
+      await user.click(await screen.findByRole('button', { name }));
+      expect(await screen.findByText(HELD), name).toBeTruthy();
+      expect(screen.queryByRole('dialog', { name: /^(Travel|Split|Join|Where)/ }), name).toBeNull();
+    };
+    // With no step to take, Move on's tap is Travel's.
+    await held(await page([1]), 'Move on');
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    await held(await page([1]), 'Change groups');
+    await held(await page([1]), 'Join up');
+    expect(world.tables.party_group_members.find((m) => m.actor_id === t.ash)?.group_number).toBe(2);
+    const awake = await page([2]);
+    await awake.click(await screen.findByRole('button', { name: 'Join up' }));
+    await waitFor(() => expect(world.tables.party_group_members.find((m) => m.actor_id === t.ash)?.group_number).toBe(1));
+    expect(screen.queryByText(HELD)).toBeNull();
+  });
+});
+
+describe('a split party', () => {
+  // Purpose (SB26): each group has a night of its own. With Group 1 asleep, Group 2's page shows no tile and its Next
+  // turn moves the clock; Group 1's tile names the group.
+  it('lets the other group play on', async () => {
+    const t = await table();
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    const user = scene(t);
+    await untilMorning(user);
+    expect(await tile('Group 1 rests until morning')).toBeTruthy();
+    const other = scene(t, { group: 2 });
+    await other.click(await screen.findByRole('button', { name: 'Next turn' }));
+    await waitFor(() => expect(seconds(t)).toBe(600));
+    expect(screen.queryByRole('group', { name: 'Group 1 rests until morning' })).toBeNull();
+    expect(openNights()).toMatchObject([{ group_number: 1 }]);
+  });
+
+  // Purpose (final review of the Scene, C6): the expedition is every group's, so End expedition on the awake group's page waits for
+  // the sleepers' night and names them, or they would get no morning; once that night is put away it ends.
+  it('holds End expedition on the awake group’s page while the other group sleeps', async () => {
+    const t = await table();
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    await untilMorning(scene(t));
+    expect(await tile('Group 1 rests until morning')).toBeTruthy();
+    const other = scene(t, { group: 2 });
+    await screen.findByRole('button', { name: 'Next turn' });
+    await menu(other, 'End expedition');
+    expect(await screen.findByText('Group 1 rests until morning. End the night there first, or put it away.')).toBeTruthy();
+    expect(world.tables.expeditions[0]!.ended_at).toBeNull();
+    world.tables.group_nights.forEach((n) => Object.assign(n, { closed: 'away' }));
+    const free = scene(t, { group: 2 });
+    await screen.findByRole('button', { name: 'Next turn' });
+    await menu(free, 'End expedition');
+    await waitFor(() => expect(world.tables.expeditions[0]!.ended_at).not.toBeNull());
+  });
+
+  // Purpose (final review of the Scene): a group has one night, its camp's or its own, or it would get two mornings. Camp
+  // from the awake group's page camps that group alone, leaves the sleepers' night as it was, and says who makes no camp;
+  // the words stay where the setting's two ways to camp ask in a sheet, which closes with the tap.
+  it.each([
+    ['at once', false],
+    ['from Quick camp’s sheet', true],
+  ])('camps the awake group alone, and says the sleepers make no camp: %s', async (_, quick) => {
+    const t = await table({ quick });
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    const began = await world.db.rpc('start_night' as never, { campaign: t.campaign, party_group: 1, ends_at: 8 * HOUR } as never);
+    if (began.error) throw new Error((began.error as { message: string }).message);
+    const user = scene(t, { group: 2 });
+    // The Scene's reads behind Camp land first: a tap before that says so, and makes no camp.
+    await act(async () => new Promise((done) => setTimeout(done, 300)));
+    await menu(user, 'Camp');
+    if (quick) await user.click(await screen.findByRole('button', { name: 'Quick camp' }));
+    expect(await screen.findByText('Group 1 rests until morning, so it makes no camp.')).toBeTruthy();
+    await act(async () => new Promise((done) => setTimeout(done, 100)));
+    expect(screen.getByText('Group 1 rests until morning, so it makes no camp.')).toBeTruthy();
+    expect(world.tables.camps.map((c) => c.group_number)).toEqual([2]);
+    expect(openNights()).toMatchObject([{ group_number: 1 }]);
+  });
+
+  // Purpose (SB26): while the others play past the third turn, when a rest falls due, the sleepers are not asked, and the
+  // turn after puts the setting's harm on the awake group alone, which gave no answer.
+  it('brings the sleepers no rest and no harm while the others play on', async () => {
+    const t = await table();
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    const began = await world.db.rpc('start_night' as never, { campaign: t.campaign, party_group: 1, ends_at: 8 * HOUR } as never);
+    if (began.error) throw new Error((began.error as { message: string }).message);
+    const user = scene(t, { group: 2 });
+    for (const turn of [1, 2, 3, 4]) {
+      await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+      await waitFor(() => expect(seconds(t)).toBe(turn * 600));
+    }
+    await waitFor(() => expect(weary(t)).toEqual([false, true]));
+    expect(openNights()).toMatchObject([{ group_number: 1 }]);
+  });
+
+  // Purpose (SB26, "its own checks fall due"): the hours that one group's morning passes are the awake group's too. Its
+  // check of them is due on its page; the sleepers have none.
+  it('leaves the awake group its check of the hours that pass', async () => {
+    const t = await table({ check: true });
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    const user = scene(t);
+    await untilMorning(user);
+    const night = await tile('Group 1 rests until morning');
+    expect(screen.getByText('Check due: none')).toBeTruthy();
+    await user.click(night.getByRole('button', { name: 'Quiet night' }));
+    expect(await screen.findByText('Check due: 2')).toBeTruthy();
+    expect(seconds(t)).toBe(8 * HOUR);
+  });
+
+  // Purpose (SB26): two groups asleep at once each have their own morning: the first moves the clock to the night's end,
+  // the second moves no time, and both groups are healed.
+  it('gives two sleeping groups a morning each', async () => {
+    const t = await table();
+    const split = await world.db.rpc('choose_party_group' as never, { actor: t.ash } as never);
+    if (split.error) throw new Error((split.error as { message: string }).message);
+    for (const group of [1, 2]) {
+      const user = scene(t, { group });
+      await untilMorning(user);
+      expect(await tile(`Group ${group} rests until morning`)).toBeTruthy();
+    }
+    for (const group of [1, 2]) {
+      const user = scene(t, { group });
+      await user.click((await tile(`Group ${group} rests until morning`)).getByRole('button', { name: 'Quiet night' }));
+      await waitFor(() => expect(openNights()).toHaveLength(2 - group));
+      expect(seconds(t)).toBe(8 * HOUR);
+    }
+    expect(hp(t)).toEqual([3, 3]);
+  });
+});

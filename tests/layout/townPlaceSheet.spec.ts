@@ -23,7 +23,7 @@ async function openTown(page: Page, extra = '') {
   await expect(page.locator('.place-page__name')).toBeVisible();
 }
 
-const places = (page: Page) => page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+const places = (page: Page) => page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
 const sheet = (page: Page) => page.getByRole('dialog');
 // The screen as it is, not the full page: the sheet scrolls in itself. (A full-page
 // picture, which stretches the page for a moment, now and then left the sheet closed in a parallel run; not explained.)

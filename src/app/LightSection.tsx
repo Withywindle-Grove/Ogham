@@ -41,9 +41,11 @@ import { campaignUnits } from '../modules/expedition/play.ts';
 import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import type { FactLine, LightRuleLine } from '../modules/expedition/sceneTop.ts';
-import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
+import { LinkedNote } from './LinkedNote.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
 import { FactSheet } from './SceneBand.tsx';
 import { ListRow, RowList, StackedButton, WarningSign } from '../ui/parts.tsx';
+import type { EmberKind } from '../ui/Embers.tsx';
 import { LightRing } from '../ui/StatusRing.tsx';
 import { Icon, StatusIcon } from '../ui/icons.tsx';
 import './LightSection.css';
@@ -78,6 +80,9 @@ export interface StoredLight {
   retry: () => void;
 }
 
+/** Where the ring's pop-up was opened: the Player tab's tile, the player's "!", or the players' Scene's Light tile. */
+export type LightRingFrom = 'tile' | 'urgent' | 'scene';
+
 export interface CharacterLightView {
   /** Null while loading; 'error' when it couldn't be loaded. */
   light: CharacterLight | null | 'error' | undefined;
@@ -85,6 +90,8 @@ export interface CharacterLightView {
   options: LightOption[];
   lines: InventoryLine[];
   units: TimeUnits;
+  /** The campaign's settings, read here for the units: the player's "!" finds the caller in them with no read of its own (#1684). */
+  settings?: Record<string, unknown> | null;
   /** Fuel items left for this light (a holder's), and the fuel's name. */
   fuel: { left: number; name: string | null };
   /** A light type's unit ("turn") and length, for "4 turns left"; null when the setting rules don't have it. */
@@ -92,17 +99,19 @@ export interface CharacterLightView {
   /** True once it is lit; false when it couldn't be (the error toast says why). */
   lightIt: (option: LightOption) => Promise<boolean>;
   lightAnother: () => Promise<void>;
-  douse: () => Promise<void>;
+  /** `away`: from another tab's tile (the players' Scene), so it says so in a toast with Undo. */
+  douse: (away?: boolean) => Promise<void>;
   refill: () => Promise<void>;
   /** Refill and light a holder that burnt out earlier (not the current light). */
   refillAndLight: (option: LightOption) => Promise<boolean>;
   reload: () => void;
   /**
    * The ring's pop-up (lsc-3), held with the light so the tile's ring and the "!"'s "Light another" open the same one
-   * on every tab (lsc-b1): `LightRingHost`, drawn where the hook is mounted, shows it while `open`. `show(true)`: opened
-   * away from the tile (the "!"), so its act says so in a toast with Undo. Left out (the gallery): the tile shows its own.
+   * on every tab (lsc-b1): `LightRingHost`, drawn where the hook is mounted, shows it while `open`. `from` is where it
+   * was opened: away from the tile (the "!", the players' Scene), its act says so in a toast with Undo; from the Scene
+   * it is that page's own sheet (`LightPopUp`, #1692). Left out (the gallery): the tile shows its own.
    */
-  ring?: { open: boolean; show: (away?: boolean) => void; close: () => void };
+  ring?: { open: boolean; from: LightRingFrom; show: (from?: LightRingFrom) => void; close: () => void };
 }
 
 /**
@@ -134,10 +143,10 @@ export function useCharacterLight({
   const [version, setVersion] = useState(0);
   const busy = useRef(false);
   // The ring's pop-up, opened by the tile's ring or the "!"'s Light another (lsc-b1); `LightRingHost` draws it.
-  const [ringOpen, setRingOpen] = useState(false);
+  const [ringFrom, setRingFrom] = useState<LightRingFrom | null>(null);
   // An act begun away from the tile (a row of the ring the "!" opened, a refill among them) keeps a toast with Undo:
   // begun off the tab in view, the light may not be on screen to show it (⚑ 2 of #1337's review, ruled "as
-  // recommended", 18 Dec, for the burnout toast that the "!" replaced). Set by `ring.show(true)`, taken by the act it
+  // recommended", 18 Dec, for the burnout toast that the "!" replaced). Set by `ring.show('urgent' | 'scene')`, taken by the act it
   // starts (`fromAway`), cleared when the ring shuts unused.
   const awayBegun = useRef(false);
   const fromAway = () => {
@@ -224,7 +233,7 @@ export function useCharacterLight({
   const character = { id: carrier.id, campaignId: carrier.campaignId, ownerUserId: carrier.ownerUserId, archived: carrier.archived };
 
   /** An act begun away from the tile: its own toast, with Undo, the log's Undo on the row it answered (FX3-15). */
-  type Said = { text: string; type: 'light.light' | 'light.refill' };
+  type Said = { text: string; type: 'light.light' | 'light.refill' | 'light.douse' };
   function sayDone(said: Said, on: ChangeTarget | null) {
     show({
       text: said.text,
@@ -277,6 +286,7 @@ export function useCharacterLight({
     options,
     lines,
     units,
+    settings,
     fuel,
     unitOf: (typeId) => {
       const data = typeId ? lightTypes.get(typeId) : undefined;
@@ -286,24 +296,27 @@ export function useCharacterLight({
     lightAnother,
     refill,
     refillAndLight,
-    douse: async () => {
-      if (row && atOnceTap(douseLight, { character, light: row })) return;
-      await run(douseLight, { character, light: row });
+    douse: async (away = false) => {
+      const said: Said | null = (fromAway() || away) && row ? { text: `Put out ${isCastLight(row) ? row.name : `your ${row.name.trim().toLowerCase() || 'light'}`}.`, type: 'light.douse' } : null;
+      if (row && atOnceTap(douseLight, { character, light: row }, said)) return;
+      const done = await run(douseLight, { character, light: row });
+      if (done && said) sayDone(said, done.on);
     },
     reload: () => {
       setVersion((v) => v + 1);
       stored?.retry();
     },
     ring: {
-      open: ringOpen,
-      // The tile's ring: an act from it is shown by the light, so no toast; from the "!" (`away`), a toast with Undo.
-      show: (away = false) => {
-        awayBegun.current = away;
-        setRingOpen(true);
+      open: ringFrom !== null,
+      from: ringFrom ?? 'tile',
+      // The tile's ring: an act from it is shown by the light, so no toast; from elsewhere, a toast with Undo.
+      show: (from = 'tile') => {
+        awayBegun.current = from !== 'tile';
+        setRingFrom(from);
       },
       // A row shuts the ring and then acts at once, so its act takes the mark first; shut unused, the mark goes.
       close: () => {
-        setRingOpen(false);
+        setRingFrom(null);
         queueMicrotask(() => void (awayBegun.current = false));
       },
     },
@@ -319,7 +332,7 @@ function optionWords(option: LightOption): string {
 }
 
 /** What At hand's light block stands for (lightBlock), or null when there's no block (nothing loaded, or no light). */
-function blockOf(view: CharacterLightView): LightBlock | null {
+export function blockOf(view: CharacterLightView): LightBlock | null {
   const { light, now, options, lines, fuel } = view;
   return light === undefined || light === 'error' ? null : lightBlock(light, now, options, lines, fuel);
 }
@@ -352,12 +365,14 @@ const wayName = (option: LightOption) => (option.type.name || option.line.name).
  * One way to light, as the ring's pop-up offers it (lsc-3; 91-R2 to 91-R4): the light it lights, whether it uses one
  * refill and how many are left then, and what a tap runs.
  */
-interface LightWay {
+export interface LightWay {
   key: string;
   name: string;
   refill: { left: number } | null;
+  /** What lighting it takes, as the Scene's sheet says under its name (97-P9): "3 left", "4 turns left". */
+  cost?: string;
   /** A spell cast, not a light lit (lsc-3, #1326): its row reads "Cast ‹spell›". */
-  cast?: true;
+  cast?: LightCast;
   run: () => Promise<unknown>;
 }
 
@@ -368,7 +383,16 @@ interface LightWay {
 export interface LightCast {
   key: string;
   name: string;
+  /** Its castings left and spent today, and the caster's kind, for their marks; null for one cast at will. */
+  castings: { left: number; spent: number; kind: EmberKind } | null;
   run: () => Promise<unknown>;
+}
+
+/** What a light that is lit as it is takes: "3 left" for one used up as it burns, else the time it holds. */
+function costWords(option: LightOption, kept: number | null): string {
+  if (!option.type.consumed) return keptWords(option, kept);
+  if (kept === null) return `${option.line.qty} left`;
+  return option.line.qty > 1 ? `${keptWords(option, kept)}, then ${option.line.qty - 1} more` : keptWords(option, kept);
 }
 
 /**
@@ -378,7 +402,8 @@ export interface LightCast {
  * are told apart (`toldApart`).
  */
 function waysOf(view: CharacterLightView, block: LightBlock): LightWay[] {
-  const light = (o: LightOption): LightWay => ({ key: o.line.id, name: wayName(o), refill: null, run: () => view.lightIt(o) });
+  const row = view.light && view.light !== 'error' ? view.light : null;
+  const light = (o: LightOption): LightWay => ({ key: o.line.id, name: wayName(o), refill: null, cost: costWords(o, keptSeconds(row, o)), run: () => view.lightIt(o) });
   const refillFirst = (o: LightOption): LightWay => ({ key: o.line.id, name: wayName(o), refill: { left: fuelLeft(view.lines, o.type.fuel) }, run: () => view.refillAndLight(o) });
   if (block.kind === 'one') return [block.refillFirst ? refillFirst(block.option) : light(block.option)];
   if (block.kind === 'several') return toldApart([...block.lightable.map(light), ...block.refills.map(refillFirst)], [...block.lightable, ...block.refills], view);
@@ -406,8 +431,9 @@ function toldApart(ways: readonly LightWay[], options: readonly LightOption[], v
   const byLine = step(ways, (o) => optionName(o));
   return step(byLine, (o, w) => {
     const time = keptWords(o, keptSeconds(row, o));
+    // Its time is in its name then, so its cost isn't said twice.
     return time ? `${w.name}, ${time}` : w.name;
-  });
+  }).map((w) => (w.cost && w.name.endsWith(`, ${w.cost}`) ? { ...w, cost: '' } : w));
 }
 
 /** The time a light line holds, as its row tells it apart: "3 turns left" (fuel kept), "6 turns" (full), "burns on". */
@@ -531,7 +557,7 @@ export function LightInAtHand({
 }
 
 /** What the ring's pop-up shows for the light now (lsc-3), or null with no light to show. */
-interface RingSheet {
+export interface RingSheet {
   /** The lit light's name; null when none is lit. */
   lit: string | null;
   name: string;
@@ -540,14 +566,17 @@ interface RingSheet {
   ways: readonly LightWay[];
 }
 
-function ringSheetOf(view: CharacterLightView, casts: readonly LightCast[]): RingSheet | null {
+/** The light spells that can be cast now, as ways to light. */
+export const castWays = (casts: readonly LightCast[]): LightWay[] => casts.map((c) => ({ key: `cast:${c.key}`, name: c.name, refill: null, cast: c, run: c.run }));
+
+export function ringSheetOf(view: CharacterLightView, casts: readonly LightCast[]): RingSheet | null {
   const block = blockOf(view);
   const light = view.light === 'error' ? null : (view.light ?? null);
   if (!block || (block.kind === 'lit' && !light)) return null;
   const lit = block.kind === 'lit' ? light!.name : null;
   const ended = !!light && isCastLight(light) && (block.kind === 'lit' || block.kind === 'burnt');
   const name = lit ?? (block.kind === 'lit' ? '' : block.name);
-  const ways = lit !== null ? [] : [...waysOf(view, block), ...casts.map((c): LightWay => ({ key: `cast:${c.key}`, name: c.name, refill: null, cast: true, run: c.run }))];
+  const ways = lit !== null ? [] : [...waysOf(view, block), ...castWays(casts)];
   return { lit, name, ended, ways };
 }
 

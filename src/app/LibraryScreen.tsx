@@ -16,6 +16,7 @@ import { ImportedPictures } from './ImportedPictures.tsx';
 import type { PackMap } from '../modules/library/packMaps.ts';
 import { loadKeptPictures } from '../modules/library/packPictures.ts';
 import { ImportCard } from './ImportCard.tsx';
+import { StillShownRow } from './StillShown.tsx';
 import { PackPreview, type Preview } from './PackPreview.tsx';
 import { RulesBrowser, type BrowsedEntry } from './RulesBrowser.tsx';
 import { registry } from './services.ts';
@@ -554,6 +555,7 @@ export function LibraryScreen({ db, user, onBack }: { db: Db; user: CurrentUser;
           onRetry={() => card.state === 'failed' && void save(card.preview)}
           onUndo={() => done && undoFromCard(done)}
           zipPicker={done && <ZipPicker name={done.name} onZip={(file) => void addZip(file)} />}
+          stillShown={done?.updated && <StillShownRow db={db} user={user} packId={done.saved.id} version={`${done.found.length}|${done.out.length}|${done.leftBehind.length}`} />}
         />
       )}
       {done?.sheet && (

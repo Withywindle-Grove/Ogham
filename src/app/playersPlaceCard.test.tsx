@@ -1,285 +1,237 @@
 // @vitest-environment jsdom
-// The players' place card (plan dec-9-the-players-scene, P4; p4s-1 to p4s-4, rp-7, rp-8, p2p-24; page 24 PL1b to PL1d,
-// set 9's PR1 to PR5b). Drawn from what the players' reads give; the reads' own rule is the database's
-// (supabase/tests/p4-players-place-card.test.ts). Invented words only.
+// The players' place card (scene-build SB14, #1688; page 97, 97-P2, 97-P22, 97-Q10). Drawn from what the players' reads
+// give; the reads' own rule is the database's (supabase/tests/). Invented words only. What it checks, in plain words:
+//   * the shown rows alone, with no eye, no shaded box and nothing to tap; with nothing shown, the name and no empty box;
+//   * the shared sections and the open rules under them, each its heading and its words whole, with no button to open them;
+//   * a section shared of a place the group doesn't know names no place;
+//   * browsing: the Areas and Locations hold the places visited alone, a place read again shows its own shown rows and the
+//     way back, and moves nobody;
+//   * the shown picture's small button, and its failure.
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard } from '../modules/expedition/placeKnowledge.ts';
+import type { ShownBookPlace } from '../modules/expedition/bookRowShows.ts';
+import type { VisitedPlace } from '../modules/expedition/exploration.ts';
+import { readSharedKnowledge } from '../modules/expedition/placeKnowledge.ts';
 import type { PlayersRule } from '../modules/expedition/placeRules.ts';
-import { areaCardShows, PlayersAreaCard, PlayersLocationCard } from './PlayersPlaceCard.tsx';
+import { PlayersPlaceCard, type PlayersPlaceCardProps } from './PlayersPlaceCard.tsx';
 
 afterEach(cleanup);
 
-const card = (rows: Record<string, unknown>[]): PlayersPlaceCard => readPlaceCards([{ group_number: 1, kind: 'here', at: 0, place_id: 'q1', key: '1', name: 'The Jetty' }, ...rows]).get(1)!;
-const harbourCard = card([
-  { group_number: 1, kind: 'trail', at: 1, name: 'Saltwick Island' },
-  { group_number: 1, kind: 'trail', at: 2, name: 'The Drowned Harbour' },
-  { group_number: 1, kind: 'area', at: 0, name: 'The Drowned Harbour' },
-  { group_number: 1, kind: 'known', at: 1, place_id: 'q2', key: '2', name: 'The Wreck', line: 'A cog on her side on the bar; her ribs green with weed.' },
+const ISLAND = { at: 5, name: 'Saltwick Island', kind: 'region' };
+const HARBOUR = { at: 6, name: 'The Drowned Harbour', kind: 'area' };
+const CLIFFS = { at: 7, name: 'Gull Cliffs', kind: 'area' };
+const visit = (at: number, placeId: string, name: string, area = HARBOUR): VisitedPlace => ({ group: 1, at, placeId, name, kind: 'location', above: [ISLAND, area] });
+const VISITED = [visit(1, 'jetty', 'The jetty'), visit(2, 'wreck', 'The wreck'), visit(3, 'ledge', 'The ledge', CLIFFS)];
+
+const place = (placeId: string, placeName: string, rows: ShownBookPlace['rows']): ShownBookPlace => ({ group: 1, placeId, placeName, rows });
+const JETTY = place('jetty', 'The jetty', [
+  { showId: 'a', aloud: true, block: { kind: 'p', text: 'Black piles lean into the tide by a sleeping ferryman. Something glints in the straw.' } },
+  { showId: 'b', aloud: false, block: { kind: 'lead', lead: 'Ferryman', text: 'Drowsy.' } },
+  { showId: 'c', aloud: false, block: { kind: 'box', title: 'Slick planks', blocks: [{ kind: 'p', text: 'Anyone who runs here slides.' }] } },
 ]);
-const knowledge = readSharedKnowledge([{ group_number: 1, share_id: 's1', place_name: 'The Jetty', heading: 'What everyone knows', body: 'The harbour silted in a single winter.\nNobody crosses at slack water.', shared_clock: 0 }]);
-const rule = (name: string, placeName = 'The Jetty'): PlayersRule => ({ group: 1, placeName, name, blocks: [{ kind: 'p', lead: '', text: `${name}: the book's words.` }], button: null });
+const WRECK = place('wreck', 'The wreck', [{ showId: 'w', aloud: true, block: { kind: 'p', text: 'A cog on her side on the bar.' } }]);
 
-/** A database that answers the known places' read with the Wreck's two shown pieces, seen on two visits. */
-const db = {
-  rpc: async () => ({
-    data: [
-      { current: true, place_id: 'q2', place_name: 'The Wreck', kind: 'clue', piece_id: 'w2', body: 'Her ribs stand clear at low water.', lead: 'Ribs' },
-      { current: true, place_id: 'q2', place_name: 'The Wreck', kind: 'description', piece_id: 'w1', body: 'A cog on her side on the bar; her ribs green with weed.', lead: '' },
-      { current: false, place_id: 'q2', place_name: 'The Wreck', kind: 'description', piece_id: 'w1', body: 'A cog on her side on the bar; her ribs green with weed.', lead: '' },
-      { current: true, place_id: 'q9', place_name: 'Elsewhere', kind: 'description', piece_id: 'x1', body: 'Not the Wreck.', lead: '' },
-    ],
-    error: null,
-  }),
-} as unknown as Db;
+const shared = (id: string, placeName: string, heading: string, body: unknown) => ({ group_number: 1, share_id: id, place_name: placeName, heading, body, shared_clock: 0 });
+const rule = (name: string, placeName = 'The jetty'): PlayersRule => ({ group: 1, placeName, name, blocks: [{ kind: 'p', lead: '', text: `${name}: the book's words.` }], button: { icon: 'water-splash', words: 'Someone fell in' } });
 
-function area(props: Partial<Parameters<typeof PlayersAreaCard>[0]> = {}) {
-  render(<PlayersAreaCard db={db} campaignId="c1" card={harbourCard} {...props} />);
-}
+const HERE = { placeId: 'jetty',name: 'The jetty' };
+const cardOf = (props: Partial<PlayersPlaceCardProps> = {}) => <PlayersPlaceCard here={HERE} bookRows={[JETTY, WRECK]} visited={VISITED} knowledge={[]} rules={[]} {...props} />;
+const theCard = () => screen.getByRole('region', { name: 'Where you are: The jetty' });
 
-describe("the Area's card (the right column)", () => {
-  // Purpose: the card is headed with the Area's name once the group was shown it and lists the other known Locations
-  // with their numbers (PL1b); "What everyone knows" and "Rules" left it for the place's own card (sf-10, PS1).
-  it("shows the Area's name and the known Locations, and no longer the shared sections or Rules", () => {
-    area();
-    const section = screen.getByRole('region', { name: 'The Drowned Harbour' });
-    expect(within(section).getByRole('heading', { name: 'The Drowned Harbour' })).toBeTruthy();
-    expect(within(section).getByRole('button', { name: /2\. The Wreck/ })).toBeTruthy();
-    expect(within(section).queryByRole('button', { name: /What everyone knows|Rules/ })).toBeNull();
+describe("the players' place card", () => {
+  // Purpose (97-P2; hard rule 5): the trail, the name and the rows shown of this place, a name of a shown row bold; no
+  // eye, no shaded box, and no button but the trail's.
+  it('draws the shown rows with no eye, no shaded box and nothing to tap', () => {
+    render(cardOf());
+    const card = theCard();
+    expect(within(card).getByRole('heading', { name: 'The jetty' })).toBeTruthy();
+    expect(card.querySelector('.book-rows__aloud')!.textContent).toContain('Black piles lean');
+    expect(card.textContent).toContain('Slick planks. Anyone who runs here slides.');
+    expect([...card.querySelectorAll('.book-rows__name')].map((n) => n.textContent)).toEqual(['ferryman']);
+    expect(card.textContent).not.toContain('A cog on her side');
+    expect(card.querySelector('.book-rows__box, .book-rows__eye, .eye-toggle, .book-rows__tap')).toBeNull();
+    expect(within(card).queryByRole('switch')).toBeNull();
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Saltwick Island', 'The Drowned Harbour']);
   });
 
-  // Purpose: an Area the group was never shown gives no heading and no stand-in words ("This place" is never drawn).
-  it('has no heading when the Area was never shown', () => {
-    area({ card: card([{ group_number: 1, kind: 'known', at: 1, place_id: 'q2', key: '2', name: 'The Wreck' }]) });
-    expect(screen.queryByRole('heading')).toBeNull();
-    expect(document.body.textContent).not.toContain('This place');
+  // Purpose (SB4): a magic item's box has the spark before its title, with the word for a screen reader; no other row has.
+  it('draws the spark before a magic item’s title', () => {
+    const hook: ShownBookPlace['rows'][number] = { showId: 'h', aloud: false, block: { kind: 'box', title: 'Boathook', blocks: [{ kind: 'p', text: 'It hums.' }] }, spark: true };
+    render(cardOf({ bookRows: [{ ...JETTY, rows: [...JETTY.rows, hook] }] }));
+    const [spark, ...more] = theCard().querySelectorAll('.spark');
+    expect(more).toEqual([]);
+    expect(spark!.parentElement!.textContent).toBe('Magic: Boathook. It hums.');
   });
 
-  // Purpose (ppf-4, PL1b): a known Location's row carries its first shown piece as its second line, cut to one line by
-  // the card's own style; a row the read gives no piece for has no second line.
-  it("gives a known Location's row its first shown piece as a second line", () => {
-    const { container } = render(
-      <PlayersAreaCard
-        db={db}
-        campaignId="c1"
-        card={card([
-          { group_number: 1, kind: 'known', at: 1, place_id: 'q2', key: '2', name: 'The Wreck', line: 'A cog on her side on the bar.' },
-          { group_number: 1, kind: 'known', at: 2, place_id: 'q3', key: '3', name: 'The Breakwater', line: '' },
-        ])}
-      />,
+  // Purpose (97-P2, #2081): a person's, an item's or a creature's box sets its title as an entry's name, a dash and its
+  // words in italics, and a name left alone reads as the name; a rule's and a trap's box keep the bold title, both alike.
+  it('sets the name of a person, an item and a creature as an entry’s', () => {
+    const box = (showId: string, title: string, text: string): ShownBookPlace['rows'][number] => ({ showId, aloud: false, block: { kind: 'box', title, blocks: [{ kind: 'p', text }] } });
+    const rows = [{ ...box('o', 'Odo Marsh', 'A tired smuggler.'), named: true as const }, { showId: 'k', aloud: false, block: { kind: 'h' as const, text: 'Tide crab' }, named: true as const }, box('t', 'Rotten board', 'It gives way.')];
+    render(cardOf({ bookRows: [{ ...JETTY, rows: [...JETTY.rows, ...rows] }] }));
+    const card = theCard();
+    expect([...card.querySelectorAll('.book-rows__entry')].map((name) => name.parentElement!.textContent)).toEqual(['Odo Marsh – A tired smuggler.', 'Tide crab']);
+    expect(card.querySelector('.book-rows__descriptor')!.textContent).toBe(' – A tired smuggler.');
+    expect([...card.querySelectorAll('strong:not(.book-rows__name)')].map((title) => title.textContent)).toEqual(['Ferryman.', 'Slick planks.', 'Rotten board.']);
+    expect(within(card).queryByRole('heading', { name: 'Tide crab' })).toBeNull();
+  });
+
+  // Purpose (sfm-1 is the GM's; #1688): a heading shown to players folds nothing, so what the GM shows under it is read at
+  // once; it is no button, and nothing counts the rows shown.
+  it('never folds a heading', () => {
+    const shown: ShownBookPlace['rows'] = [
+      { showId: 'h', aloud: false, block: { kind: 'h', text: 'Under the deck' } },
+      { showId: 'u', aloud: false, block: { kind: 'p', text: 'A skiff rocks in the dark.' } },
+    ];
+    render(cardOf({ bookRows: [{ ...JETTY, rows: [...JETTY.rows, ...shown] }] }));
+    const card = theCard();
+    expect(within(card).getByRole('heading', { name: 'Under the deck' })).toBeTruthy();
+    expect(card.querySelector('.book-rows')!.lastElementChild!.textContent).toBe('A skiff rocks in the dark.');
+    expect(card.querySelector('[aria-expanded], .book-rows__fold, .book-rows__shown')).toBeNull();
+  });
+
+  // Purpose: a place with nothing shown reads its name and nothing else: no empty box, no words that say more exists.
+  it('reads its name alone with nothing shown', () => {
+    render(cardOf({ here: { placeId: 'stair',name: 'The cellar stair' }, bookRows: [], visited: [{ group: 1, at: 1, placeId: 'stair', name: 'The cellar stair',kind: null, above: [] }] }));
+    const card = screen.getByRole('region', { name: 'Where you are: The cellar stair' });
+    expect(card.textContent).toBe('The cellar stair');
+    expect(card.querySelector('.book-rows')).toBeNull();
+    expect(within(card).queryByRole('button')).toBeNull();
+  });
+
+  // Purpose: a group at no place the reads name keeps "Somewhere new", and what is shared with it stands under it.
+  it('says Somewhere new at no place, with what is shared', () => {
+    render(cardOf({ here: null, knowledge: readSharedKnowledge([shared('k', '', 'The drowned bell', 'It rings for the lost.')]) }));
+    const card = screen.getByRole('region', { name: 'Where you are' });
+    expect(within(card).getByRole('heading', { name: 'Somewhere new' })).toBeTruthy();
+    expect(card.textContent).toContain('It rings for the lost.');
+  });
+});
+
+describe('Knowledge and rules in the card (rgs-2)', () => {
+  // Purpose: each shared section and each open rule stands under the rows, its heading then its words whole, the place's
+  // own sections before its Area's; no button opens them and no rule's icon stands at the head.
+  it('stands under the rows, heading and words whole, with no button', () => {
+    render(
+      cardOf({
+        knowledge: readSharedKnowledge([shared('k2', 'The Drowned Harbour', 'The silting', { blocks: [{ p: 'It silted in a winter.' }, { list: ['Nobody dredged it.'] }] }), shared('k1', 'The jetty', 'What everyone knows', 'Nobody crosses at slack water.')]),
+        rules: [rule('The tide'), rule('Weather', 'Saltwick Island')],
+      }),
     );
-    const rows = [...container.querySelectorAll('.players-area .list-row')];
-    expect(rows.map((r) => [r.querySelector('.list-row__title')?.textContent, r.querySelector('.list-row__sub')?.textContent ?? null])).toEqual([
-      ['2. The Wreck', 'A cog on her side on the bar.'],
-      ['3. The Breakwater', null],
+    const card = theCard();
+    expect([...card.querySelectorAll('.headed-piece')].map((piece) => piece.textContent)).toEqual([
+      'What everyone knowsNobody crosses at slack water.',
+      'The siltingIt silted in a winter.Nobody dredged it.',
+      "The tideThe tide: the book's words.",
+      "WeatherWeather: the book's words.",
     ]);
+    const rows = card.querySelector('.book-rows')!;
+    expect(rows.compareDocumentPosition(card.querySelector('.headed-piece')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(card).queryByRole('button', { name: /Knowledge|Rules|Someone fell in/ })).toBeNull();
   });
 
-  // Purpose: no other known Location and no Area shown: no card at all, whatever is shared or ruled (those stand on the
-  // place's own card now, sf-10).
-  it('draws nothing with nothing to show', () => {
-    const bare = card([]);
-    expect(areaCardShows(bare)).toBe(false);
-    const { container } = render(<PlayersAreaCard db={db} campaignId="c1" card={bare} />);
-    expect(container.textContent).toBe('');
+  // Purpose (sl-11): a section the book gives no heading is headed "Knowledge".
+  it('heads a section with no heading "Knowledge"', () => {
+    render(cardOf({ knowledge: readSharedKnowledge([shared('k', 'The jetty', '', 'Nobody crosses at slack water.')]) }));
+    expect(within(theCard()).getByRole('heading', { name: 'Knowledge' })).toBeTruthy();
   });
 
-  // Purpose (fx3-5, F-006; 77-B1): the Area shown but no other Location known yet: no card under the map, not even
-  // its heading, which only repeats the map's title.
-  it('draws nothing while the card has no row, even with the Area shown', () => {
-    const headed = card([
-      { group_number: 1, kind: 'trail', at: 1, name: 'Saltwick Island' },
-      { group_number: 1, kind: 'area', at: 0, name: 'Saltwick Island' },
-    ]);
-    expect(areaCardShows(headed)).toBe(false);
-    const { container } = render(<PlayersAreaCard db={db} campaignId="c1" card={headed} />);
-    expect(container.textContent).toBe('');
-    expect(screen.queryByRole('region')).toBeNull();
-  });
-
-  // Purpose (fx3-5; 77-B1): from its first row the card shows as today, headed by the Area's name, the row under it.
-  it('shows the card, heading and row, from its first row', () => {
-    const one = card([
-      { group_number: 1, kind: 'area', at: 0, name: 'Saltwick Island' },
-      { group_number: 1, kind: 'known', at: 1, place_id: 'q2', key: '2', name: 'The Wreck', line: '' },
-    ]);
-    expect(areaCardShows(one)).toBe(true);
-    render(<PlayersAreaCard db={db} campaignId="c1" card={one} />);
-    const section = screen.getByRole('region', { name: 'Saltwick Island' });
-    expect(within(section).getByRole('heading', { name: 'Saltwick Island' })).toBeTruthy();
-    expect(within(section).getAllByRole('button').map((b) => b.textContent)).toEqual(['2. The Wreck']);
-  });
-
-  // Purpose (p4s-4): a tap on a known Location opens the standard sheet titled with its numbered name, holding only its
-  // shown pieces, each once, the description first with the shown piece's word marked, and nothing of another place.
-  it("opens a known Location's shown pieces in the book's format", async () => {
-    const user = userEvent.setup();
-    area();
-    await user.click(screen.getByRole('button', { name: /2\. The Wreck/ }));
-    const sheet = await screen.findByRole('dialog', { name: '2. The Wreck' });
-    await within(sheet).findByText(/A cog on her side/);
-    const paragraphs = [...sheet.querySelectorAll('.players-place__piece')].map((p) => p.textContent);
-    expect(paragraphs).toEqual(['A cog on her side on the bar; her ribs green with weed.', 'Ribs. Her ribs stand clear at low water.']);
-    expect([...sheet.querySelectorAll('.players-place__named')].map((n) => n.textContent)).toEqual(['ribs']);
-    expect(sheet.textContent).not.toContain('Not the Wreck');
+  // Purpose (#1924; hard rule 5): a section of a place the group knows stands under that place's name; one of a place it
+  // doesn't know stands with no place's name, and nothing says that a name is missing.
+  it('names no place for a section of a place the group does not know', () => {
+    render(cardOf({ bookRows: [], knowledge: readSharedKnowledge([shared('u', '', 'The drowned bell', 'It rings for the lost.'), shared('m', 'The Sunken Mill', 'The miller', 'He never came back.')]) }));
+    const [mill, unknown] = [...theCard().querySelectorAll('.players-place__elsewhere')];
+    expect(mill!.textContent).toBe('The Sunken MillThe millerHe never came back.');
+    expect(unknown!.textContent).toBe('The drowned bellIt rings for the lost.');
+    expect(unknown!.getAttribute('aria-label')).toBeNull();
   });
 });
 
-const jettyPieces = [{ id: 'p1', kind: 'description', text: 'Past the mooring ring, a skiff rocks under the ladder.', lead: '' }];
+describe('browsing (97-P22, 97-Q10)', () => {
+  const user = userEvent.setup();
+  const rowsOf = (sheet: HTMLElement) => [...sheet.querySelectorAll('.place-row__name')].map((n) => n.textContent);
 
-/** The Location's card at the Jetty with what is shared and ruled there (sf-10, sc-2: the pair under the place's words). */
-function location(props: Partial<Parameters<typeof PlayersLocationCard>[0]> = {}) {
-  return render(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[rule('The tide')]} knowledge={knowledge} turns={null} {...props} />);
-}
-
-/** The pair's buttons, by their words, in the order they stand. */
-const pairWords = () => [...document.querySelectorAll('.players-place__pair button')].map((b) => b.textContent);
-
-describe('Knowledge and Area Rules under the place\'s words (sf-10, sb4-5, sl-10, sl-11, sc-2; page 44, PS1, PS3 A; page 81, 81-1, 81-6)', () => {
-  // Purpose (sc-2; 81-1, 81-P1): with something shared and a rule, the two stand side by side after the place's name
-  // and its words.
-  it('stands under the place’s words with both, Knowledge first', () => {
-    location();
-    expect(pairWords()).toEqual(['Knowledge', 'Area Rules']);
-    const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
-    const pair = cardEl.querySelector('.players-place__pair')!;
-    const pieces = cardEl.querySelector('.players-place__pieces')!;
-    expect(cardEl.querySelector('.players-place__head')!.compareDocumentPosition(pieces) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(pieces.compareDocumentPosition(pair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // Purpose: the Locations are those visited; a tap reads the place again: its own shown rows under "Back to the Scene",
+  // with nothing to move the party, no Knowledge, no rule and nothing of the place the party is at; Back brings it back.
+  it('reads a place visited again, and goes back', async () => {
+    render(cardOf({ rules: [rule('The tide')], children: <p>Places you know</p> }));
+    await user.click(screen.getByRole('button', { name: 'The Drowned Harbour' }));
+    const sheet = screen.getByRole('dialog', { name: /Locations/ });
+    expect(rowsOf(sheet)).toEqual(['The jetty', 'The wreck']);
+    await user.click(within(sheet).getByRole('button', { name: /The wreck/ }));
+    const card = screen.getByRole('region', { name: 'Reading again: The wreck' });
+    expect(card.textContent).toContain('A cog on her side on the bar.');
+    expect(card.textContent).not.toMatch(/Black piles|the book's words|Places you know/);
+    expect(within(card).getAllByRole('button').map((b) => b.textContent)).toEqual(['Back to the Scene', 'Saltwick Island', 'The Drowned Harbour']);
+    expect(within(card).getByRole('status').textContent).toBe('Reading again. The party is at The jetty.');
+    await user.click(within(card).getByRole('button', { name: 'Back to the Scene' }));
+    expect(theCard().textContent).toContain('Black piles');
   });
 
-  // Purpose (54-1, kept by sc-2): a town's card keeps Knowledge and Area Rules above its words, as its frame draws.
-  it('stands above the words on a town’s card', () => {
-    location({ pairFirst: true });
-    const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
-    const pair = cardEl.querySelector('.players-place__pair')!;
-    expect(cardEl.querySelector('.players-place__head')!.compareDocumentPosition(pair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(pair.compareDocumentPosition(cardEl.querySelector('.players-place__pieces')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // Purpose: the Areas are those with a place visited in them; one opens its places under it, and has no row of its own to
+  // read, since the party never stood in it.
+  it('opens an Area’s visited places, never the Area itself', async () => {
+    render(cardOf());
+    await user.click(screen.getByRole('button', { name: 'Saltwick Island' }));
+    const sheet = screen.getByRole('dialog', { name: /Areas/ });
+    expect(rowsOf(sheet)).toEqual(['Gull Cliffs', 'The Drowned Harbour']);
+    await user.click(within(sheet).getByRole('button', { name: /Gull Cliffs/ }));
+    expect(rowsOf(sheet)).toEqual(['Gull Cliffs', 'The ledge', 'The Drowned Harbour']);
+    await user.click(within(sheet).getByRole('button', { name: /The ledge/ }));
+    // Nothing shown there: its name alone.
+    const card = screen.getByRole('region', { name: 'Reading again: The ledge' });
+    expect(card.querySelector('.book-rows')).toBeNull();
   });
 
-  // Purpose (sl-11): Knowledge always stands, shared or not; Area Rules only with a rule here, Knowledge then alone in
-  // the row's first half (sb4-5).
-  it('always shows Knowledge, and Area Rules only with a rule', () => {
-    const { rerender } = location({ rules: [] });
-    expect(pairWords()).toEqual(['Knowledge']);
-    expect(document.querySelector('.players-place__pair--one')).toBeTruthy();
-    rerender(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[rule('The tide')]} knowledge={[]} turns={null} />);
-    expect(pairWords()).toEqual(['Knowledge', 'Area Rules']);
-    rerender(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[]} knowledge={[]} turns={null} />);
-    expect(pairWords()).toEqual(['Knowledge']);
+  // Purpose: a floor with rooms that nobody visited holds a visited room: it is opened, never read as a place of its own.
+  it('offers no words of a floor the party never stood on', async () => {
+    const floor = { at: 8, name: 'The cellars', kind: 'floor' };
+    const room: VisitedPlace = { group: 1, at: 1, placeId: 'vault', name: 'The vault',kind: 'room', above: [floor] };
+    render(cardOf({ here: { placeId: 'vault',name: 'The vault' }, visited: [room] }));
+    await user.click(screen.getByRole('button', { name: 'The cellars' }));
+    expect(rowsOf(screen.getByRole('dialog', { name: /Locations/ }))).toEqual(['The vault']);
   });
 
-  // Purpose (sl-11; 81-6 A): Knowledge with nothing shared opens the sheet titled with the place, "Knowledge" over it,
-  // and says nothing is shared yet and who shares it.
-  it('says so when nothing is shared', async () => {
-    const user = userEvent.setup();
-    location({ knowledge: [] });
-    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
-    const sheet = screen.getByRole('dialog', { name: /The Drowned Harbour/ });
-    expect(sheet.textContent).toContain('Knowledge');
-    expect(sheet.textContent).toContain('Nothing shared with you here yet. The GM shares what you learn.');
+  // Purpose: the answer numbers its places anew with each place visited; an open sheet and the Area opened in it keep to the
+  // same places when the party moves to a new one, which joins them.
+  it('keeps an open sheet on its place when the party reaches a new one', async () => {
+    const { rerender } = render(cardOf());
+    await user.click(screen.getByRole('button', { name: 'Saltwick Island' }));
+    await user.click(within(screen.getByRole('dialog', { name: /Areas/ })).getByRole('button', { name: /Gull Cliffs/ }));
+    const [island, harbour, cliffs] = [ISLAND, HARBOUR, CLIFFS].map((p) => ({ ...p, at: p.at + 1 }));
+    const moved = [...VISITED.map((v) => ({ ...v, above: [island!, v.placeId === 'ledge' ? cliffs! : harbour!] })), { ...visit(5, 'nest', 'The nest'), above: [island!, cliffs!] }];
+    rerender(cardOf({ here: { placeId: 'nest',name: 'The nest' }, visited: moved }));
+    expect(rowsOf(screen.getByRole('dialog', { name: /Areas/ }))).toEqual(['Gull Cliffs', 'The ledge', 'The nest', 'The Drowned Harbour']);
   });
 
-  // Purpose (sl-11): the old words "What everyone knows" are nowhere a player reads them on the card.
-  it('never says "What everyone knows"', () => {
-    location({ knowledge: readSharedKnowledge([{ group_number: 1, share_id: 's1', place_name: 'The Jetty', heading: '', body: 'Nobody crosses at slack water.', shared_clock: 0 }]) });
-    expect(document.body.textContent).not.toContain('What everyone knows');
+  // Purpose: a place with no place above it that the group knows (one the GM typed, say) has its name and no trail.
+  it('has no trail where the group knows no place above', () => {
+    render(cardOf({ here: { placeId: 'camp',name: 'The camp' }, visited: [{ group: 1, at: 1, placeId: 'camp', name: 'The camp',kind: null, above: [] }] }));
+    expect(within(screen.getByRole('region', { name: 'Where you are: The camp' })).queryAllByRole('button')).toEqual([]);
   });
 
-  // Purpose: one shared section opens its full words at once, in the standard sheet titled with its heading.
-  it('opens a lone shared section at once', async () => {
-    const user = userEvent.setup();
-    location();
-    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
-    const sheet = screen.getByRole('dialog', { name: /What everyone knows/ });
-    expect(sheet.textContent).toContain('Nobody crosses at slack water.');
-  });
-
-  // Purpose (sl-11): a shared section with no heading of its own is headed "Knowledge".
-  it('heads a section with no heading "Knowledge"', async () => {
-    const user = userEvent.setup();
-    location({ knowledge: readSharedKnowledge([{ group_number: 1, share_id: 's1', place_name: 'The Jetty', heading: '', body: 'Nobody crosses at slack water.', shared_clock: 0 }]) });
-    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
-    const sheet = screen.getByRole('dialog', { name: /Knowledge/ });
-    expect(sheet.querySelector('h2, h3')?.textContent ?? sheet.textContent).toContain('Knowledge');
-    expect(sheet.textContent).toContain('Nobody crosses at slack water.');
-  });
-
-  // Purpose: several shared sections open their list, a row each with "Shared." (no turn known), as the Rules list;
-  // a row opens that section's words over it.
-  it('lists several shared sections, and opens one', async () => {
-    const user = userEvent.setup();
-    const two = readSharedKnowledge([
-      { group_number: 1, share_id: 's1', place_name: 'The Jetty', heading: 'What everyone knows', body: 'Nobody crosses at slack water.', shared_clock: 0 },
-      { group_number: 1, share_id: 's2', place_name: 'The Drowned Harbour', heading: 'The silting', body: 'The harbour silted in a single winter.', shared_clock: 0 },
-    ]);
-    location({ knowledge: two });
-    await user.click(screen.getByRole('button', { name: 'Knowledge' }));
-    const list = screen.getByRole('dialog', { name: /The Drowned Harbour/ });
-    expect(within(list).getByRole('button', { name: 'What everyone knows: Shared.' })).toBeTruthy();
-    await user.click(within(list).getByRole('button', { name: 'The silting: Shared.' }));
-    expect(screen.getByRole('dialog', { name: /The silting/ }).textContent).toContain('The harbour silted in a single winter.');
+  // Purpose: the party's own row brings the Scene's card back, and a move of the party ends the reading, as on the GM's.
+  it('ends on the party’s own row and when the party moves', async () => {
+    const { rerender } = render(cardOf());
+    const readWreck = async () => {
+      await user.click(screen.getByRole('button', { name: 'The Drowned Harbour' }));
+      await user.click(within(screen.getByRole('dialog', { name: /Locations/ })).getByRole('button', { name: /The wreck/ }));
+    };
+    await readWreck();
+    await user.click(screen.getByRole('button', { name: 'The Drowned Harbour' }));
+    await user.click(within(screen.getByRole('dialog', { name: /Locations/ })).getByRole('button', { name: /The jetty/ }));
+    expect(theCard()).toBeTruthy();
+    await readWreck();
+    rerender(cardOf({ here: { placeId: 'ledge',name: 'The ledge' } }));
+    expect(screen.getByRole('region', { name: 'Where you are: The ledge' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back to the Scene' })).toBeNull();
   });
 });
 
-describe('the Area Rules button (rp-7, under the place since sf-10, "Area Rules" since sl-10)', () => {
-  // Purpose: one rule opens at once (no list of one); its words show.
-  it('opens a lone rule at once', async () => {
-    const user = userEvent.setup();
-    location();
-    await user.click(screen.getByRole('button', { name: 'Area Rules' }));
-    expect(screen.getByRole('dialog', { name: 'The tide' }).textContent).toContain("The tide: the book's words.");
-  });
-
-  // Purpose: several rules open the list, under each place's name only when two shown places have rules, the place the
-  // party is at first; a rule from the list opens over it.
-  it('lists several under their places, and opens one', async () => {
-    const user = userEvent.setup();
-    location({ rules: [rule('Weather on the island', 'Saltwick Island'), rule('The tide'), rule('Rowing and swimming')] });
-    await user.click(screen.getByRole('button', { name: 'Area Rules' }));
-    const list = screen.getByRole('dialog', { name: /Rules/ });
-    expect([...list.querySelectorAll('.players-rules__heading')].map((h) => h.textContent)).toEqual(['The Jetty', 'Saltwick Island']);
-    await user.click(within(list).getByRole('button', { name: 'Rowing and swimming' }));
-    expect(screen.getByRole('dialog', { name: 'Rowing and swimming' })).toBeTruthy();
-  });
-
-  // Purpose (rp-8): a rule the GM closes while its sheet is open loses its words at once and says so.
-  it('says a rule is closed when it leaves the read while open', async () => {
-    const user = userEvent.setup();
-    const { rerender } = location({ knowledge: [] });
-    await user.click(screen.getByRole('button', { name: 'Area Rules' }));
-    rerender(<PlayersLocationCard card={harbourCard} pieces={jettyPieces} rules={[]} knowledge={[]} turns={null} />);
-    const sheet = screen.getByRole('dialog', { name: 'The tide' });
-    expect(sheet.textContent).toContain('Your GM has closed this rule.');
-    expect(sheet.textContent).not.toContain("the book's words");
-  });
-});
-
-describe("the Location's card (the left column; on the players' Scene since ppf-6)", () => {
-  const pieces = [
-    { id: 'p1', kind: 'description', text: 'Past the mooring ring, a skiff rocks under the ladder.', lead: '' },
-    { id: 'p2', kind: 'clue', text: 'Fresh rope: someone tied up here this week.', lead: 'Mooring ring' },
-  ];
-  // Purpose (PL1b): the trail of shown names, "1. The Jetty", then the description with only the shown piece's word
-  // marked ("ladder" names a piece still hidden, so it stays plain), then the shown piece led by its own word.
-  it("draws the trail, the numbered name and the shown pieces in the book's format", () => {
-    render(<PlayersLocationCard card={harbourCard} pieces={pieces} rules={[]} />);
-    const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
-    expect(within(cardEl).getByRole('navigation', { name: 'Where this is' }).textContent).toBe('Saltwick IslandThe Drowned Harbour');
-    expect(within(cardEl).getByRole('heading', { name: '1. The Jetty' })).toBeTruthy();
-    expect([...cardEl.querySelectorAll('.players-place__named')].map((n) => n.textContent)).toEqual(['mooring ring']);
-    expect(cardEl.textContent).toContain('Mooring ring. Fresh rope');
-  });
-
-  // Purpose (PL1c): with only the description shown, no word in it is marked.
-  it('marks nothing when only the description is shown', () => {
-    render(<PlayersLocationCard card={harbourCard} pieces={pieces.slice(0, 1)} rules={[]} />);
-    expect(document.querySelectorAll('.players-place__named')).toHaveLength(0);
-  });
-
+describe("the shown picture on the card's head (ppf-6 c)", () => {
   // Purpose (ppf-6 c, PL1b): once the place's picture is shown, it is a small button at the head's right, beside the
   // name, and a tap opens it whole; with no picture shown there is no such button.
   it("puts the shown picture as a small button at the head's right, which opens it whole", async () => {
@@ -287,14 +239,14 @@ describe("the Location's card (the left column; on the players' Scene since ppf-
     const files = {
       storage: { from: () => ({ createSignedUrls: async (paths: string[]) => ({ data: paths.map((path) => ({ path, signedUrl: `https://files.example/${path}`, error: null })), error: null }) }) },
     } as unknown as Db;
-    const { rerender } = render(<PlayersLocationCard card={harbourCard} pieces={pieces} rules={[]} />);
+    const { rerender } = render(cardOf());
     expect(screen.queryByRole('button', { name: /picture/ })).toBeNull();
-    rerender(<PlayersLocationCard card={harbourCard} pieces={pieces} rules={[]} picture={{ db: files, campaignId: 'c1', assetId: 'asset-jetty' }} />);
-    const button = await screen.findByRole('button', { name: 'Open the picture of 1. The Jetty' });
+    rerender(cardOf({ picture: { db: files, campaignId: 'c1', assetId: 'asset-jetty' } }));
+    const button = await screen.findByRole('button', { name: 'Open the picture of The jetty' });
     expect(button.classList.contains('place-picture--small')).toBe(true);
     expect(button.closest('.players-place__head')).toBeTruthy();
     await user.click(button);
-    expect(within(screen.getByRole('dialog', { name: 'The picture of 1. The Jetty' })).getByRole('img').getAttribute('src')).toBe('https://files.example/c1/asset-jetty');
+    expect(within(screen.getByRole('dialog', { name: 'The picture of The jetty' })).getByRole('img').getAttribute('src')).toBe('https://files.example/c1/asset-jetty');
   });
 
   /** A file store whose link the test gives or refuses, and whose answer it can hold back (52-3's asking again). */
@@ -320,51 +272,44 @@ describe("the Location's card (the left column; on the players' Scene since ppf-
     forgetFileLinks();
     const user = userEvent.setup();
     const { store, files } = pictureStore();
-    render(<PlayersLocationCard card={harbourCard} pieces={pieces} rules={[]} picture={{ db: files, campaignId: 'c1', assetId: 'asset-jetty' }} />);
-    const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
-    const line = await within(cardEl).findByText('The picture couldn’t load.');
+    render(cardOf({ picture: { db: files, campaignId: 'c1', assetId: 'asset-jetty' } }));
+    const card = theCard();
+    const line = await within(card).findByText('The picture couldn’t load.');
     expect(line.closest('.players-place__head')).toBeNull();
-    expect(cardEl.querySelector('.place-picture--small')).toBeNull();
-    expect(cardEl.textContent).not.toContain("couldn't be opened");
-    const again = within(cardEl).getByRole('button', { name: 'Try again' });
+    expect(card.querySelector('.place-picture--small')).toBeNull();
+    expect(card.textContent).not.toContain("couldn't be opened");
+    const again = within(card).getByRole('button', { name: 'Try again' });
     expect(again.classList.contains('button-primary')).toBe(false);
     store.give = true;
     await user.click(again);
-    expect(await within(cardEl).findByRole('button', { name: 'Open the picture of 1. The Jetty' })).toBeTruthy();
-    expect(within(cardEl).queryByText('The picture couldn’t load.')).toBeNull();
+    expect(await within(card).findByRole('button', { name: 'Open the picture of The jetty' })).toBeTruthy();
+    expect(within(card).queryByText('The picture couldn’t load.')).toBeNull();
   });
 
   // Purpose (52-3; TC8): a picture whose file fails (the image's own error) is never drawn broken: the same line and
   // Try again; while Try again asks, the still block alone; a second failure brings the line back.
-  it("a file that fails shows the line; Try again shows the still block while it asks; a second failure says so again", async () => {
+  it('a file that fails shows the line; Try again shows the still block while it asks; a second failure says so again', async () => {
     forgetFileLinks();
     const user = userEvent.setup();
     const { store, files } = pictureStore();
     store.give = true;
-    render(<PlayersLocationCard card={harbourCard} pieces={pieces} rules={[]} picture={{ db: files, campaignId: 'c1', assetId: 'asset-jetty' }} />);
-    const cardEl = screen.getByRole('region', { name: 'Where you are: 1. The Jetty' });
-    const button = await within(cardEl).findByRole('button', { name: 'Open the picture of 1. The Jetty' });
+    render(cardOf({ picture: { db: files, campaignId: 'c1', assetId: 'asset-jetty' } }));
+    const card = theCard();
+    const button = await within(card).findByRole('button', { name: 'Open the picture of The jetty' });
     fireEvent.error(button.querySelector('img')!);
-    expect(await within(cardEl).findByText('The picture couldn’t load.')).toBeTruthy();
-    expect(cardEl.querySelector('img')).toBeNull();
+    expect(await within(card).findByText('The picture couldn’t load.')).toBeTruthy();
+    expect(card.querySelector('img')).toBeNull();
 
     let answer = () => {};
     store.held = new Promise<void>((resolve) => (answer = resolve));
-    await user.click(within(cardEl).getByRole('button', { name: 'Try again' }));
-    expect(within(cardEl).queryByText('The picture couldn’t load.')).toBeNull();
-    expect(within(cardEl).getByRole('img', { name: 'The picture of 1. The Jetty, loading' })).toBeTruthy();
+    await user.click(within(card).getByRole('button', { name: 'Try again' }));
+    expect(within(card).queryByText('The picture couldn’t load.')).toBeNull();
+    expect(within(card).getByRole('img', { name: 'The picture of The jetty, loading' })).toBeTruthy();
     answer();
     store.held = null;
-    const back = await within(cardEl).findByRole('button', { name: 'Open the picture of 1. The Jetty' });
+    const back = await within(card).findByRole('button', { name: 'Open the picture of The jetty' });
     fireEvent.error(back.querySelector('img')!);
-    expect(await within(cardEl).findByText('The picture couldn’t load.')).toBeTruthy();
-    expect(within(cardEl).getByRole('button', { name: 'Try again' })).toBeTruthy();
-  });
-
-  // Purpose: a player with a card for each of their groups sees whose this one is, over it and in its name.
-  it('names its group where a player has more than one', () => {
-    render(<PlayersLocationCard card={harbourCard} pieces={pieces} rules={[]} group="Group 2" />);
-    const cardEl = screen.getByRole('region', { name: 'Group 2: where you are: 1. The Jetty' });
-    expect(within(cardEl).getByText('Group 2')).toBeTruthy();
+    expect(await within(card).findByText('The picture couldn’t load.')).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 });

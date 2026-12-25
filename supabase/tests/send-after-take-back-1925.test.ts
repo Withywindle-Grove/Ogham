@@ -1,8 +1,9 @@
 // #1925 (hard rule 5): a picture painted before a take-back is never shown after it
 // (supabase/migrations/20261224010000_fix_1925_send_after_take_back.sql). TEST project or CI's local database; invented
 // places, squares and people. Each picture holds its own words, so a test reads which one a player gets. In plain words:
-//   * a picture painted, then an Undo of a move, a Hide again, an Undo of a reveal, a hidden way hidden again or an Undo of
-//     its reveal, then the send: players get no picture, by the level's read, the asset's row or the file; painted again
+//   * a picture painted, then an Undo of a move, a Hide again, an Undo of a reveal, a hidden way hidden again (its door
+//     marked in the map file or only tied to it, #1791), an Undo of its reveal or a door that proves to be hidden, then the
+//     send: players get no picture, by the level's read, the asset's row or the file; painted again
 //     from a fresh read, they get the right one;
 //   * the same for a group's first copy; and a take-back after the send holds the new copy back;
 //   * a way hidden again counts on its own adventure's levels with a secret door, and on no other;
@@ -22,9 +23,12 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { assetPath, FILES_BUCKET } from '../../src/core/files.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
-import { addLevelGrid, asOfGrid, hideGridReveal, loadLevelForPlayers, loadTakeBacks, placeParty, revealGrid, sendLevelView, setLevelView, stepParty } from '../../src/modules/expedition/dungeonMaps.ts';
+import { loadDoorShape } from '../../src/modules/expedition/bigMap.ts';
+import { addLevelGrid, hideGridReveal, loadLevelForPlayers, placeParty, revealGrid, sendLevelView, setLevelView, stepParty } from '../../src/modules/expedition/dungeonMaps.ts';
 import { revealWay } from '../../src/modules/expedition/dungeonTurn.ts';
+import { sendDoors } from '../../src/modules/expedition/levelDoors.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { asOfGrid, loadTakeBacks } from '../../src/modules/expedition/takeBacks.ts';
 import { runSqlLater } from './sqlHold.mjs';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
@@ -57,9 +61,18 @@ async function adventure(campaignId: string, priority: number): Promise<string> 
   return pack;
 }
 
-/** A fresh campaign: the GM and Player A with Wenna Rook, at the Reed Stair, a level of an adventure with a secret door,
- * its grid kept and the party on it. */
-async function freshTable() {
+/** The GM's device says which doors of the level are the hidden way (#1791): players get no copy of it before that. */
+async function tieDoors(campaignId: string, gridId: string, doors: readonly number[]) {
+  const place = must(await world.admin.from('level_grids').select('place_id').eq('id', gridId).single()).place_id as string;
+  const pack = must(await world.admin.from('places').select('pack_id').eq('id', place).single()).pack_id as string;
+  const shape = await loadDoorShape(asDb(world.gm), campaignId, pack);
+  return ok(as(world.gm, sendDoors, { campaignId, gridId, ties: doors.map((door) => ({ door, route: WAY, hidden: true })), ways: { [WAY]: { x: 5, y: 3.5 } }, shape }));
+}
+
+type Door = typeof SECRET_DOOR | typeof PLAIN_DOOR;
+/** A fresh campaign: the GM and Player A with Wenna Rook, at the Reed Stair, a level of an adventure with a secret door
+ * (the first of `doors`), its grid kept, its doors sent and the party on it. */
+async function freshTable(doors: readonly Door[] = [SECRET_DOOR, PLAIN_DOOR]) {
   const campaignId = must(await world.admin.from('campaigns').insert({ name: 'The Saltmere Road', created_by: world.gm.id }).select('id').single()).id as string;
   must(
     await world.admin
@@ -74,13 +87,14 @@ async function freshTable() {
   const pack = await adventure(campaignId, 1);
   const placeId = must(await world.admin.from('places').insert({ campaign_id: campaignId, name: 'The Reed Stair', pack_id: pack, pack_entry_id: 'reed-stair' }).select('id').single()).id as string;
   await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon', placeId }));
-  const { grid, map } = await level(campaignId, placeId, [SECRET_DOOR, PLAIN_DOOR]);
+  const { grid, map } = await level(campaignId, placeId, doors);
+  await tieDoors(campaignId, grid, [0]);
   await ok(as(world.gm, placeParty, { campaignId, group: 1, gridId: grid, at: [1, 1] as const }));
   return { campaignId, grid, map, pack };
 }
 type Table = Awaited<ReturnType<typeof freshTable>>;
 
-async function level(campaignId: string, placeId: string, doors: readonly (typeof SECRET_DOOR | typeof PLAIN_DOOR)[] = []): Promise<{ grid: string; map: string }> {
+async function level(campaignId: string, placeId: string, doors: readonly Door[] = []): Promise<{ grid: string; map: string }> {
   const map = must(await world.admin.from('assets').insert({ campaign_id: campaignId, kind: 'map', name: 'A plan', visibility: 'gm' }).select('id').single()).id as string;
   must(await world.admin.from('places').update({ map_asset_id: map }).eq('id', placeId).select());
   return { grid: (await ok(as(world.gm, addLevelGrid, { campaignId, placeId, assetId: map, width: 10, height: 8, feet: 5, pixels: 70, walls: [], doors }))).id, map };
@@ -126,9 +140,8 @@ const undoOf = async (t: Table, table: string, id: string) => {
 /** The GM shows the hidden way of the table's adventure (its secret door is found), or hides it again. */
 const showWay = async (t: Table, shown: boolean, packId = t.pack) => (await ok(as(world.gm, revealWay, { campaignId: t.campaignId, packId, route: WAY, label: '4. The Eel Cellar', shown }))).id;
 
-/** Each take-back the database of `main` knows: what is shown first, then taken back. "A door that proves to be hidden"
- * is only on `scene-build` (#1791), and joins this list there. */
-const TAKE_BACKS: { name: string; show: (t: Table) => Promise<string>; back: (t: Table, id: string) => Promise<unknown> }[] = [
+/** Each take-back the database knows: what is shown first, then taken back. `doors`: the level's, when not the usual. */
+const TAKE_BACKS: { name: string; doors?: readonly Door[]; show: (t: Table) => Promise<string>; back: (t: Table, id: string) => Promise<unknown> }[] = [
   {
     name: 'an Undo of a move',
     show: async (t) => (await ok(as(world.gm, stepParty, { campaignId: t.campaignId, group: 1, gridId: t.grid, path: [[2, 1], [3, 1]] as const }))).id,
@@ -154,6 +167,18 @@ const TAKE_BACKS: { name: string; show: (t: Table) => Promise<string>; back: (t:
     show: (t) => showWay(t, true),
     back: (t, id) => undoOf(t, 'way_reveals', id),
   },
+  {
+    // Only the ties say it (#1791): the trigger that looks for a door the map file marks finds none here.
+    name: 'a found way hidden again whose door the map file does not mark',
+    doors: [PLAIN_DOOR],
+    show: (t) => showWay(t, true),
+    back: (t) => showWay(t, false),
+  },
+  {
+    name: 'a door that proves to be hidden',
+    show: async () => '',
+    back: (t) => tieDoors(t.campaignId, t.grid, [0, 1]),
+  },
 ];
 
 beforeAll(async () => {
@@ -165,11 +190,11 @@ afterAll(async () => {
 }, 60_000);
 
 describe('a picture painted before a take-back (#1925, hard rule 5)', () => {
-  for (const { name, show, back } of TAKE_BACKS) {
+  for (const { name, doors, show, back } of TAKE_BACKS) {
     it(`${name}: a picture painted before it and sent after it never reaches players`, async () => {
       // Purpose: the leak itself. The GM's device paints with the squares clear, the take-back lands, the send comes
       // after it: the copy stays held back, row and file, and only a picture painted from a fresh read is shown.
-      const t = await freshTable();
+      const t = await freshTable(doors);
       const view = await firstCopy(t, 'one square');
       expect((await playerGets(t)).files).toEqual(['one square']);
       const shown = await show(t);
@@ -187,7 +212,7 @@ describe('a picture painted before a take-back (#1925, hard rule 5)', () => {
 
     it(`${name}: a group's first copy painted before it is refused, and never shown`, async () => {
       // Purpose: the same gap at a group's first copy: uploaded, then the take-back, then the tie.
-      const t = await freshTable();
+      const t = await freshTable(doors);
       const shown = await show(t);
       const painted = await asOf(t);
       const view = await ok(send(t, null, painted, 'the squares taken back'));
@@ -202,7 +227,7 @@ describe('a picture painted before a take-back (#1925, hard rule 5)', () => {
 
     it(`${name}: one that comes after the send holds the new copy back`, async () => {
       // Purpose: the other order of the two: the send counts nothing, so a take-back after it must reach the new copy.
-      const t = await freshTable();
+      const t = await freshTable(doors);
       const view = await firstCopy(t, 'one square');
       const shown = await show(t);
       const next = await ok(send(t, view, await asOf(t), 'the squares taken back'));
@@ -230,10 +255,11 @@ describe('a picture painted before a take-back (#1925, hard rule 5)', () => {
     await showWay(t, true);
     expect(await counts()).toEqual([0, 0, 0, 0]);
     await showWay(t, false);
-    expect(await counts()).toEqual([1, 1, 0, 0]);
+    // Twice on the level whose doors were sent: by its ties (#1791) and by the file's mark. Any rise refuses the same.
+    expect(await counts()).toEqual([2, 1, 0, 0]);
     // Shown once more takes nothing back.
     await showWay(t, true);
-    expect(await counts()).toEqual([1, 1, 0, 0]);
+    expect(await counts()).toEqual([2, 1, 0, 0]);
   });
 
   it('a take-back still open while the device reads refuses the picture once it has ended', async () => {

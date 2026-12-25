@@ -32,15 +32,14 @@ function nameSeparator(words: string): string {
 
 /**
  * The Player screen's head (dec-13 C2, ps-5; frames P1 and P2 of december/14, approved ps-9; the portrait at 96 px,
- * page M1, approved 2026-11-19): the larger portrait (its tap the portrait sheet), and the statuses as rings: up to
- * four in view, the rest one tap away ("+N"); a tap on a ring opens that status. With one or two, each ring's name and
- * time sit in words beside it. On a tablet in two columns (`fixed`) the head is the portrait and the rings at its
+ * page M1, approved 2026-11-19): the larger portrait (its tap the portrait sheet), and the statuses as 84 px rings with no
+ * names (SB25, gms-1; page 97, 97-G76): up to four in view, the rest one tap away ("+N"); a tap on a ring opens that
+ * status, and the GM's + at the row's end adds one (gms-2). On a tablet in two columns (`fixed`) the head is the portrait and the rings at its
  * right, one row 96 px tall, so the first row of score boxes at the right can start level with the hit points box (the
  * aligned top); the name, "the" kindred and the title are the bar's. In one column (a phone, a portrait tablet) the
  * bar keeps a name that fits (a cut one leads the head's line instead); beside the portrait the head's first line, `line`, gives the rest ("the Hornkin,
  * Shieldbearer") with the notices box under it, and the rings take their own row under the portrait (frame M1c).
- * On a tablet and a PC (the Menu bar, mpd-4; `strip` given) the head is the portrait and the rings, each over its
- * name, then the one-tap notice's strip (mpd-8); the name, the kindred and the title are the bar's at every width, and
+ * On a tablet and a PC (the Menu bar, mpd-4; `strip` given) the head is the portrait and the rings, then the one-tap notice's strip (mpd-8); the name, the kindred and the title are the bar's at every width, and
  * the head draws no line, a character with no class too (its level stays in the level block).
  */
 export function PlayerHead({
@@ -49,7 +48,6 @@ export function PlayerHead({
   character,
   line,
   fixed,
-  phone,
   book,
   onStatusesChanged,
   casting,
@@ -67,8 +65,6 @@ export function PlayerHead({
   line: string;
   /** Under the Menu bar (a tablet and a PC): no line, one row of a fixed height (mpd-4). */
   fixed: boolean;
-  /** A phone: three rings in view before "+N", so the row fits 375 px. */
-  phone: boolean;
   book: StatusBook | null | 'error';
   onStatusesChanged: () => void;
   casting: CastingNow;
@@ -82,7 +78,7 @@ export function PlayerHead({
   notices?: ReactNode | null;
   /**
    * A tablet and a PC (the Menu bar, mpd-4, mpd-8; frames 89-D1, 89-D3): the place for the one-tap notice's strip,
-   * beside the rings. Given, the head is the portrait and the rings, each ring over its name, with no time words; the
+   * beside the rings. Given, the head is the portrait and the rings; the
    * strip follows the rings in the same row and goes under them, whole and wrapping, when it does not fit beside.
    */
   strip?: ReactNode;
@@ -100,11 +96,8 @@ export function PlayerHead({
       book={book}
       character={character}
       onChanged={onStatusesChanged}
-      rings
-      inView={phone ? 3 : 4}
-      crowded={column ? 'tile' : 'bare'}
-      named={named}
-      extra={casting ? (layout) => <CastingStatusView status={casting} ring layout={layout} /> : undefined}
+      head
+      extra={casting ? <CastingStatusView status={casting} ring /> : undefined}
       onOpenLog={onOpenLog}
       hp={{ current: hp, downAt }}
     />

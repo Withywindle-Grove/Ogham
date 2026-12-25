@@ -1,47 +1,11 @@
 // @vitest-environment jsdom
-// The procedure pop-up at the M5 gate (B14, ruled 2026-11-01; invented steps only):
-//   Each step says what it does in the pack's own words (its note), never "A check", "A reminder", "A roll" or
-//   "Done by the app"; a step with no note shows its name alone.
+// The hour track of the Compact strip (invented checks only).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Mode, Step } from '../modules/expedition/modes.ts';
 import type { Pip } from '../modules/expedition/hourTrack.ts';
-import { HourTrack, ProcedureList } from './SceneProcedure.tsx';
+import { HourTrack } from './SceneProcedure.tsx';
 
 afterEach(() => cleanup());
-
-const step = (id: string, name: string, kind: Step['kind'], note: string | null): Step => ({
-  id,
-  name,
-  icon: 'note',
-  kind,
-  note,
-  tableId: null,
-  tableBySeason: {},
-  checkId: null,
-  watchLength: null,
-  checkAbility: null,
-  onGoodRest: [],
-  onBadRest: [],
-});
-
-const creeping = {
-  id: 'creep',
-  name: 'Creeping',
-  procedure: [step('lamps', 'Lamps gutter', 'auto', 'Lamps burn down one turn.'), step('listen', 'Listen', 'note', null), step('mist', 'Marsh mist', 'roll', 'Roll for how thick the mist is.')],
-  checks: [],
-} as unknown as Mode;
-
-describe('the procedure pop-up (B14)', () => {
-  it("says what each step does in the pack's words, never the kind of step", () => {
-    render(<ProcedureList mode={creeping} card={[]} recorded={new Map()} gm={false} onClose={() => undefined} />);
-    const list = within(screen.getByRole('dialog', { name: 'Creeping: the procedure' }));
-    expect(list.getByText('Lamps burn down one turn.')).toBeTruthy();
-    expect(list.getByText('Roll for how thick the mist is.')).toBeTruthy();
-    expect(list.getByText('Listen')).toBeTruthy();
-    for (const words of ['A check', 'A reminder', 'A roll', 'Done by the app']) expect(list.queryByText(words)).toBeNull();
-  });
-});
 
 // The hour track's edge (B8 follow-up, ruled 2026-11-01): on the hour's last turn, what falls due as the hour turns
 // over sits on a next-hour pip past the edge, said as the next hour (not as a turn of this one), and the GM's

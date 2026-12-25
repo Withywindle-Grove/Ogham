@@ -3,6 +3,8 @@
 //   A hidden piece is never in a player's query result; a shown one reaches its group's players only, as its kind and
 //   text and nothing more: never the GM-only facts (value, trigger, stat line), the place's description column or the
 //   notes, and never another group's or another campaign's. Players read no piece, show or place row directly.
+//   At the place where their group is, players read only the kinds of piece with an eye there (#2019: the picture and the
+//   look of a hazard of the pack), so the pieces here are such looks; returnVisits.scenario.ts holds the rule itself.
 //   Showing to Group 1 shows nothing to Group 2. Players see the pieces in the order shown.
 //   Undo after Show hides the piece; Undo after Hide all shows exactly what was shown, in the same order.
 //   Players can't add, show or hide a piece (as commands or straight to the database).
@@ -17,6 +19,7 @@ import { undoChange } from '../../src/core/undo.ts';
 import { chooseGroup } from '../../src/modules/expedition/groupPlay.ts';
 import { addPiece, hideAllPieces, hidePiece, loadGroupPlaces, loadScenePlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
+import { giveLooks, placeWithPack } from './hazardLooks.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -48,10 +51,14 @@ async function freshTable() {
   );
   const pc = (name: string, owner: Person) => ({ campaign_id: campaignId, kind: 'pc', name, owner_type: 'user', owner_user_id: owner.id, approval: 'approved', status: 'active', level: 1 });
   const [reed, moss] = must(await world.admin.from('actors').insert([pc('Reed the Ferrywarden', world.playerA), pc('Moss of the Bog Lights', world.playerB)]).select('id')) as { id: string }[];
+  const placeId = await placeWithPack(world.admin, world.gm.id, campaignId, 'The Chapter House');
   const trip = await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon', place: 'The Chapter House' }));
   const visit = async (group = 1) => (await loadGroupPlaces(asDb(world.gm), campaignId, trip.id))!.get(group)!;
-  const placeId = (await visit()).placeId!;
-  const add = (kind: 'description' | 'exit' | 'person' | 'clue' | 'treasure' | 'hazard', text: string) => ok(as(world.gm, addPiece, { campaignId, placeId, kind, text }));
+  /** Adds the look of a hazard the pack has here: a piece players read at the place where they are, once it is shown (#2019). */
+  const add = async (text: string) => {
+    await giveLooks(world.admin, placeId, [text]);
+    return ok(as(world.gm, addPiece, { campaignId, placeId, kind: 'hazard', text }));
+  };
   return {
     campaignId,
     trip,
@@ -82,14 +89,16 @@ afterAll(async () => {
 describe('hidden means hidden (B1, docs/03)', () => {
   it("a player gets only the shown pieces of their group's place, as kind and text: never a hidden piece or a GM-only fact", async () => {
     const t = await freshTable();
-    const hall = await t.add('description', 'A low vaulted hall, knee-deep in black water');
+    const hall = await t.add('A low vaulted hall, knee-deep in black water');
     // Pieces with their GM-only facts (read from adventures in M8b; made here as the service would, since a piece
     // never changes once made).
-    const made = async (kind: string, body: string, facts: Record<string, string>, position: number) =>
-      must(await world.admin.from('place_pieces').insert({ campaign_id: t.campaignId, place_id: t.placeId, kind, body, position, ...facts }).select('id').single()).id as string;
-    const seal = await made('treasure', 'A silver seal under a loose flagstone', { gm_value: 'Forty crowns of silver' }, 1);
-    const figure = await made('person', 'A hunched figure in a reed cloak, very still', { gm_stat_line: 'Bog lurker, quick to anger' }, 2);
-    await made('hazard', 'The benches look unsteady', { gm_trigger: 'Disturbed: the figure rises' }, 3);
+    const made = async (body: string, facts: Record<string, string>, position: number) => {
+      await giveLooks(world.admin, t.placeId, [body]);
+      return must(await world.admin.from('place_pieces').insert({ campaign_id: t.campaignId, place_id: t.placeId, kind: 'hazard', body, position, ...facts }).select('id').single()).id as string;
+    };
+    const seal = await made('A silver seal under a loose flagstone', { gm_value: 'Forty crowns of silver' }, 1);
+    const figure = await made('A hunched figure in a reed cloak, very still', { gm_stat_line: 'Bog lurker, quick to anger' }, 2);
+    await made('The benches look unsteady', { gm_trigger: 'Disturbed: the figure rises' }, 3);
     must(await world.admin.from('places').update({ description: 'An old description, never a piece' }).eq('id', t.placeId).select('id'));
     must(await world.admin.from('place_notes').update({ traps: 'The ninth flagstone gives way.' }).eq('id', t.placeId).select('id'));
 
@@ -122,7 +131,7 @@ describe('hidden means hidden (B1, docs/03)', () => {
 
   it('showing to Group 1 shows nothing to Group 2, and nobody outside the campaign reads it', async () => {
     const t = await freshTable();
-    const arch = await t.add('exit', 'An archway to the east, dark beyond');
+    const arch = await t.add('An archway to the east, dark beyond');
     // Moss splits off to a group of their own, in the same room; nothing is shown yet, so nothing is carried.
     const mossGroup = await ok(as(world.playerB, chooseGroup, { character: t.moss, group: null }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row: await t.visit(1), piece: { id: arch } }));
@@ -138,8 +147,8 @@ describe('hidden means hidden (B1, docs/03)', () => {
 
   it("players see the pieces in the order shown; showing one again puts it last; a group's move on clears them", async () => {
     const t = await freshTable();
-    const a = await t.add('exit', 'Stairs up, to the north');
-    const b = await t.add('clue', 'Wet footprints to the lectern');
+    const a = await t.add('Stairs up, to the north');
+    const b = await t.add('Wet footprints to the lectern');
     const row = await t.visit();
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: b } }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: a } }));
@@ -157,7 +166,7 @@ describe('hidden means hidden (B1, docs/03)', () => {
 
   it("players can't add, show or hide a piece, as commands or straight to the database", async () => {
     const t = await freshTable();
-    const arch = await t.add('exit', 'An archway to the east');
+    const arch = await t.add('An archway to the east');
     const row = await t.visit();
     expect((await as(world.playerA, addPiece, { campaignId: t.campaignId, placeId: t.placeId, kind: 'clue', text: 'Sneaky' })).ok).toBe(false);
     expect((await as(world.playerA, showPiece, { campaignId: t.campaignId, row, piece: { id: arch } })).ok).toBe(false);
@@ -173,9 +182,9 @@ describe('hidden means hidden (B1, docs/03)', () => {
 describe('Undo and the log (B1)', () => {
   it('Undo after Show hides the piece; Undo after Hide all shows exactly what was shown, in the same order', async () => {
     const t = await freshTable();
-    const a = await t.add('exit', 'Stairs up, to the north');
-    const b = await t.add('exit', 'An archway to the east');
-    const c = await t.add('clue', 'A drain gurgles underfoot');
+    const a = await t.add('Stairs up, to the north');
+    const b = await t.add('An archway to the east');
+    const c = await t.add('A drain gurgles underfoot');
     const row = await t.visit();
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: c } }));
     await ok(undo(world.gm, t.campaignId, await latestEvent(t.campaignId, 'place.showPiece')));
@@ -198,8 +207,8 @@ describe('Undo and the log (B1)', () => {
 
   it("the lines are the GM's alone, Verbose, and Hide all is one line", async () => {
     const t = await freshTable();
-    const a = await t.add('exit', 'Stairs up, to the north');
-    const b = await t.add('exit', 'An archway to the east');
+    const a = await t.add('Stairs up, to the north');
+    const b = await t.add('An archway to the east');
     const row = await t.visit();
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: a } }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: b } }));
@@ -219,7 +228,7 @@ describe("players' screens follow (B1)", () => {
   it('the signal ticks on Show and Hide and when a group with shown pieces moves on; not on + Piece', async () => {
     const t = await freshTable();
     const start = await tick(t.campaignId);
-    const a = await t.add('exit', 'Stairs up, to the north');
+    const a = await t.add('Stairs up, to the north');
     expect(await tick(t.campaignId)).toBe(start);
     const row = await t.visit();
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: a } }));
@@ -233,9 +242,9 @@ describe("players' screens follow (B1)", () => {
 
   it('a split carries the shown pieces along, in their order', async () => {
     const t = await freshTable();
-    const a = await t.add('exit', 'Stairs up, to the north');
-    const b = await t.add('clue', 'Wet footprints to the lectern');
-    await t.add('treasure', 'A silver seal under a loose flagstone');
+    const a = await t.add('Stairs up, to the north');
+    const b = await t.add('Wet footprints to the lectern');
+    await t.add('A silver seal under a loose flagstone');
     const row = await t.visit();
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: b } }));
     await ok(as(world.gm, showPiece, { campaignId: t.campaignId, row, piece: { id: a } }));

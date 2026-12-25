@@ -5,6 +5,8 @@
 // asset (kind 'map', visibility 'gm': the GM's alone until shared, 5m-3) and ties it to the place
 // (places.map_asset_id). A place the GM made by hand may take a map the same way. Two commands, as a place's picture:
 //   place.addMap uploads the copy: the asset row and its file. Making a file isn't undone; nothing is deleted once in.
+//     The copy of a map that the pack names keeps which one it is (`assets.map_entry_id`): the eye of a dungeon level's
+//     map goes by it (private.labelled_map_stays_gm). A level's map file, or a map with no pack, leaves it empty.
 //   place.setMap ties it to the place (null: takes it off), a logged change of the place: Undo puts the one before back.
 //
 // One copy per campaign (⚑ 1 of the plan, settled by frame 2c): a map that belongs to several of the pack's places is
@@ -15,23 +17,40 @@ import type { Db } from '../../core/supabase.ts';
 import { readEntries, rowsOf } from '../library/entryRead.ts';
 import { mapsForPlace, readStoredMap, type PackMap } from '../library/packMaps.ts';
 import { loadMapCopyName, MAP_NOT_SAVED_WORDS } from './placeMapName.ts';
+import { levelTile, type LevelTile } from './levelTile.ts';
 import type { Place } from './placePlay.ts';
 import { setMapSentence, shareMapSentence } from './placeLog.ts';
 
 const gmOnly = (user: CurrentUser, target: { campaignId: string }) => isGm(user, target.campaignId);
 
-/** The map's copy: uploaded as the campaign's map asset, the GM's alone. Gives back the asset's id. */
+/** A map of a pack: its pack, and its entry's id there. */
+export interface PackMapRef {
+  packId: string;
+  mapId: string;
+}
+
+/** What a copy keeps of the pack's map it is: the map's own row, whose id tells players nothing. Null: the pack has no such
+ *  map now; 'unread': it couldn't be read. */
+export async function mapEntryRow(db: Db, map: PackMapRef): Promise<string | null | 'unread'> {
+  const rows = rowsOf(await readEntries(db, { packIds: [map.packId], kinds: ['map'], entryIds: [map.mapId], fields: ['id'] }));
+  return rows ? (rows[0]?.id ?? null) : 'unread';
+}
+
+/** The map's copy: uploaded as the campaign's map asset, the GM's alone. `packMap`: the pack's map that the picture is; left
+ *  out for any other picture (a level's map file). Gives back the asset's id. */
 export const addPlaceMap = defineCommand({
   name: 'place.addMap',
   log: 'verbose',
-  target: (input: { campaignId: string; place: Pick<Place, 'id'>; title: string; image: Blob }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; place: Pick<Place, 'id'>; title: string; image: Blob; packMap?: PackMapRef }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     // The names are read here, not taken from the caller's copy: a players' name given since would be missed.
     const named = await loadMapCopyName(db, input.campaignId, input.place.id, input.title);
     if (!named.ok) return named;
+    const entry = input.packMap ? await mapEntryRow(db, input.packMap) : null;
+    if (entry === 'unread') return failed(MAP_NOT_SAVED_WORDS);
     // A refusal (not the GM) says so; anything else is a plain "try again".
-    const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'map', name: named.value, visibility: 'gm' }).select('id'));
+    const made = fromWrite(await db.from('assets').insert({ campaign_id: input.campaignId, kind: 'map', name: named.value, visibility: 'gm', map_entry_id: entry }).select('id'));
     if (!made.ok) return made.reason === 'not-allowed' ? made : failed(MAP_NOT_SAVED_WORDS);
     const assetId = String(made.value.id);
     const upload = await db.storage
@@ -70,7 +89,7 @@ export const setPlaceMap = defineCommand({
 /**
  * The map's eye (5m-3; mc-44a; set 1's frame 3): the GM shares the campaign's copy with the players (`shown`) or takes it
  * back. It sets the copy's own visibility, `all` or `gm`, under the read rules as they stand (an asset shown to `all`
- * is read by every member of the campaign, row and file); a logged change of the asset, so Undo puts the one before
+ * is read by every member of the campaign: its file, and its row while its title is one they are told, #2037); a logged change of the asset, so Undo puts the one before
  * back. A player's write matches no row, so the access rules refuse it; so does a map of another campaign than the one
  * named (the GM's check is on the campaign named).
  */
@@ -119,6 +138,12 @@ export type PlaceMapState =
 // to its copy, undone), so the page doesn't tie it again on its own; "+ Map" offers the pack's picture, one tap.
 // `from` (S13, mc-58, frame 1b): the pack entry of the place up the trail whose map this is, when it isn't the place's
 // own (a spot no map names shows the map of the place it is in).
+
+/**
+ * A place's map as the GM's page reads it, with what its dungeon level adds (#2044): `level`, the pack's own picture of
+ * the level, which the tile shows in place of the map; `gmOnly`: the map has labels, or may have, so its eye can't show it.
+ */
+export type PlaceMapRead = PlaceMapState & { level?: LevelTile; gmOnly?: true };
 
 /** A pack place's entry id, then those of the places it is in, nearest first (S13). Alone: the place's own only. */
 export type UpTrail = (entryId: string) => readonly string[];
@@ -176,7 +201,7 @@ export function resolvePlaceMap(
  * The GM's read of a place's map: the campaign's places (their pack link and tie), the place's pack's map entries and
  * the tied copies' names; null when it couldn't be read. The GM's alone (places and map entries are the GM's to read).
  */
-export async function loadPlaceMap(db: Db, campaignId: string, place: Pick<Place, 'id' | 'pack'>, upTrail: UpTrail = ownOnly): Promise<PlaceMapState | null> {
+export async function loadPlaceMap(db: Db, campaignId: string, place: Pick<Place, 'id' | 'pack'>, upTrail: UpTrail = ownOnly): Promise<PlaceMapRead | null> {
   const rows = await db.from('places').select('id, pack_id, pack_entry_id, map_asset_id').eq('campaign_id', campaignId).eq('undone', false);
   if (rows.error || !rows.data) return null;
   const places: PlaceMapRow[] = rows.data.map((r) => ({
@@ -187,25 +212,45 @@ export async function loadPlaceMap(db: Db, campaignId: string, place: Pick<Place
   }));
   const self = places.find((p) => p.id === place.id) ?? { id: place.id, packId: place.pack?.packId ?? null, entryId: place.pack?.entryId ?? null, mapAssetId: null };
   let maps: PackMap[] = [];
+  let onLevel: (state: PlaceMapState, copyOf: string | null) => PlaceMapRead = (state) => state;
   if (self.packId) {
     // In the database's order of the entries' ids, as before the shared read (it decides which map comes first for a place with several).
-    const entries = rowsOf(await readEntries(db, { packIds: [self.packId], kinds: ['map'], order: 'packEntryId', hidden: true }));
-    if (!entries) return null;
+    const { packId, entryId } = self;
+    const [entries, located] = await Promise.all([
+      readEntries(db, { packIds: [packId], kinds: ['map'], order: 'packEntryId', hidden: true }).then(rowsOf),
+      readEntries(db, { packIds: [packId], kinds: ['location'], fields: ['parentId', 'vtt', 'replaces'], hidden: true }).then(rowsOf),
+    ]);
+    if (!entries || !located) return null;
     maps = entries.map((e) => readStoredMap({ packEntryId: e.packEntryId, name: e.name, data: e.data }));
+    onLevel = (state, copyOf) => {
+      if (!entryId) return state;
+      const own = state.kind === 'none' ? null : { from: state.from ?? entryId, map: ownMap(maps, self, upTrail)?.map ?? null };
+      // Where the copy is tied, which the database judges its eye by (private.labelled_map_stays_gm).
+      const holders = places.flatMap((p) => {
+        if (state.kind !== 'added' || p.mapAssetId !== state.assetId || p.packId !== packId || !p.entryId) return [];
+        const named = ownMap(maps, p, upTrail);
+        return [{ entryId: p.entryId, from: named?.from ?? p.entryId, map: named?.map ?? null }];
+      });
+      const { tile, gmOnly } = levelTile(packId, entryId, located, maps, own, holders, entries.find((e) => e.id === copyOf)?.packEntryId ?? null);
+      return { ...state, ...(tile ? { level: tile } : {}), ...(gmOnly ? { gmOnly } : {}) };
+    };
   }
   const state = resolvePlaceMap(self, maps, places, new Map(), upTrail);
   // The pack's picture is offered only for a place that is a row of the campaign (the tie is written on that row).
   if (state.kind === 'wanted' && self.packId && places.some((p) => p.id === place.id)) {
     const kept = await db.storage.from(PACK_FILES_BUCKET).list(self.packId, { search: state.map.id });
-    if (!kept.data?.some((file) => file.name === state.map.id)) return state;
+    if (!kept.data?.some((file) => file.name === state.map.id)) return onLevel(state, null);
     const packed = { ...state, packed: packPicturePath(self.packId, state.map.id) };
-    return (await tieUndone(db, campaignId, self.packId, state.map.id, maps, places, upTrail)) ? { ...packed, undone: true } : packed;
+    return (await tieUndone(db, campaignId, self.packId, state.map.id, maps, places, upTrail)) ? onLevel({ ...packed, undone: true }, null) : onLevel(packed, null);
   }
-  if (state.kind !== 'added' || ownMap(maps, self, upTrail)) return state;
+  if (state.kind !== 'added') return onLevel(state, null);
+  const asset = await db.from('assets').select('name, map_entry_id').eq('id', state.assetId).maybeSingle();
+  // The pack's map that the copy is; unread or not kept, the copy counts as the level's map file's.
+  const copyOf = asset.data?.map_entry_id ? String(asset.data.map_entry_id) : null;
+  if (ownMap(maps, self, upTrail)) return onLevel(state, copyOf);
   // A hand-made place's map (or one whose pack entry is gone): its title is the copy's own name.
-  const asset = await db.from('assets').select('name').eq('id', state.assetId).maybeSingle();
   const name = asset.data?.name ? String(asset.data.name) : '';
-  return name ? resolvePlaceMap(self, maps, places, new Map([[state.assetId, name]]), upTrail) : state;
+  return onLevel(name ? resolvePlaceMap(self, maps, places, new Map([[state.assetId, name]]), upTrail) : state, copyOf);
 }
 
 /**
@@ -229,15 +274,15 @@ async function tieUndone(db: Db, campaignId: string, packId: string, mapId: stri
 
 /**
  * A copy of a map the campaign already has (B14 review, 2026-11-24: a tie that stopped part-way is finished with it) and no place has ever been tied to: made by place.addMap (its line in the
- * log) under the map's name, and named by no place.setMap and no place's tie. The oldest first, so two devices finishing
+ * log) under the map's name, kept as this map of the pack (`entry`, mapEntryRow), and named by no place.setMap and no place's tie. The oldest first, so two devices finishing
  * the same part-way tie pick the same one. Null when there is none, or the log can't be read (a new copy is made then).
  */
-export async function untiedMapCopy(db: Db, campaignId: string, name: string): Promise<string | null> {
+export async function untiedMapCopy(db: Db, campaignId: string, name: string, entry: string): Promise<string | null> {
   const made = await db.from('events').select('target_id, seq').eq('campaign_id', campaignId).eq('type', addPlaceMap.name).eq('target_table', 'assets').order('seq');
   if (made.error || !made.data?.length) return null;
   const ids = [...new Set(made.data.map((e) => String(e.target_id)))];
   const [assets, places, sets] = await Promise.all([
-    db.from('assets').select('id, name').eq('campaign_id', campaignId).eq('kind', 'map').in('id', ids),
+    db.from('assets').select('id, name').eq('campaign_id', campaignId).eq('kind', 'map').eq('map_entry_id', entry).in('id', ids),
     db.from('places').select('map_asset_id').eq('campaign_id', campaignId),
     db.from('events').select('after').eq('campaign_id', campaignId).eq('type', setPlaceMap.name),
   ]);
@@ -265,9 +310,21 @@ export async function loadPlaceTie(db: Db, placeId: string): Promise<{ version: 
 export async function loadPackPicture(db: Db, path: string): Promise<Blob | null> {
   const { folder, name } = splitPackPicturePath(path);
   const listed = await db.storage.from(PACK_FILES_BUCKET).list(folder, { search: name });
-  const savedAt = listed.data?.find((file) => file.name === name)?.updated_at;
+  return downloadPackPicture(db, path, listed.data?.find((file) => file.name === name)?.updated_at);
+}
+
+async function downloadPackPicture(db: Db, path: string, savedAt: string | null | undefined): Promise<Blob | null> {
   const { data, error } = await db.storage.from(PACK_FILES_BUCKET).download(path, { cacheNonce: savedAt ?? String(Date.now()) });
   return error ? null : data;
+}
+
+/** The same, told apart: a picture the pack doesn't hold is `missing`, one that couldn't be read is `failed` (#2043). */
+export async function readPackPicture(db: Db, path: string): Promise<Blob | 'missing' | 'failed'> {
+  const { folder, name } = splitPackPicturePath(path);
+  const listed = await db.storage.from(PACK_FILES_BUCKET).list(folder, { search: name });
+  if (listed.error || !listed.data) return 'failed';
+  const file = listed.data.find((one) => one.name === name);
+  return file ? ((await downloadPackPicture(db, path, file.updated_at)) ?? 'failed') : 'missing';
 }
 
 /** The map a group's players see (P5): the campaign's copy, shown to them, of the last place shown to the group. */

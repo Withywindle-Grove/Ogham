@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '../core/supabase.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { startExpedition } from '../testing/depart.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
@@ -136,8 +137,9 @@ describe("the GM's Scene reads the statuses' truths once per reload, and the sta
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     await settle();
     await settle();
+    const next = await nextStep();
     const requests = countRequests();
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(next);
     await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
     await settle();
     await settle();
@@ -177,9 +179,8 @@ describe("the GM's marching order leaves the slice's read to his Scene", () => {
       if (!own()) sent.push(name);
       return rpc(name, args);
     }) as never);
-    const slider = screen.getAllByRole('slider', { name: /^Move (Wren|Ash)$/ }).at(-1)!;
-    slider.focus();
-    await user.keyboard('{ArrowUp}');
+    await user.click(screen.getByRole('button', { name: 'Edit marching order' }));
+    await user.click(screen.getAllByRole('button', { name: /^Move (Wren|Ash) forward$/ }).at(-1)!);
     // The move has no toast (the row shows it, #1342): wait for its event.
     await waitFor(() => expect(world.tables.events.some((e) => e.type === 'marching.set')).toBe(true));
     await settle();

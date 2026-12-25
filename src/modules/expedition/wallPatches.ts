@@ -71,6 +71,47 @@ function stripPast(from: Point, along: Point, door: Line, grid: PatchGrid): Stri
   return strips.sort((a, b) => Number(b.wall) - Number(a.wall) || b.clear - a.clear)[0] ?? null;
 }
 
+/** How many squares along the wall a whole piece of it is looked for. */
+const MOVES = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6] as const;
+
+/**
+ * Each side of the door covered with a whole piece of its own wall from some squares along, moved by whole squares, so
+ * the grid lines that meet the wall stay as they are and nothing says where the door is (#1816). Only for a door along
+ * the grid's lines in a wall that runs on past both its ends; a side has none where every such piece near by has a door
+ * in it or a wall that turns away on that side. Pure.
+ */
+function movedAlong(from: Point, line: Point, length: number, door: Line, scale: { x: number; y: number }, grid: PatchGrid): WallPatch[] {
+  if (line[0] !== 0 && line[1] !== 0) return [];
+  const across: Point = [-line[1], line[0]];
+  const at = (along: number, beside: number): Point => [from[0] + line[0] * along + across[0] * beside, from[1] + line[1] * along + across[1] * beside];
+  const stops = [-0.1, ...Array.from({ length: Math.ceil(length * 2) + 1 }, (_, i) => Math.min(length, i / 2)), length + 0.1];
+  const others = grid.doors.filter((d) => d !== door);
+  /** Whether the wall runs plain, `by` squares along, with no wall turning away on `side`. */
+  const plain = (by: number, side: number) =>
+    stops.every((s) => {
+      const on = at(by + s, 0);
+      const itself = by === 0 && s >= 0 && s <= length;
+      const inside = on[0] >= 0 && on[1] >= 0 && on[0] <= grid.width && on[1] <= grid.height;
+      return inside && (itself || passes(grid.walls, on, line)) && !passes(by === 0 ? others : grid.doors, on) && !passes(grid.walls, at(by + s, side * 0.7), across);
+    });
+  return [1, -1].flatMap((side): WallPatch[] => {
+    const by = plain(0, side) ? MOVES.find((m) => plain(m, side)) : undefined;
+    if (by === undefined) return [];
+    const corner = (along: number, beside: number) => {
+      const [x, y] = at(along, beside * side);
+      return { x: x * scale.x, y: y * scale.y };
+    };
+    const [start, end] = [-PATCH.past, length + PATCH.past];
+    return [
+      {
+        // A little past the wall's middle, so the two sides leave no seam.
+        corners: [corner(start, -0.02), corner(end, -0.02), corner(end, PATCH.side), corner(start, PATCH.side)],
+        transform: [1, 0, 0, 1, Math.round(-by * line[0] * scale.x), Math.round(-by * line[1] * scale.y)],
+      },
+    ];
+  });
+}
+
 /** The strips of the walls that meet the door's end and turn away from its line, each past the patches' own reach. Pure. */
 function stripsTurned(end: Point, across: Point, door: Line, grid: PatchGrid): Strip[] {
   return [across, times(across, -1)].flatMap((way) => {
@@ -108,7 +149,8 @@ function paintStrip(
 }
 
 /**
- * The patches that hide secret doors in the copy (#1593; hard rule 5): each half of a door is covered with a thin strip
+ * The patches that hide secret doors in the copy (#1593; hard rule 5): a whole piece of the same wall on each side that
+ * has one (`movedAlong`); elsewhere each half of a door is covered with a thin strip
  * of the picture from just past that end, stretched to the door's middle, so the wall runs on in its own colour and
  * thickness whatever the map's style. Where no wall runs on past that end (a corner, the picture's edge, another door),
  * the strip past the other end covers both halves; where neither end has one (a corridor's end), a strip of a wall that
@@ -123,6 +165,8 @@ export function wallPatches(doors: readonly Line[], scale: { x: number; y: numbe
     const length = Math.hypot(last[0] - first[0], last[1] - first[1]);
     const line: Point = [(last[0] - first[0]) / length, (last[1] - first[1]) / length];
     const across: Point = [-line[1], line[0]];
+    const moved = movedAlong(first, line, length, door, scale, grid);
+    if (moved.length === 2) return moved;
     // Each end: the way to the other end, the strip past it and the walls that turn away there.
     const ends = [[first, line] as const, [last, times(line, -1)] as const].map(([at, inward]) => ({
       at,
@@ -156,7 +200,7 @@ export function wallPatches(doors: readonly Line[], scale: { x: number; y: numbe
         return paintStrip(strip, { at, run: strip.along, length: PATCH.side - CORE, sides: [-PATCH.past, PATCH.past] }, [line, line], scale);
       }),
     );
-    return [...halves, ...again];
+    return [...halves, ...again, ...moved];
   });
 }
 

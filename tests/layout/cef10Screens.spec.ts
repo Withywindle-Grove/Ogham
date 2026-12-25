@@ -96,12 +96,12 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // The knowledge sheet: a section opened, its place names as sub-headings.
+    // The Region sheet on its Knowledge tab (#1693, slice C): the place's facts, then its sections, all open.
     id: 'knowledge',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?knowledge=1', size, scheme);
-      const sheet = page.getByRole('dialog', { name: 'The Drowned Harbour: Knowledge' });
-      await sheet.getByText('What everyone knows', { exact: true }).click();
+      const sheet = page.getByRole('dialog', { name: 'Region' });
+      await expect(sheet.getByRole('heading', { name: 'What everyone knows', exact: true })).toBeVisible();
       await settle(page, sheet);
       return sheet;
     },
@@ -113,7 +113,7 @@ const SCREENS: Screen[] = [
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=gm&gmTown=under&townPlaces=8&stock=3', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+      const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
       await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
       const all = places.getByRole('button', { name: 'Show all 8' });
       if (await all.isVisible()) await all.click();
@@ -125,32 +125,19 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // A player's Scene with Move on's sheet open (SC2, #914): the page's headings and the sheet's rows.
-    id: 'where-to',
-    heads: 1,
+    // A player's Scene with Travel open (#1690): the sheet's rows. The card's headings are in the accent, not the
+    // sub-heading's look (Headed piece, #1688).
+    id: 'players-travel',
     open: async (page, size, scheme) => {
       await open(page, '/layout.html?as=player&placePage=spot&session=running&ways=1', size, scheme);
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
       await openTab(page, 'Scene');
       await page.getByRole('button', { name: 'Move on' }).first().click();
+      await page.getByRole('button', { name: 'Travel' }).click();
       const sheet = page.getByRole('dialog').last();
-      await expect(sheet.locator('.destination-row').first()).toBeVisible();
+      await expect(sheet.locator('.travel-row').first()).toBeVisible();
       await settle(page, sheet);
       return page.locator('body');
-    },
-  },
-  {
-    // A fact's pop-up on the players' Scene: its labelled lines.
-    id: 'scene-fact',
-    pairs: 1,
-    open: async (page, size, scheme) => {
-      await open(page, '/layout.html?as=player&placePage=spot&session=running&ways=1', size, scheme);
-      await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      await openTab(page, 'Scene');
-      await page.getByRole('group', { name: 'Scene facts' }).getByRole('button', { name: /^Encounter check/ }).click();
-      const pop = page.getByRole('dialog').last();
-      await settle(page, pop);
-      return pop;
     },
   },
   {

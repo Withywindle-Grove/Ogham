@@ -1,7 +1,7 @@
 // The clock, sessions and expeditions as the campaign keeps them (M5 step 5; docs/04 "Session", "Expedition",
 // "Campaign clock"; docs/05 "Expeditions, time and light"; ruled 2026-10-29: D18–D23, D32, E36, afternoon ruling 1).
 // One seconds counter per campaign moves only when the GM moves it: the mode's main advance (+N on a long press),
-// Advance by… (not a correction), Downtime's +1 day, +1 week or a later day, and Set time… (a correction). A
+// Advance time, Downtime's +1 day, +1 week or a later day; it goes back by Undo alone (roll back, rollBack.ts). A
 // session marks play, never the clock. An expedition keeps where the clock was when it started and who went, and
 // its end keeps how long it took; a full rest gives back the ability uses that come back on a rest or a day.
 // Each command is an intent with a request id, and names the copy it was made from, so two devices can't
@@ -16,10 +16,13 @@ import { toCharacterRef, type CharacterRef } from '../characters/commands.ts';
 import type { BonusHpColumns } from '../characters/hp.ts';
 import { limitedAbilities, type LimitedAbility } from '../characters/playState.ts';
 import { clockShown, isPartOfDay, partOfDay, readClock, timeExtraOf, timeUnits, turnsPerHourOf, unitName, type Amount, type TimeUnits } from './clock.ts';
+import { chooseWayInRequest } from './exploration.ts';
+import { turnPartsSent, type TurnPart } from './groupPlans.ts';
 import type { Chance, Mode } from './modes.ts';
 import { backAtPlace } from './placePlay.ts';
 import type { Advance as ProcedureAdvance, Summary as ProcedureSummaryOf } from './procedure.ts';
 import type { TurnClock } from './placeKnowledge.ts';
+import type { WayOfExploring } from './wayOfExploring.ts';
 import { campaignRow, resetInStep } from './townPlay.ts';
 import { advanceSentence, endDowntimeSentence, endExpeditionSentence, endSessionSentence, fullRestSentence, methodSentence, partOfDaySentence, passDowntimeSentence, safePathsSentence, safePlaceSentence, seasonNotNowSentence, sessionNumberSentence, setTimeSentence, startDowntimeSentence, startExpeditionSentence, startSessionSentence, startTimeSentence } from './clockLog.ts';
 
@@ -138,15 +141,6 @@ export function toExpedition(row: Record<string, unknown>): Expedition {
   };
 }
 
-/**
- * Resumed mid-dungeon (ruled 2026-10-30, DG16): the session running started after the expedition under way did, so
- * Scene opens on the same place, lights and clock, and says so once. Pure.
- */
-export function resumedMidDungeon(session: Pick<Session, 'startedAt'> | null, expedition: Pick<Expedition, 'createdAt'> | null): boolean {
-  if (!session || !expedition?.createdAt) return false;
-  return Date.parse(expedition.createdAt) < Date.parse(session.startedAt);
-}
-
 /** The campaign's clock, its running session and its expedition under way. Null if they couldn't be loaded. */
 export async function loadScene(db: Db, campaignId: string): Promise<SceneState | null> {
   const [clock, session, expedition, campaign, latest, lastTrip] = await Promise.all([
@@ -205,7 +199,7 @@ export function readScene(rows: { clock: unknown; session: unknown; expedition: 
  * The kinds of log line the strip's Undo steps back through: the clock's moves. Move on (place.moveOn, December step
  * 4) is one: it moves the clock by the way's turns in the same request as the place.
  */
-export const CLOCK_MOVES = ['time.advance', 'time.advanceBy', 'time.partOfDay', 'time.downtime', 'time.set', 'place.moveOn'] as const;
+export const CLOCK_MOVES = ['time.advance', 'time.advanceBy', 'time.partOfDay', 'time.downtime', 'time.set', 'place.moveOn', 'night.end'] as const;
 
 /** This person's newest move of the clock that isn't undone yet (what the strip's Undo undoes), or null. */
 export async function latestClockMove(db: Db, campaignId: string, userId: string): Promise<string | null> {
@@ -343,43 +337,6 @@ export interface StartPlace {
 
 /** The longest place name Where? takes (the database refuses longer). */
 export const PLACE_NAME_MAX = 200;
-
-/** Where the expedition started, for the GM (players can't read it, so null); null too when none was given. */
-export async function loadStartPlace(db: Db, expeditionId: string): Promise<StartPlace | null> {
-  const { data, error } = await db.from('expedition_places').select('name, mode').eq('expedition_id', expeditionId).eq('undone', false).maybeSingle();
-  if (error || !data) return null;
-  return { name: String(data.name), mode: String(data.mode) };
-}
-
-/**
- * Recent places (DG1): the places earlier expeditions started from, newest first, each name once (with its newest
- * mode), at most `limit`. Empty for players (the GM's alone) or when none could be read.
- */
-export async function loadRecentPlaces(db: Db, campaignId: string, limit = 5): Promise<StartPlace[]> {
-  const { data, error } = await db
-    .from('expedition_places')
-    .select('name, mode, created_at')
-    .eq('campaign_id', campaignId)
-    .eq('undone', false)
-    .order('created_at', { ascending: false })
-    .limit(50);
-  if (error || !data) return [];
-  return recentPlaces(data.map((r) => ({ name: String(r.name), mode: String(r.mode) })), limit);
-}
-
-/** Newest first, each name once (compared without case or spaces at the ends), at most `limit`. Pure. */
-export function recentPlaces(rows: readonly StartPlace[], limit = 5): StartPlace[] {
-  const seen = new Set<string>();
-  const out: StartPlace[] = [];
-  for (const r of rows) {
-    const key = r.name.trim().toLowerCase();
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    out.push({ name: r.name.trim(), mode: r.mode });
-    if (out.length >= limit) break;
-  }
-  return out;
-}
 
 /** A character who went, as the end of an expedition shows them: name, HP, and what the full rest reads. */
 export interface WentCharacter {
@@ -550,14 +507,16 @@ export function shownAgainWords(count: number): string {
  * database keeps the clock's time and who went, and the place for the GM only (DG9), and the campaign goes into
  * Adventure. A Where? visited before starts with what was shown at the end of its last visit (gp-5, "any
  * expedition"; the g2b follow-up ruled 2026-11-02): place.backAt for each group placed there, each its own request
- * (its own Verbose line and Undo), as Where now? does. A place never visited: nothing shown, no line.
+ * (its own Verbose line and Undo), as Where now? does. A place never visited: nothing shown, no line. `exploration`: the
+ * GM's way of exploring for that place (scn-9), kept in this same request, so one Undo takes both back; also for a place
+ * made at Start.
  */
 export const startExpedition = defineCommand({
   name: 'expedition.start',
   describe: startExpeditionSentence,
   // Undo marks the expedition it made undone (M5 step 5; hard rule 4); the database lists it in public.undoable_makings.
   undo: ['making'],
-  target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown> }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; mode: string; place?: string | null; placeId?: string | null; packEntry?: PackPlaceEntry | null; regionalTables?: Record<string, unknown>; exploration?: WayOfExploring | null }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, started: Started) => expeditionRow(started),
   run: async (db, user, input): Promise<CommandResult<Started>> => {
@@ -586,6 +545,9 @@ export const startExpedition = defineCommand({
     // The expedition stands either way; a failed seeding says so rather than hiding the start.
     const notBack = (message: string) => failed<Started>(`The expedition started, but the pieces shown last time couldn't be brought back: ${message}`);
     if (visits.error) return notBack(visits.error.message);
+    // The expedition stands and its place's pieces still come back if the choice couldn't be kept; it is said at the end.
+    const startedAt = (visits.data ?? []).find((v) => v.place_id)?.place_id;
+    const chosen = input.exploration && startedAt ? await chooseWayInRequest(db, String(startedAt), input.exploration) : null;
     let backShown = 0;
     for (const visit of visits.data ?? []) {
       if (!visit.place_id) continue;
@@ -594,6 +556,7 @@ export const startExpedition = defineCommand({
       if (!back.ok) return notBack(back.message);
       backShown = Math.max(backShown, back.value);
     }
+    if (chosen && !chosen.ok) return failed(`The expedition started, but the way of exploring couldn't be kept: ${chosen.message}`);
     return ok({ ...started.value, backShown });
   },
 });
@@ -681,14 +644,24 @@ export interface TravelDayStart {
 // and the request waits for the travel days at its send, so the move and its days stay one request and one Undo.
 // `resetTown` (CS2, ap5-2; #1070): the step plan says the move reaches the morning with a town switch on (sw-3); both
 // switches turn off in the same request, after the clock has moved, so the move's one Undo puts them back too.
-type Advance = { campaignId: string; clock: Clock; seconds: number; rest?: Json | null; camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]>; resetTown?: boolean };
-const advance = async (db: Db, input: Advance, meta?: RunMeta) => {
+/** What a step into a new day takes with it, whichever command makes it. */
+export type StepExtras = { camps?: string[]; days?: TravelDayStart[] | Promise<TravelDayStart[]>; resetTown?: boolean };
+type Advance = StepExtras & { campaignId: string; clock: Clock; seconds: number; rest?: Json | null };
+/** `plans` (M10 of the Scene build, #1790): what the turn does with each group's plan on a dungeon map, in the clock's own call: all of it or none.
+ *  Still being read when the command is made, as `days` are (#1792): a read that failed refuses the turn. */
+type Turn = Advance & { plans?: readonly TurnPart[] | Promise<CommandResult<readonly TurnPart[]>> };
+const advance = async (db: Db, input: Turn, meta?: RunMeta) => {
   // Read before the send on Next day (Command.ready below): here at once.
   const days = await input.days;
-  const moved = await rpcRow(
-    db.rpc('advance_clock', { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) }),
-    toClock,
-  );
+  const read = await input.plans;
+  if (read && 'ok' in read && !read.ok) return read;
+  const plans = read && 'ok' in read ? read.value : read;
+  const step = { campaign: input.campaignId, by_seconds: input.seconds, seen_version: input.clock.version, ...(input.rest ? { rest: input.rest } : {}), ...(days?.length ? { days: days as unknown as Json } : {}) };
+  const moved = await rpcRow(plans?.length ? db.rpc('take_turn', { ...step, plans: turnPartsSent(plans) }) : db.rpc('advance_clock', step), toClock);
+  return afterMove(db, input, moved, meta);
+};
+/** The parts of a step that follow the clock's own call, in its request: tonight's camps, then the town switches' reset. */
+export const afterMove = async (db: Db, input: StepExtras & { campaignId: string }, moved: CommandResult<Clock>, meta?: RunMeta): Promise<CommandResult<Clock>> => {
   if (!moved.ok || (!input.camps?.length && !input.resetTown)) return moved;
   // The clock has moved (review B1): from here the tap's limit cancels nothing, and a failure of the camps or the
   // reset is "may have changed" (the clock is read again), not a refusal.
@@ -700,6 +673,9 @@ const advance = async (db: Db, input: Advance, meta?: RunMeta) => {
   const reset = input.resetTown ? await resetInStep(db, input.campaignId, meta) : null;
   return reset ? fromError(reset) : moved;
 };
+
+/** Next day's travel days are read while the new time shows: the send waits for them, outside its limit (review B1). */
+export const readyDays = (input: StepExtras) => (input.days instanceof Promise ? input.days : null);
 
 /** The key the campaign's clock is known by while a tap on it waits or goes back (DC4, #887). */
 export const clockKey = (campaignId: string): string => `clock:${campaignId}`;
@@ -719,15 +695,14 @@ export const advanceTime = defineCommand({
   // Undo marks the applied rest's condition undone (M5b g6, B5) and puts back a light it burnt out (M5 step 7, ruled M5-9); the database lists it in public.undoable_makings and public.undoable_deletions.
   undo: ['making', 'deletion'],
   log: 'verbose',
-  target: (input: Advance) => ({ campaignId: input.campaignId }),
+  target: (input: Turn) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   change: (input) => {
     if (!Number.isInteger(input.seconds) || input.seconds < 1) return null;
     const payload: AdvanceChange = { to: input.clock.seconds + input.seconds };
     return { campaignId: input.campaignId, kind: 'time.advance', values: [clockKey(input.campaignId)], payload };
   },
-  // Next day's travel days are read while the new time shows: the send waits for them, outside its limit (review B1).
-  ready: (input) => (input.days instanceof Promise ? input.days : null),
+  ready: (input: Turn) => (input.plans instanceof Promise ? Promise.all([input.days, input.plans]) : readyDays(input)),
   wrote: (_input, clock: Clock) => clockRow(clock),
   run: (db, _user, input, meta) => advance(db, input, meta),
 });
@@ -739,6 +714,8 @@ export const advanceTime = defineCommand({
 export const nextPartOfDay = defineCommand({
   name: 'time.partOfDay',
   describe: partOfDaySentence,
+  // As advanceTime's (#1682, audit row 86): Undo puts back a light it burnt out and takes back a status it made.
+  undo: ['making', 'deletion'],
   target: (input: Advance) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, clock: Clock) => clockRow(clock),
@@ -775,7 +752,7 @@ export const endDowntime = defineCommand({
   },
 });
 
-/** Advance by… (an amount and a unit): a normal advance, never a correction. */
+/** Advance time (an amount and a unit): a normal advance. */
 export const advanceTimeBy = defineCommand({
   name: 'time.advanceBy',
   describe: advanceSentence,
@@ -799,7 +776,7 @@ export const passDowntime = defineCommand({
   run: (db, _user, input, meta) => advance(db, input, meta),
 });
 
-/** Set time… (genuine corrections only): the clock jumps, and nothing in the procedure runs. */
+/** Set time…: the clock jumps, and nothing in the procedure runs. No screen sends it since #1682; the log still words and undoes the ones made before. */
 export const setTime = defineCommand({
   name: 'time.set',
   describe: setTimeSentence,
@@ -840,9 +817,9 @@ export function startSeconds(start: StartTime, units: TimeUnits): number | null 
 
 /**
  * The clock has moved (ruled 2026-11-01, B13 option A): past Day 1, or an expedition has been started (and not
- * undone), or a move of the clock (an advance, Advance by…, Downtime, To a time) stands in the log, not undone.
+ * undone), or a move of the clock (an advance, Advance time, Downtime) stands in the log, not undone.
  * Setting the start time isn't a move. Until it has moved, the start time puts the clock at that time; after, the
- * start time only shows, and the time changes with Advance by… → To a time. Null if it couldn't be read.
+ * start time only shows, and the time changes with Advance time. Null if it couldn't be read.
  */
 export async function clockHasMoved(db: Db, campaignId: string, seconds: number, units: TimeUnits): Promise<boolean | null> {
   if (seconds >= units.day!) return true;
@@ -869,7 +846,7 @@ export async function loadStartClock(db: Db, campaignId: string, units: TimeUnit
   return moved === null ? null : { clock, moved };
 }
 
-export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change the time with Advance by → To a time.";
+export const CLOCK_HAS_MOVED = "The clock has moved since the adventure began, so the start time only shows now. Change it with Advance time.";
 
 /**
  * Start time (B13, ruled 2026-11-01): saves the first day's start time into the campaign's settings and, while the

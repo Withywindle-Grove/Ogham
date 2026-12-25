@@ -15,7 +15,8 @@
 // applied at once; whoever marched, or the GM, can undo), travel.spendDay, travel.lost.set, travel.lost.roll,
 // travel.lost.resolve. The first five write the group's own log lines (fm-1: read by the players in that group when
 // the line was written, and the GM); Lost's lines stay the GM's.
-import { defineCommand, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, isGm, isMember, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import { closeWaitingAsks } from './moveOnAsks.ts';
 import { makePlaceInRequest, type PackPlaceEntry } from './placeFromPack.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { Pace, Pending, TravelDay } from './travel.ts';
@@ -212,12 +213,12 @@ export const travelMove = defineCommand({
     campaignId: input.campaignId,
   }),
   allowed: gmOnly,
-  run: async (db, _user, input) => {
+  run: async (db, _user, input, meta): Promise<CommandResult<TravelGroup>> => {
     // A place picked from a pack (M8b slice 0, pull request 2): made (or found) in this same request, so the move is
     // one line and one Undo takes the place and the move back together.
     const made = input.packEntry ? await makePlaceInRequest(db, input.campaignId, input.packEntry, input.regionalTables) : null;
     if (made && !made.ok) return made;
-    return travelRow(
+    const moved = await travelRow(
       db,
       db.rpc('travel_move', {
         campaign: input.campaignId,
@@ -230,6 +231,12 @@ export const travelMove = defineCommand({
         seen_version: input.row.version,
       }),
     );
+    if (!moved.ok) return moved;
+    // The group's waiting asks close with the move (#1269; sl-1, SC1), as Move on's do: in this request, so its one Undo
+    // reopens them. Setting out counts too, though the place is entered on a later day.
+    meta?.landed?.();
+    const closing = await closeWaitingAsks(db, input.campaignId, input.row.group);
+    return closing ? failed(`The party moved, but the caller's ask to move on couldn't be closed: ${closing.message}`) : moved;
   },
   wrote: (_input, row) => onDay(row),
 });

@@ -2,26 +2,26 @@
 // The location view's two missing pieces (M5b step 1, build order 7; ruling design/rulings/m5b-builder-questions-
 // 2026-11-03.md bq-4; 06 "Wilderness day", "Location view", S6, S7), against the stand-in database with the invented
 // Mirewalk rules:
-//   the empty state reads "Where are we?" with Set place (never "Somewhere unnamed"), and Set place opens Where now?;
-//   on a phone (375 px) in a wilderness day the GM's place page is one open column with Move on above the tab bar (5b,
-//   frame 4c, which replaced the GM's Open card); a player's place is still an Open card that opens a sheet;
-//   a player's sheet holds only what the GM shows their group: no hidden piece, no hidden picture.
+//   the empty state reads "Where are we?" (never "Somewhere unnamed"), and Move on opens the picker;
+//   on a phone (375 px) in a wilderness day the GM's page is one column, the tiles first (#1669; 97-H1, 97-H2); a player's place is a card in the page (#1683);
+//   a player's card holds only what the GM shows their group: no hidden piece, no hidden picture.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { typePlace } from '../testing/pickPlace.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
+import { runCommand } from '../core/commands.ts';
 import { addPlacePicture, setPlacePicture } from '../modules/expedition/placePicture.ts';
-import { addPiece, type Place } from '../modules/expedition/placePlay.ts';
+import { addPiece, loadGroupPlaces, showPiece, type Place } from '../modules/expedition/placePlay.ts';
 import { registry } from './services.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { mireRules } from '../modules/expedition/fixtures.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { ScenePlace } from '../testing/scenePlace.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { PlaceCard } from './PlaceCard.tsx';
 import { startExpedition } from '../testing/depart.ts';
+import { travelOn } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
 
 vi.mock('./services.ts', async () => {
@@ -124,32 +124,23 @@ async function move(user: ReturnType<typeof userEvent.setup>, terrain: RegExp, p
   await user.click(dialog.getByRole('button', { name: 'Move' }));
 }
 
-const gmUser = { id: 'gm', roles: { c: 'gm' } } as unknown as CurrentUser;
-
 describe('The empty state (bq-4, S6)', () => {
-  // Purpose: a place card with no place says "Where are we?" with Set place, never "Somewhere unnamed", and Set place
-  // opens Where now?.
-  it('reads "Where are we?" with Set place, and Set place opens Where now?', async () => {
+  // Purpose: with no place yet the GM's page says "Where are we?", never "Somewhere unnamed", and its one way on, Move on,
+  // opens the picker of the same name: on a tablet and on a phone alike (the old card's Set place went with it, #1693).
+  it.each([375, 1180])('reads "Where are we?" at %i px, and Move on opens the picker', async (width) => {
+    windowOf(width);
+    const { gm, campaign } = table();
+    world.signInAs(gm);
+    const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
     render(
       <ToastHost>
-        <PlaceCard db={createFakeDb().db} user={gmUser} campaign={{ id: 'c', name: 'The Ash Barrows', role: 'gm', line: null }} group={1} groupLabel={null} row={null} checks={[]} recent={[]} onChanged={() => undefined} />
+        <ScenePlace db={world.db} user={{ id: gm, roles: { [campaign]: 'gm' } }} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={started.data!.id} row={null} />
       </ToastHost>,
     );
-    expect(screen.getByRole('heading', { name: 'Where are we?' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Where are we?' })).toBeTruthy();
     expect(screen.queryByText(/Somewhere unnamed/i)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Change place' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Set place' }));
-    expect(await screen.findByRole('dialog', { name: 'Where are we?' })).toBeTruthy();
-  });
-
-  // Purpose: on a phone the empty place is the Open card "Where are we?" whose one tap is Set place (Where now?).
-  it("on a phone, the empty place's card is Set place", async () => {
-    render(
-      <ToastHost>
-        <PlaceCard db={createFakeDb().db} user={gmUser} campaign={{ id: 'c', name: 'The Ash Barrows', role: 'gm', line: null }} group={1} groupLabel={null} row={null} checks={[]} recent={[]} terrain="Bog" phone onChanged={() => undefined} />
-      </ToastHost>,
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Where are we?: Around them: Bog, Set place' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Move on' }));
     expect(await screen.findByRole('dialog', { name: 'Where are we?' })).toBeTruthy();
   });
 });
@@ -157,8 +148,9 @@ describe('The empty state (bq-4, S6)', () => {
 describe('The phone sheet (bq-4, S7)', () => {
   // Purpose (5b, page 11 frame 4c, replacing bq-4's Open card for the GM): at 375 px the GM's wilderness day shows the
   // place's page in one open column, with no Open card: the name, the ground around them, no "+ Piece" or "+ Picture"
-  // (gpp-1); Move on sits in its own bar above the tab bar; "Change place" is gone. A piece the GM adds shows at once.
-  it("shows the GM's place page in one column at 375 px, with Move on above the tab bar", async () => {
+  // (gpp-1); the tiles, Move on among them, come before the card (#1669; 97-H2); "Change place" is gone. A piece typed on
+  // it before draws no row: the card holds a pack's book text alone (#1671).
+  it("shows the GM's place page in one column at 375 px, the tiles before the card", async () => {
     windowOf(375);
     const { gm } = table();
     const user = await openScene(gm, true);
@@ -171,30 +163,32 @@ describe('The phone sheet (bq-4, S7)', () => {
     expect(screen.queryByRole('button', { name: 'Change place' })).toBeNull();
     // The marching order stays on the page.
     expect(screen.getByRole('list', { name: 'Marching order, front to back' })).toBeTruthy();
-    expect(document.querySelector('.place-page__bar')?.textContent).toContain('Move on');
+    const moveOn = screen.getByRole('button', { name: 'Move on' });
+    expect(moveOn.compareDocumentPosition(screen.getByRole('region', { name: 'Where the party is' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    await addToLanding(gm, ['A jetty, rotten']);
-    expect(await card.findByRole('button', { name: 'Edit piece: A jetty, rotten' })).toBeTruthy();
+    // The picture's row tells when the page has read the place again.
+    await addToLanding(gm, ['A jetty, rotten'], true);
+    await screen.findByRole('button', { name: 'Show players the picture' });
+    expect(card.queryByText('A jetty, rotten')).toBeNull();
     // No count at the foot (#1133 B, G3).
     expect(card.queryByText(/of \d+ shown/)).toBeNull();
   });
 
-  // Purpose: Escape in Where now? (Move on's Somewhere else…) closes Where now? only; the place's page stays.
+  // Purpose: Escape in Where now? (Move on, at a place with no ways of its own) closes Where now? only; the place's page stays.
   it('Escape in Where now? from Move on closes only Where now?', async () => {
     windowOf(375);
     const { gm } = table();
     const user = await openScene(gm, true);
     await move(user, /Bog, 3/, 'Moss Landing');
     await screen.findByRole('region', { name: 'Where the party is' });
-    await user.click(screen.getByRole('button', { name: 'Move on' }));
-    await user.click(within(await screen.findByRole('dialog', { name: /where to\?/ })).getByRole('button', { name: /Somewhere else/ }));
+    await travelOn();
     await screen.findByRole('dialog', { name: 'Where now?' });
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Where now?' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Where the party is' })).toBeTruthy();
   });
 
-  // Purpose: on a landscape tablet (1180 px) the place card stays on the page, in the right column, with no Open card.
+  // Purpose: on a landscape tablet (1180 px) the place card stays on the page, with no Open card.
   it('keeps the place card on the page on a tablet', async () => {
     windowOf(1180);
     const { gm } = table();
@@ -204,39 +198,36 @@ describe('The phone sheet (bq-4, S7)', () => {
     expect(screen.queryByRole('button', { name: /^Moss Landing:/ })).toBeNull();
   });
 
-  // Purpose: a player's sheet at 375 px holds only what the GM shows their group: the shown piece, never the hidden
-  // piece or the hidden picture; with nothing shown there is no card at all.
-  it("a player's sheet shows only the shown piece: no hidden piece, no hidden picture", async () => {
+  // Purpose: a player's place card at 375 px (in the page since #1683, with no sheet to open) of a place with no book text
+  // reads its name, known on arrival (#1663), and nothing else: no piece, no hidden picture. A piece the old eye showed
+  // is not on it either (scene-build, M1: the new card does not read `piece_shows`).
+  it("a player's place card reads its name alone: no piece, no hidden picture", async () => {
     windowOf(375);
     const { gm, sam } = table();
-    let user = await openScene(gm, true);
+    const user = await openScene(gm, true);
     await move(user, /Bog, 3/, 'Moss Landing');
-    const sheet = within(await screen.findByRole('region', { name: 'Where the party is' }));
+    await screen.findByRole('region', { name: 'Where the party is' });
     await addToLanding(gm, ['A jetty, rotten', 'A sunken chest under the jetty'], true);
-    for (const text of ['A jetty, rotten', 'A sunken chest under the jetty']) await sheet.findByRole('button', { name: `Edit piece: ${text}` });
-    await sheet.findByRole('button', { name: 'Show players the picture' });
+    await screen.findByRole('button', { name: 'Show players the picture' });
 
-    // Nothing shown yet: the player has no place card.
+    // Nothing shown yet: the player's card is the place's name alone.
     await openScene(sam, false);
     await screen.findByRole('list', { name: 'Marching order, front to back' });
-    expect(screen.queryByRole('button', { name: /^Where you are/ })).toBeNull();
+    expect((await screen.findByRole('region', { name: 'Where you are: Moss Landing' })).textContent).toBe('Moss Landing');
+    expect(screen.queryByText(/jetty/)).toBeNull();
 
-    // The GM shows the jetty only.
-    user = await openScene(gm, false, true);
-    const again = within(await screen.findByRole('region', { name: 'Where the party is' }));
-    const jetty = (await again.findByRole('button', { name: 'Edit piece: A jetty, rotten' })).closest('li') as HTMLElement;
-    await user.click(within(jetty).getByRole('button', { name: 'Show players' }));
+    // The GM shows the jetty only, by the old eye's command: the GM's card draws no pieces since #1671.
+    await openScene(gm, false, true);
+    const campaignId = String(world.tables.campaigns[0]!.id);
+    const row = (await loadGroupPlaces(world.db, campaignId, String(world.tables.expeditions[0]!.id)))!.get(1)!;
+    const jetty = row.pieces.find((p) => p.text === 'A jetty, rotten')!;
+    expect((await runCommand(registry, world.db, { id: gm, roles: { [campaignId]: 'gm' } }, showPiece, { campaignId, row, piece: jetty })).ok).toBe(true);
     await waitFor(() => expect(world.tables.piece_shows.some((s) => s.shown === true && !s.undone)).toBe(true));
 
-    user = await openScene(sam, false);
-    await user.click(await screen.findByRole('button', { name: 'Where you are: Moss Landing, A jetty, rotten' }));
-    const mine = within(await screen.findByRole('dialog', { name: 'Where you are' }));
-    expect(mine.getByRole('heading', { name: 'Moss Landing' })).toBeTruthy();
-    expect(mine.getByText('A jetty, rotten')).toBeTruthy();
-    expect(screen.queryByText(/sunken chest/)).toBeNull();
+    await openScene(sam, false);
+    expect((await screen.findByRole('region', { name: 'Where you are: Moss Landing' })).textContent).toBe('Moss Landing');
+    expect(screen.queryByText(/jetty/)).toBeNull();
     expect(screen.queryByRole('button', { name: /picture/ })).toBeNull();
     expect(screen.queryByRole('img', { name: /picture/ })).toBeNull();
-    await user.click(mine.getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Where you are' })).toBeNull());
   });
 });

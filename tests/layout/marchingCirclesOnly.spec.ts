@@ -3,16 +3,18 @@
 //   * on the players' Scene each marcher is a circle alone: no name, hit points, bar, light words or statuses on the
 //     card; each circle is a 44 px tap or more, and its label names the character;
 //   * Wren's lit rushlight keeps its ring and flame on her circle (point 1);
-//   * a tap on a circle opens the character's details: the name as its title, the hit points and their bar, the
-//     statuses and the light (point 2); the pop-up passes the layout and accessibility checks;
+//   * a player's tap on another's circle opens that character's summary: the name as its title, the hit points and the
+//     statuses' rings (point 2; #1692); the pop-up passes the layout and accessibility checks; a tap on their own opens
+//     their own Player tab (#1656), and the GM's tap opens the character's Player tab with its + (SB25; #1797); a
+//     hireling has no Player tab, so the GM's tap opens the details with + Status;
 //   * a long name shows as initials, and the screen reader and the pop-up get it whole (point 4);
-//   * the GM's place page in a dungeon draws the order across as circles too (la-13; 82-1);
+//   * the GM's place page in a dungeon draws the order as circles too (la-13; 82-1);
 //   * nothing scrolls sideways, every tap is 44 px, no text is under 14 px, and axe finds no serious problem.
 // Each test saves the picture Francis approves from (test-results/layout-screens/1128-…).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
-import { openTab } from './playerTabs.ts';
+import { expectTab, openTab } from './playerTabs.ts';
 
 async function openPlayersScene(page: Page, party = 'six') {
   await page.goto(`/layout.html?as=player&placePage=spots&session=running&party=${party}`);
@@ -47,14 +49,13 @@ for (const size of [
   test.describe(`the marching order as circles only (${size.name} ${size.width}, light)`, () => {
     test.use({ viewport: { width: size.width, height: size.height }, colorScheme: 'light', reducedMotion: 'reduce' });
 
-    // Purpose (#1128, points 1 and 3): the players' Scene shows each marcher as a circle alone, the light carrier's ring and flame kept, every circle inside the card, and the ranks still read front to rear.
+    // Purpose (#1128, points 1 and 3): the players' Scene shows each marcher as a circle alone, the light carrier's ring and flame kept, and every circle inside the card.
     test("the players' Scene: circles only", async ({ page }) => {
       await openPlayersScene(page);
       await expectCirclesOnly(page);
       const wren = card(page).getByRole('button', { name: /^Wren of the Lantern Wardens, Rushlight lit/ });
       await expect(wren.locator('.party-circle__ring')).toHaveCount(1);
       await expect(wren.locator('.party-circle__badge')).toHaveCount(1);
-      await expect(card(page).locator('.marching__direction')).toHaveText(/^Front\s*→\s*to\s*Rear$/);
       const outer = (await card(page).boundingBox())!;
       for (const circle of await allOf(card(page).locator('.party-circle'), { atLeast: 1 })) {
         const inner = (await circle.boundingBox())!;
@@ -69,19 +70,28 @@ for (const size of [
       await card(page).screenshot({ path: `test-results/layout-screens/1128-players-order-${size.width}-light.png` });
     });
 
-    // Purpose (#1128, point 2): a tap on a circle opens that character's details: the name, the hit points with their bar, the statuses and the light.
-    test('a tap opens the details', async ({ page }) => {
+    // Purpose (#1128, point 2; the summary since #1692, 97-P18): a player's tap on another's circle opens that character's summary: the name, the hit points and the statuses' rings.
+    test("a tap on another's circle opens their summary", async ({ page }) => {
       await openPlayersScene(page);
-      await card(page).getByRole('button', { name: /^Wren of the Lantern Wardens, Rushlight lit/ }).click();
-      const popUp = page.getByRole('dialog', { name: 'Wren of the Lantern Wardens' });
+      await card(page).getByRole('button', { name: /^Ash, / }).click();
+      const popUp = page.getByRole('dialog', { name: 'Ash' });
       await expect(popUp).toBeVisible();
-      await expect(popUp.getByText('14 / 18')).toBeVisible();
-      await expect(popUp.locator('.hp-bar')).toHaveCount(1);
-      await expect(popUp.getByRole('heading', { name: 'Light' })).toBeVisible();
-      await expect(popUp.getByRole('heading', { name: 'Statuses' })).toBeVisible();
+      await expect(popUp.getByText('Hit points')).toBeVisible();
+      await expect(popUp.getByRole('group', { name: 'Statuses' }).getByRole('button').first()).toBeVisible();
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
       await page.screenshot({ path: `test-results/layout-screens/1128-details-${size.width}-light.png` });
+    });
+
+    // Purpose (#1656): a player's tap on their own circle opens their own Player tab, with no pop-up.
+    test('a tap on their own circle opens their Player tab', async ({ page }) => {
+      await openPlayersScene(page);
+      await card(page).getByRole('button', { name: /^Wren of the Lantern Wardens, .*Open your character$/ }).click();
+      // A tab opened before stays in the page, out of sight.
+      await expect(card(page)).toBeHidden();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expectTab(page, 'Player');
+      await page.screenshot({ path: `test-results/layout-screens/1656-own-tab-${size.width}-light.png` });
     });
 
     // Purpose (#1128, point 4): a 45-letter name shows as its initials; the screen reader hears it whole, and the pop-up's title shows it whole.
@@ -98,21 +108,32 @@ for (const size of [
   });
 }
 
-// Purpose (la-13; 82-1): the GM's place page in a dungeon draws the order across as circles only, ring and flame kept.
+// Purpose (la-13; 82-1): the GM's place page in a dungeon draws the order as circles only, ring and flame kept; a tap
+// opens that character's Player tab with the + at the end of its rings (gms-2, SB25), and a hireling's their details with
+// + Status.
 test.describe("the GM's place page in a dungeon (1180, light)", () => {
   test.use({ viewport: { width: 1180, height: 820 }, colorScheme: 'light', reducedMotion: 'reduce' });
-  test('circles only, across', async ({ page }) => {
+  test("circles only; a tap opens the Player tab with its +, a hireling's the details with + Status", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('grimoire.navCollapsed', 'yes'));
-    await page.goto('/layout.html?as=gm&placePage=spot&session=running&check=none&dungeon=1&party=six');
+    await page.goto('/layout.html?as=gm&placePage=spot&session=running&check=none&dungeon=1&party=six&hireling=1');
     await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
     // The turn tile comes with the page's reads (the encounter check tile went with gpp-2): wait for it, as dungeonPlacePage does.
-    await expect(page.locator('.place-page__card .gm-turn')).toContainText('120 of 120 ft left');
-    await expect(page.locator('section.marching--across')).toHaveCount(1);
+    await expect(page.locator('.gm-turn')).toContainText('120 of 120 ft left');
     await expect(page.locator('section.marching .party-circle').first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await expectCirclesOnly(page);
     expect(await layoutProblems(page)).toEqual([]);
     expect(await accessibilityProblems(page)).toEqual([]);
     await page.screenshot({ path: 'test-results/layout-screens/1128-gm-dungeon-1180-light.png', fullPage: true });
+    const wren = 'Wren of the Lantern Wardens';
+    await card(page).getByRole('button', { name: new RegExp(`^${wren}, .*Details$`) }).click();
+    const details = page.getByRole('dialog', { name: wren });
+    await expect(details.getByRole('button', { name: `Add a status to ${wren}` })).toBeVisible();
+    await details.getByRole('button', { name: 'Close' }).click();
+    await card(page).getByRole('button', { name: /^Tam, .*Open their character$/ }).click();
+    await expect(page.locator('.player-head').getByRole('button', { name: 'Add a status to Tam' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('button', { name: '‹ Scene' }).click();
+    await expect(card(page)).toBeVisible();
   });
 });

@@ -7,7 +7,8 @@ import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { pathAskOf, readPathAsk } from '../requests/moveOnAsk.ts';
 import { undoChange } from '../../core/undo.ts';
-import { addLevelGrid, asOfGrid, loadLevelForPlayers, loadTakeBacks, placeParty, readPlayersLevel, sendLevelView, setLevelView, stepParty } from './dungeonMaps.ts';
+import { addLevelGrid, loadLevelForPlayers, placeParty, readPlayersLevel, sendLevelView, setLevelView, stepParty } from './dungeonMaps.ts';
+import { asOfGrid, loadTakeBacks } from './takeBacks.ts';
 
 const registry = createAppRegistry();
 const AT = '2026-12-11T18:00:00Z';
@@ -148,28 +149,38 @@ describe('the GM keeps a grid and moves the party on it (stand-in database)', ()
 describe("the players' read of a level (DM6)", () => {
   it('reads the stored answer, and nothing from a missing one', () => {
     // Purpose: the app reads exactly what level_for_players sends: squares, walls, doors (closed unless it says
-    // open), markers and the players' view; null when the reader doesn't know the level.
+    // open), markers, the players' view, whether it is a found map and when new ground was last seen; null when the
+    // reader doesn't know the level.
     const read = readPlayersLevel({
-      grid: 'grid-cellar', place: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, view: 'asset-view', whole: false,
+      grid: 'grid-cellar', place: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, view: 'asset-view', found: true, fresh: '2026-12-23T10:00:00+00:00',
       squares: [[1, 1], [2, 1], 'nonsense'],
       walls: [{ line: [[0, 2], [3, 2]], squares: [[1, 1]] }],
       doors: [{ line: [[3, 2], [4, 2]], squares: [[2, 1]] }, { line: [[1, 0], [1, 1]], squares: [[1, 1]], closed: false }],
       markers: [{ group: 1, col: 2, row: 1 }],
     });
     expect(read).toEqual({
-      gridId: 'grid-cellar', placeId: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, viewAssetId: 'asset-view', held: false, views: [], whole: false,
+      gridId: 'grid-cellar', placeId: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, viewAssetId: 'asset-view', held: false, views: [],
+      found: true,
+      fresh: '2026-12-23T10:00:00+00:00',
       squares: [[1, 1], [2, 1]],
       walls: [{ line: [[0, 2], [3, 2]], squares: [[1, 1]] }],
       doors: [{ line: [[3, 2], [4, 2]], squares: [[2, 1]], closed: true }, { line: [[1, 0], [1, 1]], squares: [[1, 1]], closed: false }],
       markers: [{ group: 1, at: [2, 1] }],
+      looks: [],
     });
     expect(readPlayersLevel(null)).toBeNull();
   });
 
   it('reads a copy held back after a take-back as no copy, held', () => {
     // Purpose: HO-1: while the database holds the copy back, the read gives no copy and says it is held.
-    const read = readPlayersLevel({ grid: 'grid-cellar', place: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, view: null, held: true, whole: false, squares: [], walls: [], doors: [], markers: [] });
+    const read = readPlayersLevel({ grid: 'grid-cellar', place: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, view: null, held: true, squares: [], walls: [], doors: [], markers: [] });
     expect([read?.viewAssetId, read?.held]).toEqual([null, true]);
+  });
+
+  it('reads an answer that says nothing of a found map as not found, with no time', () => {
+    // Purpose: #1816: an app newer than its database still darkens what the squares leave out.
+    const read = readPlayersLevel({ grid: 'grid-cellar', place: 'place-cellar', width: 10, height: 8, feet: 5, pixels: 70, view: null, held: false, squares: [], walls: [], doors: [], markers: [] });
+    expect([read?.found, read?.fresh]).toEqual([false, null]);
   });
 });
 

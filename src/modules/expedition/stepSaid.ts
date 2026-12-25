@@ -1,5 +1,5 @@
-// What a step of time says in its toasts (docs/specs/scene-advance.md, SA2; #1640; ap6-4): the words shown at the tap,
-// the step's own toasts in order, and the "nothing due" rule. The rules moved here unchanged from the Scene screen
+// What a step of time says in its toasts (docs/specs/scene-advance.md, SA2; #1640; ap6-4): the step's
+// own toasts in order, and the "nothing due" rule. The rules moved here unchanged from the Scene screen
 // (`src/app/SceneTime.tsx`), which shows them. Pure: no database, nothing drawn.
 import { METHOD_WORDS } from '../../core/moveWords.ts';
 import type { CardLine } from './card.ts';
@@ -14,19 +14,18 @@ import { stepsLeft } from './sceneReading.ts';
 export interface StepToast {
   text: string;
   detail?: string;
+  /** Something that didn't happen. */
+  error?: true;
   undo: boolean;
 }
 
-const TRAVEL_UNREAD = "The day's travel didn't start: the travel couldn't be read.";
+export const TRAVEL_UNREAD = "The day's travel didn't start: the travel couldn't be read.";
 
 /**
  * When "Which season?" has just set the calendar's start for this step, its toast ("Today is …") would be replaced at
  * once: the step's toast says it first and its one Undo takes back both.
  */
 const withSeason = (season: string | null, text: string) => (season ? `${season}. ${text}` : text);
-
-/** The first toast's words, shown at the tap: the band's heading at the new time ("Dungeon, turn 2."; dc-3). */
-export const firstWords = (season: string | null, heading: string): string => withSeason(season, `${heading}.`);
 
 /**
  * Nothing due (sf-3, ⚑ 4): the step brought nothing and nothing else waits on the card. `popUps`: the GM's two doors
@@ -60,8 +59,8 @@ export interface StepSaid {
   mode: Mode | null;
   units: TimeUnits;
   expedition: Pick<Expedition, 'startedAt' | 'stepsFrom'>;
-  /** The band's heading at the time reached, when the step showed it at the tap; else null. */
-  shownHeading: string | null;
+  /** The Scene's Next turn (pts-14): the screen shows the step and the log undoes it, so only a failure is said. */
+  quiet: boolean;
 }
 
 /**
@@ -69,6 +68,7 @@ export interface StepSaid {
  * urgent item behind the "!" (notices-for-the-gm, "The light's item"): the toast does not name it.
  */
 export function stepToasts(s: StepSaid): StepToast[] {
+  if (s.quiet) return s.travelUnread ? [{ text: TRAVEL_UNREAD, error: true, undo: false }] : [];
   const said = (text: string) => [withSeason(s.season, text), ...(s.travelUnread ? [TRAVEL_UNREAD] : [])].join(' ');
   // The compact strip: a toast says what came due, with Undo for the move.
   if (s.compact) {
@@ -90,7 +90,6 @@ export function stepToasts(s: StepSaid): StepToast[] {
     return [{ text: said(`${quiet(`${s.title}.`)}${opens ? ` ${opens}` : ''}${method ? ` ${METHOD_WORDS.now(method)}` : ''}`), detail: line, undo: true }];
   }
   if (!s.mode) return [];
-  // Shown at the tap, the answer keeps the heading's time in its words (⚑ 3) and adds what the step brought.
   const reached = stepOfLine(expeditionLine(s.mode, s.expedition, s.at, s.units), s.mode.name);
-  return [{ text: said(quiet(`${s.shownHeading ?? `${reached.charAt(0).toUpperCase()}${reached.slice(1)}`}.`)), undo: true }];
+  return [{ text: said(quiet(`${reached.charAt(0).toUpperCase()}${reached.slice(1)}.`)), undo: true }];
 }

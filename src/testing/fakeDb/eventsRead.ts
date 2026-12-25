@@ -17,9 +17,18 @@
 // same migration, caught by src/testing/scenarios/notes.scenario.ts.
 // mirrors: private.note_ground from 20261222122000_fix_1585_note_follows_line.sql
 // mirrors: private.note_line_readable from 20261222122000_fix_1585_note_follows_line.sql
+// A trap's answer is told only to the group that was shown its row (#1668), caught by src/testing/scenarios/trapTold.scenario.ts.
+// mirrors: private.trap_revealed from 20261226021618_scene_2070_trap_answer_name.sql
+// mirrors: private.trap_row_shown from 20261226021559_m1b_1668_trap_told.sql
+// mirrors: private.keep_trap_row from 20261226021618_scene_2070_trap_answer_name.sql
+// mirrors: private.trap_answer_name from 20261226021642_scene_2045_no_room_numbers.sql
+// A spring's line waits for its row the same way (#1796), by a policy of its own: "events: a sprung trap waits for its row",
+// caught by src/testing/scenarios/trapAlert.scenario.ts.
+// mirrors: private.trap_line_told from 20261226021607_m12_1796_trap_state.sql
 // The lines of a message or a call to adventure taken back (audit row 87, #2032), newest text of the policy in
 // supabase/migrations/20261226000810_audit_87_taken_back_lines.sql, caught by src/testing/scenarios/takenBack.scenario.ts:
 // mirrors: private.taken_back_line_hidden from 20261226000810_audit_87_taken_back_lines.sql
+import { locationNow } from './bookRowShows.ts';
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
 type Row = Record<string, unknown>;
@@ -34,34 +43,105 @@ export interface EventReadTables extends StatusLineTables {
   group_places: Row[];
   place_pieces: Row[];
   piece_shows: Row[];
+  trap_answer_rows: Row[];
+  trap_changes: Row[];
+  trap_spring_lines: Row[];
+  place_row_shows: Row[];
+  library_entries: Row[];
+  library_entry_secrets: Row[];
+  actors: Row[];
+  party_group_members: Row[];
   messages: Row[];
   hook_sends: Row[];
 }
 
 const trim = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
-/** Like private.trap_revealed (#1193): the trap's hazard has a show that was not undone, on any visit to its place. */
-function trapRevealed(tables: TrapTables, campaignId: unknown, key: string, trapName: unknown): boolean {
+/** The place a trap's answer is about: its key's visit gives it. */
+function trapPlace(tables: Pick<EventReadTables, 'places' | 'group_places'>, campaignId: unknown, key: string): Row | undefined {
   const visit = tables.group_places.find((v) => v.id === key.split(':')[1] && v.campaign_id === campaignId);
-  const place = visit && tables.places.find((p) => p.id === visit.place_id && p.campaign_id === campaignId);
-  if (!place) return false;
-  const placeKey = trim(place.pack_key);
-  return tables.place_pieces.some((p) => {
-    const name = trim(p.gm_value);
-    return (
-      p.place_id === place.id && p.campaign_id === campaignId && p.kind === 'hazard' && name !== '' &&
-      trim(trapName) === (placeKey ? `${name} in ${placeKey}` : name) &&
-      tables.piece_shows.some((s) => s.piece_id === p.id && s.campaign_id === campaignId && !s.undone)
-    );
-  });
+  return visit && tables.places.find((p) => p.id === visit.place_id && p.campaign_id === campaignId);
 }
 
-type TrapTables = Pick<EventReadTables, 'places' | 'group_places' | 'place_pieces' | 'piece_shows'>;
+/** A trap as the trap card names it: its hazard's name, then the place's map key where it has one. */
+const trapTitle = (name: string, place: Row) => (trim(place.pack_key) ? `${name} in ${trim(place.pack_key)}` : name);
+/** Whether an answer's name is this trap's: as the trap card names it, or without the number (#2070). */
+const isNamed = (answer: unknown, name: string, place: Row) => [name, trapTitle(name, place)].includes(trim(answer));
 
-/** Like private.check_result_hidden_trap (#1193): the check result is a trap's answer whose trap is not revealed yet. */
-export function hiddenTrap(tables: TrapTables, result: Row | undefined): boolean {
+/**
+ * Like private.trap_answer_name (#2070, #2045): the name a trap's answer is recorded under, without the place's number.
+ */
+export function trapAnswerName(tables: EventReadTables, result: Row): unknown {
+  const key = String(result.check_key);
+  const place = key.startsWith('trap:') ? trapPlace(tables, result.campaign_id, key) : undefined;
+  const kept = place && trim(place.pack_key) !== '' ? ` in ${trim(place.pack_key)}` : null;
+  const name = trim(result.name);
+  return kept && name.endsWith(kept) && name.length > kept.length ? name.slice(0, -kept.length).trim() : result.name;
+}
+
+/**
+ * Like private.keep_trap_row (#1668): when a trap's answer is recorded, the `row` its hazard has in the pack now, where
+ * the hazard the key counts is the one the answer names.
+ */
+export function keepTrapRow(tables: EventReadTables, result: Row): void {
+  const key = String(result.check_key);
+  const place = key.startsWith('trap:') ? trapPlace(tables, result.campaign_id, key) : undefined;
+  const data = place && (locationNow(tables, place.pack_id, place.pack_entry_id)?.data as Row | undefined);
+  if (!place || !Array.isArray(data?.hazards)) return;
+  const nameOf = (hazard: Row) => trim(hazard.name) || trim(hazard.trigger) || trim(hazard.effect);
+  const listed = data.hazards.filter((h): h is Row => typeof h === 'object' && h !== null && !Array.isArray(h) && nameOf(h) !== '');
+  const hazard = listed.find((_, n) => key.split(':')[2] === `hazard-${n}`);
+  if (!hazard || !isNamed(result.name, nameOf(hazard), place) ||!/^[a-z0-9-]+$/.test(trim(hazard.row))) return;
+  tables.trap_answer_rows.push({ check_result_id: result.id, campaign_id: result.campaign_id, row_id: trim(hazard.row), created_at: result.created_at });
+}
+
+/** Like private.trap_row_shown (#1668), for a member: the row has a show, neither undone nor an earlier group's, to a group they are in now. */
+const trapRowShown = (tables: TrapTables, place: Row, rowId: unknown, userId: string | null) =>
+  tables.place_row_shows.some(
+    (s) =>
+      s.campaign_id === place.campaign_id && s.place_id === place.id && s.row_id === rowId && !s.undone && !s.replaced &&
+      tables.actors.some(
+        (a) =>
+          a.campaign_id === place.campaign_id && a.owner_user_id === userId && (a.approval ?? 'approved') === 'approved' && (a.status ?? 'active') === 'active' &&
+          Number(tables.party_group_members.find((m) => m.actor_id === a.id)?.group_number ?? 1) === Number(s.group_number),
+      ),
+  );
+
+/**
+ * Like private.trap_revealed, for a member (#1193, #1668): each answer with that key and name is about a row shown to
+ * their group; or, with no row kept, its hazard's piece still stands and has a show that was not undone, on any visit.
+ */
+function trapRevealed(tables: TrapTables, campaignId: unknown, key: string, trapName: unknown, userId: string | null): boolean {
+  const place = trapPlace(tables, campaignId, key);
+  if (!place) return false;
+  const pieceShown = () =>
+    tables.place_pieces.some((p) => {
+      const name = trim(p.gm_value);
+      return (
+        p.place_id === place.id && p.campaign_id === campaignId && p.kind === 'hazard' && !p.undone && name !== '' &&
+        isNamed(trapName, name, place) &&
+        tables.piece_shows.some((s) => s.piece_id === p.id && s.campaign_id === campaignId && !s.undone)
+      );
+    });
+  const answers = tables.check_results.filter((r) => r.campaign_id === campaignId && r.check_key === key && r.name === trapName);
+  return (
+    answers.length > 0 &&
+    answers.every((r) => {
+      const kept = tables.trap_answer_rows.find((k) => k.check_result_id === r.id);
+      return kept ? trapRowShown(tables, place, kept.row_id, userId) : pieceShown();
+    })
+  );
+}
+
+type TrapTables = Pick<
+  EventReadTables,
+  'places' | 'group_places' | 'place_pieces' | 'piece_shows' | 'check_results' | 'trap_answer_rows' | 'place_row_shows' | 'actors' | 'party_group_members'
+>;
+
+/** Like private.check_result_hidden_trap (#1193): the check result is a trap's answer whose trap is not revealed to this member yet. */
+export function hiddenTrap(tables: TrapTables, result: Row | undefined, userId: string | null): boolean {
   const key = String(result?.check_key ?? '');
-  return !!result && key.startsWith('trap:') && !trapRevealed(tables, result.campaign_id, key, result.name);
+  return !!result && key.startsWith('trap:') && !trapRevealed(tables, result.campaign_id, key, result.name, userId);
 }
 
 /** Like the reading rules (fm-1): a group's line or note is read by the players who were in the group when it was written. */
@@ -106,14 +186,23 @@ const revealedByDowntime = (tables: Pick<EventReadTables, 'events' | 'check_resu
 
 /**
  * Like the database (M5 step 6; private.event_revealed): a line kept for Downtime reaches members once the campaign has
- * gone into Downtime after it; a line about a trap's answer only once its trap is revealed too (#1193).
+ * gone into Downtime after it; a line about a trap's answer only once its trap is revealed to this member too (#1193, #1668).
  */
-export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events' | 'check_results'>, event: Row): boolean {
-  if (event.target_table === 'check_results' && hiddenTrap(tables, tables.check_results.find((r) => r.id === event.target_id))) return false;
+export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events'>, event: Row, userId: string | null): boolean {
+  if (event.target_table === 'check_results' && hiddenTrap(tables, tables.check_results.find((r) => r.id === event.target_id), userId)) return false;
   if (event.reveal_at !== 'downtime') return true;
   // A revealed check result's lines (open, in Downtime, or by the GM's hand).
   if (event.target_table === 'check_results' && tables.check_results.some((r) => r.id === event.target_id && r.revealed && !r.undone)) return true;
   return revealedByDowntime(tables, event);
+}
+
+/** Like private.trap_line_told (#1796): a spring's line is the GM's, and the players' of a group that was shown the trap's row. */
+function trapLineTold(tables: EventReadTables, event: Row, userId: string | null): boolean {
+  if (tables.members.some((m) => m.campaign_id === event.campaign_id && m.user_id === userId && m.base_role === 'gm')) return true;
+  const line = tables.trap_spring_lines.find((l) => l.id === event.target_id && l.campaign_id === event.campaign_id);
+  const change = line && tables.trap_changes.find((c) => c.id === line.change_id);
+  const place = change && tables.places.find((p) => p.id === change.place_id);
+  return !!place && trapRowShown(tables, place, change.row_id, userId);
 }
 
 /**
@@ -124,13 +213,14 @@ export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events
  * the line the note is on to be read, the GM's read included.
  */
 export function eventReadable(tables: EventReadTables, event: Row, userId: string | null): boolean {
+  if (event.target_table === 'trap_spring_lines' && !trapLineTold(tables, event, userId)) return false;
   if (event.target_table === 'notes' && !noteLineReadable(tables, event.id, userId)) return false;
   return tables.members.some(
     (m) =>
       m.campaign_id === event.campaign_id &&
       m.user_id === userId &&
       (m.base_role === 'gm' ||
-        (revealedEvent(tables, event) &&
+        (revealedEvent(tables, event, userId) &&
           (event.audience === 'all' || (event.audience === 'owner' && event.owner_user_id === userId) || inGroupThen(event, userId)) &&
           !gmOnlyEvent(tables.events, event) &&
           !(event.target_table === 'character_statuses' && statusLineHidden(tables, event)) &&
@@ -185,7 +275,7 @@ export function noteReadable(tables: EventReadTables, note: Row, userId: string 
         m.campaign_id === note.campaign_id &&
         m.user_id === userId &&
         (m.base_role === 'gm' ||
-          ((!line || revealedEvent(tables, line)) &&
+          ((!line || revealedEvent(tables, line, userId)) &&
             (note.audience === 'all' || (note.audience === 'owner' && note.owner_user_id === userId) || inGroupThen(note, userId)))),
     ) && noteLineReadable(tables, note.annotates_event_id, userId)
   );

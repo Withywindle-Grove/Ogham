@@ -162,30 +162,5 @@ export function rechargeSchedules(items: readonly Recharging[], units: TimeUnits
   });
 }
 
-/** A chance the GM types for a check reminder ("1 in 6", "1-2 in 6", "1, 2 on d6"); null when it can't be read. */
-export function chanceTyped(typed: string): Chance | null {
-  const plain = typed.trim().toLowerCase();
-  const inForm = /^(\d+)(?:\s*[-–]\s*(\d+))?\s*(?:in|on|of)\s*(?:a\s*)?d?(\d+)$/.exec(plain);
-  if (inForm) {
-    const from = Number(inForm[2] ? inForm[1] : 1);
-    const to = Number(inForm[2] ?? inForm[1]);
-    const sides = Number(inForm[3]);
-    if (sides < 2 || to > sides || from < 1 || from > to) return null;
-    return { die: `d${sides}`, on: Array.from({ length: to - from + 1 }, (_, i) => from + i) };
-  }
-  return null;
-}
-
-/** A chance as the GM types it back ("1-2 in 6"); empty for none. */
-export function chanceTypedBack(chance: Chance | null): string {
-  if (!chance || chance.on.length === 0 || !chance.die) return '';
-  const on = [...chance.on].sort((a, b) => a - b);
-  const sides = chance.die.replace(/^d/i, '');
-  const run = on.every((f, i) => i === 0 || f === on[i - 1]! + 1);
-  if (!run) return '';
-  if (on[0] === 1) return `${on[on.length - 1]} in ${sides}`;
-  return `${on[0]}-${on[on.length - 1]} in ${sides}`;
-}
-
 /** A stored chance ({ die, on }), read leniently. */
 export const storedChance = (value: unknown): Chance | null => chanceOf(value);

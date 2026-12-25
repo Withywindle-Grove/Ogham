@@ -88,15 +88,20 @@ Every change goes through one of these commands, which checks `can(user, command
 | `expedition.safePaths` | simple | GM: the GM can lead the party out by safe paths | Player A: a player can't lead the party out by safe paths |
 | `expedition.safePlace` | verbose | GM: the GM can say whether the party ended somewhere safe | Player A: a player can't say whether the party ended somewhere safe |
 | `expedition.start` | simple | GM: the GM can start an expedition<br>GM: the GM can start an expedition at a place<br>GM: the GM can start an expedition at a place picked by id | Player A: a player can't start an expedition |
+| `exploration.choose` | simple | GM: the GM can choose how a place is explored | Player A: a player can't choose how a place is explored<br>Outsider: an outsider can't choose how a place is explored |
 | `field.create` | simple | GM: the GM can add a character field | Player A: a player can't add a character field |
 | `field.delete` | simple | GM: the GM can delete a field nobody has filled in | Player A: a player can't delete a field |
 | `field.reorder` | verbose | GM: the GM can reorder the fields | Player A: a player can't reorder the fields |
 | `field.update` | simple | GM: the GM can rename or hide a field | Player A: a player can't rename or hide a field |
 | `field.useLayout` | simple | GM: the GM can use a sheet layout from setting rules | Player A: a player can't use a sheet layout |
-| `find.give` | simple | GM: the GM can send a find to a character | Player A: a player can't send a find<br>Outsider: an outsider can't send a find |
+| `find.destroy` | simple | GM: the GM can destroy a thing found at a place | Player A: a player can't destroy a thing found at a place<br>Outsider: an outsider can't destroy a thing found at a place |
+| `find.give` | simple | GM: the GM can send a find to a character<br>GM: the GM can give part of a stack found | Player A: a player can't send a find<br>Outsider: an outsider can't send a find |
+| `find.giveOutside` | simple | GM: the GM can give treasure from a place to someone outside the party | Player A: a player can't give treasure from a place to someone outside the party<br>Outsider: an outsider can't give treasure from a place to someone outside the party |
 | `find.undo` | simple | GM: the GM can undo a send | Player A: a player can't undo a send<br>Outsider: an outsider can't undo a send |
 | `homebrew.delete` | simple | GM: the GM can delete an entry from the campaign's homebrew | Player A: a player can't delete an entry from the campaign's homebrew |
 | `homebrew.save` | simple | GM: the GM can save an entry to the campaign's homebrew | Player A: a player can't save an entry to the campaign's homebrew |
+| `hook.archive` | verbose | Player B: a player can archive a hook sent to the party<br>Player A: a player can archive a hook sent to their own character | Player B: a player can't archive a hook sent to another player's character<br>GM: the GM can't archive a hook<br>Outsider: an outsider can't archive a hook |
+| `hook.end` | simple | GM: the GM can end a hook sent to the party<br>GM: the GM can end a hook sent to one character | Player A: a player can't end a hook sent to their own character<br>Outsider: an outsider can't end a hook |
 | `hook.seen` | verbose | Player A: a player marks a call to the party as seen<br>Player A: a player marks a call to their own character as seen | Player B: a player can't mark a call to another player's character as seen<br>GM: the GM can't mark a call as seen<br>Outsider: an outsider can't mark a call as seen |
 | `hook.send` | simple | GM: the GM can send a call to adventure to the party<br>GM: the GM can send a call to adventure to one character | Player A: a player can't send a call to adventure<br>Outsider: an outsider can't send a call to adventure |
 | `inventory.add` | simple | Player A: a player can add an item to their own character<br>GM: the GM can add an item to anyone's character<br>Player B: any player can put an item in the Party stash | Player A: a player can't add an item to someone else's character<br>Outsider: an outsider can't put anything in the Party stash<br>Player A: a player can't add items to their archived character |
@@ -125,7 +130,9 @@ Every change goes through one of these commands, which checks `can(user, command
 | `invite.create` | simple | GM: the GM can create an invite | Player A: a player can't create an invite |
 | `invite.redeem` | simple | Newcomer: a newcomer with a valid code can join | — |
 | `invite.revoke` | simple | GM: the GM can revoke an invite | Player A: a player can't revoke an invite |
+| `item.hideRow` | verbose | GM: the GM can hide a row of a magic item | Player B: a player can't hide a row of a magic item<br>Outsider: someone outside the campaign can't hide a row of a magic item |
 | `item.setMode` | simple | Player A: a player can choose their own weapon's mode (Quiver, Grip…)<br>GM: the GM can choose the mode of anyone's weapon | Player B: a player can't choose the mode of someone else's weapon<br>Outsider: an outsider can't choose a weapon's mode<br>Player A: a mode belongs to a character’s weapon: nothing in the Party stash has one |
+| `item.showRow` | verbose | GM: the GM can show players a row of a magic item | Player A: a player can't show a row of a magic item<br>Outsider: someone outside the campaign can't show a row of a magic item |
 | `item.use` | simple | Player A: a player can use one of their own items up (Drink, Fire, Eat, Use)<br>GM: the GM can use up an item on anyone's character | Player B: a player can't use up someone else's items |
 | `level.confirm` | simple | Player A: a player can take a level for their own character<br>GM: the GM can take a level for a character | Player B: a player can't take a level for another player's character<br>Outsider: an outsider can't take a level |
 | `level.give` | simple | GM: the GM can give a character a level | Player A: a player can't give a level<br>Outsider: an outsider can't give a level |
@@ -141,6 +148,8 @@ Every change goes through one of these commands, which checks `can(user, command
 | `light.refill` | simple | Player A: a player can refill their own character's lamp from its pack | Player B: a player can't refill someone else's lamp<br>Outsider: an outsider can't refill a lamp |
 | `map.hide` | simple | GM: the GM can hide a reveal again | Player B: a player can't hide a reveal |
 | `map.reveal` | simple | GM: the GM can reveal a room to the players | Player A: a player can't reveal part of the map<br>Outsider: an outsider can't reveal part of the map |
+| `map.sendDoors` | none | GM: the GM can send which door of a level is which way | Player A: a player can't send which door of a level is which way<br>Outsider: an outsider can't send which door of a level is which way |
+| `map.sendDoorsOfLevels` | none | GM: the GM can send the doors of several levels at once | Player A: a player can't send the doors of several levels at once<br>Outsider: an outsider can't send the doors of several levels at once |
 | `map.sendView` | none | GM: the GM can send players a level's copy of its map | Player A: a player can't send players a level's copy of its map |
 | `map.setView` | verbose | GM: the GM can send a group a level's fogged view | Player A: a player can't change a level's fogged view |
 | `marching.deletePreset` | verbose | Player A: a player can delete a saved order | Player B: a player can't delete a saved order when players can't reorder it |
@@ -155,12 +164,21 @@ Every change goes through one of these commands, which checks `can(user, command
 | `mentor.unmark` | simple | GM: the GM can take a mentor mark off | Player A: a player can't take a mentor mark off |
 | `message.read` | verbose | Player A: the recipient can read a message | Player B: a player it wasn't written to can't read it |
 | `message.send` | simple | GM: the GM can write to a character<br>Player A: a player can write to the GM as their own character | Player B: a player can't write as another player's character<br>Outsider: an outsider can't write to anyone |
+| `night.break` | simple | GM: the GM can mark a group's night broken | Player A: a player can't mark their group's night broken<br>Outsider: an outsider can't mark a group's night broken |
+| `night.end` | simple | GM: the GM can end a group's night | Player A: a player can't end their group's night<br>Outsider: an outsider can't end a group's night |
+| `night.putAway` | simple | GM: the GM can put a group's night away | Player A: a player can't put their group's night away<br>Outsider: an outsider can't put a group's night away |
+| `night.start` | simple | GM: the GM can start a group's night | Player A: a player can't start their group's night<br>Outsider: an outsider can't start a group's night |
 | `note.add` | simple | Player A: a player can write a note | Outsider: an outsider can't write a note |
 | `note.edit` | verbose | Player A: a player can edit their own note<br>GM: the GM can edit a player's note | Player B: a player can't edit another player's note |
+| `notice.putAway` | verbose | Player A: a player can put a notice away | GM: the GM can't put a notice away<br>Outsider: an outsider can't put a notice away |
 | `party.chooseGroup` | simple | Player A: a player can split their own character off<br>GM: the GM can move anyone's character | Player A: a player can't move another player's character<br>Outsider: an outsider can't move a character |
 | `party.joinUp` | simple | Player B: a player can join up the groups while they are together<br>GM: the GM can join up the groups | Outsider: an outsider can't join up the groups |
 | `party.place` | simple | GM: the GM can place the party on any square | Player B: a player can't place the party on the map |
 | `party.step` | simple | GM: the GM can move the party along a path on the map | Player A: a player can't move the party on the map<br>Outsider: an outsider can't move the party on the map |
+| `picture.addCopy` | verbose | GM: the GM can ready the players' copy of a picture | Player A: a player can't ready a copy of a picture<br>Outsider: someone outside the campaign can't ready a copy of a picture |
+| `picture.hide` | verbose | GM: the GM can hide a creature's picture | Player B: a player can't hide a creature's picture<br>Outsider: someone outside the campaign can't hide a creature's picture |
+| `picture.putAway` | verbose | Player A: a player can put away a picture shown to their group | GM: the GM can't put a picture away<br>Outsider: someone outside the campaign can't put a picture away |
+| `picture.show` | verbose | GM: the GM can show a creature's picture | Player A: a player can't show a creature's picture<br>Outsider: someone outside the campaign can't show a creature's picture |
 | `place.addGrid` | simple | GM: the GM can keep a map file's grid | Player A: a player can't keep a map file's grid<br>Outsider: an outsider can't keep a map file's grid |
 | `place.addMap` | verbose | GM: the GM can upload a place's map | Player A: a player can't upload a place's map |
 | `place.addPicture` | verbose | GM: the GM can upload a place's picture | Player A: a player can't upload a place's picture |
@@ -171,6 +189,7 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.fromPack` | simple | GM: the GM can make a place from an attached pack's location | Player A: a player can't make a place from a pack |
 | `place.hideAll` | verbose | GM: the GM can hide every piece at once | Player A: a player can't hide every piece |
 | `place.hidePiece` | verbose | GM: the GM can hide a piece again | Player A: a player can't hide a piece |
+| `place.hideRow` | verbose | GM: the GM can hide a row of a place's book text | Player B: a player can't hide a row of a place's book text |
 | `place.moveOn` | simple | GM: the GM can move the party on to a place and the clock on with it | Player A: a player can't move the party on<br>Outsider: an outsider can't move the party on |
 | `place.removePiece` | verbose | GM: the GM can remove a piece | Player B: a player can't remove a piece |
 | `place.set` | simple | GM: the GM can move a group to another place (Where now?)<br>GM: the GM can move a group to a place picked by id (Where now?) | Player A: a player can't move the party to another place<br>Player B: a player can't move the party to a place picked by id |
@@ -180,15 +199,20 @@ Every change goes through one of these commands, which checks `can(user, command
 | `place.shareMap` | verbose | GM: the GM can share a map with the players | Player A: a player can't share a map<br>Outsider: an outsider can't share a map |
 | `place.showItemTruth` | simple | GM: the GM can show a magic item's truth | Player A: a player can't show a magic item's truth<br>Outsider: an outsider can't show a magic item's truth |
 | `place.showPiece` | verbose | GM: the GM can show players one piece | Player B: a player can't show a piece |
-| `placeKnowledge.eye` | simple | GM: the GM can share a section of a place's knowledge with a group | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
+| `place.showRow` | verbose | GM: the GM can show players a row of a place's book text | Player A: a player can't show a row of a place's book text |
+| `placeKnowledge.share` | simple | GM: the GM can share a section of a place's knowledge | Player A: a player can't share a section of a place's knowledge<br>Outsider: an outsider can't share a section of a place's knowledge |
 | `placeRule.eye` | simple | GM: the GM can open or close a place's rule to players | Player A: a player can't open a place's rule<br>Outsider: an outsider can't open a place's rule |
 | `placeRule.inForce` | simple | GM: the GM can switch a place's own check off | Player B: a player can't switch a place's own check |
+| `plan.clear` | verbose | GM: the GM can clear a group's plan | Player A: a player can't clear their group's plan<br>Outsider: an outsider can't clear a group's plan |
+| `plan.set` | verbose | GM: the GM can draw a group's plan on the map | Player A: a player can't draw their group's plan<br>Outsider: an outsider can't draw a group's plan |
+| `playerNotes.write` | verbose | Player A: a player can write their Notes | GM: the GM can't write a player's Notes<br>Outsider: an outsider can't write Notes |
 | `profile.rename` | none | Player A: a person can change their own display name | Player A: a person can't change someone else's display name |
 | `purse.add` | simple | GM: the GM can give coin to a character<br>GM: the GM can give coin to the Party stash | Player A: a player can't make coin from nothing |
 | `purse.give` | simple | Player A: a player can give coin to another character<br>Player A: a player can put coin in the Party stash | Player B: a player can't give away someone else's coin<br>Player A: a player can't give from their archived character's purse<br>Player A: a player can't give coin to an archived character |
 | `purse.remove` | simple | GM: the GM can take coin out of a character's purse<br>GM: the GM can take coin out of an archived character's purse | Player B: a player can't take coin out of play from their own purse that way |
 | `purse.spend` | simple | Player A: a player can spend from their own purse | Player B: a player can't spend someone else's coin<br>GM: the GM can't spend a player's coin (the GM takes it instead)<br>Outsider: an outsider can't spend anyone's coin<br>Player A: a player can't spend from their archived character's purse |
 | `purse.take` | simple | Player A: a player can take coin from the Party stash<br>Player A: a player can take coin from a dead character's purse<br>GM: the GM can move coin from one character's purse to another's<br>GM: the GM can move coin from an archived character's purse to another character's | Player A: a player can't take coin from a living character's purse<br>Player A: a player can't take stash coin into someone else's purse<br>Outsider: an outsider can't take coin from the Party stash<br>Player A: a player can't take stash coin into their archived character's purse |
+| `region.switch` | simple | GM: the GM can turn a region's encounters off | Player B: a player can't turn a region's encounters off<br>Outsider: an outsider can't turn a region's resting off |
 | `reminder.add` | simple | GM: the GM can make a reminder | Player A: a player can't make a reminder<br>Outsider: an outsider can't make a reminder |
 | `reminder.edit` | simple | GM: the GM can change or stop a reminder | Player B: a player can't change a reminder |
 | `request.answer` | simple | GM: the GM can answer a request<br>GM: the GM can answer a secret activity with its cost | Player A: a player can't answer their own request<br>Player A: a player can't answer a secret activity |
@@ -199,10 +223,12 @@ Every change goes through one of these commands, which checks `can(user, command
 | `request.undoBuy` | simple | Player A: the buyer can undo their own purchase | Player B: another player can't undo someone else's purchase<br>GM: the GM can't undo a player's purchase with the buyer's Undo<br>Outsider: an outsider can't undo a purchase |
 | `request.withdraw` | simple | Player A: a requester can cancel their request while it waits<br>GM: the GM can take back an escape roll they asked for | Player B: another player can't cancel someone else's request<br>GM: the GM can't cancel a player's request<br>Player A: a player can't take back what the GM asked of them |
 | `rest.answer` | verbose | Player A: a player can answer Push on for their own character<br>GM: the GM can answer for everyone (Everyone rests) | Player B: a player can't answer for someone else's character |
+| `rest.answerGroup` | verbose | Player A: the caller can answer a rest for the whole group<br>GM: the GM can answer a rest for the whole group | Player B: a player who isn't the caller can't answer for the group<br>Player B: a player can't answer for the group where they know no caller<br>Outsider: an outsider can't answer for the group |
 | `rest.call` | simple | Player A: a player can call a rest for their own character's group | Player B: a player can't call a rest as someone else's character<br>Outsider: an outsider can't call a rest |
 | `rest.choose` | simple | Player A: a player can choose Rest this turn for their own character<br>GM: the GM can mark everyone resting (Rested) | Player B: a player can't choose rest for someone else's character |
 | `rest.pushOn` | simple | GM: the GM can push on, marking the rest condition | Player A: a player can't push on for the party |
 | `roll.record` | none | Player A: a player can enter a roll everyone may see<br>GM: the GM can enter a roll only the GM may see | Player A: a player can't enter a roll only the GM may see<br>Outsider: an outsider can't enter a roll |
+| `rule.hit` | simple | GM: the GM can say who a place's rule caught | Player A: a player can't say who a place's rule caught, their own character neither<br>Outsider: an outsider can't say who a place's rule caught |
 | `rule.skipped` | none | Player A: a member can tell the GM a rule couldn't be checked | Outsider: an outsider can't write to the campaign's log |
 | `rules.attach` | simple | GM: the GM can attach their setting rules to the campaign | Player A: a player can't attach setting rules to the campaign |
 | `rules.detach` | simple | GM: the GM can detach setting rules | Player A: a player can't detach setting rules |
@@ -211,6 +237,12 @@ Every change goes through one of these commands, which checks `can(user, command
 | `rules.reorder` | simple | GM: the GM can move setting rules in the stack | Player A: a player can't move setting rules in the stack |
 | `rules.setOptions` | simple | GM: the GM can change optional rules | Player A: a player can't change optional rules |
 | `rumour.give` | simple | GM: the GM can give a rumour to the party<br>GM: the GM can give a rumour to one character | Player A: a player can't give a rumour<br>Outsider: an outsider can't give a rumour |
+| `sceneSuggestion.passOn` | verbose | Player A: the caller can pass a player's suggestion on to the GM | Player B: a player who isn't the caller can't pass one on<br>GM: the GM can't pass one on<br>Outsider: an outsider can't pass one on |
+| `sceneSuggestion.putAway` | verbose | Player B: its writer can take a suggestion back<br>Player A: the caller can put a suggestion away<br>GM: the GM can put a suggestion away | Outsider: an outsider can't put a suggestion away |
+| `sceneSuggestion.send` | verbose | Player B: a player can suggest a wait to the caller<br>Player A: the caller can suggest a wait to the GM | Player B: a player can't suggest as another player's character<br>GM: the GM can't suggest<br>Outsider: an outsider can't suggest |
+| `sceneVote.call` | simple | Player A: the caller can call a vote | Player B: a player who isn't the caller can't call a vote<br>GM: the GM can't call a vote<br>Outsider: an outsider can't call a vote |
+| `sceneVote.cast` | none | Player B: a player can give their ballot | GM: the GM can't vote<br>Outsider: an outsider can't vote |
+| `sceneVote.end` | simple | Player B: a player's device can end a vote whose time is over<br>GM: the GM's device can end a vote whose time is over | Outsider: an outsider can't end a vote |
 | `session.end` | simple | GM: the GM can end the session | Player A: a player can't end the session |
 | `session.setNumber` | simple | GM: the GM can set the session number | Player A: a player can't set the session number |
 | `session.start` | simple | GM: the GM can start a session | Player A: a player can't start a session |
@@ -236,12 +268,17 @@ Every change goes through one of these commands, which checks `can(user, command
 | `tables.pin` | verbose | GM: the GM can pin a table for this session | Player A: a player can't pin a table |
 | `tables.readByHand` | simple | GM: the GM can record a row read by hand | Player A: a player can't record a row read by hand |
 | `tables.unpin` | verbose | GM: the GM can unpin a table | Player B: a player can't unpin a table |
-| `time.advance` | verbose | GM: the GM can take the next turn | Player A: a player can't move the clock<br>Outsider: an outsider can't move the clock |
+| `time.advance` | verbose | GM: the GM can take the next turn | Player A: a player can't move the clock<br>Outsider: an outsider can't move the clock<br>Player A: a player can't take a turn that carries their group's plan out |
 | `time.advanceBy` | simple | GM: the GM can advance the clock by an odd amount | Player B: a player can't advance the clock by an odd amount |
 | `time.downtime` | simple | GM: the GM can let a day pass in downtime | Player A: a player can't let time pass in downtime |
 | `time.partOfDay` | simple | GM: the GM can move on to the next part of the day | Player A: a player can't move on to the next part of the day |
 | `time.set` | simple | GM: the GM can correct the time | Player A: a player can't correct the time |
 | `time.start` | simple | GM: the GM can set the start time while the clock has not moved | Player A: a player can't set the start time |
+| `timer.goOn` | verbose | GM: the GM can go on with the timer | Player A: a player can't go on with the timer<br>Outsider: an outsider can't go on with the timer |
+| `timer.pause` | verbose | GM: the GM can pause the timer<br>GM: the GM can pause a vote | Player A: a player can't pause the timer<br>Outsider: an outsider can't pause the timer<br>Player A: a player can't pause a vote<br>Outsider: an outsider can't pause a vote |
+| `timer.setVoteLength` | verbose | GM: the GM can set how long a vote lasts | Player A: a player can't set how long a vote lasts<br>Outsider: an outsider can't set how long a vote lasts |
+| `timer.start` | verbose | GM: the GM can start the timer | Player A: a player can't start the timer<br>Outsider: an outsider can't start the timer |
+| `timer.stop` | verbose | GM: the GM can stop the timer | Player A: a player can't stop the timer<br>Outsider: an outsider can't stop the timer |
 | `town.activeNight` | simple | GM: the GM can switch Active tonight on | Player A: a player can't switch Active tonight on |
 | `town.askFor` | simple | Player A: a player can ask for a thing for their own character | Player B: a player can't ask for a thing for another player's character<br>GM: the GM can't ask for a thing as a player's character<br>Outsider: an outsider can't ask for a thing |
 | `town.hidePiece` | verbose | GM: the GM can hide a piece of a place in town | Player B: a player can't hide a piece of a place in town |
@@ -254,6 +291,9 @@ Every change goes through one of these commands, which checks `can(user, command
 | `training.allow` | simple | GM: the GM can allow a training | Player A: a player can't allow their own training |
 | `training.ask` | simple | Player A: a player can ask to train their own character | Player B: a player can't ask to train another player's character<br>GM: the GM can't ask to train a player's character |
 | `training.notYet` | simple | GM: the GM can say not yet to a training | Player B: a player can't say not yet to a training |
+| `trap.disarm` | simple | GM: the GM can disarm a trap | Player A: a player can't disarm a trap<br>Outsider: an outsider can't disarm a trap |
+| `trap.rearm` | simple | GM: the GM can arm a sprung trap again | Player A: a player can't arm a trap again<br>Outsider: an outsider can't arm a trap again |
+| `trap.spring` | simple | GM: the GM can spring a trap on somebody | Player A: a player can't spring a trap, on their own character neither<br>Outsider: an outsider can't spring a trap |
 | `travel.dayStart` | simple | GM: the GM can start the day's budget | Player A: a player can't start the day's budget |
 | `travel.forceMarch` | simple | Player A: a player can force march their own group<br>GM: the GM can force march a group | Player B: a player can't force march a group they aren't in<br>Outsider: an outsider can't force march |
 | `travel.lost.resolve` | simple | GM: the GM can say Found the way | Player A: a player can't say Found the way, even while Open |

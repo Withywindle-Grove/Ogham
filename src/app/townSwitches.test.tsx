@@ -9,6 +9,7 @@
 //   off too: since M5b step 6a it is its own tap, timeInTown.test.tsx.)
 //   A player's Scene shows the quiet line while a switch is on, and nothing about the checks; their ⋯ has no switch.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { nextStep } from '../testing/nextStep.ts';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +20,8 @@ import { undoNewestFromLog } from '../testing/logUndo.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { notWaiting, openDue, openWaiting } from '../testing/openWaiting.ts';
-import { departModes, startExpedition } from '../testing/depart.ts';
+import { startExpedition } from '../testing/depart.ts';
+import { undoClockInLog } from '../testing/stepScene.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -95,12 +97,12 @@ async function openGm(gm: string) {
   return user;
 }
 
-async function startIn(user: ReturnType<typeof userEvent.setup>, mode: string) {
+/** Starts in the quay's own mode, by the day (Wilderness), or under it, by the turn (Dungeon). */
+async function startIn(user: ReturnType<typeof userEvent.setup>, way: 'Wilderness' | 'Dungeon') {
   // Next turn / Next day and the heading's count need a running session (st-1, st-2): the GM starts one first.
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
-  await user.click((await departModes(user)).getByRole('button', { name: mode }));
-  await startExpedition(user);
+  await screen.findByText('Session 1');
+  await startExpedition(user, undefined, way);
 }
 
 const strip = () => within(screen.getByRole('region', { name: 'Time' }));
@@ -117,7 +119,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
   it("a flip from ⋯ is kept with the campaign, logged Simple, marked on the strip with a glow and no toast, and the log's Undo puts it back", async () => {
     const { gm, campaign, row } = table();
     const user = await openGm(gm);
-    await startIn(user, 'In the quay');
+    await startIn(user, 'Wilderness');
     await screen.findByRole('heading', { name: /In the quay, day 1/ });
     await menuItem(user, 'Out and about today: Off');
     await waitFor(() => expect(row().out_day).toBe(true));
@@ -135,7 +137,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
   it('lighting one half dims the other on the strip and in ⋯ at once, with no toast', async () => {
     const { gm, campaign, row } = table();
     const user = await openGm(gm);
-    await startIn(user, 'In the quay');
+    await startIn(user, 'Wilderness');
     await screen.findByRole('heading', { name: /In the quay, day 1/ });
     await menuItem(user, 'Active tonight: Off');
     await waitFor(() => expect(row().active_night).toBe(true));
@@ -157,10 +159,10 @@ describe('the town switches (sw-1 … sw-4)', () => {
   it('off, the onlyWhen checks stay off the card; on, they come due; the always check comes due either way', async () => {
     const { gm } = table();
     const user = await openGm(gm);
-    await startIn(user, 'In the quay');
+    await startIn(user, 'Wilderness');
     // Wait for the band to settle on the new expedition (its Next day button is replaced while it loads).
     await screen.findByRole('heading', { name: /In the quay, day 1/ });
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     // S8b: each line of the card is its own item of "Waiting for you", opened to be read (past four, from "N more").
     await waitFor(() => openWaiting(user, 'Gull thieves'));
     expect(within(card()!).getByRole('button', { name: 'Hit, Gull thieves' })).toBeTruthy();
@@ -169,7 +171,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
 
     await menuItem(user, 'Active tonight: Off');
     await waitFor(() => expect(strip().getByText('Active tonight')).toBeTruthy());
-    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => openWaiting(user, 'Lamplit trouble'));
     expect(within(card()!).getByRole('button', { name: 'Hit, Lamplit trouble' })).toBeTruthy();
     expect(await notWaiting(user, /^Market trouble( ×\d+)?$/)).toBe(true);
@@ -178,11 +180,11 @@ describe('the town switches (sw-1 … sw-4)', () => {
   it('Next day reaches the morning: both switches turn off, logged, with a line on the card', async () => {
     const { gm, row } = table();
     const user = await openGm(gm);
-    await startIn(user, 'In the quay');
+    await startIn(user, 'Wilderness');
     await screen.findByRole('heading', { name: /In the quay, day 1/ });
     await menuItem(user, 'Out and about today: Off');
     await waitFor(() => expect(strip().getByText('Out and about today')).toBeTruthy());
-    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     // S8b: each line of the card is its own item of "Waiting for you", opened to be read.
     await waitFor(() => openWaiting(user, 'Market trouble'));
     expect(within(card()!).getByRole('button', { name: 'Hit, Market trouble' })).toBeTruthy();
@@ -193,18 +195,17 @@ describe('the town switches (sw-1 … sw-4)', () => {
   });
 
   // Purpose (#1070, CS2): the step's one Undo in its toast puts back the town switch the morning turned off, with the clock.
-  it("Next day's Undo puts the switch back on", async () => {
+  it("Next day's Undo in the Log puts the switch back on", async () => {
     const { gm, row } = table();
     const user = await openGm(gm);
-    await startIn(user, 'In the quay');
+    await startIn(user, 'Wilderness');
     // The band's heading never names the place (la-15, #902): the mode's name and its count.
     await screen.findByRole('heading', { name: /In the quay, day 1/ });
     await menuItem(user, 'Out and about today: Off');
     await waitFor(() => expect(strip().getByText('Out and about today')).toBeTruthy());
-    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(row().out_day).toBe(false));
-    const undos = [...document.querySelectorAll('.toast')].flatMap((toast) => within(toast as HTMLElement).queryAllByRole('button', { name: 'Undo' }));
-    await user.click(undos[undos.length - 1]!);
+    await undoClockInLog(user);
     await waitFor(() => expect(row().out_day).toBe(true));
     await screen.findByRole('heading', { name: /In the quay, day 1/ });
   });
@@ -212,7 +213,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
   it('the switches show in ⋯ only while the mode has a check that reads one, or while one is on', async () => {
     const { gm, campaign, row } = table();
     const user = await openGm(gm);
-    await startIn(user, 'Under the quay');
+    await startIn(user, 'Dungeon');
     await screen.findByRole('heading', { name: /Under the quay, turn 1/ });
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     expect(screen.queryByRole('button', { name: /Out and about today/ })).toBeNull();
@@ -221,7 +222,7 @@ describe('the town switches (sw-1 … sw-4)', () => {
     // Left on from before: it shows, so the GM can turn it off.
     world.signInAs(gm);
     await world.db.from('campaigns').update({ active_night: true }).eq('id', campaign).select('id');
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: /Under the quay, turn 2/ });
     await menuItem(user, 'Active tonight: On');
     await waitFor(() => expect(row().active_night).toBe(false));

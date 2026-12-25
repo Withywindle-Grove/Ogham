@@ -7,7 +7,8 @@
 //   supabase/migrations/20261118150000_p2p_b11_marching_no_lock.sql): in a campaign locked before the lock went, a
 //   player still moves it while "Players can reorder marching order" is on; the stored lock stays and does nothing,
 //   and only the GM can write it. With the setting off, only the GM moves it, locked or not.
-//   Rows hold 1–3 of the campaign's characters, each once; anything else is refused, straight to the table too.
+//   The database takes rows of 1–3 of the campaign's characters, each once; anything else is refused, straight to
+//   the table too. The app reads any stored rows as one file and writes rows of one (SB12, #1656).
 //   Presets: Save as… keeps the order under a name; using one sets the order from it, leaving out who has left.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
@@ -86,14 +87,26 @@ describe('moving it', () => {
     const { campaignId, reed, moss, wick } = await freshTable();
     const order = await orderOf(campaignId);
     const requestId = crypto.randomUUID();
-    const moved = await ok(as(world.playerA, setMarchingOrder, { target: target(campaignId, order), order, rows: [[moss, reed], [wick]] }, requestId));
-    expect(moved.rows).toEqual([[moss, reed], [wick]]);
+    const moved = await ok(as(world.playerA, setMarchingOrder, { target: target(campaignId, order), order, rows: [[moss], [reed], [wick]] }, requestId));
+    expect(moved.rows).toEqual([[moss], [reed], [wick]]);
     const events = await eventsOf(requestId);
     expect(events.map((e) => [e.type, e.level, e.audience])).toEqual([['marching.set', 'simple', 'all']]);
     // Player B sees the line.
     expect(must(await world.playerB.db.from('events').select('type').eq('request_id', requestId))).toEqual([{ type: 'marching.set' }]);
     expect(await as(world.playerA, undoChange, { campaignId, eventId: events[0]!.id as string, authorUserId: world.playerA.id })).toMatchObject({ ok: true });
     expect((await orderOf(campaignId)).rows).toEqual([]);
+  });
+
+  // Purpose: an order stored with two side by side, from before the party walked one behind the other (SB12, #1656),
+  // reads as one file, front row first and left to right; the next move stores rows of one.
+  it('an order stored in rows of two reads as one file; the next move stores rows of one', async () => {
+    const { campaignId, reed, moss, wick } = await freshTable();
+    must(await world.gm.db.rpc('set_marching_order', { campaign: campaignId, new_rows: [[moss, reed], [wick]] }));
+    const order = await orderOf(campaignId);
+    expect(order.rows).toEqual([[moss], [reed], [wick]]);
+    await ok(as(world.playerA, setMarchingOrder, { target: target(campaignId, order), order, rows: [[wick], [moss], [reed]] }));
+    const stored = must(await world.admin.from('marching_orders').select('rows').eq('campaign_id', campaignId).eq('group_number', 1).single());
+    expect(stored.rows).toEqual([[wick], [moss], [reed]]);
   });
 
   it('two devices move it at once: the late one is told and nothing is lost; a repeat of the first changes nothing', async () => {
@@ -204,10 +217,10 @@ describe('no lock (B11), and the campaign setting', () => {
 describe('presets (Save as…)', () => {
   it('saves the order under a name (the same name replaces it); using it sets the order, leaving out who has left', async () => {
     const { campaignId, reed, moss, wick } = await freshTable();
-    let order = await ok(as(world.playerA, setMarchingOrder, { target: target(campaignId, await orderOf(campaignId)), order: await orderOf(campaignId), rows: [[wick, moss], [reed]] }));
+    let order = await ok(as(world.playerA, setMarchingOrder, { target: target(campaignId, await orderOf(campaignId)), order: await orderOf(campaignId), rows: [[wick], [moss], [reed]] }));
     order = await ok(as(world.playerA, saveMarchingPreset, { target: target(campaignId, order), order, name: '  Tunnel ' }));
     order = await ok(as(world.playerA, saveMarchingPreset, { target: target(campaignId, order), order, name: 'tunnel' }));
-    expect(order.presets).toEqual([{ name: 'tunnel', rows: [[wick, moss], [reed]] }]);
+    expect(order.presets).toEqual([{ name: 'tunnel', rows: [[wick], [moss], [reed]] }]);
     order = await ok(as(world.gm, setMarchingOrder, { target: target(campaignId, order), order, rows: [[reed], [moss], [wick]] }));
     // Wick leaves the campaign (an archived character stays; a deleted one goes): here, deleted by the GM's tools.
     must(await world.admin.from('actors').delete().eq('id', wick).select('id'));

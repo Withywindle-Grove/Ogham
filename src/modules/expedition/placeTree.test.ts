@@ -5,7 +5,7 @@
 // neighbours); the packs' counts; and which places are never a row to pick (p2p-2: an Area or a Region that holds
 // Locations), with every other place left as it was.
 import { describe, expect, it } from 'vitest';
-import { ancestorsOf, byMapNumber, childrenOf, countUnder, holdersOfLocations, isArea, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeOf, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, childrenOf, countUnder, holdersOfLocations, inPlaceOrder, isArea, isLocation, keyedName, nearHere, packsWithPlaces, pickablePlaces, PLACE_TYPES, placeOf, placesInside, placeTypeOf, rootsOf, searchPlaces, typeWord, wordsFor, type PackPlace } from './placeTree.ts';
 import { PLACE_TYPE_CASES } from '../../testing/placeTypeCases.ts';
 
 const fen = (entryId: string, name: string, type: string, parentId: string | null, extra: Partial<PackPlace> = {}): PackPlace => ({
@@ -82,18 +82,17 @@ describe('the words for a place (⚑ 10)', () => {
 });
 
 describe('the tree', () => {
-  it('roots are the places with no parent in their pack; children keep the pack order, hexes by map number last', () => {
+  it('roots are the places with no parent in their pack; children are by number, then by name, hexes by map number last', () => {
     expect(rootsOf(PLACES, 'pack-fen').map((p) => p.entryId)).toEqual(['region']);
     expect(rootsOf(PLACES, 'pack-abbey').map((p) => p.entryId)).toEqual(['stair']);
     expect(childrenOf(PLACES, PLACES[0]!).map((p) => p.key)).toEqual(['0412', '0413']);
-    expect(childrenOf(PLACES, PLACES[2]!).map((p) => p.entryId)).toEqual(['heron-site', 'chapel', 'reed-road']);
+    expect(childrenOf(PLACES, PLACES[2]!).map((p) => p.entryId)).toEqual(['reed-road', 'heron-site', 'chapel']);
     expect(countUnder(PLACES, PLACES[2]!)).toBe(3);
   });
 
-  // Q1 (F1 a, ruled 2026-11-25): every list of Locations has the ones with no map number first, in the pack's order,
-  // then the rest by number as numbers; 0 is a number; a number with a letter sorts after its number; a shared number
-  // keeps the pack's order.
-  describe('the Locations\' order (Q1)', () => {
+  // Every list of places is by number, then by name (`inPlaceOrder`, #821): 0 is a number, and a number with a letter
+  // sorts after its number.
+  describe('the Locations\' order (#821)', () => {
     const loc = (entryId: string, key: string | null, parentId = 'harbour') => fen(entryId, `The ${entryId}`, 'location', parentId, { key });
     const HARBOUR: PackPlace[] = [
       fen('harbour', 'The Drowned Harbour', 'area', null),
@@ -112,12 +111,25 @@ describe('the tree', () => {
       loc('far', '999'),
     ];
 
-    // Purpose: places with no number come first in the pack's order; 0 before 1; 2 before 10; "4a" after 4 and before 5;
-    // two places with one number keep the pack's order; 999 last.
-    it('sorts by map number, those with none first', () => {
-      expect(byMapNumber(HARBOUR.filter(isLocation), (p) => p.key).map((p) => p.entryId)).toEqual(['anchorage', 'steps', 'breakwater', 'jetty', 'wreck', 'twin', 'quay', 'cove', 'pier', 'shed', 'far']);
-      expect(byMapNumber([], () => null)).toEqual([]);
-      expect(byMapNumber(['b', 'a'], () => null)).toEqual(['b', 'a']);
+    // Purpose (#1676, #821; "numerically then alphabetically", Francis 2026-12-22): the places the party can go to are by
+    // number as numbers, 0 first and 2 before 10, two with one number by name; then those with no number by name, the
+    // number a name repeats at its front left out; the list given is left as it was.
+    it('inPlaceOrder: by number, then name, those with no number last', () => {
+      const given = [...HARBOUR.filter(isLocation), loc('ferry', '4', 'harbour')];
+      const before = [...given];
+      expect(inPlaceOrder(given).map((p) => p.entryId)).toEqual(['breakwater', 'jetty', 'twin', 'wreck', 'ferry', 'quay', 'cove', 'pier', 'shed', 'far', 'anchorage', 'steps']);
+      expect(given).toEqual(before);
+      expect(inPlaceOrder([{ key: '2', name: '2. Weir' }, { key: '2', name: 'Alder' }]).map((p) => p.name)).toEqual(['Alder', '2. Weir']);
+      expect(inPlaceOrder([])).toEqual([]);
+    });
+
+    // Purpose (#1676): a place's own places are one level of its own pack's tree, a room among the Locations, its hexes
+    // after the rest.
+    it('placesInside: one level, every kind in one order, the hexes last', () => {
+      const other = { ...loc('jetty', '1'), packId: 'pack-other' };
+      const deeper = loc('steps-foot', '3', 'cellar');
+      expect(placesInside([...HARBOUR, other, deeper], HARBOUR[0]!).map((p) => p.entryId)).toEqual(['breakwater', 'jetty', 'twin', 'wreck', 'quay', 'cove', 'pier', 'shed', 'far', 'anchorage', 'cellar', 'steps', 'hex-0102']);
+      expect(placesInside(HARBOUR, HARBOUR[1]!)).toEqual([]);
     });
 
     // Purpose: "0" is a number and reads "0. Name".
@@ -125,24 +137,24 @@ describe('the tree', () => {
       expect(keyedName('0', 'The Breakwater')).toBe('0. The Breakwater');
     });
 
-    // Purpose: the place picker's tree keeps other kinds first in the pack's order (a room), then the Locations by
-    // number, then hexes by map number; Near here reads the same order.
-    it('orders a level of the tree: others, then Locations by number, then hexes', () => {
-      expect(childrenOf(HARBOUR, HARBOUR[0]!).map((p) => p.entryId)).toEqual(['cellar', 'anchorage', 'steps', 'breakwater', 'jetty', 'wreck', 'twin', 'quay', 'cove', 'pier', 'shed', 'far', 'hex-0102']);
+    // Purpose (#821, #1695): the place picker's tree is by number, then by name, a room among the Locations, its hexes
+    // after the rest; Near here reads the same order.
+    it('orders a level of the tree: every kind by number, then by name, then hexes', () => {
+      expect(childrenOf(HARBOUR, HARBOUR[0]!).map((p) => p.entryId)).toEqual(['breakwater', 'jetty', 'twin', 'wreck', 'quay', 'cove', 'pier', 'shed', 'far', 'anchorage', 'cellar', 'steps', 'hex-0102']);
       expect(nearHere(HARBOUR, HARBOUR[0]!).map((p) => p.entryId)).toEqual(childrenOf(HARBOUR, HARBOUR[0]!).map((p) => p.entryId));
-      expect(nearHere(HARBOUR, HARBOUR[1]!).map((p) => p.entryId)).toEqual(['cellar', 'anchorage', 'steps', 'breakwater', 'jetty', 'wreck', 'twin', 'quay', 'cove', 'pier', 'far', 'hex-0102']);
+      expect(nearHere(HARBOUR, HARBOUR[1]!).map((p) => p.entryId)).toEqual(['breakwater', 'jetty', 'twin', 'wreck', 'quay', 'cove', 'pier', 'far', 'anchorage', 'cellar', 'steps', 'hex-0102']);
     });
 
     // Purpose: a pack's roots are in the same order (Locations dropped in with no parent in the pack).
     it('orders a pack\'s roots the same way', () => {
       const roots = [loc('b', '3', 'nowhere'), loc('a', null, 'nowhere'), loc('c', '1', 'nowhere')];
-      expect(rootsOf(roots, 'pack-fen').map((p) => p.entryId)).toEqual(['a', 'c', 'b']);
+      expect(rootsOf(roots, 'pack-fen').map((p) => p.entryId)).toEqual(['c', 'b', 'a']);
     });
 
-    // Purpose: rooms keep the pack's order even with numbers (until their own sitting); search keeps best match first.
-    it('leaves rooms and search as they were', () => {
+    // Purpose: rooms are by their numbers too; search keeps best match first.
+    it('orders rooms by number, and leaves search as it was', () => {
       const rooms = [fen('vault', 'Vault', 'area', null), fen('r3', 'R three', 'room', 'vault', { key: '3' }), fen('r1', 'R one', 'room', 'vault', { key: '1' })];
-      expect(childrenOf(rooms, rooms[0]!).map((p) => p.entryId)).toEqual(['r3', 'r1']);
+      expect(childrenOf(rooms, rooms[0]!).map((p) => p.entryId)).toEqual(['r1', 'r3']);
       expect(searchPlaces(HARBOUR, 'the').map((p) => p.entryId).slice(0, 3)).toEqual(['harbour', 'shed', 'wreck']);
     });
   });
@@ -153,8 +165,8 @@ describe('the tree', () => {
   });
 
   it('Near here is the current place\'s own places, then its neighbours; nothing before the first place', () => {
-    expect(nearHere(PLACES, PLACES[2]!).map((p) => p.entryId)).toEqual(['heron-site', 'chapel', 'reed-road', 'hex-0413']);
-    expect(nearHere(PLACES, PLACES[3]!).map((p) => p.entryId)).toEqual(['chapel', 'reed-road']);
+    expect(nearHere(PLACES, PLACES[2]!).map((p) => p.entryId)).toEqual(['reed-road', 'heron-site', 'chapel', 'hex-0413']);
+    expect(nearHere(PLACES, PLACES[3]!).map((p) => p.entryId)).toEqual(['reed-road', 'chapel']);
     expect(nearHere(PLACES, null)).toEqual([]);
   });
 

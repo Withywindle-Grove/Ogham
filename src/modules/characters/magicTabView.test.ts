@@ -2,8 +2,10 @@
 // Invented casters and spells only (hard rule 2): Wenna Rook, an arcane caster; Brother Aldo, a divine one who serves
 // the Lantern Saint; Glimmer, Reed whisper, Ward of the fen, Mend wounds (reversed: Open wounds).
 import { describe, expect, it } from 'vitest';
+import sceneFixture from '../../../scripts/fixtures/pack-format-for-the-scene.fixture.json?raw';
+import { readPackJson } from '../library/packFile.ts';
 import { castKey } from './magicState.ts';
-import { magicTabView, spellSaveOf, type MagicTabViewInput } from './magicTabView.ts';
+import { magicTabView, recoverMinutesOf, spellSaveOf, type MagicTabViewInput } from './magicTabView.ts';
 import type { Save } from './play.ts';
 import type { PreparedSpell } from './playState.ts';
 
@@ -114,8 +116,18 @@ describe('the Magic tab view (RC-1; seam A)', () => {
     expect(lamp.tiles[2]).toMatchObject({ button: 'memorise', recover: null });
   });
 
-  // Purpose: the rest line gives only the kind of recovery: the pack format holds no time, so the tile never carries a
-  // number the pack didn't write (acceptance: a time only where the pack gives one).
+  // Purpose (#1795; SB26 of spec scene-build, G-318): the minutes a class needs to make its spells ready are read from
+  // the test pack through the import; with none, or anything but a whole number of 1 or more, there is no time.
+  it('recoverMinutes: read as a whole number of minutes, else none', () => {
+    const read = readPackJson(sceneFixture);
+    if (!read.ok) throw new Error(read.message);
+    expect(recoverMinutesOf(read.pack.entries.find((e) => e.kind === 'class')!.data)).toBe(45);
+    for (const recoverMinutes of [undefined, null, 0, -10, 1.5, '45', true]) expect(recoverMinutesOf({ spellcasting: { recoverMinutes } })).toBeNull();
+    for (const klass of [null, undefined, {}, { spellcasting: 'book' }]) expect(recoverMinutesOf(klass)).toBeNull();
+  });
+
+  // Purpose: the rest line gives only the kind of recovery, so the tile never carries a number (acceptance: a time only
+  // where the pack gives one; `recoverMinutes`, #1795, is the new Scene's to show).
   it('the rest line carries no time the pack does not give', () => {
     const rest = magicTabView(wenna()).tiles[2]!;
     expect(Object.keys(rest).sort()).toEqual(['button', 'comes', 'kind', 'recover', 'sameAsToday']);

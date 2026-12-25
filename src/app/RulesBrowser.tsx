@@ -14,7 +14,8 @@ import { entryKey, resolveStack, type ResolvedEntry } from '../modules/library/s
 import { partOf } from '../modules/library/supplementParts.ts';
 import { layOutStatBlock, type StatBlockLayout } from '../modules/library/statBlockLayout.ts';
 import { StatBlock, STAT_BLOCK_NAME } from './StatBlock.tsx';
-import { LinkedNote, type LinkDetails } from './LinkedNote.tsx';
+import { LinkedNote } from './LinkedNote.tsx';
+import type { LinkDetails } from './placeLinesAtHand.ts';
 import { linkDetailsOf } from './placeLinesAtHand.ts';
 import { tablesOf, type TableOf } from '../modules/expedition/placeRules.ts';
 import { RuleText } from '../ui/RuleText.tsx';

@@ -224,19 +224,9 @@
       "count": 1
     }
   },
-  "src/app/SceneBand.tsx": {
-    "tome/max-lines": {
-      "count": 1
-    }
-  },
-  "src/app/SceneReminders.tsx": {
-    "@typescript-eslint/no-misused-promises": {
-      "count": 2
-    }
-  },
   "src/app/SceneTime.tsx": {
     "@typescript-eslint/no-misused-promises": {
-      "count": 7
+      "count": 5
     },
     "tome/max-lines": {
       "count": 1
@@ -632,11 +622,6 @@
     }
   },
   "src/ui/MapParts.tsx": {
-    "tome/max-lines": {
-      "count": 1
-    }
-  },
-  "src/ui/MoveOnParts.tsx": {
     "tome/max-lines": {
       "count": 1
     }

@@ -558,9 +558,15 @@ describe('the pack format checks (2026-11-01 additions)', () => {
       'tables: "harbour-night", row 2, creature 5: give statBlockId (this pack) or statBlockRef (another pack), not both.',
       "tables: \"harbour-night\", row 2: some creatures have a count and 2 don't, so each of those takes the row's count; give each creature its own count.",
       'tables: "harbour-night", row 3: statBlockIds should be a list of stat block ids or { "statBlockId" | "statBlockRef", "count" }.',
-      'tables: "harbour-night", row 4, creature 1: count should be dice ("1d4") or a whole number of 1 or more.',
-      'tables: "harbour-night", row 4, creature 2: count should be dice ("1d4") or a whole number of 1 or more.',
+      'tables: "harbour-night", row 4, creature 1: count should be dice ("1d4", "1d4 × 10") or a whole number of 1 or more.',
+      'tables: "harbour-night", row 4, creature 2: count should be dice ("1d4", "1d4 × 10") or a whole number of 1 or more.',
     ]);
+  });
+
+  // Purpose (#2074): a multiplied count on a row's creature is a count, as the app reads it.
+  it('takes a multiplied count on a row’s creature', () => {
+    const rows = [{ min: 1, max: 1, result: 'A crowd', statBlockIds: [{ statBlockId: 'bog-lurker', count: '1d4 × 10' }, { statBlockId: 'eel-mother', count: '2d6+1x10' }] }];
+    expect(additionNotes({ tables: [{ id: 'harbour-night', name: 'Harbour by night', rows }] })).toEqual([]);
   });
 
   // Purpose (sitting C of #500): a route of type "track" is one of 07's route types, so it raises no note.

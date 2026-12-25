@@ -54,7 +54,7 @@ export interface LevelGridInput {
   doors: readonly GridDoor[];
 }
 
-const asJson = (value: unknown) => value as Json;
+export const asJson = (value: unknown) => value as Json;
 
 /** place.addGrid: the GM's alone. A new grid for the place replaces its old one; one Undo puts the old one back. */
 // The log lines (DM-C, #955; moved from core's describeEntry, nit 4 of the PR 972 review): the GM's lines alone (they
@@ -90,25 +90,6 @@ export const addLevelGrid = defineCommand({
     return error ? fromError(error) : rowId(data);
   },
 });
-
-/** How many times something was taken back on each level's grid; a grid not in it, never (#1925). */
-export type TakeBacks = ReadonlyMap<string, number>;
-
-/**
- * The campaign's take-backs, for the GM's device alone: read before anything a players' picture is painted from, never
- * after or beside it, and sent back with the picture ("as of"): the database refuses a picture painted before a
- * take-back (#1925, hard rule 5). Null when it couldn't be read: nothing painted then is sent (`sendLevelView`).
- */
-export async function loadTakeBacks(db: Db, campaignId: string): Promise<TakeBacks | null> {
-  const { data, error } = await db.rpc('level_take_backs', { campaign: campaignId });
-  if (error || !Array.isArray(data)) return null;
-  return new Map(data.map((row) => [String(row.grid_id), Number(row.take_backs)]));
-}
-
-/** One grid's take-backs in that read: the "as of" of a picture of it. */
-export const takeBacksOf = (read: TakeBacks, gridId: string): number => read.get(gridId) ?? 0;
-/** The same of a read that may have failed: null then. */
-export const asOfGrid = (read: TakeBacks | null, gridId: string): number | null => (read ? takeBacksOf(read, gridId) : null);
 
 /**
  * The database's refusal of a copy an earlier try started: it was shown, replaced or deleted since (that try's answer was
@@ -161,19 +142,20 @@ async function deleteSpareCopies(db: Db, campaignId: string, copies: readonly st
  * named) and writes its file before it is shown, never after, so a late upload never lands on a file players read
  * (#1925). `viewAssetId` is the group's copy as this device knew it: the new one takes its place and is shown
  * (public.send_level_view), unless something was taken back since `asOf` or another device has sent since: then it is
- * refused as stale, and the picture is painted again from a fresh read. With none, the caller ties the copy with map.setView (logged, Undo). Gives back the
- * new copy's asset id. Not logged itself: the file is a picture of what the log already holds (the moves and the
- * reveals), sent again after each of them.
+ * refused as stale, and the picture is painted again from a fresh read. With none, the caller ties the copy with
+ * map.setView (logged, Undo). Gives back the new copy's asset id. Not logged itself: the file is a picture of what the
+ * log already holds (the moves and the reveals), sent again after each of them.
  *
  * `started`: the copy an earlier try of this very picture (the same squares and doors) started and could not send; it is
  * used again, so a try that fails again and again leaves one copy behind, not one a try. When that try did reach the
- * database and only its answer was lost, the copy may be shown, replaced or gone by now: stale too. `onStarted` tells the id of a
- * copy just started. Never the copy of another picture: a late upload of that one could land on it.
+ * database and only its answer was lost, the copy may be shown, replaced or gone by now: stale too. `onStarted` tells
+ * the id of a copy just started. Never the copy of another picture: a late upload of that one could land on it.
  */
 export const sendLevelView = defineCommand({
   name: 'map.sendView',
   log: 'none',
-  target: (input: { campaignId: string; gridId: string; viewAssetId: string | null; asOf: number | null; name: string; image: Blob; started?: string | null; onStarted?: (assetId: string) => void }) => ({ campaignId: input.campaignId }),
+  // `wanted`: asked once the file is up, before players are shown it; false: it is not shown (#1910).
+  target: (input: { campaignId: string; gridId: string; viewAssetId: string | null; asOf: number | null; name: string; image: Blob; started?: string | null; onStarted?: (assetId: string) => void; wanted?: () => boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   run: async (db, _user, input): Promise<CommandResult<string>> => {
     const refused = (error: { code?: string; message: string }) => {
@@ -194,6 +176,7 @@ export const sendLevelView = defineCommand({
     // Storage refuses the file of a copy that is shown, tied or gone: for one started before, the database is asked, since
     // only that try's answer may be lost. Any other failure means the file did not land.
     if (upload.error && !(input.started && storageRefused(upload.error))) return failed("Couldn't send the players' map. Check your connection and try again.");
+    if (input.wanted && !input.wanted()) return failed('That map has changed since.');
     if (input.viewAssetId) {
       const { data, error } = await db.rpc('send_level_view', { grid: input.gridId, replaces: input.viewAssetId, asset: assetId, as_of: input.asOf });
       if (error) return startedCopyGone(error, !!input.started) ? stale() : refused(error);
@@ -202,6 +185,19 @@ export const sendLevelView = defineCommand({
     return ok(assetId);
   },
 });
+
+/** The doors a group has in sight on a level where it stands (`doorsInSight`), by their numbers in the grid's doors. */
+export interface GroupDoors {
+  group: number;
+  grid: string;
+  doors: readonly number[];
+}
+
+/** What a move brings into sight where it stops, and the rooms it enters on the way (`doorSights.ts`; M11, #1791). */
+export interface MoveSight {
+  doors: readonly number[];
+  rooms: readonly { number: string; at: Square }[];
+}
 
 /** A move of a group on a level's grid. */
 export interface GridMoveBase {
@@ -212,6 +208,8 @@ export interface GridMoveBase {
   gridId: string;
   /** Every square the move clears besides its own (the fog, DM5); the path's own squares are added by the database. */
   explored?: readonly Square[];
+  /** Kept with the move, and taken back by the same Undo; the database leaves out a door players may not know of. */
+  sight?: MoveSight;
 }
 
 /** party.step: along a path of squares, the start left out; the database logs its feet (squares × a square's feet). */
@@ -231,6 +229,7 @@ export const stepParty = defineCommand({
       grid: input.gridId,
       path: asJson(input.path),
       explored: asJson(input.explored ?? []),
+      ...(input.sight ? { sight: asJson(input.sight) } : {}),
     });
     return error ? fromError(error) : rowId(data);
   },
@@ -254,23 +253,28 @@ export const placeParty = defineCommand({
       x: input.at[0],
       y: input.at[1],
       explored: asJson(input.explored ?? []),
+      ...(input.sight ? { sight: asJson(input.sight) } : {}),
     });
     return error ? fromError(error) : rowId(data);
   },
 });
 
-/** map.reveal: a room's outline (its squares) or, with no squares, the whole level, to every player. */
+/**
+ * map.reveal: a room's outline, or what is open of the whole level (`openSquares`), as squares, to every player.
+ * `whole`: the whole level, a found map (#1816): players are told that, and not which squares it leaves out.
+ */
 export const revealGrid = defineCommand({
   name: 'map.reveal',
   // A reveal makes a row (DM-C, #955); Undo marks it undone, the reveal hidden; the database lists it in public.undoable_makings.
   undo: ['making'],
   describe: (entry, { by }) => {
     const after = entry.main.after ?? {};
+    // A line of before M11 (#1791) may hold no squares: the whole level.
     const what = typeof after.label === 'string' && after.label ? after.label : after.squares == null ? 'a whole level' : 'a room';
     return by(`revealed ${what} to players`);
   },
   log: 'simple',
-  target: (input: { campaignId: string; gridId: string; label: string; squares: readonly Square[] | null }) => ({ campaignId: input.campaignId }),
+  target: (input: { campaignId: string; gridId: string; label: string; squares: readonly Square[]; whole?: boolean }) => ({ campaignId: input.campaignId }),
   allowed: gmOnly,
   wrote: (_input, row: { id: string }) => ({ table: 'grid_reveals', id: row.id }),
   run: async (db, _user, input): Promise<CommandResult<{ id: string }>> => {
@@ -278,7 +282,8 @@ export const revealGrid = defineCommand({
     const { data, error } = await db.rpc('reveal_grid', {
       grid: input.gridId,
       ...(label ? { label } : {}),
-      ...(input.squares ? { squares: asJson(input.squares) } : {}),
+      squares: asJson(input.squares),
+      ...(input.whole ? { whole: true } : {}),
     });
     return error ? fromError(error) : rowId(data);
   },
@@ -333,11 +338,17 @@ export interface PlayersLevel {
   held: boolean;
   /** Each of the reader's groups' own copy (HO-2): the group, its copy (null while held back) and whether it is held. */
   views: { group: number; viewAssetId: string | null; held: boolean }[];
-  /** The whole level is revealed: every square, wall and door but the secret ones. */
-  whole: boolean;
+  /** Shown whole, a found map (#1816): `squares` and `walls` are empty, and nothing says that a part is left out. */
+  found: boolean;
+  /** When the reader last saw new ground here: the copy's link is made again with it. Null with no ground seen. */
+  fresh: string | null;
   squares: Square[];
   walls: GridWall[];
+  /** The doors as the map file has them; none that players may not know of. */
   doors: { line: [number, number][]; squares: Square[]; closed: boolean }[];
+  /** The doors as the reader's groups last saw them, open or shut, a found secret one included (pts-24, pts-34; #1791);
+   *  none until the GM's device has sent the level's doors (map.sendDoors). */
+  looks: { line: [number, number][]; squares: Square[]; open: boolean }[];
   /** The reader's own groups' markers on this level. */
   markers: { group: number; at: Square }[];
 }
@@ -360,10 +371,12 @@ export function readPlayersLevel(data: unknown): PlayersLevel | null {
     viewAssetId: typeof data.view === 'string' ? data.view : null,
     held: data.held === true,
     views: pieces(data.views).map((v) => ({ group: Number(v.group), viewAssetId: typeof v.view === 'string' ? v.view : null, held: v.held === true })),
-    whole: data.whole === true,
+    found: data.found === true,
+    fresh: typeof data.fresh === 'string' ? data.fresh : null,
     squares: squaresOf(data.squares),
     walls: pieces(data.walls).map((w) => ({ line: lineOf(w.line), squares: squaresOf(w.squares) })),
     doors: pieces(data.doors).map((d) => ({ line: lineOf(d.line), squares: squaresOf(d.squares), closed: d.closed !== false })),
+    looks: pieces(data.looks).map((d) => ({ line: lineOf(d.line), squares: squaresOf(d.squares), open: d.open === true })),
     markers: pieces(data.markers).map((m) => ({ group: Number(m.group), at: [Number(m.col), Number(m.row)] as const })),
   };
 }

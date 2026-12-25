@@ -80,9 +80,8 @@ describe('a place made from a pack entry with a hidden part', () => {
     expect(row.players_name).toBe('A house on stilts');
     const notes = world.tables.place_notes.find((n) => n.id === place.id)!;
     const words = ['traps', 'puzzles', 'encounters', 'treasure', 'doors'].map((h) => String(notes[h] ?? '')).join('\n');
-    expect(words).toContain('The ferryman keeps a lantern');
-    expect(words).not.toContain('Encounter check');
-    expect(words).not.toContain('bog lurker');
+    // Nothing of the pack is in the notes (PF8), so nothing it hides is either.
+    expect(words.trim()).toBe('');
   });
 
   // Purpose: a place made from such an entry, then put through an Update that changes the entry, takes the new words and is not kept as edited.

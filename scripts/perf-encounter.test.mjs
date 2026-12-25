@@ -5,17 +5,17 @@
 //   3. A take-back that cannot be driven leaves only that step not timed.
 //   4. Each of ST4's 20 commands is timed by a step of the gate or listed as not timed, with why; the list is written out
 //      here in full, so it cannot grow unseen.
-//   5. With the Reminders sheet there, the run times "Make the reminder" as a tap on the GM's Scene (#1237), and goes on
-//      once the database has answered the tap's request, with no toast to wait for (#1342 dropped it).
+//   5. With the Timers sheet there, the run times "Start timer" as a tap on the GM's Scene (#1687), and goes on once the
+//      database has answered the tap's request.
 //   5b. A request the database never answers leaves the step not timed, saying why.
-//   6. A Reminders sheet that cannot be opened leaves the step not timed, saying why, and stops nothing else (#1237).
+//   6. A Timers sheet that cannot be opened leaves the step not timed, saying why, and stops nothing else (#1687).
 //   7. A step left untimed keeps a picture and the page's text for CI to upload; a page that fails does not stop the run.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TIMED_STEPS } from './perf-count.mjs';
-import { saveUntimed, timeEncounterTaps, timeGmReminder, UNTIMED_TAPS } from './perf-encounter.mjs';
+import { saveUntimed, timeEncounterTaps, timeGmTimer, UNTIMED_TAPS } from './perf-encounter.mjs';
 
 /** A stand-in locator: a click that works or fails, a mark that shows or not. */
 function locator({ clicks = true, shows = true } = {}) {
@@ -36,7 +36,8 @@ function locator({ clicks = true, shows = true } = {}) {
 function stage(broken = []) {
   const ok = locator();
   const named = (name) => (broken.includes(name) ? locator({ clicks: false, shows: false }) : ok);
-  const card = { getByRole: (_role, { name }) => named(name) };
+  // The panel's eye by its state: "the closed eye" shows the words, "the open eye" takes them back.
+  const card = { getByRole: (_role, { checked }) => named(checked ? 'the open eye' : 'the closed eye') };
   const page = {
     evaluate: async () => undefined,
     getByRole: () => ({ getByRole: (_role, { name }) => named(name) }),
@@ -81,8 +82,8 @@ describe('the GM’s encounter taps in the run (ST4, #1204)', () => {
   });
 
   // Purpose 2.
-  it('says both steps are not timed when Reveal cannot be tapped', async () => {
-    const { page, card, quiet } = stage(['Reveal']);
+  it('says both steps are not timed when the closed eye cannot be tapped', async () => {
+    const { page, card, quiet } = stage(['the closed eye']);
     const shown = await timeEncounterTaps(page, card, quiet);
     expect(shown.map(({ step, ms, untimed }) => ({ step, ms, untimed }))).toEqual([
       { step: 'reveal', ms: null, untimed: true },
@@ -92,10 +93,10 @@ describe('the GM’s encounter taps in the run (ST4, #1204)', () => {
   });
 
   // Purpose 3.
-  it('says only the take-back is not timed when Revealed cannot be tapped', async () => {
-    const { page, card, quiet } = stage(['Revealed: take it back']);
+  it('says only the take-back is not timed when the open eye cannot be tapped', async () => {
+    const { page, card, quiet } = stage(['the open eye']);
     const shown = await timeEncounterTaps(page, card, quiet);
-    // "Revealed" is the reveal's mark too: never shown, the reveal is measured as not shown (ms null), not "untimed".
+    // The open eye is the reveal's mark too: never shown, the reveal is measured as not shown (ms null), not "untimed".
     expect(shown.map(({ step, untimed }) => ({ step, untimed: untimed ?? false }))).toEqual([
       { step: 'reveal', untimed: false },
       { step: 'take-back', untimed: true },
@@ -106,13 +107,13 @@ describe('the GM’s encounter taps in the run (ST4, #1204)', () => {
 
 describe('ST4’s commands in the speed gate (#1204)', () => {
   // Purpose 4.
-  it('times Show players, the take-back and a new reminder, and lists each other command with why it is not timed', () => {
-    const timed = { 'check.showWords': 'reveal.tap.gm-scene', 'check.takeBackWords': 'take-back.tap.gm-scene', 'reminder.add': 'reminder.tap.gm-scene' };
+  it('times Show players and the take-back, and lists each other command with why it is not timed', () => {
+    const timed = { 'check.showWords': 'reveal.tap.gm-scene', 'check.takeBackWords': 'take-back.tap.gm-scene' };
     for (const step of Object.values(timed)) expect(TIMED_STEPS).toContain(step);
     expect(Object.keys(UNTIMED_TAPS).sort()).toEqual(
       [
         'check.again', 'check.dismiss', 'check.now', 'check.record', 'check.reveal', 'check.setRoll', 'encounter.dismiss', 'encounter.distance', 'encounter.initiative',
-        'encounter.meet', 'encounter.queue', 'encounter.reaction', 'encounter.start', 'encounter.surprise', 'encounter.watch', 'place.showItemTruth', 'reminder.edit',
+        'encounter.meet', 'encounter.queue', 'encounter.reaction', 'encounter.start', 'encounter.surprise', 'encounter.watch', 'place.showItemTruth', 'reminder.add', 'reminder.edit',
       ].sort(),
     );
     expect(Object.keys(timed).length + Object.keys(UNTIMED_TAPS).length).toBe(20);
@@ -120,50 +121,47 @@ describe('ST4’s commands in the speed gate (#1204)', () => {
   });
 });
 
-/** A stand-in page for the Reminders sheet: each locator a `locator()`, the named buttons broken as the test says. */
-function reminderStage(broken = []) {
-  const area = { getByRole: (_role, { name }) => named(name), getByLabel: (name) => named(name) };
-  // A dialog is found as a locator, and its buttons and boxes are found in it.
-  const named = (name) => (broken.includes(String(name)) ? locator({ clicks: false, shows: false }) : { ...locator(), ...area, fill: async () => undefined });
+/** A stand-in page for the Timers sheet: each locator a `locator()`, the named buttons broken as the test says. */
+function timerStage(broken = []) {
+  const area = { getByRole: (_role, { name }) => named(name) };
+  // A dialog is found as a locator, and its buttons are found in it.
+  const named = (name) => (broken.includes(name) ? locator({ clicks: false, shows: false }) : { ...locator(), ...area });
   const page = {
     ...area,
     evaluate: async () => undefined,
     locator: () => area,
-    // No toast says the reminder is made (#1342): a page that would wait for one never goes on.
-    getByText: () => locator({ clicks: false, shows: false }),
-    // The database's answer to Make's request; "add_reminder" in `broken` is one that never comes.
+    // The database's answer to Start timer's request; "start_timer" in `broken` is one that never comes.
     waitForResponse: async (matches) => {
-      const response = { url: () => 'http://db.example/rest/v1/rpc/add_reminder' };
-      if (broken.includes('add_reminder') || !matches(response)) throw new Error('Timeout 30000ms exceeded.');
+      const response = { url: () => 'http://db.example/rest/v1/rpc/start_timer' };
+      if (broken.includes('start_timer') || !matches(response)) throw new Error('Timeout 30000ms exceeded.');
       return response;
     },
-    keyboard: { press: async () => undefined },
   };
   return { page, quiet: async () => undefined };
 }
 
-describe('a new reminder in the run (ST4, #1237)', () => {
+describe('a timer started in the run (#1687)', () => {
   // Purpose 5.
-  it('times Make the reminder as a tap on the GM’s Scene, and goes on at the database’s answer, with no toast', async () => {
-    const { page, quiet } = reminderStage();
-    const shown = await timeGmReminder(page, quiet);
+  it('times Start timer as a tap on the GM’s Scene, and goes on at the database’s answer', async () => {
+    const { page, quiet } = timerStage();
+    const shown = await timeGmTimer(page, quiet);
     expect(shown.map(({ step, kind, device, screen, untimed }) => ({ step, kind, device, screen, untimed }))).toEqual([
-      { step: 'reminder', kind: 'tap', device: 'gm', screen: 'gm-scene', untimed: undefined },
+      { step: 'timer', kind: 'tap', device: 'gm', screen: 'gm-scene', untimed: undefined },
     ]);
     expect(typeof shown[0].ms).toBe('number');
   });
 
   // Purpose 5b.
-  it('says the step is not timed, with why, when the database never answers Make', async () => {
-    const { page, quiet } = reminderStage(['add_reminder']);
-    const shown = await timeGmReminder(page, quiet);
-    expect(shown).toEqual([{ step: 'reminder', words: 'Make a reminder (not timed: Timeout 30000ms exceeded.)', kind: 'tap', device: 'gm', screen: 'gm-scene', ms: null, untimed: true }]);
+  it('says the step is not timed, with why, when the database never answers Start timer', async () => {
+    const { page, quiet } = timerStage(['start_timer']);
+    const shown = await timeGmTimer(page, quiet);
+    expect(shown).toEqual([{ step: 'timer', words: 'Start timer (not timed: Timeout 30000ms exceeded.)', kind: 'tap', device: 'gm', screen: 'gm-scene', ms: null, untimed: true }]);
   });
 
   // Purpose 6.
-  it('says the step is not timed, with why, when the Reminders sheet cannot be opened', async () => {
-    const { page, quiet } = reminderStage(['Reminders']);
-    const shown = await timeGmReminder(page, quiet);
-    expect(shown).toEqual([{ step: 'reminder', words: 'Make a reminder (not timed: Timeout 10000ms exceeded.)', kind: 'tap', device: 'gm', screen: 'gm-scene', ms: null, untimed: true }]);
+  it('says the step is not timed, with why, when the Timers sheet cannot be opened', async () => {
+    const { page, quiet } = timerStage(['Timers']);
+    const shown = await timeGmTimer(page, quiet);
+    expect(shown).toEqual([{ step: 'timer', words: 'Start timer (not timed: Timeout 10000ms exceeded.)', kind: 'tap', device: 'gm', screen: 'gm-scene', ms: null, untimed: true }]);
   });
 });

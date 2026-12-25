@@ -35,6 +35,8 @@ export interface WeatherRoll {
   enteredBy: string | null;
   enteredAt: string;
   correctedBy: string | null;
+  /** When it was last rolled: entered, or changed since. */
+  rolledAt: string;
   version: number;
 }
 
@@ -53,8 +55,18 @@ export function toWeatherRoll(row: Record<string, unknown>): WeatherRoll {
     enteredBy: str(row.entered_by),
     enteredAt: String(row.entered_at ?? ''),
     correctedBy: str(row.corrected_by),
+    rolledAt: String(row.updated_at ?? ''),
     version: num(row.version, 1),
   };
+}
+
+/**
+ * Whether the session running asks for the weather again (SB6: "at the start of each day and each session unless the pack
+ * says otherwise"): the day's weather is in, but from before this session began. The weather in stays in force until the
+ * roll, which goes in as a change of it (`correctWeather`), the same row or another. Pure.
+ */
+export function sessionRollDue(now: { daily: boolean }, weather: Pick<WeatherRoll, 'rolledAt'> | null, session: { startedAt: string } | null): boolean {
+  return now.daily && !!weather && !!session && Date.parse(weather.rolledAt) < Date.parse(session.startedAt);
 }
 
 /** The live weather of an expedition's step, or null when none is in yet (undefined when it can't be read). */

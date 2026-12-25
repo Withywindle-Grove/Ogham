@@ -63,6 +63,7 @@ const SHARED_PARTS = [
   'character_statuses',
   'requests',
   'party',
+  'group_exploration',
 ] as const;
 /** The GM's own parts. */
 const GM_PARTS = [
@@ -75,6 +76,7 @@ const GM_PARTS = [
   'start_place',
   'rule_switches',
   'way_states',
+  'trap_states',
   'recharging',
   'table_pins',
   'waiting_encounters',
@@ -100,7 +102,7 @@ const gmSceneOf = async (person: Person, campaign = campaignId) => must(await pe
 
 /** Rows in a stable order (by id, or by the named key), so two reads with no order of their own compare. */
 const sorted = (rows: unknown, key = 'id') => [...((rows ?? []) as Record<string, unknown>[])].sort((a, b) => String(a[key] ?? JSON.stringify(a)).localeCompare(String(b[key] ?? JSON.stringify(b))));
-const KEY_OF: Record<string, string> = { expedition_places: 'created_at', rule_switches: 'rule_id', way_states: 'route_entry_id', weather_people: 'user_id' };
+const KEY_OF: Record<string, string> = { expedition_places: 'created_at', rule_switches: 'rule_id', way_states: 'route_entry_id', trap_states: 'row_id', weather_people: 'user_id' };
 const ARRAYS = new Set<string>(GM_PARTS.filter((p) => p !== 'clock_moves' && p !== 'start_place'));
 
 /** What today's reads give the GM, one read each, as the screen makes them (src/modules/expedition/*, src/app/*). */
@@ -149,6 +151,10 @@ async function todaysGmReads(person: Person, c: string): Promise<Record<string, 
     start_place: open ? (await db.from('expedition_places').select('name, mode').eq('expedition_id', open.id).eq('undone', false).maybeSingle()).data : null,
     rule_switches: must(await db.from('place_rule_switches').select('pack_id, entry_id, rule_id, which, value').eq('campaign_id', c).eq('undone', false).order('updated_at', { ascending: false }).order('id')),
     way_states: must(await db.from('way_states').select('pack_id, route_entry_id, state').eq('campaign_id', c).eq('undone', false)),
+    // No read of today's: each trap's newest change that stands, but an armed one (#1796).
+    trap_states: [
+      ...new Map((must(await db.from('trap_changes').select('place_id, row_id, state').eq('campaign_id', c).eq('undone', false).order('created_at')) as { place_id: string; row_id: string; state: string }[]).map((t) => [`${t.place_id} ${t.row_id}`, t])).values(),
+    ].filter((t) => t.state !== 'armed'),
     recharging: lines.filter((l) => !!l.item_data && typeof l.item_data.recharge === 'object' && l.item_data.recharge !== null && !Array.isArray(l.item_data.recharge)),
     table_pins: must(await db.rpc('table_pins_now', { campaign: c })),
     waiting_encounters: waiting,
@@ -206,6 +212,10 @@ beforeAll(async () => {
   must(await world.admin.from('library_entries').insert({ pack_id: pack, kind: 'location', pack_entry_id: 'eel-weir', name: 'Eel weir', data: { id: 'eel-weir', name: 'Eel weir' } }).select('id'));
   await insert('place_rule_switches', { pack_id: pack, entry_id: 'eel-weir', rule_id: 'night-check', which: 'eye', value: true });
   await insert('way_states', { pack_id: pack, route_entry_id: 'weir-to-stones', state: 'open' });
+  // Traps (#1796): one disarmed once it sprang, one armed again, one whose last change was undone.
+  for (const [row_id, state, undone] of [['net', 'sprung', false], ['net', 'disarmed', false], ['plank', 'disarmed', false], ['plank', 'armed', false], ['beam', 'sprung', true]] as const) {
+    await insert('trap_changes', { place_id: weir, row_id, state, trap_name: 'The loose plank', undone });
+  }
   // Two lines: one that recharges on a timer, one that does not.
   for (const [name, item_data] of [
     ['Heron-feather wand', { recharge: { every: 1, unit: 'day', amount: 1 } }],

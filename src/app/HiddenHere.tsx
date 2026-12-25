@@ -7,12 +7,13 @@
 //     Move on gains the way (campaign_ways_on) and the GM's own Move on stops marking it hidden (moveOnWays.ts).
 //   * A hazard's eye is the built piece eye (place.showPiece / place.hidePiece) on its look's piece for this visit; a
 //     hazard with no look has nothing to show, and its eye says so.
-// Opened by a small button (`HiddenHereButton`); the GM's place page in a dungeon places it (#952).
+// Opened by a small button (`HiddenHereButton`) on the GM's place page: always in a dungeon (#952), elsewhere only where
+// the pack hides a way or gives a hazard (`onlyWhereHidden`, #1669), so a way can be shown in every way of exploring.
 import { useEffect, useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { revealWay } from '../modules/expedition/dungeonTurn.ts';
-import { HIDDEN_HERE_WORDS, loadHiddenHere, searchChance, searchedLines, withPieces, type HiddenHazard, type HiddenRoute } from '../modules/expedition/hiddenHere.ts';
+import { HIDDEN_HERE_WORDS, hidesSomething, loadHiddenHere, searchChance, searchedLines, withPieces, type HiddenHazard, type HiddenRoute } from '../modules/expedition/hiddenHere.ts';
 import type { PlayerAction } from '../modules/expedition/playerActions.ts';
 import { hidePiece, showPiece, type GroupPlace } from '../modules/expedition/placePlay.ts';
 import { DiceWords } from '../ui/dice.tsx';
@@ -38,7 +39,7 @@ export type HiddenHereState =
     };
 
 /**
- * The pop-up as drawn (82-3): words in, taps out. `counter` the party's place ("1. Gate hall"); `onRoute` and
+ * The pop-up as drawn (82-3), but with no title and no place over it (#1745): words in, taps out. `counter` the party's place ("1. Gate hall"); `onRoute` and
  * `onHazard` a tap on an eye (shown or hidden as it is now); `blockedHazard` the hazard whose eye was just tapped with
  * nothing to show, whose why stands under it (the line in a pop-up, 06 rule 4).
  */
@@ -65,7 +66,7 @@ export function HiddenHereSheet({
   // A sheet from the foot on a phone, a card from 700 px (the 375 px rules: a pop-up becomes a sheet).
   return (
     <SheetScope.Provider value>
-      <Dialog label={HIDDEN_HERE_WORDS.title} over={counter} onClose={onClose} preview={preview}>
+      <Dialog label={HIDDEN_HERE_WORDS.title} over={counter} firstRow={null} onClose={onClose} preview={preview}>
         {state.kind === 'reading' && <p role="status">{HIDDEN_HERE_WORDS.reading}</p>}
         {state.kind === 'failed' && <p role="alert">{HIDDEN_HERE_WORDS.notRead}</p>}
         {state.kind === 'read' && (
@@ -144,6 +145,7 @@ export function GmHiddenHere({
   setting,
   nameOf,
   stepAt,
+  onlyWhereHidden = false,
   onChanged,
 }: {
   db: Db;
@@ -153,6 +155,8 @@ export function GmHiddenHere({
   setting: readonly PlayerAction[];
   nameOf: (actorId: string) => string | null;
   stepAt: (clockSeconds: number) => string | null;
+  /** No button where the pack hides nothing here; a failed read keeps it, and its pop-up says so. */
+  onlyWhereHidden?: boolean;
   onChanged: () => void;
 }) {
   const show = useToast();
@@ -165,6 +169,19 @@ export function GmHiddenHere({
   const [busy, setBusy] = useState(false);
   const place = row.place;
   const pack = place?.pack ?? null;
+
+  // Asked once a place, never again on a step of the clock.
+  const packKey = pack ? `${pack.packId}:${pack.entryId}` : '';
+  const [hides, setHides] = useState<{ key: string; any: boolean } | null>(null);
+  useEffect(() => {
+    if (!onlyWhereHidden || !pack) return;
+    let current = true;
+    void hidesSomething(db, pack).then((any) => current && setHides({ key: packKey, any: any !== false }));
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the pack's place
+  }, [db, onlyWhereHidden, packKey]);
 
   // Read on opening, and again after each change here (`tick`).
   const [tick, setTick] = useState(0);
@@ -224,6 +241,7 @@ export function GmHiddenHere({
     glow(hazard.key);
   }
 
+  if (onlyWhereHidden && !(hides?.key === packKey && hides.any)) return null;
   return (
     <>
       <HiddenHereButton

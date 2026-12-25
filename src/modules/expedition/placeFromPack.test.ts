@@ -2,8 +2,9 @@
 // locations only. What it checks, in plain words:
 //   * the composer turns a location into pieces in the pack's order (07 "Pieces for Show players"), with the GM's
 //     facts beside each piece and never in a body (hidden means hidden);
-//   * the GM notes, secrets, unshowable creatures and hazards, quotes, the encounter check and the page go into the
-//     notes in that order, split across the headings when long and never cut (⚑ 11);
+//   * a place's notes start empty (PF8, gmNotesStop.test.ts); asked for, the GM notes, secrets, unshowable creatures and
+//     hazards, quotes, the encounter check and the page go into them in that order, split across the headings when long
+//     and never cut (⚑ 11);
 //   * the region is the rules set's region whose table the location's encounter check names (⚑ 7);
 //   * picking the same location twice gives one place (the link), and two locations may share a name (⚑ 10);
 //   * nothing is shown to players; Undo marks the place, its notes and its pieces undone, and a later pick makes a new one;
@@ -104,7 +105,7 @@ describe('composePackPlace: the pieces', () => {
     const inn = chapterHouse();
     inn.data.playerView = { text: 'Smoke over [[place:the-weirs|the weirs]].', aspects: [{ lead: 'Sign', text: 'The [[item:eel-lamp|eel lamp]].' }] };
     inn.data.gm = { notes: 'Kept by [[npc:marda-vane|Marda]].' };
-    const made = composePackPlace(inn);
+    const made = composePackPlace(inn, undefined, { packNotes: true });
     if (!made.ok) throw new Error(made.message);
     const all = [...made.parts.pieces.map((p) => `${p.body} ${p.gm_value} ${p.gm_stat_line}`), ...Object.values(made.parts.notes)].join('\n');
     expect(all).not.toContain('[[');
@@ -120,8 +121,8 @@ describe('composePackPlace: the pieces', () => {
     for (const hidden of [SECRET, TRIGGER, EFFECT, PAGE, '40', 'drowned-acolyte', 'bog-lurker', 'Sink and be saved']) expect(bodies).not.toContain(hidden);
   });
 
-  it('a creature or hazard with no appearance is not a piece (nothing to show), and goes to the notes instead', () => {
-    const made = composePackPlace(chapterHouse());
+  it('a creature or hazard with no appearance is not a piece (nothing to show), and goes to the notes where they are asked for', () => {
+    const made = composePackPlace(chapterHouse(), undefined, { packNotes: true });
     if (!made.ok) throw new Error(made.message);
     expect(made.parts.pieces.some((p) => p.gm_stat_line.includes('bog-lurker'))).toBe(false);
     expect(made.parts.notes.traps).toContain('Creatures: bog-lurker ×2 (under the benches)');
@@ -133,7 +134,7 @@ describe('composePackPlace: the pieces', () => {
     if (!made.ok) throw new Error(made.message);
     expect(made.parts.pieces).toEqual([]);
     expect(made.parts.details).toEqual({ players_name: '', terrain_id: 'hilly-forest', pack_type: 'location', pack_parent_id: 'the-region', pack_key: '0510', region_id: '', settlement: null });
-    expect(made.parts.notes.traps).toBe('Rugged ground.');
+    expect(made.parts.notes.traps).toBe('');
   });
 
   it("the players' name is the pack's playerView.name when it has one (⚑ 3, C), else blank", () => {
@@ -153,9 +154,9 @@ describe('composePackPlace: the pieces', () => {
   });
 });
 
-describe('composePackPlace: the notes (⚑ 11)', () => {
+describe('composePackPlace: the notes, where they are asked for (⚑ 11; PF8)', () => {
   it('writes the GM notes, secrets, unshowable creatures and hazards, quotes, the encounter check, the hidden mark and the page, in that order', () => {
-    const made = composePackPlace(chapterHouse());
+    const made = composePackPlace(chapterHouse(), undefined, { packNotes: true });
     if (!made.ok) throw new Error(made.message);
     expect(made.parts.notes.traps.split('\n')).toEqual([
       'A drowned acolyte rises if the benches are disturbed.',
@@ -353,7 +354,7 @@ describe('place.fromPack through the stand-in database', () => {
     expect(next.ok).toBe(true);
   });
 
-  it('the place comes with its notes and its pieces, none shown; Undo marks them all undone and a later pick makes a new place', async () => {
+  it('the place comes with empty notes and its pieces, none shown;Undo marks them all undone and a later pick makes a new place', async () => {
     world.tables.campaign_packs.push({ id: 'cp-abbey', campaign_id: campaign, pack_id: 'pack-abbey', option_choices: {}, priority: 2 });
     const made = await pick(chapterHouse());
     if (!made.ok) throw new Error(made.message);
@@ -361,7 +362,7 @@ describe('place.fromPack through the stand-in database', () => {
     expect(pieces).toHaveLength(8);
     expect(pieces.map((p) => p.position)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     expect(world.tables.piece_shows).toHaveLength(0);
-    expect(world.tables.place_notes.find((n) => n.id === made.value.id)?.traps).toContain(`Secret: ${SECRET}`);
+    expect(world.tables.place_notes.find((n) => n.id === made.value.id)).toMatchObject({ traps: '', puzzles: '', encounters: '', treasure: '', doors: '' });
     expect(made.value.playersName).toBe('Flooded hall');
     const line = world.tables.events.filter((e) => e.type === 'place.fromPack').sort((a, b) => Number(b.seq) - Number(a.seq))[0]!;
     const undone = await runCommand(registry, world.db, gm, undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gm.id });

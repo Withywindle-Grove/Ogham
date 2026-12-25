@@ -6,28 +6,25 @@
 //   2. The person is found by her id, her own pack first; an `itemId` in her pack only, an `itemRef` in her pack first,
 //      then in the packs' order.
 //   3. Held or sent, from the GM's log at every place: the latest send of a key wins, a send taken back marks nothing.
-//   4. The words: the Carries line in its three states, a sent row, "Sent before", the toast and the missing line.
-//   5. Piece Q (#228; dgc-6, dgc-14, sb4-11 to sb4-13): the pack's capitals kept in the Carries line and Take it back's
+//   4. The words: her rows as her sheet names them, a sent row, "Sent before", the toast and the missing line.
+//   5. Piece Q (#228; dgc-6, dgc-14, sb4-11 to sb4-13): the pack's capitals kept in her rows and Take it back's
 //      toast (a name the pack writes in lower case stays so); her name, not "she", in the missing line (one and many)
 //      and the failed-read line, a long name kept whole; a thing sent at another place says where on its own sheet.
 import { describe, expect, it } from 'vitest';
 import type { LogEvent } from '../../core/events.ts';
 import { heldOfKey, sentHeld } from './findSend.ts';
+import { heldTreasureOf } from './heldTreasure.ts';
+import { leftOf } from './hoardUnits.ts';
+import { heldAllSentWords, heldCoinSentWords, heldCount, heldGivable, heldGiveTitle, heldSendAllWords, heldSendOf } from './personGive.ts';
 import {
   carriesAnything,
   carriesUnreadWords,
-  carriesWords,
-  heldCoinSentWords,
   heldCoinWords,
   heldSentWords,
   heldStates,
-  heldAllSentWords,
-  heldGivable,
-  heldSendAllWords,
-  heldSendOf,
   heldTakenBackWords,
-  heldTreasureOf,
   heldThingWords,
+  heldWorthWords,
   missingWords,
   personHolds,
   personOf,
@@ -50,6 +47,9 @@ const ENTRIES: HoldsEntry[] = [
   item(RULES, 'iron-key', 'Iron key (rules)'),
 ];
 const ORDER = [ADV, RULES];
+/** Her rows as her sheet words them: a thing she has by its name and count, a sent one with where it went. */
+const rowWords = (states: readonly HeldState[], nameOf: (id: string) => string): string[] =>
+  states.map((s) => (s.sent ? `${heldThingWords(s)}: ${sentHereWords(s.sent.to, nameOf)}` : heldThingWords(s)));
 const nameOf = (id: string) => (id === 'actor-wren' ? 'Wren' : 'someone');
 
 describe('1. reading a person’s holds (dg-10, dg-15)', () => {
@@ -95,10 +95,39 @@ describe('1. reading a person’s holds (dg-10, dg-15)', () => {
     expect(personHolds(sedge('a lantern'), ENTRIES, ORDER)).toBeNull();
   });
 
-  // Purpose: the same item listed twice on one person is one thing (one key), the first line kept.
+  // Purpose: the same item listed twice on one person, with nothing of its own on either line but a note, is one thing
+  // (one key), the first line kept.
   it('keeps one row for an item listed twice on her', () => {
     const holds = personHolds(sedge([{ itemId: 'iron-key', note: 'At her neck' }, { itemId: 'iron-key', note: 'Again' }]), ENTRIES, ORDER);
     expect(holds?.things.map((t) => t.note)).toEqual(['At her neck']);
+  });
+
+  // Purpose (#2097): two magic things on one listed item are two rows, each with its own words, magic item and count. The
+  // first keeps the key an only line has, so what was given before still reads as given; the second's names its place.
+  it('keeps both of two magic things on one listed item', () => {
+    const green = { itemId: 'iron-key', text: 'Green glass key', qty: 2, magicItem: { name: 'Key of the Slate Mere', text: 'It opens water.' } };
+    const bone = { itemId: 'iron-key', text: 'Bone key', magicItem: { name: 'Heron’s Bill', text: 'It opens reeds.' } };
+    const holds = personHolds(sedge([{ itemId: 'wardens-lantern' }, green, bone]), ENTRIES, ORDER);
+    expect(holds?.things.slice(1).map((t) => [t.key, t.name, t.bookName, t.qty, t.magic?.name])).toEqual([
+      ['held:mother-sedge:iron-key', 'Green glass key', 'Green glass key', 2, 'Key of the Slate Mere'],
+      ['held:mother-sedge:holds-3', 'Bone key', 'Bone key', 1, 'Heron’s Bill'],
+    ]);
+    expect(holds?.missing).toBe(0);
+    expect(personHolds(sedge([bone]), ENTRIES, ORDER)?.things[0]?.key).toBe('held:mother-sedge:iron-key');
+  });
+
+  // Purpose (#2097): a plain line and a magic one on the same item are two things, whichever comes first, and so is each
+  // line with words or a count of its own; a plain line that repeats a plain one is not, wherever it stands.
+  it('drops only a plain line that repeats a plain one', () => {
+    const plain = { itemId: 'iron-key' };
+    const magic = { ...plain, magicItem: { name: 'Heron’s Bill', text: 'It opens reeds.' } };
+    const keysOf = (...lines: unknown[]) => personHolds(sedge(lines), ENTRIES, ORDER)?.things.map((t) => heldOfKey(t.key)?.itemId);
+    expect(keysOf(plain, magic)).toEqual(['iron-key', 'holds-2']);
+    expect(keysOf(magic, plain)).toEqual(['iron-key', 'holds-2']);
+    expect(keysOf(magic, plain, plain)).toEqual(['iron-key', 'holds-2']);
+    // One is what a line without a count says.
+    expect(keysOf(plain, { ...plain, qty: 1 }, { ...plain, qty: 1 })).toEqual(['iron-key']);
+    expect(keysOf(plain, { ...plain, qty: 3 }, { ...plain, units: 5 }, { ...plain, text: 'A key on a string' })).toEqual(['iron-key', 'holds-2', 'holds-3', 'holds-4']);
   });
 });
 
@@ -127,16 +156,20 @@ describe('1c. coin and a priced lump she carries (AS-T4, G-290; EB1, #798)', () 
   });
 
   // Purpose: 0 herons is still coin; an amount that isn't a whole number is left out, never rounded (hard rule 8); a
-  // line naming an item is a thing even with coins beside it; words alone, with no coins and no value, stay counted.
-  it('keeps 0, leaves out a broken amount, and reads only the hoard’s shape as coin', () => {
+  // line naming an item is a thing even with coins beside it; words alone, with no coins and no value, are a thing by
+  // those words, with no worth.
+  it('keeps 0, leaves out a broken amount, and reads words alone as a thing with no worth', () => {
     const holds = personHolds(
       sedge([{ coins: { heron: 0, gull: 2.5 } }, { itemId: 'iron-key', coins: { heron: 5 } }, { text: 'A lock of hair' }]),
       ENTRIES,
       ORDER,
     );
-    expect(holds?.treasure).toEqual([{ kind: 'coin', key: 'held:mother-sedge:holds-1', lineId: 'holds-1', text: '', note: null, coins: { heron: 0 }, worth: null }]);
+    expect(holds?.treasure).toEqual([
+      { kind: 'coin', key: 'held:mother-sedge:holds-1', lineId: 'holds-1', text: '', note: null, coins: { heron: 0 }, worth: null },
+      { kind: 'lump', key: 'held:mother-sedge:holds-3', lineId: 'holds-3', text: 'A lock of hair', note: null, coins: null, worth: null },
+    ]);
     expect(holds?.things.map((t) => t.itemId)).toEqual(['iron-key']);
-    expect(holds?.missing).toBe(1);
+    expect(holds?.missing).toBe(0);
   });
 
   // Purpose: the held key names her coin the way the log names a held thing, so a send of it (EB4) marks that line.
@@ -218,25 +251,22 @@ describe('4. the words (page 50)', () => {
   const holds = personHolds(sedge([{ itemId: 'wardens-lantern' }, { itemId: 'iron-key' }]), ENTRIES, ORDER)!;
   const sentTo = (to: string | null) => ({ to, placeId: 'shed', eventId: 'e1', seq: 1 });
 
-  // Purpose: the Carries line lists what she holds; a thing sent follows as its own sentence; all sent, "nothing now".
-  it('says the Carries line in its three states', () => {
-    expect(carriesWords(heldStates(holds, new Map()), nameOf)).toEqual({ lead: 'Carries:', rest: 'Warden’s lantern, Iron key.' });
-    expect(carriesWords(heldStates(holds, new Map([['held:mother-sedge:wardens-lantern', sentTo('actor-wren')]])), nameOf)).toEqual({
-      lead: 'Carries:',
-      rest: 'Iron key. Warden’s lantern sent to Wren.',
-    });
+  // Purpose: her rows list what she holds, in the pack's order; a thing sent says where it went; so do all when all went.
+  it('says her rows with nothing sent, one sent and all sent', () => {
+    expect(rowWords(heldStates(holds, new Map()), nameOf)).toEqual(['Warden’s lantern', 'Iron key']);
+    expect(rowWords(heldStates(holds, new Map([['held:mother-sedge:wardens-lantern', sentTo('actor-wren')]])), nameOf)).toEqual(['Warden’s lantern: Sent to Wren.', 'Iron key']);
     const all = new Map([
       ['held:mother-sedge:wardens-lantern', sentTo('actor-wren')],
       ['held:mother-sedge:iron-key', sentTo(null)],
     ]);
-    expect(carriesWords(heldStates(holds, all), nameOf)).toEqual({ lead: 'Carries', rest: 'nothing now.' });
+    expect(rowWords(heldStates(holds, all), nameOf)).toEqual(['Warden’s lantern: Sent to Wren.', 'Iron key: Sent to the party stash.']);
   });
 
-  // Purpose: a count reads "×999" on its row and in the line, sent whole.
-  it('names a count with ×, in the row and in the line', () => {
+  // Purpose: a count reads "×999" on its row, as the pack counts it and as it stands now.
+  it('names a count with ×', () => {
     const many = personHolds(sedge([{ itemRef: 'river-rules:oil-flask', qty: 999 }]), ENTRIES, ORDER)!;
     expect(heldThingWords(many.things[0]!)).toBe('Oil flask ×999');
-    expect(carriesWords(heldStates(many, new Map()), nameOf).rest).toBe('Oil flask ×999.');
+    expect(rowWords(heldStates(many, new Map()), nameOf)).toEqual(['Oil flask ×999']);
   });
 
   // Purpose: a sent row says where it went; a send at another place says where and to whom under "Sent before".
@@ -267,10 +297,10 @@ describe('5. piece Q: capitals, her name, where it went (#228)', () => {
   const lower: HoldsEntry[] = [...ENTRIES, item(ADV, 'reed-pipe', 'reed pipe')];
   const holds = personHolds(sedge([{ itemId: 'wardens-lantern' }, { itemId: 'reed-pipe' }, { itemId: 'iron-key', qty: 999 }]), lower, ORDER)!;
 
-  // Purpose (dgc-6): the Carries line keeps each name as the pack writes it: a capital stays a capital, and a name the
-  // pack writes in lower case stays in lower case, a count ×999 with it.
-  it('keeps the pack’s capitals in the Carries line, and a lower-case name as written', () => {
-    expect(carriesWords(heldStates(holds, new Map()), nameOf)).toEqual({ lead: 'Carries:', rest: 'Warden’s lantern, reed pipe, Iron key ×999.' });
+  // Purpose (dgc-6): her rows keep each name as the pack writes it: a capital stays a capital, and a name the pack writes
+  // in lower case stays in lower case, a count ×999 with it.
+  it('keeps the pack’s capitals in her rows, and a lower-case name as written', () => {
+    expect(rowWords(heldStates(holds, new Map()), nameOf)).toEqual(['Warden’s lantern', 'reed pipe', 'Iron key ×999']);
   });
 
   // Purpose (sb4-12): Take it back's toast keeps the pack's capitals, and a lower-case name stays so.
@@ -378,18 +408,87 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
     expect(rows[2]!.sent).toEqual(sentTo('actor-wren', 2));
   });
 
-  // Purpose (74-C3): her Carries line names the coin until it is sent, the lump reading on in the list; coin that was
-  // all she carried, once sent, leaves "Carries nothing now.".
-  it('names coin in the Carries line until it is sent', () => {
-    expect(carriesWords(heldStates(holds(), new Map(), HERONS), nameOf)).toEqual({ lead: 'Carries:', rest: 'Warden’s lantern, Iron key, 240 herons, a string of rings.' });
+  // Purpose (74-C3): her rows name the coin until it is sent, then have no row for it, while a sent lump stays as sent;
+  // coin that was all she carried, once sent, leaves no row.
+  it('names coin in her rows until it is sent', () => {
+    expect(rowWords(heldStates(holds(), new Map(), HERONS), nameOf)).toEqual(['Warden’s lantern', 'Iron key', '240 herons', 'A string of rings']);
     const sent = new Map([['held:mother-sedge:holds-3', sentTo(null)]]);
-    expect(carriesWords(heldStates(holds(), sent, HERONS), nameOf).rest).toBe('Warden’s lantern, Iron key, a string of rings.');
+    expect(rowWords(heldStates(holds(), sent, HERONS), nameOf)).toEqual(['Warden’s lantern', 'Iron key', 'A string of rings']);
     const lumpSent = new Map([['held:mother-sedge:holds-4', sentTo('actor-wren')]]);
-    expect(carriesWords(heldStates(holds(), lumpSent, HERONS), nameOf).rest).toBe('Warden’s lantern, Iron key, 240 herons. A string of rings sent to Wren.');
+    expect(rowWords(heldStates(holds(), lumpSent, HERONS), nameOf)).toEqual(['Warden’s lantern', 'Iron key', '240 herons', 'A string of rings: Sent to Wren.']);
     const onlyCoin = personHolds(sedge([{ coins: { heron: 240 } }]), ENTRIES, ORDER)!;
     const gone = new Map([['held:mother-sedge:holds-1', sentTo(null)]]);
-    expect(carriesWords(heldStates(onlyCoin, gone, HERONS), nameOf)).toEqual({ lead: 'Carries', rest: 'nothing now.' });
     expect(heldStates(onlyCoin, gone, HERONS)).toEqual([]);
+  });
+
+  // Purpose (#1672): with part of a row gone, her row counts what is left and stays hers to give; the last of it given
+  // outside the party (no send names it), the row leaves her list; the last of it sent, the row says where it went.
+  it('counts what is left of a row, and drops one that left the party’s hands', () => {
+    const rows = (gone: Record<string, number>, sent = new Map<string, ReturnType<typeof sentTo>>()) =>
+      heldStates(holds(), sent, HERONS, leftOf({ units: new Map(Object.entries(gone)), whole: new Set() }));
+    const coin = rows({ 'held:mother-sedge:holds-3:heron': 40 })[2]!;
+    expect([coin.name, heldCount(coin), heldGiveTitle(coin, 12, HERONS), heldGiveTitle(coin, 200, HERONS)]).toEqual(['200 herons', 200, 'Give 12 herons', 'Give 200 herons']);
+    expect(rows({ 'held:mother-sedge:iron-key': 1 }).map((r) => r.name)).toEqual(['Warden’s lantern', '240 herons', 'A string of rings']);
+    const key = rows({ 'held:mother-sedge:iron-key': 1 }, new Map([['held:mother-sedge:iron-key', sentTo('actor-wren')]]))[1]!;
+    expect([key.name, key.sent?.to]).toEqual(['Iron key', 'actor-wren']);
+    expect(heldStates(holds(), new Map(), HERONS).map((r) => heldGiveTitle(r, 1, HERONS)).filter((_, n) => n !== 2)).toEqual(['Give the Warden’s lantern', 'Give the Iron key', 'Give a string of rings']);
+  });
+
+  const lineOf = (line: Record<string, unknown>, gone = 0) =>
+    heldStates(personHolds(sedge([line]), ENTRIES, ORDER)!, new Map(), HERONS, leftOf({ units: new Map([['held:mother-sedge:holds-1', gone]]), whole: new Set() }))[0]!;
+
+  // Purpose: a line of words with a `qty` is that many things: her row counts them, the Give sheet asks how many, a send
+  // carries them all or a part, and what is left stays hers; a `qty` that isn't a whole number of 1 or more is one, and
+  // `units` are the single pieces, over `qty`, as in a hoard.
+  it('hands out as many of a thing in words as the line says', () => {
+    const stones = { text: 'Moon stone', qty: 20, value: { heron: 50 }, valueOf: 'each' };
+    const row = lineOf(stones);
+    expect([heldThingWords(row), heldCount(row)]).toEqual(['Moon stone ×20', 20]);
+    expect(heldSendOf([row])).toEqual({ things: [{ name: 'Moon stone', qty: 20 }], coins: {}, rows: [{ key: row.key, qty: 20, of: 20 }] });
+    expect(heldSendOf([row], () => 3).things).toEqual([{ name: 'Moon stone', qty: 3 }]);
+    expect(heldThingWords(lineOf(stones, 3))).toBe('Moon stone ×17');
+    for (const qty of [0, 2.5, '4']) expect(heldThingWords(lineOf({ ...stones, qty }))).toBe('Moon stone');
+    for (const qty of [undefined, 3]) expect(heldSendOf([lineOf({ text: 'A fan of darts', qty, units: 12 })]).things).toEqual([{ name: 'A fan of darts', qty: 12 }]);
+  });
+
+  // Purpose: `valueOf` says whether the worth is each one's or the lot's (the lot when left out): "each" is worth its
+  // value times how many she still has; a lot its value while she has all of it, and no worth once part of it went.
+  it('reads the worth as each one’s or the lot’s, for what she still has', () => {
+    const stones = { text: 'Moon stone', qty: 20, value: { heron: 50 } };
+    expect(heldWorthWords(lineOf({ ...stones, valueOf: 'each' }), HERONS)).toBe('Worth about 1,000 herons');
+    expect(heldWorthWords(lineOf({ ...stones, valueOf: 'each' }, 3), HERONS)).toBe('Worth about 850 herons');
+    for (const valueOf of ['lot', undefined, 'some']) expect(heldWorthWords(lineOf({ ...stones, valueOf }), HERONS)).toBe('Worth about 50 herons');
+    expect(heldWorthWords(lineOf(stones, 3), HERONS)).toBeNull();
+    expect(heldWorthWords(lineOf({ text: 'A lock of hair' }), HERONS)).toBeNull();
+    // `units` are the pieces of one thing, which "each" does not count: part of it gone, the rest's worth isn't known.
+    const fan = { text: 'A fan of darts', units: 12, value: { heron: 6 }, valueOf: 'each' };
+    expect([heldWorthWords(lineOf(fan), HERONS), heldWorthWords(lineOf(fan, 5), HERONS)]).toEqual(['Worth about 6 herons', null]);
+  });
+
+  // Purpose: a line of words alone, or words with a `magicItem` and no `itemId`, is a row she can give, never "isn't in
+  // your packs"; a send names the line's own words, never the magic item's real name or its truth (hard rule 5).
+  it('gives a thing in words alone, and a magic one by its plain words', () => {
+    const magicItem = { name: 'Fang of the Reedwife', text: 'It never rusts in water.', noticed: 'The blade is wet to the touch.' };
+    const holds = personHolds(sedge([{ text: 'A lock of hair' }, { text: 'A curved [[item:green-dagger|green dagger]]', magicItem }]), ENTRIES, ORDER)!;
+    expect(holds.missing).toBe(0);
+    const [hair, dagger] = heldStates(holds, new Map(), HERONS);
+    expect([hair!.name, heldGivable(hair!)]).toEqual(['A lock of hair', true]);
+    const sheet = { does: magicItem.text, rows: null, words: magicItem.text };
+    expect([dagger!.name, dagger!.magic]).toEqual(['A curved green dagger', { ...magicItem, sheet }]);
+    expect(JSON.stringify(heldSendOf([hair!, dagger!]))).not.toMatch(/Reedwife|rusts|wet to the touch/);
+    expect(heldSendOf([dagger!]).things).toEqual([{ name: 'A curved green dagger', qty: 1 }]);
+  });
+
+  // Purpose: a magic thing with no words of its own can't be given without telling its name, its note or its worth, all the
+  // GM's (hard rule 5), so it stays counted, with a `value` beside it too; coin with a `magicItem` is coin.
+  it('still counts a magic line that has no words of its own', () => {
+    const magicItem = { name: 'Fang of the Reedwife', text: 'It never rusts in water.' };
+    const note = 'The Fang of the Reedwife, stolen from the shrine';
+    for (const line of [{ magicItem }, { magicItem, note }, { magicItem, value: { heron: 300 } }, { magicItem, note, value: { heron: 300 } }]) {
+      const holds = personHolds(sedge([line]), ENTRIES, ORDER)!;
+      expect([holds.treasure, holds.missing]).toEqual([[], 1]);
+    }
+    expect(personHolds(sedge([{ magicItem, coins: { heron: 3 } }]), ENTRIES, ORDER)!.treasure).toHaveLength(1);
   });
 
   // Purpose: messy coin: 999,999 with its comma, 0 kept as written, a coin the setting doesn't list named as written and
@@ -433,8 +532,7 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
   });
 
   // Purpose (#805 review finding 4's ⚑, ruled (a), 9 Dec 2026): after a send of a purse of 2 herons and 7 of a coin the
-  // setting doesn't list, her row stays and reads what is left, "7 zz", with no "Sent to" line, and her Carries line
-  // names it; a purse of the setting's coins alone still leaves her list.
+  // setting doesn't list, her row stays and reads what is left, "7 zz", with no "Sent to" line; a purse of the setting's coins alone still leaves her list.
   it('keeps the coin a send could not carry as her row, reading what is left', () => {
     const odd = personHolds(sedge([{ text: 'A strongbox of herons and some rings', coins: { heron: 2, zz: 7 } }, { coins: { heron: 240 } }]), ENTRIES, ORDER)!;
     expect(heldStates(odd, new Map(), HERONS)[0]).toMatchObject({ name: '2 herons, 7 zz', left: '7 zz' });
@@ -445,7 +543,7 @@ describe('6. her coin and priced lumps as rows of her sheet (EB4, #801; sdq-1, s
     const rows = heldStates(odd, sent, HERONS);
     expect(rows.map((r) => [r.name, r.sent])).toEqual([['7 zz', null]]);
     expect(rows[0]).toMatchObject({ key: 'held:mother-sedge:holds-1', treasure: 'coin', coins: {}, note: 'A strongbox of herons and some rings' });
-    expect(carriesWords(rows, nameOf)).toEqual({ lead: 'Carries:', rest: '7 zz.' });
+    expect(rowWords(rows, nameOf)).toEqual(['7 zz']);
   });
 });
 
@@ -467,13 +565,18 @@ describe('Send all (FX3-11; fx3-12, fx3-14, elb-8)', () => {
   });
 
   // Purpose: one send carries each thing (by its library entry, else its words) with its count, her coin added up by
-  // coin (whole numbers), a lump as a thing by its words (its worth never sent), and every row's key for the log.
-  it('makes one send of all her rows', () => {
+  // coin (whole numbers), a lump as a thing by its words (its worth never sent), and every row's key with its units for
+  // the log; a part of a row (#1659) sends that many of it, and a row none of which goes is left out.
+  it('makes one send of all her rows, or of a part of them', () => {
     expect(heldSendOf([lantern, oil, purse, more, rings])).toEqual({
       things: [{ libraryEntryId: 'entry-lantern', qty: 1 }, { name: 'Oil flask', qty: 999 }, { name: 'A string of rings', qty: 1 }],
       coins: { heron: 242 },
-      rows: [lantern.key, oil.key, purse.key, more.key, rings.key],
+      rows: [
+        { key: lantern.key, qty: 1, of: 1 }, { key: oil.key, qty: 999, of: 999 }, { key: purse.key, coin: 'heron', qty: 240, of: 240 },
+        { key: more.key, coin: 'heron', qty: 2, of: 2 }, { key: rings.key, qty: 1, of: 1 },
+      ],
     });
+    expect(heldSendOf([lantern, oil], (units) => (units.of > 1 ? 4 : 0))).toEqual({ things: [{ name: 'Oil flask', qty: 4 }], coins: {}, rows: [{ key: oil.key, qty: 4, of: 999 }] });
     expect(heldSendOf([])).toEqual({ things: [], coins: {}, rows: [] });
   });
 
@@ -507,6 +610,19 @@ describe('her held bundles (KG-6, P-7)', () => {
     expect(heldThingWords(holds.things[0]!)).toBe('Reed arrows');
   });
 
+  // Purpose (#2075): a magic item she holds is sent under the line's own words where it has some; with none, or on a line
+  // that is no magic item, by its item alone, whose name the database puts on. Her row says the name it is sent under.
+  it('sends a held magic item under the book’s plain name', () => {
+    const rope: HoldsEntry = { packId: ADV, kind: 'item', packEntryId: 'rope', name: 'Rope', data: {}, entryId: 'lib-rope' };
+    const heldOf = (line: Record<string, unknown>) => personHolds(sedge([{ itemId: 'rope', ...line }]), [rope], ORDER)!.things;
+    const sent = (line: Record<string, unknown>) => heldSendOf(heldOf(line)).things;
+    const magicItem = { name: 'Leash of the Low Tide', text: 'It never frays.' };
+    expect([{ text: 'A wet cord', magicItem }, { magicItem }, { text: 'A wet cord' }].map((line) => heldThingWords(heldOf(line)[0]!))).toEqual(['A wet cord', 'Rope', 'Rope']);
+    expect(sent({ text: 'A wet cord', magicItem })).toEqual([{ libraryEntryId: 'lib-rope', name: 'A wet cord', qty: 1 }]);
+    expect(sent({ magicItem })).toEqual([{ libraryEntryId: 'lib-rope', qty: 1 }]);
+    expect(sent({ text: 'A wet cord' })).toEqual([{ libraryEntryId: 'lib-rope', qty: 1 }]);
+  });
+
   // Purpose (messy data): beside her coin in a key the setting doesn't list ("7 zz"), her bundle still sends ten and no
   // coin goes; a holding with nothing to carry (no lines, or only an item no pack has) sends nothing.
   it('reads her messy holdings: a coin the setting lacks, nothing to carry', () => {
@@ -514,7 +630,7 @@ describe('her held bundles (KG-6, P-7)', () => {
     const herons = [{ key: 'heron', label: 'herons', unitName: 'heron', pluralName: 'herons' }];
     const holds = personHolds(sedge([{ itemId: 'reed-arrow' }, { text: 'A pouch of odd coin', coins: { zz: 7 } }]), [arrows], ORDER)!;
     const rows = heldStates(holds, new Map(), herons);
-    expect(heldSendOf(rows)).toEqual({ things: [{ libraryEntryId: 'lib-reed-arrow', qty: 10 }], coins: {}, rows: rows.map((r) => r.key) });
+    expect(heldSendOf(rows)).toEqual({ things: [{ libraryEntryId: 'lib-reed-arrow', qty: 10 }], coins: {}, rows: [{ key: rows[0]!.key, qty: 10, of: 10 }, rows[1]!.key] });
     expect(personHolds(sedge([]), [arrows], ORDER)).toBeNull();
     const nothing = personHolds(sedge([{ itemId: 'lost-oar' }]), [arrows], ORDER)!;
     expect(carriesAnything(nothing)).toBe(false);

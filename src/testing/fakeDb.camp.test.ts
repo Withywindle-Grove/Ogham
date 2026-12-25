@@ -248,12 +248,13 @@ describe('camp (M5b step 4)', () => {
 });
 
 describe('What we know (M5b step 3)', () => {
-  // Purpose: a player reads only the places shown to their own group, the current expedition's first, hidden pieces left out.
+  // Purpose: a player reads only the places shown to their own group, the current expedition's first, hidden pieces left
+  // out. The group has gone on from this one: where it still is, only pieces with an eye are read (#2019).
   it('known_places_campaign returns the shown pieces of the reader\'s groups', async () => {
     await trekking();
     const trip = world.tables.expeditions[0]!;
     world.tables.places.push({ id: 'place-mere', campaign_id: campaign, name: 'Gull Mere', undone: false });
-    world.tables.group_places.push({ id: 'visit-1', campaign_id: campaign, expedition_id: trip.id, group_number: 1, place_id: 'place-mere', undone: false, created_at: '2026-11-03T10:00:00Z' });
+    world.tables.group_places.push({ id: 'visit-1', campaign_id: campaign, expedition_id: trip.id, group_number: 1, place_id: 'place-mere', moved_on: true, undone: false, created_at: '2026-11-03T10:00:00Z' });
     world.tables.place_pieces.push(
       { id: 'piece-a', place_id: 'place-mere', kind: 'text', body: 'Reeds and a cold smell.', undone: false },
       { id: 'piece-b', place_id: 'place-mere', kind: 'text', body: 'A hidden hatch.', undone: false },

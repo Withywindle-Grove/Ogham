@@ -4,7 +4,8 @@
 //   1. encounter.meet makes a waiting encounter with no check behind it, for one piece and for all (two cards from
 //      places are allowed); a player and an outsider are refused; Undo takes it away. encounter.queue is unchanged:
 //      it still refuses a miss and still makes one card a hit. A dice count is kept as the book writes it ("1d4";
-//      sitting C, C2 "A"; 20261206150000_en_sitc_meet_dice_count.sql); any other count is refused.
+//      sitting C, C2 "A"; 20261206150000_en_sitc_meet_dice_count.sql), a multiplied one too ("1d4 × 10"; #2074,
+//      20261226021622_fight_2074_multiplied_count.sql); any other count is refused.
 //   2. The four steps, on a hit's card and on a place's: each writes its line, read in the spec's words by the log's
 //      own wording; distance refuses a number that isn't whole or is below 0; a step answered twice in one run is
 //      refused until the first is undone.
@@ -155,6 +156,17 @@ describe('encounter.meet (enc-19, SB-5)', () => {
     expect((await ok(meet(world.gm, t, [{ statBlockId: 'bog-lurker', count: '2d6+1' }]))).pieces).toEqual([{ statBlockId: 'bog-lurker', count: '2d6+1' }]);
     for (const count of ['1d4; drop table', '0', 'abc', 0, 1000, 2.5, '1d4444444444']) {
       expect(said(await meet(world.gm, t, [{ piece: t.lurkers, count }]))).toBe("That isn't someone at this place.");
+    }
+  });
+
+  // Purpose (#2074): a multiplied dice count ("1d4 × 10") is kept as written, with or without spaces; one whose highest roll
+  // is below 1 or above 999, the most a count may be, is refused, so no pack makes a fight of thousands.
+  it('keeps a multiplied dice count, up to 999', async () => {
+    for (const count of ['1d4 × 10', '1d4×10', '1d4 x 10', '2d6 + 1 × 10', '1d4 − 1', '9d10+9 × 10']) {
+      expect((await ok(meet(world.gm, t, [{ statBlockId: 'bog-lurker', count }]))).pieces).toEqual([{ statBlockId: 'bog-lurker', count }]);
+    }
+    for (const count of ['1d10 × 100', '9d11+1 × 10', '1d4 × 0', '1d4-9 × 10', '1d4  × 10', '1d4 ×', '1d4 × 10 × 10', '1d4 × 10; drop table', '10d100 + 100 × 0001']) {
+      expect(said(await meet(world.gm, t, [{ statBlockId: 'bog-lurker', count }]))).toBe("That isn't someone at this place.");
     }
   });
 

@@ -65,6 +65,8 @@ for (const scheme of ['light', 'dark'] as const) {
     // Purpose (1): on a player's Scene the Menu bar slides away on a scroll down, comes back on a scroll up of about
     // 150 px (not on a shorter one), and is as built at the top.
     test("a player's Scene", async ({ page }) => {
+      // A window made short: at 820 px the page has little to scroll since the band went (#1670).
+      await page.setViewportSize({ width: 1180, height: 620 });
       await openPlayerScene(page);
       await expect(row(page)).not.toHaveClass(/top-row--away/);
       await page.screenshot({ path: `test-results/layout-screens/tra-1-player-top-1180-${scheme}.png` });
@@ -103,7 +105,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto('/layout.html?as=gm&placePage=spot&session=running');
       await page.getByRole('button', { name: HARBOUR }).click();
       await expect(page.getByText('Opening…')).toHaveCount(0);
-      await expect(page.locator('.time-strip .scene-band')).toBeVisible();
+      await expect(row(page).locator('.scene-bar__date')).toBeVisible();
       // The Scene: scrolled down, the strip and not the slide.
       const foot = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
       await scrollTo(page, foot);

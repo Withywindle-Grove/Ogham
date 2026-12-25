@@ -5,7 +5,8 @@
 // says, and names the new shape when a pack writes an old one. Nothing blocks an import.
 //
 // Also pursuit written in parts and a stat block figure that depends on the situation (spec setting-format, A-D5,
-// A-D6, A-D17; rulings lb-23 C-F4, C-F6): a part with no words, and a figure whose first value holds no number.
+// A-D6, A-D17; rulings lb-23 C-F4, C-F6): a part with no words, a part's `tableId` that names no table of the pack
+// (#1943), and a figure whose first value holds no number.
 //
 // Used by scripts/pack-format.mjs; tested in scripts/pack-encounters.test.mjs with invented packs.
 import { firstFigure, isSituational } from '../src/modules/library/situational.ts';
@@ -14,7 +15,7 @@ import { encounterSequenceNotes } from './pack-encounter-sequence.mjs';
 /** The rules set's `pursuit` keys (07): all text. */
 export const PURSUIT_KEYS = ['note', 'evade', 'drop', 'source'];
 
-/** The key of pursuit written in parts (spec setting-format, A-D5): [{ heading, text }], read in order. */
+/** The key of pursuit written in parts (spec setting-format, A-D5): [{ heading, text, tableId? }], read in order. */
 const PURSUIT_PARTS = 'parts';
 
 /** Morale trigger events (07, `morale.triggers`; leaderDown and employerDown added 2026-10-29). */
@@ -45,7 +46,7 @@ const entriesOf = (file, part) => (Array.isArray(file[part]) ? file[part].filter
 const label = (entry) => (isText(entry.id) ? entry.id : isText(entry.name) ? entry.name : '(no id)');
 
 /** `pursuit`: { note, evade?, drop?, source? }, all text; the GM reads it and taps Got away or Caught. */
-function pursuitNotes(where, pursuit) {
+function pursuitNotes(where, pursuit, tableIds) {
   if (pursuit === undefined) return [];
   const at = `${where}: pursuit`;
   if (typeof pursuit === 'string') return [`${at} is plain text; write { "note": "…" } (and evade, drop for the evasion and dropping rules).`];
@@ -53,19 +54,23 @@ function pursuitNotes(where, pursuit) {
   const notes = [];
   if (pursuit.note === undefined) notes.push(`${at} has no note; the Escape step would show Got away and Caught with no rule.`);
   for (const key of PURSUIT_KEYS) if (pursuit[key] !== undefined && !isText(pursuit[key])) notes.push(`${at}.${key} should be words.`);
-  notes.push(...pursuitPartNotes(at, pursuit.parts));
+  notes.push(...pursuitPartNotes(at, pursuit.parts, tableIds));
   for (const key of Object.keys(pursuit).filter((k) => !PURSUIT_KEYS.includes(k) && k !== PURSUIT_PARTS))
-    notes.push(`${at}.${key} isn't read; pursuit takes ${list(PURSUIT_KEYS)} (all text) and ${PURSUIT_PARTS} ([{ heading, text }]).`);
+    notes.push(`${at}.${key} isn't read; pursuit takes ${list(PURSUIT_KEYS)} (all text) and ${PURSUIT_PARTS} ([{ heading, text, tableId? }]).`);
   return notes;
 }
 
-/** `pursuit.parts`: the book's several pursuit procedures, each a heading and its words, read in order (A-D5). */
-function pursuitPartNotes(at, parts) {
+/** `pursuit.parts`: the book's several pursuit procedures, each a heading, its words and maybe its table, read in order (A-D5; #1943). */
+function pursuitPartNotes(at, parts, tableIds) {
   if (parts === undefined) return [];
   if (!Array.isArray(parts)) return [`${at}.parts should be a list of parts, like [{ "heading": "In the reeds", "text": "…" }].`];
   return parts.flatMap((part, i) => {
     const name = isObject(part) && isText(part.heading) ? `"${part.heading.trim()}"` : String(i + 1);
-    return isObject(part) && isText(part.text) ? [] : [`${at}.parts, part ${name} has no text; the app leaves it out.`];
+    const where = `${at}.parts, part ${name}`;
+    if (!isObject(part) || !isText(part.text)) return [`${where} has no text; the app leaves it out.`];
+    if (part.tableId === undefined) return [];
+    if (!isText(part.tableId)) return [`${where}: tableId should be a table's id; no table opens beside its words.`];
+    return tableIds.has(part.tableId.trim()) ? [] : [`${where}: tableId "${part.tableId.trim()}" isn't a table in this pack; no table opens beside its words.`];
   });
 }
 
@@ -252,9 +257,10 @@ function tempHpAll(file) {
 export function encounterNotes(file) {
   if (!isObject(file)) return [];
   const notes = [];
+  const tableIds = new Set(entriesOf(file, 'tables').flatMap((t) => (isText(t.id) ? [t.id.trim()] : [])));
   for (const rules of entriesOf(file, 'rulesSets')) {
     const where = `rulesSets: "${label(rules)}"`;
-    notes.push(...pursuitNotes(where, rules.pursuit), ...deathNotes(where, rules.death), ...moraleNotes(where, rules.morale));
+    notes.push(...pursuitNotes(where, rules.pursuit, tableIds), ...deathNotes(where, rules.death), ...moraleNotes(where, rules.morale));
   }
   return [...notes, ...reactionNotes(file), ...tempHpAll(file), ...situationalFieldNotes(file), ...encounterSequenceNotes(file)];
 }

@@ -21,7 +21,7 @@ async function openTown(page: Page, extra = '', when: 'under' | 'between' = 'und
   await expect(page.locator('.place-page__name')).toBeVisible();
 }
 
-const places = (page: Page) => page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+const places = (page: Page) => page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
 const sheet = (page: Page) => page.getByRole('dialog', { name: /^Reedmouth: / });
 const eyes = (page: Page) => sheet(page).getByRole('switch', { name: /^Shown to players: / });
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/layout-screens/sheet-eyes-${name}.png` });
@@ -158,7 +158,7 @@ for (const size of [
         await eyes(page).first().click();
         const notYet = page.getByRole('dialog', { name: 'Not shown yet' });
         await expect(notYet).toBeVisible();
-        await expect(notYet.getByText('Players are shown things during an expedition.', { exact: false })).toBeVisible();
+        await expect(notYet.getByText('Players are shown things during an expedition: open ⋯ and tap Start expedition.', { exact: true })).toBeVisible();
         // Its own form, the blocked action's sheet, and on top of it: its middle is its own.
         await expect(notYet).toHaveClass(/dialog--sheet/);
         // (Polled: on a phone it slides up from the foot.)

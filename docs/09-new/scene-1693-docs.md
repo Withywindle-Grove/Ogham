@@ -1,0 +1,2 @@
+- 2026-12-24 — [expedition] The specs 03, 04, 05, 06, 07 and 08 say what the new Scene does in place of the parts #1693 removed; a command or a stored row with no screen now says so where it is specified — technical (Claude, #1693): no rule changes, and a reader no longer looks for a screen that is gone
+- 2026-12-24 — [process] The specs of finished loops and the closed gate lists in `docs/testing.md` keep the names of the removed parts — technical (Claude, #1693): they are history, and say what was true when each was built

@@ -5,9 +5,9 @@
 // touch and pen keep the hold. Each row also has an invisible
 // adjustable control (role "slider") that screen readers move with their own up and down gestures (VoiceOver:
 // swipe up or down) and keyboards with the arrow keys. Used by Arrange this screen, the Setting rules order and
-// the character fields. The across variant (`across`; the players' marching order as ranks left to right, la-13,
-// 79-12): the rows sit side by side and may wrap, so the drag reads the finger's x as well as its y, the row lands at
-// the place whose middle is nearest the lifted row's, and the others hold still until it lands.
+// the character fields. The across variant (`across`; the marching order's one file, SB12): the rows sit side by side
+// and may wrap, so the drag reads the finger's x as well as its y, the row lands at the place whose middle is nearest
+// the lifted row's, and the others hold still until it lands. It has no slider: its screen gives a list with buttons.
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 
 // How long a hold lifts a row (ms), and how far a finger may wander before the hold becomes a scroll (px).
@@ -35,13 +35,17 @@ export function SortableList<T extends { key: string; label: string }>({
   tallRows = false,
   landingBox = false,
   across = false,
+  atOnce = false,
 }: {
   /**
-   * The across variant (the players' marching order, la-13; 79-12): rows laid out left to right, wrapping. A drag reads
-   * x and y; the lifted row lands at the place whose middle is nearest its own; the others hold still. The hidden
-   * slider says it is horizontal; its arrow keys are as ever (left and up go earlier).
+   * The across variant (the marching order, SB12): rows side by side in either direction, wrapping. A drag reads x and
+   * y; the lifted row lands at the place whose middle is nearest its own; the others hold still. A row is all control
+   * (a circle to tap), so a hold on it while blocked explains too. No hidden slider: the screen that uses it gives a
+   * list with up and down buttons instead (97-P4).
    */
   across?: boolean;
+  /** A finger's drag lifts the row at once, with no hold, as a mouse's does (the GM's marching order): the rows then never scroll the page. */
+  atOnce?: boolean;
   /**
    * The **landing box** variant (the Player tab's pinned abilities and traits; page 28, frame M4e, approved 2026-11-20):
    * while a row is lifted a dashed box shows where it will land, and the rows making room move by the row and the gap
@@ -149,7 +153,7 @@ export function SortableList<T extends { key: string; label: string }>({
     if (event.button > 0) return;
     // While blocked, a long press on a control inside the row (an open editor's field, Save, Cancel) is that
     // control's, not an attempt to move the row: no "can't move" (review, #561).
-    if (blocked && event.target instanceof Element && event.target.closest(CONTROLS)) return;
+    if (blocked && !across && event.target instanceof Element && event.target.closest(CONTROLS)) return;
     const target = event.currentTarget;
     const { pointerId, clientX, clientY } = event;
     dragged.current = false;
@@ -164,10 +168,16 @@ export function SortableList<T extends { key: string; label: string }>({
       timer: setTimeout(() => {
         // The hold is over: a mouse moving after it must not explain (or lift) a second time.
         holding.current = null;
-        if (blocked) onBlocked?.();
+        if (blocked) explain();
         else lift(target, pointerId, index, clientY, 0, clientX);
       }, HOLD),
     };
+  }
+
+  /** Says why a hold or a drag can't move the row; across, the tap that ends it isn't a tap on the row's own control. */
+  function explain() {
+    if (across) dragged.current = true;
+    onBlocked?.();
   }
 
   function cancelHold() {
@@ -188,8 +198,8 @@ export function SortableList<T extends { key: string; label: string }>({
       }
       if (Math.hypot(event.clientX - hold.x, event.clientY - hold.y) <= WANDER) return;
       cancelHold();
-      if (hold.mouse) {
-        if (blocked) onBlocked?.();
+      if (hold.mouse || atOnce) {
+        if (blocked) explain();
         else lift(hold.target, hold.pointerId, hold.index, hold.y, event.clientY - hold.y, hold.x, across ? event.clientX - hold.x : 0);
       }
       return;
@@ -242,7 +252,7 @@ export function SortableList<T extends { key: string; label: string }>({
   const box = landingBox ? landingPlace() : null;
 
   return (
-    <ul ref={list} className={`sortable${landingBox ? ' sortable--landing' : ''}${across ? ' sortable--across' : ''}`} aria-label={label}>
+    <ul ref={list} className={`sortable${landingBox ? ' sortable--landing' : ''}${across ? ' sortable--across' : ''}${atOnce ? ' sortable--at-once' : ''}`} aria-label={label}>
       {items.map((item, index) => (
         <li
           key={item.key}
@@ -260,20 +270,22 @@ export function SortableList<T extends { key: string; label: string }>({
           onContextMenu={(event) => holding.current && event.preventDefault()}
         >
           <div className="sortable__content">{render(item, index)}</div>
-          <span
-            role="slider"
-            tabIndex={0}
-            aria-label={`Move ${item.label}`}
-            aria-orientation={across ? 'horizontal' : 'vertical'}
-            aria-valuemin={1}
-            aria-valuemax={items.length}
-            aria-valuenow={index + 1}
-            aria-valuetext={`Position ${index + 1} of ${items.length}`}
-            className="sortable__handle visually-hidden"
-            onKeyDown={(event) => key(event, index)}
-          >
-            Move
-          </span>
+          {!across && (
+            <span
+              role="slider"
+              tabIndex={0}
+              aria-label={`Move ${item.label}`}
+              aria-orientation="vertical"
+              aria-valuemin={1}
+              aria-valuemax={items.length}
+              aria-valuenow={index + 1}
+              aria-valuetext={`Position ${index + 1} of ${items.length}`}
+              className="sortable__handle visually-hidden"
+              onKeyDown={(event) => key(event, index)}
+            >
+              Move
+            </span>
+          )}
         </li>
       ))}
       {box && <li className="sortable__landing" aria-hidden="true" style={box} />}

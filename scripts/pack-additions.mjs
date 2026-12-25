@@ -5,6 +5,7 @@
 //
 // Used by scripts/pack-format.mjs; tested in scripts/pack-additions.test.mjs with invented packs.
 
+import { diceCountOf } from '../src/modules/expedition/encounterPlay.ts';
 import { APP_MODE_PREFIX } from '../src/modules/expedition/modes.ts';
 import { ROUTE_UNITS } from '../src/modules/library/routes.ts';
 import { magicWordsOf } from '../src/modules/library/magicRows.ts';
@@ -96,7 +97,7 @@ function metaNotes(file) {
 function creatureNotes(row, at) {
   if (row.statBlockIds === undefined) return [];
   if (!Array.isArray(row.statBlockIds)) return [`${at}: statBlockIds should be a list of stat block ids or { "statBlockId" | "statBlockRef", "count" }.`];
-  const isCount = (value) => (isWhole(value) && value >= 1) || isDice(value) || (isText(value) && /^\d+$/.test(value.trim()) && Number(value) >= 1);
+  const isCount = (value) => (isWhole(value) && value >= 1) || isDice(value) || (isText(value) && diceCountOf(value) !== null) || (isText(value) && /^\d+$/.test(value.trim()) && Number(value) >= 1);
   const rowCount = isCount(row.count);
   const notes = [];
   row.statBlockIds.forEach((entry, j) => {
@@ -110,7 +111,7 @@ function creatureNotes(row, at) {
       return;
     }
     if (isText(entry.statBlockId) && isText(entry.statBlockRef)) notes.push(`${where}: give statBlockId (this pack) or statBlockRef (another pack), not both.`);
-    if (entry.count !== undefined && !isCount(entry.count)) notes.push(`${where}: count should be dice ("1d4") or a whole number of 1 or more.`);
+    if (entry.count !== undefined && !isCount(entry.count)) notes.push(`${where}: count should be dice ("1d4", "1d4 × 10") or a whole number of 1 or more.`);
     else if (entry.count === undefined && !rowCount) notes.push(`${where} ("${entry.statBlockRef ?? entry.statBlockId}") has no count, and the row has none either.`);
   });
   // A row that mixes counted and plain creatures gives each plain one the row's count (pf-2): with two or more plain

@@ -6,6 +6,7 @@
 // - an encounter check's `name` (rp-6; `locations[].encounterCheck.name`): words when given; absent is fine (the app
 //   says "Encounter check"); its `none` (G-27, dg-1): a warning when it isn't true, or when a chance, tableId,
 //   tableRef, every or byTrack stands beside it;
+// - a creature's `count` on a place's `contents` line that a fight can't keep (#2074): a note;
 // - a coin's `unitName` and `pluralName` (pf-17; `rulesSets[].currency[]`): words when given, a warning when one comes
 //   without the other (the app uses them only together), an error for a key listed twice in one list, and a warning for
 //   a `metal` the app doesn't know (PKT3, #1868);
@@ -19,18 +20,21 @@
 //   place names (a note);
 // - a hazard's `row` that is no row of its place, or that two hazards of one place share (PF10, #1653;
 //   scripts/pack-pf10-hazard-row.mjs): errors;
+// - a picture in a place's text and a level's two pictures (#2046; scripts/pack-level-pictures.mjs): errors, a warning, notes;
 // - a patron's `spread` with words of its `cult` (an error), a `spread` that differs from the fields beside it (a note), a
 //   class's `restrictions` that isn't a list of lines (a warning) (#1830; scripts/pack-printed-entry.mjs).
 // Each finding has a level, error, warning or note; the checker prints them among its format notes, each starting "Error:",
 // "Warning:" or "Note:". An error makes the command exit 1 (check-pack.mjs; the lead's ruling, 2026-11-13); a warning alone
 // doesn't. A pack that uses none of the three gets nothing from here.
 
+import { keptCount } from '../src/modules/expedition/encounterPlay.ts';
 import { SET_ICON_NAMES } from '../src/ui/iconSet.ts';
 import { COIN_METALS } from '../src/modules/inventory/coinWords.ts';
 import { startsUnidentified } from '../src/modules/characters/play.ts';
 import { packReferences } from '../src/modules/library/packReferences.ts';
 import { magicItemNotes } from './pack-additions.mjs';
 import { hiddenScanFindings } from './pack-hidden-scan.mjs';
+import { pictureFindings } from './pack-level-pictures.mjs';
 import { magicRowFindings } from './pack-magic-rows.mjs';
 import { hazardRowFindings } from './pack-pf10-hazard-row.mjs';
 import { printedEntryFindings } from './pack-printed-entry.mjs';
@@ -68,6 +72,11 @@ function placeFindings(file) {
       if (rule.gmOnly !== undefined && typeof rule.gmOnly !== 'boolean') found.push({ level: 'error', text: `${at}: gmOnly is true or false (true keeps the rule from the players).` });
       if (rule.gmOnly === true && rule.button != null) found.push({ level: 'warning', text: `${at} is gmOnly but has a button: players would see a button for a rule they may never read.` });
       found.push(...buttonFindings(rule.button, at));
+    }
+    // A creature's count that a fight can't keep (#2074): its card then says none.
+    for (const [i, line] of (Array.isArray(place.contents) ? place.contents : []).entries()) {
+      if (!isObject(line) || line.count === undefined || keptCount(String(line.count).trim()) !== undefined) continue;
+      found.push({ level: 'note', text: `${where}: contents line ${i + 1}: a fight can't keep the count "${line.count}"; write a whole number from 1 to 999 or dice ("1d4", "2d6+1", "1d4 × 10"; multiplied dice may roll 999 at most).` });
     }
     const check = place.encounterCheck;
     if (isObject(check) && check.name !== undefined && !isText(check.name)) found.push({ level: 'error', text: `${where}: encounterCheck.name should be words; leave it out and the app says "Encounter check".` });
@@ -285,7 +294,7 @@ export function holdsRefNotes(packs) {
 /** Every finding on the ruled fields, `{ level: 'error' | 'warning' | 'note', text }`, in file order. Never throws. */
 export function ruledFieldFindings(file) {
   if (!isObject(file)) return [];
-  return [...placeFindings(file), ...coinFindings(file), ...unidentifiedFindings(file), ...chargeUnitFindings(file), ...holdsFindings(file), ...magicRowFindings(file), ...hazardRowFindings(file), ...printedEntryFindings(file)];
+  return [...placeFindings(file), ...coinFindings(file), ...unidentifiedFindings(file), ...chargeUnitFindings(file), ...holdsFindings(file), ...magicRowFindings(file), ...hazardRowFindings(file), ...pictureFindings(file), ...printedEntryFindings(file)];
 }
 
 /** The findings as the checker's format notes, each starting with its level ("Error: …", "Warning: …"). */

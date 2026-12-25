@@ -3,8 +3,8 @@
 // invented packs, places and people. What it checks, in plain words:
 //   * picking a location makes each aspect a piece with its lead; a piece added by hand has none (null);
 //   * hidden means hidden: a player never reads an unshown piece's lead, not from the pieces table, not through
-//     scene_pieces, not through known_places_campaign; once the GM shows one aspect, its lead reaches the player and
-//     the other's still doesn't;
+//     scene_pieces, not through known_places_campaign; once the GM has shown one aspect and the group has moved on
+//     (#2019), its lead reaches the player and the other's still doesn't;
 //   * a lead can't be changed after the piece is made.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
@@ -15,7 +15,7 @@ import { attachPack, loadCampaignEntries } from '../../src/modules/library/campa
 import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
-import { addPiece, loadGroupPlaces, loadScenePlaces, loadShownPlaces, showPiece } from '../../src/modules/expedition/placePlay.ts';
+import { addPiece, loadGroupPlaces, loadScenePlaces, loadShownPlaces, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
@@ -113,13 +113,17 @@ describe("an aspect's lead-in (pf-3)", () => {
     visit = (await loadGroupPlaces(asDb(world.gm), campaignId, trip.id))!.get(1)!;
     await ok(as(world.gm, showPiece, { campaignId, row: visit, piece: visit.pieces[0]! }));
     await ok(as(world.gm, showPiece, { campaignId, row: visit, piece: visit.pieces[1]! }));
-    const seen = (await loadScenePlaces(asDb(world.playerA), campaignId))?.get(1);
-    expect(seen?.pieces.map((p) => [p.lead ?? '', p.text])).toEqual([
-      ['', 'Three storeys of tarred timber leaning over the quay.'],
-      ['Sign', 'A brass lantern with an eel coiled round it.'],
-    ]);
+    // At the inn these two have no eye in the GM's Scene, so the player reads them once the group has moved on (#2019).
+    expect((await loadScenePlaces(asDb(world.playerA), campaignId))?.get(1)).toBeUndefined();
+    expect(JSON.stringify(must(await world.playerA.db.rpc('known_places_campaign', { campaign: campaignId })))).not.toContain('Sign');
+    await ok(as(world.gm, setPlace, { campaignId, group: 1, name: 'The Low Quay' }));
     const known = await loadShownPlaces(asDb(world.playerA), campaignId);
-    expect(known?.current[0]?.pieces.map((p) => p.lead ?? '')).toEqual(['', 'Sign']);
+    expect(known?.current.map((p) => p.pieces.map((one) => [one.lead ?? '', one.text]))).toEqual([
+      [
+        ['', 'Three storeys of tarred timber leaning over the quay.'],
+        ['Sign', 'A brass lantern with an eel coiled round it.'],
+      ],
+    ]);
     const everything = JSON.stringify([must(await world.playerA.db.rpc('scene_pieces', { campaign: campaignId })), must(await world.playerA.db.rpc('known_places_campaign', { campaign: campaignId }))]);
     expect(everything).not.toContain('Hidden stair');
     expect(everything).not.toContain('narrow stair');

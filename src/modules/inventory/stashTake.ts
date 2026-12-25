@@ -25,6 +25,10 @@ export function takeLoadWords(load: CarriedLoad): string | null {
   return `Load ${outOf(load.load, load.capacity)} ${load.mode === 'coin' ? 'coins’ weight' : 'slots'}.`;
 }
 
+/** A load past its limit in words ("Over the limit: 1,263 of 1,200."), for a take's toast and a give's; null within it. */
+export const overLimitWords = (load: CarriedLoad): string | null =>
+  (load.mode === 'coin' || load.mode === 'slot') && load.over ? `Over the limit: ${outOf(load.load, load.capacity)}.` : null;
+
 /**
  * Take's toast (PK4b): "<Taker> took <thing>." and the taker's load after it; past the limit, the load is a warning
  * line of its own ("Over the limit: 1,263 of 1,200."), and the take stands (told, not blocked; ⚑ 18).
@@ -32,7 +36,8 @@ export function takeLoadWords(load: CarriedLoad): string | null {
 export function takeToast(taker: string, line: Pick<InventoryLine, 'name' | 'details'>, qty: number, load: CarriedLoad): { text: string; warning: string | null } {
   // One thing by the pack's own name ("Wren took Torch."; ⚑ 5 ruled A, 24 Nov), more by the pack's count words.
   const text = `${taker} took ${qty === 1 ? shownName(line.name) : countWords(line, qty)}.`;
-  if ((load.mode === 'coin' || load.mode === 'slot') && load.over) return { text, warning: `Over the limit: ${outOf(load.load, load.capacity)}.` };
+  const over = overLimitWords(load);
+  if (over) return { text, warning: over };
   const said = takeLoadWords(load);
   return { text: said ? `${text} ${said}` : text, warning: null };
 }

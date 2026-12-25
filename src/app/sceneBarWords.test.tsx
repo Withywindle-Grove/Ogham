@@ -1,127 +1,113 @@
 // @vitest-environment jsdom
-// The GM Scene's session line and date out of the band (pp93-1, gpp-3; page 93, 93-18C, 93-22, 93-P8; #1385), as
-// parts: what they draw, what a tap opens, and that SendSceneTop hands them to the Menu bar and takes them back.
+// The words of the Scene's header (scene-build SB2; #1670; page 97, 97-G1, 97-G2, 97-G40, 97-P3, approved 2026-12-21), as
+// parts: what they draw, what a tap opens, and that they stand in the places the top row leaves for them.
 // What it checks, in plain words:
-//   * the session line: "Session 1." a button read aloud "Session 1. Change the number", the rest plain words; with no
-//     number, plain words only;
-//   * the date: "Day 1 · 14 Thawmonth", the season said to a screen reader, the light after it; unset, one button
-//     "Day 1. Set the date", with no light;
-//   * the phone's one line: the session line, " · ", the date, each tap kept;
-//   * SendSceneTop sends the two parts, sends again when the words change, and sends null when it goes;
-//   * before the first session (gpp-13) there is no session line: SendSceneTop sends none for it and the phone's line
-//     is the date alone; the line returns once a session starts.
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+//   * the session: "Session 12, turn 148"; for the GM "Session 12" is a button read aloud "Session 12. Change the
+//     number"; between expeditions the session alone; nothing before the first session (gpp-13);
+//   * the date: "Day 14, 14 Thawmonth", the season said to a screen reader; unset, one button "Day 1. Set the date";
+//   * each part stands in its own place in the header, and with no header in one line of its own.
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SceneBandTopLine, SceneBarDate, SceneBarSession, SendSceneTop, type SceneTopWords } from './SceneBarWords.tsx';
+import { SceneBarDate, SceneBarSession, SceneHeaderParts } from './SceneBarWords.tsx';
+import { SceneHeaderProvider, ScenePlace, useSceneHeaderHost } from './sceneHeader.tsx';
 
 afterEach(cleanup);
 
-describe("the Menu bar's session line (gpp-3)", () => {
-  // Purpose (FX2-14): "Session 1." stays the link to the number, read aloud with what it does; the rest is words.
-  it('makes "Session N." the link to the number', () => {
+describe('the session (SB2)', () => {
+  // Purpose (SB2, "Session N, turn N"; FX2-14): the turn stands beside the session, whose name is the GM's way to its number.
+  it('says the session and its turn, the session the GM’s tap', () => {
     const onNumber = vi.fn();
-    render(<SceneBarSession session="Session 1." rest="The Drowned Harbour." onNumber={onNumber} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Session 1. Change the number' }));
+    const { container } = render(<SceneBarSession session="Session 12" turn="turn 148" onNumber={onNumber} />);
+    expect(container.textContent).toBe('Session 12, turn 148');
+    fireEvent.click(screen.getByRole('button', { name: 'Session 12. Change the number' }));
     expect(onNumber).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/The Drowned Harbour\./)).toBeTruthy();
   });
 
-  // Purpose: before the first session there is no number, so the line is plain words and holds no button.
-  it('is plain words with no number', () => {
-    const { container } = render(<SceneBarSession session={null} rest="The Drowned Marches" />);
-    expect(container.textContent).toBe('The Drowned Marches');
+  // Purpose: a player has no number to change, so the words are plain; between expeditions there is no turn (97-G40).
+  it('is plain words for a player, and the session alone with no turn', () => {
+    const { container, rerender } = render(<SceneBarSession session="Session 1" turn="turn 3" />);
+    expect(container.textContent).toBe('Session 1, turn 3');
+    rerender(<SceneBarSession session="Session 1" />);
+    expect(container.textContent).toBe('Session 1');
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  // Purpose (DC4; pst-8, 80-C4): a turn shown at the tap that went back fades once, the turn alone, not the session; a turn
+  // that went back before the header was drawn does not.
+  it('fades the turn when it goes back', () => {
+    const { container, rerender } = render(<SceneBarSession session="Session 1" turn="turn 4" returnedAt={5} />);
+    expect(container.querySelector('.value-return')).toBeNull();
+    rerender(<SceneBarSession session="Session 1" turn="turn 3" returnedAt={9} />);
+    expect(container.querySelector('.value-return')?.textContent).toBe(', turn 3');
+    expect(container.textContent).toBe('Session 1, turn 3');
+  });
+
+  // Purpose (gpp-13): before the first session nothing stands there.
+  it('is empty before the first session', () => {
+    const { container } = render(<SceneBarSession session={null} />);
+    expect(container.textContent).toBe('');
   });
 });
 
-describe("the Menu bar's date (gpp-3)", () => {
-  // Purpose (93-22, gpp-3): "Day 1, 14 Thawmonth", the season said after it for a screen reader, the light last; a
-  // comma for the frame's middle dot (words rule 11).
-  it('says the day, the date, the season and the light, a comma between', () => {
-    const { container } = render(<SceneBarDate icon="sprout" day="Day 1" date="14 Thawmonth" season="spring" light="2 hours of light left." />);
-    expect(container.textContent).toBe('Day 1, 14 Thawmonth, spring, 2 hours of light left.');
-    expect(container.querySelector('svg')).toBeTruthy();
+describe('the date (SB2)', () => {
+  // Purpose (SB2, "Day N, D Month"): the day and the date; the season has no picture and is said to a screen reader.
+  it('says the day and the date, and the season to a screen reader', () => {
+    const { container } = render(<SceneBarDate day="Day 14" date="14 Thawmonth" season="spring" />);
+    expect(container.textContent).toBe('Day 14, 14 Thawmonth, spring');
+    expect(container.querySelector('.visually-hidden')?.textContent).toBe(', spring');
+    expect(container.querySelector('svg')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
   // Purpose: with no calendar the date is the day alone.
   it('says the day alone with no calendar date', () => {
-    const { container } = render(<SceneBarDate icon={null} day="Day 14" date={null} season={null} light={null} />);
-    expect(container.textContent).toBe('Day 14');
+    const { container } = render(<SceneBarDate day="Day 999" date={null} season={null} />);
+    expect(container.textContent).toBe('Day 999');
   });
 
-  // Purpose (st-2): while the date is unset the whole date is one button that sets it, and no light stands beside it.
+  // Purpose (st-2): while the date is unset the whole date is one button that sets it.
   it('is one button while the date is unset', () => {
     const onSet = vi.fn();
-    render(<SceneBarDate icon={null} day="Day 1" date={null} season={null} light="Night." onSet={onSet} />);
+    render(<SceneBarDate day="Day 1" date={null} season={null} onSet={onSet} />);
     fireEvent.click(screen.getByRole('button', { name: 'Day 1. Set the date' }));
     expect(onSet).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/Night/)).toBeNull();
   });
 });
 
-describe("the phone's one line (93-P8)", () => {
-  // Purpose: on a phone the session line and the date are one line, in that order a space apart (words rule 11 for
-  // the frame's middle dot), each tap kept.
-  it('joins the session line and the date a space apart, each tap kept', () => {
-    const onNumber = vi.fn();
-    const onSet = vi.fn();
-    const { container } = render(
-      <SceneBandTopLine session={{ session: 'Session 1.', rest: 'The Drowned Harbour.', onNumber }} date={{ icon: null, day: 'Day 1', date: null, season: null, light: null, onSet }} />,
+describe('the parts in the header (SB2)', () => {
+  const parts = (
+    <SceneHeaderParts session={{ session: 'Session 12', turn: 'turn 148' }} date={{ day: 'Day 999', date: null, season: null }} diagram={<i>the arc</i>} menu={<button type="button">Time options</button>} />
+  );
+  function Header({ row }: { row: boolean }) {
+    const header = useSceneHeaderHost();
+    return (
+      <SceneHeaderProvider header={header}>
+        {row && (
+          <header>
+            <ScenePlace fill={header.setSession} className="session" />
+            <ScenePlace fill={header.setDiagram} className="diagram" />
+            <ScenePlace fill={header.setDate} className="date" />
+            <ScenePlace fill={header.setMenu} className="menu" />
+          </header>
+        )}
+        <main>{parts}</main>
+      </SceneHeaderProvider>
     );
-    expect(container.textContent).toBe('Session 1. The Drowned Harbour. Day 1. Set the date');
-    fireEvent.click(screen.getByRole('button', { name: 'Session 1. Change the number' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Day 1. Set the date' }));
-    expect([onNumber.mock.calls.length, onSet.mock.calls.length]).toEqual([1, 1]);
-  });
-});
+  }
 
-describe('SendSceneTop (gpp-3)', () => {
-  // Purpose: the Scene hands its two parts up, again when the words change, and null when it goes; a tap on a part
-  // sent earlier runs the newest handler.
-  it('sends the parts, sends again on new words, and takes them back', () => {
-    const sent: (SceneTopWords | null)[] = [];
-    const to = (words: SceneTopWords | null) => {
-      sent.push(words);
-    };
-    const first = vi.fn();
-    const date = { icon: null, day: 'Day 1', date: null, season: null, light: null };
-    const { rerender, unmount } = render(<SendSceneTop to={to} session={{ session: 'Session 1.', rest: 'The jetty.', onNumber: first }} date={date} />);
-    expect(sent).toHaveLength(1);
-    const newest = vi.fn();
-    rerender(<SendSceneTop to={to} session={{ session: 'Session 1.', rest: 'The jetty.', onNumber: newest }} date={date} />);
-    expect(sent).toHaveLength(1);
-    render(<>{sent[0]!.session}</>);
-    fireEvent.click(screen.getByRole('button', { name: 'Session 1. Change the number' }));
-    expect([first.mock.calls.length, newest.mock.calls.length]).toEqual([0, 1]);
-    rerender(<SendSceneTop to={to} session={{ session: 'Session 2.', rest: 'The jetty.', onNumber: newest }} date={date} />);
-    expect(sent).toHaveLength(2);
-    act(() => unmount());
-    expect(sent.at(-1)).toBeNull();
-  });
-});
-
-describe('no session line before the first session (gpp-13)', () => {
-  // Purpose (gpp-13): before the first session the Menu bar has no session line (it no longer repeats the campaign's
-  // name); once a session starts the line returns.
-  it('sends no session line before the first session, and one once a session starts', () => {
-    const sent: (SceneTopWords | null)[] = [];
-    const to = (words: SceneTopWords | null) => {
-      sent.push(words);
-    };
-    const date = { icon: null, day: 'Day 1', date: null, season: null, light: null };
-    const { rerender } = render(<SendSceneTop to={to} session={{ session: null, rest: '' }} date={date} />);
-    expect(sent.at(-1)!.session).toBeNull();
-    expect(sent.at(-1)!.date).toBeTruthy();
-    rerender(<SendSceneTop to={to} session={{ session: 'Session 1.', rest: '', onNumber: vi.fn() }} date={date} />);
-    render(<>{sent.at(-1)!.session}</>);
-    expect(screen.getByRole('button', { name: 'Session 1. Change the number' })).toBeTruthy();
+  // Purpose: the Scene owns its words, the top row their places; while the row draws no place (folded to its strip), the
+  // words are nowhere, never a second time in the page.
+  it('stand each in its place, none in the page, and nowhere while the row leaves no place', () => {
+    const { container, rerender } = render(<Header row />);
+    expect(['session', 'diagram', 'date', 'menu'].map((c) => container.querySelector(`header .${c}`)?.textContent)).toEqual(['Session 12, turn 148', 'the arc', 'Day 999', 'Time options']);
+    expect(container.querySelector('main')?.textContent).toBe('');
+    rerender(<Header row={false} />);
+    expect(container.textContent).toBe('');
   });
 
-  // Purpose (gpp-13, 93-P8): on a phone, before the first session, the band's one small line is the date alone.
-  it("draws the phone's line as the date alone before the first session", () => {
-    const { container } = render(<SceneBandTopLine session={{ session: null, rest: '' }} date={{ icon: null, day: 'Day 1', date: null, season: null, light: null }} />);
-    expect(container.textContent).toBe('Day 1');
-    expect(container.querySelector('.scene-bar__session')).toBeNull();
+  // Purpose: a Scene with no header round it keeps every part, and the menu, in reach.
+  it('stand in one line with no header', () => {
+    const { container } = render(parts);
+    expect(container.querySelector('.scene-bar')?.textContent).toBe('Session 12, turn 148the arcDay 999Time options');
   });
 });

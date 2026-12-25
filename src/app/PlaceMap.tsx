@@ -7,19 +7,20 @@
 // stays as it was.
 //
 // A part: the GM's place page (5b) mounts it where the map will stand, and reads the place's map again on `onAdded`.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import { assetPath, fileLinks, forgetFileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { COULD_NOT_UNDO, findLatestChange, undoChange, type ChangeTarget } from '../core/undo.ts';
+import { loadBigMapLevels } from '../modules/expedition/bigMap.ts';
 import { addLevelGrid } from '../modules/expedition/dungeonMaps.ts';
 import { levelFileGrid, levelFileLines, loadLevelFile, type LevelFile, type LevelFileGrid } from '../modules/expedition/levelFile.ts';
 import { NOT_A_MAP_FILE, readVtt, tooLargeWords, UNREADABLE_MAP_PICTURE } from '../modules/expedition/vttReader.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
 import type { PackMap } from '../modules/library/packMaps.ts';
-import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PlaceMapState, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
+import { addPlaceMap, loadMapShown, loadPackPicture, loadPlaceMap, loadPlayersMaps, setPlaceMap, shareEventOf, shareMap, type PackMapRef, type PlaceMapRead, type PlayersMap, type UpTrail } from '../modules/expedition/placeMap.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
-import { LevelFileFound, LevelFileTile, MapCard, MapPopup, MapWanted, type MapSource } from '../ui/MapParts.tsx';
+import { LevelFileFound, LevelFileTile, MapPopup, MapTile, MapWanted, type MapSource } from '../ui/MapParts.tsx';
 import { EyeToggle } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { useLogVersion } from './campaignLog.tsx';
@@ -28,6 +29,8 @@ import { MAP_SIZE, MAX_INPUT_BYTES, PhotoError, shrinkMap } from './image.ts';
 import { PACK_PICTURE_UNREAD_WORDS, tiePackMap } from './packMapTie.ts';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
+import { usePackPicture } from './useGridPicture.ts';
+import { sendLevelDoors } from './useLevelDoors.ts';
 
 /** How long the place page waits for the pack's map to be tied before it offers "+ Map" (a hung fetch). */
 export const TIE_WAIT_MS = 20_000;
@@ -66,6 +69,7 @@ export function AddPlaceMap({
   campaignId,
   place,
   map,
+  packMap,
   packed,
   fetchFailed = false,
   onChanged,
@@ -76,6 +80,8 @@ export function AddPlaceMap({
   place: Pick<Place, 'id' | 'name' | 'version'>;
   /** The map the pack names for this place, not added yet. */
   map: Pick<PackMap, 'title' | 'file'>;
+  /** Which map of the pack it is, for the copy to keep, whether the picture is the pack's or one the GM picks for it. */
+  packMap?: PackMapRef;
   /** The picture came with the pack (B14, p2p-27; its path there): "+ Map" adds it at once, with no file to pick. */
   packed?: string;
   /** The place's own tie of the pack's picture failed (its fetch): "or choose a file…" shows under the retry. */
@@ -111,7 +117,7 @@ export function AddPlaceMap({
       setSending(false);
       return show({ text: problem instanceof PhotoError ? problem.message : "Couldn't read that picture. Try a JPEG or PNG.", error: true });
     }
-    const added = await runCommand(registry, db, user, addPlaceMap, { campaignId, place, title: map.title, image });
+    const added = await runCommand(registry, db, user, addPlaceMap, { campaignId, place, title: map.title, image, packMap });
     if (!added.ok) {
       setSending(false);
       return show({ text: added.message, error: true });
@@ -160,9 +166,10 @@ export const MAP_EYE_LABEL = 'The map shown to the players';
  * Undo, the eye):
  *   no map: nothing (a place made by hand with none, or a pack place no map names);
  *   wanted: the row with "+ Map" (AddPlaceMap);
- *   added: the map card, its tools the magnifiers and the eye (no locate: the party has no position on a map, so it
- *     opens whole, ruling (c)), a tap opening the pop-up with the eye beside the ✕; on a phone (`phone`) a button
- *     "The map" in its place, opening the same pop-up.
+ *   added: the map tile, the picture alone (#1669; 97-G1; no locate: the party has no position on a map, so it opens
+ *     whole, ruling (c)); a tap opens the pop-up with the eye beside the ✕;
+ *   on a dungeon level whose pack has a picture of its own for the GM (#2044): the tile and the pop-up show that one.
+ * The eye shows players the place's own map, never one with labels: such a map has an eye only while players see it.
  * `upTrail` lets a spot show the map of the place it is in; `nameOf` names that place over the pop-up's title.
  * `keyOf` gives the key of the map of a pack place, by its entry id (FX3-6, fx3-6): the pop-up lists it beside the map.
  */
@@ -174,21 +181,19 @@ export function PlaceMapPart({
   upTrail,
   nameOf,
   keyOf,
-  phone = false,
   onOpen,
 }: {
   db: Db;
   user: CurrentUser;
   campaignId: string;
   place: Pick<Place, 'id' | 'name' | 'version' | 'pack'>;
-  /** Opens the GM's big map in place of the pop-up (dungeon-maps DM4, #957): a level with a grid. The card only opens it. */
+  /** Opens the GM's big map in place of the pop-up (dungeon-maps DM4, #957): a level with a grid. The tile only opens it. */
   onOpen?: () => void;
   upTrail?: UpTrail;
   /** The name of a pack place by its entry id (the place whose map a spot shows). */
   nameOf?: (entryId: string) => string | null;
   /** The key of the map that belongs to a pack place, by its entry id (the GM's map key, FX3-6). */
   keyOf?: (entryId: string) => readonly MapKeyRow[];
-  phone?: boolean;
 }) {
   const show = useToast();
   // Read again on each change: `round` moves on, and the reads below are keyed by it.
@@ -197,7 +202,7 @@ export function PlaceMapPart({
   // The place's own key, and the read's: a read again keeps showing the last one until it comes (no blink).
   const placeKey = `${campaignId}:${place.id}:${place.pack?.packId ?? ''}:${place.pack?.entryId ?? ''}`;
   const key = `${placeKey}:${round}`;
-  const [read, setRead] = useState<{ key: string; placeKey: string; state: PlaceMapState | null } | null>(null);
+  const [read, setRead] = useState<{ key: string; placeKey: string; state: PlaceMapRead | null } | null>(null);
   useEffect(() => {
     let live = true;
     void loadPlaceMap(db, campaignId, place, upTrail).then((state) => live && setRead({ key, placeKey, state }));
@@ -301,17 +306,42 @@ export function PlaceMapPart({
   const levelHere = levelRead?.placeKey === placeKey ? levelRead.file : undefined;
   const levelFile = levelHere && levelHere !== 'none' && !levelHere.hasGrid ? levelHere : null;
 
+  // The pack's own picture of the level (#2044); the map above stands in where the pack's files don't hold it.
+  const levelPicture = usePackPicture(db, state?.level?.source ?? null, null);
+  const level = state?.level && levelPicture.read?.state !== 'missing' ? { ...state.level, read: levelPicture.read } : null;
+
   if (!state) return null;
+  const levelSource: MapSource | null = level && { src: level.read?.state === 'ready' ? level.read.src : null, alt: level.alt, failed: level.read?.state === 'failed' };
+  const levelMap = (eyeButton?: ReactNode) =>
+    level && levelSource ? (
+      <>
+        <MapTile source={levelSource} onOpen={onOpen ?? (() => setOpen(true))} onRetry={levelPicture.again} />
+        {open && <MapPopup source={levelSource} place={level.name} headTools={eyeButton} mapKey={keyOf?.(level.entryId)} onClose={() => setOpen(false)} onRetry={levelPicture.again} />}
+      </>
+    ) : null;
   const addLevelFile = (title: string, shownAssetId: string | null) =>
     levelFile ? <AddLevelFile db={db} user={user} campaignId={campaignId} place={place} level={levelFile} title={title} shownAssetId={shownAssetId} onChanged={again} /> : null;
-  if (state.kind === 'none') return addLevelFile('', null);
+  if (state.kind === 'none')
+    return (
+      <>
+        {levelMap()}
+        {addLevelFile('', null)}
+      </>
+    );
+  if (state.kind === 'wanted' && level)
+    return (
+      <>
+        {levelMap()}
+        {addLevelFile(state.map.title, null)}
+      </>
+    );
   // While the pack's map is tied, its spot says so in one quiet line (B14 audit 2, Francis's words 2026-11-24).
   if (state.kind === 'wanted' && tying)
     return <MapWanted title={state.map.title} file={state.map.file} packed sending sendingWords="Fetching the pack's map…" onAdd={() => undefined} />;
   // A level's file brings its own picture, so the tile stands where "+ Map" would (nothing until the level is read).
   if (state.kind === 'wanted' && gm && levelHere === undefined) return null;
   if (state.kind === 'wanted' && levelFile) return addLevelFile(state.map.title, null);
-  if (state.kind === 'wanted') return <AddPlaceMap db={db} user={user} campaignId={campaignId} place={place} map={state.map} packed={state.packed} fetchFailed={!!tieFailed} onChanged={again} />;
+  if (state.kind === 'wanted') return <AddPlaceMap db={db} user={user} campaignId={campaignId} place={place} map={state.map} packMap={place.pack ? { packId: place.pack.packId, mapId: state.map.id } : undefined} packed={state.packed} fetchFailed={!!tieFailed} onChanged={again} />;
 
   const linked = link && assetId && link.key.startsWith(`${assetId}:`) ? link : null;
   const source: MapSource = { src: linked?.src ?? null, alt: state.alt, failed: !!linked && !linked.src };
@@ -333,7 +363,7 @@ export function PlaceMapPart({
     glow(state.assetId);
   };
   const eyeButton =
-    shown !== null ? (
+    state.gmOnly && shown === false ? null : shown !== null ? (
       <span className={glowClass('place-map__eye', state.assetId)}>
         <EyeToggle label={MAP_EYE_LABEL} shown={shown} onChange={(next) => void share(next)} />
       </span>
@@ -349,14 +379,12 @@ export function PlaceMapPart({
 
   return (
     <>
-      {phone ? (
-        <button type="button" className="button-secondary place-map__open" onClick={onOpen ?? (() => setOpen(true))}>
-          The map
-        </button>
-      ) : (
-        <MapCard source={source} title={state.title} tools={eyeButton} onOpen={onOpen ?? (() => setOpen(true))} onRetry={retry} />
+      {levelMap(eyeButton) ?? (
+        <>
+          <MapTile source={source} onOpen={onOpen ?? (() => setOpen(true))} onRetry={retry} />
+          {open && <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onClose={() => setOpen(false)} onRetry={retry} />}
+        </>
       )}
-      {open && <MapPopup source={source} place={whose} headTools={eyeButton} mapKey={mapKey} onClose={() => setOpen(false)} onRetry={retry} />}
       {addLevelFile(state.title, state.from ? null : state.assetId)}
     </>
   );
@@ -407,9 +435,9 @@ function useMapsRead(db: Db, campaignId: string, player: boolean): PlayersMapsRe
 
 /**
  * The players' map (plan dec-9-the-players-scene P5; mc-37, mc-44, mc-44a, dp-1, dp-3; set 1's `01-08`, `01-08c`,
- * `01-08d`, approved 2026-11-12; page 18 PL1, PL5b): the map card with its title at the left and the magnifiers, on a
- * phone too (PL5b); a tap opens the pop-up, a drag moves it. Fitted whole (01-08c): a map carries no positions yet (07
- * §9, pins are R2), so there is no locate tool and nothing to open it on.
+ * `01-08d`, approved 2026-11-12; page 18 PL1, PL5b) as the map tile (97-P1, 97-Q2; #1952): the
+ * picture alone, cropped to fill it, and a tap opens the pop-up, which holds the title and the magnifiers. A map carries
+ * no positions yet (07 §9, pins are R2), so there is no locate tool and nothing to open it on.
  */
 export function PlayersMapCard({ db, campaignId, map, label }: { db: Db; campaignId: string; map: PlayersMap; label?: string }) {
   const [link, setLink] = useState<{ key: string; src: string | null } | null>(null);
@@ -433,7 +461,7 @@ export function PlayersMapCard({ db, campaignId, map, label }: { db: Db; campaig
   };
   return (
     <>
-      <MapCard source={source} title={map.title || undefined} label={label} onOpen={() => setOpen(true)} onRetry={retry} />
+      <MapTile source={source} label={label} onOpen={() => setOpen(true)} onRetry={retry} />
       {open && <MapPopup source={source} place={map.title} onClose={() => setOpen(false)} onRetry={retry} />}
     </>
   );
@@ -489,7 +517,7 @@ export async function keepLevelFile(
   db: Db,
   user: CurrentUser,
   campaignId: string,
-  place: Pick<Place, 'id' | 'name' | 'version'>,
+  place: Pick<Place, 'id' | 'name' | 'version' | 'pack'>,
   title: string,
   shownAssetId: string | null,
   picked: Extract<PickedLevelFile, { kind: 'map' | 'picture' }>,
@@ -511,6 +539,7 @@ export async function keepLevelFile(
       done.hid = requestId;
     }
   }
+  // With no `packMap`, whatever map the pack names here: this is the map file's own picture, which may show its secrets.
   const added = await runCommand(registry, db, user, addPlaceMap, { campaignId, place, title, image });
   if (!added.ok) return { ok: false, message: added.message, done };
   const tied = await runCommand(registry, db, user, setPlaceMap, { campaignId, place, assetId: added.value });
@@ -520,6 +549,9 @@ export async function keepLevelFile(
     const kept = await runCommand(registry, db, user, addLevelGrid, { campaignId, placeId: place.id, assetId: added.value, ...picked.grid });
     if (!kept.ok) return { ok: false, message: kept.message, done };
     done.grid = kept.target ?? null;
+    // Its doors go with it (#1791); one that doesn't go is sent again when the GM stands on the level or opens its map.
+    const dungeon = await loadBigMapLevels(db, campaignId, place);
+    if (dungeon && dungeon !== 'none') await sendLevelDoors(db, user, campaignId, dungeon);
   }
   return { ok: true, done };
 }

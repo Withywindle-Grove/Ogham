@@ -13,6 +13,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { stepTile } from './gmTiles.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -124,7 +125,7 @@ for (const size of SIZES) {
     // Purpose (92-5): the rest due waits behind the "!" as its card, "Rest is due", with Answer.
     test('the GM’s Urgent with the rest card', async ({ page }) => {
       await openGm(page, '', /The Weary Causeway/);
-      await page.getByRole('button', { name: 'Next turn' }).click();
+      await (await stepTile(page)).click();
       await door(page, 'Urgent').click();
       const pop = page.getByRole('dialog', { name: 'Urgent' });
       const answer = pop.getByRole('button', { name: 'Answer, Rest is due' });

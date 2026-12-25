@@ -27,7 +27,7 @@ export interface RumourRow {
   truth: Truth | null;
   /**
    * The id of the one place the rumour is heard at (`givenAt`; spec adventure-format, B2, #373), trimmed; absent when
-   * the row names none (heard anywhere). The GM's alone: a give carries the row's words only. Nothing reads it yet.
+   * the row names none (heard anywhere). The GM's alone: a give carries the row's words only. `rumoursPlaceId` reads it.
    */
   givenAt?: string;
 }
@@ -39,6 +39,8 @@ export interface RumourTable {
   name: string;
   /** "d8"; null when the table names no die. */
   die: string | null;
+  /** Its roll line in the book's words (`description`, 07 §7): the roll, its modifier, its reroll rule; absent without one. */
+  roll?: string;
   rows: RumourRow[];
 }
 
@@ -75,7 +77,14 @@ export function readRumourTable(packId: string, id: string, name: string, data: 
   });
   if (rows.length === 0) return null;
   const die = typeof data.die === 'string' && data.die.trim() ? data.die.trim() : typeof data.roll === 'string' && data.roll.trim() ? data.roll.trim() : null;
-  return { packId, id, name: plainLinks(name).trim() || 'Rumours', die, rows };
+  const roll = typeof data.description === 'string' ? plainLinks(data.description).trim() : '';
+  return { packId, id, name: plainLinks(name).trim() || 'Rumours', die, ...(roll ? { roll } : {}), rows };
+}
+
+/** The id of the one place a table's rumours are heard at: every row names it (`givenAt`); null when a row names none or another. */
+export function rumoursPlaceId(table: Pick<RumourTable, 'rows'>): string | null {
+  const [first] = table.rows;
+  return first?.givenAt && table.rows.every((row) => row.givenAt === first.givenAt) ? first.givenAt : null;
 }
 
 /** The key a given row is kept under (hook_sends.hook_key): "<table id>#<min>-<max>". */

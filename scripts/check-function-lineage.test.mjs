@@ -179,14 +179,20 @@ describe('the stand-in mirrors check', () => {
     expect(problems).toEqual([]);
   });
 
-  // Purpose: all 91 markers are found (39 of #1546, 3 of the review of PR 1629, E1, 2 of #1632, 1 each of #1510 and
-  // #1588, 2 of #1591, 7 of #1589, 2 of #1925, 6 of the audit's rows 70, 82, 83, 87, 90 and 92, 1 each of #1607, #1608
-  // and #1609, 2 of #2030, 1 of #1995, 2 of #2047, 6 of #996, 8 of #1002, 6 of #2140), so the real-stand-in test above is not passing on fewer; a marker
-  // added or taken away changes this count on purpose.
-  it('finds all 91 of the real stand-in\'s markers', () => {
+  // Purpose: all 275 markers are found (39 of #1546, 3 of the review of PR 1629, E1, 2 of #1632, 1 each of #1510 and
+  // #1588, 2 of #1591, 7 of #1589, 6 of the audit's rows 70, 82, 83, 87, 90 and 92, 1 each of #1607, #1608 and #1609, 2 of
+  // #2030, 1 of #1995, 2 of #2047, 8 of #2103, 4 of #2157, the Magic tab's (6 of #996, 8 of #1002, 6 of #2140), and the Scene build's: the six of #1657, the four
+  // of #1658, the four of #1659, the six of #1660, the nine of #1661, the three of #1662, the six of #1663, the seven of
+  // #1664, the ten of #1665, #1732's one, the two of #1728, the seven of #1790, the fourteen of #1791, the sixteen of
+  // #1804, the five of #1911, #1816's two, the three of #1668, the six of #1822, the nine of #1666, the four of #1924,
+  // #1673's one, #1960's one, the eleven of #1796, the four of #2037, #2042's one, #2070's one, #2082's one, the two of
+  // #1925, #1955's one, #2086's one, the seven of #2058, the two of #2105, #1682's two, #2155's one, #2113's two, the six
+  // of #2019, two more of #2098, #2164's two, #2045's one and one of the final review), so the real-stand-in test above is not passing on fewer; a
+  // marker added or taken away changes this count on purpose.
+  it('finds all 275 of the real stand-in\'s markers', () => {
     const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
     const found = readSources(join(root, 'src', 'testing'), root).flatMap((s) => readMarkers(s.text));
     expect(found.filter((m) => m.bad)).toEqual([]);
-    expect(found).toHaveLength(91);
+    expect(found).toHaveLength(275);
   });
 });

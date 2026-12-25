@@ -4,7 +4,7 @@
 // ids a route names). Tested on what the database sends a player (hard
 // rule 5). TEST project or CI's local database; invented packs, places and words. What it checks, in plain words:
 //   * after an Update renames every place of the pack, a player reads exactly what they read before it: the same ways
-//     on, names, numbers and Area; the same shared sections under the same places' names; the same numbers in the town;
+//     on, names and Area, and the GM the same numbers of them; the same shared sections under the same places' names; the same numbers in the town;
 //   * what was closed stays closed: a hidden way, a way that opens after a visit nobody made, an unexplored place's name,
 //     a number under "Elsewhere", a section taken back, a place in town the GM hides;
 //   * the same where the Update left the pack's routes naming a place by its old id;
@@ -125,14 +125,18 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
   let campaignId = '';
   let tripId = '';
 
-  const ways = async (person: Person = world.playerA) =>
-    ((await loadWaysOn(asDb(person), campaignId)) ?? [])
-      .map((w) => [w.to?.name ?? null, w.number, w.elsewhere ? 'elsewhere' : w.areaName])
+  /** A reader's ways on. No player is sent a map number (#2045), which each call checks; the one here is the GM's. */
+  const ways = async (person: Person = world.playerA) => {
+    const [read, forGm] = await Promise.all([person, world.gm].map(async (reader) => (await loadWaysOn(asDb(reader), campaignId)) ?? []));
+    expect(read!.filter((w) => w.number !== null)).toEqual([]);
+    return read!
+      .map((w) => [w.to?.name ?? null, forGm!.find((g) => g.routeId === w.routeId && g.groupNumber === w.groupNumber)!.number, w.elsewhere ? 'elsewhere' : w.areaName])
       .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  };
   const knowledge = async () => ((await loadPlayersKnowledge(asDb(world.playerA), campaignId)) ?? []).map((k) => `${k.placeName}: ${k.section.heading}`).sort();
   const share = (entryId: string, sectionAt: number, on: boolean) => ok(setKnowledgeShare, { campaignId, group: 1, packId, entryId, sectionAt, share: on });
   const undoNewest = async () => {
-    const eventId = await latestChange(asDb(world.gm), campaignId, 'placeKnowledge.eye', world.gm.id, null);
+    const eventId = await latestChange(asDb(world.gm), campaignId, 'placeKnowledge.share', world.gm.id, null);
     if (!eventId) throw new Error('nothing to undo');
     await ok(undoChange, { campaignId, eventId, authorUserId: world.gm.id });
   };
@@ -140,7 +144,7 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
   const gmSays = async (storedId: string, sectionAt: number) => {
     const chain = (await loadPlaceChain(asDb(world.gm), packId, storedId))!;
     const shares = (await loadKnowledgeShares(asDb(world.gm), campaignId))!;
-    return shareOf(shares, { group: 1, packId, entryId: chain[0]!.entryId, oldIds: oldIdsOf(chain, chain[0]!), sectionAt }) !== null;
+    return shareOf(shares, { packId, entryId: chain[0]!.entryId, oldIds: oldIdsOf(chain, chain[0]!), sectionAt }) !== null;
   };
   const goAndShow = async (id: string) => {
     const entry = ((await loadCampaignEntries(asDb(world.gm), campaignId)) ?? []).find((e) => e.kind === 'location' && e.packId === packId && e.packEntryId === id)!;
@@ -175,14 +179,14 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
     expect(must(await world.admin.from('library_entries').select('pack_entry_id').eq('pack_id', packId).eq('pack_entry_id', 'mill'))).toEqual([]);
   }, 300_000);
 
-  // Purpose: the ways on are the same after the Update: the explored weir by name and number, the loft (open since the
-  // weir was visited) by number alone, the cairn under "Elsewhere" with none; never the hidden way or the shut one.
+  // Purpose: the ways on are the same after the Update: the explored weir by name, the loft (open since the
+  // weir was visited) with none, the cairn under "Elsewhere"; the numbers of the first two for the GM only; never the hidden way or the shut one.
   it('keeps its ways on, and nothing more', async () => {
     expect(await ways()).toEqual(WAYS);
   });
 
   // Purpose: the same where the Update renamed the places but left its routes naming one by its old id: the place a way
-  // starts from, the one it leads to, or the one it opens after. The player keeps every way, name and number; the hidden
+  // starts from, the one it leads to, or the one it opens after. The player keeps every way and name, the GM every number; the hidden
   // way and the one nobody has opened stay closed.
   it.each<[string, Names[]]>([
     ['starts from', ['from']],
@@ -301,9 +305,10 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
   });
 
   // Purpose: hard rule 5 through the rename: a player of another group at the same renamed place is sent no way until it is
-  // shown to that group, then the ways without the name of the weir, which only group 1 explored; never a section shared
-  // with group 1. A signed-in user who isn't in the campaign is sent nothing at all.
-  it('sends a player of another group, and a user outside the campaign, nothing of group 1’s', async () => {
+  // shown to that group, then the ways without the name of the weir, which only group 1 explored. A section shared is
+  // everyone's in the campaign (Francis, 2026-12-23), so it reaches that player too, through the rename. A signed-in user
+  // who isn't in the campaign is sent nothing at all.
+  it('sends a player of another group the shared section and none of group 1’s ways, and a user outside the campaign nothing', async () => {
     await share('mill', 0, true);
     expect(await knowledge()).toContain('The Old Mill: The miller');
     const mill = must(await world.admin.from('places').select('id').eq('campaign_id', campaignId).eq('pack_entry_id', 'mill').single()).id as string;
@@ -317,7 +322,7 @@ describe('a place whose entry an Update renamed, as a player reads it (#465)', (
       [null, '3', 'The Fen'],
       [null, null, 'elsewhere'],
     ]);
-    expect(must(await world.playerB.db.rpc('knowledge_for_players', { campaign: campaignId }))).toEqual([]);
+    expect(must(await world.playerB.db.rpc('knowledge_for_players', { campaign: campaignId }))).toMatchObject([{ group_number: 2, place_name: 'The Old Mill', heading: 'The miller' }]);
     for (const read of ['campaign_ways_on', 'knowledge_for_players']) expect(must(await world.outsider.db.rpc(read, { campaign: campaignId }))).toEqual([]);
     expect(await ways()).toEqual(WAYS);
   });
@@ -388,33 +393,33 @@ describe("a renamed town's list, as a player reads it (#465)", () => {
     await setList(LIST);
   });
 
-  // Purpose: once the GM has hidden the market under its new id, its old line in the list reads nothing through the
-  // rename: no number and no players' name.
-  it('reads nothing through the old id of a place the GM has set under its new one', async () => {
+  // Purpose: a place shown under any of its ids is shown (town.ts, `entryOf`): the market's old line is read through the
+  // rename where the list has its new id too, hidden, and never tells the name the list keeps for the GM (#2077).
+  it('reads the old id of a place the list also has, hidden, under its new one', async () => {
     await setList({ 'place:market': entry('Market'), 'place:market-now': entry('Market', false) });
-    expect(await town()).toEqual([['place:market', 'Market', null]]);
+    expect(await town()).toEqual([['place:market', 'The Reed Market', '3']]);
     await setList(LIST);
   });
 
   // Purpose: hard rule 5 through the rename: a player of another group, at the town but not shown it, and a signed-in user
   // who isn't in the campaign, read nothing of the list group 1 reads.
   it('sends a player of another group, and a user outside the campaign, nothing of the list', async () => {
-    must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: expedition, group_number: 2, place_id: townId }).select('id'));
+    // Group 2 came to the town before it was shown to group 1: a town shown before a group comes there opens to it (gp-5, #2019).
+    must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: expedition, group_number: 2, place_id: townId, created_at: '2026-12-01T09:00:00Z' }).select('id'));
     for (const person of [world.playerB, world.outsider]) expect(must(await person.db.rpc('scene_town', { campaign: campaignId }))).toEqual([]);
     expect(await town()).toEqual(SEEN);
   });
 
-  // Purpose: an old id two places claim is no rename, and a pack taken off the campaign gives no number: the market comes
-  // under the list's own name, as before; the chapel keeps what its own row holds.
-  it('reads no rename where two places claim the old id, nor from a pack taken off the campaign', async () => {
-    const NO_MARKET = [SEEN[0], ['place:market', 'Market', null]];
+  // Purpose: an old id two places claim is no rename: the market's line is not sent, as it could only tell the name the
+  // list keeps for the GM (#2077). A pack taken off the campaign gives no number. The chapel keeps what its own row holds.
+  it('sends no line where two places claim the old id, and no number from a pack taken off the campaign', async () => {
     const other = must(
       await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: 'market-copy', name: 'Another', data: { replaces: ['market'], parentId: 'reedmouth-now', key: '8' } as never }).select('id').single(),
     );
-    expect(await town()).toEqual(NO_MARKET);
+    expect(await town()).toEqual([SEEN[0]]);
     must(await world.admin.from('library_entries').delete().eq('id', other.id as string).select('id'));
     expect(await town()).toEqual(SEEN);
     must(await world.admin.from('campaign_packs').delete().eq('campaign_id', campaignId).eq('pack_id', packId).select('id'));
-    expect(await town()).toEqual(NO_MARKET);
+    expect(await town()).toEqual([SEEN[0], ['place:market', 'The Reed Market', null]]);
   });
 });

@@ -4,7 +4,7 @@
 // (K22a; MG-4 ⚑ 1, #1034). The copies, the trigger private.copy_item_details and what it calls, checked by the
 // function-lineage check (#1546):
 // mirrors: private.copy_item_details from 20261225010000_fix_1510_undo_removal_told.sql
-// mirrors: private.same_face from 20261122100000_k22_unidentified_face.sql
+// mirrors: private.same_face from 20261226021541_fix_2157_link_marks_on_lines.sql
 // mirrors: private.item_face_data from 20261226020620_fix_2047_face_parts.sql
 // mirrors: private.face_keys from 20261226020620_fix_2047_face_parts.sql
 // mirrors: private.late_parts from 20261226020620_fix_2047_face_parts.sql
@@ -17,6 +17,7 @@
 // mirrors: private.charges_hidden_for from 20261226000000_fix_1994_rules_set_option_off.sql
 // mirrors: private.category_singular from 20261226000000_fix_1994_rules_set_option_off.sql
 // mirrors: private.unidentified_categories from 20261225160000_audit_70_categories_in_play.sql
+import { plainLinks } from '../../modules/library/linkMarks.ts';
 import { factFields, hiddenLabels, isMagicItem } from '../../modules/inventory/hiddenFacts.ts';
 import { faceCategory } from '../../modules/inventory/playerFace.ts';
 import { entryOptionSpec, optionSpecOn, specParts } from '../../modules/library/optionGate.ts';
@@ -256,8 +257,9 @@ function sameFace(a: Row, b: Row): boolean {
   // A row seeded without these columns takes the table's defaults: identified, nothing told, no look.
   const face = (line: Row) => ({
     identified: line.identified !== false,
-    told: [...new Set(Array.isArray(line.revealed_fields) ? (line.revealed_fields as string[]) : [])].sort().join(' '),
-    look: [line.appears_as ?? '', line.noticed ?? ''].join('\n'),
+    told: [...new Set(Array.isArray(line.revealed_fields) ? (line.revealed_fields as string[]).map(plainLinks) : [])].sort().join(' '),
+    // #2157: compared as plain words.
+    look: [line.appears_as, line.noticed].map((words) => plainLinks(String(words ?? ''))).join('\n'),
     item: [line.source_pack_id ?? '', line.source_entry_id ?? ''].join(' '),
   });
   const [one, two] = [face(a), face(b)];

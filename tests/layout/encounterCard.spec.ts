@@ -1,17 +1,16 @@
-// The GM's "An encounter" card with the encounter loop (EN4, #642; page 65, frames 65-1, 65-7 A and B, 65-8, 65-11 A
-// and B, 65-13 B, 65-14, approved 2026-12-05), in a real browser on the layout page's invented harbour (`&encounter=`).
-// The card waits behind the GM's "!" and is read in the Urgent pop-up (notices-for-the-gm, #1334), with its own tiers
-// (F-059; the place page's tile is checked by encounterTile.spec.ts).
-// The phone's "!" stands in its top row (#1336, 92-P5), so the card's checks and the logs run at all three sizes.
+// The encounter panel in the Urgent pop-up (scene-build SB7, "The panel"; #1679; page 97, 97-G13 and 97-G81, approved
+// 2026-12-21; until then the "An encounter" card of EN4, #642), and the encounter's lines in the log (page 65, 65-8,
+// 65-13 B, 65-14, approved 2026-12-05), in a real browser on the layout page's invented harbour (`&encounter=`).
+// The panel waits behind the GM's "!" and is read in the Urgent pop-up (notices-for-the-gm, #1334); the same panel on the
+// place page is checked by encounterStage.spec.ts.
+// The phone's "!" stands in its top row (#1336, 92-P5), so the panel's checks and the logs run at all three sizes.
 // What it checks, in plain words:
-//   * before a run (65-1; F-059's tiers, 92-12b): the table line and Change above one row of Start encounter (the
-//     accent, the horn at the left of its word, #1130) and Done (plain), equal widths (on a phone, where the words don't
-//     fit half the card, one under the other, each the card's width); a tap opens the first sheet;
-//   * after a run (encounter steps, ES3: es-2; page 78, 78-4, 78-P4, approved 2026-12-09): the results one a line, the
-//     step's plain name in a column at the left and the result in ink at the right, the unit in full ("40 feet"); the
-//     table line under them (F-059), then Again (plain) and Done (the accent) on one row, 44 px; no Message; with
-//     steps skipped (78-5 D), only Surprise and Initiative; with a 45-letter name (78-5 C), the result wraps under its
-//     own column, inside the card;
+//   * before a run: the table line and Change above Start encounter (the accent, the crossed swords at the left of its
+//     word) and Done (plain), equal widths, side by side (on a phone one under the other); a tap opens the first sheet;
+//   * after a run (es-2; page 78, 78-4): the results one a line, the step's plain name in a column at the left and the
+//     result bold in ink at the right, the unit in full ("40 feet"); the table line under them, then Reroll (plain) and
+//     Resolve encounter (the accent); with steps skipped (78-5 D), only Surprise and Initiative; with a 45-letter name
+//     (78-5 C), the result wraps under its own column, inside the panel;
 //   * the GM's log (65-8 A, 65-14): the four lines, the reaction's alone with the "Only you" mark, the closed eye and its
 //     words; a player's log (65-8 B, 65-13 B): the three lines with the name in brackets, no reaction;
 //   * nothing scrolls sideways, every tap is 44 px and 8 px apart, and axe finds no serious problem, at 1180 × 820, the
@@ -30,25 +29,25 @@ async function openScene(page: Page, state: 'before' | 'after' | 'skipped' | 'lo
   }
 }
 
-/** Opens the Urgent pop-up from the GM's "!", where the card waits (notices-for-the-gm). */
+/** Opens the Urgent pop-up from the GM's "!", where the panel waits (notices-for-the-gm). */
 async function openUrgent(page: Page) {
   await page.getByRole('button', { name: /^Urgent, \d+ waiting$/ }).click();
   await expect(page.getByRole('dialog', { name: 'Urgent' })).toBeVisible();
 }
 
-const card = (page: Page) => page.getByRole('dialog', { name: 'Urgent' }).locator('.waiting-encounter');
+const panel = (page: Page) => page.getByRole('dialog', { name: 'Urgent' }).locator('.encounter-panel');
 const FULL = ['Surprise: Lurkers surprised', 'Distance: 40 feet', 'Initiative: Party first', 'Reaction: Neutral'];
 
-/** The card's results as "<step>: <result>", one a line. */
+/** The panel's results as "<step>: <result>", one a line. */
 const results = (page: Page) =>
-  card(page)
-    .locator('.waiting-encounter__results dt')
+  panel(page)
+    .locator('.encounter-panel__results dt')
     .evaluateAll((dts) => dts.map((dt) => `${dt.textContent}: ${dt.nextElementSibling?.textContent}`));
 
-/** The boxes of the card's results: each name and each result. */
+/** The boxes of the panel's results: each name and each result. */
 const resultBoxes = (page: Page) =>
-  card(page)
-    .locator('.waiting-encounter__results dt')
+  panel(page)
+    .locator('.encounter-panel__results dt')
     .evaluateAll((dts) =>
       dts.map((dt) => {
         const box = (el: Element) => {
@@ -59,12 +58,29 @@ const resultBoxes = (page: Page) =>
       }),
     );
 
+/** The foot's buttons: their words, place, height and width. */
+const foot = (page: Page) =>
+  panel(page)
+    .locator('.encounter-panel__foot button')
+    .evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { words: el.textContent, top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), width: Math.round(r.width) };
+      }),
+    );
+
 /** The box of an element, rounded. */
 const box = async (page: Page, selector: string) =>
-  page.locator(selector).first().evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), width: Math.round(r.width) };
-  });
+  panel(page)
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    });
+
+/** The panel's right edge. */
+const rightEdge = (page: Page) => panel(page).evaluate((el) => el.getBoundingClientRect().right);
 
 for (const size of [
   { name: 'tablet', width: 1180, height: 820 },
@@ -72,93 +88,79 @@ for (const size of [
   { name: 'phone', width: 375, height: 812 },
 ] as const) {
   for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`The encounter card (${size.name}, ${size.width} px, ${scheme})`, () => {
+    test.describe(`The encounter panel in Urgent (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (65-1; F-059's tiers, 92-12b): in the Urgent pop-up too, the table line and Change stand above one row
-      // of Start encounter (the accent, the horn at the left of its word) and Done (plain), equal widths, 44 px (on a
-      // phone, one under the other, each the card's width); a tap on Start encounter opens the first sheet.
-      test('before: Start encounter the accent and Done plain on one row (a phone: one under the other) in the Urgent pop-up', async ({ page }) => {
+      /** Two buttons of one height and width, 44 px or more, side by side; on a phone one under the other. */
+      const footStands = async (page: Page, words: string[]) => {
+        const row = await foot(page);
+        expect(row.map((b) => b.words?.trim())).toEqual(words);
+        for (const b of row) expect(b.height).toBeGreaterThanOrEqual(44);
+        expect(new Set(row.map((b) => b.height)).size).toBe(1);
+        expect(Math.abs(row[0]!.width - row[1]!.width)).toBeLessThanOrEqual(1);
+        if (size.width === 375) expect(row[1]!.top).toBeGreaterThanOrEqual(row[0]!.bottom + 7);
+        else expect(Math.abs(row[0]!.top - row[1]!.top)).toBeLessThanOrEqual(1);
+        const picked = await box(page, '.encounter-panel__quiet');
+        expect(row[0]!.top).toBeGreaterThanOrEqual(picked.bottom);
+      };
+
+      // Purpose (97-G13): the table line and Change stand above Start encounter (the accent, the crossed swords at the left
+      // of its word) and Done (plain); a tap on Start encounter opens the first sheet.
+      test('before: Start encounter the accent and Done plain in the Urgent pop-up', async ({ page }) => {
         await openScene(page, 'before');
         await openUrgent(page);
-        const start = card(page).getByRole('button', { name: 'Start encounter' });
+        const start = panel(page).getByRole('button', { name: 'Start encounter' });
         await expect(start).toBeVisible();
         await expect(start).toHaveClass(/button-primary/);
         await expect(start.locator('svg')).toBeVisible();
-        await expect(card(page).getByRole('button', { name: 'Done' })).not.toHaveClass(/button-primary/);
-        const s = await box(page, '.waiting-encounter .waiting-encounter__start');
-        const d = await box(page, '.waiting-encounter .waiting-encounter__done');
-        const picked = await box(page, '.waiting-encounter .waiting-encounter__picked');
-        expect(s.height).toBeGreaterThanOrEqual(44);
-        expect(s.top).toBeGreaterThanOrEqual(picked.bottom);
-        if (size.width === 375) expect(d.top).toBeGreaterThanOrEqual(s.top + s.height);
-        else expect(Math.abs(s.top - d.top)).toBeLessThanOrEqual(1);
-        expect(Math.abs(s.width - d.width)).toBeLessThanOrEqual(1);
-        // Purpose (sitting C, C1; 65-1): the creature's row shows its stat line under its name, inside the card.
-        const statLine = card(page).locator('.book-detail .stat-line');
+        await expect(panel(page).getByRole('button', { name: 'Done' })).not.toHaveClass(/button-primary/);
+        await footStands(page, ['Start encounter', 'Done']);
+        // Purpose (sitting C, C1; 65-1): the creature's box shows its stat line under its name, inside the panel.
+        const statLine = panel(page).locator('.creature-box .stat-line');
         await expect(statLine).toBeVisible();
         await expect(statLine).toContainText('AC');
-        const row = await box(page, '.waiting-encounter .book-detail');
-        const figures = await box(page, '.waiting-encounter .book-detail .stat-line');
+        const row = await box(page, '.creature-box');
+        const figures = await box(page, '.creature-box .stat-line');
         expect(figures.top).toBeGreaterThanOrEqual(row.top);
         expect(figures.bottom).toBeLessThanOrEqual(row.bottom);
-        await card(page).scrollIntoViewIfNeeded();
+        await panel(page).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/encounter-card-before-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await start.click();
-        await expect(page.getByRole('dialog', { name: /Encounter, stage 1 of 4/ })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: 'Surprise' })).toBeVisible();
       });
 
-      // Purpose (es-2; 78-4, 78-P4): after a run the results stand where Start encounter stood, one a line, the names in
-      // one column at the left and the results in ink in one column at the right, inside the card; then the table line
-      // with Change, then one row of Again (plain) and Done (the accent), every button 44 px and on one line, on a phone
-      // too (F-059's tiers, 92-12, 92-P6; no Reveal button, its eye beside the title); no Message.
-      test('after: the results one a line, the table line under them, Again and Done on one row, Done the accent', async ({ page }) => {
+      // Purpose (es-2; 97-G81): after a run the results stand one a line, the names in one column at the left and the
+      // results in ink in one column at the right, inside the panel; then the table line with Change, then Reroll (plain)
+      // and Resolve encounter (the accent); no Start encounter and no Done.
+      test('after: the results one a line, the table line under them, Reroll and Resolve encounter, the accent', async ({ page }) => {
         await openScene(page, 'after');
         await openUrgent(page);
         await expect.poll(() => results(page)).toEqual(FULL);
-        await expect(card(page).getByRole('button', { name: 'Start encounter' })).toHaveCount(0);
-        await expect(card(page).getByRole('button', { name: /Message/ })).toHaveCount(0);
-        await expect(card(page).getByRole('button', { name: 'Done' })).toHaveClass(/button-primary/);
-        await expect(card(page).getByRole('button', { name: /^Again/ })).not.toHaveClass(/button-primary/);
-        const row = await card(page)
-          .locator('.waiting-encounter__answers > button')
-          .evaluateAll((els) => els.map((el) => ({ words: el.textContent, top: Math.round(el.getBoundingClientRect().top), height: Math.round(el.getBoundingClientRect().height) })));
-        expect(row.map((b) => b.words)).toEqual(['Again', 'Done']);
-        expect(new Set(row.map((b) => b.top)).size).toBe(1);
-        const listed = await box(page, '.waiting-encounter .waiting-encounter__results');
-        const picked = await box(page, '.waiting-encounter .waiting-encounter__picked');
+        await expect(panel(page).getByRole('button', { name: 'Resolve encounter' })).toHaveClass(/button-primary/);
+        await expect(panel(page).getByRole('button', { name: 'Reroll' })).not.toHaveClass(/button-primary/);
+        await footStands(page, ['Reroll', 'Resolve encounter']);
+        const listed = await box(page, '.encounter-panel__results');
+        const picked = await box(page, '.encounter-panel__quiet');
         expect(picked.top).toBeGreaterThanOrEqual(listed.bottom);
-        expect(row[0]!.top).toBeGreaterThanOrEqual(picked.bottom);
-        for (const b of row) expect(b.height).toBeGreaterThanOrEqual(44);
-        // Done is a plain button, its tick beside the word on one line, as tall as Again (78-4, 78-P4; sitting C fix 2).
-        const done = await card(page).getByRole('button', { name: 'Done' }).evaluate((el) => {
-          const tick = el.querySelector('svg')!.getBoundingClientRect();
-          const word = el.querySelector('span')!.getBoundingClientRect();
-          return { stacked: el.classList.contains('stacked-button'), tickRight: tick.right, wordLeft: word.left, tickMid: tick.top + tick.height / 2, wordMid: word.top + word.height / 2 };
-        });
-        expect(done.stacked).toBe(false);
-        expect(done.tickRight).toBeLessThanOrEqual(done.wordLeft + 0.5);
-        expect(Math.abs(done.tickMid - done.wordMid)).toBeLessThan(4);
-        expect(new Set(row.map((b) => b.height)).size).toBe(1);
         const lines = await resultBoxes(page);
-        const whole = await box(page, '.waiting-encounter');
+        const right = await rightEdge(page);
         expect(new Set(lines.map((l) => l.name.left)).size).toBe(1);
         expect(new Set(lines.map((l) => l.result.left)).size).toBe(1);
         for (const l of lines) {
           expect(l.result.left).toBeGreaterThan(l.name.right);
-          expect(l.result.right).toBeLessThanOrEqual(whole.right + 0.5);
+          expect(l.result.right).toBeLessThanOrEqual(right + 0.5);
         }
-        const ink = await card(page)
-          .locator('.waiting-encounter__results dd')
+        const ink = await panel(page)
+          .locator('.encounter-panel__results dd')
           .first()
           .evaluate((el) => [getComputedStyle(el).color, getComputedStyle(document.body).color]);
         expect(ink[0]).toBe(ink[1]);
-        // The whole card, its buttons' row too: 78-4 and 78-P4 draw the card. On a phone the card is taller than the
-        // screen, so the screen is made taller for the picture alone (the width, and so the layout, unchanged).
+        // The whole panel. On a phone it is taller than the screen, so the screen is made taller for the picture alone
+        // (the width, and so the layout, unchanged).
         if (size.width === 375) await page.setViewportSize({ width: size.width, height: 1600 });
-        await card(page).screenshot({ path: `test-results/layout-screens/encounter-card-after-${size.width}-${scheme}.png` });
+        await panel(page).screenshot({ path: `test-results/layout-screens/encounter-card-after-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });
@@ -168,31 +170,29 @@ for (const size of [
         await openScene(page, 'skipped');
         await openUrgent(page);
         await expect.poll(() => results(page)).toEqual(['Surprise: Both surprised', 'Initiative: Tie']);
-        await card(page).scrollIntoViewIfNeeded();
+        await panel(page).scrollIntoViewIfNeeded();
         await page.screenshot({ path: `test-results/layout-screens/encounter-card-skipped-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
       });
 
-      // Purpose (78-5 C): a 45-letter name and a long reaction wrap under their own column, inside the card; the names'
+      // Purpose (78-5 C): a 45-letter name and a long reaction wrap under their own column, inside the panel; the names'
       // column stays lined up; 0 reads "0 feet".
       test('long: a 45-letter name wraps under its column', async ({ page }) => {
         await openScene(page, 'long');
         await openUrgent(page);
         await expect.poll(() => results(page)).toEqual([
-          'Surprise: No surprise',
+          'Surprise: No one surprised',
           'Distance: 0 feet',
           'Initiative: Bartholomew Reedwater-Finch of the Lower Fens first',
           'Reaction: Friendly, offers help or company and a seat by the fire',
         ]);
         const lines = await resultBoxes(page);
-        const whole = await box(page, '.waiting-encounter');
+        const right = await rightEdge(page);
         expect(new Set(lines.map((l) => l.result.left)).size).toBe(1);
-        for (const l of lines) expect(l.result.right).toBeLessThanOrEqual(whole.right + 0.5);
+        for (const l of lines) expect(l.result.right).toBeLessThanOrEqual(right + 0.5);
         if (size.width === 375) expect(lines[2]!.result.height).toBeGreaterThan(lines[0]!.result.height);
-        // The whole card, its buttons' row too: 78-4 and 78-P4 draw the card. On a phone the card is taller than the
-        // screen, so the screen is made taller for the picture alone (the width, and so the layout, unchanged).
         if (size.width === 375) await page.setViewportSize({ width: size.width, height: 1600 });
-        await card(page).screenshot({ path: `test-results/layout-screens/encounter-card-long-${size.width}-${scheme}.png` });
+        await panel(page).screenshot({ path: `test-results/layout-screens/encounter-card-long-${size.width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

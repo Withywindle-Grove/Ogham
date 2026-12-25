@@ -22,12 +22,13 @@ import {
   checkWhenWords,
   checkNameOf,
   noCampHere,
-  noEncountersWords,
   oldIdsOf,
+  ownCheckOf,
   placeCheckOf,
   placeRulesOf,
   readPlaceRules,
-  rollsItsTable,
+  regionAllows,
+  regionSwitchPlace,
   switchOf,
   tablesOf,
   ruleButtonFromRead,
@@ -104,6 +105,12 @@ describe("a place's rules (pf-12, pf-12d)", () => {
     expect(chainOf([loopA, loopB], 'pack-reed', 'loop-a').map((e) => e.entryId)).toEqual(['loop-a', 'loop-b']);
   });
 
+  // Purpose: a link with blanks around it is followed, as loadPlaceChain follows it: a cut chain would miss the switches of the places above (#2064).
+  it('run up through a link with blanks around it', () => {
+    const inner = entry('weir-house', 'The Weir House', { parentId: ' drowned-harbour ' });
+    expect(chainOf([...ALL, inner], 'pack-reed', 'weir-house').map((e) => e.entryId)).toEqual(['weir-house', 'drowned-harbour', 'saltwick-island']);
+  });
+
   it("are open to players unless the pack keeps them for the GM (never opened, rp-3); the GM's eye closes any other (mc-51)", () => {
     const chain = chainOf(ALL, 'pack-reed', 'the-jetty');
     const open = (switches: RuleSwitch[]) => placeRulesOf(chain, switches).map((r) => [r.rule.id, r.open]);
@@ -129,6 +136,49 @@ describe("a place's own check (rg-4, pf-12b, rg-5)", () => {
     expect(found?.check.chance).toEqual({ die: 'd6', on: [1] });
     expect(placeCheckOf(chain, [sw('drowned-harbour', 'encounterCheck', 'inForce', false)])?.inForce).toBe(false);
     expect(placeCheckOf(chain, [sw('drowned-harbour', 'encounterCheck', 'inForce', true)])?.inForce).toBe(true);
+  });
+
+  // Purpose (#1663; SB8): the Region's Encounters and Resting switches are read nearest first, either way round, and each
+  // is its own; none set is on. The answer says whose switch it was.
+  it("reads a Region's switch from the narrowest place that sets it", () => {
+    const chain = chainOf(ALL, 'pack-reed', 'the-jetty');
+    const region = (entryId: string, which: 'encounters' | 'resting', value: boolean) => sw(entryId, which, which, value);
+    const read = (switches: RuleSwitch[], which: 'encounters' | 'resting' = 'encounters') => {
+      const { on, owner } = regionAllows(chain, switches, which);
+      return [on, owner?.entryId ?? null];
+    };
+    expect(read([])).toEqual([true, null]);
+    expect(read([region('drowned-harbour', 'encounters', false)])).toEqual([false, 'drowned-harbour']);
+    expect(read([region('drowned-harbour', 'encounters', false), region('the-jetty', 'encounters', true)])).toEqual([true, 'the-jetty']);
+    expect(read([region('the-jetty', 'encounters', false), region('drowned-harbour', 'encounters', true)])).toEqual([false, 'the-jetty']);
+    expect(read([region('drowned-harbour', 'encounters', false)], 'resting')).toEqual([true, null]);
+  });
+
+  // Purpose (#1680; SB8, "the region or area the party is in"): a tap on a Region's switch is kept for the nearest Area or
+  // Region, though a wider one has the switch, and for a nearer place that has it already, since that one counts; with
+  // neither type in the chain it is the outermost place; each switch is its own.
+  it("keeps a tap on a Region's switch for the nearest Area or Region", () => {
+    const typed = (e: ChainEntry, type: string): ChainEntry => ({ ...e, data: { ...e.data, type } });
+    const chain = [typed(jetty, 'location'), typed(harbour, 'area'), typed(island, 'region')];
+    const region = (entryId: string, which: 'encounters' | 'resting') => sw(entryId, which, which, false);
+    const place = (places: ChainEntry[], switches: RuleSwitch[] = []) => regionSwitchPlace(places, switches, 'encounters')?.entryId ?? null;
+    expect(place(chain)).toBe('drowned-harbour');
+    expect(place([chain[0]!, chain[2]!])).toBe('saltwick-island');
+    expect(place(chain, [region('saltwick-island', 'encounters')])).toBe('drowned-harbour');
+    expect(place(chain, [region('the-jetty', 'encounters')])).toBe('the-jetty');
+    expect(place(chain, [region('the-jetty', 'resting')])).toBe('drowned-harbour');
+    expect(place([jetty, harbour])).toBe('drowned-harbour');
+    expect(place([])).toBeNull();
+  });
+
+  // Purpose (#1663; SB8): with encounters off the check in force is a "none" of the place whose switch it is, so nothing
+  // comes due; the card's own toggle still reads the place's own check.
+  it('is a "none" in force where encounters are off; the place\'s own check stays for its toggle', () => {
+    const chain = chainOf(ALL, 'pack-reed', 'the-jetty');
+    const offHere = [sw('the-jetty', 'encounters', 'encounters', false)];
+    expect(placeCheckOf(chain, offHere)).toMatchObject({ none: true, inForce: true, replaces: true, switchedOff: true, owner: { entryId: 'the-jetty' } });
+    expect(ownCheckOf(chain, offHere)).toEqual(placeCheckOf(chain, []));
+    expect(placeCheckOf([jetty], offHere), 'a place with no check of its own').toMatchObject({ none: true, inForce: true });
   });
 
   // Purpose (review of #726): the nearest place's check decides, so a spot with its own plain check under a region
@@ -173,16 +223,6 @@ describe("a place's own check (rg-4, pf-12b, rg-5)", () => {
     expect([checkNameOf('', '  '), checkNameOf(' Gulls ', 'Encounters'), checkNameOf('', 'Encounters ')]).toEqual(['Encounter check', 'Gulls', 'Encounters']);
   });
 
-  // Purpose (B9; p2p-19): a check with a table and no chance is a roll on the table; one with a chance, one with no
-  // table, and one whose chance comes from the terrain are not.
-  it('is a roll on its table when it names a table and has no chance', () => {
-    const at = (check: Record<string, unknown>) => rollsItsTable(placeCheckOf([entry('x', 'X', { encounterCheck: check })], [])!.check);
-    expect(at({ tableId: 'harbour-encounters' })).toBe(true);
-    expect(at({ tableId: 'harbour-encounters', chance: { die: 'd6', on: [1] } })).toBe(false);
-    expect(at({})).toBe(false);
-    expect(at({ tableId: 'harbour-encounters', byTerrain: true })).toBe(false);
-  });
-
   // Purpose (G-27, dg-1, dg-2, dg-17 finding 6): a pack's "none" is a check that stands in for the setting's and never
   // comes due. It sits in the chain where a check sits: the nearest place decides, so it covers the places inside it,
   // a place inside with its own check decides for itself, and a "none" place inside a place whose check says
@@ -219,17 +259,13 @@ describe("a place's own check (rg-4, pf-12b, rg-5)", () => {
       expect(found.check.chance).toEqual({ die: 'd6', on: [1, 2] });
     });
 
-    // Purpose (dg-3, dg-17 findings 2 and 4; gpp-15): the card reads "No encounters here." with whose rule it is only,
-    // the pack's sentence behind an ⓘ and not in its line, with a sentence or without; switched off, "Encounters as
-    // usual here." and that the setting's check applies again.
-    it('is said on its card: on, whose rule it is, the pack’s sentence left to the ⓘ; off, encounters as usual', () => {
+    // Purpose (dg-3): the check keeps the pack's own sentence and whose it is; a stored switch turned off still puts it
+    // out of force.
+    it('keeps the pack’s sentence and its owner, and a stored switch still turns it off', () => {
       const on = placeCheckOf(chainOf(NONE, 'pack-reed', 'the-quay'), [])!;
-      expect(on.sentence).toBe('The harbour watch keeps the quay quiet.');
-      expect(noEncountersWords(on, "the setting's Wandering encounters")).toEqual({ title: 'No encounters here.', line: '1. The Quay’s own rule.' });
-      const bare = placeCheckOf([entry('the-docks', 'The Docks', { encounterCheck: { none: true } })], [])!;
-      expect(noEncountersWords(bare, "the setting's encounter check").line).toBe('The Docks’ own rule.');
+      expect([on.sentence, on.owner.name, on.inForce]).toEqual(['The harbour watch keeps the quay quiet.', '1. The Quay', true]);
       const off = placeCheckOf(chainOf(NONE, 'pack-reed', 'the-quay'), [sw('the-quay', 'encounterCheck', 'inForce', false)])!;
-      expect(noEncountersWords(off, "the setting's Wandering encounters")).toEqual({ title: 'Encounters as usual here.', line: "The setting's Wandering encounters applies here again, until you switch this back." });
+      expect([off.none, off.inForce]).toEqual([true, false]);
     });
 
     it('is no check at all when `none` isn’t true', () => {
