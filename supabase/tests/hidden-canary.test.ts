@@ -155,6 +155,7 @@ import { importPack, updatePack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
 import { addPackPicture } from '../../src/modules/library/packPictures.ts';
 import { keepSceneSecrets, LURKER, mayReadScene, SCENE_SECRETS, sceneSecretsIn, suggestPaths, type SceneRun, type SceneTools } from './hiddenCanaryScene.ts';
+import { keepLaterSecrets } from './hiddenCanaryLater.ts';
 import { runSql } from './sqlQuery.mjs';
 import { sqlTarget } from './sqlTarget.ts';
 import { STORE_DOOR } from '../../src/testing/scenarios/gullTower.ts';
@@ -374,7 +375,7 @@ let stairPackId = '';
 let gridId = '';
 let hooksSent = 0;
 /** The new Scene's secrets as its steps left them (#1959). */
-const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '' };
+const sceneRun: SceneRun = { rows: new Map(), places: [], packId: '', gridId: '', laterPackId: '', laterGridId: '', town: '' };
 const itemEntries = new Map<number, string>();
 let wrenRef: CharacterRef;
 
@@ -834,13 +835,17 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   pack: () => sceneRun.packId,
   the_kind: () => 'statBlock',
   the_entry: () => LURKER,
+  // The visit of the Scene's town (#2098); no visit's id until the party comes there.
+  visit: () => sceneRun.town || '00000000-0000-0000-0000-000000000000',
 };
-/** A read of one level is asked for the plan's level and for the one with the Scene's doors (#1959), once each has a map. */
-const levels = () => [gridId, sceneRun.gridId].filter(Boolean).map((grid) => ({ grid }));
+/** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
+const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId].filter(Boolean).map((grid) => ({ grid }));
 /** Reads that answer nothing with their defaults, each with the arguments it is asked with (#1959). */
 const ASKED_AGAIN: Record<string, () => Record<string, unknown>[]> = {
   // The GM's eyes on the dagger's properties, by its place in the mill's treasure.
   magic_item_rows: () => [{ the_place: sceneRun.places[0], item_key: '0:thing' }],
+  // What a pack said of its ways and places, for each pack with a level (#1955).
+  door_shape: () => [sceneRun.packId, sceneRun.laterPackId].filter(Boolean).map((pack) => ({ pack })),
 };
 
 /**
@@ -853,7 +858,6 @@ const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: st
 
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
 const NOT_SWEPT: Record<string, string> = {
-  town_parts_shown: "reads one town visit's shown parts by the visit's id; this world has no town",
   weather_die: "reads a weather table's die by the table's id; holds no item or status",
 };
 
@@ -1057,9 +1061,9 @@ async function planOnTheMap() {
   const visit = must(await world.admin.from('group_places').select('id').eq('campaign_id', campaignId).eq('place_id', place).eq('moved_on', false).eq('undone', false).single()).id as string;
   // A trap of the cellar whose row is shown, answered as the trap card names it, with the kept number (#2070).
   await did(recordCheck, { campaignId, record: { checkKey: trapKey(visit, 'hazard-0'), name: 'The loose step in Q7Y0002', source: 'location', outcome: 'hit', modifiers: [], secret: false } });
-  // A piece of the cellar is shown too: without one, players are sent no way on and no town list (a book row alone does not
-  // count there).
-  const piece = must(await world.admin.from('place_pieces').insert({ campaign_id: campaignId, place_id: place, kind: 'clue', body: 'A dry shelf.' }).select('id').single()).id as string;
+  // A piece of the cellar is shown too: without one, players are sent no town list. A book row alone counts for the ways on
+  // since the Scene's final review (N7), not for that list.
+  const piece = must(await world.admin.from('place_pieces').insert({ campaign_id: campaignId, place_id: place, kind: 'clue', body: 'A dry shelf, Q7Z0063.' }).select('id').single()).id as string;
   must(await world.admin.from('piece_shows').insert({ campaign_id: campaignId, group_place_id: visit, piece_id: piece, group_number: 1 }).select('id'));
   // One picture of a place's text is shown; the diagram beside it is refused (#2043).
   for (const mapId of ['fen-art-lamps', 'fen-art-door', 'fen-crop-bins']) await did(addPackPicture, { packId: stairPackId, ownerUserId: world.gm.id, mapId, type: mapId.includes('crop') ? 'crop' : 'art', image: new Blob([mapId], { type: 'image/png' }) });
@@ -1212,9 +1216,10 @@ beforeAll(async () => {
   veiledPlace = await meetTheVeiledOne();
   // The Scene's secrets (#1959): those that need the party elsewhere before the plan, the suggested paths after it.
   readCatalogue();
-  const tools: SceneTools = { world, registry, userOf, did, sweepHere };
+  const tools: SceneTools = { world, registry, userOf, did, as: (person, command, input) => as(person, command, input, crypto.randomUUID()), sweepHere };
   const sceneBegun = Date.now();
   await keepSceneSecrets(tools, sceneRun, statusWords(OWN.caught), statusWords(OWN.woken));
+  await keepLaterSecrets(tools, sceneRun);
   seconds.scene = (Date.now() - sceneBegun) / 1000;
   for (const [index, order] of [[OWN.caught, 'put on by a rule'], [OWN.woken, 'put on by a bad night']] as const) outcomes.push({ ...own(index, order), kind: 'status' });
   await planOnTheMap();
@@ -1228,7 +1233,7 @@ beforeAll(async () => {
   // The GM reads every canary: proof that each kind a player never reads is there to be found.
   await sweepAs(world.gm, 'the GM', gm);
   console.log(
-    `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s, the 8 of their own in ${seconds.own.toFixed(1)} s, the Scene's secrets with 4 sweeps on the way in ${seconds.scene.toFixed(1)} s; ` +
+    `hidden canary (${FULL ? 'full' : 'day'} set): ${ITEM_ORDERS.length} item and ${STATUS_ORDERS.length} status sequences in ${seconds.actions.toFixed(1)} s, the 8 of their own in ${seconds.own.toFixed(1)} s, the Scene's secrets with 7 sweeps on the way in ${seconds.scene.toFixed(1)} s; ` +
       `swept ${readables.length} tables and views and ${reads.filter(sweepable).length} of ${reads.length} read functions for 2 players in ${seconds.sweep.toFixed(1)} s ` +
       `(${players.answered.size} reads answered, ${players.failed.length} failed; the GM's sweep: ${gm.answered.size} answered, ${gm.failed.length} failed). ` +
       `Steps run: ${[...ran].map(([a, n]) => `${a} ${n}`).join(', ')}. ` +
@@ -1270,7 +1275,7 @@ function readCatalogue() {
 afterAll(async () => {
   if (!world) return;
   await world.admin.from('campaign_packs').delete().eq('campaign_id', world.campaignId);
-  for (const pack of [packId, statusPackId, stairPackId, sceneRun.packId, ...ownPackIds]) if (pack) await world.admin.from('packs').delete().eq('id', pack);
+  for (const pack of [packId, statusPackId, stairPackId, sceneRun.packId, sceneRun.laterPackId, ...ownPackIds]) if (pack) await world.admin.from('packs').delete().eq('id', pack);
   await tearDownWorld(world);
 }, 300_000);
 
@@ -1434,7 +1439,7 @@ describe('the hidden-values canary (#1496)', () => {
     const both = { ...players, hits: [...onTheWay.hits, ...players.hits] };
     expect(Object.entries(SCENE_SECRETS).flatMap(([index, { what, told, tells }]) => told.filter((who) => !readsScene(both, index, `player ${who} `, tells)).map((who) => `player ${who}: ${what}`))).toEqual([]);
     // The sweeps on the way read something at each place, for each player: a shown row, there or at a place before it.
-    for (const place of ['the mill', 'the loft', 'the pit', 'the level']) for (const who of ['A', 'B']) expect(readsScene(onTheWay, '32', `player ${who} at ${place}`, 'function '), `player ${who} reads a shown row at ${place}`).toBe(true);
+    for (const place of ['the mill', 'the loft', 'the pit', 'the level', 'the market', 'the hut, split', 'the lower floor']) for (const who of ['A', 'B']) expect(readsScene(onTheWay, '32', `player ${who} at ${place}`, 'function '), `player ${who} reads a shown row at ${place}`).toBe(true);
     // Of the level with the hidden door, shown and hidden again (#1791), each player reads the store's door alone, blocked,
     // so shut, with no state; and no room's number, of the two entered no more than of the cistern (#2045).
     for (const person of [world.playerA, world.playerB]) {
