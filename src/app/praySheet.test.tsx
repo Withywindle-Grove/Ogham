@@ -9,7 +9,7 @@
 //   2. Each tap saves the choice with no toast, and turning the tab's Same as today switch off opens Pray.
 //   3. The rule book opens Magic rules at Divine magic.
 //   4. In disfavour the pop-up opens with the standing: "The Lantern Saint is displeased.", when and why the GM set it,
-//      and the penalty in words (−1 to rolls, words only: B1); a reduced level counts its new number; a withheld level
+//      and the penalty in words (−1 to attack, words only: B1); a reduced level counts its new number; a withheld level
 //      says so in its tile's spoken name, and its spells' grey plus says by whom; the rule book is at Deity disfavour.
 //   5. In disfavour, a tap saves nothing at a withheld level.
 //   5b. A choice over a level's new count (chosen before the GM reduced it) stays as it stands while another level is
@@ -119,7 +119,7 @@ async function openPray(user: ReturnType<typeof userEvent.setup>) {
   return within(await screen.findByRole('dialog', { name: 'Pray' }));
 }
 
-/** Displeased on day 4 (4 Thawmonth): −1 to rolls, level 1 cut to 1 a day, level 2 withheld, for burning the shrine. */
+/** Displeased on day 4 (4 Thawmonth): −1 to attack, level 1 cut to 1 a day, level 2 withheld, for burning the shrine. */
 const DISPLEASED = { favoured: false, since: 3 * DAY, rolls: 1, spells_a_day: [{ level: 2, count: 0 }, { level: 1, count: 1 }], why: 'Left the shrine burning.', atone: 'Rebuild it.' };
 
 const tiles = (sheet: Awaited<ReturnType<typeof openPray>>) => within(sheet.getByRole('group', { name: 'Spell levels' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
@@ -175,7 +175,7 @@ describe('Disfavour in Pray (MP-4; 84-D2)', () => {
     const sheet = await openPray(user);
     const notice = sheet.getByRole('note');
     expect(notice.textContent).toBe(
-      ' The Lantern Saint is displeased. Your GM set this on 4 Thawmonth: “Left the shrine burning.” You take −1 to rolls, level 1 gives 1 a day and level 2 spells are withheld until you atone.',
+      ' The Lantern Saint is displeased. Your GM set this on 4 Thawmonth: “Left the shrine burning.” You take −1 to attack, level 1 gives 1 a day and level 2 spells are withheld until you atone.',
     );
     expect(sheet.getByRole('button', { name: 'Deity disfavour rules' })).toBeTruthy();
     // The reduced level counts its new number; the withheld one says so in its spoken name, with no embers.
@@ -232,10 +232,10 @@ describe('Pray’s words', () => {
       lead: 'The Lantern Saint is displeased.',
       body: 'Your GM set this on 4 Thawmonth. Level 2 spells are withheld until you atone.',
     });
-    // Only −X to rolls and the GM's other words; no date known.
+    // Only −X to attack and the GM's other words; no date known.
     expect(displeasedWords('Old Mother Mire', only({ rolls: 2, other: 'No light after dark.' }), null, 'patron')).toEqual({
       lead: 'Old Mother Mire is displeased.',
-      body: 'Your GM set this. You take −2 to rolls until you atone. No light after dark.',
+      body: 'Your GM set this. You take −2 to attack until you atone. No light after dark.',
     });
     expect(displeasedWords(null, only({}), null, 'patron').lead).toBe('Your patron is displeased.');
     expect(displeasedWords(null, only({}), null, 'circle').lead).toBe('Your circle is displeased.');

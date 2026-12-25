@@ -2,7 +2,7 @@
 // spells for the next rest, from the class's list with the patron's swaps. The choice and its saves are `useRestChoice`'s, the drawing
 // `SpellLevelsSheet`'s; Memorise shares both. While the patron is displeased a warning Notice stands over the levels
 // (84-D2, led by the patron's icon in disfavour, MGT12 #2134: page 104 draws no Pray in disfavour), a reduced level counts its new number,
-// and a withheld level's spells are grey. The −X to rolls is words only (sitting B, B1).
+// and a withheld level's spells are grey. The −X to attack is words only (sitting B, B1).
 import { useEffect, useState } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
@@ -33,13 +33,13 @@ const listed = (parts: readonly string[]) => (parts.length < 2 ? (parts[0] ?? ''
  * The disfavour Notice's words (84-D2): its lead, "The Lantern Saint is displeased."; then "Your GM set this on 4
  * Thawmonth: “Left the shrine burning.”" (the date and the GM's why each only where known), and what the penalty does
  * until the caster atones: "Level 2 spells are withheld until you atone.", with a reduced level ("level 1 gives 1 a
- * day") and −X to rolls in words only (B1); then the GM's other penalty in their words.
+ * day") and −X to attack in words only (B1); then the GM's other penalty in their words.
  */
 export function displeasedWords(patron: string | null, standing: PatronStanding, since: string | null, said: string): { lead: string; body: string } {
   const by = patronInSentence(patron, said);
   const cuts = [...standing.spellsADay].sort((a, b) => a.level - b.level);
   const clauses = [
-    ...(standing.rolls !== null && standing.rolls > 0 ? [`you take −${standing.rolls} to rolls`] : []),
+    ...(standing.rolls !== null && standing.rolls > 0 ? [`you take −${standing.rolls} to attack`] : []),
     ...cuts.map((c) => (c.count === 0 ? `level ${c.level} spells are withheld` : `level ${c.level} gives ${c.count} a day`)),
   ];
   const set = `Your GM set this${since ? ` on ${since}` : ''}${standing.why ? `: “${standing.why}”` : '.'}`;
