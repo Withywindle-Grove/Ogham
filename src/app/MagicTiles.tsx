@@ -184,8 +184,8 @@ export function MagicTiles({
               </Tile>
             );
           case 'serves':
-            // The patron's name and its icon (MP-5; 84-N1; MGT12) open the patron's pop-up (84-N1, its Full entry the whole entry,
-            // RC-8's 84-N4): the whole tile is the tap, with a chevron.
+            // The patron's name and its icon (MP-5; 84-N1; MGT12) open the patron's page (104-F1): the whole tile is the tap,
+            // with a chevron.
             {
               const named =
                 serves === null ? (

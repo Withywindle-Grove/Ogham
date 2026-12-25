@@ -5,7 +5,7 @@ import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { castClosesFirstSpells, castSpell, chooseSpells, firstSpellsOpen, uncastSpell } from '../modules/characters/magicState.ts';
 import { castingKindOf, magicTabView } from '../modules/characters/magicTabView.ts';
-import { magicChapter, chapterSection } from '../modules/characters/magicChapter.ts';
+import { magicChapter } from '../modules/characters/magicChapter.ts';
 import { castKey } from '../modules/characters/magicState.ts';
 import { savesOf } from '../modules/characters/play.ts';
 import { leftWords, lightState, secondsLeft } from '../modules/expedition/lightPlay.ts';
@@ -29,7 +29,6 @@ import type { characterFigures } from './fromSetting.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import { SaveSheet, saveSheetInput, savedFigure } from './FigureSheets.tsx';
 import { PatronEntrySheet } from './PatronEntrySheet.tsx';
-import { PatronPopUp } from './GmPatronParts.tsx';
 import { useServesStanding } from './patronStandingRead.ts';
 import { MagicHead, MagicTiles, type Running } from './MagicTiles.tsx';
 import { saveChoice, usePlayNow } from './choiceSaves.ts';
@@ -173,7 +172,7 @@ export function MagicTab({
   const play = usePlayNow(choiceOwner, row, false);
   const [open, setOpen] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
-  const [sheet, setSheet] = useState<null | { kind: 'rules'; at: string | null } | { kind: 'lists' } | { kind: 'book' } | { kind: 'patron' | 'patronEntry'; patron: Patron } | { kind: 'save' } | { kind: 'turn' }>(null);
+  const [sheet, setSheet] = useState<null | { kind: 'rules'; at: string | null } | { kind: 'lists' } | { kind: 'book' } | { kind: 'patron'; patron: Patron } | { kind: 'save' } | { kind: 'turn' }>(null);
   const slots = slotsOf(figures.filled);
   const caster = !!figures.klass?.spellcasting && slots.some((n) => n > 0);
   // A spell's facts as the class reads them, shared with Prepare (`spellFacts`: the list's own range or duration, its
@@ -385,9 +384,8 @@ export function MagicTab({
       )}
       {sheet?.kind === 'save' && saveTile && saveSheet && <SaveSheet save={saveTile.save} {...saveSheet} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'patron' && (
-        <PatronPopUp db={db} user={user} slots={slots} character={character} setting={setting} patron={sheet.patron} onRead={setStanding} onFullEntry={() => setSheet({ kind: 'patronEntry', patron: sheet.patron })} onRules={chapter.length > 0 ? () => setSheet({ kind: 'rules', at: chapterSection(chapter, 'disfavour') }) : null} onClose={() => setSheet(null)} />
+        <PatronEntrySheet {...{ db, user, character, setting, figures, play, chapter, slots, standing, onChanged }} patron={sheet.patron} onRead={setStanding} onClose={() => setSheet(null)} />
       )}
-      {sheet?.kind === 'patronEntry' && <PatronEntrySheet patron={sheet.patron} setting={setting} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'turn' && turning && <TurnSheet {...{ db, user, setting, character, play, turning, onChanged }} onClose={() => setSheet(null)} />}
       {blocked.sheet}
     </>

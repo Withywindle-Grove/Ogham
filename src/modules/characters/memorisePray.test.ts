@@ -9,8 +9,8 @@
 //      way's casting back; the GM's set keeps it; the normal way can't spend a casting memorised reversed.
 //   4. The rest cuts a reduced or withheld level to its count, keeps the chosen order, and with no book at hand keeps
 //      what is still in memory and the choice; the GM's rest prompt shows and writes the same.
-//   5. The standing reads in words only while disfavoured: "−1 to rolls", "level 2 spells withheld", "level 1: 1 a day",
-//      then the GM's own words; Why and To atone only when written.
+//   5. The standing reads in words only while disfavoured, a sentence each: "−1 to attack.", "Level 1: 1 a day.",
+//      "Level 2 spells are withheld.", then the GM's own words; Why and To atone only when written.
 //   6. Memorise offers the book at hand, a two-way choice for a spell whose way is memorised, a duplicate refusal where
 //      the class forbids one; with no book at hand it offers nothing and keeps what is in memory.
 //   7. Pray offers the list it is given (with the patron's swaps), says a reversible spell is chosen at the cast, lowers
@@ -158,12 +158,12 @@ describe("the patron's standing in words (purpose 5)", () => {
     expect(standingCut(null)).toEqual([]);
   });
 
-  it('disfavoured: the penalty a line each, levels in order, then the other words; Why and To atone as written', () => {
+  it('disfavoured: the penalty a sentence each, levels in order, then the other words; Why and To atone as written', () => {
     const view = standingView(disfavour({ rolls: 1, spellsADay: [{ level: 2, count: 0 }, { level: 1, count: 1 }], other: 'No lantern may burn near the altar', why: 'Left the shrine dark in Thawmonth', atone: null }));
     expect(view).toEqual({
       favoured: false,
       since: 3600,
-      penalty: ['−1 to rolls', 'level 1: 1 a day', 'level 2 spells withheld', 'No lantern may burn near the altar'],
+      penalty: ['−1 to attack.', 'Level 1: 1 a day.', 'Level 2 spells are withheld.', 'No lantern may burn near the altar'],
       why: 'Left the shrine dark in Thawmonth',
       atone: null,
     });
@@ -225,7 +225,7 @@ describe('Memorise and Pray (purposes 6 and 7)', () => {
     const standing = disfavour({ spellsADay: [{ level: 1, count: 1 }, { level: 2, count: 0 }] });
     const play = { prepared: [normal('mend-wounds', 1), normal('lamp-of-the-saint', 2)], chosen: null, spellsCast: {} };
     const view = spellSheetView(input({ klass: divine, candidates: new Map([[1, ['mend-wounds', 'sense-the-wicked']], [2, ['lamp-of-the-saint']]]), wholeList: true, standing, play }));
-    expect(view.standing?.penalty).toEqual(['level 1: 1 a day', 'level 2 spells withheld']);
+    expect(view.standing?.penalty).toEqual(['Level 1: 1 a day.', 'Level 2 spells are withheld.']);
     expect(view.levels.map((l) => [l.level, l.slots, l.normal, l.reduced, l.withheld, l.full, l.empty])).toEqual([
       [1, 1, 2, true, false, true, 0],
       [2, 0, 1, false, true, true, 0],

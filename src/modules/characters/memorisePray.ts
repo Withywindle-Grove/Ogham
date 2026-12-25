@@ -23,8 +23,8 @@ export interface StandingView {
   /** The campaign clock's seconds when favoured last changed; null when never set. */
   since: number | null;
   /**
-   * The penalty, a line each, while disfavoured ("−1 to rolls", "level 2 spells withheld", "level 1: 1 a day", then the
-   * GM's other words); none in favour (turning favoured on clears them; a row stored favoured with words keeps them unseen, mt-34).
+   * The penalty, a sentence each, while disfavoured ("−1 to attack.", "Level 2 spells are withheld.",
+   * "Level 1: 1 a day.", then the GM's other words); none in favour (turning favoured on clears them; a row stored favoured with words keeps them unseen, mt-34).
    */
   penalty: string[];
   /** The GM's words, each only when written and only while disfavoured (story 34). */
@@ -32,14 +32,14 @@ export interface StandingView {
   atone: string | null;
 }
 
-/** One cut level in words: "level 2 spells withheld" (0), "level 1: 1 a day". */
-const cutWords = (c: LevelCut) => (c.count === 0 ? `level ${c.level} spells withheld` : `level ${c.level}: ${c.count} a day`);
+/** One cut level in words: "Level 2 spells are withheld." (0), "Level 1: 1 a day." (104-F3). */
+const cutWords = (c: LevelCut) => (c.count === 0 ? `Level ${c.level} spells are withheld.` : `Level ${c.level}: ${c.count} a day.`);
 
 /** The standing as read (MP-1's `readStanding`), with its penalty in words; in favour, nothing but that. */
 export function standingView(standing: PatronStanding): StandingView {
   if (standing.favoured) return { favoured: true, since: standing.since, penalty: [], why: null, atone: null };
   const penalty = [
-    ...(standing.rolls !== null && standing.rolls > 0 ? [`−${standing.rolls} to rolls`] : []),
+    ...(standing.rolls !== null && standing.rolls > 0 ? [`−${standing.rolls} to attack.`] : []),
     ...[...standing.spellsADay].sort((a, b) => a.level - b.level).map(cutWords),
     ...(standing.other ? [standing.other] : []),
   ];

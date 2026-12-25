@@ -4,11 +4,11 @@
 // with the real commands, as the GM opens a player's Magic tab from Players. Invented names only (hard rule 2): the
 // Fen Rules, Brother Aldo a Lantern Warden (divine, 2 spells a day at level 1, 1 at level 2) serving the Lantern Saint,
 // or the Ash Demon. Purposes, each a plain sentence:
-//   1. In favour (84-N2b) the GM's pop-up has "Favoured" with its switch on, glowing gold, "Patron deity" and "Served
-//      by" with no "Standing", and at its foot the rules link and Done; no Penalty, Why or To atone, no "Set by your
-//      GM." and no Full entry.
-//   2. Switching Favoured off saves disfavour at once with no toast: the heading's icon and the tile's show it, the
-//      switch glows once, and Penalty, Why (optional) and To atone (optional) show.
+//   1. In favour the GM's pop-up, opened from the standing on the patron's page (#2136), has "Favoured" with its switch
+//      on, glowing gold; its foot's link opens the rule on disfavour over it, and Done goes back to the page; no Penalty,
+//      Why or To atone.
+//   2. Switching Favoured off saves disfavour at once with no toast: the heading, the page's standing and the tile's
+//      icon show it, the switch glows once, and Penalty, Why (optional) and To atone (optional) show.
 //   3. −X to rolls saves a penalty of 1, its stepper shows "−1" and steps to "−2"; Other takes words; Why and To atone
 //      save their words when left; each change saves at once.
 //   4. Reduced spellcasting opens its sheet (84-N3): a level a row, "normally 2 a day", its stepper from 0 up to the
@@ -107,37 +107,41 @@ const row = () => world.tables.patron_standings[0]!;
 
 async function openPopUp(user: ReturnType<typeof userEvent.setup>, patron = 'The Lantern Saint') {
   await user.click(serves());
-  return await screen.findByRole('dialog', { name: patron });
+  const page = await screen.findByRole('dialog', { name: patron });
+  await user.click(await within(page).findByRole('button', { name: /^(Favoured|Disfavoured)$/ }));
+  return await screen.findByRole('dialog', { name: /^(Favoured|Disfavoured)$/ });
 }
 
 const favouredSwitch = (popUp: HTMLElement) => within(popUp).getByRole('switch', { name: 'Favoured' });
 
 describe('the GM’s patron pop-up (MP-6; 84-N2, 84-N2b)', () => {
-  it('1. in favour: Favoured on and gold, the facts without Standing, the rules link and Done; nothing else', async () => {
+  it('1. in favour: Favoured on and gold, the rule behind its link, and Done back to the page; nothing else', async () => {
     const { user } = await aldoAsGm();
     const popUp = await openPopUp(user);
     const card = within(popUp);
     const toggle = favouredSwitch(popUp);
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(toggle.className).toContain('switch--favoured');
-    expect(popUp.querySelector('.patron-sheet__facts')!.textContent).toBe('Patron deityServed by Brother Aldo');
     expect(card.queryByText('Penalty')).toBeNull();
     expect(card.queryByLabelText('Why (optional)')).toBeNull();
     expect(card.queryByLabelText('To atone (optional)')).toBeNull();
-    expect(card.queryByText('Set by your GM.')).toBeNull();
-    expect(card.queryByRole('button', { name: 'Full entry ›' })).toBeNull();
-    expect(card.getByRole('button', { name: 'Rules: Deity disfavour ›' })).toBeTruthy();
+    await user.click(card.getByRole('button', { name: 'Rules: Deity disfavour ›' }));
+    const rule = within(await screen.findByRole('dialog', { name: 'Deity disfavour' }));
+    expect(rule.getByText('A displeased patron withholds.')).toBeTruthy();
+    await user.click(rule.getByRole('button', { name: 'Close' }));
     await user.click(card.getByRole('button', { name: 'Done' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'The Lantern Saint' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Favoured' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'The Lantern Saint' })).toBeTruthy();
   });
 
-  it('2. Favoured off: saved at once, no toast; the icons show it, the switch glows once, Penalty, Why and To atone show', async () => {
+  it('2. Favoured off: saved at once, no toast; the heading, the page and the tile show it, the switch glows once, Penalty, Why and To atone show', async () => {
     const { user } = await aldoAsGm();
     const popUp = await openPopUp(user);
     await user.click(favouredSwitch(popUp));
     await waitFor(() => expect(row().favoured).toBe(false));
     expect(favouredSwitch(popUp).getAttribute('aria-checked')).toBe('false');
-    await waitFor(() => expect(within(popUp.querySelector('h2')!).getByRole('img', { name: 'Patron, in disfavour' })).toBeTruthy());
+    await waitFor(() => expect(popUp.querySelector('h2')!.textContent).toBe('Disfavoured'));
+    expect(within(screen.getByRole('dialog', { name: 'The Lantern Saint' })).getByRole('button', { name: 'Disfavoured' })).toBeTruthy();
     expect(within(serves()).getByRole('img', { name: 'Patron, in disfavour' })).toBeTruthy();
     expect(favouredSwitch(popUp).parentElement!.className).toContain('reveal-glow');
     expect(within(popUp).getByRole('group', { name: 'Penalty' })).toBeTruthy();

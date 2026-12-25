@@ -220,6 +220,9 @@
   --open-book-width: 1000px;
   --open-book-height: 640px;
   --open-book-fold: 264px;
+  /* The same book with words on both pages (104-F1): its size; its fold is in the middle. */
+  --open-pages-width: 1148px;
+  --open-pages-height: 788px;
   /* The widest centred card (the picture pop-up, mc-43). */
   --card-widest: 1120px;
   /* A place in town's left column in two columns (the picture, then the keeper's box; page 19 TW2), scaled with the

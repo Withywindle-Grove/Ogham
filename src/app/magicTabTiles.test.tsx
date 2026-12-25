@@ -20,10 +20,9 @@
 //   7. Running now says "Nothing running"; after a cast of a spell that brings light it names the light, its time left,
 //      and opens the spell's sheet.
 //   8. A divine caster's tab has the "Divine caster" chip, Pray, and Serves with the patron's name.
-//   9. (RC-8 #986; 84-N4; MP-5 #993) A tap on Serves opens the patron's pop-up, whose Full entry › opens the patron's
-//      whole entry from its pack, word for word, in the book
-//      format (the built `patronEntry`): its title, blurb, symbol, strictures, prayer, spells and garb, and its source
-//      line naming the pack; a plain ✕ closes it.
+//   9. (#2136; 104-F1) A tap on Serves opens the patron's page: a patron whose pack gives its fields alone reads as its
+//      entry does (the built `patronEntry`), its title, blurb, symbol, strictures, prayer, spells and garb, and its
+//      source line naming the pack; a plain ✕ closes it.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -336,17 +335,14 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     expect(bento().getByText('The Lantern Saint')).toBeTruthy();
   });
 
-  it('Serves: the whole tile opens the patron’s pop-up, whose Full entry opens the entry from its pack, word for word, closed by a plain ✕ (RC-8, 84-N4; MP-5)', async () => {
+  it('Serves: the whole tile opens the patron’s page, its fields word for word, closed by a plain ✕ (#2136; 104-F1)', async () => {
     const user = await caster('divine');
     const tile = bento().getByRole('button', { name: /^Serves/ });
     expect(within(tile).getByText('The Lantern Saint')).toBeTruthy();
     await user.click(tile);
-    const popUp = await screen.findByRole('dialog', { name: 'The Lantern Saint' });
-    await user.click(within(popUp).getByRole('button', { name: 'Full entry ›' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Full entry ›' })).toBeNull());
     const sheet = await screen.findByRole('dialog', { name: 'The Lantern Saint' });
     const entry = within(sheet);
-    // The book format (the built `patronEntry`): the title line, the blurb, each heading in the pack's words.
+    // The title under the name, the blurb, each field in the pack's words.
     expect(entry.getByText('Warden of the last light')).toBeTruthy();
     expect(entry.getByText('Keeper of the marsh lights.')).toBeTruthy();
     expect(entry.getByText('A horn lantern, shuttered on one side.')).toBeTruthy();

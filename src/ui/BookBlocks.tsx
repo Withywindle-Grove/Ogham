@@ -55,7 +55,10 @@ export function BookBlocks({ text, tableOf, links }: { text: RuleTextBlocks; tab
       case 'lead':
         return (
           <p className="book-line">
-            <span className="book-label">{plainLinks(block.lead)}</span> <BookWords text={block.text} links={links} />
+            <span className="book-label">
+              <BookWords text={block.lead} links={links} />
+            </span>{' '}
+            <BookWords text={block.text} links={links} />
           </p>
         );
       case 'p':

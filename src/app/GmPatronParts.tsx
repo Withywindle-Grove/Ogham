@@ -1,19 +1,18 @@
 // The GM's parts of the patron's pop-up (loop 9b, MP-6 #994; spec magic-tab-memorise-and-pray, Solution: The patron's
 // standing, stories 42 to 55; page 84, frames 84-N2, 84-N2b and 84-N3, approved 2026-12-10, mt-27, mt-37). On the GM's
-// device the pop-up (`PatronSheet`, MP-5) takes these in its `gm` slot:
+// device the standing's pop-up (`PatronStandingSheet`) holds these, until the GM's own form is built (#2137):
 //   GmPatronParts             "Favoured" with its switch (on: favoured, glowing gold); while off, Penalty (−X to rolls
 //                             with a stepper, Reduced spellcasting, Other with words; pick any), Why (optional) and To
 //                             atone (optional). Favoured is the default state with no notes: turning it on clears
 //                             the penalty, the level counts and the words (Francis, 19 Dec 2026); the log's Undo brings
 //                             them back.
 //   ReducedSpellcastingSheet  84-N3: a stepper a spell level of the class, "normally 2 a day", 0 withholds; Done.
-//   PatronPopUp               the Magic tab's door: the player's pop-up, with the GM's parts on the GM's device.
 // Each change saves at once through `setPatronStanding` (MP-1). No toast: every change shows in place (06, Toasts with
 // Undo, table 92-T, as #1337 sorted the Magic tab); the changed control glows once (`useTapGlow`) and the log keeps its
 // Undo. A refusal is the pop-up from the tapped control (`sayFailed`). A demon patron works the same way: nothing here
 // reads the patron's kind.
-import { useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
-import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { setPatronStanding, type PatronStanding, type SpellsADay, type StandingSet } from '../modules/characters/patronStanding.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
@@ -21,7 +20,6 @@ import { Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { Chip, ListRow, RowList, Stepper, Switch } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { PatronSheet } from './PatronSheet.tsx';
 import { RestSheetFoot } from './RestSheet.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
@@ -302,19 +300,5 @@ export function ReducedSpellcastingSheet({
         <RestSheetFoot rules={null} buttons={[{ label: 'Done', icon: 'tick', onClick: onClose, primary: true }]} />
       </div>
     </Dialog>
-  );
-}
-
-/**
- * The patron's pop-up as the Magic tab opens it: the player's (MP-5), and on the GM's device with the GM's parts in its
- * `gm` slot (84-N2). `slots`: the class's spells a day by level.
- */
-export function PatronPopUp({ user, slots, ...sheet }: ComponentProps<typeof PatronSheet> & { user: CurrentUser; slots: readonly number[] }) {
-  const gm = isGm(user, sheet.character.campaignId);
-  return (
-    <PatronSheet
-      {...sheet}
-      {...(gm ? { gm: (standing: PatronStanding, saved: (s: PatronStanding) => void) => <GmPatronParts db={sheet.db} user={user} character={sheet.character} standing={standing} saved={saved} slots={slots} /> } : {})}
-    />
   );
 }
