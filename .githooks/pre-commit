@@ -7,7 +7,7 @@
 #    `Checked-tree: <that tree>`, skips the full check: that tree already passed it (scripts/checked-tree.mjs; retro of
 #    the log words trial, finding 1). Every other merge, and every other commit, runs it.
 #    After a full check (or a known tree), the tree is recorded, and commit-msg adds the trailer.
-#    A trial on two loops' ticket branches, in the cloud only (scripts/github-check.mjs names the loops and is the
+#    A trial on three loops' ticket branches, in the cloud only (scripts/github-check.mjs names the loops and is the
 #    switch; docs/testing.md, The GitHub check trial): the quick check runs here, and the full check is a GitHub run on
 #    the pushed commit. Such a commit gets no trailer; a merge of it whose tree is its own skips the full check only
 #    when that exact commit's GitHub run is green.
@@ -59,8 +59,8 @@ fi
 #    A merge whose tree already passed the full check (the known tree above) repeats only the test files it changes,
 #    5 times, or none: the related run took 28 minutes on a one-word merge (dungeon turn retro, finding 3). Any merge
 #    that brings a new tree still repeats its related tests (the race guard).
-#    On the Scene, scripts/github-repeats.mjs may leave these runs to GitHub, five side by side (#1913; docs/testing.md,
-#    The five runs on GitHub): a cloud ticket branch leaves them out, and scene-build takes that branch without them only
+#    On the Scene and the Magic tab, scripts/github-repeats.mjs may leave these runs to GitHub, five side by side (#1913; docs/testing.md,
+#    The five runs on GitHub): a cloud ticket branch leaves them out, and the loop's own branch takes it without them only
 #    when they are green on that exact commit. No answer from the script means the related tests run here.
 #    A merge that owes no repeats gets the trailer `Repeats-settled: <tree>` (scripts/checked-tree.mjs).
 if [ -n "$MERGED" ] && [ "$(git symbolic-ref -q --short HEAD)" != "main" ] &&
