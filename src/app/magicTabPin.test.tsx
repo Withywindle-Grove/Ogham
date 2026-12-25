@@ -89,7 +89,7 @@ describe('the Pin star on a spell’s sheet (Magic tab; #164, pss-6)', () => {
   it('shows the star beside ✕, pins with no toast (the star fills and glows), and the tab keeps listing the spell', async () => {
     const { user, level, campaign, me } = await reedOnTheMagicTab();
     await user.click(await level.findByRole('button', { name: /^Marsh light, / }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Marsh light' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Marsh light, 1 of 1 left today' }));
     const star = sheet.getByRole('button', { name: 'Pin to top' });
     expect(star.getAttribute('aria-pressed')).toBe('false');
     expect(sheet.getByRole('button', { name: 'Close' })).toBeTruthy();
@@ -114,7 +114,7 @@ describe('the Pin star on a spell’s sheet (Magic tab; #164, pss-6)', () => {
   it('unpins when tapped again, with no toast; the log’s Undo pins it back', async () => {
     const { user, level, campaign, me } = await reedOnTheMagicTab();
     await user.click(await level.findByRole('button', { name: /^Marsh light, / }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Marsh light' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Marsh light, 1 of 1 left today' }));
     await user.click(sheet.getByRole('button', { name: 'Pin to top' }));
     await user.click(await sheet.findByRole('button', { name: 'Unpin' }));
     await waitFor(() => expect(pins()).toEqual([]));
@@ -127,7 +127,7 @@ describe('the Pin star on a spell’s sheet (Magic tab; #164, pss-6)', () => {
   it('a spell with no casting left still opens its sheet with the star (psb-4)', async () => {
     const { user, level } = await reedOnTheMagicTab();
     await user.click(await level.findByRole('button', { name: 'Hush, cast' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Hush' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Hush, 0 of 1 left today' }));
     await user.click(sheet.getByRole('button', { name: 'Pin to top' }));
     await waitFor(() => expect(pins()).toEqual([{ kind: 'spell', key: 'hush' }]));
     expect(screen.queryByText('Hush pinned to the top')).toBeNull();

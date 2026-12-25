@@ -76,6 +76,15 @@ describe("the Magic tab's pack fields (#1738)", () => {
     expect(notes.join(' ')).toMatch(/usage should be.*scrollCopy\.onFailure should be.*scrollCopy\.when should be/);
   });
 
+  // Purpose (#1293): a reversed form's own text may be words, blocks, or either by class; anything else is named.
+  it('notes a reversed text that is neither words nor blocks', () => {
+    const notesOf = (text) => magicTabNotes(fen({ spells: [{ id: 'mist', reversed: { name: 'Clear air', text } }] }));
+    for (const text of ['The mist parts.', { blocks: [{ p: 'The mist parts.' }] }, { 'reed-speaker': 'The mist parts.', warden: { blocks: [{ p: 'It lifts.' }] } }]) expect(notesOf(text)).toEqual([]);
+    for (const text of [7, '', ['The mist parts.'], {}, { 'reed-speaker': 7 }]) {
+      expect(notesOf(text)).toEqual([`spells: "mist": reversed.text should be words or { blocks: [...] }, or one of these for each class id.`]);
+    }
+  });
+
   // Purpose: a section mark whose heading the chapter lacks is named; so is one with no kind of caster.
   it('notes a section heading that is not in the chapter', () => {
     const magic = { text: { blocks: [{ h: 'Praying for spells' }] }, sections: [{ heading: 'Turning', castingTypes: ['divine'] }, { heading: 'Praying for spells' }] };

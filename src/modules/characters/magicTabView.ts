@@ -3,7 +3,8 @@
 // (`slotsOf`, `livePins`, `patronOf`, `spellsKnown`, `nextReady`, the saves) and never repeats. No words: the screens
 // hold them. The turning tile's data comes from the turning reader (RC-2), passed in as it is.
 import type { Filled } from '../library/fills.ts';
-import { forClass } from './firstSpells.ts';
+import type { RuleText } from '../library/ruleText.ts';
+import { forClass, ruleTextFor } from './firstSpells.ts';
 import { nextReady } from './magicState.ts';
 import { countSpells, magicTabLevels, type MagicTabLevel, type MagicTabRow, type SpellCount, type TabCantrips } from './magicView.ts';
 import type { Save } from './play.ts';
@@ -143,16 +144,18 @@ export function spellReverse(data: Record<string, unknown> | null, classKeys: re
 }
 
 /**
- * A reversible spell's reversed form as the pack writes it (07, a5-7): `reversed: { name, range?, duration? }`, its
- * own figures for this class or list, `reversedName` read as `reversed.name`. Each '' where the pack writes none.
+ * A reversible spell's reversed form as the pack writes it (07, a5-7): `reversed: { name, range?, duration?, text? }`,
+ * its own figures and words (#1293) for this class or list, `reversedName` read as `reversed.name`. Each '' where the
+ * pack writes none, and `text` null.
  */
-export function reversedForm(data: Record<string, unknown>, classKeys: readonly string[]): { name: string; range: string; duration: unknown } {
+export function reversedForm(data: Record<string, unknown>, classKeys: readonly string[]): { name: string; range: string; duration: unknown; text: RuleText | null } {
   const own = forClass(data.reversed, classKeys);
   const reversed = isRecord(own) ? own : {};
   return {
     name: text(forClass(data.reversedName, classKeys)) || text(forClass(reversed.name, classKeys)),
     range: text(forClass(reversed.range, classKeys)),
     duration: forClass(reversed.duration, classKeys) ?? '',
+    text: ruleTextFor(reversed.text, classKeys),
   };
 }
 
