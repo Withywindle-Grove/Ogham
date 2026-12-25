@@ -570,6 +570,14 @@ export function SceneTime({
   // Whether "Waiting for you" holds what waits (the GM's place page, or one loading).
   const panelOn = useWaitingPanelOn();
   const busy = useRef(false);
+  /** What waits for the running save to end (`freed`): a repair the app owes, which no tap would make again. */
+  const waitingForFree = useRef<(() => void)[]>([]);
+  /** The running save has ended: the next tap may save, and what waited goes on. */
+  const free = () => {
+    busy.current = false;
+    waitingForFree.current.splice(0).forEach((go) => go());
+  };
+  const freed = () => new Promise<void>((go) => waitingForFree.current.push(go));
   /** The reveals an encounter's end took back, by the encounter: the Undo that brings it back shows them again. */
   const takenAtEnd = useRef(new Map<string, readonly CheckReveal[]>());
   // Today's weather (M5b; ruled 2026-10-30, D1, S2-1, A8–A12): the players' card, folding away (the Weather fact keeps it, S15);
@@ -1065,7 +1073,7 @@ export function SceneTime({
     // before it was sent, not logged, or a tap the queue gave up on at its limit) raises the counts here. `context`: a
     // GM ruling's reason (Give XP's Why, LU6), on the log line.
     const { value: result, answered } = await runAnswered((requestId) => runCommand(registry, db, user, command, input, { ...context, requestId }), () => setVersion((v) => v + 1));
-    busy.current = false;
+    free();
     if (!answered) {
       setVersion((v) => v + 1);
       logChanged();
@@ -1223,7 +1231,7 @@ export function SceneTime({
     if (busy.current) return null;
     busy.current = true;
     const kept = await loadCampaignSettings(db, campaign.id);
-    busy.current = false;
+    free();
     if (!kept) {
       refusal.failed(SETTINGS_UNREAD_WORDS);
       return null;
@@ -1471,7 +1479,7 @@ export function SceneTime({
       show({ text: rolledBackWords(done, plan.seconds, { unit, units }), error: done.stopped !== null });
       return null;
     } finally {
-      busy.current = false;
+      free();
     }
   }
 
@@ -1686,9 +1694,13 @@ export function SceneTime({
     return !!done;
   }
 
-  /** The Undo of a take-back: each reveal's words shown again (check.showWords), one after the other. */
+  /**
+   * The Undo of a take-back: each reveal's words shown again (check.showWords), one after the other. Another save may be
+   * running by then (a tap on Next turn while the encounter came back): it waits for that one, never drops the words.
+   */
   async function showAgain(taken: readonly CheckReveal[]) {
     for (const reveal of taken) {
+      while (busy.current) await freed();
       const made = await act(showCheckWords, { campaignId: campaign.id, resultId: reveal.checkResultId, words: reveal.words }, () => REVEAL_FAILED);
       if (made) setReveals((was) => [made, ...was.filter((r) => r.id !== made.id)]);
     }
