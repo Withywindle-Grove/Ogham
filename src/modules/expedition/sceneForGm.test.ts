@@ -10,11 +10,10 @@
 // The place, the travel, the rest and the camp (ST3c, #1203), turned by gmPlaceOf:
 //   4. Where the expedition under way started, the newest place rows and the region of the first group's place, as
 //      loadStartPlace, loadRecentPlaceRows and loadRegionNow gave them; an answer with none gives none.
-//   5. The party is in a settlement only when each group's newest visit stands in one (loadLastPlaces, fno-1).
-//   6. The parts both Scenes read are turned as the players' read turns them; the recharging lines keep only those
+//   5. The parts both Scenes read are turned as the players' read turns them; the recharging lines keep only those
 //      that recharge; the secret timers, the people who enter the weather and who went are turned row by row; a trap
 //      reads as its row says, and as armed with none (#1796).
-//   7. Move on starts from the slice's rows with no read of its own: the expedition's visits only, and the first
+//   6. Move on starts from the slice's rows with no read of its own: the expedition's visits only, and the first
 //      group's place; a place that is not a pack's gives nothing.
 // Invented names only.
 import { describe, expect, it } from 'vitest';
@@ -121,7 +120,7 @@ describe("the GM's place, travel, rest and camp from his Scene's one read (ST3c,
     expect(['plank', 'net'].map((row) => trapStateOf(placed.trapStates, 'place-jetty', row))).toEqual(['sprung', 'armed']);
   });
 
-  // Purpose 7.
+  // Purpose 6.
   it("starts Move on from the slice's rows with no read: the expedition's visits and the first group's place", async () => {
     const db = new Proxy({}, { get: () => () => Promise.reject(new Error('no read expected')) }) as unknown as Db;
     const from = { visits: [visit(1, 'place-jetty', '2026-12-01T11:00:00Z'), { ...visit(1, 'place-old', '2026-12-01T12:00:00Z'), expedition_id: 'other' }], places: [place('place-jetty', 'pack-reed')], wayStates: [] };
