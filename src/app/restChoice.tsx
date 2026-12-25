@@ -1,16 +1,14 @@
-// The rest sheets' choice (loop 9b; MP-3 #991 built it for Memorise, MP-4 #992 shares it with Pray; spec
-// magic-tab-memorise-and-pray, The screens; page 84, 84-C1, 84-D1, 84-D2). What both sheets keep and do, so Pray
-// reuses Memorise's and never copies it: the choice being made (from what the next rest would bring), the facts
-// (`spellSheetView`, after the patron's penalty), + and − with their pop-ups, a reversible row's way, the spell's own
-// panel, and the two saves, the foot's button (Memorise or Pray) and Same as today, each closing the sheet with a toast
-// and Undo. Nothing is saved until one of them: ✕ leaves the choice as it was (84-R1).
-import { useEffect, useRef, useState } from 'react';
+// What Memorise and Pray both keep and do (specs/magic-tab.md, MGT8; page 104, 104-C1 to C5; first built in loop 9b): the
+// levels (`spellSheetView`, after the patron's penalty and without the spells of lost books), + and − with their pop-ups, a reversible row's way, and
+// the spell's own panel. Each tap saves the whole choice through `choiceSaves.ts` (#1991), which keeps it on a slow line
+// and after ✕. No tap, no save: the next rest then brings the same spells. No toast but a failed save's (Undo is in the Log).
+import { useState } from 'react';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
-import { chooseSpells, firstSpellsOpen, nextReady } from '../modules/characters/magicState.ts';
+import { chooseSpells, nextReady } from '../modules/characters/magicState.ts';
 import { chooseOneFewer, chooseOneMore } from '../modules/characters/magicView.ts';
-import { spellSheetView, type SpellSheetLevel, type SpellSheetStep } from '../modules/characters/memorisePray.ts';
+import { lostBooksOf, spellSheetView, type SpellSheetLevel, type SpellSheetStep } from '../modules/characters/memorisePray.ts';
 import type { PatronStanding } from '../modules/characters/patronStanding.ts';
 import { preparedProblem, slotsOf, type CharacterPlay, type PreparedSpell } from '../modules/characters/playState.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
@@ -19,13 +17,13 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { EntryPanel } from '../ui/creation.tsx';
 import { RuleText } from '../ui/RuleText.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
-import { saveChoice, usePlayNow, type Choice } from './choiceSaves.ts';
+import { saveChoice, usePlayNow } from './choiceSaves.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { fullGroup } from './listLevelGroup.ts';
-import { fullLevelWhy, noneChosenTitle, noneChosenWhy, prepareSource } from './PrepareScreen.tsx';
-import type { RowWay } from './RestSheet.tsx';
+import { fullLevelWhy, prepareSource } from './PrepareScreen.tsx';
 import { registry } from './services.ts';
 import { spellFacts } from './spellFacts.ts';
+import { withheldWhy, type RowWay } from './SpellLevelsSheet.tsx';
 
 type Figures = ReturnType<typeof characterFigures>;
 
@@ -34,13 +32,6 @@ export const duplicateTitle = (spell: string) => `${spell} is chosen`;
 /** `verb`: the sheet's own word, "memorise" or "pray for". */
 export const duplicateWhy = (who: string, spell: string, verb = 'memorise') => `${who} can ${verb} ${spell} only once.`;
 
-/** The toasts (stories 12, 13 and 27), each with Undo. */
-export const MEMORISED_TOAST = 'Chosen for your next rest';
-export const READY_NOW_TOAST = 'Your spells are ready';
-export const SAME_AS_TODAY_TOAST = 'Today’s spells again at your next rest';
-/** Same as today when today's spells no longer fit the slots (Prepare's refusal, in today's words). */
-export const TODAY_NO_LONGER_FITS = 'Today’s spells no longer fit your slots. Choose again.';
-
 export function useRestChoice({
   db,
   user,
@@ -48,10 +39,9 @@ export function useRestChoice({
   setting,
   figures,
   play: row,
-  onClose,
   onChanged,
-  bookAtHand = true,
   standing = null,
+  withheldBy = '',
   verb = 'memorise',
 }: {
   db: Db;
@@ -60,59 +50,51 @@ export function useRestChoice({
   setting: CampaignSetting;
   figures: Figures;
   play: CharacterPlay;
-  onClose: () => void;
   onChanged: () => void;
-  /** Whether the book is with the caster (84-C2). Until loop 9c's book state, the one book always is. */
-  bookAtHand?: boolean;
-  /** The patron's standing (Pray, 84-D2): its penalty lowers or withholds levels. */
+  /** The patron's standing (Pray): its penalty lowers or withholds levels. */
   standing?: PatronStanding | null;
+  /** The patron as said in a sentence ("the Lantern Saint"), for a withheld level's why. */
+  withheldBy?: string;
   /** The sheet's word in the duplicates pop-up: "memorise" or "pray for". */
   verb?: string;
 }) {
   const toast = useToast();
   const blocked = useBlockedSheet();
   const [open, setOpen] = useState<{ spell: string; level: number } | null>(null);
-  // The choice being made, from what the next rest would bring (the choice, or today's spells); saved only by the foot.
-  // The choice as it stands, though its save is on its way or the row on screen is from before it (#1991).
+  // The choice as it stands, though its save is on its way or the row on screen is from before it (#1991): quick taps
+  // build on each other.
   const owner = { db, userId: user.id, campaignId: character.campaignId, characterId: character.id };
   const play = usePlayNow(owner, row);
-  const [draft, setDraft] = useState<PreparedSpell[]>(() => [...nextReady(play)]);
   // The way picked on a reversible row with nothing chosen yet, by "level:spell", for its next +.
   const [ways, setWays] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const busy = useRef(false);
-  // A save may answer after this sheet was closed: it must not close the one opened since.
-  const onScreen = useRef(false);
-  useEffect(() => {
-    onScreen.current = true;
-    return () => void (onScreen.current = false);
-  }, []);
-  const close = () => {
-    if (onScreen.current) onClose();
-  };
   const slots = slotsOf(figures.filled);
   const facts = spellFacts(setting, figures, character);
   const source = prepareSource(setting, figures, character);
   const group = source.cantrips?.group.ready === 'prepared' ? source.cantrips.group : null;
   const glimmers = group ? { level: group.level, size: group.size, title: facts.levelTitle(group.level) } : null;
   const spells = setting.all.filter((e) => e.kind === 'spell');
-  const casting: unknown = figures.klass?.spellcasting;
-  const listId = typeof casting === 'object' && casting !== null && 'listId' in casting && typeof casting.listId === 'string' ? casting.listId : '';
-  const atOnce = firstSpellsOpen(play);
+  const casting = figures.klass?.spellcasting && typeof figures.klass.spellcasting === 'object' ? (figures.klass.spellcasting as Record<string, unknown>) : {};
+  const listId = typeof casting.listId === 'string' ? casting.listId : '';
+  const books = casting.type === 'book' ? lostBooksOf(character.spellBooks ?? character.spellBook) : null;
+  const nameOf = (spell: string, level: number) => facts.choiceOf(spell, level, facts.packSpells.has(spell)).name;
   const view = spellSheetView({
     klass: figures.klass,
-    play: { prepared: play.prepared, chosen: draft, spellsCast: play.spellsCast },
+    play,
     slots,
     candidates: source.candidates,
     packSpells: facts.packSpells,
-    wholeList: source.wholeList,
     cantrips: group,
+    ...(books ? { lost: books.lost } : {}),
+    nameOf,
     spellData: (spell) => entryByRef(spells, 'spell', spell)?.data ?? null,
     classKeys: [character.classRef ?? '', listId].filter(Boolean),
-    bookAtHand,
     standing,
   });
+  const withheldLevels = new Set(view.levels.filter((l) => l.withheld).map((l) => l.level));
+  // What a tap builds on and saves: what the next rest would bring, without what is out of the caster's reach (a spell
+  // of a lost book, and any at a level the patron withholds, which the rest would cut).
+  const choice = nextReady(play).filter((p) => !books?.lost(p.spell) && !withheldLevels.has(p.level));
   const who = character.name.trim() || 'This character';
-  const nameOf = (spell: string, level: number, inPack = facts.packSpells.has(spell)) => facts.choiceOf(spell, level, inPack).name;
   const key = (spell: string, level: number) => `${level}:${spell}`;
 
   const wayOf = (step: SpellSheetStep, level: number): RowWay => {
@@ -121,72 +103,31 @@ export function useRestChoice({
     return reversed === step.count ? 'reversed' : reversed === 0 ? 'normal' : null;
   };
 
+  /** Sends a tap's save in its turn. Refused or unanswered: said at once, and the row is read again. */
+  async function save(next: PreparedSpell[]) {
+    const { result, quiet } = await saveChoice(owner, row, next, (signal) => runCommand(registry, db, user, chooseSpells, { character, chosen: next, slots, glimmers }, { signal }));
+    if (quiet) return;
+    if (!result.ok) toast({ text: result.message, error: true });
+    onChanged();
+  }
+
   function more(step: SpellSheetStep, l: SpellSheetLevel) {
-    const name = nameOf(step.spell, l.level, step.inPack);
+    const name = nameOf(step.spell, l.level);
+    if (step.refusal === 'withheld') return blocked.explain(`${name} is withheld`, withheldWhy(withheldBy));
     if (step.refusal === 'duplicate') return blocked.explain(duplicateTitle(name), duplicateWhy(who, name, verb));
     const full = l.group ? fullGroup(who, l, facts.levelTitle(l.level), (n) => facts.countOf(l.level, n)) : { title: `${facts.levelTitle(l.level)} is full`, why: fullLevelWhy(who, l) };
     if (step.refusal) return blocked.explain(full.title, full.why);
     const reversed = step.way !== null && wayOf(step, l.level) === 'reversed';
-    const next = chooseOneMore(draft, step.spell, l.level, slots, glimmers, reversed);
-    if (!next) return blocked.explain(full.title, preparedProblem([...draft, { spell: step.spell, level: l.level }], slots, glimmers) ?? full.why);
-    setDraft(next);
+    const next = chooseOneMore(choice, step.spell, l.level, slots, glimmers, reversed);
+    if (!next) return blocked.explain(full.title, preparedProblem([...choice, { spell: step.spell, level: l.level }], slots, glimmers) ?? full.why);
+    void save(next);
   }
 
-  function fewer(step: SpellSheetStep, l: SpellSheetLevel) {
-    if (step.count === 0) {
-      const name = nameOf(step.spell, l.level, step.inPack);
-      return blocked.explain(noneChosenTitle(name), noneChosenWhy(who, name, atOnce));
-    }
-    setDraft(chooseOneFewer(draft, step.spell, l.level));
-  }
-
-  // A reversible spell's way (84-C1): every copy chosen at the level takes it, and the next + adds that way.
+  // A reversible spell's way: every copy chosen at the level takes it, and the next + adds that way.
   function way(step: SpellSheetStep, l: SpellSheetLevel, reversed: boolean) {
     setWays((was) => new Map(was).set(key(step.spell, l.level), reversed));
-    setDraft((list) => list.map((p) => (p.spell === step.spell && p.level === l.level ? { spell: p.spell, level: p.level, ...(reversed ? { reversed: true as const } : {}) } : p)));
-  }
-
-  /** Saves `chosen` (null: Same as today), closes, and toasts where it went, with Undo putting back what was there. */
-  async function save(chosen: Choice) {
-    if (busy.current) return;
-    busy.current = true;
-    // In its turn after any save of the choice still on its way (#1991).
-    const send = (choice: Choice) => saveChoice(owner, row, choice, (signal) => runCommand(registry, db, user, chooseSpells, { character, chosen: choice, slots, glimmers }, { signal }));
-    const { result, before, quiet } = await send(chosen);
-    busy.current = false;
-    if (quiet) return close();
-    if (!result.ok) {
-      toast({ text: result.message, error: true });
-      return onChanged();
-    }
-    onChanged();
-    close();
-    // Undo puts back what was saved before: the choice, or today's spells while the first ones are open (fsr-1).
-    toast({
-      text: chosen === null ? SAME_AS_TODAY_TOAST : result.value.atOnce ? READY_NOW_TOAST : MEMORISED_TOAST,
-      onUndo: () =>
-        void send(before).then((undone) => {
-          if (undone.quiet) return;
-          if (!undone.result.ok) toast({ text: undone.result.message, error: true });
-          onChanged();
-        }),
-    });
-  }
-
-  /**
-   * The foot's Memorise or Pray: saves the choice. A level the patron withholds keeps nothing (84-D2): its spells, out
-   * of sight there, are left out of what is saved, as the rest would cut them.
-   */
-  function choose() {
-    const withheld = new Set(view.levels.filter((l) => l.withheld).map((l) => l.level));
-    void save(draft.filter((p) => !withheld.has(p.level)));
-  }
-
-  function sameAsToday() {
-    // Nothing chosen: the next rest already brings today's spells back (the switch is on).
-    if (play.chosen === null) return onClose();
-    if (!view.sameAsToday.fits) return blocked.explain('Same as today', TODAY_NO_LONGER_FITS);
-    void save(null);
+    if (step.count === 0 || wayOf(step, l.level) === (reversed ? 'reversed' : 'normal')) return;
+    void save(choice.map((p) => (p.spell === step.spell && p.level === l.level ? { spell: p.spell, level: p.level, ...(reversed ? { reversed: true as const } : {}) } : p)));
   }
 
   const shown = open ? facts.choiceOf(open.spell, open.level, facts.packSpells.has(open.spell)) : null;
@@ -206,30 +147,26 @@ export function useRestChoice({
 
   return {
     view,
-    facts,
-    source,
-    atOnce,
-    nameOf,
-    /** The props `RestSheet` takes for the rows. */
-    rows: {
-      view,
+    /** The props that `SpellLevelsSheet` takes for its tiles and rows, and its pop-ups (the spell's panel, a refusal's why). */
+    sheet: {
+      levels: view.levels,
+      emptyBook: source.emptyBook && !books?.every,
+      everyBookLost: books?.every ?? false,
       levelTitle: facts.levelTitle,
+      manyOf: facts.manyOf,
       nameOf,
-      lineOf: (spell: string, level: number, inPack: boolean) => facts.lineOf(facts.choiceOf(spell, level, inPack)),
+      lineOf: (spell: string, level: number) => facts.lineOf(facts.choiceOf(spell, level, facts.packSpells.has(spell))),
       wayOf: (step: SpellSheetStep, l: SpellSheetLevel) => wayOf(step, l.level),
       onWay: way,
       onMore: more,
-      onFewer: fewer,
+      onFewer: (step: SpellSheetStep, l: SpellSheetLevel) => void save(chooseOneFewer(choice, step.spell, l.level)),
       onOpen: (spell: string, level: number) => setOpen({ spell, level }),
+      children: (
+        <>
+          {panel}
+          {blocked.sheet}
+        </>
+      ),
     },
-    choose,
-    sameAsToday,
-    /** The sheet's pop-ups: the spell's panel and a refusal's why. */
-    popUps: (
-      <>
-        {panel}
-        {blocked.sheet}
-      </>
-    ),
   };
 }

@@ -11,17 +11,17 @@
 //      what is still in memory and the choice; the GM's rest prompt shows and writes the same.
 //   5. The standing reads in words only while disfavoured, a sentence each: "−1 to attack.", "Level 1: 1 a day.",
 //      "Level 2 spells are withheld.", then the GM's own words; Why and To atone only when written.
-//   6. Memorise offers the book at hand, a two-way choice for a spell whose way is memorised, a duplicate refusal where
-//      the class forbids one; with no book at hand it offers nothing and keeps what is in memory.
+//   6. Memorise lists a level's spells by name, chosen or not, with a two-way choice for a spell whose way is memorised
+//      and a duplicate refusal where the class forbids one; a spell only in lost books has no row and takes no place.
 //   7. Pray offers the list it is given (with the patron's swaps), says a reversible spell is chosen at the cast, lowers
-//      a reduced level and withholds a level at 0; Same as today fits only within the penalty.
+//      a reduced level and withholds a level at 0.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { afterRest, castKey, castSpell, cutToCounts, firstSpellsOpen, readySpells, setSpells, trimCasts, uncastSpell } from './magicState.ts';
 import { chooseOneFewer, chooseOneMore, countSpells, magicTabLevels, restRows, type RestCharacter } from './magicView.ts';
-import { spellSheetView, standingCut, standingView, type SpellSheetInput } from './memorisePray.ts';
+import { lostBooksOf, spellSheetView, standingCut, standingView, type SpellSheetInput } from './memorisePray.ts';
 import { restApply } from './nightRest.ts';
 import { NO_STANDING, type PatronStanding } from './patronStanding.ts';
 import { pinnedSpellBlocks } from './pinnedSpellBlocks.ts';
@@ -180,61 +180,79 @@ describe('Memorise and Pray (purposes 6 and 7)', () => {
   const divine = { spellcasting: { type: 'divine', castingType: 'divine', recover: 'prayer' } };
   const input = (over: Partial<SpellSheetInput>): SpellSheetInput => ({
     klass: arcane,
-    play: { prepared: [], chosen: null, spellsCast: {} },
+    play: { prepared: [], chosen: null },
     slots: [2, 1],
-    candidates: new Map([[1, ['reed-whisper', 'unmake-fear']], [2, ['ward-of-the-fen']]]),
+    candidates: new Map([[1, ['unmake-fear', 'reed-whisper']], [2, ['ward-of-the-fen']]]),
+    nameOf: (id) => id,
     spellData: (id) => spells[id] ?? {},
     classKeys: ['wizard-of-the-fen'],
     ...over,
   });
 
-  it('Memorise: the rule, the book at hand, and a two-way choice for a spell memorised its way', () => {
-    const view = spellSheetView(input({ play: { prepared: [], chosen: [rev('unmake-fear', 1)], spellsCast: {} } }));
-    expect(view).toMatchObject({ sheet: 'memorise', rule: { recover: 'restAndStudy', bookOnly: true }, bookAtHand: true, keeps: [], duplicates: true, standing: null, empty: 2 });
+  it('Memorise: the rows by name, chosen or not, and a two-way choice for a spell memorised its way', () => {
+    const view = spellSheetView(input({ play: { prepared: [], chosen: [rev('unmake-fear', 1)] } }));
+    expect(view.standing).toBeNull();
     const level1 = view.levels[0]!;
-    expect(level1).toMatchObject({ level: 1, slots: 2, normal: 2, chosen: 1, reduced: false, withheld: false });
+    expect(level1).toMatchObject({ level: 1, slots: 2, chosen: 1, empty: 1, withheld: false });
     expect(level1.steps.map((s) => [s.spell, s.count, s.reversedCount ?? 0, s.way, s.atCast, s.refusal])).toEqual([
-      ['unmake-fear', 1, 1, { reversedName: 'Make fear' }, false, null],
       ['reed-whisper', 0, 0, null, false, null],
+      ['unmake-fear', 1, 1, { reversedName: 'Make fear' }, false, null],
     ]);
   });
 
   it('duplicates: false refuses a second copy, either way; a full level answers "full" first', () => {
     const klass = { spellcasting: { ...arcane.spellcasting, duplicates: false } };
-    const once = spellSheetView(input({ klass, play: { prepared: [], chosen: [rev('unmake-fear', 1)], spellsCast: {} } })).levels[0]!.steps;
-    expect(once.map((s) => [s.spell, s.refusal, s.mayAdd])).toEqual([['unmake-fear', 'duplicate', false], ['reed-whisper', null, true]]);
+    const once = spellSheetView(input({ klass, play: { prepared: [], chosen: [rev('unmake-fear', 1)] } })).levels[0]!.steps;
+    expect(once.map((s) => [s.spell, s.refusal, s.mayAdd])).toEqual([['reed-whisper', null, true], ['unmake-fear', 'duplicate', false]]);
     // Full and a duplicate at once: the full level is the reason given.
-    const full = spellSheetView(input({ klass, play: { prepared: [], chosen: [normal('unmake-fear', 1), normal('reed-whisper', 1)], spellsCast: {} } })).levels[0]!.steps;
+    const full = spellSheetView(input({ klass, play: { prepared: [], chosen: [normal('unmake-fear', 1), normal('reed-whisper', 1)] } })).levels[0]!.steps;
     expect(full.map((s) => s.refusal)).toEqual(['full', 'full']);
-    // Same as today with a spell twice does not fit such a class.
-    expect(spellSheetView(input({ klass, play: { prepared: [normal('reed-whisper', 1), normal('reed-whisper', 1)], chosen: null, spellsCast: {} } })).sameAsToday.fits).toBe(false);
   });
 
-  it('no book at hand: no rows, and what is still in memory is kept', () => {
-    const view = spellSheetView(input({ bookAtHand: false, play: { prepared: [normal('reed-whisper', 1), normal('ward-of-the-fen', 2)], chosen: null, spellsCast: { '2:ward-of-the-fen': 1 } } }));
-    expect(view).toMatchObject({ sheet: 'memorise', bookAtHand: false, levels: [], empty: 0, keeps: [{ spell: 'reed-whisper', level: 1, count: 1 }] });
+  it('a spell of a lost book has no row and takes no place; one chosen that no book holds keeps both', () => {
+    const play = { prepared: [normal('reed-whisper', 1), normal('old-song', 1)], chosen: null };
+    const level = spellSheetView(input({ play, candidates: new Map([[1, ['unmake-fear']]]), lost: (spell) => spell === 'reed-whisper' })).levels[0]!;
+    expect(level).toMatchObject({ chosen: 1, empty: 1, full: false });
+    expect(level.steps.map((s) => [s.spell, s.count])).toEqual([['old-song', 1], ['unmake-fear', 0]]);
   });
 
-  it('Pray: the list given with its swaps, a reversible spell chosen at the cast, no book rule', () => {
-    const view = spellSheetView(input({ klass: divine, candidates: new Map([[1, ['mend-wounds', 'sense-the-wicked']], [2, ['lamp-of-the-saint']]]), wholeList: true, bookAtHand: false }));
-    expect(view).toMatchObject({ sheet: 'pray', rule: { recover: 'prayer', bookOnly: false }, bookAtHand: true, standing: null });
+  it('lost books: the spells in no book at hand, and whether every book is gone', () => {
+    const book = (id: string, state: 'lost' | 'destroyed' | null, ...held: string[]) => ({ id, name: id, state, spells: held });
+    const read = (books: unknown) => {
+      const { lost, every } = lostBooksOf(books);
+      return [['glimmer', 'reed-whisper', 'in-no-book'].filter(lost), every];
+    };
+    expect(read([book('a', 'lost', 'glimmer', 'reed-whisper'), book('b', null, 'reed-whisper')])).toEqual([['glimmer'], false]);
+    // With every book gone, a spell that no book holds is out of reach too: the list is empty.
+    expect(read([book('a', 'lost', 'glimmer'), book('b', 'destroyed', 'reed-whisper')])).toEqual([['glimmer', 'reed-whisper', 'in-no-book'], true]);
+    // One lost and one with no spells yet: a book is still at hand.
+    expect(read([book('a', 'lost', 'glimmer'), book('b', null)])).toEqual([['glimmer'], false]);
+    // The old flat list is one book at hand; no book at all is not a lost one.
+    expect(read(['glimmer'])).toEqual([[], false]);
+    expect(read([])).toEqual([[], false]);
+  });
+
+  it('Pray: the list given with its swaps, a reversible spell chosen at the cast', () => {
+    const view = spellSheetView(input({ klass: divine, candidates: new Map([[1, ['mend-wounds', 'sense-the-wicked']], [2, ['lamp-of-the-saint']]]) }));
     expect(view.levels[0]!.steps.map((s) => [s.spell, s.way, s.atCast])).toEqual([['mend-wounds', null, true], ['sense-the-wicked', null, false]]);
   });
 
-  it('Pray in disfavour: a reduced level counts less, a withheld one refuses +, and Same as today fits only within it', () => {
+  it('Pray in disfavour: a reduced level counts less; a withheld one refuses + and counts nothing chosen there', () => {
     const standing = disfavour({ spellsADay: [{ level: 1, count: 1 }, { level: 2, count: 0 }] });
-    const play = { prepared: [normal('mend-wounds', 1), normal('lamp-of-the-saint', 2)], chosen: null, spellsCast: {} };
-    const view = spellSheetView(input({ klass: divine, candidates: new Map([[1, ['mend-wounds', 'sense-the-wicked']], [2, ['lamp-of-the-saint']]]), wholeList: true, standing, play }));
+    const play = { prepared: [normal('mend-wounds', 1), normal('lamp-of-the-saint', 2)], chosen: null };
+    const candidates = new Map([[1, ['mend-wounds', 'sense-the-wicked']], [2, ['lamp-of-the-saint']]]);
+    const view = spellSheetView(input({ klass: divine, candidates, standing, play }));
     expect(view.standing?.penalty).toEqual(['Level 1: 1 a day.', 'Level 2 spells are withheld.']);
-    expect(view.levels.map((l) => [l.level, l.slots, l.normal, l.reduced, l.withheld, l.full, l.empty])).toEqual([
-      [1, 1, 2, true, false, true, 0],
-      [2, 0, 1, false, true, true, 0],
+    expect(view.levels.map((l) => [l.level, l.slots, l.chosen, l.withheld, l.full, l.empty])).toEqual([
+      [1, 1, 1, false, true, 0],
+      [2, 0, 0, true, true, 0],
     ]);
     // A withheld level's rows say why before "full" would (the order: withheld, then full).
-    expect(view.levels[1]!.steps.map((s) => [s.spell, s.refusal])).toEqual([['lamp-of-the-saint', 'withheld']]);
+    expect(view.levels[1]!.steps.map((s) => [s.spell, s.count, s.refusal])).toEqual([['lamp-of-the-saint', 0, 'withheld']]);
     expect(view.levels[0]!.steps.map((s) => s.refusal)).toEqual(['full', 'full']);
-    expect(view.sameAsToday).toMatchObject({ offers: true, fits: false });
     // In favour the same play fits and nothing is cut.
-    expect(spellSheetView(input({ klass: divine, play, standing: NO_STANDING })).sameAsToday.fits).toBe(true);
+    const favoured = spellSheetView(input({ klass: divine, candidates, play, standing: NO_STANDING }));
+    expect(favoured.standing).toBeNull();
+    expect(favoured.levels.map((l) => [l.slots, l.chosen, l.withheld])).toEqual([[2, 1, false], [1, 1, false]]);
   });
 });

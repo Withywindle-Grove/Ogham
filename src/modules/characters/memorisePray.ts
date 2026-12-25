@@ -1,16 +1,18 @@
-// Memorise and Pray as data (loop 9b, MP-2 #990; docs/specs/magic-tab-memorise-and-pray.md, The readers; page 84,
-// 84-C1, 84-C2, 84-D1, 84-D2). Pure, built on Prepare's `prepareView` (still the source of rows and counts), the
-// class readers of magicTabView.ts (`restSheetOf`, `recoverOf`, `reverseAtOf`, `spellReverse`) and the patron's standing
-// (patronStanding.ts), never a second copy of them. The sheets (MP-3, MP-4) and the pop-ups (MP-5, MP-6) draw these.
-//   standingView      the patron's standing, its penalty in words (84-N1, Pray's disfavour Notice)
+// Memorise and Pray as data (docs/specs/magic-tab.md, MGT8; page 104, 104-C1 to C5; first built in loop 9b, MP-2 #990).
+// Pure, built on Prepare's `prepareView` (still the source of rows and counts), the class readers of magicTabView.ts
+// (`reverseAtOf`, `spellReverse`), the caster's books (spellBook.ts) and the patron's standing (patronStanding.ts),
+// never a second copy of them. The pop-up (`SpellLevelsSheet`) and the patron's pages draw these.
+//   standingView      the patron's standing, its penalty in words (104-F3, Pray's disfavour Notice)
 //   standingCut       the spell levels the penalty cuts, for the sheet and the rest (`afterRest`'s limits)
-//   spellSheetView    Memorise's or Pray's facts: the rule, the book at hand, each level after the penalty, each row's way
-import { stillInMemory, type LevelCut } from './magicState.ts';
-import { recoverOf, restSheetOf, reverseAtOf, spellReverse, type RecoverKind } from './magicTabView.ts';
-import { countSpells, prepareView, type PrepareLevel, type PrepareStep, type PrepareView, type SpellCount } from './magicView.ts';
+//   lostBooksOf       which spells are out of reach with a lost or destroyed book, and whether every book is
+//   spellSheetView    Memorise's or Pray's levels after the penalty, each row's way and why its plus is refused
+import type { LevelCut } from './magicState.ts';
+import { reverseAtOf, spellReverse } from './magicTabView.ts';
+import { prepareView, type PrepareLevel, type PrepareStep } from './magicView.ts';
 import type { PatronStanding } from './patronStanding.ts';
-import { preparedProblem, type CharacterPlay, type GroupRoom, type PreparedSpell } from './playState.ts';
+import type { CharacterPlay } from './playState.ts';
 import type { CantripGroup } from './firstSpells.ts';
+import { booksOf, spellsAtHand, spellsKnown } from './spellBook.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -52,138 +54,101 @@ export function standingCut(standing: PatronStanding | null | undefined): LevelC
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Memorise and Pray (mt-5, mt-18, mt-28, mt-34, mt-38)
+// Memorise and Pray (mgt-7, mgt-8, mgt-9; mt-28, mt-34)
 
 /** Why + on a row answers with a pop-up rather than adding (never a disabled button): the level is full, the class forbids a second copy, or the level is withheld. */
 export type AddRefusal = 'full' | 'duplicate' | 'withheld';
 
 /** One spell's row on Memorise or Pray: Prepare's stepper, with its way and why + may refuse. */
-export interface SpellSheetStep extends PrepareStep {
+export interface SpellSheetStep extends Omit<PrepareStep, 'folded'> {
   /**
-   * A reversible spell whose way is chosen here (`reverseAt: "memorise"`, 84-C1): its reversed name ('' where the pack
-   * writes none), for the row's two-way choice. Null otherwise.
+   * A reversible spell whose way is chosen here (`reverseAt: "memorise"`): its reversed name ('' where the pack writes
+   * none), for the row's two-way choice. Null otherwise.
    */
   way: { reversedName: string } | null;
-  /** A reversible spell whose way is chosen at the cast (84-D1: "⇄ reversible, chosen at the cast"; no switch). */
+  /** A reversible spell whose way is chosen at the cast ("⇄ reversible, chosen at the cast"; no switch). */
   atCast: boolean;
   /** Why + answers with a pop-up, or null when it adds. */
   refusal: AddRefusal | null;
 }
 
-/** One level of the sheet: Prepare's level, with the count after the penalty. */
-export interface SpellSheetLevel extends Omit<PrepareLevel, 'steps'> {
-  /** The level's spells a day without the penalty ("normally 2 a day"); `slots` is the count after it. */
-  normal: number;
-  /** The penalty lowers the level (to `slots`, 1 or more). */
-  reduced: boolean;
-  /** The penalty withholds the level (84-D2, "Level 2 · withheld"): its rows greyed, + refused. */
+/** One level's tile and its rows: Prepare's level, with the count after the penalty. */
+export interface SpellSheetLevel extends Omit<PrepareLevel, 'steps' | 'folded'> {
+  /** The penalty withholds the level: its rows greyed, + refused, and what was chosen there not counted. */
   withheld: boolean;
+  /** By name, so a spell keeps its place as it is chosen (104-C4, C5). */
   steps: SpellSheetStep[];
 }
 
 export interface SpellSheetView {
-  /** Which sheet: Memorise (arcane) or Pray (divine), as Next rest's button (`restSheetOf`). */
-  sheet: 'memorise' | 'pray';
-  /**
-   * The rule's parts for the top Notice: the kind of recovery (`spellcasting.recover`; null where the pack writes none)
-   * and whether only the book's spells are offered (a book caster: "Only spells in the book you have with you"). The
-   * rest's time is not here: the pack format has no field for it yet (owed from 9a's sitting C).
-   */
-  rule: { recover: RecoverKind | null; bookOnly: boolean };
-  /** Whether the book is with the caster (84-C2). Until loop 9c, the one book always is. Always true for Pray. */
-  bookAtHand: boolean;
-  /** With no book at hand: the spells still in memory, kept until cast (84-C2); else empty. */
-  keeps: SpellCount[];
-  /** Whether the class lets a spell be chosen twice (`spellcasting.duplicates`, default true). */
-  duplicates: boolean;
-  /** The patron's standing while disfavoured (Pray opens with it, 84-D2); null in favour or with none. */
+  /** The patron's standing while disfavoured (Pray opens with it); null in favour or with none. */
   standing: StandingView | null;
-  /** Each level, lowest first, withheld levels included; none with no book at hand. */
+  /** Each level the caster can cast, lowest first, withheld levels included. */
   levels: SpellSheetLevel[];
-  /** Empty slots across every level that isn't withheld (the foot). */
-  empty: number;
-  chosenForRest: SpellCount[];
-  chosenIsNew: boolean;
-  readyToday: SpellCount[];
-  chosenDiffers: boolean;
-  /** Same as today (mm-4): what it would choose, and whether it fits the slots after the penalty and the duplicates rule. */
-  sameAsToday: PrepareView['sameAsYesterday'];
 }
 
 export interface SpellSheetInput {
   /** The class's data (its `spellcasting`), or null. */
   klass: Record<string, unknown> | null;
-  play: Pick<CharacterPlay, 'prepared' | 'chosen' | 'spellsCast'>;
+  play: Pick<CharacterPlay, 'prepared' | 'chosen'>;
   /** The character's slots a level (`slotsOf`). */
   slots: readonly number[];
-  /** The spells offered at each level, in order (`prepareSource`'s `candidates`: the book, or the list with swaps). */
+  /** The spells offered at each level (`prepareSource`'s `candidates`: the books at hand, or the list with swaps). */
   candidates: ReadonlyMap<number, readonly string[]>;
   packSpells?: ReadonlySet<string>;
-  /** The candidates are the whole class list (`prepareSource`'s `wholeList`). */
-  wholeList?: boolean;
   cantrips?: CantripGroup | null;
+  /** Whether a spell is out of reach with a lost book (`lostBooksOf`): not listed, and one still chosen takes no place. */
+  lost?: (spell: string) => boolean;
+  /** A spell's name on its row, by which a level's rows stand in order. */
+  nameOf: (spell: string, level: number) => string;
   /** A spell's pack data by id, or null when its pack is gone. */
   spellData: (spell: string) => Record<string, unknown> | null;
   /** The class's and list's ids, for a spell field that differs by class (`forClass`). */
   classKeys: readonly string[];
-  /** False when no book is with an arcane caster (loop 9c's book state); left out, the one book is at hand. */
-  bookAtHand?: boolean;
   /** The patron's standing (`readStanding`), for a divine caster; left out, none. */
   standing?: PatronStanding | null;
 }
 
-/** A list with no spell twice at one level (both ways together), as a class with `duplicates: false` asks. */
-const hasDuplicate = (list: readonly PreparedSpell[]) => new Set(list.map((p) => `${p.level}:${p.spell}`)).size < list.length;
+/**
+ * A book caster's lost books. `every`: all of them are lost or destroyed (false with no book). `lost`: whether a spell is out
+ * of reach with them: it stands in no book at hand, or `every` is true. A spell that no book holds is not lost while a
+ * book is at hand: the GM took it out.
+ */
+export function lostBooksOf(books: unknown): { every: boolean; lost: (spell: string) => boolean } {
+  const atHand = new Set(spellsAtHand(books));
+  const gone = new Set(spellsKnown(books).filter((spell) => !atHand.has(spell)));
+  const all = booksOf(books);
+  const every = all.length > 0 && all.every((book) => book.state !== null);
+  return { every, lost: (spell) => every || gone.has(spell) };
+}
 
 /**
- * Memorise's or Pray's facts (spec, The readers). Rows and counts are `prepareView`'s; on them, the penalty lowers or
- * withholds a level (its count `min(normal, the penalty's)`), the class's `duplicates: false` refuses a second copy,
- * and each reversible row says when its way is chosen. With no book at hand (Memorise only) there are no rows: the
- * spells still in memory stay (`keeps`).
+ * Memorise's or Pray's facts. Rows and counts are `prepareView`'s; on them, the penalty lowers or withholds a level (its
+ * count `min(normal, the penalty's)`), the class's `duplicates: false` refuses a second copy, and each reversible row
+ * says when its way is chosen.
  */
 export function spellSheetView(input: SpellSheetInput): SpellSheetView {
   const casting = isRecord(input.klass?.spellcasting) ? input.klass.spellcasting : {};
-  const sheet = restSheetOf(input.klass);
   const duplicates = casting.duplicates !== false;
-  const bookAtHand = sheet === 'pray' || input.bookAtHand !== false;
-  const cut = standingCut(input.standing);
-  const countAt = new Map(cut.map((c) => [c.level, c.count]));
+  const countAt = new Map(standingCut(input.standing).map((c) => [c.level, c.count]));
   const reverseAt = reverseAtOf(input.klass);
-  const room: GroupRoom | null = input.cantrips?.ready === 'prepared' ? { level: input.cantrips.level, size: input.cantrips.size } : null;
-  const base = prepareView(input.play, input.slots, bookAtHand ? input.candidates : new Map(), input.packSpells, { wholeList: input.wholeList ?? false, cantrips: input.cantrips ?? null });
+  // Out of the caster's reach until the book is found or the caster atones: it takes no place, and shows no count.
+  const kept = (list: CharacterPlay['prepared']) => list.filter((p) => !input.lost?.(p.spell) && countAt.get(p.level) !== 0);
+  const play = { prepared: kept(input.play.prepared), chosen: input.play.chosen && kept(input.play.chosen) };
+  const base = prepareView(play, input.slots, input.candidates, input.packSpells, { cantrips: input.cantrips ?? null });
 
-  const levels = bookAtHand
-    ? base.levels.map((l): SpellSheetLevel => {
-        const normal = l.slots;
-        const slots = Math.min(normal, Math.max(0, countAt.get(l.level) ?? normal));
-        const withheld = slots === 0;
-        const full = l.chosen >= slots;
-        const steps = l.steps.map((st): SpellSheetStep => {
-          const reverse = spellReverse(input.spellData(st.spell), input.classKeys, reverseAt);
-          const refusal: AddRefusal | null = withheld ? 'withheld' : full ? 'full' : !duplicates && st.count > 0 ? 'duplicate' : null;
-          return { ...st, mayAdd: refusal === null, refusal, way: reverse?.at === 'memorise' ? { reversedName: reverse.name } : null, atCast: reverse?.at === 'cast' };
-        });
-        return { ...l, normal, slots, reduced: !withheld && slots < normal, withheld, full, empty: withheld ? 0 : Math.max(0, slots - l.chosen), steps };
-      })
-    : [];
+  const levels = base.levels.map((l): SpellSheetLevel => {
+    const slots = Math.min(l.slots, Math.max(0, countAt.get(l.level) ?? l.slots));
+    const withheld = slots === 0;
+    const full = l.chosen >= slots;
+    const steps = l.steps.map((st): SpellSheetStep => {
+      const reverse = spellReverse(input.spellData(st.spell), input.classKeys, reverseAt);
+      const refusal: AddRefusal | null = withheld ? 'withheld' : full ? 'full' : !duplicates && st.count > 0 ? 'duplicate' : null;
+      return { ...st, mayAdd: refusal === null, refusal, way: reverse?.at === 'memorise' ? { reversedName: reverse.name } : null, atCast: reverse?.at === 'cast' };
+    });
+    steps.sort((a, b) => input.nameOf(a.spell, l.level).localeCompare(input.nameOf(b.spell, l.level)));
+    return { ...l, slots, withheld, full, empty: withheld ? 0 : Math.max(0, slots - l.chosen), steps };
+  });
 
-  // Same as today fits the slots after the penalty (a withheld level has none), and the duplicates rule.
-  const cutSlots = input.slots.map((n, i) => Math.min(n, Math.max(0, countAt.get(i + 1) ?? n)));
-  const fits = preparedProblem(input.play.prepared, cutSlots, room) === null && (duplicates || !hasDuplicate(input.play.prepared));
-  return {
-    sheet,
-    rule: { recover: recoverOf(input.klass), bookOnly: sheet === 'memorise' && casting.type === 'book' },
-    bookAtHand,
-    keeps: bookAtHand ? [] : countSpells(stillInMemory(input.play)),
-    duplicates,
-    standing: input.standing && !input.standing.favoured ? standingView(input.standing) : null,
-    levels,
-    empty: levels.reduce((sum, l) => sum + l.empty, 0),
-    chosenForRest: base.chosenForRest,
-    chosenIsNew: base.chosenIsNew,
-    readyToday: base.readyToday,
-    chosenDiffers: base.chosenDiffers,
-    sameAsToday: { ...base.sameAsYesterday, fits },
-  };
+  return { standing: input.standing && !input.standing.favoured ? standingView(input.standing) : null, levels };
 }
-
