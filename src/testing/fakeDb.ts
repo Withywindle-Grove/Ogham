@@ -19,13 +19,14 @@ import { placeTypeOf } from '../modules/expedition/placeTree.ts';
 import { oldIdsByEntry } from '../modules/library/renamedChoices.ts';
 import { idsOfEntry, resolveReplaced } from '../modules/library/stack.ts';
 import { mayReadAsset, type AssetReader } from './fakeDb/assets.ts';
-import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
+import { backFromStack, chargesHiddenIn, copyItemDetails, isObject, lateParts, libraryFaces, setsInForce, startsUnidentified, unidentifiedCategories } from './fakeDb/inventory.ts';
 import { eventReadable, hiddenTrap, inGroupThen, noteReadable, openedByDowntime } from './fakeDb/eventsRead.ts';
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
 import { bookParts, bookRowReadable, spellBooksIn } from './fakeDb/spellBooks.ts';
+import { castStatusesIn } from './fakeDb/castStatuses.ts';
 
 type Row = Record<string, unknown>;
 
@@ -6638,6 +6639,7 @@ export function createFakeDb(): FakeWorld {
       const attached = tables.campaign_packs
         .filter((cp) => cp.campaign_id === campaign && (!Array.isArray(packs) || packs.includes(cp.pack_id)))
         .map((cp) => cp.pack_id);
+      const faceOf = gm ? (e: Row) => ({ name: e.name, data: e.data }) : libraryFaces(tables, campaign);
       return {
         data: tables.library_entries
           .filter(
@@ -6651,9 +6653,10 @@ export function createFakeDb(): FakeWorld {
                 // LR-10 (G-247): a GM reference panel not marked "gmOnly": true.
                 (e.kind === 'gmReferencePanel' && panelOpenToPlayers(e.data))),
           )
-          // The row's own data, not a copy, as a read of the table gives it here (tests change an entry in place).
+          // A player reads an item that starts unidentified as its face (#2139). Any other is the row's own data, not a copy,
+          // as a read of the table gives it here (tests change an entry in place).
           // With whether it is kept, marked removed (#316; spec review, finding 9).
-          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, name: e.name, data: e.data, removed: e.removed === true }))
+          .map((e) => ({ id: e.id, pack_id: e.pack_id, kind: e.kind, pack_entry_id: e.pack_entry_id, ...faceOf(e), removed: e.removed === true }))
           // A page by key: in id order, after `after_id`, at most `page_size` (1 to 1000).
           .sort((x, y) => (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0))
           .filter((e) => typeof after_id !== 'string' || String(e.id) > after_id)
@@ -6931,7 +6934,9 @@ export function createFakeDb(): FakeWorld {
   // times it is ready nor below 0; the owner of an approved character or the GM (private.may_play). With `reversed`
   // (MP-1): only the entries memorised the reversed way count, under "~<level>:<spell>"; the level 0 book path is the
   // normal way only.
-  // mirrors: public.cast_spell from 20261226010240_db_2030_xp_and_spells_once.sql
+  // With `targets` or a concentration spell it puts statuses on people too (#1002; fakeDb/castStatuses.ts).
+  // mirrors: public.cast_spell from 20261228000020_mgt3_1002_cast_statuses.sql
+  const castStatuses = castStatusesIn({ tables, log, changeRow, newId, clockNow });
   async function castSpellRpc(args: Row, tag: string | null): Promise<Result> {
     const spell = String(args.spell ?? '');
     const level = Number(args.spell_level);
@@ -6942,32 +6947,52 @@ export function createFakeDb(): FakeWorld {
     // An always-ready glimmer's uses a day (MG3, SB-5): passed by the app, taken only at level 0, 1 to 99.
     const uses = args.uses_per_day === undefined || args.uses_per_day === null ? null : Number(args.uses_per_day);
     if (uses !== null && (!Number.isInteger(uses) || uses < 1 || uses > 99)) return { data: null, error: { message: 'Uses a day must be a whole number from 1 to 99.' } };
-    if (uses !== null && level !== 0) return { data: null, error: { message: 'Only a level 0 spell has uses a day.' } };
     // A cast that starts a light (MG6, …_magic_loop_cast_light.sql): the light type and length passed with the cast.
     const lightType = args.light_type === undefined || args.light_type === null ? null : String(args.light_type).trim();
     if (lightType !== null && (!lightType || lightType.length > 200 || !String(args.light_name ?? '').trim() || String(args.light_name).trim().length > 200)) return { data: null, error: { message: 'Which light?' } };
     const burn = args.burn_seconds === undefined || args.burn_seconds === null ? null : Number(args.burn_seconds);
     const warn = args.warn_seconds === undefined || args.warn_seconds === null ? null : Number(args.warn_seconds);
     if ((burn !== null && burn < 1) || (warn !== null && warn < 0)) return { data: null, error: { message: 'A light burns for a whole amount of time above 0.' } };
+    // Whom it goes on and how long (#1002).
+    const people = Array.isArray(args.targets) ? args.targets : [];
+    if (people.length > 0 && change === -1) return plain('Who a spell goes on is said when it is cast.');
+    if (new Set(people).size > 50) return plain('Who is it on?');
+    const timer = args.timer_seconds === undefined || args.timer_seconds === null ? null : Number(args.timer_seconds);
+    if (timer !== null && (timer < 1 || timer > 3153600000)) return plain('A timer runs for a whole amount of time above 0.');
+    if (String(args.timer_unit ?? '').trim().length > 40) return plain("A timer's unit is a word of up to 40 characters.");
+    const figures = args.length_figures;
+    if (figures !== undefined && figures !== null) {
+      if (!isObject(figures) || Object.entries(figures).some(([k, v]) => !['level', 'spellLevel', 'roll'].includes(k) || typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 9999)) return plain("The length's figures are whole numbers from 1 to 9999.");
+      if (Object.keys(figures).length > 0 && timer === null) return plain('Only a timed status keeps the figures of its length.');
+    }
     const actor = tables.actors.find((a) => a.id === args.actor);
     const member = !!actor && tables.members.some((m) => m.campaign_id === actor.campaign_id && m.user_id === me());
     if (!actor || (actor.approval ?? 'approved') !== 'approved' || !(isGmOf(actor.campaign_id) || (member && actor.owner_user_id === me()))) return refused("You don't have permission to do that.");
     const found = tables.character_play.find((p) => p.actor_id === actor.id);
     // A repeat of the call changes nothing and gives back the castings as they are.
-    if (requestTargets('character_play', readTag(new Headers(tag ? { 'x-grimoire-command': tag } : {}))).length > 0) return { data: { ...((found?.spells_cast as Row | undefined) ?? {}) }, error: null };
+    const castTag = readTag(new Headers(tag ? { 'x-grimoire-command': tag } : {}));
+    if (requestTargets('character_play', castTag).length > 0 || requestTargets('character_statuses', castTag).length > 0) return { data: { ...((found?.spells_cast as Row | undefined) ?? {}) }, error: null };
     const reversed = args.reversed === true;
+    const key = `${reversed ? '~' : ''}${level}:${spell}`;
+    if (change === -1 && castStatuses.stillOn(actor, key)) return plain('That spell put a status on someone. Take the cast back in the Log.');
     const ready = Array.isArray(found?.prepared) ? (found.prepared as { spell?: unknown; level?: unknown; reversed?: unknown }[]) : [];
     let times = ready.filter((p) => p.spell === spell && p.level === level && (p.reversed === true) === reversed).length;
     // A level-0 spell in the book but not ready is an always-ready glimmer (SB-1): counted up to its uses a day, or,
     // with none, up to 999 and never refused (the count is kept so the cast is logged; the screen shows none).
-    const atWill = times === 0 && level === 0 && !reversed && Array.isArray(actor.spell_book) && (actor.spell_book as unknown[]).includes(spell);
-    if (atWill) times = uses ?? 999;
+    const minor = times === 0 && level === 0 && !reversed && Array.isArray(actor.spell_book) && (actor.spell_book as unknown[]).includes(spell);
+    // Not ready, above level 0: a power picked from a list, up to the limit its pack gives (#1002). The device's is not read.
+    const power = times === 0 && level > 0 && !reversed ? castStatuses.powerOf(actor, spell, level) : { isPower: false, perDay: null };
+    const atWill = minor || power.isPower;
+    const limit = power.isPower ? power.perDay : uses;
+    if (uses !== null && level !== 0 && !power.isPower) return plain('Only a level 0 spell has uses a day.');
+    if (atWill) times = limit ?? 999;
     if (times === 0) return { data: null, error: { message: "That spell isn't ready." } };
-    const key = `${reversed ? '~' : ''}${level}:${spell}`;
     const spent = { ...((found?.spells_cast as Record<string, number> | undefined) ?? {}) };
-    const now = atWill && uses === null ? Math.min(Math.min(spent[key] ?? 0, times) + change, 999) : Math.min(spent[key] ?? 0, times) + change;
+    const now = atWill && limit === null ? Math.min(Math.min(spent[key] ?? 0, times) + change, 999) : Math.min(spent[key] ?? 0, times) + change;
     if (now > times) return { data: null, error: { message: 'Every casting of that spell is spent.' } };
     if (now < 0) return { data: null, error: { message: "That spell hasn't been cast." } };
+    const effect = change === 1 ? castStatuses.plan(args, actor) : { write: null };
+    if ('refusal' in effect) return raised(effect.refusal);
     if (now === 0) delete spent[key];
     else spent[key] = now;
     // Like the database (…_magic_loop_cast_undo.sql): a character with no play row gets one apart from the cast, on
@@ -6980,7 +7005,8 @@ export function createFakeDb(): FakeWorld {
     if (tag) query.headers.set('x-grimoire-command', tag);
     const saved = (await query.upsert({ actor_id: actor.id, campaign_id: actor.campaign_id, spells_cast: spent }).select('spells_cast')) as Result;
     if (saved.error) return saved;
-    castLight(actor.id, spell, change, lightType === null ? null : { type: lightType, name: String(args.light_name).trim(), burn, warn }, readTag(new Headers(tag ? { 'x-grimoire-command': tag } : {})));
+    castLight(actor.id, spell, change, lightType === null ? null : { type: lightType, name: String(args.light_name).trim(), burn, warn }, castTag);
+    effect.write?.(castTag);
     return { data: spent, error: null };
   }
 

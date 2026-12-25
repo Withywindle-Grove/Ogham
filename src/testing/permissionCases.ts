@@ -834,6 +834,7 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't pick the same spells as yesterday for someone else's character", 'playerB', sameAsYesterday, (w) => ({ character: w.wren }), false),
   rule('a player can cast a ready spell of their own character', 'playerA', castSpell, async (w) => ({ character: w.wren, ...(await w.freshReadySpell('wren')) }), true),
   rule("a player can't cast someone else's spell", 'playerB', castSpell, async (w) => ({ character: w.wren, ...(await w.freshReadySpell('wren')) }), false),
+  rule("a player can't put a status on their own character with someone else's spell", 'playerB', castSpell, async (w) => ({ character: w.wren, ...(await w.freshReadySpell('wren')), effect: { targets: [w.ash.id], conditionId: 'dazed', length: null, cumulative: null, concentration: false } }), false),
   rule("the GM can cast any character's ready spell", 'gm', castSpell, async (w) => ({ character: w.ash, ...(await w.freshReadySpell('ash')) }), true),
   rule('a player can undo a cast of their own character', 'playerA', uncastSpell, async (w) => ({ character: w.wren, ...(await w.freshReadySpell('wren', true)) }), true),
   rule("an outsider can't undo a cast", 'outsider', uncastSpell, async (w) => ({ character: w.wren, ...(await w.freshReadySpell('wren', true)) }), false),

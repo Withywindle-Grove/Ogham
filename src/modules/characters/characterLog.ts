@@ -4,6 +4,7 @@
 // character's changed columns are LogWords'.
 import type { LogSentence } from '../../core/events.ts';
 import { possessive } from '../../core/nameWords.ts';
+import { castOn } from '../expedition/castLog.ts';
 
 /** The review note an approval writes when it allowed exceptions (final drafts D): "Allowed: Croak and Starting coin 190". */
 export const ALLOWED_PREFIX = 'Allowed: ';
@@ -78,8 +79,9 @@ export const chooseSpellsSentence: LogSentence = ({ main }, { by, character }) =
 export const sameAsYesterdaySentence: LogSentence = (_entry, { by, character }) =>
   by(`chose the same spells as yesterday for ${possessive(character())} next rest`);
 
-/** A cast or its Undo: which spell, and for whom. */
-export const castSentence: LogSentence = (entry, { by, character, names, named }) => {
+/** A cast or its Undo: which spell, for whom, and on whom its status went. */
+export const castSentence: LogSentence = (entry, words) => {
+  const { by, character, names, named, listWords } = words;
   const { main } = entry;
   // A cast that lights the caster's light (MG6) changes the light in the same request, and the light ranks first:
   // the play row's event says which spell, and for whom.
@@ -94,7 +96,9 @@ export const castSentence: LogSentence = (entry, { by, character, names, named }
   const spellId = changed && at > 0 ? changed.slice(at + 1) : '';
   const level = changed && at > 0 ? changed.slice(0, at) : '';
   const spell = (spellId && names.spells?.get(spellId)) || (level ? `a level ${level} spell` : 'a spell');
-  return main.type === 'character.castSpell' ? by(`cast ${spell} for ${caster}`) : by(`took back a cast of ${spell} for ${caster}`);
+  const people = castOn(entry, words);
+  const on = people.length > 0 ? `, on ${listWords(people)}` : '';
+  return main.type === 'character.castSpell' ? by(`cast ${spell} for ${caster}${on}`) : by(`took back a cast of ${spell} for ${caster}`);
 };
 
 export const pinSentence: LogSentence = ({ main }, { by, character, names }) => {

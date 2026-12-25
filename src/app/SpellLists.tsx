@@ -191,8 +191,8 @@ export function SpellListsSheet({
 
 /**
  * Spell lists as the Magic tab opens it: the table read from the campaign's setting, the caster's own list first, and a
- * row opening the spell's sheet. `inMemory` counts the spells ready today by id (`inMemoryOf` over the tab's rows);
- * `castOf` gives a spell's Cast where a casting of it is left, else null (the sheet then has no Cast).
+ * row opening the spell's pop-up, to read (104-G4: from a list there is no Cast). `inMemory` counts the spells ready
+ * today by id (`inMemoryOf` over the tab's rows).
  */
 export function SpellLists({
   db,
@@ -202,7 +202,6 @@ export function SpellLists({
   figures,
   play,
   inMemory,
-  castOf = () => null,
   onChanged,
   onClose,
 }: {
@@ -213,7 +212,6 @@ export function SpellLists({
   figures: Pick<Figures, 'klass'>;
   play: CharacterPlay;
   inMemory: ReadonlyMap<string, number>;
-  castOf?: (spell: string) => (() => void) | null;
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -230,13 +228,10 @@ export function SpellLists({
     atLevel: character.level,
   });
   const ownList = characterListId(figures.klass, character.creation) || null;
-  // The caster's kind belongs to the caster's own list only (review of PR 1009, Important 1): a spell opened from
-  // another list says no kind after its level, as a list in the pack carries none of its own. Its words are that
-  // list's, not the caster's class's (#1503, MGT5).
-  const facts = open && open.listId !== ownList ? { ...spellFacts(setting, figures, character, open.listId), kind: null } : spellFacts(setting, figures, character);
+  // A spell opened from another list has that list's words, not the caster's class's (#1503, MGT5).
+  const facts = spellFacts(setting, figures, character, open && open.listId !== ownList ? open.listId : null);
   // The spell as its row's list reads it: that list's range and duration, its word for the level (lv-1).
   const choice = open ? spellChoice(open.spell, open.level, spells, [open.listId], character.level, ofKindByRef(lists, 'spellList', open.listId) ?? null) : null;
-  const cast = open ? castOf(open.spell) : null;
   return (
     <>
       <SpellListsSheet table={table} firstList={ownList} onOpen={setOpen} onClose={onClose} />
@@ -249,14 +244,6 @@ export function SpellLists({
           facts={facts}
           choice={choice}
           spell={open.spell}
-          onCast={
-            cast
-              ? () => {
-                  setOpen(null);
-                  cast();
-                }
-              : null
-          }
           onClose={() => setOpen(null)}
           onChanged={onChanged}
         />

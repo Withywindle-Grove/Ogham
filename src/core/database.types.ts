@@ -1538,6 +1538,7 @@ export type Database = {
           actor_id: string
           campaign_id: string
           caster_id: string | null
+          concentration_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
@@ -1568,6 +1569,7 @@ export type Database = {
           actor_id: string
           campaign_id: string
           caster_id?: string | null
+          concentration_id?: string | null
           condition_id?: string | null
           created_at?: string
           end_reason?: string | null
@@ -1598,6 +1600,7 @@ export type Database = {
           actor_id?: string
           campaign_id?: string
           caster_id?: string | null
+          concentration_id?: string | null
           condition_id?: string | null
           created_at?: string
           end_reason?: string | null
@@ -7431,11 +7434,20 @@ export type Database = {
           actor: string
           burn_seconds?: number
           change: number
+          concentration?: boolean
+          condition_id?: string
+          cumulative?: boolean
+          length_figures?: Json
           light_name?: string
           light_type?: string
           reversed?: boolean
           spell: string
           spell_level: number
+          spell_name?: string
+          targets?: string[]
+          timer_seconds?: number
+          timer_unit?: string
+          until_rest?: boolean
           uses_per_day?: number
           warn_seconds?: number
         }

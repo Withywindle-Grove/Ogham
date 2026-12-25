@@ -261,6 +261,7 @@ export function Dialog({
   headAction,
   titleIcon,
   titleMark,
+  said,
   bookHeading = false,
   picture = false,
   over,
@@ -315,9 +316,14 @@ export function Dialog({
   titleIcon?: ReactNode;
   /**
    * Variant "Title mark" (page 84, frames 84-N1 and 84-N1b; MP-5 #993): a mark after the title's words, read with them
-   * (the patron's mask, read "Favoured" or "Disfavoured"); a long title wraps before it.
+   * (the patron's icon, read "Patron, favoured"); a long title wraps before it.
    */
   titleMark?: ReactNode;
+  /**
+   * Words after the title in the pop-up's spoken name only, for what its title mark draws ("1 of 2 left today" for a
+   * spell's embers; specs/magic-tab.md, MGT5).
+   */
+  said?: string;
   /** The title as a book's heading (dec-10 S3, cs-4): an entry in the book format, inside creation's book type. */
   bookHeading?: boolean;
   /**
@@ -530,7 +536,7 @@ export function Dialog({
         className={`dialog${wide ? ' dialog--wide' : ''}${picture ? ' dialog--picture' : ''}${table ? ' dialog--table' : ''}${sheet ? ' dialog--sheet' : ''}${centred ? ' dialog--centred' : ''}${drawer ? ' dialog--drawer' : ''}${bookCard}${long ? ' dialog--overflows' : ''}`}
         role="dialog"
         aria-modal="true"
-        aria-label={over ? `${over}: ${label}` : label}
+        aria-label={`${over ? `${over}: ${label}` : label}${said ? `, ${said}` : ''}`}
         tabIndex={-1}
       >
         <div
@@ -587,8 +593,9 @@ function Title({ label, over, bookHeading, plain = false, icon, mark, large = fa
   const title = (
     <h2 className={`dialog__title${bookHeading ? ' book-heading' : ''}${plain ? ' dialog__title--plain' : ''}${icon || mark ? ' dialog__title--icon' : ''}${large ? ' dialog__title--large' : ''}`}>
       {icon}
-      {mark ? <span className="dialog__title-words">{label}</span> : label}
-      {mark}
+      {/* With an icon too, the mark stands right after the name's last word, on the line where a long name ends (104-B1). */}
+      {mark ? <span className="dialog__title-words">{label}{icon ? mark : null}</span> : label}
+      {icon ? null : mark}
     </h2>
   );
   if (!over) return title;

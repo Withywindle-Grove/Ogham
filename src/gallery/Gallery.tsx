@@ -931,7 +931,7 @@ export function Gallery() {
       <Section id="patron-first" title="Creation: Pick a patron first">
         <BookType>
           <Specimen name="Next on the Patron step with none picked (cs-50, 23-H5): one sentence, the two ways out, no X">
-            <PatronFirstDialog className="Marsh Chaplain" classStep="Class" onBack={() => undefined} onChoose={() => undefined} preview /> {/* words: names */}
+            <PatronFirstDialog className="Marsh Chaplain" said="patron" classStep="Class" onBack={() => undefined} onChoose={() => undefined} preview /> {/* words: names */}
           </Specimen>
         </BookType>
       </Section>

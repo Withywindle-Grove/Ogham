@@ -1,9 +1,11 @@
 // The Magic tab's pack fields (#1738; specs/magic-tab.md, MGT1; 07, "The Magic tab's fields"): one reader for each, with
-// what stands in when a pack leaves it out. No screen reads them yet. Pure; never throws on odd input. The patron's
-// picture is `pictureOf` (packArt.ts) with the artist's name read here. Not `items[].spells`: that is #2139.
+// what stands in when a pack leaves it out. Pure; never throws on odd input. The patron's words and icons are read by
+// `patronWordsOf` alone (MGT12, #2134): no screen has a second fallback. The patron's picture is `pictureOf` (packArt.ts)
+// with the artist's name read here.
 import { isSetIconName, type SetIconName } from '../../ui/iconSet.ts';
 import { pictureOf, type EntryPicture } from './packArt.ts';
 import type { PackEntry } from './packFile.ts';
+import { entryByRef } from './stack.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -47,12 +49,59 @@ function patronKind(raw: Record<string, unknown>): PatronKind {
 
 /**
  * A patron's kind, by its `kind`, from the `patronKinds` of the rules sets given (in the order given; the first of a
- * repeated id wins). No `kind`, or one none has: the first kind. No kind at all: the app's words.
+ * repeated id wins). No `kind`, or one none has: the first kind. No kind at all: the app's words, its "Deity disfavour"
+ * as before the packs had kinds (#2134).
  */
 export function patronKindOf(rulesSets: readonly Record<string, unknown>[], kindId: unknown): PatronKind {
   const kinds = rulesSets.flatMap((set) => records(set.patronKinds)).filter((kind) => text(kind.id));
   const named = text(kindId);
-  return patronKind((named ? kinds.find((kind) => text(kind.id) === named) : undefined) ?? kinds[0] ?? {});
+  return patronKind((named ? kinds.find((kind) => text(kind.id) === named) : undefined) ?? kinds[0] ?? { disfavour: { label: 'Deity disfavour' } });
+}
+
+/** A patron's words and icons as every screen says them (MGT12, #2134; mgt-25, mgt-67, mgt-68). */
+export interface PatronWords {
+  /** The heading's word: "Patron", "Circle". */
+  tile: string;
+  /** The same inside a sentence: "your patron", "your circle". */
+  said: string;
+  /** What the patron is: "deity", "demon", "circle". */
+  word: string;
+  /** The name of its disfavour, as the link to its rule says it: "Deity disfavour", "Disfavour". */
+  disfavour: string;
+  icons: { favoured: SetIconName | 'calf'; disfavoured: SetIconName };
+  /** The label of its realm. */
+  realm: string;
+  /** The label of its symbol: "Holy symbol", or the name of the pack's own item. */
+  symbol: string;
+}
+
+/** What the words are read from: a campaign's setting. */
+export interface PatronWordsFrom {
+  rulesSets: readonly Record<string, unknown>[];
+  all: readonly { kind: string; packEntryId: string; name: string; data: Record<string, unknown> }[];
+}
+
+/**
+ * The words and icons for this patron, from its kind in the setting's rules. With no patron to read (none picked, or
+ * one whose pack is gone) or no setting yet: the app's own words.
+ */
+export function patronWordsOf(from: PatronWordsFrom | null, patron: { kind: string } | null): PatronWords {
+  const kind = patronKindOf(patron && from ? from.rulesSets : [], patron?.kind);
+  return {
+    tile: kind.tile,
+    said: kind.tile.toLowerCase(),
+    word: kind.word,
+    disfavour: kind.disfavour.label,
+    icons: { favoured: kind.icons.favoured ?? 'calf', disfavoured: kind.icons.disfavoured ?? 'oni' },
+    realm: kind.realmLabel || 'Realm',
+    symbol: (kind.symbolItemId && entryByRef(from?.all, 'item', kind.symbolItemId)?.name) || 'Holy symbol',
+  };
+}
+
+/** What to call the patrons offered together, before one is picked: their word when all share it, else the app's own. */
+export function patronsWordOf(from: PatronWordsFrom | null, patrons: readonly { kind: string }[]): Pick<PatronWords, 'tile' | 'said'> {
+  const [first, ...others] = patrons.map((patron) => patronWordsOf(from, patron));
+  return first && others.every((words) => words.tile === first.tile) ? first : patronWordsOf(from, null);
 }
 
 /** A patron's picture and its artist's name ('' when the pack names none); null without a picture the import kept. */
@@ -117,6 +166,12 @@ export function magicActivitiesOf(downtime: unknown, caster: { classIds: readonl
     .filter((a) => texts(a.castingTypes).includes(caster.castingType) || texts(a.classes).some((id) => caster.classIds.includes(id)))
     .map((a) => ({ id: text(a.id), name: text(a.name) || text(a.id), icon: icon(a.icon) ?? 'hourglass', button: text(a.button) || 'Downtime', data: a }));
 }
+
+/**
+ * The ids of the spells that a scroll or a book holds, each once; none when the pack names none. `item` is a line's copy
+ * or a library entry's data: the database leaves `spells` off both for a player while anything of the thing is hidden.
+ */
+export const heldSpellsOf = (item: Record<string, unknown>): string[] => [...new Set(texts(item.spells))];
 
 export const SCROLL_COPY_FAILURES = ['never', 'nextLevel', 'again'] as const;
 export const SCROLL_COPY_TIMES = ['anyTime', 'downtime'] as const;

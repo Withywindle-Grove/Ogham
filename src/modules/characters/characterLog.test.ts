@@ -138,6 +138,20 @@ describe('character lines in plain words', () => {
     expect(sayS(event('character.castSpell', { ...play, before: { spells_cast: {} }, after: { spells_cast: { '1:mire-lamp': 1 } } }))).toBe('Priya cast Mire lamp for Wren.');
     expect(say(event('character.castSpell', { ...play, before: { spells_cast: { '2:fog-ring': 1 } }, after: { spells_cast: { '2:fog-ring': 2 } } }))).toBe('Priya cast a level 2 spell for Wren.');
     expect(sayS(event('character.uncastSpell', { ...play, before: { spells_cast: { '1:mire-lamp': 1 } }, after: { spells_cast: {} } }))).toBe('Priya took back a cast of Mire lamp for Wren.');
+    // A cast that puts its status on people (#1002) names them, each once: the ring on the caster, and a status it
+    // ended on someone, name nobody.
+    const status = (id: string, before: Record<string, unknown> | null, after: Record<string, unknown>) => event('character.castSpell', { targetTable: 'character_statuses', targetId: id, requestId: 'req-ward', before, after });
+    const warded = [
+      event('character.castSpell', { ...play, requestId: 'req-ward', before: { spells_cast: {} }, after: { spells_cast: { '1:mire-lamp': 1 } } }),
+      status('ring', null, { actor_id: 'actor-wren', name: 'Mire lamp', concentration_id: 'ring' }),
+      status('old', { ended_at: null }, { ended_at: 60, end_reason: 'removed' }),
+      status('new', null, { actor_id: 'actor-wren', name: 'Warded', concentration_id: 'ring' }),
+    ];
+    expect(sayS(...warded.slice(0, 3))).toBe('Priya cast Mire lamp for Wren.');
+    expect(sayS(...warded)).toBe('Priya cast Mire lamp for Wren, on Wren.');
+    // One started again logs only its new time: its wearer comes from its row.
+    const withRow: LogNames = { ...withSpells, statuses: new Map([['again', { who: 'Ash', name: 'Warded' }]]) };
+    expect(describeEntry(groupEntries([...warded, status('again', { started_at: 0 }, { started_at: 60 })])[0]!, withRow, registry)).toBe('Priya cast Mire lamp for Wren, on Wren and Ash.');
     // A cast that lights the caster's light (MG6) changes the light in the same request: the line still names the
     // spell and the caster, from the play row, not the light.
     const lit = (type: string, castBefore: Record<string, number>, castAfter: Record<string, number>) => [

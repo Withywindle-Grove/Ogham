@@ -6,7 +6,7 @@
 import { forClass } from '../characters/firstSpells.ts';
 import { inUnit, type TimeUnits } from './clock.ts';
 import { readDuration } from './effects.ts';
-import type { Condition } from './statusPlay.ts';
+import { askedLength, type Condition, type LengthFigures } from './statusPlay.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -111,6 +111,25 @@ export function inPlayFacts(play: SpellInPlay): { label: string; text: string }[
   if (play.concentration) facts.push({ label: 'Concentration', text: 'yes' });
   if (play.cumulative !== null) facts.push({ label: 'Cumulative', text: play.cumulative ? 'yes: a second casting adds' : 'no: a second casting does not add' });
   return facts;
+}
+
+/** How long a cast's status lasts, as `character.castSpell` sends it: a timer with the figures it came from, a rest, or neither. */
+export interface CastLength {
+  timer: { seconds: number; unit: string } | null;
+  untilRest: boolean;
+  figures: LengthFigures | null;
+}
+
+/**
+ * The length of a spell cast this way (#1002), worked out at the caster's level and the spell's, with the roll when it
+ * has dice. No timer for words, "concentration", a roll still to be given, or a length the app can't read. The way is
+ * read as `spellInPlay` reads it.
+ */
+export function castLength(spell: Record<string, unknown>, keys: readonly string[], units: TimeUnits, answers: LengthFigures, reversed = false): CastLength {
+  const form = reversed && isRecord(spell.reversed) ? spell.reversed : {};
+  const duration = forClass('duration' in form ? form.duration : spell.duration, keys);
+  const { timer, figures } = askedLength({ duration }, units, answers);
+  return { timer, untilRest: readDuration(duration, units)?.kind === 'untilRest', figures: timer && Object.keys(figures).length > 0 ? figures : null };
 }
 
 /** What Cast does next: "on whom?" (with the caster offered or not), straight onto the caster, or nothing to ask. */

@@ -76,6 +76,15 @@ describe("the Magic tab's pack fields (#1738)", () => {
     expect(notes.join(' ')).toMatch(/usage should be.*scrollCopy\.onFailure should be.*scrollCopy\.when should be/);
   });
 
+  // Purpose (#1293): a reversed form's own text may be words, blocks, or either by class; anything else is named.
+  it('notes a reversed text that is neither words nor blocks', () => {
+    const notesOf = (text) => magicTabNotes(fen({ spells: [{ id: 'mist', reversed: { name: 'Clear air', text } }] }));
+    for (const text of ['The mist parts.', { blocks: [{ p: 'The mist parts.' }] }, { 'reed-speaker': 'The mist parts.', warden: { blocks: [{ p: 'It lifts.' }] } }]) expect(notesOf(text)).toEqual([]);
+    for (const text of [7, '', ['The mist parts.'], {}, { 'reed-speaker': 7 }]) {
+      expect(notesOf(text)).toEqual([`spells: "mist": reversed.text should be words or { blocks: [...] }, or one of these for each class id.`]);
+    }
+  });
+
   // Purpose: a section mark whose heading the chapter lacks is named; so is one with no kind of caster.
   it('notes a section heading that is not in the chapter', () => {
     const magic = { text: { blocks: [{ h: 'Praying for spells' }] }, sections: [{ heading: 'Turning', castingTypes: ['divine'] }, { heading: 'Praying for spells' }] };
@@ -88,6 +97,15 @@ describe("the Magic tab's pack fields (#1738)", () => {
   // Purpose: a patron's picture with no artist is named.
   it('notes a picture with no artist', () => {
     expect(magicTabNotes(fen({ patrons: [{ id: 'reed-warden', imageId: 'warden' }] }))).toEqual([`patrons: "reed-warden": has a picture (imageId) and no imageCredit; name its artist.`]);
+  });
+
+  // Purpose: an item's `spells` that is no list of ids is named, and so is each id that points to nothing (#2139). A pack
+  // that needs another may name that pack's spells, so an id is not noted there; a wrong shape still is.
+  it("notes an item's spells that are no list of ids, or name nothing", () => {
+    const items = [{ id: 'damp-scroll', spells: ['mist', 'ex-frost'] }, { id: 'torn-scroll', spells: 'mist' }, { id: 'odd-scroll', spells: [{ spellId: 'mist' }] }, { id: 'reed-scroll', spells: ['lamp'] }];
+    const shape = [`items: "torn-scroll": spells should be a list of spell ids.`, `items: "odd-scroll": spells should be a list of spell ids.`];
+    expect(magicTabNotes(fen({ items }))).toEqual([`items: "damp-scroll": spells names "ex-frost", which isn't a spell in this pack.`, ...shape]);
+    expect(magicTabNotes({ meta: { requires: ['fen-rules'] }, items })).toEqual(shape);
   });
 
   // Purpose: npm run pack:check prints these among its Format notes and still ends with exit code 0.

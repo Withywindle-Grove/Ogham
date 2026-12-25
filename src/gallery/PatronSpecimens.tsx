@@ -10,6 +10,7 @@
 // its ▲ line and the line that holds it. Invented names only. New pictures: CI draws them and they go to Design.
 import type { ReactElement, ReactNode } from 'react';
 import { offeredPatronApproval, patronClosedEntry, patronClosedPickLine, patronEntry, patronNotOpen, patronsFor, readPatron, patronLadder, patronRowLine, type PatronEntry, type PatronFitTo } from '../modules/characters/patrons.ts';
+import { patronWordsOf } from '../modules/library/magicTabFields.ts';
 import { SPECIAL_NOTE } from '../modules/characters/creationSteps.ts';
 import { ApprovalFold, BookType, CreationLeave, CreationStep, EntryPanel, PickRow } from '../ui/creation.tsx';
 import { SPECIMEN_ENTRY } from './specimenEntry.ts';
@@ -21,6 +22,7 @@ import '../app/CharacterSheet.css';
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
 
 const none = () => {};
+const WORDS = patronWordsOf(null, null); // the app's own words: this gallery has no setting
 const KEEPER = readPatron({
   packEntryId: 'ex-patron-keeper',
   name: 'The lantern keeper',
@@ -63,7 +65,7 @@ const MIRE_MOTHER: PatronEntry = {
 const SUNK_LAMP: PatronEntry = { packEntryId: 'ex-patron-sunk-lamp', name: 'The Sunk Lamp', data: { blurb: 'A light seen only from under the water.', followers: { classes: [CHAPLAIN.id], alignments: ['Mire'] } } }; // words: names
 const CLOSED = patronsFor([MIRE_MOTHER], CHAPLAIN.id, [], HARD)[0]!;
 const SOFTENED = patronsFor([SUNK_LAMP], CHAPLAIN.id, [], SOFT)[0]!;
-const CLOSED_ENTRY = patronEntry(CLOSED.patron, { spell: (id) => SPELLS[id], klass: (id) => (id === CHAPLAIN.id ? CHAPLAIN.name : undefined) }, 'Fen Rules'); // words: names
+const CLOSED_ENTRY = patronEntry(CLOSED.patron, { spell: (id) => SPELLS[id], klass: (id) => (id === CHAPLAIN.id ? CHAPLAIN.name : undefined), words: WORDS }, 'Fen Rules'); // words: names
 const SOFT_REASON = offeredPatronApproval(SOFTENED, SOFT, CHAPLAIN_WORD);
 
 export function PatronSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
@@ -84,7 +86,7 @@ export function PatronSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       </Specimen>
       <Specimen name="Full sheet, the Patron section (Francis, 2026-11-12): the name beside the heading, plain with a small ⓘ that opens the entry; the book's ladder, the garb and the marks one line per tier, reached or to come">
         <SheetSection label="Patron" labelAction={{ text: BELLS.name, label: `Patron ${BELLS.name}: open its entry`, onTap: none }}>
-          <PatronLadderView ladder={patronLadder(BELLS, 1, 'marsh-chaplain', { spell: (id) => SPELLS[id] })} />
+          <PatronLadderView ladder={patronLadder(BELLS, 1, 'marsh-chaplain', { spell: (id) => SPELLS[id], words: WORDS })} />
         </SheetSection>
       </Specimen>
       <Specimen name={`A closed patron's row (fix-patron-class-alignment): the class's hard alignment limit and the followers share no name (fit: ${CLOSED.fit}); the sign and "Not open to <class>", no Pick; a long class name`}>
@@ -110,7 +112,7 @@ export function PatronSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
       </Specimen>
       <Specimen name="A closed patron kept from before (picked before the class's limit closed it; nit 1 of #665): Picked ✓ to take it off, its warning line, and the foot's warning line that holds Next and Send">
         <CreationLeave onLeave={none}>
-          <CreationStep title="Patron" counter={{ at: 4, of: 10 }} why="Your patron sets or narrows your alignment." help={null} onBack={none} hint={patronClosedPickLine(CHAPLAIN_WORD, CLOSED.label, true)} stop onNext={none}>
+          <CreationStep title="Patron" counter={{ at: 4, of: 10 }} why="Your patron sets or narrows your alignment." help={null} onBack={none} hint={patronClosedPickLine(CHAPLAIN_WORD, CLOSED.label, true, WORDS.said)} stop onNext={none}>
             <div role="group" aria-label="Patrons">
               <PickRow name={CLOSED.label} blurb={patronRowLine(CLOSED.patron)} fit={[{ text: patronNotOpen(CHAPLAIN_WORD), warn: true }]} picked onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
               <PickRow name={KEEPER.name} blurb={patronRowLine(KEEPER)} picked={false} onPick={none} onOpen={none} entry={SPECIMEN_ENTRY} />
