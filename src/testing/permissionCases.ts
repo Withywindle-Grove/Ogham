@@ -66,6 +66,7 @@ const STANDING: StandingSet = { favoured: false, rolls: 1, spellsADay: [{ level:
 import { recordRoll } from '../core/rolls.ts';
 import { DEFAULT_TIME } from '../core/campaignSettings.ts';
 import { timeUnits } from '../modules/expedition/clock.ts';
+import { endCondition, markCondition } from '../modules/inventory/markCondition.ts';
 import { recharge, revealCharges, revealSpent, setCharges, useCharge } from '../modules/inventory/charges.ts';
 import {
   advanceTime,
@@ -265,8 +266,8 @@ export interface CaseWorld {
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
   carrier(of: 'wren' | 'ash' | 'stash'): Promise<CarrierRef>;
-  /** A new line of three Sling stones on that carrier (with visible charges left, if given). */
-  freshLine(on: 'wren' | 'ash' | 'stash', chargesLeft?: number): Promise<{ id: string; carrier: CarrierRef }>;
+  /** A new line of three Sling stones on that carrier (with visible charges left, and conditions on it, if given). */
+  freshLine(on: 'wren' | 'ash' | 'stash', chargesLeft?: number, conditions?: readonly { id: string; name: string }[]): Promise<{ id: string; carrier: CarrierRef }>;
   /**
    * A new magic armour line on that carrier whose base is chosen from "reed-coat" or "bark-vest" (07,
    * armour.baseArmour), with its base already picked ("reed-coat") when asked.
@@ -537,6 +538,10 @@ const weary: NewStatus = { name: 'Weary', condition: { id: 'weary', name: 'Weary
 
 /** An invented item, copied onto a line. */
 const slingStones: ItemCopy = { libraryEntryId: null, name: 'Sling stones', category: 'gear', weightCoin: 1, slots: null, stack: 20 };
+
+/** An invented condition a person writes, and a line that has one, to end. */
+const DAMP = { name: 'Damp', words: 'It drips.' };
+const markedLine = async (w: CaseWorld, on: 'wren' | 'stash') => ({ line: await w.freshLine(on, undefined, [{ id: 'bent', name: 'Bent' }]), conditionId: 'bent' });
 
 /** A vote to call in a fresh caller's campaign (#1660). */
 const askTheParty = async (w: CaseWorld) => {
@@ -874,6 +879,17 @@ export const permissionCases: PermissionCase[] = [
   rule('a player can set the visible charges of their own item, from the roll', 'playerA', setCharges, async (w) => ({ line: await w.freshLine('wren'), value: 12, hidden: false }), true),
   rule("a player can't set hidden charges, even on their own item", 'playerA', setCharges, async (w) => ({ line: await w.freshLine('wren'), value: 12, hidden: true }), false),
   rule('the GM can set hidden charges', 'gm', setCharges, async (w) => ({ line: await w.freshLine('wren'), value: 7, hidden: true }), true),
+  // KM1 (#1869): a thing's conditions are its owner's and the GM's; in the Party stash the GM's alone.
+  rule('a player can mark their own item with a condition', 'playerA', markCondition, async (w) => ({ line: await w.freshLine('wren'), qty: 1, condition: DAMP }), true),
+  rule("a player can't mark someone else's item with a condition", 'playerB', markCondition, async (w) => ({ line: await w.freshLine('wren'), qty: 1, condition: DAMP }), false),
+  rule('the GM can mark an item in the Party stash with a condition', 'gm', markCondition, async (w) => ({ line: await w.freshLine('stash'), qty: 1, condition: DAMP }), true),
+  rule("a player can't mark an item in the Party stash with a condition", 'playerA', markCondition, async (w) => ({ line: await w.freshLine('stash'), qty: 1, condition: DAMP }), false),
+  rule("an outsider can't mark an item with a condition", 'outsider', markCondition, async (w) => ({ line: await w.freshLine('wren'), qty: 1, condition: DAMP }), false),
+  rule('a player can end a condition on their own item', 'playerA', endCondition, (w) => markedLine(w, 'wren'), true),
+  rule("a player can't end a condition on someone else's item", 'playerB', endCondition, (w) => markedLine(w, 'wren'), false),
+  rule('the GM can end a condition on an item in the Party stash', 'gm', endCondition, (w) => markedLine(w, 'stash'), true),
+  rule("a player can't end a condition on an item in the Party stash", 'playerA', endCondition, (w) => markedLine(w, 'stash'), false),
+  rule("an outsider can't end a condition on an item", 'outsider', endCondition, (w) => markedLine(w, 'wren'), false),
   rule('a player can use a charge of their own item, hidden or not', 'playerA', useCharge, async (w) => ({ line: await w.freshLine('wren'), hidden: true }), true),
   rule("a player can't use a charge of someone else's item", 'playerB', useCharge, async (w) => ({ line: await w.freshLine('wren'), hidden: true }), false),
   rule('the GM can recharge an item', 'gm', recharge, async (w) => ({ line: await w.freshLine('wren', 1), amount: 3, hidden: false }), true),

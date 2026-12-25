@@ -34,6 +34,7 @@ import type { Db } from '../../core/supabase.ts';
 import { possessive, shownPlaceName, withThe } from '../../core/nameWords.ts';
 import type { LogSentence } from '../../core/events.ts';
 import type { FactId } from './hiddenFacts.ts';
+import { readThingMarks, type ThingMark } from './thingConditions.ts';
 import { equipPlan } from './wieldHands.ts';
 
 /** Where items are carried: a character, or the Party stash (a location). */
@@ -119,6 +120,8 @@ export interface InventoryLine extends ItemCopy {
   noticed?: string;
   /** The facts told on this line ("magic", "name", "bonus", "cursed", "charges", "power:<n>", "fields.<label>"; K22b). */
   revealedFields?: string[];
+  /** The conditions on it, in the order they were put on (KM1, #1869). Left out: none. */
+  conditions?: readonly ThingMark[];
   /**
    * Laid over the line, never stored: something of this magic item is shown, and the properties that are (none: its name
    * alone; #1674; `asShown`, magicItemRows.ts).
@@ -138,7 +141,7 @@ export interface InventoryLine extends ItemCopy {
 }
 
 const COLUMNS =
-  'id, campaign_id, actor_id, location_id, library_entry_id, name, category, weight_coin, slots, stack, qty, container_line_id, equipped, how_got, cost, notes, item_data, source_pack_id, source_entry_id, charges_left, charges_hidden, charges_used, spent_shown, pinned, at_hand_hidden, approval, per_units, version, base_armour_id, needs_fuel, fuel_left_seconds, mode_id, identified, appears_as, noticed, revealed_fields';
+  'id, campaign_id, actor_id, location_id, library_entry_id, name, category, weight_coin, slots, stack, qty, container_line_id, equipped, how_got, cost, notes, item_data, source_pack_id, source_entry_id, charges_left, charges_hidden, charges_used, spent_shown, pinned, at_hand_hidden, approval, per_units, version, base_armour_id, needs_fuel, fuel_left_seconds, mode_id, identified, appears_as, noticed, revealed_fields, conditions';
 
 type LineRow = {
   id: string;
@@ -177,6 +180,7 @@ type LineRow = {
   appears_as?: string;
   noticed?: string;
   revealed_fields?: string[] | null;
+  conditions?: unknown;
 };
 
 function toLine(row: LineRow): InventoryLine {
@@ -217,6 +221,7 @@ function toLine(row: LineRow): InventoryLine {
     appearsAs: row.appears_as ?? '',
     noticed: row.noticed ?? '',
     revealedFields: Array.isArray(row.revealed_fields) ? row.revealed_fields : [],
+    conditions: readThingMarks(row.conditions),
   };
 }
 

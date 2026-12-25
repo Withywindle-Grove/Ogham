@@ -260,6 +260,7 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
       cost: '',
       notes: '',
       item_data: {},
+      conditions: [],
       approval: 'approved',
       pinned: false,
       identified: true,

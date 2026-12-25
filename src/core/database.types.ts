@@ -3417,6 +3417,7 @@ export type Database = {
           charges_hidden: boolean
           charges_left: number | null
           charges_used: number
+          conditions: Json
           container_line_id: string | null
           cost: string
           created_at: string
@@ -3460,6 +3461,7 @@ export type Database = {
           charges_hidden?: boolean
           charges_left?: number | null
           charges_used?: number
+          conditions?: Json
           container_line_id?: string | null
           cost?: string
           created_at?: string
@@ -3503,6 +3505,7 @@ export type Database = {
           charges_hidden?: boolean
           charges_left?: number | null
           charges_used?: number
+          conditions?: Json
           container_line_id?: string | null
           cost?: string
           created_at?: string
@@ -7957,6 +7960,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      end_condition: {
+        Args: { condition_id: string; line: string; seen_version?: number }
+        Returns: string
+      }
       hide_grid_reveal: {
         Args: { reveal: string }
         Returns: {
@@ -8033,6 +8040,17 @@ export type Database = {
           revealed: boolean
           visited: boolean
         }[]
+      }
+      mark_condition: {
+        Args: {
+          condition_id?: string
+          custom_name?: string
+          custom_words?: string
+          how_many: number
+          line: string
+          seen_version?: number
+        }
+        Returns: string
       }
       place_party: {
         Args: {
@@ -10974,6 +10992,7 @@ export type Database = {
             charges_hidden: boolean
             charges_left: number | null
             charges_used: number
+            conditions: Json
             container_line_id: string | null
             cost: string
             created_at: string

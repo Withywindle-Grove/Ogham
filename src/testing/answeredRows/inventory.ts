@@ -18,6 +18,7 @@ import {
   untellItem,
   useItem,
 } from '../../modules/inventory/inventory.ts';
+import { endCondition, markCondition } from '../../modules/inventory/markCondition.ts';
 import { setCarryingTreasure } from '../../modules/inventory/treasureSwitch.ts';
 import { resetStock, setStock } from '../../modules/requests/shopStock.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
@@ -83,6 +84,9 @@ export const INVENTORY_ROW_CASES: RowCase[] = [
     return { line, fact: 'cursed' as const };
   }),
   rowCase('the GM changes what the players see of a thing', editItemLook, 'gm', (w) => ({ line: w.line(w.wren, { qty: 1 }), appearsAs: 'A knotted cord', noticed: 'It smells of the river.' })),
+  rowCase('a player marks a whole stack with a condition', markCondition, 'player', (w) => ({ line: w.line(w.wren), qty: 3, condition: { name: 'Damp', words: '' } })),
+  rowCase('a player marks part of a stack with a condition (it splits)', markCondition, 'player', (w) => ({ line: w.line(w.wren), qty: 1, condition: { name: 'Damp', words: '' } })),
+  rowCase('a player ends a condition', endCondition, 'player', (w) => ({ line: w.line(w.wren, { conditions: [{ id: 'bent', name: 'Bent' }] }), conditionId: 'bent' })),
   rowCase('a player spends a charge', useCharge, 'player', (w) => ({ line: w.line(w.wren, { category: 'wand', qty: 1, charges_left: 2 }), hidden: false })),
   rowCase('the GM recharges a thing whose charges show', recharge, 'gm', (w) => ({ line: w.line(w.wren, { category: 'wand', qty: 1, charges_left: 1 }), amount: 2, hidden: false }), { table: 'inventory_lines' }),
   // Review of #784, finding 2: the line shows as not spent already, so only its secret row changes and holds the event.
