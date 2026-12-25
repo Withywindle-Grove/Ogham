@@ -853,14 +853,14 @@ Twenty-one register rows (11, G-42 and G-48 to G-67) from one six-issue zine con
 
 **Rolled quantities and other packs' items on kit lines (G-57).** `qty` on `startingKits[].items[]` and on trait-list `items` may be a number or dice (`"1d6"`): the creation step rolls, shows "1d6 → 4 torches" and lets the player edit the result. An `itemId` on a kit or entry line may name an entry of any pack in `meta.requires`; the checker resolves against them instead of warning.
 
-**The Magic tab's fields** (`specs/magic-tab.md`, MGT1; #1738). Each is optional. No screen reads them yet: each has one reader in `src/modules/library/magicTabFields.ts`, which gives what stands in when a pack leaves it out. `pack:check` names a wrong one (`pack-checker.md`). Invented:
+**The Magic tab's fields** (`specs/magic-tab.md`, MGT1; #1738). Each is optional. Each has one reader in `src/modules/library/magicTabFields.ts`, which gives what stands in when a pack leaves it out. `pack:check` names a wrong one (`pack-checker.md`). Invented:
 
 | Field | Shape | Without it |
 |---|---|---|
 | `patronKinds[]` in a rules set | `{ "id": "circle", "name": "Circle", "tile": "Circle", "word": "circle", "disfavour": { "label": "Disfavour", "ruleId": "circle-disfavour" }, "icons": { "favoured": "sun", "disfavoured": "moon" }, "realmLabel": "Realm", "symbolItemId": "reed-token" }`. `ruleId` is the `id` of a reference panel (`gmReference`, top level or in a rules set) that players can read | "Patron", "deity", "Disfavour", the app's own icons, no label |
 | `patrons[].kind` | an id of `patronKinds` | the first kind, else the row above |
 | `patrons[].imageId`, `imageCredit` | an `art` image, kept as a creature's is; the artist's name | no picture |
-| `magic.sections[]` in a rules set | `{ "heading": "Praying for spells", "castingTypes": ["divine"] }`, a heading of that rules set's magic chapter | every caster sees the section |
+| `magic.sections[]` in a rules set | `{ "heading": "Praying for spells", "castingTypes": ["divine"] }`, a heading of that rules set's magic chapter; the open book (Magic rules) leaves the section, and the sub-headings under it, out for another kind of caster, and opens at the caster's own first | every caster sees the section |
 | `abilities[].icon` (classes, kindreds, items), `spells[].icon` (a power picked from a list) | an icon of the app's set | the sun |
 | `spells[].usage` (a power picked from a list) | `{ "per": "day", "times": 2 }`, or `{ "per": "day", "byLevel": [{ "level": 1, "times": 1 }] }` (the highest row reached); `per` as `uses.per` | `known.usesPerDay`; without that, no limit |
 | `downtime.activities[].classes`, `castingTypes`, `icon`, `button` | who has the activity in Arcana or Divinity (a class it names, or a kind of magic it names), its icon, its button's word | not shown; the hourglass; "Downtime" |
@@ -985,7 +985,7 @@ A patron whose followers' alignments can't meet the class's own limit is closed 
 | Block | Shape | Required |
 |---|---|---|
 | Paragraph | `{ "p": "…" }` | `p` |
-| Sub-heading | `{ "h": "…" }` | `h` |
+| Sub-heading | `{ "h": "…", "sub": true }` | `h`; `sub` optional, in a magic chapter only: this heading stands under the heading before it in the open book's contents (#1292) |
 | Bold lead-in | `{ "lead": "Term", "text": "…" }` | both; `text` never empty |
 | List | `{ "list": ["…", "…"], "numbered": true }` | `list`, of strings only; `numbered` optional |
 | Titled table | `{ "table": { "title", "die", "columns": […], "rows": [[…]] } }` | `title`, `columns`, `rows`; `die` optional; a column header may be empty, as printed |

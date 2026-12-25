@@ -267,7 +267,7 @@ Casting and choosing spells take as few taps as possible. The specs: `specs/magi
   | Spell book, or Serves | Arcane: how many spells, and Spellbook. Divine: the patron, with the mask of its standing |
   | Running now | The light a cast started and its time left, or "Nothing running" |
   | Turn the undead | The Hit Dice the class turns, and **Turn** |
-  | Magic rules, Spell lists | The packs' own chapters word for word, the setting's first; every list, the caster's own first, with filters by list, level and pack |
+  | Magic rules, Spell lists | One open book (specs/magic-tab.md, MGT13): the packs' own chapters word for word, the setting's first, for this kind of caster; and the spell lists the character may use, by level |
 
 - **The spells ready** are listed by level, one row each: the pin star, the name, its embers, duration and range, **Cast**. A spell chosen more than once is one row with an ember for each casting (mm-1); with none left it is crossed out and says "cast". An at-will group folds after 8.
 - **A caster of minor spells only** (pp-13; 07 `spellcasting.known.listId`: a class given `known` by a patch, with no spell list or slots of its own) picks its minor spells at creation from the list `known.listId` names, by `known.byLevel`; the full sheet's Magic section shows them on that list's tab; it has no Magic tab, no spell book, no slots and no casting status. Level-up offers its next minor spells the same way: from the list `known.listId` names, by `known.byLevel` (mg-3, mg-11; #833, #834, #688).

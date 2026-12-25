@@ -1,5 +1,5 @@
 // The Magic tab's pack fields (#1738; specs/magic-tab.md, MGT1; 07, "The Magic tab's fields"): one reader for each, with
-// what stands in when a pack leaves it out. No screen reads them yet. Pure; never throws on odd input. The patron's
+// what stands in when a pack leaves it out. Pure; never throws on odd input. The patron's
 // picture is `pictureOf` (packArt.ts) with the artist's name read here. Not `items[].spells`: that is #2139.
 import { isSetIconName, type SetIconName } from '../../ui/iconSet.ts';
 import { pictureOf, type EntryPicture } from './packArt.ts';
@@ -62,13 +62,12 @@ export function patronPictureOf(entry: Pick<PackEntry, 'kind' | 'data'>, packId:
 }
 
 /**
- * Whether a caster of this kind ('arcane', 'divine' or a pack's own word) sees a section of the magic chapter: a
- * section that `magic.sections` gives to no kind of caster is for every caster.
+ * The kinds of caster ('arcane', 'divine' or a pack's own word) that `magic.sections` gives a section of the magic
+ * chapter to; empty for a section it does not mark, which is for every caster.
  */
-export function magicSectionShown(magic: unknown, heading: string, castingType: string): boolean {
+export function magicSectionCasters(magic: unknown, heading: string): string[] {
   const marks = isRecord(magic) ? records(magic.sections) : [];
-  const types = marks.filter((mark) => text(mark.heading) === heading.trim()).flatMap((mark) => texts(mark.castingTypes));
-  return types.length === 0 || types.includes(castingType);
+  return marks.filter((mark) => text(mark.heading) === heading.trim()).flatMap((mark) => texts(mark.castingTypes));
 }
 
 /** A power's icon: an ability's `icon`, or a spell's picked from a list; the sun without one the app has. */

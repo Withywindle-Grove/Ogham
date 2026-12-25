@@ -2,7 +2,7 @@
 // content only: the Fen rules' reed circle and its Warden.
 import { describe, expect, it } from 'vitest';
 import { packFile } from './exportPack.ts';
-import { magicActivitiesOf, magicSectionShown, patronKindOf, patronPictureOf, powerIconOf, powerLimitOf, scrollCopyOf } from './magicTabFields.ts';
+import { magicActivitiesOf, magicSectionCasters, patronKindOf, patronPictureOf, powerIconOf, powerLimitOf, scrollCopyOf } from './magicTabFields.ts';
 import { readPackJson } from './packFile.ts';
 import { storedDowntime, withStoredLists } from './storedLists.ts';
 
@@ -26,7 +26,7 @@ describe("the Magic tab's pack fields (#1738)", () => {
     });
     const data = (kind: string) => pack.entries.find((e) => e.kind === kind)!.data;
     expect(patronKindOf([data('rulesSet')], 'circle')).toEqual(CIRCLE);
-    expect(magicSectionShown(data('rulesSet').magic, 'Praying', 'arcane')).toBe(false);
+    expect(magicSectionCasters(data('rulesSet').magic, 'Praying')).toEqual(['divine']);
     expect(powerIconOf((data('class').abilities as Record<string, unknown>[])[0]!)).toBe('moon');
     expect(scrollCopyOf(data('class').spellcasting)).toEqual({ onFailure: 'never', when: 'downtime' });
     expect(powerIconOf(data('spell'))).toBe('moon');
@@ -43,12 +43,12 @@ describe("the Magic tab's pack fields (#1738)", () => {
     expect(patronKindOf([{}], 'demon')).toEqual({ id: '', name: 'Patron', tile: 'Patron', word: 'deity', disfavour: { label: 'Disfavour', ruleId: '' }, icons: { favoured: null, disfavoured: null }, realmLabel: '', symbolItemId: '' });
   });
 
-  // Purpose: a section no kind of caster is given is for every caster.
-  it('shows an unmarked section to every caster', () => {
+  // Purpose: a section names the kinds of caster it is for; one the pack does not mark names none (every caster).
+  it('gives a section’s kinds of caster, none for an unmarked one', () => {
     const magic = { sections: [{ heading: 'Praying', castingTypes: ['divine'] }] };
-    expect(magicSectionShown(magic, 'Praying', 'divine')).toBe(true);
-    expect(magicSectionShown(magic, 'Casting', 'arcane')).toBe(true);
-    expect(magicSectionShown(undefined, 'Casting', 'arcane')).toBe(true);
+    expect(magicSectionCasters(magic, 'Praying')).toEqual(['divine']);
+    expect(magicSectionCasters(magic, 'Casting')).toEqual([]);
+    expect(magicSectionCasters(undefined, 'Casting')).toEqual([]);
   });
 
   // Purpose: a power's icon is the sun without one, or with one the app lacks.

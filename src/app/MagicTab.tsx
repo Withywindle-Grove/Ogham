@@ -8,9 +8,7 @@ import { castingKindOf, magicTabView } from '../modules/characters/magicTabView.
 import { magicChapter, chapterSection } from '../modules/characters/magicChapter.ts';
 import { castKey } from '../modules/characters/magicState.ts';
 import { savesOf } from '../modules/characters/play.ts';
-import { inMemoryOf } from '../modules/characters/spellTable.ts';
 import { leftWords, lightState, secondsLeft } from '../modules/expedition/lightPlay.ts';
-import { tablesOf } from '../modules/expedition/placeRules.ts';
 import { saveShortLine } from '../modules/library/rolls.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import type { Patron } from '../modules/characters/patrons.ts';
@@ -29,7 +27,6 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import { SaveSheet, saveSheetInput, savedFigure } from './FigureSheets.tsx';
-import { MagicRulesSheet } from './MagicRulesSheet.tsx';
 import { PatronEntrySheet } from './PatronEntrySheet.tsx';
 import { PatronPopUp } from './GmPatronParts.tsx';
 import { useServesStanding } from './patronStandingRead.ts';
@@ -38,7 +35,7 @@ import { saveChoice, usePlayNow } from './choiceSaves.ts';
 import { NextRestSheet } from './NextRestSheet.tsx';
 import { prepareSource, slotsToFill } from './PrepareScreen.tsx';
 import { SpellBookSheet } from './SpellBookSheet.tsx';
-import { SpellLists } from './SpellLists.tsx';
+import { SpellcastingBook } from './SpellcastingBook.tsx';
 import { chooseAtOnce, nothingChosen } from './chooseWords.ts';
 import { SpellSheet } from './SpellSheet.tsx';
 import { turningFor, useTurn } from './turnUndead.tsx';
@@ -375,9 +372,8 @@ export function MagicTab({
           onClose={() => setPreparing(false)}
         />
       )}
-      {sheet?.kind === 'rules' && <MagicRulesSheet chapter={chapter} at={sheet.at} tableOf={tablesOf(setting.all, null)} onClose={() => setSheet(null)} />}
-      {sheet?.kind === 'lists' && (
-        <SpellLists db={db} user={user} character={character} setting={setting} figures={figures} play={play} inMemory={inMemoryOf(rows)} onChanged={onChanged} onClose={() => setSheet(null)} />
+      {(sheet?.kind === 'rules' || sheet?.kind === 'lists') && (
+        <SpellcastingBook {...{ db, user, character, setting, figures, play, chapter, onChanged }} ready={rows.map((r) => r.spell)} at={sheet.kind === 'lists' ? 'lists' : { section: sheet.at }} onClose={() => setSheet(null)} />
       )}
       {sheet?.kind === 'book' && (
         <SpellBookSheet db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={onChanged} onClose={() => setSheet(null)} />

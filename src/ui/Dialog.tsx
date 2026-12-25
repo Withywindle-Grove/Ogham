@@ -371,7 +371,7 @@ export function Dialog({
   /**
    * Variant "Large title" (page 84, frames 84-G1 and 84-H1, approved 2026-12-10; delta review 1 of PR 1009, Important 2):
    * the title in ink and sentence case at 24 px (`--text-24`), never the book's red heading. A sheet of the Magic tab
-   * you read across (Magic rules, Spell lists).
+   * you read across (Memorise, Pray, Reduced spellcasting).
    */
   largeTitle?: boolean;
   /**
