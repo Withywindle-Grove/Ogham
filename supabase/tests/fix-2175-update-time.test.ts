@@ -1,5 +1,5 @@
 // Ticket #2175: an Update that changes every entry of a large pack is saved inside a person's 8 seconds. Migration
-// 20261226021531_fix_2175_update_time.sql. A local slot or CI's local database; invented names only. No clock is read:
+// 20261227000010_fix_2175_update_time.sql. A local slot or CI's local database; invented names only. No clock is read:
 // the tests count how often the database goes to the item lines.
 //
 // Purposes, one sentence each:
