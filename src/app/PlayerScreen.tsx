@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
@@ -74,6 +74,7 @@ import { PlayerAtHand } from './player/PlayerAtHand.tsx';
 import { PlayerSheetTiles, PlayerTiles } from './player/PlayerTiles.tsx';
 import { PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
 import { sheetPinsOf } from './player/sheetPins.tsx';
+import { turningFor } from './turnUndead.tsx';
 import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
 import { KeptTab, ShownOnly } from './player/KeptTab.tsx';
 import { playerFigures } from './player/playerFigures.ts';
@@ -914,6 +915,8 @@ export function PlayerScreen({
     more: [...traitPowers, ...itemPowers],
   };
 
+  // Turning, where the class has it, is an act with its own button (ptb-24): the new page's left.
+  const turning = newPage && setting ? turningFor(setting, figures, character.level) : null;
   const pinsRow = play && { db, user, character, play, onChanged: () => playChanged(), withUses: traitsWithUses(figures, character.level, traitPowers).map((a) => a.name), onRefused: (words: string) => toastMove({ text: words, error: true }) };
   const sheetPins = pinsRow ? sheetPinsOf(pinsRow) : undefined;
 
@@ -953,7 +956,7 @@ export function PlayerScreen({
     onAcSaved: () => playChanged(),
     units: lightView.units,
   };
-  const atHandProps: PlayerPageData['left'] = {
+  const atHandProps: ComponentProps<typeof PlayerAtHand> = {
     db,
     user,
     campaign,
@@ -1091,9 +1094,25 @@ export function PlayerScreen({
                   header: { db, campaignId: campaign.id, header: pageHeader, stored: onStore ? (storeTime?.scene ?? null) : undefined, setting, units: lightView.units, settings: lightView.settings, inMore: view && phone ? pageBanner : null },
                   map: { db, campaignId: campaign.id, characterId: character.id, scene: storeValue },
                   head: headProps,
+                  down: { setting, onCharacterChanged: sheetChanged },
                   vitals: vitalsProps,
-                  left: atHandProps,
+                  left: { ...atHandProps, abilities: traitsProps },
                   level: { name: character.name, xp: ownXp, nextXp, waiting: level.waiting, experience },
+                  right: {
+                    db,
+                    user,
+                    campaignId: campaign.id,
+                    character,
+                    pins: play?.pins ?? [],
+                    acts: [...traitsWithUses(figures, character.level, [...traitPowers, ...itemPowers]), ...(turning ? [{ name: turning.name, ownAct: true as const }] : [])],
+                    setting,
+                    traits: sheetProps.traits,
+                    magic,
+                    onOpenMagic: () => select('magic'),
+                    gm: isGm(user, campaign.id),
+                    asPlayer: !!view,
+                    onCoinChanged: sheetChanged,
+                  },
                   sheet: { ...sheetProps, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) },
                   readAgain,
                   onOpenScene: goToScene,

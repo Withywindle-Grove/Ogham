@@ -38,7 +38,7 @@ const attackField: FieldDefinition = { id: 'field-attack', campaignId: 'campaign
 function wren(campaignId: string): MyCharacter {
   return {
     id: 'actor-wren', campaignId, ownerType: 'user', ownerUserId: user.id, approval: 'approved', name: 'Wren', level: 1, hpCurrent: 4, hpMax: 6,
-    backstory: '', reviewNote: '', reviewSections: [], active: true, archived: false, fields: { attack: '+1' }, portraitAssetId: null, companyId: null,
+    backstory: '', reviewNote: '', reviewSections: [], active: true, archived: false, dead: false, fields: { attack: '+1' }, portraitAssetId: null, companyId: null,
     classRef: 'lantern-warden', raceRef: null, creation: null, editedFields: [], spellBook: null, weaponSkills: null,
   } as MyCharacter;
 }

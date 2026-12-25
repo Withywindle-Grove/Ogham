@@ -57,6 +57,7 @@ export function PlayerHead({
   strip,
   hp,
   downAt,
+  onDown,
 }: {
   db: Db;
   user: CurrentUser;
@@ -86,6 +87,8 @@ export function PlayerHead({
   hp: number | null;
   /** The HP at which the rules set marks a character Down (`downAtOf`); null: never Down. */
   downAt: number | null;
+  /** The Down ring's tap (#1841, the new Player tab's); left out, the ring has none. */
+  onDown?: () => void;
 }): ReactNode {
   const column = notices !== undefined;
   const named = strip !== undefined;
@@ -99,7 +102,7 @@ export function PlayerHead({
       head
       extra={casting ? <CastingStatusView status={casting} ring /> : undefined}
       onOpenLog={onOpenLog}
-      hp={{ current: hp, downAt }}
+      hp={{ current: hp, downAt, ...(onDown ? { onDown } : {}) }}
     />
   );
   return (

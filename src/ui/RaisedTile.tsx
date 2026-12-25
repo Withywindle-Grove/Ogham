@@ -1,6 +1,6 @@
 // The raised tile (spec scene-build, "Rules for the whole Scene": Tiles, Tile words; #1654; page 97, 97-G1, 97-G5, 97-G9,
 // 97-H1, approved 2026-12-21): one button, an icon over a word, lifted off the page. Each later piece of the Scene
-// composes it. The page keeps one glow at a time: it says which tile glows, and the tile only draws it.
+// composes it. The page keeps one glow at a time: it says which tile glows, and the tile only draws it. An unavailable tile (99-P32, 99-P33) keeps its button and its tap.
 import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import './RaisedTile.css';
 
@@ -93,7 +93,8 @@ export type RaisedTileLook = 'quiet' | 'glowing' | 'accent';
 /**
  * One tile. `word` is what it shows, never ending in "…"; `name` is its spoken name where the word is not enough, and
  * holds the word ("Caller: No caller"). `open` is for a tile that shows its own small tiles under the row: whether they
- * show now (the ink ring, on any look). `tone` is the quiet icon's colour. `wide` spans two columns.
+ * show now (the ink ring, on any look). `tone` is the quiet icon's colour. `wide` spans two columns. `unavailable` looks
+ * grey and sunken (#1837; page 99, 99-P32, 99-P33): it stays a button, and its tap must say why (`useBlockedSheet`).
  */
 export function RaisedTile({
   look = 'quiet',
@@ -103,6 +104,7 @@ export function RaisedTile({
   open,
   tone = 'muted',
   wide = false,
+  unavailable = false,
   className,
   onClick,
 }: {
@@ -111,15 +113,17 @@ export function RaisedTile({
   word: string;
   name?: string;
   open?: boolean;
-  tone?: 'muted' | 'info' | 'accent' | 'gold' | 'brown';
+  /** `group-…`: the Player tab's three groups (99-P4). */
+  tone?: 'muted' | 'info' | 'accent' | 'gold' | 'brown' | 'group-gold' | 'group-red' | 'group-blue';
   wide?: boolean;
+  unavailable?: boolean;
   /** A name for its caller to find it by (the Scene puts the focus back on Light), never a look. */
   className?: string;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', tone === 'accent' && 'raised-tile--accent-icon', (tone === 'gold' || tone === 'brown') && `raised-tile--${tone}-icon`, open && 'raised-tile--open', wide && 'raised-tile--wide', className];
+  const classes = ['raised-tile', `raised-tile--${look}`, tone === 'info' && 'raised-tile--info', tone === 'accent' && 'raised-tile--accent-icon', tone !== 'muted' && tone !== 'info' && tone !== 'accent' && `raised-tile--${tone}-icon`, unavailable && 'raised-tile--unavailable', open && 'raised-tile--open', wide && 'raised-tile--wide', className];
   return (
-    <button type="button" className={classes.filter(Boolean).join(' ')} aria-label={name} aria-expanded={open} onClick={onClick}>
+    <button type="button" className={classes.filter(Boolean).join(' ')} aria-label={name} aria-expanded={open} aria-disabled={unavailable || undefined} onClick={onClick}>
       <span className="raised-tile__icon" aria-hidden="true">
         {icon}
       </span>

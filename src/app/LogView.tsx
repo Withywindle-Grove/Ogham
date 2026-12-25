@@ -375,7 +375,7 @@ export function LogView({
                     return undoTarget(db, campaignId, entry).then((eventId) => runCommand(registry, db, user, undoChange, { campaignId, eventId, authorUserId: entry.main.actorUserId }));
                   },
                   // A give some of which was used: what's left came back, and how much was used (5b).
-                  (back: CameBack | null | undefined) => cameBackText(back ?? null) ?? 'Undone.',
+                  (back: CameBack | null | undefined) => cameBackText(back ?? null, undefined, names?.coinAmount) ?? 'Undone.',
                   true,
                 )
               }

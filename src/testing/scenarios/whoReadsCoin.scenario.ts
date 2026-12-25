@@ -17,18 +17,26 @@ const mirrors = {
 /** An amount no other row holds, so a read that tells it is a leak. */
 const COINS = 40417;
 
-/** Player B's character in one state, holding coin, in a campaign whose rules mark Down at 0; Wren is Player A's. */
-async function reedmouth(ctx: ScenarioContext, ash: Record<string, unknown> = {}) {
+/**
+ * Player B's character in one state, holding coin, in a campaign whose rules mark Down at 0; Wren is Player A's. A dead one
+ * holds coin only if it was dead before deaths moved it (KM2, #1870), so it is set dead by its row, once it has the coin.
+ */
+async function reedmouth(ctx: ScenarioContext, state: Record<string, unknown> = {}) {
+  const { status, ...ash } = state;
   const rules = readPackJson(JSON.stringify({ format: 'tabletop-pack', formatVersion: 2, meta: { name: 'Fen Marks', version: '1.0.0' }, rulesSets: [{ id: 'fen-rules', name: 'Fen rules', death: { at: 0 } }] }));
   if (!rules.ok) throw new Error(rules.message);
   const campaign = await ctx.build.campaign();
   await ctx.as('gm', attachPack, { campaignId: campaign.id, packId: await ctx.as('gm', importPack, { pack: rules.pack }) });
   const purseOf = (id: string, owner: Who, more: Partial<PurseRef> = {}): PurseRef => ({ campaignId: campaign.id, actorId: id, locationId: null, ownerUserId: ctx.who(owner).userId, archived: false, ...more });
   const wren = purseOf((await ctx.build.character(campaign, { owner: 'playerA', name: 'Wren of the Lantern Wardens' })).id, 'playerA');
-  const other = purseOf((await ctx.build.character(campaign, { owner: 'playerB', name: 'Ash of the Eel Weir', hp_max: 6, hp_current: 6, ...ash })).id, 'playerB', { archived: ash.status === 'archived' });
+  const other = purseOf((await ctx.build.character(campaign, { owner: 'playerB', name: 'Ash of the Eel Weir', hp_max: 6, hp_current: 6, ...ash })).id, 'playerB', { archived: status === 'archived' });
   const [place] = await ctx.stored('locations', { campaign_id: campaign.id, kind: 'stash' });
   const stash: PurseRef = { campaignId: campaign.id, actorId: null, locationId: String(place?.id), ownerUserId: null, archived: false };
   await ctx.as('gm', addCoin, { to: other, coins: { heron: COINS } });
+  if (status) {
+    const set = await ctx.read('gm', async (db) => db.from('actors').update({ status: String(status) }).eq('id', other.actorId!).select('id'));
+    expect(set.data, `set ${String(status)} (${ctx.side})`).toHaveLength(1);
+  }
   const coinsIn = async (ref: PurseRef) => (await ctx.stored('purses', ref.actorId ? { actor_id: ref.actorId } : { location_id: ref.locationId! }))[0]!.coins;
   return { campaignId: campaign.id, wren, other, stash, coinsIn };
 }

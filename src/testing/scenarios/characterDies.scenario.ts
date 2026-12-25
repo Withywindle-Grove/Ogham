@@ -10,7 +10,7 @@ import { characterDies } from '../../modules/characters/dies.ts';
 import type { CampaignHandle, CharacterHandle, Row } from './sceneBuilder.ts';
 import { logRead, newestLine, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 
-const MIGRATION = 'supabase/migrations/20261229000040_ptb_1828_character_dies.sql';
+const MIGRATION = 'supabase/migrations/20261230000070_km2_1870_dead_to_stash.sql';
 const mirrors = { rule: `public.character_dies in ${MIGRATION}`, test: 'supabase/tests/scenarios.test.ts (this scenario); supabase/tests/ptb-1828-character-dies.test.ts' };
 
 const registry = createAppRegistry();
@@ -38,16 +38,15 @@ async function newestWords(ctx: ScenarioContext, who: Who, campaignId: string): 
 
 export const scenarios: Scenario[] = [
   {
-    // Purpose: Dies sets the status and nothing else, every member reads the one line, and the character stays readable.
+    // Purpose: on the character Dies sets the status and nothing else (his things: deadToStash.scenario.ts), every member
+    // reads the one line, and the character stays readable.
     says: 'a character the GM marks dead is dead, everyone in the campaign reads that it died, and everyone still reads the character',
     mirrors,
     async run(ctx) {
       const { campaign, hero } = await brannoch(ctx);
-      const rope = await ctx.build.item(hero, { name: 'Wet rope' });
       const before = await kept(ctx, hero);
       await dies(ctx, hero);
       expect(await kept(ctx, hero), `his row (${ctx.side})`).toEqual({ ...before, status: 'dead' });
-      expect((await ctx.stored('inventory_lines', { id: rope.id }))[0], `his rope, until #1870 (${ctx.side})`).toMatchObject({ actor_id: hero.id });
       for (const who of ['gm', 'playerA', 'playerB'] as Who[]) {
         expect(await newestWords(ctx, who, campaign.id), `${who}'s log (${ctx.side})`).toBe(`${NAME} has died.`);
         expect(await ctx.read(who, async (db) => (await db.from('actors').select('name, status').eq('id', hero.id)).data), `${who}'s read of him (${ctx.side})`).toMatchObject([{ name: NAME, status: 'dead' }]);

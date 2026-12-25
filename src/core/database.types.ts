@@ -11330,6 +11330,10 @@ export type Database = {
         }
         Returns: string
       }
+      move_skill_points: {
+        Args: { actor: string; points: Json; seen: Json }
+        Returns: undefined
+      }
       move_line: {
         Args: {
           how_many: number

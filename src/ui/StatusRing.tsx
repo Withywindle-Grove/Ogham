@@ -166,8 +166,8 @@ export function LightRing({
 
 /**
  * A status as its tile: the ring, the name, the time left in words; the whole tile is the tap. `label` is what a
- * screen reader hears ("Blessed, 3 turns left. Details"). Variant **static** (no `onOpen`; "Down" in the head until M6
- * builds the death panel, ruled 2026-11-28): the same tile drawn as a status, not a button, read aloud as `label`.
+ * screen reader hears ("Blessed, 3 turns left. Details"). Variant **static** (no `onOpen`; "Down" in today's Player
+ * tab, ruled 2026-11-28; the new page gives it its tap, #1841): the same tile drawn as a status, not a button, read aloud as `label`.
  */
 export function StatusRing({ words, label, onOpen, layout = 'tile', ...look }: RingLook & { words: string; label: string; onOpen?: () => void; layout?: RingLayout }) {
   const name = (

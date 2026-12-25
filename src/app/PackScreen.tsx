@@ -18,6 +18,7 @@ import { loadTreasureSwitches, nextTreasureSwitch, setCarryingTreasure, type Tre
 import {
   carrierKey,
   lineKey,
+  living,
   loadCarriers,
   loadInventorySettings,
   mayChangeCarrier,
@@ -732,7 +733,7 @@ function PackTab({
           rules={ready.rules}
           user={user}
           campaign={campaign}
-          others={carriers.filter((c) => c !== ready.mine)}
+          others={living(carriers).filter((c) => c !== ready.mine)}
           open={open}
           setOpen={setOpen}
           busy={busy}
@@ -861,7 +862,7 @@ function PackTab({
                   purse &&
                   spendSheet.open({
                     carrier: mine,
-                    recipients: carriers.filter((c) => c !== mine),
+                    recipients: living(carriers).filter((c) => c !== mine),
                     denominations: coinNames,
                     coins: purse,
                     gm: coinAsGm,
@@ -882,7 +883,7 @@ function PackTab({
       />
   );
 
-  const others = (from: NamedCarrier) => carriers.filter((c) => c !== from);
+  const others = (from: NamedCarrier) => living(carriers).filter((c) => c !== from);
   const categoryName = (id: string) => loaded.setting.itemCategories.get(id)?.name ?? (id ? `${id.charAt(0).toUpperCase()}${id.slice(1).replace(/[-_]+/g, ' ')}` : 'Other');
   const waitingLines = linesOf(main).filter((l) => l.approval === 'pending');
   const stashLines = mine ? linesOf(stash) : [];
@@ -1100,7 +1101,7 @@ function PackTab({
           db={db}
           user={user}
           carrier={mine}
-          recipients={carriers.filter((c) => c !== mine)}
+          recipients={living(carriers).filter((c) => c !== mine)}
           denominations={denominations}
           coins={purse}
           gm={coinAsGm}
@@ -1120,7 +1121,7 @@ function PackTab({
     // Whom it takes for (PK9b): the characters of whoever reads this pack as its own (cs-41: in the GM's view of a
     // character, its player's); a pack read as nobody's own (the GM's console on a player's character) takes for that
     // character only, never for the GM's own (review of PR 1381, finding 1).
-    const takers = mine.ownerUserId === viewer.readsAs ? carriers.filter((c) => c.actorId !== null && c.ownerUserId === viewer.readsAs) : [mine];
+    const takers = mine.ownerUserId === viewer.readsAs ? living(carriers).filter((c) => c.actorId !== null && c.ownerUserId === viewer.readsAs) : [mine];
     const taker = takers.find((c) => c.actorId === takerId) ?? mine;
     /**
      * Take (K12; pk-2, pk-3, PK4b): this many of the line goes loose to the taker (inventory.move, logged), then the toast

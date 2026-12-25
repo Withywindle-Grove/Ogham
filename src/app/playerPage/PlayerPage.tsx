@@ -2,19 +2,20 @@
 // behind the switch in the address (newPage.ts) until #1850. This file holds the layout only; each part is a file of its
 // own beside it:
 //   PlayerPageHeader  the Scene's header, filled for this tab, and ⋯      PlayerPageLevel  the level tile
-//   PlayerPageHead    the portrait and the rings, Down first              PlayerPageLeft   the weapon in hand, the rows
+//   PlayerPageHead    the portrait and the rings, Down first              PlayerPageLeft   the weapon in hand, the pins
 //   PlayerPageVitals  hit points, light, Movement, Scores, Saves, Load    PlayerPageRight  what is intrinsic
 //   PlayerPageMap     the map tile, its tap the Scene
 // Two columns from 1024 px, one under that in the order of page 99's notes. The parts are written in the order they show,
-// so reading and the keyboard follow it. The hosted sheet and At hand are read once and draw into the places here.
+// so reading and the keyboard follow it. The hosted sheet and the left are read once and draw into the places here.
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { PlayerSheetParts } from '../player/PlayerSheetParts.tsx';
+import type { DownRuleData } from './DownRule.tsx';
 import { PlayerPageHead, type HeadData } from './PlayerPageHead.tsx';
 import { PlayerPageHeader, type HeaderData } from './PlayerPageHeader.tsx';
-import { InHand, LeftRows, type LeftData } from './PlayerPageLeft.tsx';
+import { PlayerPageLeft, type LeftData } from './PlayerPageLeft.tsx';
 import { LevelTile, PlayerPageLevel, type LevelTileData } from './PlayerPageLevel.tsx';
 import { PlayerPageMap, usePageMap, type MapData } from './PlayerPageMap.tsx';
-import { PlayerPageRight } from './PlayerPageRight.tsx';
+import { PlayerPageRight, RightPlace, type RightData } from './PlayerPageRight.tsx';
 import { FigurePlace, LightAndMovement, PageFigureTiles, Vitals, type VitalsData } from './PlayerPageVitals.tsx';
 import './PlayerPage.css';
 
@@ -22,12 +23,15 @@ import './PlayerPage.css';
 export type PlayerPageData = {
   header: HeaderData;
   head: HeadData;
+  /** What a tap on the Down ring opens (#1841). */
+  down: DownRuleData;
   map: MapData;
   vitals: VitalsData;
   left: LeftData;
   level: LevelTileData;
-  sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'slots' | 'beside' | 'figures' | 'levelTile'> & Pick<ComponentProps<typeof PlayerSheetParts>['slots'], 'noticesBar'>;
-  /** Goes up on Try again: At hand and the sheet are drawn, and so read, afresh. */
+  right: RightData;
+  sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'slots' | 'beside' | 'figures' | 'levelTile' | 'right'> & Pick<ComponentProps<typeof PlayerSheetParts>['slots'], 'noticesBar'>;
+  /** Goes up on Try again: the left and the sheet are drawn, and so read, afresh. */
   readAgain: number;
   onOpenScene: () => void;
   onOpenPack: () => void;
@@ -36,29 +40,21 @@ export type PlayerPageData = {
 };
 
 export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: boolean; phone: boolean }) {
-  const [inHand, setInHand] = useState<HTMLElement | null>(null);
   const [light, setLight] = useState<HTMLElement | null>(null);
   const [movement, setMovement] = useState<HTMLElement | null>(null);
   const [scores, setScores] = useState<HTMLElement | null>(null);
   const [saves, setSaves] = useState<HTMLElement | null>(null);
   const [load, setLoad] = useState<HTMLElement | null>(null);
   const [level, setLevel] = useState<HTMLElement | null>(null);
-  const [traits, setTraits] = useState<HTMLElement | null>(null);
-  const [more, setMore] = useState<HTMLElement | null>(null);
-  const [details, setDetails] = useState<HTMLElement | null>(null);
+  const [rightPlace, setRightPlace] = useState<HTMLElement | null>(null);
 
   const shownMap = usePageMap(data.map);
   const map = shownMap && <PlayerPageMap db={data.map.db} campaignId={data.map.campaignId} shown={shownMap} onOpenScene={data.onOpenScene} />;
 
   const vitals = <Vitals key="vitals" data={data.vitals} />;
-  const left = (
-    <>
-      <InHand key="in-hand" place={setInHand} />
-      <LeftRows key={`rows-${data.readAgain}`} data={data.left} inHand={inHand} light={light} />
-    </>
-  );
+  const left = <PlayerPageLeft key={`left-${data.readAgain}`} data={data.left} light={light} />;
   const lightAndMovement = <LightAndMovement light={setLight} movement={setMovement} />;
-  const right = <PlayerPageRight traits={setTraits} more={setMore} details={setDetails} />;
+  const right = <RightPlace place={setRightPlace} />;
   const foot = (
     <div className="player-page__foot">
       <PlayerPageLevel place={setLevel} />
@@ -72,7 +68,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
       <PlayerPageHeader data={data.header} />
       <div className={map && !phone ? 'player-page__top player-page__top--map' : 'player-page__top'}>
         {/* On a phone the map stands beside the portrait and the rings under both (99-Q2). */}
-        <PlayerPageHead data={data.head} beside={phone ? map : undefined} />
+        <PlayerPageHead data={data.head} down={data.down} beside={phone ? map : undefined} />
         {!phone && map}
       </div>
       {wide ? (
@@ -108,7 +104,8 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
         figures={(figures, status) => (
           <PageFigureTiles figures={figures} status={status} places={{ saves, scores, movement, load }} across={{ scores: wide || phone ? 3 : 6, saves: phone ? 3 : 5 }} onOpenPack={data.onOpenPack} />
         )}
-        slots={{ saves: null, level, details, traits, more, top: null, ...(noticesBar ? { noticesBar } : {}) }}
+        right={(parts, fullSheet) => <PlayerPageRight place={rightPlace} data={data.right} parts={parts} fullSheet={fullSheet} />}
+        slots={{ saves: null, level, details: null, more: null, top: null, ...(noticesBar ? { noticesBar } : {}) }}
       />
       {data.popUps}
     </div>

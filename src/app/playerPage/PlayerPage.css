@@ -82,11 +82,6 @@
   gap: var(--space-3);
 }
 
-/* An empty place takes no room and no gap. */
-.player-page__in-hand:has(> .player-tiles__in-hand:empty) {
-  display: none;
-}
-
 /* The foot (99-P1): the level and the load, three to two; one under the other on a phone (99-Q2). */
 .player-page__foot {
   display: grid;
