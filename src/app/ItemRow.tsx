@@ -20,7 +20,7 @@ import type { AttackRoll } from '../modules/characters/play.ts';
 import { checkEquip } from './EquipWarning.tsx';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { AtHandFacts, AttackSheet, AttackView, LightPopupRows, ModeSheet, SpentSheet, type AtHandFact, type LightRefill } from './AtHandSheets.tsx';
-import { atHandAction, countWords, isWeapon, markerOf, packRowLine, rowWeight, shownName, stackable, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
+import { atHandAction, countWords, isWeapon, markerOf, packRowLine, rowWeight, shownName, stackable, typeHidden, withThe, wornText, type UseVerb } from '../modules/inventory/packView.ts';
 import { itemRowParts } from './placeLinesAtHand.ts';
 import { usedWords } from '../core/useWords.ts';
 import { undoLatest } from '../core/undo.ts';
@@ -39,6 +39,7 @@ import { usePlayerView } from './playerView.ts';
 import { useRevealGlow, withRevealGlow } from './revealGlow.ts';
 import { RollFigures, RollLines, rollWords, WeaponTile } from './WeaponInHand.tsx';
 import { HandRow, type HandRowAct } from '../ui/HandRow.tsx';
+import { ThingRow } from '../ui/ThingRow.tsx';
 import { itemKindIcon } from './itemKindIcon.ts';
 import { actionIcon } from './ItemAction.tsx';
 import { registry } from './services.ts';
@@ -47,6 +48,14 @@ import { AtOnce } from './tapShown.tsx';
 import { NewTag } from './PackParts.tsx';
 import './PackScreen.css';
 import { possessive } from '../core/nameWords.ts';
+
+/** What the new Pack tab gives a row (#1873): its weight in words with the word heard before it, and what its place says of it. */
+export interface PlaceRow {
+  weight: string | null;
+  weightWord: string;
+  /** After "Worn" or "In hand": "lit", "both hands", "in use". */
+  states: readonly string[];
+}
 
 export function ItemRow({
   db,
@@ -66,6 +75,7 @@ export function ItemRow({
   playerAtHand = false,
   inHand = false,
   pageRow = false,
+  placeRow = null,
   sheetOnly = false,
   sheetAlone = false,
   busy,
@@ -224,6 +234,8 @@ export function ItemRow({
    * pinned thing's row (`HandRow`) with its one button. The acts, the pop-up and the refusals are the row's own.
    */
   pageRow?: boolean;
+  /** The new Pack tab's row (#1873; page 100, 100-P1): `ThingRow`, with what the page knows of the thing in its place. */
+  placeRow?: PlaceRow | null;
   /** Its sheet only, with no row (dec-13 C9): the burning light's line in At hand, opened from the light's name. */
   sheetOnly?: boolean;
   /**
@@ -478,7 +490,7 @@ export function ItemRow({
     const drawn = !drawing ? '' : fire ? countWords(fire, drawing.left) : drawing.why === 'empty' ? emptyWords(drawing.modes) : 'Nothing chosen';
     const said = [lightFacts[0]?.value, chargeText, verb || (charged && stackable(line)) ? `${line.qty} left` : '', drawn].filter(Boolean).join(', ');
     return {
-      icon: inHand ? 'broadsword' : itemKindIcon(line),
+      icon: inHand ? 'broadsword' : itemKindIcon(line, { rules, typeHidden: typeHidden(line, gmHere) }),
       inHand,
       left: said && (
         <>
@@ -660,6 +672,36 @@ export function ItemRow({
     ),
   ].filter(Boolean);
 
+  if (placeRow) {
+    const place = [wornText(line), ...placeRow.states, waiting ? 'Waits for the GM' : ''].filter(Boolean).join(', ');
+    const words = [place && place.charAt(0).toUpperCase() + place.slice(1), chargeText, ...(line.conditions ?? []).map((c) => c.name), off ?? '', castingNote ?? '', ruleNote ?? ''];
+    const icon = itemKindIcon(line, { rules, typeHidden: typeHidden(line, gmHere) });
+    return (
+      <li className={withRevealGlow('thing-row-item', told)}>
+        <ThingRow
+          star={start}
+          icon={icon}
+          tone={icon === 'crystal-wand' ? 'magic' : 'quiet'}
+          name={
+            <>
+              {marker === 'magic' && <Spark />}
+              {shownName(gmHere && line.identified === false && entry ? entry.name : line.name)}
+              {isNew && <NewTag />}
+            </>
+          }
+          count={stackable(line) ? line.qty : null}
+          line={words.filter(Boolean).join(', ')}
+          warning={problem ? 'Not allowed' : null}
+          weight={placeRow.weight}
+          weightWord={placeRow.weightWord}
+          onOpen={onToggle}
+        />
+        {blocked.sheet}
+        {itemSheet}
+      </li>
+    );
+  }
+
   if (pageRow) {
     const own = pageAct(false);
     // The name alone: a stack's count is in its line ("2 left").
@@ -677,7 +719,7 @@ export function ItemRow({
         {inHand ? (
           <WeaponTile name={face} rolls={weaponRolls} line={[problem ? 'Not allowed' : '', words].filter(Boolean).join(', ')} onOpen={onToggle} />
         ) : (
-          <HandRow icon={itemKindIcon(line)} name={face} warning={problem ? 'Not allowed' : null} line={words || wornText(line)} act={own} onOpen={onToggle} />
+          <HandRow icon={itemKindIcon(line, { rules, typeHidden: typeHidden(line, gmHere) })} name={face} warning={problem ? 'Not allowed' : null} line={words || wornText(line)} act={own} onOpen={onToggle} />
         )}
         {blocked.sheet}
         {itemSheet}

@@ -80,8 +80,9 @@ import { KeptTab, ShownOnly } from './player/KeptTab.tsx';
 import { playerFigures } from './player/playerFigures.ts';
 import { CampaignGone, CatchingUpSay, PlayerStateLine, useCatchingUpSay } from './player/PlayerStates.tsx';
 import { ExperienceSheet } from './playerPage/ExperienceSheet.tsx';
+import { PackPage } from './packPage/PackPage.tsx';
 import { PlayerPage, type PlayerPageData } from './playerPage/PlayerPage.tsx';
-import { MessagesItem } from './playerPage/PlayerPageHeader.tsx';
+import { MessagesItem, PlayerPageHeader } from './playerPage/PlayerPageHeader.tsx';
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
@@ -186,6 +187,7 @@ export function PlayerScreen({
     if (!view) noteTab(campaign.id, tab);
   }, [view, campaign.id, tab]);
   const newPage = newPageOn('player'); // The new Player tab (#1833), until #1850.
+  const newPack = newPageOn('pack'); // The new Pack tab (#1873), until #1887.
   const phone = usePhone();
   // A player's own screen reads what every tab shares from the campaign store (perf P3b, #727): the play row, the lines
   // (carried, worn, the light's, the casting status's), the light and the dark, the statuses, what is new on the pack
@@ -538,8 +540,10 @@ export function PlayerScreen({
   // The Scene's notices (#1689): the player's own, and in the GM's view that player's. None for the GM's own character:
   // the GM sent the hooks, and can put none away.
   const onScene = tab === 'scene' && (view ? view.player !== null : !isGm(user, campaign.id));
-  // The new Player tab holds them too, behind its banner: it draws no tile of one.
-  const onPage = newPage && tab === 'player';
+  // The new Player tab and the new Pack tab hold them too, behind the banner: they draw no tile of one. The stash's own
+  // screen is today's until #1881.
+  const packPage = newPack && !stashOpen;
+  const onPage = tab === 'player' ? newPage : tab === 'pack' && packPage;
   const noticing = onScene || (onPage && (view ? view.player !== null : !isGm(user, campaign.id)));
   // The vote (#1686): a player's own on every tab, for the "!"; in the GM's view of a player, on the Scene.
   const party = useMemo(() => (storeTime ? { members: storeTime.members, marchers: storeTime.marchers } : null), [storeTime]);
@@ -583,6 +587,7 @@ export function PlayerScreen({
   // The Scene tab's header, the GM's without the taps (97-P1, 97-P3; #1670): SceneTime fills its places, the marching order its ⋯.
   const sceneHeader = useSceneHeaderHost();
   const pageHeader = useSceneHeaderHost();
+  const packHeader = useSceneHeaderHost();
   // What brings the top row back when it has slid away (#1461): a new urgent item, or one more notice (one id each).
   const alerts = [...urgentItems.map((item) => `urgent:${item.key}`), ...Array.from({ length: Math.min(noticesCount, 100) }, (_, i) => `notice:${i + 1}`)];
   // Ready to level (LU9, #831; 75-C1 to C3, G4): the notice and its pop-up, read only while the XP is there.
@@ -737,7 +742,7 @@ export function PlayerScreen({
     ) : (
       <NoticesButton count={sceneRow ? otherNotices : noticesCount} onOpen={openPlayerNotices} />
     );
-    const scene = companyOpen ? undefined : tab === 'scene' ? sceneHeader : onPage ? pageHeader : undefined;
+    const scene = companyOpen ? undefined : tab === 'scene' ? sceneHeader : onPage ? (tab === 'pack' ? packHeader : pageHeader) : undefined;
     const title = tab === 'scene' ? (phone && !sceneRow ? undefined : '') : tab === 'pack' ? `${possessive(character.name)} pack` : playerTitle;
     // A tablet and a PC at the campaign's top level (mpd-1, mpd-2; frames 89-D1, 89-D3): the Menu bar. ≡ opens the
     // drawer, its Sections the tabs, then Log; Notices beside ≡; the name, the kindred and the title in the middle on
@@ -1012,10 +1017,14 @@ export function PlayerScreen({
     </>
   );
 
+  // The new pages' header: the Scene's own, in each page's places (99-P1, 100-P1).
+  const headerData = { db, campaignId: campaign.id, stored: onStore ? (storeTime?.scene ?? null) : undefined, setting, units: lightView.units, settings: lightView.settings, inMore: view && phone ? pageBanner : null };
+
   return (
     <SpendSheetHost value={spendSheet.open}>
-    <section className={wide ? (tab === 'scene' || current === 'magic' || (newPage && current === 'player') ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
-      <DrawerMessages.Provider value={onPage && own && messaging ? <MessagesItem /> : null}>{top}</DrawerMessages.Provider>
+    <section className={wide ? (tab === 'scene' || current === 'magic' || (newPage && current === 'player') || (packPage && current === 'pack') ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
+      {/* The new Pack tab's ⋯ holds Messages itself. */}
+      <DrawerMessages.Provider value={onPage && tab === 'player' && own && messaging ? <MessagesItem /> : null}>{top}</DrawerMessages.Provider>
       {/* The phone's tab bar (and a phone on its side's tab row); a tablet and a PC change tab from the drawer (mpd-1, mpd-2). */}
       {!bar && <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew) : playerTabs(magic, packNew)} current={current} onSelect={select} />}
       {logOpen && (
@@ -1098,7 +1107,7 @@ export function PlayerScreen({
                 wide={wide}
                 phone={phone}
                 data={{
-                  header: { db, campaignId: campaign.id, header: pageHeader, stored: onStore ? (storeTime?.scene ?? null) : undefined, setting, units: lightView.units, settings: lightView.settings, inMore: view && phone ? pageBanner : null },
+                  header: { ...headerData, header: pageHeader },
                   map: { db, campaignId: campaign.id, characterId: character.id, scene: storeValue },
                   head: headProps,
                   down: { setting, onCharacterChanged: sheetChanged },
@@ -1204,6 +1213,26 @@ export function PlayerScreen({
         )}
         {drawn.has('pack') && (
           <KeptTab shown={current === 'pack' && !lineAlone}>
+          {packPage ? (
+            <>
+              <PlayerPageHeader data={{ ...headerData, header: packHeader }} />
+              {/* The find card stands above the page, as on the other tabs. */}
+              {tabCard}
+              <PackPage
+                db={db}
+                user={user}
+                campaign={campaign}
+                carrierId={character.id}
+                stored={storedPack}
+                light={lightView}
+                finds={finds?.entries ?? []}
+                toNew={packToNew}
+                onToNew={() => setPackToNew(false)}
+                {...(onDataChange ? { onChanged: onDataChange } : {})}
+                weaponRolls={weaponRollsOf}
+              />
+            </>
+          ) : (
           <PackScreen
             db={db}
             user={user}
@@ -1223,6 +1252,7 @@ export function PlayerScreen({
             stored={storedPack}
             player={scenePlayer}
           />
+          )}
           </KeptTab>
         )}
       </div>
@@ -1236,7 +1266,7 @@ export function PlayerScreen({
         </KeptTab>
       )}
       </SheetScope.Provider>
-      {wide && drawn.has('pack') && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
+      {wide && drawn.has('pack') && !packPage && <div className="player__aside" hidden={tab !== 'pack'} ref={setPackSide} />}
     </section>
     </SpendSheetHost>
   );

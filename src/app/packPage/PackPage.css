@@ -1,0 +1,159 @@
+/* The new Pack tab (#1873; page 100, 100-P1, P3, P4, U1, W1, Q1, Q3): two columns that never balance, one on a phone;
+   12 px between all things. */
+.pack-page {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.pack-page__column {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+@media (max-width: 599px) {
+  .pack-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The page stands as close under the header as its own things stand to each other. */
+.player:has(> .player__pane > .player__tab:not([hidden]) .pack-page) {
+  gap: var(--space-3);
+}
+
+/* A place: a raised tile, its rows' own rules between them. */
+.pack-place {
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+  color: var(--ink);
+}
+
+.pack-page .pack__group,
+.pack-page .pack__rows {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pack-place__head,
+.pack-place__open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  min-block-size: var(--tap);
+}
+
+.pack-place__head {
+  padding-inline-start: var(--space-3);
+}
+
+.pack-place__head--bag {
+  gap: 0;
+  padding-inline-start: 0;
+}
+
+.pack-place__title {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: inherit;
+}
+
+/* The rest of a bag's head is one button to its pop-up; with no room the words at its right go under its name. */
+.pack-place__open {
+  flex-wrap: wrap;
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pack-place__name {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-book-descriptor);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-descriptor);
+  overflow-wrap: anywhere;
+}
+
+.pack-place__fold {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pack-place__meta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-family: var(--font-book-text);
+  font-size: var(--text-14);
+  font-weight: var(--weight-book-text);
+}
+
+.pack-place__meta b {
+  color: var(--ink);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-name);
+}
+
+/* How full: an open track with an edge, the fill in the ink (100-P1). */
+.pack-place__bar {
+  inline-size: calc(var(--tap) * 2);
+}
+
+.pack-place__bar .load-bar__block {
+  block-size: 10px;
+  border: var(--line-hair) solid var(--control);
+  background: none;
+}
+
+/* Past its most (100-P3): the words and the bar are red, and the words are bold. */
+.pack-place__meta--over,
+.pack-place__meta--over b {
+  color: var(--danger);
+  font-weight: var(--weight-book-name);
+}
+
+.pack-place__meta--over .load-bar__block {
+  border-color: var(--danger);
+}
+
+.pack-place__meta--over .load-bar__fill {
+  background: var(--danger);
+}
+
+.pack-place__none {
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  color: var(--muted);
+}
+
+@media (max-width: 599px) {
+  .pack-place__bar {
+    inline-size: var(--space-8);
+  }
+}

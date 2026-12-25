@@ -2583,6 +2583,10 @@ if (p1Page && p1Head) {
   const leftFlag = new URLSearchParams(window.location.search).get('left');
   const leftPage = leftFlag ? await import('./layoutPlayerLeft.ts') : null;
   if (leftPage?.isLeftFlag(leftFlag)) leftPage.addLeft(world, p1Id, leftFlag);
+  // &packPage=1|long|slots|none|armour|marks (#1873; layoutPackPage.ts): what the character carries, for ?new=pack.
+  const packPageFlag = new URLSearchParams(window.location.search).get('packPage');
+  const packPage = packPageFlag ? await import('./layoutPackPage.ts') : null;
+  if (packPage?.isPackPageFlag(packPageFlag)) packPage.addPackPage(world, p1Id, packPageFlag);
   const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
   const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
   if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });

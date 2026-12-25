@@ -114,10 +114,10 @@ export function carrierLimit(container: InventoryLine): CarrierLimit | null {
 }
 
 /** What is directly in a container (not worn or held). */
-const inside = (container: InventoryLine, lines: readonly InventoryLine[]) => lines.filter((l) => l.containerLineId === container.id && !l.equipped);
+export const inside = (container: InventoryLine, lines: readonly InventoryLine[]) => lines.filter((l) => l.containerLineId === container.id && !l.equipped);
 
 /** Everything in a container at any depth (a bag in a bag), for its weight with all in it. */
-function within(container: InventoryLine, lines: readonly InventoryLine[]): InventoryLine[] {
+export function within(container: InventoryLine, lines: readonly InventoryLine[]): InventoryLine[] {
   const found: InventoryLine[] = [];
   const seen = new Set([container.id]);
   for (let layer = inside(container, lines); layer.length > 0; ) {
@@ -138,7 +138,7 @@ export type TakenThing = Pick<InventoryLine, 'id' | 'name' | 'category' | 'qty' 
  * What some lines weigh together in the mode's unit, as the load counts them (`carriedLoad`), without the small-gear lump:
  * a thing alone is its own weight ("small" is 0), a container with all in it is the container's share of the load.
  */
-function weightOf(lines: readonly TakenThing[], rules: EncumbranceRules, mode: EncumbranceMode): number {
+export function weightOf(lines: readonly TakenThing[], rules: EncumbranceRules, mode: EncumbranceMode): number {
   const noLump: EncumbranceRules = rules.coin ? { ...rules, coin: { ...rules.coin, miscGearCoin: 0 } } : rules;
   const load = carriedLoad(lines.map(toLoadLine), noLump, mode, { armour: 'none' });
   return load.mode === 'none' ? 0 : load.load;
@@ -188,7 +188,7 @@ export function turnAndRound(movement: string | null | undefined): TurnAndRound 
   return { turn: Number(found[1].replace(/,/g, '')), round: round ? Number(round[1]) : null, unit: found[2] ? 'ft' : movementUnit(movement) };
 }
 
-const byName = (a: PackTabRow, b: PackTabRow) =>
+export const byName = (a: PackTabRow, b: PackTabRow) =>
   shownName(a.line.name).localeCompare(shownName(b.line.name), undefined, { sensitivity: 'base' }) || a.line.id.localeCompare(b.line.id);
 
 function sorter(sort: PackSort): (a: PackTabRow, b: PackTabRow) => number {
@@ -199,7 +199,7 @@ function sorter(sort: PackSort): (a: PackTabRow, b: PackTabRow) => number {
 const foldOf = (rows: readonly PackTabRow[]): FoldSummary => ({ count: rows.length, first: rows.slice(0, 3).map((r) => r.line) });
 
 /** The weapons that fire from a quiver or pouch, held ones first: each with its modes. */
-function firingWeapons(lines: readonly InventoryLine[]): { weapon: InventoryLine; modes: WeaponModes }[] {
+export function firingWeapons(lines: readonly InventoryLine[]): { weapon: InventoryLine; modes: WeaponModes }[] {
   return lines
     .flatMap((weapon) => {
       const modes = weaponModesOf(weapon.details);
@@ -209,7 +209,7 @@ function firingWeapons(lines: readonly InventoryLine[]): { weapon: InventoryLine
 }
 
 /** A quiver row's In use, or the mode that would fire it (pt-29; the built Quiver, `modeState`, `drawnLines`). */
-function firing(line: InventoryLine, weapons: ReturnType<typeof firingWeapons>, lines: readonly InventoryLine[], carrierId: string): Pick<PackTabRow, 'inUse' | 'fires'> {
+export function firing(line: InventoryLine, weapons: ReturnType<typeof firingWeapons>, lines: readonly InventoryLine[], carrierId: string): Pick<PackTabRow, 'inUse' | 'fires'> {
   for (const { weapon, modes } of weapons) {
     const state = modeState(modes, weapon.modeId ?? null, lines, carrierId);
     if (state.engaged && state.mode && drawnLines(state.mode, modes, lines, carrierId).some((l) => l.id === line.id)) return { inUse: true };
@@ -223,7 +223,7 @@ function firing(line: InventoryLine, weapons: ReturnType<typeof firingWeapons>, 
  * The "Other" groups, one per category, in `groupPack`'s order; a thing whose type is hidden from who looks leaves its
  * category's group for one last group (`HIDDEN_TYPE`), so neither the heading nor the grouping says its category.
  */
-function otherGroups(
+export function otherGroups(
   groups: ReturnType<typeof groupPack>,
   hidden: (line: InventoryLine) => boolean,
   rowsOf: (lines: readonly InventoryLine[]) => PackTabRow[],

@@ -1,12 +1,13 @@
-// The character's things for the new Player tab's left (#1835): the reads the Pack makes for At hand, and the one way to
-// write there. On the campaign store the lines come with its answers and only the rules and settings are read here; off
-// it (the GM's view) all of it is. `PackScreen` holds the same reads for today's page, which goes with #1850.
+// The character's things for the new Player tab's left (#1835) and the new Pack tab (#1873): the reads the Pack makes, and
+// the one way to write there. On the campaign store the lines come with its answers and only the rules and settings are read here; off
+// it (the GM's view) all of it is. `PackScreen` holds the same reads for today's page, which goes with #1850 and #1887.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { loadHiddenCharges } from '../../modules/inventory/charges.ts';
 import { loadCarriers, loadInventorySettings, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
-import { carrierLoad } from '../../modules/inventory/packView.ts';
+import { campaignLoad, readCarried } from '../../modules/inventory/carriedReading.ts';
+import { loadLimitScores, type LimitScores } from '../../modules/inventory/limitScores.ts';
 import { asPlayerSees } from '../../modules/inventory/playerFace.ts';
 import { overLimitWords } from '../../modules/inventory/stashTake.ts';
 import { loadTreasureSwitches } from '../../modules/inventory/treasureSwitch.ts';
@@ -98,17 +99,40 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
     [stored, onChanged],
   );
 
+  // What holds each character's scores, asked only where a score moves the limit (#1872); a failed read leaves the last.
+  const [scores, setScores] = useState<LimitScores | null>(null);
+  const encumbrance = rules && rules !== 'error' ? rules.setting.encumbrance : null;
+  useEffect(() => {
+    if (!encumbrance?.scoreLimit) return;
+    let live = true;
+    loadLimitScores(db, campaignId, encumbrance).then(
+      (read) => live && read && setScores(read),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [db, campaignId, encumbrance, things]);
+
   const failed = rules === 'error' || things === 'error';
   const pack = rules && things && rules !== 'error' && things !== 'error' ? { ...rules, ...things } : null;
 
-  /** A give past the receiver's limit, in words (#1672): their load with the thing added, a container with what it holds. */
+  /** A give past the receiver's limit, in words (#1672): their load with the thing added, a container with what it holds, and their coin where the store holds it. */
   const overLimit = (to: NamedCarrier, line: InventoryLine, qty: number): string | null => {
     if (!pack || !to.actorId) return null;
     const theirs = { actorId: to.actorId, locationId: to.locationId, equipped: false };
     const whole = qty === line.qty;
     const rest = pack.lines.flatMap((l) => (l.id === line.id ? (whole ? [] : [{ ...l, qty: l.qty - qty }]) : whole && l.containerLineId === line.id ? [{ ...l, ...theirs }] : [l]));
     const lines = [...rest, { ...line, ...theirs, id: whole ? line.id : `${line.id}:given`, qty, containerLineId: null }];
-    return overLimitWords(carrierLoad(lines, to.actorId, pack.setting.encumbrance, pack.mode, pack.treasure.get(to.actorId) ?? null, null));
+    return overLimitWords(
+      readCarried({
+        campaign: campaignLoad(pack.setting.encumbrance, pack.mode, pack.treasure),
+        lines,
+        carrierId: to.actorId,
+        purse: stored?.pack?.purses.get(to.actorId) ?? null,
+        scores: scores?.get(to.actorId) ?? null,
+      }).load,
+    );
   };
 
   return { pack, answered: failed || pack !== null, busy, problem, run, overLimit };

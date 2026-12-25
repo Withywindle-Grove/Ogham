@@ -33,7 +33,7 @@ export interface WeaponPart {
 
 /** What `ItemRow` knows of the thing, for its pop-up. */
 export interface ItemPopUpPart {
-  icon: SetIconName;
+  icon: SetIconName | 'gem';
   /** A weapon in hand: the sword in ink, and Put away at the foot. */
   inHand: boolean;
   /** What is left now, or null. */
