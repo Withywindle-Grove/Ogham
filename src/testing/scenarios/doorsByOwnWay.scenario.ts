@@ -1,6 +1,6 @@
 // A hidden way that gives no door point on a level (SB21; #1961; hard rule 5): it may be any door's, so it only holds doors
 // back from players. It finds none that the map's file marks secret, and keeps back none that another way names by its
-// point. The rest of a door's life is in dungeonDoors.scenario.ts. Every name is invented ("The Gull Tower").
+// point. One whose point misses every door finds the plain door it comes near, and no secret one. The rest of a door's life is in dungeonDoors.scenario.ts. Every name is invented ("The Gull Tower").
 import { expect } from 'vitest';
 import { revealWay } from '../../modules/expedition/dungeonTurn.ts';
 import { CISTERN_DOOR, CISTERN_WAY, keepMap, level, linesOf, ROAD, sendTies, STORE_DOOR, STORE_WAY, tower, walkIn, type Entry } from './gullTower.ts';
@@ -29,6 +29,19 @@ export const scenarios: Scenario[] = [
       const sent = await read();
       expect([linesOf(sent.doors), linesOf(sent.looks)], ctx.side).toEqual([linesOf([STORE_DOOR]), linesOf([STORE_DOOR])]);
       expect(linesOf(sent.walls), `it reads as wall (${ctx.side})`).toContain(JSON.stringify(CISTERN_DOOR.line));
+    },
+  },
+  {
+    says: 'a hidden way whose door point misses every door, once shown, sends players the door it comes near, but never one that the file marks secret',
+    mirrors,
+    async run(ctx) {
+      for (const secret of [true, false]) {
+        const { show, read } = await inSight(ctx, [{ ...CISTERN_WAY, door: { x: 5.3, y: 0.9 } }], secret);
+        const sent = async () => linesOf((await read()).doors);
+        expect(await sent(), `the way not shown, secret in the file: ${secret} (${ctx.side})`).toEqual(linesOf([STORE_DOOR]));
+        await show('gt-cistern-way');
+        expect(await sent(), `the way shown, secret in the file: ${secret} (${ctx.side})`).toEqual(linesOf(secret ? [STORE_DOOR] : [STORE_DOOR, CISTERN_DOOR]));
+      }
     },
   },
   {

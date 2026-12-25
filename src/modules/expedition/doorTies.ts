@@ -2,7 +2,8 @@
 // pack a way by its door point (07 §3 `door`): the GM's device ties them and sends the ties (map.sendDoors), so that the
 // database can keep a hidden way's door from players until the way is shown (way.reveal).
 //   * A way's door is the nearest within half a square of its point (`doorOfRoute`).
-//   * A hidden way whose point misses every door hides each door that touches its square.
+//   * A hidden way whose point misses every door hides each door that touches its square. Of a door that the file marks
+//     secret it is only a `guess` (below), and none where another way names that door by its point.
 //   * A way is on the level it starts on, a hidden one on the level it ends on too (#1961). Its point is written on the
 //     level it starts on: it is read on the other only when the way starts on no level (the moor, outside the front door).
 //   * A hidden door-way (a door, a secret way, or any way with a door point, as a hidden stair behind a secret door) with
@@ -25,8 +26,8 @@ export interface DoorTie {
   route: string;
   /** The pack hides the way, found since or not. */
   hidden: boolean;
-  /** The way gives no point on this level, so this door may not be its own: it only holds the door back from players:
-   *  it never finds a secret one, and gives it no state (`wayOfDoor`). */
+  /** The way gives no point on this level, or one that misses every door beside a secret one, so this door may not be its
+   *  own: it only holds the door back from players: it never finds a secret one, and gives it no state (`wayOfDoor`). */
   guess?: true;
 }
 
@@ -71,18 +72,19 @@ export function doorTies(doors: readonly GridDoor[], levelId: string, places: Re
     return on ? [{ route, hidden, isDoor: ['door', 'secret'].includes(wayType(data)) || data.door != null, point: on.point ? readDoorPoint(data.door) : null }] : [];
   });
   /** The doors that a way names by its point: no other way's. */
-  const named = new Set<number>();
+  const named = new Set(here.flatMap(({ point }) => (point ? [doorOfRoute(point, middles)] : [])));
   const ties = here.flatMap(({ route, hidden, point }): DoorTie[] => {
     if (!point) return [];
     const door = doorOfRoute(point, middles);
-    if (door !== null) {
-      named.add(door);
-      return [{ door, route, hidden }];
-    }
+    if (door !== null) return [{ door, route, hidden }];
     if (!hidden) return [];
     // The squares that hold the point: both sides of a grid line it lies on.
     const holds = ([x, y]: readonly [number, number]) => x <= point.x && point.x <= x + 1 && y <= point.y && point.y <= y + 1;
-    return doors.flatMap((d, i) => (d.squares.some(holds) ? [{ door: i, route, hidden }] : []));
+    return doors.flatMap((d, i): DoorTie[] => {
+      if (!d.squares.some(holds)) return [];
+      if (!d.secret) return [{ door: i, route, hidden }];
+      return named.has(i) ? [] : [{ door: i, route, hidden, guess: true }];
+    });
   });
   for (const { route, hidden, isDoor, point } of here)
     if (hidden && isDoor && !point) doors.forEach((_, door) => named.has(door) || ties.push({ door, route, hidden, guess: true }));

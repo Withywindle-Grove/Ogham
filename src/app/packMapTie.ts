@@ -18,8 +18,9 @@
 // second time from the place as it stands now (its version, or a tie another device made meanwhile). Another device's
 // copy, left untied part-way, is found the same way. Still open: two devices making their copies in the same second.
 import { runCommand, failed, ok, type CommandRegistry, type CommandResult, type CurrentUser } from '../core/commands.ts';
+import { splitPackPicturePath } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
-import { addPlaceMap, loadPackPicture, loadPlaceTie, setPlaceMap, untiedMapCopy } from '../modules/expedition/placeMap.ts';
+import { addPlaceMap, loadPackPicture, loadPlaceTie, mapEntryRow, setPlaceMap, untiedMapCopy } from '../modules/expedition/placeMap.ts';
 import { loadMapCopyName, PLAIN_MAP_NAME } from '../modules/expedition/placeMapName.ts';
 import type { Place } from '../modules/expedition/placePlay.ts';
 
@@ -43,14 +44,16 @@ export function tiePackMap(
   const already = running.get(key);
   if (already) return already;
   const run = (async (): Promise<CommandResult<string>> => {
-    // A copy left part-way is found by the name a copy is given now, the one players may read; any other is left alone,
-    // and so is one with the plain name: it may be another map's.
+    const { folder: packId, name: mapId } = splitPackPicturePath(packed);
+    const entry = await mapEntryRow(db, { packId, mapId });
+    // A copy left part-way is found by the pack's map it keeps and by the name a copy is given now, the one players may
+    // read; any other is left alone (a level's map file may have the same name), and so is one with the plain name.
     const named = await loadMapCopyName(db, campaignId, place.id, title);
-    let assetId = named.ok && named.value !== PLAIN_MAP_NAME ? await untiedMapCopy(db, campaignId, named.value) : null;
+    let assetId = named.ok && named.value !== PLAIN_MAP_NAME && entry && entry !== 'unread' ? await untiedMapCopy(db, campaignId, named.value, entry) : null;
     if (!assetId) {
       const image = await loadPackPicture(db, packed);
       if (!image) return failed(PACK_PICTURE_UNREAD_WORDS);
-      const added = await runCommand(registry, db, user, addPlaceMap, { campaignId, place, title, image });
+      const added = await runCommand(registry, db, user, addPlaceMap, { campaignId, place, title, image, packMap: { packId, mapId } });
       if (!added.ok) return added;
       assetId = added.value;
     }

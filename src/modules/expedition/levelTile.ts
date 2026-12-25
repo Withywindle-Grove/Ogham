@@ -43,26 +43,27 @@ function labelledMaps(rows: readonly PlaceRow[], maps: readonly PackMap[]): Set<
 /**
  * For a place of the pack. `own`: the map its page shows without this, and the entry that map belongs to (`from`), with
  * the pack's map it is (none: one the GM added); null: no map. `holders`: the places of the pack that the campaign's copy
- * is tied to, each with its own map in the same way; the page's place may show another place's copy. `tile`: the level's own
+ * is tied to, each with its own map in the same way; the page's place may show another place's copy. `copyOf`: the pack's
+ * map that the copy keeps as its own (none: a level's map file, or a copy older than that). `tile`: the level's own
  * picture, unless the page shows the map of a place inside the level. `gmOnly`: the eye may not show the copy to the
  * players.
  */
-export function levelTile(packId: string, entryId: string, rows: readonly PlaceRow[], maps: readonly PackMap[], own: OwnMap | null, holders: readonly (OwnMap & { entryId: string })[]): { tile: LevelTile | null; gmOnly: boolean } {
+export function levelTile(packId: string, entryId: string, rows: readonly PlaceRow[], maps: readonly PackMap[], own: OwnMap | null, holders: readonly (OwnMap & { entryId: string })[], copyOf: string | null): { tile: LevelTile | null; gmOnly: boolean } {
   const now = idNow(rows);
   const byId = new Map(rows.map((row) => [row.packEntryId, { id: row.packEntryId, parentId: now(row.data.parentId), vtt: isObject(row.data.vtt), row }]));
   // Every id here is the one of today (`idNow`), so a renamed place is found.
   const level = byId.get(levelOf(now(entryId) ?? '', byId) ?? '')?.row;
   const labelled = labelledMaps(rows, maps);
   /** Whether a place's copy may be a picture of its level that isn't the players': the level decides, whatever map the pack
-   *  names, because the copy may be the level's map file's all the same. */
+   *  names, unless the copy keeps that it is that map. */
   const kept = ({ entryId: at, from, map }: OwnMap & { entryId: string }): boolean => {
-    if (map && labelled.has(map.id)) return true;
+    if ((map && labelled.has(map.id)) || (copyOf && labelled.has(copyOf))) return true;
+    const isIt = !!map && copyOf === map.id;
     const on = byId.get(levelOf(now(at) ?? '', byId) ?? '')?.row;
     // The map of a room on the level is the room's own.
-    if (!on || (map && now(from) !== on.packEntryId && levelOf(now(from) ?? '', byId) === on.packEntryId)) return false;
+    if (!on || (isIt && now(from) !== on.packEntryId && levelOf(now(from) ?? '', byId) === on.packEntryId)) return false;
     const { players } = levelSources(packId, on.data.vtt, true);
-    // A level with no map file has no other copy than the pack's own map, so the blank one can be shown.
-    const blank = !!map && players.from === 'pack' && players.path === packPicturePath(packId, map.id) && !words((on.data.vtt as Record<string, unknown>).file);
+    const blank = isIt && players.from === 'pack' && players.path === packPicturePath(packId, map.id);
     return players.from !== 'kept' && !blank;
   };
   const gmOnly = (!!own?.map && labelled.has(own.map.id)) || holders.some(kept);
