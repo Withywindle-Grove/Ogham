@@ -6,6 +6,8 @@
 //   &away=level the same as 1, the place a dungeon level the group walks on: the players' copy of it was sent.
 // &points=1|messy (#1844; 99-P28): the class's skills take points, six of them, all spent; messy: long names, nothing on
 // most, points left, and scores of 0 and 999.
+// &parts=1|messy (#1845): every part of Edit has something in it: the kindred's looks, names and measures, a save typed
+// over the setting's, a backstory; messy: long words in each, and figures of 0 and 999.
 // Beside &notices=…, which starts the same expedition. Every name is invented (hard rule 2).
 //   &pinned=1    what stands at the right, pinned (#1837; 99-P4): two skills, an ability, a detail and a section of the
 //                rules on characters; and an ability with uses and a section kept for the GM, which never show there;
@@ -95,6 +97,27 @@ export async function addAway(world: FakeWorld, { gm, campaign, flag }: { gm: st
 
 const POINT_SKILLS = { HK: 'Hark', MU: 'Move unheard', CM: 'Climb a mast', FH: 'Force a hatch', RW: 'Read the water', SM: 'Swim in mail' };
 const LONG_SKILLS = { ...POINT_SKILLS, MU: 'Moving unheard through the flooded crypts under the breakwater', RW: 'Watercraftmanshipreading' };
+
+/** What Edit's parts hold, for the P1-like character as one of the invented pack's stone kin (#1845). */
+export function addParts(world: FakeWorld, { character, fenPack, flag }: { character: string; fenPack: Record<string, Record<string, unknown>[]>; flag: '1' | 'messy' }): void {
+  const messy = flag === 'messy';
+  for (const data of fenPack.tables ?? []) world.tables.library_entries.push({ id: `entry-pack-p1-fen-table-${String(data.id)}`, pack_id: 'pack-p1-fen', kind: 'table', pack_entry_id: String(data.id), name: String(data.name), data });
+  const actor = world.tables.actors.find((a) => a.id === character)!;
+  const looks = messy
+    ? 'Webbed fingers, a lantern-burn from wrist to elbow, and the unwinkingheronslateeyesofthedrownedcairns of a grandmother nobody names'
+    : 'Webbed fingers';
+  Object.assign(actor, {
+    race_ref: 'stone-kin',
+    ...(messy ? { hp_current: 0, hp_max: 999 } : {}),
+    backstory: messy ? 'Kept the beacon for nine winters, until the oil boats did not come up the channel. '.repeat(12) : 'Kept the beacon for nine winters, until the oil boats did not come.',
+    fields: {
+      ...(actor.fields as Record<string, unknown>),
+      saveMire: messy ? 999 : 9,
+      ...(messy ? { attack: 0, languages: 'Reedish, Common, the counting-tongue of the eel markets, Heronspeech and a little Old Drowned' } : {}),
+      _details: { tables: { 'stone-kin-looks': looks }, age: messy ? '999' : '110', height: '52', averaged: ['height'], growth: ['Lichen along the knuckles'] },
+    },
+  });
+}
 
 /** Points for the P1-like character's class, at level 3 (invented): 6 in all, base 1-in-6, best 5-in-6. */
 export function addPoints(world: FakeWorld, { character, flag }: { character: string; flag: '1' | 'messy' }): void {

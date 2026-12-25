@@ -1212,6 +1212,10 @@ export function CharacterSheet({
       setting,
       points: expertiseHere,
       waiting,
+      worn,
+      acOverride,
+      seesHidden: seesAsGm,
+      speedLoad: load ? loadSpeed(load) : null,
       onSaved: () => {
         setVersion((v) => v + 1);
         onSaved?.();

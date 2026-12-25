@@ -276,29 +276,264 @@ describe('Edit, Scores (99-P29)', () => {
   });
 });
 
-describe('Edit, the parts that open today’s form until #1845', () => {
-  // Purpose: a part not built yet opens the form that holds it, and the way back is the character's own tab.
-  it('opens today’s form, and comes back to the tab', async () => {
+describe('Edit, Hit points (#1845)', () => {
+  // Purpose: the most hit points wait for the GM as a score does: the sheet keeps its figure, the row says it waits
+  // when Edit opens again, and stepped back it is taken back. The scores' own part has no such row.
+  it('asks the GM for the most hit points, says it waits, and takes it back', async () => {
+    await setUp();
+    const user = await asSam();
+    let edit = await openEdit(user);
+    expect(screen.queryByRole('group', { name: 'Max HP' })).toBeNull();
+    await user.click(edit.getByRole('button', { name: 'Hit points' }));
+    expect(edit.getAllByRole('group')).toHaveLength(1);
+    await user.click(edit.getByRole('button', { name: 'More Max HP' }));
+    expect(figure('Max HP')).toBe('was 16 17');
+    expect(edit.getByText('Waits for the GM')).toBeTruthy();
+    await user.click(edit.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(requests()).toEqual([['hpMax', 17, 'waiting']]));
+    expect(actor().hp_max).toBe(16);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit' })).toBeNull());
+
+    edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Hit points' }));
+    await waitFor(() => expect(figure('Max HP')).toBe('was 16 17'));
+    await user.click(edit.getByRole('button', { name: 'Less Max HP' }));
+    await user.click(edit.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(requests()).toEqual([['hpMax', 17, 'withdrawn']]));
+  });
+
+  // Purpose: at one hit point − says why and changes nothing.
+  it('says why at its least', async () => {
+    await setUp();
+    actor().hp_max = 1;
+    const user = await asSam();
+    const edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Hit points' }));
+    await user.click(edit.getByRole('button', { name: 'Less Max HP' }));
+    expect(await screen.findByText('Max HP is at least 1.')).toBeTruthy();
+    expect(figure('Max HP')).toBe('1');
+  });
+});
+
+describe('Edit, the parts saved at once (#1845)', () => {
+  const fields = () => actor().fields as Record<string, unknown>;
+  const box = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
+  const retype = async (user: User, name: string, words: string) => {
+    await user.clear(box(name));
+    await user.type(box(name), words);
+  };
+  const done = async (user: User) => {
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit' })).toBeNull());
+  };
+
+  /** Brannoch as one of the stone kin, whose names, looks and growths are tables of the invented pack. */
+  const asStoneKin = () => {
+    for (const data of fenPack.tables ?? []) world.tables.library_entries.push({ id: `entry-table-${String(data.id)}`, pack_id: 'pack-p1-fen', kind: 'table', pack_entry_id: String(data.id), name: String(data.name), data });
+    actor().race_ref = 'stone-kin';
+  };
+
+  // Purpose: every thing today's form lets a player change is in exactly one part of the book, and no part has more.
+  it('holds every row of today’s form, each in its part', async () => {
     await setUp();
     const user = await asSam();
     const edit = await openEdit(user);
-    await user.click(edit.getByRole('button', { name: 'Backstory' }));
+    const held: Record<string, string[]> = {};
+    for (const part of ['Figures', 'Name', 'Looks', 'Outlook', 'Languages', 'Background', 'Backstory']) {
+      await user.click(edit.getByRole('button', { name: part }));
+      const page = within(edit.getByRole('article'));
+      held[part] = [...page.queryAllByRole('group').flatMap((g) => g.getAttribute('aria-label') ?? []), ...page.queryAllByRole('textbox').map((b) => b.getAttribute('aria-label') ?? (b as HTMLInputElement).labels![0]!.textContent!), ...page.queryAllByRole('combobox').map((b) => (b as HTMLSelectElement).labels![0]!.textContent!)];
+    }
+    expect(held).toEqual({
+      Figures: ['Armour', 'Attack', 'Save vs mire', 'Hark', 'Spell ward', 'Speed', 'Title', 'Literacy'],
+      Name: ['Name'],
+      Looks: [],
+      Outlook: ['Leaning'],
+      Languages: ['Languages'],
+      Background: ['Motto', 'Affiliation'],
+      Backstory: ['Backstory'],
+    });
+    cleanup();
+    actor().approval = 'pending';
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+    await menuRow(user, 'Edit');
     const form = within(await screen.findByRole('form', { name: `Edit ${P1_CHARACTER}` }));
-    expect(form.getByRole('button', { name: /^Backstory/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: `Back to ${P1_CHARACTER}` })).toBeTruthy();
-    await user.click(form.getByRole('button', { name: 'Cancel' }));
-    expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
+    const rows = within(form.getByRole('region', { name: 'Details' })).getAllByRole('button').map((b) => b.getAttribute('aria-label')!.split(':')[0]!);
+    expect(rows.sort()).toEqual(Object.values(held).flat().sort());
   });
 
-  // Purpose: a change not saved yet is never lost by leaving for the form: the tap says to save it first.
-  it('keeps a change not saved yet, and says to tap Done first', async () => {
-    await setUp({ points: '1' });
+  // Purpose: a save typed over the setting's figure is kept as typed; stepped back to the setting's own, nothing is.
+  it('types a figure over the setting’s, and takes it away again', async () => {
+    await setUp();
+    const user = await asSam();
+    let edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Figures' }));
+    expect(edit.getByText('Level 3, your GM changes it')).toBeTruthy();
+    const given = Number(figure('Save vs mire'));
+    expect(given).toBeGreaterThan(0);
+    await user.click(edit.getByRole('button', { name: 'Less Save vs mire' }));
+    expect(figure('Save vs mire')).toBe(`was ${given} ${given - 1}`);
+    expect(edit.queryByText('Waits for the GM')).toBeNull();
+    await done(user);
+    expect(fields().saveMire).toBe(given - 1);
+    expect(requests()).toEqual([]);
+
+    edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Figures' }));
+    await waitFor(() => expect(figure('Save vs mire')).toBe(String(given - 1)));
+    await user.click(edit.getByRole('button', { name: 'More Save vs mire' }));
+    await done(user);
+    expect(Object.hasOwn(fields(), 'saveMire')).toBe(false);
+  });
+
+  // Purpose: a skill's figure reads as the sheet writes it, before and after a step, and the number is what is kept.
+  it('steps a skill in the sheet’s own words', async () => {
+    await setUp();
     const user = await asSam();
     const edit = await openEdit(user);
-    await user.click(edit.getByRole('button', { name: 'Less points on Hark' }));
-    await user.click(edit.getByRole('button', { name: 'Hit points' }));
-    expect(await screen.findByText('Tap Done first, so your changes are kept.')).toBeTruthy();
-    expect(figure('points on Hark')).toBe('was 33% 17%');
+    await user.click(edit.getByRole('button', { name: 'Figures' }));
+    const before = figure('Hark')!;
+    expect(before).toMatch(/^\d\+ on d6$/);
+    await user.click(edit.getByRole('button', { name: 'Less Hark' }));
+    const after = Number(before[0]) - 1;
+    expect(figure('Hark')).toBe(`was ${before} ${after}+ on d6`);
+    await done(user);
+    expect(fields().hark).toBe(after);
+  });
+
+  // Purpose: an armour class set by hand hides what this field holds, so the box says what the sheet shows.
+  it('keeps the box, with what the sheet shows, where the AC is set by hand', async () => {
+    await setUp();
+    const play = world.tables.character_play.find((p) => p.actor_id === brannoch);
+    if (play) play.ac_override = 3;
+    const user = await asSam();
+    const edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Figures' }));
+    expect(play).toBeTruthy();
+    expect(edit.queryByRole('group', { name: 'Armour' })).toBeNull();
+    expect(box('Armour').value).toBe('');
+    expect(edit.getByText('The sheet shows 3.')).toBeTruthy();
+  });
+
+  // Purpose: words typed in several parts are all saved by one Done, each in its own place, and nothing else changes; a
+  // speed typed is marked as typed by hand (mv-2).
+  it('saves the words of several parts with one Done', async () => {
+    await setUp();
+    const user = await asSam();
+    const before = { ...fields() };
+    delete before.alignment;
+    const edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Name' }));
+    await retype(user, 'Name', 'Brannoch the Dry');
+    await user.click(edit.getByRole('button', { name: 'Outlook' }));
+    const outlook = edit.queryByRole('radio', { name: 'Reed' }) ?? edit.getByRole('button', { name: 'Reed' });
+    await user.click(outlook);
+    await user.click(edit.getByRole('button', { name: 'Languages' }));
+    await retype(user, 'Languages', 'Reedish');
+    await user.click(edit.getByRole('button', { name: 'Background' }));
+    await retype(user, 'Motto', 'Bed before the beacon.');
+    await user.click(edit.getByRole('button', { name: 'Backstory' }));
+    await user.type(box('Backstory'), 'Raised on the barges.');
+    await user.click(edit.getByRole('button', { name: 'Figures' }));
+    await retype(user, 'Speed', '90 paces');
+    // Turned back to, a part still holds what was typed.
+    await user.click(edit.getByRole('button', { name: 'Name' }));
+    expect(box('Name').value).toBe('Brannoch the Dry');
+    await done(user);
+    expect([actor().name, actor().backstory]).toEqual(['Brannoch the Dry', 'Raised on the barges.']);
+    expect(fields()).toEqual({ ...before, languages: 'Reedish', motto: 'Bed before the beacon.', movement: '90 paces' });
+    // The database keeps the outlook in its own table.
+    expect(world.tables.character_alignments.map((a) => [a.actor_id, a.alignment])).toEqual([[brannoch, 'Reed']]);
+    expect(actor().edited_fields).toEqual(['movement']);
+  });
+
+  // Purpose: a name left empty stops Done before anything is saved, says why, and loses none of what was typed.
+  it('saves nothing with no name, and says why', async () => {
+    await setUp();
+    const user = await asSam();
+    const edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Background' }));
+    await retype(user, 'Motto', 'Dry boots.');
+    await user.click(edit.getByRole('button', { name: 'Name' }));
+    await user.clear(box('Name'));
+    await user.click(edit.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText('Give your character a name.')).toBeTruthy();
+    expect(actor().name).toBe(P1_CHARACTER);
+    expect(fields().motto).toBe('The beacon before the bed.');
+    await user.click(edit.getByRole('heading', { name: 'Name' }));
+    await user.click(edit.getByRole('button', { name: 'Background' }));
+    expect(box('Motto').value).toBe('Dry boots.');
+  });
+
+  // Purpose: when a later save of one Done is refused, the book stays open and says why, what was saved before it is
+  // not sent again, and what was refused is still typed, for a second Done.
+  it('keeps what a refused save did not take', async () => {
+    await setUp();
+    const user = await asSam();
+    const edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Name' }));
+    await retype(user, 'Name', 'Brannoch the Dry');
+    await user.click(edit.getByRole('button', { name: 'Background' }));
+    await retype(user, 'Motto', 'Dry boots.');
+    world.failTable('field_definitions', 'Failed to fetch');
+    await user.click(edit.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText("Couldn't check the campaign's fields. Try again.")).toBeTruthy();
+    expect(actor().name).toBe('Brannoch the Dry');
+    expect(fields().motto).toBe('The beacon before the bed.');
+    expect(box('Motto').value).toBe('Dry boots.');
+    world.failTable('field_definitions', null);
+    await user.click(edit.getByRole('heading', { name: 'Background' }));
+    await done(user);
+    expect(fields().motto).toBe('Dry boots.');
+    expect(lines('character.edit').filter((e) => (e.after as { name?: string }).name)).toHaveLength(1);
+  });
+
+  // Purpose: the kindred's details and measures are the Looks part. A measure typed there is no longer the average, so
+  // the sheet shows it (FB-2), and a growth goes back into the list the sheet reads.
+  it('changes the looks, a measure at the average and a growth', async () => {
+    await setUp();
+    asStoneKin();
+    fields()._details = { tables: { 'stone-kin-looks': 'Webbed fingers' }, age: '110', height: '52', averaged: ['age', 'height'], growth: ['Lichen', 'Moss'] };
+    const user = await asSam();
+    const edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Looks' }));
+    const boxes = within(edit.getByRole('article')).getAllByRole('textbox') as HTMLInputElement[];
+    expect(boxes.map((b) => b.value)).toEqual(['Webbed fingers', '110', '52', 'Lichen, Moss']);
+    await user.clear(boxes[1]!);
+    await user.type(boxes[1]!, '140');
+    await user.clear(boxes[3]!);
+    await user.type(boxes[3]!, 'Lichen, Fern');
+    await done(user);
+    expect(fields()._details).toEqual({ tables: { 'stone-kin-looks': 'Webbed fingers' }, age: '140', height: '52', averaged: ['height'], growth: ['Lichen', 'Fern'] });
+  });
+
+  // Purpose: a kindred with a name table offers Roll for a name beside the box, as today's form does; with none, no button.
+  it('offers Roll for a name where the kindred has a name table', async () => {
+    await setUp();
+    let user = await asSam();
+    let edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Name' }));
+    expect(edit.queryByRole('button', { name: 'Roll for a name' })).toBeNull();
+    cleanup();
+    asStoneKin();
+    forgetCampaignSetting();
+    user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+    await screen.findByRole('region', { name: 'Scores' });
+    edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Name' }));
+    expect(edit.getByRole('button', { name: 'Roll for a name' })).toBeTruthy();
+  });
+
+  // Purpose: a part with nothing in it says so, and is not an empty page.
+  it('says so where a part has nothing to change', async () => {
+    await setUp();
+    const user = await asSam();
+    const edit = await openEdit(user);
+    await user.click(edit.getByRole('button', { name: 'Looks' }));
+    expect(edit.getByText('Your sheet has no looks to change.')).toBeTruthy();
   });
 
   // Purpose: before the GM approves a character nothing waits, so Edit is today's form, which saves at once.
