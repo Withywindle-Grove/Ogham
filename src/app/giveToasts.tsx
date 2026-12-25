@@ -14,11 +14,12 @@ import { whyNotUndone } from './undoWords.ts';
 
 type Back = () => Promise<string | null>;
 
-export function useGiveToasts({ db, user, campaignId, refresh }: { db: Db; user: CurrentUser; campaignId: string; refresh: () => void }) {
+export function useGiveToasts({ db, user, campaignId, refresh, whileUndoing = async (undo) => void (await undo()) }: { db: Db; user: CurrentUser; campaignId: string; refresh: () => void; whileUndoing?: (undo: () => Promise<unknown>) => Promise<void> }) {
   const show = useToast();
   const swap = useToastSwap();
   const undoneBy = (undo: () => Promise<string | null>, back?: Back) =>
-    void undo().then(async (refused) => {
+    void whileUndoing(async () => {
+      const refused = await undo();
       // Read again before `back` too: a read asked before the Undo could still say that nothing is left, and end it again.
       refresh();
       const problem = refused ?? (back ? await back() : null);
