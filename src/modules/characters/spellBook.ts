@@ -4,10 +4,11 @@
 // finish list (Decide later on First spells, finished after approval). The database holds the same rule
 // (supabase/migrations/20261102200000_m5b_0c_creation_data.sql, guard_spell_book; an Undo held to it too since
 // 20261120110000_fix_spellbook_undo_after_approval.sql).
-import { defineCommand, failed, fromWrite, isGm, type CommandResult } from '../../core/commands.ts';
+import { defineCommand, failed, fromError, fromWrite, isGm, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
+import type { Db } from '../../core/supabase.ts';
 import type { Json } from '../../core/database.types.ts';
 import { gmRuling, isOwner, toCharacterRef, type CharacterRef } from './commands.ts';
-import { spellBookSentence } from './characterLog.ts';
+import { spellBookSentence, SPELL_BOOKS_WORDS } from './characterLog.ts';
 
 /** The most spells a book holds, and the longest id (the database's limits). */
 export const SPELL_BOOK_MAX = 200;
@@ -94,3 +95,104 @@ export const spellsKnown = (value: unknown): string[] => unique(booksOf(value).f
 
 /** The spells of the books that are neither lost nor destroyed, each once: what Memorise offers. Pure. */
 export const spellsAtHand = (value: unknown): string[] => unique(booksOf(value).filter((book) => book.state === null).flatMap((book) => book.spells));
+
+// The GM's changes to a character's books (MGT2, #996; ruling mgt-12: Lost, Destroyed, Found, add a spell, take one
+// out, add or name a book). The books are public.spell_books, written by the database's functions alone
+// (supabase/migrations/20261228000010_mgt2_996_spell_books.sql), which keep the old list, `actors.spell_book`, equal:
+// every spell of the books once. Only the GM and the character's player read them (hard rule 5). No screen here.
+
+/** The most books a character has, and the longest name (the database's limits). */
+export const SPELL_BOOKS_MAX = 8;
+const BOOK_NAME_MAX = 80;
+
+type Caster = { id: string; campaignId: string };
+/** A character and one of its books. */
+interface BookOf {
+  character: Caster;
+  bookId: string;
+}
+
+const gmOnly = (user: CurrentUser, character: Caster) => isGm(user, character.campaignId);
+
+type BookAnswer = PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>;
+/** The book as the database's function gives it back. */
+async function bookSaved(answer: BookAnswer): Promise<CommandResult<SpellBookVolume>> {
+  const { data, error } = await answer;
+  if (error) return fromError(error);
+  const [book] = booksOf([data]);
+  return book ? ok(book) : failed<SpellBookVolume>('That spell book could not be read.');
+}
+
+const nameProblem = (name: string) => (name.length === 0 || name.length > BOOK_NAME_MAX ? `A spell book's name is 1 to ${BOOK_NAME_MAX} characters.` : null);
+
+/** spellBook.add: the GM gives a character one more book, empty, after its others. */
+export const addSpellBook = defineCommand({
+  name: 'spellBook.add',
+  describe: SPELL_BOOKS_WORDS.add,
+  // Undo marks the book added undone. The database lists it in public.undoable_makings (20261228000010).
+  undo: ['making'],
+  log: 'simple',
+  target: (input: { character: Caster; name: string }) => input.character,
+  allowed: gmOnly,
+  wrote: (_input, book: SpellBookVolume) => ({ table: 'spell_books', id: book.id }),
+  run: async (db: Db, _user, input): Promise<CommandResult<SpellBookVolume>> => {
+    const name = input.name.trim();
+    const problem = nameProblem(name);
+    return problem ? failed<SpellBookVolume>(problem) : bookSaved(db.rpc('add_spell_book', { actor: input.character.id, name }));
+  },
+});
+
+/** spellBook.rename: the GM names a book. */
+export const renameSpellBook = defineCommand({
+  name: 'spellBook.rename',
+  describe: SPELL_BOOKS_WORDS.rename,
+  describeUndo: SPELL_BOOKS_WORDS.undone,
+  log: 'simple',
+  target: (input: BookOf & { name: string }) => input.character,
+  allowed: gmOnly,
+  wrote: (_input, book: SpellBookVolume) => ({ table: 'spell_books', id: book.id }),
+  run: async (db: Db, _user, input): Promise<CommandResult<SpellBookVolume>> => {
+    const name = input.name.trim();
+    const problem = nameProblem(name);
+    return problem ? failed<SpellBookVolume>(problem) : bookSaved(db.rpc('name_spell_book', { book: input.bookId, name }));
+  },
+});
+
+/** spellBook.mark: the GM marks a book lost or destroyed; null is Found: the book is there again. */
+export const markSpellBook = defineCommand({
+  name: 'spellBook.mark',
+  describe: SPELL_BOOKS_WORDS.mark,
+  log: 'simple',
+  target: (input: BookOf & { state: SpellBookState }) => input.character,
+  allowed: gmOnly,
+  wrote: (_input, book: SpellBookVolume) => ({ table: 'spell_books', id: book.id }),
+  // No state sent is Found (the function's default).
+  run: (db: Db, _user, input) => bookSaved(db.rpc('mark_spell_book', input.state === null ? { book: input.bookId } : { book: input.bookId, state: input.state })),
+});
+
+/** spellBook.putSpell: the GM puts a spell in one book; one in another book already is then in both. */
+export const putSpellInBook = defineCommand({
+  name: 'spellBook.putSpell',
+  describe: SPELL_BOOKS_WORDS.putSpell,
+  log: 'simple',
+  target: (input: BookOf & { spell: string }) => input.character,
+  allowed: gmOnly,
+  run: async (db: Db, _user, input): Promise<CommandResult<SpellBookVolume>> => {
+    const cleaned = cleanSpellBook([input.spell]);
+    if (!cleaned.ok) return failed<SpellBookVolume>(cleaned.message);
+    const [spell] = cleaned.ids;
+    return spell === undefined ? failed<SpellBookVolume>('Which spell?') : bookSaved(db.rpc('put_spell_in_book', { book: input.bookId, spell }));
+  },
+});
+
+/** spellBook.takeSpell: the GM takes a spell out of one book; one in another book stays there. */
+export const takeSpellFromBook = defineCommand({
+  name: 'spellBook.takeSpell',
+  describe: SPELL_BOOKS_WORDS.takeSpell,
+  log: 'simple',
+  target: (input: BookOf & { spell: string }) => input.character,
+  allowed: gmOnly,
+  run: (db: Db, _user, input) => bookSaved(db.rpc('take_spell_from_book', { book: input.bookId, spell: input.spell })),
+});
+
+export const SPELL_BOOK_COMMANDS = [setSpellBook, addSpellBook, renameSpellBook, markSpellBook, putSpellInBook, takeSpellFromBook] as const;

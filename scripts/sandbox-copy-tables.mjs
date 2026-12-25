@@ -32,6 +32,8 @@ export const COPY_TABLES = [
   'character_lights',
   'character_play',
   'patron_standings',
+  'spell_books',
+  'spell_failures',
   'character_rests',
   'character_statuses',
   'status_secrets',
