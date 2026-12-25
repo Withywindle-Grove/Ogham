@@ -47,6 +47,7 @@ import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts
 import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
+import { marksOn, thingMarks, writesMarks } from './fakeDb/thingMarks.ts';
 
 type Row = Record<string, unknown>;
 
@@ -983,6 +984,9 @@ export function createFakeDb(): FakeWorld {
       // Like the database: one action's changes share its request id AND its author.
       .filter((e) => e.id === picked.id || (picked.request_id && e.request_id === picked.request_id && e.actor_user_id === picked.actor_user_id))
       .sort((a, b) => Number(b.seq) - Number(a.seq));
+    // mirrors: public.undo_request from 20261230000020_km1_1869_conditions_stored.sql
+    const partBack = marks.undoMarkedPart(picked, tag);
+    if (partBack) return partBack;
     const rowOf = (e: Row) => tables[e.target_table as (typeof LOGGED)[number]].find((r) => (r.id ?? r.actor_id) === e.target_id);
     // A night (#1804): the Undo stands on what came after it.
     // mirrors: private.undo_as_gm from 20261226021555_m13_1804_group_nights.sql
@@ -7603,6 +7607,7 @@ export function createFakeDb(): FakeWorld {
     !(l.item_data && typeof l.item_data === 'object' && 'charges' in (l.item_data as Row)) &&
     !l.needs_fuel &&
     (l.fuel_left_seconds ?? null) === null &&
+    marksOn(l).length === 0 &&
     !tables.character_lights.some((c) => c.line_id === l.id && ((c.lit_at ?? null) !== null || (c.left_seconds ?? null) !== null));
   const mayChangeCarrierOf = (campaign: unknown, actor: unknown, location: unknown) =>
     isGmOf(campaign) ||
@@ -7728,6 +7733,7 @@ export function createFakeDb(): FakeWorld {
         source_pack_id: source.source_pack_id,
         source_entry_id: source.source_entry_id,
         charges_hidden: source.charges_hidden,
+        conditions: structuredClone(marksOn(source)),
       })
       .select('id')) as Result;
     splittingLine = null;
@@ -7737,6 +7743,19 @@ export function createFakeDb(): FakeWorld {
     tieMagicSplit(tables, lineId, row.id);
     return { data: row.id, error: null };
   }
+
+  // Conditions on things (KM1, #1869): src/testing/fakeDb/thingMarks.ts.
+  const marks = thingMarks<Tag>(tables, {
+    isGm: isGmOf,
+    mayChangeCarrier: mayChangeCarrierOf,
+    written: (tag) => (tag?.requestId ? tables.events.filter((e) => e.request_id === tag.requestId && e.actor_user_id === me()) : []),
+    split: splitLine,
+    joinable: stackJoinable,
+    sameName: sameStackName,
+    moveCounted,
+    log: (before, after, tag, reverting) => log('inventory_lines', before, after, tag, reverting),
+    stale: { data: null, error: { message: STALE, code: STALE_CODE } },
+  });
 
   // Like public.move_line (SB-6b, #888): a move in one call, run as the mover. A same-name stack takes it (move_into_stack);
   // else part of a stack is split off (splitLine) and the copy handed over, or the whole line is; the access rules judge
@@ -8516,6 +8535,8 @@ export function createFakeDb(): FakeWorld {
             if (name === 'log_names') return logNames(args);
             if (name === 'split_inventory_line') return splitLine(String(args.line), Number(args.how_many), tag, args.seen_version as number | undefined);
             if (name === 'move_line') return moveLine(args, tag);
+            if (name === 'mark_condition') return marks.markCondition(args, readTag(headers), tag);
+            if (name === 'end_condition') return marks.endCondition(args, readTag(headers));
             if (name === 'use_ability') return markAbilityUse(args, tag);
             if (name === 'cast_spell') return castSpellRpc(args, tag);
             if (name === 'set_spells') return setSpellsRpc(args, tag);
@@ -8907,11 +8928,14 @@ class Query implements PromiseLike<Result> {
         at_hand_hidden: false,
         approval: 'approved',
         per_units: 1,
+        conditions: [],
         created_at: new Date(Date.UTC(2026, 9, 23) + createdOrder++).toISOString(),
         ...row,
         // Like the database: a new line starts at version 1 (M5 step 4).
         version: 1,
       }));
+      // Like private.guard_conditions (KM1): only a split carries a line's conditions on.
+      if (!splittingLine && list.some((row) => writesMarks(row, null))) return this.failWith({ message: "You don't have permission to do that.", code: '42501' });
       // Like the database: a line's id is its own; the same add sent twice makes one line (a duplicate key).
       if (copied.some((row) => row && this.tables.inventory_lines.some((l) => l.id === row.id))) {
         return this.failWith({ message: 'duplicate key value violates unique constraint "inventory_lines_pkey"', code: '23505' });
@@ -9604,6 +9628,8 @@ class Query implements PromiseLike<Result> {
         const seen = this.patch.version;
         if (rows.some((row) => row.version !== seen)) return { data: null, error: { message: STALE, code: STALE_CODE } };
       }
+      // Like private.guard_conditions (KM1): a device never writes a line's conditions itself.
+      if (this.table === 'inventory_lines' && rows.some((row) => writesMarks(patch, row))) return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
       // Like the database (M5 small fixes): magic armour's base is one of its own choices, picked once by a player.
       if (this.table === 'inventory_lines' && 'base_armour_id' in this.patch) {
         const picked = this.patch.base_armour_id;

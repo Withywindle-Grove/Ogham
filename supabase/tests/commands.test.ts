@@ -717,12 +717,12 @@ beforeAll(async () => {
       );
       return { id: row.id as string, carrier, baseArmourId: picked ? 'reed-coat' : null };
     },
-    async freshLine(on, chargesLeft) {
+    async freshLine(on, chargesLeft, conditions = []) {
       const carrier = await this.carrier(on);
       const row = must(
         await world.admin
           .from('inventory_lines')
-          .insert({ campaign_id: world.campaignId, actor_id: carrier.actorId, location_id: carrier.locationId, name: 'Sling stones', category: 'gear', weight_coin: 1, stack: 20, qty: 3, how_got: 'found', charges_left: chargesLeft ?? null })
+          .insert({ campaign_id: world.campaignId, actor_id: carrier.actorId, location_id: carrier.locationId, name: 'Sling stones', category: 'gear', weight_coin: 1, stack: 20, qty: 3, how_got: 'found', charges_left: chargesLeft ?? null, conditions })
           .select('id')
           .single(),
       );

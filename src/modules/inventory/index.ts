@@ -1,6 +1,7 @@
 // The inventory module: items on characters and in the Party stash (M4).
 import type { CommandRegistry } from '../../core/commands.ts';
 import { recharge, revealCharges, revealSpent, setCharges, useCharge } from './charges.ts';
+import { endCondition, markCondition } from './markCondition.ts';
 import { setCarryingTreasure } from './treasureSwitch.ts';
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin } from './purse.ts';
 import { divideStash } from './stashDivide.ts';
@@ -43,6 +44,9 @@ export function registerInventory(registry: CommandRegistry): void {
   // MG-1 (#1031): divide the stash in one step, and the GM hides a told fact again.
   registry.register(divideStash);
   registry.register(untellItem);
+  // KM1 (#1869): conditions on things.
+  registry.register(markCondition);
+  registry.register(endCondition);
   // LW8: the kinds no command is named for: a load's tier (the database writes it), and who sees every item in Add item
   // (retired in M4, kept for the lines already logged).
   registry.registerKind('load.tier', { describe: loadTierSentence });

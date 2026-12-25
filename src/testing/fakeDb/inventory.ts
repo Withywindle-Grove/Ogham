@@ -237,7 +237,7 @@ function faceName(appears: string, category: string, categories: Row[]): string 
 }
 
 /** private.same_face: the same facts told of the same item, under the same look (or both identified with nothing told). */
-function sameFace(a: Row, b: Row): boolean {
+export function sameFace(a: Row, b: Row): boolean {
   // A row seeded without these columns takes the table's defaults: identified, nothing told, no look.
   const face = (line: Row) => ({
     identified: line.identified !== false,
