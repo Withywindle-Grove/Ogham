@@ -38,7 +38,7 @@ describe("the campaign's entries behind the place page (Q7)", () => {
 
   // Purpose: once they are read, the page has the entries and can open the one a link names.
   it('gives the entries once they are read', async () => {
-    load.mockResolvedValue({ packs: [{ packId: 'pack-reed' }], entries: [{ packId: 'pack-reed', kind: 'item', packEntryId: 'lamp-oil', name: 'Lamp oil', data: { id: 'lamp-oil', name: 'Lamp oil', description: 'One flask fills a lantern once.' } }] });
+    load.mockResolvedValue({ packs: [{ packId: 'pack-reed', optionChoices: {}, priority: 0 }], entries: [{ packId: 'pack-reed', kind: 'item', packEntryId: 'lamp-oil', name: 'Lamp oil', data: { id: 'lamp-oil', name: 'Lamp oil', description: 'One flask fills a lantern once.' } }] });
     const { result } = renderHook(() => useCardLines({} as Db, 'camp-1'));
     await waitFor(() => expect(result.current).not.toBeNull());
     expect(result.current!.linkDetail({ kind: 'item', packId: '', id: 'lamp-oil', label: 'oil' }, 'pack-reed')?.name).toBe('Lamp oil');

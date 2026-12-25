@@ -125,6 +125,17 @@ describe('what setting rules preset for a new campaign', () => {
     expect(defaultChoices(rules)).toEqual({});
   });
 
+  // Purpose: a rules set an option switches off presets no time length (#1971). An overlay's set gated on its base's
+  // option, by its own id or as "<pack id>:<option id>=<choice id>", follows the choice the base pack holds.
+  it('presets nothing from a rules set an option switches off', () => {
+    const base = (choice: string) => ({ entries: [{ kind: 'option' as const, packEntryId: 'tide', name: 'Tide', data: { default: 'low', choices: [{ id: 'low' }, { id: 'high' }] } }], choices: { tide: choice } });
+    const overlay = (option: string) => ({ entries: [{ kind: 'rulesSet' as const, packEntryId: 'tidal', name: 'Tidal', data: { option, time: { turnMinutes: 25 } } }], choices: {} });
+    for (const option of ['tide=high', 'river:tide=high']) {
+      expect(campaignPresets([base('low'), overlay(option)]).time).toEqual({});
+      expect(campaignPresets([base('high'), overlay(option)]).time).toEqual({ turnMinutes: 25 });
+    }
+  });
+
   it('later setting rules sit on top, filling in only what they say', () => {
     expect(campaignPresets([river, marsh])).toEqual({ encumbranceMode: 'armour', time: { roundSeconds: 10, turnMinutes: 10, dayHours: 20 } });
   });

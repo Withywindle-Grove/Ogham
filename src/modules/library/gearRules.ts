@@ -90,10 +90,13 @@ const panelClosed = (panel: Panel) =>
   !panelOpenToPlayers(panel.data) &&
   !(panel.top && Array.isArray(panel.data.gmOnly) && !panel.data.gmOnly.includes('entries'));
 
-/** Every panel of a pack in its order: each rules set's `gmReference`, then the top-level panels (as the GM reference reads them). */
-function panelsOf(entries: readonly ListEntry[]): Panel[] {
+/**
+ * Every panel of a pack in its order: each rules set's `gmReference`, then the top-level panels (as the GM reference reads
+ * them). A rules set an option switches off gives none (#1971).
+ */
+function panelsOf(entries: readonly (ListEntry & { optionOff?: string })[]): Panel[] {
   const onRules = entries
-    .filter((e) => e.kind === 'rulesSet')
+    .filter((e) => e.kind === 'rulesSet' && !e.optionOff)
     .flatMap((rules) => (Array.isArray(rules.data.gmReference) ? rules.data.gmReference.filter(isRecord) : []).map((data, i) => ({ key: `${rules.packEntryId}:${words(data.id) || i}`, data })));
   const top = entries.filter((e) => e.kind === 'gmReferencePanel').map((e) => ({ key: e.packEntryId, data: e.data, top: true }));
   return [...onRules, ...top];

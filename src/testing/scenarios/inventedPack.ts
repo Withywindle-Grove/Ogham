@@ -5,6 +5,10 @@
 //   - "ring-07", an item that starts unidentified (its category "magic-ring" is marked so) with a face: players see a
 //     "Tarnished band", what they notice and its look; its true name is "Ring of the stilled heron".
 //   - "ring-08", a second ring in "magic-ring" with no face of its own: players see it named "Ring" (SC-2).
+//   - "arrows-01", arrows that start unidentified and stack: players see "Grey-fletched arrows" (SC-5).
+//   - "ring-09", a third ring in "magic-ring" with charges of its own: their dice and unit are secret (#1995).
+//   - "ring-10", a fourth ring in "magic-ring" with parts its face leaves out: what it does in a line, how it recharges, and
+//     a part the app has no word for are secret (#2047).
 //   - "lantern-01", a plain item: a "Hooded lantern" (SC-2).
 //   - "magic-ring", a magic category: "Rings of power", one is a "Ring of power".
 // `SECRETS` lists the words no player's read may hold while each is hidden.
@@ -40,6 +44,28 @@ export const STILLED_HERON_RING = {
 /** A second ring that starts unidentified, with no "appears as": players see it named by its face's word ("Ring"). */
 export const REED_WARBLER_RING = { id: 'ring-08', name: 'Ring of the reed warbler', category: 'magic-ring' };
 
+/** Arrows that start unidentified and stack: two lines of them join into one (SC-5). */
+export const BITTERN_ARROWS = { id: 'arrows-01', name: 'Arrows of the grey bittern', category: 'ammunition', stack: 20, appearsAs: 'Grey-fletched arrows', startsUnidentified: true };
+/** A ring with charges that starts unidentified: players learn its dice and its count's unit only with its name (#1995). */
+export const TURNING_EEL_RING = { id: 'ring-09', name: 'Ring of the turning eel', category: 'magic-ring', appearsAs: 'Slick band', charges: { initial: '7d9+2', unit: 'swell', units: 'swells' } };
+
+/** A ring whose face leaves out parts that say what it is: players learn them only once it is known (#2047). */
+export const SLEEPING_BITTERN_RING = {
+  id: 'ring-10',
+  name: 'Ring of the sleeping bittern',
+  category: 'magic-ring',
+  appearsAs: 'Reed-green band',
+  looks: 'Woven like a reed.',
+  weightCoin: 1,
+  blurb: 'Hushes every footfall in the marsh.',
+  recharge: { amount: '3d11+2', every: 'day' },
+  charges: { initial: '5' },
+  marshLore: { kin: 'bittern-crown' },
+};
+
+/** The same kind of ring with no charges of its own: only how it recharges names its dice (#2047). */
+export const WADING_CRAKE_RING = { id: 'ring-11', name: 'Ring of the wading crake', category: 'magic-ring', appearsAs: 'Mud-brown band', recharge: { amount: '6d13', every: 'day' } };
+
 /** A plain item: nothing about it starts hidden. */
 export const HOODED_LANTERN = { id: 'lantern-01', name: 'Hooded lantern', category: 'light' };
 
@@ -48,6 +74,8 @@ export const SECRETS = {
   heronFever: ['Heron fever', 'heron-fever', 'herons call', 'Shivers', 'Raving'],
   ring: ['Ring of the stilled heron', 'stilled heron', 'Ring of power', 'Rings of power', 'magic-ring', 'water about the wearer'],
   warblerRing: ['Ring of the reed warbler', 'reed warbler', 'Ring of power', 'Rings of power', 'magic-ring'],
+  eelCharges: ['7d9+2', 'swell'],
+  bitternRing: ['sleeping bittern', 'footfall', '3d11+2', 'bittern-crown'],
 } as const;
 
 /** The pack file, as the GM's device would read it. */
@@ -57,7 +85,7 @@ export const INVENTED_PACK = {
   meta: { name: 'Heronmere Oddments', version: '1.0.0' },
   rulesSets: [{ id: 'heronmere-rules', name: 'Heronmere rules', itemCategories: [MAGIC_RING] }],
   conditions: [HERON_FEVER, SOAKED],
-  items: [STILLED_HERON_RING, REED_WARBLER_RING, HOODED_LANTERN],
+  items: [STILLED_HERON_RING, REED_WARBLER_RING, BITTERN_ARROWS, TURNING_EEL_RING, SLEEPING_BITTERN_RING, WADING_CRAKE_RING, HOODED_LANTERN],
 };
 
 /** The invented pack read as the app reads a file; throws if the app would refuse it. */

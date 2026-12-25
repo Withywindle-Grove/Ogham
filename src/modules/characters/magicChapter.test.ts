@@ -52,6 +52,12 @@ describe('the magic chapter (84-G1)', () => {
     expect(magicChapter([], [])).toEqual([]);
   });
 
+  // Purpose: a rules set an option switches off gives no magic rules (#1971).
+  it('a rules set an option switches off is left out', () => {
+    const off = { ...rules('fen-zine', blocks({ h: 'Casting options' }, { p: 'Scrolls.' })), optionOff: 'scrolls=on' };
+    expect(magicChapter([ZINE, SETTING], [SETTING_RULES, off]).map((pack) => pack.name)).toEqual(['Saltmere Fen']);
+  });
+
   // Purpose: two rules sets in one pack give one chapter, in their order.
   it('a pack’s rules sets in their order', () => {
     const [pack] = magicChapter([SETTING], [rules('saltmere', blocks({ h: 'Spells' }, { p: 'One.' })), rules('saltmere', blocks({ h: 'Research' }, { p: 'Two.' }))]);
