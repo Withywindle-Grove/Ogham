@@ -198,6 +198,13 @@ describe('Divinity (104-E6 to E8)', () => {
     expect(list.querySelector('.embers')).toBeNull();
   });
 
+  // Purpose: a link in a power's one line, or in an activity's length, shows its words and never its code (#2203).
+  it('shows the words of a link in a row’s line', async () => {
+    const user = await magicTab('divine', { activities: [{ ...RESEARCH, duration: '[[spell:glimmer|three weeks]]' }], abilities: [{ ...FLAME, blurb: 'while the [[item:lamp|lamp]] burns' }] });
+    await user.click(tile('Divinity'));
+    expect(rowsOf(await dialog('Divinity'))).toEqual(['Steady flame, Once a day, while the lamp burns', 'Research a spell, three weeks, 400 herons a level']);
+  });
+
   // Purpose: Use in a power's pop-up spends one use and closes it, with no toast; the list stays; the Log's Undo gives
   // the use back.
   it('Use spends a power’s use, and the Log’s Undo gives it back', async () => {

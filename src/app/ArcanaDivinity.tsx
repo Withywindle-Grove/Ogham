@@ -11,6 +11,7 @@ import { usesWords, type DivinePower, type ListedActivity } from '../modules/cha
 import { noPlayRow, useAbility, type CharacterPlay } from '../modules/characters/playState.ts';
 import type { Turning } from '../modules/characters/turning.ts';
 import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { packAndPage } from '../modules/library/sourceTitles.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -113,7 +114,7 @@ export function ArcanaDivinitySheet({
                       <span className="magic-list__words">
                         <span className="magic-list__name">{row.name}</span>
                         {row.line && <span className="visually-hidden">, </span>}
-                        {row.line && <span className="magic-list__line">{row.line}</span>}
+                        {row.line && <span className="magic-list__line">{plainLinks(row.line)}</span>}
                       </span>
                     </button>
                   </li>
