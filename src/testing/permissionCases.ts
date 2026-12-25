@@ -162,7 +162,7 @@ import { setSpellBook } from '../modules/characters/spellBook.ts';
 import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
 import { destroyTreasure, giveOutside } from '../modules/expedition/hoardUnits.ts';
 import { showItemTruth } from '../modules/expedition/itemTruth.ts';
-import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type TakeFrom } from '../modules/inventory/purse.ts';
+import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type PurseRef } from '../modules/inventory/purse.ts';
 import { divideStash } from '../modules/inventory/stashDivide.ts';
 import { redoCreation, type RedoChoice } from '../modules/characters/redo.ts';
 
@@ -478,10 +478,10 @@ export interface CaseWorld {
   freshAsked(who: 'each' | 'party'): Promise<Request>;
   /**
    * A purse holding exactly this coin (December step 6b): Wren's, Ash's, the Party stash's, or (`fallen`) a new approved
-   * character of Player B's who is dead, so its purse is open to the other players (ruled 2026-10-29), or
-   * (`archived`) a new archived character of Player A's, whose purse only the GM changes.
+   * character of Player B's who is dead (its purse stays shut to the other players: #1871), or (`archived`) a new
+   * archived character of Player A's, whose purse only the GM changes.
    */
-  freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived', coins: Coins): Promise<TakeFrom>;
+  freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived', coins: Coins): Promise<PurseRef>;
 }
 
 /**
@@ -788,7 +788,7 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't put on someone else's item", 'playerA', equipAnyway, async (w) => ({ line: await w.freshLine('ash') }), false),
   rule("a member can tell the GM a rule couldn't be checked", 'playerA', noteRuleSkipped, (w) => ({ campaignId: w.campaignId, hookId: 'warn-odd' }), true),
   rule("an outsider can't write to the campaign's log", 'outsider', noteRuleSkipped, (w) => ({ campaignId: w.campaignId, hookId: 'warn-odd' }), false),
-  // December step 6b: purses (ruling pk-6; docs/03, the rows of `purse.add` and `purse.remove`, `purse.spend` and `purse.give`, and `purse.take`, with the Down or dead exception).
+  // December step 6b: purses (ruling pk-6; docs/03, the rows of `purse.add` and `purse.remove`, `purse.spend` and `purse.give`, and `purse.take`; nobody but its player and the GM touches a character's purse, Down or dead too: #1871).
   rule('the GM can give coin to a character', 'gm', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), true),
   rule('the GM can give coin to the Party stash', 'gm', addCoin, async (w) => ({ to: await w.freshCoins('stash', {}), coins: { bit: 4 } }), true),
   rule("a player can't make coin from nothing", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), false),
@@ -818,8 +818,13 @@ export const permissionCases: PermissionCase[] = [
   rule('a player can give coin to another character', 'playerA', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('ash', {}), coins: { heron: 5 } }), true),
   rule('a player can put coin in the Party stash', 'playerA', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('stash', {}), coins: { heron: 10 } }), true),
   rule("a player can't give away someone else's coin", 'playerB', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('ash', {}), coins: { heron: 5 } }), false),
+  rule("the GM can give coin from a character's purse to another character", 'gm', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('ash', {}), coins: { heron: 5 } }), true),
+  rule("the GM can put a character's coin in the Party stash", 'gm', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('stash', {}), coins: { heron: 5 } }), true),
+  rule("the GM can give coin from an archived character's purse", 'gm', giveCoin, async (w) => ({ from: await w.freshCoins('archived', { heron: 6 }), to: await w.freshCoins('wren', {}), coins: { heron: 6 } }), true),
+  rule("an outsider can't give a character's coin", 'outsider', giveCoin, async (w) => ({ from: await w.freshCoins('wren', { heron: 30 }), to: await w.freshCoins('ash', {}), coins: { heron: 5 } }), false),
   rule('a player can take coin from the Party stash', 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('stash', { heron: 10 }), to: await w.freshCoins('wren', {}), coins: { heron: 10 } }), true),
-  rule("a player can take coin from a dead character's purse", 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('fallen', { heron: 7 }), to: await w.freshCoins('wren', {}), coins: { heron: 7 } }), true),
+  rule("a player can't take coin from a dead character's purse", 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('fallen', { heron: 7 }), to: await w.freshCoins('wren', {}), coins: { heron: 7 } }), false),
+  rule("the GM can take coin from a dead character's purse", 'gm', takeCoin, async (w) => ({ from: await w.freshCoins('fallen', { heron: 7 }), to: await w.freshCoins('wren', {}), coins: { heron: 7 } }), true),
   rule("a player can't take coin from a living character's purse", 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('ash', { heron: 5 }), to: await w.freshCoins('wren', {}), coins: { heron: 1 } }), false),
   rule("a player can't take stash coin into someone else's purse", 'playerA', takeCoin, async (w) => ({ from: await w.freshCoins('stash', { heron: 10 }), to: await w.freshCoins('ash', {}), coins: { heron: 1 } }), false),
   rule("an outsider can't take coin from the Party stash", 'outsider', takeCoin, async (w) => ({ from: await w.freshCoins('stash', { heron: 10 }), to: await w.freshCoins('wren', {}), coins: { heron: 1 } }), false),

@@ -837,6 +837,9 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
   the_entry: () => LURKER,
   // The visit of the Scene's town (#2098); no visit's id until the party comes there.
   visit: () => sceneRun.town || '00000000-0000-0000-0000-000000000000',
+  // The read behind Draw (#1871), asked of no line: no canary thing names a table, so no line here would tell more. What
+  // it tells whom is in pt-1871-who-reads-coin.test.ts and itemTable.scenario.ts.
+  the_line: () => '00000000-0000-0000-0000-000000000000',
 };
 /** A read of one level is asked for the plan's level, the one with the Scene's doors (#1959) and the labelled one (N16), once each has a map. */
 const levels = () => [gridId, sceneRun.gridId, sceneRun.laterGridId].filter(Boolean).map((grid) => ({ grid }));

@@ -8,9 +8,7 @@ import { isRumoursTable as rumoursTable } from '../modules/library/rumours.ts';
 import { joinsAtOnce, partyLowest, startLevelFixedOf, startLevelLimit, startLevelOf } from '../core/campaignSettings.ts';
 import type { Db } from '../core/supabase.ts';
 import { splitPackPicturePath } from '../core/files.ts';
-import type { Choices } from '../modules/library/options.ts';
 import { gmReferenceForPlayers, panelOpenToPlayers, PATRON_GM_FIELDS, playerFacingEntry, type EntryKind } from '../modules/library/packFile.ts';
-import { choicesReadThrough } from '../modules/library/renamedChoices.ts';
 import { routeWays } from '../modules/library/routes.ts';
 import { stockDefault } from '../modules/requests/shopStock.ts';
 import { hiddenFacts } from '../modules/inventory/hiddenFacts.ts';
@@ -37,6 +35,7 @@ import { TRAP_TABLES, trapRpcs, trapStatesPart, trapUndoRefusal } from './fakeDb
 import { groupPlanRpcs } from './fakeDb/groupPlans.ts';
 import { checkNameForPlayers, foesForPlayers, mentorName, otherSideForPlayers, rowTextForPlayers } from './fakeDb/personNames.ts';
 import { endHookRefusal, keepSendGiver, SENT_HOOK_TABLES, sentHookRowReadable } from './fakeDb/sentHooks.ts';
+import { itemTable } from './fakeDb/itemTable.ts';
 import { MAGIC_TABLES, magicItemRows, magicRowAsked, magicRowsShown, placeWordsRead, tieMagicSplit, tieSentMagic, withMagicNames } from './fakeDb/magicRows.ts';
 import { writeDownSent } from './fakeDb/magicSends.ts';
 import { carryPictures, copyReady, entryPicture, gmImagesOf, livePicture, livePutAway, PICTURE_TABLES, pictureShownIn, putPicturesAside, shownPictures, type PictureAsked } from './fakeDb/pictureShows.ts';
@@ -1062,7 +1061,7 @@ export function createFakeDb(): FakeWorld {
       }
     }
     // Like private.coin_action_lines (the lead, 2026-11-13): a player's take goes back only while they may still read
-    // the purse it came from (the stash; a character still Down or dead).
+    // the purse it came from (the stash; never another player's character, Down or dead too: #1871).
     if (!gm && picked.type === 'purse.take') {
       const source = changes.find((e) => {
         const was = ((e.before as Row | null)?.coins ?? {}) as Record<string, number>;
@@ -2818,6 +2817,13 @@ export function createFakeDb(): FakeWorld {
       tables.magic_row_shows.push(shown);
       log('magic_row_shows', null, structuredClone(shown), tag);
       return copy(shown);
+    },
+    // Like public.item_table (#1871, …_pt_1871_who_reads_coin.sql): a thing's own table, for its holder and the GM.
+    item_table: ({ the_line, row_at }) => {
+      const line = tables.inventory_lines.find((l) => l.id === the_line);
+      if (!line) return { data: null, error: null };
+      const asGm = isGmOf(line.campaign_id) && !(line.actor_id && othersDraft(line));
+      return { data: itemTable(tables, { me: me(), asGm, isMember: isMemberOf(line.campaign_id) }, line, (row_at as number | null | undefined) ?? null), error: null };
     },
     magic_item_rows: ({ campaign, the_place, item_key, the_line }) => ({ data: isGmOf(campaign) ? magicItemRows(tables, { campaign, the_place, item_key, the_line }) : null, error: null }),
     magic_rows_shown: ({ campaign }) => ({ data: isMemberOf(campaign) ? magicRowsShown(tables, campaign, readsLine) : [], error: null }),
@@ -6985,10 +6991,12 @@ export function createFakeDb(): FakeWorld {
   // Like the database (supabase/migrations/…_dec_6b_purse_commands.sql): the purse commands. Who is asking is checked
   // first (refused as "not allowed", so a refusal never says what an unreadable purse holds); a purse never goes below
   // zero ("<Name> has <n> <coin>.", code GR422, with its detail); the same request sent again changes nothing.
-  const purseOf = (campaign: unknown, actor: unknown, location: unknown): Row | undefined =>
-    (actor ? 1 : 0) + (location ? 1 : 0) !== 1
-      ? undefined
-      : tables.purses.find((p) => p.campaign_id === campaign && (actor ? p.actor_id === actor : p.location_id === location));
+  const purseOf = (campaign: unknown, actor: unknown, location: unknown): Row | undefined => {
+    if ((actor ? 1 : 0) + (location ? 1 : 0) !== 1) return undefined;
+    // The database makes a purse with its character: one is there for a coin command that no read came before.
+    withPurseRows();
+    return tables.purses.find((p) => p.campaign_id === campaign && (actor ? p.actor_id === actor : p.location_id === location));
+  };
   const actorOfPurse = (p: Row) => (p.actor_id ? tables.actors.find((a) => a.id === p.actor_id) : undefined);
   // An archived character's purse follows its pack: only the GM changes it (the lead, 2026-11-13).
   const ownsPurse = (p: Row) => !!p.actor_id && isMemberOf(p.campaign_id) && purseOwner(p) === me() && actorOfPurse(p)?.status !== 'archived' && actorOfPurse(p)?.approval === 'approved';
@@ -7031,11 +7039,11 @@ export function createFakeDb(): FakeWorld {
     p.version = Number(p.version ?? 1) + 1;
     log('purses', was, structuredClone(p), tag ? { ...tag, whatFor } : null);
   };
-  /** Like private.may_read_purse: the stash, any member; a character's, its owner, the GM (not another's draft), and anyone while Down or dead. */
+  /** Like private.may_read_purse: the stash, any member; a character's, its owner, and the GM (not another's draft). */
   const mayReadPurseRow = (p: Row) => {
     if (!p.actor_id) return isMemberOf(p.campaign_id);
     if (isGmOf(p.campaign_id) && !othersDraft(p)) return true;
-    return isMemberOf(p.campaign_id) && (purseOwner(p) === me() || isDownOrDeadIn(tables, actorOfPurse(p)));
+    return isMemberOf(p.campaign_id) && purseOwner(p) === me();
   };
   /** Like private.begin_coin_action: the request must carry its id; the line is named by the function, not the header. */
   const coinAction = (tag: Tag, command: string): { tag: Tag } | { refusal: Result } =>
@@ -7348,7 +7356,7 @@ export function createFakeDb(): FakeWorld {
     purse_give: (args, header) => {
       const from = purseOf(args.campaign, args.from_actor, null);
       const to = purseOf(args.campaign, args.to_actor, args.to_location);
-      if (!from || !to || from === to || !ownsPurse(from) || !mayReceiveCoin(to)) return refused("You don't have permission to do that.");
+      if (!from || !to || from === to || !(ownsPurse(from) || (isGmOf(args.campaign) && !othersDraft(from))) || !mayReceiveCoin(to)) return refused("You don't have permission to do that.");
       const action = coinAction(header, 'purse.give');
       if ('refusal' in action) return action.refusal;
       if (repeated(action.tag, from.id) || repeated(action.tag, to.id)) return { data: null, error: null };
@@ -7369,7 +7377,7 @@ export function createFakeDb(): FakeWorld {
       const to = purseOf(args.campaign, args.to_actor, null);
       const allowed =
         !!from && !!to && from !== to && mayReceiveCoin(to) &&
-        ((isGmOf(args.campaign) && !othersDraft(from)) || (ownsPurse(to) && (!!from.location_id || isDownOrDeadIn(tables, actorOfPurse(from)))));
+        ((isGmOf(args.campaign) && !othersDraft(from)) || (ownsPurse(to) && !!from.location_id));
       if (!allowed) return refused("You don't have permission to do that.");
       const action = coinAction(header, 'purse.take');
       if ('refusal' in action) return action.refusal;
@@ -9077,21 +9085,16 @@ class Query implements PromiseLike<Result> {
     return this.isMember(row.campaign_id) && this.alignmentVisibleToAll(row.campaign_id) && actor?.approval === 'approved';
   }
 
-  /** Like private.is_down_or_dead (see isDownOrDeadIn below). */
-  private isDownOrDead(actor: Row | undefined): boolean {
-    return isDownOrDeadIn(this.tables, actor);
-  }
-
   /**
    * Like private.may_read_purse: the stash's coin, any member; a character's purse, its owner (a hireling's employer)
-   * and the GM (not another's draft), and any member while the character is Down or dead.
+   * and the GM (not another's draft), Down and dead too (#1871).
    */
   private mayReadPurse(row: Row): boolean {
     if (row.actor_id === null || row.actor_id === undefined) return row.location_id !== null && row.location_id !== undefined && this.isMember(row.campaign_id);
     const actor = this.tables.actors.find((a) => a.id === row.actor_id && a.campaign_id === row.campaign_id);
     if (this.isGm(row.campaign_id) && !(actor?.approval === 'draft' && actor.owner_user_id !== this.me())) return true;
     if (!this.isMember(row.campaign_id) || !actor) return false;
-    return ((actor.owner_type ?? 'user') === 'user' && actor.owner_user_id === this.me()) || this.isDownOrDead(actor);
+    return (actor.owner_type ?? 'user') === 'user' && actor.owner_user_id === this.me();
   }
 
   private isMember(campaignId: unknown): boolean {
@@ -9784,62 +9787,6 @@ const LOGGED = [
   'patron_standings',
 ] as const;
 
-/**
- * Like private.down_at: the HP at which the campaign's setting marks a character Down, `death.at` of the top attached
- * rules set that says it (the homebrew, then the highest priority; one an option switches off left out, #1994), its
- * options applied (private.campaign_choices,
- * 20261204030000): the choice its own pack stores, read through a rename; else that of the campaign's first option with
- * the id, by entry id: the choice stored there, then its default. Null when none says.
- */
-function downAtIn(tables: FakeWorld['tables'], campaignId: unknown): number | null {
-  const links = tables.campaign_packs
-    .filter((cp) => cp.campaign_id === campaignId)
-    .map((cp) => {
-      const entries = tables.library_entries.filter((e) => e.pack_id === cp.pack_id);
-      const stored = choicesReadThrough(
-        (cp.option_choices ?? {}) as Choices,
-        entries.map((e) => ({ kind: String(e.kind), packEntryId: String(e.pack_entry_id), data: (e.data ?? {}) as Row })),
-      );
-      return { cp, entries, stored };
-    });
-  const inPlay = new Map<string, unknown>();
-  const options = links.flatMap(({ entries, stored }) => entries.filter((e) => e.kind === 'option').map((e) => ({ id: String(e.id), key: String(e.pack_entry_id), data: (e.data ?? {}) as Row, stored })));
-  for (const { key, data, stored } of options.sort((x, y) => (x.id < y.id ? -1 : 1))) {
-    const extending = typeof data.extends === 'string' && data.extends.trim() !== '';
-    if (!inPlay.has(key)) inPlay.set(key, extending ? undefined : (stored[key] ?? data.default));
-  }
-  const inForce = setsInForce(tables, campaignId);
-  const saying = links
-    .flatMap(({ cp, entries, stored }) => {
-      const pack = tables.packs.find((p) => p.id === cp.pack_id);
-      return entries
-        .filter((e) => e.kind === 'rulesSet' && inForce.some((s) => s.packId === e.pack_id && s.packEntryId === String(e.pack_entry_id)))
-        .map((e) => {
-          const data = { ...((e.data ?? {}) as Row), ...((tables.library_entry_secrets.find((x) => x.id === e.id)?.data ?? {}) as Row) };
-          let death = data.death && typeof data.death === 'object' ? (data.death as Row) : {};
-          const byOption = data.byOption && typeof data.byOption === 'object' && !Array.isArray(data.byOption) ? (data.byOption as Row) : {};
-          for (const [spec, value] of Object.entries(byOption)) {
-            const [option, choice] = spec.split('=');
-            const chosen = value && typeof value === 'object' ? (value as Row).death : undefined;
-            if (option && (stored[option] ?? inPlay.get(option)) === choice && chosen && typeof chosen === 'object') death = { ...death, ...(chosen as Row) };
-          }
-          return { homebrew: pack?.kind === 'homebrew' ? 1 : 0, priority: Number(cp.priority ?? 0), at: death.at };
-        });
-    })
-    .filter((x) => typeof x.at === 'number' && Number.isInteger(x.at));
-  saying.sort((a, b) => b.homebrew - a.homebrew || b.priority - a.priority);
-  return saying.length > 0 ? (saying[0]!.at as number) : null;
-}
-
-/** Like private.is_down_or_dead: an approved character or hireling that is dead, or in play with HP at or under the Down mark. */
-function isDownOrDeadIn(tables: FakeWorld['tables'], actor: Row | undefined): boolean {
-  if (!actor || ((actor.kind ?? 'pc') !== 'pc' && actor.kind !== 'hireling') || actor.approval !== 'approved') return false;
-  const status = actor.status ?? 'active';
-  if (status === 'dead') return true;
-  if (status !== 'active' && status !== 'benched') return false;
-  const downAt = downAtIn(tables, actor.campaign_id);
-  return downAt !== null && typeof actor.hp_current === 'number' && actor.hp_current <= downAt;
-}
 type EventLog = (
   table: (typeof LOGGED)[number],
   before: Row | null,

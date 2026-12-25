@@ -87,10 +87,10 @@ const world: CaseWorld = {
   freshContainer: async (on) => ({ id: `sack-${on}`, carrier: carriers[on] }),
   freshCoins: async (on) =>
     on === 'fallen'
-      ? { campaignId, actorId: 'actor-fallen', locationId: null, ownerUserId: users.playerB.id, archived: false, downOrDead: true }
+      ? { campaignId, actorId: 'actor-fallen', locationId: null, ownerUserId: users.playerB.id, archived: false }
       : on === 'archived'
-        ? { campaignId, actorId: 'actor-archived', locationId: null, ownerUserId: users.playerA.id, archived: true, downOrDead: false }
-        : { ...carriers[on], downOrDead: false },
+        ? { campaignId, actorId: 'actor-archived', locationId: null, ownerUserId: users.playerA.id, archived: true }
+        : carriers[on],
   freshCompanyInvitation: async () => 'invitation-fresh',
   clockOf: async (id) => ({ id: `clock-${id}`, campaignId: id, seconds: 0, version: 1 }),
   freshSession: async (id) => ({ id: 'session-fresh', campaignId: id, number: 1, startedAt: '2026-10-29T19:00:00Z', endedAt: null, version: 1 }),
