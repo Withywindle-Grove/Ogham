@@ -186,6 +186,18 @@ describe('character lines in plain words', () => {
     expect(say(event('creation.spellBook.set', { actorUserId: 'user-jo', targetId: 'actor-ash', before: { spell_book: [] }, after: { spell_book: ['glimmer'] } }))).toBe("Jo set Ash’s spell book.");
   });
 
+  // Purpose (#996): a book marked destroyed or found says so, a spell put in a second book names no character it can't
+  // read, and an Undo on a book says what went back, never "something".
+  it("words a change of a spell book, and its Undo, by what the line holds", () => {
+    const book = (type: string, before: Record<string, unknown> | null, after: Record<string, unknown>) => say(event(type, { actorUserId: 'user-jo', targetTable: 'spell_books', targetId: 'book-1', before, after }));
+    expect(book('spellBook.mark', { state: null }, { state: 'destroyed' })).toBe('Jo marked a spell book destroyed.');
+    expect(book('spellBook.mark', { state: 'lost' }, { state: null })).toBe('Jo marked a spell book found.');
+    expect(book('spellBook.putSpell', { spells: [] }, { spells: ['glimmer'] })).toBe('Jo put a spell in a spell book.');
+    expect(say(event('spellBook.takeSpell', { actorUserId: 'user-jo', targetId: 'actor-ash', before: { spell_book: ['glimmer'] }, after: { spell_book: [] } }))).toBe('Jo took a spell out of Ash’s spell book.');
+    expect(book('event.undo', { state: 'lost' }, { state: null })).toBe('Jo undid a change to a spell book.');
+    expect(book('event.undo', { undone: false }, { undone: true })).toBe('Jo undid adding a spell book.');
+  });
+
   // G-208: a change to the expertise points names them in the log, not a bare "edited".
   it('words an expertise change', () => {
     expect(say(event('character.edit', { actorUserId: 'user-jo', targetId: 'actor-ash', before: { expertise: {} }, after: { expertise: { 'work-locks': 1 } } }))).toBe("Jo edited Ash’s expertise.");

@@ -143,7 +143,7 @@ import { markFindsSeen } from '../modules/characters/findsSeen.ts';
 import { answerRequest, askRequests, enterRequest, sendRequest, withdrawRequest, type Request } from '../modules/requests/requests.ts';
 import { approveSheetChange, HP_MAX_FIELD, refuseSheetChange, requestSheetChange, takeBackSheetChange, type SheetChange } from '../modules/characters/sheetChanges.ts';
 import { askFor, chooseStay, replyRequest, undoBuy } from '../modules/requests/townRequests.ts';
-import { setSpellBook } from '../modules/characters/spellBook.ts';
+import { addSpellBook, markSpellBook, putSpellInBook, renameSpellBook, setSpellBook, takeSpellFromBook } from '../modules/characters/spellBook.ts';
 import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
 import { showItemTruth } from '../modules/expedition/itemTruth.ts';
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type TakeFrom } from '../modules/inventory/purse.ts';
@@ -305,6 +305,8 @@ export interface CaseWorld {
    * nothing chosen; one casting of it already spent when `cast`.
    */
   freshReadySpell(on: 'wren' | 'ash', cast?: boolean): Promise<{ spell: string; level: number }>;
+  /** A new character of Player A's with one spell book, neither lost nor destroyed, and a spell in it (#996). */
+  freshSpellBook(): Promise<{ character: CharacterRef; bookId: string; spell: string }>;
   /**
    * A new campaign the GM runs, Players A and B in it, with invented setting rules whose weather rolls on the table
    * "fen-sky" (d6), "Weather rolled by" set as given, and an expedition under way (M5b).
@@ -1793,6 +1795,29 @@ export const permissionCases: PermissionCase[] = [
   rule("another player can't write someone else's spell book", 'playerB', setSpellBook, async (w) => ({ character: await w.freshCharacter('playerA', 'pending'), spellIds: ['glimmer'] }), false),
   rule('the GM writes any spell book', 'gm', setSpellBook, (w) => ({ character: w.wren, spellIds: ['glimmer', 'mire-grip'] }), true),
   rule("an outsider can't write a spell book", 'outsider', setSpellBook, (w) => ({ character: w.wren, spellIds: ['glimmer'] }), false),
+
+  // The Magic tab (MGT2, #996; mgt-12): the GM alone adds, names and marks a book, and changes one book's spells.
+  rule('the GM adds a spell book', 'gm', addSpellBook, async (w) => ({ character: (await w.freshSpellBook()).character, name: 'Oilskin book' }), true),
+  rule("a player can't add a spell book to their own character", 'playerA', addSpellBook, async (w) => ({ character: (await w.freshSpellBook()).character, name: 'Oilskin book' }), false),
+  rule("another player can't add a spell book", 'playerB', addSpellBook, async (w) => ({ character: (await w.freshSpellBook()).character, name: 'Oilskin book' }), false),
+  rule("an outsider can't add a spell book", 'outsider', addSpellBook, async (w) => ({ character: (await w.freshSpellBook()).character, name: 'Oilskin book' }), false),
+  rule('the GM names a spell book', 'gm', renameSpellBook, async (w) => ({ ...(await w.freshSpellBook()), name: 'Oilskin book' }), true),
+  rule("a player can't name their own character's spell book", 'playerA', renameSpellBook, async (w) => ({ ...(await w.freshSpellBook()), name: 'Oilskin book' }), false),
+  rule("another player can't name a spell book", 'playerB', renameSpellBook, async (w) => ({ ...(await w.freshSpellBook()), name: 'Oilskin book' }), false),
+  rule("an outsider can't name a spell book", 'outsider', renameSpellBook, async (w) => ({ ...(await w.freshSpellBook()), name: 'Oilskin book' }), false),
+  rule('the GM marks a spell book lost', 'gm', markSpellBook, async (w) => ({ ...(await w.freshSpellBook()), state: 'lost' as const }), true),
+  rule('the GM marks a spell book destroyed', 'gm', markSpellBook, async (w) => ({ ...(await w.freshSpellBook()), state: 'destroyed' as const }), true),
+  rule("a player can't mark their own character's spell book lost", 'playerA', markSpellBook, async (w) => ({ ...(await w.freshSpellBook()), state: 'lost' as const }), false),
+  rule("another player can't mark a spell book lost", 'playerB', markSpellBook, async (w) => ({ ...(await w.freshSpellBook()), state: 'lost' as const }), false),
+  rule("an outsider can't mark a spell book lost", 'outsider', markSpellBook, async (w) => ({ ...(await w.freshSpellBook()), state: 'lost' as const }), false),
+  rule('the GM puts a spell in a book', 'gm', putSpellInBook, async (w) => ({ ...(await w.freshSpellBook()), spell: 'reed-whisper' }), true),
+  rule("a player can't put a spell in their own character's book", 'playerA', putSpellInBook, async (w) => ({ ...(await w.freshSpellBook()), spell: 'reed-whisper' }), false),
+  rule("another player can't put a spell in a book", 'playerB', putSpellInBook, async (w) => ({ ...(await w.freshSpellBook()), spell: 'reed-whisper' }), false),
+  rule("an outsider can't put a spell in a book", 'outsider', putSpellInBook, async (w) => ({ ...(await w.freshSpellBook()), spell: 'reed-whisper' }), false),
+  rule('the GM takes a spell out of a book', 'gm', takeSpellFromBook, (w) => w.freshSpellBook(), true),
+  rule("a player can't take a spell out of their own character's book", 'playerA', takeSpellFromBook, (w) => w.freshSpellBook(), false),
+  rule("another player can't take a spell out of a book", 'playerB', takeSpellFromBook, (w) => w.freshSpellBook(), false),
+  rule("an outsider can't take a spell out of a book", 'outsider', takeSpellFromBook, (w) => w.freshSpellBook(), false),
 
   // M5b step 0c, follow-up C: Change › on Scores, Race or Class after the draft exists (cf-7).
   rule('a player redoes the scores, race or class of their draft', 'playerA', redoCreation, async (w) => ({ character: await w.freshCharacter('playerA', 'draft'), choice: redoChoice }), true),

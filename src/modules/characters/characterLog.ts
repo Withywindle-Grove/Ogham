@@ -209,6 +209,20 @@ export const assignCompanySentence: LogSentence = ({ main }, { by, character, co
 // M5b step 0c (creation rebuilt): the spell book, and Ask the GM to allow a race or class.
 export const spellBookSentence: LogSentence = (_entry, { by, character }) => by(`set ${possessive(character())} spell book`);
 
+// The GM's changes to a character's books (MGT2, #996). A book's change holds only what changed, so its line names the
+// character where the line has it (a book added, a spell new to the character or gone from it) and else says "a spell
+// book". Never a spell's name: the line holds its id alone.
+const bookNamed = (value: unknown) => (typeof value === 'string' && value ? ` “${value}”` : '');
+export const SPELL_BOOKS_WORDS = {
+  add: ({ main }, { by, names, named }) => by(`gave ${named(names.characters, typeof main.after?.actor_id === 'string' ? main.after.actor_id : null, 'a character')} a spell book${bookNamed(main.after?.name)}`),
+  rename: ({ main }, { by }) => by(`renamed the spell book${bookNamed(main.before?.name)} to${bookNamed(main.after?.name)}`),
+  mark: ({ main }, { by }) => by(main.after?.state === 'lost' ? 'marked a spell book lost' : main.after?.state === 'destroyed' ? 'marked a spell book destroyed' : 'marked a spell book found'),
+  putSpell: ({ main }, { by, character }) => by(`put a spell in ${main.targetTable === 'actors' ? `${possessive(character())} spell book` : 'a spell book'}`),
+  takeSpell: ({ main }, { by, character }) => by(`took a spell out of ${main.targetTable === 'actors' ? `${possessive(character())} spell book` : 'a spell book'}`),
+  /** The Undo of any of them on a book alone; null for any other line. */
+  undone: ({ main }, { by }) => (main.targetTable !== 'spell_books' ? null : by(main.after?.undone === true ? 'undid adding a spell book' : 'undid a change to a spell book')),
+} satisfies Record<string, LogSentence>;
+
 // Change › on Scores, Race or Class after the draft exists (follow-up C, cf-7): the row's change names what moved.
 export const redoSentence: LogSentence = ({ main }, { by, character }) => {
   const before = main.before ?? {};

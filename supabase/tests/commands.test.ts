@@ -725,6 +725,12 @@ beforeAll(async () => {
       );
       return { spell, level: 1 };
     },
+    async freshSpellBook() {
+      const character = await this.freshCharacter('playerA', 'approved');
+      must(await world.admin.from('actors').update({ spell_book: ['glimmer'] }).eq('id', character.id).select('id'));
+      const book = must(await world.admin.from('spell_books').select('id').eq('actor_id', character.id).single());
+      return { character, bookId: book.id as string, spell: 'glimmer' };
+    },
     async freshLight(on, holder = false) {
       const carrier = await this.carrier(on);
       const line = must(
