@@ -2,9 +2,10 @@
 // The Skills heading's roll line and a skill's figure (plan test-feedback-2026-11-19 rows C13 and C14; tfs-2, tfs-3;
 // page M1, approved 2026-11-19). On the invented fixture pack (Fen sample), whose Hark is rolled the target or higher on
 // a d6; its rules set given a `rolls.skill` here, as no pack carries one yet (E6). Purposes:
-//   With `rolls.skill`, the Skills heading's row carries the d6's glyph and "Roll d6: target or higher succeeds.", on the
-//   Player tab and on the full sheet's own page; without it, the heading stands alone.
+//   With `rolls.skill`, the Skills heading's row on the full sheet's own page carries the d6's glyph and "Roll d6: target
+//   or higher succeeds."; without it, the heading stands alone.
 //   Hark, rolled the target or higher on a d6, reads "6+ on", the d6's glyph, "d6": the glyph inside the figure.
+// The Player tab has no Skills list (ptb-2); its book says a percent (ptb-3, playerPageRight.test.tsx).
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,7 +30,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -85,31 +86,28 @@ function harkFigure() {
   return { parts, text: value.textContent, word: value.classList.contains('list-row__value--word') };
 }
 
-async function openPlayerTab() {
+async function openFullSheet() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await screen.findByRole('region', { name: 'Vitals' });
-  return user;
+  await openFullSheetFromMenu(user);
+  await screen.findByRole('region', { name: 'Level' });
 }
 
 describe('the Skills heading carries its roll line (tfs-2, row C13)', () => {
-  // Purpose: a rules set with `rolls.skill` gives the Skills heading its line and the d6's glyph, on the Player tab and
-  // on the full sheet's own page; the line is a Roll row, so no roll words sit outside one.
-  it('shows "Roll d6: target or higher succeeds." with the d6, on the tab and the full sheet', async () => {
+  // Purpose: a rules set with `rolls.skill` gives the Skills heading its line and the d6's glyph on the full sheet's own
+  // page; the line is a Roll row, so no roll words sit outside one.
+  it('shows "Roll d6: target or higher succeeds." with the d6, on the full sheet', async () => {
     skillWorld(true);
-    const user = await openPlayerTab();
+    await openFullSheet();
     expect(headingLine()).toEqual({ words: SKILL_LINE, die: '6' });
     expect(rollWordsOutsideRollRows(document.body)).toEqual([]);
-    await openFullSheetFromMenu(user);
-    await screen.findByRole('region', { name: 'Level' });
-    expect(headingLine()).toEqual({ words: SKILL_LINE, die: '6' });
   });
 
   // Purpose: a rules set with no `rolls.skill` shows the Skills heading alone: no line, no glyph in its row.
   it('shows the heading alone without rolls.skill', async () => {
     skillWorld(false);
-    await openPlayerTab();
+    await openFullSheet();
     expect(headingLine()).toBeNull();
     expect(screen.queryByText(SKILL_LINE)).toBeNull();
   });
@@ -117,13 +115,10 @@ describe('the Skills heading carries its roll line (tfs-2, row C13)', () => {
 
 describe('a skill rolled the target or higher reads "6+ on d6" (tfs-3, row C14)', () => {
   // Purpose: Hark, rolled the target or higher on a d6, reads "6+ on", the d6's glyph, "d6", as one figure in the word
-  // size, on the Player tab and on the full sheet's own page; with or without the heading's line.
+  // size, on the full sheet's own page; with or without the heading's line.
   it('puts the glyph inside the figure', async () => {
     skillWorld(false);
-    const user = await openPlayerTab();
-    expect(harkFigure()).toEqual({ parts: ['6+ on ', '[d6]', 'd6'], text: '6+ on d6', word: true });
-    await openFullSheetFromMenu(user);
-    await screen.findByRole('region', { name: 'Level' });
+    await openFullSheet();
     expect(harkFigure()).toEqual({ parts: ['6+ on ', '[d6]', 'd6'], text: '6+ on d6', word: true });
   });
 });

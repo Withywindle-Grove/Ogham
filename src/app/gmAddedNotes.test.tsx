@@ -42,7 +42,7 @@ beforeEach(async () => {
   world = createFakeDb();
   forgetCampaignSetting();
   sessionStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   ids.gm = world.addPerson('priya@lantern.example', 'Priya');
   ids.sam = world.addPerson('sam@lantern.example', 'Sam');
