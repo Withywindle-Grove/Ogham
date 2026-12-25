@@ -4,7 +4,7 @@
 // of the Drowned Abbey Bells, a 44-letter name, in favour (84-N2b); with &patron=displeased, displeased, −1 to rolls,
 // level 2 withheld, the GM's why and a long line to atone (84-N2). At 1180 and 375 px, light and dark. Purposes, each
 // a plain sentence:
-//   1. The GM's pop-up shows "Favoured" with its switch (on and glowing gold in favour, off in disfavour); in disfavour
+//   1. The GM's pop-up, opened from the standing on the patron's page (#2136), shows "Favoured" with its switch (on and glowing gold in favour, off in disfavour); in disfavour
 //      Penalty's three picks, the stepper "−1", the row "Level 2 spells withheld", Why and To atone with the words.
 //   2. The switch, the picks, the stepper's − and +, the row, ✕ and Done are 44 px targets; the long name and lines
 //      wrap inside the card, nothing spills sideways, and the layout and accessibility checks find nothing.
@@ -37,7 +37,8 @@ async function openPopUp(page: Page, scheme: 'light' | 'dark', flag: string) {
   await page.getByRole('button', { name: /^Open Wren.*magic$/ }).click();
   await expect(page.getByRole('group', { name: 'Magic today' })).toBeVisible();
   await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Serves/ }).click();
-  const card = page.getByRole('dialog', { name: NAME });
+  await page.getByRole('dialog', { name: NAME }).getByRole('button', { name: /^(Favoured|Disfavoured)$/ }).click();
+  const card = page.getByRole('dialog', { name: /^(Favoured|Disfavoured)$/ });
   await expect(card).toBeVisible();
   await settle(card);
   return card;

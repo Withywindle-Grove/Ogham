@@ -81,6 +81,7 @@ import { Root } from '../app/App.tsx';
 import { applyTextSize, getTextSize } from '../ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';
 import { createFakeDb } from './fakeDb.ts';
+import { addPatronPage } from './layoutPatronPage.ts';
 import { addSetting } from './layoutSetting.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
@@ -816,6 +817,9 @@ if (magicFlag === '1' || magicFlag === 'empty') {
             marks: [{ atSpellLevel: 1, text: 'Your eyes catch the light like a cat’s.' }],
           });
         }
+        // The patron's page (#2136), with &patronPage=1, long or empty too: layoutPatronPage.ts.
+        const patronPageFlag = new URLSearchParams(window.location.search).get('patronPage');
+        if (patronPageFlag) addPatronPage(world, patronPageFlag, wrenRow);
       }
       world.tables.library_entries.push({ id: 'entry-fen-glow-tab', pack_id: 'pack-fen', kind: 'lightType', pack_entry_id: 'fen-glow', name: 'Fen glow', data: { id: 'fen-glow', name: 'Fen glow', duration: 6, unit: 'turn', warnAt: 1 } });
       const now = Number(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)?.seconds ?? 0);

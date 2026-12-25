@@ -3,11 +3,11 @@
 // demon: ?magic=1&embers=divine&magicTab=1 (Wren serves the Lantern Saint of the Drowned Abbey Bells, 44 letters) and
 // ?as=new&creation=full (the Reed Witch's one patron). At 1440, 1180, 1024, 820 and 375 px, light and dark. Purposes,
 // each a plain sentence:
-//   1. The Magic tab's tile and the pop-up say "Circle, in disfavour" in the spoken name, draw the circle's stones, and
-//      the pop-up's rules link says "Disfavour", not the app's own "Deity disfavour".
+//   1. The Magic tab's tile says "Circle, in disfavour" in the spoken name and draws the circle's stones; the page and
+//      its standing's pop-up (#2136) say no "patron" and no "deity".
 //   2. Pray's Notice carries the same icon, and says "circle" where the app would say its own word.
 //   3. The full sheet's row is headed "Circle", and creation's step too, with no "patron" on it.
-//   4. A demon reads the app's own "Patron", the ogre mask and its own "Demon’s wrath".
+//   4. A demon reads the app's own "Patron" and the ogre mask.
 //   5. With larger text and 999 of a spell, the tile and the pop-up still fit.
 //   6. On each: targets of 44 px, no sideways scroll, and the layout and accessibility checks find nothing.
 // Each run saves its pictures (`layout-screens/2134-<screen>-<size>-<scheme>.png`). Every name is invented.
@@ -39,10 +39,11 @@ async function openWren(page: Page, scheme: Scheme, flags: string, larger = fals
 
 const servesTile = (page: Page) => page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Serves/ });
 
-/** The tile's pop-up, opened and at rest. */
+/** The standing's pop-up in disfavour, opened from the patron's page and at rest. */
 async function openPopup(page: Page) {
   await servesTile(page).click();
-  const card = page.getByRole('dialog', { name: NAME });
+  await page.getByRole('dialog', { name: NAME }).getByRole('button', { name: 'Disfavoured', exact: true }).click();
+  const card = page.getByRole('dialog', { name: 'Disfavoured', exact: true });
   await expect(card).toBeVisible();
   await card.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   return card;
@@ -76,11 +77,9 @@ for (const size of SIZES) {
         await page.screenshot(picture('circle-tile'));
 
         const card = await openPopup(page);
-        await expect(card.getByRole('heading', { name: new RegExp(NAME) }).getByRole('img', { name: 'Circle, in disfavour' })).toBeVisible();
-        const rules = card.locator('.patron-sheet__link').last();
-        await expect(rules).toHaveText('Rules: Disfavour ›');
-        await expectTarget(rules, 'the rules link');
+        await expect(card).toContainText('Left the shrine burning.');
         await expect(card).not.toContainText(/patron|deity/i);
+        await expect(page.getByRole('dialog', { name: NAME })).not.toContainText(/patron|deity/i);
         await expectClean(page);
         await page.screenshot(picture('circle-popup'));
       });
@@ -167,7 +166,7 @@ for (const size of SIZES.filter((s) => s.name === '1180' || s.name === '375')) {
         await openTab(page, 'Magic');
         await expect(servesTile(page).getByRole('img', { name: 'Patron, in disfavour' })).toBeVisible();
         const card = await openPopup(page);
-        await expect(card.locator('.patron-sheet__link').last()).toHaveText('Rules: Demon’s wrath ›');
+        await expect(card).toContainText('Left the shrine burning.');
         await expectClean(page);
         await page.screenshot({ path: `test-results/layout-screens/2134-demon-popup-${size.name}-${scheme}.png` });
       });
