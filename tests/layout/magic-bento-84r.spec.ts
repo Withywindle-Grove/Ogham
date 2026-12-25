@@ -13,7 +13,7 @@
 //   4. Nothing spills sideways, and the page's layout and accessibility checks find nothing.
 //   5. Spell save's ⓘ opens only the save's sheet (84-R3).
 //   6. Spell lists shows only the lists Wren may use, not the two the world adds that Wren holds no spell from (mgt-45).
-//   7. On a phone Serves runs across, and Pray's spell names are bold, a spell not chosen too (84-RP2, 84-D1).
+//   7. On a phone Serves runs across, and Pray's spell names are bold, a spell not chosen too (84-RP2, 104-Q7).
 // Each run saves the frame's picture (`layout-screens/84-<frame>-magic-bento-<size>-<kind>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -141,7 +141,7 @@ for (const scheme of ['light', 'dark'] as const) {
 }
 
 // The frames' type and the phone's Serves (review of PR 1320, finding 6): on 84-RP2 Serves runs across the phone, above
-// Running now; on the rest sheets every spell's name is bold, chosen or not (84-C1, 84-D1, 84-P2).
+// Running now; in Pray's pop-up every spell's name is bold, chosen or not (104-Q7).
 test.describe('84-RP2 Serves, and the rest sheet names (375)', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
@@ -154,7 +154,7 @@ test.describe('84-RP2 Serves, and the rest sheet names (375)', () => {
     await bento.locator('.magic-rest').getByRole('button', { name: 'Pray' }).click();
     const sheet = page.getByRole('dialog', { name: 'Pray' });
     await expect(sheet).toBeVisible();
-    const weights = await sheet.locator('.list-row__title').evaluateAll((titles) => titles.map((t) => getComputedStyle(t.querySelector('b') ?? t).fontWeight));
+    const weights = await sheet.locator('.spell-levels__name').evaluateAll((names) => names.map((name) => getComputedStyle(name).fontWeight));
     expect(weights.length, 'the sheet lists spells').toBeGreaterThan(0);
     for (const w of weights) expect(Number(w), 'every name is bold').toBeGreaterThanOrEqual(600);
   });

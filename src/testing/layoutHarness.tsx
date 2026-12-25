@@ -80,6 +80,7 @@ import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';
 import { BOOK_PLACES, LONG_HITS, markPlace, withHeldMagic, withTraps } from './bookPlaces.ts';
 import { createFakeDb } from './fakeDb.ts';
 import { addPatronPage } from './layoutPatronPage.ts';
+import { addSpellLevels } from './layoutSpellLevels.ts';
 import { addSetting } from './layoutSetting.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 import fullCreationFixture from '../../scripts/fixtures/creation-full.fixture.json?raw';
@@ -859,6 +860,9 @@ if (magicFlag === '1' || magicFlag === 'empty') {
         (world.tables.library_entries.find((e) => e.id === 'entry-lamp-lore')!.data as { levels: { level: number; spells: string[] }[] }).levels[0]!.spells.push('frog-song', 'heron-hush', 'moss-mote', 'eel-ward', 'fog-bell');
         row.prepared = [...Array.from({ length: 999 }, () => ({ spell: 'glimmer', level: 1 })), { spell: 'mire-grip', level: 1 }, ...extra.map((spell) => ({ spell, level: 1 })), { spell: 'long-lantern', level: 2 }];
       }
+      // The levels of Memorise and Pray (#2138), with &levels=two, pray, six or messy too: layoutSpellLevels.ts.
+      const levelsFlag = new URLSearchParams(window.location.search).get('levels');
+      if (levelsFlag) addSpellLevels(world, levelsFlag, wrenRow);
     }
   }
   // The spell books (MGT9 #998; page 104, 104-D1 to D4, Q9), only with ?magic=1&embers=arcane&magicTab=1&books=…: 1, 2,

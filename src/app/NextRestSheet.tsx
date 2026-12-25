@@ -1,7 +1,6 @@
-// The sheet Next rest opens (loop 9b; MP-3 #991, MP-4 #992; spec magic-tab-memorise-and-pray, The screens; page 84):
-// Memorise (84-C1) for an arcane caster (`castingType: "arcane"`, mt-2), Pray (84-D1) for a divine one; a caster whose
-// class names no casting kind keeps the built Prepare screen. Each sheet's "Rules: … ›" opens Magic rules at its topic's
-// section of the chapter (none with no chapter).
+// The pop-up that Next rest opens (specs/magic-tab.md, MGT8): Memorise (104-C1) for an arcane caster (`castingType: "arcane"`, mt-2),
+// Pray (104-C2) for a divine one; a caster whose class names no casting kind keeps the built Prepare screen. Its rule book opens Magic rules
+// at its topic's section of the chapter (no icon with no chapter).
 import type { ComponentProps } from 'react';
 import { chapterSection, type ChapterPack } from '../modules/characters/magicChapter.ts';
 import type { CastingKind } from '../modules/characters/magicTabView.ts';
@@ -13,18 +12,17 @@ export function NextRestSheet({
   kind,
   chapter,
   onRulesAt,
-  onSpellbook,
   ...sheet
 }: ComponentProps<typeof PrepareScreen> & {
   kind: CastingKind | null;
   chapter: readonly ChapterPack[];
   /** Magic rules, opened at a section (null: its start). */
   onRulesAt: (at: string | null) => void;
-  /** Memorise with no book at hand: the Spell book sheet. */
+  /** The Spell book sheet: not used while what stands over Memorise with every book lost waits for its drawing (#2145). */
   onSpellbook: () => void;
 }) {
   const rulesAt = <T extends Parameters<typeof chapterSection>[1]>() => (chapter.length > 0 ? (topic: T) => onRulesAt(chapterSection(chapter, topic)) : null);
-  if (kind === 'arcane') return <MemoriseScreen {...sheet} onRules={rulesAt<'memorising' | 'lostBooks'>()} onSpellbook={onSpellbook} />;
+  if (kind === 'arcane') return <MemoriseScreen {...sheet} onRules={rulesAt<'memorising'>()} />;
   if (kind === 'divine') return <PrayScreen {...sheet} onRules={rulesAt<'divine' | 'disfavour'>()} />;
   return <PrepareScreen {...sheet} />;
 }
