@@ -14,6 +14,7 @@ import { packWords, requiredIds } from './libraryList.ts';
 import type { EntryKind, PackEntry, PackKind, ReadPack } from './packFile.ts';
 import { placesInNewWords } from './placeWords.ts';
 import { packWasUpdated } from './packUpdated.ts';
+import { saveFailed } from './saveFailed.ts';
 import { withStoredLists } from './storedLists.ts';
 import { packDeleteSentence, packUpdateSentence } from './libraryLog.ts';
 
@@ -198,8 +199,8 @@ export const importPack = defineCommand({
   target: () => ({}),
   allowed: () => true,
   run: async (db, _user, input: { pack: ReadPack }): Promise<CommandResult<string>> => {
-    const { data, error } = await db.rpc('import_pack', toArgs(input.pack));
-    if (error) return error.code === '42501' ? notAllowed() : failed("Couldn't save the setting rules. Nothing was saved; try again.");
+    const { data, error, status } = await db.rpc('import_pack', toArgs(input.pack));
+    if (error) return saveFailed(error, status, input.pack.entries, "Couldn't save the setting rules. Nothing was saved; try again.");
     return ok(data);
   },
 });
@@ -232,8 +233,8 @@ export const copyHomebrewToLibrary = defineCommand({
       warnings: [],
       problems: [],
     };
-    const { data, error } = await db.rpc('import_pack', toArgs(copy));
-    if (error) return error.code === '42501' ? notAllowed() : failed("Couldn't copy the homebrew. Nothing was saved; try again.");
+    const { data, error, status } = await db.rpc('import_pack', toArgs(copy));
+    if (error) return saveFailed(error, status, entries, "Couldn't copy the homebrew. Nothing was saved; try again.");
     return ok(data);
   },
 });
@@ -266,8 +267,8 @@ export const editPackEntry = defineCommand({
     const updated: ReadPack = { ...stored, entries };
     const keep = await keepOnSave(db, user, input.packId, entries);
     if (!keep) return failed("Couldn't read the pack. Nothing was changed; try again.");
-    const { error } = await db.rpc('import_pack', { ...toArgs(updated, keep), replace_pack_id: input.packId });
-    if (error) return error.code === '42501' ? notAllowed() : failed("Couldn't save the change. Nothing was changed; try again.");
+    const { error, status } = await db.rpc('import_pack', { ...toArgs(updated, keep), replace_pack_id: input.packId });
+    if (error) return saveFailed(error, status, entries, "Couldn't save the change. Nothing was changed; try again.");
     return ok(input.packEntryId);
   },
 });
@@ -326,8 +327,8 @@ export const updatePack = defineCommand({
       input.undoes ? { undo_places_of: input.undoes } : refreshesOf(db, user.id, input.packId, input.pack.entries).then((list) => list && { places: list }),
     ]);
     if (!keep || uses.error || !places) return failed("Couldn't update the setting rules. Nothing was changed; try again.");
-    const { data, error } = await db.rpc('import_pack', { ...toArgs(input.pack, keep, input.kept, places), replace_pack_id: input.packId });
-    if (error) return error.code === '42501' ? notAllowed() : failed("Couldn't update the setting rules. Nothing was changed; try again.");
+    const { data, error, status } = await db.rpc('import_pack', { ...toArgs(input.pack, keep, input.kept, places), replace_pack_id: input.packId });
+    if (error) return saveFailed(error, status, [...input.pack.entries, ...(input.kept ?? [])], "Couldn't update the setting rules. Nothing was changed; try again.");
     packWasUpdated();
     return ok({ packId: data, updateId: requestIdOf(meta), otherCampaigns: uses.data.filter((use) => !isGm(user, use.campaign_id)).length });
   },

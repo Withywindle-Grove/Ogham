@@ -14,6 +14,7 @@ import { levelWord } from './levelNames.ts';
 import { idsOfEntry, resolveReplaced } from '../library/stack.ts';
 import { traitListLevelsOf } from '../library/levelUpRules.ts';
 import { usesWords } from './traitChips.ts';
+import { weaponTypeNames } from './weaponSkills.ts';
 
 /** A gear line in words: "Rope ×2", "Arrows · 10", a one-off by its name. */
 export function gearWords(line: KitItem, itemName: (itemId: string) => string | undefined): string {
@@ -68,6 +69,35 @@ export interface TraitEntry {
    * character's level (pp-14, #627); the grant is PPhp1's and PPhp2's. Absent without.
    */
   grantsTempHp?: Record<string, unknown>;
+  /** The second choice asked for each take of the entry (07 `choose`, G-207, #2107); absent without. */
+  choose?: TraitChoose;
+}
+
+/** A pick's second choice (07 `entries[].choose`): what it is called ("Kind of foe"), typed by the player, or picked from `options`. */
+export interface TraitChoose {
+  label: string;
+  /** The rows to pick from, when the pack names a list for the choice (`from`); absent when the player types it. */
+  options?: readonly string[];
+}
+
+type SettingEntry = { kind: string; packEntryId: string; name: string; data: Record<string, unknown>; optionOff?: string };
+
+/**
+ * An entry's `choose`: typed by the player (`free`), or picked from the list `from` names, the setting's weapon types or
+ * another trait list's entries. One whose list has no rows in the setting isn't asked. A semicolon in a row's name reads
+ * as a comma: it joins two picks in the field. Names alike but for capitals or outer spaces are one row.
+ */
+function chooseOf(raw: unknown, entries: readonly SettingEntry[], weaponTypes: () => readonly string[]): TraitChoose | null {
+  if (!isRecord(raw) || !text(raw.label)) return null;
+  const label = text(raw.label);
+  if (raw.free === true) return { label };
+  const from = text(raw.from);
+  if (!from) return null;
+  const list = from === 'weaponTypes' ? null : resolveReplaced(entries, 'traitList', from);
+  const rows = list && !list.optionOff && Array.isArray(list.data.entries) ? list.data.entries.filter(isRecord) : [];
+  const names = from === 'weaponTypes' ? weaponTypes() : rows.map((r) => text(r.name) || text(r.id)).filter(Boolean);
+  const options = names.map((n) => n.replaceAll(';', ',').trim()).filter((n, i, all) => n && all.findIndex((o) => o.toLowerCase() === n.toLowerCase()) === i);
+  return options.length > 0 ? { label, options } : null;
 }
 
 /** One power a trait-list entry gives (G-213): `uses` for the dots; `spellId` the spell it casts (any attached pack). */
@@ -159,8 +189,14 @@ function listFor(lists: readonly TraitList[], from: string, race: RaceIds): Trai
 
 const leavesOut = (list: TraitList, race: RaceIds) => raceIdsOf(race).some((id) => list.excludeRaces.includes(id));
 
-/** The setting's trait lists (kind traitList), in the order given; lists without usable entries are left out. */
-export function traitListsOf(entries: readonly { kind: string; packEntryId: string; name: string; data: Record<string, unknown> }[]): TraitList[] {
+/**
+ * The setting's trait lists (kind traitList), in the order given; lists without usable entries are left out. Give it the
+ * whole setting, not its trait lists alone: a second choice may be one of the setting's weapon types (#2107).
+ */
+export function traitListsOf(entries: readonly SettingEntry[]): TraitList[] {
+  // Read once, and only when an entry asks: this runs as screens draw.
+  let weapons: string[] | null = null;
+  const weaponTypes = () => (weapons ??= weaponTypeNames(entries.filter((e) => e.kind === 'item')));
   return entries
     .filter((e) => e.kind === 'traitList')
     .map((e) => ({
@@ -185,6 +221,7 @@ export function traitListsOf(entries: readonly { kind: string; packEntryId: stri
         const abilities = traitAbilitiesOf(raw.abilities);
         const xpBonus = whole(raw.xpBonus);
         const loyalty = whole(raw.retainerLoyaltyBonus);
+        const choose = chooseOf(raw.choose, entries, weaponTypes);
         return [
           {
             id,
@@ -205,6 +242,7 @@ export function traitListsOf(entries: readonly { kind: string; packEntryId: stri
             ...(xpBonus !== null && xpBonus !== 0 ? { xpBonus } : {}),
             ...(loyalty !== null && loyalty !== 0 ? { retainerLoyaltyBonus: loyalty } : {}),
             ...(isRecord(raw.grantsTempHp) ? { grantsTempHp: raw.grantsTempHp } : {}),
+            ...(choose ? { choose } : {}),
           },
         ];
       }),
@@ -482,13 +520,34 @@ export function traitHeadings(list: TraitList, entry: TraitEntry, itemName: (ite
   ];
 }
 
-/** A pick on a trait-list step: an entry of the list, or a typed Other… with its note. */
-export type TraitPick = { entryId: string } | { other: string; note: string };
+/** A pick on a trait-list step: an entry of the list, with its second choice (G-207), or a typed Other… with its note. */
+export type TraitPick = { entryId: string; choice?: string } | { other: string; note: string };
 
-/** What a pick keeps in the field: the entry's id (a list field) or its name; a typed Other… keeps "Name — note". */
+/** Words with a pick's second choice after them in brackets, "Bane (bog lurkers)"; as they are without one. */
+const withChoice = (words: string, choice: string | undefined): string => (choice?.trim() ? `${words} (${choice.trim()})` : words);
+
+/**
+ * What a pick keeps in the field: the entry's id (a list field) or its name, each with its second choice in brackets
+ * after it ("bane (bog lurkers)", #2107); a typed Other… keeps "Name — note".
+ */
 export function traitValue(step: TraitStep, pick: TraitPick): string {
-  if ('entryId' in pick) return step.keeps === 'id' ? pick.entryId : (step.list.entries.find((e) => e.id === pick.entryId)?.name ?? pick.entryId);
+  if ('entryId' in pick) return withChoice(step.keeps === 'id' ? pick.entryId : (step.list.entries.find((e) => e.id === pick.entryId)?.name ?? pick.entryId), pick.choice);
   return pick.note ? `${pick.other} — ${pick.note}` : pick.other;
+}
+
+/**
+ * The entry a saved value names with its second choice in brackets after it ("bane (bog lurkers)", #2107), or null. By
+ * the entry's id, also when the pack no longer asks the choice; by its name only when it does, so a typed Other…
+ * "Heron (grey)" stays one. The longest name wins, and a choice holds no semicolon: that joins two picks.
+ */
+function entryWithChoice(list: TraitList, value: string): { entry: TraitEntry; choice: string } | null {
+  if (!value.endsWith(')')) return null;
+  const starts = (words: string) => value.toLowerCase().startsWith(`${words.toLowerCase()} (`);
+  const found = list.entries
+    .flatMap((entry) => (value.startsWith(`${entry.id} (`) ? [{ entry, at: entry.id.length }] : entry.choose && starts(entry.name) ? [{ entry, at: entry.name.length }] : []))
+    .sort((a, b) => b.at - a.at)[0];
+  const choice = found ? value.slice(found.at + 2, -1).trim() : '';
+  return found && choice && !choice.includes(';') ? { entry: found.entry, choice } : null;
 }
 
 /** The pick a saved value holds (Back, the To finish card): an entry by id or by name, else a typed Other…. */
@@ -497,6 +556,8 @@ export function traitPickOf(step: TraitStep, saved: unknown): TraitPick | null {
   const value = saved.trim();
   const entry = step.list.entries.find((e) => e.id === value || e.name.toLowerCase() === value.toLowerCase());
   if (entry) return { entryId: entry.id };
+  const chosen = entryWithChoice(step.list, value);
+  if (chosen) return { entryId: chosen.entry.id, choice: chosen.choice };
   const [other, ...note] = value.split(' — ');
   return { other: other!.trim(), note: note.join(' — ').trim() };
 }
@@ -535,14 +596,14 @@ export function traitPicksOf(step: TraitStep, saved: unknown): TraitPick[] {
 /**
  * Whether a list put off has nothing left to pick, so To finish leaves it out (#2102). Only for a list with set levels:
  * it gives this character no pick (no step), or every pick is made (a level-up makes one too) and none of those picked
- * rolls a spell, which the card would still ask for.
+ * rolls a spell or lacks its second choice (#2107), which the card would still ask for.
  */
 export function nothingLeftToPick(id: string, lists: readonly TraitList[], steps: readonly TraitStep[], values: Readonly<Record<string, unknown>>): boolean {
   if (!lists.some((l) => l.id === id && l.levels)) return false;
   const step = steps.find((s) => s.id === id);
   if (!step) return true;
   const picks = traitPicksOf(step, values[step.field.key]);
-  return picks.length >= step.list.rolls && !picks.some((p) => 'entryId' in p && step.list.entries.some((e) => e.id === p.entryId && e.spellRoll));
+  return picks.length >= step.list.rolls && !picks.some((p) => choiceMissing(step.list, p)) && !picks.some((p) => 'entryId' in p && step.list.entries.some((e) => e.id === p.entryId && e.spellRoll));
 }
 
 /**
@@ -651,6 +712,69 @@ export function traitPicksProblem(list: TraitList, picks: readonly TraitPick[], 
 /** A pick's name as the step shows it. */
 export const traitPickName = (list: TraitList, pick: TraitPick): string => ('entryId' in pick ? (list.entries.find((e) => e.id === pick.entryId)?.name ?? pick.entryId) : pick.other);
 
+/** A pick's name with its second choice, as the review and the sheet say it: "Bane (bog lurkers)" (#2107). */
+export const traitPickWords = (list: TraitList, pick: TraitPick): string => withChoice(traitPickName(list, pick), 'entryId' in pick ? pick.choice : undefined);
+
+/** The second choice a pick's entry asks, or undefined. */
+const askedOf = (list: TraitList, pick: TraitPick): TraitChoose | undefined => ('entryId' in pick ? list.entries.find((e) => e.id === pick.entryId)?.choose : undefined);
+
+/** Whether a pick's second choice is asked and not made yet (#2107). */
+export const choiceMissing = (list: TraitList, pick: TraitPick): boolean => !!askedOf(list, pick) && !('entryId' in pick && pick.choice?.trim());
+
+/** Whether Decide later keeps the picks made so far: several to make (pf-16), or one with a second choice (#2107). */
+export const laterKeepsPicks = (list: TraitList, picks: readonly TraitPick[]): boolean => picks.length > 0 && (list.rolls > 1 || picks.some((p) => !!askedOf(list, p)));
+
+/** What a second choice is called inside a sentence: "kind of foe"; a label that starts with capitals stays ("NPC ally"). */
+export const chooseWord = ({ label }: TraitChoose): string => (/^\p{Lu}\p{Lu}/u.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1));
+
+const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
+
+/** The label of one take's box: "Kind of foe", or "Second kind of foe" when the entry is taken more than once. */
+export function chooseLabel(choose: TraitChoose, at: number, takes: number): string {
+  if (takes < 2) return choose.label;
+  return ORDINALS[at] ? `${ORDINALS[at]} ${chooseWord(choose)}` : `${choose.label} ${at + 1}`;
+}
+
+/** What the player does for a second choice: "Type the kind of foe", or "Pick the weapon type" from rows. */
+export const chooseAsk = (choose: TraitChoose): string => `${choose.options ? 'Pick' : 'Type'} the ${chooseWord(choose)}`;
+
+/** Whether a take's second choice is this row. */
+export const isChoice = (pick: TraitPick, option: string): boolean => 'entryId' in pick && pick.choice?.trim().toLowerCase() === option.toLowerCase();
+
+/**
+ * A tap on a row of the second choice's list (#2107): picks it for the entry's one take, in place of an earlier one, or
+ * for the first take without one of the rows (a choice the pack no longer lists has none); a tap on a picked row takes it off. Every take made: refused, saying why.
+ */
+export function tapChoice(picks: readonly TraitPick[], entryId: string, choose: TraitChoose, option: string): { picks: TraitPick[] } | { problem: string } {
+  const takes = picks.flatMap((p, at) => ('entryId' in p && p.entryId === entryId ? [at] : []));
+  const picked = takes.find((at) => isChoice(picks[at]!, option));
+  if (picked !== undefined) return { picks: withChoiceAt(picks, picked, '') };
+  const at = takes.length === 1 ? takes[0] : takes.find((t) => !choose.options?.some((o) => isChoice(picks[t]!, o)));
+  return at === undefined ? { problem: `${countWords(takes.length, takes.length)}: take one off to pick another.` } : { picks: withChoiceAt(picks, at, option) };
+}
+
+/** The picks with the second choice of the pick at `at` typed anew. */
+export const withChoiceAt = (picks: readonly TraitPick[], at: number, choice: string): TraitPick[] => picks.map((p, i) => (i === at && 'entryId' in p ? { entryId: p.entryId, ...(choice ? { choice } : {}) } : p));
+
+/**
+ * What is wrong with the picks' second choices (#2107), or null: a semicolon (it joins the picks in the field), one
+ * the same entry has already, here or among those `held` from earlier levels; and, unless `later`, one still to type.
+ */
+export function traitChoicesProblem(list: TraitList, picks: readonly TraitPick[], { later = false, held = [] }: { later?: boolean; held?: readonly TraitPick[] } = {}): string | null {
+  const key = (p: TraitPick) => ('entryId' in p && p.choice?.trim() ? `${p.entryId} ${p.choice.trim().toLowerCase()}` : '');
+  const seen = new Set(held.map(key));
+  for (const pick of picks) {
+    const choose = askedOf(list, pick);
+    if (!choose || !('entryId' in pick)) continue;
+    const choice = pick.choice?.trim() ?? '';
+    if (choice.includes(';')) return `${choose.label} can't hold a semicolon. Use a comma instead.`;
+    if (choice && seen.has(key(pick))) return `You have ${choice} already.`;
+    seen.add(key(pick));
+  }
+  const missing = later ? undefined : picks.find((p) => choiceMissing(list, p));
+  return missing ? `${chooseAsk(askedOf(list, missing)!)} for ${traitPickName(list, missing)}.` : null;
+}
+
 /**
  * The step's foot line (the lead's ruling of 2026-11-13): each picked entry once, in the order first picked, with how
  * many times it was taken, so the line can show its ticks as its row does ("Heron ✓✓, Frog in frost picked"). A typed
@@ -683,15 +807,20 @@ export function traitRequired(required: ReadonlySet<string>, listId: string): bo
   return required.has('traits') || required.has(listId);
 }
 
-/** The words for a saved trait value (the entry's name); null when the setting has no such entry (shown as saved). */
+/** The words for a saved trait value (the entry's name, with its second choice); null when the setting has no such entry (shown as saved). */
 export function traitLookup(lists: readonly TraitList[]): TraitLookup {
   return (field, value) => {
     const list = lists.find((l) => l.id === field.from);
-    const one = list?.entries.find((e) => e.id === value)?.name;
+    const nameOf = (part: string) => {
+      const exact = list?.entries.find((e) => e.id === part)?.name;
+      const chosen = exact || !list ? null : entryWithChoice(list, part);
+      return chosen ? withChoice(chosen.entry.name, chosen.choice) : exact;
+    };
+    const one = nameOf(value);
     if (one || !list || !value.includes(TRAIT_PICKS_JOIN)) return one ?? null;
     // N picks (pf-16; a later level's pick after the first, #1352): each by its name, "Eel catcher, Reed cutter". On a
     // list rolled once, only when a part is an entry (a typed Other… there may hold "; ", `traitPicksOf`).
-    const parts = value.split(TRAIT_PICKS_JOIN).map((part) => ({ part, name: list.entries.find((e) => e.id === part)?.name }));
+    const parts = value.split(TRAIT_PICKS_JOIN).map((part) => ({ part, name: nameOf(part) }));
     if (!holdsSeveral(list) && !parts.some((p) => p.name)) return null;
     return parts.map((p) => p.name ?? p.part).join(', ');
   };

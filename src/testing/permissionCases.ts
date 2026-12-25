@@ -627,7 +627,12 @@ export const permissionCases: PermissionCase[] = [
     const second = await w.freshField();
     return { campaignId: w.campaignId, ids: [second.id, first.id] };
   }, true),
-  rule("a player can't reorder the fields", 'playerA', reorderFields, async (w) => ({ campaignId: w.campaignId, ids: [(await w.freshField()).id] }), false),
+  // Two fields, so one changes its place: a field already in its place is not written, and nothing would be refused.
+  rule("a player can't reorder the fields", 'playerA', reorderFields, async (w) => {
+    const first = await w.freshField();
+    const second = await w.freshField();
+    return { campaignId: w.campaignId, ids: [second.id, first.id] };
+  }, false),
   rule('the GM can delete a field nobody has filled in', 'gm', deleteField, async (w) => ({ field: await w.freshField() }), true),
   rule("a player can't delete a field", 'playerA', deleteField, async (w) => ({ field: await w.freshField() }), false),
   rule("a player can set their own character's portrait", 'playerA', setPortrait, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), image: picture() }), true),
@@ -1444,15 +1449,15 @@ export const permissionCases: PermissionCase[] = [
   rule("an outsider can't keep a map file's grid", 'outsider', addLevelGrid, async (w) => ({ campaignId: w.campaignId, ...(await w.freshMapCopy()), ...SMALL_GRID }), false),
   rule("the GM can send a group a level's fogged view", 'gm', setLevelView, async (w) => {
     const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
-    return { campaignId, gridId, group: 1, assetId: viewAssetId };
+    return { campaignId, gridId, group: 1, assetId: viewAssetId, asOf: 0 };
   }, true),
   rule("a player can't change a level's fogged view", 'playerA', setLevelView, async (w) => {
     const { campaignId, gridId, viewAssetId } = await w.freshLevelGrid();
-    return { campaignId, gridId, group: 1, assetId: viewAssetId };
+    return { campaignId, gridId, group: 1, assetId: viewAssetId, asOf: 0 };
   }, false),
   // map.sendView (#959, sb-1): the players' copy of a level's picture is sent by the GM's device alone.
-  rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
-  rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
+  rule("the GM can send players a level's copy of its map", 'gm', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, asOf: 0, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), true),
+  rule("a player can't send players a level's copy of its map", 'playerA', sendLevelView, async (w) => ({ ...(await w.freshLevelGrid()), viewAssetId: null, asOf: 0, name: 'The Lamp Cellar', image: new Blob(['a copy'], { type: 'image/png' }) }), false),
   rule('the GM can move the party along a path on the map', 'gm', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1], [2, 1], [3, 2]] as const, explored: [[4, 2]] as const }), true),
   rule("a player can't move the party on the map", 'playerA', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),
   rule("an outsider can't move the party on the map", 'outsider', stepParty, async (w) => ({ ...(await w.freshLevelGrid()), group: 1, path: [[1, 1]] as const }), false),

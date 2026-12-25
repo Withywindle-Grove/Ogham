@@ -16,27 +16,14 @@ import { assetPath, fileLinks } from '../core/files.ts';
 import type { Db } from '../core/supabase.ts';
 import { undoLatest, type ChangeTarget } from '../core/undo.ts';
 import { unfoundSecrets, type BigMapLevel, type BigMapLevels, type GridMoveRow, type LevelGridRow } from '../modules/expedition/bigMap.ts';
-import { hideGridReveal, loadLevelForPlayers, revealGrid, sendLevelView, setLevelView, type PlayersLevel, type Square } from '../modules/expedition/dungeonMaps.ts';
+import { hideGridReveal, loadLevelForPlayers, revealGrid, sendLevelView, setLevelView, takeBacksOf, type PlayersLevel, type Square, type TakeBacks } from '../modules/expedition/dungeonMaps.ts';
 import type { MapKeyRow } from '../modules/expedition/mapKey.ts';
-import { COPY_ASSET_NAME, copyCleared, copyGroups, copyKey, copyShrank, copyWanted, doorsTakenBack, loadLiveReveals, makePlayersCopy, REVEAL_WORDS, revealChoices, type GroupViewRow, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
+import { COPY_ASSET_NAME, copyCleared, copyGroups, copyKey, copyShrank, copyWanted, doorsTakenBack, makePlayersCopy, REVEAL_WORDS, revealChoices, type GroupViewRow, type RevealChoice, type RevealRow } from '../modules/expedition/playersMap.ts';
 import { Switch } from '../ui/parts.tsx';
 import { RevealButton, RevealPopup } from '../ui/RevealParts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
-
-/** The campaign's live reveals, read again with `round` (the map's own reads); null until read or when the read failed. */
-export function useLiveReveals(db: Db, campaignId: string, round: string): RevealRow[] | null {
-  const [read, setRead] = useState<{ round: string; rows: RevealRow[] | null } | null>(null);
-  useEffect(() => {
-    let live = true;
-    void loadLiveReveals(db, campaignId).then((rows) => live && setRead({ round, rows }));
-    return () => {
-      live = false;
-    };
-  }, [db, campaignId, round]);
-  return read?.rows ?? null;
-}
 
 /** The Reveal button and its pop-up (82-4), for the level shown. */
 export function RevealTool({
@@ -190,12 +177,30 @@ export const COPY_RETRY_MS = 2000;
 export const COPY_FAILED_WORDS = 'The players’ map didn’t send. Trying again.';
 
 /** What this device sent for a grid and group while the map is open: the key, the squares clear, the secret doors not
- * found yet and the copy's asset. */
+ * found yet, the take-backs it was painted as of, the copy's asset and when the send ended (`performance.now()`). */
 interface SentCopy {
   key: string;
   cleared: Square[] | 'whole';
   unfound: ReadonlySet<number>;
+  asOf: number;
   assetId: string;
+  ended: number;
+}
+
+/** A copy that waits to be sent. */
+interface CopyJob {
+  grid: LevelGridRow;
+  group: number;
+  /** The group's copy as its read found it, and when that read began. */
+  tied: string | null;
+  readAt: number;
+  name: string;
+  cleared: Square[] | 'whole';
+  unfound: ReadonlySet<number>;
+  key: string;
+  asOf: number;
+  /** The asset an earlier try of this same picture started; null before one did. */
+  started: string | null;
 }
 
 /**
@@ -208,9 +213,15 @@ interface SentCopy {
  * - a change taken back inside the wait drops the waiting copy; one taken back while its copy is being sent sends again;
  * - a group's copy of a level it no longer knows at all gets an all-dark copy;
  * - on open, each group's copy is sent once at once (another device may have sent since);
- * - a send that fails is tried again after a short wait, and `failed` is true until it goes.
- * Closing the map sends what waits. `onTied` runs when a first copy was tied to its grid and group (the map reads
- * again). The database's own half: a take-back holds the copy back until it is sent again (HO-1).
+ * - a copy is sent again at once when something was taken back on its level since, even where its own squares and doors
+ *   stay as they were: the database holds back every copy the take-back may touch (#1925);
+ * - a send that fails is tried again after a short wait, with the copy it started, and `failed` is true until it goes;
+ * - a send the database refuses as stale (something was taken back since the read it was painted from, or another device
+ *   has sent since; #1925) is never tried again as it is: `onReadAgain` runs, and the copy is painted from that read. A
+ *   closed map has no read to paint from and leaves it: players have no picture of that level (or the other device's)
+ *   until a GM's map is opened.
+ * Closing the map sends what waits. `onReadAgain` also runs when a first copy was tied to its grid and group. The
+ * database's own half: a take-back holds the copy back until it is sent again (HO-1).
  */
 export function usePlayersCopies({
   db,
@@ -221,8 +232,10 @@ export function usePlayersCopies({
   reveals,
   views,
   groups,
+  asOf,
+  readAt,
   make = makeCopyOnDevice,
-  onTied,
+  onReadAgain,
 }: {
   db: Db;
   user: CurrentUser;
@@ -234,14 +247,18 @@ export function usePlayersCopies({
   views: readonly GroupViewRow[] | null;
   /** The campaign's groups (a reveal is every group's). */
   groups: readonly number[] | null;
+  /** The take-backs counted before all of the above was read (#1925); null before a read. */
+  asOf: TakeBacks | null;
+  /** When that read began (`performance.now()`). */
+  readAt: number;
   make?: CopyMaker;
-  onTied: () => void;
+  onReadAgain: () => void;
 }): { failed: boolean } {
   // Keyed by grid and group (`copyFor`).
-  const waiting = useRef(new Map<string, { grid: LevelGridRow; group: number; tied: string | null; name: string; cleared: Square[] | 'whole'; unfound: ReadonlySet<number>; key: string }>());
+  const waiting = useRef(new Map<string, CopyJob>());
   const sent = useRef(new Map<string, SentCopy>());
   // The copies being sent now: a change is held against these first, so one taken back during a send is not dropped.
-  const flying = useRef(new Map<string, Omit<SentCopy, 'assetId'>>());
+  const flying = useRef(new Map<string, CopyJob>());
   // The grids and groups a copy went to: an all-dark copy is owed only to these.
   const went = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -249,9 +266,9 @@ export function usePlayersCopies({
   const again = useRef(false);
   const open = useRef(true);
   const [failed, setFailed] = useState(false);
-  const latest = useRef({ db, user, campaignId, make, onTied });
+  const latest = useRef({ db, user, campaignId, make, onReadAgain });
   useEffect(() => {
-    latest.current = { db, user, campaignId, make, onTied };
+    latest.current = { db, user, campaignId, make, onReadAgain };
   });
 
   const flush = useCallback(() => {
@@ -269,45 +286,55 @@ export function usePlayersCopies({
       waiting.current.clear();
       flying.current = new Map(jobs.map((job) => [copyFor(job.grid.id, job.group), job]));
       const now = latest.current;
-      let tied = false;
+      let readAgain = false;
       let failures = 0;
       for (const job of jobs) {
         const at = copyFor(job.grid.id, job.group);
-        const viewAssetId = job.tied ?? sent.current.get(at)?.assetId ?? null;
+        // The group's copy now: the one this device sent since the job's read began, else the one that read found (another
+        // device may have sent, or untied it, since this one's last send).
+        const last = sent.current.get(at);
+        const viewAssetId = last && last.ended > job.readAt ? last.assetId : job.tied;
         // A newer state waits for this copy, or there is nothing to take back (it never went): this one isn't sent.
         const overtaken = () => waiting.current.has(at) || (!copyWanted(job.cleared) && !viewAssetId && !went.current.has(at));
         if (overtaken()) {
           flying.current.delete(at);
           continue;
         }
+        const again = job.started !== null;
         const image = await now.make(job.grid, job.cleared, now.campaignId, now.db, job.unfound);
         if (overtaken()) {
           flying.current.delete(at);
           continue;
         }
-        const out = image ? await runCommand(registry, now.db, now.user, sendLevelView, { campaignId: now.campaignId, gridId: job.grid.id, viewAssetId, name: job.name, image }) : null;
+        const out = image ? await runCommand(registry, now.db, now.user, sendLevelView, { campaignId: now.campaignId, gridId: job.grid.id, viewAssetId, asOf: job.asOf, name: job.name, image, started: job.started, onStarted: (id) => (job.started = id) }) : null;
         let ok = !!out?.ok;
+        let stale = out?.ok === false && out.reason === 'stale';
         if (ok) went.current.add(at);
-        if (out?.ok && out.value !== job.tied) {
-          const set = await runCommand(registry, now.db, now.user, setLevelView, { campaignId: now.campaignId, gridId: job.grid.id, group: job.group, assetId: out.value });
+        if (out?.ok && !viewAssetId) {
+          const set = await runCommand(registry, now.db, now.user, setLevelView, { campaignId: now.campaignId, gridId: job.grid.id, group: job.group, assetId: out.value, asOf: job.asOf, again });
           ok = set.ok;
-          tied = tied || set.ok;
+          stale = !set.ok && set.reason === 'stale';
+          readAgain = readAgain || set.ok;
         }
-        if (out?.ok && ok) sent.current.set(at, { key: job.key, cleared: job.cleared, unfound: job.unfound, assetId: out.value });
-        else {
+        if (out?.ok && ok) sent.current.set(at, { key: job.key, cleared: job.cleared, unfound: job.unfound, asOf: job.asOf, assetId: out.value, ended: performance.now() });
+        else if (stale) {
+          // Painted before a take-back, or another device has sent or untied since: only a fresh read says what to paint.
+          sent.current.delete(at);
+          readAgain = true;
+        } else {
           failures += 1;
-          // A copy this device remembered but no live tie holds (the tie undone from another device): the database
-          // refuses to show it again, so the next try makes a fresh copy and ties it.
-          if (!job.tied && viewAssetId) sent.current.delete(at);
-          // Tried again later, unless a newer change already waits for this grid and group.
-          if (!waiting.current.has(at)) waiting.current.set(at, job);
+          // Tried again later, unless a newer change already waits for this grid and group (the same picture read again
+          // keeps the copy started).
+          const newer = waiting.current.get(at);
+          if (!newer) waiting.current.set(at, job);
+          else if (newer.key === job.key) newer.started = job.started;
         }
         flying.current.delete(at);
       }
       sending.current = false;
       if (open.current) {
         setFailed(failures > 0);
-        if (tied) now.onTied();
+        if (readAgain) now.onReadAgain();
       }
       if (again.current) {
         again.current = false;
@@ -318,12 +345,13 @@ export function usePlayersCopies({
   }, []);
 
   useEffect(() => {
-    if (!levels || !moves || !reveals || !views || !groups) return;
+    if (!levels || !moves || !reveals || !views || !groups || !asOf) return;
     let atOnce = false;
     for (const level of levels) {
       const grid = level.grid;
       if (!grid) continue;
       const unfound = unfoundSecrets(grid.doors, level.found);
+      const takeBacks = takeBacksOf(asOf, grid.id);
       const tiedTo = (group: number) => views.find((v) => v.gridId === grid.id && v.group === group)?.assetId ?? null;
       // The groups to look at: those that should have a copy now, those with one, those this device sent, and those
       // waiting (a change taken back inside the wait drops its copy).
@@ -340,22 +368,24 @@ export function usePlayersCopies({
           continue;
         }
         const key = copyKey(cleared, grid.width, grid.height, unfound);
-        if (before?.key === key) {
+        const takenBack = !!before && before.asOf !== takeBacks;
+        if (before?.key === key && !takenBack) {
           waiting.current.delete(at);
           continue;
         }
-        waiting.current.set(at, { grid, group, tied, name: COPY_ASSET_NAME, cleared, unfound, key });
+        const waits = waiting.current.get(at);
+        waiting.current.set(at, { grid, group, tied, readAt, name: COPY_ASSET_NAME, cleared, unfound, key, asOf: takeBacks, started: waits?.key === key ? waits.started : null });
         // Against the copy players hold too: a growth may overtake a take-back that is still being sent, or this
         // device's first copy, sent at once in place of one it didn't make.
         const held = [before, sent.current.get(at)].filter((copy) => copy !== undefined);
-        if (before ? held.some((copy) => copyShrank(copy.cleared, cleared) || doorsTakenBack(copy.unfound, unfound)) || (!!tied && !sent.current.has(at)) : !!tied) atOnce = true;
+        if (before ? takenBack || held.some((copy) => copyShrank(copy.cleared, cleared) || doorsTakenBack(copy.unfound, unfound)) || (!!tied && !sent.current.has(at)) : !!tied) atOnce = true;
       }
     }
     if (waiting.current.size === 0) return;
     if (atOnce) return void flush();
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), COPY_WAIT_MS);
-  }, [levels, moves, reveals, views, groups, flush]);
+  }, [levels, moves, reveals, views, groups, asOf, readAt, flush]);
 
   // Closing the map sends what waits; the closed map is told nothing of it.
   useEffect(() => {

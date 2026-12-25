@@ -121,6 +121,16 @@ describe('the equipment chapter', () => {
     expect(setting!.sections.map((s) => s.title)).toEqual(['Equipment', 'Heavy packs']);
   });
 
+  // Purpose: a rules set an option switches off gives none of its panels (#1971); the pack's other rules stay.
+  it('leaves out the panels of a rules set an option switches off', () => {
+    const entriesOf = (off: boolean) => () => [
+      { kind: 'rulesSet', packEntryId: 'fen-core', name: 'Fen core', data: { gmReference: FEN.gmReference }, ...(off ? { optionOff: 'heavy-packs=on' } : {}) },
+    ];
+    const titles = (off: boolean) => equipmentChapter([fen], entriesOf(off)).flatMap((p) => p.sections.map((s) => s.title));
+    expect(titles(false)).toEqual(['Equipment', 'Heavy packs', 'Loads', "Treasure's weight"]);
+    expect(titles(true)).toEqual(['Heavy packs']);
+  });
+
   // Purpose: a GM-only panel says so, so a screen can keep it from a player (hard rule 5 holds in the database too).
   it("marks a GM's panel", () => {
     const [, other] = equipmentChapter([fen, zine]);

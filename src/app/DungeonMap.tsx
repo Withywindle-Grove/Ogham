@@ -46,7 +46,7 @@ import { useToast } from '../ui/ToastHost.tsx';
 import { useLogChanged, useLogVersion } from './campaignLog.tsx';
 import { registry } from './services.ts';
 import { whyNotUndone } from './undoWords.ts';
-import { COPY_FAILED_WORDS, PlayersViewSwitch, RevealTool, usePlayersCopies, usePlayersView, useLiveReveals, type CopyMaker } from './DungeonMapReveal.tsx';
+import { COPY_FAILED_WORDS, PlayersViewSwitch, RevealTool, usePlayersCopies, usePlayersView, type CopyMaker } from './DungeonMapReveal.tsx';
 import { REVEAL_WORDS } from '../modules/expedition/playersMap.ts';
 import { useLevelWays } from './DungeonMapWays.tsx';
 import { loadMapRead, type MapRead } from './dungeonMapRead.ts';
@@ -145,10 +145,10 @@ export function DungeonMap({
 
   // #959: the live reveals (Reveal's rows, the players' copy), the Players' view (never stored) and the copy sent.
   const reads = `${round}:${logVersion}`;
-  const reveals = useLiveReveals(db, campaignId, reads);
+  const reveals = loaded?.reveals ?? null;
   const [playersView, setPlayersView] = useState(false);
   const seen = usePlayersView(db, grid?.id ?? null, group, playersView, reads);
-  const copies = usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, views: loaded?.views ?? null, groups: loaded?.groups ?? null, make: makeCopy, onTied: again });
+  const copies = usePlayersCopies({ db, user, campaignId, levels: loaded?.levels.levels ?? null, moves: loaded?.moves ?? null, reveals, views: loaded?.views ?? null, groups: loaded?.groups ?? null, asOf: loaded?.asOf ?? null, readAt: loaded?.readAt ?? 0, make: makeCopy, onReadAgain: again });
 
   // The grid read once a level: the path's walls (an unfound secret door is one too) and the sight's (closed doors too).
   const shapes = useMemo(() => (grid && level ? { open: walkGrid(grid, unfoundSecrets(grid.doors, level.found)), sight: sightGrid(grid) } : null), [grid, level]);

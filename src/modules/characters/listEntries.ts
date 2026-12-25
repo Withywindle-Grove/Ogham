@@ -9,7 +9,7 @@ import { blurbOf, descriptionOf, languageList, stepTitle } from './creationGuide
 import { classHeadings, raceHeadings, STEP_TITLES, type EntryHeading, type Label } from './creationSteps.ts';
 import { findLanguage, languagesRule } from './creationRules.ts';
 import type { FieldDefinition } from './fields.ts';
-import { layoutHints, traitHeadings, traitListsOf, traitPicksOf, traitSteps } from './traitLists.ts';
+import { layoutHints, traitHeadings, traitListsOf, traitPicksOf, traitPickWords, traitSteps } from './traitLists.ts';
 import { entryRollPlan, rolledSpellOf, rolledSpellWords } from './traitSpellRoll.ts';
 import { alignmentLine, alignmentRows } from './whoTheyAre.ts';
 import type { Trait } from './bonuses.ts';
@@ -193,12 +193,13 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
   // A trait list's entry: the field's own step (a per-race list by the character's race), the entry by id or name.
   const step = traitSteps(fieldDefs, traitListsOf(ctx.all), { layout: layoutHints(ctx.all), raceId: idsOfRef(ctx.all, 'race', ctx.raceRef) }).find((s) => s.field.key === field.key);
   if (!step) return [];
-  // A list rolled more than once (pf-16) holds several picks: each entry picked, once.
-  const ids = [...new Set(traitPicksOf(step, words).flatMap((p) => ('entryId' in p ? [p.entryId] : [])))];
+  // A list rolled more than once (pf-16) holds several picks: each entry picked, once; an entry with a second choice
+  // (#2107) once for each choice, named with it ("Bane (bog lurkers)").
+  const picked = [...new Map(traitPicksOf(step, words).flatMap((p) => ('entryId' in p ? [[traitPickWords(step.list, p), p] as const] : []))).entries()];
   const itemName = (id: string) => resolveReplaced(ctx.all, 'item', id)?.name;
   const list = ctx.all.find((e) => e.kind === 'traitList' && e.packEntryId === step.list.id);
-  return ids.flatMap((id) => {
-    const entry = step.list.entries.find((e) => e.id === id);
+  return picked.flatMap(([name, pick]) => {
+    const entry = step.list.entries.find((e) => e.id === pick.entryId);
     if (!entry) return [];
     // The spell rolled under the pick (bq3-18), from the creation record. The entry's Powers (mg-12) stay with the
     // pick step: on the sheet each power is its own Abilities row (G-213).
@@ -207,8 +208,8 @@ export function fieldEntries(ctx: EntryContext, field: FieldDefinition, value: u
     const rolledWords = plan && rolled ? rolledSpellWords(rolled, plan) : '';
     return [
       {
-        key: `${field.key}:${entry.id}`,
-        name: entry.name,
+        key: `${field.key}:${entry.id}${pick.choice ? `:${pick.choice}` : ''}`,
+        name,
         meta: join(list ? ctx.packName(list.packId) : '', entry.source || step.list.source),
         lead: entry.blurb,
         headings: withCounts(

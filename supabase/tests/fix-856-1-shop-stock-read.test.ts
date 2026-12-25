@@ -1,8 +1,9 @@
 // Fix fix-856-1 (supabase/migrations/20261118090000_fix_856_1_shop_stock_gm_read.sql; found by the look-back review of
 // #856; Francis's ruling, 2026-11-18: players read shop stock only through its reader, public.shop_stock_in): the
 // table public.shop_stock is the GM's alone to read. Before the fix any member read every live `in` row straight
-// from the table (things not for sale, hidden shops' keys), past the reader's filters. TEST project only; invented
-// content.
+// from the table (things not for sale, hidden shops' keys), past the reader's filters. Since #2001
+// (20261225180000_audit_6_75_83_shop_readers.sql) the reader is the service role's alone too: a player asks at the shop.
+// TEST project only; invented content.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
@@ -11,7 +12,7 @@ import type { Db } from '../../src/core/supabase.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
 import { importPack } from '../../src/modules/library/library.ts';
 import { readPackJson } from '../../src/modules/library/packFile.ts';
-import { loadStockInForPlayer, setStock } from '../../src/modules/requests/shopStock.ts';
+import { setStock } from '../../src/modules/requests/shopStock.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
 
 let world: World;
@@ -57,17 +58,20 @@ afterAll(async () => {
 
 const rows = async (person: Person) => must(await person.db.from('shop_stock').select('item_id, answer').eq('campaign_id', world.campaignId).eq('service_id', SHOP));
 
-describe('players read shop stock only through its reader (fix-856-1)', () => {
+describe('players read no shop stock (fix-856-1; #2001)', () => {
   // Purpose: a player selecting from the shop_stock table gets no rows at all, not even a line in stock today.
   it('a player reads no rows from the table', async () => {
     for (const player of [world.playerA, world.playerB]) expect(await rows(player)).toEqual([]);
   });
 
-  // Purpose: a player still learns what is for sale and in stock today through the reader, and never the thing not
-  // for sale.
-  it('a player still reads the for-sale things in stock through shop_stock_in', async () => {
+  // Purpose: what is for sale and in stock today (never the thing not for sale) is read by the service role alone; a
+  // player is refused (#2001) and learns it by asking.
+  it('the read of what is in stock is refused to a player', async () => {
+    const args = { campaign: world.campaignId, service: SHOP, on_day: 1, offered: [LAMP, WAND] };
+    expect(must(await world.admin.rpc('shop_stock_in', args))).toEqual([{ item_id: LAMP }]);
     for (const player of [world.playerA, world.playerB]) {
-      expect(await loadStockInForPlayer(asDb(player), world.campaignId, SHOP, 1, [LAMP, WAND])).toEqual([LAMP]);
+      const { data, error } = await player.db.rpc('shop_stock_in', args);
+      expect([data, error?.code]).toEqual([null, '42501']);
     }
   });
 

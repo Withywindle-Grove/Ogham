@@ -5,6 +5,7 @@ import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type Command, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { taggedDb } from '../../src/core/eventTags.ts';
+import { assetPath, FILES_BUCKET } from '../../src/core/files.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { toCharacterRef, type CharacterRef } from '../../src/modules/characters/commands.ts';
 import { setHp } from '../../src/modules/characters/hp.ts';
@@ -319,11 +320,14 @@ beforeAll(async () => {
       return { placeId: place, assetId: asset };
     },
     async freshLevelGrid() {
-      // DM3 and sb-1: a live 10 by 8 grid kept by the GM on a fresh map copy, and a players' copy of its picture.
+      // DM3 and sb-1: a live 10 by 8 grid kept by the GM on a fresh map copy, and a players' copy of its picture, its file
+      // stored and not shown yet (#1925: the tie shows it).
       const { placeId, assetId } = await this.freshMapCopy();
       const made = await world.gm.db.rpc('add_level_grid', { place: placeId, asset: assetId, width: 10, height: 8, feet: 5, pixels: 70 });
       if (made.error) throw made.error;
-      const view = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'mapView', name: 'The cellar plan, as players see it', visibility: 'all' }).select('id').single()).id as string;
+      const view = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'mapView', name: 'The cellar plan, as players see it', visibility: 'gm' }).select('id').single()).id as string;
+      const file = await world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(world.campaignId, view), new Blob(['a copy'], { type: 'image/png' }));
+      if (file.error) throw file.error;
       return { campaignId: world.campaignId, gridId: (made.data as { id: string }).id, viewAssetId: view };
     },
     async freshGridReveal() {

@@ -14,7 +14,7 @@ import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import { assetPath, FILES_BUCKET } from '../../src/core/files.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { undoChange } from '../../src/core/undo.ts';
-import { addLevelGrid, hideGridReveal, loadLevelForPlayers, placeParty, revealGrid, sendLevelView, setLevelView, stepParty } from '../../src/modules/expedition/dungeonMaps.ts';
+import { addLevelGrid, asOfGrid, hideGridReveal, loadLevelForPlayers, loadTakeBacks, placeParty, revealGrid, sendLevelView, setLevelView, stepParty } from '../../src/modules/expedition/dungeonMaps.ts';
 import { loadGroupPlaces } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { buildWorld, must, tearDownWorld, type Person, type World } from './world.ts';
@@ -60,19 +60,23 @@ const keepGrid = (t: Table, assetId = t.map) =>
   ok(as(world.gm, addLevelGrid, { campaignId: t.campaignId, placeId: t.placeId, assetId, width: 10, height: 8, feet: 5, pixels: 70, walls: [], doors: [] }));
 const picture = () => new Blob(['the fogged plan'], { type: 'image/png' });
 
+/** The take-backs counted on a grid, read by the GM's device before it paints (#1925). */
+const asOf = async (t: Table, gridId: string) => asOfGrid(await loadTakeBacks(asDb(world.gm), t.campaignId), gridId);
 /**
- * The GM's device sends a level's first copy (made shown) and ties it to the party, as the big map does; gives back its
- * asset. Since HO-2 a copy is a group's (here the party's, group 1), and shown is visibility `users`.
+ * The GM's device sends a level's first copy and ties it to the party, as the big map does; gives back its asset. Since
+ * HO-2 a copy is a group's (here the party's, group 1), and shown is visibility `users`.
  */
 async function firstCopy(t: Table, gridId: string): Promise<string> {
-  const view = await ok(as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId, viewAssetId: null, name: 'The players’ map', image: picture() }));
-  await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId, group: 1, assetId: view }));
+  const now = await asOf(t, gridId);
+  const view = await ok(as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId, viewAssetId: null, asOf: now, name: 'The players’ map', image: picture() }));
+  await ok(as(world.gm, setLevelView, { campaignId: t.campaignId, gridId, group: 1, assetId: view, asOf: now }));
   return view;
 }
 /** Shown to players: `users` since HO-2 (the group it is tied to reads it). */
 const SHOWN = 'users';
-/** The GM's device sends the copy again over the tied one. */
-const sendAgain = (t: Table, gridId: string, view: string) => as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId, viewAssetId: view, name: 'The players’ map', image: picture() });
+/** The GM's device sends the copy again, from a fresh read: a new asset in the tied one's place (#1925). */
+const sendAgain = async (t: Table, gridId: string, view: string) =>
+  as(world.gm, sendLevelView, { campaignId: t.campaignId, gridId, viewAssetId: view, asOf: await asOf(t, gridId), name: 'The players’ map', image: picture() });
 
 /** Whether Player A can sign a link to the copy's file. */
 async function playerSigns(t: Table, view: string): Promise<boolean> {
@@ -111,10 +115,10 @@ describe("a take-back holds the players' copy back (HO-1, hard rule 5)", () => {
     expect(await loadLevelForPlayers(asDb(world.playerA), grid)).toMatchObject({ viewAssetId: null, held: true, squares: [[1, 1]] });
     // A player's own read of the asset row finds nothing either.
     expect(must(await world.playerA.db.from('assets').select('id').eq('id', view))).toEqual([]);
-    expect((await sendAgain(t, grid, view)).ok).toBe(true);
-    expect(await visibilityOf(view)).toBe(SHOWN);
-    expect(await playerSigns(t, view)).toBe(true);
-    expect(await loadLevelForPlayers(asDb(world.playerA), grid)).toMatchObject({ viewAssetId: view, held: false });
+    const next = await ok(sendAgain(t, grid, view));
+    expect(await visibilityOf(next)).toBe(SHOWN);
+    expect([await playerSigns(t, next), await playerSigns(t, view)]).toEqual([true, false]);
+    expect(await loadLevelForPlayers(asDb(world.playerA), grid)).toMatchObject({ viewAssetId: next, held: false });
   });
 
   it('a reveal hidden again, and a reveal undone, each take the copy away', async () => {
@@ -126,13 +130,13 @@ describe("a take-back holds the players' copy back (HO-1, hard rule 5)", () => {
     const view = await firstCopy(t, grid);
     await ok(as(world.gm, hideGridReveal, { campaignId: t.campaignId, revealId: shown.id }));
     expect(await playerSigns(t, view)).toBe(false);
-    expect((await sendAgain(t, grid, view)).ok).toBe(true);
-    expect(await playerSigns(t, view)).toBe(true);
+    const next = await ok(sendAgain(t, grid, view));
+    expect(await playerSigns(t, next)).toBe(true);
     const again = await ok(as(world.gm, revealGrid, { campaignId: t.campaignId, gridId: grid, label: '9. The Bone Larder', squares: [[9, 7]] as const }));
-    expect(await playerSigns(t, view)).toBe(true);
+    expect(await playerSigns(t, next)).toBe(true);
     await undo(t.campaignId, await madeEvent('grid_reveals', again.id));
-    expect(await visibilityOf(view)).toBe('gm');
-    expect(await playerSigns(t, view)).toBe(false);
+    expect(await visibilityOf(next)).toBe('gm');
+    expect(await playerSigns(t, next)).toBe(false);
   });
 
   it("a grid replaced keeps the old grid's copy the GM's while replaced; a copy untied from its grid goes too", async () => {
@@ -159,8 +163,7 @@ describe("a take-back holds the players' copy back (HO-1, hard rule 5)", () => {
     // Undo of the new grid: the old grid is back, its copy still held until the GM's device sends it again.
     await undo(t.campaignId, await madeEvent('level_grids', second));
     expect(await visibilityOf(oldView)).toBe('gm');
-    expect((await sendAgain(t, first, oldView)).ok).toBe(true);
-    expect(await playerSigns(t, oldView)).toBe(true);
+    expect(await playerSigns(t, await ok(sendAgain(t, first, oldView)))).toBe(true);
   });
 
   it('a move that adds squares does not take the copy away', async () => {
@@ -185,24 +188,29 @@ describe("a take-back holds the players' copy back (HO-1, hard rule 5)", () => {
     const view = await firstCopy(t, grid);
     const lines = await assetLines(t.campaignId);
     await ok(as(world.gm, hideGridReveal, { campaignId: t.campaignId, revealId: shown.id }));
-    expect((await sendAgain(t, grid, view)).ok).toBe(true);
+    const next = await ok(sendAgain(t, grid, view));
     expect(await assetLines(t.campaignId)).toBe(lines);
     await undo(t.campaignId, await changeEvent('grid_reveals', shown.id));
-    expect(await visibilityOf(view)).toBe(SHOWN);
+    expect(await visibilityOf(next)).toBe(SHOWN);
     expect((await loadLevelForPlayers(asDb(world.playerA), grid))?.squares).toEqual([[1, 1], [9, 7]]);
   });
 
-  it("only the GM sends the copy again, and only the grid's own tied copy", async () => {
-    // Purpose: public.send_level_view is the GM's alone and shows nothing but the grid's tied copy.
+  it("only the GM sends the copy again, and only in the place of the grid's own tied copy", async () => {
+    // Purpose: public.send_level_view is the GM's alone and shows a new copy only in the place of the grid's tied one.
     const t = await freshTable();
     const grid = (await keepGrid(t)).id;
     await ok(as(world.gm, placeParty, { campaignId: t.campaignId, group: 1, gridId: grid, at: [1, 1] as const }));
     const view = await firstCopy(t, grid);
     const step = await ok(as(world.gm, stepParty, { campaignId: t.campaignId, group: 1, gridId: grid, path: [[2, 1]] as const }));
     await undo(t.campaignId, await madeEvent('grid_moves', step.id));
-    expect((await world.playerA.db.rpc('send_level_view', { grid, asset: view })).error).not.toBeNull();
     const other = must(await world.gm.db.from('assets').insert({ campaign_id: t.campaignId, kind: 'mapView', name: 'Another copy', visibility: 'gm' }).select('id').single()).id as string;
-    expect((await world.gm.db.rpc('send_level_view', { grid, asset: other })).error).not.toBeNull();
+    const loose = must(await world.gm.db.from('assets').insert({ campaign_id: t.campaignId, kind: 'mapView', name: 'A third copy', visibility: 'gm' }).select('id').single()).id as string;
+    const now = await asOf(t, grid);
+    expect((await world.playerA.db.rpc('send_level_view', { grid, replaces: view, asset: other, as_of: now })).error?.code).toBe('42501');
+    // In the place of a copy the grid is not tied to; and the tied copy itself, or the original, as the new one.
+    expect((await world.gm.db.rpc('send_level_view', { grid, replaces: loose, asset: other, as_of: now })).error?.code).toBe('GR409');
+    expect((await world.gm.db.rpc('send_level_view', { grid, replaces: view, asset: view, as_of: now })).error).not.toBeNull();
+    expect((await world.gm.db.rpc('send_level_view', { grid, replaces: view, asset: t.map, as_of: now })).error).not.toBeNull();
     expect(await visibilityOf(other)).toBe('gm');
     expect(await visibilityOf(view)).toBe('gm');
   });

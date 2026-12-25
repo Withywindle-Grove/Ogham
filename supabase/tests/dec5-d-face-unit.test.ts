@@ -5,8 +5,8 @@
 //
 // Purposes, each a test below:
 //   As a player, not allowed: before any tell, neither the holder's nor another player's read of an unidentified flask
-//     (its line, and the campaign library's face of its entry) carries the count's `unit` or `units`; the face keeps
-//     the rest of its charges (its full count).
+//     (its line, and the campaign library's face of its entry) carries the count's `unit` or `units`, nor its full count
+//     (#1995): the face says only that it has charges.
 //   As the GM, allowed: the GM's library read of the entry carries the unit.
 //   After the GM tells the true name, the holder's read of the line carries `unit` and `units` on its charges.
 //   After the GM tells the charges (of a second flask, its name still untold), the holder's read carries them too.
@@ -87,11 +87,11 @@ describe('dec5-gaps D: an unidentified face carries no unit', () => {
     for (const person of [world.playerA, world.playerB]) {
       const line = await lineRow(person, flask.id);
       expect(line).toMatchObject({ identified: false, name: 'Grey flask' });
-      expect(line.item_data.charges).toEqual({ initial: 3 });
+      expect(line.item_data.charges).toEqual({});
       const library = (await loadCampaignEntries(asDb(person), world.campaignId)) ?? [];
       const face = library.find((e) => e.packEntryId === 'salt-sleep');
       expect(face).toMatchObject({ name: 'Grey flask' });
-      expect((face!.data as { charges?: unknown }).charges).toEqual({ initial: 3 });
+      expect((face!.data as { charges?: unknown }).charges).toEqual({});
       expect(JSON.stringify({ line, face })).not.toMatch(/"units?"|doses?/);
     }
   });

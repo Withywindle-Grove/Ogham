@@ -129,11 +129,37 @@ describe("a group's travel lines (fm-1)", () => {
     await goTo(jo, moss, 1);
     await setBudget(1, 9);
     expect(await linesOf(jo, party)).toEqual(['travel.dayStart', 'travel.setBudget']);
-    // Sam splits off and is given the same number Jo's group had: its earlier lines are not Sam's to read.
+    // Sam splits off and is given the same number Jo's group had: its earlier lines are not Sam's to read, and the group
+    // starts a travel row of its own (#2008).
     expect(Number((await goTo(sam, reed, null)).group_number)).toBe(mossGroup);
-    await setBudget(mossGroup, 7);
-    expect(await linesOf(sam, second)).toEqual(['travel.setBudget']);
+    await startDay(mossGroup, 7);
+    const third = rowOf(mossGroup).id;
+    expect(third).not.toBe(second);
+    expect(await linesOf(sam, third)).toEqual(['travel.dayStart']);
+    expect(await linesOf(sam, second)).toEqual([]);
     expect(await linesOf(jo, second)).toEqual(['travel.dayStart']);
+    expect(await linesOf(jo, third)).toEqual([]);
+  });
+
+  // Purpose (audit row 92, #2008): a group number nobody is in keeps no open travel row, lost mark or turn state for the
+  // next group given it, and the Undo of the action that emptied it opens the same rows again.
+  it('end with the group: a number used again starts clean, and Undo of the join opens its rows again', async () => {
+    const mossGroup = Number((await goTo(jo, moss, null)).group_number);
+    await startDay(mossGroup, 6);
+    await done(as(gm, 'set_lost', { campaign, group_no: mossGroup, day: 0, note: '' }, 'travel.lost'));
+    await done(as(gm, 'set_turn_familiar', { campaign, party_group: mossGroup, familiar: true }, 'turn.familiar'));
+    const open = () => ({
+      travel: world.tables.travel_groups.filter((t) => t.group_number === mossGroup && !t.undone).map((t) => t.id),
+      lost: world.tables.group_lost.filter((l) => l.group_number === mossGroup && l.found_day === null && !l.undone).map((l) => l.id),
+      turn: world.tables.turn_states.filter((s) => s.group_number === mossGroup && !s.closed && !s.undone).map((s) => s.id),
+    });
+    const before = open();
+    expect([before.travel.length, before.lost.length, before.turn.length]).toEqual([1, 1, 1]);
+    await done(as(gm, 'join_party_groups', { campaign, from_group: mossGroup, into_group: 1 }, 'party.joinGroups'));
+    expect(open()).toEqual({ travel: [], lost: [], turn: [] });
+    const join = world.tables.events.find((e) => e.type === 'party.joinGroups')!;
+    expect((await undo(gm, join)).error).toBeNull();
+    expect(open()).toEqual(before);
   });
 
   // Purpose: only the travel commands' own lines are the group's. An activity's cost on the same row stays the GM's
