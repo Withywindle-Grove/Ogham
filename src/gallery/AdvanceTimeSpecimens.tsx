@@ -29,7 +29,7 @@ const STATES: Readonly<Record<string, { unit: AdvanceUnit; amount: number; said?
 
 const nothing = () => undefined;
 const Sheet = ({ state, preview }: { state: string; preview: boolean }) => (
-  <AdvanceTimeSheet key={state} units={UNITS} opening={STATES[state]} onForward={nothing} onBack={() => Promise.resolve(null)} onClose={nothing} preview={preview} />
+  <AdvanceTimeSheet key={state} units={UNITS} opening={STATES[state]} onForward={() => true} onBack={() => Promise.resolve(null)} onClose={nothing} preview={preview} />
 );
 
 export function AdvanceTimeSpecimens({ Specimen }: { Specimen: (props: { name: string; children: ReactNode }) => ReactElement }) {
