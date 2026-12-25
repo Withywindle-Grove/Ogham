@@ -179,7 +179,7 @@ describe('Spell lists (84-H1)', () => {
   // Purpose (#1503, MGT5): a spell that two lists write differently opens with the words of the list it was tapped in:
   // its text and page, its range and duration, and its reversed form. A cast stays the character's own: the divine list's
   // reversed way is not offered to a class whose own spell has none.
-  it.fails('opens a spell with the words of the list it was tapped in', async () => {
+  it('opens a spell with the words of the list it was tapped in', async () => {
     const byList = (fen: unknown, lamp: unknown) => ({ 'fen-list': fen, 'lamp-list': lamp });
     const stillWaters = entry('spell', 'almanac', 'still-waters', 'Still waters', {
       lists: byList(1, 1),
@@ -209,7 +209,7 @@ describe('Spell lists (84-H1)', () => {
 
   // Purpose (#1503): the pack format keys a differing field by class id (07), so another list's words are also found by
   // the class that casts from that list.
-  it.fails('finds a list’s words by the class that casts from it', async () => {
+  it('finds a list’s words by the class that casts from it', async () => {
     const stillWaters = entry('spell', 'almanac', 'still-waters', 'Still waters', {
       lists: { 'fen-list': 1, 'lamp-list': 1 },
       notes: { 'fen-mage': 'A pool lies flat as slate.', 'lamp-priest': 'A fevered sleeper grows calm.' },

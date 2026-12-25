@@ -12,7 +12,7 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 const KEY = 'spellList';
 
 /** Every list id a class names: its `spellcasting.listId`, one id or a list (blanks and repeats left out). */
-function listIdsOf(klass: Record<string, unknown> | null | undefined): string[] {
+export function listIdsOf(klass: Record<string, unknown> | null | undefined): string[] {
   const casting = klass && isRecord(klass.spellcasting) ? klass.spellcasting : null;
   if (!casting) return [];
   const raw: unknown[] = Array.isArray(casting.listId) ? casting.listId : [casting.listId];

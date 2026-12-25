@@ -2,6 +2,7 @@
 import type { MyCharacter } from '../core/myCharacters.ts';
 import { durationWords, spellChoice, spellDescription, spellHeadings, spellRollOf } from '../modules/characters/firstSpells.ts';
 import { levelNameOf, levelWord } from '../modules/characters/levelNames.ts';
+import { listIdsOf } from '../modules/characters/spellListPick.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import { blocksOfRead, tablesOf } from '../modules/expedition/placeRules.ts';
 import { spellLight } from '../modules/expedition/spellLight.ts';
@@ -19,12 +20,17 @@ type Figures = ReturnType<typeof characterFigures>;
  * level's words come from the class's list where it names the level (lv-1, pf-22: "Glimmers", "Glimmer"), else "Level
  * 0" and "0", never a word of the app's own; the same function as creation and the sheet. A spell whose pack is gone
  * is named as the log names it ("A level 1 spell"), never by its raw id.
+ *
+ * `rowList` is a list that is not the character's own, for a spell opened from that list's row (Spell lists; #1503,
+ * MGT5): the words are then that list's, found by its id, else by a class that casts from it (07 keys a differing
+ * field by class id). What a cast does (`reverseOf`, `lightOf`, `castingNeeds`) stays the character's own class's.
  */
-export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'klass'>, character: Pick<MyCharacter, 'classRef' | 'level'>) {
+export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'klass'>, character: Pick<MyCharacter, 'classRef' | 'level'>, rowList: string | null = null) {
   const spells = setting.all.filter((e) => e.kind === 'spell');
   const casting = figures.klass?.spellcasting && typeof figures.klass.spellcasting === 'object' ? (figures.klass.spellcasting as Record<string, unknown>) : null;
-  const keys = [character.classRef ?? '', typeof casting?.listId === 'string' ? casting.listId : ''].filter(Boolean);
-  const classList = entryByRef(setting.all, 'spellList', casting?.listId) ?? null;
+  const castKeys = [character.classRef ?? '', typeof casting?.listId === 'string' ? casting.listId : ''].filter(Boolean);
+  const keys = rowList ? [rowList, ...setting.all.filter((e) => e.kind === 'class' && listIdsOf(e.data).includes(rowList)).map((e) => e.packEntryId)] : castKeys;
+  const classList = entryByRef(setting.all, 'spellList', rowList ?? casting?.listId) ?? null;
   const nameOf = (level: number) => levelNameOf(classList, level);
   /** A level's heading: the list's name for it, else "Level N" (lv-1). */
   const levelTitle = (level: number) => levelWord(nameOf(level), level, 'title');
@@ -63,10 +69,10 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     const entry = entryByRef(spells, 'spell', spell);
     if (!entry) return null;
     const lightTypes = new Map(setting.all.filter((e) => e.kind === 'lightType').map((e) => [e.packEntryId, e.data]));
-    return spellLight(entry.data, keys, character.level, lightTypes, units);
+    return spellLight(entry.data, castKeys, character.level, lightTypes, units);
   };
   /** A reversible spell's other way for this class (loop 9a, RC-5): its reversed name and when it is chosen; else null. */
-  const reverseOf = (spell: string) => spellReverse(entryByRef(spells, 'spell', spell)?.data ?? null, keys, reverseAtOf(figures.klass));
+  const reverseOf = (spell: string) => spellReverse(entryByRef(spells, 'spell', spell)?.data ?? null, castKeys, reverseAtOf(figures.klass));
   /**
    * The opened spell's reversed form (loop 9a, RC-7; 84-F1): its name ('' when the pack writes none) and its own
    * figures where the pack gives them (07 `reversed: { name, range?, duration? }`, a5-7), as labelled facts; null for a
