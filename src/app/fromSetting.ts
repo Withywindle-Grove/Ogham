@@ -4,7 +4,8 @@
 import { classDataAsCast } from '../modules/characters/spellListPick.ts';
 import { fillName, fillsAtCreation, raceNotes, ruleFills, showFilled, skillBests, type BestFill, type Filled } from '../modules/library/fills.ts';
 import { AC_KEY, explainFigure, signed, type Explaining, type FigureContext } from '../modules/characters/explain.ts';
-import { abilityKeys, abilityNames, classRace, holdsAbility, raceDataAsPlayed, raceRefAsPlayed } from '../modules/characters/creation.ts';
+import { abilityKeys, abilityNames, classRace, raceDataAsPlayed, raceRefAsPlayed } from '../modules/characters/creation.ts';
+import { storedScore } from '../modules/characters/scores.ts';
 import { acDirection, acDirectionStated, acLines, unarmouredAc, workOutAc, type AcDirection, type AcWorkedOut, type WornGear } from '../modules/characters/play.ts';
 import { acBonusCounts, acBonusesOf, classUnarmouredAcOf, joinNotes, saveBonusNotes, xpBonusesOf, type AcBonus, type ClassUnarmouredAc, type PickedBonuses, type XpBonusPart } from '../modules/characters/bonuses.ts';
 import { layoutHints, pickedTraitEntries, traitListsOf, traitSteps } from '../modules/characters/traitLists.ts';
@@ -100,13 +101,10 @@ export function characterClassAc(setting: CampaignSetting, character: Pick<FillF
 
 /** A character's scores: from its fields named like the setting's abilities, or else as recorded at creation. */
 export function scoresOf(setting: CampaignSetting, fields: unknown, creation: unknown): Record<string, number> {
-  const keys = abilityKeys(setting.rulesSets);
-  const values = isRecord(fields) ? fields : {};
-  const made = isRecord(creation) && isRecord(creation.scores) ? creation.scores : {};
   return Object.fromEntries(
-    keys.flatMap((k) => {
-      const field = Object.keys(values).find((key) => holdsAbility(key, k) && typeof values[key] === 'number');
-      return field ? [[k, values[field] as number]] : typeof made[k] === 'number' ? [[k, made[k] as number]] : [];
+    abilityKeys(setting.rulesSets).flatMap((k) => {
+      const score = storedScore(k, { fields, creation });
+      return score === null ? [] : [[k, score]];
     }),
   );
 }

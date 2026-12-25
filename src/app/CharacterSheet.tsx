@@ -593,15 +593,19 @@ export function CharacterSheet({
   const campaignId =
     character && character !== "error" ? character.campaignId : "";
   const onStore = stored !== undefined;
+  // What holds their scores, for the score that moves the limit (#1872): one object until the character is read again.
+  const fields = character && character !== "error" ? character.fields : null;
+  const creation = character && character !== "error" ? character.creation : null;
+  const storedScores = useMemo(() => ({ fields, creation }), [fields, creation]);
   // One object per answer of the store, so the load is worked out again only when it answers.
   const storedCarried = useMemo(
     () =>
       stored === undefined
         ? undefined
         : stored
-          ? { lines: stored.lines, treasureSwitch: stored.treasureSwitch, purse: stored.purse ?? null }
+          ? { lines: stored.lines, treasureSwitch: stored.treasureSwitch, purse: stored.purse ?? null, scores: storedScores }
           : null,
-    [stored],
+    [stored, storedScores],
   );
   const worn = useWornGear(
     db,

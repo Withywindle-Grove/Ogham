@@ -50,7 +50,7 @@ export interface EncumbranceRules {
   /** `namesFrom` (coin and slot): the pack whose `levelNames` named the levels, when not the levels' own (fx2-17; `nameLevels`). */
   /** `unit` (coin and slot): absent, the app says "coins" and "slots". `coinsPerSlot`: how many coins take one slot; absent, coin takes none. */
   slot: { baseSlots: number | null; tiers: Tier[]; overMax: string; bands?: SlotBands | null; namesFrom?: string | null; unit?: LoadUnit; coinsPerSlot?: number } | null;
-  /** Read, and applied to no load yet: #1872 does that, here and in the database's copy. */
+  /** How a score moves every tier and the most (#1872; `limitFromScore`). */
   scoreLimit?: ScoreLimit;
   /** The burden's heading: the highest pack's `heading`, else "Encumbrance" (fx2-15; `nameLevels`, burdenWords.ts). Absent reads as "Encumbrance". */
   heading?: string;
@@ -87,7 +87,7 @@ export interface BandLoad {
   /** Which of its tiers it's in (0 the first; null when over), and the band's list as the pack gives it. */
   step: number | null;
   tiers: Tier[];
-  /** How much every one of its tiers is raised (containers that add room, carry bonuses; eq-6): `raisedTiers`. */
+  /** How much every one of its tiers is moved (containers that add room, carry bonuses, the score; eq-6, #1872): `raisedTiers`. */
   added: number;
 }
 
@@ -136,8 +136,10 @@ export type CarriedLoad =
       setsSpeed?: BandId | null;
       /** What raised the limit (eq-6), for the load breakdown; only when something did. */
       bonuses?: CarryBonus[];
-      /** How much every tier is raised (containers that add room, carry bonuses), one list only; only when above 0. */
+      /** How much every tier is moved (containers that add room, carry bonuses, the score), one list only; below 0 when the score lowers it; never 0. */
       added?: number;
+      /** The score that moved the limit (#1872), only when it did. */
+      scoreMove?: ScoreMove;
       /** How many of the load are the carrier's own coins (FB-11), by coin only; only when above 0. */
       coins?: number;
     }
@@ -152,6 +154,8 @@ export type CarriedLoad =
       over: boolean;
       overMax: string;
       bonuses?: CarryBonus[];
+      /** The score that moved the limit (#1872), only when it did. */
+      scoreMove?: ScoreMove;
       /** How many of the treasure load are the carrier's own coins (FB-11); only when above 0. */
       coins?: number;
     };
@@ -159,6 +163,13 @@ export type CarriedLoad =
 /** One worn or held item that raises the limit (eq-6): its name and by how much, in the mode's unit. */
 export interface CarryBonus {
   name: string;
+  amount: number;
+}
+
+/** What a score does to the limit (`scoreLimit`): the ability, the score, and by how much in the mode's unit (never 0). */
+export interface ScoreMove {
+  ability: string;
+  score: number;
   amount: number;
 }
 
@@ -362,6 +373,19 @@ const withCoins = (coins: number) => (coins > 0 ? { coins } : {});
 const withBonuses = (bonuses: CarryBonus[]) => (bonuses.length > 0 ? { bonuses } : {});
 const bonusTotal = (bonuses: CarryBonus[]) => bonuses.reduce((sum, b) => sum + b.amount, 0);
 
+// twin: private.score_limit_add (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
+/** What the score does to the limit (07 `scoreLimit`): the row with the highest `min` it reaches; null below the lowest, for 0, or with no rule or score. */
+export function limitFromScore(rule: ScoreLimit | undefined, score: number | null): ScoreMove | null {
+  if (!rule || score === null) return null;
+  const amount = rule.table.filter((row) => row.min <= score).at(-1)?.add ?? 0;
+  return amount === 0 ? null : { ability: rule.ability, score, amount };
+}
+
+/** The slots a purse takes (07 `coinsPerSlot`): all coins together, a part of a slot a whole one; none without the field. */
+const coinSlots = (coins: number, coinsPerSlot: number | undefined) => (coinsPerSlot === undefined ? 0 : Math.ceil(coins / coinsPerSlot));
+
+const withScoreMove = (scoreMove: ScoreMove | null) => (scoreMove ? { scoreMove } : {});
+
 /** What the carried containers add to the max and to every tier, when containers add capacity. */
 function addedByContainers(lines: LoadLine[], rules: EncumbranceRules, key: 'capacityCoin' | 'capacitySlots'): number {
   if (rules.containers !== 'add') return 0;
@@ -370,14 +394,14 @@ function addedByContainers(lines: LoadLine[], rules: EncumbranceRules, key: 'cap
 
 /**
  * The tiers as they stand for this carrier: every limit raised by what adds room (containers under `add`, carry
- * bonuses, eq-6). The one calculation the load's tier and the Burden pop-up's table both read.
+ * bonuses, eq-6) and moved by the score (#1872). The one calculation the load's tier and the Burden pop-up's table both read.
  */
 export function raisedTiers(tiers: Tier[], added: number): Tier[] {
   return tiers.map((tier) => ({ ...tier, max: tier.max + added }));
 }
 
-/** Raised by `added`, carried on the load only when something raised it. */
-const withAdded = (added: number) => (added > 0 ? { added } : {});
+/** Moved by `added`, carried on the load only when something moved it. */
+const withAdded = (added: number) => (added !== 0 ? { added } : {});
 
 function placeInTier(load: number, tiers: Tier[], added: number, hardMax: number | null) {
   const shifted = raisedTiers(tiers, added);
@@ -395,12 +419,14 @@ export function wornArmour(lines: LoadLine[], rules: EncumbranceRules): string {
   return rows.reduce((heaviest, row) => (ARMOUR_ROWS.indexOf(row) > ARMOUR_ROWS.indexOf(heaviest) ? row : heaviest), 'none');
 }
 
+// twin: private.load_tier_words (the same rule in SQL: change both, or say in pr-text.md why not; scripts/twin-check.mjs)
 /**
  * One carrier's load in the campaign's mode. In armour mode, the movement row follows the armour worn, and whether
  * treasure counts follows the GM's switch when set (`worn.carryingTreasure`, eq-3; treasureSwitch.ts), else the pack.
  * `purse` is the carrier's own coin (FB-11): in coin mode each coin weighs one, every kind alike; in armour mode the
- * coins are treasure, in the load as a treasure line is, and alone they suggest Carrying treasure (FB-13). Slot mode
- * counts no coin (the ticket names coin and armour).
+ * coins are treasure, in the load as a treasure line is, and alone they suggest Carrying treasure (FB-13); in slot mode
+ * they take slots by the pack's `coinsPerSlot` (#1872). `score` is the carrier's score of `rules.scoreLimit.ability`,
+ * which moves the most and every tier in every mode (#1872).
  */
 export function carriedLoad(
   lines: LoadLine[],
@@ -408,20 +434,27 @@ export function carriedLoad(
   mode: EncumbranceMode,
   worn: { armour: string; carryingTreasure?: boolean | null } = { armour: wornArmour(lines, rules) },
   purse: Readonly<Record<string, number>> | null = null,
+  score: number | null = null,
 ): CarriedLoad {
   const coins = coinCount(purse);
   const counted = countedLines(lines);
   // Worn or held items that raise the limit (eq-6): the max and every tier, like a bag that adds room.
   const bonuses = carryBonuses(lines);
+  const scoreMove = limitFromScore(rules.scoreLimit, score);
+  const raised = bonusTotal(bonuses) + (scoreMove?.amount ?? 0);
+  const slotsOfCoin = coinSlots(coins, rules.slot?.coinsPerSlot);
 
-  if (mode === 'slot' && rules.slot?.bands) return bandedLoad(counted, lines, rules, rules.slot.bands, rules.slot.overMax, bonuses);
+  if (mode === 'slot' && rules.slot?.bands) {
+    const added = addedByContainers(counted, rules, 'capacitySlots') + raised;
+    return { ...bandedLoad(counted, lines, rules.slot.bands, rules.slot.overMax, slotsOfCoin, added), ...withBonuses(bonuses), ...withScoreMove(scoreMove) };
+  }
   if (mode === 'slot' && rules.slot) {
-    const load = counted.reduce((sum, l) => sum + (bagFill(l, lines, 'slot')?.weight ?? plainWeight(l, 'slot')), 0);
-    const added = addedByContainers(counted, rules, 'capacitySlots') + bonusTotal(bonuses);
+    const load = counted.reduce((sum, l) => sum + (bagFill(l, lines, 'slot')?.weight ?? plainWeight(l, 'slot')), 0) + slotsOfCoin;
+    const added = addedByContainers(counted, rules, 'capacitySlots') + raised;
     // The bar is full at the last tier's limit (baseSlots is kept for later modifiers; ruled 2026-10-23).
     const last = rules.slot.tiers.at(-1)?.max ?? null;
     const hardMax = last === null ? null : last + added;
-    return { mode: 'slot', load, capacity: hardMax, ...placeInTier(load, rules.slot.tiers, added, hardMax), overMax: rules.slot.overMax, ...withBonuses(bonuses), ...withAdded(added) };
+    return { mode: 'slot', load, capacity: hardMax, ...placeInTier(load, rules.slot.tiers, added, hardMax), overMax: rules.slot.overMax, ...withBonuses(bonuses), ...withScoreMove(scoreMove), ...withAdded(added) };
   }
 
   if (mode === 'coin' && rules.coin) {
@@ -432,9 +465,9 @@ export function carriedLoad(
       bagFill(l, lines, 'coin')?.weight ?? (l.container?.fixedWeightCoin !== undefined ? l.container.fixedWeightCoin * l.qty : plainWeight(l, 'coin'));
     const misc = counted.some((l) => l.weightCoin === null && !sealed(l) && coin.miscGearCategories.includes(l.category));
     const load = counted.reduce((sum, l) => sum + weightOf(l), 0) + (misc ? coin.miscGearCoin : 0) + coins;
-    const added = addedByContainers(counted, rules, 'capacityCoin') + bonusTotal(bonuses);
+    const added = addedByContainers(counted, rules, 'capacityCoin') + raised;
     const hardMax = coin.maxLoadCoin === null ? null : coin.maxLoadCoin + added;
-    return { mode: 'coin', load, capacity: hardMax, ...placeInTier(load, coin.tiers, added, hardMax), overMax: coin.overMax, ...withBonuses(bonuses), ...withAdded(added), ...withCoins(coins) };
+    return { mode: 'coin', load, capacity: hardMax, ...placeInTier(load, coin.tiers, added, hardMax), overMax: coin.overMax, ...withBonuses(bonuses), ...withScoreMove(scoreMove), ...withAdded(added), ...withCoins(coins) };
   }
 
   if (mode === 'armour' && rules.armour) {
@@ -445,7 +478,7 @@ export function carriedLoad(
     const treasureSuggested = treasure.length > 0 || coins > 0;
     const carriesTreasure = worn.carryingTreasure ?? treasureSuggested;
     const row = rules.armour.movement.find((r) => r.armour === worn.armour) ?? null;
-    const capacity = rules.armour.maxLoadCoin === null ? null : rules.armour.maxLoadCoin + bonusTotal(bonuses);
+    const capacity = rules.armour.maxLoadCoin === null ? null : rules.armour.maxLoadCoin + raised;
     return {
       mode: 'armour',
       load,
@@ -456,6 +489,7 @@ export function carriedLoad(
       over: capacity !== null && load > capacity,
       overMax: '',
       ...withBonuses(bonuses),
+      ...withScoreMove(scoreMove),
       ...withCoins(coins),
     };
   }
@@ -557,14 +591,15 @@ export function bandLoad(id: BandId, name: string, load: number, tiers: Tier[], 
 
 /**
  * The load with slot bands: what's equipped (worn or in hand) in the equipped band, everything else carried in the
- * stowed band (containers that add capacity, and carry bonuses (eq-6), add it there). The slower band's tier is the load's tier, named for
+ * stowed band, the coin's slots with it (#1872; containers that add capacity, carry bonuses (eq-6) and the score move
+ * the limit there: `added`). The slower band's tier is the load's tier, named for
  * its band ("Stowed 12 / 16"), so the one speed function (`speedOf`) reads it as for one list; over in either is over.
  */
-function bandedLoad(counted: LoadLine[], all: LoadLine[], rules: EncumbranceRules, bands: SlotBands, overMax: string, bonuses: CarryBonus[]): CarriedLoad {
+function bandedLoad(counted: LoadLine[], all: LoadLine[], bands: SlotBands, overMax: string, slotsOfCoin: number, added: number): Extract<CarriedLoad, { mode: 'coin' | 'slot' }> {
   // A bag by fill weighs that (eq-5), as with one list.
   const sum = (lines: LoadLine[]) => lines.reduce((total, l) => total + (bagFill(l, all, 'slot')?.weight ?? plainWeight(l, 'slot')), 0);
   const equipped = bandLoad('equipped', bands.names.equipped, sum(counted.filter((l) => l.equipped)), bands.equipped);
-  const stowed = bandLoad('stowed', bands.names.stowed, sum(counted.filter((l) => !l.equipped)), bands.stowed, addedByContainers(counted, rules, 'capacitySlots') + bonusTotal(bonuses));
+  const stowed = bandLoad('stowed', bands.names.stowed, sum(counted.filter((l) => !l.equipped)) + slotsOfCoin, bands.stowed, added);
   const list = [equipped, stowed];
   const over = list.some((b) => b.over);
   const known = list.filter((b) => b.speed !== null);
@@ -574,7 +609,7 @@ function bandedLoad(counted: LoadLine[], all: LoadLine[], rules: EncumbranceRule
   const setter = slowest ?? stowed;
   const tier = over || !setter.tier ? null : { ...setter.tier, label: setter.tier.label || `${setter.name} ${setter.load} / ${setter.capacity}` };
   const capacity = equipped.capacity !== null && stowed.capacity !== null ? equipped.capacity + stowed.capacity : null;
-  return { mode: 'slot', load: equipped.load + stowed.load, capacity, tier, over, overMax, bands: list, setsSpeed, ...withBonuses(bonuses) };
+  return { mode: 'slot', load: equipped.load + stowed.load, capacity, tier, over, overMax, bands: list, setsSpeed };
 }
 
 /**

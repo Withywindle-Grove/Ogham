@@ -70,6 +70,8 @@ import { diceAverage, diceRange, diceTimes, diceWithoutCoin, outsideDice } from 
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, loadInventorySettings, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
+import type { ScoreRecord } from '../modules/characters/scores.ts';
+import { loadLimitScores } from '../modules/inventory/limitScores.ts';
 import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
 import { isContainer } from '../modules/inventory/packView.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
@@ -354,10 +356,11 @@ export function StartingGear({
 
   // What the character already has, the class checks, the campaign's encumbrance mode and the GM's Carrying treasure
   // switch (C-D2; unread follows the pack, as the Pack tab does): read again after each change.
-  const [pack, setPack] = useState<{ context: EquipContext | null; lines: InventoryLine[]; readAt: number; mode: EncumbranceMode; treasureSwitch: TreasureSwitch; purse: Coins | null } | null>(null);
+  const [pack, setPack] = useState<{ context: EquipContext | null; lines: InventoryLine[]; readAt: number; mode: EncumbranceMode; treasureSwitch: TreasureSwitch; purse: Coins | null; scores: ScoreRecord | null } | null>(null);
   // Whether the pack has been read once, and who waits for that (Next tapped before it, #1986).
   const packRead = useRef(false);
   const packWaits = useRef<(() => void)[]>([]);
+  const encumbrance = setting.encumbrance;
   const endPackWaits = () => {
     packRead.current = true;
     for (const go of packWaits.current.splice(0)) go();
@@ -365,25 +368,25 @@ export function StartingGear({
   useEffect(() => {
     let current = true;
     const readAt = gearClock();
-    void Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId), loadInventorySettings(db, character.campaignId), loadTreasureSwitch(db, character.id).catch(() => null), loadPurse(db, character.campaignId, character.id).catch(() => null)]).then(([context, inventory, settings, treasureSwitch, purse]) => {
+    void Promise.all([loadEquipContext(db, user.id, character.campaignId, character.id), loadInventory(db, character.campaignId), loadInventorySettings(db, character.campaignId), loadTreasureSwitch(db, character.id).catch(() => null), loadPurse(db, character.campaignId, character.id).catch(() => null), loadLimitScores(db, character.campaignId, encumbrance, character.id).catch(() => null)]).then(([context, inventory, settings, treasureSwitch, purse, scores]) => {
       if (!current) return;
-      setPack({ context, lines: (inventory?.lines ?? []).filter((l) => l.actorId === character.id), readAt, mode: settings?.mode ?? 'none', treasureSwitch, purse });
+      setPack({ context, lines: (inventory?.lines ?? []).filter((l) => l.actorId === character.id), readAt, mode: settings?.mode ?? 'none', treasureSwitch, purse, scores: scores?.get(character.id) ?? null });
     }).catch(() => current && endPackWaits());
     return () => {
       current = false;
     };
-  }, [db, user.id, character.campaignId, character.id, packTick]);
+  }, [db, user.id, character.campaignId, character.id, packTick, encumbrance]);
   // Each opening of the step reads the record again, and does what it still owes the pack.
   const openStep = useEffectEvent(() => void openGear(gear));
   useEffect(() => openStep(), [db, user.id, character.campaignId, character.id]);
   // The pack with what is still on its way: the load, the hands and the bags as the taps leave them.
   const mine = pack ? packWith(pack.lines, owedSince(gear, record, pack.readAt), gear.itemOf, { campaignId: character.campaignId, actorId: character.id }) : [];
   const mode = pack?.mode ?? 'none';
-  const rules = setting.encumbrance;
+  const rules = encumbrance;
   // The load tier, live (cr-14): what the pack holds now, in the campaign's mode, as the Pack screen counts it (C-D1).
   const treasureSwitch = pack?.treasureSwitch ?? null;
   // Their own coin weighs too (FB-11): a draft has none, an approved character's purse counts.
-  const load: CarriedLoad = readCarried({ campaign: characterLoad(rules, mode, character.id, treasureSwitch), lines: mine, carrierId: character.id, purse: pack?.purse ?? null }).load;
+  const load: CarriedLoad = readCarried({ campaign: characterLoad(rules, mode, character.id, treasureSwitch), lines: mine, carrierId: character.id, purse: pack?.purse ?? null, scores: pack?.scores ?? null }).load;
   const hasBackpack = mine.find(isContainer) ?? null;
   const asLine = (piece: KitPiece<ResolvedEntry>, n: number) =>
     ({ id: `kit-${n}`, name: piece.name, details: piece.data, sourceEntryId: piece.item.packEntryId, equipped: true }) as unknown as InventoryLine;

@@ -45,6 +45,7 @@ import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, open
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { holdsMark, linksOpenToPlayers, linkTargets, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
+import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
 
@@ -6985,10 +6986,12 @@ export function createFakeDb(): FakeWorld {
   // Like the database (supabase/migrations/…_dec_6b_purse_commands.sql): the purse commands. Who is asking is checked
   // first (refused as "not allowed", so a refusal never says what an unreadable purse holds); a purse never goes below
   // zero ("<Name> has <n> <coin>.", code GR422, with its detail); the same request sent again changes nothing.
-  const purseOf = (campaign: unknown, actor: unknown, location: unknown): Row | undefined =>
-    (actor ? 1 : 0) + (location ? 1 : 0) !== 1
+  const purseOf = (campaign: unknown, actor: unknown, location: unknown): Row | undefined => {
+    withPurseRows(); // the real triggers make a purse with its character, before anyone reads it
+    return (actor ? 1 : 0) + (location ? 1 : 0) !== 1
       ? undefined
       : tables.purses.find((p) => p.campaign_id === campaign && (actor ? p.actor_id === actor : p.location_id === location));
+  };
   const actorOfPurse = (p: Row) => (p.actor_id ? tables.actors.find((a) => a.id === p.actor_id) : undefined);
   // An archived character's purse follows its pack: only the GM changes it (the lead, 2026-11-13).
   const ownsPurse = (p: Row) => !!p.actor_id && isMemberOf(p.campaign_id) && purseOwner(p) === me() && actorOfPurse(p)?.status !== 'archived' && actorOfPurse(p)?.approval === 'approved';
@@ -8335,6 +8338,7 @@ export function createFakeDb(): FakeWorld {
     if (table === 'campaign_pack_secrets') withSecretsRows();
     if (table === 'character_lights') withLightRows();
     if (table === 'purses') withPurseRows();
+    if (table === 'carrier_loads') withLoadWords(tables as unknown as Record<string, Row[]>);
     if (table === 'marching_orders') withMarchingRows();
     if (table === 'party_groups' || table === 'party_group_members') withGroupRows();
     if (table === 'character_rests') withRestRows();
