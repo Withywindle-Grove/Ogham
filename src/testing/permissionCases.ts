@@ -162,6 +162,7 @@ import { setSpellBook } from '../modules/characters/spellBook.ts';
 import { giveFind, undoFind } from '../modules/expedition/findSend.ts';
 import { destroyTreasure, giveOutside } from '../modules/expedition/hoardUnits.ts';
 import { showItemTruth } from '../modules/expedition/itemTruth.ts';
+import { putAddedAway, takeBackAdded, type AddedNote } from '../modules/inventory/addedNotes.ts';
 import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin, type Coins, type TakeFrom } from '../modules/inventory/purse.ts';
 import { divideStash } from '../modules/inventory/stashDivide.ts';
 import { redoCreation, type RedoChoice } from '../modules/characters/redo.ts';
@@ -479,9 +480,12 @@ export interface CaseWorld {
   /**
    * A purse holding exactly this coin (December step 6b): Wren's, Ash's, the Party stash's, or (`fallen`) a new approved
    * character of Player B's who is dead, so its purse is open to the other players (ruled 2026-10-29), or
-   * (`archived`) a new archived character of Player A's, whose purse only the GM changes.
+   * (`archived`) a new archived character of Player A's, whose purse only the GM changes, or (`pip`) a new hireling of
+   * Player A's.
    */
-  freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived', coins: Coins): Promise<TakeFrom>;
+  freshCoins(on: 'wren' | 'ash' | 'stash' | 'fallen' | 'archived' | 'pip', coins: Coins): Promise<TakeFrom>;
+  /** The GM's open note on Player A, who just added coin to Wren's purse (#1825). */
+  freshAddedNote(): Promise<Pick<AddedNote, 'playerUserId' | 'through'> & { campaignId: string }>;
 }
 
 /**
@@ -791,7 +795,19 @@ export const permissionCases: PermissionCase[] = [
   // December step 6b: purses (ruling pk-6; docs/03, the rows of `purse.add` and `purse.remove`, `purse.spend` and `purse.give`, and `purse.take`, with the Down or dead exception).
   rule('the GM can give coin to a character', 'gm', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), true),
   rule('the GM can give coin to the Party stash', 'gm', addCoin, async (w) => ({ to: await w.freshCoins('stash', {}), coins: { bit: 4 } }), true),
-  rule("a player can't make coin from nothing", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), false),
+  // PLT10 (#1825): a player adds coin to their own character's purse, at once, and to no other; the GM's note on it.
+  rule("a player can add coin to their own character's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), true),
+  rule("a player can't add coin to someone else's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('ash', {}), coins: { heron: 40 } }), false),
+  rule("a player can't add coin to the Party stash", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('stash', {}), coins: { heron: 40 } }), false),
+  rule("a player can't add coin to their hireling's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('pip', {}), coins: { heron: 40 } }), false),
+  rule("a player can't add coin to their archived character's purse", 'playerA', addCoin, async (w) => ({ to: await w.freshCoins('archived', {}), coins: { heron: 40 } }), false),
+  rule("an outsider can't add coin to anyone's purse", 'outsider', addCoin, async (w) => ({ to: await w.freshCoins('wren', {}), coins: { heron: 40 } }), false),
+  rule('the GM can put away the note on what a player added', 'gm', putAddedAway, (w) => w.freshAddedNote(), true),
+  rule("a player can't put away the note on what they added", 'playerA', putAddedAway, (w) => w.freshAddedNote(), false),
+  rule("an outsider can't put away the note on what a player added", 'outsider', putAddedAway, (w) => w.freshAddedNote(), false),
+  rule('the GM can take back what a player added', 'gm', takeBackAdded, (w) => w.freshAddedNote(), true),
+  rule("a player can't take back what another player added", 'playerB', takeBackAdded, (w) => w.freshAddedNote(), false),
+  rule("an outsider can't take back what a player added", 'outsider', takeBackAdded, (w) => w.freshAddedNote(), false),
   // K16b: the GM sends a find (pk-12), and the GM alone takes a send back (public.undo_find).
   rule('the GM can send a find to a character', 'gm', giveFind, async (w) => ({ campaignId: w.campaignId, to: w.wren.id, placeId: (await w.freshPlace()).placeId!, things: [{ name: 'A silver hook', qty: 1 }], coins: {}, rows: [] }), true),
   rule("a player can't send a find", 'playerA', giveFind, async (w) => ({ campaignId: w.campaignId, to: w.wren.id, placeId: (await w.freshPlace()).placeId!, things: [{ name: 'A silver hook', qty: 1 }], coins: {}, rows: [] }), false),

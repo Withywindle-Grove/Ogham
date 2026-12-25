@@ -157,6 +157,8 @@ export const SKIP_TABLES = [
   'player_notes',
   // M3 (#1664): the pictures each player put away, one of a kind for each player too.
   'picture_put_aways',
+  // #1825: up to which line of the log the GM put a player's note away; the copy has none of those lines.
+  'added_note_marks',
   // M8 of the Scene build (#1660): votes and secret ballots. The copy folds every player into one account, which would
   // then read each player's ballot; and a vote without its ballots says nothing.
   'scene_votes',

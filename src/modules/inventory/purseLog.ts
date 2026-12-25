@@ -32,6 +32,8 @@ export const spendSentence: LogSentence = (entry, words) => {
 export const addCoinSentence: LogSentence = (entry, words) => {
   const { purseWhose, gaining } = sidesOf(entry, words);
   const to = purseWhose(gaining);
+  // A player's own add (PLT10): "Wren gained 30 herons". Only the character's player, or the GM, adds to a purse.
+  if (entry.main.actorUserId !== null && words.names.gms && !words.names.gms.has(entry.main.actorUserId)) return `${words.capital(to ?? 'someone')} gained ${words.coinAmount()}`;
   return to === 'the stash' ? `${words.gm} put ${words.coinAmount()} in the stash` : `${words.gm} gave ${to ?? 'someone'} ${words.coinAmount()}`;
 };
 

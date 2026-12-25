@@ -22,7 +22,7 @@
 //  10. The Fable review of 2026-11-13: an Undo files its reversals under its own id, so the reversal-lines trick makes
 //      no coin; a forged action is refused to the player and the GM; a player's and the GM's ordinary Undos work, and a
 //      player can't undo the GM's add or a reversal; the GM's moves log both sides; a repeated give or take changes
-//      nothing twice; a player can't call the GM's add; a hireling's purse is its employer's; Undo goes by the purses
+//      nothing twice; a player adds to their own character's purse alone (#1825); a hireling's purse is its employer's; Undo goes by the purses
 //      as they are now (archived, a receiver archived since, a character passed to another player).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { taggedDb } from '../../src/core/eventTags.ts';
@@ -473,10 +473,13 @@ describe("10. the Fable review of 2026-11-13: Undo can't make or lose coin, and 
     }
   });
 
-  it('a player calling the GM\'s add is refused', async () => {
-    const { error } = (await tagged(world.playerA, 'purse.add').db.rpc('purse_add', { campaign: world.campaignId, actor: world.wrenId, location: null, coins: { heron: 99 } })) as Answer;
-    expect(error?.code).toBe('42501');
-    expect(await coinsOf(world.wrenId)).toEqual({ heron: 30, bit: 4 });
+  it("a player's add goes into their own character's purse, and into nobody else's", async () => {
+    const addTo = (actor: string) => tagged(world.playerA, 'purse.add').db.rpc('purse_add', { campaign: world.campaignId, actor, location: null, coins: { heron: 99 } }) as unknown as Promise<Answer>;
+    const before = await coinsOf(world.ashId);
+    expect((await addTo(world.ashId)).error?.code).toBe('42501');
+    expect(await coinsOf(world.ashId)).toEqual(before);
+    expect((await addTo(world.wrenId)).error).toBeNull();
+    expect(await coinsOf(world.wrenId)).toEqual({ heron: 129, bit: 4 });
   });
 
   it("a hireling's purse is its employer's to spend and give to, not another player's", async () => {

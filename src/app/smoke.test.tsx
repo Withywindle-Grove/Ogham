@@ -6363,19 +6363,12 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(sections.getAllByRole('button').map((b) => b.textContent)).toEqual(['Player', 'Scene', 'Pack', 'Log']);
   });
 
-  it("a player's one-off waits for the GM; the GM approves it from its sheet in Waiting for you, also adding it to the homebrew", async () => {
-    const { gm } = packWorld('coin');
+  it("a player's one-off that waited before #1825 still waits; the GM approves it from its sheet in Waiting for you, also adding it to the homebrew", async () => {
+    const { gm, wren, line } = packWorld('coin');
+    line(wren, 'Mossy idol', { weight_coin: 15, approval: 'pending' });
     const user = openApp();
     await openPack(user);
-    // The foot's Make an item opens the make sheet (85-D1, MG-2): it never pays; a player's goes to the GM.
-    await user.click(screen.getByRole('button', { name: 'Make an item' }));
-    await user.type(await screen.findByLabelText('Name'), 'Mossy idol');
-    await user.clear(screen.getByLabelText('Weight in coins'));
-    await user.type(screen.getByLabelText('Weight in coins'), '15');
-    await user.click(screen.getByRole('button', { name: 'Send to the GM' }));
-    await waitFor(() => expect(world.tables.inventory_lines).toMatchObject([{ name: 'Mossy idol', approval: 'pending', how_got: 'found', cost: '' }]));
-    // It isn't in the pack and counts for nothing until approved; the player is told, and sees it waiting.
-    expect(await screen.findByText('Sent to the GM for approval.')).toBeTruthy();
+    // It isn't in the pack and counts for nothing until approved; the player sees it waiting.
     expect(screen.queryByRole('region', { name: 'Carried loose' })).toBeNull();
     expect(screen.getByText(/^0 of 1,000 coins/, { ignore: 'script, style, [hidden] *' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /1 item waiting for the GM/ })).toBeTruthy();
@@ -6516,13 +6509,14 @@ describe('the Pack tab (M4 step 4)', () => {
     expect(world.tables.inventory_lines[0]).toMatchObject({ name: 'Bone whistle', approval: 'pending' });
   });
 
-  it('with "One-off items need approval" off, a player\'s one-off counts at once', async () => {
+  // Purpose (#1825): also in a campaign that still stores the old "One-off items need approval" as on.
+  it("a player's one-off counts at once", async () => {
     const { campaign } = packWorld('coin');
-    Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!.settings as object, { oneOffApproval: false });
+    Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!.settings as object, { oneOffApproval: true });
     const user = openApp();
     await openPack(user);
     // Add item's "Not here? Make an item" opens the same make sheet, the search's words as its name (85-C1, 85-D1);
-    // with approval off nothing waits, so the accent is Add, not Send to the GM.
+    // nothing waits, so the accent is Add, not Send to the GM.
     await user.click(screen.getByRole('button', { name: 'Add item' }));
     await user.type(await screen.findByLabelText('Search items'), 'Mossy idol');
     await user.click(screen.getByRole('button', { name: 'Not here? Make an item' }));

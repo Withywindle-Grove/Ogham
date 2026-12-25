@@ -19,6 +19,7 @@ import { forceMarch, toGroupLost, toTravelGroup } from '../../src/modules/expedi
 import { toWeatherRoll } from '../../src/modules/expedition/weatherPlay.ts';
 import { toMarchingOrder } from '../../src/modules/expedition/marchingPlay.ts';
 import { toCharacterStatus } from '../../src/modules/expedition/statusPlay.ts';
+import { loadAddedNotes } from '../../src/modules/inventory/addedNotes.ts';
 import { answerRequest, loadRequests, sendRequest, toRequest } from '../../src/modules/requests/requests.ts';
 import { replyRequest } from '../../src/modules/requests/townRequests.ts';
 import { loadSheetChanges } from '../../src/modules/characters/sheetChanges.ts';
@@ -677,8 +678,8 @@ beforeAll(async () => {
     },
     async freshCoins(on, coins) {
       // December step 6b: a purse holding exactly this coin; `fallen` is a new character of Player B's who is dead,
-      // `archived` a new archived character of Player A's.
-      let ref: { campaignId: string; actorId: string | null; locationId: string | null; ownerUserId: string | null; archived: boolean };
+      // `archived` a new archived character of Player A's, `pip` a new hireling of theirs.
+      let ref: { campaignId: string; actorId: string | null; locationId: string | null; ownerUserId: string | null; archived: boolean; kind?: string };
       if (on === 'fallen') {
         const fallen = await this.freshCharacter('playerB', 'approved');
         must(await world.admin.from('actors').update({ status: 'dead' }).eq('id', fallen.id).select('id'));
@@ -686,6 +687,10 @@ beforeAll(async () => {
       } else if (on === 'archived') {
         const kept = await this.freshCharacter('playerA', 'approved', true);
         ref = { campaignId: world.campaignId, actorId: kept.id, locationId: null, ownerUserId: kept.ownerUserId, archived: true };
+      } else if (on === 'pip') {
+        const hireling = { campaign_id: world.campaignId, kind: 'hireling', name: 'Pip the link-boy', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved' };
+        const pip = must(await world.admin.from('actors').insert(hireling).select('id').single()).id as string;
+        ref = { campaignId: world.campaignId, actorId: pip, locationId: null, ownerUserId: world.playerA.id, archived: false, kind: 'hireling' };
       } else {
         const carrier = await this.carrier(on);
         ref = { campaignId: carrier.campaignId, actorId: carrier.actorId, locationId: carrier.locationId, ownerUserId: carrier.ownerUserId, archived: carrier.archived };
@@ -693,6 +698,14 @@ beforeAll(async () => {
       const purse = ref.actorId ? world.admin.from('purses').update({ coins }).eq('actor_id', ref.actorId) : world.admin.from('purses').update({ coins }).eq('location_id', ref.locationId!);
       expect(must(await purse.select('id'))).toHaveLength(1);
       return { ...ref, downOrDead: on === 'fallen' };
+    },
+    async freshAddedNote() {
+      // PLT10 (#1825): Player A adds coin to Wren's purse, as the app does; the GM's note on it is open.
+      const db = taggedDb(world.playerA.db as unknown as Db, { type: 'purse.add', level: 'simple', requestId: crypto.randomUUID() });
+      const added = await db.rpc('purse_add', { campaign: world.campaignId, actor: world.wrenId, location: null as unknown as string, coins: { heron: 3 } });
+      if (added.error) throw added.error;
+      const [note] = (await loadAddedNotes(world.gm.db as unknown as Db, world.campaignId))!.filter((n) => n.playerUserId === world.playerA.id);
+      return { campaignId: world.campaignId, playerUserId: note!.playerUserId, through: note!.through };
     },
     async freshArmour(on, picked) {
       const carrier = await this.carrier(on);
