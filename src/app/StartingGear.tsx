@@ -70,7 +70,8 @@ import { diceAverage, diceRange, diceTimes, diceWithoutCoin, outsideDice } from 
 import type { CarriedLoad } from '../modules/inventory/encumbrance.ts';
 import { loadInventory, loadInventorySettings, type InventoryLine } from '../modules/inventory/inventory.ts';
 import { chargesOf } from '../modules/inventory/charges.ts';
-import { carrierLoad, isContainer } from '../modules/inventory/packView.ts';
+import { characterLoad, readCarried } from '../modules/inventory/carriedReading.ts';
+import { isContainer } from '../modules/inventory/packView.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { loadTreasureSwitch, type TreasureSwitch } from '../modules/inventory/treasureSwitch.ts';
 import { loadPurse, type Coins } from '../modules/inventory/purse.ts';
@@ -382,7 +383,7 @@ export function StartingGear({
   // The load tier, live (cr-14): what the pack holds now, in the campaign's mode, as the Pack screen counts it (C-D1).
   const treasureSwitch = pack?.treasureSwitch ?? null;
   // Their own coin weighs too (FB-11): a draft has none, an approved character's purse counts.
-  const load: CarriedLoad = carrierLoad(mine, character.id, rules, mode, treasureSwitch, pack?.purse ?? null);
+  const load: CarriedLoad = readCarried({ campaign: characterLoad(rules, mode, character.id, treasureSwitch), lines: mine, carrierId: character.id, purse: pack?.purse ?? null }).load;
   const hasBackpack = mine.find(isContainer) ?? null;
   const asLine = (piece: KitPiece<ResolvedEntry>, n: number) =>
     ({ id: `kit-${n}`, name: piece.name, details: piece.data, sourceEntryId: piece.item.packEntryId, equipped: true }) as unknown as InventoryLine;

@@ -330,7 +330,8 @@ export function carrierLines(lines: readonly InventoryLine[], carrierId: string,
 }
 
 /**
- * This carrier's load (spec carrier-load, C-D1): the one function every screen asks. From the pack's lines (the
+ * This carrier's load (spec carrier-load, C-D1): the inner step of `readCarried` (carriedReading.ts, #1084),
+ * which is what every screen asks. From the pack's lines (the
  * campaign's, or already the carrier's), the carrier's own, approved only (a one-off waiting for the GM counts for
  * nothing), none kept apart (animals, vehicles); the armour worn; and, in armour mode, the GM's Carrying treasure switch
  * (eq-3; null follows the pack). The switch is asked for, never defaulted, so a screen can't forget it; so is the
