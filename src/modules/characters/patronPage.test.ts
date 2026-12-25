@@ -6,11 +6,12 @@
 //   3. A patron with no printed entry reads from its fields; one with only its followers has no page.
 //   4. The rule on disfavour is the panel the patron's kind names, whole; with no name, or a panel this device does not
 //      hold or an option switched off, the magic chapter's own section; with neither, nothing.
+//   5. A spell the words name opens at the level of the patron's swap, also when an Update renamed the spell; else at 1.
 import { describe, expect, it } from 'vitest';
 import { patronWordsOf } from '../library/magicTabFields.ts';
 import type { CampaignSetting } from '../library/settingInPlay.ts';
 import { magicChapter } from './magicChapter.ts';
-import { disfavourRule, partsOf, patronPage } from './patronPage.ts';
+import { disfavourRule, partsOf, patronPage, swapLevel } from './patronPage.ts';
 import { readPatron } from './patrons.ts';
 
 type Entry = { kind: string; packEntryId: string; name: string; packId: string; data: Record<string, unknown>; optionOff?: string };
@@ -54,6 +55,14 @@ describe('the patron’s page', () => {
     // The app's own sentence about the GM's approval is creation's, never the patron's words.
     expect(JSON.stringify(page)).not.toContain('approv');
     expect(pageOf({ title: 'The Grey Wader', followers: { alignments: ['Neutral'] } })).toEqual({ byname: 'The Grey Wader', leaves: [] });
+  });
+});
+
+describe('the level of a spell the words name', () => {
+  it('5. is the swap’s, under the spell’s old name too, and 1 when no swap names it', () => {
+    const setting = settingOf([entry('spell', 'heron-sight', { replaces: ['heron-eye'] }), entry('spell', 'mire-grip', {}), entry('spell', 'glimmer', {})]);
+    const patron = { swaps: [{ level: 2, with: 'heron-eye', replaces: 'mire-grip' }] };
+    expect(['heron-sight', 'heron-eye', 'mire-grip', 'glimmer'].map((id) => swapLevel(patron, setting, id))).toEqual([2, 2, 2, 1]);
   });
 });
 

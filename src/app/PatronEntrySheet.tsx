@@ -7,7 +7,7 @@ import { isGm, type CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import type { ChapterPack } from '../modules/characters/magicChapter.ts';
-import { disfavourRule, patronPage, type PagePart } from '../modules/characters/patronPage.ts';
+import { disfavourRule, patronPage, swapLevel, type PagePart } from '../modules/characters/patronPage.ts';
 import type { Patron } from '../modules/characters/patrons.ts';
 import type { PatronStanding } from '../modules/characters/patronStanding.ts';
 import type { CharacterPlay } from '../modules/characters/playState.ts';
@@ -90,7 +90,7 @@ export function PatronEntrySheet({
     onOpen: (link) => {
       const entry = spellOf(link);
       if (isRule(link)) setAsked(true);
-      else if (entry) setSpell({ id: entry.packEntryId, level: patron.swaps.find((s) => s.with === entry.packEntryId || s.replaces === entry.packEntryId)?.level ?? 1 });
+      else if (entry) setSpell({ id: entry.packEntryId, level: swapLevel(patron, setting, entry.packEntryId) });
       else setReading(details?.(link, home) ?? null);
     },
   });

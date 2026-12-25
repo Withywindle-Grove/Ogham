@@ -33,6 +33,13 @@ export interface PatronPage {
   leaves: PatronLeaf[];
 }
 
+/** The level at which the patron gives or takes a spell its words name, a renamed spell found too; 1 when no swap says. */
+export function swapLevel(patron: Pick<Patron, 'swaps'>, setting: CampaignSetting, spellId: string): number {
+  const now = (id: string) => entryByRef(setting.all, 'spell', id) ?? id;
+  const asked = now(spellId);
+  return patron.swaps.find((s) => now(s.with) === asked || now(s.replaces) === asked)?.level ?? 1;
+}
+
 /** Blocks cut at their headings. */
 export function partsOf(blocks: readonly RuleBlock[]): PagePart[] {
   const parts: PagePart[] = [];
