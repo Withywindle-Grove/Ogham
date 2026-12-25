@@ -39,8 +39,6 @@ export interface Turning {
   targets: TurnTarget[] | null;
   /** Every kind the table names, in its order, one the turner cannot affect too (104-E9); null without a matrix. */
   kinds: (TurnTarget | TurnNever)[] | null;
-  /** The Hit Dice reached at all: the first and last columns with a target; null with no target. */
-  reach: { from: string; to: string } | null;
   /** A limit on attempts and when it comes back (`turning.uses`, else the ability's `uses`); null without. */
   uses: { count: number; per: string } | null;
   /** The pack's outcome words for the log's chips (`turning.outcomes`). */
@@ -112,7 +110,6 @@ export function turningOf(klass: Record<string, unknown> | null, level: number, 
     die: table?.die && !matrix ? table.die : dieIn(table?.description ?? null, words),
     targets,
     kinds,
-    reach: targets && targets.length > 0 ? { from: targets[0]!.column, to: targets[targets.length - 1]!.column } : null,
     uses: usesOf(turning.uses) ?? (ownUses ? { count: ownUses.uses, per: ownUses.refill } : null),
     outcomes: Array.isArray(turning.outcomes) ? turning.outcomes.flatMap((o) => text(o) ?? []) : [],
     note: text(turning.note) ?? '',

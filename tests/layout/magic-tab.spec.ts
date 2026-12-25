@@ -12,8 +12,9 @@
 //   4. A grey row's Cast looks unavailable, and its pop-up says why, for none left and for a withheld level.
 //   5. Long names, a word that cannot break, 999 castings, 30 spells, one spell and none stay inside the screen, with
 //      larger text too.
-//   6. The turning's tile, and Next rest for a class with no casting kind, stand under the row.
+//   6. Next rest, for a class with no casting kind, stands under the row.
 //   7. The GM's view of the tab is the same page.
+//   8. On a phone with larger text, no word of a tile breaks inside itself.
 // Everywhere: nothing scrolls sideways, and the page's layout and accessibility checks (contrast with them) find nothing.
 // Each run saves its picture (`layout-screens/2141-<frame>-<width>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -33,13 +34,13 @@ type Scheme = (typeof SCHEMES)[number];
 
 /** What stands on each frame: the query, and the tiles as a screen reader names them, after the portrait. */
 const FRAMES = [
-  { frame: 'A1-mage', phone: 'Q1-mage', query: 'embers=arcane', tiles: ['Memorise', 'Grimoire', 'Spellcasting'], red: [] },
-  { frame: 'A2-cleric', phone: 'Q2-cleric', query: 'embers=divine', tiles: ['Pray', 'Patron, favoured', 'Spellcasting'], red: [] },
-  { frame: 'A3-book-lost', phone: 'A3-book-lost', query: 'embers=arcane&books=lost', tiles: ['Memorise, a spell book is lost', 'Grimoire, a spell book is lost', 'Spellcasting'], red: [0, 1] },
-  { frame: 'A4-disfavour', phone: 'Q3-disfavour', query: 'embers=divine&patron=displeased', tiles: ['Pray, in disfavour', 'Patron, in disfavour', 'Spellcasting'], red: [0, 1] },
-  { frame: 'A5-no-patron', phone: 'Q4-no-patron', query: 'embers=divine&noPatron=1', tiles: ['Pray', 'Spellcasting'], red: [] },
-  { frame: 'A6-circle', phone: 'A6-circle', query: 'embers=divine&patronKind=circle', tiles: ['Pray', 'Circle, favoured', 'Spellcasting'], red: [] },
-  { frame: 'A7-circle-disfavour', phone: 'Q5-circle-disfavour', query: 'embers=divine&patronKind=circle&patron=displeased', tiles: ['Pray, in disfavour', 'Circle, in disfavour', 'Spellcasting'], red: [0, 1] },
+  { frame: 'A1-mage', phone: 'Q1-mage', query: 'embers=arcane', tiles: ['Memorise', 'Grimoire', 'Arcana', 'Spellcasting'], red: [] },
+  { frame: 'A2-cleric', phone: 'Q2-cleric', query: 'embers=divine', tiles: ['Pray', 'Patron, favoured', 'Divinity', 'Spellcasting'], red: [] },
+  { frame: 'A3-book-lost', phone: 'A3-book-lost', query: 'embers=arcane&books=lost', tiles: ['Memorise, a spell book is lost', 'Grimoire, a spell book is lost', 'Arcana', 'Spellcasting'], red: [0, 1] },
+  { frame: 'A4-disfavour', phone: 'Q3-disfavour', query: 'embers=divine&patron=displeased', tiles: ['Pray, in disfavour', 'Patron, in disfavour', 'Divinity', 'Spellcasting'], red: [0, 1] },
+  { frame: 'A5-no-patron', phone: 'Q4-no-patron', query: 'embers=divine&noPatron=1', tiles: ['Pray', 'Divinity', 'Spellcasting'], red: [] },
+  { frame: 'A6-circle', phone: 'A6-circle', query: 'embers=divine&patronKind=circle', tiles: ['Pray', 'Circle, favoured', 'Divinity', 'Spellcasting'], red: [] },
+  { frame: 'A7-circle-disfavour', phone: 'Q5-circle-disfavour', query: 'embers=divine&patronKind=circle&patron=displeased', tiles: ['Pray, in disfavour', 'Circle, in disfavour', 'Divinity', 'Spellcasting'], red: [0, 1] },
 ] as const;
 
 async function openMagic(page: Page, scheme: Scheme, query: string, larger = false) {
@@ -191,21 +192,16 @@ for (const width of [1180, 375] as const) {
         await save(page, 'messy-larger', scheme);
       });
 
-      for (const { name, query, button } of [
-        { name: 'turning', query: 'embers=divine&magicPage=frame&turning=1', button: 'Turn' },
-        { name: 'no-kind', query: 'embers=none', button: 'Memorise' },
-      ]) {
-        test(`6. ${name}: the tile kept from the page before is under the row (${width}, ${scheme})`, async ({ page }) => {
-          await openMagic(page, scheme, query);
-          const kept = page.getByRole('group', { name: 'More magic' });
-          await expect(kept.getByRole('button', { name: button, exact: true })).toBeVisible();
-          const [row, tile, list] = [await boxOf(tileRow(page)), await boxOf(kept.locator('.tile').first()), await boxOf(page.locator('.prepared-spells'))];
-          expect(tile.y, 'under the row').toBeGreaterThanOrEqual(row.y + row.height);
-          expect(list.y, 'over the list').toBeGreaterThanOrEqual(tile.y + tile.height);
-          await sound(page);
-          await save(page, name, scheme);
-        });
-      }
+      test(`6. no casting kind: the tile kept from the page before is under the row (${width}, ${scheme})`, async ({ page }) => {
+        await openMagic(page, scheme, 'embers=none');
+        const kept = page.getByRole('group', { name: 'More magic' });
+        await expect(kept.getByRole('button', { name: 'Memorise', exact: true })).toBeVisible();
+        const [row, tile, list] = [await boxOf(tileRow(page)), await boxOf(kept.locator('.tile').first()), await boxOf(page.locator('.prepared-spells'))];
+        expect(tile.y, 'under the row').toBeGreaterThanOrEqual(row.y + row.height);
+        expect(list.y, 'over the list').toBeGreaterThanOrEqual(tile.y + tile.height);
+        await sound(page);
+        await save(page, 'no-kind', scheme);
+      });
 
       test(`7. the GM's view of it is the same page (${width}, ${scheme})`, async ({ page }) => {
         if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
@@ -223,4 +219,23 @@ for (const width of [1180, 375] as const) {
       });
     });
   }
+}
+
+for (const { phone, query, tiles } of FRAMES) {
+  test(`8. larger text at 375 px: each tile's word is whole on one line (${phone})`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openMagic(page, 'light', query, true);
+    const words = await allOf(tileRow(page).locator('.raised-tile__word'), { atLeast: tiles.length });
+    for (const word of words) {
+      // The word's own text, not its box: a word that breaks inside itself has two lines.
+      const lines = await word.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+      });
+      expect(lines, `"${await word.textContent()}" on one line`).toBe(1);
+    }
+    await sound(page);
+    await save(page, `${phone}-larger`, 'light');
+  });
 }

@@ -265,9 +265,13 @@ Casting and choosing spells take as few taps as possible. The specs: `specs/magi
   | Memorise, or Pray | The spells for the next rest (below) |
   | Grimoire | An arcane caster's spell books |
   | Patron, or Circle | A divine caster's patron, in the pack's word for its kind |
+  | Arcana | The packs' downtime activities that an arcane caster has (07, Downtime) |
+  | Divinity | Turn the undead, the class's powers with a number of uses, then a divine caster's downtime activities. A class that turns has it whatever its kind of magic. With one power and no activity it opens that power at once |
   | Spellcasting | One open book (specs/magic-tab.md, MGT13): the packs' own chapters word for word, the setting's first, for this kind of caster; and the spell lists the character may use, by level |
 
-  Memorise or Pray turns red with the tile that is the cause: Patron while the patron is displeased, Grimoire while a book is lost or destroyed. Two older tiles stand under the row until their own tickets: **Next rest** for a class with no `castingType` (#2145), and **Turn the undead** (#2142). Arcana and Divinity are not built (#2142).
+  Memorise or Pray turns red with the tile that is the cause: Patron while the patron is displeased, Grimoire while a book is lost or destroyed. One older tile stands under the row until its own ticket: **Next rest** for a class with no `castingType` (#2145).
+
+  A power's **Use** spends one use, with no toast; Undo is in the log. An activity's button says that downtime is not in the app yet, and stores nothing.
 
 - **The spells ready** are one list, by level and then in the order chosen, one row each: the pin star, the name, its level, duration and range, an ember for each casting, **Cast**. A spell chosen more than once is one row (mm-1). With none left, or with its level withheld by the patron, the row keeps its place and is grey, and Cast says why. An at-will glimmer has no ember and says "at will".
 - **A caster of minor spells only** (pp-13; 07 `spellcasting.known.listId`: a class given `known` by a patch, with no spell list or slots of its own) picks its minor spells at creation from the list `known.listId` names, by `known.byLevel`; the full sheet's Magic section shows them on that list's tab; it has no Magic tab, no spell book, no slots and no casting status. Level-up offers its next minor spells the same way: from the list `known.listId` names, by `known.byLevel` (mg-3, mg-11; #833, #834, #688).

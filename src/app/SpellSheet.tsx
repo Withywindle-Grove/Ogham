@@ -54,6 +54,7 @@ function CastSheet({
   countInWords = false,
   star,
   roll,
+  opening = [],
   facts,
   blocks,
   source,
@@ -70,6 +71,8 @@ function CastSheet({
   star?: ReactNode;
   /** What the player rolls at the table, first under the head (104-E9). */
   roll?: ReactNode;
+  /** Words of the text that stand before the facts (104-E2). */
+  opening?: readonly RuleBlock[] | undefined;
   facts: readonly Fact[];
   blocks: readonly RuleBlock[];
   source: string;
@@ -102,9 +105,10 @@ function CastSheet({
           </p>
         )}
         {roll}
+        {opening.length > 0 && <RuleText blocks={opening} />}
         <Facts facts={facts} />
         {blocks.length > 0 && <RuleText blocks={blocks} />}
-        {facts.length === 0 && blocks.length === 0 && !roll && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
+        {opening.length === 0 && facts.length === 0 && blocks.length === 0 && !roll && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
         {children}
         {source && <p className="book-source">{source}</p>}
         {foot && <div className="dialog__actions cast-sheet__foot">{foot}</div>}
@@ -225,6 +229,8 @@ export interface PowerEntry {
   name: string;
   /** `powerIconOf`: the pack's icon, else the sun. */
   icon: SetIconName;
+  /** The first words of its text, where they stand before the facts (an activity, 104-E2). */
+  opening?: readonly RuleBlock[];
   facts: readonly Fact[];
   blocks: readonly RuleBlock[];
   source: string;
@@ -232,11 +238,13 @@ export interface PowerEntry {
 
 /**
  * A power opened (104-A8, 2): the spell's pop-up with **Use** and the plain green embers. A power with no limit
- * (`uses` null) has neither. With none left Use stays, and `onUse` says why. No page lists powers yet (#1998, #2142).
- * `act` is a button of its own in Use's place, there with no limit too (Turn, 104-E9, which then only writes the Log).
+ * (`uses` null) has neither. With none left Use stays, and `onUse` says why. Divinity opens it (#2142).
+ * `act` is a button of its own in Use's place, there with no limit too (Turn, 104-E9, which then only writes the Log;
+ * an activity's, 104-E2). `look` `spell` draws the icon in the blue of Arcana.
  */
 export function PowerSheet({
   power,
+  look = 'power',
   uses,
   star,
   roll,
@@ -246,6 +254,7 @@ export function PowerSheet({
   onClose,
 }: {
   power: PowerEntry;
+  look?: 'spell' | 'power';
   uses: CastingsLeft | null;
   /** Its Pin star. */
   star?: ReactNode;
@@ -261,12 +270,13 @@ export function PowerSheet({
     <CastSheet
       name={power.name}
       icon={power.icon}
-      look="power"
+      look={look}
       kind="plain"
       castings={uses}
       countInWords={countInWords}
       star={star}
       roll={roll}
+      opening={power.opening}
       facts={power.facts}
       blocks={power.blocks}
       source={power.source}

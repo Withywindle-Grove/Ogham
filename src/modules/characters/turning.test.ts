@@ -54,12 +54,6 @@ describe('turning, read from the class (seam A)', () => {
     ]);
   });
 
-  // Purpose: the tile's value is the Hit Dice the turner can affect at all: the first to the last column with a target.
-  it('the Hit Dice reached, first to last', () => {
-    expect(turningOf(warden(SEND), 1, tables)!.reach).toEqual({ from: '1 HD', to: '4 HD' });
-    expect(turningOf(warden(SEND), 4, tables)!.reach).toEqual({ from: '1 HD', to: '5 HD' });
-  });
-
   // Purpose: the ability's name (its pin key and use key), its words, the outcome words and the note come through.
   it('names, words and outcomes', () => {
     const t = turningOf(warden({ ...SEND, turning: { outcomes: ['sent back', 'unmade'], note: 'A restless one bound to a lord counts one column tougher.' } }), 1, tables)!;
@@ -105,10 +99,10 @@ describe('turning, read from the class (seam A)', () => {
   });
 
   // Purpose: with no table (the result-band shape, G-138) the reader gives the ability's words and its die only: no
-  // targets, nothing reached.
+  // targets.
   it('no table: words and die only', () => {
     const t = turningOf(warden({ name: 'Hush the restless', note: 'Roll d12 and tell the GM.', turning: { outcomes: ['hushed'] } }), 1, tables)!;
-    expect([t.words, t.die, t.targets, t.reach]).toEqual(['Roll d12 and tell the GM.', 'd12', null, null]);
+    expect([t.words, t.die, t.targets]).toEqual(['Roll d12 and tell the GM.', 'd12', null]);
   });
 
   // Purpose: a band table (rows by roll, with its own die) is not a matrix: no targets, its die read as written.
@@ -123,11 +117,10 @@ describe('turning, read from the class (seam A)', () => {
     expect(turningOf(warden(SEND), 1, () => null)!.targets).toBeNull();
   });
 
-  // Purpose: a turner below the table's first row has the ability but no targets yet: an empty list, nothing reached.
+  // Purpose: a turner below the table's first row has the ability but no targets yet: an empty list.
   it('no row for the level: no targets', () => {
     const later = (id: string) => (id === 'tbl-sending' ? { ...TABLE, data: { ...TABLE.data, rows: TABLE.data.rows.slice(1) } } : null);
-    const t = turningOf(warden(SEND), 1, later)!;
-    expect([t.targets, t.reach]).toEqual([[], null]);
+    expect(turningOf(warden(SEND), 1, later)!.targets).toEqual([]);
   });
 
   // Purpose: uses come from `turning.uses` (`per` may be `turn`, mp-13), else from the ability's own `uses`; none

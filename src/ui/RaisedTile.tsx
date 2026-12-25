@@ -4,7 +4,10 @@
 import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import './RaisedTile.css';
 
-/** The smallest a row's words shrink to, as a share of their full size: 16 px of 24, or of a phone's 19. Under it a word wraps. */
+/**
+ * The smallest a row's words shrink to, as a share of their full size: 16 px of 24, or of a phone's 19; 14 of 16 in a
+ * phone's row with a portrait. Under it a word wraps.
+ */
 function smallestOf(row: HTMLElement): number {
   // RaisedTile.css gives the row the least size and, while it is measured, each word its full size.
   const size = (el: Element | null) => (el ? parseFloat(getComputedStyle(el).fontSize) : NaN);
@@ -37,8 +40,8 @@ function fitRow(row: HTMLElement) {
 
 /**
  * One row of raised tiles, `columns` wide. The words of the row shrink together, their icons with them, until each fits
- * its tile on one line; at 16 px a word that still does not fit wraps between words. `label` names the group for a
- * screen reader, where the row is a tile's own small tiles.
+ * its tile on one line; at the least size (`smallestOf`) a word that still does not fit wraps between words. `label`
+ * names the group for a screen reader, where the row is a tile's own small tiles.
  *
  * `columns="portrait"` (#2141; page 104, 104-A1 to A7, Q1 to Q5): a round portrait first, then lower tiles that share
  * the rest of the row, however many there are. On a phone the first tile stands beside the portrait and the others share

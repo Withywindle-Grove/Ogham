@@ -171,68 +171,10 @@
   font: inherit;
 }
 
-/* Turn on Turn the undead (F-043; 84-R1, 84-R2): 56 px high and 128 px wide; on a phone at
-   least 96 px, their words' width where more (84-RP1). */
-.magic-turn__action > .stacked-button {
-  min-block-size: var(--tap-hp);
-  inline-size: var(--row-button-width);
-  font-size: var(--text-16);
-}
-
 @media (max-width: 599px) {
   .magic-tile__actions > .stacked-button {
     max-inline-size: none;
   }
-
-  .magic-turn__action > .stacked-button {
-    inline-size: auto;
-    min-inline-size: var(--row-button-width-phone);
-  }
-}
-
-/* A tile that opens a rule (mt-14): the whole tile is the tap, its chevron at the label's right. */
-.magic-tile__tap {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  inline-size: 100%;
-  block-size: 100%;
-  min-block-size: var(--tap);
-  padding: var(--space-3);
-  border: 0;
-  border-radius: var(--radius-card);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.magic-tile__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  color: var(--muted);
-}
-
-/* Turn the undead (RC-9; 84-B1): across the bento, the tap at the left, Turn at the right (over
-   the tile's own column, so `.tile` in its class). */
-.tile.magic-turn {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.magic-turn__tap {
-  flex: 1 1 auto;
-  min-inline-size: 0;
-}
-
-.magic-turn__action {
-  display: flex;
-  flex: 0 0 auto;
-  padding-inline-end: var(--space-3);
 }
 
 /* The targets' die: its glyph before its name (la-12), kept together. */

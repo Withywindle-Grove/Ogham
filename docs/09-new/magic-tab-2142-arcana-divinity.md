@@ -1,0 +1,4 @@
+- 2026-12-25 — [ui] #2142: Arcana and Divinity open a list with no title, no button and no embers; a row opens its own pop-up over the list (page 104, 104-E1 to E8, Q12 to Q15; MGT11). The Turn the undead tile under the row is gone: Divinity holds the turning — mgt-30, mgt-51 to mgt-57.
+- 2026-12-25 — [ui] Divinity shows for every class that turns, with no casting kind or an arcane one too; an arcane caster's activities stay in Arcana. Technical, Claude's — Without the old tile, such a class would have no way to turn from the Magic tab.
+- 2026-12-25 — [ui] An activity's row and pop-up have no star yet, though 104-E2 to E6 draw one — The pins hold spells and traits only; the star comes with the pins' own work, as with a rule in Spellcasting.
+- 2026-12-25 — [words] The rows' line joins its parts with commas where page 104 draws middle dots — Words rule 11.
