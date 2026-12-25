@@ -20,7 +20,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetFileLinks } from '../core/files.ts';
-import { afterRest } from '../modules/characters/magicState.ts';
+import { afterRest } from '../modules/characters/afterRest.ts';
 import { NO_STANDING } from '../modules/characters/patronStanding.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { openTab } from '../testing/playerTabs.ts';

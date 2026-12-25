@@ -6,7 +6,7 @@
 //   restRowPowers   the line under a row's switch: its once-a-rest powers
 //   restApply       what Apply rest changes: each ✓ caster's spells, and the uses that come back
 //   fullRestWords   the summary's line after it, naming who was left out (mm-8, the lead, 2026-11-14)
-import { afterRest } from './magicState.ts';
+import { afterRest } from './afterRest.ts';
 import { restRows, type RestCharacter, type RestRow } from './magicView.ts';
 import type { PreparedSpell } from './playState.ts';
 
@@ -32,12 +32,12 @@ export function restRowPowers(row: RestRow): string {
 
 /**
  * One caster's spells after the rest: the chosen set (or today's) ready, cut to the patron's penalty, nothing chosen
- * anew, no casts; with no book at hand, what is still in memory ready and the choice kept (MP-2, `afterRest`).
+ * anew, no casts; a lost book's spells only while still in memory (#2204, `afterRest`).
  */
 export interface SpellsBack {
   characterId: string;
   ready: PreparedSpell[];
-  /** The choice kept while an arcane caster's book is not at hand (MP-2); absent: nothing is left chosen. */
+  /** The choice kept while it names a spell of a lost book (#2204); absent: nothing is left chosen. */
   chosen?: PreparedSpell[];
 }
 
@@ -70,7 +70,7 @@ export function restApply(characters: readonly RestCharacter[], marks: RestMarks
     const row = rows.get(c.id);
     const on = row !== undefined && marks[c.id] !== false;
     if (row?.caster && on) {
-      const after = afterRest(c.play, c.limits);
+      const after = afterRest(c.play, c.limits, c.slots);
       // A caster's first rest is always written (fsr-5): it closes the first spells, changes or not. A penalty that
       // cuts today's set changes it too (MP-2).
       const cutsToday = after.prepared.length !== c.play.prepared.length;
