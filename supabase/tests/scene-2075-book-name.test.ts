@@ -5,7 +5,8 @@
 //   1. An item deleted while its send waits for another send goes to nobody: the send is refused, and no line has the
 //      name the send gave it.
 //   2. A line dropped before a pack update and put back after it has the name and the counting words it had.
-//   3. An unidentified item whose name the GM told, dropped and put back, is its safe name again, not the name told.
+//   3. An item that started unidentified and whose name the GM told, dropped and put back, keeps the name told: an Undo
+//      takes back no fact the players know (#1510, Francis's ruling of 2026-12-22).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
 import { runCommand, type Command, type CurrentUser } from '../../src/core/commands.ts';
@@ -106,12 +107,12 @@ describe('the name of a line made from an item', () => {
     expect(back).toMatchObject({ name: 'torch', item_data: { unitName: 'torch', pluralName: 'torches' } });
   });
 
-  // Purpose 3. The log's copy of the line holds the name told and says it was identified; the line put back is not.
-  it('is the safe name again when a told item comes back from an Undo', async () => {
+  // Purpose 3. The name told is the item's own, not the one the send gave it.
+  it('is still the name told when a told item comes back from an Undo', async () => {
     const comb = await item('sl-comb', { name: 'Weeping comb', cursed: true, appearsAs: 'A bone comb' });
     await ok(world.gm, giveFind, send(comb, { name: 'Comb of the drowned' }));
     await ok(world.gm, tellItem, { line: refOf(await lineFrom(comb)), fact: 'name' });
     expect(await lineFrom(comb)).toMatchObject({ name: 'Weeping comb', identified: true });
-    expect(await dropAndPutBack(comb)).toMatchObject({ name: 'A bone comb', identified: false });
+    expect(await dropAndPutBack(comb)).toMatchObject({ name: 'Weeping comb', identified: true });
   });
 });
