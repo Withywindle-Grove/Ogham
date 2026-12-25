@@ -10602,6 +10602,10 @@ export type Database = {
           timing: string
         }[]
       }
+      item_table: {
+        Args: { row_at?: number; the_line: string }
+        Returns: Json
+      }
       item_truths: {
         Args: { campaign: string }
         Returns: {

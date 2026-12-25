@@ -157,10 +157,10 @@ describe('a give or a take of coin shown at once', () => {
   });
 
   it("leaves a receiver's purse the slice doesn't hold, and takes from the stash into the taker's", () => {
-    // Purpose: another living character's purse is not read by a player, so only the giver's shows; a take shows both.
+    // Purpose: another character's purse is not read by a player, so only the giver's shows; a take shows both.
     const give = packOf(made(giveCoin.change!({ from: wren, to: tam, coins: { heron: 2 } })!, { [PACK_SLICE]: pack([['wren', { heron: 8 }]]) }));
     expect([...give.purses]).toEqual([['wren', { heron: 6 }]]);
-    const take = packOf(made(takeCoin.change!({ from: { ...stash, downOrDead: false }, to: wren, coins: { heron: 4 } })!, { [PACK_SLICE]: pack([['wren', {}]], [['stash-1', { heron: 10 }]]) }));
+    const take = packOf(made(takeCoin.change!({ from: stash, to: wren, coins: { heron: 4 } })!, { [PACK_SLICE]: pack([['wren', {}]], [['stash-1', { heron: 10 }]]) }));
     expect(take.purses.get('wren')).toEqual({ heron: 4 });
     expect(take.stashCoins.get('stash-1')).toEqual({ heron: 6 });
   });

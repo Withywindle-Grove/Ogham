@@ -221,7 +221,7 @@ export function PurseSheet({
     if (page === 'give' && !chosen) return blocked.explain('Choose who gets it.', '', tappedButton());
     if (page === 'spend' && atOnce && carrier.actorId !== null) return spendAtOnce(carrier.actorId, wanted);
     if (page === 'give' && atOnce && carrier.actorId !== null && chosen) return moveAtOnce(runCommand(registry, db, user, giveCoin, { from: carrier, to: chosen, coins: wanted, names: namesOf(rows) }), gaveWords(name, chosen, amount), giveCoin.name, [purseKey(carrier), purseKey(chosen)]);
-    if (page === 'take' && atOnce && taker) return moveAtOnce(runCommand(registry, db, user, takeCoin, { from: { ...carrier, downOrDead: false }, to: taker, coins: wanted, names: namesOf(rows) }), tookWords(taker.name, amount), takeCoin.name, [purseKey(carrier), purseKey(taker)]);
+    if (page === 'take' && atOnce && taker) return moveAtOnce(runCommand(registry, db, user, takeCoin, { from: carrier, to: taker, coins: wanted, names: namesOf(rows) }), tookWords(taker.name, amount), takeCoin.name, [purseKey(carrier), purseKey(taker)]);
     setBusy(true);
     const names = namesOf(rows);
     const done =
@@ -230,7 +230,7 @@ export function PurseSheet({
         : page === 'remove'
           ? await runCommand(registry, db, user, removeCoin, { from: carrier, coins: wanted, names })
           : page === 'take'
-          ? await runCommand(registry, db, user, takeCoin, { from: { ...carrier, downOrDead: false }, to: taker!, coins: wanted, names })
+          ? await runCommand(registry, db, user, takeCoin, { from: carrier, to: taker!, coins: wanted, names })
           : page === 'spend'
             ? await runCommand(registry, db, user, spendCoin, { from: carrier, coins: wanted, whatFor, names })
             : await runCommand(registry, db, user, giveCoin, { from: carrier, to: chosen!, coins: wanted, names });

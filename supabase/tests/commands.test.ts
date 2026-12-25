@@ -692,7 +692,7 @@ beforeAll(async () => {
       }
       const purse = ref.actorId ? world.admin.from('purses').update({ coins }).eq('actor_id', ref.actorId) : world.admin.from('purses').update({ coins }).eq('location_id', ref.locationId!);
       expect(must(await purse.select('id'))).toHaveLength(1);
-      return { ...ref, downOrDead: on === 'fallen' };
+      return ref;
     },
     async freshArmour(on, picked) {
       const carrier = await this.carrier(on);

@@ -139,7 +139,7 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
   rowCase("the GM takes coin out of a character's purse", removeCoin, 'gm', (w) => ({ from: purse(w, w.wren, { heron: 5 }), coins: { heron: 2 } })),
   rowCase('a player spends coin', spendCoin, 'player', (w) => ({ from: purse(w, w.wren, { heron: 30 }), coins: { heron: 2 }, whatFor: 'Eel pie' })),
   rowCase('a player puts coin in the Party stash', giveCoin, 'player', (w) => ({ from: purse(w, w.wren, { heron: 30 }), to: purse(w, w.stash, {}), coins: { heron: 10 } })),
-  rowCase('a player takes coin from the Party stash', takeCoin, 'player', (w) => ({ from: { ...purse(w, w.stash, { heron: 10 }), downOrDead: false }, to: purse(w, w.wren, {}), coins: { heron: 4 } })),
+  rowCase('a player takes coin from the Party stash', takeCoin, 'player', (w) => ({ from: purse(w, w.stash, { heron: 10 }), to: purse(w, w.wren, {}), coins: { heron: 4 } })),
   // MG-1: a division answers the stash's purse, which every member reads; Undo takes all of it back.
   rowCase('a player divides the Party stash', divideStash, 'player', (w) => {
     purse(w, w.wren, {});
