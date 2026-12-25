@@ -29,6 +29,7 @@ import {
 } from '../modules/inventory/inventory.ts';
 import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
 import { campaignLoad, readCarried } from '../modules/inventory/carriedReading.ts';
+import { loadLimitScores, type LimitScores } from '../modules/inventory/limitScores.ts';
 import { atHandAction, atHandLines, countWords, inWeaponBlock, isSeparate, lightCarriesUse, possessive, shownName } from '../modules/inventory/packView.ts';
 import { PackAddItem } from './PackAddItem.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -448,10 +449,25 @@ function PackTab({
   // The carrier's own coin (FB-11), one weight a coin: as the store holds it, else this screen's own read; none when the
   // reader can't see it. Never the stash's coin: that is nobody's load.
   const coinOf = (actorId: string): Coins | null => (stored !== undefined ? (stored?.pack?.purses.get(actorId) ?? null) : read?.of === actorId ? read.coins : null);
+  // What holds each character's scores, asked only where a score moves the limit (#1872), again with each answer of the
+  // pack. The last read stays while the next is on its way or fails.
+  const [scores, setScores] = useState<LimitScores | null>(null);
+  const scoresAwaited = !!rules?.scoreLimit && scores === null;
+  useEffect(() => {
+    if (!rules?.scoreLimit) return;
+    let current = true;
+    loadLimitScores(db, campaign.id, rules).then(
+      (found) => current && found && setScores(found),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+    };
+  }, [db, campaign.id, rules, loaded]);
   const loadOf = (carrier: NamedCarrier | null, from = loaded): CarriedLoad => {
     if (!rules || !carrier?.actorId) return { mode: 'none' } as CarriedLoad;
     const campaign = campaignLoad(rules, mode, from && from !== 'error' ? from.treasure : undefined);
-    return readCarried({ campaign, lines: linesOf(carrier, from), carrierId: carrier.actorId, purse: coinOf(carrier.actorId) }).load;
+    return readCarried({ campaign, lines: linesOf(carrier, from), carrierId: carrier.actorId, purse: coinOf(carrier.actorId), scores: scores?.get(carrier.actorId) ?? null }).load;
   };
   const carried = loadOf(main);
   /** A give past the receiver's limit, in words (#1672): their load with the thing added, a container with what it holds. */
@@ -543,6 +559,8 @@ function PackTab({
   }, [db, campaign.id, stashCoinOf, logVersion, purseVersion, onPackStore]);
   useEffect(() => {
     if (!loaded || loaded === 'error' || !main) return;
+    // The limit isn't known before the score that moves it is read (#1872): no "is now" from the limit without it.
+    if (scoresAwaited) return;
     // Off the store, hidden or before this showing's read lands: the pack is the one kept while hidden, so the tier
     // waits (a toast here would say "is now" for a change made on another tab, which main's remount never did).
     if (!onPackStore && (!tabShown || readFor !== showings)) return;
@@ -553,7 +571,7 @@ function PackTab({
     setToast({ text: `${main.name} is now ${tier}`, warn: rank > Number(wasRank) });
     const timer = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(timer);
-  }, [tierKey, tier, rank, own, loaded, main, lastTierRef, onPackStore, tabShown, readFor, showings]);
+  }, [tierKey, tier, rank, own, loaded, main, lastTierRef, onPackStore, tabShown, readFor, showings, scoresAwaited]);
 
   // New until Got it (K20b). After a tap on "Got it" offline, FD9's box explains under the card until she is back
   // online (FD9b C), and nothing is written.
@@ -826,7 +844,7 @@ function PackTab({
           // After Add (K7, PK10b; tn-1): what was added, and a purchase's cost not spent yet with "Spend N", which opens
           // Spend filled in; nothing is charged by itself. Undo where the generic Undo can take it back (a joined add).
           // Put on at once and it stops casting (B25): the stop's words lead, and its Undo takes it off.
-          if (added && made && added.approval !== 'pending') {
+          if (added && made) {
             const coinNames = denominationsOf(loaded.setting.rulesSets);
             const cost = bought ? made.cost : '';
             const what = countWords(added, made.qty);
@@ -858,8 +876,6 @@ function PackTab({
               }),
             );
           } else if (made?.stopped) show({ text: made.stopped.short, onUndo: made.stopped.undo });
-          // A player's one-off waits for the GM, and says so where the screen lands.
-          if (added?.approval === 'pending') setNote('Sent to the GM for approval.');
           // Handed out by the GM with charges not set yet: ask for them now.
           if (added && gmTools && chargesOf(added, loaded.setting.charges) && added.chargesLeft === null) setAskCharges(added);
         }}
@@ -932,6 +948,7 @@ function PackTab({
           sort,
           stashLines,
           purse: coinOf(mine.actorId),
+          scores: scores?.get(mine.actorId) ?? null,
           gm: isGm(user, campaign.id) && playerView === null,
         })
       : null;

@@ -17,6 +17,7 @@ const base = {
   creation: { scores: { STR: 13, WIS: 16 }, rolled: { STR: 13, WIS: 14 }, startingMoney: 11, moneyCoin: { key: 'gp' } },
   made: { way: 'guided' as const, kinds: ['Lantern Warden'], scores: null, gear: 'Lantern', over: 'Over by 3 gp' }, // words: names
   flagged: ['hp'],
+  patronTile: 'Patron',
 };
 
 describe('review sections', () => {

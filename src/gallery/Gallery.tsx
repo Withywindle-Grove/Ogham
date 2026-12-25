@@ -82,6 +82,7 @@ import { CreationGearSpecimens } from './CreationGearSpecimens.tsx';
 import { CreationLongTablesSpecimens } from './CreationLongTablesSpecimens.tsx';
 import { EndSafetySpecimens } from './EndSafetySpecimens.tsx';
 import { NightRestSpecimens } from './NightRestSpecimens.tsx';
+import { MagicLooksSpecimens } from './MagicLooksSpecimens.tsx';
 import { MagicRulesSpecimens } from './MagicRulesSpecimens.tsx';
 import { PrepareSpecimens } from './PrepareSpecimens.tsx';
 import { PackLoadSpecimens } from './PackLoadSpecimens.tsx';
@@ -938,7 +939,7 @@ export function Gallery() {
       <Section id="patron-first" title="Creation: Pick a patron first">
         <BookType>
           <Specimen name="Next on the Patron step with none picked (cs-50, 23-H5): one sentence, the two ways out, no X">
-            <PatronFirstDialog className="Marsh Chaplain" classStep="Class" onBack={() => undefined} onChoose={() => undefined} preview /> {/* words: names */}
+            <PatronFirstDialog className="Marsh Chaplain" said="patron" classStep="Class" onBack={() => undefined} onChoose={() => undefined} preview /> {/* words: names */}
           </Specimen>
         </BookType>
       </Section>
@@ -1045,14 +1046,18 @@ export function Gallery() {
       </Section>
 
       {/* Last, so the sections above keep their pictures (loop 9a, RC-3 #981; page 84, 84-G1): new pictures. */}
-      <Section id="magic-rules" title="Magic rules: the setting's magic chapter, its headings as contents">
+      <Section id="magic-rules" title="Magic rules: the setting's magic chapter as an open book">
         <MagicRulesSpecimens Specimen={Specimen} />
       </Section>
 
       {/* Last, so the sections above keep their pictures (loop 9a, RC-4 #982; page 84, 84-H1): new pictures. */}
-      <Section id="spell-lists" title="Spell lists: every spell on every list, as the book's tables">
-        {/* No BookType: the Magic tab opens Spell lists outside its book type (delta review 2 of PR 1009). */}
+      <Section id="spell-lists" title="Spell lists: a list's page in the open book, by level">
         <SpellListsSpecimens Specimen={Specimen} />
+      </Section>
+
+      {/* A section of its own, so the others keep their pictures (MGT4, #2131; page 104): new pictures. */}
+      <Section id="magic-looks" title="The Magic tab's icons, colours and spell books">
+        <MagicLooksSpecimens Specimen={Specimen} />
       </Section>
 
       {/* Last, so the sections above keep their approved pictures (LR-5, #1026; page 85, 85-J and 85-K). */}

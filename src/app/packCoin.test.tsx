@@ -19,6 +19,7 @@
 //  11. The GM gives coin ("Give Wren 40 herons"), and takes it ("Take 10 herons"), each with one accent, a toast in
 //      the log line's words, a log line, and Undo putting the purse back; more than she has is refused under the row.
 //   8. Coin weighs one a coin (FB-11, #1399): a purse full of coin adds every coin to the load's figure, and the line says how many of it are coin.
+//      In slots (#1872), coin takes the slots the setting says, and the score it names moves the limit.
 //   9. The sheets draw no "›", " · " or "▲", and no button in them is disabled.
 //  12. The Pack tab in its approved dress (K29; PK1 to PK13, PC1 to PC10): the whole tab, the stash's screen and every
 //      pop-up opened from them are in the book's type; a thing's sheet takes its name as the entry's red heading (PK8),
@@ -463,6 +464,24 @@ describe('hidden means hidden, and coin weighs one a coin', () => {
     await coinRow();
     // The rope's 50 and her 2,997 coins, one weight each, every kind alike.
     expect(screen.getByRole('region', { name: 'Wren’s pack' }).querySelector('.pack-tiles__load .tile__line')!.textContent).toMatch(/^3,047 of 1,200 coins’ weight, 2,997 of them coin/);
+  });
+
+  it('counts coin in slots where the setting says how many take one, and moves the limit by the score it names', async () => {
+    await coinWorld({ wren: { crown: 150, bit: 51 } });
+    Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: 'slot' } } });
+    Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-coil')!, { slots: 1 });
+    Object.assign(world.tables.actors.find((a) => a.id === wren)!, { fields: { grit: 16 } });
+    const rules = world.tables.library_entries.find((e) => e.id === 'entry-fen-rules')!.data as { encumbrance: Record<string, unknown> };
+    rules.encumbrance = {
+      mode: 'slot',
+      slot: { coinsPerSlot: 100, tiers: [{ label: 'Light', maxSlots: 2, movement: '125' }, { label: 'Laden', maxSlots: 6, movement: '60' }] },
+      scoreLimit: { ability: 'GRIT', table: [{ min: 16, add: 3 }] },
+    };
+    await openPack();
+    await coinRow();
+    // The rope's slot and 3 for 201 coins, of 6 and the 3 of the score.
+    const tile = () => screen.getByRole('region', { name: 'Wren’s pack' }).querySelector('.pack-tiles__load')!;
+    await waitFor(() => expect(tile().textContent).toContain('4 of 9 slots'));
   });
 });
 

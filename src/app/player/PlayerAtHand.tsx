@@ -36,7 +36,10 @@ export function PlayerAtHand({
   onRead,
   stored,
   apart = null,
+  lightOneTap = false,
 }: {
+  /** The light's ring acts at once, as the Scene's Light does (the Player page, #1834). */
+  lightOneTap?: boolean;
   /**
    * The Player tab's tiles (la-5; page 79, 79-11): the places for the weapon in hand's block and the light, drawn there
    * above At hand rather than in it (`PackScreen`'s `apart`). Null: both where they were.
@@ -85,7 +88,7 @@ export function PlayerAtHand({
                 lineId: block.lineId,
                 lit: block.lit,
                 // The ring's pop-up, with a caster's light spells (#1326), is the screen's (`LightRingWithCasts`, lsc-b1).
-                rows: (onOpenItem) => <LightInAtHand view={light} onOpenItem={onOpenItem} onOpenSpell={openSpell} />,
+                rows: (onOpenItem) => <LightInAtHand view={light} oneTap={lightOneTap} onOpenItem={onOpenItem} onOpenSpell={openSpell} />,
               }
             : null
         }

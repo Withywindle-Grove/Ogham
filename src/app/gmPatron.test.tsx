@@ -7,7 +7,7 @@
 //   1. In favour (84-N2b) the GM's pop-up has "Favoured" with its switch on, glowing gold, "Patron deity" and "Served
 //      by" with no "Standing", and at its foot the rules link and Done; no Penalty, Why or To atone, no "Set by your
 //      GM." and no Full entry.
-//   2. Switching Favoured off saves disfavour at once with no toast: the heading's mask and the tile's mask frown, the
+//   2. Switching Favoured off saves disfavour at once with no toast: the heading's icon and the tile's show it, the
 //      switch glows once, and Penalty, Why (optional) and To atone (optional) show.
 //   3. −X to rolls saves a penalty of 1, its stepper shows "−1" and steps to "−2"; Other takes words; Why and To atone
 //      save their words when left; each change saves at once.
@@ -131,14 +131,14 @@ describe('the GM’s patron pop-up (MP-6; 84-N2, 84-N2b)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'The Lantern Saint' })).toBeNull());
   });
 
-  it('2. Favoured off: saved at once, no toast; the masks frown, the switch glows once, Penalty, Why and To atone show', async () => {
+  it('2. Favoured off: saved at once, no toast; the icons show it, the switch glows once, Penalty, Why and To atone show', async () => {
     const { user } = await aldoAsGm();
     const popUp = await openPopUp(user);
     await user.click(favouredSwitch(popUp));
     await waitFor(() => expect(row().favoured).toBe(false));
     expect(favouredSwitch(popUp).getAttribute('aria-checked')).toBe('false');
-    await waitFor(() => expect(within(popUp.querySelector('h2')!).getByRole('img', { name: 'Disfavoured' })).toBeTruthy());
-    expect(within(serves()).getByRole('img', { name: 'Disfavoured' })).toBeTruthy();
+    await waitFor(() => expect(within(popUp.querySelector('h2')!).getByRole('img', { name: 'Patron, in disfavour' })).toBeTruthy());
+    expect(within(serves()).getByRole('img', { name: 'Patron, in disfavour' })).toBeTruthy();
     expect(favouredSwitch(popUp).parentElement!.className).toContain('reveal-glow');
     expect(within(popUp).getByRole('group', { name: 'Penalty' })).toBeTruthy();
     expect(within(popUp).getByLabelText('Why (optional)')).toBeTruthy();

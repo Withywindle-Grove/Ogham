@@ -9,6 +9,8 @@
 import { defineCommand, failed, fromError, fromWrite, isGm, isMember, ok, type CommandResult, type CurrentUser } from '../../core/commands.ts';
 import type { Json } from '../../core/database.types.ts';
 import { playKey, preparedProblem, readPlay, type CharacterPlay, type GroupRoom, type PreparedSpell } from './playState.ts';
+import { castUndoneSentence } from '../expedition/castLog.ts';
+import type { CastLength } from '../expedition/spellEffect.ts';
 import { castSentence, chooseSpellsSentence, sameAsYesterdaySentence, setSpellsSentence } from './characterLog.ts';
 
 type Target = { id: string; campaignId: string; ownerUserId: string | null };
@@ -243,9 +245,35 @@ type CastInput = {
    * Only a cast passes it: the Undo gives the light before back by itself, while the light is still the spell's.
    */
   light?: { typeId: string; seconds: number | null; warnSeconds: number | null } | null;
+  /**
+   * What the cast puts on people (MGT3, #1002). Only a cast passes it. The database reads the spell, the condition and
+   * the party for itself: it takes only the length, and which way a yes or no goes where the pack's options differ.
+   */
+  effect?: CastEffect | null;
 };
 
-/** The cast_spell call's arguments: the uses a day and the light only when given (the light only with a cast). */
+/** Whom a cast's status goes on, and what `spellInPlay` and `castLength` (spellEffect.ts) say of the spell. */
+export interface CastEffect {
+  /** The people marked, the caster's own id among them for a spell on the caster alone. Empty: no status. */
+  targets: string[];
+  conditionId: string | null;
+  length: CastLength | null;
+  cumulative: boolean | null;
+  concentration: boolean;
+}
+
+/** The effect's part of the cast_spell call: whom, what, how long; the length serves the ring of a concentration spell too. */
+const effectArgs = (effect: CastEffect, name: string | undefined) => ({
+  ...(effect.targets.length > 0 && effect.conditionId ? { targets: effect.targets, condition_id: effect.conditionId } : {}),
+  ...(effect.length?.timer ? { timer_seconds: effect.length.timer.seconds, timer_unit: effect.length.timer.unit } : {}),
+  ...(effect.length?.timer && effect.length.figures ? { length_figures: effect.length.figures as unknown as Json } : {}),
+  ...(effect.length?.untilRest ? { until_rest: true } : {}),
+  ...(effect.cumulative !== null ? { cumulative: effect.cumulative } : {}),
+  concentration: effect.concentration,
+  ...(name ? { spell_name: name } : {}),
+});
+
+/** The cast_spell call's arguments: the uses a day, the light and the effect only when given (the last two only with a cast). */
 const castArgs = (input: CastInput, change: 1 | -1) => ({
   actor: input.character.id,
   spell: input.spell,
@@ -261,6 +289,7 @@ const castArgs = (input: CastInput, change: 1 | -1) => ({
         ...(input.light.warnSeconds !== null ? { warn_seconds: input.light.warnSeconds } : {}),
       }
     : {}),
+  ...(change === 1 && input.effect ? effectArgs(input.effect, input.name) : {}),
 });
 
 /** The database's refusal in the spell's own name ("Every casting of Mire lamp is spent."). */
@@ -292,12 +321,16 @@ const castChange = (input: CastInput, by: 1 | -1) => {
  * Cast a ready spell (mp-6: one tap, never asks who or where; the simple log, so Undo from the log works, mp-8): one
  * casting of it is spent. The database does the counting with the row locked: of two devices casting the last
  * casting at once, one succeeds and the other is refused with a reason. Gives back today's casts. Shown at once (DC5,
- * #889): one casting more.
+ * #889): one casting more. With `effect` (#1002) the same change puts the spell's status on people and its ring on the
+ * caster; the log's one Undo takes all of it back.
  */
 export const castSpell = defineCommand({
   name: 'character.castSpell',
   describe: castSentence,
   log: 'simple',
+  // The statuses it put on are marked undone (#1002); the database lists it in public.undoable_makings.
+  undo: ['making'],
+  describeUndo: castUndoneSentence,
   target: (input: CastInput) => input.character,
   allowed: (user, character) => mayChange(user, character),
   change: (input) => castChange(input, 1),

@@ -180,6 +180,40 @@ export function LoadSummary({
   );
 }
 
+/**
+ * The Player page's Load tile (99-P1; #1834): the level, where the next one starts, and the bar, in every way of counting;
+ * the whole tile is one tap, `onOpen` (the Pack). The levels' own pop-up is the Pack's.
+ */
+export function LoadTile({ load, rules, onOpen }: { load: Exclude<CarriedLoad, { mode: 'none' }>; rules: EncumbranceRules; onOpen: () => void }) {
+  // The pack's word where it has one; the app's own is "Load" here, as drawn.
+  const heading = rules.heading && rules.heading !== BURDEN_HEADING ? rules.heading : 'Load';
+  const bands = load.mode === 'slot' ? (load.bands ?? null) : null;
+  const bar = load.mode === 'slot' ? null : barBands(load, rules);
+  const speed = bands ? speedOf(load) : null;
+  const words = bands && !load.over ? (speed !== null ? `Speed ${speed}` : 'Your GM says') : tierWords(load, { speedOnce: true });
+  const line =
+    load.mode === 'armour'
+      ? `Treasure ${outOf(load.load, load.capacity)}`
+      : bands
+        ? bands.map((b) => `${b.name} ${outOf(b.load, b.capacity)}`).join(', ')
+        : load.mode === 'coin' && bar
+          ? coinTileLine(load, bar, rules, false)
+          : `${outOf(load.load, load.capacity)} ${load.mode === 'slot' ? 'slots' : 'coins’ weight'}`;
+  return (
+    <button type="button" className="page-tile load-tile" aria-label={`${heading}: ${[words, line].filter(Boolean).join(', ')}. Open the Pack`} onClick={onOpen}>
+      <span className="page-tile__label">{heading}</span>
+      {words && (
+        <span className={load.over ? 'load-tile__level load-tile__level--over' : 'load-tile__level'}>
+          {load.over && <WarningSign />}
+          {words}
+        </span>
+      )}
+      <span className="page-tile__line">{line}</span>
+      {bar && <LoadBar load={load.load} limits={bar.limits} over={load.over} />}
+    </button>
+  );
+}
+
 /** The load bar's bands for coin and armour mode: each block's top, and the levels' names when every level has one. */
 export function barBands(load: Exclude<CarriedLoad, { mode: 'none' }>, rules: EncumbranceRules): { limits: number[]; names: string[] | null; tiers: Tier[] } | null {
   const tiers = load.mode === 'armour' ? [] : raisedTiers((load.mode === 'coin' ? rules.coin : rules.slot)?.tiers ?? [], load.added ?? 0);

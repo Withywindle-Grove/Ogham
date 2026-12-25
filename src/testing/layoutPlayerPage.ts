@@ -1,0 +1,63 @@
+// The new Player tab's world on the layout page and in its tests (#1833; page 99, 99-P1), on the P1-like character's own
+// campaign (`?new=player&p1=…`):
+//   &away=1     session 12 under way in a dungeon at turn 148 of day 14, the map of the place shared with the group;
+//   &away=long  the same, session 999, and the map's title very long;
+//   &away=nomap the same as 1, with no map shared;
+//   &away=level the same as 1, the place a dungeon level the group walks on: the players' copy of it was sent.
+// Beside &notices=…, which starts the same expedition. Every name is invented (hard rule 2).
+import type { FakeWorld } from './fakeDb.ts';
+
+const AWAY_FLAGS = ['1', 'long', 'nomap', 'level'] as const;
+export type AwayFlag = (typeof AWAY_FLAGS)[number];
+export const isAwayFlag = (flag: string | null): flag is AwayFlag => AWAY_FLAGS.some((f) => f === flag);
+
+const DAY = 24 * 60 * 60;
+const TURN = 10 * 60;
+export const PAGE_MAP_TITLE = 'The Drowned Belfry';
+
+export async function addAway(world: FakeWorld, { gm, campaign, flag }: { gm: string; campaign: string; flag: AwayFlag }): Promise<void> {
+  const [{ runCommand }, { createAppRegistry }, { addPiece, loadGroupPlaces, setPlace, showPiece }] = await Promise.all([
+    import('../core/commands.ts'),
+    import('../app/commandRegistry.ts'),
+    import('../modules/expedition/placePlay.ts'),
+  ]);
+  const registry = createAppRegistry();
+  const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
+  world.signInAs(gm);
+  const underWay = () => world.tables.expeditions.find((e) => e.campaign_id === campaign && !e.ended_at);
+  if (!underWay()) await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never);
+  const expedition = underWay()!;
+  const placeNow = async () => (await loadGroupPlaces(world.db, campaign, String(expedition.id)))?.get(1) ?? null;
+  if (!(await placeNow())?.place) {
+    await runCommand(registry, world.db, asGm, setPlace, { campaignId: campaign, group: 1, name: PAGE_MAP_TITLE, placeId: null, packEntry: null });
+    await runCommand(registry, world.db, asGm, addPiece, { campaignId: campaign, placeId: (await placeNow())!.place!.id, kind: 'description', text: 'Bell ropes hang in green water.' });
+    const row = (await placeNow())!;
+    await runCommand(registry, world.db, asGm, showPiece, { campaignId: campaign, row, piece: row.pieces[0]! });
+  }
+  // Day 14, a little after noon; the expedition 148 turns old.
+  const now = 13 * DAY + 13 * 60 * 60;
+  const clock = world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!;
+  const later = now - Number(clock.seconds ?? 0);
+  clock.seconds = now;
+  // What was lit or began before keeps the time it had left.
+  for (const light of world.tables.character_lights) if (light.campaign_id === campaign && typeof light.lit_at === 'number') light.lit_at += later;
+  for (const status of world.tables.character_statuses) if (status.campaign_id === campaign) for (const key of ['started_at', 'ends_at']) if (typeof status[key] === 'number') status[key] = Number(status[key]) + later;
+  expedition.started_at = now - 147 * TURN;
+  world.tables.sessions.push({ id: 'session-page', campaign_id: campaign, number: flag === 'long' ? 999 : 12, started_at: '2026-12-22T19:00:00Z', ended_at: null, started_by: gm, ended_by: null, undone: false, version: 1 });
+  if (flag === 'nomap') return;
+  const title = flag === 'long' ? 'The Drowned Belfry and the seven flooded crypts under the Saltwick breakwater' : PAGE_MAP_TITLE;
+  world.tables.assets.push({ id: 'asset-page-map', campaign_id: campaign, kind: 'map', name: title, visibility: flag === 'level' ? 'gm' : 'all' });
+  await world.db.storage.from('campaign-files').upload(`${campaign}/asset-page-map`, new Blob(['a map'], { type: 'image/png' }));
+  const at = (await placeNow())!.place!.id;
+  world.tables.places.find((p) => p.id === at)!.map_asset_id = 'asset-page-map';
+  if (flag !== 'level') return;
+  // The level's grid, one step of the group on it, and the copy the GM's device sends the players.
+  const { sendLevelView, setLevelView } = await import('../modules/expedition/dungeonMaps.ts');
+  const gridId = 'grid-page';
+  world.tables.level_grids.push({ id: gridId, campaign_id: campaign, place_id: at, asset_id: 'asset-page-map', width: 10, height: 6, feet: 5, pixels: 100, walls: [], doors: [], view_asset_id: null, replaced: false, undone: false, version: 1, created_at: '2026-12-22T19:01:00.000Z' });
+  world.tables.grid_moves.push({ id: 'move-page', campaign_id: campaign, group_number: 1, grid_id: gridId, kind: 'step', path: [[3, 2], [4, 2]], at_col: 4, at_row: 2, feet: 10, clock_seconds: now, explored: [[2, 2], [3, 2], [4, 2]], undone: false, version: 1, created_at: '2026-12-22T19:02:00.000Z' });
+  const sent = await runCommand(registry, world.db, asGm, sendLevelView, { campaignId: campaign, gridId, viewAssetId: null, asOf: 0, name: title, image: new Blob(['a copy'], { type: 'image/png' }) });
+  if (!sent.ok) throw new Error(sent.message);
+  const set = await runCommand(registry, world.db, asGm, setLevelView, { campaignId: campaign, gridId, group: 1, assetId: sent.value, asOf: 0 });
+  if (!set.ok) throw new Error(set.message);
+}

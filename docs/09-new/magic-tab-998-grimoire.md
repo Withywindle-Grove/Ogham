@@ -1,0 +1,1 @@
+- 2026-12-25 — [ui] A lost or destroyed spell book shows no counts and no empty levels (#998, technical, Claude's) — frame 104-D4 draws none, and a book that is gone has no room to fill.

@@ -1,0 +1,109 @@
+/* The new Player tab's layout (#1833; page 99, 99-P1, U1, Q2): 12 px between all things, the first row, then the columns. */
+.player-page {
+  /* The head's one size: the rings' (gms-1), taken by the portrait and the map tile. */
+  --page-head: 84px;
+}
+
+.player-page,
+.player-page__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* Each column is the room the hosted parts measure themselves against, as a column of today's page. */
+.player-page__column {
+  container: sheet / inline-size;
+}
+
+/* 642 px and 462 px of a 1180 px tablet (99-P1). */
+.player-page__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 25fr) minmax(0, 18fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+/* The portrait and the rings, the map tile at their right: the columns' shares from 1024 px (99-P1); on an upright tablet
+   the rings keep one line, "+N" too, and the map takes what is left, to its drawn 276 px (99-U1). */
+.player-page__top--map {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.player-page__top--map > .player-page__map {
+  flex: 1 1 calc(var(--tap) * 3);
+  max-inline-size: 276px;
+}
+
+@media (min-width: 1024px) {
+  .player-page__top--map {
+    display: grid;
+    grid-template-columns: minmax(0, 25fr) minmax(0, 18fr);
+  }
+
+  .player-page__top--map > .player-page__map {
+    max-inline-size: none;
+  }
+}
+
+/* The portrait and the map are the rings' height, and all stand 12 px apart (99-P1). */
+.player-page .player-head {
+  grid-template-columns: var(--page-head) minmax(0, 1fr);
+  align-items: start;
+}
+
+.player-page .player-head .portrait--head {
+  inline-size: var(--page-head);
+  block-size: var(--page-head);
+}
+
+/* A phone's map tile tops level with the portrait: the name above it is for screen readers only. */
+.player-page .player-head__side {
+  gap: 0;
+}
+
+.player-page__map .map-tile__open {
+  block-size: var(--page-head);
+}
+
+/* Four rings and the portrait fit an upright tablet's share (99-U1). */
+@media (min-width: 700px) {
+  .player-page .char-statuses--head .status-ring-row {
+    gap: var(--space-3);
+  }
+}
+
+/* The page stands as close under the header as its own things stand to each other (99-P1). */
+.player:has(> .player__pane > .player__tab:not([hidden]) > .player__opened > .player-page) {
+  gap: var(--space-3);
+}
+
+/* An empty place takes no room and no gap. */
+.player-page__in-hand:has(> .player-tiles__in-hand:empty) {
+  display: none;
+}
+
+/* The foot (99-P1): the level and the load, three to two; one under the other on a phone (99-Q2). */
+.player-page__foot {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-3);
+}
+
+.player-page__foot > .tile-grid > .tile {
+  grid-column: 1 / -1;
+}
+
+.player-page__foot:not(:has(.load-tile)) > :first-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 599px) {
+  .player-page__foot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

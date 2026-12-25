@@ -308,14 +308,14 @@ export const FAILED_NOTE = 'Everything else about the place still works: the loc
  * its edges, with no words and no tools. A tap opens the map whole, where its eye and its zoom are.
  * While the picture loads the part is busy, never the button: a busy button takes no tap (busyGuard.ts).
  */
-export function MapTile({ source, onOpen, onRetry, label = 'The map' }: { source: MapSource; onOpen: () => void; onRetry?: () => void; label?: string }) {
+export function MapTile({ source, onOpen, opens = 'show the map whole', onRetry, label = 'The map' }: { source: MapSource; onOpen: () => void; /** What a tap does, for a screen reader. */ opens?: string; onRetry?: () => void; label?: string }) {
   const { shown, setLoad, attempt, retry } = useLoad(source, onRetry);
   return (
     <section className="map-tile" aria-label={label} aria-busy={shown === 'loading' || undefined}>
       {shown === 'failed' ? (
         <MapWait load="failed" onRetry={retry} failedNote={FAILED_NOTE} />
       ) : (
-        <button type="button" className="map-tile__open" aria-label={`${source.alt}: show the map whole`} onClick={onOpen}>
+        <button type="button" className="map-tile__open" aria-label={`${source.alt}: ${opens}`} onClick={onOpen}>
           {source.src !== null && <img key={attempt} className="map-tile__picture" src={source.src} alt="" draggable={false} data-ready={shown === 'ready' ? '' : undefined} onLoad={() => setLoad('ready')} onError={() => setLoad('failed')} />}
         </button>
       )}

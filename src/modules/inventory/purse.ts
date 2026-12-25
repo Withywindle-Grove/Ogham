@@ -3,7 +3,8 @@
 // rules set's `currency[].key`, docs/07). Devices never write the purses table: these five commands call the
 // database's functions (supabase/migrations/…_dec_6b_purse_commands.sql), which check who is asking, keep every
 // purse at zero or more, and log each change (Undo puts it back while nothing has changed since).
-//   purse.add     the GM gives coin to a character's purse or the stash
+//   purse.add     the GM gives coin to a character's purse or the stash; a player adds coin to their own approved
+//                 character's (PLT10, #1825), and the GM gets a note (addedNotes.ts)
 //   purse.remove  the GM takes coin from either, out of play
 //   purse.spend   a player spends from their own character's purse (it leaves play; a few words on what for)
 //   purse.give    a player gives from their own character's purse to another character or to the stash; the GM from
@@ -38,6 +39,8 @@ export type Coins = Readonly<Record<string, number>>;
 export type PurseRef = Pick<CarrierRef, 'campaignId' | 'actorId' | 'locationId' | 'ownerUserId' | 'archived'> & {
   /** The character's approval ("draft", "pending", "approved", "rejected"); left out, approved (and for the stash). */
   approval?: string;
+  /** The character's kind, where it matters: a player adds coin to their character's purse, not a hireling's. Left out, a character. */
+  kind?: string;
 };
 
 /** As the database has it: coin goes only to an approved character (or the stash). */
@@ -105,6 +108,13 @@ export async function loadPurse(db: Db, campaignId: string, actorId: string): Pr
   return wholeCoins(await db.from('purses').select('coins').eq('campaign_id', campaignId).eq('actor_id', actorId).maybeSingle());
 }
 
+/** Every character's coin the reader may see (actor id → coins; the read rule sends no other); null when it couldn't be read. */
+export async function loadPurses(db: Db, campaignId: string): Promise<Map<string, Coins> | null> {
+  const { data, error } = await db.from('purses').select('actor_id, coins').eq('campaign_id', campaignId);
+  if (error || !data) return null;
+  return new Map(data.flatMap((p) => (p.actor_id === null ? [] : [[p.actor_id, coinsOf(p.coins)] as const])));
+}
+
 /** The Party stash's coin (K13, pu-3): every member may read it (the read rule); null when nothing came back. */
 export async function loadStashCoin(db: Db, campaignId: string, locationId: string): Promise<Coins | null> {
   return wholeCoins(await db.from('purses').select('coins').eq('campaign_id', campaignId).eq('location_id', locationId).maybeSingle());
@@ -165,7 +175,7 @@ export const addCoin = defineCommand({
   name: 'purse.add',
   describe: addCoinSentence,
   target: (input: { to: PurseRef; coins: Coins; names?: CoinNames }) => input.to,
-  allowed: (user, to) => isGm(user, to.campaignId) && !othersDraft(user, to),
+  allowed: (user, to) => (isGm(user, to.campaignId) ? !othersDraft(user, to) : owns(user, to) && (to.kind ?? 'pc') === 'pc'),
   wrote: onPurse,
   run: async (db, _user, input): Promise<CommandResult<string | null>> => {
     if (!isAmount(input.coins)) return failed(AMOUNT);

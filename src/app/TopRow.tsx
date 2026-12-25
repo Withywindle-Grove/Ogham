@@ -229,7 +229,7 @@ export function TopRow({
             // A phone: ≡ and Notices; folded, the turn beside ≡ (94-P2).
             <DrawerStart title={title ?? drawer ?? ''} drawerTitle={drawer} onYourCampaigns={onBack} after={strip ? undefined : phoneRow?.notices} bare={!strip} grouped={Boolean(header)} named={fold?.title} />
           )}
-          {header && <ScenePlace fill={header.setSession} className="top-row__words top-row__words--session" />}
+          {header && <ScenePlace key={header.id} fill={header.setSession} className="top-row__words top-row__words--session" />}
           {/* The GM's view opened on the Scene: its heading takes the focus (audit fix 3) though no title is drawn. */}
           {header && named && (
             <span ref={heading} className="visually-hidden" tabIndex={-1}>
@@ -241,7 +241,7 @@ export function TopRow({
           pillAtEnd ? (
             <span className="top-row__diagram top-row__diagram--pill">{pillAtEnd}</span>
           ) : (
-            <ScenePlace fill={header.setDiagram} className="top-row__diagram" />
+            <ScenePlace key={header.id} fill={header.setDiagram} className="top-row__diagram" />
           )
         ) : strip && menuBar ? (
           <span className="top-row__title top-row__title--centred">{fold?.title}</span>
@@ -256,9 +256,9 @@ export function TopRow({
           <span />
         )}
         <div className="top-row__end">
-          {header ? <ScenePlace fill={header.setDate} className="top-row__words top-row__words--date" /> : pillAtEnd}
+          {header ? <ScenePlace key={header.id} fill={header.setDate} className="top-row__words top-row__words--date" /> : pillAtEnd}
           <span className="top-row__group top-row__group--end">
-            {header && <ScenePlace fill={header.setMenu} className="top-row__scene-menu" />}
+            {header && <ScenePlace key={header.id} fill={header.setMenu} className="top-row__scene-menu" />}
             {fold?.next}
             {menuBar ? menuBar.urgent : phoneRow?.urgent}
             {!scene && <MessagesButton />}

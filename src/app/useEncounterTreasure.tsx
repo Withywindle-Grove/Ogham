@@ -56,6 +56,7 @@ export function useEncounterTreasure({
   refresh,
   placeOf,
   onReopened,
+  whileUndoing,
 }: {
   db: Db;
   user: CurrentUser;
@@ -70,6 +71,8 @@ export function useEncounterTreasure({
   placeOf: (card: WaitingCard) => string | null;
   /** The Undo of a give brought this encounter back. */
   onReopened?: (card: WaitingCard) => void;
+  /** Runs the Undo of a give, from its tap until the encounter it ended is back. */
+  whileUndoing?: (undo: () => Promise<unknown>) => Promise<void>;
 }): { treasureFor: (card: WaitingCard) => TreasureToGive | null; sheets: ReactNode } {
   const show = useToast();
   const blocked = useBlockedSheet();
@@ -105,7 +108,7 @@ export function useEncounterTreasure({
   }, [db, campaignId, any, refresh, tick]);
 
   const again = () => setTick((t) => t + 1);
-  const toasts = useGiveToasts({ db, user, campaignId, refresh: again });
+  const toasts = useGiveToasts({ db, user, campaignId, refresh: again, whileUndoing });
   const logChanged = useLogChanged();
   /**
    * Undo of a give whose encounter has ended since: the last thing given ends it (Resolve), and only a waiting

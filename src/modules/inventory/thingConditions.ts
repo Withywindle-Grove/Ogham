@@ -1,6 +1,7 @@
 // Conditions for things (PKT3 of docs/specs/pack-tab.md, #1868; docs/07 "conditions" and G-52): a pack's condition with
 // `appliesTo: "item"` is a state of a thing (bent, broken, made of bronze), offered for things and never for a character.
-// Plain readers, no database. What is stored on a thing is PKT1's (#1869), the screens PKT6's (#1877, #1878).
+// Plain readers, no database. The commands that put one on a thing and take it off are markCondition.ts's (KM1, #1869),
+// the screens PKT6's (#1877, #1878).
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const textOrNull = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
@@ -69,4 +70,27 @@ export function thingConditionsOf(entries: readonly { kind: string; packEntryId:
       ];
     })
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+/**
+ * What the list may offer (KM1, #1869): the conditions switched on, less any whose pack keeps part of it for the GM
+ * (`gmOnly`), since whoever reads the thing reads its conditions. The database refuses the same ones
+ * (private.thing_condition); a player's device never gets one (playerFacingEntry), so this leaves it out of the GM's list.
+ */
+export const offeredThingConditions = (entries: Parameters<typeof thingConditionsOf>[0]): ThingCondition[] =>
+  thingConditionsOf(entries.filter(({ data: { gmOnly } }) => !gmOnly || (Array.isArray(gmOnly) && gmOnly.length === 0))).filter((c) => !c.off);
+
+/**
+ * A condition on a thing, as it is stored: one of the setting rules, by its id and the name it had then, or one a person
+ * wrote. `id` is what ends it.
+ */
+export type ThingMark = { kind: 'pack'; id: string; name: string } | { kind: 'custom'; id: string; name: string; words: string };
+
+/** The conditions stored on a line (`inventory_lines.conditions`); anything of another shape is left out. */
+export function readThingMarks(value: unknown): ThingMark[] {
+  return (Array.isArray(value) ? value : []).flatMap((mark: unknown): ThingMark[] => {
+    if (!isRecord(mark) || typeof mark.id !== 'string' || typeof mark.name !== 'string') return [];
+    const { id, name } = mark;
+    return [mark.custom === true ? { kind: 'custom', id, name, words: typeof mark.words === 'string' ? mark.words : '' } : { kind: 'pack', id, name }];
+  });
 }

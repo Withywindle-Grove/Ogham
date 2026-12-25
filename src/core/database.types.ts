@@ -1585,6 +1585,7 @@ export type Database = {
           actor_id: string
           campaign_id: string
           caster_id: string | null
+          concentration_id: string | null
           condition_id: string | null
           created_at: string
           end_reason: string | null
@@ -1615,6 +1616,7 @@ export type Database = {
           actor_id: string
           campaign_id: string
           caster_id?: string | null
+          concentration_id?: string | null
           condition_id?: string | null
           created_at?: string
           end_reason?: string | null
@@ -1645,6 +1647,7 @@ export type Database = {
           actor_id?: string
           campaign_id?: string
           caster_id?: string | null
+          concentration_id?: string | null
           condition_id?: string | null
           created_at?: string
           end_reason?: string | null
@@ -1684,6 +1687,90 @@ export type Database = {
             columns: ["campaign_id"]
             isOneToOne: false
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_switches: {
+        Row: {
+          actor_id: string
+          answered_at: string | null
+          answered_by: string | null
+          campaign_id: string
+          created_at: string
+          end_reason: string | null
+          expedition_id: string
+          id: string
+          player_user_id: string | null
+          status: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          actor_id: string
+          answered_at?: string | null
+          answered_by?: string | null
+          campaign_id: string
+          created_at?: string
+          end_reason?: string | null
+          expedition_id: string
+          id?: string
+          player_user_id?: string | null
+          status?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          actor_id?: string
+          answered_at?: string | null
+          answered_by?: string | null
+          campaign_id?: string
+          created_at?: string
+          end_reason?: string | null
+          expedition_id?: string
+          id?: string
+          player_user_id?: string | null
+          status?: string
+          undone?: boolean
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_switches_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_switches_answered_by_fkey"
+            columns: ["answered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_switches_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_switches_expedition_id_fkey"
+            columns: ["expedition_id"]
+            isOneToOne: false
+            referencedRelation: "expeditions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_switches_player_user_id_fkey"
+            columns: ["player_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -3417,6 +3504,7 @@ export type Database = {
           charges_hidden: boolean
           charges_left: number | null
           charges_used: number
+          conditions: Json
           container_line_id: string | null
           cost: string
           created_at: string
@@ -3460,6 +3548,7 @@ export type Database = {
           charges_hidden?: boolean
           charges_left?: number | null
           charges_used?: number
+          conditions?: Json
           container_line_id?: string | null
           cost?: string
           created_at?: string
@@ -3503,6 +3592,7 @@ export type Database = {
           charges_hidden?: boolean
           charges_left?: number | null
           charges_used?: number
+          conditions?: Json
           container_line_id?: string | null
           cost?: string
           created_at?: string
@@ -5067,6 +5157,108 @@ export type Database = {
           },
         ]
       }
+      spell_books: {
+        Row: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          id: string
+          name: string
+          place: number
+          spells: Json
+          state: string | null
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          actor_id: string
+          campaign_id: string
+          created_at?: string
+          id?: string
+          name: string
+          place: number
+          spells?: Json
+          state?: string | null
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          name?: string
+          place?: number
+          spells?: Json
+          state?: string | null
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spell_books_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "spell_books_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      spell_failures: {
+        Row: {
+          actor_id: string
+          again_at_level: number | null
+          campaign_id: string
+          created_at: string
+          id: string
+          spell: string
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          actor_id: string
+          again_at_level?: number | null
+          campaign_id: string
+          created_at?: string
+          id?: string
+          spell: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          again_at_level?: number | null
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          spell?: string
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "spell_failures_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "actors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "spell_failures_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       magic_row_shows: {
         Row: {
           book_order: number
@@ -5630,6 +5822,51 @@ export type Database = {
           },
           {
             foreignKeyName: "player_marks_player_user_id_fkey"
+            columns: ["player_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      added_note_marks: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          id: string
+          player_user_id: string | null
+          through_seq: number
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          id?: string
+          player_user_id?: string | null
+          through_seq: number
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          player_user_id?: string | null
+          through_seq?: number
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "added_note_marks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "added_note_marks_player_user_id_fkey"
             columns: ["player_user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -7957,6 +8194,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      end_condition: {
+        Args: { condition_id: string; line: string; seen_version?: number }
+        Returns: string
+      }
       hide_grid_reveal: {
         Args: { reveal: string }
         Returns: {
@@ -8033,6 +8274,17 @@ export type Database = {
           revealed: boolean
           visited: boolean
         }[]
+      }
+      mark_condition: {
+        Args: {
+          condition_id?: string
+          custom_name?: string
+          custom_words?: string
+          how_many: number
+          line: string
+          seen_version?: number
+        }
+        Returns: string
       }
       place_party: {
         Args: {
@@ -8339,6 +8591,7 @@ export type Database = {
         Returns: undefined
       }
       stop_timer: { Args: { campaign: string }; Returns: undefined }
+      character_dies: { Args: { actor: string }; Returns: undefined }
       choose_exploration: {
         Args: { place: string; way: string }
         Returns: {
@@ -8616,6 +8869,41 @@ export type Database = {
           shown: boolean
         }[]
       }
+      added_notes: {
+        Args: { campaign: string }
+        Returns: {
+          player_user_id: string
+          kind: string
+          what: string
+          qty: number
+          actor_id: string
+          location_id: string
+          first_seq: number
+          through: number
+        }[]
+      }
+      take_back_added: {
+        Args: { campaign: string; player: string; through: number }
+        Returns: Json
+      }
+      put_added_away: {
+        Args: { campaign: string; player: string; through: number }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          id: string
+          player_user_id: string | null
+          through_seq: number
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "added_note_marks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       put_picture_away: {
         Args: {
           campaign: string
@@ -8884,6 +9172,27 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      add_spell_book: {
+        Args: { actor: string; name: string }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          id: string
+          name: string
+          place: number
+          spells: Json
+          state: string | null
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "spell_books"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       add_status: {
         Args: {
           actors: string[]
@@ -8988,6 +9297,30 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "trainings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      answer_character_switch: {
+        Args: { approve: boolean; seen_version?: number; switch: string }
+        Returns: {
+          actor_id: string
+          answered_at: string | null
+          answered_by: string | null
+          campaign_id: string
+          created_at: string
+          end_reason: string | null
+          expedition_id: string
+          id: string
+          player_user_id: string | null
+          status: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "character_switches"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -9607,11 +9940,20 @@ export type Database = {
           actor: string
           burn_seconds?: number
           change: number
+          concentration?: boolean
+          condition_id?: string
+          cumulative?: boolean
+          length_figures?: Json
           light_name?: string
           light_type?: string
           reversed?: boolean
           spell: string
           spell_level: number
+          spell_name?: string
+          targets?: string[]
+          timer_seconds?: number
+          timer_unit?: string
+          until_rest?: boolean
           uses_per_day?: number
           warn_seconds?: number
         }
@@ -9836,6 +10178,16 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      copy_spell: {
+        Args: {
+          actor: string
+          book: string
+          copied: boolean
+          line: string
+          spell: string
+        }
+        Returns: boolean
       }
       correct_weather: {
         Args: {
@@ -10903,6 +11255,27 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      mark_spell_book: {
+        Args: { book: string; state?: string }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          id: string
+          name: string
+          place: number
+          spells: Json
+          state: string | null
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "spell_books"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       meet_encounter: {
         Args: { party_group?: number; pieces: Json; place: string }
         Returns: {
@@ -10978,6 +11351,7 @@ export type Database = {
             charges_hidden: boolean
             charges_left: number | null
             charges_used: number
+            conditions: Json
             container_line_id: string | null
             cost: string
             created_at: string
@@ -11020,6 +11394,27 @@ export type Database = {
       name_item_truth: {
         Args: { lines: string[]; piece: string }
         Returns: number
+      }
+      name_spell_book: {
+        Args: { book: string; name: string }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          id: string
+          name: string
+          place: number
+          spells: Json
+          state: string | null
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "spell_books"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       not_yet_training: {
         Args: {
@@ -11249,6 +11644,27 @@ export type Database = {
           to_actor: string
         }
         Returns: undefined
+      }
+      put_spell_in_book: {
+        Args: { book: string; spell: string }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          id: string
+          name: string
+          place: number
+          spells: Json
+          state: string | null
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "spell_books"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       queue_encounter: {
         Args: { result: string }
@@ -13013,6 +13429,54 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      switch_character: {
+        Args: { actor: string; campaign: string }
+        Returns: {
+          actor_id: string
+          answered_at: string | null
+          answered_by: string | null
+          campaign_id: string
+          created_at: string
+          end_reason: string | null
+          expedition_id: string
+          id: string
+          player_user_id: string | null
+          status: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "character_switches"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      take_back_character_switch: {
+        Args: { seen_version?: number; switch: string }
+        Returns: {
+          actor_id: string
+          answered_at: string | null
+          answered_by: string | null
+          campaign_id: string
+          created_at: string
+          end_reason: string | null
+          expedition_id: string
+          id: string
+          player_user_id: string | null
+          status: string
+          undone: boolean
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "character_switches"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       take_back_check_words: {
         Args: { reveal: string }
         Returns: {
@@ -13056,6 +13520,27 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "sheet_changes"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      take_spell_from_book: {
+        Args: { book: string; spell: string }
+        Returns: {
+          actor_id: string
+          campaign_id: string
+          created_at: string
+          id: string
+          name: string
+          place: number
+          spells: Json
+          state: string | null
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "spell_books"
           isOneToOne: true
           isSetofReturn: false
         }

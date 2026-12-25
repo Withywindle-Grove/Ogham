@@ -17,7 +17,8 @@
 //   its power                      "Q7P#### ward"                 `power:0` told
 //   its copy (what it does)        "Q7D#### hums at dusk."        once nothing is left hidden: `name` and `power:0` told
 //                                                                 (K22 pick 11; docs/04, InventoryLine)
-//   its charges (their dice)       "Q7U####"                      `name` or `charges` told (#1995)
+//   the spells it holds (#2139)    "q7o####-mist"              with its copy, once nothing is left hidden
+//   its charges (their dice)       "Q7U####"                     `name` or `charges` told (#1995)
 //   its GM-only notes              "Q7G#### marks the maker."     never
 //   a secret condition's true name "Marsh lure Q7S####"           its name shown (`shown` holds `name`)
 //   its secret effect              "Q7T#### follows the lights."  never (never shown here)
@@ -206,6 +207,7 @@ const CANARIES = {
   P: { of: 'item', what: "an item's power", told: (line: LineState) => toldOn(line, 'power:0') },
   // The copy comes once nothing is left hidden: the name and the power (the spark comes with either, pick 6).
   D: { of: 'item', what: "an item's copy (what it does)", told: (line: LineState) => toldOn(line, 'name', 'power:0') },
+  O: { of: 'item', what: 'the spells an item holds', told: (line: LineState) => toldOn(line, 'name', 'power:0') },
   U: { of: 'item', what: "an item's charges", told: (line: LineState) => toldOn(line, 'name') || toldOn(line, 'charges') },
   G: { of: 'item', what: "an item's GM-only notes", told: 'never' },
   S: { of: 'status', what: "a secret condition's true name", told: 'status' },
@@ -244,7 +246,7 @@ const CHARGES = 1_907_640_137;
 const SECRET_LENGTH = 1_807_600_000;
 /** The words that players read with the picture shown to them (#2043). */
 const PICTURE_ALT = 'Two lit lamps under low beams.';
-const FIND = new RegExp(`Q7([NPDUGSTAHIKMVYEJF])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDUGSTAHIKMVYEJFO])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|\\[47([3-6]),306\\]|stair-q7w(\\d{4})|(?<![.\\w-])(${NIGHT_END})(?![\\w-])|(?<![.\\w-])(18076\\d{5})(?![\\w-])|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /** The plan's squares, one row of a wide map: the party walks the first two, and the rest is the canary. */
 const PLAN: Square[] = [471, 472, 473, 474, 475, 476].map((col) => [col, 306]);
 const STAIR = 'stair-q7w0001';
@@ -275,6 +277,7 @@ const itemWords = (i: number) => ({
   charges: `Q7U${num(i)}`,
   description: `Q7D${num(i)} hums at dusk.`,
   notes: `Q7G${num(i)} marks the maker.`,
+  spell: `q7o${num(i)}-mist`,
 });
 const statusWords = (i: number) => ({ id: `lure-q7r${num(i)}`, name: `Marsh lure Q7S${num(i)}`, notes: `Q7T${num(i)} follows the lights.` });
 
@@ -419,6 +422,8 @@ function itemPack(count: number) {
         recharge: { amount: itemWords(i).charges, every: 'day' },
         blurb: itemWords(i).description,
         fenLore: { words: [itemWords(i).description] },
+        // #2139: a scroll's spells.
+        spells: [itemWords(i).spell],
         notes: itemWords(i).notes,
         gmOnly: ['notes', 'properties'],
       })),
@@ -1466,7 +1471,7 @@ describe('the hidden-values canary (#1496)', () => {
       ['item', 'tell', ['N', 'C', 'U']],
       ['item', 'tell > spark', ['N', 'U']],
       ['item', 'tell > hide', []],
-      ['item', 'all', ['N', 'C', 'U', 'P', 'D']],
+      ['item', 'all', ['N', 'C', 'U', 'P', 'D', 'O']],
       ['item', 'all > hide', ['P']],
       ['status', 'put on', []],
       ['status', 'put on > show', ['S']],

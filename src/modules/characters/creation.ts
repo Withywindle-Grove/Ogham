@@ -2,6 +2,7 @@
 // 2026-10-25): which method applies, whether a race is picked, and which races and classes are offered, each
 // greyed out with the reason when the scores fall short. Pure: the screens and the tests use it the same way.
 // The app never rolls: scores are rolled at the table and typed in.
+import { holdsAbility } from './scores.ts';
 import { raceClassLimit } from '../library/classLimits.ts';
 import { idsOfEntry, ofKindByRef } from '../library/stack.ts';
 
@@ -354,14 +355,7 @@ export function adjustmentText(rulesSets: readonly Record<string, unknown>[]): s
   return '';
 }
 
-/**
- * Whether a campaign field holds an ability's score: the same key, or the key "Use this sheet layout" made from it
- * (lower case, "_" for anything else: "STR" → "str"; fields.ts keyFromLabel).
- */
-export function holdsAbility(fieldKey: string, ability: string): boolean {
-  const made = ability.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 36);
-  return fieldKey === ability || fieldKey === made;
-}
+export { holdsAbility };
 
 /** A score as typed: a whole number from 1 to 99, or null. */
 export function readScore(text: string): number | null {

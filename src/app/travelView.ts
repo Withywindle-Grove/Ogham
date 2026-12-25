@@ -26,8 +26,10 @@ import type { Travel } from '../modules/expedition/wildPack.ts';
 import type { GroupOf } from '../core/partyGroups.ts';
 import { type CampaignSetting, settledChoices } from '../modules/library/settingInPlay.ts';
 import type { EncumbranceRules } from '../modules/inventory/encumbrance.ts';
-import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
-import { bandedSpeed, speedFromTier } from '../modules/inventory/carriedReading.ts';
+import { loadInventory } from '../modules/inventory/inventory.ts';
+import { bandedSpeed, bandsCountCoin, speedFromTier, type BandReads } from '../modules/inventory/carriedReading.ts';
+import { loadLimitScores } from '../modules/inventory/limitScores.ts';
+import { loadPurses } from '../modules/inventory/purse.ts';
 import { ownSpeed } from '../modules/library/fills.ts';
 import { encumbranceModeOf } from '../core/campaignSettings.ts';
 import { loadTownSwitches } from '../modules/expedition/townPlay.ts';
@@ -71,10 +73,10 @@ export { speedFromTier };
 /**
  * With slot bands (ga-1) the database's tier line doesn't know the two bands, so each speed is worked out here from
  * what the device may read, through the inventory's one reading (`bandedSpeed`): the GM's device reads every pack, a
- * player's only their own characters' (others' packs are hidden), the rest stay unknown. Null: not banded.
+ * player's only their own characters' (others' packs and purses are hidden), the rest stay unknown. Null: not banded.
  */
 export function bandSpeedsOf(
-  lines: readonly InventoryLine[] | null,
+  reads: BandReads,
   rules: EncumbranceRules,
   marchers: readonly Pick<Marcher, 'id' | 'ownerUserId'>[],
   viewer?: { userId: string; gm: boolean },
@@ -83,14 +85,16 @@ export function bandSpeedsOf(
   const speeds = new Map<string, number | null>();
   for (const m of marchers) {
     const readable = !viewer || viewer.gm || m.ownerUserId === viewer.userId;
-    speeds.set(m.id, lines && readable ? bandedSpeed(rules, lines, m.id) : null);
+    speeds.set(m.id, readable ? bandedSpeed(rules, reads, m.id) : null);
   }
   return speeds;
 }
 
 async function bandSpeeds(db: Db, campaignId: string, rules: EncumbranceRules, marchers: readonly Marcher[], viewer?: { userId: string; gm: boolean }) {
   if (!rules.slot?.bands) return null;
-  return bandSpeedsOf((await loadInventory(db, campaignId))?.lines ?? null, rules, marchers, viewer);
+  // The purses and the scores are read only where the setting counts them (#1872), beside the packs.
+  const [inventory, purses, scores] = await Promise.all([loadInventory(db, campaignId), bandsCountCoin(rules) ? loadPurses(db, campaignId) : null, loadLimitScores(db, campaignId, rules)]);
+  return bandSpeedsOf({ lines: inventory?.lines ?? null, purses, scores }, rules, marchers, viewer);
 }
 
 /** Each group's travellers (its characters in play, not archived) with their speeds, as `speed` reads them. */

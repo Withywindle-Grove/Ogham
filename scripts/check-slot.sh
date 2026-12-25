@@ -157,7 +157,7 @@ if [ "$1" = "git" ] && [ "$2" = "merge" ]; then
     merging_main=()
     if [ -z "$saw_fix" ] && plain_main_merge "$@"; then merging_main=(--merging-main); fi
     # A fast-forward runs no hook. In the GitHub check trial (#1899) a ticket's commits had the quick check only; on the
-    # Scene (#1913) and the Magic tab a ticket's merges may still owe their repeat runs.
+    # Scene (#1913) and the Magic, Player and Pack tabs a ticket's merges may still owe their repeat runs.
     no_ff=
     for a in "$@"; do case $a in --no-ff) no_ff=1 ;; --ff*) no_ff= ;; esac; done
     if [ -z "$no_ff" ] && { node "$(dirname "$0")/github-check.mjs" trial || node "$(dirname "$0")/github-repeats.mjs" covers; }; then

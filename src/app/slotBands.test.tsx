@@ -5,6 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { carriedLoad, combineEncumbrance, speedOf, type LoadLine } from '../modules/inventory/encumbrance.ts';
+import type { BandReads } from '../modules/inventory/carriedReading.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { carrierLoad } from '../modules/inventory/packView.ts';
 import { LoadSummary } from './LoadSummary.tsx';
@@ -88,20 +89,33 @@ describe('travel reads the same speed (bq-5)', () => {
     { id: 'actor-moss', ownerUserId: 'user-moss' },
   ];
 
+  // No purse and no score is read: these bands count neither (#1872).
+  const reads: BandReads = { lines: pack, purses: null, scores: null };
+
   it("gives each traveller the Pack tab's speed on the GM's device", () => {
-    const speeds = bandSpeedsOf(pack, rules, marchers, { userId: 'user-gm', gm: true });
+    const speeds = bandSpeedsOf(reads, rules, marchers, { userId: 'user-gm', gm: true });
     expect(speeds?.get('actor-wren')).toBe(speedOf(carrierLoad(pack, 'actor-wren', rules, 'slot', null, null)));
     expect(speeds?.get('actor-wren')).toBe(35);
     expect(speeds?.get('actor-moss')).toBe(50);
   });
 
   it("knows only a player's own characters on their device (others' packs are hidden)", () => {
-    const speeds = bandSpeedsOf(pack, rules, marchers, { userId: 'user-moss', gm: false });
+    const speeds = bandSpeedsOf(reads, rules, marchers, { userId: 'user-moss', gm: false });
     expect(speeds?.get('actor-moss')).toBe(50);
     expect(speeds?.get('actor-wren')).toBeNull();
   });
 
   it('leaves travel to the database tier when the pack has no bands', () => {
-    expect(bandSpeedsOf(pack, combineEncumbrance([{ mode: 'slot', slot: { tiers: [{ label: 'Spry', maxSlots: 3 }] } }]), marchers)).toBeNull();
+    expect(bandSpeedsOf(reads, combineEncumbrance([{ mode: 'slot', slot: { tiers: [{ label: 'Spry', maxSlots: 3 }] } }]), marchers)).toBeNull();
+  });
+
+  // Where coin takes slots (#1872): coin slows its own carrier, and a traveller whose purse wasn't read has no known speed.
+  it('counts the coin each traveller carries, and gives no speed to one whose purse was not read', () => {
+    const counted = { ...rules, slot: { ...rules.slot!, coinsPerSlot: 100 } };
+    const purses = new Map([['actor-wren', { heron: 101 }]]);
+    const speeds = bandSpeedsOf({ ...reads, purses }, counted, marchers, { userId: 'user-gm', gm: true });
+    expect(speeds?.get('actor-wren')).toBe(15); // 6 slots of things and 2 of coin
+    expect(speeds?.get('actor-moss')).toBeNull();
+    expect(bandSpeedsOf(reads, counted, marchers, { userId: 'user-gm', gm: true })?.get('actor-wren')).toBeNull();
   });
 });

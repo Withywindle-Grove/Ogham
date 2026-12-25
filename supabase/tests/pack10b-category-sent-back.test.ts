@@ -254,8 +254,12 @@ describe('A. the true category stays hidden until "magic" is told (MG-4 ⚑ 1)',
 });
 
 describe("B. Send back's word, the owner and the GM only (MG-3 B1)", () => {
-  const madeThing = async () =>
-    ok(as(world.playerA, addItem, { carrier: wren(), item: { libraryEntryId: null, name: 'Bone whistle', category: 'gear', weightCoin: 1, slots: null, stack: 1 }, qty: 1, howGot: 'found' }));
+  /** A player's one-off that waits for the GM, as one added before #1825 does. */
+  const madeThing = async () => {
+    const made = await ok(as(world.playerA, addItem, { carrier: wren(), item: { libraryEntryId: null, name: 'Bone whistle', category: 'gear', weightCoin: 1, slots: null, stack: 1 }, qty: 1, howGot: 'found' }));
+    must(await world.admin.from('inventory_lines').update({ approval: 'pending' }).eq('id', made.id).select('id'));
+    return made;
+  };
   const words = async (person: Person) => must(await person.db.rpc('sent_back_words', { campaign: world.campaignId })) as { event_id: string; word: string }[];
   const decline = (person: Person, line: string, word: string, requestId?: string) => {
     const { db } = tagged(person, 'inventory.decline', requestId);

@@ -12,7 +12,7 @@
 //      long name.
 //   4. Nothing spills sideways, and the page's layout and accessibility checks find nothing.
 //   5. Spell save's ⓘ opens only the save's sheet (84-R3).
-//   6. Spell lists shows the own lists and More lists, then every list and Fewer lists (84-R4, 84-R4b).
+//   6. Spell lists shows only the lists Wren may use, not the two the world adds that Wren holds no spell from (mgt-45).
 //   7. On a phone Serves runs across, and Pray's spell names are bold, a spell not chosen too (84-RP2, 84-D1).
 // Each run saves the frame's picture (`layout-screens/84-<frame>-magic-bento-<size>-<kind>-<scheme>.png`).
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -110,11 +110,11 @@ for (const size of SIZES) {
   }
 }
 
-// The sheets the bento opens (review of PR 1320, finding 3): 84-R3, Spell save's ⓘ, only this save's sheet; 84-R4,
-// Spell lists with the character's own lists first and "More lists ▾"; 84-R4b, after More, every list and "Fewer lists
-// ▴". At 1180 px, light and dark; each saves its picture (`84-R3-…`, `84-R4-…`, `84-R4b-…`).
+// What the bento opens (review of PR 1320, finding 3): 84-R3, Spell save's ⓘ, only this save's sheet (its picture is
+// `84-R3-…`); Spell lists, the open book at the character's own lists (its pictures: spell-lists.spec.ts). At 1180 px,
+// light and dark.
 for (const scheme of ['light', 'dark'] as const) {
-  test.describe(`84-R3, 84-R4, 84-R4b (1180, ${scheme})`, () => {
+  test.describe(`84-R3 and Spell lists (1180, ${scheme})`, () => {
     test.use({ viewport: { width: 1180, height: 820 } });
 
     test(`5. Spell save's ⓘ opens only the save's sheet (84-R3, ${scheme})`, async ({ page }) => {
@@ -128,21 +128,14 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.screenshot({ path: `test-results/layout-screens/84-R3-spell-save-sheet-1180-${scheme}.png` });
     });
 
-    test(`6. Spell lists: own lists first, More lists, then every list and Fewer lists (84-R4, 84-R4b, ${scheme})`, async ({ page }) => {
+    test(`6. Spell lists: only the lists the character may use (104-G3, ${scheme})`, async ({ page }) => {
       await openMagic(page, 'arcane', scheme);
       await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: 'Spell lists' }).click();
       const sheet = page.getByRole('dialog', { name: 'Spell lists' });
       await expect(sheet).toBeVisible();
-      await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-      const more = sheet.getByRole('button', { name: 'More lists ▾' });
-      await expect(more).toBeVisible();
-      expect(await layoutProblems(page)).toEqual([]);
-      await page.screenshot({ path: `test-results/layout-screens/84-R4-spell-lists-own-1180-${scheme}.png` });
-      await more.click();
-      await expect(sheet.getByRole('button', { name: 'Fewer lists ▴' })).toBeVisible();
+      await expect(sheet.getByRole('list', { name: 'Spell lists' }).getByRole('button')).toHaveText(['Lamp lore', 'Glamours']);
       expect(await layoutProblems(page)).toEqual([]);
       expect(await accessibilityProblems(page)).toEqual([]);
-      await page.screenshot({ path: `test-results/layout-screens/84-R4b-spell-lists-more-1180-${scheme}.png` });
     });
   });
 }

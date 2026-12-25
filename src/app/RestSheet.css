@@ -84,9 +84,9 @@
   font-weight: var(--weight-bold);
 }
 
-/* 84-D2: the displeased lead (it opens with the mask) on its own line, in regular weight, the body under it (review of
+/* 84-D2: the displeased lead (it opens with the patron's icon) on its own line, in regular weight, the body under it (review of
    PR 1320, finding 6). The book-not-at-hand Notice (84-C2) keeps its bold lead run in. */
-.rest-sheet__notice-lead:has(.patron-mask) {
+.rest-sheet__notice-lead:has(.patron-icon) {
   display: block;
   font-weight: normal;
 }

@@ -1,5 +1,5 @@
 // One character's full sheet, for its owner or the GM.
-import { keptBonusHpOf, type Approval, type KeptBonusHp } from './myCharacters.ts';
+import { BOOK_PARTS, keptBonusHpOf, spellBooksOfRow, type Approval, type BookRows, type KeptBonusHp, type SpellBookRow, type SpellFailure } from './myCharacters.ts';
 import type { Db } from './supabase.ts';
 import type { Tables } from './database.types.ts';
 import { loadAlignments, withAlignment } from './alignments.ts';
@@ -34,8 +34,12 @@ export interface SheetCharacter {
   expertise?: unknown;
   /** The first class's XP ([{classRef, level, xp}]), for the Level tile's caption (sr-1); null when not recorded. */
   xp?: number | null;
-  /** The spell book's ids as saved (`spellBookOf` reads it), for the Magic section (sr-4). */
+  /** The spell book's ids as saved (`spellsKnown` reads it), for the Magic section (sr-4). */
   spellBook?: unknown;
+  /** Its books, each with its state (MGT2, #996; `booksOf` and `spellsAtHand` read them); left out with none read. */
+  spellBooks?: readonly SpellBookRow[];
+  /** The spells it failed to learn. */
+  spellFailures?: readonly SpellFailure[];
   /** The fields typed by hand over what the setting gives (mv-2: a speed counts as written only when marked here). */
   editedFields?: string[];
 }
@@ -47,14 +51,15 @@ type SheetRow = Pick<
   | 'backstory' | 'notes' | 'fields' | 'portrait_asset_id' | 'company_id' | 'classes' | 'race_ref' | 'creation'
   | 'weapon_skills' | 'expertise' | 'spell_book' | 'edited_fields' | 'bonus_hp' | 'bonus_hp_source' | 'bonus_hp_until_rest'
   | 'bonus_hp_ends_at'
->;
+> &
+  BookRows;
 
 /** Null if the character can't be seen (or couldn't be loaded). */
 export async function loadCharacterSheet(db: Db, characterId: string): Promise<SheetCharacter | null> {
   const { data, error } = await db
     .from('actors')
     .select(
-      'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at',
+      `id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at, ${BOOK_PARTS}`,
     )
     .eq('id', characterId)
     .maybeSingle();
@@ -91,6 +96,7 @@ export function sheetCharacterOf(data: SheetRow, alignment: string | undefined):
     expertise: data.expertise ?? {},
     xp: firstClassXp(data.classes),
     spellBook: data.spell_book,
+    ...spellBooksOfRow(data),
     editedFields: data.edited_fields ?? [],
     bonusHp: keptBonusHpOf(data),
   };
