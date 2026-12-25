@@ -10,9 +10,11 @@ import { entryByRef, ofKindByRef } from '../library/stack.ts';
 import type { SpecialApproval } from './creationSteps.ts';
 import { alignmentRequirement } from './whoTheyAre.ts';
 import { possessive } from '../../core/nameWords.ts';
-import { plainLinks, plainTrimmed as text } from '../library/linkMarks.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** A patron's words keep their links: its page draws them as taps (patronPage.ts). Every other reader below makes them words. */
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const texts = (value: unknown): string[] => (Array.isArray(value) ? value.map(text).filter(Boolean) : []);
 const wholeNumber = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -98,8 +100,7 @@ export function readPatron(entry: PatronEntry): Patron {
     name: entry.name,
     kind: text(d.kind),
     title: text(d.title),
-    // Its links kept: the entry's first line draws them (`patronEntry`).
-    blurb: typeof d.blurb === 'string' ? d.blurb.trim() : '',
+    blurb: text(d.blurb),
     description: text(d.description),
     depiction: text(d.depiction),
     realm: text(d.realm),
@@ -362,7 +363,7 @@ export function patronPickToast(input: { tile: string; name: string; alignment?:
  */
 export function patronApproval(patron: Patron | null, soft: { limit: AlignmentLimit; className: string } | null = null): SpecialApproval | null {
   if (!patron || (!patron.needsGm && !soft)) return null;
-  const gm = patron.needsGm ? patron.approvalNote || `Following ${patron.name} needs the GM's approval` : '';
+  const gm = patron.needsGm ? plainLinks(patron.approvalNote) || `Following ${patron.name} needs the GM's approval` : '';
   const usual = soft ? alignmentRequirement(soft.limit, soft.className) : '';
   // Ends with a full stop (cp-1 c): "Mire followers; a marsh chaplain is usually Lantern or Reed."
   const outside = soft ? `${orList(patron.alignments)} followers; ${usual.charAt(0).toLowerCase()}${usual.slice(1)}.` : '';
@@ -406,7 +407,7 @@ export const garbReached = (patron: Patron, spellLevel: number): GarbTier[] => p
 export const garbItemIds = (patron: Patron, spellLevel: number): string[] => garbReached(patron, spellLevel).flatMap((tier) => tier.itemIds);
 
 /** What each garb item is called in the patron's own words (its tier's `text`), by item id: for the line a step shows when an item can't be found. */
-export const garbWordsById = (patron: Patron, spellLevel: number): Map<string, string> => new Map(garbReached(patron, spellLevel).flatMap((tier) => tier.itemIds.map((id) => [id, tier.text || id] as const)));
+export const garbWordsById = (patron: Patron, spellLevel: number): Map<string, string> => new Map(garbReached(patron, spellLevel).flatMap((tier) => tier.itemIds.map((id) => [id, plainLinks(tier.text) || id] as const)));
 
 /** The line a step shows for a garb item no attached pack has on this device: named, never dropped silently. */
 export const garbMissingLine = (patronName: string, words: string): string => `${possessive(patronName)} garb “${words}” isn't in the setting rules this device can read, so it isn't in your pack. Ask your GM to add it.`;
@@ -551,13 +552,13 @@ export interface PatronLadder {
  * cast, as the swaps already apply to the list the character prepares from.
  */
 export function patronLadder(patron: Patron, spellLevel: number, classId: string, names: PatronNames, listOf: ClassListOf = () => undefined): PatronLadder {
-  const line = (key: string, label: string, value: string): PatronLine[] => (value ? [{ key, label, value }] : []);
-  const tier = (atSpellLevel: number, text: string): LadderTier => ({ atSpellLevel, words: tierWords(atSpellLevel), text, reached: atSpellLevel <= spellLevel });
+  const line = (key: string, label: string, value: string): PatronLine[] => (value ? [{ key, label, value: plainLinks(value) }] : []);
+  const tier = (atSpellLevel: number, text: string): LadderTier => ({ atSpellLevel, words: tierWords(atSpellLevel), text: plainLinks(text), reached: atSpellLevel <= spellLevel });
   return {
     lines: [...line('symbol', names.words.symbol, patron.holySymbol), ...line('prayer', 'Prayer', patron.prayer), ...line('strictures', 'Strictures', patron.strictures)],
     garb: patron.garb.filter((t) => t.text).map((t) => tier(t.atSpellLevel, t.text)),
     spells: swapsApplyTo(patron, classId, listOf) ? patron.swaps.map((swap) => ({ level: swap.level, text: swapWords(swap, names), reached: swap.level <= Math.max(spellLevel, 1) })) : [],
-    spellsNote: patron.spellsNote,
+    spellsNote: plainLinks(patron.spellsNote),
     marks: patron.marks.map((m) => tier(m.atSpellLevel, m.text)),
   };
 }
@@ -575,8 +576,8 @@ export interface PatronLine {
  * line for each mark reached. A tier not reached yet shows nothing here: the entry has the whole ladder.
  */
 export function patronLines(patron: Patron, spellLevel: number, classId: string, names: PatronNames, listOf: ClassListOf = () => undefined): PatronLine[] {
-  const line = (key: string, label: string, value: string): PatronLine[] => (value ? [{ key, label, value }] : []);
-  const garb = garbReached(patron, spellLevel).map((tier) => tier.text).filter(Boolean);
+  const line = (key: string, label: string, value: string): PatronLine[] => (value ? [{ key, label, value: plainLinks(value) }] : []);
+  const garb = garbReached(patron, spellLevel).map((tier) => plainLinks(tier.text)).filter(Boolean);
   const swaps = swapsApplyTo(patron, classId, listOf) ? patron.swaps.filter((swap) => swap.level <= Math.max(spellLevel, 1)) : [];
   return [
     ...line('symbol', names.words.symbol, patron.holySymbol),
@@ -584,6 +585,6 @@ export function patronLines(patron: Patron, spellLevel: number, classId: string,
     ...line('prayer', 'Prayer', patron.prayer),
     ...line('strictures', 'Strictures', patron.strictures),
     ...line('spells', 'Spells', [...swaps.map((swap) => swapWords(swap, names)), patron.spellsNote].filter(Boolean).join('; ')),
-    ...marksReached(patron, spellLevel).map((mark, n) => ({ key: `mark:${n}`, label: 'Mark', value: mark.text })),
+    ...marksReached(patron, spellLevel).map((mark, n) => ({ key: `mark:${n}`, label: 'Mark', value: plainLinks(mark.text) })),
   ];
 }

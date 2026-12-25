@@ -15,7 +15,7 @@ import { abilityBlurb } from '../modules/characters/creation.ts';
 import { blurbOf, stepGuide } from '../modules/characters/creationGuide.ts';
 import { alignmentAbout, literacyAbout } from '../modules/characters/guidance.ts';
 import { partyXpWords } from '../modules/characters/partyXpRead.ts';
-import { readPatron } from '../modules/characters/patrons.ts';
+import { patronRowLine, readPatron } from '../modules/characters/patrons.ts';
 import { alignmentLine } from '../modules/characters/whoTheyAre.ts';
 import { healingText } from '../modules/expedition/play.ts';
 import { statusEffect } from '../modules/expedition/statusPlay.ts';
@@ -127,7 +127,7 @@ describe('a link mark in a pack’s text is its words where no link is drawn', (
     ['the party XP rule', () => partyXpWords(rules).rule[0]],
     ['a creation step’s why', () => stepGuide(rules, 'who').why],
     ['a creation step’s help', () => stepGuide(rules, 'who').help],
-    ['a patron’s holy symbol', () => readPatron({ packId: 'fen', packEntryId: 'heron', name: 'The Still Heron', data: { holySymbol: RAW } }).holySymbol],
+    ['a patron’s row in creation', () => patronRowLine(readPatron({ packId: 'fen', packEntryId: 'heron', name: 'The Still Heron', data: { blurb: RAW } }))],
     ['a map’s words for who can’t see it', () => readStoredMap({ packEntryId: 'weir', name: 'Weir', data: { alt: RAW } }).alt],
   ])('%s', (_, read) => {
     expect(read()).toBe(SAID);
