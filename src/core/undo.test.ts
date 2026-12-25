@@ -1,8 +1,9 @@
 // Which log lines offer Undo (ruled 2026-10-25): changes, plus the deletions with a copy kept (drops and gifts
 // outside the party), where a line made and removed at once (part of a stack given away) doesn't block it.
 import { describe, expect, it } from 'vitest';
-import type { UndoKinds } from './commands.ts';
-import { mayUndo, undoOffered } from './undo.ts';
+import { STALE, TOO_LONG, type CurrentUser, type UndoKinds } from './commands.ts';
+import type { Db } from './supabase.ts';
+import { mayUndo, undoChange, undoOffered } from './undo.ts';
 
 const change = (targetId: string) => ({ targetId, before: { qty: 6 }, after: { qty: 4 } });
 const made = (targetId: string) => ({ targetId, before: null, after: { qty: 2 } });
@@ -14,6 +15,17 @@ const kinds: UndoKinds = {
   deletions: ['inventory.decline', 'inventory.giveAway', 'inventory.remove'],
   split: 'inventory.move',
 };
+
+describe('an Undo the database refuses', () => {
+  // Purpose: an Undo that would put back a value over its size limit says so in the approved words, never in the
+  // database's, which name a table and a constraint (#1605); a change since keeps its own words.
+  it('is said in plain words', async () => {
+    const refused = (code: string, message: string) =>
+      undoChange.run({ rpc: () => Promise.resolve({ data: null, error: { code, message } }) } as unknown as Db, { id: 'priya' } as CurrentUser, { campaignId: 'c1', eventId: 'e1', authorUserId: 'priya' }, {} as never);
+    expect(await refused('23514', 'new row for relation "actors" violates check constraint "actors_notes_size"')).toMatchObject({ ok: false, message: TOO_LONG });
+    expect(await refused('GR409', 'whatever the database said')).toMatchObject({ ok: false, message: STALE });
+  });
+});
 
 describe('mayUndo', () => {
   it('a change can be undone; making something or deleting it, in general, cannot', () => {

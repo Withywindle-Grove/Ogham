@@ -60,11 +60,27 @@ export function toMessage(row: Record<string, unknown>): Message {
 
 const COLUMNS = 'id, campaign_id, actor_id, player_user_id, from_gm, sender_user_id, body, attachment_name, attachment_type, attachment_size, disappears, read_at, created_at';
 
-/** The messages this person may read in the campaign (the database decides), oldest first. Null if they couldn't be loaded. */
+/** The most messages one read brings: the newest ones. */
+export const MESSAGES_READ = 500;
+
+/**
+ * The newest messages this person may read in the campaign (the database decides), oldest first; when there are more than
+ * one read brings, the unread ones from before them too, so each still counts. Null if they couldn't be loaded.
+ */
 export async function loadMessages(db: Db, campaignId: string): Promise<Message[] | null> {
-  const { data, error } = await db.from('messages').select(COLUMNS).eq('campaign_id', campaignId).eq('undone', false).order('created_at', { ascending: true }).limit(500);
-  if (error) return null;
-  return (data ?? []).map((row) => toMessage(row as Record<string, unknown>));
+  const mine = () => db.from('messages').select(COLUMNS).eq('campaign_id', campaignId).eq('undone', false);
+  const newest = await mine().order('created_at', { ascending: false }).limit(MESSAGES_READ);
+  if (newest.error) return null;
+  const rows = newest.data ?? [];
+  if (rows.length === MESSAGES_READ) {
+    // The GM's and the players' apart, so a person's own unopened words never crowd out what they have not read.
+    const unread = await Promise.all([true, false].map((fromGm) => mine().is('read_at', null).eq('from_gm', fromGm).order('created_at', { ascending: false }).limit(MESSAGES_READ)));
+    if (unread.some((read) => read.error)) return null;
+    const held = new Set(rows.map((row) => row.id));
+    rows.push(...unread.flatMap((read) => read.data ?? []).filter((row) => !held.has(row.id)));
+    rows.sort((a, b) => (a.created_at === b.created_at ? 0 : a.created_at < b.created_at ? 1 : -1));
+  }
+  return rows.reverse().map((row) => toMessage(row as Record<string, unknown>));
 }
 
 /** Whether this person is the one a message was sent to (the player for the GM's, the GM for a player's). */

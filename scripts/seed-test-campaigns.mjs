@@ -24,6 +24,7 @@ import { attachPack } from '../src/modules/library/campaignPacks.ts';
 import { importPack, loadLibrary, updatePack } from '../src/modules/library/library.ts';
 import { readPackJson } from '../src/modules/library/packFile.ts';
 import { layoutFields } from '../src/modules/library/sheetLayout.ts';
+import { patientFetch } from './patient-fetch.mjs';
 import { wearKit } from './seed-equip.mjs';
 import { copyOf, placeLines, planExtras, resolveLines } from './seed-extras.mjs';
 import { heaviestArmour, loadFill, loadPool, planEdgeCases } from './seed-edge.mjs';
@@ -99,7 +100,7 @@ export async function resetSeedCampaigns(admin, onlyEdgeCases = false) {
 }
 
 async function signIn(url, key, account) {
-  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: patientFetch() } });
   for (let attempt = 1; ; attempt += 1) {
     const result = await db.auth.signInWithPassword(account);
     if (!result.error) return db;

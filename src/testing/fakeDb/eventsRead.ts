@@ -6,6 +6,10 @@
 // private.gm_only_event is copied below (SC-5, #1532: gmOnlyEvent). Caught by src/testing/scenarios/secretStatus.scenario.ts
 // and src/testing/scenarios/hiddenLines.scenario.ts. The function copies, checked by the function-lineage check (#1546):
 // mirrors: private.event_readable from 20261223040000_fix_1726_log_read_cost.sql
+// Its Downtime lines (#1589), caught by src/testing/scenarios/downtimeUndo.scenario.ts:
+// mirrors: private.downtime_since from 20261225030000_fix_1589_downtime_undo_checks.sql
+// mirrors: private.opened_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
+// mirrors: private.revealed_by_downtime from 20261225030000_fix_1589_downtime_undo_checks.sql
 // mirrors: private.is_join_event from 20261121120000_q2_stacks_join.sql
 // mirrors: private.lines_absorbing from 20261219220000_pack10b_fix3_1034_face_word_and_hidden_lines.sql behind: #1542
 // mirrors: private.gm_only_event from 20261223040000_fix_1726_log_read_cost.sql
@@ -13,6 +17,9 @@
 // same migration, caught by src/testing/scenarios/notes.scenario.ts.
 // mirrors: private.note_ground from 20261222122000_fix_1585_note_follows_line.sql
 // mirrors: private.note_line_readable from 20261222122000_fix_1585_note_follows_line.sql
+// The lines of a message or a call to adventure taken back (audit row 87, #2032), newest text of the policy in
+// supabase/migrations/20261226000810_audit_87_taken_back_lines.sql, caught by src/testing/scenarios/takenBack.scenario.ts:
+// mirrors: private.taken_back_line_hidden from 20261226000810_audit_87_taken_back_lines.sql
 import { statusLineHidden, type StatusLineTables } from './statuses.ts';
 
 type Row = Record<string, unknown>;
@@ -27,6 +34,8 @@ export interface EventReadTables extends StatusLineTables {
   group_places: Row[];
   place_pieces: Row[];
   piece_shows: Row[];
+  messages: Row[];
+  hook_sends: Row[];
 }
 
 const trim = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
@@ -59,6 +68,42 @@ export function hiddenTrap(tables: TrapTables, result: Row | undefined): boolean
 export const inGroupThen = (row: Row, userId: string | null) =>
   row.audience === 'group' && Array.isArray(row.group_user_ids) && userId !== null && row.group_user_ids.includes(userId);
 
+/** Whether a logged change stands: the chain of Undos on it (an Undo, the Undo of that, and so on) has an even length. */
+const changeStands = (events: Row[], id: unknown): boolean => {
+  const undo = events.find((e) => e.reverts_event_id === id);
+  return !undo || !changeStands(events, undo.id);
+};
+
+/**
+ * Like private.downtime_since (#1589): the GM has started Downtime after the line, by a change that stands. An Undo that
+ * goes back into Downtime is no new Downtime. With `beforeSeq`: started before that line too.
+ */
+const downtimeSince = (events: Row[], line: Row, beforeSeq = Infinity): boolean =>
+  events.some(
+    (d) =>
+      d.campaign_id === line.campaign_id && Number(d.seq) > Number(line.seq) && Number(d.seq) < beforeSeq && d.target_table === 'campaigns' &&
+      (d.after as Row | null)?.mode === 'downtime' && d.reverts_event_id == null && changeStands(events, d.id),
+  );
+
+/**
+ * Like private.opened_by_downtime (#1589): a Start downtime that stands opened this check result, which stood when that
+ * Downtime started: from its recording, or the line that put it back, to the next line that undid it.
+ */
+export const openedByDowntime = (events: Row[], result: Row): boolean => {
+  const lines = events.filter((e) => e.target_table === 'check_results' && e.target_id === result.id);
+  const says = (line: Row, undone: boolean) => (line.after as Row | null)?.undone === undone;
+  return lines.some((line) => {
+    if (!says(line, false)) return false;
+    const undoneAt = lines.filter((u) => Number(u.seq) > Number(line.seq) && says(u, true)).map((u) => Number(u.seq));
+    return downtimeSince(events, line, Math.min(...undoneAt));
+  });
+};
+
+/** Like private.revealed_by_downtime (#1589): Downtime since the line; a check result's own line waits while the result is closed. */
+const revealedByDowntime = (tables: Pick<EventReadTables, 'events' | 'check_results'>, event: Row): boolean =>
+  downtimeSince(tables.events, event) &&
+  !(event.target_table === 'check_results' && tables.check_results.some((r) => r.id === event.target_id && !r.revealed));
+
 /**
  * Like the database (M5 step 6; private.event_revealed): a line kept for Downtime reaches members once the campaign has
  * gone into Downtime after it; a line about a trap's answer only once its trap is revealed too (#1193).
@@ -68,15 +113,14 @@ export function revealedEvent(tables: TrapTables & Pick<EventReadTables, 'events
   if (event.reveal_at !== 'downtime') return true;
   // A revealed check result's lines (open, in Downtime, or by the GM's hand).
   if (event.target_table === 'check_results' && tables.check_results.some((r) => r.id === event.target_id && r.revealed && !r.undone)) return true;
-  return tables.events.some(
-    (d) => d.campaign_id === event.campaign_id && Number(d.seq) > Number(event.seq) && d.target_table === 'campaigns' && (d.after as Row | null)?.mode === 'downtime',
-  );
+  return revealedByDowntime(tables, event);
 }
 
 /**
  * Whether this person reads the log line: the GM every line of the campaign; a member a revealed line for everyone,
  * for them as its owner, or for a group they were in, unless it is a line the GM keeps (private.gm_only_event) or a
- * line on a status that holds a part hidden from players now (private.status_line_hidden). A note's own line also needs
+ * line on a status that holds a part hidden from players now (private.status_line_hidden), or on a message or a call
+ * to adventure that was taken back (private.taken_back_line_hidden). A note's own line also needs
  * the line the note is on to be read, the GM's read included.
  */
 export function eventReadable(tables: EventReadTables, event: Row, userId: string | null): boolean {
@@ -89,8 +133,20 @@ export function eventReadable(tables: EventReadTables, event: Row, userId: strin
         (revealedEvent(tables, event) &&
           (event.audience === 'all' || (event.audience === 'owner' && event.owner_user_id === userId) || inGroupThen(event, userId)) &&
           !gmOnlyEvent(tables.events, event) &&
-          !(event.target_table === 'character_statuses' && statusLineHidden(tables, event)))),
+          !(event.target_table === 'character_statuses' && statusLineHidden(tables, event)) &&
+          !takenBackLineHidden(tables, event, userId))),
   );
+}
+
+/**
+ * Like private.taken_back_line_hidden (#2032), for a reader who is not the GM: a line on a message or a call to adventure
+ * whose Undo stands, or whose row is gone; a message's own sender still reads its lines.
+ */
+function takenBackLineHidden(tables: Pick<EventReadTables, 'messages' | 'hook_sends'>, event: Row, userId: string | null): boolean {
+  if (event.target_table !== 'messages' && event.target_table !== 'hook_sends') return false;
+  const row = tables[event.target_table].find((r) => r.id === event.target_id);
+  if (!row) return true;
+  return row.undone === true && !(event.target_table === 'messages' && row.sender_user_id === userId);
 }
 
 /** An id no line has: what a chain of notes ends in when one of its notes is gone. */

@@ -17,6 +17,7 @@
 //   its power                      "Q7P#### ward"                 `power:0` told
 //   its copy (what it does)        "Q7D#### hums at dusk."        once nothing is left hidden: `name` and `power:0` told
 //                                                                 (K22 pick 11; docs/04, InventoryLine)
+//   its charges (their dice)       "Q7U####"                      `name` or `charges` told (#1995)
 //   its GM-only notes              "Q7G#### marks the maker."     never
 //   a secret condition's true name "Marsh lure Q7S####"           its name shown (`shown` holds `name`)
 //   its secret effect              "Q7T#### follows the lights."  never (never shown here)
@@ -135,6 +136,7 @@ const CANARIES = {
   P: { of: 'item', what: "an item's power", told: (line: LineState) => toldOn(line, 'power:0') },
   // The copy comes once nothing is left hidden: the name and the power (the spark comes with either, pick 6).
   D: { of: 'item', what: "an item's copy (what it does)", told: (line: LineState) => toldOn(line, 'name', 'power:0') },
+  U: { of: 'item', what: "an item's charges", told: (line: LineState) => toldOn(line, 'name') || toldOn(line, 'charges') },
   G: { of: 'item', what: "an item's GM-only notes", told: 'never' },
   S: { of: 'status', what: "a secret condition's true name", told: 'status' },
   T: { of: 'status', what: "a secret condition's secret effect", told: 'never' },
@@ -151,7 +153,7 @@ const TOLD_KINDS = KINDS.filter((kind) => toldOf(kind) !== 'never');
 const NEVER_KINDS = KINDS.filter((kind) => toldOf(kind) === 'never');
 /** The hidden charges: one exact whole number, as a pattern of digits would match ids by chance. */
 const CHARGES = 1_907_640_137;
-const FIND = new RegExp(`Q7([NPDGSTA])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
+const FIND = new RegExp(`Q7([NPDUGSTA])(\\d{4})|magic-q7c(\\d{4})|lure-q7r(\\d{4})|(?<!\\d)${CHARGES}(?!\\d)`, 'gi');
 /**
  * A rules set's own list of item categories names each category by its id ({"id":"magic-q7c0001","name":"Grey rods",…}):
  * players read the rules sets (07, rulesSets), and that list says no line is magic. Only that shape is taken out before
@@ -163,6 +165,7 @@ const itemWords = (i: number) => ({
   name: `Lantern rod Q7N${num(i)}`,
   category: `magic-q7c${num(i)}`,
   power: `Q7P${num(i)} ward`,
+  charges: `Q7U${num(i)}`,
   description: `Q7D${num(i)} hums at dusk.`,
   notes: `Q7G${num(i)} marks the maker.`,
 });
@@ -298,6 +301,12 @@ function itemPack(count: number) {
         noticed: 'Cold and smooth.',
         description: itemWords(i).description,
         properties: [{ name: itemWords(i).power }],
+        charges: { initial: itemWords(i).charges },
+        // #2047: how it recharges is told with its charges; its line of what it does, and a part the app has no word
+        // for, with the copy.
+        recharge: { amount: itemWords(i).charges, every: 'day' },
+        blurb: itemWords(i).description,
+        fenLore: { words: [itemWords(i).description] },
         notes: itemWords(i).notes,
         gmOnly: ['notes', 'properties'],
       })),
@@ -657,26 +666,15 @@ const READ_ARGS: Record<string, (reader: Person) => unknown> = {
  * Leaks this test found on `main` when it was written, listed and not fixed here (#1496, point 6), each with its ticket:
  * the sequence (as the failure names it), the kinds of canary it excuses (never one that is never told) and the places
  * (a pattern over "table <name>, column <name>" or "function <name>"). The list only shrinks: S1 fails once one no
- * longer leaks, so the fix takes its line off.
+ * longer leaks, so the fix takes its line off. Empty since #1510 (told, removed, the removal undone).
  */
-const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: string }[] = [
-  // Told, removed, then the removal undone: the line comes back with its true name off its face (not identified, the
-  // name not among its told facts), while the log's lines of the removal and of the Undo still hold the truth for both
-  // players. Found 20 Dec 2026, CI run 3 of PR 1501.
-  // The GM's note on the tell's line follows its line (#1585), so it leaks with it, here and below (22 Dec 2026, #1631).
-  { sequence: 'item: tell > remove > undo', kinds: ['N', 'C'], places: /^(table events, column (before|after)|table notes, column text|function log_names)$/, ticket: '#1510' },
-  // The same path after "tell everything": the line comes back with no fact told, so its power and its copy leak too.
-  // Only the full set runs it. Found 21 Dec 2026, the full set's first run (76726f0e).
-  { sequence: 'item: all > remove > undo', kinds: ['N', 'C', 'P', 'D'], places: /^(table events, column (before|after)|table notes, column text|function log_names)$/, ticket: '#1510' },
-];
+const KNOWN_LEAKS: { sequence: string; kinds: Kind[]; places: RegExp; ticket: string }[] = [];
 
 /** Reads not swept, each with its reason. Every name here is a stable function `authenticated` may run. */
 const NOT_SWEPT: Record<string, string> = {
   level_for_players: 'reads one dungeon level grid by its id; this world has none, and no item or status is on one',
   town_parts_shown: "reads one town visit's shown parts by the visit's id; this world has no town",
-  shop_stock_in: "reads a shop's stock by its service or day; this world has no shop, and stock holds no line or status",
   weather_die: "reads a weather table's die by the table's id; holds no item or status",
-  peek_invite: "reads an invitation by its code, before joining; holds no campaign's items or statuses",
 };
 
 /** Swept reads that may answer a player with an error, each with why. Any other error fails S2. */
@@ -934,10 +932,10 @@ describe('the hidden-values canary (#1496)', () => {
     // The told tests read each fact on its own: what each plain sequence leaves told (pick 6: a tell tells the spark).
     for (const [kind, order, told] of [
       ['item', '(added only)', []],
-      ['item', 'tell', ['N', 'C']],
-      ['item', 'tell > spark', ['N']],
+      ['item', 'tell', ['N', 'C', 'U']],
+      ['item', 'tell > spark', ['N', 'U']],
       ['item', 'tell > hide', []],
-      ['item', 'all', ['N', 'C', 'P', 'D']],
+      ['item', 'all', ['N', 'C', 'U', 'P', 'D']],
       ['item', 'all > hide', ['P']],
       ['status', 'put on', []],
       ['status', 'put on > show', ['S']],

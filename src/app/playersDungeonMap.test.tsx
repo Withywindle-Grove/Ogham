@@ -52,9 +52,9 @@ async function world() {
   const db = w.db as unknown as Db;
   for (const [id, name] of [['ground', 'Ground floor'], ['cellar', 'Cellar']] as const) {
     await w.db.storage.from('campaign-files').upload(`${campaign}/asset-${id}`, new Blob(['the map'], { type: 'image/png' }));
-    const sent = await runCommand(createAppRegistry(), db, user, sendLevelView, { campaignId: campaign, gridId: `grid-${id}`, viewAssetId: null, name, image: new Blob(['a copy'], { type: 'image/png' }) });
+    const sent = await runCommand(createAppRegistry(), db, user, sendLevelView, { campaignId: campaign, gridId: `grid-${id}`, viewAssetId: null, asOf: 0, name, image: new Blob(['a copy'], { type: 'image/png' }) });
     if (!sent.ok) throw new Error(sent.message);
-    await runCommand(createAppRegistry(), db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, group: 1, assetId: sent.value });
+    await runCommand(createAppRegistry(), db, user, setLevelView, { campaignId: campaign, gridId: `grid-${id}`, group: 1, assetId: sent.value, asOf: 0 });
   }
   w.signInAs(player);
   const dungeon = (await loadPlayersDungeons(db, campaign))!.get(1)!;

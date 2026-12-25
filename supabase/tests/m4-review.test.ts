@@ -205,10 +205,20 @@ describe('the triggers on inventory lines', () => {
       { name: 'check_face', timing: 'before' },
       { name: 'check_inventory_line', timing: 'before' },
       { name: 'copy_item_details', timing: 'before' },
+      // #1995: the Undo of a tell from before it takes the item's own charges off the line again; before refuse_rolled_untell,
+      // which reads the block it leaves empty.
+      { name: 'empty_undone_charges', timing: 'before' },
       { name: 'guard_charges', timing: 'before' },
       { name: 'guard_lines_from_players', timing: 'before' },
+      // #1995: an unidentified item's count is the GM's; after copy_item_details (which makes the face) and guard_charges
+      // (which sets a player's own add shown where the setting shows charges).
+      { name: 'hide_face_charges', timing: 'before' },
       { name: 'keep_campaign', timing: 'before' },
       { name: 'note_fizzle', timing: 'before' },
+      // #2047: so does one after a recharge by the item's own dice, on an item with no charges of its own.
+      { name: 'refuse_recharged_untell', timing: 'before' },
+      // #1995: the Undo of a tell waits for the Undo of a count rolled since.
+      { name: 'refuse_rolled_untell', timing: 'before' },
       { name: 'refuse_when_retired', timing: 'before' },
       { name: 'stamp', timing: 'before' },
       { name: 'unpin_when_handed_on', timing: 'before' },

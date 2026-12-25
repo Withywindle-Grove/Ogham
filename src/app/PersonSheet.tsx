@@ -49,6 +49,7 @@ import type { GroupPlace, Piece } from '../modules/expedition/placePlay.ts';
 import { keyedName } from '../modules/expedition/placeTree.ts';
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
+import { withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
 import { SheetScope } from '../ui/Dialog.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
@@ -138,8 +139,8 @@ export function usePersonThings({
         // Her coin and priced lumps count as carried (EB4): a person who carries only coin opens her sheet too.
         if (person && found && carriesAnything(found)) holds.set(id, { name: person.name.trim() || 'Someone', holds: found });
       }
-      // The setting's coins, for coin's words and what a send may hand out (the hoard's own reading, `hoardSettingOf`).
-      const coins = denominationsOf(entries.filter((e) => e.kind === 'rulesSet' && !e.removed).map((e) => e.data as Record<string, unknown>));
+      // The setting's coins, for coin's words and what a send may hand out: of the rules sets in force (#2048).
+      const coins = denominationsOf(withRulesSetsInForce(rows.packs, entries).flatMap((e) => (e.kind === 'rulesSet' ? [e.data] : [])));
       setSetting((was) => ({ holds, carriers: carriers ?? was?.carriers ?? [], coins }));
     };
     void Promise.all([loadCampaignPacksAndEntries(db, userId, campaign.id), loadCarriers(db, campaign.id)]).then(

@@ -3,7 +3,7 @@
 // (changes, with a warning) or lock ("never" in some packs). A rules set's `byOption` overrides are merged over
 // its defaults for the choices made.
 import { isEncumbranceMode, type EncumbranceMode, type TimeLengths } from '../../core/campaignSettings.ts';
-import { byOptionKeyOn, entryOptionSpec, mergeOver, optionSpecOn, requiresOf } from './optionGate.ts';
+import { byOptionKeyOn, entryOptionSpec, mergeOver, optionSpecOn, requiresOf, specParts } from './optionGate.ts';
 import type { PackEntry } from './packFile.ts';
 import { oldIdsByEntry } from './renamedChoices.ts';
 import { sourceWords } from './sourceTitles.ts';
@@ -205,6 +205,23 @@ export function resolveRules(rulesSet: Record<string, unknown>, choices: Choices
 }
 
 /**
+ * The packs' rules sets that no option switches off, in the packs' order (07: a rules set may carry an `option`, as any
+ * entry; #1971), for a reader that has the packs and their choices only: New campaign, and a change of an optional rule
+ * before it is saved. The setting in play marks its own (settingInPlay.ts). An option with no choice given counts at its
+ * default. The packs carry no id here, so a key naming another pack's option ("<pack id>:<option id>=<choice id>") is
+ * read by the option's id.
+ */
+export function rulesSetsInForce<P extends { readonly entries: readonly PackEntry[]; readonly choices: Choices }>(packs: readonly P[]): { pack: P; entry: PackEntry }[] {
+  const sets = packs.flatMap((pack) => pack.entries.filter((e) => e.kind === 'rulesSet').map((entry) => ({ pack, entry })));
+  if (sets.every(({ entry }) => !entryOptionSpec(entry.data))) return sets;
+  const made = Object.assign({}, ...packs.map((p) => defaultChoices(readOptions([...p.entries]))), ...packs.map((p) => p.choices)) as Choices;
+  return sets.filter(({ pack, entry }) => {
+    const parts = specParts(entryOptionSpec(entry.data)).map((part) => `${part.option}=${part.choice || 'on'}`);
+    return optionSpecOn(parts, { ...made, ...pack.choices });
+  });
+}
+
+/**
  * What setting rules preset when a new campaign starts: the encumbrance mode and time lengths of their rules
  * sets, after the optional rules chosen. Later packs sit on top and fill in only what they say.
  */
@@ -214,16 +231,14 @@ export function campaignPresets(
   const presets: { encumbranceMode?: EncumbranceMode; time: Partial<TimeLengths> } = { time: {} };
   // Every pack's choices, each pack's own over them: an overlay's byOption may name its base's option (of-1, extends).
   const every = Object.assign({}, ...packs.map((p) => p.choices)) as Choices;
-  for (const pack of packs) {
-    for (const entry of pack.entries.filter((e) => e.kind === 'rulesSet')) {
-      const rules = resolveRules(entry.data, { ...every, ...pack.choices });
-      const mode = isObject(rules.encumbrance) ? rules.encumbrance.mode : undefined;
-      if (isEncumbranceMode(mode)) presets.encumbranceMode = mode;
-      if (isObject(rules.time)) {
-        for (const key of ['roundSeconds', 'turnMinutes', 'dayHours'] as const) {
-          const value = rules.time[key];
-          if (typeof value === 'number' && Number.isInteger(value) && value > 0) presets.time[key] = value;
-        }
+  for (const { pack, entry } of rulesSetsInForce(packs)) {
+    const rules = resolveRules(entry.data, { ...every, ...pack.choices });
+    const mode = isObject(rules.encumbrance) ? rules.encumbrance.mode : undefined;
+    if (isEncumbranceMode(mode)) presets.encumbranceMode = mode;
+    if (isObject(rules.time)) {
+      for (const key of ['roundSeconds', 'turnMinutes', 'dayHours'] as const) {
+        const value = rules.time[key];
+        if (typeof value === 'number' && Number.isInteger(value) && value > 0) presets.time[key] = value;
       }
     }
   }

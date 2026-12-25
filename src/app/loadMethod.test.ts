@@ -24,6 +24,17 @@ describe('the load method (A3)', () => {
     expect(modesOfferedBy([{ entries: [rulesSet], choices: {} }])).toEqual(['none', 'coin']);
     expect(loadMethodOf([{ entries: [rulesSet], choices: { carry: 'slot' } }])).toBe('none');
   });
+
+  // Purpose: a rules set an option switches off gives no method and no data for one (#1971), so the campaign never keeps
+  // a method that nothing in play gives data for. With no choice stored, the option's default counts.
+  it('takes nothing from a rules set an option switches off', () => {
+    const weights: PackEntry = { kind: 'option', packEntryId: 'weights', name: 'Weights', data: { default: 'off', choices: [{ id: 'off' }, { id: 'on' }] } };
+    const heavy: PackEntry = { kind: 'rulesSet', packEntryId: 'heavy', name: 'Heavy', data: { option: 'weights', encumbrance: { mode: 'coin', coin: { maxLoadCoin: 300 } } } };
+    const packs = (choices: Record<string, string>) => [{ entries: [weights, heavy], choices }];
+    expect([modesOfferedBy(packs({ weights: 'on' })), loadMethodOf(packs({ weights: 'on' }))]).toEqual([['none', 'coin'], 'coin']);
+    expect([modesOfferedBy(packs({ weights: 'off' })), loadMethodOf(packs({ weights: 'off' }))]).toEqual([['none'], 'none']);
+    expect([modesOfferedBy(packs({})), loadMethodOf(packs({}))]).toEqual([['none'], 'none']);
+  });
 });
 
 describe('the load method a pack about to be added brings (#2100)', () => {
