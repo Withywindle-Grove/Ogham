@@ -2,7 +2,7 @@
 // fakeDb.ts): what a pack says of a spell in every form it gives it, whether a spell is a power and its limit, the
 // checks on whom and what, and the statuses a cast writes and ends. Proved the same on both databases by
 // src/testing/scenarios/castStatuses.scenario.ts. The copies, checked by the function-lineage check (#1546):
-// mirrors: private.entry_in_play from 20261228000020_mgt3_1002_cast_statuses.sql
+// mirrors: private.entry_of_ref from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.forms_at from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.entry_forms from 20261228000020_mgt3_1002_cast_statuses.sql
 // mirrors: private.for_class_keys from 20261228000020_mgt3_1002_cast_statuses.sql
