@@ -705,7 +705,7 @@ export function PickRow({
       {(blurb || price) && (
         <span className="pick-row__blurb">
           {price && <span className="pick-row__price">{price}</span>}
-          {blurb}
+          {blurb && plainLinks(blurb)}
         </span>
       )}
       {fit && fit.length > 0 && <FitLine parts={fit} />}
@@ -857,27 +857,27 @@ function BookBody({ tagline, lead, description, headings, onChip, tableOf, links
       )}
       {description?.map((paragraph, n) => (
         <p key={n} className="book-paragraph">
-          {paragraph}
+          {typeof paragraph === 'string' ? plainLinks(paragraph) : paragraph}
         </p>
       ))}
       {lines.map((h) => (
         <Fragment key={h.label}>
           {(h.text || h.lines) && !h.content && (
             <p className="book-line">
-              <span className="book-label">{h.label}</span> {h.text}
+              <span className="book-label">{h.label}</span> {h.text && plainLinks(h.text)}
             </p>
           )}
           {h.content && (
             <div className={h.lineClass ? `book-line book-line--part ${h.lineClass}` : 'book-line book-line--part'}>
               <span className="book-label">{h.label}</span>
-              {h.text}
+              {h.text && plainLinks(h.text)}
               {h.content}
             </div>
           )}
           {h.lines &&
             h.bullets?.map((b, n) => (
               <p key={n} className="book-line book-line--sub">
-                <span className="book-label">{b.name}</span> {b.effect}
+                <span className="book-label">{b.name}</span> {plainLinks(b.effect)}
               </p>
             ))}
           {h.after && <div className="entry-panel__after">{h.after}</div>}
@@ -886,13 +886,13 @@ function BookBody({ tagline, lead, description, headings, onChip, tableOf, links
       {lists.map((h) => (
         <Fragment key={h.label}>
           <h3 className="book-subhead">{h.label}</h3>
-          {h.text && <p className="book-paragraph">{h.text}</p>}
+          {h.text && <p className="book-paragraph">{plainLinks(h.text)}</p>}
           {h.bullets && h.bullets.length > 0 && (
             <ul className="book-list">
               {h.bullets.map((b, n) => (
                 <li key={n}>
                   <b>{leadIn(b.name)}</b>
-                  {b.effect ? ` ${b.effect}` : ''}
+                  {b.effect ? ` ${plainLinks(b.effect)}` : ''}
                   {b.after}
                 </li>
               ))}
@@ -1161,7 +1161,7 @@ export function EntryPanel({
       {typeof lead === 'string' ? lead && <p className="entry-panel__lead">{plainLinks(lead)}</p> : lead && <RuleText text={lead} tableOf={tableOf} />}
       {description?.map((paragraph, n) => (
         <p key={n} className="entry-panel__lead entry-panel__description">
-          {paragraph}
+          {typeof paragraph === 'string' ? plainLinks(paragraph) : paragraph}
         </p>
       ))}
       {!entryHasMore({ lead, description, headings, list, part: extra }) && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
@@ -1171,7 +1171,7 @@ export function EntryPanel({
             <div key={h.label} className={h.beside ? 'entry-panel__row entry-panel__row--beside' : 'entry-panel__row'}>
               <dt>{h.label}</dt>
               <dd>
-                {h.warn && h.text ? <WarningLine>{h.text}</WarningLine> : h.text}
+                {h.warn && h.text ? <WarningLine>{plainLinks(h.text)}</WarningLine> : h.text && plainLinks(h.text)}
                 {h.content}
                 {h.after && <div className="entry-panel__after">{h.after}</div>}
                 {h.bullets && h.bullets.length > 0 && (
@@ -1179,7 +1179,7 @@ export function EntryPanel({
                     {h.bullets.map((b, n) => (
                       <li key={n}>
                         <b>{b.name}</b>
-                        {b.effect ? ` — ${b.effect}` : ''}
+                        {b.effect ? ` — ${plainLinks(b.effect)}` : ''}
                         {b.after}
                       </li>
                     ))}

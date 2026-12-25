@@ -167,8 +167,8 @@ export function PinnedSpells({
 }
 
 /**
- * The entry of the spell whose cast lit the light (the magic loop, MG6; SB-9; frame 68-F1), opened by the light's name
- * At hand: the Magic tab's own spell sheet, read at the spell's level in the caster's book, to read (Cast stays
+ * A spell to read: the entry of the one whose cast lit the light (the magic loop, MG6; SB-9; frame 68-F1), opened by the
+ * light's name At hand, or of the one a note's link names (`SpellLinksContext`, #2143): the Magic tab's own spell sheet, read at the spell's level in the caster's book, to read (Cast stays
  * on the Magic tab and the pinned spells).
  */
 export function LightSpellSheet({ db, user, input, spell, onClose }: { db: Db; user: CurrentUser; input: PinnedSpellsInput; spell: string; onClose: () => void }) {

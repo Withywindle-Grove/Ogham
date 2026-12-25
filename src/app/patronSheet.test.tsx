@@ -11,9 +11,9 @@
 //   3. In disfavour, the tile shows the ogre mask, the page says "Disfavoured", and it opens Why, Penalty and To atone
 //      with the GM's words, then the rule, in that order.
 //   4. Why, Penalty and To atone show only where the GM set them.
-//   5. The page reads the pack's printed entry word for word, no link mark shown raw; a thing it names opens; a spell and
-//      the rule are plain words for a player, who is sent links to things alone (#2103) until #2143. The standing holds
-//      the rule, the one the kind names.
+//   5. The page reads the pack's printed entry word for word, no link mark shown raw; for a player a thing it names
+//      opens, a spell opens its pop-up with no Cast, and the rule opens the standing, which holds it (#2143). A spell no
+//      pack in use has, and a rule marked for the GM alone, are plain words.
 //   6. The tile's icon follows the page's fresher read of the standing.
 //   7. Pray's disfavour Notice is led by the ogre mask, read "Patron, in disfavour".
 //   8. A patron with no words is a small card with its name and its standing; the standing still opens.
@@ -83,7 +83,10 @@ async function aldo(standing: Record<string, unknown> | null = null, kind: strin
     ...(printed
       ? {
           patronKinds: [{ id: 'saint', name: 'Saint', disfavour: { label: 'A saint’s silence', ruleId: 'silence' } }],
-          gmReference: [{ id: 'silence', title: 'A saint’s silence', entries: [{ heading: '', text: 'The lamp goes out, and does not light again.', source: 'p. 71' }] }],
+          gmReference: [
+            { id: 'silence', title: 'A saint’s silence', entries: [{ heading: '', text: 'The lamp goes out, and does not light again.', source: 'p. 71' }] },
+            { id: 'abbots-truth', title: 'What the abbot hides', gmOnly: true, entries: [{ heading: '', text: 'He lit no lamp.' }] },
+          ],
         }
       : {}),
     magic: { text: { blocks: [{ h: 'Casting spells' }, { p: 'A caster speaks the words aloud.' }, { h: 'Deity disfavour' }, { p: 'A displeased patron withholds.' }] } },
@@ -186,7 +189,7 @@ describe('the Serves tile and the patron’s page (#2136; 104-F1 to F5, F8)', ()
     expect(headings(await openStanding(again, 'Disfavoured'))).toEqual(['Disfavoured', 'Why', 'Deity disfavour']);
   });
 
-  it('5. the page is the printed entry word for word: a thing opens, a spell and the rule are plain words for a player, and the standing has the rule', async () => {
+  it('5. the page is the printed entry word for word: for a player a thing, a spell and the rule open, and what he may not read is plain words', async () => {
     const user = await aldo(DISPLEASED, null, {
       title: 'Warden of the last light',
       cult: 'The hidden bell-ringers',
@@ -196,7 +199,7 @@ describe('the Serves tile and the patron’s page (#2136; 104-F1 to F5, F8)', ()
           { h: 'Followers' },
           { lead: 'Token:', text: 'A [[item:reed-token|plaited token]].' },
           { lead: 'Strictures:', text: 'A flame left to die brings [[rule:silence|the silence]].' },
-          { lead: '[[spell:glimmer|Glimmer]]:', text: 'at the first circle.' },
+          { lead: '[[spell:glimmer|Glimmer]]:', text: 'at the first circle, not [[spell:lost-word|a lost word]] or [[rule:abbots-truth|a truth]].' },
           { source: 'p. 22' },
         ],
       },
@@ -204,15 +207,20 @@ describe('the Serves tile and the patron’s page (#2136; 104-F1 to F5, F8)', ()
     const page = await openPage(user);
     await within(page).findByRole('link', { name: 'plaited token' });
     expect(page.textContent).toContain(
-      'Warden of the last lightA lamp stands where no hand set it.FollowersToken: A plaited token.Strictures: A flame left to die brings the silence.Glimmer: at the first circle.From your setting’s rules: Fen Rules, p. 22.',
+      'Warden of the last lightA lamp stands where no hand set it.FollowersToken: A plaited token.Strictures: A flame left to die brings the silence.Glimmer: at the first circle, not a lost word or a truth.From your setting’s rules: Fen Rules, p. 22.',
     );
     expect(page.textContent).not.toContain('bell-ringers');
-    expect(within(page).getAllByRole('link').map((l) => l.textContent)).toEqual(['plaited token']);
+    expect(within(page).getAllByRole('link').map((l) => l.textContent)).toEqual(['plaited token', 'the silence', 'Glimmer']);
 
     await user.click(within(page).getByRole('link', { name: 'plaited token' }));
     const token = await screen.findByRole('dialog', { name: 'Reed token' });
     await user.click(within(token).getByRole('button', { name: 'Close' }));
-    await user.click(within(page).getByRole('button', { name: 'Disfavoured' }));
+    await user.click(within(page).getByRole('link', { name: 'Glimmer' }));
+    const spell = await screen.findByRole('dialog', { name: 'Glimmer' });
+    expect(spell.textContent).toContain('A small green light.');
+    expect(within(spell).queryByRole('button', { name: /^Cast/ })).toBeNull();
+    await user.click(within(spell).getByRole('button', { name: 'Close' }));
+    await user.click(within(page).getByRole('link', { name: 'the silence' }));
     const popUp = await screen.findByRole('dialog', { name: 'Disfavoured' });
     expect(headings(popUp).at(-1)).toBe('A saint’s silence');
     expect(popUp.textContent).toContain('The lamp goes out, and does not light again.From your setting’s rules: Fen Rules, p. 71.');

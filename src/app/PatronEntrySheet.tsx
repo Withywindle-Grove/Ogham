@@ -81,9 +81,8 @@ export function PatronEntrySheet({
   const gm = isGm(user, character.campaignId);
   const facts = spellFacts(setting, figures, character);
 
-  // A spell's text can hold what only the GM may read until the server sends a player no such link (#2143): until then
-  // a spell link opens for the GM alone, and is plain words for a player.
-  const spellOf = (link: LinkMark) => (gm && link.kind === 'spell' ? entryByRef(setting.all, 'spell', link.id) : undefined);
+  // Which links are here at all is the database's to say: a player is sent one only to what they may read (#2143).
+  const spellOf = (link: LinkMark) => (link.kind === 'spell' ? entryByRef(setting.all, 'spell', link.id) : undefined);
   const isRule = (link: LinkMark) => link.kind === 'rule' && link.id === words.disfavourRuleId && standing !== null;
   const linksFrom = (home: string): BookLinks => ({
     canOpen: (link) => isRule(link) || !!spellOf(link) || (link.kind !== 'spell' && !!details?.(link, home)),
