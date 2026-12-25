@@ -1,5 +1,5 @@
-// A creature's or a person's picture (PF6 of spec pack-format-for-the-scene, G-312; 07 §9, `imageId`): a stat block's or
-// a person's `imageId` names one of the pack's `images` of `type: "art"` and `visibility: "revealable"`, with its `file`
+// A creature's, a person's or a patron's picture (PF6 of spec pack-format-for-the-scene, G-312; 07 §9, `imageId`; a
+// patron's since #1738): a stat block's, a person's or a patron's `imageId` names one of the pack's `images` of `type: "art"` and `visibility: "revealable"`, with its `file`
 // and `alt`. The import keeps that picture with the pack, as it keeps a map's (packImport.ts, savePackPictures: made
 // smaller, art up to 1600 px, in `pack-files` at <pack id>/<image id>), and keeps the image's `alt` and `title` on the
 // entry beside `imageId` (`imageAlt`, `imageTitle`), so the sheet needs no second entry. Art that nothing names is not
@@ -21,7 +21,7 @@ export interface PackArt {
 }
 
 /** The parts whose entries may name a picture, and the word for one of them. */
-const NAMING_PARTS = { statBlocks: 'statBlock', npcs: 'npc' } as const;
+const NAMING_PARTS = { statBlocks: 'statBlock', npcs: 'npc', patrons: 'patron' } as const;
 const NAMING_KINDS: readonly string[] = Object.values(NAMING_PARTS);
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -29,7 +29,7 @@ const words = (value: unknown): string => (typeof value === 'string' ? value.tri
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 /**
- * The pictures the pack's stat blocks and people name, each once, in the images' order; and what was off, one line each
+ * The pictures the pack's stat blocks, people and patrons name, each once, in the images' order; and what was off, one line each
  * in the checker's words (`statBlocks: "<id>": imageId …`). Only an image of type art, revealable, with a file and an
  * alt is kept. Never throws on odd input.
  */
