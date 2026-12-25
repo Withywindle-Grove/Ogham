@@ -1,7 +1,7 @@
 // The patron's standing, opened from its page (specs/magic-tab.md, MGT12, #2136; page 104, frames 104-F3 and F4,
 // approved 2026-12-23): why, the penalty and how to atone, each only where the GM set it, then the setting's rule on
-// disfavour, whole; in favour the rule alone. The GM's keeps the parts that set it (`GmPatronParts`) until its form is
-// built (104-F7, #2137), with the rule behind its link.
+// disfavour, whole; in favour the rule alone. The GM's is the form that sets it (`GmPatronParts`; 104-F7 and Q24,
+// #2137), with the rule behind the open book beside the ✕.
 import { useState } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
@@ -12,9 +12,9 @@ import type { TableOf } from '../modules/expedition/placeRules.ts';
 import type { PatronWords } from '../modules/library/magicTabFields.ts';
 import { BookBlocks, type BookLinks } from '../ui/BookBlocks.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
-import { StackedButton } from '../ui/parts.tsx';
 import { PatronIcon } from '../ui/PatronIcon.tsx';
 import { standingWord } from '../ui/PatronStandingChip.tsx';
+import { RuleBookButton } from '../ui/RuleBookButton.tsx';
 import { settingSourceLine } from '../ui/SpreadReader.tsx';
 import { GmPatronParts } from './GmPatronParts.tsx';
 import './PatronSheet.css';
@@ -30,7 +30,7 @@ export function PatronStandingSheet({
 }: RuleShown & {
   standing: PatronStanding;
   words: PatronWords;
-  /** On the GM's device, what its parts save with; null for a player. */
+  /** On the GM's device, what the form saves with; null for a player. */
   gm: { db: Db; user: CurrentUser; character: { id: string; campaignId: string; name: string }; slots: readonly number[]; saved: (standing: PatronStanding) => void } | null;
   onClose: () => void;
 }) {
@@ -41,24 +41,23 @@ export function PatronStandingSheet({
     { label: 'Penalty', text: view.penalty.join(' ') },
     { label: 'To atone', text: view.atone },
   ].filter((s) => s.text);
+  const close = () => {
+    // The ✕ takes no focus on an iPad, and Escape never does: words still being typed are left, so they are saved.
+    if (gm && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    onClose();
+  };
   return (
     <>
-      <Dialog label={standingWord(standing.favoured)} bookHeading titleIcon={<PatronIcon favoured={standing.favoured} words={words} size="large" quiet />} onClose={onClose}>
+      <Dialog
+        label={standingWord(standing.favoured)}
+        bookHeading
+        titleIcon={<PatronIcon favoured={standing.favoured} words={words} size="large" quiet />}
+        headAction={gm && rule.rule ? <RuleBookButton label={`${words.disfavour} rule`} onOpen={() => setRuleOpen(true)} /> : undefined}
+        onClose={close}
+      >
         <div className="patron-sheet">
           {gm ? (
-            <>
-              <GmPatronParts {...gm} standing={standing} />
-              <div className="patron-sheet__foot">
-                {rule.rule && (
-                  <button type="button" className="button-quiet patron-sheet__link" onClick={() => setRuleOpen(true)}>
-                    {`Rules: ${words.disfavour} ›`}
-                  </button>
-                )}
-                <div className="rest-sheet__buttons">
-                  <StackedButton icon="tick" label="Done" variant="primary" onClick={onClose} />
-                </div>
-              </div>
-            </>
+            <GmPatronParts {...gm} standing={standing} />
           ) : (
             <>
               {said.map(({ label, text }) => (

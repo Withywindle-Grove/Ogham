@@ -1,12 +1,12 @@
 // The GM's patron pop-up (loop 9b, MP-6 #994; spec magic-tab-memorise-and-pray, Solution: The patron's standing; page
 // 84, frames 84-N2, 84-N2b and 84-N3, approved 2026-12-10). The world is layout.html's
 // ?as=gm&magic=1&embers=divine&magicTab=1: the GM opens Wren's Magic tab from Players; Wren serves the Lantern Saint
-// of the Drowned Abbey Bells, a 44-letter name, in favour (84-N2b); with &patron=displeased, displeased, −1 to rolls,
+// of the Drowned Abbey Bells, a 44-letter name, in favour (84-N2b); with &patron=displeased, displeased, −1 to attack,
 // level 2 withheld, the GM's why and a long line to atone (84-N2). At 1180 and 375 px, light and dark. Purposes, each
 // a plain sentence:
 //   1. The GM's pop-up, opened from the standing on the patron's page (#2136), shows "Favoured" with its switch (on and glowing gold in favour, off in disfavour); in disfavour
 //      Penalty's three picks, the stepper "−1", the row "Level 2 spells withheld", Why and To atone with the words.
-//   2. The switch, the picks, the stepper's − and +, the row, ✕ and Done are 44 px targets; the long name and lines
+//   2. The switch, the picks, the stepper's − and +, the row and ✕ are 44 px targets; the long name and lines
 //      wrap inside the card, nothing spills sideways, and the layout and accessibility checks find nothing.
 //   3. The row opens Reduced spellcasting (84-N3) as a card of its own, never the phone's sheet from the foot (it keeps
 //      its own form inside the pop-up: `SheetScope.Provider value={false}`), a level a row with its stepper, and Done.
@@ -79,21 +79,21 @@ for (const size of SIZES) {
           if (state.favoured) expect(glow, 'the switch glows').not.toBe('none');
           await expectTarget(toggle, 'the Favoured switch');
           if (!state.favoured) {
-            for (const pick of ['−X to rolls', 'Reduced spellcasting', 'Other']) await expectTarget(card.getByRole('button', { name: pick, exact: true }), pick);
-            const stepper = card.getByRole('group', { name: 'Penalty to rolls' });
+            for (const pick of ['−1 to attack','Reduced spellcasting', 'Other']) await expectTarget(card.getByRole('button', { name: pick, exact: true }), pick);
+            const stepper = card.getByRole('group', { name: 'Penalty to attack' });
             await expect(stepper).toContainText('−1');
-            await expectTarget(stepper.getByRole('button', { name: 'Less Penalty to rolls' }), 'the stepper −');
-            await expectTarget(stepper.getByRole('button', { name: 'More Penalty to rolls' }), 'the stepper +');
+            await expectTarget(stepper.getByRole('button', { name: 'Less Penalty to attack' }), 'the stepper −');
+            await expectTarget(stepper.getByRole('button', { name: 'More Penalty to attack' }), 'the stepper +');
             await expectTarget(card.getByRole('button', { name: /^Reduced spellcasting: Level 2 spells withheld/ }), 'the reduced row');
-            await expect(card.getByLabel('Why (optional)')).toHaveValue('Left the shrine burning.');
-            await expect(card.getByLabel('To atone (optional)')).toHaveValue(/^Rekindle the shrine lamp/);
+            await expect(card.getByLabel('Why')).toHaveValue('Left the shrine burning.');
+            await expect(card.getByLabel('To atone')).toHaveValue(/^Rekindle the shrine lamp/);
           } else {
             await expect(card.getByRole('group', { name: 'Penalty' })).toHaveCount(0);
           }
 
           // 2. Targets, no spill, the checks.
           await expectTarget(card.getByRole('button', { name: 'Close' }), 'the ✕');
-          await expectTarget(card.getByRole('button', { name: 'Done' }), 'Done');
+          await expect(card.getByRole('button', { name: 'Done' }), 'the ✕ closes it, with no Done (104-F7)').toHaveCount(0);
           await expectInside(page, card, size.width);
           await page.screenshot({ path: `test-results/layout-screens/84-${state.frame}-gm-patron-${size.name}-${scheme}.png`, fullPage: true });
         });

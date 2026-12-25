@@ -801,6 +801,13 @@ if (magicFlag === '1' || magicFlag === 'empty') {
             why: 'Left the shrine burning.', atone: 'Rekindle the shrine lamp at Saltmere, and keep a night’s vigil beside the drowned abbey’s last bell.',
           });
         }
+        // The GM's form at its limits (#2137), with &patron=harsh: −99, every level withheld, long words that cannot break.
+        if (new URLSearchParams(window.location.search).get('patron') === 'harsh') {
+          const long = `Lampblackenedwardenhoodofthedrownedabbeybellsandtheirkeepers, ${'and carry the lamp round the marsh again '.repeat(8)}999 times.`;
+          world.tables.patron_standings.push({
+            actor_id: wren, campaign_id: campaign, favoured: false, since: 0, rolls: 99, spells_a_day: [1, 2, 3].map((level) => ({ level, count: 0 })), other: long, why: long, atone: long,
+          });
+        }
         // The patron's whole entry (loop 9a, RC-8 #986; 84-N4), with &patronEntry=1 too: the saint's title, depiction,
         // holy symbol, garb by tier, strictures, prayer, two swapped spells and a mark, in the pack's words; no source of
         // its own, so the source line names the pack. Invented words.

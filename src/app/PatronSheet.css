@@ -33,19 +33,11 @@
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
-/* The GM's foot: the rule's link at the left, Done at the right. */
-.patron-sheet__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+/* The GM's form (104-F7): as wide as drawn, and the open book in the Magic tab's blue. */
+.dialog:has(> .patron-sheet > .gm-patron) {
+  inline-size: min(var(--patron-form-width), 100%);
 }
 
-.patron-sheet__link {
-  text-align: start;
-}
-
-.patron-sheet__foot > .rest-sheet__buttons {
-  margin-inline-start: auto;
+.dialog__head:has(+ .patron-sheet > .gm-patron) > .rule-book {
+  color: var(--info);
 }

@@ -6,11 +6,12 @@
 // Lantern Saint. Purposes, each a plain sentence:
 //   1. A level's stepper on Reduced spellcasting answers at its limits with a pop-up that says why, and sends nothing:
 //      + at the normal count, − at 0.
-//   2. The −X to rolls stepper at −99 says why in its pop-up's body, not only its title.
+//   2. The penalty to attack's stepper at −99 says why in its pop-up's body, not only its title.
 //   3. When the database refuses one of three quick changes, the changes after it are saved on what the database holds,
 //      and the pop-up shows what is stored.
 //   4. The log's Undo of a single level step, and of a rolls step, each gives the standing before it back.
-//   5. The pop-up's Done and Reduced spellcasting's Done are the same button, the tick at the left (nit 1).
+//   5. Reduced spellcasting's Done has the tick at the left (nit 1); the form itself has no Done, its ✕ closes it
+//      (#2137; 104-F7).
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -111,15 +112,15 @@ describe('the GM’s patron pop-up at its limits (review of PR 1320, finding 5)'
     expect(row().spells_a_day).toEqual([{ level: 2, count: 0 }]);
   });
 
-  it('2. −X to rolls at −99 says why in the pop-up’s body', async () => {
+  it('2. the penalty to attack at −99 says why in the pop-up’s body', async () => {
     const { user, popUp } = await aldoAsGm({ favoured: false, since: 0, rolls: 99 });
-    await user.click(within(within(popUp).getByRole('group', { name: 'Penalty to rolls' })).getByRole('button', { name: 'More Penalty to rolls' }));
+    await user.click(within(within(popUp).getByRole('group', { name: 'Penalty to attack' })).getByRole('button', { name: 'More Penalty to attack' }));
     const said = (await screen.findByText('The penalty is at most −99.')).closest<HTMLElement>('[role="status"]')!;
     expect(within(said).getByText('To make it lighter, tap −.')).toBeTruthy();
   });
 });
 
-describe('the log’s Undo of one step, and the two Done buttons (review of PR 1320)', () => {
+describe('the log’s Undo of one step, and Done (review of PR 1320)', () => {
   it('4. the log’s Undo of a single level step, and of a rolls step, each gives the standing before it back', async () => {
     const { user, popUp, gm, campaign, gmUser } = await aldoAsGm({ favoured: false, since: 0, rolls: 1 });
     const undoNewest = async () => {
@@ -127,7 +128,7 @@ describe('the log’s Undo of one step, and the two Done buttons (review of PR 1
       return runCommand(registry, world.db, gmUser, undoChange, { campaignId: campaign, eventId: String(line.id), authorUserId: gm });
     };
     // A rolls step, undone by name.
-    await user.click(within(within(popUp).getByRole('group', { name: 'Penalty to rolls' })).getByRole('button', { name: 'More Penalty to rolls' }));
+    await user.click(within(within(popUp).getByRole('group', { name: 'Penalty to attack' })).getByRole('button', { name: 'More Penalty to attack' }));
     await waitFor(() => expect(row().rolls).toBe(2));
     expect((await undoNewest()).ok).toBe(true);
     expect(row().rolls).toBe(1);
@@ -141,15 +142,13 @@ describe('the log’s Undo of one step, and the two Done buttons (review of PR 1
     expect(row().rolls).toBe(1);
   });
 
-  it('5. the pop-up’s Done and Reduced spellcasting’s Done are the same button: the tick at the left', async () => {
+  it('5. Reduced spellcasting’s Done has the tick at the left; the form has no Done', async () => {
     const { user, popUp } = await aldoAsGm({ favoured: false, since: 0 });
-    const done = within(popUp).getByRole('button', { name: 'Done' });
-    expect(done.className).toContain('stacked-button');
-    expect(done.querySelector('svg.icon')).not.toBeNull();
+    expect(within(popUp).queryByRole('button', { name: 'Done' })).toBeNull();
     await user.click(within(popUp).getByRole('button', { name: 'Reduced spellcasting' }));
-    const sheetDone = within(await screen.findByRole('dialog', { name: 'Reduced spellcasting' })).getByRole('button', { name: 'Done' });
-    expect(sheetDone.className).toBe(done.className);
-    expect(sheetDone.querySelector('svg.icon')!.innerHTML).toBe(done.querySelector('svg.icon')!.innerHTML);
+    const done = within(await screen.findByRole('dialog', { name: 'Reduced spellcasting' })).getByRole('button', { name: 'Done' });
+    expect(done.className).toContain('stacked-button');
+    expect(done.firstElementChild!.matches('svg.icon')).toBe(true);
   });
 });
 
@@ -179,13 +178,13 @@ describe('a refused save among quick changes (review of PR 1320, nit 3)', () => 
       });
     const { user, popUp } = await aldoAsGm({ favoured: false, since: 0 }, holding);
     const card = within(popUp);
-    await user.click(card.getByRole('button', { name: '−X to rolls' }));
-    await user.click(within(card.getByRole('group', { name: 'Penalty to rolls' })).getByRole('button', { name: 'More Penalty to rolls' }));
-    await user.type(card.getByLabelText('Why (optional)'), 'Left the shrine burning.');
-    await user.click(card.getByLabelText('To atone (optional)'));
+    await user.click(card.getByRole('button', { name: '−1 to attack' }));
+    await user.click(within(card.getByRole('group', { name: 'Penalty to attack' })).getByRole('button', { name: 'More Penalty to attack' }));
+    await user.type(card.getByLabelText('Why'), 'Left the shrine burning.');
+    await user.click(card.getByLabelText('To atone'));
     release();
     await waitFor(() => expect(row().why).toBe('Left the shrine burning.'));
     expect(row().rolls).toBe(1);
-    await waitFor(() => expect(within(card.getByRole('group', { name: 'Penalty to rolls' })).getByText('−1')).toBeTruthy());
+    await waitFor(() => expect(within(card.getByRole('group', { name: 'Penalty to attack' })).getByText('−1')).toBeTruthy());
   });
 });
