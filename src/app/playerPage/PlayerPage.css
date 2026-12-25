@@ -87,38 +87,23 @@
   display: none;
 }
 
-/* The light beside Movement (99-P1): the hosted Movement section lends its cards to the grid, the speed beside the light
-   and the load across under them until #1834 moves it. */
-.player-page__light-movement .sheet__section:has(.sheet__pair-col),
-.player-page__light-movement .sheet__section:has(.sheet__pair-col) .sheet__pair {
-  display: contents;
+/* The foot (99-P1): the level and the load, three to two; one under the other on a phone (99-Q2). */
+.player-page__foot {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-3);
 }
 
-.player-page__light-movement .sheet__pair-col {
+.player-page__foot > .tile-grid > .tile {
   grid-column: 1 / -1;
 }
 
-.player-page__light-movement .sheet__pair-col:where(:has(+ .sheet__pair-col)),
-.player-page__light-movement .sheet__section:where(:not(:has(.sheet__pair-col))) {
-  grid-column: span 2;
-}
-
-/* With no speed beside it, the light takes the width. */
-.player-page__light-movement .player-tiles__light:not(:has(+ .player-sheet-tiles__place :is(.sheet__pair-col + .sheet__pair-col, .sheet__pair > .sheet__card))) {
+.player-page__foot:not(:has(.load-tile)) > :first-child {
   grid-column: 1 / -1;
 }
 
-/* With no light at all, Movement takes it. A narrow column (a phone, 1024 px) holds one a row: the two speeds' figures
-   need the width. */
-.player-page__light-movement .player-tiles__light:empty + .player-sheet-tiles__place .sheet__section:not(:has(.sheet__pair-col)),
-.player-page__light-movement .player-tiles__light:empty + .player-sheet-tiles__place .sheet__pair-col {
-  grid-column: 1 / -1;
-}
-
-@container sheet (max-width: 28rem) {
-  .player-page__light-movement .player-tiles__light,
-  .player-page__light-movement .player-sheet-tiles__place .sheet__section:not(:has(.sheet__pair-col)),
-  .player-page__light-movement .player-sheet-tiles__place .sheet__pair-col {
-    grid-column: 1 / -1;
+@media (max-width: 599px) {
+  .player-page__foot {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

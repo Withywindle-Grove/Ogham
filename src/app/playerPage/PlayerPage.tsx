@@ -3,7 +3,7 @@
 // own beside it:
 //   PlayerPageHeader  the Scene's header, filled for this tab, and ⋯      PlayerPageLevel  the level tile
 //   PlayerPageHead    the portrait and the rings, Down first              PlayerPageLeft   the weapon in hand, the rows
-//   PlayerPageVitals  hit points, light, Movement, Scores, Saves          PlayerPageRight  what is intrinsic
+//   PlayerPageVitals  hit points, light, Movement, Scores, Saves, Load    PlayerPageRight  what is intrinsic
 //   PlayerPageMap     the map tile, its tap the Scene
 // Two columns from 1024 px, one under that in the order of page 99's notes. The parts are written in the order they show,
 // so reading and the keyboard follow it. The hosted sheet and At hand are read once and draw into the places here.
@@ -15,7 +15,7 @@ import { InHand, LeftRows, type LeftData } from './PlayerPageLeft.tsx';
 import { LevelTile, PlayerPageLevel, type LevelTileData } from './PlayerPageLevel.tsx';
 import { PlayerPageMap, usePageMap, type MapData } from './PlayerPageMap.tsx';
 import { PlayerPageRight } from './PlayerPageRight.tsx';
-import { LightAndMovement, Saves, Scores, Vitals, type VitalsData } from './PlayerPageVitals.tsx';
+import { FigurePlace, LightAndMovement, PageFigureTiles, Vitals, type VitalsData } from './PlayerPageVitals.tsx';
 import './PlayerPage.css';
 
 /** What the Player screen gives the page: each part's own data, as today's page gives it to the same built parts. */
@@ -26,10 +26,11 @@ export type PlayerPageData = {
   vitals: VitalsData;
   left: LeftData;
   level: LevelTileData;
-  sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'slots' | 'beside' | 'levelTile'> & Pick<ComponentProps<typeof PlayerSheetParts>['slots'], 'noticesBar'>;
+  sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'slots' | 'beside' | 'figures' | 'levelTile'> & Pick<ComponentProps<typeof PlayerSheetParts>['slots'], 'noticesBar'>;
   /** Goes up on Try again: At hand and the sheet are drawn, and so read, afresh. */
   readAgain: number;
   onOpenScene: () => void;
+  onOpenPack: () => void;
   /** The tab's own pop-ups that no part holds. */
   popUps?: ReactNode;
 };
@@ -40,6 +41,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
   const [movement, setMovement] = useState<HTMLElement | null>(null);
   const [scores, setScores] = useState<HTMLElement | null>(null);
   const [saves, setSaves] = useState<HTMLElement | null>(null);
+  const [load, setLoad] = useState<HTMLElement | null>(null);
   const [level, setLevel] = useState<HTMLElement | null>(null);
   const [traits, setTraits] = useState<HTMLElement | null>(null);
   const [more, setMore] = useState<HTMLElement | null>(null);
@@ -57,7 +59,12 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
   );
   const lightAndMovement = <LightAndMovement light={setLight} movement={setMovement} />;
   const right = <PlayerPageRight traits={setTraits} more={setMore} details={setDetails} />;
-  const levelTile = <PlayerPageLevel place={setLevel} />;
+  const foot = (
+    <div className="player-page__foot">
+      <PlayerPageLevel place={setLevel} />
+      <FigurePlace place={setLoad} />
+    </div>
+  );
 
   const { noticesBar, ...sheet } = data.sheet;
   return (
@@ -73,24 +80,24 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
           <div className="player-page__column">
             {vitals}
             {left}
-            {levelTile}
+            {foot}
           </div>
           <div className="player-page__column">
             {lightAndMovement}
-            <Scores place={setScores} />
-            <Saves place={setSaves} />
+            <FigurePlace place={setScores} />
+            <FigurePlace place={setSaves} />
             {right}
           </div>
         </div>
       ) : (
         <div className="player-page__column">
           {vitals}
-          <Saves place={setSaves} />
+          <FigurePlace place={setSaves} />
           {left}
           {lightAndMovement}
-          <Scores place={setScores} />
+          <FigurePlace place={setScores} />
           {right}
-          {levelTile}
+          {foot}
         </div>
       )}
       <PlayerSheetParts
@@ -98,7 +105,10 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
         {...sheet}
         beside={false}
         levelTile={(part) => <LevelTile part={part} data={data.level} />}
-        slots={{ saves, scores, movement, level, details, traits, more, top: null, ...(noticesBar ? { noticesBar } : {}) }}
+        figures={(figures, status) => (
+          <PageFigureTiles figures={figures} status={status} places={{ saves, scores, movement, load }} across={{ scores: wide || phone ? 3 : 6, saves: phone ? 3 : 5 }} onOpenPack={data.onOpenPack} />
+        )}
+        slots={{ saves: null, level, details, traits, more, top: null, ...(noticesBar ? { noticesBar } : {}) }}
       />
       {data.popUps}
     </div>

@@ -1,0 +1,291 @@
+/* The new Player tab's vitals, scores and saves (#1834; page 99, 99-P1, U1, W1, Q2). Its tiles are the raised tiles' look:
+   `--tile-fill` and `--shadow-tile`, no edge, the card corner. Their labels are small capitals in ink (ptb-1). */
+.player-page__place {
+  min-inline-size: 0;
+}
+
+.player-page__place:empty,
+.player-page__light:empty {
+  display: none;
+}
+
+.page-tile,
+.player-page__light,
+.player-page .vitals__tiles > .tile {
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+  color: var(--ink);
+}
+
+.page-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-1);
+  inline-size: 100%;
+  block-size: 100%;
+  min-inline-size: 0;
+  padding: var(--space-3);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.page-tile:active {
+  background: var(--tint);
+}
+
+.page-tile__label,
+.player .player-page .vitals .vitals__tiles .stat-tile__label,
+.player .player-page .vitals__hp .hp-box > .stat-tile__label,
+.player .player-page .page-figures :is(.score-row, .save-tiles) .stat-tile__label {
+  color: var(--ink);
+  font-family: var(--font-book-descriptor);
+  font-size: var(--text-16);
+  font-variant: normal;
+  font-weight: var(--weight-book-descriptor);
+  letter-spacing: 0;
+  line-height: 1.15;
+}
+
+.page-tile__figure,
+.player-page .vitals__tiles .stat-tile__value {
+  font-family: var(--font-heading);
+  font-size: var(--text-36);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: var(--weight-heading);
+  line-height: 1;
+}
+
+.page-tile__figure--words {
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+}
+
+.page-tile__unit {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: var(--weight-book-text);
+}
+
+.page-tile__line {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+/* Hit points, Armour class and Attack in one row, 1.9 to 1 to 1.2, as the frames share it. */
+.player-page .tile-grid.vitals__tiles {
+  grid-template-columns: minmax(0, 19fr) minmax(0, 10fr) minmax(0, 12fr);
+}
+
+.player-page .vitals__tiles > .tile {
+  grid-column: auto;
+  grid-row: auto;
+}
+
+.player-page .vitals__tiles:not(:has(> .tile:nth-child(3))) {
+  grid-template-columns: minmax(0, 19fr) minmax(0, 22fr);
+}
+
+.player-page .vitals__tiles > .tile:only-child {
+  grid-column: 1 / -1;
+}
+
+.player-page .vitals__tiles .stat-tile {
+  justify-content: space-between;
+}
+
+.player-page .vitals__hp .hp__number {
+  font-size: calc(var(--text-20) * 2);
+}
+
+.player-page .vitals__hp .hp__of {
+  font-size: var(--text-14);
+}
+
+.player-page .vitals__hp :is(.hp-box__figure, .hp-box__step) {
+  min-block-size: var(--tap);
+}
+
+.player-page .vitals__hp .hp-box__step {
+  min-inline-size: var(--tap-step);
+}
+
+/* The number that holds only at times reads before its words. */
+.player-page .stat-tile__at-times {
+  font-size: var(--text-14);
+}
+
+.player-page .stat-tile__at-number {
+  font-weight: var(--weight-heading);
+}
+
+@media (max-width: 599px) {
+  .player-page .tile-grid.vitals__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .player-page .vitals__tiles > .vitals__hp {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The light beside Movement; either alone takes the width. */
+.player-page__light-movement {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-3);
+}
+
+.player-page__light-movement > * {
+  min-block-size: calc(var(--tap) * 2 + var(--space-6));
+}
+
+.player-page__light {
+  --light-ring: 76px;
+
+  min-inline-size: 0;
+  padding: var(--space-3);
+}
+
+.player-page__light .status-ring__svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.player-page__light .light-ring__figure {
+  font-size: var(--text-24);
+}
+
+.player-page .player-page__light .light-block__name {
+  font-size: var(--text-16);
+}
+
+.page-movement {
+  block-size: 100%;
+}
+
+/* With no line under it, the speed stands in the middle of what is left, as Attack's figure does. */
+.page-movement .page-tile__figure {
+  margin-block: auto;
+}
+
+@media (max-width: 599px) {
+  .player-page__light {
+    padding: var(--space-2);
+  }
+
+  .player-page__light .light-block__row {
+    gap: var(--space-2);
+  }
+}
+
+/* Scores and Saves: the heading, how to roll, the rule's book at the right, 8 px more above and below it (ptb-27). */
+.page-figures {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.page-figures__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  min-block-size: var(--tap);
+}
+
+.page-figures__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-20);
+  font-weight: var(--weight-heading);
+}
+
+.page-figures__line {
+  flex: 1 1 0;
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.page-figures__head > .rule-book {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+
+/* Each score and save on a tile of its own; the last line's tiles share its width (99-Q2). */
+.page-figures :is(.score-row, .save-tiles) {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.page-figures :is(.score-row, .save-tiles) > .stat-tile {
+  --across: var(--tile-columns, 3);
+
+  flex: 1 1 calc((100% - (var(--across) - 1) * var(--space-2)) / var(--across) - 1px);
+  align-content: center;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+  min-block-size: calc(var(--tap) + var(--space-4));
+}
+
+.page-figures .stat-tile--small .stat-tile__value {
+  font-size: var(--text-24);
+}
+
+.page-figures .save-tiles > .stat-tile {
+  justify-content: center;
+}
+
+/* Five saves keep one line in a 1024 px tablet's narrower column, as page 99 draws them there. */
+@media (min-width: 600px) {
+  @container sheet (max-width: 28rem) {
+    .player .player-page .page-figures .save-tiles .stat-tile__label {
+      font-size: var(--text-14);
+    }
+  }
+}
+
+/* At the largest text five saves stand three and two (page 99, finding 6). */
+:root[data-text-size='larger'] .page-figures .save-tiles > .stat-tile {
+  --across: min(3, var(--tile-columns, 3));
+}
+
+/* A score's modifier beside it: "15 +2". */
+.page-figures .score-row > .stat-tile {
+  flex-flow: row wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: var(--space-2);
+}
+
+.page-figures .score-row .stat-tile__label {
+  flex: 0 0 100%;
+}
+
+.page-figures .score-row .stat-tile__caption {
+  font-size: var(--text-16);
+}
+
+/* The load (99-P1). */
+.load-tile {
+  min-block-size: calc(var(--tap) * 2 + var(--space-6));
+}
+
+.load-tile__level {
+  font-size: var(--text-24);
+  font-weight: var(--weight-heading);
+  line-height: 1.1;
+}
+
+.load-tile__level--over {
+  color: var(--warning);
+}

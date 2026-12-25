@@ -1097,6 +1097,7 @@ export function PlayerScreen({
                   sheet: { ...sheetProps, ...(noticesInBar ? { noticesBar: noticesInBar } : {}) },
                   readAgain,
                   onOpenScene: goToScene,
+                  onOpenPack: () => select('pack'),
                   popUps: noticing ? null : level.popUp,
                 }}
               />

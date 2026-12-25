@@ -4,7 +4,7 @@ import type { ComponentProps, Ref } from 'react';
 import { PlayerAtHand } from '../player/PlayerAtHand.tsx';
 import { TileGrid } from '../../ui/TileGrid.tsx';
 
-export type LeftData = Omit<ComponentProps<typeof PlayerAtHand>, 'apart'>;
+export type LeftData = Omit<ComponentProps<typeof PlayerAtHand>, 'apart' | 'lightOneTap'>;
 
 export function InHand({ place }: { place: Ref<HTMLDivElement> }) {
   return (
@@ -15,5 +15,5 @@ export function InHand({ place }: { place: Ref<HTMLDivElement> }) {
 }
 
 export function LeftRows({ data, inHand, light }: { data: LeftData; inHand: HTMLElement | null; light: HTMLElement | null }) {
-  return <PlayerAtHand {...data} apart={{ inHand, light }} />;
+  return <PlayerAtHand {...data} apart={{ inHand, light }} lightOneTap />;
 }
