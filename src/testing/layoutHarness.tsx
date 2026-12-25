@@ -77,7 +77,7 @@ import '../ui/buttons.css';
 import { Root } from '../app/App.tsx';
 import { applyTextSize, getTextSize } from '../ui/textSize.ts';
 import { applyThemeChoice, getThemeChoice } from '../ui/theme.ts';
-import { BOOK_PLACES, LONG_HITS, markPlace, withTraps } from './bookPlaces.ts';
+import { BOOK_PLACES, LONG_HITS, markPlace, withHeldMagic, withTraps } from './bookPlaces.ts';
 import { createFakeDb } from './fakeDb.ts';
 import { addSetting } from './layoutSetting.ts';
 import fenFixture from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
@@ -3144,7 +3144,10 @@ if (placePageFlag === 'spots' || placePageFlag === 'spot' || placePageFlag === '
   if (bookRowsFlag && Object.hasOwn(BOOK_PLACES, bookRowsFlag)) {
     // &traps=1 (#1697; 97-G70 to 97-G75): the jetty's traps too, the messy one's, or a heading of the folds; with &caught=1, whom they catch.
     const picked = bookRowsFlag as keyof typeof BOOK_PLACES;
-    const { place, entries } = new URLSearchParams(window.location.search).has('traps') ? withTraps(picked) : BOOK_PLACES[picked];
+    const { place, entries: booked } = new URLSearchParams(window.location.search).has('traps') ? withTraps(picked) : BOOK_PLACES[picked];
+    // &heldMagic=1|messy with bookRows (97-G31 on a person's sheet): the person there carries a magic dagger with its rows.
+    const heldMagic = new URLSearchParams(window.location.search).get('heldMagic');
+    const entries = heldMagic ? withHeldMagic(booked, heldMagic === 'messy') : booked;
     Object.assign(spots[0]!, place);
     // &caught=1|ten with bookRows=1 (#1912; 97-G33): Slick planks asks "Who slipped?" of the party and of a hireling and
     // an animal with it; `ten`, ten of them with long names, a rule that takes hit points, its words long.

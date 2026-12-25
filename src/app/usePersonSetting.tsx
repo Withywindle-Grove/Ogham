@@ -6,6 +6,7 @@ import { carriesAnything, personHolds, personOf, type PersonHolds } from '../mod
 import { denominationsOf, type Denomination } from '../modules/inventory/coinWords.ts';
 import { loadCarriers, type NamedCarrier } from '../modules/inventory/inventory.ts';
 import { plainLinks } from '../modules/library/linkMarks.ts';
+import { itemFields, type ItemFields } from '../modules/library/itemFields.ts';
 import { rulesSetsLowestFirst } from '../modules/library/categoryWord.ts';
 import { withRulesSetsInForce } from '../modules/library/settingInPlay.ts';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
@@ -20,6 +21,8 @@ export interface PersonSetting {
   coins: Denomination[];
   /** What each thing does and its icon, by the library entry it is. */
   info: Map<string, HeldInfo>;
+  /** What a magic thing's own sheet says of the item it is, and the pack that item is from (97-G31). */
+  items: Map<string, { home: string; fields: ItemFields }>;
   /** Whose things these are: what was asked when it was read. */
   asked: string;
 }
@@ -67,11 +70,14 @@ export function usePersonSetting({ db, userId, campaignId, here, opened, placePa
       }
       // The setting's coins, for coin's words and what a send may hand out: of the rules sets in force, in the
       // order of the stack (#2048).
-      const coins = denominationsOf(rulesSetsLowestFirst(rows.packs, withRulesSetsInForce(rows.packs, entries)));
+      const rulesSets = rulesSetsLowestFirst(rows.packs, withRulesSetsInForce(rows.packs, entries));
+      const coins = denominationsOf(rulesSets);
       // What each thing does and its icon, by the library entry a held line names.
       const carried = new Set([...holds.values()].flatMap(({ holds: h }) => h.things.flatMap((t) => t.libraryEntryId ?? [])));
       const info = new Map(entries.flatMap((e): [string, HeldInfo][] => (e.entryId && carried.has(e.entryId) ? [[e.entryId, { icon: treasureIcon({ kind: 'thing' }, e), about: plainLinks(itemRowParts(e.data).rule ?? '') }]] : [])));
-      setSetting((was) => ({ holds, carriers: carriers ?? was?.carriers ?? [], coins, info, asked }));
+      const magic = new Set([...holds.values()].flatMap(({ holds: h }) => h.things.flatMap((t) => (t.magic?.sheet.rows && t.libraryEntryId) || [])));
+      const items = new Map(entries.flatMap((e) => (e.entryId && magic.has(e.entryId) ? [[e.entryId, { home: e.packId, fields: itemFields(e, { rulesSets }) }] as const] : [])));
+      setSetting((was) => ({ holds, carriers: carriers ?? was?.carriers ?? [], coins, info, items, asked }));
     };
     void Promise.all([loadCampaignPacksAndEntries(db, userId, campaignId), loadCarriers(db, campaignId)]).then(
       ([rows, carriers]) => settle(rows, carriers),
