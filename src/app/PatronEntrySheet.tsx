@@ -3,6 +3,7 @@
 // word for word, in the book format (inside `BookType`: the title as the small-capitals line, the source as the last
 // line), as the creation step's ⓘ draws it. Only to read: no Pick; its ✕ is plain.
 import { patronEntry, type Patron } from '../modules/characters/patrons.ts';
+import { patronWordsOf } from '../modules/library/magicTabFields.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { BookType, EntryPanel } from '../ui/creation.tsx';
@@ -11,6 +12,7 @@ export function PatronEntrySheet({ patron, setting, onClose }: { patron: Patron;
   const names = {
     spell: (id: string) => entryByRef(setting.all, 'spell', id)?.name,
     klass: (id: string) => entryByRef(setting.all, 'class', id)?.name,
+    words: patronWordsOf(setting, patron),
   };
   // The source line names the patron's pack when the entry gives no source of its own.
   const entry = patronEntry(patron, names, setting.packs.find((pk) => pk.packId === patron.packId)?.name ?? '');

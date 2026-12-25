@@ -853,11 +853,11 @@ Twenty-one register rows (11, G-42 and G-48 to G-67) from one six-issue zine con
 
 **Rolled quantities and other packs' items on kit lines (G-57).** `qty` on `startingKits[].items[]` and on trait-list `items` may be a number or dice (`"1d6"`): the creation step rolls, shows "1d6 → 4 torches" and lets the player edit the result. An `itemId` on a kit or entry line may name an entry of any pack in `meta.requires`; the checker resolves against them instead of warning.
 
-**The Magic tab's fields** (`specs/magic-tab.md`, MGT1; #1738). Each is optional. No screen reads them yet: each has one reader in `src/modules/library/magicTabFields.ts`, which gives what stands in when a pack leaves it out. `pack:check` names a wrong one (`pack-checker.md`). Invented:
+**The Magic tab's fields** (`specs/magic-tab.md`, MGT1; #1738). Each is optional. The screens read `patronKinds` and a patron's `kind` (#2134) and none of the others yet: each has one reader in `src/modules/library/magicTabFields.ts`, which gives what stands in when a pack leaves it out. `pack:check` names a wrong one (`pack-checker.md`). Invented:
 
 | Field | Shape | Without it |
 |---|---|---|
-| `patronKinds[]` in a rules set | `{ "id": "circle", "name": "Circle", "tile": "Circle", "word": "circle", "disfavour": { "label": "Disfavour", "ruleId": "circle-disfavour" }, "icons": { "favoured": "sun", "disfavoured": "moon" }, "realmLabel": "Realm", "symbolItemId": "reed-token" }`. `ruleId` is the `id` of a reference panel (`gmReference`, top level or in a rules set) that players can read | "Patron", "deity", "Disfavour", the app's own icons, no label |
+| `patronKinds[]` in a rules set | `{ "id": "circle", "name": "Circle", "tile": "Circle", "word": "circle", "disfavour": { "label": "Disfavour", "ruleId": "circle-disfavour" }, "icons": { "favoured": "sun", "disfavoured": "moon" }, "realmLabel": "Realm", "symbolItemId": "reed-token" }`. `ruleId` is the `id` of a reference panel (`gmReference`, top level or in a rules set) that players can read | "Patron", "deity", "Deity disfavour" ("Disfavour" for a kind that gives no label), the app's own icons, "Realm" |
 | `patrons[].kind` | an id of `patronKinds` | the first kind, else the row above |
 | `patrons[].imageId`, `imageCredit` | an `art` image, kept as a creature's is; the artist's name | no picture |
 | `magic.sections[]` in a rules set | `{ "heading": "Praying for spells", "castingTypes": ["divine"] }`, a heading of that rules set's magic chapter | every caster sees the section |
