@@ -56,6 +56,7 @@ import {
   type CheckReveal,
   type Reminder,
 } from '../modules/expedition/reminderPlay.ts';
+import { withPackTable } from '../modules/expedition/tableRef.ts';
 import { undoClockMove } from '../modules/expedition/clockUndo.ts';
 import { timeWords as amountWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import { loadClockMoves, rollBack, rollBackPlan, rolledBackWords, ROLL_BACK_WORDS } from '../modules/expedition/rollBack.ts';
@@ -528,7 +529,8 @@ export function SceneTime({
   const [rollFor, setRollFor] = useState<CardLine | null>(null);
   const [recharging, setRecharging] = useState<{ line: CardLine; item: RechargeItem } | null>(null);
   const [ownReminders, setReminders] = useState<Reminder[] | null>([]);
-  const reminders = sliceTime ? sliceTime.reminders : ownReminders;
+  const readReminders = sliceTime ? sliceTime.reminders : ownReminders;
+  const reminders = useMemo(() => readReminders?.map((r) => withPackTable(r, setting)) ?? null, [readReminders, setting]);
   const [rechargeItems, setRechargeItems] = useState<RechargeItem[]>([]);
   // Encounter tables, full screen (M5b step g3, B2): which opened them (a hit, or Explore's row), and the GM's pins
   // for this session (null until read).
@@ -781,7 +783,8 @@ export function SceneTime({
   }, [db, gm, idle, gmOnStore, campaign.id, logVersion, version]);
   // The pins: from the GM's Scene's slice (ST3b, #1202), below.
   // Encounter waiting (M5b step 2, D11): the cards queued by hits on this expedition, newest first (the GM's alone).
-  const [waiting, setWaiting] = useState<EncounterCard[] | null>([]);
+  const [readWaiting, setWaiting] = useState<EncounterCard[] | null>([]);
+  const waiting = useMemo(() => readWaiting?.map((card) => ({ ...card, hit: withPackTable(card.hit, setting) })) ?? null, [readWaiting, setting]);
   // The cards made at a place (EN5, encounter.meet), drawn after the hits' cards.
   const [metCards, setMetCards] = useState<MetCard[] | null>([]);
   // The cards: from the GM's Scene's slice (ST3b, #1202), below.

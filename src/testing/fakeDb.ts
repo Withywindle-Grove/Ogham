@@ -4415,6 +4415,8 @@ export function createFakeDb(): FakeWorld {
       // put on from the GM's own read of it; the row keeps only what players may read, the truth goes to
       // status_hidden_parts, and a secret length is a secret timer.
       const secretOf = condition ? secretConditionIn(args.campaign, condition) : null;
+      // A length until a rest that is the GM's alone is not written on the row (20261227000037_scene_review_table_and_rest_kept.sql).
+      const restTold = args.until_rest === true && args.secret !== true && !secretOf?.parts.includes('duration') && !(condition && conditionWholeIn(args.campaign, condition)?.durationHidden === true);
       if (secretOf && secretOf.parts.includes('name') && !secretOf.playersName) return plain("This condition's name is secret and its pack gives no name for players.");
       const truthOf = (st: Row) => tables.status_hidden_parts.find((h) => h.id === st.id);
       const touched: Row[] = [];
@@ -4437,7 +4439,7 @@ export function createFakeDb(): FakeWorld {
         const row: Row = {
           id: newId('status'), campaign_id: args.campaign, actor_id: who, name, condition_id: condition, icon: args.icon ?? null, stacks: 1, stacking: args.stacking === true,
           levels, level: levels ? 0 : null, source, note: args.note ?? null, started_at: now, ends_at: timer !== null && !secretly ? now + timer : null,
-          total_seconds: secretly ? null : timer, unit: timer !== null && !secretly ? (args.timer_unit ?? null) : null, secret: secretly, until_rest: args.until_rest === true, ended_at: null, end_reason: null,
+          total_seconds: secretly ? null : timer, unit: timer !== null && !secretly ? (args.timer_unit ?? null) : null, secret: secretly, until_rest: restTold, ended_at: null, end_reason: null,
           caster_id: caster, length_figures: secretly ? null : figures, ended_for: null,
           undone: false, version: 1, created_at: new Date().toISOString(),
         };
@@ -5028,15 +5030,28 @@ export function createFakeDb(): FakeWorld {
       .filter((p) => p.campaign_id === campaign && !p.undone && p.unpinned_at === null && Date.parse(String(p.pinned_at)) > last)
       .sort((a, b) => String(a.pinned_at).localeCompare(String(b.pinned_at)));
   };
-  const campaignTable = (campaign: unknown, tableId: unknown): Row | null => {
+  const campaignTableEntry = (campaign: unknown, tableId: unknown): Row | null => {
     const links = tables.campaign_packs
       .filter((cp) => cp.campaign_id === campaign)
       .sort((a, b) => Number(tables.packs.find((p) => p.id === b.pack_id)?.kind === 'homebrew') - Number(tables.packs.find((p) => p.id === a.pack_id)?.kind === 'homebrew') || Number(b.priority ?? 0) - Number(a.priority ?? 0));
     for (const cp of links) {
       const e = tables.library_entries.find((x) => x.pack_id === cp.pack_id && x.kind === 'table' && x.pack_entry_id === tableId);
-      if (e) return (e.data ?? {}) as Row;
+      if (e) return e;
     }
     return null;
+  };
+  const campaignTable = (campaign: unknown, tableId: unknown): Row | null => {
+    const e = campaignTableEntry(campaign, tableId);
+    return e && ((e.data ?? {}) as Row);
+  };
+  // A table by its library row's id, as a check's result and a reminder keep it: a row's id already, or gone, stays.
+  // Here a row's id need not be shaped as a uuid, so a table row's own id passes too; no GM check: only the GM's functions ask it.
+  // mirrors: private.table_row_id from 20261227000037_scene_review_table_and_rest_kept.sql
+  const tableRowId = (campaign: unknown, tableId: unknown): string | null => {
+    const asked = trimmed(tableId);
+    const found = campaignTableEntry(campaign, asked);
+    if (found) return String(found.id);
+    return asked !== null && (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(asked) || tables.library_entries.some((e) => e.id === asked && e.kind === 'table')) ? asked : null;
   };
   const rangeOfSpec = (value: unknown): [number, number] | null => {
     const said = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
@@ -5197,7 +5212,7 @@ export function createFakeDb(): FakeWorld {
         active: true,
         is_public: args.is_public === true,
         chance: check && args.chance && typeof args.chance === 'object' ? args.chance : null,
-        table_id: check ? trimmed(args.table_id) : null,
+        table_id: check ? tableRowId(args.campaign, args.table_id) : null,
         note: trimmed(args.note),
         created_by: me(),
         undone: false,
@@ -5217,7 +5232,7 @@ export function createFakeDb(): FakeWorld {
       const c = (changes ?? {}) as Row;
       const patch: Row = {};
       for (const key of ['label', 'kind', 'encounter_check', 'every_value', 'every_unit', 'is_public', 'chance', 'table_id', 'note', 'active']) if (key in c) patch[key] = c[key];
-      if ('table_id' in patch) patch.table_id = trimmed(patch.table_id);
+      patch.table_id = tableRowId(row.campaign_id, 'table_id' in patch ? patch.table_id : row.table_id);
       if ('note' in patch) patch.note = trimmed(patch.note);
       const kind = (patch.kind ?? row.kind) === 'check' ? 'check' : 'reminder';
       if (kind !== 'check') Object.assign(patch, { encounter_check: false, chance: null, table_id: null });
@@ -5282,7 +5297,7 @@ export function createFakeDb(): FakeWorld {
       if (row.outcome !== 'hit') return plain('Only a hit rolls a table.');
       if (repeated(tag, row.id)) return copy(row);
       if (isStale(row, seen_version)) return staleResult;
-      changeRow('check_results', row, { table_id: trimmed(table_id), roll: trimmed(roll), row_text: rowTextForPlayers(tables, row.campaign_id, trimmed(row_text), plainText) }, tag);
+      changeRow('check_results', row, { table_id: tableRowId(row.campaign_id, table_id), roll: trimmed(roll), row_text: rowTextForPlayers(tables, row.campaign_id, trimmed(row_text), plainText) }, tag);
       return copy(row);
     },
     // A reveal's words (sf-7a), like supabase/migrations/20261126200000_sf_7a_reveal_words.sql: the GM shows the players

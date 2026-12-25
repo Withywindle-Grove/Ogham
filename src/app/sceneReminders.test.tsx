@@ -221,7 +221,7 @@ describe('the reminder card (M5 step 6)', () => {
     const shallows = within(await screen.findByRole('dialog', { name: 'Shallow things' }));
     expect(screen.queryByLabelText(/enter the roll/)).toBeNull();
     await user.click(shallows.getByRole('radio', { name: /Bog lurkers/ }));
-    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'shallows', roll: '1–3', row_text: 'Shallow things: Bog lurkers, 1d4' }));
+    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'entry-shallows', roll: '1–3', row_text: 'Shallow things: Bog lurkers, 1d4' }));
     expect(await screen.findByText('1–3: Bog lurkers, 1d4')).toBeTruthy();
     // Back to the list, then back to the console: one encounter, one card (sf-4, F5 a), the hit's own item gone.
     await user.click(shallows.getByRole('button', { name: 'Back' }));

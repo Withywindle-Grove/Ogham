@@ -150,7 +150,7 @@ describe('Encounter tables, full screen (B2)', () => {
     const abbey = within(await screen.findByRole('dialog', { name: 'Abbey' }));
     expect(abbey.getByText('Roll d6, then tap the row.')).toBeTruthy();
     await user.click(abbey.getByRole('radio', { name: /Reed cutters/ }));
-    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'abbey', roll: '2–3', row_text: 'Abbey: Reed cutters, 2d4' }));
+    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'entry-abbey', roll: '2–3', row_text: 'Abbey: Reed cutters, 2d4' }));
     const setRoll = world.tables.events.filter((e) => e.type === 'check.setRoll');
     expect(setRoll.map((e) => e.level)).toEqual(['simple']);
     // The tapped row is washed and ticked (sf-14): a checked radio.
@@ -184,7 +184,7 @@ describe('Encounter tables, full screen (B2)', () => {
     const mortal = within(await screen.findByRole('dialog', { name: 'Abbey › Mortal' }));
     expect(mortal.getByRole('heading', { name: 'Abbey › Mortal' })).toBeTruthy();
     await user.click(mortal.getByRole('radio', { name: /Pilgrims/ }));
-    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'abbey-Mortal', roll: '1–2', row_text: 'Abbey › Mortal: Pilgrims, 1d6' }));
+    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'entry-abbey-Mortal', roll: '1–2', row_text: 'Abbey › Mortal: Pilgrims, 1d6' }));
     // Back goes up one level, to the Abbey with its row still lit.
     await user.click(mortal.getByRole('button', { name: 'Back' }));
     const again = within(await screen.findByRole('dialog', { name: 'Abbey' }));
@@ -210,7 +210,7 @@ describe('Encounter tables, full screen (B2)', () => {
     expect(wild.getByRole('radio', { name: /Patrol/ })).toBeTruthy();
     await user.click(chips.getByRole('button', { name: 'River' }));
     await user.click(wild.getByRole('radio', { name: /Otters/ }));
-    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'wild-day', row_text: 'Wilderness, by day: Otters' }));
+    await waitFor(() => expect(world.tables.check_results[0]).toMatchObject({ table_id: 'entry-wild-day', row_text: 'Wilderness, by day: Otters' }));
   });
 
   it('a long table gets Go to number, which finds the row without recording it', async () => {

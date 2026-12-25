@@ -119,6 +119,8 @@ export async function keepOnSave(db: Db, user: CurrentUser, packId: string, inco
   const ids = world.campaigns.map((c) => c.id);
   const named = ids.every((id) => isGm(user, id)) ? await namedByCampaigns(db, ids, packId) : new Set(stored.map((row) => `${row.kind}/${row.packEntryId}`));
   if (!named) return null;
+  // A reminder names its table by the library row's id (the Scene's final review, N3).
+  const held = new Set([...named, ...stored.filter((row) => named.has(`table/${row.id}`)).map((row) => `table/${row.packEntryId}`)]);
   const entries = stored.map((row) => ({ kind: row.kind, packEntryId: row.packEntryId, data: row.data }));
-  return entriesToKeep(entries, incoming, world, packId, named).map((e) => ({ kind: e.kind, pack_entry_id: e.packEntryId }));
+  return entriesToKeep(entries, incoming, world, packId, held).map((e) => ({ kind: e.kind, pack_entry_id: e.packEntryId }));
 }

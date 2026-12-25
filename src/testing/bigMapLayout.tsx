@@ -154,8 +154,12 @@ async function drawTheFrames(world: FakeWorld, gm: string, campaign: string, sta
   for (const [number, from] of [[2, ''], [3, ''], [4, state === 'stair' ? 'open' : '']] as const)
     world.tables.door_states.push({ id: `gull-door-${number}`, campaign_id: campaign, pack_id: null, route_entry_id: null, grid_id: 'grid-gull-ground', door_number: number, state: from || 'stuck', undone: false, version: 1 });
   // The store's door has a lock in the pack, the pack has a rule on doors, and it hides a second way to the cistern with
-  // no point on the map: that one may be any door, so a Reveal of the cistern's own leaves it hidden from players.
+  // no point on the map. The cistern's own way has a point that only comes near its door, and the file doesn't mark that
+  // door secret: so the second way may be it, and a Reveal of its own leaves the door hidden from players.
   if (state === 'doors') {
+    delete (doors[0] as { secret?: boolean }).secret;
+    const own = world.tables.library_entries.find((e) => e.pack_entry_id === 'gt-cistern-door')!;
+    own.data = { ...(own.data as Record<string, unknown>), door: { x: 4.5, y: 6.9 } };
     world.tables.door_states.splice(world.tables.door_states.findIndex((d) => d.id === 'gull-door-2'), 1);
     const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
       world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-gull', kind, pack_entry_id: id, name, removed: false, data: { id, name, ...data } });
