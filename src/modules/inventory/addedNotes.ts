@@ -7,14 +7,15 @@ import { defineCommand, fromError, isGm, ok, type CommandResult, type CurrentUse
 import { coinChange, type LogEvent, type LogSentence } from '../../core/events.ts';
 import type { Db } from '../../core/supabase.ts';
 
-/** What kind of thing was added. #1826 adds moved points, here and in the database's `private.player_adds`. */
-export type AddedKind = 'coin' | 'item';
+/** What kind of thing was added; `points`: skill points the player moved (#1826). */
+export type AddedKind = 'coin' | 'item' | 'points';
 
 /** One thing in a note, its adds summed: twenty quick adds of one thing in one pack are one of these. */
 export interface AddedThing {
   kind: AddedKind;
-  /** A coin's key (the setting's `currency[].key`), or the item's name. */
+  /** A coin's key (the setting's `currency[].key`), the item's name, or the skill's code. */
   what: string;
+  /** Of points: how many went on the skill; below 0, how many came off it. */
   qty: number;
   /** Whose it was at the add: a character, else (null) the Party stash's place. */
   actorId: string | null;
@@ -30,7 +31,7 @@ export interface AddedNote {
   things: AddedThing[];
 }
 
-const kindOf = (kind: string): AddedKind | null => (kind === 'coin' || kind === 'item' ? kind : null);
+const kindOf = (kind: string): AddedKind | null => (kind === 'coin' || kind === 'item' || kind === 'points' ? kind : null);
 
 /** The GM's open notes, one a player, the oldest first; none for anyone else. Null if they couldn't be read. */
 export async function loadAddedNotes(db: Db, campaignId: string): Promise<AddedNote[] | null> {
@@ -39,7 +40,8 @@ export async function loadAddedNotes(db: Db, campaignId: string): Promise<AddedN
   const notes = new Map<string, AddedNote>();
   for (const row of [...data].sort((a, b) => Number(a.first_seq) - Number(b.first_seq))) {
     const kind = kindOf(row.kind);
-    if (!kind) continue;
+    // Points moved and moved back by the player leave nothing to tell.
+    if (!kind || Number(row.qty) === 0) continue;
     const note = notes.get(row.player_user_id) ?? { playerUserId: row.player_user_id, through: 0, things: [] };
     note.through = Math.max(note.through, Number(row.through));
     note.things.push({ kind, what: row.what, qty: Number(row.qty), actorId: row.actor_id, locationId: row.location_id });
@@ -52,6 +54,7 @@ export async function loadAddedNotes(db: Db, campaignId: string): Promise<AddedN
 export interface TakenBack {
   kind: AddedKind;
   what: string;
+  /** Of points: below 0 for a skill they came off. `back` is all of `added`, or 0: a character's points go back together. */
   added: number;
   back: number;
 }
@@ -102,6 +105,10 @@ const takeBackSentence: LogSentence = (entry, words) => {
       const actorId = typeof e.targetId === 'string' ? names.purses?.get(e.targetId)?.actorId : null;
       if (actorId) from ??= words.named(names.characters, actorId, 'a character');
     }
+    if (e.targetTable === 'actors') {
+      said.push('the moved skill points');
+      from ??= words.named(names.characters, e.targetId, 'a character');
+    }
     // What was inside a bag that went stays, loose: its line changes no count, and is not named.
     if (e.targetTable === 'inventory_lines' && e.before && 'qty' in e.before) {
       const { added, of } = addedOf(e);
@@ -121,7 +128,7 @@ const takeBackSentence: LogSentence = (entry, words) => {
 
 /**
  * The note's Undo: of each thing in it, what is left where the player put it goes, up to what they added; what was
- * spent, used or passed on stays as it is. The note is put away with it. It has no Undo of its own, as an Undo of coin
+ * spent, used or passed on stays as it is. Moved points go back while the character still has room for them where they were. The note is put away with it. It has no Undo of its own, as an Undo of coin
  * has none: the GM gives the thing again instead.
  */
 export const takeBackAdded = defineCommand({
@@ -136,7 +143,7 @@ export const takeBackAdded = defineCommand({
     return ok(
       things.flatMap((thing) => {
         const kind = kindOf(String(thing.kind));
-        return kind ? [{ kind, what: String(thing.what), added: Number(thing.added), back: Number(thing.back) }] : [];
+        return kind && Number(thing.added) !== 0 ? [{ kind, what: String(thing.what), added: Number(thing.added), back: Number(thing.back) }] : [];
       }),
     );
   },
