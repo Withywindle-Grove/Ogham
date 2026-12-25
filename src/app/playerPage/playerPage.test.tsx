@@ -130,6 +130,18 @@ describe('the new Player tab behind its switch (#1833)', () => {
     expect(screen.queryByRole('button', { name: 'Scene options' })).toBeNull();
   });
 
+  // Purpose: on a dungeon level the tile is the players' copy of that level, never the GM's file, and its tap is the Scene.
+  it('draws the dungeon level the group stands on, and opens the Scene from it', async () => {
+    await setUp({ away: 'level' });
+    const user = await asSam();
+    const tile = await screen.findByRole('button', { name: /the map: open the Scene$/ });
+    const copy = String(world.tables.level_grid_views[0]!.asset_id);
+    await waitFor(() => expect(tile.closest('.player-page__map')!.querySelector('img')?.getAttribute('src')).toContain(copy));
+    await user.click(tile);
+    await waitFor(() => expect(page()!.closest('[hidden]')).not.toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   // Purpose: with no map shared, or no expedition, no tile stands for one.
   it('draws no map tile where the Scene has none', async () => {
     await setUp({ away: 'nomap' });

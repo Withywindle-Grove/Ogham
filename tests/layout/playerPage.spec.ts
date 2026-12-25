@@ -143,7 +143,20 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // Purpose 3: ⋯ and the banner's list, open.
+      // Purpose 2, 3: on a dungeon level the map tile is the players' copy of it, in the same place and height.
+      test('the map tile on a dungeon level', async ({ page }) => {
+        await openPage(page, 'p1=1&away=level');
+        const tile = page.locator('.player-page__map');
+        await expect(tile.getByRole('button', { name: /the map: open the Scene$/ })).toBeVisible();
+        await expect(tile.locator('img')).toBeVisible();
+        await save(page, `player-page-level-${at}`);
+        const [portrait, map] = await tops(page, { portrait: '.portrait--head', map: '.map-tile__open' });
+        expect(Math.round(map!.height)).toBe(84);
+        expect(Math.abs(portrait!.y - map!.y)).toBeLessThanOrEqual(1);
+        await clean(page);
+      });
+
+      // Purpose 3: ⋯ and the banner’s list, open.
       test('⋯ and the banner’s list', async ({ page }) => {
         await openPage(page, 'p1=1&notices=many');
         await page.getByRole('button', { name: /^Notices, \d+ new$/ }).click();
