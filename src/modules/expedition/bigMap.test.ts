@@ -2,17 +2,15 @@
 // In plain words:
 //   * each group's marker is its newest live move; an undone move leaves the marker where it was;
 //   * explored squares are the union of the live moves on that level, for a group or for all;
-//   * the GM's dim covers every square neither explored nor revealed, as runs along each row; a whole level revealed
-//     dims nothing;
-//   * a secret door stays unfound until a shown way names it;
+//   * the GM's dim covers every square neither explored nor revealed, as runs along each row;
 //   * a stop inside a room's outline is that room; outside, a corridor;
 //   * a square on a way between levels offers each far level, up or down by the pack's order (lowest first), a one-way
 //     way only from its start;
-//   * the foot line's words within, past and with no distance; the turn tile's "<left> of <distance> ft left";
 //   * a step on a 40 by 30 level (its path, its fog and the dim) runs within a tap's budget.
 import { describe, expect, it } from 'vitest';
 import type { GridWall, Square } from './dungeonMaps.ts';
-import { dimRuns, exploredOn, footLine, leftFigure, markersOf, readGridRow, revealedOf, roomAt, roomMiddle, unfoundSecrets, waysAt, type GridMoveRow, type LevelWay } from './bigMap.ts';
+import { dimRuns, exploredOn, markersOf, roomAt, roomMiddle, waysAt, type GridMoveRow, type LevelWay } from './bigMap.ts';
+import { readGridRow } from './levelGrids.ts';
 import { fogCleared, sightGrid } from './gridFog.ts';
 import { openGrid, shortestPath } from './gridPath.ts';
 
@@ -48,36 +46,18 @@ describe('markers and explored squares', () => {
 });
 
 describe('the dim (DM5, story 33)', () => {
-  // Purpose: the GM's dim covers what players don't see, row by row; explored and revealed squares are clear.
-  it('dims every square neither explored nor revealed', () => {
-    expect(dimRuns(4, 2, [[1, 0]], { whole: false, squares: [[3, 1]] })).toEqual([
+  // Purpose: the GM's dim covers what players don't see, row by row; the squares they see are clear.
+  it('dims every square players don’t see, and none when they see all', () => {
+    expect(dimRuns(4, 2, [[1, 0], [3, 1]])).toEqual([
       { x: 0, y: 0, length: 1 },
       { x: 2, y: 0, length: 2 },
       { x: 0, y: 1, length: 3 },
     ]);
-  });
-
-  // Purpose: a level revealed whole dims nothing; a reveal row with no squares is the whole level.
-  it('dims nothing on a level revealed whole', () => {
-    const revealed = revealedOf([{ squares: null }, { squares: [[1, 1]], hidden: true }]);
-    expect(revealed.whole).toBe(true);
-    expect(dimRuns(4, 2, [], revealed)).toEqual([]);
-    expect(revealedOf([{ squares: [[1, 1]] }, { squares: null, undone: true }])).toEqual({ whole: false, squares: [[1, 1]] });
+    expect(dimRuns(2, 1, [[0, 0], [1, 0]])).toEqual([]);
   });
 });
 
-describe('secret doors and rooms', () => {
-  const doors = [
-    { line: [[5, 3], [5, 4]] as [number, number][], squares: [], closed: true, secret: true },
-    { line: [[2, 0], [3, 0]] as [number, number][], squares: [], closed: true },
-  ];
-  // Purpose: a secret door stays unfound until a shown way's door point names it (within half a square).
-  it('keeps a secret door unfound until its way is shown', () => {
-    expect([...unfoundSecrets(doors, [])]).toEqual([0]);
-    expect([...unfoundSecrets(doors, [{ x: 5, y: 3.5 }])]).toEqual([]);
-    expect([...unfoundSecrets(doors, [{ x: 2.5, y: 0 }])]).toEqual([0]);
-  });
-
+describe('rooms and the stored grid', () => {
   // Purpose: a stop inside a room's outline is that room; outside it is a corridor; the number stands mid-room.
   it('finds the room a square is in', () => {
     const rooms = [{ key: '1', squares: [{ x0: 0, y0: 0, x1: 4, y1: 4 }], entryId: 'gt-1' }];
@@ -132,23 +112,6 @@ describe('ways between levels (DM7; 82-5, stories 40-42)', () => {
   });
 });
 
-describe('the foot line (DM4; 82-2, 82-2 W)', () => {
-  // Purpose: within the distance it counts spent and left; past it, it warns with the way on; with none, feet alone.
-  it('says the feet within, past and with no distance', () => {
-    expect(footLine({ spent: 40, left: 60, over: 0 }, 100, 'ft')).toEqual({ words: 'Moved 40 ft, 60 of 100 ft left this turn', past: false });
-    expect(footLine({ spent: 120, left: 0, over: 20 }, 100, 'ft')).toEqual({ words: 'Moved 120 ft, 20 ft past this turn. Tap Next turn when the party stops.', past: true });
-    expect(footLine({ spent: 100, left: 0, over: 0 }, 100, 'ft')).toEqual({ words: 'Moved 100 ft, 0 of 100 ft left this turn', past: false });
-    expect(footLine({ spent: 15, left: null, over: 0 }, null, 'ft')).toEqual({ words: 'Moved 15 ft this turn', past: false });
-  });
-
-  // Purpose: the turn tile's figure counts down and stops at 0; 999 shows whole (82-12).
-  it('words the turn tile’s figure', () => {
-    expect(leftFigure(40, 100, 'ft')).toBe('60 of 100 ft left');
-    expect(leftFigure(140, 100, 'ft')).toBe('0 of 100 ft left');
-    expect(leftFigure(0, 999, 'ft')).toBe('999 of 999 ft left');
-  });
-});
-
 describe('speed (docs/testing.md, speed rules)', () => {
   // Purpose: a step on a 40 by 30 level with many walls (its path, its fog with a light, and the GM's dim) stays
   // within a tap's budget.
@@ -164,7 +127,7 @@ describe('speed (docs/testing.md, speed rules)', () => {
     expect(path.kind).toBe('path');
     const squares = path.kind === 'path' ? path.squares : [];
     const cleared = fogCleared({ sight: sightGrid(level), rooms: [], path: [[0, 0], ...squares], radius: 6, explored: [] });
-    const runs = dimRuns(40, 30, cleared, { whole: false, squares: [] });
+    const runs = dimRuns(40, 30, cleared);
     const took = performance.now() - started;
     expect(runs.length).toBeGreaterThan(0);
     console.info(`big map step on 40 by 30 (${walls.length} wall pieces, ${squares.length} squares): ${took.toFixed(1)} ms`);

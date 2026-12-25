@@ -5,7 +5,7 @@
 //
 // The fixture: the party split in two travel groups. Wren's (player A) is at the jetty, an adventure Location with a
 // shown piece, a shown picture, a shared section, a rule and its own check. Ash's (player B) is in a town, with the
-// town's piece shown, a place in town listed, and that place's piece and picture shown. So every one of the ten reads
+// town's piece shown, a place in town listed, and that place's piece and picture shown. So every one of the twelve reads
 // sends real rows to one of the two players. What it checks, in plain words:
 //   * the GM asking as Wren's player gets exactly what Wren's player gets, from every read, and as Ash's player exactly
 //     what Ash's player gets; between them every read sends something;
@@ -46,8 +46,12 @@ async function ok<T>(result: Promise<{ ok: true; value: T } | { ok: false; messa
   return done.value;
 }
 
-// The jetty's words (Wren's group) and the town's (Ash's group): each must stay with its own group.
+// The jetty's words (Wren's group) and the town's (Ash's group): each must stay with its own group. The first words of
+// each are a piece with an eye where its group is (#2019): the look of the jetty's hazard, and the words kept with the
+// town's picture.
 const JETTY = ['Black piles and a slick deck.', 'The harbour silted in a single winter.', 'Falling into the harbour', 'eachMove'] as const;
+/** The jetty's Knowledge the GM shared: everyone's in the campaign (Francis, 2026-12-23). */
+const SHARED = JETTY[1];
 const TOWN = ['Stalls under a leaning clock tower.', 'A small chapel', 'Candles in green glass.'] as const;
 
 /** An invented adventure: an island Region, a harbour Area, and a numbered Location with a rule and its own check. */
@@ -66,7 +70,8 @@ const harbourPack = () => {
           type: 'area',
           key: '1',
           parentId: 'drowned-harbour',
-          playerView: { text: JETTY[0] },
+          playerView: { text: 'Tarred boards over black water.' },
+          hazards: [{ name: 'The slick deck', appearance: JETTY[0] }],
           gm: { sections: [{ heading: 'What everyone knows', text: JETTY[1] }] },
           rules: [{ id: 'falling-in', name: JETTY[2], text: 'A character in the water is cold at once.' }],
           encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] } },
@@ -90,6 +95,9 @@ const READS = [
   'scene_town',
   'scene_town_pieces',
   'scene_town_pictures',
+  // M4 (#1663): each group's way of exploring, and the names of the places it visited.
+  'group_exploration',
+  'visited_place_names',
 ] as const;
 
 /** What each read sends this person for a campaign, as themselves or naming a player. An error fails the test. */
@@ -126,12 +134,12 @@ beforeAll(async () => {
   // Player B's Ash goes to a travel group of its own.
   await ok(as(world.playerB, chooseGroup, { character: { id: world.ashId, campaignId, ownerUserId: world.playerB.id }, group: null }));
 
-  // Group 1, Wren's: the jetty, its first piece and its picture shown, a section shared.
+  // Group 1, Wren's: the jetty, its hazard's look and its picture shown, a section shared.
   const found = ((await loadCampaignEntries(asDb(world.gm), campaignId)) ?? []).find((e) => e.kind === 'location' && e.packId === packId && e.packEntryId === 'the-jetty');
   if (!found) throw new Error('no jetty');
   await ok(as(world.gm, setPlace, { campaignId, group: 1, name: '', packEntry: { packId, packEntryId: 'the-jetty', name: found.name, data: found.data as Record<string, unknown> } }));
   const jetty = (await loadGroupPlaces(asDb(world.gm), campaignId, tripId))!.get(1)!;
-  await ok(as(world.gm, showPiece, { campaignId, row: jetty, piece: jetty.pieces[0]! }));
+  await ok(as(world.gm, showPiece, { campaignId, row: jetty, piece: jetty.pieces.find((p) => p.text === JETTY[0])! }));
   const jettyPicture = await piece(jetty.place!.id, 'picture', 'A picture', { asset_id: await asset('The jetty at dusk'), position: -1 });
   must(await world.admin.from('piece_shows').insert({ campaign_id: campaignId, group_place_id: jetty.id, piece_id: jettyPicture, group_number: 1 }).select());
   await ok(as(world.gm, setKnowledgeShare, { campaignId, group: 1, packId, entryId: 'the-jetty', sectionAt: 0, share: true }));
@@ -147,7 +155,7 @@ beforeAll(async () => {
     town: { 'place:chapel': { name: TOWN[1], kind: 'other', shown: true, open: true } },
   });
   const chapel = await place({ name: 'The Lantern Chapel', players_name: TOWN[1], pack_id: townPack, pack_entry_id: 'chapel', pack_parent_id: 'fenwick' });
-  const townPiece = await piece(town, 'description', TOWN[0]);
+  const townPiece = await piece(town, 'picture', TOWN[0], { asset_id: await asset('The clock tower') });
   const chapelPiece = await piece(chapel, 'description', TOWN[2]);
   const chapelPicture = await piece(chapel, 'picture', 'A picture', { asset_id: await asset('The chapel door'), position: -1 });
   const visit = must(await world.admin.from('group_places').insert({ campaign_id: campaignId, expedition_id: tripId, group_number: 2, place_id: town }).select('id').single()).id as string;
@@ -171,7 +179,7 @@ afterAll(async () => {
 
 describe("the players' Scene reads as a named player (C15f; ruling a2)", () => {
   // Purpose: the GM naming a player gets, from every read, exactly what that player gets asking for themselves; and
-  // between Wren's player and Ash's player, every one of the ten reads sends real rows.
+  // between Wren's player and Ash's player, every one of the twelve reads sends real rows.
   it('gives the GM, as each player, exactly what that player reads; every read sends rows to one of them', async () => {
     const wrens = await readAll(world.playerA, campaignId);
     const ashs = await readAll(world.playerB, campaignId);
@@ -180,11 +188,14 @@ describe("the players' Scene reads as a named player (C15f; ruling a2)", () => {
     expect(await readAll(world.gm, campaignId, world.playerB.id)).toEqual(ashs);
   });
 
-  // Purpose: the split party stays apart both ways: as Wren's player, nothing of the town; as Ash's, nothing of the jetty.
-  it("keeps each travel group's place to itself, both ways", async () => {
+  // Purpose: the split party stays apart both ways: as Wren's player, nothing of the town; as Ash's, nothing of the jetty
+  // but the Knowledge shared there, which is everyone's, and that without the jetty's name.
+  it("keeps each travel group's place to itself, both ways, but for the Knowledge shared", async () => {
     const asWren = JSON.stringify(await readAll(world.gm, campaignId, world.playerA.id));
     const asAsh = JSON.stringify(await readAll(world.gm, campaignId, world.playerB.id));
-    for (const words of JETTY) {
+    for (const read of [asWren, asAsh]) expect(read).toContain(SHARED);
+    expect(asAsh).not.toContain('The Jetty');
+    for (const words of JETTY.filter((w) => w !== SHARED)) {
       expect(asWren, words).toContain(words);
       expect(asAsh, words).not.toContain(words);
     }
@@ -215,8 +226,10 @@ describe("the players' Scene reads as a named player (C15f; ruling a2)", () => {
     expect(await readAll(world.gm, campaignId, world.newcomer.id)).toEqual(nothing);
   });
 
-  // Purpose: asked with nobody named, the GM's reads are his own (he has no character in this campaign: nothing).
-  it('keeps the reader’s own reading when nobody is named', async () => {
-    expect(await readAll(world.gm, campaignId)).toEqual(nothing);
+  // Purpose: asked with nobody named, the GM's reads are his own (he has no character in this campaign: nothing), except
+  // the ways of exploring: the GM's own Scene reads every group's (#1663); the town's is null, as its pack isn't attached.
+  it('keeps the reader’s own reading when nobody is named: for the GM nothing, but every group’s way of exploring', async () => {
+    const everyGroups = [{ group_number: 1, way: 'wilderness' }, { group_number: 2, way: null }];
+    expect(await readAll(world.gm, campaignId)).toEqual({ ...nothing, group_exploration: everyGroups });
   });
 });

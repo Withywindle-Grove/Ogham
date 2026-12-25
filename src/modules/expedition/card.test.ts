@@ -174,6 +174,12 @@ describe('a split party: wandering checks per group (ruled 2026-10-30, DG14)', (
     // Recording one group's check leaves the other's on the card.
     expect(takeOne(split, split[0]!.key).map((l) => l.name)).toEqual(['Wandering check, Group 2', 'rest']);
   });
+
+  // Purpose (SB26, nrs-3; #1805): a group whose night is open had its own check, so a turn of the others brings it none;
+  // the awake group's still names the group.
+  it('brings a sleeping group no wandering check', () => {
+    expect(perGroup([encounter(), line('rest', 'rest')], [1, 2], new Set([1])).map((l) => l.name)).toEqual(['Wandering check, Group 2', 'rest']);
+  });
 });
 
 describe('Check now on the card (M5 gate fix)', () => {

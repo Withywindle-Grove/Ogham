@@ -193,7 +193,7 @@ describe('giving a row (rumour.give)', () => {
     expect(await give(null, 9)).toMatchObject({ ok: false, message: "That rumour isn't in its table any more." });
     expect(await as(world.gm, giveRumour, { campaignId: world.campaignId, packId, tableId: 'ew-no-such-table', min: 1, max: 1, actorId: null })).toMatchObject({
       ok: false,
-      message: "That table of rumours isn't in an adventure this campaign uses.",
+      message: "That table of rumours isn't in this campaign.",
     });
   });
 

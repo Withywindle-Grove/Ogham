@@ -73,6 +73,8 @@ export type IconName =
   // The Scene's top folds (sf-18; page 44, PS2 A and C, EN1): the chevron points up while open and down while folded.
   | 'chevron-up'
   | 'chevron-down'
+  // Archive a hook on the players' Quest sheet (page 97, 97-P10): a box with its lid and a slot for its label.
+  | 'archive'
   // An item's sheet pins it to the top with a star (plan m5b-players-screens-standard C): empty, then filled.
   | 'star'
   | 'star-filled'
@@ -82,10 +84,32 @@ export type IconName =
   | 'refresh'
   // A table's row on the place page's Tables card (loop 5b piece E; page 19, TW1, approved ap-8): a grid of rows.
   | 'table'
+  // "Edit marching order" in the players' ⋯ (97-P3): three in a file over an arrow.
+  | 'marching'
   // Replace, on a lost or destroyed spell book (mgt-15; page 104, 104-D4): the magnifying glass of a pack's search.
   | 'search'
   // The big map's Key (dungeon-maps DM9; frame 82-2): a key, its bow at the left.
-  | 'key';
+  | 'key'
+  // The Give sheet and Treasure here (97-G27, 97-G28; #1672): an animal companion, someone else, a thing of worth.
+  | 'paw'
+  | 'someone'
+  | 'gem'
+  // The Encounter tile's sheet (#1678; frames 97-G12, 97-G45): a wand for Ad-hoc, a small house for what isn't built yet.
+  | 'wand'
+  // A trap by its kind (trp-1; frames 97-G70 to 97-G75, 97-P36; #1697): a pit with its stakes, the mark of a room trap and of
+  // the caught player's alert (a stand-in until its own picture comes); a jaw trap, where the pack marks no kind.
+  | 'pit-trap'
+  | 'jaw-trap'
+  // A door as it stands and what the GM does to it (SB21; frame 97-G101; #1793).
+  | 'door-open'
+  | 'door-locked'
+  | 'door-stuck'
+  | 'door-secret'
+  | 'door-blocked'
+  | 'door-broken'
+  | 'door-unlock'
+  | 'door-force'
+  | 'house';
 
 const SEARCH = (
   <>
@@ -95,6 +119,120 @@ const SEARCH = (
 );
 
 const PATHS: Record<IconName, ReactNode> = {
+  // A paw print, filled: four toes and the pad.
+  paw: (
+    <g fill="currentColor" stroke="none">
+      <ellipse cx="6" cy="10" rx="2" ry="2.6" />
+      <ellipse cx="10" cy="6" rx="2" ry="2.6" />
+      <ellipse cx="14" cy="6" rx="2" ry="2.6" />
+      <ellipse cx="18" cy="10" rx="2" ry="2.6" />
+      <path d="M12 11c3 0 6 4 6 6.5S15.5 20 12 19s-6 .5-6-1.5S9 11 12 11z" />
+    </g>
+  ),
+  // One person and a plus: someone the app does not know.
+  someone: (
+    <>
+      <circle cx="10" cy="8" r="3.5" />
+      <path d="M3.5 20c.8-3.8 3.4-6 6.5-6s5.7 2.2 6.5 6M19 8v6M16 11h6" />
+    </>
+  ),
+  // A cut stone.
+  gem: (
+    <>
+      <path d="M6 4h12l3 5-9 11L3 9z" />
+      <path d="M3 9h18M9 4l3 16 3-16" />
+    </>
+  ),
+  marching: (
+    <>
+      <circle cx="5" cy="12" r="2.5" />
+      <circle cx="12" cy="12" r="2.5" />
+      <circle cx="19" cy="12" r="2.5" />
+      <path d="M3 18h18M17 15l3 3-3 3" />
+    </>
+  ),
+  // A wand rising to the right, three sparks at its tip.
+  wand: (
+    <>
+      <path d="M4 20L15 9" />
+      <path d="M17.5 6.5l1.5-1.5M14 6V3.5M18 10h2.5" />
+    </>
+  ),
+  // A house: its roof wider than its walls, its door.
+  house: (
+    <>
+      <path d="M2.5 11.5L12 4l9.5 7.5" />
+      <path d="M5 9.5V20h14V9.5" />
+      <path d="M9 20v-6h6v6" />
+    </>
+  ),
+  // A pit in the floor, its stakes, and an arrow down into it.
+  'pit-trap': (
+    <>
+      <path d="M2 7h5v13h10V7h5" />
+      <path d="M9 20l1-6 1 6M11.5 20l1-6 1 6M14 20l.8-6 .7 6" />
+      <path d="M12 3v6M9.8 7L12 9.2 14.2 7" />
+    </>
+  ),
+  // A jaw trap laid open: two toothed jaws over their plate.
+  'jaw-trap': (
+    <>
+      <path d="M3 17a9 9 0 0 1 18 0z" />
+      <path d="M5.5 11l2.8 2 .7-3.6L12 12l3-2.6.7 3.6 2.8-2" />
+      <path d="M12 17v3M8 20h8" />
+    </>
+  ),
+  // A door in its frame: ajar; shut with a wedge; dashed (not found); crossed; cracked.
+  'door-open': (
+    <>
+      <path d="M4 21h16M6 21V4h8" />
+      <path d="M14 4l4 2.5V21M14 4v17" />
+    </>
+  ),
+  'door-stuck': (
+    <>
+      <path d="M6 21V4h12v17M4 21h16M14.5 12.5h.5" />
+      <path d="M9 21l3-4 3 4z" fill="currentColor" />
+    </>
+  ),
+  'door-secret': (
+    <>
+      <path d="M6 21V4h12v17" strokeDasharray="2.6 3.4" />
+      <path d="M4 21h16" />
+    </>
+  ),
+  'door-blocked': (
+    <>
+      <path d="M6 21V4h12v17M4 21h16" />
+      <path d="M9.5 9.5l5 5M14.5 9.5l-5 5" />
+    </>
+  ),
+  'door-broken': (
+    <>
+      <path d="M6 21V4h12v17M4 21h16" />
+      <path d="M13 4l-2 5 3 3-3 4 1 5" />
+    </>
+  ),
+  // An arrow into a door.
+  'door-force': (
+    <>
+      <path d="M14 21V4h6v17M12 21h10" />
+      <path d="M2 12h8M7 8.5l3.5 3.5L7 15.5" />
+    </>
+  ),
+  // A padlock with its keyhole, shut and open.
+  'door-locked': (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="1.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2" />
+    </>
+  ),
+  'door-unlock': (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="1.5" />
+      <path d="M8 11V8a4 4 0 0 1 7.5-2M12 15v2" />
+    </>
+  ),
   search: SEARCH,
   // A key lying on its side: the round bow at the left, the shaft and two teeth (82-2's Key).
   key: (
@@ -181,7 +319,7 @@ const PATHS: Record<IconName, ReactNode> = {
   ),
   // Travelling in darkness: a crescent moon.
   darkness: <path d="M15.5 4a8 8 0 1 0 4.5 12A6.5 6.5 0 0 1 15.5 4z" />,
-  // Advance by…: two arrowheads forward over a clock's base line.
+  // Advance time (the ⋯ row): two arrowheads forward over a clock's base line.
   advance: (
     <>
       <path d="M4 7l6 5-6 5zM12 7l6 5-6 5z" />
@@ -278,6 +416,13 @@ const PATHS: Record<IconName, ReactNode> = {
   chevron: <path d="M9 6l6 6-6 6" />,
   'chevron-up': <path d="M6 15l6-6 6 6" />,
   'chevron-down': <path d="M6 9l6 6 6-6" />,
+  archive: (
+    <>
+      <rect x="2.5" y="3.5" width="19" height="5" rx="1" />
+      <path d="M4 8.5v12h16v-12" />
+      <rect x="9" y="11.5" width="6" height="2.4" rx="1.2" />
+    </>
+  ),
   // Filled, on the icon set's 512 grid scaled to this one's 24, so it stands beside the set's icons: the calf (its legs,
   // body and head; the eye and two folds cut out), its tail, and the two steps of its base.
   calf: (

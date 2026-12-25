@@ -49,7 +49,7 @@ import { abilityOptionList, countNotes, sourceCodeNotes, sourceListNotes } from 
 import { tableRowErrors } from './pack-stack.mjs';
 import { printStack } from './pack-stack-report.mjs';
 import { treasureItemNotes } from './pack-treasure-items.mjs';
-import { areaAddedLinks, areaEntrances, areaNotes } from './pack-areas.mjs';
+import { areaAddedLinks, areaEntrances, areaNotes, explorationErrors } from './pack-areas.mjs';
 import { arrivalPlaceNotes, beingTwiceNotes, placeActionNotes } from './pack-place-notes.mjs';
 import { classMarkErrors, classMarkNotes } from './pack-class-marks.mjs';
 import { adventureMarkNotes } from './pack-adventure-marks.mjs';
@@ -256,8 +256,8 @@ async function checkOne(path) {
   // A shop naming no location of its pack (tsn-5): the app can't find it, nor its map number.
   // An entry's `replaces` that would make a rename ambiguous (F4, story 19): an old id still present, its own id, an id
   // two entries claim. A group's `replaces` the same (07 groups[].replaces).
-  // A table whose rows the app can't all show (T9), named by pack and table id.
-  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...classMarkErrors(entries), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file), ...entrySizeErrors(entries)]);
+  // A table whose rows the app can't all show (T9), by pack and table id; a place's unknown `exploration` (SB1).
+  const formatErrors = accepts.errors([...procedureErrors(file), ...ruleTextErrors(file), ...patchPathErrors(file), ...memberChangeErrors(file), ...rollsErrors(file), ...rumourWeatherErrors(file), ...abilityRollErrors(file), ...shopPlaceErrors(file), ...classMarkErrors(entries), ...replacesErrors(entries), ...groupReplacesErrors(file?.groups), ...tableRowErrors(meta.name, file), ...explorationErrors(file), ...entrySizeErrors(entries)]);
   if (formatErrors.length > 0) console.log(`\nErrors (${formatErrors.length}):\n${formatErrors.map((e) => `  - ${e}`).join('\n')}`);
   accepts.errors(problems);
   if (problems.length > 0) console.log(`\nLeft out (${problems.length}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);

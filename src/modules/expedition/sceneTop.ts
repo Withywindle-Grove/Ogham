@@ -2,20 +2,16 @@
 // mockups, approved 2026-11-14, st-1 to st-8). Pure: the band's session line, heading and date line (S1), the session's
 // three states (S9: none, paused, running; st-2), and the four facts with their due states (S4: Weather, Light, Rest,
 // Encounter check; st-1, st-5, mc-39b). A fact the setting has no rule for is absent (null). Also the town's top (S5:
-// `showsTownTop`, the part of the day) and the Depart sheet's starting mode (S5 and fno-1: `departModeOf`,
-// `departSheetModeOf`, `partyInSettlement`, which reads the places the screen already loaded), and the Depart sheet of
-// p2p-5 (B7: its Locations grouped under their Area, `departLocationGroups`; the method a place fills in,
-// `placeMethodOf`, `departMethodOf`). Nothing here is the GM's
+// `showsTownTop`, the part of the day; its mode, `departModeOf`), and Start expedition's Locations grouped under their
+// Area (p2p-5: `departLocationGroups`). Nothing here is the GM's
 // alone: what goes in is what the screen already holds, so the players' top (S15) can use the same words.
-import { possessive } from '../../core/nameWords.ts';
 import type { SetIconName } from '../../ui/iconSet.ts';
-import { isPartOfDay, type Amount } from './clock.ts';
-import { POINT_TO_POINT_ID, type Chance, type Mode, type WeatherIcon } from './modes.ts';
-import { isSettlement, type Place } from './placePlay.ts';
-import { checkChanceWords, checkWhenWords, ruleBlocks, type ChainEntry, type RuleBlock } from './placeRules.ts';
-import { areaOf as areaAbove, methodOfArea } from './areas.ts';
+import type { Amount } from './clock.ts';
+import type { Chance, WeatherIcon } from './modes.ts';
+import type { Place } from './placePlay.ts';
+import { checkChanceWords, checkWhenWords, type ChainEntry } from './placeRules.ts';
 import { isCastLight, type CharacterLight } from './lightPlay.ts';
-import { ancestorsOf, byMapNumber, childrenOf, isArea, isLocation, packsWithPlaces, rootsOf, searchPlaces, type PackPlace } from './placeTree.ts';
+import { ancestorsOf, childrenOf, inPlaceOrder, isArea, isLocation, packsWithPlaces, placeOf, rootsOf, searchPlaces, type PackPlace } from './placeTree.ts';
 
 /** The session's state (S9): never played, played before with none running (paused), or running. */
 export type SessionState = 'none' | 'paused' | 'running';
@@ -132,7 +128,7 @@ export interface Fact {
   warn: boolean;
   /** The die named in the small line ("d6"), drawn as its glyph (ds-3). */
   die: string | null;
-  /** What the tap does, said after the fact in its accessible name ("Advance by…"); absent where it opens the fact's own rule. */
+  /** What the tap does, said after the fact in its accessible name ("Advance time"); absent where it opens the fact's own rule. */
   tap?: string;
   /** The weather's state as an icon (DT2: a weather tag's `icon`, weatherIconOf); absent: the built cloud. */
   icon?: WeatherIcon;
@@ -142,10 +138,13 @@ const fact = (f: Pick<Fact, 'id' | 'label' | 'value'> & Partial<Fact>): Fact => 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const sentence = (words: string) => (/[.!?]$/.test(words) ? words : `${words}.`);
 
-/** Weather (st-1): "To roll" while due, with the table's name; today's weather and its first effect once in. */
-export function weatherFact(view: { kind: 'due' | 'in' | 'none'; result?: string | null; line?: string | null; table?: string | null; icon?: WeatherIcon | null }): Fact | null {
+/**
+ * Weather (st-1): "To roll" while due, with the table's name; today's weather and its first effect once in. `again`: the
+ * weather is in, and the session just begun asks for its roll (SB6), so it reads as due.
+ */
+export function weatherFact(view: { kind: 'due' | 'in' | 'none'; again?: boolean; result?: string | null; line?: string | null; table?: string | null; icon?: WeatherIcon | null }): Fact | null {
   if (view.kind === 'none') return null;
-  if (view.kind === 'due') return fact({ id: 'weather', label: 'Weather', value: 'To roll', sub: view.table ? sentence(view.table) : null, state: 'due' });
+  if (view.kind === 'due' || view.again) return fact({ id: 'weather', label: 'Weather', value: 'To roll', sub: view.table ? sentence(view.table) : null, state: 'due' });
   // Today's icon only once the weather is in (DT2): before it, the built cloud.
   return fact({ id: 'weather', label: 'Weather', value: view.result?.trim() || 'Rolled', sub: view.line ? sentence(view.line) : null, ...(view.icon ? { icon: view.icon } : {}) });
 }
@@ -305,15 +304,15 @@ export function restEveryWords(rest: { every: Amount; length: Amount | null } | 
  * party: the group whose rest is due, else the one whose rest comes first, with the others on the small line.
  * Null without a rest rule (no groups given).
  */
-export function restFact(input: { groups: readonly RestGroup[]; ruleWords: string | null; stepWord: string; day: boolean; pushedOn?: boolean }): Fact | null {
+export function restFact(input: { groups: readonly RestGroup[]; ruleWords: string | null; stepWord: string; day: boolean; off?: boolean }): Fact | null {
   const { groups, stepWord } = input;
   if (groups.length === 0) return null;
+  // The GM's Resting switch is off here (SB8, #1670): nothing falls due, so no count; a rest a player called still shows.
+  if (input.off && !groups.some((g) => g.open)) return fact({ id: 'rest', label: 'Rest', value: 'Off here', sub: 'Resting is switched off for this place.' });
   const dueWord = input.day ? 'Rest day' : 'Rest due';
   const [only] = groups;
   if (groups.length === 1 && only) {
     const g = only;
-    // A player who pushed on owes a rest until a later one applies to them (B5's "Rest due, you pushed on"; S15).
-    if (!g.open && input.pushedOn) return fact({ id: 'rest', label: 'Rest', value: dueWord, sub: 'You pushed on.', state: 'due' });
     return g.open
       ? fact({ id: 'rest', label: 'Rest', value: dueWord, sub: input.ruleWords, state: 'due' })
       : fact({ id: 'rest', label: 'Rest', value: `In ${plural(g.stepsLeft, stepWord)}`, sub: input.ruleWords });
@@ -355,15 +354,12 @@ export function checkFact(input: { name: string | null; eachMove: boolean; every
 
 /**
  * Encounter check at a place whose "none" is in force (G-27, dg-3; dg-17 finding 1): "None here", "Its own rule.". No
- * die (nothing is rolled) and no place name (a long one would be cut at 375 px).
+ * die (nothing is rolled) and no place name (a long one would be cut at 375 px). Where the GM's Encounters switch is what
+ * holds the check back (`PlaceCheck.switchedOff`, SB8), it says so, as Rest does: the place may have no rule of its own.
  */
-export function noneCheckFact(): Fact {
+export function noneCheckFact(switchedOff = false): Fact {
+  if (switchedOff) return fact({ id: 'check', label: 'Encounter check', value: 'Off here', sub: 'Encounters are switched off for this place.' });
   return fact({ id: 'check', label: 'Encounter check', value: 'None here', sub: 'Its own rule.' });
-}
-
-/** A player's pop-up on that tile (G-27 piece B): the GM's words, "None here. <place>'s own rule.", by the name they know. */
-export function noneSheetLines(placeName: string): FactLine[] {
-  return [{ label: 'None here.', words: `${possessive(placeName)} own rule.` }];
 }
 
 // A player's tap on a fact (plan dec-9-the-players-scene P10; page 18, PL8, approved 2026-11-14, ap-10) ----------------
@@ -425,30 +421,9 @@ export function lightRuleLines(groups: readonly LightGroup[], typeOf: (typeId: s
   return found.map(({ type, text }) => ({ label: found.length > 1 && type.name ? `${type.name}: The rule.` : 'The rule.', text, home: type.packId }));
 }
 
-/** Rest (PL8): "Next." and the fact's whole value, with its small line where that says more than the rule ("You pushed on."). */
+/** Rest (PL8): "Next." and the fact's whole value, with its small line where that says more than the rule. */
 export function restSheetLines(fact: Fact, ruleWords: string | null): FactLine[] {
   return [{ label: 'Next.', words: [sentence(fact.value), fact.sub && fact.sub !== ruleWords ? fact.sub : null].filter(Boolean).join(' ') }];
-}
-
-/** The Encounter check (PL8): "When." and "Chance."; no chance line where the check has none. */
-export function checkSheetLines(fact: Fact): FactLine[] {
-  return [{ label: 'When.', words: sentence(fact.value) }, ...(fact.sub ? [{ label: 'Chance.', words: sentence(fact.sub) }] : [])];
-}
-
-/** A rule in the pack's words, then its page as the setting's (as Activities say it); nothing when the pack gives no words. */
-export function settingRule(words: readonly (string | null)[], source?: string): RuleBlock[] {
-  const blocks = words.flatMap((w) => ruleBlocks(w));
-  return blocks.length > 0 && source ? [...blocks, { kind: 'source', text: `From your setting: ${source}` }] : blocks;
-}
-
-/**
- * The words of the setting's encounter check a player may read (PL8): the note of the procedure step that runs it, only
- * while the rules set opens its procedures to players (`playerReadable`, as the procedure list does). The check's own
- * note and its table stay the GM's (rp-2, mc-39b); a place's own check has none here (its read sends when and chance only).
- */
-export function checkRule(mode: Pick<Mode, 'procedure'>, checkId: string, playerReadable: boolean): RuleBlock[] {
-  const step = playerReadable ? mode.procedure.find((s) => s.kind === 'check' && s.checkId === checkId) : undefined;
-  return step ? settingRule([step.note], step.source) : [];
 }
 
 // The town's and downtime's top (S5; page 16, T4 and T5; st-1, st-8, mc-69) ------------------------------------------
@@ -475,11 +450,11 @@ export function showsDowntimeTop(scene: SceneMode): boolean {
  */
 export const TOWN_STEP_LABEL = 'Advance time';
 
-/** The band's button that opens the Depart sheet, in town and in downtime (ic-5; was "Start expedition"). */
-export const DEPART_LABEL = 'Depart';
+/** The ⋯ menu's row and the sheet it opens, in town and in downtime (scene-build SB2; #1670; the band's "Depart" before). */
+export const DEPART_LABEL = 'Start expedition';
 
-/** What a tap on the part of the day does (the lead, 2026-11-15): it opens Advance by…. */
-export const PART_FACT_TAP = 'Advance by';
+/** What a tap on the part of the day does (the lead, 2026-11-15): it opens Advance time. */
+export const PART_FACT_TAP = 'Advance time';
 
 type Part = 'morning' | 'afternoon' | 'night';
 const PART_WORDS: Record<Part, string> = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' };
@@ -489,85 +464,19 @@ export function partOfDayWords(part: Part): string {
   return `${PART_WORDS[part]}.`;
 }
 
-/** The part of the day fact (T4): "Morning", with "Afternoon comes next." under it; the tap opens Advance by…. */
+/** The part of the day fact (T4): "Morning", with "Afternoon comes next." under it; the tap opens Advance time. */
 export function partOfDayFact(part: Part, next: Part, options: { advance?: boolean } = {}): Fact {
-  // The GM's tile opens Advance by… and says so; a player's opens its own words to read (S15: players don't move the clock).
+  // The GM's tile opens Advance time and says so; a player's opens its own words to read (S15: players don't move the clock).
   const advance = options.advance ?? true;
   return fact({ id: 'part', label: 'Part of the day', value: PART_WORDS[part], sub: `${PART_WORDS[next]} comes next.`, ...(advance ? { tap: PART_FACT_TAP } : {}) });
 }
 
 /**
- * The town's current mode: the GM's pick, else the newest expedition's mode (dt-2), else the setting's first. The Depart
- * sheet's own start adds fno-1's town way on top (`departSheetModeOf`).
+ * The town's current mode: the GM's pick, else the newest expedition's mode (dt-2), else the setting's first. An
+ * expedition stores its own (`startModeOf`, #1695).
  */
 export function departModeOf<M extends { id: string }>(modes: readonly M[], picked: string | null, last: string | null): M | undefined {
   return modes.find((m) => m.id === picked) ?? modes.find((m) => m.id === last) ?? modes[0];
-}
-
-/** The town way of exploring (07 Settlements): the setting's first mode whose step is a part of the day. */
-function townWayOf<M extends { id: string; step: { unit: string } }>(modes: readonly M[]): M | undefined {
-  return modes.find((m) => isPartOfDay(m.step.unit));
-}
-
-/**
- * The mode the Depart sheet starts on (fno-1, Francis, "A", 2026-11-15, design/rulings/dec-morning-2026-11-15.md): the
- * GM's pick on the sheet; else the town way when no expedition has ever been started (`last` null) or the party is in a
- * settlement; else today's rule (the newest expedition's mode, else the first). A setting with no town way keeps
- * today's rule. The town's own current mode is unchanged (`departModeOf`).
- */
-export function departSheetModeOf<M extends { id: string; step: { unit: string } }>(
-  modes: readonly M[],
-  input: { picked: string | null; last: string | null; inSettlement: boolean },
-): M | undefined {
-  const picked = modes.find((m) => m.id === input.picked);
-  if (picked) return picked;
-  const town = input.last === null || input.inSettlement ? townWayOf(modes) : undefined;
-  return town ?? departModeOf(modes, null, input.last);
-}
-
-/**
- * The party is in a settlement between expeditions (fno-1): every group stands at a place that is a settlement (the
- * pack's mark, or Safe or Hostile; `isSettlement`). A group with no place, or no groups, is not. Read from the newest
- * expedition's last places (`loadLastPlaces`), the town screen's own read.
- */
-export function partyInSettlement(groups: readonly { place: Pick<Place, 'settlement' | 'safety'> | null }[]): boolean {
-  return groups.length > 0 && groups.every((g) => isSettlement(g.place));
-}
-
-/**
- * The method a picked place gives the Depart sheet (p2p-5, p2p-6; page 24, DP1, approved 2026-11-18): a Location
- * (`isLocation`: a `location` that isn't a hex) is travelled point to point, along its routes' ways; any other
- * place gives none, and the sheet keeps today's start for it (`departMethodOf`). A stand-in rule: the rulings say
- * "filled in from the place" and draw The Anchorage as Point to point, without saying how other places read.
- */
-export function placeMethodOf(place: Pick<PackPlace, 'type' | 'hex'> | null | undefined): string | null {
-  return place && isLocation(place) ? POINT_TO_POINT_ID : null;
-}
-
-/**
- * The quiet line under the Depart sheet's method when a pack's place gave it (FX2-13, fx2-24; page 72, 72-G1, P5):
- * "Point to point is The Drowned Steps’ own way in, from the adventure." The pack is named by its kind (the adventure,
- * the setting), else by its own name. The sheet shows no line for a method the GM picked by hand, or one the app chose.
- */
-export function departSourceLine(method: string, place: Pick<PackPlace, 'name' | 'packKind' | 'packName'>): string {
-  const from = place.packKind === 'adventure' ? 'the adventure' : place.packKind === 'setting' ? 'the setting' : place.packName;
-  return `${method} is ${possessive(place.name)} own way in, from ${from}.`;
-}
-
-/**
- * The method the Depart sheet shows (p2p-5; page 24, DP1): the pick, which the picked place fills in
- * (`placeMethodOf`) and the GM's tap sets, shown as soon as it is made (before Where? too: the review of #1037);
- * with no pick, unset (null) until a place is picked, then today's start (`departSheetModeOf`: fno-1's town way, else
- * the newest expedition's mode, else the first).
- */
-export function departMethodOf<M extends { id: string; step: { unit: string } }>(
-  methods: readonly M[],
-  input: { picked: string | null; placed: boolean; last: string | null; inSettlement: boolean },
-): M | null {
-  const picked = methods.find((m) => m.id === input.picked);
-  if (picked) return picked;
-  if (!input.placed) return null;
-  return departSheetModeOf(methods, input) ?? null;
 }
 
 /**
@@ -599,25 +508,7 @@ export function arrivalAreasFound(places: readonly PackPlace[], query: string): 
   return searchPlaces([...arrivals.keys()], query, Infinity).map((area) => ({ area, arrival: arrivals.get(area)! }));
 }
 
-/**
- * The method the Area of a picked Location gives the Depart sheet (EB2, elb-2, elb-10, elb-11; 69-16): the Area's
- * `mode` read by EB1's one function (`methodOfArea`, a mode id of `modes` or point to point's), with that Area for its
- * line. Null where the place is no Location, sits in no Area, or its Area has no `mode`: the sheet then fills in as
- * built (`placeMethodOf`, with `departSourceLine`).
- */
-export function departAreaMethod(places: readonly PackPlace[], place: PackPlace, modes: readonly Mode[]): { method: string; area: PackPlace } | null {
-  if (!isLocation(place)) return null;
-  const area = areaAbove(place, places);
-  if (!area?.areaMode) return null;
-  return { method: methodOfArea(area.areaMode, modes), area };
-}
-
-/** The quiet line under the Depart sheet's method when the Area filled it in (EB2, finding 1; 69-16): "Set by The Sunken Mill." */
-export function departSetByLine(area: Pick<PackPlace, 'name'>): string {
-  return `Set by ${area.name}.`;
-}
-
-/** One group of the Depart sheet's Where? (page 24, DP1): its Area's name over its Locations. */
+/** One group of Start expedition's Where (page 44, DP3): its Area's name over its Locations. */
 export interface LocationGroup {
   /** "<packId>:<entryId>" of the Area, or "pack:<packId>" where a Location has no place above it. */
   key: string;
@@ -634,16 +525,16 @@ function areaOf(places: readonly PackPlace[], place: PackPlace): PackPlace | nul
   return above.find(isArea) ?? above[0] ?? null;
 }
 
-/** The Area's name under a picked Location's name on the Depart sheet (DP1: "The Anchorage", then "The Drowned Harbour"). */
+/** The Area's name under a picked Location's name in Start expedition's Where (97-G55: "The Anchorage", then "The Drowned Harbour"). */
 export function departAreaName(places: readonly PackPlace[], place: PackPlace): string | null {
   return isLocation(place) ? (areaOf(places, place)?.name ?? null) : null;
 }
 
 /**
- * The Locations the Depart sheet's Where? lists (p2p-2, p2p-5; page 24, DP1): only Locations, each group headed by its
+ * The Locations Start expedition's Where lists (p2p-2, p2p-5; page 44, DP3): only Locations, each group headed by its
  * Area's name, never an Area or a Region as a row. Groups follow each pack's own tree, depth first, in the packs'
- * order, so a Location under another Location stays in its Area's group; a group's rows are in the Locations' order
- * (`byMapNumber`, Q1: no map number first, then by number). Empty where no attached pack gives a
+ * order, so a Location under another Location stays in its Area's group; a group's rows are in the order of places the
+ * party can go to (`inPlaceOrder`, #821: by number, then by name, no number last). Empty where no attached pack gives a
  * Location (the sheet then offers today's picker, the plan's ⚑ 6).
  */
 export function departLocationGroups(places: readonly PackPlace[]): LocationGroup[] {
@@ -666,7 +557,7 @@ export function departLocationGroups(places: readonly PackPlace[]): LocationGrou
   };
   for (const pack of packsWithPlaces(places)) walk(rootsOf(places, pack.packId));
   // Within a group, the Locations' own order (Q1): a Location under another one joins its Area's group in that order too.
-  return [...groups.values()].map((group) => ({ ...group, locations: byMapNumber(group.locations, (p) => p.key) }));
+  return [...groups.values()].map((group) => ({ ...group, locations: inPlaceOrder(group.locations) }));
 }
 
 /** A group's key (`LocationGroup.key`): its Area's, else the pack's. */
@@ -694,7 +585,7 @@ export function departOpenGroup(groups: readonly LocationGroup[], places: readon
   const keyOf = (at: PackPlace) => (isLocation(at) ? groupKeyOf(at, areaOf(places, at)) : `${at.packId}:${at.entryId}`);
   if (picked && isLocation(picked) && keys.has(keyOf(picked))) return keyOf(picked);
   for (const visit of recent) {
-    const at = visit.pack ? places.find((p) => p.packId === visit.pack!.packId && p.entryId === visit.pack!.entryId) : undefined;
+    const at = visit.pack ? placeOf(places, visit.pack.packId, visit.pack.entryId) : undefined;
     if (!at) continue;
     const key = keyOf(at);
     if (keys.has(key)) return key;

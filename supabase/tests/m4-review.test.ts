@@ -205,6 +205,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'check_face', timing: 'before' },
       { name: 'check_inventory_line', timing: 'before' },
       { name: 'copy_item_details', timing: 'before' },
+      // #2075: a magic item keeps the book's name; after copy_item_details, which names the line by its item.
+      { name: 'copy_item_name', timing: 'before' },
       // #1995: the Undo of a tell from before it takes the item's own charges off the line again; before refuse_rolled_untell,
       // which reads the block it leaves empty.
       { name: 'empty_undone_charges', timing: 'before' },
@@ -224,6 +226,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'unpin_when_handed_on', timing: 'before' },
       // M5 small fixes: a chosen base armour must be one the item offers (after the player guard).
       { name: 'verify_base_armour', timing: 'before' },
+      // #2157: the line's words follow the players' rule for link marks; last, after every trigger that writes them.
+      { name: 'words_for_players', timing: 'before' },
       { name: 'carry_contents', timing: 'after' },
       // LU7b (#834): a treasure's counted units follow a split, and come back with an Undo (each touches only them).
       { name: 'counted_with_units', timing: 'after' },
@@ -235,6 +239,8 @@ describe('the triggers on inventory lines', () => {
       { name: 'settle_load_tier', timing: 'after' },
       // Perf P1 (#723): the campaign's content-free tick, once per transaction (deferred; it writes only campaign_ticks).
       { name: 'tick_campaign', timing: 'after' },
+      // M2 of the Scene build (#1665): a part split off a magic item's line is the same item (it writes only magic_items).
+      { name: 'tie_magic_split', timing: 'after' },
     ]);
     expect((await world.playerA.db.rpc('inventory_line_triggers')).error).not.toBeNull();
   });

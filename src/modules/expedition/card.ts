@@ -208,7 +208,8 @@ export function moveCheckLines(prompts: readonly (CheckPrompt & { reason: string
 /**
  * A split party (ruled 2026-10-30, DG14): each group gets its own wandering checks on the same schedule. With more
  * than one group, every encounter check line becomes one line per group ("Wandering check · Group 2", its own key, so
- * each is recorded and merged on its own); everything else stays one line. With one group, nothing changes.
+ * each is recorded and merged on its own); everything else stays one line. With one group, nothing changes. A group in `asleep`
+ * has no check: its night had its own (SB26, nrs-3).
  */
 /**
  * The group a camp check's encounter belongs to, from its name ("Wandering things, Group 2, now"; a name saved
@@ -218,11 +219,11 @@ export function groupOfCheckName(name: string): number {
   return Number(/Group (\d+)(?:(?: ·|,) now)?$/.exec(name)?.[1] ?? 1);
 }
 
-export function perGroup(lines: readonly CardLine[], groups: readonly number[]): CardLine[] {
+export function perGroup(lines: readonly CardLine[], groups: readonly number[], asleep: ReadonlySet<number> = new Set()): CardLine[] {
   if (groups.length < 2) return [...lines];
   return lines.flatMap((line) =>
     line.check?.encounter && (line.decision === 'check' || line.decision === 'again')
-      ? groups.map((n) => ({ ...line, key: `${line.key}@group${n}`, name: `${line.name}, Group ${n}` }))
+      ? groups.filter((n) => !asleep.has(n)).map((n) => ({ ...line, key: `${line.key}@group${n}`, name: `${line.name}, Group ${n}` }))
       : [line],
   );
 }

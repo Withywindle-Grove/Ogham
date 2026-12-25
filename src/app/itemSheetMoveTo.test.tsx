@@ -200,13 +200,15 @@ describe("the item's sheet: Move to (85-B1; ff-7 radio rows)", () => {
     expect(screen.queryByText('Quilted coat worn')).toBeNull();
   });
 
-  // Purpose (F-070): the Party Stash left Move to; Give to still lists it, first.
-  it('has no Party Stash in Move to, and Give to lists the Party Stash first', async () => {
+  // Purpose (F-070; 97-G27, #1672): the Party Stash left Move to; the Give sheet sends there with a button of its own,
+  // never as one of the people.
+  it('has no Party Stash in Move to, and the Give sheet has Send to party stash', async () => {
     draw(rope);
     expect(within(moveTo()).queryByRole('radio', { name: 'Party Stash' })).toBeNull();
     await userEvent.click(within(screen.getByRole('group', { name: 'Out of the pack' })).getByRole('button', { name: 'Give to' }));
     const give = within(await screen.findByRole('dialog', { name: /Give/ }));
-    expect(give.getAllByRole('radio')[0]).toBe(give.getByRole('radio', { name: /^Party Stash/ }));
+    expect(give.getByRole('button', { name: 'Send to party stash' })).toBeTruthy();
+    expect(give.queryByRole('radio', { name: /stash/i })).toBeNull();
   });
 });
 
@@ -320,16 +322,17 @@ describe('refusals as the pop-up from the button (page 92 part 2, 92-8)', () => 
     expect(sent).toEqual([]);
   });
 
-  it('Give with nothing chosen says "Choose where it goes." in the pop-up from the button, with no toast', async () => {
+  it('Put in with nothing chosen says "Choose where it goes." in the pop-up from the button, with no toast', async () => {
     const { MoveSheet } = await import('./ItemMoves.tsx');
+    // Carried loose already, with no container: nowhere to put it.
+    const badge = line('Lantern Warden badge');
     const confirmed = vi.fn();
     render(
       <ToastHost>
-        <MoveSheet action="give" line={rope} lines={PACK} recipients={[]} mode="coin" busy={false} onClose={() => undefined} onConfirm={confirmed} />
+        <MoveSheet action="put" line={badge} lines={[badge]} mode="coin" busy={false} onClose={() => undefined} onConfirm={confirmed} />
       </ToastHost>,
     );
-    const give = screen.getAllByRole('button', { name: /^Give/ })[0]!;
-    await userEvent.click(give);
+    await userEvent.click(screen.getByRole('button', { name: 'Put in' }));
     expect((await screen.findByRole('status')).textContent).toContain('Choose where it goes.');
     expect(document.querySelector('.toast')).toBeNull();
     expect(confirmed).not.toHaveBeenCalled();

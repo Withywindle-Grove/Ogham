@@ -3,7 +3,8 @@
 // check, in the switch's order, and one row for the fallback after the switch. Each sentence is copied as describeEntry
 // read it at the record's base (6119c5c9), never edited to pass, except the status.show and status.hide rows: those
 // cases came later (KG-4, #970), their rows were added when main was merged into keep-pack-gaps (ad586e9d), and their
-// sentences follow KG-4's own tests (src/modules/expedition/statusShowLog.test.ts).
+// sentences follow KG-4's own tests (src/modules/expedition/statusShowLog.test.ts). So does find.destroy (#1659),
+// and find.giveOutside (#1732) follows src/modules/expedition/findLog.test.ts.
 // Invented names only (hard rule 2).
 import { bySam, event, gmReads, playerReads, type LogRecordRow } from './logRecordParts.ts';
 import type { LogEvent, LogNames } from '../core/events.ts';
@@ -37,6 +38,10 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('find.give', 'inventory_lines', 'line-oil', null, { name: 'Lamp oil', qty: 2, actor_id: 'actor-wren', location_id: null }, find('actor-wren'))),
   row('find.undo', sam, 'Your GM took back Lamp oil.',
     event('find.undo', 'inventory_lines', 'line-oil', { name: 'Lamp oil', qty: 1, actor_id: 'actor-wren', location_id: null }, null, find('actor-wren'))),
+  row('find.destroy', priya, 'You destroyed Damp letter ×2, at Old mill.',
+    event('find.destroy', 'place_units_gone', 'gone-1', null, { row_key: '0:thing', qty: 2, name: 'Damp letter', place_id: 'place-mill' })),
+  row('find.giveOutside', priya, 'You gave Damp letter ×2 to Old Marrow, at Old mill.',
+    event('find.giveOutside', 'place_units_gone', 'gone-2', null, { row_key: '0:thing', coin: null, qty: 2, name: 'Damp letter', given_to: 'Old Marrow', place_id: 'place-mill' })),
   row('purse.spend', sam, 'Wren spent 4 heron: a ferry ride',
     event('purse.spend', 'purses', 'purse-wren', coins(10), coins(6), { ...bySam, reason: 'a ferry ride' })),
   row('purse.add', priya, 'You put 20 heron in the stash',
@@ -122,13 +127,58 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('status.timerEnd', 'character_statuses', 'status-1', { ended_at: null }, { ended_at: '2026-12-11T20:30:00Z' }, { actorUserId: null })),
   row('rest.choose', sam, 'You chose rest for Wren.',
     event('rest.choose', 'character_rests', 'rest-wren', { chosen_at: null }, { chosen_at: '2026-12-11T19:30:00Z' }, bySam)),
-  row('rest.applied', sam, 'Rest called by Moss, rested: everyone',
+  row('rest.applied', sam, 'Rest, rested: everyone',
     event('rest.applied', 'character_rests', 'rest-wren', { rested_at: null, called_by: 'actor-moss' }, { rested_at: '2026-12-11T19:30:00Z' }),
     event('rest.applied', 'character_rests', 'rest-moss', { rested_at: null, called_by: 'actor-moss' }, { rested_at: '2026-12-11T19:30:00Z' })),
+  // A group's night (M13 of the Scene build, #1804): the GM's three lines, then the morning. Priya, the GM, reads every
+  // result; Sam reads the one their own events hold, and leads with the rests where no clock moved.
+  row('night.start', priya, "You started a night's rest for Group 2.",
+    event('night.start', 'group_nights', 'night-1', null, { group_number: 2, began_at: 600, ends_at: 33000, broken: false, closed: null })),
+  row('night.break', priya, "You marked the party's night as broken.",
+    event('night.break', 'group_nights', 'night-1', { broken: false }, { broken: true })),
+  row('night.putAway', priya, "You put away the party's night: no night happened.",
+    event('night.putAway', 'group_nights', 'night-1', { closed: null }, { closed: 'putAway' })),
+  row('night.end', priya, 'The party rested until morning. Moss: Sore-boned. Wren: spells ready, 2 HP back.',
+    event('night.end', 'campaign_clocks', 'clock-1', { seconds: 600 }, { seconds: 33000 }),
+    event('night.rested', 'character_rests', 'rest-wren', { rested_at: null }, { rested_at: 33000 }),
+    event('night.slept', 'character_play', 'actor-wren', { spells_cast: { '1:mire-lamp': 1 } }, { spells_cast: {} }),
+    event('night.slept', 'actors', 'actor-wren', { hp_current: 3 }, { hp_current: 5 }),
+    event('night.slept', 'character_statuses', 'status-sore', null, { actor_id: 'actor-moss', name: 'Sore-boned', stacks: 1 }),
+    event('night.end', 'group_nights', 'night-1', { closed: null }, { closed: 'morning' })),
+  row('night.rested', sam, 'The party rested until morning.',
+    event('night.rested', 'character_rests', 'rest-wren', { rested_at: null }, { rested_at: 33000 })),
+  row('night.slept', sam, 'The party rested until morning. Wren: Bird friend back.',
+    event('night.slept', 'character_play', 'actor-wren', { uses_spent: { 'Bird friend': 1 } }, { uses_spent: {} })),
+  // Who a place's rule caught (M14 of the Scene build, #1911): Priya, the GM, reads the rule and what it did; Sam reads the
+  // people's own lines, which name no rule.
+  row('rule.hit', priya, 'The slick ledge (The Bell Cellar) caught Moss and Wren. Moss has Soaked. Wren lost 5 HP (3 of it bonus HP) and has Soaked.',
+    event('character.harmed', 'actors', 'actor-wren', { hp_current: 6, bonus_hp: 3 }, { hp_current: 4, bonus_hp: null }),
+    event('character.harmed', 'character_statuses', 'status-soaked-wren', null, { actor_id: 'actor-wren', name: 'Soaked', stacks: 1 }),
+    event('character.harmed', 'character_statuses', 'status-soaked-moss', null, { actor_id: 'actor-moss', name: 'Soaked', stacks: 1 }),
+    event('rule.hit', 'rule_hits', 'hit-1', null, {
+      group_number: 1, rule_name: 'The slick ledge', place_name: 'The Bell Cellar', condition: { id: 'soaked', name: 'Soaked' },
+      hits: [{ actor: 'actor-wren', name: 'Wren', damage: 5 }, { actor: 'actor-moss', name: 'Moss', damage: 0 }],
+    })),
+  row('character.harmed', sam, 'Moss has Weary again (×2). Wren lost 2 HP.',
+    event('character.harmed', 'actors', 'actor-wren', { hp_current: 6 }, { hp_current: 4 }),
+    event('character.harmed', 'character_statuses', 'status-1', { stacks: 1 }, { stacks: 2 })),
+  // A trap (M12 of the Scene build, #1796): Priya, the GM, reads the alert's typed words too (what a player
+  // reads is in src/testing/scenarios/trapAlert.scenario.ts). A disarming and an arming are the GM's.
+  row('trap.spring', priya, "The mud pit caught Wren. Wren lost 2 HP. Wren's alert said: “Save vs the cold”.",
+    event('character.harmed', 'actors', 'actor-wren', { hp_current: 6 }, { hp_current: 4 }),
+    event('trap.spring', 'trap_spring_lines', 'spring-1', null, { trap_name: 'The mud pit', caught: ['Wren'] }),
+    event('trap.spring', 'trap_changes', 'trap-1', null, { state: 'sprung', trap_name: 'The mud pit', caught: [{ actor: 'actor-wren', name: 'Wren', damage: 2, words: ['Save vs the cold'] }] })),
+  row('trap.disarm', priya, 'You disarmed a trap: The mud pit.',
+    event('trap.disarm', 'trap_changes', 'trap-2', null, { state: 'disarmed', trap_name: 'The mud pit' })),
+  row('trap.rearm', priya, 'You armed a trap again: The mud pit.',
+    event('trap.rearm', 'trap_changes', 'trap-3', null, { state: 'armed', trap_name: 'The mud pit' })),
   row('rest.call', priya, 'Sam called a rest for Moss’ group.',
     event('rest.call', 'character_rests', 'rest-moss', { called_by: null }, { called_by: 'actor-moss' }, bySam)),
   row('rest.answer', priya, 'Sam answered Push on for Wren.',
     event('rest.answer', 'character_rests', 'rest-wren', { pushing_at: null }, { pushing_at: '2026-12-11T19:30:00Z' }, bySam)),
+  row('rest.answerGroup', priya, 'Sam answered Rest for Wren, Moss.',
+    event('rest.answerGroup', 'character_rests', 'rest-wren', { chosen_at: null }, { chosen_at: 600 }, bySam),
+    event('rest.answerGroup', 'character_rests', 'rest-moss', { chosen_at: null }, { chosen_at: 600 }, bySam)),
   row('rest.taken', sam, 'Rested: Wren.',
     event('rest.taken', 'character_rests', 'rest-wren', { rested_at: null }, { rested_at: '2026-12-11T19:30:00Z' }, { actorUserId: null })),
   row('marching.lock', sam, 'Priya locked the marching order.',
@@ -169,7 +219,13 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('placeRule.eye', 'place_rule_switches', 'switch-1', { value: false }, { rule_name: 'Mist on the water', place_name: 'Eel Weirs', value: true })),
   row('placeRule.inForce', priya, 'You switched off Eel Weirs’ “Mist on the water”: the setting\'s check applies there.',
     event('placeRule.inForce', 'place_rule_switches', 'switch-2', { value: true }, { rule_name: 'Mist on the water', place_name: 'Eel Weirs', value: false })),
-  row('placeKnowledge.eye', priya, 'You shared “The drowned bell” of Eel Weirs’ knowledge with the party.',
+  row('region.switch', priya, 'You turned encounters off for Eel Weirs.',
+    event('region.switch', 'place_rule_switches', 'switch-3', null, { which: 'encounters', rule_name: 'encounters', place_name: 'Eel Weirs', value: false })),
+  row('exploration.choose', priya, 'You set the way of exploring Old mill to Waterborne.',
+    event('exploration.choose', 'exploration_choices', 'choice-1', null, { place_id: 'place-mill', way: 'waterborne', over_mark: false })),
+  row('placeKnowledge.share', priya, 'You shared “The drowned bell” of Eel Weirs’ knowledge with the players.',
+    event('placeKnowledge.share', 'knowledge_shares', 'share-2', null, { heading: 'The drowned bell', place_name: 'Eel Weirs', group_number: 2, shared: true })),
+  row('placeKnowledge.eye', priya,'You shared “The drowned bell” of Eel Weirs’ knowledge with the party.',
     event('placeKnowledge.eye', 'knowledge_shares', 'share-1', null, { heading: 'The drowned bell', place_name: 'Eel Weirs', group_number: 1, shared: true })),
   row('activity.undo', sam, 'You undid Foraging.',
     event('activity.undo', 'activity_runs', 'run-1', { undone: false }, { activity_name: 'Foraging', undone: true }, bySam)),
@@ -185,6 +241,28 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('message.read', 'messages', 'message-1', { read_at: null }, { read_at: '2026-12-11T19:30:00Z' }, bySam)),
   row('hook.seen', priya, 'Sam marked a call as seen.',
     event('hook.seen', 'hook_seen', 'seen-1', null, { actor_id: 'actor-wren' }, bySam)),
+  // A player's own marks and Notes (M7 of the Scene build, #1658), added after the record's base.
+  row('notice.putAway', priya, 'Sam put away a notice.',
+    event('notice.putAway', 'player_marks', 'mark-1', null, { mark: 'putAway', kind: 'level', about: 'level-4', undone: false }, bySam)),
+  row('hook.archive', priya, 'Sam archived a call to adventure.',
+    event('hook.archive', 'player_marks', 'mark-2', null, { mark: 'archived', kind: 'hook', about: 'send-1', undone: false }, bySam)),
+  // The GM's end of a sent hook (#1728), added after the record's base.
+  row('hook.end', sam, 'Your GM ended a call to adventure.',
+    event('hook.end', 'hook_send_ends', 'end-1', null, { send_id: 'send-1', undone: false })),
+  row('playerNotes.write', priya, 'Sam wrote in their Notes.',
+    event('playerNotes.write', 'player_notes', 'page-1', { body: 'The bell.' }, { body: 'The bell, the rope.' }, bySam)),
+  // Suggestions (M8 part 2 of the Scene build, #1661), added after the record's base.
+  row('sceneSuggestion.send', priya, 'Sam suggested resting until morning.',
+    event('sceneSuggestion.send', 'scene_suggestions', 'suggestion-1', null, { kind: 'rest', rest_length: 'morning', undone: false }, bySam)),
+  row('sceneSuggestion.passOn', priya, 'Sam passed a suggestion on to the GM.',
+    event('sceneSuggestion.passOn', 'scene_suggestions', 'suggestion-1', { to_gm: false }, { to_gm: true }, bySam)),
+  row('sceneSuggestion.putAway', priya, 'You put away a suggestion.',
+    event('sceneSuggestion.putAway', 'scene_suggestions_put_away', 'put-away-1', null, { suggestion_id: 'suggestion-1', by_gm: true, undone: false })),
+  // Votes (M8 of the Scene build, #1660), added after the record's base. The end's line has no author.
+  row('sceneVote.call', priya, 'Sam called a vote.',
+    event('sceneVote.call', 'scene_votes', 'vote-1', null, { group_number: 1, state: 'open', result: null, undone: false }, bySam)),
+  row('sceneVote.end', priya, 'The vote ended. The Yays have it!',
+    event('sceneVote.end', 'scene_votes', 'vote-1', null, { state: 'ended', result: 'yays' }, { actorUserId: null })),
   row('sheet.requestChange', priya, 'Sam asked the GM to change Wren’s Strength from 9 to 11.',
     event('sheet.requestChange', 'sheet_changes', 'change-1', null, { actor_id: 'actor-wren', label: 'Strength', from_value: 9, to_value: 11, status: 'waiting' }, bySam)),
   row('sheet.takeBackChange', priya, 'Sam took back the change to Wren’s Strength.',
@@ -294,21 +372,7 @@ export const LOG_RECORD: LogRecordRow[] = [
   row('library.delete', priya, 'You deleted the setting rules Fenland Ways from your library, so they’re no longer in this campaign.',
     event('library.delete', 'campaign_packs', 'link-fen', { pack_name: 'Fenland Ways' }, null)),
 
-  // The dungeon maps (DM-C, #955): a level's grid, the players' view, the party's moves, reveals. Added when main (the
-  // log's record) met dungeon-maps (DM-E, #957); the sentences are describeEntry's at that merge, as
-  // src/core/events.dungeonMaps.test.ts has them.
-  row('place.addGrid', priya, 'You added the map file’s grid to Old mill.',
-    event('place.addGrid', 'level_grids', 'grid-mill', null, { place_id: 'place-mill', width: 10, height: 8, feet: 5 })),
-  row('map.setView', priya, 'You sent players a new view of a level’s map.',
-    event('map.setView', 'level_grids', 'grid-mill', { view_asset_id: null }, { view_asset_id: 'asset-view' })),
-  row('party.step', priya, 'You moved the party 10 ft on the map.',
-    event('party.step', 'grid_moves', 'move-1', null, { group_number: 1, grid_id: 'grid-mill', kind: 'step', path: [[1, 1], [2, 1]], at_col: 2, at_row: 1, feet: 10, explored: [[1, 1], [2, 1]] })),
-  row('party.place', priya, 'You placed the party on the map.',
-    event('party.place', 'grid_moves', 'move-2', null, { group_number: 1, grid_id: 'grid-mill', kind: 'place', path: [[4, 4]], at_col: 4, at_row: 4, feet: 0, explored: [[4, 4]] })),
-  row('map.reveal', priya, 'You revealed 3. The Larder to players.',
-    event('map.reveal', 'grid_reveals', 'reveal-1', null, { grid_id: 'grid-mill', label: '3. The Larder', squares: [[1, 1]], hidden: false })),
-  row('map.hide', priya, 'You hid a revealed part of the map from players again.',
-    event('map.hide', 'grid_reveals', 'reveal-1', { hidden: false }, { hidden: true })),
+  // The dungeon maps' rows are in logRecordTableMaps.ts.
 
   // The dungeon turn (DT-A, #944): Player Actions, the familiar mark, a hidden way, a door's state. Added when main
   // (the log's record) met dungeon-turn; the sentences are describeEntry's at that merge.

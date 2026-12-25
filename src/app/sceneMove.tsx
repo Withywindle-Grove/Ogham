@@ -1,6 +1,6 @@
 // Move on through the time strip (piece 5b-0, ruled by the lead 2026-11-14; pt-f2): the Move on sheet sits beside the
 // time strip (SceneTime), not inside it, but a move must run the strip's own advance, so that the checks and
-// reminders that fall due during the move, the open rest flows and the lights reach the card exactly as Advance by…
+// reminders that fall due during the move, the open rest flows and the lights reach the card exactly as Advance time
 // does, and then put the move's encounter check on the card (dec-4 piece d). The strip listens; Move on sends. As
 // sceneCard.tsx: without a listener (a players' screen, a test with the sheet alone) nothing is sent and the caller
 // says so.
@@ -9,7 +9,10 @@ import type { Check } from '../modules/expedition/modes.ts';
 import { timeWords, type MoveCheck } from '../modules/expedition/moveOn.ts';
 import type { MethodChange, MethodNow } from '../modules/expedition/moveOnRows.ts';
 import type { WayTaken } from '../modules/expedition/placeMove.ts';
+import type { ReadTable, TableRow } from '../modules/expedition/tables.ts';
 import type { PackPlaceEntry } from '../modules/expedition/placeFromPack.ts';
+import type { RestLength } from '../modules/expedition/sceneSuggestions.ts';
+import type { TableTap } from './EncounterTables.tsx';
 
 /** One move, as Move on asks the strip to make it. */
 export interface MoveRequest {
@@ -74,6 +77,9 @@ export function moveToastLine(request: Pick<MoveRequest, 'way' | 'time' | 'extra
 /** Said where Next turn can't run from outside the band: no session runs, or no expedition is under way. */
 export const NEXT_TURN_HELD = 'Next turn runs during a session on an expedition. Start or resume the session first.';
 
+/** Said where an encounter check can't run from the page's tile, for the same two reasons. */
+export const CHECK_HELD = 'An encounter check runs during a session on an expedition. Start or resume the session first.';
+
 /** What the strip offers Move on. */
 export interface SceneMover {
   /** Runs the move through the strip's advance; false when it was refused before it was sent (the strip says why). */
@@ -84,10 +90,26 @@ export interface SceneMover {
    */
   leave: () => Promise<boolean>;
   /**
-   * The band's own Next turn (the mode's main advance, with its procedure): the GM's Player Actions sheet on the place
-   * page in a dungeon (DT2, DT6; #952) runs it. False when it didn't run (the strip says why).
+   * The band's own Next turn (the mode's main advance, with its procedure): the Move on tile's step (#1669) and the big
+   * dungeon map run it. False when it didn't run (the strip says why, from the tapped button).
    */
-  next: () => boolean;
+  next: (button?: Element | null) => boolean;
+  /** The setting's tables and a row's one-line description, for the Encounter tile's sheet (#1678). */
+  encounterTables: () => { tables: ReadonlyMap<string, ReadTable>; describe: (row: TableRow) => string | null };
+  /** The Encounter tile's tap where no table is in play (#1678): opens the check that is due where it waits. False with none due, or with a table for the tile's sheet. */
+  openCheckWithNoTable: (group: number) => boolean;
+  /**
+   * The Encounter tile's table (#1678): the GM tapped the row rolled for the group, from the table `from` the sheet began
+   * with. It answers the check that is due, else a check now; with no wandering check at all the row is kept as rolled by hand. False when it was refused (the strip says
+   * why, from the tapped row).
+   */
+  rollEncounter: (group: number, tap: TableTap, from: string, row?: Element | null) => boolean;
+  /** The Move on tile while no session runs (97-G40): Start or Resume session, one tap. */
+  beginSession: () => void;
+  /** The Weather tile (#1669): the weather's sheet. */
+  weather: () => void;
+  /** The GM takes a player's suggestion of a rest (SB26, #1805): until morning starts the group's night, the shorter one opens the Rest sheet. */
+  rest: (group: number, length: RestLength) => void;
 }
 
 // Two contexts, as sceneCard.tsx keeps one: the mover's ref (read at the moment of use) and the check (state, so the

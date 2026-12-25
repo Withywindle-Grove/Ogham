@@ -32,6 +32,18 @@ beforeAll(async () => {
   must(await world.gm.db.from('notes').insert({ campaign_id: c, text: 'The heron watches the ford.', annotates_event_id: now }).select('id'));
   must(await world.gm.db.from('notes').insert({ campaign_id: c, text: 'The weir-keeper lied about the toll.', annotates_event_id: held }).select('id'));
 
+  // Two sprung traps (#1796), the row of the second shown to the party, and a GM's note on the line of each; the first was
+  // disarmed since.
+  const mill = one<{ id: string }>(await admin.from('places').insert({ campaign_id: c, name: 'The Sunken Mill' }).select('id').single()).id;
+  must(await admin.from('place_row_shows').insert({ campaign_id: c, place_id: mill, group_number: 1, row_id: 'net', words: { blocks: [{ p: 'A net hangs.' }] }, book_order: 1 }).select('id'));
+  for (const [row_id, text] of [['plank', 'The plank was sawn through.'], ['net', 'The net was the ferryman’s.']] as const) {
+    const change = one<{ id: string }>(await admin.from('trap_changes').insert({ campaign_id: c, place_id: mill, row_id, state: 'sprung', trap_name: text, caught: [{ actor: world.wrenId, name: 'Wren', damage: 0, words: [] }] }).select('id').single()).id;
+    const told = one<{ id: string }>(await admin.from('trap_spring_lines').insert({ campaign_id: c, change_id: change, caught: ['Wren'] }).select('id').single()).id;
+    const on = one<{ id: string }>(await admin.from('events').select('id').eq('target_table', 'trap_spring_lines').eq('target_id', told).single()).id;
+    must(await world.gm.db.from('notes').insert({ campaign_id: c, text, annotates_event_id: on }).select('id'));
+  }
+  must(await admin.from('trap_changes').insert({ campaign_id: c, place_id: mill, row_id: 'plank', state: 'disarmed', trap_name: 'The plank' }).select('id'));
+
   // The homebrew, attached with an option choice and an override on its own entry, and a GM-only pick.
   homebrew = one<{ id: string }>(await admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: c, name: 'Reedmouth homebrew', kind: 'homebrew' }).select('id').single()).id;
   must(await admin.from('library_entries').insert({ pack_id: homebrew, kind: 'item', pack_entry_id: 'eel-trap', name: 'Eel trap' }).select('id'));
@@ -64,11 +76,23 @@ describe('the sandbox copy, after review (#778)', () => {
   it("copies a held-back GM note as the GM's alone", async () => {
     const forPlayer = must(await world.outsider.db.from('notes').select('text').eq('campaign_id', copy).order('text'));
     const forGm = must(await world.gm.db.from('notes').select('text, audience, annotates_event_id').eq('campaign_id', copy).order('text'));
-    expect(forPlayer).toEqual([{ text: 'The heron watches the ford.' }]);
+    expect(forPlayer).toEqual([{ text: 'The heron watches the ford.' }, { text: 'The net was the ferryman’s.' }]);
     expect(forGm).toEqual([
       { text: 'The heron watches the ford.', audience: 'all', annotates_event_id: null },
+      // A note on the line of a sprung trap (#1796) is the GM's alone too, until the trap's row was shown.
+      { text: 'The net was the ferryman’s.', audience: 'all', annotates_event_id: null },
+      { text: 'The plank was sawn through.', audience: 'gm', annotates_event_id: null },
       { text: 'The weir-keeper lied about the toll.', audience: 'gm', annotates_event_id: null },
     ]);
+  });
+
+  // Purpose (#1796): a trap in the copy is as it was, sprung or disarmed; who it caught, its alerts and its lines are
+  // history and stay behind.
+  it("keeps each trap's state, and nobody it caught", async () => {
+    const mill = one<{ id: string }>(await world.admin.from('places').select('id').eq('campaign_id', copy).eq('name', 'The Sunken Mill').single()).id;
+    const changes = must(await world.admin.from('trap_changes').select('place_id, row_id, state, caught').eq('campaign_id', copy).order('created_at')) as { row_id: string; state: string }[];
+    expect(changes).toEqual([['plank', 'sprung'], ['net', 'sprung'], ['plank', 'disarmed']].map(([row_id, state]) => ({ place_id: mill, row_id, state, caught: null })));
+    for (const table of ['trap_spring_lines', 'trap_alerts'] as const) expect(must(await world.admin.from(table).select('id').eq('campaign_id', copy)), table).toEqual([]);
   });
 
   // Purpose (finding 2): the homebrew's option choice, its override (on the copy's own homebrew, whose entry it

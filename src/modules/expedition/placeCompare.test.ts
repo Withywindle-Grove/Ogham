@@ -64,13 +64,13 @@ describe('comparePlace: the parts that differ, the GM’s words beside the book�
     expect(parts[0]!.book.map((w) => w.text).join('')).toBe('A tall mill on stilts.');
   });
 
-  it('gives the name and the notes, in order, the notes as one text', () => {
-    const edited = { ...madeFrom(mill('A tall mill.')), name: 'Tam’s mill', notes: { ...madeFrom(mill('A tall mill.')).notes, puzzles: 'Old Tam owes the party a favour.' } };
+  it('gives the name and the notes, in order, the notes as one text; the book has none (PF8)', () => {
+    const edited = { ...madeFrom(mill('A tall mill.')), name: 'Tam’s mill', notes: { ...madeFrom(mill('A tall mill.')).notes, traps: 'Old Tam keeps it.', puzzles: 'Old Tam owes the party a favour.' } };
     const parts = comparePlace(edited, mill('A tall mill.', 'Old Tam keeps it and the cellar.'));
     expect(parts.map((p) => p.label)).toEqual(['Name', 'Your notes']);
     expect(parts[0]).toMatchObject({ mine: 'Tam’s mill', book: [{ text: 'The Sunken Mill', changed: true }] });
     expect(parts[1]!.mine).toBe('Old Tam keeps it.\nOld Tam owes the party a favour.');
-    expect(parts[1]!.book.map((w) => w.text).join('')).toContain('Old Tam keeps it and the cellar.');
+    expect(parts[1]!.book).toEqual([]);
   });
 
   it('gives nothing when nothing differs', () => {

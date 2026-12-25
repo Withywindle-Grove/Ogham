@@ -10,7 +10,7 @@ import type { Db } from '../../core/supabase.ts';
 import type { CampEntry } from '../../modules/expedition/camp.ts';
 import { campEntryKey, campSleep, eatAtCamp, setCampWatches, addCampFuel, type CampRow } from '../../modules/expedition/campPlay.ts';
 import { marchingKey, setMarchingOrder, type MarchingOrder } from '../../modules/expedition/marchingPlay.ts';
-import { answerRest } from '../../modules/expedition/restFlow.ts';
+import { answerGroupRest, answerRest } from '../../modules/expedition/restFlow.ts';
 import type { PlayersScene } from '../../modules/expedition/sceneForPlayers.ts';
 import { chooseRest, removeStatus, statusKey, stepStatus, type CharacterRest, type CharacterStatus } from '../../modules/expedition/statusPlay.ts';
 import { readMessages, type Message } from '../../modules/messages/messages.ts';
@@ -66,8 +66,8 @@ const entriesOf = (value: PlayersScene) => value.time!.camps[0]!.entries;
 
 describe('the camp, rest, status and other taps in the registry (DC8, #894)', () => {
   it("names each of the group's commands once, and leaves status.add as before", () => {
-    // Purpose: the eleven taps are gathered from their one file; status.add (the GM's only, off the store) is not.
-    const names = ['camp.eat', 'camp.fuel', 'camp.sleep', 'camp.watches', 'status.remove', 'status.step', 'rest.choose', 'rest.answer', 'marching.set', 'message.read'];
+    // Purpose: the taps are gathered from their one file; status.add (the GM's only, off the store) is not.
+    const names = ['camp.eat', 'camp.fuel', 'camp.sleep', 'camp.watches', 'status.remove', 'status.step', 'rest.choose', 'rest.answer', 'rest.answerGroup', 'marching.set', 'message.read'];
     expect(Object.keys(group).sort()).toEqual([...names].sort());
     for (const name of names) expect(predictedTaps.get(name)).toBe(group[name]);
     expect(predictedTaps.has('status.add')).toBe(false);
@@ -171,6 +171,22 @@ describe('status taps shown at once', () => {
 
 describe('rest taps shown at once', () => {
   const characters = [wren, { ...wren, id: 'osk' }];
+
+  it("puts the caller's one answer on every row of the group and no other's, and its Undo takes it off (SB11, #1684)", () => {
+    // Purpose: one tap answers for the whole group at once, hirelings too; without the members it waits for the database.
+    const was = scene({ rests: [rest('wren'), rest('osk', { pushingAt: 100 }), rest('fen')] });
+    const target = { campaignId: CAMPAIGN, group: 1, caller: null, members: ['wren', 'osk'] };
+    const input = { target, answer: 'rest' as const };
+    const shown = predict(answerGroupRest, input, was);
+    const times = (value: PlayersScene) => value.time!.rests.map((r) => [r.actorId, r.chosenAt, r.pushingAt]);
+    expect(times(shown)).toEqual([
+      ['wren', 3600, null],
+      ['osk', 3600, null],
+      ['fen', null, null],
+    ]);
+    expect(times(undo(answerGroupRest, input, was, shown))).toEqual(times(was));
+    expect(answerGroupRest.change!({ target: { ...target, members: undefined }, answer: 'rest' })).toBeNull();
+  });
 
   it('answers Rest, Push on and Wait as the database writes them, at the clock now', () => {
     // Purpose: each answer sets or clears the two times only where it changes something.

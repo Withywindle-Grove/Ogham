@@ -1,0 +1,1 @@
+- 2026-12-24 — [data] The record that keeps a character while it is made (`actors.creation`) holds up to 16,000 bytes (check `actors_creation_size`), not 4,000 (#2169, technical, Claude's) — Each separate buy at Gear is kept in it, and a long shopping list was refused at about the 22nd buy.

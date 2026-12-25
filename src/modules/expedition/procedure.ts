@@ -4,9 +4,7 @@
 // prompts, camp and watches, what the app does by itself), the checks that fall due with their modifiers and what a
 // hit rolls, the rest reminder, the GM's own reminders (merged, with counts), lights burning down, timed effects
 // and status timers ending, the weather, the hour track (turn modes) and the activities usable now.
-//   +N and Advance by… run the procedure once per step that passes and sum it up; Advance by… is a normal advance,
-// never a correction. Set time… is the one correction: it jumps the clock, moves status timers and lights with it,
-// and runs no step or check. Engine rulings of 2026-10-29: a check runs at most once per its `every` period (a later
+//   +N and Advance time run the procedure once per step that passes and sum it up. Engine rulings of 2026-10-29: a check runs at most once per its `every` period (a later
 // reference is the optional "Check again"); an encounter check that ran counts as the GM's own encounter-check
 // reminder for that period; with weather's option off, weather and its steps are skipped. Everything here is plain
 // data for the screens to show; nothing is written. Pure.
@@ -16,12 +14,13 @@ import { toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
 import { endingOnJump, type Effect } from './effects.ts';
 import { hourTrack, type Pip, type TrackEvent } from './hourTrack.ts';
 import { burnOnJump, firstToRunOut, type Lit } from './light.ts';
-import { campOf, isPointToPoint, optionOn, terrainOf, type Check, type ExplorationRules, type Icon, type Mode, type Step, type Weather } from './modes.ts';
+import { campOf, optionOn, terrainOf, type Check, type ExplorationRules, type Icon, type Mode, type Step, type Weather } from './modes.ts';
 import { dueOnJump, mergeDue, nextAfter, occurrences, type Due, type Schedule } from './schedule.ts';
 import { tickTimer, type StatusTimer } from './statusTimer.ts';
 import { runsNow, type TownSwitches } from './townSwitches.ts';
 import { usableActivities, type Usable } from './activities.ts';
 import type { PartyMember } from './partyModifiers.ts';
+import { wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
 
 export interface Situation {
   /** The season (from the calendar, or set by the GM) and the special seasons switched on, by id. */
@@ -58,6 +57,8 @@ export interface Situation {
    * encounter-check reminders aside, but never comes due. Check now still rolls the mode's checks (the GM asked).
    */
   locationNone?: boolean;
+  /** The GM's Resting switch is off where the party is (`regionAllows`, SB8): no rest falls due, nor shows on the track. */
+  restingOff?: boolean;
   /** "Use my check here instead": the GM's reminders keep running and the location's check is set aside. */
   useMineHere?: boolean;
   /** The encounter table the GM picked for now: it beats the place's, the terrain's and the check's (engine ruling 3). */
@@ -69,6 +70,8 @@ export interface Situation {
 export interface Expedition {
   rules: ExplorationRules;
   mode: Mode;
+  /** How the group explores its place (`wayOfExploring`); absent where only the method is known (`wayOfMethod`). */
+  way?: WayOfExploring;
   units: TimeUnits;
   /** Where the campaign clock was when the expedition began (checks and rest count from here). */
   startedAt: number;
@@ -178,17 +181,18 @@ function stepIcons(mode: Mode, modes: readonly Mode[]): Map<string, Icon> {
 }
 
 /**
- * The mode's weather block: its own, else the rules set's default for day-by-day modes; null when there's none.
- * Point to point takes the setting's day weather whatever its unit, rolled at that block's own pace, once a day
- * unless the setting says otherwise (ruled 2026-11-18, the point-to-point plan's flag 10).
+ * The mode's weather block: outside a Dungeon its own, else the rules set's default; in one only a dungeon mode's own
+ * (SB1); null when there's none.
+ * Point to point has none of its own, so it takes the setting's day weather whatever its unit, rolled at that block's
+ * own pace, once a day unless the setting says otherwise (ruled 2026-11-18, the point-to-point plan's flag 10).
  */
-function weatherBlock(expedition: Pick<Expedition, 'mode' | 'rules'>): Weather | null {
-  if (isPointToPoint(expedition.mode)) return expedition.rules.weather;
-  return expedition.mode.weather ?? (expedition.mode.pace === 'day' ? expedition.rules.weather : null);
+export function weatherBlock({ mode, rules, way = wayOfMethod(mode) }: { mode: Pick<Mode, 'id' | 'pace' | 'forArea' | 'weather'>; rules: Pick<ExplorationRules, 'weather'>; way?: WayOfExploring }): Weather | null {
+  if (way !== 'dungeon') return mode.weather ?? rules.weather;
+  return wayOfMethod(mode) === 'dungeon' ? mode.weather : null;
 }
 
-/** The weather that applies: the mode's own, else the rules set's default for day-by-day modes, when its option is on. */
-export function weatherFor(expedition: Pick<Expedition, 'mode' | 'rules' | 'situation'>): Weather | null {
+/** The weather that applies: the mode's own, else the rules set's default outside a Dungeon, when its option is on. */
+export function weatherFor(expedition: Pick<Expedition, 'mode' | 'rules' | 'situation' | 'way'>): Weather | null {
   const weather = weatherBlock(expedition);
   return weather && optionOn(weather.onlyWithOption, expedition.situation?.choices ?? {}) ? weather : null;
 }
@@ -253,6 +257,8 @@ export interface WeatherNow {
   tableChoices: string[];
   season: string | null;
   waitingForSeason: boolean;
+  /** It is rolled once a day, so each session's start asks for it too (SB6); any other `rollEvery` is the pack's own say. */
+  daily: boolean;
   /** The weather block's tags, by id (empty without one). */
   tags: Weather['tags'];
 }
@@ -275,6 +281,7 @@ export function weatherNow(expedition: Expedition): WeatherNow | null {
     tableChoices: prompt.tableChoices,
     season: prompt.season,
     waitingForSeason: prompt.tableId === null && prompt.tableChoices.length > 0,
+    daily: every === toSeconds({ value: 1, unit: 'day' }, expedition.units),
     tags: { ...(expedition.rules.weather?.tags ?? {}), ...(weather?.tags ?? {}) },
   };
 }
@@ -404,7 +411,8 @@ function run(expedition: Expedition, from: number, to: number, runProcedure: boo
   // The rest reminder, from the expedition's start.
   const restEvery = mode.rest ? toSeconds(mode.rest.every, units) : null;
   const restAnchor = expedition.restFrom ?? startedAt;
-  const restCount = mode.rest ? dueCount(restAnchor, restEvery, from, to) : 0;
+  const restFallsDue = expedition.situation?.restingOff !== true;
+  const restCount = mode.rest && restFallsDue ? dueCount(restAnchor, restEvery, from, to) : 0;
   const rest = mode.rest && restCount > 0 ? { count: restCount, condition: mode.rest.condition, length: mode.rest.length, note: mode.rest.note } : null;
 
   // The GM's reminders: a location's own check sets their encounter-check reminders aside; an encounter check that
@@ -433,7 +441,7 @@ function run(expedition: Expedition, from: number, to: number, runProcedure: boo
       const interval = check.every ? toSeconds(check.every, units) : per;
       if (interval) for (const at of dueTimes(startedAt, interval)) trackEvents.push({ at, symbol: icon, label: check.name, public: false });
     }
-    if (mode.rest && restEvery) for (const at of dueTimes(restAnchor, restEvery)) trackEvents.push({ at, symbol: 'rest', label: 'rest', public: true });
+    if (mode.rest && restEvery && restFallsDue) for (const at of dueTimes(restAnchor, restEvery)) trackEvents.push({ at, symbol: 'rest', label: 'rest', public: true });
     for (const e of expedition.effects ?? []) if (e.endsAt !== null && e.endsAt > to) trackEvents.push({ at: e.endsAt, symbol: 'star', label: e.name, public: !e.hidden });
     const first = firstToRunOut(expedition.lights ?? [], to);
     if (first) trackEvents.push({ at: first.at, symbol: 'light', label: expedition.lights!.find((l) => l.id === first.id)!.name, public: true });
@@ -585,71 +593,22 @@ export function nextSteps(expedition: Expedition, n: number): Summary | null {
 }
 
 /**
- * Advance by… (an amount and a unit, for odd amounts like "40 minutes"): the procedure runs for each whole step
- * that passes; what's left over moves the timers only (lights, effects, statuses, reminders). Not a correction.
+ * Advance time (an amount and a unit): the procedure runs for each whole step that passes; what's left over moves the
+ * timers only (lights, effects, statuses, reminders).
  * Null when the amount can't be read or is 0.
  */
 export function advanceBy(expedition: Expedition, amount: Amount): Summary | null {
-  const per = stepSeconds(expedition.mode, expedition.units);
   const total = toSeconds({ value: amount.value, unit: unitName(amount.unit, expedition.units) }, expedition.units);
-  if (!per || !total) return null;
+  return total ? advanceSeconds(expedition, total) : null;
+}
+
+/** `advanceBy`, for a length already in seconds: the hours that a group's night takes from everyone (SB26). */
+export function advanceSeconds(expedition: Expedition, total: number): Summary | null {
+  const per = stepSeconds(expedition.mode, expedition.units);
+  if (!per || total < 1) return null;
   const whole = Math.floor(total / per);
   const left = total - whole * per;
   const pieces = Array.from({ length: whole }, () => ({ seconds: per, procedure: true }));
   if (left > 0) pieces.push({ seconds: left, procedure: false });
   return chain(expedition, pieces);
-}
-
-export interface Correction {
-  from: number;
-  to: number;
-  /** Logged as a correction; nothing in the procedure runs, no checks, no reminders, no prompts. */
-  correction: true;
-  /** Every status timer after the jump, moved by the same amount as the clock (feed these to the next advance). */
-  statuses: { id: string; name: string; timer: StatusTimer }[];
-  /** The status timers as they were, so Undo puts them back. */
-  statusesBefore: { id: string; name: string; timer: StatusTimer }[];
-  /**
-   * What ran out during a forward jump: lights, timed effects and status timers. They end quietly, with one log
-   * line ("Ran out with the clock: …"), never a prompt.
-   */
-  ranOut: { kind: 'light' | 'effect' | 'status'; id: string; name: string }[];
-}
-
-/** A status timer moved by `seconds` (back when negative: time comes back, up to its full length). */
-function shiftTimer(timer: StatusTimer, seconds: number): StatusTimer {
-  if (timer.remaining === null) return timer;
-  if (seconds >= 0) return tickTimer(timer, seconds).timer;
-  const back = timer.remaining - seconds;
-  return { ...timer, remaining: timer.total !== null ? Math.min(timer.total, back) : back };
-}
-
-/**
- * Set time… (genuine corrections only; engine ruling 5): the clock jumps, forwards or back, and no step or check
- * runs. Status timers and lights move with the clock by the same amount (lights burn from when they were lit, so
- * they follow by themselves); lights, timed effects and status timers that run out end quietly, listed in `ranOut`
- * for one log line. It can be undone (undoSetTime). Null for a time before 0.
- */
-export function setTime(expedition: Pick<Expedition, 'now' | 'lights' | 'effects' | 'statuses'>, to: number): Correction | null {
-  if (!Number.isInteger(to) || to < 0) return null;
-  const from = expedition.now;
-  const before = [...(expedition.statuses ?? [])];
-  const statuses = before.map((s) => ({ ...s, timer: shiftTimer(s.timer, to - from) }));
-  const ranOut: Correction['ranOut'] = [];
-  if (to > from) {
-    for (const l of burnOnJump(expedition.lights ?? [], from, to)) if (l.outAt !== null) ranOut.push({ kind: 'light', id: l.id, name: expedition.lights!.find((x) => x.id === l.id)!.name });
-    for (const e of endingOnJump(expedition.effects ?? [], from, to)) ranOut.push({ kind: 'effect', id: e.id, name: e.name });
-    for (const s of before) if (tickTimer(s.timer, to - from).ended) ranOut.push({ kind: 'status', id: s.id, name: s.name });
-  }
-  return { from, to, correction: true, statuses, statusesBefore: before, ranOut };
-}
-
-/** Undo for Set time…: the clock goes back to where it was and the status timers to what they were; nothing runs out. */
-export function undoSetTime(correction: Correction): Correction {
-  return { from: correction.to, to: correction.from, correction: true, statuses: correction.statusesBefore, statusesBefore: correction.statuses, ranOut: [] };
-}
-
-/** The quiet log line for what ran out during Set time…; null when nothing did. */
-export function ranOutLine(correction: Pick<Correction, 'ranOut'>): string | null {
-  return correction.ranOut.length ? `Ran out with the clock: ${correction.ranOut.map((r) => r.name).join(', ')}.` : null;
 }

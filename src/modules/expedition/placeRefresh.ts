@@ -63,7 +63,18 @@ const placeWords = (name: string, playersName: string, notes: PlaceNotes, pieces
   JSON.stringify([name.trim(), playersName.trim(), notesWords(notes), pieces.map(pieceWords)]);
 const composedWords = (entry: PackPlaceEntry, parts: PackPlaceParts): string => placeWords(entry.name, parts.details.players_name, parts.notes, parts.pieces);
 
-/** Each piece's pairing key: its kind and how many of that kind came before it ("exit#1" is the second exit). */
+/**
+ * Whether the place's notes are the lines an import wrote from the old entry, before imports stopped (PF8). They are
+ * not the GM's edit, so the place still follows its pack, and its notes follow with it: nothing stored is erased here
+ * (the clean-up of old notes is the pack updates loop's). Empty notes are nobody's lines.
+ */
+function hasPackNotes(place: StoredPackPlace, oldEntry: PackPlaceEntry): boolean {
+  if (NOTE_HEADINGS.every((h) => !place.notes[h])) return false;
+  const written = composePackPlace(oldEntry, undefined, { packNotes: true });
+  return written.ok && notesWords(place.notes) === notesWords(written.parts.notes);
+}
+
+/** Each piece's pairing key:its kind and how many of that kind came before it ("exit#1" is the second exit). */
 function kindKeys<T extends { kind: string }>(pieces: readonly T[]): string[] {
   const seen = new Map<string, number>();
   return pieces.map((p) => {
@@ -79,8 +90,9 @@ function kindKeys<T extends { kind: string }>(pieces: readonly T[]): string[] {
  * words. Stored pieces pair with the new ones by kind, in order; a shown piece whose words would change keeps them.
  */
 export function placeRefresh(place: StoredPackPlace, oldEntry: PackPlaceEntry, newEntry: PackPlaceEntry): PlaceRefresh {
-  const before = composePackPlace(oldEntry);
-  const after = composePackPlace(newEntry);
+  const packNotes = hasPackNotes(place, oldEntry);
+  const before = composePackPlace(oldEntry, undefined, { packNotes });
+  const after = composePackPlace(newEntry, undefined, { packNotes });
   if (before.ok && after.ok && composedWords(oldEntry, before.parts) === composedWords(newEntry, after.parts)) return { outcome: 'unchanged' };
   if (!before.ok || placeWords(place.name, place.playersName, place.notes, place.pieces.map(asPackPiece)) !== composedWords(oldEntry, before.parts)) return { outcome: 'kept-edited' };
   if (!after.ok) return { outcome: 'kept-edited' };

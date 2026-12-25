@@ -21,7 +21,6 @@ import { placeOf, placesInTown, type PackPlace } from '../modules/expedition/pla
 import { changedPlace, entryOf, leftoversOf, packTownPlaces, shownOf, thingsToDoOf, townPlaceName, townPlacesOf, type TownPlace, type TownRules } from '../modules/expedition/town.ts';
 import { loadShopPlaces, openTownPlace, showTownPlace } from '../modules/expedition/townPlaces.ts';
 import type { TownSwitches } from '../modules/expedition/townSwitches.ts';
-import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { EyeToggle, ListRow, RowList, SkeletonRows, StackedButton } from '../ui/parts.tsx';
@@ -60,6 +59,8 @@ export interface GmTownPartsProps {
   offerSwitches: boolean;
   /** An expedition is under way (the checks come due only then, bq3-2). */
   underWay: boolean;
+  /** The setting's regional tables: a place made from its row or its sheet keeps its region (#2085). */
+  regionalTables?: Record<string, unknown>;
   phone?: boolean;
   onChanged: () => void;
 }
@@ -99,16 +100,15 @@ function useTownList(db: Db, campaignId: string, place: Place, rules: TownRules 
 }
 
 /** A pack's place in town made in the campaign (place.fromPack), or why not: null when it is made (or was already). */
-async function makePackPlace(db: Db, user: CurrentUser, campaignId: string, packId: string, entry: TownPlace): Promise<{ ok: false; message: string } | null> {
+async function makePackPlace(db: Db, user: CurrentUser, campaignId: string, packId: string, entry: TownPlace, regionalTables: Record<string, unknown> | undefined): Promise<{ ok: false; message: string } | null> {
   const found = await loadReadablePlaceEntry(db, packId, entry.key.slice('place:'.length));
   if (!found) return { ok: false, message: `Couldn't read ${townPlaceName(entry)} from its pack. Check your connection and try again.` };
-  const made = await runCommand(registry, db, user, placeFromPack, { campaignId, entry: found });
+  const made = await runCommand(registry, db, user, placeFromPack, { campaignId, entry: found, regionalTables });
   return made.ok ? null : made;
 }
 
-export function GmTownParts({ db, user, campaign, place, visit, rules, checks, switches, offerSwitches, underWay, phone = false, onChanged }: GmTownPartsProps) {
+export function GmTownParts({ db, user, campaign, place, visit, rules, checks, switches, offerSwitches, underWay, regionalTables, phone = false, onChanged }: GmTownPartsProps) {
   const show = useToast();
-  const blocked = useBlockedSheet();
   const { glow, glowClass } = useTapGlow();
   const [tries, setTries] = useState(0);
   const read = useTownList(db, campaign.id, place, rules, tries);
@@ -124,12 +124,9 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
   const total = list.length + leftovers.length;
   const packId = place.pack?.packId ?? '';
   const innOf = (p: TownPlace): string => (p.placeId && packId && read && read !== 'failed' ? (placeOf(read.pack, packId, p.placeId)?.name ?? '') : '');
-  // The place is shown to the group once a piece of it (or its picture) is; the description is what shows it.
-  const townShown = visit === null || visit.pieces.some((p) => p.shown) || visit.picture?.shown === true;
-  const description = visit?.pieces.find((p) => p.kind === 'description') ?? null;
 
   // A shop's stock in its sheet (piece J): a pack's shop or a setting's shop that sells.
-  const eyesOf = useTownPartEyes({ db, user, campaignId: campaign.id, town: place, visit, packId, townShown, townDescriptionId: description?.id ?? null, underWay, onChanged });
+  const eyesOf = useTownPartEyes({ db, user, campaignId: campaign.id, town: place, visit, packId, underWay, regionalTables, onChanged });
   const stockOf = (p: TownPlace) => {
     const shop = stockShopOf(p, rules, packId);
     return shop ? <StockTable db={db} user={user} campaignId={campaign.id} shop={shop} townSize={place.settlement?.size ?? null} /> : null;
@@ -146,27 +143,25 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
 
   async function toggleShown(entry: TownPlace) {
     const on = !entryOf(place.town, entry).shown;
-    // The first place shown in a town players don't see yet shows the town with it, in the same tap; only during an
-    // expedition: between them the visit has ended and the database refuses a piece shown on it.
-    const withTown = on && underWay && visit !== null && !townShown;
-    if (withTown && !description) return blocked.explain(`Players see ${place.name} once a piece of it is shown: add a Description to the place first.`, '');
-    const alsoShow = withTown && description ? { visitId: visit.id, pieceId: description.id } : null;
+    // The first place shown in a town players don't see yet opens the town with it, in the same tap (#2098: the database
+    // decides, and shows none of the town's words); only during an expedition: between them the visit has ended.
+    const visitId = on && underWay && visit ? visit.id : null;
     const done = await once(async () => {
       // A pack's shop shown is made a place of the campaign first (place.fromPack; nothing written when it is made
       // already), so an ask at it is offered and answered from its stock at once (private.shop_offered_to needs the
       // place's row; stories 57, 58). It stays made after an Undo, as a part's eye leaves it (tri-4): only the GM sees it.
       if (on && packId && entry.group === 'shop' && entry.key.startsWith('place:')) {
-        const made = await makePackPlace(db, user, campaign.id, packId, entry);
+        const made = await makePackPlace(db, user, campaign.id, packId, entry, regionalTables);
         if (made) return made;
       }
-      return runCommand(registry, db, user, showTownPlace, { campaignId: campaign.id, place, entry, shown: on, alsoShow });
+      return runCommand(registry, db, user, showTownPlace, { campaignId: campaign.id, place, entry, shown: on, visitId });
     });
     if (!done) return;
     onChanged();
     if (!done.ok) return show({ text: done.message, error: true });
     // Toasts (page 92 part 2, nfg-7h): on/off, the eye glows (92-6); the town shown too is elsewhere: its toast stays.
     glow(entry.key);
-    if (withTown) show({ text: `Shown: ${place.name} and ${townPlaceName(entry)}`, onUndo: () => void undoNewest(showTownPlace.name, done.target ?? null, entry) });
+    if (done.value.townOpened) show({ text: `Shown: ${place.name} and ${townPlaceName(entry)}`, onUndo: () => void undoNewest(showTownPlace.name, done.target ?? null, entry) });
   }
 
   // Hide all (hx-2): exactly the rows shown, in one write (one log line, one Undo).
@@ -223,7 +218,6 @@ export function GmTownParts({ db, user, campaign, place, visit, rules, checks, s
 
   return (
     <>
-      {blocked.sheet}
       <div className="place-page__section gm-town" role="group" aria-label="Places in town">
         <div className="gm-town__head">
           <h3 className="place-page__heading">Places in town</h3>

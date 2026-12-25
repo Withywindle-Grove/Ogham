@@ -4,9 +4,13 @@
 // place (`sentHeld`, piece E; dg-12's technical pick), never stored. Pure: no database, no screen.
 import { capitalised } from '../../core/chargeUnit.ts';
 import { amountWords, priceWords, type Denomination } from '../inventory/coinWords.ts';
+import { plainLinks } from '../library/linkMarks.ts';
 import { ofKindByRef } from '../library/stack.ts';
-import { heldKey, type FindThing } from './findSend.ts';
-import { magicItemOf } from './placeFromPack.ts';
+import { heldKey, type LiveSend } from './findSend.ts';
+import { countsOf, heldLineId, heldTreasureOf, whole, type HeldTreasure } from './heldTreasure.ts';
+import { leftWorth, type ThingRow } from './hoard.ts';
+import type { RowUnits, Take } from './hoardUnits.ts';
+import { heldMagicOf, type MagicOnSheet } from './magicOnSheet.ts';
 
 /** A library entry as the campaign's setting rules hold it (`CampaignEntry`): the fields read here. */
 export interface HoldsEntry {
@@ -21,7 +25,10 @@ export interface HoldsEntry {
 
 /** One thing she carries, found in an attached pack. */
 export interface HeldThing {
-  /** Its held key in the log (`heldKey`): the person's id and the item's bare id. */
+  /**
+   * Its held key in the log (`heldKey`): the person's id and the item's bare id; for another line of an item she has
+   * already, its place in her list in the item's stead (`heldLineId`, as coin has; #2097).
+   */
   key: string;
   itemId: string;
   name: string;
@@ -33,15 +40,22 @@ export interface HeldThing {
    * her row's words keep the pack's `qty` (`heldThingWords`).
    */
   pieces?: number;
+  /** The single pieces still with her, once part of the stack went (#1672); left out while she has it all. */
+  remaining?: number;
   /** The book's note ("On a cord at her neck"); null when none. */
   note: string | null;
   libraryEntryId: string | null;
   /**
    * The magic item's truth the line carries (F1's rest, #308: a held line's `magicItem`, as a treasure row's): its real
    * name, what it does and what the senses tell, the GM's like the person (the pack's `source` is not read). Present only
-   * when the line gives a name and words; never part of a send.
+   * when the line gives a name and words; never part of a send. `sheet`: as its own sheet says it, rows and all (#2090).
    */
-  magic?: { name: string; text: string; noticed: string };
+  magic?: { name: string; text: string; noticed: string; sheet: MagicOnSheet };
+  /**
+   * The plain name the book gives a magic item, where the line has its own words (`text`): it is sent under them, and her
+   * row says them too (`name`), so the card, the Pack and the log say one name (#2075).
+   */
+  bookName?: string;
   /**
    * Her coin or a priced lump as a row of her sheet (EB4; `heldStates`): coin is sent as coin (`coins`, the setting's
    * keys only) and leaves her list once sent (sdq-1); a lump is a thing by its words (its `worth` the GM's, never sent as
@@ -57,38 +71,17 @@ export interface HeldThing {
    * none. After a send her row reads them (#805 review finding 4's ⚑, ruled (a), 9 Dec 2026).
    */
   left?: string;
-  /** A lump: what it is worth, the GM's alone (pg-1). */
+  /** A lump: what it is worth, the GM's alone (pg-1); null for a thing in words alone. */
   worth?: Record<string, number> | null;
-}
-
-/**
- * Coin or a priced lump she carries (07 AS-T4, G-290; EB1): a held line in the hoard's shape, with no `itemId` or
- * `itemRef`. Coin when it gives `coins`; a priced lump when it gives a `value` and no `coins`. Never counted missing.
- */
-export interface HeldTreasure {
-  kind: 'coin' | 'lump';
-  /**
-   * Its held key in the log (`heldKey`): the person's id and `lineId`, so a send (EB4) can name it as a thing's key does.
-   * Stable while the pack's lines keep their order; never a row id.
-   */
-  key: string;
-  /** Its id from the pack: its place in her `holds` list, counted from 1 ("holds-3"). */
-  lineId: string;
-  /** The line's words as written, trimmed; '' when none. */
-  text: string;
-  /** The book's note; null when none. */
-  note: string | null;
-  /** Coin: its whole amounts by coin key, as written (hard rule 8; an amount that isn't whole is left out). Null for a lump. */
-  coins: Record<string, number> | null;
-  /** What it is worth (`value`), the GM's alone (pg-1): whole amounts by coin key; null when none. */
-  worth: Record<string, number> | null;
+  /** A lump: whether `worth` is each one's; left out for the lot's (`valueOf`, 07; `heldWorthWords` reads the two together). */
+  valuedAs?: ThingRow['valuedAs'];
 }
 
 /** Her things, in the pack's order, and how many lines name an item no attached pack has (finding 6: never named). */
 export interface PersonHolds {
   personId: string;
   things: HeldThing[];
-  /** Her coin and priced lumps (EB1, `heldTreasureOf`), in the pack's order; never part of `missing`. */
+  /** Her coin and lumps (EB1, `heldTreasureOf`), in the pack's order; never part of `missing`. */
   treasure: HeldTreasure[];
   missing: number;
 }
@@ -133,43 +126,22 @@ function ranked<T extends { packId: string }>(entries: readonly T[], order: read
   return [...entries].sort((a, b) => rank(a.packId) - rank(b.packId));
 }
 
-const whole = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
-/** A coin map's whole amounts, by key; null when it gives none. */
-function amountsOf(value: unknown): Record<string, number> | null {
-  if (!isObject(value)) return null;
-  const out = Object.fromEntries(Object.entries(value).filter(([, n]) => whole(n)));
-  return Object.keys(out).length > 0 ? (out as Record<string, number>) : null;
-}
-
-/** A held line's id from the pack (EB1): its place in her `holds` list, counted from 1. */
-export const heldLineId = (index: number): string => `holds-${index + 1}`;
-
-/**
- * A held line as coin or a priced lump (07 AS-T4; EB1), or null when it is neither: a line naming an item (`itemId`,
- * `itemRef`), or one with no `coins` object and no `value` object. `index` is its place in her list; `personId` her id.
- */
-export function heldTreasureOf(line: unknown, index: number, personId: string): HeldTreasure | null {
-  if (!isObject(line) || text(line.itemId) || text(line.itemRef)) return null;
-  const hasCoins = isObject(line.coins);
-  if (!hasCoins && !isObject(line.value)) return null;
-  const lineId = heldLineId(index);
-  const key = heldKey(personId, lineId);
-  if (!key) return null;
-  return { kind: hasCoins ? 'coin' : 'lump', key, lineId, text: text(line.text), note: text(line.note) || null, coins: hasCoins ? (amountsOf(line.coins) ?? {}) : null, worth: amountsOf(line.value) };
-}
-
 /** The person a piece names ("NPC: <id>"), found by her pack id in the place's own pack first, then the packs' order. */
 export function personOf<T extends HoldsEntry>(entries: readonly T[], personId: string, order: readonly string[], placePack: string | null): T | null {
   // Her own id or an old one (`replaces`, arch2-7), the place's own pack's copy first.
   return ofKindByRef(firstOfEach(ranked(entries.filter((e) => e.kind === 'npc'), order, placePack)), 'npc', personId) ?? null;
 }
 
+/** A held line that says nothing of its own but a note: no words, no magic item, and no count but the 1 that a line without one has. */
+const isPlain = (line: Record<string, unknown>): boolean => !text(line.text) && line.magicItem === undefined && line.units === undefined && (line.qty ?? 1) === 1;
+
 /**
  * What she carries (dg-10, dg-15): each `holds` line's item (`itemId` in her own pack only; `itemRef` with its pack
  * dropped, as a shop's stock line, found in her own pack first and then in the packs' order); `qty` a whole number of 1 or more, else 1 (the
- * checker warns), and the single pieces it sends (`pieces`, KG-6); the book's `note`. A line whose item no attached pack has, or that names none, is counted. The same
- * item twice on her is one thing, the first line kept. A line in the hoard's shape is her coin or a priced lump
- * (`treasure`, EB1), never counted. Null when she holds nothing.
+ * checker warns), and the single pieces it sends (`pieces`, KG-6); the book's `note`. A line whose item no attached pack has,
+ * or that names nothing, is counted. The same item twice on her is two things (#2097), but for a plain line (`isPlain`) that
+ * repeats a plain one: that is one, the first line kept. A line in the hoard's shape is her coin or a lump, words alone
+ * included (`treasure`, EB1), never counted. Null when she holds nothing.
  */
 export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], order: readonly string[]): PersonHolds | null {
   const lines = isObject(person.data) && Array.isArray(person.data.holds) ? person.data.holds : [];
@@ -186,9 +158,11 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
   const own = items.filter((e) => e.packId === person.packId);
   const things: HeldThing[] = [];
   const treasure: HeldTreasure[] = [];
+  // The keys of the items a plain line of hers names.
+  const plain = new Set<string>();
   let missing = 0;
   for (const [index, line] of lines.entries()) {
-    // Coin or a priced lump (AS-T4, EB1): read as such, never counted missing.
+    // Coin or a lump (AS-T4, EB1): read as such, never counted missing.
     const lump = heldTreasureOf(line, index, person.packEntryId);
     if (lump) {
       treasure.push(lump);
@@ -198,22 +172,24 @@ export function personHolds(person: HoldsEntry, entries: readonly HoldsEntry[], 
     const id = itemId || (isObject(line) ? bare(text(line.itemRef)) : '');
     const pool = itemId ? own : items;
     // Its own id first; else the item whose `replaces` names it (spec setting-format A-D12, #365). The key keeps the
-    // line's id, so a send logged before the rename still marks it.
+    // line's id, so a send logged before the rename still marks it. The first line of an item has the item's key, as an
+    // only line has, so what was given before #2097 still reads as given.
     const found = ofKindByRef(pool, 'item', id);
-    const key = found ? heldKey(person.packEntryId, id) : null;
-    if (!found || !key) {
+    const itemKey = found ? heldKey(person.packEntryId, id) : null;
+    const key = itemKey && things.some((t) => t.key === itemKey) ? heldKey(person.packEntryId, heldLineId(index)) : itemKey;
+    if (!found || !itemKey || !key) {
       missing += 1;
       continue;
     }
-    if (things.some((t) => t.key === key)) continue;
-    const qty = isObject(line) && Number.isInteger(line.qty) && (line.qty as number) >= 1 ? (line.qty as number) : 1;
+    if (isObject(line) && isPlain(line)) {
+      if (plain.has(itemKey)) continue;
+      plain.add(itemKey);
+    }
     const note = isObject(line) ? text(line.note) : '';
-    const magic = isObject(line) ? magicItemOf(line) : null;
-    // KG-6 (P-7): `units` are single pieces and win; else `qty` counts whole bundles of the item.
-    const units = isObject(line) && whole(line.units) && line.units >= 1 ? line.units : null;
+    const magic = isObject(line) ? heldMagicOf(line) : null;
+    const bookName = magic && isObject(line) ? plainLinks(text(line.text)) : '';
     const bundle = isObject(found.data) && whole(found.data.bundle) && found.data.bundle > 1 ? found.data.bundle : 1;
-    const pieces = units ?? qty * bundle;
-    things.push({ key, itemId: id, name: text(found.name) || id, qty, ...(pieces !== qty ? { pieces } : {}), note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}) });
+    things.push({ key, itemId: id, name: bookName || text(found.name) || id, ...countsOf(isObject(line) ? line : {}, bundle), note: note || null, libraryEntryId: found.entryId ?? null, ...(magic ? { magic } : {}), ...(bookName ? { bookName } : {}) });
   }
   return { personId: person.packEntryId, things, treasure, missing };
 }
@@ -239,12 +215,17 @@ export const worthWords = (worth: Readonly<Record<string, number>> | null | unde
   return said ? `Worth about ${said}` : null;
 };
 
-/** Coin or a lump as a row of her sheet: a thing by its words, qty 1, no library entry. */
+/** A lump's worth on its row, for what she still has of it (`leftWorth`); null when it names no coin or isn't known. */
+export function heldWorthWords(thing: HeldThing, denominations: readonly Denomination[]): string | null {
+  return worthWords(leftWorth({ worth: thing.worth ?? null, valuedAs: thing.valuedAs ?? 'lot', qty: thing.qty, pieces: thing.pieces }, thing.remaining ?? heldPieces(thing)), denominations);
+}
+
+/** Coin or a lump as a row of her sheet: a thing by its words, no library entry; coin is one thing. */
 function treasureThing(t: HeldTreasure, denominations: readonly Denomination[]): HeldThing {
   if (t.kind === 'lump') {
     // A thing by its words (sitting B, Francis, 8 Dec): the line's text, else its note, else its worth.
     const name = t.text || t.note || (t.worth ? priceWords(denominations, t.worth) : '');
-    return { key: t.key, itemId: t.lineId, name, qty: 1, note: t.text ? t.note : null, libraryEntryId: null, treasure: 'lump', worth: t.worth };
+    return { key: t.key, itemId: t.lineId, name, qty: t.qty ?? 1, ...(t.pieces !== undefined ? { pieces: t.pieces } : {}), note: t.text ? t.note : null, libraryEntryId: null, ...(t.magic ? { magic: t.magic } : {}), treasure: 'lump', worth: t.worth, ...(t.valuedAs ? { valuedAs: t.valuedAs } : {}) };
   }
   const all = t.coins ?? {};
   // Only the setting's coins are sent (the database refuses any other); with no coins read, as written.
@@ -259,46 +240,78 @@ function treasureThing(t: HeldTreasure, denominations: readonly Denomination[]):
 }
 
 /**
- * Each of her things, held or sent (`sent`: `sentHeld` of the GM's log, every place's sends), then her coin and priced
+ * Each of her things, held or sent (`sent`: `sentHeld` of the GM's log, every place's sends), then her coin and
  * lumps (EB4) in the pack's order. Coin once sent leaves her list (sdq-1): it is not returned, here or "Sent before";
  * but coin the send could not carry (a key the setting doesn't list) stays, a row of what is left ("7 zz"), with no
  * "Sent to" line (#805 review finding 4's ⚑, ruled (a), 9 Dec 2026). A lump stays as a sent thing does.
+ * `counted` says what is still with her (`leftOf`, #1672): part of a stack gone, the rest is still hers to give; the last of
+ * it given to someone outside the party, it leaves her list, since the app tracks it no further.
  */
-export function heldStates(holds: PersonHolds, sent: ReadonlyMap<string, HeldSend>, denominations: readonly Denomination[] = []): HeldState[] {
-  const things: HeldState[] = holds.things.map((thing) => ({ ...thing, sent: sent.get(thing.key) ?? null }));
+export function heldStates(holds: PersonHolds, sent: ReadonlyMap<string, HeldSend>, denominations: readonly Denomination[] = [], counted?: Take): HeldState[] {
+  // Without a count, a row that was sent went whole.
+  const left: Take = counted ?? ((units) => (sent.has(units.key) ? 0 : units.of));
+  const stateOf = (thing: HeldThing): HeldState[] => {
+    const of = heldPieces(thing);
+    const now = left({ key: thing.key, qty: of, of });
+    if (now <= 0) return sent.has(thing.key) ? [{ ...thing, sent: sent.get(thing.key)! }] : [];
+    return [{ ...thing, ...(now < of ? { remaining: now } : {}), sent: null }];
+  };
+  const things = holds.things.flatMap(stateOf);
   const treasure: HeldState[] = (holds.treasure ?? []).flatMap((t) => {
-    const went = sent.get(t.key) ?? null;
     const thing = treasureThing(t, denominations);
-    if (t.kind === 'coin' && went) return thing.left ? [{ ...thing, name: thing.left, coins: {}, sends: thing.left, sent: null }] : [];
-    return thing.name ? [{ ...thing, sent: went }] : [];
+    if (t.kind !== 'coin') return thing.name ? stateOf(thing) : [];
+    const units = heldCoinUnits(thing);
+    const now = units.map((u) => ({ ...u, qty: left(u) }));
+    const went = units.length > 0 ? now.every((u) => u.qty <= 0) : sent.has(t.key);
+    if (!went && now.some((u) => u.qty < u.of)) {
+      const words = heldCoinWords(Object.fromEntries(now.filter((u) => u.qty > 0).map((u) => [u.coin!, u.qty])), denominations);
+      return [{ ...thing, name: [words, thing.left].filter(Boolean).join(', '), sends: words, remaining: now.reduce((n, u) => n + u.qty, 0), sent: null }];
+    }
+    if (went) return thing.left ? [{ ...thing, name: thing.left, coins: {}, sends: thing.left, sent: null }] : [];
+    return thing.name ? [{ ...thing, sent: null }] : [];
   });
   return [...things, ...treasure];
+}
+
+/**
+ * Her things (`heldStates`) with a line for each part sent of a stack, its count that send's, so each can be taken back.
+ * A stack she still has some of keeps its row; one gone in more than one send has the sends' lines in place of its own.
+ * Coin once sent has no line (sdq-1). Each line's key is its own; `sends`: the GM's log, oldest first (`liveSends`).
+ */
+export function withPartSends(states: readonly HeldState[], sends: readonly LiveSend[]): HeldState[] {
+  const kept: HeldState[] = [];
+  const parts: HeldState[] = [];
+  for (const thing of states) {
+    const went = thing.treasure === 'coin' ? [] : sends.flatMap((send) => send.units.filter((u) => u.key === thing.key).map(({ qty }) => ({ send, qty })));
+    const lines = went.map(({ send: { to, placeId, eventId, seq }, qty }): HeldState => ({ ...thing, key: `${thing.key} ${eventId}`, remaining: qty, sent: { to, placeId, eventId, seq } }));
+    // Gone in one send, its own line says it; so it does when a send has no count of its own.
+    const goneInParts = thing.sent !== null && went.length > 1 && went.reduce((n, w) => n + w.qty, 0) === heldPieces(thing);
+    if (!goneInParts) kept.push(thing);
+    if (goneInParts || (thing.sent === null && thing.remaining !== undefined)) parts.push(...lines);
+  }
+  return [...kept, ...parts];
 }
 
 /** Whether she carries anything her sheet lists: a thing of the packs, coin or a priced lump. */
 export const carriesAnything = (holds: PersonHolds): boolean => holds.things.length > 0 || (holds.treasure ?? []).length > 0;
 
 /** A thing's words, as its row names it: "Oil flask ×999", or the name alone for one. */
-export const heldThingWords = (thing: Pick<HeldThing, 'name' | 'qty'>): string => (thing.qty > 1 ? `${thing.name} ×${thing.qty}` : thing.name);
+export function heldThingWords(thing: Pick<HeldThing, 'name' | 'qty' | 'remaining' | 'treasure'>): string {
+  const count = thing.treasure === 'coin' ? 1 : (thing.remaining ?? thing.qty);
+  return count > 1 ? `${thing.name} ×${count}` : thing.name;
+}
+
+/** How many single pieces a thing of hers is in all (KG-6). */
+export const heldPieces = (thing: Pick<HeldThing, 'qty' | 'pieces'>): number => thing.pieces ?? thing.qty;
+
+/** Her coin as counts, one for each coin of the row; a coin at 0 has none. */
+export const heldCoinUnits = (thing: Pick<HeldThing, 'key' | 'coins'>): RowUnits[] =>
+  Object.entries(thing.coins ?? {}).flatMap(([coin, n]) => (n > 0 ? [{ key: thing.key, coin, qty: n, of: n }] : []));
 
 /** "A string of rings" reads "a string of rings" inside a list; any other first word is kept as written. */
-const lowerArticle = (words: string): string => (/^(A|An|The|Some) /.test(words) ? words[0]!.toLowerCase() + words.slice(1) : words);
+export const lowerArticle = (words: string): string => (/^(A|An|The|Some) /.test(words) ? words[0]!.toLowerCase() + words.slice(1) : words);
 
 const whom = (to: string | null, nameOf: (id: string) => string): string => (to === null ? 'the party stash' : nameOf(to));
-
-/**
- * The Carries line on her piece (dg-10, dg-12; page 50): "Carries: Warden’s lantern, Iron key.", each name as the pack
- * writes it (dgc-6, #228); a thing sent follows as its own sentence, "Carries: Iron key. Warden’s lantern sent to
- * Wren."; everything sent, "Carries nothing now.". `lead` is the bold word.
- */
-export function carriesWords(states: readonly HeldState[], nameOf: (id: string) => string): { lead: string; rest: string } {
-  const held = states.filter((s) => s.sent === null);
-  if (held.length === 0) return { lead: 'Carries', rest: 'nothing now.' };
-  const sent = states.flatMap((s) => (s.sent ? [`${capitalised(heldThingWords(s))} sent to ${whom(s.sent.to, nameOf)}.`] : []));
-  // A lump's words read on in the list ("…, 240 herons, a string of rings."; 74-C3); a thing keeps the pack's capitals.
-  const inList = (s: HeldState, at: number) => (s.treasure === 'lump' && at > 0 ? lowerArticle(heldThingWords(s)) : heldThingWords(s));
-  return { lead: 'Carries:', rest: [`${held.map(inList).join(', ')}.`, ...sent].join(' ') };
-}
 
 /** A row sent from here (page 50): "Sent to Wren." or "Sent to the party stash.". */
 export const sentHereWords = (to: string | null, nameOf: (id: string) => string): string => `Sent to ${whom(to, nameOf)}.`;
@@ -316,61 +329,12 @@ export const sentThereWords = (to: string | null, nameOf: (id: string) => string
   `Sent to ${whom(to, nameOf)}${placeName ? ` at ${placeName}` : ''}${step ? `, ${step}` : ''}.`;
 
 /** The send's toast (page 50): "Warden’s lantern sent to Wren.". */
-export const heldSentWords = (thing: Pick<HeldThing, 'name' | 'qty'>, to: string | null, nameOf: (id: string) => string): string =>
+export const heldSentWords = (thing: Pick<HeldThing, 'name' | 'qty' | 'remaining' | 'treasure'>, to: string | null, nameOf: (id: string) => string): string =>
   `${capitalised(heldThingWords(thing))} sent to ${whom(to, nameOf)}.`;
-
-/**
- * Coin's send toast, as a find's (74-C1, 74-C2): "Sent to Wren: 240 herons." or "Put in the party stash: 240 herons.";
- * it names what the send carries (`sends`), never a coin the setting doesn't list, which stays unsent.
- */
-export const heldCoinSentWords = (coin: Pick<HeldThing, 'name' | 'sends'>, to: string | null, nameOf: (id: string) => string): string =>
-  `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${coin.sends ?? coin.name}.`;
 
 /** Take it back's toast, as TR1's, the name as the pack writes it (sb4-12, #228): "Taken back from Wren: Warden’s lantern.". */
 export const heldTakenBackWords = (thing: Pick<HeldThing, 'name' | 'qty'>, to: string | null, nameOf: (id: string) => string): string =>
   `Taken back from ${whom(to, nameOf)}: ${heldThingWords(thing)}.`;
-
-/**
- * Coin a send can't carry: every key in it is one the setting doesn't list ("7 zz"), so its sheet offers no send and
- * says why instead (#805 round 2's ⚑, ruled (a) by Francis, 9 Dec 2026); a send of it would carry nothing.
- */
-export const cannotSendCoin = (thing: Pick<HeldThing, 'treasure' | 'coins'>): boolean => thing.treasure === 'coin' && Object.keys(thing.coins ?? {}).length === 0;
-
-/**
- * Whether a row of her sheet can be given now (FX3-11, fx3-12, fx3-14): she still holds it, and it is not coin a send
- * can't carry. Such a row ends with the give icon, and Send all sends every one.
- */
-export const heldGivable = (thing: Pick<HeldState, 'sent' | 'treasure' | 'coins'>): boolean => thing.sent === null && !cannotSendCoin(thing);
-
-/**
- * What a send of her rows carries (FX3-11, fx3-12: Send all; one row too): each thing by its library entry, else by its
- * words, with its count; her coin rows' coins added together, the setting's coins only (hard rule 8); a lump a thing by
- * its words, its worth never sent; and the rows' held keys for the log. Pure.
- */
-export function heldSendOf(rows: readonly HeldThing[]): { things: FindThing[]; coins: Record<string, number>; rows: string[] } {
-  const things: FindThing[] = [];
-  const coins: Record<string, number> = {};
-  for (const row of rows) {
-    if (row.treasure === 'coin') for (const [key, amount] of Object.entries(row.coins ?? {})) coins[key] = (coins[key] ?? 0) + amount;
-    else {
-      // In single pieces (KG-6, P-7): a bundle's `qty` times its `bundle`, or the line's `units`.
-      const qty = row.pieces ?? row.qty;
-      things.push(row.libraryEntryId ? { libraryEntryId: row.libraryEntryId, qty } : { name: row.name, qty });
-    }
-  }
-  return { things, coins, rows: rows.map((r) => r.key) };
-}
-
-/** What Send all carries, said once on the Send step (PK5): "Warden’s lantern, Iron key, 240 herons", as her rows name them. */
-export const heldSendAllWords = (rows: readonly Pick<HeldThing, 'name' | 'qty' | 'treasure' | 'sends'>[]): string =>
-  rows.map((r) => (r.treasure === 'coin' ? (r.sends ?? r.name) : heldThingWords(r))).join(', ');
-
-/** Send all's toast, as a find's (PK5b): "Sent to Wren: Warden’s lantern, Iron key, 240 herons." or "Put in the party stash: …". */
-export const heldAllSentWords = (rows: readonly Pick<HeldThing, 'name' | 'qty' | 'treasure' | 'sends'>[], to: string | null, nameOf: (id: string) => string): string =>
-  `${to === null ? 'Put in the party stash' : `Sent to ${nameOf(to)}`}: ${heldSendAllWords(rows)}.`;
-
-/** That sheet's line, in place of where it goes: "The setting has no such coin, so it can’t be sent.". */
-export const CANNOT_SEND_COIN_WORDS = 'The setting has no such coin, so it can’t be sent.';
 
 /**
  * Her piece's line when the GM's log can't be read and nothing was read before (#197's review S1): no send is offered.

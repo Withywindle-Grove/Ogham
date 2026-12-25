@@ -10,6 +10,8 @@
 // `tap`); this reader reads past them, so the words are the same with and without them. A `statLine` (PF1) is the book's
 // stat line inside a danger box: it reads as its words; its `statBlockId` is kept for the book-text rows reader
 // (expedition/bookRows.ts), and where it may stand is the pack checker's to say (scripts/pack-book-marks.mjs).
+// A `picture` (#2046) is a picture of the book in a place's text: it has no words, so this reader passes it by in
+// silence; packArt.ts reads it. A `picture` beside words in one block is read past, as any key it doesn't know is.
 // One level of nesting: a box holds blocks, never another box; a list holds strings only. Anything the reader can't
 // use is left out and named, never thrown and never shown as raw JSON. Pure, shared by the app and the pack checker
 // (scripts/pack-rule-text.mjs). How blocks are drawn is another piece (dec-7 piece 6): nothing here is a screen.
@@ -40,6 +42,9 @@ export interface RuleTextRead {
 /** The marker keys, one per block (pf-18). */
 export const BLOCK_MARKERS = ['p', 'h', 'lead', 'list', 'table', 'tableRef', 'box', 'source', 'statLine'] as const;
 
+/** The marker of a picture in a place's book text (#2046): `{ "picture": "<image id>" }`, a block with no words. */
+export const PICTURE_MARKER = 'picture';
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isWords = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 const shown = (value: unknown): string => {
@@ -64,6 +69,10 @@ function readBlock(raw: unknown, where: string, inBox: boolean, leftOut: string[
   };
   if (!isObject(raw)) return out(`(${shown(raw)}) isn't a block`);
   const markers = BLOCK_MARKERS.filter((m) => m in raw);
+  if (markers.length === 0 && PICTURE_MARKER in raw) {
+    if (inBox) return out('(picture) is inside a box; a picture is a block of the text itself');
+    return isWords(raw.picture) ? null : out('(picture) names no image');
+  }
   if (markers.length === 0) return out(`(${shown(raw)}) has no known marker (${BLOCK_MARKERS.join(', ')})`);
   if (markers.length > 1) return out(`has two markers (${markers.join(', ')}); a block has one`);
   const marker = markers[0]!;

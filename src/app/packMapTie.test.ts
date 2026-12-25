@@ -187,11 +187,21 @@ describe("a pack's map tied to its places with no tap", () => {
   // copied again, when this device opens another place the same map is for.
   it("another device's untied copy is reused", async () => {
     const image = new Blob(['the chart, bundled'], { type: 'image/png' });
-    const made = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: harbour, title: chart.title, image });
+    const made = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: harbour, title: chart.title, image, packMap: { packId: 'pack-marsh', mapId: chart.id } });
     expect(made.ok).toBe(true);
     const done = await tie(jetty);
     expect(done).toEqual({ ok: true, value: made.ok ? made.value : '' });
     expect(maps()).toHaveLength(1);
+  });
+
+  // Purpose (hard rule 5; final review of the Scene): the copy keeps which map of the pack it is. A level's map file left
+  // part-way under the same name keeps none, and may show the file's secrets, so it is not taken for the pack's map.
+  it("keeps the pack's map with the copy, and doesn't take another picture of the same name for it", async () => {
+    const image = new Blob(['the map file, with its secrets'], { type: 'image/png' });
+    const other = await runCommand(registry, world.db, gm, addPlaceMap, { campaignId: campaign, place: harbour, title: chart.title, image });
+    const done = await tie(harbour);
+    expect(done.ok && other.ok && done.value !== other.value).toBe(true);
+    expect(maps().map((a) => [a.name, a.map_entry_id])).toEqual([[chart.title, null], [chart.title, 'entry-chart']]);
   });
 
   // Purpose (pn-1): a map with no title of its own is made, and a copy left part-way is found, under the place's

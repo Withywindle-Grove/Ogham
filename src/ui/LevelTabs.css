@@ -1,0 +1,49 @@
+/* A dungeon's levels as tabs (97-G60, 97-G103, 97-H21, 97-H52; #1792). */
+.level-tabs {
+  position: relative;
+  display: flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.level-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.level-tabs > .button-secondary {
+  flex: none;
+  min-block-size: var(--tap);
+  white-space: nowrap;
+}
+
+/* A cut edge fades, over the width of a tap. */
+.level-tabs[data-cut-start] {
+  mask-image: linear-gradient(to right, transparent, black var(--tap));
+}
+
+.level-tabs[data-cut-end] {
+  mask-image: linear-gradient(to left, transparent, black var(--tap));
+}
+
+.level-tabs[data-cut-start][data-cut-end] {
+  mask-image: linear-gradient(to right, transparent, black var(--tap), black calc(100% - var(--tap)), transparent);
+}
+
+@media (max-width: 599px) {
+  .level-tabs[data-share] {
+    inline-size: auto;
+  }
+
+  .level-tabs > .button-secondary {
+    padding-inline: var(--space-3);
+  }
+
+  .level-tabs[data-share] > .button-secondary {
+    flex: 1 1 auto;
+    min-inline-size: min-content;
+    padding-inline: var(--space-2);
+    white-space: normal;
+  }
+}

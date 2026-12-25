@@ -77,9 +77,9 @@ describe("the Player screen's figures (ruled 2026-10-26)", () => {
   });
 
   it("a skill reads in its pack's style, with the odds both ways (CS-5a)", () => {
-    expect(skillOdds(2, 'd6')).toEqual({ shown: '2-in-6', odds: 'Succeeds on 5 or 6, 2 in 6' });
-    expect(skillOdds(1, 'd6').odds).toBe('Succeeds on 6, 1 in 6');
-    expect(skillOdds(3, 'd6').odds).toBe('Succeeds on 4, 5 or 6, 3 in 6');
+    expect(skillOdds(2, 'd6')).toEqual({ shown: '2-in-6', odds: 'Succeeds on 1–2, 2 in 6' });
+    expect(skillOdds(1, 'd6').odds).toBe('Succeeds on 1, 1 in 6');
+    expect(skillOdds(3, 'd6').odds).toBe('Succeeds on 1–3, 3 in 6');
     expect(skillOdds('2-in-6', undefined).shown).toBe('2-in-6');
     expect(skillOdds(35, '%')).toEqual({ shown: '35%', odds: 'Succeeds on 35 or less on d100, 35 in 100' });
     expect(skillOdds('5+', undefined)).toEqual({ shown: '5+', odds: 'Succeeds on 5 or more' });
@@ -89,8 +89,8 @@ describe("the Player screen's figures (ruled 2026-10-26)", () => {
   it("the class's skills in the class's order and names; the GM's secret rolls marked", () => {
     const klass = { skills: { names: { HS: 'Hide in reeds', LW: 'Listen at water' }, die: 'd6', gmRolls: ['LW'] } };
     expect(skillsOf({ 'skills.LW': 2, 'skills.HS': 1, attack: 19 }, klass)).toEqual([
-      { code: 'HS', name: 'Hide in reeds', shown: '1-in-6', odds: 'Succeeds on 6, 1 in 6', chance: { hits: 1, sides: 6 }, gmRolls: false, group: 'class' },
-      { code: 'LW', name: 'Listen at water', shown: '2-in-6', odds: 'Succeeds on 5 or 6, 2 in 6', chance: { hits: 2, sides: 6 }, gmRolls: true, group: 'class' },
+      { code: 'HS', name: 'Hide in reeds', shown: '1-in-6', odds: 'Succeeds on 1, 1 in 6', chance: { hits: 1, sides: 6 }, gmRolls: false, group: 'class' },
+      { code: 'LW', name: 'Listen at water', shown: '2-in-6', odds: 'Succeeds on 1–2, 2 in 6', chance: { hits: 2, sides: 6 }, gmRolls: true, group: 'class' },
     ]);
     expect(skillsOf({ attack: 19 }, klass)).toEqual([]);
   });

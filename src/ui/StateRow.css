@@ -1,0 +1,48 @@
+/* State row (StateRow.tsx; 97-G71 to 97-G74): equal buttons on a round track, the current state filled. Tokens only. */
+.state-row {
+  display: grid;
+  flex: 1;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  /* Not --track: in dark that is the pop-up's own ground, and the pictures show a lighter track (97-G73). */
+  background: var(--rule);
+}
+
+.state-row__state {
+  min-block-size: var(--tap-step);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--ink);
+  /* The sans, in the book's faces too, as the pictures set it. */
+  font-family: var(--font-folio-body);
+  font-size: var(--text-16);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.state-row__state:active {
+  background: var(--tint);
+}
+
+.state-row__state[aria-checked='true'] {
+  color: var(--on-accent);
+}
+
+.state-row__state--danger[aria-checked='true'] {
+  background: var(--danger);
+}
+
+.state-row__state--safe[aria-checked='true'] {
+  background: var(--safe);
+}
+
+.state-row__state--spent[aria-checked='true'] {
+  background: var(--spent);
+}

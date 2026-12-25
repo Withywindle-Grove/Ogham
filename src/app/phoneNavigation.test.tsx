@@ -107,7 +107,7 @@ function gmWrites(t: ReturnType<typeof table>, count: number) {
 describe("a player's phone", () => {
   // Purpose: at 375 px the player's top row has ≡ and the character's name, no back link, no Log and no ⋯; the tab bar
   // has Player, Scene, Pack and Log, with Player current; Log opens the log full screen and closing it comes back to
-  // the tab, focus on Log; on Scene the title is the campaign's name.
+  // the tab, focus on Log; on Scene the bar has Notices beside ≡ and no name (#1689; 97-Q4).
   it("has ≡ with the character's name, no ⋯, and four tabs with Log among them", async () => {
     windowOf(375);
     const t = table();
@@ -136,7 +136,8 @@ describe("a player's phone", () => {
     await user.click(within(nav).getByRole('button', { name: 'Scene' }));
     expect(within(nav).getByRole('button', { name: 'Scene' }).getAttribute('aria-current')).toBe('page');
     expect(within(nav).getByRole('button', { name: 'Player' }).getAttribute('aria-current')).toBeNull();
-    expect(screen.getByText(LONG, { selector: '.top-row__title' })).toBeTruthy();
+    expect(document.querySelector('.top-row__title')?.textContent ?? '').toBe('');
+    expect(within(document.querySelector('.top-row') as HTMLElement).getByRole('button', { name: 'Notices' })).toBeTruthy();
     // On Pack the title is the character's pack (Design on #549).
     await user.click(within(nav).getByRole('button', { name: 'Pack' }));
     expect(screen.getByText('Oswin Adderbald’s pack', { selector: '.top-row__title' })).toBeTruthy();
@@ -262,10 +263,11 @@ describe("the GM's phone", () => {
     expect(within(nav).getByRole('button', { name: 'Rules' }).getAttribute('aria-current')).toBe('page');
   });
 
-  // Purpose (#1336, frames 92-P5 and 92-P5r): the GM's phone top row is ≡, Notices, the campaign's name, the "!" and
-  // ✉, in that order, with no Reference in it; Reference is the first row of the drawer's As the GM and opens the
-  // reference; Notices counts what waits (Hollis, sent for approval) and opens the Notices pop-up as on a tablet.
-  it('carries Notices and the "!" in the Menu bar\'s order, and Reference moves into the drawer', async () => {
+  // Purpose (#1336, frames 92-P5 and 92-P5r; 97-H1, #1670): on the Scene the GM's phone top row is ≡, Notices, the time,
+  // the day, ⋯ and the "!", in that order, with no campaign name, no ✉ and no Reference in it; Reference is the first
+  // row of the drawer's As the GM and opens the reference; Notices counts what waits (Hollis, sent for approval) and
+  // opens the Notices pop-up as on a tablet.
+  it('carries Notices, the time, ⋯ and the "!" in the header\'s order, and Reference moves into the drawer', async () => {
     windowOf(375);
     const t = table();
     const user = await openAs(t.gm);
@@ -274,8 +276,10 @@ describe("the GM's phone", () => {
     const order = [...row.querySelectorAll<HTMLElement>('button, .top-row__title')].map((el) =>
       el.classList.contains('top-row__title') ? 'title' : (el.getAttribute('aria-label') ?? '').replace(/,.*$/, ''),
     );
-    expect(order).toEqual(['Menu', 'Notices', 'title', 'Urgent', 'Messages']);
-    expect(within(row).getByText(LONG)).toBeTruthy();
+    // The time diagram says its part of the day ("Night"), and the day's button says its own words.
+    expect(order).toEqual(['Menu', 'Notices', 'Night', '', 'Time options', 'Urgent']);
+    expect(within(row).getByRole('button', { name: /^Day 1/ })).toBeTruthy();
+    expect(within(row).queryByText(LONG)).toBeNull();
     expect(within(row).queryByRole('button', { name: 'Reference' })).toBeNull();
     await user.click(within(row).getByRole('button', { name: 'Menu' }));
     const drawer = await screen.findByRole('dialog', { name: LONG });

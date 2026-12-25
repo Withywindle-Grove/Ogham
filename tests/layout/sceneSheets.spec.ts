@@ -4,17 +4,20 @@
 //     gpp-5 (#1385; 93-18C) the GM's band has no facts during an expedition, and the sheet has no other door there, ⚑ 1
 //     of #1385's pr-text; the sheet itself is the gallery's weather-sheet specimen, and the players' sheet once in is
 //     layout.spec.ts's weather-in;)
-//   * the date line, while the date is unset, opens Set the date: the day, the month as a field that opens the
+//   * (the Reminders sheet has had no way in since "Reminders" left the Scene's ⋯, #1670: its check comes back with its
+//     place in the Encounter sheet, #1680;)
+//   * the header's day, while the date is unset, opens Set the date: the day, the month as a field that opens the
 //     calendar's months in order (a long month's name wraps), and the hour play starts, with "Set the date" as the
 //     sheet's one accent;
-//   * the Depart sheet (plan scene-point-to-point B7; page 24, DP1 and DP1b): Where? first, its list only Locations
-//     under their Area, a picked Location with its Area under it and Point to point filled in; Start with nothing
-//     picked opens "Pick a Location first";
+//   * Start expedition's sheet (SB2, #1695; page 97, 97-G55, and page 44, DP3, its list): Where first, its list only
+//     Locations under their Area, a picked Location with its Area under it and the way it is explored chosen (Start with
+//     nothing picked is startExpedition.spec.ts's);
 //   * nothing scrolls sideways, every tap is 44 px, and axe finds no serious problem, at 375, 680, 834 and 1024 px, in
 //     light and dark. Each test saves its picture, in a tall viewport so the band sits at the top.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { openDepart } from './depart.ts';
 
 /** The visible accent buttons inside the open sheet (sa-1: one a surface you can act on). */
 const sheetAccents = (page: Page) => page.getByRole('dialog').last().locator('.button-primary:visible');
@@ -24,51 +27,24 @@ for (const width of [375, 680, 834, 1024] as const) {
     test.describe(`the band's sheets (${width} px, ${scheme})`, () => {
       test.use({ viewport: { width, height: 1200 }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose (st-3, T6): Reminders, from the menu, lists what is to come, each with when it next falls due, and the
-      // stacked + Reminder; nothing in the sheet is the accent.
-      test('the Reminders sheet', async ({ page }) => {
-        await page.goto('/layout.html?as=gm&placePage=spots&session=running');
-        await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-        await expect(page.getByRole('region', { name: 'Locations' })).toBeVisible();
-        await page.getByRole('button', { name: 'Time options' }).click();
-        await page.locator('.more-menu__panel').getByRole('button', { name: 'Reminders' }).click();
-        const sheet = page.getByRole('dialog', { name: /Reminders$/ });
-        const rows = sheet.getByRole('group', { name: 'Reminders to come' }).getByRole('button');
-        expect(await rows.count()).toBeGreaterThanOrEqual(2);
-        await expect(rows.filter({ hasText: 'Wandering check' })).toHaveAccessibleName(/^Wandering check: Encounter check\. Every 2 turns\. Next in \d+ turns?\./);
-        await expect(sheet.getByRole('button', { name: '+ Reminder' })).toBeVisible();
-        await expect(sheetAccents(page)).toHaveCount(0);
-        await page.screenshot({ path: `test-results/layout-screens/scene-sheets-reminders-${width}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        // #877's review: "+ Reminder" opens the reminder's own sheet as today's centred card, not as a sheet.
-        await sheet.getByRole('button', { name: '+ Reminder' }).click();
-        const card = page.getByRole('dialog', { name: 'New reminder' });
-        await expect(card).toBeVisible();
-        await expect(card).not.toHaveClass(/dialog--sheet/);
-        await page.screenshot({ path: `test-results/layout-screens/scene-sheets-reminders-new-${width}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-      });
-
-      // Purpose (B7, p2p-5; page 24, DP1 and DP1b; sf-2, page 44, DP3): the Depart sheet asks Where? first, with only
-      // Locations under their Area in its list (the first Area open and the other folded, a long name wrapping, every row
-      // a 44 px tap, the search over them, Other… under them); a picked Location shows its Area under its name and fills in
-      // Point to point; Start is the sheet's one accent.
-      test('the Depart sheet, Where? and its Locations', async ({ page }) => {
+      // Purpose (SB2, #1695; page 97, 97-G55; sf-2, page 44, DP3): Start expedition asks Where first, with only Locations
+      // under their Area in its list (the first Area open and the other folded, a long name wrapping, every row a 44 px
+      // tap, the search over them, Other… under them); a picked Location shows its Area under its name and the way it is
+      // explored chosen; Start is the sheet's one accent.
+      test('Start expedition, Where and its Locations', async ({ page }) => {
         test.setTimeout(90_000); // three pictures and three axe runs; a phone run under load outgrew 30 s
         await page.goto('/layout.html?as=gm&town=town&places=isle');
         await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
-        await page.getByRole('button', { name: 'Depart' }).click();
-        const sheet = page.getByRole('dialog', { name: /Depart$/ });
-        await expect(sheet.getByRole('button', { name: 'Where?: Pick a Location' })).toBeVisible();
+        const sheet = await openDepart(page);
+        await expect(sheet.getByRole('button', { name: 'Where: Pick a Location' })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/scene-sheets-depart-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        await sheet.getByRole('button', { name: 'Where?: Pick a Location' }).click();
+        await sheet.getByRole('button', { name: 'Where: Pick a Location' }).click();
         const picker = page.getByRole('dialog', { name: /Where\?$/ });
         await expect(picker.getByRole('region', { name: 'The Drowned Harbour' }).locator('.depart-pick__row')).toHaveCount(5);
         await picker.getByRole('button', { name: 'Show The Shingle Beach' }).click();
-        await expect(picker.getByRole('region', { name: 'The Shingle Beach' }).locator('.depart-pick__row')).toHaveText(['The Landing', '1. The Sea Stack']);
+        await expect(picker.getByRole('region', { name: 'The Shingle Beach' }).locator('.depart-pick__row')).toHaveText(['1. The Sea Stack', 'The Landing']);
         await expect(picker.getByRole('textbox', { name: 'Search places by name or map number' })).toBeVisible();
         // Other… under the Locations, for everything else (⚑ 6).
         await expect(picker.getByRole('button', { name: 'Other: a place that isn’t listed' })).toBeVisible();
@@ -77,25 +53,10 @@ for (const width of [375, 680, 834, 1024] as const) {
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
         await picker.getByRole('button', { name: 'The Anchorage' }).click();
-        await expect(sheet.getByRole('button', { name: 'Where?: The Anchorage, The Drowned Harbour' })).toBeVisible();
-        await expect(sheet.getByRole('group', { name: 'Exploration method' }).getByRole('button', { name: 'Point to point' })).toHaveAttribute('aria-pressed', 'true');
+        await expect(sheet.getByRole('button', { name: 'Where: The Anchorage, The Drowned Harbour' })).toBeVisible();
+        await expect(sheet.getByRole('group', { name: 'Way of exploring' }).getByRole('button', { name: 'Wilderness' })).toHaveAttribute('aria-pressed', 'true');
         await expect(sheetAccents(page)).toHaveCount(1);
         await page.screenshot({ path: `test-results/layout-screens/scene-sheets-depart-picked-${width}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-      });
-
-      // Purpose (B7, ⚑ 4; DP1 with its fix): Start with nothing picked opens "Pick a Location first" over the sheet, with
-      // its one sentence and its ✕, and it fits.
-      test('the Depart sheet, Start with nothing picked', async ({ page }) => {
-        await page.goto('/layout.html?as=gm&town=town&places=isle');
-        await page.getByRole('button', { name: /The Reedmouth Quay/ }).click();
-        await page.getByRole('button', { name: 'Depart' }).click();
-        await page.getByRole('dialog', { name: /Depart$/ }).getByRole('button', { name: 'Start' }).click();
-        const pop = page.getByRole('dialog', { name: 'Pick a Location first' });
-        await expect(pop.getByText('An expedition starts at a Location.')).toBeVisible();
-        await expect(pop.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
-        await page.screenshot({ path: `test-results/layout-screens/scene-sheets-depart-need-${width}-${scheme}.png` });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

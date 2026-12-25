@@ -1,0 +1,131 @@
+/* The time row (page 97, 97-G3, 97-G77, 97-H32): the number between − and +, then the joined group of units, then the
+   eye. The two controls are pills with the accent's edge. The lines between the units are the group's own ground, seen
+   through the 1 px gaps, so they stay right when the units take a second line. */
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+:is(.time-row, .stepper-pill) > .stepper {
+  flex: none;
+  gap: 0;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--accent);
+  border-radius: var(--radius-sheet);
+}
+
+:is(.time-row, .stepper-pill) .stepper__step {
+  border: 0;
+  border-radius: 0;
+}
+
+:is(.time-row, .stepper-pill) .stepper__value {
+  min-inline-size: var(--tap-step);
+  font-family: var(--font-book-label);
+  font-size: var(--text-20);
+}
+
+/* Below zero too (97-G4): room for the minus and three figures, clear of − and +. */
+.time-row--signed .stepper__value {
+  min-inline-size: calc(var(--tap-step) + var(--space-5));
+}
+
+.time-row__units {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--line-hair);
+  min-inline-size: 0;
+  overflow: hidden;
+  border: var(--line-hair) solid var(--accent);
+  border-radius: var(--radius-sheet);
+  background: var(--accent);
+}
+
+.time-row__unit {
+  flex: 1 1 auto;
+  min-block-size: var(--tap-step);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: var(--popup);
+  color: var(--ink);
+  font-family: var(--font-book-label);
+  font-size: var(--text-16);
+  cursor: pointer;
+}
+
+/* The chosen one: the button's fill, the 2 px edge and bold, never colour alone. */
+.time-row__unit[aria-pressed='true'] {
+  background: var(--button-fill);
+  box-shadow: inset 0 0 0 var(--line-selected) var(--accent);
+  font-weight: var(--weight-bold);
+}
+
+.time-row__unit:first-child {
+  border-end-start-radius: var(--radius-sheet);
+  border-start-start-radius: var(--radius-sheet);
+}
+
+.time-row__unit:last-child {
+  border-end-end-radius: var(--radius-sheet);
+  border-start-end-radius: var(--radius-sheet);
+}
+
+/* The group clips its corners, so the focus ring is drawn inside each button. */
+:is(.time-row, .stepper-pill) :is(.time-row__unit, .stepper__step):focus-visible {
+  outline-offset: calc(0px - var(--space-1));
+}
+
+/* The eye's place stays when it is not drawn, so the group does not move. */
+.time-row__end {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  min-inline-size: var(--tap-step);
+}
+
+/* A phone (97-H32): the number and the eye on one line, the group under them, three units and then the rest. */
+@media (max-width: 699px) {
+  .time-row {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .time-row__units {
+    order: 1;
+    flex-basis: 100%;
+    border-radius: var(--radius-card);
+  }
+
+  .time-row__unit {
+    flex-basis: 30%;
+  }
+
+  .time-row__unit:nth-child(n + 4) {
+    flex-basis: 40%;
+  }
+
+  .time-row__units > .time-row__unit {
+    border-radius: 0;
+  }
+
+  /* The chosen one's edge follows the group's round corners: the first and third are the top line's ends, the fourth
+     and the last the bottom line's. */
+  .time-row__units > .time-row__unit:first-child {
+    border-start-start-radius: calc(var(--radius-card) - var(--line-hair));
+  }
+
+  .time-row__units > .time-row__unit:nth-child(3) {
+    border-start-end-radius: calc(var(--radius-card) - var(--line-hair));
+  }
+
+  .time-row__units > .time-row__unit:is(:nth-child(4), :first-child:nth-last-child(-n + 3)) {
+    border-end-start-radius: calc(var(--radius-card) - var(--line-hair));
+  }
+
+  .time-row__units > .time-row__unit:last-child {
+    border-end-end-radius: calc(var(--radius-card) - var(--line-hair));
+  }
+}

@@ -1,0 +1,51 @@
+// A chapter of rules a pack marks (`rulesFor`, gearRules.ts), as a sheet reads it: which sections this reader may read,
+// one section's words in the book format, and the line that says where they stand. Equipment rules (85-G1, #1030) and
+// the rule reader (97-G69, #1742) draw their pages from here, so a rule reads the same in both.
+import { useMemo } from 'react';
+import { blocksOfRead, tableBlock, tablesOf, type RuleBlock, type TableOf } from '../modules/expedition/placeRules.ts';
+import type { adventuringChapter, ChapterEntry, ChapterPack, ChapterSection } from '../modules/library/gearRules.ts';
+import { plainRuleBlocks } from '../modules/library/plainRuleText.ts';
+import { ownEntriesOf, ruleSourcesOf, type CampaignSetting } from '../modules/library/settingInPlay.ts';
+import { RuleText } from '../ui/RuleText.tsx';
+
+export type ChapterSetting = Pick<CampaignSetting, 'packs' | 'all' | 'ownEntries' | 'ruleSources'>;
+
+/**
+ * The chapter this reader may read: the GM every section; anyone else none the pack keeps for the GM (the database
+ * never sends them, B7; left out here too, hard rule 5), and not Pursuit (gearRules.ts). A pack left with nothing is left out.
+ */
+export function chapterFor(read: typeof adventuringChapter, setting: ChapterSetting, gm: boolean): ChapterPack[] {
+  const sources = setting.ruleSources ?? ruleSourcesOf(setting.packs, (packId) => setting.all.filter((e) => e.packId === packId), (packId) => ownEntriesOf(setting, packId));
+  return read(sources, (packId) => ownEntriesOf(setting, packId))
+    .map((pack) => ({ ...pack, sections: pack.sections.filter((s) => gm || !(s.gmOnly || s.leftOut)) }))
+    .filter((pack) => pack.sections.length > 0);
+}
+
+/** Where a section stands in its source: the words given, then its pages as the pack writes them, each once. */
+export function sourceWords(section: ChapterSection, ...before: readonly (string | null)[]): string {
+  return [...before, ...new Set(section.entries.map((e) => e.source))].filter(Boolean).join(', ');
+}
+
+/**
+ * One entry's words as the book sets them out: plain words a line each, heading lines and a "|" table read as such
+ * (F-072, #1367), or its blocks; then the table the pack names beside them, before a closing source line (#1947).
+ */
+function entryBlocks(entry: ChapterEntry, tableOf: TableOf): RuleBlock[] {
+  const said = typeof entry.text === 'string' ? plainRuleBlocks(entry.text) : blocksOfRead(entry.text, tableOf);
+  const table = entry.tableId ? tableOf(entry.tableId) : null;
+  if (!table) return said;
+  const end = said.at(-1)?.kind === 'source' ? said.length - 1 : said.length;
+  return [...said.slice(0, end), tableBlock(table), ...said.slice(end)];
+}
+
+/** One section's words, whole and in the pack's order, each entry under its own heading. */
+export function RuleEntries({ setting, packId, section }: { setting: ChapterSetting; packId: string; section: ChapterSection }) {
+  // A table the words name by id draws where it stands, the page's own pack's first (pp-9).
+  const tableOf = useMemo(() => tablesOf(setting.all, packId), [setting.all, packId]);
+  return section.entries.map((entry) => (
+    <div key={entry.key}>
+      {entry.heading && <h4 className="book-subhead">{entry.heading}</h4>}
+      <RuleText blocks={entryBlocks(entry, tableOf)} className="rule-text--book" />
+    </div>
+  ));
+}

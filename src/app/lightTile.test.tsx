@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// The GM's Light tile (GP5 #1389; pp93-1, gpp-12; frames 93-21 to 93-21pb, 93-22), seam 1: the tile and its pop-up as
-// the place page draws them, from what the time strip offers. Invented names only. What it checks, in plain words:
+// The GM's Light tile (GP5 #1389; pp93-1, gpp-12; frames 93-21 to 93-21pb; a raised tile since #1669, 97-G2), seam 1: the
+// tile and its pop-up as the Scene page draws them, from what the time strip offers. Invented names only. What it checks, in plain words:
 //   * lit, the tile's spoken name counts the lights and its pop-up "Lights in the party" lists each light with its
 //     carrier and its turns left, "Last turn" with the warning sign on its last;
 //   * with no light it reads "No light in the party", lists the lights put out or burnt out, and says what it means;
@@ -16,7 +16,7 @@ import type { CurrentUser } from '../core/commands.ts';
 import { encodeEventTag } from '../core/eventTags.ts';
 import type { LightGroup } from '../modules/expedition/sceneTop.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
-import { TileGrid } from '../ui/TileGrid.tsx';
+import { RaisedTiles } from '../ui/RaisedTile.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { LightTile } from './LightTile.tsx';
@@ -59,21 +59,21 @@ function offered(light: Partial<SceneLight> | null, group = 1) {
   render(
     <SceneLightProvider>
       <SceneLightOffer light={offer} />
-      <TileGrid className="place-page__side-tiles">
+      <RaisedTiles label="The party now">
         <LightTile group={group} />
-      </TileGrid>
+      </RaisedTiles>
     </SceneLightProvider>,
   );
   return userEvent.setup();
 }
 
 describe("the GM's Light tile on the place page (GP5 #1389; seam 1)", () => {
-  // Purpose (93-21, 93-21p; stories 33, 34, 36, 37, 41): lit, the tile has no words, its spoken name counts the lit
-  // lights, and a tap opens "Lights in the party": each light, its carrier and turns left, "Last turn" with the warning sign on its last.
+  // Purpose (93-21, 93-21p; stories 33, 34, 36, 37, 41; 97-G2): lit, the tile's word is "Light", its spoken name counts the
+  // lit lights, and a tap opens "Lights in the party": each light, its carrier and turns left, "Last turn" with the warning sign on its last.
   it('lit: says the count, and lists each light with its carrier and time', async () => {
     const user = offered({});
     const tile = screen.getByRole('button', { name: 'Light: the party has 2 lit lights. Show them' });
-    expect(tile.textContent).toBe('');
+    expect(tile.textContent).toBe('Light');
     expect(tile.closest('.light-tile')?.className).toContain('light-tile--lit');
     await user.click(tile);
     const popUp = within(await screen.findByRole('dialog', { name: 'Lights in the party' }));
@@ -132,7 +132,7 @@ describe("the GM's Light tile on the place page (GP5 #1389; seam 1)", () => {
   it('nothing offered: no tile', () => {
     offered(null);
     expect(screen.queryByRole('button', { name: /^Light/ })).toBeNull();
-    expect(document.querySelector('.place-page__side-tiles')?.childElementCount).toBe(0);
+    expect(screen.getByRole('group', { name: 'The party now' }).childElementCount).toBe(0);
   });
 });
 
@@ -179,9 +179,9 @@ describe("the GM's Scene offers its light to the tile (GP5 #1389; gpp-12)", () =
       <ToastHost>
         <SceneLightProvider>
           <SceneTime db={world.db} user={t.user} campaign={{ id: t.campaign, name: 'The Ash Barrows', role: 'gm', line: null }} />
-          <TileGrid>
+          <RaisedTiles>
             <LightTile group={1} />
-          </TileGrid>
+          </RaisedTiles>
         </SceneLightProvider>
       </ToastHost>,
     );

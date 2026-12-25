@@ -21,6 +21,8 @@ function setup() {
     location('reed-market', { parentId: 'reedmouth', key: '3', playerView: { name: 'The Reed Market' } }),
     // Another town's place, listed here by mistake: nothing of it is read.
     location('far-mill', { parentId: 'saltford', key: '9' }),
+    // The chapel's own entry, which holds its number for everyone: a number with no entry behind it is not told (#2042).
+    location('lantern-chapel', { parentId: 'reedmouth', key: '1' }),
   );
   const entry = (name: string, kind = 'shop') => ({ name, kind, shown: true, open: true });
   fake.tables.places.push(
@@ -78,13 +80,14 @@ describe("the players' town list sends a shown pack place's map number (stand-in
     expect(places.map(townPlaceName)).toEqual(['1. A small chapel', 'The Chandler', 'The Eel', 'The Far Mill', 'The Net Loft', '3. The Reed Market']);
   });
 
-  // Purpose: with the pack no longer attached, a place with no row sends no number (its location is not read).
-  it('a detached pack gives no number to a place with no row', async () => {
+  // Purpose: with the pack no longer attached, a place with no row sends no number, and still its players' name, never
+  // the name the town's list keeps for the GM (#2077; pn-1).
+  it('a detached pack gives no number to a place with no row, and still its players’ name', async () => {
     const { fake, camp, playerId } = setup();
     fake.tables.campaign_packs.splice(0, fake.tables.campaign_packs.length);
     fake.signInAs(playerId);
     const places = (await loadSceneTowns(fake.db, camp))?.get(1)?.places ?? [];
-    expect(places.find((p) => p.key === 'place:reed-market')).toMatchObject({ name: 'Reed market (GM)', mapNumber: null });
+    expect(places.find((p) => p.key === 'place:reed-market')).toMatchObject({ name: 'The Reed Market', mapNumber: null });
     expect(places.find((p) => p.key === 'place:lantern-chapel')).toMatchObject({ mapNumber: '1' });
   });
 });

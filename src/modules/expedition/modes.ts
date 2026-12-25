@@ -10,6 +10,7 @@ import { isPartOfDay, type Amount } from './clock.ts';
 import { NO_WILD, readCooking, readSleep, readTriggers, readWild, readYields, type Cooking, type SleepRules, type Trigger, type WildRules, type Yields } from './wildPack.ts';
 import { onlyWhenOf, type OnlyWhen } from './townSwitches.ts';
 import { readPartyCondition, readPartyModifier, type PartyCondition, type PartyModifier } from './partyModifiers.ts';
+import type { WayOfExploring } from './wayOfExploring.ts';
 
 export const STEP_KINDS = ['note', 'roll', 'check', 'camp', 'watches', 'auto'] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
@@ -41,6 +42,8 @@ export interface Step {
   checkAbility: string | null;
   onGoodRest: Record<string, unknown>[];
   onBadRest: { condition: string }[];
+  /** A bad night still gives new spells (07 `newSpellsOnBadRest`, G-317; SB26 of spec scene-build). Absent: it gives none. */
+  newSpellsOnBadRest?: true;
   /** Only while this optional rule is on (07 `option`, WA1: any camp step may carry it); missing or null: always. */
   onlyWithOption?: string | null;
   /** The book's page for the step (07 `source`, G-07); absent when the pack gives none. */
@@ -369,6 +372,7 @@ function readStep(data: Record<string, unknown>, i: number): Step | null {
     checkAbility: text(data.checkAbility),
     onGoodRest: records(data.onGoodRest),
     onBadRest: records(data.onBadRest).flatMap((r) => (text(r.condition) ? [{ condition: r.condition as string }] : [])),
+    ...(data.newSpellsOnBadRest === true ? { newSpellsOnBadRest: true as const } : {}),
     onlyWithOption: optionSpecOf(data),
   };
 }
@@ -675,34 +679,43 @@ export function readExploration(rulesSets: readonly Record<string, unknown>[], p
 }
 
 /**
- * The setting's mode whose rest and camp point to point keeps for a unit of time (p2p-6: "by the setting's rules for
- * that unit"): the first of the campaign's modes with that very unit, else the first of the same pace (turn by turn
- * or day by day); none where the setting has no such mode. A town way (a mode stepped by the part of the day, 07
- * Settlements) is never the one: its rest and camp are the town's, not the road's.
+ * The setting's modes for a way of exploring (SB1), in the setting's order: those stepped by turns for a Dungeon, those
+ * stepped by more for the Wilderness and Waterborne. A town way (a mode stepped by the part of the day, 07 Settlements)
+ * is never one: its rules are the town's, not the road's.
  */
-function settingModeFor(modes: readonly Mode[], unit: string): Mode | undefined {
-  const same = unit.toLowerCase();
-  const settings = modes.filter((m) => !isPointToPoint(m) && !isPartOfDay(m.step.unit));
-  return settings.find((m) => m.step.unit.toLowerCase() === same) ?? settings.find((m) => m.pace === paceOf(unit));
+export function settingModesFor(modes: readonly Mode[], way: WayOfExploring): Mode[] {
+  return modes.filter((m) => !isPointToPoint(m) && !isPartOfDay(m.step.unit) && m.pace === (way === 'dungeon' ? 'turn' : 'day'));
 }
 
-/** Point to point as built, by the campaign's modes and then by unit, so the same question gives the same mode. */
+/**
+ * The setting's mode whose rest and camp point to point keeps (p2p-6; SB1): of the modes for the way of exploring, the
+ * first stepped by that very unit, else the first; none where the setting has no mode for that way.
+ */
+function settingModeFor(modes: readonly Mode[], unit: string, way: WayOfExploring): Mode | undefined {
+  const same = unit.toLowerCase();
+  const settings = settingModesFor(modes, way);
+  return settings.find((m) => m.step.unit.toLowerCase() === same) ?? settings[0];
+}
+
+/** Point to point as built, by the campaign's modes, then by unit and way, so the same question gives the same mode. */
 const pointToPointModes = new WeakMap<readonly Mode[], Map<string, Mode>>();
 
 /**
  * Point to point (p2p-6, ruled 2026-11-18): a third exploration method, the app's own, beside the campaign's modes.
  * One step is one `unit` of time, the unit of the ways leaving the party's place (`stepUnitOfWays`, moveOnWays.ts); a
  * turn where none is given. It has no check of its own (the place's own check runs, `Situation.locationCheck`), no
- * terrain and no activities. Rest and camp are the setting's for that unit (`settingModeFor`); lights burn on the
+ * terrain and no activities. Rest and camp are the setting's for the way of exploring (`settingModeFor`; Wilderness
+ * unless the place says otherwise, SB1: the unit of its ways never makes it a dungeon); lights burn on the
  * clock as in any mode. Its strip is `procedureInForce`'s (p2p-7). It is not one of the plain fallbacks: what it
  * borrows is the setting's, so players read its procedure only where they may read the setting's.
  */
-export function pointToPoint(modes: readonly Mode[], unit: string = POINT_TO_POINT_UNIT): Mode {
+export function pointToPoint(modes: readonly Mode[], unit: string = POINT_TO_POINT_UNIT, way: WayOfExploring = 'wilderness'): Mode {
   const built = pointToPointModes.get(modes) ?? new Map<string, Mode>();
   pointToPointModes.set(modes, built);
-  const known = built.get(unit);
+  const key = `${way}:${unit}`;
+  const known = built.get(key);
   if (known) return known;
-  const setting = settingModeFor(modes, unit);
+  const setting = settingModeFor(modes, unit, way);
   const mode: Mode = {
     id: POINT_TO_POINT_ID,
     name: 'Point to point',
@@ -723,7 +736,7 @@ export function pointToPoint(modes: readonly Mode[], unit: string = POINT_TO_POI
     fallback: false,
     wild: NO_WILD,
   };
-  built.set(unit, mode);
+  built.set(key, mode);
   return mode;
 }
 

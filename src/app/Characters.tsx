@@ -107,7 +107,8 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { PinnedNote, ReviewScreen } from '../ui/organisms.tsx';
 import { NoticeToast, useErrorToast, useToast, type ToastRequest } from '../ui/ToastHost.tsx';
 import { tappedButton, useRefusal } from '../ui/refusal.tsx';
-import { loadInventory, type InventoryLine } from '../modules/inventory/inventory.ts';
+import { loadInventoryAsShown } from '../modules/expedition/magicItemRows.ts';
+import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import { reviewDetails } from './reviewDetails.ts';
 import { fromGmWords, givenToMe } from '../modules/characters/giving.ts';
 import { FIXABLE, isReviewStep, reviewSections, SHOPPING, stepTitle, stillToDo, type ReviewStep, type StillToDo } from './reviewSections.ts';
@@ -2774,7 +2775,7 @@ export function PlayerCampaign({
     </>
   );
   const wrap = (screen: ReactNode) => (
-    <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows} rules={() => go('rules')}>
+    <CampaignMenuProvider items={campaignItems} characters={yourCharacters} characterRows={characterRows}>
       {screen}
     </CampaignMenuProvider>
   );
@@ -3108,7 +3109,7 @@ function CharacterReview({
   }, [db, user.id, character.id, character.campaignId]);
   useEffect(() => {
     let current = true;
-    void loadInventory(db, character.campaignId).then((inventory) => current && setGear(inventory?.lines ?? []));
+    void loadInventoryAsShown(db, character.campaignId).then((inventory) => current && setGear(inventory?.lines ?? []));
     return () => {
       current = false;
     };

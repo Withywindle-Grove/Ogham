@@ -18,8 +18,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { chainDepth } from './perf-count.mjs';
+import { departStart, openDepart } from '../tests/layout/depart.ts';
 import { openTab } from '../tests/layout/playerTabs.ts';
+import { readyToGive } from './perf-give.mjs';
 import { CAMPAIGN, checkPerfProject, envFromStatus, GIVEN_ITEM, perfRunSteps, PLACE, PerfStop } from './perf-run.mjs';
+import { openStep, turnTwo } from './perf-shown.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -163,24 +166,16 @@ try {
 
       // Not timed: the GM starts a session and an expedition (as perf-run does).
       await gm.getByRole('button', { name: 'Start session' }).click();
-      await gm.getByRole('button', { name: 'Depart' }).click();
-      const sheet = gm.getByRole('dialog', { name: /Depart$/ });
-      const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
-      if ((await unpicked.count()) > 0) {
-        await unpicked.click();
-        await gm.getByRole('button', { name: /^Other: / }).click();
-        await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
-        await gm.getByRole('button', { name: 'Set place' }).click();
-      }
-      await sheet.getByRole('button', { name: 'Start' }).click();
-      await gm.getByRole('button', { name: /^Next (turn|day)$/ }).waitFor({ timeout: 30_000 });
+      await openDepart(gm);
+      await departStart(gm, PLACE);
+      const nextTurn = await openStep(gm); // Move on's own tap is not timed
       await quiet('the expedition starting');
 
       // 7. Next turn: the GM's own result, and each other device catching up (shown: "turn 2" on a players' Scene).
       const turnAt = mark('turn');
-      await gm.getByRole('button', { name: /^Next (turn|day)$/ }).click();
+      await nextTurn.click();
       const turnShown = await Promise.all(devices.map(async ({ id, screen, page: p }) => {
-        if (id === 'gm') return [id, await timeShown((x) => x.getByRole('heading', { name: new RegExp(`^${PLACE}, (turn|day) 2$`) }), p, turnAt)];
+        if (id === 'gm') return [id, await timeShown(turnTwo, p, turnAt)];
         if (screen === 'players-scene') {
           const ok = await p.getByText(/(turn|day) 2/).first().waitFor({ timeout: 15_000 }).then(() => true, () => false);
           return [id, ok ? Date.now() - turnAt : null];
@@ -194,11 +189,7 @@ try {
       // 8. The Pack player gives an item (a tap shown at once, pa-4): shown = the line gone from the list.
       await openTab(packer, 'Pack');
       await quiet('back to Pack', 'pack-1');
-      await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
-      await packer.getByRole('button', { name: 'Give to', exact: true }).click();
-      const dialog = packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` });
-      const target = dialog.getByRole('button', { name: /^Give to / }).first();
-      await target.waitFor();
+      const target = await readyToGive(packer, GIVEN_ITEM);
       const giveAt = mark('give');
       await target.click();
       const goneMs = await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().waitFor({ state: 'detached', timeout: 30_000 }).then(() => Date.now() - giveAt, () => null);

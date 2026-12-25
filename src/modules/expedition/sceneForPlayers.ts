@@ -36,10 +36,13 @@ import { readWaysOn, type WayOn } from '../library/waysOn.ts';
 import type { CampEntry } from './camp.ts';
 import { readCamps, type CampRow } from './campPlay.ts';
 import { readPartyLights, toCharacterLight, type CharacterLight, type PartyLight } from './lightPlay.ts';
+import { asShown, readShownMagicRows } from './magicItemRows.ts';
 import { readMarchers, toMarchingOrder, type Marcher, type MarchingOrder } from './marchingPlay.ts';
 import { readPlaceCards, readSharedKnowledge, type PlayersPlaceCard, type SharedKnowledge } from './placeKnowledge.ts';
 import { readPlayersMaps, type PlayersMap } from './placeMap.ts';
 import { readLastShownPlaces, readMeeting, readScenePlaces, readShownPlaces, type ScenePlace, type ShownPlaces } from './placePlay.ts';
+import { readShownBookRows, type ShownBookPlace, type ShownBookRowSent } from './bookRowShows.ts';
+import { readGroupWays, readVisitedPlaces, type GroupWays, type VisitedPlace } from './exploration.ts';
 import { readPlayersCheck, readPlayersRules, type PlayersCheck, type PlayersRule } from './placeRules.ts';
 import { readScene, wentCharacterOf, type SceneState, type WentCharacter } from './play.ts';
 import { readTownsHere } from './playersTown.ts';
@@ -48,6 +51,7 @@ import { toCharacterRest, toCharacterStatus, type CharacterRest, type CharacterS
 import { readSceneTownPieces, type SceneTownPiece } from './townParts.ts';
 import { readSceneTowns, type SceneTown } from './townPlaces.ts';
 import type { TownSwitches } from './townSwitches.ts';
+import { trapAlertsOf, type TrapAlert } from './trapState.ts';
 import { toGroupLost, toTravelGroup, type GroupLost, type TravelGroup } from './travelPlay.ts';
 import { toWeatherRoll, type WeatherRoll } from './weatherPlay.ts';
 
@@ -67,6 +71,10 @@ export interface PlayersScene {
   townPieces: SceneTownPiece[];
   /** loadShownPlaces: What we know's places, from known_places_campaign (perf P3c). */
   shown: ShownPlaces;
+  /** loadVisitedPlaces: the places each of the reader's groups has visited, and those above them it may know (SB14, Browsing). */
+  visited: VisitedPlace[];
+  /** loadShownBookRows: the rows of each place's book text shown to the reader's groups (SB3). */
+  bookRows: ShownBookPlace[];
   /** place_rules_for_players. */
   rules: PlayersRule[];
   /** place_card_for_players. */
@@ -93,7 +101,7 @@ export interface PlayersShared {
   characters: Character[];
   /** loadCharacterPlay, by character (a character with no row reads as `readPlay(null)`). */
   play: Map<string, CharacterPlay>;
-  /** loadInventory; null as it is when its stash read refuses. */
+  /** loadInventoryAsShown; null as it is when loadInventory's stash read refuses. */
   inventory: { lines: InventoryLine[]; stashId: string | null } | null;
   /** loadCarriers. */
   carriers: NamedCarrier[];
@@ -158,12 +166,16 @@ export interface PlayersTime {
   statuses: CharacterStatus[];
   /** loadPlayersCheck. */
   checks: PlayersCheck[];
+  /** loadGroupWays: each of the reader's groups' way of exploring (the GM's Scene: every group's); absent where a reader made none. */
+  exploring?: GroupWays;
   /** loadLastShownPlaces: the last place shown to each group, from known_places_campaign. */
   lastShown: Map<number, string>;
   /** loadRevealedWords. */
   revealed: RevealedWords[];
   /** loadPlayerCalls. */
   calls: { sends: CallSend[]; seen: Map<string, string> };
+  /** The reader's own trap alerts, the newest first (#1697). */
+  trapAlerts: TrapAlert[];
   /** loadParty, as the status book's casters read it (perf P3d): the approved, active characters, oldest first. */
   party: WentCharacter[];
   /** loadActorNames, as the status book's casters read it (perf P3d): every actor the reader sees, by id. */
@@ -199,9 +211,11 @@ export function playersTimeOf(parts: Record<string, unknown>, campaign: Record<s
     loads: new Map(rows('carrier_loads').map((l) => [String(l.actor_id), String(l.tier)])),
     statuses: rows('character_statuses').map(toCharacterStatus),
     checks: readPlayersCheck(rows('encounter_check_for_players')),
+    exploring: readGroupWays(rows('group_exploration')),
     lastShown: readLastShownPlaces(rows('known_places_campaign')),
     revealed: rows('revealed_words').map((row) => ({ id: String(row.id), words: String(row.words ?? ''), shownAt: String(row.shown_at ?? '') })),
     calls: readPlayerCalls(rows('hook_sends') as unknown as Parameters<typeof readPlayerCalls>[0], rows('calls_seen') as { send_id: string; seen_at: string }[], rows('actor_names') as { id: string; name: string }[]),
+    trapAlerts: trapAlertsOf(rows('trap_alerts')),
     party: rows('party').map(wentCharacterOf),
     names: new Map(rows('actor_names').map((r) => [String(r.id), String(r.name ?? '')])),
   };
@@ -212,13 +226,17 @@ function playersSharedOf(parts: Record<string, unknown>, campaignId: string, sen
   if (!Array.isArray(parts.messages)) return null;
   const rows = (name: string) => rowsOf(parts, name);
   const actors = rows('actors');
+  const inventory = inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]);
+  // What this player was shown of each magic item, laid over the lines once (#1953): every tab, the finds card and the
+  // toasts say the same name, and an eye the GM taps reaches them with the next answer.
+  const shown = readShownMagicRows(rows('magic_rows_shown') as { line_id: unknown; name: unknown; properties: unknown }[]);
   return {
     messages: rows('messages').map(toMessage),
     characters: charactersInPlayOf(actors),
     play: new Map(rows('character_play').map((row) => [String(row.actor_id), { ...readPlay(row), [READ_SENT]: sent }])),
-    inventory: inventoryOf(rows('inventory_lines'), rows('stashes'), rows('item_truths') as { line_id: unknown; name: unknown; body: unknown }[]),
+    inventory: inventory && { ...inventory, lines: asShown(inventory.lines, shown) },
     lights: rows('character_lights').map(toCharacterLight),
-    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string }[], rows('stashes') as { id: string; name: string }[]),
+    carriers: carriersOf(campaignId, actors as { id: string; name: string; owner_user_id: string | null; status?: string; approval?: string; kind?: string }[], rows('stashes') as { id: string; name: string }[]),
     finds: (characterId) => findsStoredOf(characterId, { actors, findsSeen: rows('finds_seen'), members: rows('members') as { user_id: unknown; base_role: unknown }[], purses: rows('purses') }),
     requests: rows('requests').map(toRequest),
     marchingOrders: rows('marching_orders').map(toMarchingOrder).sort((a, b) => a.group - b.group),
@@ -248,6 +266,9 @@ export function playersSceneOf(answer: { role?: unknown; parts?: unknown; campai
     townsHere: readTownsHere(rows('scene_town_here') as { group_number: unknown }[]),
     townPieces: readSceneTownPieces(rows('scene_town_pieces')),
     shown: readShownPlaces(rows('known_places_campaign')),
+    visited: readVisitedPlaces(rows('visited_place_names')),
+    // The answer is JSON, typed as the columns public.scene_place_rows says; the reader checks the words themselves.
+    bookRows: readShownBookRows(rows('scene_place_rows') as unknown as ShownBookRowSent[]),
     rules: readPlayersRules(rows('place_rules_for_players')),
     cards: readPlaceCards(rows('place_card_for_players')),
     knowledge: readSharedKnowledge(rows('knowledge_for_players')),

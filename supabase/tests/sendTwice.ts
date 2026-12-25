@@ -13,13 +13,23 @@ export const tagged = (person: Person, type: string, requestId: string) =>
   taggedDb(person.db as unknown as Db, { type, level: 'simple', requestId }) as unknown as World['admin'];
 
 /**
- * Another session at work: it runs `steps` (plpgsql), then keeps what it locked for six seconds. Comes back once it
- * holds; `ended` is when it is done.
+ * Another session at work: it runs `steps` (plpgsql), then keeps what it locked for six seconds, or until a condition
+ * on the sessions, `s` (pg_stat_activity), is true (`until`; it fails when it never is). Comes back once it holds;
+ * `ended` is when it is done.
  */
-export async function holdWhile(steps: string): Promise<{ ended: Promise<unknown> }> {
+export async function holdWhile(steps: string, until?: string): Promise<{ ended: Promise<unknown> }> {
   const mark = `send-twice hold ${crypto.randomUUID()}`;
   let failed: unknown = null;
-  const ended = runSqlLater(sqlTarget(), `do $$ begin /* ${mark} */ ${steps} perform pg_sleep(6); end $$`);
+  const hold =
+    until === undefined
+      ? 'perform pg_sleep(6);'
+      : `for tries in 1..200 loop
+           perform pg_sleep(0.1);
+           perform pg_stat_clear_snapshot();
+           if (select ${until} from pg_stat_activity s where s.pid <> pg_backend_pid()) then return; end if;
+         end loop;
+         raise exception 'The requests never waited as they should.';`;
+  const ended = runSqlLater(sqlTarget(), `do $$ begin /* ${mark} */ ${steps} ${hold} end $$`);
   ended.catch((error: unknown) => (failed = error));
   const sleeping = () =>
     (JSON.parse(runSql(sqlTarget(), `select count(*)::int as n from pg_stat_activity where wait_event = 'PgSleep' and query like '%${mark}%'`)) as { n: number }[])[0]!.n;

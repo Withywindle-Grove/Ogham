@@ -1,24 +1,24 @@
 // @vitest-environment jsdom
-// sf-16 (plan dec-scene-feedback; page 44, EP1 and TR1, approved 2026-11-26; ⚑ 7, "Behind the arrow"): Edit piece on
-// the GM's place page, on the stand-in database. Invented places and words only. In plain words:
-//   * a tap on any piece's words never opens the form (a Treasure piece's words open its find sheet instead);
-//   * on a piece with nothing to send, the arrow opens Edit piece at once: the words first, then Kind, then "Remove
-//     this piece", and "Save" alone in the foot, the one accent; a Treasure piece's sheet opens it from its edit row;
+// sf-16 (plan dec-scene-feedback; page 44, EP1 and TR1, approved 2026-11-26; ⚑ 7, "Behind the arrow"): Edit piece from
+// the GM's place page, on the stand-in database (the old rows of a place went with the old place card, #1693). Invented
+// places and words only. In plain words:
+//   * the form opens from "Edit the piece's words", the last row of a person's sheet and of Treasure here, which a box of
+//     the book's words opens; the box itself never opens the form;
+//   * the words first, then Kind, then "Remove this piece", and "Save" alone in the foot, the one accent;
 //   * "Kind" unfolds its seven kinds in place, the picked one ticked, and a pick folds them again;
-//   * "Remove this piece" takes the piece off with an Undo toast; Save changes it with no toast;
+//   * "Remove this piece" takes the piece off with an Undo toast; Save changes it with no toast, says before it who sees a
+//     shown piece change, and refuses a piece with no words;
 //   * the X with something changed closes and says "Changes dropped.", whose Undo opens the form again with the words as
 //     typed; the X with nothing changed only closes.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { forgetPackPlaces, loadGroupPlaces, PIECE_KIND_WORDS, PIECE_KINDS, setPlace, type GroupPlace } from '../modules/expedition/placePlay.ts';
+import { forgetPackPlaces, loadGroupPlaces, PIECE_KIND_WORDS, PIECE_KINDS, setPlace, showPiece } from '../modules/expedition/placePlay.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { openFromBox, ScenePlace } from '../testing/scenePlace.tsx';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { createAppRegistry } from './commandRegistry.ts';
-import { GmPlacePage } from './GmPlacePage.tsx';
-import { SceneWaitingProvider } from './sceneWaiting.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -31,52 +31,60 @@ let gmId: string;
 let campaign: string;
 const gm = (): CurrentUser => ({ id: gmId, roles: { [campaign]: 'gm' } }) as CurrentUser;
 
-const SAYS = 'Nets hang to dry over a cold brazier.';
-/** The Bronze ring's Give… (fxl-1), where its arrow stood. */
-const GIVE = 'Bronze ring: give its things';
+/** The words of Old Harl's piece, as the pack writes them. */
+const SAYS = 'A ferryman asleep on a coil of rope.';
 const SHED = {
   id: 'net-shed',
   name: 'The net shed',
   key: '3',
   type: 'area',
-  playerView: { text: SAYS },
-  treasure: [{ text: 'Bronze ring' }],
+  playerView: { text: 'Nets hang to dry over a cold brazier.', people: [{ npcId: 'old-harl', description: SAYS }] },
+  hoards: [{ name: 'Crate', text: 'Eight flasks of lamp oil, dry.' }],
+  treasure: [{ text: 'Lamp oil', qty: 8, hoard: 'Crate' }],
+  gm: {
+    text: {
+      blocks: [
+        { title: 'Old Harl', box: [{ p: 'He sleeps through the tide.' }], tap: { npc: 'old-harl' } },
+        { title: 'Crate', box: [{ p: 'It is nailed shut.' }], tap: { hoard: 'Crate' } },
+      ],
+    },
+  },
 };
 
-async function atShed(): Promise<{ trip: string; row: GroupPlace }> {
+/** The place page at the net shed; `shown`: with Old Harl's piece shown to the party. */
+async function page(shown = false) {
+  const entry = (kind: string, id: string, name: string, data: unknown) => world.tables.library_entries.push({ id: `entry-${id}`, pack_id: 'pack-reed', kind, pack_entry_id: id, name, data });
   world.tables.packs.push({ id: 'pack-reed', owner_user_id: gmId, campaign_id: null, name: 'The Reed Marches', kind: 'adventure', version: '1', format_version: 4, source: '', notes: '', extra_meta: {} });
   world.tables.campaign_packs.push({ id: 'cp-reed', campaign_id: campaign, pack_id: 'pack-reed', pack_name: 'The Reed Marches', option_choices: {}, priority: 1 });
-  world.tables.library_entries.push({ id: 'entry-net-shed', pack_id: 'pack-reed', kind: 'location', pack_entry_id: SHED.id, name: SHED.name, data: SHED });
+  entry('location', SHED.id, SHED.name, SHED);
+  entry('npc', 'old-harl', 'Old Harl', { id: 'old-harl' });
   const started = (await world.db.rpc('start_expedition' as never, { campaign, mode_id: 'dungeon' } as never)) as unknown as { data: { id: string } | null };
   const trip = started.data!.id;
   const moved = await runCommand(registry, world.db, gm(), setPlace, { campaignId: campaign, group: 1, name: '', packEntry: { packId: 'pack-reed', packEntryId: SHED.id, name: SHED.name, data: SHED } });
   if (!moved.ok) throw new Error(moved.message);
-  return { trip, row: (await loadGroupPlaces(world.db, campaign, trip))!.get(1)! };
-}
-
-/** The page, read again after each change (as the Scene does), so an edit or a removal shows on the card. */
-async function page() {
-  const { trip, row } = await atShed();
-  function Page() {
-    const [now, setNow] = useState(row);
-    const changed = () => void loadGroupPlaces(world.db, campaign, trip).then((rows) => setNow(rows!.get(1)!));
-    return <GmPlacePage db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} group={1} groupLabel={null} row={now} checks={[]} recent={[]} onChanged={changed} />;
+  const read = async () => (await loadGroupPlaces(world.db, campaign, trip))!.get(1)!;
+  if (shown) {
+    const row = await read();
+    const done = await runCommand(registry, world.db, gm(), showPiece, { campaignId: campaign, row, piece: row.pieces.find((p) => p.text === SAYS)! });
+    if (!done.ok) throw new Error(done.message);
   }
   render(
     <ToastHost>
-      <SceneWaitingProvider>
-        <Page />
-      </SceneWaitingProvider>
+      <ScenePlace db={world.db} user={gm()} campaign={{ id: campaign, name: 'The Ash Barrows', role: 'gm', line: null }} expeditionId={trip} row={await read()} />
     </ToastHost>,
   );
-  // The Treasure piece opens once the setting is read: Give… stands where its arrow stood (fxl-1).
-  await waitFor(() => expect(within(piece('Bronze ring')).queryByRole('button', { name: GIVE })).not.toBeNull());
 }
 
-/** A piece's row on the card, by the words it starts with. */
-const piece = (words: string): HTMLElement => [...document.querySelectorAll<HTMLElement>('.place-page__piece')].find((li) => li.textContent?.startsWith(words))!;
 const form = (): HTMLElement => screen.getByRole('dialog', { name: 'Edit piece' });
 const field = (): HTMLTextAreaElement => within(form()).getByLabelText('What players will see');
+const save = () => userEvent.click(within(form()).getByRole('button', { name: 'Save' }));
+/** Old Harl's piece as it is stored. */
+const his = () => world.tables.place_pieces.find((p) => p.kind === 'person' || p.body === SAYS)!;
+const editRow = (sheet: HTMLElement) => userEvent.click(within(sheet).getByRole('button', { name: "Edit the piece's words" }));
+/** Edit piece on Old Harl's words, through his box and his sheet. */
+const editHim = async () => editRow(await openFromBox('Open Old Harl', 'Old Harl'));
+/** Edit piece on the crate's words, through its box and Treasure here. */
+const editCrate = async () => editRow(await openFromBox('Open the treasure: Crate', 'Treasure here'));
 
 beforeEach(() => {
   world = createFakeDb();
@@ -87,46 +95,44 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Edit piece behind the arrow (sf-16)', () => {
-  // Purpose: a tap on any piece's words never opens the form: the description's words do nothing, and a Treasure
-  // piece's words do nothing either (fxl-1); its Give… opens its find sheet.
-  it("a tap on a piece's words never opens the form", async () => {
+describe('Edit piece behind the edit row (sf-16)', () => {
+  // Purpose: a tap on a box never opens the form: a person's opens their sheet, a hoard's opens Treasure here.
+  it('a tap on a box never opens the form', async () => {
     await page();
-    await userEvent.click(piece(SAYS).querySelector<HTMLElement>('.place-page__piece-words')!);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(piece(SAYS)).queryByRole('button', { name: new RegExp(`^${SAYS}`) })).toBeNull();
-    await userEvent.click(piece('Bronze ring').querySelector<HTMLElement>('.place-page__piece-words')!);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
+    const him = await openFromBox('Open Old Harl', 'Old Harl');
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'To the party stash' })).toBeTruthy();
+    await userEvent.click(within(him).getByRole('button', { name: 'Close' }));
+    const crate = await openFromBox('Open the treasure: Crate', 'Treasure here');
+    expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
+    expect(within(crate).getByRole('button', { name: 'Give 8 lamp oil' })).toBeTruthy();
   });
 
-  // Purpose: on a piece with nothing to send, the arrow opens Edit piece at once: the words first, Kind, Remove this
-  // piece, and Save alone in the foot, the one accent (no Cancel).
-  it('the arrow opens the form at once: the words, Kind, Remove this piece, Save alone in the foot', async () => {
+  // Purpose: the edit row opens Edit piece at once: the words first, Kind, Remove this piece, and Save alone in the foot,
+  // the one accent (no Cancel).
+  it('the edit row opens the form at once: the words, Kind, Remove this piece, Save alone in the foot', async () => {
     await page();
-    await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
+    await editHim();
     expect(field().value).toBe(SAYS);
-    const kind = within(form()).getByRole('button', { name: 'Kind Description' });
+    const kind = within(form()).getByRole('button', { name: 'Kind Someone here' });
     const remove = within(form()).getByRole('button', { name: 'Remove this piece' });
-    const save = within(form()).getByRole('button', { name: 'Save' });
+    const saves = within(form()).getByRole('button', { name: 'Save' });
     expect(field().compareDocumentPosition(kind) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(kind.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(kind.querySelector('.edit-piece__mark svg')).not.toBeNull();
     expect(kind.querySelectorAll('svg')).toHaveLength(1);
-    const foot = save.closest('.dialog__actions') as HTMLElement;
-    expect(within(foot).getAllByRole('button')).toEqual([save]);
+    const foot = saves.closest('.dialog__actions') as HTMLElement;
+    expect(within(foot).getAllByRole('button')).toEqual([saves]);
     expect(form().querySelectorAll('.button-primary, .stacked-button--primary')).toHaveLength(1);
     expect(within(form()).queryByRole('button', { name: 'Cancel' })).toBeNull();
+    // His piece is hidden, so nothing says that players see the change.
+    expect(within(form()).queryByText(/players see the change/)).toBeNull();
   });
 
-  // Purpose: a Treasure piece's sheet opens the same form from its last row.
-  it("a Treasure piece's sheet opens the form from its edit row", async () => {
+  // Purpose: Treasure here opens the same form from its last row, on the hoard's own words.
+  it('Treasure here opens the form from its edit row', async () => {
     await page();
-    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: "Edit the piece's words" }));
-    expect(field().value).toBe('Bronze ring');
+    await editCrate();
+    expect(field().value).toContain('Eight flasks of lamp oil, dry.');
     expect(within(form()).getByRole('button', { name: 'Kind Treasure' })).toBeTruthy();
   });
 
@@ -134,15 +140,15 @@ describe('Edit piece behind the arrow (sf-16)', () => {
   // row's new word; Save stores it with no toast (page 92 part 2, 92-7: the change shows in place).
   it('Kind unfolds its seven kinds in place; a pick folds them; Save keeps it with no toast', async () => {
     await page();
-    await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
-    const kind = within(form()).getByRole('button', { name: 'Kind Description' });
+    await editHim();
+    const kind = within(form()).getByRole('button', { name: 'Kind Someone here' });
     expect(kind.getAttribute('aria-expanded')).toBe('false');
     await userEvent.click(kind);
     expect(kind.getAttribute('aria-expanded')).toBe('true');
     const options = within(form()).getAllByRole('button', { pressed: undefined }).filter((b) => b.classList.contains('edit-piece__option'));
     expect(options.map((o) => o.textContent)).toEqual(PIECE_KINDS.map((k) => PIECE_KIND_WORDS[k]));
-    expect(options.filter((o) => o.getAttribute('aria-pressed') === 'true').map((o) => o.textContent)).toEqual(['Description']);
-    expect(options[0]!.querySelector('svg')).not.toBeNull();
+    expect(options.filter((o) => o.getAttribute('aria-pressed') === 'true').map((o) => o.textContent)).toEqual(['Someone here']);
+    expect(options[2]!.querySelector('svg')).not.toBeNull();
     expect(options[1]!.querySelector('svg')).toBeNull();
     // In place: inside the form, between the Kind row and Remove this piece; no Back.
     expect(kind.compareDocumentPosition(options[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -151,88 +157,101 @@ describe('Edit piece behind the arrow (sf-16)', () => {
     await userEvent.click(within(form()).getByRole('button', { name: 'Clue' }));
     expect(form().querySelector('.edit-piece__option')).toBeNull();
     expect(within(form()).getByRole('button', { name: 'Kind Clue' }).getAttribute('aria-expanded')).toBe('false');
-    await userEvent.click(within(form()).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(world.tables.place_pieces.find((p) => p.body === SAYS)?.kind).toBe('clue'));
+    await save();
+    await waitFor(() => expect(his().kind).toBe('clue'));
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
     expect(screen.queryByText(`Piece changed: ${SAYS}`)).toBeNull();
     expect(document.querySelector('.toast')).toBeNull();
   });
 
-  // Purpose: Remove this piece takes the piece off the card with an Undo toast, and Undo brings it back.
+  // Purpose (moved from the old card's tests, #1693): a shown piece says before the save who sees the change; Save keeps
+  // the new words, and the form opened again reads them.
+  it('a shown piece says who sees the change; Save keeps the new words', async () => {
+    await page(true);
+    await editHim();
+    expect(within(form()).getByText('Shown to the party now, players see the change as you save it.')).toBeTruthy();
+    await userEvent.clear(field());
+    await userEvent.type(field(), 'A ferryman, awake now.');
+    await save();
+    await waitFor(() => expect(his().body).toBe('A ferryman, awake now.'));
+    expect(document.querySelector('.toast')).toBeNull();
+    await editHim();
+    await waitFor(() => expect(field().value).toBe('A ferryman, awake now.'));
+  });
+
+  // Purpose (moved from the old card's tests, #1693): Save with nothing typed says so, keeps the form and the piece.
+  it('Save with nothing typed says so and keeps the piece', async () => {
+    await page();
+    await editHim();
+    await userEvent.clear(field());
+    await save();
+    expect(await screen.findByText('Write what players will see.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Edit piece', hidden: true })).toBeTruthy();
+    expect(his().body).toBe(SAYS);
+  });
+
+  // Purpose: Remove this piece takes the piece off with an Undo toast, his sheet then has no words to edit, and Undo
+  // brings it back.
   it('Remove this piece removes it with an Undo toast', async () => {
     await page();
-    await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
+    await editHim();
     await userEvent.click(within(form()).getByRole('button', { name: 'Remove this piece' }));
     await screen.findByText(`Piece removed: ${SAYS}`);
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
-    await waitFor(() => expect(piece(SAYS)).toBeUndefined());
+    const pieces = async () => (await loadGroupPlaces(world.db, campaign, String(world.tables.expeditions[0]!.id)))!.get(1)!.pieces.map((p) => p.text);
+    await waitFor(async () => expect(await pieces()).not.toContain(SAYS));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(piece(SAYS)).toBeTruthy());
+    await waitFor(async () => expect(await pieces()).toContain(SAYS));
+    await editHim();
+    expect(field().value).toBe(SAYS);
   });
 
   // Purpose: the X with words changed closes the form and says "Changes dropped." with Undo; the Undo opens the form
   // again with the words (and kind) as typed; nothing was saved.
   it('the X with words changed: "Changes dropped.", and Undo opens it again as typed', async () => {
     await page();
-    await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
+    await editHim();
     await userEvent.clear(field());
-    await userEvent.type(field(), 'Nets, and a cold brazier with a gull on it.');
-    await userEvent.click(within(form()).getByRole('button', { name: 'Kind Description' }));
+    await userEvent.type(field(), 'A ferryman with a gull on his hat.');
+    await userEvent.click(within(form()).getByRole('button', { name: 'Kind Someone here' }));
     await userEvent.click(within(form()).getByRole('button', { name: 'Hazard' }));
     await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
     await screen.findByText('Changes dropped.');
-    expect(world.tables.place_pieces.find((p) => p.body === SAYS)?.kind).toBe('description');
+    expect([his().kind, his().body]).toEqual(['person', SAYS]);
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(field().value).toBe('Nets, and a cold brazier with a gull on it.');
+    expect(field().value).toBe('A ferryman with a gull on his hat.');
     expect(within(form()).getByRole('button', { name: 'Kind Hazard' })).toBeTruthy();
-    // Closed and opened again from the arrow, it starts from the piece's own words: the dropped words were used once.
+    // Closed and opened again from his sheet, it starts from the piece's own words: the dropped words were used once.
     await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
     await screen.findByText('Changes dropped.');
-    await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
+    await editHim();
     expect(field().value).toBe(SAYS);
   });
 
-  // Purpose: "Changes dropped."'s Undo can never put the dropped words over another piece's form: the tap that opens
+  // Purpose: "Changes dropped."'s Undo can never put the dropped words over another piece's form: the tap on the way to
   // that form closes the toast (any tap elsewhere, page 92 part 2, ⚑ 9), and the form keeps the words typed in it
   // (the local review of #120, finding 6).
-  it("the tap that opens another piece's form closes the toast, and that form keeps its words", async () => {
+  it("the tap that leads to another piece's form closes the toast, and that form keeps its words", async () => {
     await page();
-    await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
+    await editHim();
     await userEvent.type(field(), ' And gulls.');
     await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
     await screen.findByText('Changes dropped.');
-    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
+    const crate = await openFromBox('Open the treasure: Crate', 'Treasure here');
     expect(screen.queryByText('Changes dropped.')).toBeNull();
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: "Edit the piece's words" }));
+    await editRow(crate);
     await userEvent.clear(field());
-    await userEvent.type(field(), 'A green bronze ring');
+    await userEvent.type(field(), 'A green crate');
     expect(screen.queryByRole('button', { name: 'Undo', hidden: true })).toBeNull();
-    expect(field().value).toBe('A green bronze ring');
+    expect(field().value).toBe('A green crate');
     expect(within(form()).getByRole('button', { name: 'Kind Treasure' })).toBeTruthy();
-  });
-
-  // Purpose: while Edit piece or a find sheet is open, its own button is the accent and Move on is plain; closed, Move on
-  // is the accent again (page 44, TR1's note; the local review of #120, finding 3).
-  it('Move on is plain while Edit piece or a find sheet is open', async () => {
-    await page();
-    const moveOn = () => document.querySelector<HTMLElement>('.place-page__move')!;
-    expect(moveOn().className).toContain('button-primary');
-    await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
-    expect(moveOn().className).toContain('button-secondary');
-    expect(document.querySelectorAll('.button-primary, .stacked-button--primary')).toHaveLength(1);
-    await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
-    expect(moveOn().className).toContain('button-primary');
-    await userEvent.click(within(piece('Bronze ring')).getByRole('button', { name: GIVE }));
-    expect(moveOn().className).toContain('button-secondary');
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Close/ }));
-    expect(moveOn().className).toContain('button-primary');
   });
 
   // Purpose: the X with nothing changed only closes: no toast.
   it('the X with nothing changed only closes', async () => {
     await page();
-    await userEvent.click(within(piece(SAYS)).getByRole('button', { name: `Edit piece: ${SAYS}` }));
+    await editHim();
     await userEvent.click(within(form()).getByRole('button', { name: /Close/ }));
     expect(screen.queryByRole('dialog', { name: 'Edit piece' })).toBeNull();
     expect(screen.queryByText('Changes dropped.')).toBeNull();

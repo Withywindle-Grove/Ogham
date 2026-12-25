@@ -170,9 +170,11 @@ export function ButtonRow<T extends string>({
   onChange,
   small = false,
   sides = false,
+  even = false,
   grid = false,
   tick = false,
   answers = false,
+  joined = false,
   reaction = false,
 }: {
   label: string;
@@ -180,13 +182,15 @@ export function ButtonRow<T extends string>({
    * `range` and `meaning`: a reaction row's two lines of words (the `reaction` variant only). `icon`: the option's icon
    * from the app's set, at the left of its word (09 `la-1130-icon-left`; training's Alone and With a mentor, #1330).
    */
-  options: { value: T; label: string; range?: string; meaning?: string | null; icon?: SetIconName }[];
+  options: { value: T; label: string; range?: string; meaning?: string | null; icon?: IconName | SetIconName }[];
   value: T | null;
   onChange: (value: T) => void;
   /** The small secondary size (still 44 px tall): the Magic section's tabs when full size would take more than two rows (sr-4). */
   small?: boolean;
   /** The two-sided switch (ds-1d): the sides joined, the chosen one marked by the selected wash, the accent edge and a bold name, no tick. */
   sides?: boolean;
+  /** Variant **even** (with `sides`; #1680; page 97, 97-G11 and 97-G47): the sides equal parts of the row's whole width, a line between them. */
+  even?: boolean;
   /**
    * Variant **grid** (fx2-24; page 72, 72-G1, P5): two equal columns of buttons 8 px apart, each 44 px tall or more, a
    * name wrapping inside its button; an odd last one alone at the left; the chosen one the selected wash, edge and a bold name.
@@ -201,13 +205,18 @@ export function ButtonRow<T extends string>({
    */
   answers?: boolean;
   /**
-   * Variant **reaction rows** (with `answers`; the encounter's Actions sheet, EN3b; page 65, 65-6, 65-12 D): always the
-   * vertical list, each answer two lines of words, the row's range at its left, its result in bold and its meaning
-   * under it, each row 52 px or more.
+   * Variant **joined answers** (with `answers`; the encounter's sheets, #1678; page 97, 97-G14 and 97-G16): the answers one
+   * pill, a line between. Without `answers`, **joined choice** (Start expedition's Way of exploring, #1695; 97-G55): the same
+   * pill for a choice, the chosen one the selected wash, a 2 px edge and a bold name; the vertical list where a name does not fit.
+   */
+  joined?: boolean;
+  /**
+   * Variant **reaction rows** (with `answers`; the encounter's Reaction sheet, EN3b; page 97, 97-G17, #1678): always the
+   * vertical list, each answer its range at the left, then its result in bold and its meaning on one line of words.
    */
   reaction?: boolean;
 }) {
-  const [listRef, measuredList] = useAnswerList(answers && !reaction, options.map((o) => o.label).join('\u0000'));
+  const [listRef, measuredList] = useAnswerList((answers || joined) && !reaction, options.map((o) => o.label).join('\u0000'));
   const list = measuredList || reaction;
   if (answers && reaction) {
     return (
@@ -216,7 +225,7 @@ export function ButtonRow<T extends string>({
           <button key={o.value} type="button" className="button-secondary" aria-label={[o.range, o.label, o.meaning].filter(Boolean).join(', ')} onClick={() => onChange(o.value)}>
             <span className="button-row__range">{o.range}</span>
             <span className="button-row__words">
-              <span className="button-row__result">{o.label}</span>
+              <span className="button-row__result">{o.label}</span>{' '}
               {o.meaning && <span className="button-row__meaning">{o.meaning}</span>}
             </span>
           </button>
@@ -224,11 +233,11 @@ export function ButtonRow<T extends string>({
       </div>
     );
   }
-  if (answers) {
+  if (answers || joined) {
     return (
-      <div ref={listRef} className={`button-row button-row--answers${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
+      <div ref={listRef} className={`button-row button-row--answers${joined ? ' button-row--joined' : ''}${list ? ' button-row--list' : ''}`} role="group" aria-label={label}>
         {options.map((o) => (
-          <button key={o.value} type="button" className="button-secondary" onClick={() => onChange(o.value)}>
+          <button key={o.value} type="button" className="button-secondary" aria-pressed={answers ? undefined : value === o.value} onClick={() => onChange(o.value)}>
             {o.label}
           </button>
         ))}
@@ -236,7 +245,7 @@ export function ButtonRow<T extends string>({
     );
   }
   return (
-    <div className={`button-row${sides ? ' button-row--switch' : grid ? ' button-row--grid' : ''}`} role="group" aria-label={label}>
+    <div className={`button-row${sides ? ` button-row--switch${even ? ' button-row--even' : ''}` : grid ? ' button-row--grid' : ''}`} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" className={small ? 'button-secondary button-secondary--small' : 'button-secondary'} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
           {tick && value === o.value && <span aria-hidden="true">✓ </span>}
@@ -362,12 +371,13 @@ export function ToggleButton({ label, on, onChange, glow = false }: { label: str
  * where the row beside it already says what it turns (a light's lit or out).
  * Variant **favoured switch** (MP-6 #994; page 84, 84-N2b): on, the track glows gold (`--glow-favoured`), the patron's
  * favour; the GM's "Favoured" in the patron's pop-up.
+ * Variant **boxed switch** (#1680; page 97, 97-G24): the row in a box of its own, the name bold, for switches side by side.
  */
 export function Switch(
-  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
+  props: { on: boolean; onChange: (on: boolean) => void; favoured?: boolean; boxed?: boolean } & ({ label: ReactNode; bare?: false } | { label: string; bare: true }),
 ) {
   const { on, onChange } = props;
-  const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}`;
+  const className = `switch${props.bare ? ' switch--bare' : ''}${props.favoured ? ' switch--favoured' : ''}${props.boxed ? ' switch--boxed' : ''}`;
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={props.bare ? props.label : undefined} className={className} onClick={() => onChange(!on)}>
       {!props.bare && <span className="switch__name">{props.label}</span>}
@@ -1332,10 +1342,12 @@ export function Toast({
  * The phone's sticky bottom bar for the one primary action (top right on tablet). `phone` keeps the phone look at any
  * width. Variant `stacked` (the stacked foot; page 96, frames 96-1B and 96-P1, approved 2026-12-21): on every width, the
  * pop-up's own sticky foot (`.dialog__actions`), its buttons stacked, full width and one height, in code order (Not now,
- * then the accent). It must be the pop-up's last child, so it stays in view while the rest scrolls (the Give, Move and
- * Drop sheets, `MoveSheet`).
+ * then the accent). It must be the pop-up's last child, so it stays in view while the rest scrolls (the Move and Drop
+ * sheets, `MoveSheet`). Variant `pair` (page 97, 97-G27; #1672): the same foot with its buttons side by side, stacked on
+ * a phone (the Give sheet; one button alone takes the whole width, Treasure here).
  */
-export function ActionBar({ children, phone = false, stacked = false }: { children: ReactNode; phone?: boolean; stacked?: boolean }) {
+export function ActionBar({ children, phone = false, stacked = false, pair = false }: { children: ReactNode; phone?: boolean; stacked?: boolean; pair?: boolean }) {
+  if (pair) return <div className="dialog__actions action-bar--stacked action-bar--pair">{children}</div>;
   if (stacked) return <div className="dialog__actions action-bar--stacked">{children}</div>;
   return <div className={`action-bar${phone ? ' action-bar--phone' : ''}`}>{children}</div>;
 }
@@ -1372,7 +1384,7 @@ export function ChoiceCard({ title, summary, onChoose }: { title: string; summar
  * and a quiet summary under it, the whole card one tap target. On a phone the › sits at the card's right edge, centred
  * (long names wrap in the text column); from 600 px it follows the summary. `label` is what a screen reader hears.
  */
-export function OpenCard({ title, summary, label, onOpen, icon, className }: { title: string; summary: string; label: string; onOpen: () => void; icon?: IconName; /** A class added to the card (the reveal glow, spd-4). */ className?: string }) {
+export function OpenCard({ title, summary, label, onOpen, icon, className }: { title: string; summary: string; label: string; onOpen: () => void; icon?: IconName | SetIconName; /** A class added to the card (the reveal glow, spd-4). */ className?: string }) {
   // The **icon** variant (the players' place card's rows, P4; frames PR4 and PL1b): the icon at the left, the title in the
   // heading type, the chevron at the right edge at every width.
   return (

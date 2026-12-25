@@ -122,26 +122,50 @@
   min-width: 0;
 }
 
+/* The weather's own lines (97-G8, 97-H7), the first on the ✕'s row. The ✕ is taller than a line and the head has air
+   under it, so both give way: every line stands the same space from the next. */
+.weather-sheet__now > .book-line,
+.dialog__head:has(+ .weather-sheet > .weather-sheet__now) .book-line {
+  font-size: var(--text-weather-line);
+  line-height: var(--line-body);
+}
+
+.dialog__head:has(+ .weather-sheet > .weather-sheet__now) {
+  margin-block-end: 0;
+}
+
+.dialog__head:has(+ .weather-sheet > .weather-sheet__now) > .close-button {
+  margin-block-end: calc(0px - var(--space-4));
+}
+
 /* The lines are spaced by the column's gap alone, not a paragraph's own margins. */
 .weather-sheet__now > p {
   margin: 0;
 }
 
-/* The GM's sheet: a label or a button with its ⓘ beside it (#1133 C-49, C-50), the ⓘ's 44 px reach kept out of
-   the label's line. */
-.weather-sheet__label {
+/* The GM's sheet (#1677): the lines on the ✕'s row keep the sheet's own spacing, and Change weather its own width. */
+.weather-sheet__change {
+  align-self: flex-start;
+}
+
+/* More air over the button than between the lines (97-G8, 97-H7). */
+.weather-sheet__now > .weather-sheet__change {
+  margin-block-start: var(--space-2);
+}
+
+/* The Roll row with its ⓘ beside it (#1133 C-49, C-50), the ⓘ's 44 px reach kept out of the line. */
+.weather-sheet__roll {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
 }
 
-.weather-sheet__label .info-button {
+.dialog__first-row > .weather-sheet__roll {
+  padding-block-start: var(--space-2);
+}
+
+.weather-sheet__roll .info-button {
   margin-block: calc(var(--space-3) * -1);
-  /* The ⓘ keeps its own face, not the label's small capitals (review 5 of PR 1443, nit 4). */
-  font-family: var(--font-body);
-  font-variant: normal;
-  letter-spacing: normal;
-  text-transform: none;
 }
 
 .weather-sheet__season {

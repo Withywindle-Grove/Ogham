@@ -15,13 +15,17 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { allFails, formatReport, MOVED_SCREENS, REQUEST_DELAY_MS, sizes, tally, tapMs } from './perf-count.mjs';
+import { doorsFails } from './perf-doors.mjs';
 import { dungeonLines, dungeonResult, dungeonTaps } from './perf-dungeon.mjs';
 import { timeGmEncounter } from './perf-encounter.mjs';
-import { delayed, menu, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
+import { delayed, menu, openStep, timeReopens, timeTap, turnTwo } from './perf-shown.mjs';
 import { activity, envFromStatus, startApp as serveApp } from './perf-app.mjs';
+import { readyToGive } from './perf-give.mjs';
+import { seedHook } from './perf-hook.mjs';
 
 export { envFromStatus };
 import { timeRead } from './perf-read-time.mjs';
+import { departStart, openDepart } from '../tests/layout/depart.ts';
 import { openTab } from '../tests/layout/playerTabs.ts';
 
 const MAIN_PROJECT_REF = 'nplkqwzjdprpgpklatji';
@@ -31,10 +35,10 @@ const stop = (message) => {
   throw new PerfStop(message);
 };
 
-/** The seven devices: who each is and which screen it shows. Player n is the nth of PLAYERS. */
+/** The seven devices: who each is and which screen it shows. Player n is the nth of PLAYERS. The one with `firstOpen` has a sent hook, and is held to that count on its first open (N15). */
 export const DEVICES = [
   { id: 'gm', screen: 'gm-scene', player: null },
-  { id: 'scene-1', screen: 'players-scene', player: 0 },
+  { id: 'scene-1', screen: 'players-scene', player: 0, firstOpen: 14 },
   { id: 'scene-2', screen: 'players-scene', player: 1 },
   { id: 'scene-3', screen: 'players-scene', player: 2 },
   { id: 'player-1', screen: 'player-tab', player: 3 },
@@ -259,17 +263,9 @@ async function drive({ devices, quiet }, home, world) {
   // Not counted: the GM starts a session and an expedition, so Next turn is there.
   const setupAt = Date.now();
   await gm.getByRole('button', { name: 'Start session' }).click();
-  await gm.getByRole('button', { name: 'Depart' }).click();
-  const sheet = gm.getByRole('dialog', { name: /Depart$/ });
-  const unpicked = sheet.getByRole('button', { name: 'Where?: Pick a Location' });
-  if ((await unpicked.count()) > 0) {
-    await unpicked.click();
-    await gm.getByRole('button', { name: /^Other: / }).click();
-    await gm.getByRole('textbox', { name: "A place that isn't listed" }).fill(PLACE);
-    await gm.getByRole('button', { name: 'Set place' }).click();
-  }
-  await sheet.getByRole('button', { name: 'Start' }).click();
-  await gm.getByRole('button', { name: 'Next turn' }).waitFor({ timeout: 30_000 });
+  await openDepart(gm);
+  await departStart(gm, PLACE);
+  const nextTurn = await openStep(gm); // Move on's own tap is not counted
   await quiet('the expedition starting');
 
   // Next turn, timed (spd-2): on the GM's Scene from his tap, and on each players' Scene, which shows the turn.
@@ -277,16 +273,14 @@ async function drive({ devices, quiet }, home, world) {
   const turnWatched = devices
     .filter(({ screen }) => screen === 'gm-scene' || screen === 'players-scene')
     .map(({ id, screen, page }) => ({ mark: turnTwo(page), step: { step: 'next-turn', words: 'Next turn', kind: id === 'gm' ? 'tap' : 'change', device: id, screen } }));
-  const shown = await timeTap(gm, () => gm.getByRole('button', { name: 'Next turn' }).click(), turnWatched);
+  const shown = await timeTap(gm, () => nextTurn.click(), turnWatched);
   await turnTwo(gm).waitFor({ timeout: 30_000 });
   await quiet('Next turn');
 
   const moveAt = Date.now();
-  await packer.getByRole('button', { name: new RegExp(`^${GIVEN_ITEM}`) }).first().click();
-  await packer.getByRole('button', { name: 'Give to', exact: true }).click();
   const gave = packer.getByText(new RegExp(`^Gave ${GIVEN_ITEM}`));
-  const give = () => packer.getByRole('dialog', { name: `Give ${GIVEN_ITEM}` }).getByRole('button', { name: /^Give to / }).first().click();
-  shown.push(...(await timeTap(packer, give, [{ mark: gave, step: { step: 'give', words: 'Give an item', kind: 'tap', device: 'pack-1', screen: 'pack-tab' } }])));
+  const give = await readyToGive(packer, GIVEN_ITEM);
+  shown.push(...(await timeTap(packer, () => give.click(), [{ mark: gave, step: { step: 'give', words: 'Give an item', kind: 'tap', device: 'pack-1', screen: 'pack-tab' } }])));
   await gave.first().waitFor({ timeout: 30_000 });
   await quiet('the move');
   // Each screen opened again (spd-2), timed only: its requests are counted in no phase.
@@ -295,7 +289,7 @@ async function drive({ devices, quiet }, home, world) {
 
   // The GM's encounter taps (ST4, #1204), timed only (scripts/perf-encounter.mjs).
   if (world) shown.push(...(await timeGmEncounter(gm, world, quiet, resolve(STOPPED_DIR))));
-  const dungeon = world ? await dungeonTaps(devices, quiet, world) : null; // last, reported only (scripts/perf-dungeon.mjs)
+  const dungeon = world ? await dungeonTaps(devices, quiet, world, CAMPAIGN) : null; // last (scripts/perf-dungeon.mjs)
   return { openAt, setupAt, turnAt, moveAt, reopenAt, shown, dungeon };
 }
 
@@ -310,7 +304,7 @@ export function resultOf(records, { openAt, setupAt, turnAt, moveAt, reopenAt = 
   return {
     dungeon: dungeonResult(before, dungeon, ids),
     shown,
-    devices: DEVICES.map(({ id, screen }) => ({ id, screen })),
+    devices: DEVICES.map(({ id, screen, firstOpen }) => ({ id, screen, ...(firstOpen ? { firstOpen } : {}) })),
     phases: {
       open: tally(before(setupAt), { at: openAt, devices: ids }),
       turn: tally(before(moveAt), { at: turnAt, devices: ids }),
@@ -322,7 +316,7 @@ export function resultOf(records, { openAt, setupAt, turnAt, moveAt, reopenAt = 
 }
 
 /** The real steps; the tests give their own to check the order and that the campaign is always removed. */
-export const perfRunSteps = { buildWorld, tearDown, startApp: (project) => serveApp(project, stop), openDevices, drive, timeRead };
+export const perfRunSteps = { buildWorld, tearDown, startApp: (project) => serveApp(project, stop), openDevices, drive, timeRead, seedHook };
 
 /** When the drive stops: what each device shows, printed, with its picture saved under STOPPED_DIR. */
 async function describeStop(browsers, log) {
@@ -344,6 +338,7 @@ export async function run({ argv, env, log = console.log, steps = perfRunSteps }
   mkdirSync(out, { recursive: true });
   const world = await steps.buildWorld(project);
   try {
+    await steps.seedHook(project, world, DEVICES.find((d) => d.firstOpen).player);
     const app = await steps.startApp(project);
     try {
       const browsers = await steps.openDevices(args.browser, project, world, { delayMs: REQUEST_DELAY_MS });
@@ -365,7 +360,7 @@ export async function run({ argv, env, log = console.log, steps = perfRunSteps }
         writeFileSync(join(out, 'records.json'), `${JSON.stringify({ times, records: browsers.records }, null, 1)}\n`);
         log(report);
         log(`\nWritten to ${out}`);
-        return { result, fails: allFails(result, MOVED_SCREENS), out };
+        return { result, fails: [...allFails(result, MOVED_SCREENS), ...doorsFails(result.dungeon?.doors)], out };
       } finally {
         await browsers.close();
       }

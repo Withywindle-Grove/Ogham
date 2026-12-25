@@ -182,9 +182,10 @@ describe("the Scene's time part on the campaign store (perf P3a)", () => {
     await waitFor(() => expect(reads.from('reminders')).toBeGreaterThanOrEqual(1));
     expect(reads.rpc('scene_for_players')).toBe(0);
     cleanup();
+    const before = reads.from('reminders');
     scene(t, 'gm', { player: t.sam });
     expect(await screen.findByRole('region', { name: 'Time' })).toBeTruthy();
-    await waitFor(() => expect(reads.rpcSpy).toHaveBeenCalledWith('known_places_campaign', { campaign: t.campaign, as_player: t.sam }));
+    await waitFor(() => expect(reads.from('reminders')).toBeGreaterThan(before));
     expect(reads.rpc('scene_for_players')).toBe(0);
   });
 

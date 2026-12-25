@@ -4,8 +4,10 @@
 // the layout page's own world would need a running expedition and a camp for two sheets that only read a pack. Invented names and rules only (hard rule 2).
 //   camp      a player's camp with firewood and food in the pack: Add firewood from packs, and Cook
 //   activity  a player's activity whose result is counted: Gather reeds
+//   roll      a player's activity rolled on a "2-in-6" skill with two bonuses (#1891; tests/layout/figure-popups-tf.spec.ts)
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
+import { skillOdds } from '../modules/characters/skillOdds.ts';
 import type { ActorFacts } from '../modules/expedition/activities.ts';
 import type { CampRow } from '../modules/expedition/campPlay.ts';
 import { readExploration } from '../modules/expedition/modes.ts';
@@ -40,11 +42,22 @@ const rules = {
           cooking: { portions: 2 },
         },
       },
+      {
+        id: 'watch',
+        name: 'Watching',
+        step: { value: 1, unit: 'day' },
+        procedure: [],
+        movement: { kind: 'budget', name: 'Travel points', unit: 'point' },
+        activities: [
+          { id: 'listen-sluice', name: 'Listen at the sluice', icon: 'search', cost: { budget: 1 }, who: 'one', chance: { skill: 'hear' }, result: 'You hear who is on the far side.', modifiers: [{ when: 'fullDay', add: 1 }, { ifPartyHas: { class: 'lantern-warden' }, add: 1 }] },
+        ],
+      },
     ],
   },
 };
 const exploration = readExploration([rules]);
 const mode = exploration.modes[0]!;
+const watch = exploration.modes[1]!;
 const units = campaignUnits(null, [rules]);
 const setting = settingOfEntries([
   entryOf('rulesSet', rules),
@@ -71,10 +84,13 @@ export function StepperLimitScene({ scene, campaignId }: { scene: string; campai
   });
   const camp: CampRow = { id: 'camp-limits', campaignId, expeditionId: 'e-limits', group: 1, day: 0, quick: false, fireTypeId: 'reed-fire', fireName: 'Reed fire', fuelItem: 'bog-wood', appliedAt: null, createdBy: 'gm' };
   const view = {
-    expeditionId: 'e-limits', mode, rules: exploration, travel: mode.wild.travel!, day: 0, weatherTags: [], tags: new Map(), rows: new Map(), lost: new Map(),
+    expeditionId: 'e-limits', mode: scene === 'roll' ? watch : mode, rules: exploration, travel: mode.wild.travel!, day: 0, weatherTags: [], tags: new Map(), rows: new Map(), lost: new Map(),
     travellers: new Map([[1, [{ ...reed, ownerUserId: 'sam', speed: 20 }]]]), gettingLost: { enabled: false }, units, season: null, choices: {},
   } as unknown as TravelView;
-  const actor: ActorFacts = { ...reed, skills: new Set(), items: new Set() };
+  const actor: ActorFacts = {
+    ...reed, skills: new Set(['hear']), items: new Set(), classId: 'lantern-warden', className: 'Lantern Warden',
+    skillShown: new Map([['hear', { name: 'Hear noise', ...skillOdds(2, 'd6'), chance: { hits: 2, sides: 6 } }]]),
+  };
   const bundle = { item: { libraryEntryId: 'entry-reed-bundle', name: 'Reed bundle', category: 'goods', weightCoin: null, slots: 1, stack: 10 }, bundle: 1, unitName: null };
   return (
     <ToastHost>

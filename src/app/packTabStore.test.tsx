@@ -291,7 +291,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await settle();
     const sent = reads();
     await user.click(await screen.findByRole('button', { name: 'Give to' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
+    await user.click(within(await screen.findByRole('dialog', { name: 'Give the Coil of reed rope' })).getByRole('button', { name: 'Send to party stash' }));
     expect(await screen.findByText('Gave Coil of reed rope to Party Stash')).toBeTruthy();
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
     await settle();
@@ -313,7 +313,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await settle();
     const sent = reads();
     await user.click(await screen.findByRole('button', { name: 'Give to' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
+    await user.click(within(await screen.findByRole('dialog', { name: 'Give the Coil of reed rope' })).getByRole('button', { name: 'Send to party stash' }));
     expect(await screen.findByText('Gave Coil of reed rope to Party Stash')).toBeTruthy();
     await waitFor(() => expect(world.tables.inventory_lines.find((l) => l.id === 'line-coil')?.location_id).toBeTruthy());
     await settle();
@@ -332,8 +332,7 @@ describe('a move shown at once on the store (perf P7b, #730; page 71, A3, B1)', 
     await user.click(await screen.findByRole('button', { name: /^Coil of reed rope/ }));
     const held = holdMove();
     await user.click(await screen.findByRole('button', { name: 'Give to' }));
-    // The Party Stash is the first place offered (the default).
-    await user.click(within(await screen.findByRole('dialog', { name: 'Give Coil of reed rope' })).getAllByRole('button', { name: /^Give to / })[0]!);
+    await user.click(within(await screen.findByRole('dialog', { name: 'Give the Coil of reed rope' })).getByRole('button', { name: 'Send to party stash' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await screen.findByText('Gave Coil of reed rope to Party Stash')).toBeTruthy();
     await waitFor(() => expect(stashRow().textContent).toMatch(/2 things/));

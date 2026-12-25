@@ -96,9 +96,9 @@ describe("a pack's pictures, kept with the pack", () => {
   // Purpose: the pack's owner keeps a picture with the pack, reads it back, and a second save replaces the first.
   it("the pack's owner keeps a map's picture, reads it and replaces it", async () => {
     const packId = await freshPack(world.gm);
-    await ok(as(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, image: chart() }));
+    await ok(as(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, type: 'map', image: chart() }));
     expect(await reads(world.gm, packId)).toEqual(ALL);
-    await ok(as(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, image: chart('the chart, redrawn') }));
+    await ok(as(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, type: 'map', image: chart('the chart, redrawn') }));
     expect(await (await loadPackPicture(asDb(world.gm), packPicturePath(packId, MAP)))?.text()).toBe('the chart, redrawn');
   }, 120_000);
 
@@ -106,7 +106,7 @@ describe("a pack's pictures, kept with the pack", () => {
   // the map's eye is opened: the eye shares the campaign's own copy, and the pack's file stays out of reach.
   it('a player reads and writes nothing of it, even after the eye is opened', async () => {
     const packId = await freshPack(world.gm);
-    await ok(as(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, image: chart() }));
+    await ok(as(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, type: 'map', image: chart() }));
     const campaignId = await freshCampaign(world.gm, [world.playerA], [packId]);
     must(await world.admin.from('actors').insert({ campaign_id: campaignId, kind: 'pc', name: 'Reed the Ferrywarden', owner_type: 'user', owner_user_id: world.playerA.id, approval: 'approved', status: 'active', level: 1 }).select('id'));
     expect(await reads(world.playerA, packId)).toEqual(NOTHING);
@@ -131,12 +131,12 @@ describe("a pack's pictures, kept with the pack", () => {
   // Purpose: a GM reads a pack's file only through a campaign of theirs that uses the pack, and never writes it.
   it("a GM whose campaign doesn't use the pack is refused; once it does they read it, and still can't write it", async () => {
     const packId = await freshPack(world.gm);
-    await ok(as(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, image: chart() }));
+    await ok(as(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, type: 'map', image: chart() }));
     const campaignId = await freshCampaign(world.outsider, [], []);
     expect(await reads(world.outsider, packId)).toEqual(NOTHING);
     expect(await writes(world.outsider, packPicturePath(packId, MAP))).toBe(false);
     // The app's own command refuses too: the pack isn't theirs.
-    expect((await as(world.outsider, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, image: chart() })).ok).toBe(false);
+    expect((await as(world.outsider, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, type: 'map', image: chart() })).ok).toBe(false);
     must(await world.admin.from('campaign_packs').insert({ campaign_id: campaignId, pack_id: packId, option_choices: {}, priority: 1 }).select());
     expect(await reads(world.outsider, packId)).toEqual(ALL);
     expect(await writes(world.outsider, packPicturePath(packId, MAP))).toBe(false);
@@ -188,7 +188,7 @@ describe("a pack's map tied to its places with no tap (Francis, 2026-11-24)", ()
   it("the area's inherited map is tied hidden, and reaches a player only through its eye", async () => {
     const campaignId = world.campaignId;
     const packId = await ok(as(world.gm, importPack, { pack: harbourPack() }));
-    await ok(as(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, image: chart() }));
+    await ok(as(world.gm, addPackPicture, { packId, ownerUserId: world.gm.id, mapId: MAP, type: 'map', image: chart() }));
     await ok(as(world.gm, attachPack, { campaignId, packId }));
     const trip = await ok(as(world.gm, startExpedition, { campaignId, mode: 'dungeon' }));
     const entry = ((await loadCampaignEntries(asDb(world.gm), campaignId)) ?? []).find((e) => e.kind === 'location' && e.packId === packId && e.packEntryId === 'the-jetty')!;

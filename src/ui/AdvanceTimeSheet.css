@@ -1,0 +1,8 @@
+/* Advance time (#1682; page 97, 97-G3, 97-G4): the one button, its icon beside its words. Tokens only. */
+.advance-time__go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+}

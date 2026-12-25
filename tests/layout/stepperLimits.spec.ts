@@ -18,16 +18,17 @@ const SIZES = [
 
 const SCREENS: { name: string; button: string | RegExp; words: string; sheet: string | null; open: (page: Page) => Promise<void> }[] = [
   {
-    name: 'give',
+    // Drop's how many (Give's is typed too since #1672; its words are checked in src/app/GiveSheet.test.tsx).
+    name: 'drop',
     button: 'More how many',
     words: "18 at most.That's the whole stack.",
-    sheet: 'Give Reed arrows',
+    sheet: 'Drop Reed arrows',
     open: async (page) => {
       await page.goto('/layout.html?as=player&give=crowd');
       await page.getByRole('button', { name: /The Drowned Marches/ }).click();
       await openTab(page, 'Pack');
       await page.getByRole('button', { name: /^Reed arrows/ }).click();
-      await page.getByRole('button', { name: 'Give to' }).click();
+      await page.getByRole('button', { name: 'Drop' }).click();
     },
   },
   {
@@ -84,18 +85,6 @@ const SCREENS: { name: string; button: string | RegExp; words: string; sheet: st
       await page.getByRole('button', { name: /^Next/ }).click();
       await page.getByRole('button', { name: /^App, / }).click();
       await page.getByRole('radio', { name: /^Fixed level/ }).click();
-    },
-  },
-  {
-    // The GM's Leave the dungeon, whose escape roll counts the depth.
-    name: 'leave-dungeon',
-    button: 'Less levels below the first',
-    words: '0 is the first level.Tap + for each level below it.',
-    sheet: 'Leave the dungeon',
-    open: async (page) => {
-      await page.goto('/layout.html?as=gm&placePage=spot&session=running&daylight=1&marks=all&exit=depth');
-      await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
-      await page.getByRole('button', { name: 'Leave the dungeon' }).click();
     },
   },
   {

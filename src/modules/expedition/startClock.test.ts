@@ -8,16 +8,14 @@
 //   Each pack's own procedure order (DG4): a check-first pack prompts the check first; a decide-first pack's note
 //   comes first and its check after, and the card keeps that order.
 //   The light warning comes at the pack's warnAt, one step before the end when the pack gives none (A6).
-//   Darkness: a turn mode is dark without a light in the group; a day mode only while Travelling in darkness is on;
-//   anyone's light in the group lights it; the button names the light.
-//   Recent places: newest first, each name once, at most five.
+//   Darkness: only a Dungeon is dark without a light in the group (SB1); anyone's light in the group lights it; the
+//   button names the light.
 import { describe, expect, it } from 'vitest';
 import { cardFrom, checkNowLines, perGroup } from './card.ts';
 import { timeUnits } from './clock.ts';
-import { darkMode, inDarkness, lightButtonWords } from './darkness.ts';
+import { groupInDark, lightButtonWords } from './darkness.ts';
 import { readLightType } from './light.ts';
 import { modeById, readCheck, readExploration } from './modes.ts';
-import { recentPlaces } from './play.ts';
 import { checkNow, hourTrackNow, nextStep, type Expedition } from './procedure.ts';
 import type { Schedule } from './schedule.ts';
 
@@ -134,44 +132,24 @@ describe('the light warning (DG6, A6)', () => {
   });
 });
 
-describe('darkness (DG7, S2-7)', () => {
-  const base = { underWay: true, pace: 'turn' as const, travellingInDarkness: false, group: ['ash', 'wren'], litBy: [] as string[] };
-  it('a turn mode is dark when nobody in the group has a light lit', () => {
-    expect(inDarkness(base)).toBe(true);
-    expect(inDarkness({ ...base, litBy: ['wren'] })).toBe(false);
+describe('darkness (DG7, SB1)', () => {
+  const base = { underWay: true, way: 'dungeon' as const, group: ['ash', 'wren'], litBy: [] as string[] };
+  // Purpose: a Dungeon is dark for a group while none of its own people has a light lit.
+  it('a Dungeon is dark when nobody in the group has a light lit', () => {
+    expect(groupInDark(base)).toBe(true);
+    expect(groupInDark({ ...base, litBy: ['wren'] })).toBe(false);
     // Another group's light doesn't light this one.
-    expect(inDarkness({ ...base, litBy: ['moss'] })).toBe(true);
+    expect(groupInDark({ ...base, litBy: ['moss'] })).toBe(true);
   });
-  it('a day mode is dark only while Travelling in darkness is on; nothing is dark between expeditions', () => {
-    expect(inDarkness({ ...base, pace: 'day' })).toBe(false);
-    expect(inDarkness({ ...base, pace: 'day', travellingInDarkness: true })).toBe(true);
-    expect(inDarkness({ ...base, underWay: false, pace: null })).toBe(false);
-  });
-  // Purpose (⚑ 1 on #958, "yes, b", 2026-11-18): a dark mode, where the band hides the sun's line, is a turn mode, or a
-  // day mode while Travelling in darkness is on; no mode is dark with no expedition.
-  it('a dark mode hides the sun: turn modes, and day modes travelling in darkness', () => {
-    expect(darkMode('turn', false)).toBe(true);
-    expect(darkMode('day', false)).toBe(false);
-    expect(darkMode('day', true)).toBe(true);
-    expect(darkMode(null, true)).toBe(false);
+  // Purpose: the Wilderness and the water are never dark, and nothing is dark between expeditions.
+  it('nowhere else is dark, nor is anything between expeditions', () => {
+    expect((['wilderness', 'waterborne'] as const).map((way) => groupInDark({ ...base, way }))).toEqual([false, false]);
+    expect(groupInDark({ ...base, underWay: false, way: null })).toBe(false);
   });
   it('the button names the light and how many are left', () => {
     const option = { line: { id: 'l', name: 'Rushlights', qty: 4, version: 1, needsFuel: false, fuelLeftSeconds: null }, type: readLightType({ id: 'rush', name: 'Rushlight', duration: 6, unit: 'turn' }, units)! };
     expect(lightButtonWords(option)).toBe('Light a rushlight (4 left)');
     expect(lightButtonWords({ ...option, type: { ...option.type, name: 'Oil lamp' }, line: { ...option.line, qty: 1 } })).toBe('Light an oil lamp (1 left)');
     expect(lightButtonWords(null)).toBeNull();
-  });
-});
-
-describe('recent places (DG1)', () => {
-  it('lists the newest first, each name once (whatever its case), at most five', () => {
-    const rows = ['The Drowned Stair', 'Reed Hollow', 'the drowned stair ', 'Bog Gate', 'Eel Pool', 'Mill Race', 'Far Weir'].map((name, i) => ({ name, mode: i === 0 ? 'delve' : 'crawl' }));
-    expect(recentPlaces(rows)).toEqual([
-      { name: 'The Drowned Stair', mode: 'delve' },
-      { name: 'Reed Hollow', mode: 'crawl' },
-      { name: 'Bog Gate', mode: 'crawl' },
-      { name: 'Eel Pool', mode: 'crawl' },
-      { name: 'Mill Race', mode: 'crawl' },
-    ]);
   });
 });

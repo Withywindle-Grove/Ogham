@@ -23,7 +23,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import type { Db } from '../core/supabase.ts';
 import { loadPackPlaces, type Place } from '../modules/expedition/placePlay.ts';
 import { PLACE_NAME_MAX } from '../modules/expedition/play.ts';
-import { byMapNumber, childrenOf, countUnder, holdersOfLocations, isLocation, keyedName, listedPlaces, nearHere, packsWithPlaces, parentOf, pickablePlaces, placeOf, rootsOf, searchPlaces, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
+import { childrenOf, countUnder, holdersOfLocations, isLocation, keyedName, listedPlaces, nearHere, packsWithPlaces, parentOf, pickablePlaces, placeOf, rootsOf, searchPlaces, wordsFor, type PackPlace } from '../modules/expedition/placeTree.ts';
 import { arrivalAreasFound, arrivalOf, departAreaOf, departLocationGroups, departOpenGroup, type ArrivalFound } from '../modules/expedition/sceneTop.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
@@ -112,7 +112,7 @@ export function PlacePickerBody({ places, recent, current, offline = false, allo
           const under = countUnder(list, p);
           const folded = !open.has(`${p.packId}:${p.entryId}`);
           const words = wordsFor(all, p);
-          // Arrive on an Area that names an arrival place, folded or open (EB2, elb-1; "Somewhere else…" opens this list).
+          // Arrive on an Area that names an arrival place, folded or open (EB2, elb-1).
           const arrival = holders.has(p) ? arrivalOf(list, p) : null;
           return (
             <div key={`${p.packId}:${p.entryId}`}>
@@ -445,8 +445,8 @@ export function LocationsPickerBody({
   );
   // A pack's tree, one level at a time: a place with places under it is a group that folds; any other is a row.
   const level = (packId: string, parent: PackPlace | null, depth: number): ReactNode => {
-    // Every level in number order, with the numbers (F2): no number first, then 0, 1, 2 … 10 (`byMapNumber`, Q1).
-    const here = byMapNumber(parent ? childrenOf(places, parent) : rootsOf(places, packId), (p) => p.key);
+    // Every level in the order of places the party can go to (#821, `inPlaceOrder`): by number, then by name, the hexes last.
+    const here = parent ? childrenOf(places, parent) : rootsOf(places, packId);
     const key = parent ? `${parent.packId}:${parent.entryId}` : `pack:${packId}`;
     const shown = more.has(key) ? here : here.slice(0, PAGE);
     return (
@@ -568,7 +568,7 @@ export function PlacePicker({
   db: Db;
   campaignId: string;
   title?: string;
-  /** A small line over the title (the Depart sheet's Where?: "Depart"). */
+  /** A small line over the title (the name of the sheet it opens from). */
   over?: string;
   recent: readonly Place[];
   current: Place | null;
@@ -576,7 +576,7 @@ export function PlacePicker({
   locations?: boolean;
   /** The Location already picked, ticked in the Locations' list. */
   picked?: PackPlace | null;
-  /** The pick, with the attached packs' places the picker read (Depart reads the picked place's Area from them, EB2). */
+  /** The pick, with the attached packs' places the picker read (Start expedition reads the picked place's Area from them, EB2). */
   onPick: (picked: PickedPlace, places: readonly PackPlace[]) => void;
   onClose: () => void;
 }) {

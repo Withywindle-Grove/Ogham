@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
-// The encounter run (the encounter loop, EN3a: docs/specs/encounter-loop.md, "EN3. The run of sheets", Seam 3; page 65,
-// frames 65-3, 65-5 and 65-13 A), clicked through against the stand-in database. Invented setting and names only.
+// The encounter run (the encounter loop, EN3a: docs/specs/encounter-loop.md, "EN3. The run of sheets", Seam 3; redrawn for
+// the new Scene, docs/specs/scene-build.md, SB7, #1678: page 97, frames 97-G14 to 97-G18), clicked through against the
+// stand-in database. Invented setting and names only.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runCommand, type CurrentUser } from '../core/commands.ts';
-import { answerSurprise } from '../modules/expedition/encounterSteps.ts';
+import type { CurrentUser } from '../core/commands.ts';
 import type { EncounterStep } from '../modules/expedition/encounterSequence.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { mayUndo } from '../core/undo.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { registry } from './services.ts';
-import type { EncounterRules } from '../modules/library/encounterRules.ts';
-import { DISTANCE_AT_ZERO, DISTANCE_AVERAGE_LINE, DISTANCE_SURPRISED_LINE } from './EncounterDistance.tsx';
+import { DISTANCE_AT_ZERO } from './EncounterDistance.tsx';
+import type { ReactionParty } from './EncounterReaction.tsx';
 import { EncounterRun, type EncounterRunProps } from './EncounterRun.tsx';
 
 vi.mock('./services.ts', async () => {
@@ -39,7 +39,10 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 const SURPRISE: EncounterStep = { id: 'fen-surprise', kind: 'surprise', heading: 'Caught unawares', text: 'Each side that did not expect the other rolls a die.', source: 'Fen Rules, p. 41' };
-const DISTANCE: EncounterStep = { id: 'fen-distance', kind: 'distance', heading: 'How far', text: 'The two sides meet some way apart.', source: null, distance: { unit: 'feet', average: 45, step: 10 } };
+const DISTANCE: Extract<EncounterStep, { kind: 'distance' }> = {
+  id: 'fen-distance', kind: 'distance', heading: 'How far', text: 'In a hall 1d8 × 10 feet; on the open fen 1d12 × 10 yards.', source: null,
+  distance: { unit: 'feet', average: 45, step: 10 }, rolls: { roll: '1d8 × 10', whenSurprised: null },
+};
 const INITIATIVE: EncounterStep = { id: 'fen-initiative', kind: 'initiative', heading: 'Who goes first', text: 'Each side rolls; the higher acts first.', source: 'Fen Rules, p. 42' };
 const OTHER: EncounterStep = { id: 'fen-omens', kind: 'other', heading: 'Omens', text: 'Look to the reeds for a sign.', source: null };
 
@@ -54,87 +57,63 @@ function run(steps: EncounterStep[], otherName = 'Lurkers', party: EncounterRunP
 }
 
 const sheet = () => screen.getByRole('dialog');
+const at = (name: string) => screen.findByRole('dialog', { name });
+const button = (name: string | RegExp) => within(sheet()).getByRole('button', { name });
 const answers = () => world.tables.encounter_answers;
 const lines = () => world.tables.events.filter((e) => String(e.type).startsWith('encounter.'));
 
 describe('The encounter run', () => {
-  // Purpose: the first sheet shows the counter over the pack's heading, the pack's words and source line, the question
-  // and one answer a side, the other side by its name; no answer has the accent.
-  it('shows Surprise with the counter, the words, the source and four plain answers', () => {
+  // Purpose (97-G14): the first sheet is the pack's heading, its words, one answer a side (the other side "Foes") and the
+  // source at the foot; no answer has the accent, and there is no step count, no Back and no rules link.
+  it('shows Surprise with the words, four plain answers and the source, and no count, Back or link', () => {
     run([SURPRISE, DISTANCE, INITIATIVE]);
-    expect(screen.getByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Caught unawares' })).toBeTruthy();
     expect(within(sheet()).getByText('Each side that did not expect the other rolls a die.')).toBeTruthy();
-    expect(within(sheet()).getByText('From your setting’s rules: Fen Rules, p. 41.')).toBeTruthy();
     const group = within(sheet()).getByRole('group', { name: 'Who is surprised?' });
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Party', 'Lurkers', 'Both', 'Neither']);
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Party', 'Foes', 'Both', 'Neither']);
+    const source = within(sheet()).getByText('From your setting’s rules: Fen Rules, p. 41.');
+    expect(group.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(sheet().querySelector('.button-primary')).toBeNull();
+    expect(within(sheet()).queryByText(/stage|1 of 3/)).toBeNull();
     expect(within(sheet()).queryByRole('button', { name: /^Back/ })).toBeNull();
+    expect(within(sheet()).queryByRole('link')).toBeNull();
   });
 
   // Purpose: a run by taps: Surprise's answer logs its line and opens the next sheet; Initiative's likewise; a step the
-  // app has no sheet for (a kind it doesn't know) is its words and a plain Next that logs nothing; the last answer ends the run.
+  // app has no sheet for (a kind it doesn't know) is its words and a plain Next that logs nothing; the last answer ends
+  // the run. The button says "Foes"; the answer kept names the other side.
   it('logs Surprise and Initiative by taps, and Next on a step of words logs nothing', async () => {
     const { onEnd, user: tap } = run([SURPRISE, OTHER, INITIATIVE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Lurkers' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 3: Omens' });
+    await tap.click(button('Foes'));
+    await at('Omens');
     expect(answers().map((a) => [a.kind, a.answer, a.other_name, a.run])).toEqual([['surprise', 'others', 'Lurkers', 1]]);
     expect(lines().map((e) => e.type)).toEqual(['encounter.surprise']);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 3 of 3: Who goes first' });
+    await tap.click(button('Next'));
+    await at('Who goes first');
     expect(lines()).toHaveLength(1);
     const group = within(sheet()).getByRole('group', { name: 'Who won?' });
-    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Party', 'Lurkers', 'Tie']);
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['Party', 'Foes', 'Tie']);
     await tap.click(within(group).getByRole('button', { name: 'Party' }));
     await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
     expect(answers().map((a) => [a.kind, a.answer])).toEqual([['surprise', 'others'], ['initiative', 'party']]);
   });
 
-  // Purpose: the ✕ skips a step with nothing logged and opens the next sheet; on the last sheet it ends the run.
-  it('skips with the X, nothing logged', async () => {
-    const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
-    await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
+  // Purpose (SB7): ✕ on the second sheet ends the whole run, not the step, and keeps the answer given.
+  it('ends the run on the X, the first answer kept', async () => {
+    const { onEnd, user: tap } = run([SURPRISE, INITIATIVE, OTHER]);
+    await tap.click(button('Party'));
+    await at('Who goes first');
+    await tap.click(button('Close'));
     await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
-    expect(answers()).toEqual([]);
-    expect(lines()).toEqual([]);
-  });
-
-  // Purpose: Back runs the built Undo on the line of the step it returns to (a reversing event, the record undone, no
-  // new command) and shows that step again, where it can be answered afresh.
-  it('goes back a step and undoes its line', async () => {
-    const { user: tap } = run([SURPRISE, INITIATIVE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Both' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
-    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 2: Caught unawares' });
-    expect(answers().map((a) => a.undone)).toEqual([true]);
-    const surprise = lines().find((e) => e.type === 'encounter.surprise')!;
-    expect(world.tables.events.some((e) => e.reverts_event_id === surprise.id)).toBe(true);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Neither' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
-    expect(answers().map((a) => [a.answer, a.undone])).toEqual([['both', true], ['neither', false]]);
-  });
-
-  // Purpose: Back to a step that was skipped (or a step of words) undoes nothing.
-  it('goes back to a skipped step and undoes nothing', async () => {
-    const { user: tap } = run([SURPRISE, OTHER, INITIATIVE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Party' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 3: Omens' });
-    await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 3 of 3: Who goes first' });
-    const before = world.tables.events.length;
-    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Omens' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 3: Omens' });
-    expect(world.tables.events.length).toBe(before);
-    expect(answers().map((a) => a.undone)).toEqual([false]);
+    expect(screen.queryByRole('dialog', { name: 'Omens' })).toBeNull();
+    expect(answers().map((a) => [a.kind, a.undone])).toEqual([['surprise', false]]);
   });
 
   // Purpose: Escape on the second sheet ends the whole run, the first answer kept.
   it('ends the run on Escape, the first answer kept', async () => {
     const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Party' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
+    await tap.click(button('Party'));
+    await at('Who goes first');
     await tap.keyboard('{Escape}');
     expect(onEnd).toHaveBeenCalledTimes(1);
     expect(answers().map((a) => [a.kind, a.undone])).toEqual([['surprise', false]]);
@@ -143,8 +122,8 @@ describe('The encounter run', () => {
   // Purpose: a tap outside the sheet (on the dimmed page) ends the whole run, the answers so far kept.
   it('ends the run on a tap outside', async () => {
     const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Party' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
+    await tap.click(button('Party'));
+    await at('Who goes first');
     fireEvent.pointerDown(document.querySelector('.dialog__backdrop')!);
     expect(onEnd).toHaveBeenCalledTimes(1);
     expect(answers()).toHaveLength(1);
@@ -153,8 +132,8 @@ describe('The encounter run', () => {
   // Purpose: a swipe down on the sheet's head ends the whole run, the answers so far kept; a short drag does nothing.
   it('ends the run on a swipe down', async () => {
     const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Party' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
+    await tap.click(button('Party'));
+    await at('Who goes first');
     const head = sheet().querySelector('.dialog__head')!;
     fireEvent.pointerDown(head, { clientY: 100, pointerId: 1 });
     fireEvent.pointerUp(head, { clientY: 130, pointerId: 1 });
@@ -170,161 +149,52 @@ describe('The encounter run', () => {
   it('keeps the sheet open with the reason when a step is refused', async () => {
     const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
     world.tables.waiting_encounters[0]!.state = 'dismissed';
-    await tap.click(within(sheet()).getByRole('button', { name: 'Party' }));
+    await tap.click(button('Party'));
     expect(await screen.findByText('That encounter was dismissed.')).toBeTruthy();
-    expect(screen.getByRole('dialog', { name: 'Encounter, stage 1 of 2: Caught unawares' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Caught unawares' })).toBeTruthy();
     expect(onEnd).not.toHaveBeenCalled();
     expect(answers()).toEqual([]);
-  });
-
-  // Purpose: "The others" names the other side when it is two kinds or more (the reader's name, enc-16), on the answers
-  // and on the line's record.
-  it('names the other side "The others" on the answers', async () => {
-    const { user: tap } = run([SURPRISE, INITIATIVE], 'The others');
-    const group = within(sheet()).getByRole('group', { name: 'Who is surprised?' });
-    await tap.click(within(group).getByRole('button', { name: 'The others' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
-    expect(answers()[0]!.other_name).toBe('The others');
   });
 
   // Purpose: a pack with no sequence gives the plain headings and no words: the sheet shows no source line.
   it('shows a plain step with no words and no source', () => {
     run([{ id: 'surprise', kind: 'surprise', heading: 'Surprise', text: null, source: null }]);
-    expect(screen.getByRole('dialog', { name: 'Encounter, stage 1 of 1: Surprise' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Surprise' })).toBeTruthy();
     expect(within(sheet()).queryByText(/From your setting/)).toBeNull();
+  });
+
+  // Purpose (cef-2; 97-G14): the step's heading is the book's red name on every sheet of the run.
+  it('sets the step’s heading as the book’s name', async () => {
+    const { user: tap } = run([SURPRISE, INITIATIVE]);
+    expect(within(sheet()).getByRole('heading', { name: 'Caught unawares' }).classList.contains('book-heading')).toBe(true);
+    await tap.click(button('Party'));
+    expect((await screen.findByRole('heading', { name: 'Who goes first' })).classList.contains('book-heading')).toBe(true);
   });
 });
 
-// The setting's encounter rules, as ES1's reader gives them (invented words).
-const RULES: EncounterRules = {
-  blocks: [
-    { kind: 'p', text: 'An encounter begins when the party and others first notice each other.' },
-    { kind: 'h', text: 'Moving off' },
-    { kind: 'p', text: 'A side that is not surprised may slip away before the first round.' },
-  ],
-  source: 'Fen Almanac, pp. 40 to 41',
-};
-
-function runWithRules(steps: EncounterStep[], rules: EncounterRules | null = RULES) {
-  const onEnd = vi.fn();
-  render(
-    <ToastHost>
-      <EncounterRun db={world.db} user={user} campaignId={campaign} encounterId="waiting-1" run={1} steps={steps} otherName="Lurkers" onEnd={onEnd} rules={rules} />
-    </ToastHost>,
-  );
-  return { onEnd, user: userEvent.setup() };
-}
-
-/** The run's sheet (not the rules over it). */
-const runSheet = (name: RegExp = /^Encounter, stage/) => screen.getByRole('dialog', { name });
-
-describe('The head, Back and the rules (encounter steps, ET3)', () => {
-  // Purpose (es-3, 78-1): the head reads "Encounter, stage 1 of 2" alone over the heading, and "Encounter" is a link
-  // named "Encounter: read the encounter rules" that says it opens a pop-up.
-  it('reads the counter with "Encounter" as the rules link', () => {
-    runWithRules([SURPRISE, INITIATIVE]);
-    const head = runSheet().querySelector('.dialog__head')!;
-    expect(head.querySelector('.dialog__over')!.textContent).toBe('Encounter, stage 1 of 2');
-    const link = within(runSheet()).getByRole('link', { name: 'Encounter: read the encounter rules' });
-    expect(link.textContent).toBe('Encounter');
-    expect(link.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(head.contains(link)).toBe(true);
+describe('The pack’s words on a sheet (97-G14, 97-G16)', () => {
+  // Purpose: the paragraph that names a die stands beside a die glyph with its dice bold, the rest after it.
+  it('draws the roll beside its die, the dice bold', () => {
+    run([{ ...SURPRISE, text: { blocks: [{ kind: 'p', text: 'A lit lantern surprises no one.' }, { kind: 'p', text: 'Each side rolls 1d10.' }] } }]);
+    const roll = sheet().querySelector('.encounter-roll')!;
+    expect(roll.textContent).toBe('Each side rolls 1d10.');
+    expect(roll.querySelector('svg')).not.toBeNull();
+    expect(roll.querySelector('strong')!.textContent).toBe('1d10');
+    expect(within(sheet()).getByText('A lit lantern surprises no one.').closest('.encounter-roll')).toBeNull();
   });
 
-  // Purpose (es-3, 78-5 A): with no encounter rules in the setting, "Encounter" is plain words, not a link.
-  it('reads "Encounter" as plain words when the setting has no encounter rules', () => {
-    runWithRules([SURPRISE, INITIATIVE], null);
-    expect(runSheet().querySelector('.dialog__over')!.textContent).toBe('Encounter, stage 1 of 2');
-    expect(within(runSheet()).queryByRole('link')).toBeNull();
+  // Purpose (97-G16): when every other piece has a name of its own, each is a box under its name.
+  it('draws named pieces in boxes', () => {
+    run([{ ...INITIATIVE, text: { blocks: [{ kind: 'p', text: 'Each side rolls 1d8.' }, { kind: 'lead', lead: 'A tie.', text: 'Both act at once.' }, { kind: 'lead', lead: 'Each round.', text: 'Roll again.' }] } }]);
+    const boxes = [...sheet().querySelectorAll('.encounter-run__box')];
+    expect(boxes.map((b) => [b.querySelector('strong')!.textContent, b.querySelector('p')!.textContent])).toEqual([['A tie', 'Both act at once.'], ['Each round', 'Roll again.']]);
   });
 
-  // Purpose (es-3, 78-3): the link opens the rules over the sheet, titled "Encounters", with the words, their source
-  // line and no Got it (onp-5); ✕ brings back the same sheet, focus on the link, nothing logged.
-  it('opens the rules over the sheet, and ✕ returns to it with focus on the link', async () => {
-    const { user: tap } = runWithRules([SURPRISE, INITIATIVE]);
-    await tap.click(within(runSheet()).getByRole('link', { name: 'Encounter: read the encounter rules' }));
-    const rules = await screen.findByRole('dialog', { name: 'Encounters' });
-    expect(within(rules).getByRole('heading', { name: 'Moving off' })).toBeTruthy();
-    expect(within(rules).getByText('From your setting’s rules: Fen Almanac, pp. 40 to 41.')).toBeTruthy();
-    expect(runSheet(/^Encounter, stage 1 of 2/)).toBeTruthy();
-    expect(within(rules).queryByRole('button', { name: 'Got it' })).toBeNull();
-    await tap.click(within(rules).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Encounters' })).toBeNull());
-    expect(runSheet(/^Encounter, stage 1 of 2: Caught unawares$/)).toBeTruthy();
-    expect(document.activeElement).toBe(within(runSheet()).getByRole('link', { name: 'Encounter: read the encounter rules' }));
-    expect(answers()).toEqual([]);
-  });
-
-  // Purpose (es-3, finding 5): ✕ and Escape on the rules close the rules only: the same sheet, its answer untouched,
-  // the run not ended, focus on the link.
-  it('closes the rules on the X or Escape and keeps the run where it was', async () => {
-    const { onEnd, user: tap } = runWithRules([SURPRISE, INITIATIVE]);
-    await tap.click(within(runSheet()).getByRole('button', { name: 'Both' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
-    const link = () => within(runSheet()).getByRole('link', { name: 'Encounter: read the encounter rules' });
-    await tap.click(link());
-    const rules = await screen.findByRole('dialog', { name: 'Encounters' });
-    await tap.click(within(rules).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Encounters' })).toBeNull());
-    expect(document.activeElement).toBe(link());
-    await tap.click(link());
-    await screen.findByRole('dialog', { name: 'Encounters' });
-    fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Encounters' })).toBeNull());
-    expect(runSheet(/^Encounter, stage 2 of 2: Who goes first$/)).toBeTruthy();
-    expect(document.activeElement).toBe(link());
-    expect(onEnd).not.toHaveBeenCalled();
-    expect(answers().map((a) => [a.answer, a.undone])).toEqual([['both', false]]);
-  });
-
-  // Purpose (es-4, 78-2): the first sheet has no Back; from the second, ‹ Back sits in the sheet's foot, not its head,
-  // spoken "Back to <step>", and does what Back did (it goes back a step).
-  it('puts Back at the foot from the second sheet, none on the first', async () => {
-    const { user: tap } = runWithRules([SURPRISE, OTHER, INITIATIVE]);
-    expect(within(runSheet()).queryByRole('button', { name: /^Back/ })).toBeNull();
-    await tap.click(within(runSheet()).getByRole('button', { name: 'Party' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 3: Omens' });
-    const back = within(runSheet()).getByRole('button', { name: 'Back to Caught unawares' });
-    expect(back.textContent).toBe('‹ Back');
-    expect(runSheet().querySelector('.dialog__head')!.contains(back)).toBe(false);
-    // Back at the foot's left, Next at its right.
-    const foot = back.closest('.encounter-run__step-foot')!;
-    expect([...foot.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['‹ Back', 'Next']);
-    await tap.click(within(runSheet()).getByRole('button', { name: 'Next' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 3 of 3: Who goes first' });
-    expect(within(runSheet()).getByRole('button', { name: 'Back to Omens' }).closest('.encounter-run__step-foot')).not.toBeNull();
-    await tap.click(within(runSheet()).getByRole('button', { name: 'Back to Omens' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 3: Omens' });
-  });
-
-  // Purpose (es-4): on Distance, Back and Next share the foot, Back at its left, Next (the accent) at its right.
-  it('puts Back and Next in the Distance sheet’s foot', async () => {
-    const { user: tap } = runWithRules([SURPRISE, DISTANCE]);
-    await tap.click(within(runSheet()).getByRole('button', { name: 'Party' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: How far' });
-    const foot = within(runSheet()).getByRole('button', { name: 'Next' }).closest('.encounter-run__step-foot')!;
-    expect([...foot.querySelectorAll('button')].map((b) => [b.textContent, b.classList.contains('button-primary')])).toEqual([
-      ['‹ Back', false],
-      ['Next', true],
-    ]);
-  });
-
-  // Purpose (cef-1 to cef-11): the step's words take the book format: the book's faces and its sub-headings.
+  // Purpose (cef-1 to cef-11): words with sub-headings keep the book format.
   it('sets the step’s words in the book format', () => {
-    runWithRules([{ ...SURPRISE, text: { blocks: [{ kind: 'h', text: 'Lights' }, { kind: 'p', text: 'A lit lantern surprises no one.' }] } }]);
-    const words = runSheet().querySelector('.encounter-run__words')!;
-    expect(words.classList.contains('book-faces')).toBe(true);
-    expect(within(words as HTMLElement).getByText('Lights').tagName).toBe('H4');
-    expect(runSheet().querySelector('.book-source')!.textContent).toBe('From your setting’s rules: Fen Rules, p. 41.');
-  });
-
-  // Purpose (cef-2; 78-1, 78-2, sitting C fix 1): the step's heading is the book's red name, as the rules pop-up's is,
-  // on every sheet of the run.
-  it('sets the step’s heading as the book’s name', async () => {
-    const { user: tap } = runWithRules([SURPRISE, INITIATIVE]);
-    expect(within(runSheet()).getByRole('heading', { name: 'Caught unawares' }).classList.contains('book-heading')).toBe(true);
-    await tap.click(within(runSheet()).getByRole('button', { name: 'Party' }));
-    expect((await within(runSheet()).findByRole('heading', { name: 'Who goes first' })).classList.contains('book-heading')).toBe(true);
+    run([{ ...SURPRISE, text: { blocks: [{ kind: 'h', text: 'Lights' }, { kind: 'p', text: 'A lit lantern surprises no one.' }] } }]);
+    expect(within(sheet()).getByText('Lights').tagName).toBe('H4');
+    expect(within(sheet()).getByText('Lights').closest('.book-faces')).not.toBeNull();
   });
 });
 
@@ -335,70 +205,71 @@ const ROWS = [
   { range: '11–13', result: 'Curious', meaning: 'Comes closer; will trade words' },
   { range: '14–16', result: 'Friendly', meaning: 'Offers help or company' },
 ];
-const ACTIONS: EncounterStep = {
-  id: 'fen-actions', kind: 'actions', heading: 'Actions', text: 'The side that won acts first.', source: 'Fen Rules, p. 42',
+const ACTIONS: Extract<EncounterStep, { kind: 'actions' }> = {
+  id: 'fen-actions', kind: 'actions', heading: 'Reaction', text: 'The side that won acts first.', source: 'Fen Rules, p. 42',
   reaction: { table: { id: 'fen-reaction', name: 'Reaction' }, rows: ROWS }, modifierColumn: 'parley',
 };
 const row = (charm: number) => ({ 'abilityModifiers.CHARM': { parley: charm } });
-const PARTY = { characters: [{ id: 'wren', name: 'Wren', filled: row(1) }, { id: 'ash', name: 'Ash', filled: row(2) }, { id: 'moss', name: 'Moss', filled: row(2) }], caller: 'wren' };
+const PARTY: ReactionParty = {
+  characters: [{ id: 'wren', name: 'Wren', filled: row(1) }, { id: 'ash', name: 'Ash', filled: row(2) }, { id: 'moss', name: 'Moss', filled: row(2) }],
+  caller: 'wren',
+  tables: [{ ability: 'CHARM', rows: [{ range: '3–12', words: '0' }, { range: '13–18', words: '+1' }] }],
+  abilityName: (key) => (key === 'CHARM' ? 'Charm' : key),
+};
 const field = () => within(sheet()).getByRole('textbox', { name: 'Distance in feet' }) as HTMLInputElement;
 const distanceAnswers = () => answers().filter((a) => a.kind === 'distance').map((a) => [a.distance, a.unit, a.undone]);
 
-describe('Distance (EN3b)', () => {
-  // Purpose (65-4 A): Distance opens at the roll's average with its quiet line; two taps on + step by the multiplier;
-  // Next, the sheet's one accent, logs the number and the unit and opens the next sheet.
-  it('opens at the average, steps by the multiplier and logs the number with Next', async () => {
+describe('Distance (97-G15)', () => {
+  // Purpose: the roll for the way the party explores now, and none of the pack's words for the other ways; the field opens
+  // at the roll's average; two taps on + step by the multiplier; Set distance, the sheet's one accent, logs the number and
+  // the unit and opens the next sheet.
+  it('shows only this way’s roll, steps by the multiplier and logs the number with Set distance', async () => {
     const { user: tap } = run([DISTANCE, INITIATIVE]);
+    expect(sheet().querySelector('.encounter-roll')!.textContent).toBe('Roll 1d8 × 10 feet');
+    expect(within(sheet()).queryByText(/open fen/)).toBeNull();
+    expect(within(sheet()).queryByText('If surprised')).toBeNull();
     expect(field().value).toBe('45');
-    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
-    expect(within(sheet()).getByText('How far apart?')).toBeTruthy();
-    expect(within(sheet()).getByText('feet')).toBeTruthy();
-    expect([...sheet().querySelectorAll('.button-primary')].map((b) => b.textContent)).toEqual(['Next']);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in feet' }));
-    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in feet' }));
+    expect([...sheet().querySelectorAll('.button-primary')].map((b) => b.textContent)).toEqual(['Set distance']);
+    await tap.click(button('Raise Distance in feet'));
+    await tap.click(button('Raise Distance in feet'));
     expect(field().value).toBe('65');
-    expect(within(sheet()).queryByText(DISTANCE_AVERAGE_LINE)).toBeNull();
-    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
+    await tap.click(button('Set distance'));
+    await at('Who goes first');
     expect(distanceAnswers()).toEqual([[65, 'feet', false]]);
     expect(lines().map((e) => e.type)).toEqual(['encounter.distance']);
   });
 
-  // Purpose: Enter in the field does what Next does: logs the number shown.
+  // Purpose: Enter in the field does what Set distance does: logs the number shown.
   it('logs the number on Enter', async () => {
     const { user: tap } = run([DISTANCE, INITIATIVE]);
     await tap.click(field());
     await tap.keyboard('{Enter}');
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
+    await at('Who goes first');
     expect(distanceAnswers()).toEqual([[45, 'feet', false]]);
   });
 
-  // Purpose: Next on an emptied field is the ✕: nothing logged, the next sheet.
-  it('logs nothing for Next on an emptied field', async () => {
+  // Purpose: Set distance on an emptied field logs nothing and opens the next sheet.
+  it('logs nothing for an emptied field', async () => {
     const { user: tap } = run([DISTANCE, INITIATIVE]);
     await tap.clear(field());
-    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
+    await tap.click(button('Set distance'));
+    await at('Who goes first');
     expect(answers()).toEqual([]);
   });
 
   // Purpose: a distance of 0 and of 999 log as typed; the minus at 0 stays tappable and says why, the number unchanged.
-  it('takes 0 and 999, and the minus at 0 says why', async () => {
+  it.each([['0', 0], ['999', 999]])('logs %s as typed', async (typed, kept) => {
     const { user: tap } = run([DISTANCE, INITIATIVE]);
     await tap.clear(field());
-    await tap.type(field(), '0');
-    await tap.click(within(sheet()).getByRole('button', { name: 'Lower Distance in feet' }));
-    expect(within(sheet()).getByText(DISTANCE_AT_ZERO)).toBeTruthy();
-    expect(field().value).toBe('0');
-    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
-    await tap.click(within(sheet()).getByRole('button', { name: 'Back to How far' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 2: How far' });
-    await tap.clear(field());
-    await tap.type(field(), '999');
-    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
-    expect(distanceAnswers()).toEqual([[0, 'feet', true], [999, 'feet', false]]);
+    await tap.type(field(), typed);
+    if (kept === 0) {
+      await tap.click(button('Lower Distance in feet'));
+      expect(within(sheet()).getByText(DISTANCE_AT_ZERO)).toBeTruthy();
+      expect(field().value).toBe('0');
+    }
+    await tap.click(button('Set distance'));
+    await at('Who goes first');
+    expect(distanceAnswers()).toEqual([[kept, 'feet', false]]);
   });
 
   // Purpose: a step below 0 from a small number stops at 0, never under it.
@@ -406,18 +277,19 @@ describe('Distance (EN3b)', () => {
     const { user: tap } = run([DISTANCE]);
     await tap.clear(field());
     await tap.type(field(), '5');
-    await tap.click(within(sheet()).getByRole('button', { name: 'Lower Distance in feet' }));
+    await tap.click(button('Lower Distance in feet'));
     expect(field().value).toBe('0');
   });
 
-  // Purpose: a pack with no roll the app reads opens the field empty, steps of 1, with no quiet line.
-  it('opens empty with steps of 1 when the pack has no roll', async () => {
-    const { user: tap } = run([{ ...DISTANCE, distance: { unit: 'yards', average: null, step: 1 } }]);
+  // Purpose: a pack with no roll the app reads shows its own words, and opens the field empty, steps of 1, with the unit.
+  it('shows the pack’s words and an empty field when it has no roll', async () => {
+    const { user: tap } = run([{ ...DISTANCE, text: 'As far as the light carries.', distance: { unit: 'yards', average: null, step: 1 }, rolls: { roll: null, whenSurprised: null } }]);
     const box = within(sheet()).getByRole('textbox', { name: 'Distance in yards' }) as HTMLInputElement;
+    expect(within(sheet()).getByText('As far as the light carries.')).toBeTruthy();
+    expect(within(sheet()).getByText('yards')).toBeTruthy();
     expect(box.value).toBe('');
-    expect(within(sheet()).queryByText(DISTANCE_AVERAGE_LINE)).toBeNull();
-    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in yards' }));
-    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in yards' }));
+    await tap.click(button('Raise Distance in yards'));
+    await tap.click(button('Raise Distance in yards'));
     expect(box.value).toBe('2');
   });
 
@@ -426,176 +298,120 @@ describe('Distance (EN3b)', () => {
     const { user: tap } = run([DISTANCE, INITIATIVE]);
     await tap.clear(field());
     await tap.type(field(), '4.5');
-    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
+    await tap.click(button('Set distance'));
     expect(await screen.findByText('The distance is a whole number, 0 or more.')).toBeTruthy();
-    expect(screen.getByRole('dialog', { name: 'Encounter, stage 1 of 2: How far' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'How far' })).toBeTruthy();
     expect(answers()).toEqual([]);
   });
 });
 
 /** Distance with a surprised roll (es-1): 1d6 × 10 when someone is surprised, beside the mode's own roll. */
-const DISTANCE_S: EncounterStep = { ...DISTANCE, distance: { unit: 'feet', average: 45, step: 10, whenSurprised: { average: 30, step: 10 } } };
+const DISTANCE_S: EncounterStep = { ...DISTANCE, distance: { unit: 'feet', average: 45, step: 10, whenSurprised: { average: 30, step: 10 } }, rolls: { roll: '1d8 × 10', whenSurprised: '1d6 × 10' } };
 
-describe('Distance after a surprise (ET4; es-1; 78-2)', () => {
-  /** Answers Surprise with the given button and waits for the Distance sheet. */
-  async function surprisedBy(tap: ReturnType<typeof userEvent.setup>, button: string, n = 2, of = 3) {
-    await tap.click(within(sheet()).getByRole('button', { name: button }));
-    await screen.findByRole('dialog', { name: `Encounter, stage ${n} of ${of}: How far` });
-  }
-
-  // Purpose (es-1): after "Party surprised", the other side's or Both, the field opens at the surprised roll's average,
-  // steps by its multiplier, and the quiet line says it is the surprised roll's.
-  it.each([['Party'], ['Lurkers'], ['Both']])('opens at the surprised roll after %s', async (button) => {
-    const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
-    await surprisedBy(tap, button);
-    expect(field().value).toBe('30');
-    expect(within(sheet()).getByText(DISTANCE_SURPRISED_LINE)).toBeTruthy();
-    expect(within(sheet()).queryByText(DISTANCE_AVERAGE_LINE)).toBeNull();
-    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in feet' }));
-    expect(field().value).toBe('40');
+describe('Distance after a surprise (es-1; 97-G15)', () => {
+  // Purpose: the surprised roll stands in its own box, "If surprised", beside the way's roll.
+  it('shows the surprised roll in its box', () => {
+    run([DISTANCE_S]);
+    const box = within(sheet()).getByText('If surprised').parentElement!;
+    expect(box.textContent).toBe('If surprisedRoll 1d6 × 10 feet instead.');
   });
 
-  // Purpose (es-1): with Neither, with Surprise skipped, or with Surprise after Distance, the field opens as built.
-  it('opens as built after Neither, a skipped Surprise, or a Surprise still to come', async () => {
+  // Purpose (es-1): after "Party surprised", the other side's or Both, the field opens at the surprised roll's average and
+  // steps by its multiplier; after Neither, at the way's own.
+  it.each([['Party', '30'], ['Foes', '30'], ['Both', '30'], ['Neither', '45']])('after %s opens at %s', async (name, average) => {
     const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
-    await surprisedBy(tap, 'Neither');
-    expect(field().value).toBe('45');
-    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
-    cleanup();
-    const skipped = run([SURPRISE, DISTANCE_S, INITIATIVE]);
-    await surprisedBy(skipped.user, 'Close');
-    expect(field().value).toBe('45');
-    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
-    cleanup();
+    await tap.click(button(name));
+    await at('How far');
+    expect(field().value).toBe(average);
+    await tap.click(button('Raise Distance in feet'));
+    expect(field().value).toBe(String(Number(average) + 10));
+  });
+
+  // Purpose (es-1): with Surprise still to come, or no surprised roll in the pack, the field opens at the way's own roll.
+  it('opens at the way’s own roll with Surprise to come, or with no surprised roll', async () => {
     run([DISTANCE_S, SURPRISE]);
     expect(field().value).toBe('45');
-    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
-  });
-
-  // Purpose (es-1): with no surprised roll in the pack, "Party surprised" leaves the field as built.
-  it('opens as built after Party with no surprised roll', async () => {
+    cleanup();
     const { user: tap } = run([SURPRISE, DISTANCE, INITIATIVE]);
-    await surprisedBy(tap, 'Party');
+    await tap.click(button('Party'));
+    await at('How far');
     expect(field().value).toBe('45');
-    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
-  });
-
-  // Purpose (critique finding 2): Back to Surprise and a changed answer reopen Distance at the other roll's average.
-  it('reopens at the other average when Back changes the surprise answer', async () => {
-    const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
-    await surprisedBy(tap, 'Party');
-    expect(field().value).toBe('30');
-    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' });
-    await surprisedBy(tap, 'Neither');
-    expect(field().value).toBe('45');
-    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
-    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' });
-    await surprisedBy(tap, 'Both');
-    expect(field().value).toBe('30');
-    expect(within(sheet()).getByText(DISTANCE_SURPRISED_LINE)).toBeTruthy();
-  });
-
-  // Purpose (critique finding 2): a number the GM typed is kept when Back changes the surprise answer, and logged.
-  it('keeps a typed number when Back changes the surprise answer', async () => {
-    const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
-    await surprisedBy(tap, 'Party');
-    await tap.clear(field());
-    await tap.type(field(), '70');
-    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' });
-    await surprisedBy(tap, 'Neither');
-    expect(field().value).toBe('70');
-    expect(within(sheet()).queryByText(DISTANCE_AVERAGE_LINE)).toBeNull();
-    expect(within(sheet()).queryByText(DISTANCE_SURPRISED_LINE)).toBeNull();
-    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 3 of 3: Who goes first' });
-    expect(distanceAnswers()).toEqual([[70, 'feet', false]]);
-  });
-
-  // Purpose (#857's departure, es-1): a number set with + or − counts as set, as a typed one does: it is kept when Back
-  // changes the surprise answer, the quiet line gone, and logged.
-  it('keeps a stepped number when Back changes the surprise answer', async () => {
-    const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
-    await surprisedBy(tap, 'Party');
-    await tap.click(within(sheet()).getByRole('button', { name: 'Raise Distance in feet' }));
-    expect(field().value).toBe('40');
-    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' });
-    await surprisedBy(tap, 'Neither');
-    expect(field().value).toBe('40');
-    expect(within(sheet()).queryByText(DISTANCE_AVERAGE_LINE)).toBeNull();
-    expect(within(sheet()).queryByText(DISTANCE_SURPRISED_LINE)).toBeNull();
-    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 3 of 3: Who goes first' });
-    expect(distanceAnswers()).toEqual([[40, 'feet', false]]);
-  });
-
-  // Purpose (review fix 4): a field the GM emptied is forgotten, not kept as empty: after Back and a new Surprise
-  // answer, Distance opens at that answer's average with its quiet line.
-  it('forgets an emptied field: Back and a new answer reopen it at the average', async () => {
-    const { user: tap } = run([SURPRISE, DISTANCE_S, INITIATIVE]);
-    await surprisedBy(tap, 'Party');
-    await tap.clear(field());
-    expect(field().value).toBe('');
-    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 3: Caught unawares' });
-    await surprisedBy(tap, 'Neither');
-    expect(field().value).toBe('45');
-    expect(within(sheet()).getByText(DISTANCE_AVERAGE_LINE)).toBeTruthy();
   });
 });
 
-describe('Actions (EN3b)', () => {
-  // Purpose (65-6 A): the pack's words, "The reaction", the Modifier lines, one row a reaction with its range, result
-  // and meaning, none with the accent; a row's tap logs the reaction and ends the run.
-  it('shows the Modifier lines and the five rows, and a row logs the reaction', async () => {
+describe('Reaction (97-G17, 97-G18)', () => {
+  const boxes = () => [...sheet().querySelectorAll('.encounter-run__boxes > *')].map((b) => b.textContent);
+
+  // Purpose: the pack's words, the caller's modifier and the party's highest with who and which ability, one row a reaction
+  // with its range, result and meaning, none with the accent; a row's tap logs the reaction and ends the run.
+  it('shows the two modifiers and the five rows, and a row logs the reaction', async () => {
     const { onEnd, user: tap } = run([ACTIONS], 'Lurkers', PARTY);
-    expect(within(sheet()).getByText('The reaction')).toBeTruthy();
-    const mods = within(sheet()).getByRole('list', { name: 'Reaction modifiers' });
-    expect(within(mods).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['+1, Wren (the caller)', '+2, Ash, Moss (the party’s highest)']);
+    expect(boxes()).toEqual(['Modifier (Caller)WWren: +1 from Charm', 'Modifier (Highest)AMAsh, Moss: +2 from Charm']);
     const group = within(sheet()).getByRole('group', { name: 'The reaction' });
     expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
       '2–4, Hostile, Attacks, or drives the party off', '5–7, Wary, Keeps its distance; may talk', '8–10, Neutral, Waits to see what the party does',
       '11–13, Curious, Comes closer; will trade words', '14–16, Friendly, Offers help or company',
     ]);
     expect(sheet().querySelector('.button-primary')).toBeNull();
-    expect(within(sheet()).getByText('Only you see the reaction.')).toBeTruthy();
     await tap.click(within(group).getByRole('button', { name: /Neutral/ }));
     await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
     expect(answers().map((a) => [a.kind, a.answer, a.other_name])).toEqual([['reaction', 'Neutral', 'Lurkers']]);
   });
 
-  // Purpose (SB-6): the Modifier lines are information only: neither is a button, and a tap on one logs nothing.
-  it('makes the Modifier lines words only: a tap logs nothing', async () => {
+  // Purpose (97-G18): the caller's box opens "Reaction modifiers" over the sheet with the ability's table and its source;
+  // its ✕ and Escape close it alone: the run stands where it was, nothing logged.
+  it('opens the modifiers’ table from the caller’s box, and closes it alone', async () => {
     const { onEnd, user: tap } = run([ACTIONS], 'Lurkers', PARTY);
-    const mods = within(sheet()).getByRole('list', { name: 'Reaction modifiers' });
-    expect(within(mods).queryAllByRole('button')).toEqual([]);
-    for (const li of within(mods).getAllByRole('listitem')) await tap.click(li);
-    expect(world.tables.events).toEqual([]);
+    const open = () => tap.click(screen.getByRole('button', { name: /^Modifier \(Caller\)/ }));
+    await open();
+    const over = await at('Reaction modifiers');
+    expect(within(over).getAllByRole('row').map((r) => [...r.children].map((c) => c.textContent))).toEqual([['Charm', 'Modifier'], ['3–12', '0'], ['13–18', '+1']]);
+    expect(within(over).getByText('From your setting’s rules: Fen Rules, p. 42.')).toBeTruthy();
+    await tap.click(within(over).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reaction modifiers' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Reaction' })).toBeTruthy();
+    await open();
+    await at('Reaction modifiers');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reaction modifiers' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Reaction' })).toBeTruthy();
     expect(onEnd).not.toHaveBeenCalled();
+    expect(world.tables.events).toEqual([]);
   });
 
-  // Purpose (65-6 B): one line when the caller is the party's highest; "— · No caller" with none.
-  it('gives one line for a caller who is the highest, and No caller with none', () => {
-    run([ACTIONS], 'Lurkers', { characters: PARTY.characters.slice(0, 2), caller: 'ash' });
-    expect(within(sheet()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['+2, Ash (the caller, and the party’s highest)']);
+  // Purpose (97-G17, 97-G18): the sheet keeps the roll alone; the step's other words stand in the modifiers' pop-up, the
+  // plain ones first and a named one in its box.
+  it('keeps the roll on the sheet and the other words in the pop-up', async () => {
+    const text = { blocks: [{ kind: 'p' as const, text: 'Roll 2d8.' }, { kind: 'p' as const, text: 'The best speaker speaks.' }, { kind: 'lead' as const, lead: 'Other.', text: 'A gift offered: +1.' }] };
+    const { user: tap } = run([{ ...ACTIONS, text }], 'Lurkers', PARTY);
+    expect(sheet().querySelector('.encounter-roll')?.textContent).toBe('Roll 2d8.');
+    expect(within(sheet()).queryByText('The best speaker speaks.')).toBeNull();
+    await tap.click(screen.getByRole('button', { name: /^Modifier \(Caller\)/ }));
+    const over = await at('Reaction modifiers');
+    expect(within(over).getByText('The best speaker speaks.')).toBeTruthy();
+    expect(over.querySelector('.encounter-run__box')?.textContent).toBe('OtherA gift offered: +1.');
+    expect(within(over).queryByText('Roll 2d8.')).toBeNull();
+  });
+
+  // Purpose: with no caller the caller's box says so; a caller who is also the highest stands in both boxes.
+  it('says No caller, and names a caller who is the highest in both boxes', () => {
+    run([ACTIONS], 'Lurkers', { ...PARTY, caller: null });
+    expect(boxes()[0]).toBe('Modifier (Caller)No caller');
     cleanup();
-    run([ACTIONS], 'Lurkers', { characters: PARTY.characters, caller: null });
-    expect(within(sheet()).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['—, No caller', '+2, Ash, Moss (the party’s highest)']);
+    run([ACTIONS], 'Lurkers', { ...PARTY, characters: PARTY.characters.slice(0, 2), caller: 'ash' });
+    expect(boxes()).toEqual(['Modifier (Caller)AAsh: +2 from Charm', 'Modifier (Highest)AAsh: +2 from Charm']);
   });
 
-  // Purpose (SB-6): with no column named by the pack, no Modifier lines; the rows and the words still show. With the
-  // party not yet read, the lines wait and the rows do not.
-  it('shows no Modifier lines with no column, or before the party is read, and the rows still', () => {
+  // Purpose (SB-6): with no column named by the pack, no modifiers; the rows and the words still show. With the party not
+  // yet read, the modifiers wait and the rows do not.
+  it('shows no modifiers with no column, or before the party is read, and the rows still', () => {
     run([{ ...ACTIONS, modifierColumn: null }], 'Lurkers', PARTY);
-    expect(within(sheet()).queryByRole('list', { name: 'Reaction modifiers' })).toBeNull();
+    expect(boxes()).toEqual([]);
     expect(within(sheet()).getAllByRole('button', { name: /^\d/ })).toHaveLength(5);
     expect(within(sheet()).getByText('The side that won acts first.')).toBeTruthy();
     cleanup();
     run([ACTIONS], 'Lurkers', null);
-    expect(within(sheet()).queryByRole('list', { name: 'Reaction modifiers' })).toBeNull();
+    expect(boxes()).toEqual([]);
     expect(within(sheet()).getAllByRole('button', { name: /^\d/ })).toHaveLength(5);
   });
 
@@ -609,10 +425,9 @@ describe('Actions (EN3b)', () => {
   it('shows the words and Done with no table', async () => {
     const { onEnd, user: tap } = run([{ ...ACTIONS, reaction: null }]);
     expect(within(sheet()).getByText('The side that won acts first.')).toBeTruthy();
-    expect(within(sheet()).queryByText('The reaction')).toBeNull();
-    const done = within(sheet()).getByRole('button', { name: 'Done' });
-    expect(done.className).toBe('button-secondary');
-    await tap.click(done);
+    expect(within(sheet()).queryByRole('group', { name: 'The reaction' })).toBeNull();
+    expect(button('Done').classList.contains('button-secondary')).toBe(true);
+    await tap.click(button('Done'));
     expect(onEnd).toHaveBeenCalledTimes(1);
     expect(world.tables.events).toEqual([]);
   });
@@ -623,13 +438,13 @@ describe('The end of a run (EN3b)', () => {
   // line, and the log offers Undo for the last one (its command among the undoable makings, as the log reads it).
   it('ends a full run with no toast, the last answer’s Undo in the log', async () => {
     const { onEnd, user: tap } = run([SURPRISE, DISTANCE, INITIATIVE, ACTIONS], 'Lurkers', PARTY);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Lurkers' }));
-    await screen.findByRole('dialog', { name: /2 of 4/ });
-    await tap.click(within(sheet()).getByRole('button', { name: 'Next' }));
-    await screen.findByRole('dialog', { name: /3 of 4/ });
-    await tap.click(within(sheet()).getByRole('button', { name: 'Party' }));
-    await screen.findByRole('dialog', { name: /4 of 4/ });
-    await tap.click(within(sheet()).getByRole('button', { name: /Neutral/ }));
+    await tap.click(button('Foes'));
+    await at('How far');
+    await tap.click(button('Set distance'));
+    await at('Who goes first');
+    await tap.click(button('Party'));
+    await at('Reaction');
+    await tap.click(button(/Neutral/));
     await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
     expect(lines().map((e) => e.type)).toEqual(['encounter.surprise', 'encounter.distance', 'encounter.initiative', 'encounter.reaction']);
     expect(screen.queryByText('The reaction was Neutral.')).toBeNull();
@@ -638,48 +453,15 @@ describe('The end of a run (EN3b)', () => {
     expect(mayUndo(String(last.type), [{ before: last.before, after: last.after, targetId: last.target_id as string | null }], registry.undoKinds())).toBe(true);
   });
 
-  // Purpose (92-3b): a run that ends early (Escape) shows no toast either; the answer logged is kept.
-  it('shows no toast on Escape, the answer kept', async () => {
+  // Purpose (92-3b): a run that ends early (✕) shows no toast either; the answer logged is kept.
+  it('shows no toast on the X, the answer kept', async () => {
     const { onEnd, user: tap } = run([SURPRISE, INITIATIVE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Lurkers' }));
-    await screen.findByRole('dialog', { name: /2 of 2/ });
-    await tap.keyboard('{Escape}');
+    await tap.click(button('Foes'));
+    await at('Who goes first');
+    await tap.click(button('Close'));
     await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
     expect(screen.queryByText('The other side was surprised.')).toBeNull();
-    expect(lines().map((e) => e.type)).toEqual(['encounter.surprise']);
-  });
-
-  // Purpose (SB-3): a run of skips shows no toast.
-  it('shows no toast after a run of skips', async () => {
-    const { onEnd, user: tap } = run([SURPRISE, DISTANCE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
-    await screen.findByRole('dialog', { name: /2 of 2/ });
-    await tap.click(within(sheet()).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(onEnd).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
     expect(screen.queryByRole('status')?.textContent ?? '').toBe('');
-  });
-});
-
-describe('Undo in a run names its own answer (review of #647, F4)', () => {
-  /** A second card waiting, whose run's Surprise the GM answers after this run's: the newest Surprise line is its. */
-  async function otherCardAnswered() {
-    world.tables.waiting_encounters.push({ ...world.tables.waiting_encounters[0]!, id: 'waiting-2', created_at: '2026-12-05T10:05:00Z' });
-    const other = await runCommand(registry, world.db, user, answerSurprise, { campaignId: campaign, encounterId: 'waiting-2', run: 1, otherName: 'Crabs', answer: 'party' });
-    if (!other.ok) throw new Error(other.message);
-  }
-  const undoneOf = (card: string) => answers().filter((a) => a.encounter_id === card).map((a) => a.undone);
-
-  // Purpose: with another card's Surprise logged after this run's, Back undoes this run's own Surprise, not the GM's
-  // newest Surprise line.
-  it('Back undoes its own answer, not another card’s newer one', async () => {
-    const { user: tap } = run([SURPRISE, INITIATIVE]);
-    await tap.click(within(sheet()).getByRole('button', { name: 'Both' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 2 of 2: Who goes first' });
-    await otherCardAnswered();
-    await tap.click(within(sheet()).getByRole('button', { name: 'Back to Caught unawares' }));
-    await screen.findByRole('dialog', { name: 'Encounter, stage 1 of 2: Caught unawares' });
-    expect(undoneOf('waiting-1')).toEqual([true]);
-    expect(undoneOf('waiting-2')).toEqual([false]);
+    expect(lines().map((e) => e.type)).toEqual(['encounter.surprise']);
   });
 });

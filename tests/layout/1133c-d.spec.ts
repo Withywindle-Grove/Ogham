@@ -18,7 +18,7 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
-import { departStart } from './depart.ts';
+import { departStart, openDepart } from './depart.ts';
 import { openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -52,7 +52,7 @@ async function shareSheet(page: Page, flag: 'capped' | '1' = 'capped') {
   await page.goto(`/layout.html?as=gm&share=${flag}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).first().click();
   await page.getByRole('button', { name: 'Start session' }).click();
-  await page.getByRole('button', { name: 'Depart' }).click();
+  await openDepart(page);
   await departStart(page);
   await page.getByRole('button', { name: 'Time options' }).click();
   await page.getByRole('button', { name: 'End expedition' }).click();
@@ -235,7 +235,7 @@ for (const size of SIZES) {
     test('the GM’s town with no places', async ({ page }) => {
       await page.goto('/layout.html?as=gm&gmTown=under&townPlaces=0');
       await page.getByRole('button', { name: /The Drowned Marches/ }).first().click();
-      const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+      const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
       await expect(places.getByText('The setting lists no shops or lodgings.')).toBeVisible();
       await expect(places.getByText(/An adventure's town adds its own/)).toHaveCount(0);
       await places.scrollIntoViewIfNeeded();

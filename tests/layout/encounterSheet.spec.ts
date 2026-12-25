@@ -1,0 +1,161 @@
+// The Encounter tile's sheet on the GM's Scene (scene-build SB7, #1678; page 97, frames 97-G11, 97-G12 and 97-G45, approved
+// by Francis 2026-12-21, 97-H6 for the phone), in a real browser on the layout page's invented wreck and harbour
+// (`&check=table`: the harbour's own check, 1 in 6 on every move, on "Harbour encounters"). What it checks, in plain words:
+//   1. Table: the switch on the ✕'s line, its three words whole on one line, no title drawn; the chance beside its die over
+//      the table; a row that leads on opens its table, with Back.
+//   2. Location: a box each for who is here, picked one or more; Start encounter the one accent; it opens the run: its
+//      four sheets as drawn (97-G14 to 97-G17), and Reaction modifiers (97-G18) over the last, which closes alone.
+//   3. Ad-hoc: under construction.
+//   4. The same width whichever tab is open; off the phone in the middle, on it from the foot and 90 % high at most.
+//   5. Everywhere: nothing runs past the screen, no target under 44 px, no serious accessibility problem; at 1180, 1024,
+//      820, 1440 and 375 px, light and dark.
+// Named pictures go to test-results/layout-screens for sitting C.
+import { expect, type Page } from '@playwright/test';
+import { test } from '../fails.ts';
+import { accessibilityProblems, layoutProblems } from './checks.ts';
+
+const SIZES = [
+  { width: 1180, height: 820 },
+  { width: 1024, height: 768 },
+  { width: 820, height: 1180 },
+  { width: 1440, height: 900 },
+  { width: 375, height: 812 },
+] as const;
+
+async function openSheet(page: Page) {
+  await page.goto('/layout.html?as=gm&placePage=wreck&details=1&session=running&check=table');
+  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+  await expect(page.locator('.place-page__name')).toBeVisible();
+  await expect(page.getByText('Opening…')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Encounter', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Encounter' });
+  await expect(sheet.getByRole('radio', { name: /Two tide crabs/ })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  return sheet;
+}
+
+async function clean(page: Page) {
+  expect(await layoutProblems(page)).toEqual([]);
+  expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
+}
+
+for (const { width, height } of SIZES) {
+  for (const scheme of ['light', 'dark'] as const) {
+    test.describe(`The Encounter tile's sheet (${width} px, ${scheme})`, () => {
+      test.use({ viewport: { width, height }, colorScheme: scheme, reducedMotion: 'reduce' });
+
+      // Purposes 1, 3, 4 and 5 (97-G11, 97-G45, 97-H6).
+      test('Table, a table it leads to, and Ad-hoc', async ({ page }) => {
+        const sheet = await openSheet(page);
+        const shot = (name: string) => page.screenshot({ path: `test-results/layout-screens/${name}-${width}-${scheme}.png` });
+        await expect(sheet.getByText('1 in 6, on every move.')).toBeVisible();
+        await expect(sheet.getByRole('heading', { name: 'Encounter', exact: true })).toHaveCount(0);
+        const top = await sheet.evaluate((card) => {
+          const box = (el: Element) => el.getBoundingClientRect();
+          const tabs = [...card.querySelectorAll('.dialog__head .button-row--switch > button')];
+          const words = (el: Element) => {
+            const range = document.createRange();
+            range.selectNodeContents([...el.childNodes].at(-1)!);
+            return [...range.getClientRects()];
+          };
+          const close = box(card.querySelector('.dialog__head [aria-label="Close"]')!);
+          const whole = box(card);
+          return {
+            tabs: tabs.map((t) => ({ top: box(t).top, height: box(t).height, width: box(t).width, lines: words(t).length, inside: words(t).every((r) => r.right <= box(t).right && r.left >= box(t).left) })),
+            close: { top: close.top, height: close.height, width: close.width, left: close.left },
+            lastRight: box(tabs.at(-1)!).right,
+            card: { left: whole.left, right: whole.right, bottom: whole.bottom, width: whole.width, height: whole.height },
+          };
+        });
+        expect(top.tabs).toHaveLength(3);
+        for (const t of top.tabs) {
+          expect(t.lines).toBe(1);
+          expect(t.inside).toBe(true);
+          expect(t.height).toBeGreaterThanOrEqual(43.5);
+          expect(Math.abs(t.width - top.tabs[0]!.width)).toBeLessThan(1.5);
+          expect(Math.abs(t.top + t.height / 2 - (top.close.top + top.close.height / 2))).toBeLessThan(4);
+        }
+        expect(top.close.width).toBeGreaterThanOrEqual(43.5);
+        expect(top.close.left).toBeGreaterThanOrEqual(top.lastRight);
+        if (width === 375) {
+          expect(Math.round(top.card.width)).toBe(375);
+          expect(Math.round(top.card.bottom)).toBe(height);
+          expect(top.card.height).toBeLessThanOrEqual(height * 0.9 + 1);
+        } else {
+          expect(Math.round(top.card.width)).toBe(440);
+          expect(Math.abs(top.card.left + top.card.right - width)).toBeLessThan(2);
+        }
+        await shot(width === 375 ? '97-H6-table' : '97-G11-table');
+        await clean(page);
+        await sheet.getByRole('radio', { name: /Something on the water/ }).click();
+        await expect(sheet.getByRole('radio', { name: /Bog lurkers/ })).toBeVisible();
+        await shot('97-G11-leads-to');
+        await clean(page);
+        await sheet.getByRole('button', { name: 'Back' }).click();
+        await expect(sheet.getByRole('radio', { name: /Two tide crabs/ })).toBeVisible();
+        await sheet.getByRole('button', { name: 'Ad-hoc' }).click();
+        await expect(sheet.getByText('Under construction')).toBeVisible();
+        expect(Math.round((await sheet.boundingBox())!.width)).toBe(Math.round(top.card.width));
+        await shot('97-G45-ad-hoc');
+        await clean(page);
+      });
+
+      // Purposes 2, 4 and 5 (97-G12; CLAUDE.md, a pop-up opened from inside a sheet keeps its own form).
+      test('Location: pick, Start encounter, then the run', async ({ page }) => {
+        const sheet = await openSheet(page);
+        await sheet.getByRole('button', { name: 'Location' }).click();
+        const boxes = sheet.getByRole('checkbox');
+        await expect(boxes).toHaveCount(4);
+        await boxes.nth(0).click();
+        await boxes.nth(3).click();
+        await expect(sheet.getByRole('checkbox', { checked: true })).toHaveCount(2);
+        await expect(sheet.locator('.button-primary')).toHaveText(['Start encounter']);
+        const card = (await sheet.boundingBox())!;
+        expect(Math.round(card.width)).toBe(width === 375 ? 375 : 440);
+        expect(card.height).toBeLessThanOrEqual(height * 0.9 + 1);
+        await page.screenshot({ path: `test-results/layout-screens/97-G12-location-${width}-${scheme}.png` });
+        await clean(page);
+        await sheet.getByRole('button', { name: 'Start encounter' }).click();
+        const run = page.getByRole('dialog', { name: 'Surprise' });
+        await expect(run).toBeVisible();
+        await expect(sheet).toHaveCount(0);
+        await clean(page);
+        await run.getByRole('button', { name: 'Close' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      });
+
+      // Purposes 2 and 5 (97-G14 to 97-G18): the run on the app's own screen, each sheet pictured from the pack's words, to
+      // the modifiers' pop-up over the last one, which closes alone.
+      test('the run, sheet by sheet', async ({ page }) => {
+        const shot = (name: string) => page.screenshot({ path: `test-results/layout-screens/${name}-${width}-${scheme}.png` });
+        const sheet = await openSheet(page);
+        await sheet.getByRole('button', { name: 'Location' }).click();
+        await sheet.getByRole('checkbox').first().click();
+        await sheet.getByRole('button', { name: 'Start encounter' }).click();
+        const at = (name: string) => page.getByRole('dialog', { name, exact: true });
+        await expect(at('Surprise').getByText(/1d10/)).toBeVisible();
+        await shot('97-G14-surprise');
+        await clean(page);
+        await at('Surprise').getByRole('button', { name: 'Neither' }).click();
+        await expect(at('Encounter distance').getByText('If surprised')).toBeVisible();
+        await shot('97-G15-distance');
+        await clean(page);
+        await at('Encounter distance').getByRole('button', { name: 'Set distance' }).click();
+        await expect(at('Initiative').getByText('Both sides act at once.')).toBeVisible();
+        await shot('97-G16-initiative');
+        await clean(page);
+        await at('Initiative').getByRole('button', { name: 'Tie' }).click();
+        await expect(at('Reaction').getByText('Modifier (Highest)')).toBeVisible();
+        await shot('97-G17-reaction');
+        await clean(page);
+        await at('Reaction').getByRole('button', { name: /^Modifier \(Caller\)/ }).click();
+        await expect(at('Reaction modifiers').getByText(/^A gift offered/)).toBeVisible();
+        await shot('97-G18-modifiers');
+        await clean(page);
+        await page.keyboard.press('Escape');
+        await expect(at('Reaction modifiers')).toHaveCount(0);
+        await expect(at('Reaction')).toBeVisible();
+      });
+    });
+  }
+}

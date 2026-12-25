@@ -22,6 +22,9 @@ import { cameBackText, mayUndo, undoChange, undoOffered, type CameBack } from '.
 import { undoAllowedTraining } from '../modules/characters/trainingUndo.ts';
 import { runOfEntry, undoActivity } from '../modules/expedition/activityPlay.ts';
 import { methodsOf, readExploration } from '../modules/expedition/modes.ts';
+import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts';
+import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
+import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
 import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import { coinAmountIn } from '../modules/inventory/purse.ts';
 import { loadCampaignSetting } from './campaignSetting.ts';
@@ -50,6 +53,20 @@ const GM_UNDOES_ONLY: ReadonlySet<string> = new Set(['level.confirm']);
  * database refuses the player's (#2127), and the GM's would take the character out of the GM's own sight (#2167).
  */
 const NO_UNDO: ReadonlySet<string> = new Set(['character.send']);
+
+/**
+ * Whether this line's Undo would start one of the GM's old reminders: it stopped one, by hand or by undoing its start,
+ * or undid its making. The new Scene has no screen that can stop one, so the log offers no Undo here (Francis,
+ * 2026-12-24, #2176).
+ */
+const undoStartsReminder = (entry: LogEntry): boolean =>
+  entry.events.some((e) => e.targetTable === 'reminders' && (e.after?.active === false || e.after?.undone === true));
+
+/**
+ * A player's own marks and Notes (M7, #1658; #1689, #1692) and suggestions (#1661, #1690): only who did it undoes
+ * it, and the database refuses the GM, so the GM's log offers none on a player's line.
+ */
+const PLAYER_UNDOES_ONLY: ReadonlySet<string> = new Set([putNoticeAway.name, archiveHook.name, writePlayerNotes.name, sendSceneSuggestion.name, passOnSceneSuggestion.name, putAwaySceneSuggestion.name]);
 
 /**
  * The words under a level's line (75-F2): its hit points and what it brought, as the record kept them; under its
@@ -323,7 +340,9 @@ export function LogView({
               canUndo={
                 undoOffered(entry.main.actorUserId, { gm, userId: user.id }) &&
                 (gm || !GM_UNDOES_ONLY.has(entry.main.type)) &&
+                (!gm || entry.main.actorUserId === user.id || !PLAYER_UNDOES_ONLY.has(entry.main.type)) &&
                 !NO_UNDO.has(entry.main.type) &&
+                !undoStartsReminder(entry) &&
                 (mayUndo(entry.main.type, entry.events, registry.undoKinds()) || activityRunOf(entry) !== null)
               }
               mayEdit={mayEdit}

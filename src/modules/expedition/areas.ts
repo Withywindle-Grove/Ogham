@@ -87,7 +87,7 @@ export function areaOf<P extends Pick<AreaPlace, 'packId' | 'entryId' | 'parentI
  * Whether a way's far end is a landing place the party has left (fx3-1, FX3-2; it retires ar-1's free trip back): the far
  * end is its Area's arrival place (`arrivalId`) and the party has stood there and moved on (`left`: the pack ids of the
  * places with a visit not undone and moved on, in this campaign). Such a far end is not offered as a destination; the
- * GM's "Somewhere else…" still reaches it. No arrival place, or a far end not yet left: false. Pure.
+ * GM's place picker still lists it. No arrival place, or a far end not yet left: false. Pure.
  */
 export function leftLanding(farEnd: string, arrivalId: string | null | undefined, left: ReadonlySet<string>): boolean {
   return !!arrivalId && arrivalId === farEnd && left.has(farEnd);
@@ -112,6 +112,12 @@ export function chainAreaOf(chain: readonly ChainPlace[]): (AreaFields & { entry
   return null;
 }
 
+/**
+ * Whether a place chain is in a settlement by the pack's marks (07, Settlements): the place, or one it sits in, has a
+ * `settlement` block, or its nearest Area is played as one. Pure.
+ */
+export const chainInSettlement = (chain: readonly ChainPlace[]): boolean => chainAreaOf(chain)?.mode === 'settlement' || chain.some((place) => isRecord(place.data.settlement));
+
 /** A crossing's change of method: the method's id and the Area that plays it. */
 export interface Crossing {
   method: string;
@@ -124,7 +130,7 @@ export interface Crossing {
  * encounter-loop-b, "A crossing"). It does when the far end sits in an Area other than the party's, that Area has a
  * `mode`, and the method it is played by (`methodOfArea`, the one shared rule) is not the expedition's `current` one.
  * A move inside the same Area changes nothing, so a method picked by hand holds until the next crossing (elb-13 A); an
- * Area with no `mode`, or no Area, changes nothing (as Depart, `departAreaMethod`: "none, or no Area: as built"). The
+ * Area with no `mode`, or no Area, changes nothing. The
  * expedition's old ids ("dungeon", "wilderness") are read as the modes they stand for (`modeById`). `modes` are the
  * campaign's (`readExploration`). Pure.
  */

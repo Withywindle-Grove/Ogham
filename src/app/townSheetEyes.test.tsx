@@ -168,13 +168,15 @@ describe('The eyes on a place’s sheet (piece I, TC5)', () => {
     expect(world.tables.places.filter((p) => p.pack_entry_id === 'chapel' && !p.undone)).toHaveLength(1);
   });
 
-  // Purpose (tri-2): when players don't see the town yet, the same tap shows the town too, and the toast names all three.
-  it('shows the town too when players don’t see it yet', async () => {
+  // Purpose (tri-2, #2098): when players don't see the town yet, the same tap opens the town too, and the toast names all
+  // three; none of the town's own pieces is shown.
+  it('opens the town too when players don’t see it yet, and none of its own pieces', async () => {
     show(await inTown({ townShown: false }));
     const user = await openChapel();
     await user.click(await eye('The lantern'));
     await screen.findByText('Shown: Reedmouth, 1. The Lantern Chapel and “The lantern”');
-    expect(world.tables.piece_shows.filter((s) => s.shown === true && !s.undone)).toHaveLength(1);
+    expect(world.tables.piece_shows.filter((s) => s.shown === true && !s.undone)).toHaveLength(0);
+    expect(world.tables.group_places.filter((g) => !!g.town_shown_at)).toHaveLength(1);
     expect(shownNow()).toBe(1);
   });
 

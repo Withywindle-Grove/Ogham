@@ -3,15 +3,14 @@
 // src/testing/layoutP1Character.ts), its messy form (`p1=messy`: a long name, no portrait, nine statuses)
 // and two statuses (`p1=two`). Purposes, each a test below:
 //   1. On a tablet the Menu bar reads the name, "the" kindred and the title (mpd-1, #1168); the head is the 96 px
-//      portrait (page M1, row C1) with the four rings at its right, 8 px apart or more, each with its name and no
-//      duration words (mpd-4), inside the head; and the two columns start level under the band (79-11, la-5).
+//      portrait (page M1, row C1) with the four rings at its right, 8 px apart or more, with no names and no
+//      duration words (SB25, gms-1), inside the head; and the two columns start level under the band (79-11, la-5).
 //   2. On a phone the bar keeps the name and the head's first line gives "the" kindred and the title, beside the 96 px
 //      portrait, with the notices box on its own row under the head (79-11) and the rings on their own row under the
-//      portrait; the rings fit in 375 px.
-//   3. Nine statuses: four in view on a tablet and three on a phone, then "+5" or "+6", which opens every status;
+//      portrait: all four, three to a line, inside 375 px (97-Q40).
+//   3. Nine statuses: four in view, on a tablet and on a phone, then "+5", which opens every status;
 //      a long name never pushes the page sideways; no portrait shows the initial.
-//   4. One or two statuses: on a phone each ring's name and time sit in words beside it; on a tablet the name sits
-//      under its ring and the time is only in its label (mpd-4).
+//   4. One or two statuses: the rings alone too; the name and the time are each ring's spoken name (gms-1).
 //   5. A tap on a ring opens that status's sheet.
 //   6. In a setting with no roll for scores (`p1=noline`) the Scores heading stands alone under the band, and the two
 //      columns start level.
@@ -43,7 +42,7 @@ for (const scheme of SCHEMES) {
   test.describe(`the head (${scheme})`, () => {
     test.use({ colorScheme: scheme });
 
-    test(`tablet: the bar reads name, kindred, title; the portrait and four named rings in one row; the aligned top (${scheme})`, async ({ page }) => {
+    test(`tablet: the bar reads name, kindred, title; the portrait and four rings in one row; the aligned top (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: SIZES[0].width, height: SIZES[0].height });
       await openPlayer(page, '1');
       await expect(page.getByRole('heading', { level: 1, name: 'Brannoch Fenward' })).toBeAttached();
@@ -69,9 +68,8 @@ for (const scheme of SCHEMES) {
         expect(b.bottom).toBeLessThanOrEqual(head.y + head.height + 0.5);
         if (i > 0) expect(b.left).toBeGreaterThanOrEqual(boxes[i - 1]!.right + 7.5);
       }
-      // Each ring with its name, never its duration words (mpd-4).
-      await expect(page.locator('.player-head .status-ring__name')).toHaveCount(4);
-      await expect(page.locator('.player-head .status-ring__words')).toHaveCount(0);
+      // The rings alone: no names, no duration words (gms-1).
+      await expect(page.locator('.player-head').locator('.status-ring__name, .status-ring__words')).toHaveCount(0);
 
       // The columns start level under the band (79-11, la-5): the hit points tile and the right column's first tile,
       // Scores (la-11).
@@ -146,13 +144,12 @@ for (const scheme of SCHEMES) {
     });
 
     for (const size of SIZES) {
-      test(`nine statuses, a long name, no portrait: ${size.name === 'tablet' ? 'four' : 'three'} in view and "+N" opens every status (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`nine statuses, a long name, no portrait: four in view and "+N" opens every status (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await openPlayer(page, 'messy');
-        const inView = size.name === 'tablet' ? 4 : 3;
-        await expect(page.locator('.player-head .status-ring')).toHaveCount(inView);
-        const more = page.getByRole('button', { name: `${9 - inView} more: see every status` });
-        await expect(more).toHaveText(`+${9 - inView}`);
+        await expect(page.locator('.player-head .status-ring')).toHaveCount(4);
+        const more = page.getByRole('button', { name: '5 more: see every status' });
+        await expect(more).toHaveText('+5');
         // The initial stands in for the portrait.
         await expect(page.locator('.player-head .portrait')).toHaveText('B');
         if (size.name === 'tablet') expect(Math.round((await boxOf(page, '.player-head')).height)).toBe(96);
@@ -170,30 +167,14 @@ for (const scheme of SCHEMES) {
         await expect(page.getByRole('dialog', { name: 'Statuses' })).toHaveCount(0);
       });
 
-      test(`two statuses: each ring's name and time in words beside it (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`two statuses: the rings alone, each name and time spoken (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await openPlayer(page, 'two');
         const rings = page.locator('.player-head .status-ring');
         await expect(rings).toHaveCount(2);
-        for (const ring of await rings.all()) {
-          const mark = (await ring.locator('.status-ring__mark').boundingBox())!;
-          const name = (await ring.locator('.status-ring__name').boundingBox())!;
-          if (size.name === 'tablet') {
-            // A tablet (mpd-4, #1168): the name under its ring, no duration words; the time stays in the ring's label.
-            expect(name.y).toBeGreaterThanOrEqual(mark.y + mark.height - 1);
-            await expect(ring.locator('.status-ring__words')).toHaveCount(0);
-          } else {
-            const words = (await ring.locator('.status-ring__words').boundingBox())!;
-            expect(name.x).toBeGreaterThanOrEqual(mark.x + mark.width);
-            expect(words.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
-          }
-          expect(name.x + name.width).toBeLessThanOrEqual(size.width);
-        }
-        await expect(rings.first()).toContainText('Lantern-blessed');
-        if (size.name === 'tablet') {
-          await expect(rings.nth(1)).toHaveText(/^\s*Chilled\s*$/);
-          await expect(rings.nth(1)).toHaveAttribute('aria-label', /\d+ turns?/);
-        } else await expect(rings.nth(1)).toContainText(/Chilled\s*\d+ turns?/);
+        await expect(page.locator('.player-head').locator('.status-ring__name, .status-ring__words')).toHaveCount(0);
+        await expect(rings.first()).toHaveAttribute('aria-label', /^Lantern-blessed/);
+        await expect(rings.nth(1)).toHaveAttribute('aria-label', /^Chilled, \d+ turns? left/);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page, '.player-head')).toEqual([]);
 

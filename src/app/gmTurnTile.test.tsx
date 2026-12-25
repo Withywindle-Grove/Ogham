@@ -12,8 +12,7 @@
 //   * a turn marked familiar on another device reads as marked, and a new turn reads the mark again;
 //   * with no member's speed, the tile says what is missing and how to fix it; a formula in words shows as written;
 //     0 ft and 999 ft show as they are;
-//   * with no familiar formula in the pack there is no switch;
-//   * the players' turn tile is unchanged: the mode over its count, no distance.
+//   * with no familiar formula in the pack there is no switch.
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,7 +24,6 @@ import { loadTurnFamiliar } from '../modules/expedition/turnFamiliar.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { GmTurnTile } from './GmTurnTile.tsx';
-import { PlayersSceneFacts } from './PlayersScenePage.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -186,15 +184,5 @@ describe("the GM's turn tile (DT1; 82-1)", () => {
     tile({ perStep: { formula: 'speed', familiarFormula: null, unit: 'ft' } });
     await waitFor(() => expect(figure()).toBe('100 of 100 ft left'));
     expect(screen.queryByRole('switch')).toBeNull();
-  });
-});
-
-describe("the players' turn tile (unchanged)", () => {
-  // Purpose: the distance is the GM's line only; the players' tile keeps the mode over its count.
-  it('shows the mode over its count and no distance', () => {
-    render(<PlayersSceneFacts view={{ time: { label: 'Dungeon', figure: 'Turn 14' }, facts: [], onOpen: () => undefined, claim: () => undefined }} />);
-    expect(screen.getByText('Dungeon')).toBeTruthy();
-    expect(screen.getByText('Turn 14')).toBeTruthy();
-    expect(screen.queryByText(/a turn/)).toBeNull();
   });
 });
