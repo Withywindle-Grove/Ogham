@@ -244,5 +244,5 @@ export function castStatusesIn(host: CastHost) {
     return !!cast && tables.events.some((e) => e.request_id === cast.request_id && e.actor_user_id === cast.actor_user_id && e.type === 'character.castSpell' && e.target_table === 'character_statuses' && tables.character_statuses.some((st) => st.id === e.target_id && live(st)));
   };
 
-  return { powerOf, plan, stillOn };
+  return { powerOf, plan, stillOn, entryInPlay };
 }

@@ -7623,6 +7623,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      copy_spell: {
+        Args: {
+          actor: string
+          book: string
+          copied: boolean
+          line: string
+          spell: string
+        }
+        Returns: boolean
+      }
       correct_weather: {
         Args: {
           roll: string

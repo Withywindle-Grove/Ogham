@@ -4,7 +4,7 @@
 // `exploration.playerActions[].text` (d5-16); the last two through readWordsOrBlocks.
 // The value is either a plain string (always valid, kept as it is) or `{ "blocks": [ … ] }`; a block is an object with
 // one marker key:
-//   { p }  { h }  { lead, text }  { list: [strings], numbered? }  { table: { title, die?, columns, rows } }
+//   { p }  { h, sub? }  { lead, text }  { list: [strings], numbered? }  { table: { title, die?, columns, rows } }
 //   { tableRef }  { box: [blocks], title? }  { source }  { statLine, statBlockId? }
 // A place's book text (`gm.text`) may also carry marks on a block (PF1, spec pack-format-for-the-scene: `id`, `aloud`,
 // `tap`); this reader reads past them, so the words are the same with and without them. A `statLine` (PF1) is the book's
@@ -17,7 +17,8 @@ import { linksIn, plainLinks, type LinkMark } from './linkMarks.ts';
 
 export type RuleBlock =
   | { kind: 'p'; text: string }
-  | { kind: 'h'; text: string }
+  /** `sub`: under the heading before it, where a book's headings are its contents (the magic chapter, #1292). */
+  | { kind: 'h'; text: string; sub?: true }
   | { kind: 'lead'; lead: string; text: string }
   | { kind: 'list'; items: string[]; numbered: boolean }
   | { kind: 'table'; title: string; die: string | null; columns: string[]; rows: string[][] }
@@ -67,8 +68,11 @@ function readBlock(raw: unknown, where: string, inBox: boolean, leftOut: string[
   if (markers.length > 1) return out(`has two markers (${markers.join(', ')}); a block has one`);
   const marker = markers[0]!;
   switch (marker) {
-    case 'p':
     case 'h':
+      if (!isWords(raw.h)) return out('(h) has no words');
+      if (raw.sub !== undefined && typeof raw.sub !== 'boolean') leftOut.push(`${where} (h "${raw.h.trim()}"): sub should be true or false; read as a heading of its own.`);
+      return { kind: 'h', text: raw.h.trim(), ...(raw.sub === true ? { sub: true as const } : {}) };
+    case 'p':
     case 'source':
       return isWords(raw[marker]) ? { kind: marker, text: raw[marker].trim() } : out(`(${marker}) has no words`);
     case 'statLine':

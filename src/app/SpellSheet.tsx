@@ -53,6 +53,7 @@ function CastSheet({
   castings,
   countInWords = false,
   star,
+  roll,
   facts,
   blocks,
   source,
@@ -67,6 +68,8 @@ function CastSheet({
   castings: CastingsLeft | null;
   countInWords?: boolean;
   star?: ReactNode;
+  /** What the player rolls at the table, first under the head (104-E9). */
+  roll?: ReactNode;
   facts: readonly Fact[];
   blocks: readonly RuleBlock[];
   source: string;
@@ -98,9 +101,10 @@ function CastSheet({
             {marks} {count}
           </p>
         )}
+        {roll}
         <Facts facts={facts} />
         {blocks.length > 0 && <RuleText blocks={blocks} />}
-        {facts.length === 0 && blocks.length === 0 && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
+        {facts.length === 0 && blocks.length === 0 && !roll && !children && <p className="entry-panel__empty">Your setting says nothing more about {name}.</p>}
         {children}
         {source && <p className="book-source">{source}</p>}
         {foot && <div className="dialog__actions cast-sheet__foot">{foot}</div>}
@@ -229,8 +233,30 @@ export interface PowerEntry {
 /**
  * A power opened (104-A8, 2): the spell's pop-up with **Use** and the plain green embers. A power with no limit
  * (`uses` null) has neither. With none left Use stays, and `onUse` says why. No page lists powers yet (#1998, #2142).
+ * `act` is a button of its own in Use's place, there with no limit too (Turn, 104-E9, which then only writes the Log).
  */
-export function PowerSheet({ power, uses, star, onUse, onClose }: { power: PowerEntry; uses: CastingsLeft | null; /** Its Pin star. */ star?: ReactNode; onUse: () => void; onClose: () => void }) {
+export function PowerSheet({
+  power,
+  uses,
+  star,
+  roll,
+  act,
+  countInWords = false,
+  onUse,
+  onClose,
+}: {
+  power: PowerEntry;
+  uses: CastingsLeft | null;
+  /** Its Pin star. */
+  star?: ReactNode;
+  roll?: ReactNode;
+  act?: { icon: SetIconName; label: string };
+  /** As a spell's (`SpellSheet`): the Player tab's pop-up. */
+  countInWords?: boolean;
+  onUse: () => void;
+  onClose: () => void;
+}) {
+  const { icon, label } = act ?? { icon: 'pointing', label: 'Use' };
   return (
     <CastSheet
       name={power.name}
@@ -238,12 +264,14 @@ export function PowerSheet({ power, uses, star, onUse, onClose }: { power: Power
       look="power"
       kind="plain"
       castings={uses}
+      countInWords={countInWords}
       star={star}
+      roll={roll}
       facts={power.facts}
       blocks={power.blocks}
       source={power.source}
       onClose={onClose}
-      foot={uses && <StackedButton icon="pointing" label="Use" variant="primary" aria-label={`Use ${power.name}`} onClick={onUse} />}
+      foot={(uses || act) && <StackedButton icon={icon} label={label} variant="primary" aria-label={`${label} ${power.name}`} onClick={onUse} />}
     />
   );
 }

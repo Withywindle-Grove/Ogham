@@ -122,6 +122,7 @@ describe('fewer links (fl-1): no action is drawn as underlined text', () => {
     // Each underlined selector, and why it may stay; anything new is added here on purpose, with its ruling.
     const ALLOWED = new Map([
       ['.button-quiet', 'the back link and help lines (fl-1)'],
+      ['.open-book__open-name', 'a spell’s name on a list’s page of the open book: a dotted line, as drawn (104-G3, approved 2026-12-23; #2135)'],
       // fl-5 (2026-11-04, design/rulings/m5b-fewer-links-2-2026-11-04.md): a dotted underline on a heading you tap
       // to edit or open is allowed: the campaign's name (rename) and the time strip's mode · turn (the procedure).
       ['.time-strip__title-button', "a heading tapped to open the procedure (B5, B14): dotted, allowed by fl-5"],

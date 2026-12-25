@@ -7,6 +7,7 @@
 // the rest and the camp (`place`), with the status book's and the weather's campaign reads. The answer's parts are also
 // kept as sent (`parts`).
 // Outside the store, each on its own path (pa-9): the campaign's settings and the setting rules.
+import { groupsOf } from '../../core/partyGroups.ts';
 import type { Db } from '../../core/supabase.ts';
 import { toRequest, type Request } from '../requests/requests.ts';
 import type { TimeUnits } from './clock.ts';
@@ -67,7 +68,7 @@ export interface GmPlace {
   recentRows: Place[];
   /** loadRegionNow: the region of the first group's place in the newest expedition; null when none is known. */
   regionNow: string | null;
-  /** loadLastPlaces, as the town reads it: whether every group of the newest expedition stands in a settlement. */
+  /** loadLastPlaces, as the town reads it: whether every group someone is in stands in a settlement, by its last place in the newest expedition. */
   inSettlement: boolean;
   /** loadMoveOn's campaign rows (its pack reads stay its own, pa-9). */
   moveOnFrom: MoveOnFrom;
@@ -147,6 +148,10 @@ export function gmPlaceOf(parts: Record<string, unknown>, campaign: Record<strin
   const time = playersTimeOf(parts, campaign);
   const visits = rowsOf(parts.group_places);
   const places = rowsOf(parts.places_here);
+  // A group that joined up keeps its last visit open: only the groups someone is in stand anywhere
+  // (group 1 too: unlike Move on's count, which always has it as the database does).
+  const inPlay = time && new Set(groupsOf(time.members, time.marchers.map((m) => m.id)).map((g) => g.number));
+  const standing = inPlay ? visits.filter((v) => inPlay.has(Number(v.group_number))) : visits;
   const start = isObject(parts.start_place) ? parts.start_place : null;
   return {
     time,
@@ -155,7 +160,7 @@ export function gmPlaceOf(parts: Record<string, unknown>, campaign: Record<strin
     recentPlaces: recentPlaces(rowsOf(parts.expedition_places).map((r) => ({ name: String(r.name), mode: String(r.mode) }))),
     recentRows: rowsOf(parts.recent_places).map((row) => toPlace(row, null)),
     regionNow: regionOf(visits, places),
-    inSettlement: partyInSettlement(lastPlacesOf(visits, places)),
+    inSettlement: partyInSettlement(lastPlacesOf(standing, places)),
     moveOnFrom: { visits, places, wayStates: rowsOf(parts.way_states) },
     recharging: rechargeItemsOf(rowsOf(parts.recharging)),
     statusSecrets: new Map(rowsOf(parts.status_secrets).map((r) => [String(r.id), toStatusSecret(r)])),

@@ -25,6 +25,54 @@
   color: var(--muted);
 }
 
+/* What the player rolls (104-E9): the die and "the number or higher", then a line for each kind, its number at the right. */
+.turn-roll {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.turn-roll__die {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  margin: 0;
+}
+
+.turn-roll__die > strong {
+  font-size: var(--text-24);
+}
+
+.turn-roll__die > span,
+.turn-roll__kinds dt {
+  color: var(--muted);
+}
+
+.turn-roll__kinds {
+  margin: 0;
+}
+
+.turn-roll__kinds > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-1);
+}
+
+.turn-roll__kinds dt {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A long kind wraps; the number at its right never breaks inside a word. */
+.turn-roll__kinds dd {
+  margin: 0;
+  font-weight: var(--weight-bold);
+  text-align: end;
+}
+
 /* A way with a long name wraps inside its button, never past the pop-up's edge. */
 .cast-sheet__foot > .stacked-button {
   max-inline-size: 100%;
@@ -208,7 +256,7 @@
   color: var(--muted);
 }
 
-/* Turn the undead (RC-9; 84-B1): across the bento, the tap to the turning rules at the left, Turn at the right (over
+/* Turn the undead (RC-9; 84-B1): across the bento, the tap at the left, Turn at the right (over
    the tile's own column, so `.tile` in its class). */
 .tile.magic-turn {
   flex-direction: row;
@@ -216,17 +264,9 @@
   gap: var(--space-2);
 }
 
-.magic-turn__tap,
-.magic-turn__face {
+.magic-turn__tap {
   flex: 1 1 auto;
   min-inline-size: 0;
-}
-
-.magic-turn__face {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3);
 }
 
 .magic-turn__action {
