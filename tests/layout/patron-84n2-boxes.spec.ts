@@ -29,7 +29,7 @@ for (const size of [
       await page.getByRole('dialog', { name: NAME }).getByRole('button', { name: 'Disfavoured' }).click();
       const card = page.getByRole('dialog', { name: 'Disfavoured' });
       await expect(card).toBeVisible();
-      const atone = card.getByLabel('To atone (optional)');
+      const atone = card.getByLabel('To atone');
       await expect(atone).toBeVisible();
       const { scroll, client, line, resize } = await atone.evaluate((el) => {
         const s = getComputedStyle(el);

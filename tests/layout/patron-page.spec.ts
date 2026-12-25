@@ -13,7 +13,7 @@
 //   6. Long words, 0 and 999, and larger text: every part can be reached by the chevrons, whole, on its page.
 //   7. On each: 44 px targets inside the book, nothing sideways, the ✕ free, and the page's own checks find nothing.
 //   8. A thing the words name opens its entry over the page.
-//   9. The GM's standing keeps the rule behind a link, which opens it in a card over the standing.
+//   9. The GM's standing keeps the rule behind the open book, which opens it in a card over the standing.
 //   10. A prayer that an item's notes name opens the same pop-up over the item's sheet, with no Cast (#2143).
 // Each run saves its pictures (`layout-screens/2136-<frame>-<width>-<scheme>.png`). Every name is invented.
 import { expect, type Locator, type Page } from '@playwright/test';
@@ -249,7 +249,7 @@ test.describe('1180 light, once: the gold for sitting C, the links and the GM’
     await picture(page, 'thing');
   });
 
-  test('9. The GM’s standing has the rule behind its link, in a card over it', async ({ page }) => {
+  test('9. The GM’s standing has the rule behind the open book, in a card over it', async ({ page }) => {
     const book = await openPatron(page, { as: 'gm' });
     await standing(book).click();
     const card = page.getByRole('dialog', { name: 'Favoured', exact: true });
