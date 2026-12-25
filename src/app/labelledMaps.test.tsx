@@ -282,20 +282,55 @@ describe("a place's own map (SB5, reading 5)", () => {
     expect(await screen.findByRole('button', { name: /^The ground floor with the names of its rooms/ })).toBeTruthy();
   });
 
-  // Purpose: a map that names the place and is a level's labelled picture, by its id or by its file, has no eye; a blank one
-  // keeps it, and what the eye shows is then the campaign's copy of that blank map.
+  // Purpose: a map that names the place and is a level's labelled picture, by its id or by its file, has no eye. A blank one
+  // keeps it where the level has no map file: the copy may else be the file's picture, whatever map the pack names.
   it.each([
-    ['the labelled picture', 'gt-labels', {}, false],
-    ['another map with the labelled one’s file', 'gt-blank', { file: '.\\Maps\\Labels.PNG' }, false],
-    ['the blank picture', 'gt-blank', {}, true],
-  ])('%s: whether the eye is there', async (_, id, more, wanted) => {
-    written({ gmPicture: LABELS });
+    ['the labelled picture', 'gt-labels', {}, { file: undefined }, false],
+    ['another map with the labelled one’s file', 'gt-blank', { file: '.\\Maps\\Labels.PNG' }, { file: undefined }, false],
+    ['the blank picture', 'gt-blank', {}, { file: undefined, playersPicture: BLANK }, true],
+    ['the blank picture, beside a map file', 'gt-blank', {}, { playersPicture: BLANK }, false],
+    ['a map that is no picture of the level', 'gt-blank', {}, {}, false],
+  ])('%s: whether the eye is there', async (_, id, more, vtt, wanted) => {
+    written({ gmPicture: LABELS, ...vtt });
     named(id, ['gt-ground']);
     Object.assign(world.tables.library_entries.find((e) => e.pack_entry_id === id)!.data as object, more);
     open();
     await tap(/^The ground floor/);
     await settled();
     expect(!!eye()).toBe(wanted);
+  });
+
+  // Purpose (hard rule 5): the dungeon's own map is named for the level too, and the copy tied there may be the level's map
+  // file's all the same: no eye. The eye goes by where the copy is tied, so on the dungeon's page that copy has none either,
+  // and one tied to the dungeon has its eye on both.
+  it.each([
+    ['the level', 'p-ground', false],
+    ['the dungeon', 'p-gt', true],
+  ])('a dungeon’s map, its copy tied to %s: whether the eye is there', async (_, tiedTo, wanted) => {
+    written({ gmPicture: LABELS });
+    named('gt-blank', ['gt']);
+    world.tables.places.push({ id: 'p-gt', campaign_id: campaign, name: 'The Gull Tower', description: '', pack_id: 'pack-gull', pack_entry_id: 'gt', map_asset_id: null, version: 1, undone: false });
+    for (const p of world.tables.places) Object.assign(p, { map_asset_id: p.id === tiedTo ? 'asset-kept' : null });
+    for (const [entryId, id] of [['gt-ground', 'p-ground'], ['gt', 'p-gt']] as const) {
+      const view = open(entryId, id);
+      await tap(/^The ground floor/);
+      await settled();
+      expect(!!eye(), entryId).toBe(wanted);
+      view.unmount();
+    }
+  });
+
+  // Purpose: a room's own map is the room's, whatever its level's pictures are.
+  it('keeps the eye of a room’s own map on a level with labels', async () => {
+    written({ gmPicture: LABELS });
+    named('gt-blank', ['gt-1']);
+    world.tables.places.push({ id: 'p-1', campaign_id: campaign, name: 'Gate hall', description: '', pack_id: 'pack-gull', pack_entry_id: 'gt-1', map_asset_id: 'asset-room', version: 1, undone: false });
+    world.tables.assets.push({ id: 'asset-room', campaign_id: campaign, kind: 'map', name: 'Gate hall', visibility: 'gm' });
+    await world.db.storage.from(FILES_BUCKET).upload(`${campaign}/asset-room`, new Blob(['the room']));
+    open('gt-1', 'p-1');
+    await tap(/^The ground floor/);
+    await settled();
+    expect(eye()?.getAttribute('aria-checked')).toBe('false');
   });
 
   // Purpose: a labelled copy players were shown before keeps its eye, so the GM can take it back; then the eye goes.

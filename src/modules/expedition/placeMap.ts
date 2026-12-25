@@ -206,8 +206,14 @@ export async function loadPlaceMap(db: Db, campaignId: string, place: Pick<Place
     maps = entries.map((e) => readStoredMap({ packEntryId: e.packEntryId, name: e.name, data: e.data }));
     onLevel = (state) => {
       if (!entryId) return state;
-      const own = state.kind === 'none' ? null : { kept: state.kind === 'added', from: state.from ?? entryId, map: ownMap(maps, self, upTrail)?.map ?? null };
-      const { tile, gmOnly } = levelTile(packId, entryId, located, maps, own);
+      const own = state.kind === 'none' ? null : { from: state.from ?? entryId, map: ownMap(maps, self, upTrail)?.map ?? null };
+      // Where the copy is tied, which the database judges its eye by (private.labelled_map_stays_gm).
+      const holders = places.flatMap((p) => {
+        if (state.kind !== 'added' || p.mapAssetId !== state.assetId || p.packId !== packId || !p.entryId) return [];
+        const named = ownMap(maps, p, upTrail);
+        return [{ entryId: p.entryId, from: named?.from ?? p.entryId, map: named?.map ?? null }];
+      });
+      const { tile, gmOnly } = levelTile(packId, entryId, located, maps, own, holders);
       return { ...state, ...(tile ? { level: tile } : {}), ...(gmOnly ? { gmOnly } : {}) };
     };
   }

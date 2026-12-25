@@ -6,8 +6,9 @@
 //   * A way is on the level it starts on, a hidden one on the level it ends on too (#1961). Its point is written on the
 //     level it starts on: it is read on the other only when the way starts on no level (the moor, outside the front door).
 //   * A hidden door-way (a door, a secret way, or any way with a door point, as a hidden stair behind a secret door) with
-//     no point here hides each door that no plain way names: the app can't tell which is its own (`guess`), so players are
-//     told of none of them. The GM's own marker is not stopped there (`walledDoors`).
+//     no point here hides each door that no way names by its point: the app can't tell which is its own (`guess`), so
+//     players are told of none of them. The GM's own marker is not stopped there (`walledDoors`). Such a tie only holds a
+//     door back: once the way is shown it finds no door that the file marks secret.
 //   * A hidden way from or to a place the pack doesn't have may be on any level, and so may its point: it counts on each,
 //     with no point.
 // Pure. Every example is invented.
@@ -24,8 +25,8 @@ export interface DoorTie {
   route: string;
   /** The pack hides the way, found since or not. */
   hidden: boolean;
-  /** The way gives no point on this level, so this door may not be its own: it only holds the door back from players, and
-   *  gives it no state (`wayOfDoor`). */
+  /** The way gives no point on this level, so this door may not be its own: it only holds the door back from players:
+   *  it never finds a secret one, and gives it no state (`wayOfDoor`). */
   guess?: true;
 }
 
@@ -69,12 +70,13 @@ export function doorTies(doors: readonly GridDoor[], levelId: string, places: Re
     const on = reads(data, hidden);
     return on ? [{ route, hidden, isDoor: ['door', 'secret'].includes(wayType(data)) || data.door != null, point: on.point ? readDoorPoint(data.door) : null }] : [];
   });
-  const plain = new Set<number>();
+  /** The doors that a way names by its point: no other way's. */
+  const named = new Set<number>();
   const ties = here.flatMap(({ route, hidden, point }): DoorTie[] => {
     if (!point) return [];
     const door = doorOfRoute(point, middles);
     if (door !== null) {
-      if (!hidden) plain.add(door);
+      named.add(door);
       return [{ door, route, hidden }];
     }
     if (!hidden) return [];
@@ -83,20 +85,20 @@ export function doorTies(doors: readonly GridDoor[], levelId: string, places: Re
     return doors.flatMap((d, i) => (d.squares.some(holds) ? [{ door: i, route, hidden }] : []));
   });
   for (const { route, hidden, isDoor, point } of here)
-    if (hidden && isDoor && !point) doors.forEach((_, door) => plain.has(door) || ties.push({ door, route, hidden, guess: true }));
+    if (hidden && isDoor && !point) doors.forEach((_, door) => named.has(door) || ties.push({ door, route, hidden, guess: true }));
   return ties.sort((a, b) => a.door - b.door);
 }
 
 /**
  * The doors of a level that players may not know of, by number: tied to a hidden way not shown, or marked secret in the
- * file with no hidden way of its own shown. `shown`: the ways the GM showed (way.reveal). The database's
+ * file with no hidden way of its own shown (a `guess` is none). `shown`: the ways the GM showed (way.reveal). The database's
  * `private.hidden_doors` gives the same.
  */
 export function unfoundDoors(doors: readonly GridDoor[], ties: readonly DoorTie[], shown: ReadonlySet<string>): Set<number> {
   return new Set(
     doors.flatMap((door, i) => {
       const ways = ties.filter((t) => t.door === i && t.hidden);
-      return ways.some((t) => !shown.has(t.route)) || (door.secret && ways.length === 0) ? [i] : [];
+      return ways.some((t) => !shown.has(t.route)) || (door.secret && ways.every((t) => t.guess)) ? [i] : [];
     }),
   );
 }

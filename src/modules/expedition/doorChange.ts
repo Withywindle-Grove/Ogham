@@ -35,18 +35,20 @@ export const waysToShow = ({ ties }: Pick<BigMapLevel, 'ties'>, door: number, sh
 
 /**
  * Why players still can't know of a door once the ways of its own are shown (`unfoundDoors`); null: they can.
- *   * `held`: other hidden ways not shown give no point on the map, so any of them may be this door. Their ids.
  *   * `open way`: the map's file marks the door secret, and the pack has its way as an open one: there is none to show.
- *   * `no way`: the file marks it secret, and no way of the pack says that it is its own.
+ *   * `no way`: the file marks it secret, and no way of the pack says that it is its own (one that
+ *     gives no point here doesn't).
+ *   * `held`: other hidden ways not shown give no point on the map, so any of them may be this door. Their ids.
  */
 export type StaysHidden = { why: 'held'; ways: string[] } | { why: 'open way' } | { why: 'no way' };
 
 export function staysHidden({ grid, ties }: Pick<BigMapLevel, 'grid' | 'ties'>, door: number, shown: ReadonlySet<string>): StaysHidden | null {
   const own = ties.filter((t) => t.door === door);
+  // First, because no other way shown finds such a door: to send the GM to one would give that one away for nothing.
+  const named = own.filter((t) => !t.guess);
+  if (grid?.doors[door]?.secret && !named.some((t) => t.hidden)) return { why: named.length > 0 ? 'open way' : 'no way' };
   const held = own.filter((t) => t.hidden && t.guess && !shown.has(t.route)).map((t) => t.route);
-  if (held.length > 0) return { why: 'held', ways: [...new Set(held)] };
-  if (!grid?.doors[door]?.secret || own.some((t) => t.hidden)) return null;
-  return { why: own.length > 0 ? 'open way' : 'no way' };
+  return held.length > 0 ? { why: 'held', ways: [...new Set(held)] } : null;
 }
 
 /** The doors each group that stands on the level has in sight once a door has changed: `stands` open or shut, or the ways
