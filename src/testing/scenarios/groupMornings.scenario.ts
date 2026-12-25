@@ -10,11 +10,12 @@ import { endNight, type NightResult } from '../../modules/expedition/groupNights
 import { loadGroupPlans, setGroupPlan } from '../../modules/expedition/groupPlans.ts';
 import { advanceTime, latestClockMove, startExpedition } from '../../modules/expedition/play.ts';
 import { answerRest, callRest, restArg, restFlows } from '../../modules/expedition/restFlow.ts';
+import { loadSceneSuggestions, sendSceneSuggestion } from '../../modules/expedition/sceneSuggestions.ts';
 import { addStatus, loadRests } from '../../modules/expedition/statusPlay.ts';
 import { setOutDay } from '../../modules/expedition/townPlay.ts';
 import { startTravelDay } from '../../modules/expedition/travelPlay.ts';
 import {
-  atTheTable, clockOf, HOUR, kept, later, lieDown, mirrors, morning, newestWords, NIGHT, open, readClock, registry, restOf, rollBack, running, SORE, split, targetOf, undoFromLog, undoFromToast,
+  atTheTable, clockOf, HOUR, kept, later, lieDown, mirrors, morning, newestWords, NIGHT, open, readClock, refOf, registry, restOf, rollBack, running, SORE, split, targetOf, undoFromLog, undoFromToast,
 } from './groupNights.scenario.ts';
 import type { Scenario } from './scenario.ts';
 
@@ -160,6 +161,29 @@ export const scenarios: Scenario[] = [
       const now = (await readClock(ctx, t)).seconds;
       const rests = (await ctx.read('gm', (db) => loadRests(db, campaignId)))!;
       expect(restFlows({ groups: [{ number: 1, members: party.map((c) => c.id) }], rests, startedAt: 0, now, every: HOUR, step: 600 }), ctx.side).toMatchObject([{ due: false, stepsLeft: 6 }]);
+    },
+  },
+  {
+    says: "a rest day taken on the first step after a night ends what was suggested that morning, though the night's rest was at that same hour, and its one Undo gives it back",
+    mirrors: { rule: 'the trigger scene_suggestions_end on public.character_rests in supabase/migrations/20261227000033_scene_n12_rest_ends_suggestions.sql', test: 'supabase/tests/scenarios.test.ts (this scenario)' },
+    async run(ctx) {
+      const t = await atTheTable(ctx);
+      const campaignId = t.campaign.id;
+      const characters = [t.wren, t.ash, t.moss].map(targetOf);
+      // Answered in the evening; a night that names no next rest keeps the answer (#2106).
+      await ctx.as('gm', answerRest, { target: { campaignId, characters }, answer: 'rest' });
+      await morning(ctx, t, await lieDown(ctx, t));
+      expect((await restOf(ctx, t, t.ash)).rested_at, `rested by the night (${ctx.side})`).toBe(NIGHT);
+      const sent = await ctx.as('playerB', sendSceneSuggestion, { character: refOf(t.ash), what: { kind: 'wait', wait: 'dusk' } });
+      const standing = async () => ((await ctx.read('gm', (db) => loadSceneSuggestions(db, campaignId))) ?? []).map((s) => s.id);
+      expect(await standing(), `suggested that morning (${ctx.side})`).toEqual([sent]);
+
+      await ctx.as('gm', advanceTime, { campaignId, clock: await readClock(ctx, t), seconds: 15 * HOUR, rest: restArg({ actors: characters.map((c) => c.id), condition: null, nextDue: null }) as never });
+      const ash = await restOf(ctx, t, t.ash);
+      expect([ash.rested_at, ash.chosen_at], `the rest day, counted from the same hour (${ctx.side})`).toEqual([NIGHT, null]);
+      expect(await standing(), `the party rested (${ctx.side})`).toEqual([]);
+      await undoFromLog(ctx, 'gm', t);
+      expect(await standing(), `the step's Undo (${ctx.side})`).toEqual([sent]);
     },
   },
   {

@@ -6655,6 +6655,8 @@ export function createFakeDb(): FakeWorld {
       withGroupRows();
       const open = tables.camps.find((c) => c.expedition_id === trip.id && c.group_number === group && c.day === a.day && !c.undone);
       if (open) return copy(open);
+      // The GM alone is refused beside an open night: a player's refusal would tell of it (20261227000035_scene_n10_no_camp_beside_night.sql).
+      if (((groupRpcs.group_nights_now!({ campaign: a.campaign }, null).data ?? []) as Row[]).some((n) => Number(n.group_number) === group)) return plain('The party rests until morning. End the night, or put it away.');
       const row: Row = {
         id: newId('camp'), campaign_id: a.campaign, expedition_id: trip.id, group_number: group, day: a.day, quick: a.quick === true, fire_type_id: clip(a.fire_type_id, 200),
         fire_name: clip(a.fire_name, 200), fuel_item: clip(a.fuel_item, 200), applied_at: null, created_by: me(), undone: false, version: 1, created_at: stamp(), updated_at: stamp(),
