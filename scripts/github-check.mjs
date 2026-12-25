@@ -1,6 +1,6 @@
-// The full check on GitHub in place of the one before each commit: a trial on two loops (Francis, 23 Dec 2026, "Try it
-// on the Player tab", #1899, and "Yes, for the Scene too", #1918; retro of Scene advance, finding 4; docs/testing.md,
-// The GitHub check trial). On a ticket branch of a loop named in TRIAL_LOOPS, in a cloud session, the pre-commit hook
+// The full check on GitHub in place of the one before each commit: a trial on three loops (Francis, 23 Dec 2026, "Try
+// it on the Player tab", #1899, and "Yes, for the Scene too", #1918; the Magic tab, his decision card, 25 Dec 2026;
+// retro of Scene advance, finding 4; docs/testing.md, The GitHub check trial). On a ticket branch of a loop named in TRIAL_LOOPS, in a cloud session, the pre-commit hook
 // runs the quick check. The full check is then a run of .github/workflows/check.yml, started by hand on the pushed
 // commit. The hook calls:
 //   node scripts/github-check.mjs quick   exit 0 when this commit gets the quick check: the trial is on, this is a
@@ -32,10 +32,14 @@ import { mergedTip } from './checked-tree.mjs';
 /** The Scene's ticket branches: `scene-<number>` or `scene-<number>-<words>`. scripts/github-repeats.mjs uses it too. */
 export const SCENE_TICKET = /^scene-\d+(-|$)/;
 
+/** The Magic tab's, in the same way: `magic-tab-<number>` or `magic-tab-<number>-<words>`. */
+export const MAGIC_TICKET = /^magic-tab-\d+(-|$)/;
+
 /** The trial's one switch: each loop's integration branch, with the names of its ticket branches. {} is off. */
 export const TRIAL_LOOPS = {
   'player-tab': /^player-tab-\d+(-|$)/,
   'scene-build': SCENE_TICKET,
+  'magic-tab': MAGIC_TICKET,
 };
 
 const REPO = 'Withywindle-Grove/Ogham';
