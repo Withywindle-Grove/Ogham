@@ -60,6 +60,9 @@ export { CHOOSE_AT_ONCE, chooseAtOnce, chooseIn, NOTHING_CHOSEN, nothingChosen }
  */
 export const readyAtOnceLine = (empty: number) => (empty === 0 ? 'Ready at once' : `Ready at once. ${empty === 1 ? '1 slot' : `${empty} slots`} empty`);
 
+/** Why Cast can't cast a spell with no casting left (specs/magic-tab.md, MGT6). */
+const NONE_LEFT = 'None left today. It comes back after a night’s rest.';
+
 /** The sentence the toast gains on the cast that closes the first spells (fsr-8; 46C): "Mire lamp cast. From now, …". */
 export const castToastText = (name: string, closesFirstSpells: boolean) =>
   closesFirstSpells ? `${name} cast. From now, what you choose is ready after you rest.` : `${name} cast`;
@@ -235,6 +238,8 @@ export function MagicTab({
   const blocked = useBlockedSheet();
   const castSpellNow = useCast({ db, user, character, play, onChanged, lightOf: lightUnits ? (spell) => facts.lightOf(spell, lightUnits) : undefined, explain: blocked.explain });
   function cast(row: MagicTabRow, reversed = false) {
+    // None left: Cast in the spell's pop-up stays a button and says why (hard rule 10; the words of MGT6).
+    if (!row.offersCast) return blocked.explain(`Can't cast ${choiceOf(row).name}`, NONE_LEFT, tappedButton());
     setOpen(null);
     // The reversed way is cast under its own name (RC-7); the casting spent is the spell's own. A spell memorised its
     // reversed way (MP-3, story 11) is cast that way, never asked again.
@@ -246,17 +251,6 @@ export function MagicTab({
   // A reversible spell whose way is chosen at the cast (G-250, `reverseAt: "cast"`) asks which way first, on its sheet
   // (84-F1): its row's Cast opens the sheet rather than casting.
   const asksWay = (row: MagicTabRow) => row.inPack && facts.reverseOf(row.spell)?.at === 'cast';
-  // Cast from another sheet (Spell lists, Spell book): a ready row of the spell with a casting left; one that asks its
-  // way opens the tab's own sheet of it.
-  const castOf = (spell: string) => {
-    const row = rows.find((r) => r.spell === spell && r.offersCast);
-    if (!row) return null;
-    return () => {
-      setSheet(null);
-      if (asksWay(row)) setOpen(keyOf(row));
-      else cast(row);
-    };
-  };
   // An always-ready group's spells never leave the memory (mg-2, mg-10): the sheet's Notice doesn't say they do.
   const alwaysReady = new Set(levels.filter((l) => l.group === 'always').flatMap((l) => l.rows.map(keyOf)));
 
@@ -306,7 +300,7 @@ export function MagicTab({
             spellSave={{ line: saveLine ? { die: saveLine.sides, words: saveLine.words } : null, value: saveValue }}
             onSpellSave={() => setSheet({ kind: 'save' })}
             onServes={(patron) => setSheet({ kind: 'patron', patron })}
-            servesFavoured={standing ? standing.favoured : null}
+            serves={standing ? { favoured: standing.favoured, setting } : null}
             onRules={() => setSheet({ kind: 'rules', at: null })}
             onLists={() => setSheet({ kind: 'lists' })}
             onTurn={turnNow.turn}
@@ -351,7 +345,7 @@ export function MagicTab({
           </section>
         </div>
         {shown && (
-          // The spell opened (84-F1): the Pin star beside ✕; Cast at its foot while a casting is left.
+          // The spell opened (104-B1): its embers beside the name (none at will), Cast at its foot.
           <SpellSheet
             db={db}
             user={user}
@@ -360,7 +354,7 @@ export function MagicTab({
             facts={facts}
             choice={choiceOf(shown)}
             spell={shown.spell}
-            onCast={shown.offersCast ? (reversed) => cast(shown, reversed) : null}
+            cast={{ kind, castings: alwaysReady.has(keyOf(shown)) && !shown.usesPerDay ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, reversed) }}
             memorisedReversed={!!shown.reversed}
             onClose={() => setOpen(null)}
             onChanged={onChanged}
@@ -383,10 +377,10 @@ export function MagicTab({
       )}
       {sheet?.kind === 'rules' && <MagicRulesSheet chapter={chapter} at={sheet.at} tableOf={tablesOf(setting.all, null)} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'lists' && (
-        <SpellLists db={db} user={user} character={character} setting={setting} figures={figures} play={play} inMemory={inMemoryOf(rows)} castOf={castOf} onChanged={onChanged} onClose={() => setSheet(null)} />
+        <SpellLists db={db} user={user} character={character} setting={setting} figures={figures} play={play} inMemory={inMemoryOf(rows)} onChanged={onChanged} onClose={() => setSheet(null)} />
       )}
       {sheet?.kind === 'book' && (
-        <SpellBookSheet db={db} user={user} character={character} setting={setting} figures={figures} play={play} castOf={castOf} onChanged={onChanged} onClose={() => setSheet(null)} />
+        <SpellBookSheet db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={onChanged} onClose={() => setSheet(null)} />
       )}
       {sheet?.kind === 'save' && saveTile && saveSheet && <SaveSheet save={saveTile.save} {...saveSheet} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'patron' && (

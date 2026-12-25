@@ -9,7 +9,7 @@ import { spellLight } from '../modules/expedition/spellLight.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
-import { castingKindOf, reversedForm, reverseAtOf, spellReverse } from '../modules/characters/magicTabView.ts';
+import { reversedForm, reverseAtOf, spellReverse } from '../modules/characters/magicTabView.ts';
 
 type Figures = ReturnType<typeof characterFigures>;
 
@@ -59,6 +59,12 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     const { text, source } = spellDescription(choice, keys);
     return { blocks: blocksOfRead(text, tablesOf(setting.all, choice.entry?.packId ?? null)), source };
   };
+  /** The opened spell's labelled lines, in the pop-up's order (104-B1): Duration, Range, then Save where it has one. */
+  const linesOf = (choice: Choice) => {
+    const headings = headingsOf(choice);
+    const line = (from: string, label = from) => ({ label, text: headings.find((h) => h.label === from)?.text ?? '' });
+    return [line('Duration'), line('Range'), line('Saves', 'Save')].filter((f) => f.text);
+  };
   /** Its roll for the pinned spell's block, a rolled duration ("d6+2", "turns"), or null (Player sitting piece 2). */
   const rollOf = (choice: Choice) => spellRollOf(choice, keys);
   /**
@@ -74,19 +80,19 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
   /** A reversible spell's other way for this class (loop 9a, RC-5): its reversed name and when it is chosen; else null. */
   const reverseOf = (spell: string) => spellReverse(entryByRef(spells, 'spell', spell)?.data ?? null, castKeys, reverseAtOf(figures.klass));
   /**
-   * The opened spell's reversed form (loop 9a, RC-7; 84-F1): its name ('' when the pack writes none) and its own
-   * figures where the pack gives them (07 `reversed: { name, range?, duration? }`, a5-7), as labelled facts; null for a
-   * spell that isn't reversible for this class.
+   * The opened spell's reversed form (loop 9a, RC-7): its name ('' when the pack writes none), its own figures as
+   * labelled facts and its own words as blocks, where the pack gives them (07 `reversed: { name, range?, duration?,
+   * text? }`, a5-7, #1293); null for a spell that isn't reversible for this class.
    */
   const reversedOf = (choice: Choice) => {
     const data = choice.entry?.data ?? null;
     if (!data || !spellReverse(data, keys, 'cast')) return null;
     const form = reversedForm(data, keys);
     const facts = [
-      { label: 'Range', text: form.range },
       { label: 'Duration', text: durationWords(form.duration, character.level) },
+      { label: 'Range', text: form.range },
     ].filter((f) => f.text);
-    return { name: form.name, facts };
+    return { name: form.name, facts, blocks: blocksOfRead(form.text, tablesOf(setting.all, choice.entry?.packId ?? null)) };
   };
   /** What casting needs, in the pack's words (07 `spellcasting.castingNeeds`, sitting B, B3); null where it writes none. */
   const castingNeeds = typeof casting?.castingNeeds === 'string' && casting.castingNeeds.trim() ? casting.castingNeeds.trim() : null;
@@ -95,6 +101,7 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     choiceOf,
     headingsOf,
     lineOf,
+    linesOf,
     describe,
     levelTitle,
     countOf,
@@ -104,7 +111,5 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     reverseOf,
     reversedOf,
     castingNeeds,
-    /** The caster's kind (`spellcasting.castingType`, mt-2), for the sheet's Level fact ("1, divine"); else null. */
-    kind: castingKindOf(figures.klass),
   };
 }

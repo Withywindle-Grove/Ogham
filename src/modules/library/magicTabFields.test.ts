@@ -2,7 +2,7 @@
 // content only: the Fen rules' reed circle and its Warden.
 import { describe, expect, it } from 'vitest';
 import { packFile } from './exportPack.ts';
-import { heldSpellsOf, magicActivitiesOf, magicSectionShown, patronKindOf, patronPictureOf, powerIconOf, powerLimitOf, scrollCopyOf } from './magicTabFields.ts';
+import { heldSpellsOf, magicActivitiesOf, magicSectionShown, patronKindOf, patronPictureOf, patronsWordOf, patronWordsOf, powerIconOf, powerLimitOf, scrollCopyOf } from './magicTabFields.ts';
 import { readPackJson } from './packFile.ts';
 import { storedDowntime, withStoredLists } from './storedLists.ts';
 
@@ -40,7 +40,29 @@ describe("the Magic tab's pack fields (#1738)", () => {
     expect(patronKindOf([set], undefined).id).toBe('circle');
     expect(patronKindOf([set], 'nothing').id).toBe('circle');
     expect(patronKindOf([set], 'demon')).toMatchObject({ word: 'demon', tile: 'Patron', disfavour: { label: 'Disfavour', ruleId: '' } });
-    expect(patronKindOf([{}], 'demon')).toEqual({ id: '', name: 'Patron', tile: 'Patron', word: 'deity', disfavour: { label: 'Disfavour', ruleId: '' }, icons: { favoured: null, disfavoured: null }, realmLabel: '', symbolItemId: '' });
+    expect(patronKindOf([{}], 'demon')).toEqual({ id: '', name: 'Patron', tile: 'Patron', word: 'deity', disfavour: { label: 'Deity disfavour', ruleId: '' }, icons: { favoured: null, disfavoured: null }, realmLabel: '', symbolItemId: '' });
+  });
+
+  // Purpose (MGT12, #2134): every word and icon a screen says for a patron comes from its kind, the symbol's from the
+  // pack's own item; a word the kind leaves out, a symbol the setting lacks, and no patron at all read as the app's own.
+  it("gives a patron's words and icons, the app's own where the pack has none", () => {
+    const from = { rulesSets: [{ patronKinds: [{ id: 'god' }, CIRCLE, { id: 'lost', symbolItemId: 'ex-gone' }] }], all: [{ kind: 'item', packEntryId: 'reed-token', name: 'Reed token', data: {} }] };
+    const own = { tile: 'Patron', said: 'patron', word: 'deity', disfavour: 'Deity disfavour', icons: { favoured: 'calf', disfavoured: 'oni' }, realm: 'Realm', symbol: 'Holy symbol' };
+    expect(patronWordsOf(from, { kind: 'circle' })).toEqual({ tile: 'Circle', said: 'circle', word: 'circle', disfavour: 'Silence', icons: { favoured: 'sun', disfavoured: 'moon' }, realm: 'Water', symbol: 'Reed token' });
+    expect(patronWordsOf(from, { kind: 'lost' })).toEqual({ ...own, disfavour: 'Disfavour' });
+    expect(patronWordsOf({ rulesSets: [], all: [] }, { kind: 'circle' })).toEqual(own);
+    // No patron to read: never the first kind's words.
+    expect(patronWordsOf({ ...from, rulesSets: [{ patronKinds: [CIRCLE] }] }, null)).toEqual(own);
+    expect(patronWordsOf(null, { kind: 'circle' })).toEqual(own);
+  });
+
+  // Purpose (MGT12): before one is picked, the patrons offered are called by the word they share, else "patron".
+  it('names the patrons offered together by the word they share', () => {
+    const from = { rulesSets: [{ patronKinds: [{ id: 'god' }, CIRCLE, { id: 'demon', word: 'demon' }] }], all: [] };
+    expect(patronsWordOf(from, [{ kind: 'circle' }, { kind: 'circle' }]).tile).toBe('Circle');
+    expect(patronsWordOf(from, [{ kind: 'circle' }, { kind: 'god' }]).said).toBe('patron');
+    expect(patronsWordOf(from, [{ kind: 'demon' }, { kind: 'god' }]).tile).toBe('Patron');
+    expect(patronsWordOf(from, []).tile).toBe('Patron');
   });
 
   // Purpose: a section no kind of caster is given is for every caster.

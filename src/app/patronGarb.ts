@@ -6,6 +6,7 @@ import type { FieldDefinition } from '../modules/characters/fields.ts';
 import { garbItemIds, garbWordsById, patronKept, patronOf, topSpellLevel, type ClassListOf, type Patron } from '../modules/characters/patrons.ts';
 import { slotsOf } from '../modules/characters/playState.ts';
 import { characterListId, listChoicesOf } from '../modules/characters/spellListPick.ts';
+import { patronWordsOf, type PatronWords } from '../modules/library/magicTabFields.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { settingFills } from './fromSetting.ts';
 import { entryByRef } from '../modules/library/stack.ts';
@@ -22,6 +23,10 @@ export function patronInSetting(setting: Pick<CampaignSetting, 'all'>, creation:
     setting.all.filter((e) => e.kind === 'patron'),
   );
 }
+
+/** The words for the patron a creation record names (`patronWordsOf`); the app's own with none the setting has. */
+export const patronWordsIn = (setting: Pick<CampaignSetting, 'all' | 'rulesSets'> | null, creation: unknown): PatronWords =>
+  patronWordsOf(setting, setting ? patronInSetting(setting, creation) : null);
 
 /**
  * A creation record as the screens show it (pt-9, hide and keep, 2026-11-12): while the patron it names is switched off
@@ -48,17 +53,17 @@ export function patronGarbFor(
   creation: unknown,
   who: { level: number; classRef: string | null; raceRef: string | null },
   fieldDefs: readonly FieldDefinition[],
-): { id: string; name: string; itemIds: string[]; words: Map<string, string>; kept?: true } | null {
+): { id: string; name: string; said: string; itemIds: string[]; words: Map<string, string>; kept?: true } | null {
   const patron = patronInSetting(setting, creation);
   if (!patron) {
     const hidden = patronKept(creation, setting.all.filter((e) => e.kind === 'patron'));
-    return hidden ? { id: hidden.id, name: hidden.name, itemIds: [], words: new Map(), kept: true } : null;
+    return hidden ? { id: hidden.id, name: hidden.name, said: patronWordsOf(setting, hidden).said, itemIds: [], words: new Map(), kept: true } : null;
   }
   const record = isRecord(creation) ? creation : {};
   const scores = Object.fromEntries(Object.entries(isRecord(record.scores) ? record.scores : {}).filter((pair): pair is [string, number] => typeof pair[1] === 'number'));
   const { filled } = settingFills(setting, { level: who.level, scores, classRef: who.classRef, raceRef: who.raceRef }, fieldDefs);
   const spellLevel = topSpellLevel(slotsOf(filled));
-  return { id: patron.id, name: patron.name, itemIds: garbItemIds(patron, spellLevel), words: garbWordsById(patron, spellLevel) };
+  return { id: patron.id, name: patron.name, said: patronWordsOf(setting, patron).said, itemIds: garbItemIds(patron, spellLevel), words: garbWordsById(patron, spellLevel) };
 }
 
 /**

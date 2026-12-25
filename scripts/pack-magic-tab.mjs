@@ -1,8 +1,8 @@
 // The pack checker's notes on the Magic tab's fields (#1738; specs/magic-tab.md, MGT1; 07, "The Magic tab's fields"):
 // an icon the app lacks, a patron's `kind` or a disfavour's `ruleId` that points to nothing, a wrong `onFailure`, `when`
-// or `usage`, a `magic.sections` heading the chapter lacks, a patron's picture with no artist, and an item's `spells` that
-// is no list of ids or names a spell the pack lacks (#2139). Notes only: the app falls back, nothing blocks an import, and
-// the exit code stays. The picture itself is checked by pack-pf6-pictures.mjs.
+// or `usage`, a wrong `reversed.text` (#1293), a `magic.sections` heading the chapter lacks, a patron's picture with no
+// artist, and an item's `spells` that is no list of ids or names a spell the pack lacks (#2139). Notes only: the app falls
+// back, nothing blocks an import, and the exit code stays. The picture itself is checked by pack-pf6-pictures.mjs.
 //
 // Used by scripts/check-pack.mjs; tested in scripts/pack-magic-tab.test.mjs with invented packs.
 import { isSetIconName } from '../src/ui/iconSet.ts';
@@ -34,6 +34,11 @@ const isUsage = (usage) =>
   isObject(usage) &&
   USES_PER.includes(usage.per) &&
   (usage.byLevel === undefined ? isCount(usage.times) : Array.isArray(usage.byLevel) && usage.byLevel.length > 0 && usage.byLevel.every((row) => isObject(row) && isCount(row.level) && isCount(row.times)));
+
+/** Words, or the blocks form of rule text. */
+const isRuleWords = (value) => words(value) !== '' || isRuleTextBlocks(value);
+/** A reversed form's own text (07, #1293): rule words, or rule words for each class id. */
+const isReversedText = (value) => isRuleWords(value) || (isObject(value) && Object.keys(value).length > 0 && Object.values(value).every(isRuleWords));
 
 /** The notes, a list of plain lines; empty when all is as 07 says. Never throws. */
 export function magicTabNotes(file) {
@@ -84,6 +89,9 @@ export function magicTabNotes(file) {
     icon(`spells: "${label(spell)}"`, spell.icon);
     if (spell.usage !== undefined && !isUsage(spell.usage)) {
       notes.push(`spells: "${label(spell)}": usage should be { per, times } or { per, byLevel: [{ level, times }] }, per one of ${USES_PER.join(', ')}.`);
+    }
+    if (isObject(spell.reversed) && spell.reversed.text !== undefined && !isReversedText(spell.reversed.text)) {
+      notes.push(`spells: "${label(spell)}": reversed.text should be words or { blocks: [...] }, or one of these for each class id.`);
     }
   }
 

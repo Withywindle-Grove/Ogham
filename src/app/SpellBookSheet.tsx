@@ -23,7 +23,7 @@ type Figures = ReturnType<typeof characterFigures>;
 /**
  * The book caster's Spell book (spec magic-tab-read-and-cast, The bento: "Spellbook… opens the built Spell book tab of
  * the sheet's Magic section"): the sheet's own `MagicBlock`, its Spell book tab only, in a pop-up. A row opens the
- * spell's sheet, with Cast where a casting of it is left. Loop 9c replaces it with the Spellbook sheet (84-E).
+ * spell's pop-up, to read (MGT5: from a book there is no Cast). Loop 9c replaces it with the Spellbook sheet (84-E).
  */
 export function SpellBookSheet({
   db,
@@ -32,7 +32,6 @@ export function SpellBookSheet({
   setting,
   figures,
   play,
-  castOf,
   onChanged,
   onClose,
 }: {
@@ -42,7 +41,6 @@ export function SpellBookSheet({
   setting: CampaignSetting;
   figures: Figures;
   play: CharacterPlay;
-  castOf: (spell: string) => (() => void) | null;
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -61,7 +59,6 @@ export function SpellBookSheet({
   });
   const book = magic ? { ...magic, tabs: magic.tabs.filter((t) => t.id === 'book') } : null;
   const facts = spellFacts(setting, figures, character);
-  const cast = open ? castOf(open.id) : null;
   return (
     <>
       <Dialog label="Spell book" onClose={onClose} wide>
@@ -76,14 +73,6 @@ export function SpellBookSheet({
           facts={facts}
           choice={open.choice}
           spell={open.id}
-          onCast={
-            cast
-              ? () => {
-                  setOpen(null);
-                  cast();
-                }
-              : null
-          }
           onClose={() => setOpen(null)}
           onChanged={onChanged}
         />

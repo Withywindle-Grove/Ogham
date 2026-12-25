@@ -1,9 +1,10 @@
 // The patron's pop-up, the player's (loop 9b, MP-5 #993; spec magic-tab-memorise-and-pray, Solution: The patron's
 // standing; page 84, frames 84-N1 and 84-N1b, approved 2026-12-10, mt-27, mt-37). The Serves tile opens it: the
-// patron's name with its mask, in the book format; "Patron deity", "Served by" the character, "Standing" favoured or
+// patron's name with its icon, in the book format; "Patron deity", "Served by" the character, "Standing" favoured or
 // disfavoured since the campaign date; while disfavoured the penalty in words (`standingView`) and the sub-headings Why
 // and To atone, each only where the GM wrote it, and "Set by your GM."; at its foot "Full entry ›" (the patron's whole
-// entry, `PatronEntrySheet`, RC-8) and "Rules: Deity disfavour ›" (Magic rules at its section). The GM's parts (the
+// entry, `PatronEntrySheet`, RC-8) and "Rules: Deity disfavour ›" (Magic rules at its section). The words and the icon
+// are the patron's kind's (MGT12 #2134, `patronWordsOf`): a circle reads "Circle" and "Rules: Disfavour ›". The GM's parts (the
 // Favoured switch, Penalty, Reduced spellcasting; 84-N2, MP-6, `GmPatronParts`) go in `gm`, in place of the player's
 // standing lines: the facts lose "Standing" (the switch says it), and the foot is "Rules: Deity disfavour ›" and Done.
 import { useEffect, useState, type ReactNode } from 'react';
@@ -11,9 +12,10 @@ import type { Db } from '../core/supabase.ts';
 import { standingView } from '../modules/characters/memorisePray.ts';
 import type { PatronStanding } from '../modules/characters/patronStanding.ts';
 import type { Patron } from '../modules/characters/patrons.ts';
+import { patronWordsOf, type PatronWords } from '../modules/library/magicTabFields.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { BookFacesScope, Dialog } from '../ui/Dialog.tsx';
-import { PatronMask } from '../ui/PatronMask.tsx';
+import { PatronIcon } from '../ui/PatronIcon.tsx';
 import { StackedButton } from '../ui/parts.tsx';
 import { readStandingDated, type StandingRead } from './patronStandingRead.ts';
 import './PatronSheet.css';
@@ -31,13 +33,13 @@ export interface PatronSheetWords {
 
 /**
  * The pop-up's words from the standing: in favour the facts alone ("Standing favoured"); disfavoured, since the date
- * where known, the penalty (commas, words rule 11), Why and To atone where written. A patron's kind is always "deity"
- * until a pack can say "demon" (story 55; MP-5 ⚑ 1).
+ * where known, the penalty (commas, words rule 11), Why and To atone where written. The first fact is the
+ * patron's kind ("Patron deity", "Patron demon"), left out where it would say one word twice ("Circle circle").
  */
-export function patronSheetWords(servedBy: string, standing: PatronStanding, since: string | null): PatronSheetWords {
+export function patronSheetWords(servedBy: string, standing: PatronStanding, since: string | null, words: PatronWords): PatronSheetWords {
   const view = standingView(standing);
   const facts = [
-    { label: 'Patron', words: 'deity' },
+    ...(words.word.toLowerCase() === words.said ? [] : [{ label: words.tile, words: words.word }]),
     { label: 'Served by', words: servedBy },
     { label: 'Standing', words: view.favoured ? 'favoured' : `disfavoured${since ? ` since ${since}` : ''}` },
   ];
@@ -46,7 +48,7 @@ export function patronSheetWords(servedBy: string, standing: PatronStanding, sin
 
 /**
  * The player's pop-up, read fresh as it opens (the standing and its date, as Pray reads them); it opens once read.
- * `onRead` hands the fresh standing back, so the Serves tile's mask follows it.
+ * `onRead` hands the fresh standing back, so the Serves tile's icon follows it.
  */
 export function PatronSheet(props: {
   db: Db;
@@ -60,7 +62,7 @@ export function PatronSheet(props: {
   onClose: () => void;
   /**
    * The GM's parts (MP-6, 84-N2), in place of the player's standing lines, given the standing as read and `saved`, which
-   * takes each standing the GM saves, so the heading's mask and the tile's follow it.
+   * takes each standing the GM saves, so the heading's icon and the tile's follow it.
    */
   gm?: (standing: PatronStanding, saved: (standing: PatronStanding) => void) => ReactNode;
 }) {
@@ -86,15 +88,16 @@ export function PatronSheet(props: {
   return read ? <PatronSheetCard {...props} read={read} saved={saved} /> : null;
 }
 
-function PatronSheetCard({ character, patron, onFullEntry, onRules, onClose, gm: gmParts, read, saved }: Parameters<typeof PatronSheet>[0] & { read: StandingRead; saved: (standing: PatronStanding) => void }) {
-  // Unreadable: the pop-up still names the patron and opens the entry, with no standing (no mask, no lines); the GM's
+function PatronSheetCard({ character, setting, patron, onFullEntry, onRules, onClose, gm: gmParts, read, saved }: Parameters<typeof PatronSheet>[0] & { read: StandingRead; saved: (standing: PatronStanding) => void }) {
+  // Unreadable: the pop-up still names the patron and opens the entry, with no standing (no icon, no lines); the GM's
   // parts too wait for a standing read.
-  const words = read.standing ? patronSheetWords(character.name, read.standing, read.since) : null;
+  const kind = patronWordsOf(setting, patron);
+  const words = read.standing ? patronSheetWords(character.name, read.standing, read.since, kind) : null;
   const gm = gmParts && read.standing ? gmParts(read.standing, saved) : null;
-  if (gm && words) return <GmCard patron={patron} words={words} onRules={onRules} onClose={onClose}>{gm}</GmCard>;
+  if (gm && words) return <GmCard patron={patron} kind={kind} words={words} onRules={onRules} onClose={onClose}>{gm}</GmCard>;
   return (
     <BookFacesScope.Provider value>
-      <Dialog label={patron.name} onClose={onClose} bookHeading titleMark={words ? <PatronMask favoured={words.favoured} size="large" /> : undefined}>
+      <Dialog label={patron.name} onClose={onClose} bookHeading titleMark={words ? <PatronIcon favoured={words.favoured} words={kind} size="large" /> : undefined}>
         <div className="patron-sheet">
           {words && (
             <>
@@ -131,7 +134,7 @@ function PatronSheetCard({ character, patron, onFullEntry, onRules, onClose, gm:
             </button>
             {onRules && (
               <button type="button" className="button-quiet patron-sheet__link" onClick={onRules}>
-                Rules: Deity disfavour ›
+                {`Rules: ${kind.disfavour} ›`}
               </button>
             )}
           </div>
@@ -142,14 +145,14 @@ function PatronSheetCard({ character, patron, onFullEntry, onRules, onClose, gm:
 }
 
 /**
- * The GM's pop-up (84-N2, 84-N2b): the name and mask; "Patron deity" and "Served by" (no "Standing": the switch says it);
+ * The GM's pop-up (84-N2, 84-N2b): the name and icon; "Patron deity" and "Served by" (no "Standing": the switch says it);
  * the GM's parts; at the foot "Rules: Deity disfavour ›" at the left and Done, which closes (each change is saved as
  * it is made).
  */
-function GmCard({ patron, words, onRules, onClose, children }: { patron: Patron; words: PatronSheetWords; onRules: (() => void) | null; onClose: () => void; children: ReactNode }) {
+function GmCard({ patron, kind, words, onRules, onClose, children }: { patron: Patron; kind: PatronWords; words: PatronSheetWords; onRules: (() => void) | null; onClose: () => void; children: ReactNode }) {
   return (
     <BookFacesScope.Provider value>
-      <Dialog label={patron.name} onClose={onClose} bookHeading titleMark={<PatronMask favoured={words.favoured} size="large" />}>
+      <Dialog label={patron.name} onClose={onClose} bookHeading titleMark={<PatronIcon favoured={words.favoured} words={kind} size="large" />}>
         <div className="patron-sheet">
           <p className="book-line patron-sheet__facts">
             {words.facts
@@ -164,7 +167,7 @@ function GmCard({ patron, words, onRules, onClose, children }: { patron: Patron;
           <div className="patron-sheet__foot patron-sheet__foot--gm">
             {onRules && (
               <button type="button" className="button-quiet patron-sheet__link" onClick={onRules}>
-                Rules: Deity disfavour ›
+                {`Rules: ${kind.disfavour} ›`}
               </button>
             )}
             {/* The same Done as Reduced spellcasting's foot (84-N3): the tick at the left, 16 px words (review of PR

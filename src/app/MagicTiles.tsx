@@ -8,13 +8,14 @@
 import type { ReactNode } from 'react';
 import type { MagicTabTile } from '../modules/characters/magicTabView.ts';
 import type { Patron } from '../modules/characters/patrons.ts';
+import { patronWordsOf, type PatronWordsFrom } from '../modules/library/magicTabFields.ts';
 import type { Turning } from '../modules/characters/turning.ts';
 import { ButtonGroup } from '../ui/ButtonGroup.tsx';
 import { Embers, type EmberKind } from '../ui/Embers.tsx';
 import { DieGlyph, type DieSize } from '../ui/dice.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { InfoButton, StackedButton, Switch } from '../ui/parts.tsx';
-import { PatronMask } from '../ui/PatronMask.tsx';
+import { PatronIcon } from '../ui/PatronIcon.tsx';
 import { Tile, TileGrid } from '../ui/TileGrid.tsx';
 import { TurnTargets } from './turnUndead.tsx';
 import { reachWords } from './turnWords.ts';
@@ -80,7 +81,7 @@ export function MagicTiles({
   spellSave,
   onSpellSave,
   onServes = null,
-  servesFavoured = null,
+  serves = null,
   onRules,
   onLists,
   onTurn = null,
@@ -113,8 +114,8 @@ export function MagicTiles({
   onSpellSave: () => void;
   /** The Serves tile's tap (RC-8): the patron's whole entry. Null: the tile reads the name only. */
   onServes?: ((patron: Patron) => void) | null;
-  /** The patron's standing beside its name (MP-5; 84-N1): true favoured, false disfavoured; null (not read yet, unreadable): no mask. */
-  servesFavoured?: boolean | null;
+  /** The patron's standing beside its name (MP-5; 84-N1), and the setting whose words and icons it wears (MGT12); null (not read yet, unreadable): no icon. */
+  serves?: { favoured: boolean; setting: PatronWordsFrom } | null;
   onRules: () => void;
   onLists: () => void;
   /** Turn on the Turn the undead tile (RC-9): rolls, toasts, spends a use. Null: no Turn button (nobody may turn here). */
@@ -186,15 +187,15 @@ export function MagicTiles({
               </Tile>
             );
           case 'serves':
-            // The patron's name and its mask (MP-5; 84-N1) open the patron's pop-up (84-N1, its Full entry the whole entry,
+            // The patron's name and its icon (MP-5; 84-N1; MGT12) open the patron's pop-up (84-N1, its Full entry the whole entry,
             // RC-8's 84-N4): the whole tile is the tap, with a chevron.
             {
               const named =
-                servesFavoured === null ? (
+                serves === null ? (
                   tile.patron.name
                 ) : (
                   <>
-                    {tile.patron.name} <PatronMask favoured={servesFavoured} />
+                    {tile.patron.name} <PatronIcon favoured={serves.favoured} words={patronWordsOf(serves.setting, tile.patron)} />
                   </>
                 );
               return onServes ? (

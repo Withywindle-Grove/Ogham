@@ -3,7 +3,7 @@
 // as 84-P2's Memorise). A divine caster's sheet for the next rest, opened from Next rest's Pray and from turning its
 // Same as today switch off (84-R2). It keeps and saves the choice as Memorise does (`useRestChoice`) and draws with
 // the same parts (`RestSheet`). While the patron is displeased it opens with the standing (84-D2): a warning Notice in
-// place of the rule's ⓘ (led by the frowning mask, MP-5 #993, where 84-D2 draws the warning sign), a reduced level
+// place of the rule's ⓘ (led by the patron's icon in disfavour, MGT12 #2134, where 84-D2 draws the warning sign), a reduced level
 // counting its new number, a withheld level's spells greyed, and Pray alone at the foot. The −X to rolls is words
 // only (sitting B, B1).
 import { useEffect, useState } from 'react';
@@ -11,10 +11,11 @@ import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import type { PatronStanding } from '../modules/characters/patronStanding.ts';
+import { patronWordsOf } from '../modules/library/magicTabFields.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { patronOf } from '../modules/characters/patrons.ts';
 import type { CharacterPlay } from '../modules/characters/playState.ts';
-import { PatronMask } from '../ui/PatronMask.tsx';
+import { PatronIcon } from '../ui/PatronIcon.tsx';
 import type { characterFigures } from './fromSetting.ts';
 import { memoriseRule } from './MemoriseScreen.tsx';
 import { readStandingDated, type StandingRead } from './patronStandingRead.ts';
@@ -37,8 +38,8 @@ export function prayRule(rule: { recover: Parameters<typeof memoriseRule>[0]['re
   return wholeList && !open ? `${ready} ${WHOLE_LIST_LINE}` : ready;
 }
 
-/** The patron as said inside a sentence ("withheld by the Lantern Saint"); "your patron" with none. */
-export const patronInSentence = (name: string | null) => (name?.trim() ? name.trim().replace(/^The\s/, 'the ') : 'your patron');
+/** The patron as said inside a sentence ("withheld by the Lantern Saint"); "your patron", in its own word, with none. */
+export const patronInSentence = (name: string | null, said: string) => (name?.trim() ? name.trim().replace(/^The\s/, 'the ') : `your ${said}`);
 
 /** The patron at a sentence's start ("The Lantern Saint is displeased."). */
 const atStart = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
@@ -52,8 +53,8 @@ const listed = (parts: readonly string[]) => (parts.length < 2 ? (parts[0] ?? ''
  * until the caster atones: "Level 2 spells are withheld until you atone.", with a reduced level ("level 1 gives 1 a
  * day") and −X to rolls in words only (B1); then the GM's other penalty in their words.
  */
-export function displeasedWords(patron: string | null, standing: PatronStanding, since: string | null): { lead: string; body: string } {
-  const by = patronInSentence(patron);
+export function displeasedWords(patron: string | null, standing: PatronStanding, since: string | null, said: string): { lead: string; body: string } {
+  const by = patronInSentence(patron, said);
   const cuts = [...standing.spellsADay].sort((a, b) => a.level - b.level);
   const clauses = [
     ...(standing.rolls !== null && standing.rolls > 0 ? [`you take −${standing.rolls} to rolls`] : []),
@@ -109,8 +110,10 @@ function PraySheet({
 }: Parameters<typeof PrayScreen>[0] & Read) {
   const rest = useRestChoice({ db, user, character, setting, figures, play, onClose, onChanged, standing, verb: 'pray for' });
   const { view } = rest;
-  const patron = patronOf(character.creation, setting.all.filter((e) => e.kind === 'patron'))?.name ?? null;
-  const displeased = view.standing && standing ? displeasedWords(patron, standing, since) : null;
+  const served = patronOf(character.creation, setting.all.filter((e) => e.kind === 'patron'));
+  const patron = served?.name ?? null;
+  const words = patronWordsOf(setting, served);
+  const displeased = view.standing && standing ? displeasedWords(patron, standing, since, words.said) : null;
   const rules = (label: string, topic: 'divine' | 'disfavour') => (onRules ? { label, onOpen: () => onRules(topic) } : null);
   const pray: RestButton = { label: 'Pray', icon: 'sunrise', onClick: rest.choose, primary: true };
   // In disfavour the foot is Pray alone (84-D2 as drawn); else Same as today and Pray, one group (84-D1).
@@ -124,16 +127,16 @@ function PraySheet({
         displeased ? (
           <p className="rest-sheet__notice" role="note">
             <span className="rest-sheet__notice-lead">
-              <PatronMask favoured={false} size="small" /> {displeased.lead}
+              <PatronIcon favoured={false} words={words} size="small" /> {displeased.lead}
             </span>{' '}
             {displeased.body}
           </p>
         ) : undefined
       }
       note={rest.source.emptyBook ? EMPTY_BOOK : null}
-      withheldBy={patronInSentence(patron)}
+      withheldBy={patronInSentence(patron, words.said)}
       {...rest.rows}
-      rules={displeased ? rules('Deity disfavour', 'disfavour') : rules('Divine magic', 'divine')}
+      rules={displeased ? rules(words.disfavour, 'disfavour') : rules('Divine magic', 'divine')}
       buttons={buttons}
       onClose={onClose}
     >
