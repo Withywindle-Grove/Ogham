@@ -262,8 +262,9 @@ export function ButtonRow<T extends string>({
  * tappable (never greyed): at a limit it never calls `onChange` (#1474), and `onLimit` (bq3-4; required) says why (`LimitStepper` does it for a caller with no form of its own).
  * Variant **figure stepper** (G-208, ex-3; mockup december/29 X1–X5): `figure` shows what the count makes in the
  * middle (a skill's figure in its pack's style, "2-in-6", "5+") in place of the count itself; the count still steps.
+ * Variant **changed** (#1844; page 99, 99-P28, P29): `was`, the figure before, struck through, and the new one in the accent.
  */
-export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
+export function Stepper({ label, value, min, max, onChange, onLimit, figure, was }: {
   label: string;
   value: number;
   min: number;
@@ -273,6 +274,8 @@ export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
   onLimit: (side: 'min' | 'max') => void;
   /** The figure variant: the words shown between − and + in place of the count. */
   figure?: string;
+  /** The changed variant: the figure before this one. */
+  was?: string;
 }) {
   const step = (by: number) => {
     if (by < 0 && value <= min) return onLimit('min');
@@ -286,7 +289,17 @@ export function Stepper({ label, value, min, max, onChange, onLimit, figure }: {
         <Icon name="minus" size={20} />
       </button>
       <output className="stepper__value" aria-live="polite">
-        {figure ?? value}
+        {was === undefined ? (
+          (figure ?? value)
+        ) : (
+          <>
+            <s className="stepper__was">
+              <span className="visually-hidden">was </span>
+              {was}
+            </s>{' '}
+            <span className="stepper__now">{figure ?? value}</span>
+          </>
+        )}
       </output>
       <button type="button" className="stepper__step" aria-label={`More ${label}`} onClick={() => step(1)}>
         <Icon name="plus" size={20} />

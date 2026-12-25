@@ -4,6 +4,7 @@ import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import { CharacterSheet, type LevelFigures, type PageFigures, type PinnableRow, type SheetPins, type StoredSheet } from '../CharacterSheet.tsx';
 import { BookPopUpScope } from '../../ui/Dialog.tsx';
+import type { SheetEditing } from '../playerPage/EditBook.tsx';
 import { PlayerDetails } from './PlayerDetails.tsx';
 import type { PartyXpPart } from '../../modules/characters/partyXpRead.ts';
 import type { LastShare } from '../useLastShare.ts';
@@ -66,6 +67,7 @@ export function PlayerSheetParts({
   lastShare = null,
   noticesOpen,
   levelTile,
+  edit,
 }: {
   /** Party XP for the level block's row (LU3, 75-A1); null or absent, no row. */
   partyXp?: PartyXpPart | null;
@@ -73,6 +75,8 @@ export function PlayerSheetParts({
   lastShare?: LastShare | null;
   /** The new Player tab's level tile (#1842), drawn in the level's place instead of today's block. */
   levelTile?: (part: LevelFigures) => ReactNode;
+  /** The new Player tab's Edit while it is open (#1844): given what the sheet has read, or its "Opening…" or error. */
+  edit?: ((editing: SheetEditing | null, status: ReactNode) => ReactNode) | undefined;
   /**
    * The Notices sheet's open state, held by the screen (the bar's Notices on another tab opens the Player tab with it
    * open, mpd-3); left out, held here.
@@ -119,7 +123,7 @@ export function PlayerSheetParts({
       {...(onSaved ? { onSaved } : {})}
       {...(pins ? { pins } : {})}
       {...(stored !== undefined ? { stored } : {})}
-      host={({ parts, fullSheet, notices: sheetNotices, status, phase }) => (
+      host={({ parts, fullSheet, notices: sheetNotices, status, phase, editing }) => (
         <>
           <Phase phase={phase} onPhase={onPhase} />
           {/* The notices box (row C1, tfn-2): the screen's notices, then the sheet's (its changes, "To finish"). */}
@@ -146,6 +150,7 @@ export function PlayerSheetParts({
               slots.top,
             )}
           {figures?.(parts?.figures ?? null, status)}
+          {edit?.(editing, status)}
           {slots.traits && traits && createPortal(traits(parts?.pinnable ?? []), slots.traits)}
           {slots.more &&
             createPortal(

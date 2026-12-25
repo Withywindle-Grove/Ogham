@@ -38,7 +38,7 @@ import { SceneTime } from './SceneTime.tsx';
 import { RetiredBanner } from './Retired.tsx';
 import { TopRow } from './TopRow.tsx';
 import { NoticesButton } from './NoticesButton.tsx';
-import { DrawerSections } from './shellMenu.tsx';
+import { DrawerMessages, DrawerSections } from './shellMenu.tsx';
 import { noLightNotice, type NoticesInBar } from './player/PlayerNotices.tsx';
 import './PlayerScreen.css';
 import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
@@ -80,6 +80,7 @@ import { playerFigures } from './player/playerFigures.ts';
 import { CampaignGone, CatchingUpSay, PlayerStateLine, useCatchingUpSay } from './player/PlayerStates.tsx';
 import { ExperienceSheet } from './playerPage/ExperienceSheet.tsx';
 import { PlayerPage, type PlayerPageData } from './playerPage/PlayerPage.tsx';
+import { MessagesItem } from './playerPage/PlayerPageHeader.tsx';
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
@@ -140,6 +141,7 @@ export function PlayerScreen({
   onSheetSaved,
   startTab,
   onYourCampaigns,
+  own,
 }: {
   db: Db;
   user: CurrentUser;
@@ -167,6 +169,8 @@ export function PlayerScreen({
    * view's way back. A player's own screen goes back with `onBack`.
    */
   onYourCampaigns?: () => void;
+  /** A player's own screen: what the new Player tab's ⋯ opens (#1844), Your characters and today's Edit form. */
+  own?: PlayerPageData['own'];
 }) {
   // The GM's view as the player (page 32): whose view this is, or null on the player's own screen.
   const view = usePlayerView();
@@ -1005,7 +1009,7 @@ export function PlayerScreen({
   return (
     <SpendSheetHost value={spendSheet.open}>
     <section className={wide ? (tab === 'scene' || current === 'magic' || (newPage && current === 'player') ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
-      {top}
+      <DrawerMessages.Provider value={onPage && own && messaging ? <MessagesItem /> : null}>{top}</DrawerMessages.Provider>
       {/* The phone's tab bar (and a phone on its side's tab row); a tablet and a PC change tab from the drawer (mpd-1, mpd-2). */}
       {!bar && <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew) : playerTabs(magic, packNew)} current={current} onSelect={select} />}
       {logOpen && (
@@ -1099,6 +1103,7 @@ export function PlayerScreen({
                   onOpenScene: goToScene,
                   onOpenPack: () => select('pack'),
                   popUps: noticing ? null : level.popUp,
+                  own,
                 }}
               />
             </TabPopUps>

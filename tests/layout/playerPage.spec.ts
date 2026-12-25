@@ -213,17 +213,12 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // Purpose 3: ⋯ and the banner’s list, open.
-      test('⋯ and the banner’s list', async ({ page }) => {
+      // Purpose 3: the banner’s list, open (⋯ is playerEdit.spec.ts's).
+      test('the banner’s list', async ({ page }) => {
         await openPage(page, 'p1=1&notices=many');
         await page.getByRole('button', { name: /^Notices, \d+ new$/ }).click();
         await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
         await page.screenshot({ path: `test-results/layout-screens/player-page-banner-${at}.png` });
-        await clean(page);
-        await page.keyboard.press('Escape');
-        await page.getByRole('button', { name: 'Character options' }).click();
-        await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible();
-        await page.screenshot({ path: `test-results/layout-screens/player-page-more-${at}.png` });
         await clean(page);
       });
     });

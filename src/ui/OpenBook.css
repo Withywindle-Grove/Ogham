@@ -286,6 +286,28 @@
   font-size: var(--text-14);
 }
 
+/* A page with a foot (99-P28, Q17): the foot at the page's end, and in sight while the words scroll. */
+.open-book > .open-book__page:has(> .open-book__foot) {
+  display: flex;
+  flex-direction: column;
+  padding-block-end: 0;
+  scroll-padding-block-end: calc(var(--tap) + var(--space-5));
+}
+
+.open-book__foot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  margin-block-start: auto;
+  padding-block: var(--space-2) var(--space-3);
+  background: var(--popup);
+  font-size: var(--text-20);
+}
+
+.open-book--two .open-book__foot {
+  background: var(--page);
+}
+
 /* A phone (Q18 to Q20): the sheet from the foot at its full height, on the pop-up's own ground, with no fold. */
 @media (max-width: 699px) {
   .dialog.dialog--sheet:has(> .dialog__head > .dialog__lead > .open-book) {

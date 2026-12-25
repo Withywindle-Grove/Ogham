@@ -4,11 +4,12 @@
 //   PlayerPageHeader  the Scene's header, filled for this tab, and ⋯      PlayerPageLevel  the level tile
 //   PlayerPageHead    the portrait and the rings, Down first              PlayerPageLeft   the weapon in hand, the rows
 //   PlayerPageVitals  hit points, light, Movement, Scores, Saves, Load    PlayerPageRight  what is intrinsic
-//   PlayerPageMap     the map tile, its tap the Scene
+//   PlayerPageMap     the map tile, its tap the Scene                   EditBook         Edit, from ⋯
 // Two columns from 1024 px, one under that in the order of page 99's notes. The parts are written in the order they show,
 // so reading and the keyboard follow it. The hosted sheet and At hand are read once and draw into the places here.
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { PlayerSheetParts } from '../player/PlayerSheetParts.tsx';
+import { EditBook } from './EditBook.tsx';
 import { PlayerPageHead, type HeadData } from './PlayerPageHead.tsx';
 import { PlayerPageHeader, type HeaderData } from './PlayerPageHeader.tsx';
 import { InHand, LeftRows, type LeftData } from './PlayerPageLeft.tsx';
@@ -26,13 +27,15 @@ export type PlayerPageData = {
   vitals: VitalsData;
   left: LeftData;
   level: LevelTileData;
-  sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'slots' | 'beside' | 'figures' | 'levelTile'> & Pick<ComponentProps<typeof PlayerSheetParts>['slots'], 'noticesBar'>;
+  sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'slots' | 'beside' | 'figures' | 'levelTile' | 'edit'> & Pick<ComponentProps<typeof PlayerSheetParts>['slots'], 'noticesBar'>;
   /** Goes up on Try again: At hand and the sheet are drawn, and so read, afresh. */
   readAgain: number;
   onOpenScene: () => void;
   onOpenPack: () => void;
   /** The tab's own pop-ups that no part holds. */
   popUps?: ReactNode;
+  /** The player's own ⋯ (99-P27); left out in the GM's view, which keeps its rows and the GM's own Edit. */
+  own?: { onYourCharacters: () => void; onForm: () => void } | undefined;
 };
 
 export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: boolean; phone: boolean }) {
@@ -46,6 +49,8 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
   const [traits, setTraits] = useState<HTMLElement | null>(null);
   const [more, setMore] = useState<HTMLElement | null>(null);
   const [details, setDetails] = useState<HTMLElement | null>(null);
+
+  const [editing, setEditing] = useState(false);
 
   const shownMap = usePageMap(data.map);
   const map = shownMap && <PlayerPageMap db={data.map.db} campaignId={data.map.campaignId} shown={shownMap} onOpenScene={data.onOpenScene} />;
@@ -67,9 +72,12 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
   );
 
   const { noticesBar, ...sheet } = data.sheet;
+  // A character the GM has not approved yet changes freely, on today's form.
+  const { own } = data;
+  const approved = data.head.character.approval === 'approved';
   return (
     <div className="player-page">
-      <PlayerPageHeader data={data.header} />
+      <PlayerPageHeader data={data.header} {...(own ? { own: { onYourCharacters: own.onYourCharacters, onEdit: approved ? () => setEditing(true) : own.onForm } } : {})} />
       <div className={map && !phone ? 'player-page__top player-page__top--map' : 'player-page__top'}>
         {/* On a phone the map stands beside the portrait and the rings under both (99-Q2). */}
         <PlayerPageHead data={data.head} beside={phone ? map : undefined} />
@@ -104,6 +112,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
         key={`sheet-${data.readAgain}`}
         {...sheet}
         beside={false}
+        edit={own && editing ? (found, status) => <EditBook db={sheet.db} user={sheet.user} editing={found} status={status} onForm={own.onForm} onClose={() => setEditing(false)} /> : undefined}
         levelTile={(part) => <LevelTile part={part} data={data.level} />}
         figures={(figures, status) => (
           <PageFigureTiles figures={figures} status={status} places={{ saves, scores, movement, load }} across={{ scores: wide || phone ? 3 : 6, saves: phone ? 3 : 5 }} onOpenPack={data.onOpenPack} />

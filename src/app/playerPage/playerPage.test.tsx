@@ -183,16 +183,6 @@ describe('the new Player tab behind its switch (#1833)', () => {
     expect((await screen.findByRole('dialog', { name: 'Notices' })).textContent).toContain('Nothing new.');
   });
 
-  // Purpose: ⋯ holds the menu's rows, with Messages, which the Scene's header has no button for.
-  it('has Messages and today’s menu under ⋯', async () => {
-    await setUp();
-    const user = await asSam();
-    await user.click(await screen.findByRole('button', { name: 'Character options' }));
-    const menu = await screen.findByRole('dialog', { name: 'More' });
-    for (const row of [/^Messages/, /Setting rules/, /Sign out/]) expect(within(menu).getByRole('button', { name: row })).toBeTruthy();
-    await user.click(within(menu).getByRole('button', { name: /^Messages/ }));
-    expect(await screen.findByRole('dialog', { name: /Messages/ })).toBeTruthy();
-  });
 });
 
 describe('the GM’s view on the new page (99-G1, 99-H3)', () => {

@@ -14,7 +14,6 @@ import { LanguagesStep } from './LanguagesStep.tsx';
 import { WeaponSkillsStep, weaponSkillsWhy } from './WeaponSkillsStep.tsx';
 import { ExpertiseStep, doneWords, expertiseSetup, sameExpertise, type ExpertiseSetup } from './ExpertiseStep.tsx';
 import { pointsUnspent, readExpertise, type Expertise } from '../modules/characters/expertise.ts';
-import { findLatestChange, undoChange } from '../core/undo.ts';
 import { campaignChoices, weaponSetup } from './weaponSetup.ts';
 import { TraitListStep } from './TraitListStep.tsx';
 import { laterKeepsPicks, layoutHints, nothingLeftToPick, traitListsOf, pickedGearEntry, traitPicksOf, traitHelp, traitSteps, traitValues, traitLines, type TraitPick } from '../modules/characters/traitLists.ts';
@@ -25,6 +24,7 @@ import { readFieldInputs, fieldInputsFrom } from '../modules/characters/fields.t
 import { penaltyWords, picksUsed, weaponApprovals, weaponSkillsOf, type WeaponSkill } from '../modules/characters/weaponSkills.ts';
 import { exceptionsOf } from './creationReview.ts';
 import { InfoButton, ListRow, RowList } from '../ui/parts.tsx';
+import { pointsToast } from './pointsToast.ts';
 import { registry } from './services.ts';
 import { saveToFinish } from './toFinish.ts';
 import { BookPopUpScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
@@ -380,9 +380,6 @@ export function ExpertisePopUp({
       failed(saved.message, at);
       return false;
     }
-    // On the row the command answers (FX3-15, #941).
-    const found = saved.target ? await findLatestChange(db, character.campaignId, 'character.edit', user.id, saved.target) : null;
-    const eventId = found?.kind === 'found' ? found.eventId : null;
     if (toFinishOf(creation).includes('expertise')) {
       const done = await saveToFinish(db, user, character, 'expertise', false);
       if (!done.ok) toast({ text: done.message, error: true });
@@ -390,18 +387,7 @@ export function ExpertisePopUp({
     // The pop-up closes, so the points leave the view: the toast with Undo stays (92-9).
     onClose();
     onSaved();
-    toast({
-      text: doneWords(setup, expertise, next),
-      ...(eventId
-        ? {
-            onUndo: () =>
-              void runCommand(registry, db, user, undoChange, { campaignId: character.campaignId, eventId, authorUserId: user.id }).then((undone) => {
-                if (!undone.ok) toast({ text: undone.message, error: true });
-                onSaved();
-              }),
-          }
-        : {}),
-    });
+    void pointsToast(toast, { db, user, campaignId: character.campaignId, command: 'character.edit', target: saved.target, text: doneWords(setup, expertise, next), onUndone: onSaved });
     return true;
   }
   const afterApproval = who.approved && !who.gm;
