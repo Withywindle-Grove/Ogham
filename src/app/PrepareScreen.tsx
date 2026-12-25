@@ -6,7 +6,7 @@ import { chooseSpells, firstSpellsOpen, nextReady, sameAsYesterday, type SavedCh
 import { chooseOneFewer, chooseOneMore, prepareView, type PrepareLevel, type PrepareStep, type PrepareView, type SpellCount } from '../modules/characters/magicView.ts';
 import { withSwaps } from '../modules/characters/patrons.ts';
 import { preparedProblem, slotsOf, spellListOf, type CharacterPlay } from '../modules/characters/playState.ts';
-import { spellBookOf } from '../modules/characters/spellBook.ts';
+import { spellsAtHand, spellsKnown } from '../modules/characters/spellBook.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { EntryPanel } from '../ui/creation.tsx';
@@ -90,11 +90,12 @@ export function prepareSource(setting: CampaignSetting, figures: Figures, charac
     (id) => !!entryByRef(entriesInPlay(setting.all), 'spell', id),
     classListOf(setting, character),
   );
-  // A book caster chooses from the book (the class list's spells that are in it, at their level); any other caster
+  // A book caster chooses from the books neither lost nor destroyed (`spellsAtHand`: the class list's spells in them, at their level; an
+  // always-ready group reads every book, as the cast does: `spellsKnown`); any other caster
   // from the whole list, every spell its own row (mp-1; fx2-14).
-  const inBook = new Set(spellBookOf(character.spellBook));
+  const inBook = new Set(spellsAtHand(character.spellBook));
   const candidates = book ? new Map([...swapped.list].map(([level, ids]) => [level, ids.filter((id) => inBook.has(id))])) : swapped.list;
-  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips: cantripsOf(casting, swapped.list, spellBookOf(character.spellBook), character.level, settledChoices(setting)) };
+  return { facts, swapped, candidates, emptyBook: book && inBook.size === 0, wholeList: casting?.type === 'divine', cantrips: cantripsOf(casting, swapped.list, spellsKnown(character.spellBook), character.level, settledChoices(setting)) };
 }
 
 /**

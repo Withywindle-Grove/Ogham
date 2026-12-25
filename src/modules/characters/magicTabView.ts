@@ -1,6 +1,6 @@
 // The Magic tab's whole view as data (loop 9a, RC-1 #979; specs/magic-tab-read-and-cast.md, The readers; page 84,
 // 84-A1 and 84-B1). Pure, beside magicView.ts's `magicTabLevels`, which it composes with the other built readers
-// (`slotsOf`, `livePins`, `patronOf`, `spellBookOf`, `nextReady`, the saves) and never repeats. No words: the screens
+// (`slotsOf`, `livePins`, `patronOf`, `spellsKnown`, `nextReady`, the saves) and never repeats. No words: the screens
 // hold them. The turning tile's data comes from the turning reader (RC-2), passed in as it is.
 import type { Filled } from '../library/fills.ts';
 import { forClass } from './firstSpells.ts';
@@ -9,7 +9,7 @@ import { countSpells, magicTabLevels, type MagicTabLevel, type MagicTabRow, type
 import type { Save } from './play.ts';
 import { patronOf, type Patron, type PatronEntry } from './patrons.ts';
 import { livePins, slotsOf, type CharacterPlay } from './playState.ts';
-import { spellBookOf } from './spellBook.ts';
+import { spellsKnown } from './spellBook.ts';
 
 /** The kind of caster the head's chip names: only from the class's own `spellcasting.castingType` (mt-2). */
 export type CastingKind = 'arcane' | 'divine';
@@ -79,7 +79,7 @@ export interface MagicTabViewInput<Turn = never> {
   play: Pick<CharacterPlay, 'prepared' | 'spellsCast' | 'chosen' | 'pins'>;
   packSpells?: ReadonlySet<string>;
   cantrips?: TabCantrips | null;
-  /** The character's stored spell book (`spellBookOf` reads it). */
+  /** The character's stored spell book (`spellsKnown` reads it). */
   spellBook: unknown;
   /** The character's creation record and the setting's patrons (`patronOf` reads them). */
   creation: unknown;
@@ -160,7 +160,7 @@ const embersOf = (dots: readonly boolean[]): Embers | null => (dots.length === 0
 
 /**
  * The whole Magic tab as data (RC-1; page 84): the head's casting kind, the bento's tiles in order, and the levels of
- * rows. Composes the built readers (`magicTabLevels`, `slotsOf`, `livePins`, `patronOf`, `spellBookOf`, `nextReady`,
+ * rows. Composes the built readers (`magicTabLevels`, `slotsOf`, `livePins`, `patronOf`, `spellsKnown`, `nextReady`,
  * the saves) and works out nothing they already do. No words: the screens hold them.
  */
 export function magicTabView<Turn = never>(input: MagicTabViewInput<Turn>): MagicTabView<Turn> {
@@ -170,7 +170,7 @@ export function magicTabView<Turn = never>(input: MagicTabViewInput<Turn>): Magi
 
   const built = magicTabLevels(input.play, slotsOf(input.filled), input.packSpells, input.cantrips);
   const ready = built.flatMap((l) => l.rows);
-  const book = spellBookOf(input.spellBook);
+  const book = spellsKnown(input.spellBook);
   const live = livePins(input.play.pins, { spell: (key) => book.includes(key) || ready.some((r) => r.spell === key), trait: () => false });
   const reverseOf = (spell: string) => spellReverse(input.spellData(spell), input.classKeys, reverseAt);
   const levels: MagicTabViewLevel[] = built.map((l) => ({
