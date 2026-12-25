@@ -27,6 +27,7 @@ describe('no disabled buttons anywhere', () => {
     '/src/app/MarchingOrderList.tsx', // 97-P4, 2026-12-21: the first row's up, the last row's down.
     '/src/app/PlayersVoteTile.tsx', // 97-P28, 2026-12-21: the caller's Nay and Abstain (playersVoteScene.test.tsx).
     '/src/app/CopySpell.tsx', // 104-D6, 2026-12-24: a spell's plus, and the full book, in Copy a spell (copySpellScreen.test.tsx).
+    '/src/app/SpellLevelsSheet.tsx', // 104-C1, 2026-12-23: the plus of a full level in Memorise and Pray (memoriseSheet.test.tsx).
   ];
 
   // Purpose (hard rule 10): `disabled` is on no control, and `aria-disabled` only where an approved frame draws the look.

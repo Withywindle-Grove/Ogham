@@ -130,6 +130,9 @@ const FOCUS_CALLS: Record<string, number> = {
   '/src/ui/DoorPopUp.tsx': 1,
   // A door tapped on the GM's map (#1793): that door's button, so that its pop-up gives the focus back there.
   '/src/ui/GmDungeonMap.tsx': 1,
+  // Memorise and Pray (#2138): the row's plus, as the minus that took the last copy out goes; a button, only after the
+  // tap, never on open and never the search.
+  '/src/app/SpellLevelsSheet.tsx': 1,
 };
 
 describe('no keyboard on open (A4)', () => {

@@ -248,9 +248,9 @@ describe('the Serves tile and the patron’s page (#2136; 104-F1 to F5, F8)', ()
 
 describe('the patron’s own words (MGT12 #2134; mgt-67)', () => {
   it.each([
-    { kind: 'god', icon: 'Patron, in disfavour', rules: 'Rules: Deity disfavour ›', symbol: 'Holy symbol' },
-    { kind: 'demon', icon: 'Patron, in disfavour', rules: 'Rules: Demon’s wrath ›', symbol: 'Holy symbol' },
-    { kind: 'circle', icon: 'Circle, in disfavour', rules: 'Rules: Disfavour ›', symbol: 'Reed token' },
+    { kind: 'god', icon: 'Patron, in disfavour', rules: 'Deity disfavour rules', symbol: 'Holy symbol' },
+    { kind: 'demon', icon: 'Patron, in disfavour', rules: 'Demon’s wrath rules', symbol: 'Holy symbol' },
+    { kind: 'circle', icon: 'Circle, in disfavour', rules: 'Disfavour rules', symbol: 'Reed token' },
   ])('9. a caster who serves a $kind reads its words on the tab, the patron’s page and Pray', async ({ kind, icon, rules, symbol }) => {
     const user = await aldo(DISPLEASED, kind);
     expect(await within(serves()).findByRole('img', { name: icon })).toBeTruthy();

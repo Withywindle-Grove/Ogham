@@ -256,6 +256,9 @@
   /* The spell books' pop-up (page 104, 104-D1, D2): one book in one column, two or more in two. */
   --spell-book-width: 520px;
   --spell-books-width: 880px;
+  /* Memorise and Pray (104-C1 to C5): the pop-up, and the height of a level's tile. */
+  --spell-levels-width: 760px;
+  --spell-level-tile: 76px;
   /* Copy a spell (104-D6, D7, Q11): the list, the roll, and a book with its cover. */
   --copy-list-width: 720px;
   --copy-roll-width: 640px;
