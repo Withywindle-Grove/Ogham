@@ -108,7 +108,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
         key={`sheet-${data.readAgain}`}
         {...sheet}
         beside={false}
-        edit={own && editing ? (found, status) => <EditBook db={sheet.db} user={sheet.user} editing={found} status={status} onForm={own.onForm} onClose={() => setEditing(false)} /> : undefined}
+        edit={own && editing ? (found, status) => <EditBook db={sheet.db} user={sheet.user} editing={found} status={status} onClose={() => setEditing(false)} /> : undefined}
         levelTile={(part) => <LevelTile part={part} data={data.level} />}
         figures={(figures, status) => (
           <PageFigureTiles figures={figures} status={status} places={{ saves, scores, movement, load }} across={{ scores: wide || phone ? 3 : 6, saves: phone ? 3 : 5 }} onOpenPack={data.onOpenPack} />

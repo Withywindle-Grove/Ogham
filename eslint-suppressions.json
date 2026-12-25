@@ -248,9 +248,6 @@
   "src/app/SheetEdit.tsx": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
-    },
-    "tome/max-lines": {
-      "count": 1
     }
   },
   "src/app/SheetParts.test.ts": {

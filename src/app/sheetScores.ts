@@ -14,6 +14,11 @@ export const SCORE_MOST = 99;
 /** Why a score's step does nothing at its limit. */
 export const SCORE_LIMIT = { min: 'A score is at least 1.', max: `A score goes up to ${SCORE_MOST}.` } as const;
 
+/** The highest Max HP a stepper goes to (the database takes 9999). */
+export const HP_MOST = 9999;
+/** Why Max HP's step does nothing at its limit. */
+export const HP_LIMIT = { min: 'Max HP is at least 1.', max: `Max HP goes up to ${HP_MOST}.` } as const;
+
 /** The setting's scores that a shown field holds, in the setting's order; `fieldOf` its field and `now` its saved figure (null: none). */
 export function scoresOf(setting: CampaignSetting | null, fieldDefs: readonly FieldDefinition[], fields: unknown) {
   const saved = typeof fields === 'object' && fields !== null ? (fields as Record<string, unknown>) : {};

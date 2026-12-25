@@ -51,6 +51,37 @@
   gap: var(--space-2);
 }
 
+/* The parts with boxes to type in (#1845). */
+.edit-book__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.edit-book__details .campaign-fields {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+/* The one box of a part named as the part is: the heading above says it, so its label is for a screen reader alone. */
+.edit-book__details--alone .campaign-fields__label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.edit-book__details .field__textarea {
+  padding-block: var(--space-2);
+}
+
+.edit-book__level {
+  margin: 0;
+  color: var(--muted);
+}
+
 /* A phone: the frame's narrower figure, and a pair too long for it takes two lines, so the buttons stay lined up. The
    name takes its own line, in every row alike, where the text is too large to stand beside them. */
 @media (max-width: 699px) {
