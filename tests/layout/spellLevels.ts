@@ -13,14 +13,14 @@ export const SIZES = [
 ] as const;
 export type Scheme = 'light' | 'dark';
 
-/** The Magic tab, then its Memorise or Pray button. `scene`: the layout world's flags. */
+/** The Magic tab, then its Memorise or Pray tile ("Pray, in disfavour" too). `scene`: the layout world's flags. */
 export async function openLevels(page: Page, scheme: Scheme, name: 'Memorise' | 'Pray', scene: string, larger = false): Promise<Locator> {
   if (scheme === 'dark') await page.addInitScript(() => localStorage.setItem('grimoire.theme', 'dark'));
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=player&magic=1&embers=${name === 'Pray' ? 'divine' : 'arcane'}&magicTab=1&${scene}`);
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await openTab(page, 'Magic');
-  await page.locator('.magic-rest').getByRole('button', { name }).click();
+  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
   const sheet = page.getByRole('dialog', { name, exact: true });
   await expect(sheet).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

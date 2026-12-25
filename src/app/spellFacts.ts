@@ -34,6 +34,8 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
   const nameOf = (level: number) => levelNameOf(classList, level);
   /** A level's heading: the list's name for it, else "Level N" (lv-1). */
   const levelTitle = (level: number) => levelWord(nameOf(level), level, 'title');
+  /** A single spell's own level, as its row starts: "Glimmer", else "Level 1" (lv-1). */
+  const levelLine = (level: number) => levelWord(nameOf(level), level, 'spell');
   /** A number of a level's spells in a sentence: "3 glimmers", "3 level 0 spells" (lv-1). */
   const countOf = (level: number, n: number) => levelWord(nameOf(level), level, { count: n });
   /** A level's word for several of its spells mid-sentence: "glimmers", else "level 0 spells" (lv-1). */
@@ -104,6 +106,7 @@ export function spellFacts(setting: CampaignSetting, figures: Pick<Figures, 'kla
     linesOf,
     describe,
     levelTitle,
+    levelLine,
     countOf,
     manyOf,
     rollOf,

@@ -3,7 +3,7 @@
 // ?magic=1&embers=divine&magicTab=1&turning=1: Wren, a level 3 Lantern Warden serving the Lantern Saint, who sends back
 // the restless by a d20 table (an automatic result at 1 HD), two uses a day, pinned At hand after Glimmer. With
 // turning=long the ability's name is 70 letters. At 1180 and 375 px, light and dark. Purposes, each a plain sentence:
-//   1. The tile comes after Running now, across the bento, with the Hit Dice reached, the targets on the d20 with its
+//   1. The tile stands under the row of tiles and above the spells (#2141, until Divinity holds it), across the tab, with the Hit Dice reached, the targets on the d20 with its
 //      glyph, and Turn at its right inside the tile.
 //   2. The tile's tap and Turn are 44 px targets, side by side, never one inside the other.
 //   3. Pinned, Turn the undead shows At hand after the pinned spell, its targets under its name and Turn at the right,
@@ -41,22 +41,26 @@ for (const size of SIZES) {
     test.describe(`${size.name} ${scheme}`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      test(`1-2, 4. the tile after Running now, across the bento, with Turn inside it (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`1-2, 4. the tile under the row of tiles, across the tab, with Turn inside it (${size.name}, ${scheme})`, async ({ page }) => {
         await open(page, scheme);
         await openTab(page, 'Magic');
-        const bento = page.getByRole('group', { name: 'Magic today' });
+        const bento = page.getByRole('group', { name: 'More magic' });
         await expect(bento).toBeVisible();
         const tile = bento.locator('.magic-turn');
 
-        // 1. After Running now, across the bento; the value, the targets with the d20 glyph, Turn.
-        const labels = await bento.locator('.tile__label').allTextContents();
-        expect(labels.slice(-2)).toEqual(['Running now', 'Turn the undead']);
+        // 1. Under the row of tiles and above the spells, alone; the value, the targets with the d20 glyph, Turn.
+        await expect(bento.locator('.tile__label')).toHaveText(['Turn the undead']);
+        const row = (await page.getByRole('group', { name: 'Magic today' }).boundingBox())!;
+        const list = (await page.locator('.prepared-spells').boundingBox())!;
+        const own = (await tile.boundingBox())!;
+        expect(own.y, 'the tile is under the row').toBeGreaterThanOrEqual(row.y + row.height);
+        expect(list.y, 'the spells are under the tile').toBeGreaterThanOrEqual(own.y + own.height);
         await expect(tile).toContainText('1 to 4 Hit Dice by a roll');
         await expect(tile.locator('.turn-targets')).toHaveText('1 HD: S, 2 HD: 5+, 3 HD: 9+, 4 HD: 13+ on d20');
         await expect(tile.locator('.die-glyph--d20')).toBeVisible();
         const t = (await tile.boundingBox())!;
         const b = (await bento.boundingBox())!;
-        expect(Math.abs(t.width - b.width), 'the tile runs across the bento').toBeLessThanOrEqual(1);
+        expect(Math.abs(t.width - b.width), 'the tile runs across the tab').toBeLessThanOrEqual(1);
 
         // 2. The tap and Turn: 44 px each, side by side, Turn inside the tile.
         const tap = await at44(tile.getByRole('button', { name: /^Turn the undead/ }), 'the tile’s tap');

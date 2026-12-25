@@ -95,7 +95,7 @@ async function reedOnTheMagicTab() {
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
   await openTab(user, 'Magic');
-  const level = within(await screen.findByRole('region', { name: 'Level 1, 2 a day' }));
+  const level = within(await screen.findByRole('region', { name: 'Spells' }));
   await user.click(await level.findByRole('button', { name: /^Marsh light, / }));
   return within(await screen.findByRole('dialog', { name: 'Marsh light, 1 of 1 left today' }));
 }

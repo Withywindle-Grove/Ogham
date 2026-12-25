@@ -120,9 +120,10 @@ async function aldo({
   return user;
 }
 
-const bento = () => within(screen.getByRole('group', { name: 'Magic today' }));
-const turnTile = () => screen.getByRole('group', { name: 'Magic today' }).querySelector('.magic-turn') as HTMLElement;
-const tileLabels = () => [...screen.getByRole('group', { name: 'Magic today' }).querySelectorAll('.tile__label')].map((l) => l.textContent);
+// The tile stands under the row of tiles, until Divinity holds the turning (#2142).
+const kept = () => screen.queryByRole('group', { name: 'More magic' });
+const turnTile = () => kept()!.querySelector('.magic-turn') as HTMLElement;
+const tileLabels = () => [...(kept()?.querySelectorAll('.tile__label') ?? [])].map((l) => l.textContent);
 const popUp = () => screen.findByRole('dialog', { name: new RegExp(`^${SEND}`) });
 const turnIn = async () => within(await popUp()).getByRole('button', { name: `Turn ${SEND}` });
 const kindsIn = (dialog: HTMLElement) => [...dialog.querySelectorAll('.turn-roll__kinds > div')].map((d) => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent]);
@@ -139,9 +140,9 @@ function noToast() {
 }
 
 describe('Turn the undead on the Magic tab (RC-9; 84-B1)', () => {
-  it('shows the tile after Running now: the Hit Dice reached, the targets on the d20, and Turn', async () => {
+  it('shows the tile alone under the row: the Hit Dice reached, the targets on the d20, and Turn', async () => {
     await aldo();
-    expect(tileLabels().slice(-2)).toEqual(['Running now', 'Turn the undead']);
+    expect(tileLabels()).toEqual(['Turn the undead']);
     const tile = within(turnTile());
     expect(tile.getByText('1 to 4 Hit Dice by a roll')).toBeTruthy();
     expect(turnTile().querySelector('.turn-targets')!.textContent).toBe('1 HD: S, 2 HD: 5+, 3 HD: 9+, 4 HD: 13+ on d20');
@@ -196,10 +197,10 @@ describe('Turn the undead on the Magic tab (RC-9; 84-B1)', () => {
     expect(turnings()).toHaveLength(0);
   });
 
-  it('a turner with no spells keeps the tile beside the rule buttons', async () => {
+  it('a turner with no spells has the portrait, Spellcasting and the tile, and no way to memorise or pray', async () => {
     await aldo({ spells: false });
     expect(tileLabels()).toEqual(['Turn the undead']);
-    expect(bento().getByRole('button', { name: 'Magic rules' })).toBeTruthy();
+    expect(within(screen.getByRole('group', { name: 'Magic today' })).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Brother Aldo, open the Player tab', 'Spellcasting']);
     expect(within(turnTile()).getByRole('button', { name: 'Turn' })).toBeTruthy();
   });
 
@@ -218,7 +219,7 @@ describe('Turn the undead on the Magic tab (RC-9; 84-B1)', () => {
 
   it('no tile before the level the turning starts', async () => {
     await aldo({ fromLevel: 4 });
-    expect(tileLabels()).not.toContain('Turn the undead');
+    expect(kept()).toBeNull();
   });
 
   // Purpose: with no limit of uses the pop-up has no embers and no count, and each Turn writes its own line in the Log,

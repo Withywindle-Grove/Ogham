@@ -3,8 +3,8 @@
 // ?magic=1&embers=divine&magicTab=1 (84-N1b: Wren serves the Lantern Saint of the Drowned Abbey Bells, a 44-letter
 // name, in favour) and &patron=displeased (84-N1: displeased, −1 to rolls, level 2 withheld, the GM's why and a long
 // line to atone). At 1180 and 375 px, light and dark. Purposes, each a plain sentence:
-//   1. The Serves tile shows the patron's name with its icon, read "Patron, favoured" or "Patron, in disfavour", gold or
-//      red (MGT12 #2134; page 104, 104-A2 and 104-A4).
+//   1. The Patron tile shows its word and the standing's icon, read "Patron, favoured" or "Patron, in disfavour", gold or
+//      red (MGT12 #2134, MGT6 #2141; page 104, 104-A2 and 104-A4).
 //   2. The standing on the patron's page opens its pop-up: displeased, Why, Penalty and To atone; in favour, in a setting
 //      with no rule on disfavour, one line that says so.
 //   3. The standing and the pop-up's ✕ are 44 px targets; the long name and lines wrap inside the card, nothing spills
@@ -48,13 +48,13 @@ for (const size of SIZES) {
       test.describe(`${size.name} ${scheme}`, () => {
         test.use({ viewport: { width: size.width, height: size.height } });
 
-        test(`1-3. 84-${state.frame}: the Serves tile's icon and the standing's pop-up (${size.name}, ${scheme})`, async ({ page }) => {
+        test(`1-3. 84-${state.frame}: the Patron tile's icon and the standing's pop-up (${size.name}, ${scheme})`, async ({ page }) => {
           await openMagic(page, scheme, state.flag);
 
-          // 1. The tile: the name and its icon, in the standing's colour.
-          const tile = page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Serves/ });
-          await expect(tile).toContainText(NAME);
-          const tileIcon = tile.getByRole('img', { name: state.icon });
+          // 1. The tile: its word, the standing in its spoken name, and its icon in the standing's colour.
+          const tile = page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: state.icon, exact: true });
+          await expect(tile).toHaveText('Patron');
+          const tileIcon = tile.locator('.raised-tile__icon');
           await expect(tileIcon).toBeVisible();
           const [drawn, wanted] = await tileIcon.evaluate((el, token) => {
             const probe = document.createElement('span');
@@ -65,7 +65,7 @@ for (const size of SIZES) {
             return colours;
           }, state.colour);
           expect(drawn, `the icon's colour is ${state.colour}`).toBe(wanted);
-          await expectTarget(tile, 'the Serves tile');
+          await expectTarget(tile, 'the Patron tile');
 
           // 2. The pop-up, named for the standing, from the patron's page.
           await tile.click();
