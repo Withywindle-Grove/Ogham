@@ -2,16 +2,16 @@
 // behind the switch in the address (newPage.ts) until #1850. This file holds the layout only; each part is a file of its
 // own beside it:
 //   PlayerPageHeader  the Scene's header, filled for this tab, and ⋯      PlayerPageLevel  the level tile
-//   PlayerPageHead    the portrait and the rings, Down first              PlayerPageLeft   the weapon in hand, the rows
+//   PlayerPageHead    the portrait and the rings, Down first              PlayerPageLeft   the weapon in hand, the pins
 //   PlayerPageVitals  hit points, light, Movement, Scores, Saves, Load    PlayerPageRight  what is intrinsic
 //   PlayerPageMap     the map tile, its tap the Scene
 // Two columns from 1024 px, one under that in the order of page 99's notes. The parts are written in the order they show,
-// so reading and the keyboard follow it. The hosted sheet and At hand are read once and draw into the places here.
+// so reading and the keyboard follow it. The hosted sheet and the left are read once and draw into the places here.
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { PlayerSheetParts } from '../player/PlayerSheetParts.tsx';
 import { PlayerPageHead, type HeadData } from './PlayerPageHead.tsx';
 import { PlayerPageHeader, type HeaderData } from './PlayerPageHeader.tsx';
-import { InHand, LeftRows, type LeftData } from './PlayerPageLeft.tsx';
+import { PlayerPageLeft, type LeftData } from './PlayerPageLeft.tsx';
 import { LevelTile, PlayerPageLevel, type LevelTileData } from './PlayerPageLevel.tsx';
 import { PlayerPageMap, usePageMap, type MapData } from './PlayerPageMap.tsx';
 import { PlayerPageRight } from './PlayerPageRight.tsx';
@@ -27,7 +27,7 @@ export type PlayerPageData = {
   left: LeftData;
   level: LevelTileData;
   sheet: Omit<ComponentProps<typeof PlayerSheetParts>, 'slots' | 'beside' | 'figures' | 'levelTile'> & Pick<ComponentProps<typeof PlayerSheetParts>['slots'], 'noticesBar'>;
-  /** Goes up on Try again: At hand and the sheet are drawn, and so read, afresh. */
+  /** Goes up on Try again: the left and the sheet are drawn, and so read, afresh. */
   readAgain: number;
   onOpenScene: () => void;
   onOpenPack: () => void;
@@ -36,7 +36,6 @@ export type PlayerPageData = {
 };
 
 export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: boolean; phone: boolean }) {
-  const [inHand, setInHand] = useState<HTMLElement | null>(null);
   const [light, setLight] = useState<HTMLElement | null>(null);
   const [movement, setMovement] = useState<HTMLElement | null>(null);
   const [scores, setScores] = useState<HTMLElement | null>(null);
@@ -51,12 +50,7 @@ export function PlayerPage({ data, wide, phone }: { data: PlayerPageData; wide: 
   const map = shownMap && <PlayerPageMap db={data.map.db} campaignId={data.map.campaignId} shown={shownMap} onOpenScene={data.onOpenScene} />;
 
   const vitals = <Vitals key="vitals" data={data.vitals} />;
-  const left = (
-    <>
-      <InHand key="in-hand" place={setInHand} />
-      <LeftRows key={`rows-${data.readAgain}`} data={data.left} inHand={inHand} light={light} />
-    </>
-  );
+  const left = <PlayerPageLeft key={`left-${data.readAgain}`} data={data.left} light={light} />;
   const lightAndMovement = <LightAndMovement light={setLight} movement={setMovement} />;
   const right = <PlayerPageRight traits={setTraits} more={setMore} details={setDetails} />;
   const foot = (

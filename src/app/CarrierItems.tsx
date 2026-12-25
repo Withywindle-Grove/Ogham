@@ -176,6 +176,7 @@ export function CarrierItems({
   stackedButtons = false,
   playerAtHand = false,
   inHand = false,
+  pageRow = false,
   sheetOnly = null,
   sheetAlone = false,
   light = null,
@@ -242,6 +243,8 @@ export function CarrierItems({
   playerAtHand?: boolean;
   /** With `atHand`: each line is drawn as the weapon in hand's block (dec-13 C14, frame P1), not a row. */
   inHand?: boolean;
+  /** The new Player tab's left (#1835): each line in ItemRow's `pageRow` shape. */
+  pageRow?: boolean;
   /**
    * At hand on the Player screen (dec-13 C9): the line, among `lines`, drawn as its sheet only, with no row: the burning
    * light's, whose rows stand for it and whose name opens this sheet (frame P1).
@@ -470,6 +473,7 @@ export function CarrierItems({
                     stackedButtons={stackedButtons}
                     playerAtHand={playerAtHand}
                     inHand={inHand}
+                    pageRow={pageRow}
                     sheetOnly={line.id === sheetOnly}
                     sheetAlone={line.id === sheetOnly && sheetAlone}
                     lightAction={atHand ? lightFor(line) : null}
