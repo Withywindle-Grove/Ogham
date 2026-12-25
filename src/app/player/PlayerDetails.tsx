@@ -73,6 +73,32 @@ function EntryLine({ label, entry }: { label: string; entry: DetailEntry }) {
   );
 }
 
+/** The lines of Details, open: what its fold shows, and the new Player tab's Details tile (#1837) shows at once. */
+export function DetailsLines({ items }: { items: readonly DetailsItem[] }) {
+  if (items.length === 0) return <p className="auth__meta">Nothing written yet.</p>;
+  return items.map((item) =>
+    item.entry ? (
+      <EntryLine key={item.key} label={item.label} entry={item.entry} />
+    ) : (
+      <p key={item.key} className={item.key === "backstory" ? "book-line player-details__story" : "book-line"}>
+        <span className="book-label">{item.label}</span> {item.value}
+      </p>
+    ),
+  );
+}
+
+/** The GM's hidden fields: their own group under their heading, as the sheet drew them before C4. Null for a player. */
+export function HiddenDetails({ part }: { part: SheetDetails | null | undefined }) {
+  const hidden = part?.hidden;
+  if (!hidden || hidden.rows.length === 0) return null;
+  return (
+    <>
+      <h3 className="sheet__group-title">{hidden.label}</h3>
+      <DetailsLedger rows={hidden.rows} story="" />
+    </>
+  );
+}
+
 /**
  * Details, last in the Player screen's left column (dec-13 C4; ps-3; page M1, approved 2026-11-19): the sheet's details
  * and backstory in the pack's and the player's own words, as the book's labelled lines (the label in the book's label
@@ -98,12 +124,6 @@ export function PlayerDetails({
   // (tfr-1's note for the builder) and never among the player's lines (the review of #910). A player's sheet hands
   // none over.
   const hasHidden = !!part?.hidden && part.hidden.rows.length > 0;
-  const hidden = hasHidden && part?.hidden && (
-    <>
-      <h3 className="sheet__group-title">{part.hidden.label}</h3>
-      <DetailsLedger rows={part.hidden.rows} story="" />
-    </>
-  );
   // Nothing written or chosen: no part at all (P3). While the sheet opens (no part yet) the heading stays.
   if (part !== undefined && items.length === 0 && !hasHidden) return null;
   return (
@@ -129,29 +149,10 @@ export function PlayerDetails({
           "Nothing written yet." for a moment (the local review of #1068); the sentence is for a sheet with no lines. */}
       {open && part !== undefined && (
         <div id={id} className="player-details">
-          {items.length === 0 ? (
-            <p className="auth__meta">Nothing written yet.</p>
-          ) : (
-            items.map((item) =>
-              item.entry ? (
-                <EntryLine key={item.key} label={item.label} entry={item.entry} />
-              ) : (
-                <p
-                  key={item.key}
-                  className={
-                    item.key === "backstory"
-                      ? "book-line player-details__story"
-                      : "book-line"
-                  }
-                >
-                  <span className="book-label">{item.label}</span> {item.value}
-                </p>
-              ),
-            )
-          )}
+          <DetailsLines items={items} />
         </div>
       )}
-      {hidden}
+      <HiddenDetails part={part} />
     </section>
   );
 }

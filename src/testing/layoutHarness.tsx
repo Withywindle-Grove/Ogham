@@ -2576,6 +2576,13 @@ if (p1Page && p1Head) {
   const awayFlag = new URLSearchParams(window.location.search).get('away');
   const awayPage = awayFlag ? await import('./layoutPlayerPage.ts') : null;
   if (awayPage?.isAwayFlag(awayFlag)) await awayPage.addAway(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), flag: awayFlag });
+  // &left=ten|uses|long with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
+  const leftFlag = new URLSearchParams(window.location.search).get('left');
+  const leftPage = leftFlag ? await import('./layoutPlayerLeft.ts') : null;
+  if (leftPage?.isLeftFlag(leftFlag)) leftPage.addLeft(world, p1Id, leftFlag);
+  const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
+  const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
+  if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });
   // &trapped=1|two|bare (#1697; 97-P36; layoutTrapAlert.ts): a trap caught him; `two`, and his player's other character;
   // `bare`, with no damage and no effect.
   const trapped = new URLSearchParams(window.location.search).get('trapped');
@@ -2595,11 +2602,24 @@ if (p1Page && p1Head) {
   // ?maxhp=none: no most hit points recorded, so the vitals offer "Set max" (N24) and its Max hit points pop-up (fb-7).
   if (new URLSearchParams(window.location.search).get('maxhp') === 'none') Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { hp_max: null });
   // &down=1: the rules mark Down at 0 (07 `death.at`) and the character is at 0, so the head leads with "Down" (#165);
-  // &down=alone: the same with no other status, so "Down" reads in words beside its ring.
+  // &down=alone: the same with no other status, so "Down" reads in words beside its ring; &down=rule (#1841; 99-P24): the
+  // rule with its page; &down=long: a long rule with a dying rule's words; &down=bare: the mark with no words.
   const downFlag = new URLSearchParams(window.location.search).get('down');
-  if (downFlag === '1' || downFlag === 'alone') {
+  const DOWN_RULES: Record<string, Record<string, unknown>> = {
+    '1': { note: 'Down at nothing left.' },
+    alone: { note: 'Down at nothing left.' },
+    rule: { note: 'A character with 0 hit points or fewer sinks. The marsh does not give back what it has taken, unless someone lights a lamp before the next dawn.', source: 'Harm and healing, p. 52' },
+    long: {
+      note: Array.from({ length: 9 }, (_, i) => `${i + 1}. A character with 0 hit points or fewer sinks. The marsh does not give back what it has taken, unless someone lights a lamp before the next dawn.`).join('\n'),
+      dying: { startAt: 0, note: 'While the lamp burns, the sunken one still breathes.' },
+      source: 'Harm, healing and what the drowned lantern wardens of the far reed marches are owed, pp. 52–999',
+    },
+    bare: {},
+  };
+  const downRule = downFlag === null ? undefined : DOWN_RULES[downFlag];
+  if (downRule) {
     const rules = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-lantern-rulesSet-lantern-road-rules')!;
-    rules.data = { ...(rules.data as Record<string, unknown>), death: { at: 0, belowZero: false, note: 'Down at nothing left.' } };
+    rules.data = { ...(rules.data as Record<string, unknown>), death: { at: 0, belowZero: false, ...downRule } };
     Object.assign(world.tables.actors.find((a) => a.id === p1Id)!, { hp_current: 0 });
     if (downFlag === 'alone') for (const s of world.tables.character_statuses) if (s.actor_id === p1Id) s.ended_at = 0;
   }

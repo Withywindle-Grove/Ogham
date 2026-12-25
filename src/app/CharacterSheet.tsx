@@ -328,6 +328,13 @@ export type SheetParts = {
    * to the Player tab's list, each with the tap that opens its own pop-up (its entry, or how it's worked out).
    */
   pinnable: PinnableRow[];
+  /** What the new Player tab's pinned tiles need (#1837): the skills as listed, a tap on one, and two more details. */
+  pinned: {
+    skills: readonly Skill[];
+    onOpenSkill: (skill: Skill) => void;
+    languages: { label: string; value: string } | null;
+    patron: { label: string; value: string; onOpen: () => void } | null;
+  };
 };
 
 /**
@@ -381,6 +388,8 @@ export type DetailRow = {
   key: string;
   label: string;
   value: ReactNode;
+  /** The value's words, where `value` draws them as a tap (a pinned detail's tile, #1837). */
+  words?: string;
   entry?: DetailEntry;
 };
 
@@ -2185,22 +2194,21 @@ function SheetView({
     languagesField && shown(languagesField.key) !== "—"
       ? languageList(values[languagesField.key])
       : [];
+  const languagesRead = languageNames.map((n) => ({
+    key: n,
+    entry: languagesField && entryCtx ? languageEntries(entryCtx, languagesField.key, n)[0] : undefined,
+  }));
   const languagesBlock = languagesField && (
     <SheetSection key="languages" label={languagesField.label}>
       {languageNames.length === 0 ? (
         <p className="auth__meta">None written yet.</p>
       ) : (
         <LanguageBoxes
-          languages={languageNames.map((n) => {
-            const found = entryCtx
-              ? languageEntries(entryCtx, languagesField.key, n)[0]
-              : undefined;
-            return {
-              key: n,
-              name: found?.name ?? n,
-              ...(found ? { onOpen: () => setEntry(found) } : {}),
-            };
-          })}
+          languages={languagesRead.map(({ key, entry: found }) => ({
+            key,
+            name: found?.name ?? key,
+            ...(found ? { onOpen: () => setEntry(found) } : {}),
+          }))}
         />
       )}
       {literacy && <p className="auth__meta">{literacy}</p>}
@@ -2803,7 +2811,7 @@ function SheetView({
     const name = pickedName(entries, value);
     return found
       ? { key: r.key, label: r.label, value: name, entry: detailEntry(found, name) }
-      : { key: r.key, label: r.label, value: cellValue(r.key, r.label, value) };
+      : { key: r.key, label: r.label, value: cellValue(r.key, r.label, value), words: value };
   });
   const whoLine = (
     key: string,
@@ -2866,6 +2874,15 @@ function SheetView({
       },
       rest: [abilitiesBlock, traitsBlock, patronBlock, magicBlock, notes],
       pinnable: pinnableRows,
+      pinned: {
+        skills,
+        onOpenSkill: setOpenSkill,
+        languages:
+          languagesField && languagesRead.length > 0
+            ? { label: languagesField.label, value: languagesRead.map((l) => l.entry?.name ?? l.key).join(", ") }
+            : null,
+        patron: patron ? { label: patronWords.tile, value: patron.name, onOpen: openPatron } : null,
+      },
     })
   ) : (
     <>

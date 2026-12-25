@@ -197,5 +197,5 @@ export function copySpellIn(host: CopyHost) {
     return { data: true, error: null };
   };
 
-  return { copy_spell };
+  return { copy_spell, entryNow };
 }

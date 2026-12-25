@@ -15,6 +15,7 @@ import {
 import { characterDies } from './dies.ts';
 import { createField, deleteField, reorderFields, updateField, applySheetLayout } from './fields.ts';
 import { grantBonusHp, setHp } from './hp.ts';
+import { movePoints } from './movePoints.ts';
 import { arrangeScreen } from './screenLayout.ts';
 import { movePin, pinToAtHand } from './pins.ts';
 import { prepareSpells, setAc, setForm, useAbility } from './playState.ts';
@@ -42,6 +43,7 @@ export function registerCharacters(registry: CommandRegistry): void {
     restoreCharacter,
     reassignCharacter,
     characterDies,
+    movePoints,
     createField,
     applySheetLayout,
     updateField,

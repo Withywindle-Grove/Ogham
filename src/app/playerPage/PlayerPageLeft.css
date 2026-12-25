@@ -1,0 +1,31 @@
+/* The new Player tab's left (#1835; page 99, 99-P1, P2, Q2): the weapons' tiles, then the pinned rows, 8 px apart. */
+.player-left,
+.player-left .pack__group,
+.player-left .pack__rows,
+.player-left .sortable,
+.player-left__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  list-style: none;
+}
+
+/* Nothing pinned: no room and no gap (99-P3). */
+.player-left--pins:not(:has(.hand-row)) {
+  display: none;
+}
+
+.player-left__item {
+  min-inline-size: 0;
+}
+
+/* A row that can be held to move is the tile itself: no rule and no ground of the list's own. */
+.player-left .sortable__row {
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+}
