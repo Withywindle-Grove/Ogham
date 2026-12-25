@@ -9,6 +9,7 @@ Each cell lists the rules that let a signed-in person do that to a row (the rule
 | `activity_runs` | the GM, and players for their own group | — | — | — |
 | `actor_secrets` | GM only | GM only | GM only | GM only |
 | `actors` | read approved or own | GM or player creates | GM or owner edits | delete unapproved or archived, by owner or GM |
+| `added_note_marks` | the GM reads | — | — | — |
 | `assets` | read by visibility | GM or own portrait creates; only if: a players' copy starts the GM's | GM or own portrait updates; only if: a players' copy is changed by the database alone | GM or own portrait deletes |
 | `calls_seen` | the player and the GM read | — | — | — |
 | `camp_entries` | the GM, and players for their own group | — | undone by the GM or the group's players | — |

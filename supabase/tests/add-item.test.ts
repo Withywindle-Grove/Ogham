@@ -1,6 +1,6 @@
 // Adding items after the M4 gate run (rulings 2026-10-23). TEST project only; invented content.
 //   A player's choices are Bought or No cost; anything "given" comes from the GM (with an optional note).
-//   A player's one-off waits for the GM ("Waiting for the GM"), who approves or declines it; both logged.
+//   A player's one-off counts at once (#1825); one that waited before that is the GM's to approve or decline; both logged.
 //   A bundle (bundle, unitName) arrives as its units; its weight is for the whole bundle.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAppRegistry } from '../../src/app/commandRegistry.ts';
@@ -39,11 +39,18 @@ describe('how an item was got', () => {
   });
 });
 
-describe("a player's one-off waits for the GM", () => {
-  it('arrives waiting; the player can’t approve it; the GM approves it (logged) and it counts', async () => {
-    const added = await as(world.playerA, addItem, { carrier: wren(), item: oneOff('Lucky pebble'), qty: 1, howGot: 'found' });
-    if (!added.ok) throw new Error(added.message);
-    expect(added.value.approval).toBe('pending');
+/** A one-off of player A's that waits for the GM, as one added before #1825 does. */
+async function waitingOneOff(name: string) {
+  const added = await as(world.playerA, addItem, { carrier: wren(), item: oneOff(name), qty: 1, howGot: 'found' });
+  if (!added.ok) throw new Error(added.message);
+  expect(added.value.approval).toBe('approved');
+  must(await world.admin.from('inventory_lines').update({ approval: 'pending' }).eq('id', added.value.id).select('id'));
+  return added;
+}
+
+describe("a player's one-off that waited before still waits for the GM", () => {
+  it('the player can’t approve it; the GM approves it (logged) and it counts', async () => {
+    const added = await waitingOneOff('Lucky pebble');
     const line = { id: added.value.id, carrier: wren() };
     expect(await as(world.playerA, approveItem, { line })).toMatchObject({ ok: false });
     await world.playerA.db.from('inventory_lines').update({ approval: 'approved' }).eq('id', line.id);
@@ -54,8 +61,7 @@ describe("a player's one-off waits for the GM", () => {
   });
 
   it('the GM declines one: it goes, logged; the GM’s own one-offs never wait', async () => {
-    const added = await as(world.playerA, addItem, { carrier: wren(), item: oneOff('Silver tooth'), qty: 1, howGot: 'bought', cost: '1 sp' });
-    if (!added.ok) throw new Error(added.message);
+    const added = await waitingOneOff('Silver tooth');
     expect(await as(world.gm, declineItem, { line: { id: added.value.id, carrier: wren() } })).toMatchObject({ ok: true });
     expect(must(await world.admin.from('inventory_lines').select('id').eq('id', added.value.id))).toEqual([]);
     expect(must(await world.playerA.db.from('events').select('type').eq('target_id', added.value.id).eq('type', 'inventory.decline'))).toHaveLength(1);

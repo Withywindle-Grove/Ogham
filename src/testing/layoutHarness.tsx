@@ -987,10 +987,6 @@ if (magicFlag === '1' || magicFlag === 'empty') {
 
 // The Pack tab (M4): coin mode from River Rules' rules set, Wren's items, and the Party stash (invented).
 Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: 'coin' } } });
-// ?noApprove=1: the GM does not approve one-offs, so the make sheet's accent is Add (C-73).
-if (new URLSearchParams(window.location.search).get('noApprove') === '1') {
-  Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { encumbrance: { mode: 'coin' }, oneOffApproval: false } });
-}
 world.tables.library_entries.push(
   {
     id: 'entry-river-rules',

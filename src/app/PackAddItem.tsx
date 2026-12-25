@@ -33,7 +33,7 @@ import { useStuckUnderHead } from './stuckUnderHead.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { checkEquip, EquipWarningCard, type EquipCheck, type EquipLine } from './EquipWarning.tsx';
-import { MakeItemFields, MakeItemSheet, useMadeWaits } from './MakeItemSheet.tsx';
+import { MakeItemFields, MakeItemSheet } from './MakeItemSheet.tsx';
 import { PacksButton, PacksSheet, TypeGroup } from './EquipmentFilters.tsx';
 import { PLACE_ICON, placeKey, placeName, PlacesSheet, placeWords } from './AddItemPlaces.tsx';
 import { acStyleOf } from './fromSetting.ts';
@@ -95,8 +95,6 @@ export function PackAddItem({
   const [chosenPlace, setChosenPlace] = useState<string | null>(null);
   // The make sheet's form (85-D1), open from the foot's Make an item or from "Not here? Make an item".
   const [draft, setDraft] = useState<MakeValues | null>(making ? blankMake() : null);
-  // Whether a player's made thing waits for the GM (the campaign's "One-off items need approval").
-  const approval = useMadeWaits(db, campaign.id, draft !== null && !gm);
   const online = useOnline();
   // Magic armour whose base is picked when it's found (ruled 2026-10-29): asked once, here; optional.
   const [baseArmour, setBaseArmour] = useState<string | null>(null);
@@ -147,7 +145,7 @@ export function PackAddItem({
     if (drafted) {
       if (!drafted.ok) return setProblem(drafted.problem);
       // Offline the accent stays a button and says why it waits, as Take does (spec, The commands: Offline).
-      if (!online) return blocked.explain('You’re offline', gm ? 'Making an item waits until you’re back.' : 'Sending it to the GM waits until you’re back.');
+      if (!online) return blocked.explain('You’re offline', 'Making an item waits until you’re back.');
       item = drafted.item;
       qty = drafted.qty;
     } else if (chosen) {
@@ -257,14 +255,12 @@ export function PackAddItem({
     </div>
   );
 
-  // The make sheet (85-D1; MG-2): the form, Copy from over it, then where it goes and the accent. A player's thing
-  // waits for the GM where the campaign says so: the accent reads Send to the GM and ⓘ says what that means.
+  // The make sheet (85-D1; MG-2): the form, Copy from over it, then where it goes and the accent.
   if (draft) {
     return (
       <MakeItemSheet
-        sends={!gm && approval}
         busy={busy}
-        onSend={() => void add()}
+        onAdd={() => void add()}
         place={placeButton}
         onClose={onClose}
         onBack={making ? undefined : () => setDraft(null)}

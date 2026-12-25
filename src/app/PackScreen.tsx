@@ -825,7 +825,7 @@ function PackTab({
           // After Add (K7, PK10b; tn-1): what was added, and a purchase's cost not spent yet with "Spend N", which opens
           // Spend filled in; nothing is charged by itself. Undo where the generic Undo can take it back (a joined add).
           // Put on at once and it stops casting (B25): the stop's words lead, and its Undo takes it off.
-          if (added && made && added.approval !== 'pending') {
+          if (added && made) {
             const coinNames = denominationsOf(loaded.setting.rulesSets);
             const cost = bought ? made.cost : '';
             const what = countWords(added, made.qty);
@@ -857,8 +857,6 @@ function PackTab({
               }),
             );
           } else if (made?.stopped) show({ text: made.stopped.short, onUndo: made.stopped.undo });
-          // A player's one-off waits for the GM, and says so where the screen lands.
-          if (added?.approval === 'pending') setNote('Sent to the GM for approval.');
           // Handed out by the GM with charges not set yet: ask for them now.
           if (added && gmTools && chargesOf(added, loaded.setting.charges) && added.chargesLeft === null) setAskCharges(added);
         }}

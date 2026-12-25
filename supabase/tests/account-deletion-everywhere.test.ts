@@ -139,6 +139,8 @@ beforeAll(async () => {
   gmRows.picture_shows = { id: (must(await world.admin.from('picture_shows').insert(shown).select('id').single()) as { id: string }).id, link: 'created_by' };
   const closed = await a.rpc('put_picture_away', { campaign: c, players_copy: copy });
   if (closed.error) throw closed.error;
+  // The GM put away the note on what Player A added (#1825).
+  must(await world.admin.from('added_note_marks').insert({ campaign_id: c, player_user_id: world.playerA.id, through_seq: 7 }).select('id'));
 }, 300_000);
 
 afterAll(async () => {
@@ -184,6 +186,7 @@ describe('deleting an account keeps every row it is linked to', () => {
     expect(await own('scene_suggestions_put_away', 'by_gm, by_user_id')).toEqual([{ by_gm: false, by_user_id: null }]);
     expect(await own('picture_put_aways', 'undone, player_user_id')).toEqual([{ undone: false, player_user_id: null }]);
     expect(await own('character_switches', 'status, player_user_id, answered_by')).toEqual([{ status: 'refused', player_user_id: null, answered_by: world.gm.id }]);
+    expect(await own('added_note_marks', 'through_seq, player_user_id')).toEqual([{ through_seq: 7, player_user_id: null }]);
   });
 
   it("after that player's deletion, the GM's Undo of an earlier change to their character still works", async () => {

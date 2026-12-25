@@ -62,11 +62,6 @@ export function startingSettings(chosen: { encumbranceMode: EncumbranceMode; tim
   return { encumbrance: { mode: chosen.encumbranceMode }, time: { ...chosen.time } };
 }
 
-/** "One-off items need approval" (ruled 2026-10-24): a player's one-off waits for the GM; on by default. */
-export function oneOffApprovalOf(settings: unknown): boolean {
-  return !(settings && typeof settings === 'object' && (settings as { oneOffApproval?: unknown }).oneOffApproval === false);
-}
-
 /** Whether character creation asks for HP: a sheet layout in use marks its "hp" field required (ruled 2026-10-24). */
 export function hpRequiredOf(settings: unknown): boolean {
   return !!settings && typeof settings === 'object' && (settings as { hpRequired?: unknown }).hpRequired === true;

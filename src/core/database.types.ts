@@ -5826,6 +5826,51 @@ export type Database = {
           },
         ]
       }
+      added_note_marks: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          id: string
+          player_user_id: string | null
+          through_seq: number
+          undone: boolean
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          id?: string
+          player_user_id?: string | null
+          through_seq: number
+          undone?: boolean
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          player_user_id?: string | null
+          through_seq?: number
+          undone?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "added_note_marks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "added_note_marks_player_user_id_fkey"
+            columns: ["player_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_notes: {
         Row: {
           body: string
@@ -8805,6 +8850,41 @@ export type Database = {
           picture_path: string
           shown: boolean
         }[]
+      }
+      added_notes: {
+        Args: { campaign: string }
+        Returns: {
+          player_user_id: string
+          kind: string
+          what: string
+          qty: number
+          actor_id: string
+          location_id: string
+          first_seq: number
+          through: number
+        }[]
+      }
+      take_back_added: {
+        Args: { campaign: string; player: string; through: number }
+        Returns: Json
+      }
+      put_added_away: {
+        Args: { campaign: string; player: string; through: number }
+        Returns: {
+          campaign_id: string
+          created_at: string
+          id: string
+          player_user_id: string | null
+          through_seq: number
+          undone: boolean
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "added_note_marks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       put_picture_away: {
         Args: {

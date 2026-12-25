@@ -2,13 +2,13 @@
 // Make an item (spec pack-tab-make-give-reveal, The screens: the make sheet; page 85, 85-D1, approved 2026-12-10,
 // redrawn and approved 17 Dec; ticket MG-2 #1032; seam B). Invented packs, things and names only (hard rule 2). Purposes:
 //   1. A player's make sheet asks the type as a J2 group; a weapon shows Damage, armour Armour class, a container how
-//      much it holds; ⓘ at its head says the GM sees it first.
-//   2. Send to the GM adds a one-off that waits for the GM, with its words, its type's figure, how many, and its value
-//      kept apart so no total counts it (B2).
+//      much it holds; its head has no ⓘ, since nothing waits for the GM (ptb-26, #1825).
+//   2. Add adds a one-off that counts at once, with its words, its type's figure, how many, and its value kept apart so
+//      no total counts it (B2).
 //   3. Copy from an item in the lists fills the form from the lists' item, for the player to change.
-//   4. The form's check: with no name, Send stays a button, says what is wrong and writes nothing.
-//   5. Offline, Send stays a button and says why it waits (as Take does); nothing is written.
-//   6. The GM's sheet has no ⓘ and adds at once (Add), into the campaign's homebrew with the made thing's figures.
+//   4. The form's check: with no name, Add stays a button, says what is wrong and writes nothing.
+//   5. Offline, Add stays a button and says why it waits (as Take does); nothing is written.
+//   6. The GM's sheet adds the same way, into the campaign's homebrew with the made thing's figures.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -94,7 +94,7 @@ async function openMake(): Promise<User> {
 const sheet = () => within(screen.getByRole('dialog', { name: 'Make an item' }));
 
 describe('the make sheet (85-D1)', () => {
-  it('asks the type as a group; each type its own field; ⓘ says the GM sees it first', async () => {
+  it('asks the type as a group; each type its own field; nothing says the GM sees it first', async () => {
     fenWorld();
     const user = await openMake();
     const types = within(sheet().getByRole('group', { name: 'Type' }));
@@ -108,10 +108,11 @@ describe('the make sheet (85-D1)', () => {
     expect(sheet().getByLabelText('Armour class')).toBeTruthy();
     await user.click(types.getByRole('button', { name: 'Container' }));
     expect(sheet().getByLabelText('Holds, in coins')).toBeTruthy();
-    expect(sheet().getByRole('button', { name: 'Your GM sees it first. Until then it waits under “Made by you” and counts in nothing.' })).toBeTruthy();
+    expect(sheet().queryByRole('button', { name: /Your GM sees it first/ })).toBeNull();
+    expect(sheet().queryByRole('button', { name: 'Send to the GM' })).toBeNull();
   });
 
-  it('sends a one-off to the GM with its words, its damage, how many and its value kept apart (B2)', async () => {
+  it('adds a one-off that counts at once, with its words, its damage, how many and its value kept apart (B2)', async () => {
     fenWorld();
     const user = await openMake();
     await user.type(sheet().getByLabelText('Name'), 'Bone whistle');
@@ -120,13 +121,13 @@ describe('the make sheet (85-D1)', () => {
     await user.click(sheet().getByRole('button', { name: 'Raise How many' }));
     await user.type(sheet().getByLabelText('Value (optional)'), '2 herons');
     await user.type(sheet().getByLabelText('What it is'), 'Heard a mile off.');
-    await user.click(sheet().getByRole('button', { name: 'Send to the GM' }));
+    await user.click(sheet().getByRole('button', { name: 'Add' }));
     await waitFor(() =>
       expect(world.tables.inventory_lines).toMatchObject([
         {
           name: 'Bone whistle',
           library_entry_id: null,
-          approval: 'pending',
+          approval: 'approved',
           how_got: 'found',
           qty: 2,
           weight_coin: 1,
@@ -135,7 +136,8 @@ describe('the make sheet (85-D1)', () => {
       ]),
     );
     expect(world.tables.inventory_lines[0]!.item_data).not.toHaveProperty('value');
-    expect(await screen.findByText('Sent to the GM for approval.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Make an item' })).toBeNull());
+    expect(screen.queryByText('Sent to the GM for approval.')).toBeNull();
   });
 
   it('copies an item from the lists into the form, for the player to change', async () => {
@@ -172,37 +174,37 @@ describe('the make sheet (85-D1)', () => {
     await user.click(lists.getByRole('button', { name: 'Copy Bog-iron coat' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Copy from an item in the lists' })).toBeNull());
     expect((sheet().getByLabelText('Armour class') as HTMLInputElement).value).toBe('5');
-    await user.click(sheet().getByRole('button', { name: 'Send to the GM' }));
+    await user.click(sheet().getByRole('button', { name: 'Add' }));
     await waitFor(() => expect(world.tables.inventory_lines).toHaveLength(1));
     expect((world.tables.inventory_lines[0]!.item_data as { armour?: unknown }).armour).toEqual({ ac: 5 });
     expect((await loadMadeRules(world.db, gm, String(world.tables.campaigns[0]!.id)))?.ascending).toBe(false);
   });
 
-  it('with no name, Send stays a button, says what is wrong and writes nothing', async () => {
+  it('with no name, Add stays a button, says what is wrong and writes nothing', async () => {
     fenWorld();
     const user = await openMake();
-    const send = sheet().getByRole('button', { name: 'Send to the GM' });
-    expect(send.hasAttribute('disabled')).toBe(false);
-    await user.click(send);
+    const add = sheet().getByRole('button', { name: 'Add' });
+    expect(add.hasAttribute('disabled')).toBe(false);
+    await user.click(add);
     expect(await screen.findByText('Give the item a name.')).toBeTruthy();
     expect(world.tables.inventory_lines).toHaveLength(0);
   });
 
-  it('offline, Send stays a button and says why it waits; nothing is written', async () => {
+  it('offline, Add stays a button and says why it waits; nothing is written', async () => {
     fenWorld();
     const user = await openMake();
     await user.type(sheet().getByLabelText('Name'), 'Bone whistle');
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     window.dispatchEvent(new Event('offline'));
-    await user.click(sheet().getByRole('button', { name: 'Send to the GM' }));
+    await user.click(sheet().getByRole('button', { name: 'Add' }));
     const why = within(await screen.findByRole('dialog', { name: 'You’re offline' }));
-    expect(why.getByText('Sending it to the GM waits until you’re back.')).toBeTruthy();
+    expect(why.getByText('Making an item waits until you’re back.')).toBeTruthy();
     expect(world.tables.inventory_lines).toHaveLength(0);
   });
 });
 
 describe('the GM’s make sheet', () => {
-  it('has no ⓘ and adds at once, into the homebrew with the made thing’s figures', async () => {
+  it('adds at once, into the homebrew with the made thing’s figures', async () => {
     fenWorld();
     world.signInAs(gm);
     const user = userEvent.setup();
@@ -212,8 +214,6 @@ describe('the GM’s make sheet', () => {
     await user.click(await screen.findByRole('button', { name: 'Open Wren’s pack' }));
     await user.click(await screen.findByRole('button', { name: 'Make an item' }));
     await screen.findByRole('dialog', { name: 'Make an item' });
-    expect(sheet().queryByRole('button', { name: /Your GM sees it first/ })).toBeNull();
-    expect(sheet().queryByRole('button', { name: 'Send to the GM' })).toBeNull();
     await user.type(sheet().getByLabelText('Name'), 'Mill bell');
     await user.click(sheet().getByRole('button', { name: 'Treasure' }));
     await user.type(sheet().getByLabelText('Value (optional)'), '30 herons');
