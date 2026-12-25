@@ -6,14 +6,16 @@ import type { SheetCharacter } from '../core/characterSheet.ts';
 import type { CharacterChanges } from '../modules/characters/commands.ts';
 import { fieldInputsFrom, readFieldInput, shortLabel, type FieldDefinition } from '../modules/characters/fields.ts';
 import { detailLines, detailsOf, PHYSICAL, type CharacterDetails, type KindredTables, type PhysicalKey } from '../modules/characters/kindredTables.ts';
-import { movementOf, speedEditMarks } from '../modules/characters/movement.ts';
-import { acShown, combatFieldKeys, combatFields, everySkill, skillsOf, type WornGear } from '../modules/characters/play.ts';
+import { handEditMarks, movementOf } from '../modules/characters/movement.ts';
+import { acShown, combatFieldKeys, combatFields, everySkill, savesOf, skillsOf, type WornGear } from '../modules/characters/play.ts';
 import { attackFigures } from '../modules/characters/sheetCombat.ts';
 import { targetFigure } from '../modules/characters/skillOdds.ts';
+import { isTypedOverFill, type TypedFigures } from '../modules/characters/typedFigures.ts';
 import { traitListsOf, traitLookup } from '../modules/characters/traitLists.ts';
 import { showFilled } from '../modules/library/fills.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { acStyleOf, attackStyleOption, characterFigures } from './fromSetting.ts';
+import { acStyleOf, attackStyleOption, characterFigures, titleOf } from './fromSetting.ts';
+import { savedFigure, saveReaders, settingSaveFigure } from './saveFigures.ts';
 import { scoresOf } from './sheetScores.ts';
 
 /** The parts of the open book that these rows fill. */
@@ -124,34 +126,54 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
     const row = builtFrom?.key === key ? movement?.rows.find((r) => r.key === rowKey(fill)) : undefined;
     return row && row.value !== '—' ? row.value : shownField(saved[key]);
   };
-  const skillShown = (code: string, filled = figures.filled) => {
-    const skills = setting ? skillsOf(filled, figures.klass, figures.notes, setting.rulesSets, { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests }) : [];
+  const skillShown = (code: string, filled = figures.filled, typed: TypedFigures = {}) => {
+    const skills = setting ? skillsOf(filled, figures.klass, figures.notes, setting.rulesSets, { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed }) : [];
     // A class skill folded into another's row (Skill.hides) shows its own figure, not that row's.
     const skill = everySkill(skills).find((s) => s.code === code);
     return skill ? (targetFigure(skill.shown, skill.chance?.sides)?.words ?? skill.shown) : '';
+  };
+  const saves = setting ? savesOf(figures.filled, setting.rulesSets, figures.notes, figures.typed) : [];
+  const readers = setting ? saveReaders(setting, character, figures) : null;
+  const saveOf = (fill: string) => saves.find((s) => fill === `saves.${s.key}`);
+  // Creation stores what the rules filled for a save, a skill or the title: with no mark it is nobody's typing, and the
+  // setting's figure stands (#1846). A hidden field's value is the GM's own.
+  const followsRules = (f: FieldDefinition) => {
+    const fill = f.fill?.trim() ?? '';
+    return !f.hidden && isTypedOverFill(fill) && figures.filled[fill] !== undefined && !(character.editedFields ?? []).includes(f.key);
+  };
+  /** A save, a skill or the title as the sheet shows it, typed or not. */
+  const overShown = (fill: string): string => {
+    if (fill === 'title') return titleOf(figures);
+    if (fill.startsWith('skills.')) return skillShown(fill.slice('skills.'.length), figures.filled, figures.typed);
+    const save = saveOf(fill);
+    return save ? savedFigure(save, readers?.working) : '';
   };
   const isAc = (f: FieldDefinition) => f.fill?.trim() === 'ac' || f.key === acField?.key;
 
   // A worked-out field's row shows the figure the sheet shows (#1046, #1050): the AC field (by key, label or fill, as
   // the sheet finds it) as the AC tile: set by hand, else the field's value, else worked out from what is worn. The
   // attack field as the Attack tile; a movement field as its Movement row (typed by hand only when marked, mv-2); a
-  // skill as its Skills row. Any other field: typed, else its filled figure (the sheet shows saves, the title and
-  // skills from the filled figure alone until #1846).
+  // save, a skill and the title as their tile, row and words (typed by hand only when marked, #1846). Any other field:
+  // typed, else its filled figure.
   const shownOf = (f: FieldDefinition): string => {
     const fill = f.fill?.trim() ?? '';
     if (isAc(f)) return acShown(shownField(figures.values[f.key]) || null, figures.ac(worn, seesHidden), acOverride) ?? '';
     if (/^movement(\.|$)/.test(fill)) return movementShown(fill, f.key);
+    const over = !f.hidden && isTypedOverFill(fill) ? overShown(fill) : '';
+    if (over) return over;
     const typed = (typeof saved[f.key] === 'string' ? lookup(f, saved[f.key] as string) : null) ?? shownField(saved[f.key]);
     if (typed) return typed;
     if (f.key === attackField?.key) return attackWith(saved[f.key]) ?? '';
-    return fill.startsWith('skills.') ? skillShown(fill.slice('skills.'.length)) : shownField(figures.values[f.key]);
+    return shownField(figures.values[f.key]);
   };
   /** A number field's figure with nothing typed in it, and its words. */
   const givenOf = (f: FieldDefinition): Pick<DetailRow, 'given' | 'words'> => {
     const fill = f.fill?.trim() ?? '';
     if (f.type !== 'number' || /^movement(\.|$)/.test(fill)) return {};
     const raw = fill ? figures.filled[fill] : undefined;
-    const filled = raw === undefined || raw === null ? null : showFilled(raw);
+    // A save's with its bonuses counted, as the sheet's small line says it (99-P35).
+    const save = f.hidden || raw === undefined ? undefined : saveOf(fill);
+    const filled = save ? settingSaveFigure(save, readers?.working) : raw === undefined || raw === null ? null : showFilled(raw);
     const shown = isAc(f) ? acShown(filled, figures.ac(worn, seesHidden)) : f.key === attackField?.key ? attackWith(null) : filled;
     const signed = shown?.trim().startsWith('+') ?? false;
     return {
@@ -174,7 +196,7 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
       : []),
     ...fieldDefs
       .filter((f) => !scoreFields.has(f.key) && (!f.hidden || withHidden))
-      .map((f): DetailRow => ({ key: `field:${f.key}`, label: f.label, part: partOf(f, combat), value: shownOf(f), typed: inputs[f.key] ?? '', kind: 'field', id: f.key, field: f, ...givenOf(f) })),
+      .map((f): DetailRow => ({ key: `field:${f.key}`, label: f.label, part: partOf(f, combat), value: shownOf(f), typed: followsRules(f) ? '' : (inputs[f.key] ?? ''), kind: 'field', id: f.key, field: f, ...givenOf(f) })),
     { key: 'backstory', label: 'Backstory', part: 'Backstory', value: character.backstory, typed: character.backstory, kind: 'backstory', id: 'backstory' },
   ];
 }
@@ -188,9 +210,9 @@ export function detailRefusal(row: DetailRow, value: string | boolean): string |
 
 /** One setting field's new value, the others left as they are (review on #567, B: a figure the GM changed meanwhile is never sent back). */
 export function fieldChange(character: SheetCharacter, row: DetailRow, value: string | boolean): CharacterChanges {
-  // A speed typed here is marked as typed by hand (mv-2). Saved unchanged, it keeps its mark as it was (an unmarked one
+  // A speed, a save, a skill or the title typed here is marked as typed by hand (mv-2, #1846). Saved unchanged, it keeps its mark as it was (an unmarked one
   // stays the rules' figure; review of PR 1052).
-  const { save } = value === row.typed ? {} : speedEditMarks(row.field?.fill, (character.editedFields ?? []).includes(row.id));
+  const { save } = value === row.typed ? {} : handEditMarks(row.field?.fill, (character.editedFields ?? []).includes(row.id));
   return { field: { key: row.id, value, ...(save === undefined ? {} : { mark: save }) } };
 }
 

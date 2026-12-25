@@ -302,7 +302,7 @@ export function SheetEdit({
         <DetailSheet
           row={openDetail}
           field={openDetail.kind === 'field' ? fieldDefs.find((f) => f.key === openDetail.id) : undefined}
-          inputs={fieldInputsFrom(fieldDefs, character.fields)}
+          inputs={{ ...fieldInputsFrom(fieldDefs, character.fields), ...(openDetail.kind === 'field' ? { [openDetail.id]: openDetail.typed } : {}) }}
           traitLists={traitListsOf(setting?.all ?? [])}
           nameTables={played ? nameTablesOf(played.tables) : []}
           kindred={played?.kindred.name ?? ''}

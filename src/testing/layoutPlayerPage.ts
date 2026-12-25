@@ -6,8 +6,8 @@
 //   &away=level the same as 1, the place a dungeon level the group walks on: the players' copy of it was sent.
 // &points=1|messy (#1844; 99-P28): the class's skills take points, six of them, all spent; messy: long names, nothing on
 // most, points left, and scores of 0 and 999.
-// &parts=1|messy (#1845): every part of Edit has something in it: the kindred's looks, names and measures, a save typed
-// over the setting's, a backstory; messy: long words in each, and figures of 0 and 999.
+// &parts=1|messy (#1845): every part of Edit has something in it: the kindred's looks, names and measures, a save, a
+// skill and a title typed over the setting's (#1846), a backstory; messy: long words in each, and figures of 0 and 999.
 // Beside &notices=…, which starts the same expedition. Every name is invented (hard rule 2).
 //   &pinned=1    what stands at the right, pinned (#1837; 99-P4): two skills, an ability, a detail and a section of the
 //                rules on characters; and an ability with uses and a section kept for the GM, which never show there;
@@ -108,11 +108,14 @@ export function addParts(world: FakeWorld, { character, fenPack, flag }: { chara
     : 'Webbed fingers';
   Object.assign(actor, {
     race_ref: 'stone-kin',
+    edited_fields: [...((actor.edited_fields as string[] | undefined) ?? []), 'saveMire', 'hark', 'title'],
     ...(messy ? { hp_current: 0, hp_max: 999 } : {}),
     backstory: messy ? 'Kept the beacon for nine winters, until the oil boats did not come up the channel. '.repeat(12) : 'Kept the beacon for nine winters, until the oil boats did not come.',
     fields: {
       ...(actor.fields as Record<string, unknown>),
       saveMire: messy ? 999 : 9,
+      hark: messy ? 0 : 4,
+      title: messy ? 'Keeper of the Seven Drowned Cairns and Lampwrightofthelongsaltwickbreakwater' : 'Beacon Keeper',
       ...(messy ? { attack: 0, languages: 'Reedish, Common, the counting-tongue of the eel markets, Heronspeech and a little Old Drowned' } : {}),
       _details: { tables: { 'stone-kin-looks': looks }, age: messy ? '999' : '110', height: '52', averaged: ['height'], growth: ['Lichen along the knuckles'] },
     },

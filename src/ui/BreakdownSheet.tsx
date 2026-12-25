@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Dialog, SheetScope } from './Dialog.tsx';
 import { RollRow, type DieSize } from './dice.tsx';
-import { Breakdown, SourceLine } from './parts.tsx';
+import { Breakdown, SourceLine, type BreakdownRow } from './parts.tsx';
 import './BreakdownSheet.css';
 
 /**
@@ -103,7 +103,7 @@ export function BreakdownSheet({
    * "Only at times" over the rows that hold at times. Given, it takes the place of `modifiers`; none at all: no heading.
    */
   working?: Working | null;
-  rows?: { label: string; value: string }[];
+  rows?: BreakdownRow[];
   lines?: readonly string[];
   toHit?: { ac: number; roll: number }[] | null;
   ending?: string;

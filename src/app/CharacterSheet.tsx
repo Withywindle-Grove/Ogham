@@ -175,6 +175,8 @@ import {
 } from "../modules/characters/modifierColumns.ts";
 import { ALIGNMENT_KEY } from "../core/alignments.ts";
 import {
+  classAtLevel,
+  typedRows,
   SaveTiles,
   saveSheetInput,
   SavesRuleSheet,
@@ -190,7 +192,8 @@ import { usePhone } from "./useWide.ts";
 import { useCarriedLoad } from "./useCarriedLoad.ts";
 import { SheetSection } from "./SheetSection.tsx";
 import { magicSummary, summaryLine } from "../modules/characters/sheetSummaries.ts";
-import { acStyleOf, attackStyleOption } from "./fromSetting.ts";
+import { acStyleOf, attackStyleOption, titleOf } from "./fromSetting.ts";
+import { isTypedOverFill, withTyped } from "../modules/characters/typedFigures.ts";
 import { tappedButton, useRefusal } from "../ui/refusal.tsx";
 import {
   limitedAbilities,
@@ -1542,14 +1545,17 @@ function SheetView({
     figures.klass,
     figures.notes,
     rulesSets,
-    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests },
+    { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed: figures.typed },
   );
+  const skillRoll = (code: string) => skillRollOf(code, { ...explaining, filled: withTyped(figures.filled, figures.typed) }, rulesSets);
+  const classAt = classAtLevel(className, character.level);
   const raceWord = stepTitle(rulesSets, "race", STEP_TITLES.race).toLowerCase();
   // A figure field shows its breakdown (its `fill`); a number written on the sheet by hand says so first.
   for (const f of fieldDefs) {
     if (!f.fill?.trim()) continue;
     const own = typedValues[f.key];
-    const handWritten = own !== undefined && own !== null && own !== "";
+    // A save, a skill or the title counts as typed only with its mark (#1846): with none, creation filled it.
+    const handWritten = isTypedOverFill(f.fill) ? figures.typed[f.fill.trim()] !== undefined : own !== undefined && own !== null && own !== "";
     explained[`figure:${f.key}`] = {
       title: f.label,
       lines: [
@@ -1691,7 +1697,7 @@ function SheetView({
     rulesSets,
     scores,
     shortName: short,
-    title: figures.filled.title,
+    title: titleOf(figures),
     // The kindred's and picked traits' xpBonus (pp-23, ⚑ B-3 ruled A): added in, a row each.
     xpBonuses: figures.xpBonuses,
   });
@@ -1699,6 +1705,12 @@ function SheetView({
     (f) => !f.hidden && f.fill?.trim() === "title",
   );
   const titleKey = titleField ? `figure:${titleField.key}` : "figure:title";
+  // A title typed in Edit, with the setting's own under it (#1846); null for the setting's.
+  const givenTitle = titleOf({ filled: figures.filled, typed: {} });
+  const titleRows =
+    figures.typed.title === undefined || advancement.title === givenTitle
+      ? null
+      : typedRows(advancement.title, givenTitle ? { from: classAt, value: givenTitle } : null);
   if (advancement.experience)
     explained["explain:xpBonus"] = {
       title: "Experience bonus",
@@ -1728,7 +1740,7 @@ function SheetView({
   });
   // Every field the Armour class and Attack boxes show leaves Details, each attack field and not only the first.
   const combatKeys = combatFieldKeys(fieldDefs);
-  const saves = savesOf(figures.filled, rulesSets, figures.notes);
+  const saves = savesOf(figures.filled, rulesSets, figures.notes, figures.typed);
   const inSaveTiles = (f: FieldDefinition) =>
     saves.length > 0 &&
     (/^saves(\.|$)/.test(f.fill ?? "") || /^saves$/i.test(f.group ?? ""));
@@ -2736,7 +2748,7 @@ function SheetView({
           title={title}
           figure={figure}
           figureHead={figureHead}
-          lines={explained[key].lines.map(commas)}
+          {...(key === titleKey && titleRows ? { rows: titleRows } : { lines: explained[key].lines.map(commas) })}
           source={figureSource(key)}
           onClose={() => setOpen(null)}
         >
@@ -2964,7 +2976,8 @@ function SheetView({
     page: () => (
       <SkillPage
         skill={skill}
-        roll={skillRollOf(skill.code, explaining, rulesSets)}
+        roll={skillRoll(skill.code)}
+        classAt={classAt}
         raceWord={stepTitle(rulesSets, "race", STEP_TITLES.race)}
         expertise={expertiseOf(skill)}
         source={skill.group === "class" ? classSource : figureSourceOf(setting, "skills", character.classRef)}
@@ -3118,7 +3131,8 @@ function SheetView({
       {openSkill && (
         <SkillSheet
           skill={openSkill}
-          roll={skillRollOf(openSkill.code, explaining, rulesSets)}
+          roll={skillRoll(openSkill.code)}
+          classAt={classAt}
           source={classSource}
           expertise={expertiseOf(openSkill)}
           {...(onMovePoints && expertiseOf(openSkill)
