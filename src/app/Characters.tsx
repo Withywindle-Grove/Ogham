@@ -49,7 +49,7 @@ import { pointsAllowed, pointsSpent, readExpertise, type Expertise } from '../mo
 import { campaignChoices, weaponSetup } from './weaponSetup.ts';
 import { FirstSpellsStep } from './FirstSpellsStep.tsx';
 import { NO_PICKS, cleanPicks, firstSpellsPlan, firstSpellsProblem, picksFromBook, spellsStepTitle, type FirstSpellsPicks, type FirstSpellsPlan } from '../modules/characters/firstSpells.ts';
-import { setSpellBook, spellBookOf } from '../modules/characters/spellBook.ts';
+import { setSpellBook, spellsKnown } from '../modules/characters/spellBook.ts';
 import { pickedListOf, withSpellList } from '../modules/characters/spellListPick.ts';
 import { TraitListStep } from './TraitListStep.tsx';
 import { layoutHelp, layoutHints, notAskedAtCreation, laterKeepsPicks, nothingLeftToPick, overPicked, ownedByTraitList, traitListsOf, pickedGearEntry, traitChoicesProblem, traitLookup, traitPicksOf, traitPickWords, traitRequired, traitSteps, withoutTraitGrants, withTraitStepsOf, traitHelp, traitValue, traitValues, traitLines, type TraitList, type TraitPick, type TraitStep } from '../modules/characters/traitLists.ts';
@@ -570,7 +570,7 @@ function CreateCharacterSteps({
     if (typeof creation.startingMoney === 'number') setMoney(String(creation.startingMoney));
     setStepPicks({ weaponSkills: weaponSkillsOf(found.weaponSkills), expertise: readExpertise(found.expertise), details: detailsOf(found.fields) });
     const plan = firstSpellsPlan(klass, found.level, { spells: setting.all.filter((e) => e.kind === 'spell'), lists: entriesInPlay(setting.all).filter((e) => e.kind === 'spellList'), tables: entriesInPlay(setting.all).filter((e) => e.kind === 'table'), choices: campaignChoices(setting) }, raceAsPlayed(race, klass), patronInSetting(setting, found.creation), classListOf(setting, found), pickedListOf(found.creation));
-    if (plan) setSpellPicks(picksFromBook(plan, spellBookOf(found.spellBook)));
+    if (plan) setSpellPicks(picksFromBook(plan, spellsKnown(found.spellBook)));
     setPath('form');
   }
 
@@ -1040,7 +1040,7 @@ function CreateCharacterSteps({
     setStepPicks({ weaponSkills: weaponSkillsOf(c.weaponSkills), expertise: readExpertise(c.expertise), details: detailsOf(c.fields) });
     // The list as saved (cl-4): the review's Change reopens the step with it.
     const savedPlan = plannedFor(chosen, c.level, pickedListOf(c.creation)).spellPlan;
-    if (savedPlan) setSpellPicks(picksFromBook(savedPlan, spellBookOf(c.spellBook)));
+    if (savedPlan) setSpellPicks(picksFromBook(savedPlan, spellsKnown(c.spellBook)));
     const saved = asRecord(c.creation);
     // The patron as saved (another device may have changed it): the Patron step and Who they are read it from the choice.
     setChosen((was) => (was ? { ...was, ...patronChoiceOf(saved) } : was));
@@ -1228,7 +1228,7 @@ function CreateCharacterSteps({
     // The steps after Who they are, in the order walked.
     for (const step of laterPlanned) {
       if (step === 'spells' && spellPlan) {
-        const book = spellBookOf(c.spellBook);
+        const book = spellsKnown(c.spellBook);
         const nameOf = (id: string) => entryByRef(setting?.all, 'spell', id)?.name ?? id;
         // By source (cw-11): each spell over "From your kindred" or "From your class".
         const kindred = { given: spellPlan.kindredGiven, rolled: spellPlan.rolls.flatMap((g) => (g.from === 'kindred' && !g.unreadable ? g.rows.flatMap((r) => r.spells) : [])) };

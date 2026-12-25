@@ -7,7 +7,7 @@ import type { Db } from '../core/supabase.ts';
 import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { magicOf } from '../modules/characters/magic.ts';
 import { slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
-import { spellBookOf } from '../modules/characters/spellBook.ts';
+import { spellsKnown } from '../modules/characters/spellBook.ts';
 import { classAsCast } from '../modules/characters/spellListPick.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
@@ -53,7 +53,7 @@ export function SpellBookSheet({
     klass: classAsCast(klass, character.creation),
     race: raceAsPlayed(race, klass),
     level: character.level,
-    book: spellBookOf(character.spellBook),
+    book: spellsKnown(character.spellBook),
     prepared: play.prepared,
     slots: slotsOf(figures.filled),
     spells: setting.all.filter((e) => e.kind === 'spell'),

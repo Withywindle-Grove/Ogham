@@ -1,7 +1,7 @@
 // The spell table (loop 9a, RC-4 #982; specs/magic-tab-read-and-cast.md, The readers: the spell table; mt-9; page 84,
 // 84-H1). Pure: every attached pack's spell lists and spells as one book table's rows, one row a spell on a list (a
 // spell on two lists is two rows), at its level on that list, with the spell's own pack; the filters' choices from the
-// rows; "in your book" from the built `spellBookOf`, "in memory" from the ready spells. No words: the sheet holds them.
+// rows; "in your book" from the built `spellsKnown`, "in memory" from the ready spells. No words: the sheet holds them.
 import { classSpellList, durationWords, forClass, type SpellEntry } from './firstSpells.ts';
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '');
@@ -36,7 +36,7 @@ export interface SpellTableInput {
   spells: readonly SpellEntry[];
   /** Each attached pack's name as a row shows it (its short name). */
   packs: readonly { packId: string; name: string }[];
-  /** The spell book's ids (`spellBookOf`). */
+  /** The spell book's ids (`spellsKnown`). */
   book: readonly string[];
   /** The ready spells' counts by id (`inMemoryOf`). */
   inMemory: ReadonlyMap<string, number>;
