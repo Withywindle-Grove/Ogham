@@ -8,6 +8,7 @@ import type { ChargeRules } from './charges.ts';
 import { bagFill, carriedLoad, loadMovement, movementUnit, toLoadLine, type BagFill, type CarriedLoad, type EncumbranceRules } from './encumbrance.ts';
 import type { InventoryLine } from './inventory.ts';
 import { atHandLines, carrierLines, groupPack, heldIn, isContainer, isTiny, roomLeft, shownName, typeHidden } from './packView.ts';
+import type { ScoreRecord } from '../characters/scores.ts';
 import { characterLoad, readCarried } from './carriedReading.ts';
 import type { TreasureSwitch } from './treasureSwitch.ts';
 import { drawnLines, modeState, weaponModesOf, type WeaponModes } from './weaponModes.ts';
@@ -89,6 +90,8 @@ export interface PackTabInput {
   stashLines?: readonly InventoryLine[];
   /** The carrier's own coin (FB-11), counted in the load one weight a coin; null when none is read. Never the stash's. */
   purse: Readonly<Record<string, number>> | null;
+  /** What holds the carrier's scores, for the score that moves the limit (#1872); null when none is read. */
+  scores: ScoreRecord | null;
   /**
    * The GM's own view (not the GM's view as the player). Left out, the list is a player's: an untold magic thing kept
    * apart is not grouped under its category's name (`typeHidden`; delta review of PR 1060, finding 1; hard rule 5).
@@ -285,7 +288,7 @@ export function packTabView(input: PackTabInput): PackTabView {
     .sort((a, b) => b.weight - a.weight || byName(a, b))
     .slice(0, 3);
 
-  const { load } = readCarried({ campaign: characterLoad(rules, mode, carrierId, input.treasureSwitch), lines: own, carrierId, purse: input.purse });
+  const { load } = readCarried({ campaign: characterLoad(rules, mode, carrierId, input.treasureSwitch), lines: own, carrierId, purse: input.purse, scores: input.scores });
   const waiting = input.lines.filter((l) => l.actorId === carrierId && l.approval === 'pending').map(rowOf).sort(byName);
   return {
     groups: listed.filter((g) => g.kind === 'box' || g.kind === 'quiver' || g.rows.length > 0),

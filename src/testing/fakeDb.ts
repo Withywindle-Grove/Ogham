@@ -44,6 +44,7 @@ import { eventReadable, hiddenTrap, inGroupThen, keepTrapRow, noteReadable, open
 import { oneHiddenLabels, playerFacingIn, replacesOf } from './fakeDb/library.ts';
 import { holdsMark, linksOpenToPlayers, linkTargets, plainText, playerLinkMarks, playerLinkText } from './fakeDb/playerLinks.ts';
 import { clearSendBackNote, withoutSendBackNote } from './fakeDb/sendBackNote.ts';
+import { withLoadWords } from './fakeDb/loadWords.ts';
 import { packRefused } from './fakeDb/packLimits.ts';
 import { overSize } from './fakeDb/sizeLimits.ts';
 
@@ -8343,6 +8344,7 @@ export function createFakeDb(): FakeWorld {
     if (table === 'campaign_pack_secrets') withSecretsRows();
     if (table === 'character_lights') withLightRows();
     if (table === 'purses') withPurseRows();
+    if (table === 'carrier_loads') withLoadWords(tables as unknown as Record<string, Row[]>);
     if (table === 'marching_orders') withMarchingRows();
     if (table === 'party_groups' || table === 'party_group_members') withGroupRows();
     if (table === 'character_rests') withRestRows();

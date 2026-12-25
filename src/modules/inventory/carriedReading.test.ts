@@ -2,8 +2,8 @@
 // none passes the mode or the Carrying treasure switch to the load itself. Purposes, in plain words:
 //   Each mode, with the GM's switch unset, on and off, and with no purse, an empty purse and coin, gives the load, its
 //   weight, its level's word and its speed: in armour mode the switch decides whether treasure slows the character; in
-//   coin and slot mode it changes nothing; coin weighs one each in coin and armour mode and takes no slot; with no
-//   tracking there is no load.
+//   coin and slot mode it changes nothing; coin weighs one each in coin and armour mode, and in slot mode takes a slot
+//   for each 100 or part of 100, as this setting says (more cases: coinSlots.test.ts); with no tracking there is no load.
 //   In armour mode, carried coin alone is treasure: it slows a character who has no other treasure.
 //   The switch is the character's own: another character's switch never counts.
 //   The reading's load is `carrierLoad`'s, so the screens that now ask the reading show what they showed before.
@@ -73,6 +73,7 @@ const rules = combineEncumbrance([
     },
     slot: {
       baseSlots: 10,
+      coinsPerSlot: 100,
       tiers: [
         { label: 'Unhurried', maxSlots: 1, effect: 'Full pace', movement: '60 paces' },
         { label: 'Slowed', maxSlots: 10, effect: 'Slower', movement: '20 paces' },
@@ -103,15 +104,15 @@ describe('one reading of the carried load (EN-4)', () => {
   const expected = (mode: EncumbranceMode, gmSwitch: TreasureSwitch, coins: number): Row => {
     if (mode === 'armour') return { mode, gmSwitch, weight: 50 + coins, tier: null, speed: gmSwitch === false ? 50 : 40, treasure: gmSwitch !== false };
     if (mode === 'coin') return { mode, gmSwitch, weight: 200 + coins, tier: coins ? 'Laden' : 'Unhurried', speed: coins ? 30 : 60 };
-    // Coin takes no slot today (#1872 changes these rows).
-    if (mode === 'slot') return { mode, gmSwitch, weight: 2, tier: 'Slowed', speed: 20 };
+    // 150 coins at 100 a slot take 2 slots.
+    if (mode === 'slot') return { mode, gmSwitch, weight: coins ? 4 : 2, tier: 'Slowed', speed: 20 };
     return { mode, gmSwitch, weight: null, tier: null, speed: null };
   };
   const modes: readonly EncumbranceMode[] = ['armour', 'coin', 'slot', 'none'];
   const table = modes.flatMap((mode) => switches.flatMap((gmSwitch) => purses.map((p) => ({ ...p, ...expected(mode, gmSwitch, p.coins) }))));
   for (const row of table) {
     it(`${row.mode} mode, switch ${name(row.gmSwitch)}, ${row.purseName}: weight ${row.weight}, ${row.tier ?? 'no level'}, speed ${row.speed}`, () => {
-      const reading = readCarried({ campaign: characterLoad(rules, row.mode, 'actor-wenna', row.gmSwitch), lines: wenna, carrierId: 'actor-wenna', purse: row.purse });
+      const reading = readCarried({ campaign: characterLoad(rules, row.mode, 'actor-wenna', row.gmSwitch), lines: wenna, carrierId: 'actor-wenna', purse: row.purse, scores: null });
       expect(reading).toMatchObject({ weight: row.weight, tier: row.tier, speed: row.speed, treasureSwitch: row.gmSwitch });
       expect(reading.load.mode).toBe(row.mode);
       if (row.treasure !== undefined) expect(reading.load).toMatchObject({ mode: 'armour', carriesTreasure: row.treasure, treasureSuggested: true });
@@ -124,23 +125,23 @@ describe('one reading of the carried load (EN-4)', () => {
   it('in armour mode, coin alone is treasure and slows a character with no other treasure', () => {
     const campaign = characterLoad(rules, 'armour', 'actor-wenna', null);
     const lines = [coat()];
-    expect(readCarried({ campaign, lines, carrierId: 'actor-wenna', purse: null })).toMatchObject({ weight: 0, speed: 50 });
-    expect(readCarried({ campaign, lines, carrierId: 'actor-wenna', purse: { bit: 1 } })).toMatchObject({ weight: 1, speed: 40 });
+    expect(readCarried({ campaign, lines, carrierId: 'actor-wenna', purse: null, scores: null })).toMatchObject({ weight: 0, speed: 50 });
+    expect(readCarried({ campaign, lines, carrierId: 'actor-wenna', purse: { bit: 1 }, scores: null })).toMatchObject({ weight: 1, speed: 40 });
   });
 
   it("reads each character's own switch from the campaign's, and another's never counts", () => {
     const osk = wenna.map((l) => ({ ...l, id: `${l.id}-osk`, actorId: 'actor-osk' }));
     const campaign = campaignLoad(rules, 'armour', new Map<string, TreasureSwitch>([['actor-osk', false]]));
     const lines = [...wenna, ...osk];
-    expect(readCarried({ campaign, lines, carrierId: 'actor-wenna', purse: null })).toMatchObject({ treasureSwitch: null, speed: 40 });
-    expect(readCarried({ campaign, lines, carrierId: 'actor-osk', purse: null })).toMatchObject({ treasureSwitch: false, speed: 50 });
+    expect(readCarried({ campaign, lines, carrierId: 'actor-wenna', purse: null, scores: null })).toMatchObject({ treasureSwitch: null, speed: 40 });
+    expect(readCarried({ campaign, lines, carrierId: 'actor-osk', purse: null, scores: null })).toMatchObject({ treasureSwitch: false, speed: 50 });
     // No switches read: every character follows the pack.
-    expect(readCarried({ campaign: campaignLoad(rules, 'armour'), lines: wenna, carrierId: 'actor-wenna', purse: null })).toMatchObject({ treasureSwitch: null, speed: 40 });
+    expect(readCarried({ campaign: campaignLoad(rules, 'armour'), lines: wenna, carrierId: 'actor-wenna', purse: null, scores: null })).toMatchObject({ treasureSwitch: null, speed: 40 });
   });
 
   it("past the max, the level's word is the pack's over-max words and there is no speed", () => {
     const heavy = [...wenna, line('Bog-iron anvil', { weightCoin: 900, slots: 9 })];
-    const read = (mode: EncumbranceMode) => readCarried({ campaign: characterLoad(rules, mode, 'actor-wenna', null), lines: heavy, carrierId: 'actor-wenna', purse: null });
+    const read = (mode: EncumbranceMode) => readCarried({ campaign: characterLoad(rules, mode, 'actor-wenna', null), lines: heavy, carrierId: 'actor-wenna', purse: null, scores: null });
     expect(read('coin')).toMatchObject({ weight: 1100, tier: 'Burdened', speed: null });
     expect(read('slot')).toMatchObject({ weight: 11, tier: 'Burdened', speed: null });
   });
@@ -169,9 +170,10 @@ describe("travel's speeds from the one reading", () => {
   ]);
 
   it("with slot bands, a character's speed is the slower band's; without bands, none", () => {
-    expect(bandedSpeed(banded, [rope()], 'actor-wenna')).toBe(50);
-    expect(bandedSpeed(banded, [coat(), line('Tent', { slots: 7 })], 'actor-wenna')).toBe(15);
-    expect(bandedSpeed(rules, wenna, 'actor-wenna')).toBeNull();
+    const reads = (lines: InventoryLine[]) => ({ lines, purses: null, scores: null });
+    expect(bandedSpeed(banded, reads([rope()]), 'actor-wenna')).toBe(50);
+    expect(bandedSpeed(banded, reads([coat(), line('Tent', { slots: 7 })]), 'actor-wenna')).toBe(15);
+    expect(bandedSpeed(rules, reads(wenna), 'actor-wenna')).toBeNull();
   });
 
   it("reads the database's load word as before: a level's movement, or armour's move", () => {

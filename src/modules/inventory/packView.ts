@@ -335,8 +335,7 @@ export function carrierLines(lines: readonly InventoryLine[], carrierId: string,
  * campaign's, or already the carrier's), the carrier's own, approved only (a one-off waiting for the GM counts for
  * nothing), none kept apart (animals, vehicles); the armour worn; and, in armour mode, the GM's Carrying treasure switch
  * (eq-3; null follows the pack). The switch is asked for, never defaulted, so a screen can't forget it; so is the
- * carrier's own purse (FB-11: its coins weigh one each; null when there is none or the reader can't see it). Never the
- * Party stash's coin: that is nobody's load.
+ * carrier's own purse (FB-11), never the Party stash's. The purse and `score` (it moves the limit) are null when unseen.
  */
 export function carrierLoad(
   lines: readonly InventoryLine[],
@@ -345,9 +344,10 @@ export function carrierLoad(
   mode: EncumbranceMode,
   treasureSwitch: TreasureSwitch,
   purse: Readonly<Record<string, number>> | null,
+  score: number | null = null,
 ): CarriedLoad {
   const counting = carrierLines(lines, carrierId, rules).map(toLoadLine);
-  return carriedLoad(counting, rules, mode, { armour: wornArmour(counting, rules), carryingTreasure: treasureSwitch }, purse);
+  return carriedLoad(counting, rules, mode, { armour: wornArmour(counting, rules), carryingTreasure: treasureSwitch }, purse, score);
 }
 
 /**

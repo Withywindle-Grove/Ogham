@@ -119,6 +119,36 @@ describe("the turn tile's travellers (DT1; #946)", () => {
     expect(found.get(2)).toEqual([{ id: orrin, name: 'Orrin', ownerUserId: null, speed: 95 }]);
   });
 
+  // Purpose (#1872): with slot bands that count coin and a score, the coin and the score are read and set the speed; when
+  // either read fails the speed is unknown, never that of an empty purse; bands that count neither need no such read.
+  it('counts coin and the score with slot bands, and gives no speed when one of them cannot be read', async () => {
+    const world = createFakeDb();
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const campaign = world.addCampaign('The Gull Tower', gm);
+    world.signInAs(gm);
+    const wenna = world.addCharacter(campaign, 'Wenna', { approval: 'approved' });
+    await world.db.from('purses' as never).select('*'); // the purse rows are made on the first read
+    world.tables.purses.find((p) => p.actor_id === wenna)!.coins = { heron: 201 };
+    const bands = { equipped: [{ maxSlots: 4, speed: 50 }], stowed: [{ maxSlots: 2, speed: 50 }, { maxSlots: 6, speed: 15 }] };
+    const speed = async (section: Record<string, unknown>) => {
+      const banded = { rulesSets: [], encumbrance: combineEncumbrance([{ mode: 'slot', ...section }]) } as unknown as CampaignSetting;
+      return (await loadTurnTravellers(world.db as unknown as Db, campaign, banded, { encumbrance: { mode: 'slot' } }, new Map(), [marcher(wenna, 'Wenna')])).get(1)![0]!.speed;
+    };
+    const counted = { slot: { bands, coinsPerSlot: 100 } };
+    const scored = { ...counted, scoreLimit: { ability: 'GRIT', table: [{ min: 13, add: 1 }] } };
+    Object.assign(world.tables.actors.find((a) => a.id === wenna)!, { fields: { grit: 13 } });
+    expect(await speed({ slot: { bands } })).toBe(50);
+    expect(await speed(counted)).toBe(15); // 3 slots of coin, past 2
+    expect(await speed(scored)).toBe(50); // the score makes it 3
+    world.failTable('purses', 'no answer');
+    expect(await speed(counted)).toBeNull();
+    expect(await speed({ slot: { bands } })).toBe(50);
+    world.failTable('purses', null);
+    world.failTable('actors', 'no answer');
+    expect(await speed(scored)).toBeNull();
+    expect(await speed(counted)).toBe(15);
+  });
+
   // Purpose: where the campaign tracks no load, everyone moves at the setting's own speed, so the tile still has a figure.
   it("gives everyone the setting's own speed when no load is tracked", async () => {
     const world = createFakeDb();

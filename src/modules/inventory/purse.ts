@@ -105,6 +105,13 @@ export async function loadPurse(db: Db, campaignId: string, actorId: string): Pr
   return wholeCoins(await db.from('purses').select('coins').eq('campaign_id', campaignId).eq('actor_id', actorId).maybeSingle());
 }
 
+/** Every character's coin the reader may see (actor id → coins; the read rule sends no other); null when it couldn't be read. */
+export async function loadPurses(db: Db, campaignId: string): Promise<Map<string, Coins> | null> {
+  const { data, error } = await db.from('purses').select('actor_id, coins').eq('campaign_id', campaignId);
+  if (error || !data) return null;
+  return new Map(data.flatMap((p) => (p.actor_id === null ? [] : [[p.actor_id, coinsOf(p.coins)] as const])));
+}
+
 /** The Party stash's coin (K13, pu-3): every member may read it (the read rule); null when nothing came back. */
 export async function loadStashCoin(db: Db, campaignId: string, locationId: string): Promise<Coins | null> {
   return wholeCoins(await db.from('purses').select('coins').eq('campaign_id', campaignId).eq('location_id', locationId).maybeSingle());
