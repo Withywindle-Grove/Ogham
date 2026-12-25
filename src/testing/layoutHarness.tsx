@@ -2590,6 +2590,10 @@ if (p1Page && p1Head) {
   const detailsFlag = new URLSearchParams(window.location.search).get('details');
   const detailsPage = detailsFlag ? await import('./layoutDetails.ts') : null;
   if (detailsPage?.isDetailsFlag(detailsFlag)) detailsPage.addDetails(world, { actor: p1Id, flag: detailsFlag });
+  // &reference=1|long with ?p1=details (#1840; layoutReference.ts): the ?new=player page's Reference book.
+  const referenceFlag = new URLSearchParams(window.location.search).get('reference');
+  const referencePage = referenceFlag ? await import('./layoutReference.ts') : null;
+  if (referencePage?.isReferenceFlag(referenceFlag)) referencePage.addReference(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), flag: referenceFlag });
   // &trapped=1|two|bare (#1697; 97-P36; layoutTrapAlert.ts): a trap caught him; `two`, and his player's other character;
   // `bare`, with no damage and no effect.
   const trapped = new URLSearchParams(window.location.search).get('trapped');

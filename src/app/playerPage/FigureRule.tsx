@@ -16,12 +16,13 @@ const TITLES = {
 
 /**
  * The section titled for `on` that a player may read, the rules on characters before the rules on adventuring; null for
- * none. The GM's view shows the player's own page (pg32-3), so a section the pack keeps for the GM never counts.
+ * none. The GM's view shows the player's own page (pg32-3), so a section the pack keeps for the GM never counts,
+ * nor a rule this campaign switches off.
  */
 export function figureRule(on: keyof typeof TITLES, setting: ChapterSetting): { pack: ChapterPack; section: ChapterSection } | null {
   for (const read of [characterRules, adventuringChapter]) {
     for (const pack of chapterFor(read, setting, false)) {
-      const section = pack.sections.find((s) => TITLES[on].test(s.title.trim()));
+      const section = pack.sections.find((s) => !s.off && TITLES[on].test(s.title.trim()));
       if (section) return { pack, section };
     }
   }

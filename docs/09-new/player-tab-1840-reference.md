@@ -1,0 +1,3 @@
+- 2026-12-25 — [ui] The Open book's groups may stand in chapters, one open at a time; Reference is the first book to use them. The Rule reader loses its `read` and `label`, which only the Reference tile used — technical (Claude, #1840)
+- 2026-12-25 — [packs] A class or a race is a section of Reference when its group or its part is marked `rulesFor: "character"`; its words are the ones Details shows — a chapter of classes needs no second copy of their text (technical, Claude, #1840)
+- 2026-12-25 — [packs] A section marked for characters is known by ids, or by its heading where the pack gives none, never by its place in a list — a pin must find it after a pack update (technical, Claude, #1840)

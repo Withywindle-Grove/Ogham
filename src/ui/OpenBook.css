@@ -86,6 +86,41 @@
   border-block-start: var(--line-hair) solid var(--rule);
 }
 
+/* A chapter's heading (99-P15): small capitals, the open one in the book's red. */
+.open-book__chapter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--tap-step);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-book-descriptor);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-descriptor);
+  letter-spacing: var(--tracking-label);
+  line-height: var(--line-heading);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.open-book__chapter > .icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.open-book__chapter[aria-expanded='true'] {
+  color: var(--book-label);
+}
+
+.open-book__chapter:active {
+  background: var(--tint);
+}
+
 .open-book__group-name {
   margin: 0;
   padding-inline: var(--space-3);
@@ -209,6 +244,7 @@
   background: var(--page);
 }
 
+.open-book:not(.open-book--two) .open-book__contents > :first-child > .open-book__chapter,
 .open-book:not(.open-book--two) .open-book__group-name,
 .open-book:not(.open-book--two) .open-book__entry {
   padding-inline-end: var(--space-7);
