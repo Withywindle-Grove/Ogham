@@ -7,8 +7,10 @@ import type { Db } from '../../core/supabase.ts';
 import { loadHiddenCharges } from '../../modules/inventory/charges.ts';
 import { loadCarriers, loadInventorySettings, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { campaignLoad, readCarried } from '../../modules/inventory/carriedReading.ts';
+import type { CarriedLoad } from '../../modules/inventory/encumbrance.ts';
 import { loadLimitScores, type LimitScores } from '../../modules/inventory/limitScores.ts';
 import { asPlayerSees } from '../../modules/inventory/playerFace.ts';
+import type { Coins } from '../../modules/inventory/purse.ts';
 import { overLimitWords } from '../../modules/inventory/stashTake.ts';
 import { loadTreasureSwitches } from '../../modules/inventory/treasureSwitch.ts';
 import { loadInventoryAsShown } from '../../modules/expedition/magicItemRows.ts';
@@ -43,6 +45,8 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
   const storedLines = stored && !stored.failed ? stored.lines : null;
   const [rules, setRules] = useState<Read<Rules>>(null);
   const [ownThings, setOwnThings] = useState<Read<Things>>(null);
+  // Which showing of the kept tab the things off the store were read for (useTabShowings).
+  const [readFor, setReadFor] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [again, setAgain] = useState(0);
@@ -50,6 +54,10 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
   const showings = useTabShowings();
   const rulesEpoch = useRulesEpoch(campaignId);
   const asPlayer = usePlayerView() !== null;
+  const readAgain = useCallback(() => {
+    if (stored) stored.retry();
+    else setAgain((n) => n + 1);
+  }, [stored]);
 
   useEffect(() => {
     let live = true;
@@ -64,10 +72,12 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
   useEffect(() => {
     if (onStore) return;
     let live = true;
-    readThings(db, campaignId).then(
-      (read) => live && setOwnThings(read ?? 'error'),
-      () => live && setOwnThings('error'),
-    );
+    const answer = (read: Things | null) => {
+      if (!live) return;
+      setOwnThings(read ?? 'error');
+      setReadFor(showings);
+    };
+    readThings(db, campaignId).then(answer, () => answer(null));
     return () => {
       live = false;
     };
@@ -89,14 +99,11 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
       setBusy(false);
       if (!result.ok) setProblem(result.message);
       // Saved, or refused as an old copy: what is there now is read.
-      if (result.ok || result.reason === 'stale') {
-        if (stored) stored.retry();
-        else setAgain((n) => n + 1);
-      }
+      if (result.ok || result.reason === 'stale') readAgain();
       if (result.ok) onChanged?.();
       return result.ok;
     },
-    [stored, onChanged],
+    [readAgain, onChanged],
   );
 
   // What holds each character's scores, asked only where a score moves the limit (#1872); a failed read leaves the last.
@@ -117,6 +124,10 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
   const failed = rules === 'error' || things === 'error';
   const pack = rules && things && rules !== 'error' && things !== 'error' ? { ...rules, ...things } : null;
 
+  /** A character's load, from these lines of the campaign, with their coin where the reader sees it. */
+  const loadOf = (actorId: string, purse: Coins | null, lines: InventoryLine[] = pack?.lines ?? []): CarriedLoad =>
+    pack ? readCarried({ campaign: campaignLoad(pack.setting.encumbrance, pack.mode, pack.treasure), lines, carrierId: actorId, purse, scores: scores?.get(actorId) ?? null }).load : { mode: 'none' };
+
   /** A give past the receiver's limit, in words (#1672): their load with the thing added, a container with what it holds, and their coin where the store holds it. */
   const overLimit = (to: NamedCarrier, line: InventoryLine, qty: number): string | null => {
     if (!pack || !to.actorId) return null;
@@ -124,16 +135,11 @@ export function useLeftPack({ db, user, campaignId, stored, onChanged }: { db: D
     const whole = qty === line.qty;
     const rest = pack.lines.flatMap((l) => (l.id === line.id ? (whole ? [] : [{ ...l, qty: l.qty - qty }]) : whole && l.containerLineId === line.id ? [{ ...l, ...theirs }] : [l]));
     const lines = [...rest, { ...line, ...theirs, id: whole ? line.id : `${line.id}:given`, qty, containerLineId: null }];
-    return overLimitWords(
-      readCarried({
-        campaign: campaignLoad(pack.setting.encumbrance, pack.mode, pack.treasure),
-        lines,
-        carrierId: to.actorId,
-        purse: stored?.pack?.purses.get(to.actorId) ?? null,
-        scores: scores?.get(to.actorId) ?? null,
-      }).load,
-    );
+    return overLimitWords(loadOf(to.actorId, stored?.pack?.purses.get(to.actorId) ?? null, lines));
   };
 
-  return { pack, answered: failed || pack !== null, busy, problem, run, overLimit };
+  // Whether the load can be told from what is here: read for this showing of the tab, with the score that moves the limit.
+  const settled = pack !== null && (onStore || readFor === showings) && !(encumbrance?.scoreLimit && scores === null);
+
+  return { pack, answered: failed || pack !== null, settled, busy, problem, run, readAgain, loadOf, overLimit };
 }

@@ -1217,6 +1217,11 @@ export function PlayerScreen({
                 carrierId={character.id}
                 stored={storedPack}
                 light={lightView}
+                onPlayer={() => select('player')}
+                onStash={() => {
+                  setStashOpen(true);
+                  window.scrollTo?.({ top: 0 });
+                }}
                 finds={finds?.entries ?? []}
                 toNew={packToNew}
                 onToNew={() => setPackToNew(false)}

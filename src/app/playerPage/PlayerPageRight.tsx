@@ -4,7 +4,7 @@
 //   - Character, Domain, Rules. One open at a time, its three tiles under the row; a second tap closes it.
 //   - A tile not built yet, or with nothing behind it, looks unavailable and says why on its tap.
 // Until #1838, #1839 and #1840 the Skills, Abilities, Details and Reference tiles open the parts today's page draws.
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
@@ -19,7 +19,7 @@ import { useBlockedSheet } from '../../ui/BlockedSheet.tsx';
 import { DieGlyph } from '../../ui/dice.tsx';
 import { Dialog } from '../../ui/Dialog.tsx';
 import { Icon } from '../../ui/icons.tsx';
-import { scrollIntoViewOwn } from '../../ui/ownScroll.ts';
+import { OpenTiles } from '../../ui/OpenTiles.tsx';
 import { RaisedTile, RaisedTiles } from '../../ui/RaisedTile.tsx';
 import { StarLine } from '../../ui/StarLine.tsx';
 import type { PinnableRow, SheetParts } from '../CharacterSheet.tsx';
@@ -74,11 +74,6 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
   const pinned = pinnedAtRight(data.pins, parts, data.acts, chapters);
   const close = () => setSheet(null);
 
-  const tiles = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (group) scrollIntoViewOwn(tiles.current, { block: 'nearest' });
-  }, [group]);
-
   const parent = (which: Group, word: string, icon: ReactNode, tone: 'group-gold' | 'group-red' | 'group-blue') => (
     <RaisedTile icon={icon} tone={tone} word={word} open={group === which} onClick={() => setGroup(group === which ? null : which)} />
   );
@@ -125,30 +120,26 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
           {parent('domain', 'Domain', <Icon name="tower-flag" />, 'group-red')}
           {parent('rules', 'Rules', <DieGlyph die={20} />, 'group-blue')}
         </RaisedTiles>
-        {group && (
-          <div ref={tiles} className="page-groups__tiles">
-            {group === 'character' && (
-              <RaisedTiles key={group} label="Character">
-                {tile('Skills', 'bullseye', () => setSheet('skills'))}
-                {tile('Abilities', 'heraldic-sun', () => setSheet('abilities'))}
-                {tile('Details', 'scroll-unfurled', () => setSheet('details'))}
-              </RaisedTiles>
-            )}
-            {group === 'domain' && (
-              <RaisedTiles key={group} label="Domain">
-                {tile('Purse', 'two-coins', () => setSheet('purse'))}
-                {soon('Retinue', 'rally-the-troops')}
-                {soon('Strongholds', 'medieval-gate')}
-              </RaisedTiles>
-            )}
-            {group === 'rules' && (
-              <RaisedTiles key={group} label="Rules">
-                {tile('Notes', 'quill-ink', openNotes)}
-                {tile('Reference', 'open-book-full', () => setSheet({ rule: null }), chapters.length === 0 ? 'This setting has no rules marked for it.' : undefined)}
-                {tile('Magic', 'magic', data.onOpenMagic, data.magic ? undefined : `${character.name} has no magic.`)}
-              </RaisedTiles>
-            )}
-          </div>
+        {group === 'character' && (
+          <OpenTiles key={group} label="Character">
+            {tile('Skills', 'bullseye', () => setSheet('skills'))}
+            {tile('Abilities', 'heraldic-sun', () => setSheet('abilities'))}
+            {tile('Details', 'scroll-unfurled', () => setSheet('details'))}
+          </OpenTiles>
+        )}
+        {group === 'domain' && (
+          <OpenTiles key={group} label="Domain">
+            {tile('Purse', 'two-coins', () => setSheet('purse'))}
+            {soon('Retinue', 'rally-the-troops')}
+            {soon('Strongholds', 'medieval-gate')}
+          </OpenTiles>
+        )}
+        {group === 'rules' && (
+          <OpenTiles key={group} label="Rules">
+            {tile('Notes', 'quill-ink', openNotes)}
+            {tile('Reference', 'open-book-full', () => setSheet({ rule: null }), chapters.length === 0 ? 'This setting has no rules marked for it.' : undefined)}
+            {tile('Magic', 'magic', data.onOpenMagic, data.magic ? undefined : `${character.name} has no magic.`)}
+          </OpenTiles>
         )}
       </div>
     </>

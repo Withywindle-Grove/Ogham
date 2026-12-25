@@ -17,6 +17,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.raised-tiles--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 /* A tile's own small tiles in its row, a line of three under it: the words of both lines are fitted together. */
 .raised-tiles__under {
   display: grid;
@@ -133,6 +137,16 @@
   overflow-wrap: break-word;
 }
 
+/* One quiet line under the word (100-P1); its own size, whatever the words shrink to. */
+.raised-tile__line {
+  align-self: stretch;
+  color: var(--muted);
+  font-family: var(--font-book-text);
+  font-size: var(--text-14);
+  line-height: var(--line-heading);
+  overflow-wrap: break-word;
+}
+
 /* While measured: each word on one line at its full size. */
 .raised-tiles[data-measuring] .raised-tile__word {
   font-size: var(--tile-word);
@@ -200,6 +214,22 @@
   .raised-tile__icon {
     --icon-size: var(--tile-icon-phone);
   }
+}
+
+/* The icon beside the word, a button's height (100-Q1); after the phone's own height above. */
+.raised-tile--beside {
+  flex-direction: row;
+  gap: var(--space-3);
+  min-block-size: calc(var(--tap) + var(--space-2));
+}
+
+.raised-tile--beside .raised-tile__icon {
+  --icon-size: var(--space-6);
+}
+
+.raised-tile--beside .raised-tile__word {
+  align-self: auto;
+  font-size: var(--text-20);
 }
 
 /* Reduced motion: the glow stands still, as drawn. */

@@ -40,6 +40,8 @@ import { CharacterSheet } from './CharacterSheet.tsx';
 import { CompaniesEditor } from './CompaniesEditor.tsx';
 import { GmNotesList } from './GmNotes.tsx';
 import { PackScreen } from './PackScreen.tsx';
+import { WhosePack } from './packPage/WhosePack.tsx';
+import { newPageOn } from './newPage.ts';
 import { Portrait } from './Portrait.tsx';
 import { RemoveCharacter } from './RemoveCharacter.tsx';
 import { GiveCharacter } from './GiveCharacter.tsx';
@@ -474,7 +476,20 @@ export function GmCampaign({
         <section className="gm gm--sub">
           <TopRow back="Players" onBack={() => setStashOpen(false)} />
           {/* The GM's way to the Party stash (2026-10-23): see it, and add loot straight into it. */}
-          <PackScreen db={db} user={user} campaign={campaign} carrierId={null} onChanged={reload} />
+          {newPageOn('pack') ? (
+            <WhosePack
+              db={db}
+              user={user}
+              campaign={campaign}
+              onChanged={reload}
+              onPlayer={(id, name) => {
+                setStashOpen(false);
+                setViewing({ id, name, tab: 'player', from: 'Players' });
+              }}
+            />
+          ) : (
+            <PackScreen db={db} user={user} campaign={campaign} carrierId={null} onChanged={reload} />
+          )}
         </section>
             </BelowTopRowProvider>
     </GmMenu>

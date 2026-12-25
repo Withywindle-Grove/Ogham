@@ -1,13 +1,14 @@
 // The new Pack tab (docs/specs/pack-tab.md, PKT4; #1873; page 100, 100-P1, P3, P4, U1, W1, Q1, Q3, Q4, Q28, approved
 // 2026-12-22), behind the switch in the address (newPage.ts) until #1887: what is worn, in hand and loose at the left, one
 // box for each bag at the right. The columns never balance; a phone has one. A tap on a row or on a bag's head opens the
-// built pop-up (ItemRow, ItemSheet), and the star pins. The top row over the places is #1874's.
+// built pop-up (ItemRow, ItemSheet), and the star pins. The top row over the places is
+// PackTopRow.tsx (#1874).
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { isGm, runCommand, type CurrentUser } from '../../core/commands.ts';
 import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { FindEntry } from '../../modules/characters/findsSeen.ts';
-import { mayChangeCarrier, pinItem, type InventoryLine } from '../../modules/inventory/inventory.ts';
+import { mayChangeCarrier, pinItem, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { packPlaces, type PackPlace } from '../../modules/inventory/packPlaces.ts';
 import { HIDDEN_TYPE, type PackTabRow } from '../../modules/inventory/packTabView.ts';
 import { isWornSlot, shownName } from '../../modules/inventory/packView.ts';
@@ -33,6 +34,8 @@ import { registry } from '../services.ts';
 import { useTapGlow } from '../tapGlow.ts';
 import { AtOnce } from '../tapShown.tsx';
 import { PackBagTile, PackPlaceTile } from './PackPlace.tsx';
+import { PackTopRow } from './PackTopRow.tsx';
+import { usePackCoin } from './usePackCoin.tsx';
 import './PackPage.css';
 
 export interface PackPageProps {
@@ -42,14 +45,22 @@ export interface PackPageProps {
   carrierId: string;
   /** The campaign store's reads on a player's own screen (perf P5), null until its first answer; left out, the page reads its own. */
   stored: StoredPack | null | undefined;
-  light: CharacterLightView;
+  /** The character's light; null where none is read (the GM's "Whose pack", as built). */
+  light: CharacterLightView | null;
+  /** The portrait's tap: the Player tab. */
+  onPlayer: (name: string) => void;
+  /** The Stash tile's tap: today's screen of the Party Stash, until #1881. */
+  onStash: () => void;
+  /** Over the page, from the campaign's carriers: the GM's "Whose pack" (WhosePack.tsx). */
+  above?: (carriers: readonly NamedCarrier[]) => ReactNode;
   /** What is new until Got it (K20b): each has its tag, and stands first in its place. */
   finds: readonly FindEntry[];
   /** Open at the new rows ("and N more" on the find card); `onToNew` says it is done. */
   toNew: boolean;
   onToNew: () => void;
   onChanged?: () => void;
-  weaponRolls: WeaponRolls;
+  /** Read only in the GM's view of a character. */
+  weaponRolls?: WeaponRolls;
 }
 
 export function PackPage(props: PackPageProps) {
@@ -66,8 +77,10 @@ export function PackPage(props: PackPageProps) {
   );
 }
 
-function Page({ db, user, campaign, carrierId, stored, light, finds, toNew, onToNew, onChanged, weaponRolls }: PackPageProps) {
-  const { pack, answered, busy, problem, run, overLimit } = useLeftPack({ db, user, campaignId: campaign.id, stored, onChanged });
+function Page({ db, user, campaign, carrierId, stored, light, onPlayer, onStash, above, finds, toNew, onToNew, onChanged, weaponRolls }: PackPageProps) {
+  const left = useLeftPack({ db, user, campaignId: campaign.id, stored, onChanged });
+  const { pack, busy, problem, run, overLimit } = left;
+  const coin = usePackCoin({ db, campaignId: campaign.id, carrierId, stored });
   const asPlayer = usePlayerView() !== null;
   const blocked = useBlockedSheet();
   const { glow, glowClass } = useTapGlow();
@@ -86,7 +99,7 @@ function Page({ db, user, campaign, carrierId, stored, light, finds, toNew, onTo
     onToNew();
   }, [toNew, ready, onToNew]);
 
-  if (!answered) return <p role="status">Opening…</p>;
+  if (!left.answered || (pack && !coin.answered)) return <p role="status">Opening…</p>;
   const mine = pack?.carriers.find((c) => c.actorId === carrierId) ?? null;
   if (!pack || !mine) {
     return (
@@ -99,10 +112,10 @@ function Page({ db, user, campaign, carrierId, stored, light, finds, toNew, onTo
   const { setting, mode } = pack;
   const rules = setting.encumbrance;
   const word = mode === 'slot' ? (rules.slot?.unit?.many ?? 'slots') : 'weight';
-  const { left, bags } = packPlaces({ lines: pack.lines, carrierId, mode, rules, gm: isGm(user, campaign.id) && !asPlayer });
+  const { left: places, bags } = packPlaces({ lines: pack.lines, carrierId, mode, rules, gm: isGm(user, campaign.id) && !asPlayer });
   const lines = pack.lines.filter((l) => l.actorId === carrierId);
   const newLines = finds.flatMap((e) => (e.kind === 'thing' && e.lineId && e.takenBack === null ? [e.lineId] : []));
-  const lit = litLineOf(light);
+  const lit = light && litLineOf(light);
   const may = mayChangeCarrier(user, mine);
 
   /** A change that closes its pop-up goes back to the top of the pack (ruled 2026-10-24). */
@@ -122,7 +135,7 @@ function Page({ db, user, campaign, carrierId, stored, light, finds, toNew, onTo
     });
   };
 
-  const facts = new Map([...left, ...bags].flatMap((p) => p.rows.map((r) => [r.line.id, r] as const)));
+  const facts = new Map([...places, ...bags].flatMap((p) => p.rows.map((r) => [r.line.id, r] as const)));
   const factsOf = (line: InventoryLine): PlaceRow => {
     const row: PackTabRow | undefined = facts.get(line.id);
     return {
@@ -203,28 +216,49 @@ function Page({ db, user, campaign, carrierId, stored, light, finds, toNew, onTo
       <OverLimitScope.Provider value={overLimit}>
         <ErrorToast message={problem} />
         {blocked.sheet}
-        <div className="pack-page" ref={place}>
-          <h1 className="visually-hidden">{possessive(mine.name)} pack</h1>
-          <div className="pack-page__column">
-            {left.map((p) => (
-              <PackPlaceTile key={`${p.kind}:${p.category ?? ''}`} name={nameOf(p)} weight={p.weight} word={word} apart={p.kind === 'other'}>
-                {p.rows.length > 0 ? rowsOf(p.rows) : null}
-              </PackPlaceTile>
-            ))}
-          </div>
-          {bags.length > 0 && (
+        {above?.(pack.carriers)}
+        {/* One block, so the row keeps its own 12 px to the places. */}
+        <div>
+          <PackTopRow
+            db={db}
+            user={user}
+            campaign={campaign}
+            mine={mine}
+            pack={pack}
+            left={left}
+            coin={coin}
+            coinNew={finds.some((e) => e.kind === 'coin' && e.takenBack === null)}
+            onPlayer={onPlayer}
+            onStash={onStash}
+            onAdded={() => {
+              setOpen(null);
+              window.scrollTo?.({ top: 0 });
+            }}
+            onChanged={onChanged}
+          />
+          <div className="pack-page" ref={place}>
+            <h1 className="visually-hidden">{possessive(mine.name)} pack</h1>
             <div className="pack-page__column">
-              {bags.map(({ container, rows, holds, weight }) => (
-                <div key={container.id}>
-                  <PackBagTile id={container.id} name={shownName(container.name)} holds={holds} weight={weight} word={word} onOpen={() => openOnPage(container.id)}>
-                    {rows.length > 0 && rowsOf(rows)}
-                  </PackBagTile>
-                  {/* The bag's own pop-up, which no row draws. */}
-                  {things([container], fromBag ? fromBag.bag : open, openOnPage, container.id)}
-                </div>
+              {places.map((p) => (
+                <PackPlaceTile key={`${p.kind}:${p.category ?? ''}`} name={nameOf(p)} weight={p.weight} word={word} apart={p.kind === 'other'}>
+                  {p.rows.length > 0 ? rowsOf(p.rows) : null}
+                </PackPlaceTile>
               ))}
             </div>
-          )}
+            {bags.length > 0 && (
+              <div className="pack-page__column">
+                {bags.map(({ container, rows, holds, weight }) => (
+                  <div key={container.id}>
+                    <PackBagTile id={container.id} name={shownName(container.name)} holds={holds} weight={weight} word={word} onOpen={() => openOnPage(container.id)}>
+                      {rows.length > 0 && rowsOf(rows)}
+                    </PackBagTile>
+                    {/* The bag's own pop-up, which no row draws. */}
+                    {things([container], fromBag ? fromBag.bag : open, openOnPage, container.id)}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </OverLimitScope.Provider>
     </SheetScope.Provider>
