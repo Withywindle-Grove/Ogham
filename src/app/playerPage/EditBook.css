@@ -1,0 +1,81 @@
+/* Edit on the new Player tab (EditBook.tsx; page 99, frames 99-P28, P29, Q17). Tokens only. */
+
+.edit-book__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edit-book__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  border-block-end: var(--line-hair) solid var(--rule);
+}
+
+.edit-book__name {
+  min-inline-size: 0;
+  line-height: var(--line-heading);
+}
+
+.edit-book__waits {
+  display: block;
+  color: var(--book-label);
+  font-size: var(--text-14);
+}
+
+/* One width for every figure, the one before beside it, so the buttons of the list line up. */
+.edit-book__row .stepper__value {
+  min-inline-size: 6em;
+  font-size: var(--text-24);
+}
+
+.edit-book__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.edit-book__left {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.edit-book__done {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* A phone: the frame's narrower figure, and a pair too long for it takes two lines, so the buttons stay lined up. The
+   name takes its own line, in every row alike, where the text is too large to stand beside them. */
+@media (max-width: 699px) {
+  .edit-book__row {
+    flex-wrap: wrap;
+  }
+
+  .edit-book__name {
+    flex: 1 1 5.5em;
+  }
+
+  .edit-book__row .stepper__value {
+    min-inline-size: 0;
+    inline-size: 4.5em;
+    line-height: var(--line-heading);
+    white-space: normal;
+  }
+
+  .edit-book__row :is(.stepper__was, .stepper__now) {
+    white-space: nowrap;
+  }
+
+  /* Not the sheet's button of the whole width: the points left stand beside it (Q17). */
+  .dialog .edit-book__foot > .edit-book__done {
+    flex: none;
+    inline-size: auto;
+  }
+}

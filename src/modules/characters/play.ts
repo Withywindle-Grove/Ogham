@@ -8,6 +8,7 @@ import { AC_KEY, signed } from './explain.ts';
 import { acBonusCounts, armourStateOf, saveBonusesOn, saveBonusLead, type AcBonus, type ClassUnarmouredAc } from './bonuses.ts';
 import { ruleDieFor } from './weaponDamage.ts';
 import { adjustDice } from '../library/patches.ts';
+import { readWordsOrBlocks, type RuleTextBlocks } from '../library/ruleText.ts';
 import { skillOdds } from './skillOdds.ts';
 import { isAmmunition } from '../../core/useWords.ts';
 import type { WeaponSkillModifier } from './weaponSkills.ts';
@@ -561,6 +562,8 @@ interface SkillRow {
    * class-wide line (`skills.note`), never one skill's text.
    */
   text?: string;
+  /** Those words when the pack writes them in pf-18's blocks (99-P8): its page sets them out. Absent for plain words. */
+  textBlocks?: RuleTextBlocks;
 }
 
 /**
@@ -628,7 +631,8 @@ export function skillsOf(
     const fill = def && isRecord(def.fill) ? def.fill : {};
     const raceValue = num(raceTargets[code]) ?? (isRecord(fill.races) && refs.raceRef ? num(fill.races[refs.raceRef]) : null);
     const byRace = def !== undefined && raceValue !== null && raceValue === num(value) && raceValue !== num(def.default);
-    const words = text(def?.notes) || text(classWords[code]);
+    const own = readWordsOrBlocks(def?.notes);
+    const { words, blocks } = own.words ? own : readWordsOrBlocks(classWords[code]);
     return {
       code,
       name: (def ? text(def.name) : '') || text(names[code]) || code,
@@ -640,6 +644,7 @@ export function skillsOf(
       ...(raceNote ? { raceNote } : {}),
       ...(byRace ? { byRace } : {}),
       ...(words ? { text: words } : {}),
+      ...(words && blocks ? { textBlocks: blocks } : {}),
     };
   };
   const everyoneCodes = [...ofEveryone.keys()].filter((c) => codes.includes(c));

@@ -73,8 +73,8 @@ function EntryLine({ label, entry }: { label: string; entry: DetailEntry }) {
   );
 }
 
-/** The lines of Details, open: what its fold shows, and the new Player tab's Details tile (#1837) shows at once. */
-export function DetailsLines({ items }: { items: readonly DetailsItem[] }) {
+/** The lines of Details, open: what its fold shows. */
+function DetailsLines({ items }: { items: readonly DetailsItem[] }) {
   if (items.length === 0) return <p className="auth__meta">Nothing written yet.</p>;
   return items.map((item) =>
     item.entry ? (
@@ -88,7 +88,7 @@ export function DetailsLines({ items }: { items: readonly DetailsItem[] }) {
 }
 
 /** The GM's hidden fields: their own group under their heading, as the sheet drew them before C4. Null for a player. */
-export function HiddenDetails({ part }: { part: SheetDetails | null | undefined }) {
+function HiddenDetails({ part }: { part: SheetDetails | null | undefined }) {
   const hidden = part?.hidden;
   if (!hidden || hidden.rows.length === 0) return null;
   return (

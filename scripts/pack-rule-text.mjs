@@ -113,6 +113,22 @@ export function traitNoteFields(file) {
 }
 
 /**
+ * What a skill does, where a pack writes it in blocks (#1838), as [path, value]: a rules set's `skills[].notes` and a
+ * class's `skills.notes.<code>`. Plain words are always valid; a class's value that is neither is pack-additions.mjs's note.
+ */
+export function skillNoteFields(file) {
+  if (!isObject(file)) return [];
+  const fields = [];
+  const add = (path, value) => typeof value === 'object' && value !== null && fields.push([path, value]);
+  list(file.rulesSets).forEach((rules, i) => list(isObject(rules) ? rules.skills : null).forEach((skill, j) => isObject(skill) && add(`rulesSets[${i}].skills[${j}].notes`, skill.notes)));
+  list(file.classes).forEach((entry, i) => {
+    const notes = isObject(entry) && isObject(entry.skills) ? entry.skills.notes : null;
+    if (isObject(notes)) for (const [code, value] of Object.entries(notes)) add(`classes[${i}].skills.notes.${code}`, value);
+  });
+  return fields;
+}
+
+/**
  * Every player action's rule a pack carries, as [path, value] (d5-16): a rules set's
  * `exploration.playerActions[].text`, and a place's own (`locations[].playerActions[].text`; SC4 of the scene loop,
  * #912), in the same shape. A plain string is always valid; `{ blocks }` takes pf-18's shape.
@@ -177,7 +193,7 @@ export function ruleTextFileCheck(file) {
     errors.push(...found.errors);
     warnings.push(...found.warnings);
   }
-  for (const [path, value] of [...traitNoteFields(file), ...playerActionTextFields(file), ...spreadTextFields(file)]) {
+  for (const [path, value] of [...traitNoteFields(file), ...skillNoteFields(file), ...playerActionTextFields(file), ...spreadTextFields(file)]) {
     const found = ruleTextCheck(value, path, ctx, { links: false });
     errors.push(...found.errors);
     warnings.push(...found.warnings);

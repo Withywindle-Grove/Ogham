@@ -2838,7 +2838,7 @@ export function PlayerCampaign({
       reload();
     };
     return wrap(
-      <CharacterSheet key={editing.id} db={db} user={user} characterId={editing.id} backLabel="Your characters" onBack={done} onEdited={done} />,
+      <CharacterSheet key={editing.id} db={db} user={user} characterId={editing.id} backLabel={showList || !active ? 'Your characters' : active.name} onBack={done} onEdited={done} />,
     );
   }
   // Edit, with the quill, at the top right of an approved or waiting character's card (tfr-4; the stacked button the
@@ -2898,6 +2898,7 @@ export function PlayerCampaign({
         companyOpen={companyOpen}
         onCompanyDone={() => setCompanyOpen(false)}
         onBack={onBack}
+        own={{ onYourCharacters: () => go('list'), onForm: () => setEditingId(active.id) }}
       />,
     );
   }

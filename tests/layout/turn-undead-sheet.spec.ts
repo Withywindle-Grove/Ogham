@@ -77,7 +77,7 @@ async function sound(page: Page, sheet: Locator) {
   expect(await accessibilityProblems(page, '[role="dialog"]')).toEqual([]);
 }
 
-const turnIn = (sheet: Locator) => sheet.locator('.cast-sheet__foot button');
+const turnIn = (sheet: Locator) => sheet.locator('.thing-popup__foot button');
 
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
@@ -120,7 +120,7 @@ for (const size of SIZES) {
         await page.getByRole('list', { name: 'Pinned turning' }).getByRole('button', { name: 'Turn Send back the restless' }).click();
         const sheet = await settled(page);
         await expect(sheet.locator('.dialog__title .embers')).toHaveCount(0);
-        await expect(sheet.locator('.cast-sheet__count')).toHaveText(/^\s*2 of 2 left today$/);
+        await expect(sheet.locator('.thing-popup__left')).toHaveText(/^\s*2 of 2 left today$/);
         await sound(page, sheet);
         await shot(page, 'player-tab');
       });

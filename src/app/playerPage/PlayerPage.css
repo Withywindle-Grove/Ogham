@@ -102,3 +102,21 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* A player's ⋯ (#1844; 99-P27, 99-Q16): a small raised card in the book's face, its icons in ink. */
+.own-page-menu .more-menu__panel {
+  padding: var(--space-2);
+  border: none;
+  border-radius: var(--radius-card);
+  background: var(--popup);
+  box-shadow: var(--shadow-popup);
+}
+
+.own-page-menu .more-menu__item {
+  padding-inline: var(--space-3);
+  font-size: var(--text-20);
+}
+
+.own-page-menu .more-menu__symbol {
+  color: var(--ink);
+}

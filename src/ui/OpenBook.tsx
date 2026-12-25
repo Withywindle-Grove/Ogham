@@ -16,6 +16,14 @@ export interface OpenBookSection {
   sub?: boolean;
   /** The section whose words a tap shows, for a heading with none of its own; left out, itself. */
   opens?: string;
+  /** A section with no page here: its tap runs this instead (Edit's parts that open today's form, #1844). */
+  leaves?: () => void;
+  /** What stands before its name, inside the chosen one's frame: the Pin star, a button of its own (99-P8, 99-Q5). */
+  lead?: ReactNode;
+  /** Its name is muted: an ability not gained yet (99-P11). */
+  quiet?: boolean;
+  /** The page's own name, where it is not the one at the left: "Bog folk" under Race (99-P12). */
+  heading?: string;
 }
 
 export interface OpenBookGroup {
@@ -33,6 +41,7 @@ export function OpenBook({
   twoPages,
   backTo,
   children,
+  foot,
   onClose,
   preview = false,
 }: {
@@ -50,6 +59,8 @@ export function OpenBook({
   backTo: string;
   /** One section's words, under its name. */
   children: (id: string) => ReactNode;
+  /** One section's foot, which stays while its page scrolls (Edit's Done, #1844). */
+  foot?: (id: string) => ReactNode;
   onClose: () => void;
   /** Drawn in place for the gallery. */
   preview?: boolean;
@@ -59,7 +70,7 @@ export function OpenBook({
   const [chosen, setChosen] = useState<string | null>(at);
   const [lastRead, setLastRead] = useState<string | null>(null);
   const find = (id: string | null) => sections.find((s) => s.id === id);
-  const tapped = find(chosen) ?? (twoPages ? (find(start) ?? sections[0]) : undefined);
+  const tapped = find(chosen) ?? (twoPages ? (find(start) ?? sections.find((s) => !s.leaves)) : undefined);
   const shown = tapped && (find(tapped.opens ?? tapped.id) ?? tapped);
   const shownId = shown?.id ?? null;
 
@@ -94,13 +105,19 @@ export function OpenBook({
           )}
           <ul className="open-book__list" {...(group.name !== null ? { 'aria-labelledby': `${nameId}-${group.id}` } : {})}>
             {group.sections.map((section) => (
-              <li key={section.id}>
+              <li key={section.id} className={section.lead ? 'open-book__led' : undefined}>
+                {/* What a lead opens (why a star could not pin) is a pop-up of its own form, not the book's. */}
+                {section.lead && (
+                  <SheetScope.Provider value={false}>
+                    <BookTypeScope.Provider value={false}>{section.lead}</BookTypeScope.Provider>
+                  </SheetScope.Provider>
+                )}
                 <button
                   type="button"
                   ref={section.id === (shownId ?? lastRead) ? current : undefined}
-                  className={section.sub ? 'open-book__entry open-book__entry--sub' : 'open-book__entry'}
+                  className={`open-book__entry${section.sub ? ' open-book__entry--sub' : ''}${section.quiet ? ' open-book__entry--quiet' : ''}`}
                   aria-current={section.id === shownId ? 'true' : undefined}
-                  onClick={() => read(section.id)}
+                  onClick={section.leaves ?? (() => read(section.id))}
                 >
                   {section.title}
                 </button>
@@ -124,9 +141,10 @@ export function OpenBook({
         </div>
       )}
       <h3 id={nameId} className="book-heading open-book__name">
-        {shown.title}
+        {shown.heading ?? shown.title}
       </h3>
       <div className="open-book__words">{children(shown.id)}</div>
+      {foot && <div className="open-book__foot">{foot(shown.id)}</div>}
     </article>
   );
 

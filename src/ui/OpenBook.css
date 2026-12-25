@@ -134,6 +134,46 @@
   font-weight: var(--weight-bold);
 }
 
+.open-book__entry--quiet {
+  color: var(--muted);
+}
+
+/* A name with something before it (the Pin star; 99-P8, 99-Q5): the chosen one's frame goes round both. */
+.open-book__led {
+  display: flex;
+  align-items: center;
+  border: var(--line-selected) solid transparent;
+  border-radius: var(--radius-card);
+}
+
+.open-book__led > .open-book__entry {
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline-start: var(--space-1);
+  border: 0;
+  background: none;
+}
+
+.open-book__led:has(> .open-book__entry[aria-current='true']) {
+  border-color: var(--selected-edge);
+  background: var(--selected);
+}
+
+/* The star's fill alone says that it is pinned: no wash beside the chosen one's. */
+.open-book__led > .pin-star {
+  flex: none;
+  background: none;
+}
+
+/* Its colours as drawn (99-P8, 99-Q5): quiet until it is pinned. */
+.open-book__led > .pin-star {
+  color: var(--muted);
+}
+
+.open-book__led > .pin-star[aria-pressed='true'] {
+  color: var(--accent);
+}
+
 .open-book__page {
   flex: 1;
   min-inline-size: 0;
@@ -284,6 +324,28 @@
 .open-book__open-line {
   color: var(--muted);
   font-size: var(--text-14);
+}
+
+/* A page with a foot (99-P28, Q17): the foot at the page's end, and in sight while the words scroll. */
+.open-book > .open-book__page:has(> .open-book__foot) {
+  display: flex;
+  flex-direction: column;
+  padding-block-end: 0;
+  scroll-padding-block-end: calc(var(--tap) + var(--space-5));
+}
+
+.open-book__foot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  margin-block-start: auto;
+  padding-block: var(--space-2) var(--space-3);
+  background: var(--popup);
+  font-size: var(--text-20);
+}
+
+.open-book--two .open-book__foot {
+  background: var(--page);
 }
 
 /* A phone (Q18 to Q20): the sheet from the foot at its full height, on the pop-up's own ground, with no fold. */

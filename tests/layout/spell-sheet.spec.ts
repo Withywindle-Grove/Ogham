@@ -86,7 +86,7 @@ async function embersAfterName(sheet: Locator) {
   expect(embers.right, 'the embers clear the star and the ✕').toBeLessThanOrEqual(next + 0.5);
 }
 
-const inFoot = (sheet: Locator) => sheet.locator('.cast-sheet__foot button');
+const inFoot = (sheet: Locator) => sheet.locator('.thing-popup__foot button');
 /** The last button stands at the pop-up's right, within its own padding. */
 async function footAtRight(sheet: Locator) {
   const [edge, last] = [(await sheet.boundingBox())!, (await inFoot(sheet).last().boundingBox())!];
@@ -191,7 +191,7 @@ for (const size of SIZES) {
         const sheet = page.getByRole('dialog', { name: 'Marsh light', exact: true });
         await settled(page, sheet);
         await expect(sheet.locator('.dialog__title .embers')).toHaveCount(0);
-        await expect(sheet.locator('.cast-sheet__count')).toHaveText(/^\s*\d of \d left today$/);
+        await expect(sheet.locator('.thing-popup__left')).toHaveText(/^\s*\d of \d left today$/);
         await expect(inFoot(sheet)).toHaveText(['Cast']);
         await sound(page, sheet);
         await shot(page, '99-P19-player-tab');

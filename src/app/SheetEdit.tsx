@@ -10,14 +10,13 @@ import type { SheetCharacter } from '../core/characterSheet.ts';
 import { isGm, runCommand, type CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import { editCharacter, type CharacterChanges } from '../modules/characters/commands.ts';
-import { abilityKeys, holdsAbility } from '../modules/characters/creation.ts';
 import { movementOf, speedEditMarks } from '../modules/characters/movement.ts';
 import { acShown, combatFields, everySkill, skillsOf, type WornGear } from '../modules/characters/play.ts';
 import { attackFigures } from '../modules/characters/sheetCombat.ts';
 import { targetFigure } from '../modules/characters/skillOdds.ts';
 import { fieldInputsFrom, readFieldInputs, shortLabel, type FieldDefinition, type FieldInputs } from '../modules/characters/fields.ts';
 import { detailLines, detailsOf, nameTablesOf, PHYSICAL, type CharacterDetails } from '../modules/characters/kindredTables.ts';
-import { HP_MAX_FIELD, requestSheetChange, type SheetChange } from '../modules/characters/sheetChanges.ts';
+import { HP_MAX_FIELD, type SheetChange } from '../modules/characters/sheetChanges.ts';
 import { traitListsOf, traitLookup } from '../modules/characters/traitLists.ts';
 import { Dialog } from '../ui/Dialog.tsx';
 import { ListRow, RowList, ScoreRow, Stepper } from '../ui/parts.tsx';
@@ -26,13 +25,13 @@ import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { acStyleOf, attackStyleOption, characterFigures } from './fromSetting.ts';
 import { kindredOfCharacter, NameRoll } from './KindredTables.tsx';
 import { registry } from './services.ts';
+import { SCORE_LIMIT, SCORE_MOST, scoresOf, sendSheetChanges } from './sheetScores.ts';
 
 const LEVELS = Array.from({ length: 20 }, (_, i) => i + 1);
 
 const isPlainRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The highest score or Max HP a stepper goes to (the database takes 9999). */
-const SCORE_MOST = 99;
+/** The highest Max HP a stepper goes to (the database takes 9999). */
 const HP_MOST = 9999;
 
 /** "2 changes, 1 needs approval"; "1 change"; "No changes yet". */
@@ -87,14 +86,8 @@ export function SheetEdit({
   // A player's score or Max HP on an approved character goes to the GM (B6); the GM's, or a draft's, applies at once.
   const asks = !isGm(user, character.campaignId) && character.approval === 'approved';
   const figures = characterFigures(setting, character, fieldDefs);
-  const abilities = setting ? abilityKeys(setting.rulesSets) : [];
-  const abilityField = (key: string) => fieldDefs.find((f) => !f.hidden && holdsAbility(f.key, key));
-  const shownAbilities = abilities.filter((k) => abilityField(k));
   const saved = isPlainRecord(character.fields) ? character.fields : {};
-  const scoreNow = (k: string): number | null => {
-    const v = saved[abilityField(k)!.key];
-    return typeof v === 'number' ? v : null;
-  };
+  const { shown: shownAbilities, fieldOf: abilityField, now: scoreNow } = scoresOf(setting, fieldDefs, character.fields);
   const [scores, setScores] = useState<Record<string, number>>({});
   const [hpMax, setHpMax] = useState<number | null>(null);
   const [level, setLevel] = useState(character.level);
@@ -248,20 +241,15 @@ export function SheetEdit({
     setBusy(true);
     setError(null);
     if (asks) {
-      const sent: string[] = [];
-      for (const change of staged) {
-        const result = await runCommand(registry, db, user, requestSheetChange, { character, field: change.field, label: change.label, to: change.to });
-        if (!result.ok) {
-          setBusy(false);
-          // Never a silent close: what went before this one is with the GM, this one and the rest aren't.
-          setSentAlready(sent);
-          setScores((was) => Object.fromEntries(Object.entries(was).filter(([k]) => !sent.includes(abilityField(k)?.key ?? ''))));
-          if (sent.includes(HP_MAX_FIELD)) setHpMax(null);
-          return setError(sent.length > 0 ? `Sent to your GM: ${sent.map(labelOf).join(', ')}. Not sent: ${change.label} (${result.message})` : result.message);
-        }
-        sent.push(change.field);
-      }
+      const { sent, refused } = await sendSheetChanges(db, user, character, staged);
       setBusy(false);
+      if (refused) {
+        // Never a silent close: what went before this one is with the GM, this one and the rest aren't.
+        setSentAlready(sent);
+        setScores((was) => Object.fromEntries(Object.entries(was).filter(([k]) => !sent.includes(abilityField(k)?.key ?? ''))));
+        if (sent.includes(HP_MAX_FIELD)) setHpMax(null);
+        return setError(sent.length > 0 ? `Sent to your GM: ${sent.map(labelOf).join(', ')}. Not sent: ${refused.label} (${refused.message})` : refused.message);
+      }
       // The sheet says "Sent to your GM." in its own line: no toast (table 92-T, a confirmation).
       return onDone('Sent to your GM.');
     }
@@ -404,7 +392,7 @@ export function SheetEdit({
             min={1}
             max={SCORE_MOST}
             onChange={(next) => !busy && setScores((was) => ({ ...was, [openKey]: next }))}
-            onLimit={(side) => setError(side === 'min' ? 'A score is at least 1.' : `A score goes up to ${SCORE_MOST}.`)}
+            onLimit={(side) => setError(SCORE_LIMIT[side])}
           />
           <p className="auth__meta">{asks ? `Was ${scoreNow(openKey) ?? '—'}. Your GM approves it before it counts.` : `Was ${scoreNow(openKey) ?? '—'}.`}</p>
           <div className="dialog__actions">

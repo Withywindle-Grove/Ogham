@@ -5,10 +5,14 @@
 //               weapon, with a shield worn; an ability by itself with no pin; a thing hidden and pinned, with no act; the
 //               turning of the undead and a carried item's power, both pinned
 //   &left=long  long names on every kind, 999 of a thing
+//   &left=popup the things the one pop-up opens on (#1836; 99-P18, 100-P26): in hand the spear with two grips and a
+//               quality explained, a bow with two kinds of arrow, a rod with charges; pinned a draught, a wand, a stack;
+//               wielding the knife gives a warning
+//   &left=popuplong  the same pop-up on long names and words: two long grips, 999 of a draught, a wand with 0 charges
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const LEFT_FLAGS = ['ten', 'uses', 'long'] as const;
+export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong'] as const;
 export type LeftFlag = (typeof LEFT_FLAGS)[number];
 export const isLeftFlag = (flag: string | null): flag is LeftFlag => LEFT_FLAGS.some((f) => f === flag);
 
@@ -16,6 +20,8 @@ export const LONG_POWER = 'Song that calls the drowned bell-ringers of the Seven
 export const TURNING = 'Send back the restless';
 export const ITEM_POWER = 'Heron bell: Call the tide';
 export const LONG_THING = 'Stoppered flask of the elder weir-keeper’s bitter black moss draught';
+export const LONG_SPEAR = 'Hooked eel-spear of the Seven Drowned Cairns, twice reforged in barrow-bronze';
+export const LONG_WAND = 'Wand of the seven reeds that never bend in any wind';
 
 const ability = (name: string, count: number) => ({ name, note: 'Hold the lantern high and speak the name.', uses: { count, per: 'day' } });
 const trait = (key: string) => ({ kind: 'trait', key });
@@ -66,8 +72,33 @@ export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): vo
   if (flag === 'long') {
     abilities(ability(LONG_POWER, 999));
     play.pins = [spell('lady-lanterns'), trait(LONG_POWER)];
-    Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-p1-spear')!, { name: 'Hooked eel-spear of the Seven Drowned Cairns, twice reforged in barrow-bronze' });
+    Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-p1-spear')!, { name: LONG_SPEAR });
     line('draught', LONG_THING, { category: 'draught', qty: 999, stack: 999 });
-    line('wand', 'Wand of the seven reeds that never bend in any wind', { ...wand, charges_left: 999 });
+    line('wand', LONG_WAND, { ...wand, charges_left: 999 });
+  }
+  if (flag === 'popup' || flag === 'popuplong') {
+    const long = flag === 'popuplong';
+    const rules = world.tables.library_entries.find((e) => e.pack_id === 'pack-p1-fen' && e.kind === 'rulesSet')!.data as { itemQualities?: unknown[] };
+    rules.itemQualities = [...(rules.itemQualities ?? []), { name: 'Brace', text: 'Set the butt in the mud against a charge, and the hit does double damage.' }];
+    const spear = world.tables.inventory_lines.find((l) => l.id === 'line-p1-spear')!;
+    const grips = long
+      ? [{ id: 'one', name: 'One hand, the shield arm free' }, { id: 'two', name: 'Two hands, braced on the causeway', damage: '1d8' }]
+      : [{ id: 'one', name: 'One hand' }, { id: 'two', name: 'Two hands', damage: '1d8' }];
+    // The pack's own spear is the line's words and figures too, so both change.
+    const spearData = { ...(spear.item_data as object), weapon: { damage: '1d6', qualities: ['Melee', 'Brace', 'Long'], modes: { button: 'grip', list: grips } }, weaponTags: ['Melee'] };
+    Object.assign(spear, { ...(long ? { name: LONG_SPEAR } : {}), item_data: spearData });
+    world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-fen-item-reed-spear')!.data = spearData;
+    line('bow', 'Heron bow', { category: 'weapon', weight_coin: 30, equipped: true, pinned: false, item_data: { slot: 'hand', hands: 2, weapon: { damage: '1d6', qualities: ['Missile'], modes: { button: 'quiver', list: [{ id: 'reed', name: 'Reed arrows', draws: { itemId: 'reed-arrows' } }, { id: 'bone', name: 'Bone arrows', draws: { itemId: 'bone-arrows' } }] } } } });
+    line('reed-arrows', 'Reed arrows', { category: 'ammunition', qty: long ? 999 : 18, stack: 999, pinned: false, source_entry_id: 'reed-arrows' });
+    line('bone-arrows', 'Bone arrows', { category: 'ammunition', qty: 3, stack: 20, pinned: false, source_entry_id: 'bone-arrows' });
+    line('rod', 'Ember rod', { category: 'weapon', equipped: true, pinned: false, charges_left: 4, item_data: { slot: 'hand', weapon: { damage: '1d4', qualities: ['Melee'] }, charges: { initial: '2d4' }, description: 'The tip glows while a charge is in it.' } });
+    line('draught', long ? LONG_THING : 'Moss draught', {
+      category: 'draught', qty: long ? 999 : 2, stack: 999, source_pack_id: 'pack-p1-fen',
+      item_data: { description: 'Bitter and green. The drinker breathes under water for a turn.', source: 'p. 41', ...(long ? { notes: 'It keeps for one winter in a stoppered flask, and for two if the flask is sunk under the ice of the weir and never opened by moonlight.' } : {}) },
+    });
+    line('wand', long ? LONG_WAND : 'Wand of reeds', { category: 'wand', charges_left: long ? 0 : 3, source_pack_id: 'pack-p1-fen', item_data: { ...wand.item_data, description: 'Point it, and reeds grow thick about one creature.', fields: { Range: '60 paces' }, source: 'p. 44' } });
+    // Wielding the knife too gives the warning's card over its pop-up.
+    world.tables.library_entries.push({ id: 'entry-left-crowded', pack_id: 'pack-p1-fen', kind: 'hook', pack_entry_id: 'warn-crowded', name: 'warn-crowded', data: { id: 'warn-crowded', name: 'warn-crowded', kind: 'warn', when: 'equip', test: 'item.id == "eel-knife" and equipped.hand != null', message: 'The hands are full.', offer: 'swap' } });
+    line('spikes', 'Bog spikes', { qty: 12, stack: 20 });
   }
 }

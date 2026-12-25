@@ -2576,13 +2576,20 @@ if (p1Page && p1Head) {
   const awayFlag = new URLSearchParams(window.location.search).get('away');
   const awayPage = awayFlag ? await import('./layoutPlayerPage.ts') : null;
   if (awayPage?.isAwayFlag(awayFlag)) await awayPage.addAway(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), flag: awayFlag });
-  // &left=ten|uses|long with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
+  // &points=1|messy (#1844; layoutPlayerPage.ts): skill points on the class, for Edit.
+  const pointsFlag = new URLSearchParams(window.location.search).get('points');
+  if (pointsFlag === '1' || pointsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addPoints(world, { character: p1Id, flag: pointsFlag });
+  // &left=ten|uses|long|popup|popuplong with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
   const leftFlag = new URLSearchParams(window.location.search).get('left');
   const leftPage = leftFlag ? await import('./layoutPlayerLeft.ts') : null;
   if (leftPage?.isLeftFlag(leftFlag)) leftPage.addLeft(world, p1Id, leftFlag);
   const pinnedFlag = new URLSearchParams(window.location.search).get('pinned');
   const pinnedPage = pinnedFlag ? await import('./layoutPlayerPage.ts') : null;
   if (pinnedPage?.isPinnedFlag(pinnedFlag)) pinnedPage.addPinned(world, { actor: p1Id, flag: pinnedFlag });
+  // &details=1|long with ?p1=details (#1839; layoutDetails.ts): the ?new=player page's Details book.
+  const detailsFlag = new URLSearchParams(window.location.search).get('details');
+  const detailsPage = detailsFlag ? await import('./layoutDetails.ts') : null;
+  if (detailsPage?.isDetailsFlag(detailsFlag)) detailsPage.addDetails(world, { actor: p1Id, flag: detailsFlag });
   // &trapped=1|two|bare (#1697; 97-P36; layoutTrapAlert.ts): a trap caught him; `two`, and his player's other character;
   // `bare`, with no damage and no effect.
   const trapped = new URLSearchParams(window.location.search).get('trapped');
@@ -4218,6 +4225,10 @@ if (hooksRumours) await (await import('./layoutHooksRumours.ts')).addHooksRumour
 // &timer=running|paused|last|up|refused (#1687; layoutTimer.ts).
 const timerFlag = new URLSearchParams(window.location.search).get('timer');
 if (timerFlag) (await import('./layoutTimer.ts')).addTimer(world, campaign, timerFlag);
+
+// &added=1|spent|points|long|many (#1843; layoutAddedNotes.ts).
+const addedFlag = new URLSearchParams(window.location.search).get('added');
+if (addedFlag) await (await import('./layoutAddedNotes.ts')).addAddedNotes(world, { campaign, gm, sam, wren, flag: addedFlag });
 
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
