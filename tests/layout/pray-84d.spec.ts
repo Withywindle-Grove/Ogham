@@ -4,7 +4,7 @@
 // Lantern Warden praying for any spell of the whole list (3 a day at level 1, 2 at level 2), the long lantern's
 // 78-letter name, and Mire grip reversible, chosen at the cast; displeased, the saint with a 44-letter name withholds
 // level 2. At 1180 and 375 px, light and dark. Purposes, each a plain sentence:
-//   1. The Pray tile opens the Pray sheet, each level headed "Level 1, 3 a day"; displeased, the Notice says the saint
+//   1. Next rest's Pray opens the Pray sheet, each level headed "Level 1, 3 a day"; displeased, the Notice says the saint
 //      is displeased and level 2 reads "Level 2, withheld", its rows with no stepper and an ⓘ each.
 //   2. The foot's Same as today and Pray are one group: 56 px high, one width, whole inside the sheet; displeased, Pray
 //      alone, 56 px.
@@ -28,7 +28,7 @@ async function openPray(page: Page, scheme: 'light' | 'dark', pray: '1' | 'displ
   await page.getByRole('button', { name: /The Drowned Marches/ }).click();
   await page.evaluate(() => document.fonts.ready);
   await openTab(page, 'Magic');
-  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: /^Pray/ }).click();
+  await page.locator('.magic-rest').getByRole('button', { name: 'Pray' }).click();
   const sheet = page.getByRole('dialog', { name: 'Pray' });
   await expect(sheet).toBeVisible();
   return sheet;
