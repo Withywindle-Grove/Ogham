@@ -3,7 +3,7 @@
 // pack, only that hit points are at or under the mark. The GM has Dies there, while the character is not dead already.
 // Nothing dies by itself. The rounds of a dying rule, Helped and Not yet stay with fights.
 import { useRef } from 'react';
-import { runCommand, type CurrentUser } from '../../core/commands.ts';
+import { runCommand, type ChangeTarget, type CurrentUser } from '../../core/commands.ts';
 import type { MyCharacter } from '../../core/myCharacters.ts';
 import type { Db } from '../../core/supabase.ts';
 import { undoLatest } from '../../core/undo.ts';
@@ -21,7 +21,7 @@ import { SourceLine } from '../../ui/parts.tsx';
 import { useToast } from '../../ui/ToastHost.tsx';
 import { RuleEntries } from '../RuleChapter.tsx';
 import { registry } from '../services.ts';
-import { whyNotUndone } from '../undoWords.ts';
+import { answeredRow, undoAnswered, whyNotUndone } from '../undoWords.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -73,14 +73,15 @@ export function DownRule({ db, user, character, downAt, data, onClose }: { db: D
     if (!result.ok) return sayFailed(blocked.explain, show, result.message, button);
     data.onCharacterChanged();
     onClose();
+    const row = answeredRow(result);
     show({
       text: `${character.name} has died.`,
-      onUndo: () => void undoDies(),
+      onUndo: () => void undoDies(row),
     });
   }
 
-  async function undoDies() {
-    const notUndone = whyNotUndone(await undoLatest(registry, db, user, character.campaignId, characterDies.name, { table: 'actors', id: character.id }));
+  async function undoDies(row: ChangeTarget | null) {
+    const notUndone = whyNotUndone(await undoAnswered((on) => undoLatest(registry, db, user, character.campaignId, characterDies.name, on), row));
     data.onCharacterChanged();
     if (notUndone) show({ text: notUndone, error: true });
   }
