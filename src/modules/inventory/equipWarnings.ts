@@ -6,6 +6,7 @@
 import { listWords, withThe, withTheStart } from '../../core/nameWords.ts';
 import { namesIn, parseExpression, testHolds, type Value } from '../library/expression.ts';
 import { isAmmunition } from '../../core/useWords.ts';
+import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
@@ -106,7 +107,7 @@ export interface ClassForm {
   note: string;
 }
 
-const noteOf = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : '');
+const noteOf = (value: unknown) => plainTrimmed(value);
 
 /** A class's forms as the app reads them: each with an id and a name; anything else is left out. */
 export function formsOf(cls: Value): ClassForm[] {
@@ -312,7 +313,7 @@ export function equipBlocksApart(character: Value, item: Value, weaponRules: Val
   const raceRule = race?.weaponsAllowed;
   if (!race || !isRecord(raceRule) || allows(raceRule, item)) return [];
   const raceName = typeof race.name === 'string' && race.name ? race.name : 'Your kindred';
-  return [{ rule: `${raceName} can't use ${itemName}`, note: typeof raceRule.note === 'string' ? raceRule.note.trim() : '', why: '' }];
+  return [{ rule: `${raceName} can't use ${itemName}`, note: noteOf(raceRule.note), why: '' }];
 }
 
 /**
@@ -387,7 +388,7 @@ export function equipWarnings(hooks: readonly Record<string, unknown>[], names: 
       offer && typeof hook.test === 'string'
         ? [...new Set(namesIn(parseExpression(hook.test)).paths.filter((p) => p.startsWith('equipped.')).map((p) => p.split('.')[1]!))]
         : [];
-    warnings.push({ id, message: fill(typeof hook.message === 'string' ? hook.message : '', names as Record<string, Value>), offer, inTheWay });
+    warnings.push({ id, message: plainLinks(fill(typeof hook.message === 'string' ? hook.message : '', names as Record<string, Value>)), offer, inTheWay });
   }
   return { warnings, skipped };
 }

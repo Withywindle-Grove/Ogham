@@ -21,6 +21,7 @@ import { EntryPinStar } from './player/PlayerTraits.tsx';
 import { registry } from './services.ts';
 import { PowerSheet } from './SpellSheet.tsx';
 import { targetsWords } from './turnWords.ts';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 /** The character's turning at its level (RC-2's reader), its table read from the setting by id; null: it doesn't turn. */
 export function turningFor(setting: Pick<CampaignSetting, 'all'>, figures: Pick<ReturnType<typeof characterFigures>, 'klass'>, level: number): Turning | null {
@@ -36,7 +37,7 @@ export function turningFor(setting: Pick<CampaignSetting, 'all'>, figures: Pick<
  * die. Null when there is nothing to say.
  */
 export function TurnTargets({ turning }: { turning: Turning }) {
-  const lead = turning.targets === null ? turning.words : targetsWords(turning);
+  const lead = turning.targets === null ? plainLinks(turning.words) : targetsWords(turning);
   const die = turning.die ? dieOf(turning.die) : null;
   if (!lead && !turning.die) return null;
   return (

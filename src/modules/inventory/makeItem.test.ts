@@ -120,6 +120,18 @@ describe('copyFrom', () => {
 });
 
 describe('valuesOfLine', () => {
+  // Purpose (#2203): the form shows a link as its words; saved with the words unchanged, the link is still in the
+  // stored text; with other words, the typed ones are saved.
+  it('shows a link as its words, and keeps the link when the words are saved unchanged', () => {
+    const description = 'Cut from [[item:reed|a reed]] at dusk.';
+    const line = { name: 'Bone whistle', category: 'gear', weightCoin: 5, slots: null, qty: 1, details: { description } };
+    const form = valuesOfLine(line, rules);
+    expect(form.words).toBe('Cut from a reed at dusk.');
+    expect(checkMake(form, rules)).toMatchObject({ item: { details: { description } } });
+    expect(checkMake({ ...form, words: `${form.words} ` }, rules)).toMatchObject({ item: { details: { description } } });
+    expect(checkMake({ ...form, words: 'Cut at dawn.' }, rules)).toMatchObject({ item: { details: { description: 'Cut at dawn.' } } });
+  });
+
   it('fills the form from a made line again, and the form gives back what it made', () => {
     const made = checkMake(form({ type: 'weapon', damage: '1d6', weight: '5', value: '2 silver', words: 'Notched.' }), rules);
     if (!made.ok) throw new Error('not made');

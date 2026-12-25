@@ -7,12 +7,14 @@
 //   4. The rule on disfavour is the panel the patron's kind names, whole; with no name, or a panel this device does not
 //      hold or an option switched off, the magic chapter's own section; with neither, nothing.
 //   5. A spell the words name opens at the level of the patron's swap, also when an Update renamed the spell; else at 1.
+//   6. A patron with no printed entry keeps the links in its fields for the page's taps; the character's sheet, which
+//      draws no tap, gets their words (#2203).
 import { describe, expect, it } from 'vitest';
 import { patronWordsOf } from '../library/magicTabFields.ts';
 import type { CampaignSetting } from '../library/settingInPlay.ts';
 import { magicChapter } from './magicChapter.ts';
 import { disfavourRule, partsOf, patronPage, swapLevel } from './patronPage.ts';
-import { readPatron } from './patrons.ts';
+import { patronLadder, readPatron } from './patrons.ts';
 
 type Entry = { kind: string; packEntryId: string; name: string; packId: string; data: Record<string, unknown>; optionOff?: string };
 const entry = (kind: string, id: string, data: Record<string, unknown>, more: Partial<Entry> = {}): Entry => ({ kind, packEntryId: id, name: id, packId: 'fen', data, ...more });
@@ -55,6 +57,16 @@ describe('the patron’s page', () => {
     // The app's own sentence about the GM's approval is creation's, never the patron's words.
     expect(JSON.stringify(page)).not.toContain('approv');
     expect(pageOf({ title: 'The Grey Wader', followers: { alignments: ['Neutral'] } })).toEqual({ byname: 'The Grey Wader', leaves: [] });
+  });
+
+  it('6. keeps a link in a field for the page to draw as a tap; the sheet’s ladder has its words', () => {
+    const raw = 'Say [[spell:still-water|still water]].';
+    const data = { blurb: raw, prayer: raw, holyGarb: [{ atSpellLevel: 0, text: raw }], marks: [{ atSpellLevel: 1, text: raw }] };
+    const page = JSON.stringify(pageOf(data));
+    expect(page.split('[[spell:still-water|still water]]').length - 1).toBeGreaterThanOrEqual(3);
+    const ladder = patronLadder(readPatron({ packEntryId: 'heron', name: 'Old Heron', data }), 1, 'fen-cleric', names);
+    expect(ladder.lines[0]!.value).toBe('Say still water.');
+    expect(JSON.stringify(ladder)).not.toContain('[[');
   });
 });
 

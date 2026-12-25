@@ -49,6 +49,7 @@ import './ruleRows.css';
 import { ButtonGroup } from './ButtonGroup.tsx';
 import { Icon } from './icons.tsx';
 import { InfoWords } from './InfoWords.tsx';
+import { plainLinks } from '../modules/library/linkMarks.ts';
 
 export { fromSeveralPacks, switchChoices, type RuleChoice };
 
@@ -129,7 +130,7 @@ export function RuleChoiceSheet({
                   {choice.name}
                   {choice.id === defaultChoice && <span className="rule-sheet__default">, the book's default</span>}
                 </span>
-                {choice.notes && ' '}{choice.notes && <span className="rule-sheet__choice-notes">{choice.notes}</span>}
+                {choice.notes && ' '}{choice.notes && <span className="rule-sheet__choice-notes">{plainLinks(choice.notes)}</span>}
               </button>
             ))}
           </div>
@@ -939,7 +940,7 @@ export function RuleKeyCard({ topic, packs, startOpen = false }: { topic: string
                     {/* A choice an overlay brought to this pack's rule (of-1, extends). */}
                     {choice.pack && choice.pack !== pack.label && <span className="rule-sheet__default">, from {choice.pack}</span>}
                   </span>
-                  {choice.notes && <span className="rule-sheet__choice-notes">{choice.notes}</span>}
+                  {choice.notes && <span className="rule-sheet__choice-notes">{plainLinks(choice.notes)}</span>}
                 </button>
               ))}
             </div>

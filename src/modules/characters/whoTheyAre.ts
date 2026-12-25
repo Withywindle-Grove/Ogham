@@ -7,6 +7,7 @@ import { showFilled, type Filled } from '../library/fills.ts';
 import { layoutKeys } from '../library/optionGate.ts';
 import { ofKindByRef } from '../library/stack.ts';
 import { rowOf, tableOf, type CreationTable } from './kindredTables.ts';
+import { plainLinks, plainTrimmed } from '../library/linkMarks.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const top = (rulesSets: readonly Record<string, unknown>[], key: string): unknown => {
@@ -94,7 +95,7 @@ export function hpReroll(rulesSets: readonly Record<string, unknown>[]): HpRerol
   const raw = isRecord(block) ? block.reroll : undefined;
   if (!isRecord(raw) || typeof raw.atMost !== 'number' || !Number.isInteger(raw.atMost) || raw.atMost < 1) return null;
   const option = typeof raw.option === 'string' && raw.option.trim() ? raw.option.trim() : null;
-  return { atMost: raw.atMost, option, note: typeof raw.note === 'string' ? raw.note.trim() : '' };
+  return { atMost: raw.atMost, option, note: plainTrimmed(raw.note) };
 }
 
 /**
@@ -174,7 +175,7 @@ export function alignmentRows(choices: readonly string[], rulesSets: readonly Re
   const notes = top(rulesSets, 'alignmentNotes');
   const blurbs = top(rulesSets, 'alignmentBlurbs');
   const line = (from: unknown, name: string) => (isRecord(from) && typeof from[name] === 'string' ? String(from[name]).trim() : '');
-  return names.map((name) => ({ name, blurb: line(blurbs, name), note: line(notes, name) }));
+  return names.map((name) => ({ name, blurb: plainLinks(line(blurbs, name)), note: line(notes, name) }));
 }
 
 /**
@@ -228,7 +229,7 @@ export function alignmentProblem(limit: AlignmentLimit | null, alignment: string
 /** The alignment group's line: the pack's general note, else none. */
 export function alignmentLine(rulesSets: readonly Record<string, unknown>[]): string {
   const notes = top(rulesSets, 'alignmentNotes');
-  return isRecord(notes) && typeof notes.general === 'string' ? notes.general : '';
+  return isRecord(notes) ? plainTrimmed(notes.general) : '';
 }
 
 /**
@@ -267,7 +268,7 @@ export function derivedRows(fields: readonly { key: string; label: string; fill:
     .filter((f) => !f.hidden && typeof f.fill === 'string' && f.fill.trim() !== '')
     .map((f) => {
       const value = filledAt(filled, f.fill!);
-      const shown = value === undefined ? '' : showFilled(value).trim();
+      const shown = value === undefined ? '' : plainLinks(showFilled(value)).trim();
       const note = shown ? notes[f.fill!.trim()] : undefined;
       return { key: f.key, label: f.label, value: shown, ...(note ? { note } : {}) };
     });
