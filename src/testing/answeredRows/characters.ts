@@ -5,6 +5,7 @@ import { addCoin, giveCoin, removeCoin, spendCoin, takeCoin } from '../../module
 import { divideStash } from '../../modules/inventory/stashDivide.ts';
 import type { CarrierRef } from '../../modules/inventory/inventory.ts';
 import { editCharacter, type CharacterRef } from '../../modules/characters/commands.ts';
+import { characterDies } from '../../modules/characters/dies.ts';
 import { grantBonusHp, setHp } from '../../modules/characters/hp.ts';
 import { movePoints } from '../../modules/characters/movePoints.ts';
 import { redoCreation } from '../../modules/characters/redo.ts';
@@ -88,6 +89,8 @@ export const CHARACTER_ROW_CASES: RowCase[] = [
     return { character: wrenRef(w), hpCurrent: 5, bonusLeft: 1 };
   }),
   rowCase('a player takes bonus hit points', grantBonusHp, 'player', (w) => ({ character: wrenRef(w), amount: 3, source: { name: 'Eel blessing' }, ends: 'rest' as const })),
+  // Dies (#1828; the Down pop-up's toast, #1841): the character's own row.
+  rowCase('the GM marks a character dead', characterDies, 'gm', (w) => ({ character: wrenRef(w) })),
   rowCase("a player saves a detail of their character's", editCharacter, 'player', (w) => ({ character: wrenRef(w), changes: { notes: 'Owes the ferryman a favour.' } })),
   // Skill points moved after approval (PLT11, #1826): the character's own row.
   rowCase("a player moves their character's skill points", movePoints, 'player', (w) => {

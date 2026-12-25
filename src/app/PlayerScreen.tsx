@@ -1094,6 +1094,7 @@ export function PlayerScreen({
                   header: { db, campaignId: campaign.id, header: pageHeader, stored: onStore ? (storeTime?.scene ?? null) : undefined, setting, units: lightView.units, settings: lightView.settings, inMore: view && phone ? pageBanner : null },
                   map: { db, campaignId: campaign.id, characterId: character.id, scene: storeValue },
                   head: headProps,
+                  down: { setting, onCharacterChanged: sheetChanged },
                   vitals: vitalsProps,
                   left: { ...atHandProps, abilities: traitsProps },
                   level: { name: character.name, xp: ownXp, nextXp, waiting: level.waiting, experience },

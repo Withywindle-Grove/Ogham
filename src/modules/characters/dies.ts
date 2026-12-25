@@ -12,6 +12,8 @@ export const characterDies = defineCommand({
   name: 'character.die',
   describe: diesSentence,
   target: (input: { character: CharacterRef }) => input.character,
+  // The character's own row, where its toast's Undo looks (FX3-15; #1841).
+  wrote: (input) => ({ table: 'actors', id: input.character.id }),
   allowed: (user, character) => character.approval === 'approved' && !character.archived && isGm(user, character.campaignId),
   run: async (db, _user, input): Promise<CommandResult<CharacterRef>> => {
     const { error } = await db.rpc('character_dies', { actor: input.character.id });
