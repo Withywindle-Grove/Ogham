@@ -17,7 +17,7 @@ const spells: Record<string, Record<string, unknown>> = {
   'mend-wounds': { id: 'mend-wounds', name: 'Mend wounds', reversible: true, reversedName: 'Open wounds' },
 };
 
-const wenna = (over: Partial<MagicTabViewInput<never>> = {}): MagicTabViewInput<never> => ({
+const wenna = (over: Partial<MagicTabViewInput> = {}): MagicTabViewInput => ({
   klass: { id: 'fen-mage', spellcasting: { listId: 'fen-list', type: 'book', castingType: 'arcane', recover: 'restAndStudy', reverseAt: 'memorise' } },
   filled: { spellSlots: [3, 2] },
   play: { prepared: [...p('ward-of-the-fen', 2), ...p('glimmer', 1, 2), ...p('reed-whisper', 1)], spellsCast: { [castKey(1, 'glimmer')]: 1 }, chosen: null },
@@ -26,10 +26,11 @@ const wenna = (over: Partial<MagicTabViewInput<never>> = {}): MagicTabViewInput<
   patrons: [],
   spellData: (id) => spells[id] ?? null,
   classKeys: ['fen-mage', 'fen-list'],
+  turns: false,
   ...over,
 });
 
-const aldo = (over: Partial<MagicTabViewInput<never>> = {}): MagicTabViewInput<never> => ({
+const aldo = (over: Partial<MagicTabViewInput> = {}): MagicTabViewInput => ({
   klass: { id: 'lamp-priest', spellcasting: { listId: 'lamp-list', type: 'divine', castingType: 'divine', recover: 'prayer' } },
   filled: { spellSlots: [2] },
   play: { prepared: [...p('mend-wounds', 1, 2)], spellsCast: {}, chosen: null },
@@ -38,6 +39,7 @@ const aldo = (over: Partial<MagicTabViewInput<never>> = {}): MagicTabViewInput<n
   patrons: [{ packEntryId: 'lantern-saint', name: 'The Lantern Saint', data: { id: 'lantern-saint', name: 'The Lantern Saint' } }],
   spellData: (id) => spells[id] ?? null,
   classKeys: ['lamp-priest', 'lamp-list'],
+  turns: false,
   ...over,
 });
 
@@ -45,23 +47,26 @@ const book = (id: string, state: 'lost' | 'destroyed' | null) => ({ id, name: id
 const kinds = (view: { tiles: readonly { kind: string }[] }) => view.tiles.map((t) => t.kind);
 
 describe('the row of tiles by character (MGT6)', () => {
-  // Purpose (mgt-42): an arcane caster has Memorise, the books and Spellcasting, in that order, and nothing in trouble.
-  it('an arcane caster: Memorise, the books, Spellcasting', () => {
+  // Purpose (mgt-42): an arcane caster has Memorise, the books, Arcana and Spellcasting, in that order, and nothing in
+  // trouble.
+  it('an arcane caster: Memorise, the books, Arcana, Spellcasting', () => {
     const view = magicTabView(wenna());
     expect(view.kind).toBe('arcane');
-    expect(view.tiles).toEqual([{ kind: 'rest', button: 'memorise', trouble: null }, { kind: 'books', trouble: null }, { kind: 'spellcasting' }]);
+    expect(view.tiles).toEqual([{ kind: 'rest', button: 'memorise', trouble: null }, { kind: 'books', trouble: null }, { kind: 'arcana' }, { kind: 'spellcasting' }]);
   });
 
-  // Purpose (mgt-43): a divine caster with a patron has Pray, the patron and Spellcasting; with no patron, no patron tile.
-  it('a divine caster: Pray, the patron only where there is one, Spellcasting', () => {
+  // Purpose (mgt-43): a divine caster with a patron has Pray, the patron, Divinity and Spellcasting; with no patron, no
+  // patron tile.
+  it('a divine caster: Pray, the patron only where there is one, Divinity, Spellcasting', () => {
     const view = magicTabView(aldo({ standing: { favoured: true, spellsADay: [] } }));
     expect(view.kind).toBe('divine');
     expect(view.tiles).toEqual([
       { kind: 'rest', button: 'pray', trouble: null },
       { kind: 'patron', patron: expect.objectContaining({ id: 'lantern-saint', name: 'The Lantern Saint' }), favoured: true },
+      { kind: 'divinity' },
       { kind: 'spellcasting' },
     ]);
-    expect(kinds(magicTabView(aldo({ creation: {} })))).toEqual(['rest', 'spellcasting']);
+    expect(kinds(magicTabView(aldo({ creation: {} })))).toEqual(['rest', 'divinity', 'spellcasting']);
   });
 
   // Purpose (mgt-33): a displeased patron turns Pray and the patron red; a standing not read yet, or unreadable, says
@@ -100,15 +105,16 @@ describe('the row of tiles by character (MGT6)', () => {
     expect(lamp.tiles[1]).toEqual({ kind: 'prepare', button: 'memorise', sameAsToday: false, comes: [{ spell: 'glimmer', level: 1, count: 2 }] });
   });
 
-  // Purpose: the turning is the last tile only when its reader gives data, passed on as given; a turner with no spells
-  // yet has no tile of a caster's own beside it.
-  it('Turn the undead: only when given, and alone with Spellcasting for a turner with no spells', () => {
-    const turning = { die: 'd20' };
-    const view = magicTabView<typeof turning>({ ...(aldo() as MagicTabViewInput<typeof turning>), turning });
-    expect(view.tiles.at(-1)).toEqual({ kind: 'turnUndead', turning });
-    expect(kinds(magicTabView({ ...(aldo() as MagicTabViewInput<typeof turning>), turning: null }))).not.toContain('turnUndead');
-    const young = magicTabView<typeof turning>({ ...(aldo({ filled: {}, play: { prepared: [], spellsCast: {}, chosen: null } }) as MagicTabViewInput<typeof turning>), turning });
-    expect(kinds(young)).toEqual(['spellcasting', 'turnUndead']);
+  // Purpose (#2142): Divinity holds the turning, so every class that turns has it, once: a divine caster, a turner with
+  // no spells yet or no casting kind, and an arcane one, beside Arcana. No other class gets it.
+  it('Divinity for every class that turns, whatever its casting kind', () => {
+    const none = { filled: {}, play: { prepared: [], spellsCast: {}, chosen: null } };
+    expect(kinds(magicTabView(aldo({ turns: true })))).toEqual(['rest', 'patron', 'divinity', 'spellcasting']);
+    expect(kinds(magicTabView(aldo({ ...none, turns: true })))).toEqual(['divinity', 'spellcasting']);
+    expect(kinds(magicTabView(wenna({ turns: true })))).toEqual(['rest', 'books', 'arcana', 'divinity', 'spellcasting']);
+    const plain = { klass: { id: 'odd', spellcasting: { listId: 'fen-list' } } };
+    expect(kinds(magicTabView(wenna({ ...plain, turns: true })))).toEqual(['divinity', 'spellcasting', 'prepare']);
+    expect(kinds(magicTabView(wenna(plain)))).toEqual(['spellcasting', 'prepare']);
   });
 });
 
@@ -165,7 +171,7 @@ describe('the one list of prepared spells (MGT6)', () => {
   it('nothing prepared', () => {
     const view = magicTabView(wenna({ play: { prepared: [], spellsCast: {}, chosen: null } }));
     expect(view.rows).toEqual([]);
-    expect(kinds(view)).toEqual(['rest', 'books', 'spellcasting']);
+    expect(kinds(view)).toEqual(['rest', 'books', 'arcana', 'spellcasting']);
   });
 
   // Purpose: a reversible spell reads its other way: chosen at the cast by default (G-250), at memorising where the

@@ -7,14 +7,13 @@ import { MagicTiles } from '../app/MagicTiles.tsx';
 import type { Db } from '../core/supabase.ts';
 import type { CastingKind, MagicTabTile } from '../modules/characters/magicTabView.ts';
 import { readPatron } from '../modules/characters/patrons.ts';
-import type { Turning } from '../modules/characters/turning.ts';
 import { BookType } from '../ui/creation.tsx';
 import type { EmberKind } from '../ui/Embers.tsx';
 import { PinStar } from '../ui/parts.tsx';
 import { PreparedSpells, type PreparedSpell } from '../ui/PreparedSpells.tsx';
 
 type SpecimenPart = (props: { name: string; children: ReactNode }) => ReactElement;
-type Tile = MagicTabTile<Turning>;
+type Tile = MagicTabTile;
 
 const nothing = () => {};
 const NO_DB = null as unknown as Db;
@@ -38,7 +37,7 @@ const MESSY = [
 ];
 
 const Row = ({ kind, tiles }: { kind: CastingKind; tiles: Tile[] }) => (
-  <MagicTiles db={NO_DB} character={WREN} kind={kind} tiles={tiles} words={NO_WORDS} onPlayer={nothing} onRest={nothing} onBooks={nothing} onPatron={nothing} onSpellcasting={nothing} />
+  <MagicTiles db={NO_DB} character={WREN} kind={kind} tiles={tiles} words={NO_WORDS} onPlayer={nothing} onRest={nothing} onBooks={nothing} onPatron={nothing} onArcana={nothing} onDivinity={nothing} onSpellcasting={nothing} />
 );
 const List = ({ kind, spells }: { kind: EmberKind; spells: PreparedSpell[] }) => (
   <PreparedSpells spells={spells} kind={kind} star={(key) => <PinStar pinned={key === 'Hush'} name={key} onToggle={nothing} />} onOpen={nothing} onCast={nothing} />
@@ -47,14 +46,14 @@ const List = ({ kind, spells }: { kind: EmberKind; spells: PreparedSpell[] }) =>
 export function PreparedSpellsSpecimens({ Specimen }: { Specimen: SpecimenPart }) {
   return (
     <BookType>
-      <Specimen name="A mage's row (104-A1): the portrait in its blue glow, Memorise washed, then two quiet tiles">
-        <Row kind="arcane" tiles={[{ kind: 'rest', button: 'memorise', trouble: null }, { kind: 'books', trouble: null }, { kind: 'spellcasting' }]} />
+      <Specimen name="A mage's row (104-A1): the portrait in its blue glow, Memorise washed, then three quiet tiles">
+        <Row kind="arcane" tiles={[{ kind: 'rest', button: 'memorise', trouble: null }, { kind: 'books', trouble: null }, { kind: 'arcana' }, { kind: 'spellcasting' }]} />
       </Specimen>
       <Specimen name="A cleric's row (104-A2): gold, the patron in favour">
-        <Row kind="divine" tiles={[{ kind: 'rest', button: 'pray', trouble: null }, { kind: 'patron', patron: SAINT, favoured: true }, { kind: 'spellcasting' }]} />
+        <Row kind="divine" tiles={[{ kind: 'rest', button: 'pray', trouble: null }, { kind: 'patron', patron: SAINT, favoured: true }, { kind: 'divinity' }, { kind: 'spellcasting' }]} />
       </Specimen>
       <Specimen name="In disfavour (104-A4): Pray and the patron in red">
-        <Row kind="divine" tiles={[{ kind: 'rest', button: 'pray', trouble: 'displeased' }, { kind: 'patron', patron: SAINT, favoured: false }, { kind: 'spellcasting' }]} />
+        <Row kind="divine" tiles={[{ kind: 'rest', button: 'pray', trouble: 'displeased' }, { kind: 'patron', patron: SAINT, favoured: false }, { kind: 'divinity' }, { kind: 'spellcasting' }]} />
       </Specimen>
       <Specimen name="The prepared spells (104-A1): an ember a casting, one row grey with none left">
         <List kind="arcane" spells={FRAME} />

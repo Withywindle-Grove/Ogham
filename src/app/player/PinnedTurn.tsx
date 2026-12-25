@@ -69,7 +69,7 @@ export function pinnedTurningOf({ setting, figures, character, play }: Pick<Pinn
   return turning && play.pins.some((p) => p.kind === 'trait' && p.key === turning.name) ? turning : null;
 }
 
-/** The pinned Turn block (84-I1): its name and its Turn open the turning's pop-up, as the Magic tab's tile does (#2133). */
+/** The pinned Turn block (84-I1): its name and its Turn open the turning's pop-up, as Divinity's row does (#2133). */
 export function PinnedTurn({ db, user, input, turning }: { db: Db; user: CurrentUser; input: PinnedSpellsInput; turning: Turning }) {
   const { setting, character, play, onChanged } = input;
   const [open, setOpen] = useState(false);

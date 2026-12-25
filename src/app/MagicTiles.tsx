@@ -2,13 +2,12 @@
 // 2026-12-24): the character's portrait in their magic's glow, then one row of tiles. The data is `magicTabView`'s; the
 // words are here. Memorise or Pray alone is washed in the caster's colour (mgt-3, mgt-33); it turns red with the Patron
 // tile while the patron is displeased, or with the books' tile while one is lost or destroyed, and then says so in its
-// spoken name. Under the row, `MagicKeptTiles`: two tiles of the page before, until their own tickets draw their place.
+// spoken name. Under the row, `MagicKeptTiles`: a tile of the page before, until its own ticket draws its place.
 import type { ReactNode } from 'react';
 import type { Db } from '../core/supabase.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { CastingKind, MagicTabTile } from '../modules/characters/magicTabView.ts';
 import type { Patron } from '../modules/characters/patrons.ts';
-import type { Turning } from '../modules/characters/turning.ts';
 import { patronWordsOf, type PatronWordsFrom } from '../modules/library/magicTabFields.ts';
 import { Icon } from '../ui/icons.tsx';
 import { StackedButton, Switch } from '../ui/parts.tsx';
@@ -16,10 +15,8 @@ import { RaisedTile, RaisedTiles } from '../ui/RaisedTile.tsx';
 import { Tile, TileGrid } from '../ui/TileGrid.tsx';
 import { SPELL_BOOKS_TILE } from './magicTabWords.ts';
 import { Portrait } from './Portrait.tsx';
-import { TurnTargets } from './turnUndead.tsx';
-import { reachWords } from './turnWords.ts';
 
-type Tiles = readonly MagicTabTile<Turning>[];
+type Tiles = readonly MagicTabTile[];
 
 /** What a red tile says beside its word: never by colour alone (specs/magic-tab.md, Rules for the whole tab). */
 const TROUBLE = { displeased: 'in disfavour', lost: 'a spell book is lost', destroyed: 'a spell book is destroyed' } as const;
@@ -34,6 +31,8 @@ export function MagicTiles({
   onRest,
   onBooks,
   onPatron,
+  onArcana,
+  onDivinity,
   onSpellcasting,
 }: {
   db: Db;
@@ -48,6 +47,8 @@ export function MagicTiles({
   onRest: () => void;
   onBooks: () => void;
   onPatron: (patron: Patron) => void;
+  onArcana: () => void;
+  onDivinity: () => void;
   onSpellcasting: () => void;
 }) {
   return (
@@ -89,6 +90,10 @@ export function MagicTiles({
               />
             );
           }
+          case 'arcana':
+            return <RaisedTile key="arcana" tone="info" icon={<Icon name="pentacle" />} word="Arcana" onClick={onArcana} />;
+          case 'divinity':
+            return <RaisedTile key="divinity" tone="gold" icon={<Icon name="fire-shrine" />} word="Divinity" onClick={onDivinity} />;
           case 'spellcasting':
             return <RaisedTile key="spellcasting" icon={<Icon name="book-open" />} word="Spellcasting" onClick={onSpellcasting} />;
           default:
@@ -106,16 +111,15 @@ const chosenWords = (tile: Extract<MagicTabTile, { kind: 'prepare' }>) => {
 };
 
 /**
- * Two tiles of the page before, kept under the row as they were built, because page 104 draws no place for them yet:
- * **Next rest** (84-R1, 84-R2) for a class with no casting kind, the way to its Prepare sheet (#2145 draws its tile);
- * **Turn the undead** (84-B1) until Divinity holds it (#2142). Nothing where a character has neither.
+ * What stays of the page before, under the row as it was built, because page 104 draws no place for it yet: **Next rest**
+ * (84-R1, 84-R2) for a class with no casting kind, the way to its Prepare sheet (#2145 draws its tile). Nothing for
+ * another character.
  */
 export function MagicKeptTiles({
   tiles,
   restLine,
   onRest,
   onSameAsToday,
-  onTurn,
 }: {
   tiles: Tiles;
   /** Next rest's line in place of its count (fsr-9: "Ready at once. 2 slots empty" while the first spells are open). */
@@ -124,54 +128,25 @@ export function MagicKeptTiles({
   onRest: () => void;
   /** Same as today turned on again: the choice is dropped, so the next rest brings back today's spells. */
   onSameAsToday: () => void;
-  /** The turning's pop-up (`TurnSheet`, #2133). */
-  onTurn: () => void;
 }) {
-  const kept = tiles.filter((t) => t.kind === 'prepare' || t.kind === 'turnUndead');
-  if (kept.length === 0) return null;
+  const tile = tiles.find((t) => t.kind === 'prepare');
+  if (!tile) return null;
+  const line = restLine ?? (tile.sameAsToday ? null : chosenWords(tile));
+  const pray = tile.button === 'pray';
   return (
     <TileGrid label="More magic" className="magic-bento">
-      {kept.map((tile) => {
-        if (tile.kind === 'prepare') {
-          const line = restLine ?? (tile.sameAsToday ? null : chosenWords(tile));
-          const pray = tile.button === 'pray';
-          return (
-            <Tile
-              key="rest"
-              cols={2}
-              phone="full"
-              label="Next rest"
-              className="magic-rest"
-              figure={<Switch label="Same as today" on={tile.sameAsToday} onChange={(on) => (on ? onSameAsToday() : onRest())} />}
-              {...(line ? { line } : {})}
-            >
-              <span className="magic-tile__actions">
-                <StackedButton beside icon={pray ? 'sunrise' : 'night-sleep'} label={pray ? 'Pray' : 'Memorise'} aria-haspopup="dialog" onClick={onRest} />
-              </span>
-            </Tile>
-          );
-        }
-        // 84-B1: across the grid, the tap at the left, Turn at the right (two buttons side by side, never one inside
-        // the other). Both open the pop-up, where the use is spent.
-        const turning = tile.turning;
-        return (
-          <Tile key="turn" flush cols={4} phone="full" className="magic-tile magic-turn">
-            <button type="button" className="magic-tile__tap magic-turn__tap" aria-haspopup="dialog" onClick={onTurn}>
-              <span className="magic-tile__head">
-                <span className="tile__label">Turn the undead</span>
-                <Icon name="chevron" size={20} />
-              </span>
-              <span className="tile__figure">{reachWords(turning)}</span>
-              <span className="tile__line">
-                <TurnTargets turning={turning} />
-              </span>
-            </button>
-            <span className="magic-turn__action">
-              <StackedButton beside icon="sun" label="Turn" aria-haspopup="dialog" onClick={onTurn} />
-            </span>
-          </Tile>
-        );
-      })}
+      <Tile
+        cols={2}
+        phone="full"
+        label="Next rest"
+        className="magic-rest"
+        figure={<Switch label="Same as today" on={tile.sameAsToday} onChange={(on) => (on ? onSameAsToday() : onRest())} />}
+        {...(line ? { line } : {})}
+      >
+        <span className="magic-tile__actions">
+          <StackedButton beside icon={pray ? 'sunrise' : 'night-sleep'} label={pray ? 'Pray' : 'Memorise'} aria-haspopup="dialog" onClick={onRest} />
+        </span>
+      </Tile>
     </TileGrid>
   );
 }

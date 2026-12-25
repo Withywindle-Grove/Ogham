@@ -3,9 +3,9 @@
 // 2026-12-24). Rendered on the stand-in database with the real commands. Invented names only (hard rule 2): the Fen
 // Rules, Wenna a Reed-reader (an arcane book caster) and Brother Aldo a Lantern Warden (a divine caster serving the
 // Lantern Saint). Purposes:
-//   1. An arcane caster's page: the portrait, Memorise, Grimoire and Spellcasting, then the list; nothing of the page
-//      before (no Running now, no Spell save, no In memory, no caster chip, no rule buttons).
-//   2. A divine caster's page: the portrait, Pray, Patron and Spellcasting.
+//   1. An arcane caster's page: the portrait, Memorise, Grimoire, Arcana and Spellcasting, then the list; nothing of the
+//      page before (no Running now, no Spell save, no In memory, no caster chip, no rule buttons).
+//   2. A divine caster's page: the portrait, Pray, Patron, Divinity and Spellcasting.
 //   3. The portrait opens the Player tab; Memorise opens Memorise; Spellcasting opens the rules' book.
 //   4. A lost book turns Memorise and Grimoire red, and both say so in their spoken names.
 //   5. The list goes by level, then in the order prepared, a spell taken twice one row.
@@ -149,17 +149,17 @@ const castsStored = () => world.tables.character_play[0]!.spells_cast;
 const said = async (words: string) => (await screen.findByText(words)).closest('[role="status"]')!.textContent;
 
 describe('the row of tiles (104-A1, A2, Q1 to Q4)', () => {
-  it('an arcane caster: the portrait, Memorise, Grimoire, Spellcasting, and nothing of the page before', async () => {
+  it('an arcane caster: the portrait, Memorise, Grimoire, Arcana, Spellcasting, and nothing of the page before', async () => {
     await caster('arcane');
-    expect(tileNames()).toEqual(['Wenna Rook, open the Player tab', 'Memorise', 'Grimoire', 'Spellcasting']);
+    expect(tileNames()).toEqual(['Wenna Rook, open the Player tab', 'Memorise', 'Grimoire', 'Arcana', 'Spellcasting']);
     expect(document.querySelector('.caster-portrait--arcane')).not.toBeNull();
     for (const gone of ['Running now', 'Nothing running', 'Spell save', 'In memory today', 'Arcane caster', 'Magic rules', 'Spell lists', 'Next rest']) expect(screen.queryByText(gone)).toBeNull();
   });
 
-  it('a divine caster: the portrait, Pray, Patron, Spellcasting', async () => {
+  it('a divine caster: the portrait, Pray, Patron, Divinity, Spellcasting', async () => {
     await caster('divine');
     expect(await row().findByRole('button', { name: 'Patron, favoured' })).toBeTruthy();
-    expect(tileNames()).toEqual(['Brother Aldo, open the Player tab', 'Pray', 'Patron, favoured', 'Spellcasting']);
+    expect(tileNames()).toEqual(['Brother Aldo, open the Player tab', 'Pray', 'Patron, favoured', 'Divinity', 'Spellcasting']);
     expect(document.querySelector('.caster-portrait--divine')).not.toBeNull();
   });
 

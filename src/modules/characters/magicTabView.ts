@@ -1,7 +1,7 @@
 // The Magic tab's page as data (specs/magic-tab.md, MGT6, #2141; page 104, frames 104-A1 to A7, approved 2026-12-24):
 // the row of tiles by character, and every prepared spell as one list. Pure, beside magicView.ts's `magicTabLevels`,
 // which it composes with the other built readers (`slotsOf`, `patronOf`, `booksOf`, `nextReady`) and
-// never repeats. No words: the screens hold them. The turning tile's data comes from the turning reader (RC-2).
+// never repeats. No words: the screens hold them.
 import type { Filled } from '../library/fills.ts';
 import type { RuleText } from '../library/ruleText.ts';
 import { forClass, ruleTextFor } from './firstSpells.ts';
@@ -47,30 +47,32 @@ export interface MagicTabViewRow extends MagicTabRow {
 export type RestTrouble = 'displeased' | 'lost' | 'destroyed';
 
 /**
- * The tiles in reading order, after the portrait (mgt-42 to mgt-50). `prepare` and `turnUndead` are not on page 104:
- * they stand under the row as they were built, the first for a class with no casting kind (#2145 draws its tile), the
- * second until Divinity holds the turning (#2142).
+ * The tiles in reading order, after the portrait (mgt-42 to mgt-50). `prepare` is not on page 104: it stands under the
+ * row as it was built, for a class with no casting kind (#2145 draws its tile).
  */
-export type MagicTabTile<Turn = never> =
+export type MagicTabTile =
   /** Memorise or Pray, only for a caster with spell slots and a casting kind. */
   | { kind: 'rest'; button: 'memorise' | 'pray'; trouble: RestTrouble | null }
   /** An arcane caster's books. */
   | { kind: 'books'; trouble: 'lost' | 'destroyed' | null }
   /** A divine caster's patron (only with one in play); `favoured` null while the standing is not read, or unreadable. */
   | { kind: 'patron'; patron: Patron; favoured: boolean | null }
+  /** An arcane caster's activities (MGT11). */
+  | { kind: 'arcana' }
+  /** The turning, the divine powers and a divine caster's activities (MGT11). */
+  | { kind: 'divinity' }
   | { kind: 'spellcasting' }
   /** Next rest for a class with no casting kind: what it brings back, counted, and whether that is today's set. */
-  | { kind: 'prepare'; comes: SpellCount[]; sameAsToday: boolean; button: 'memorise' | 'pray' }
-  | { kind: 'turnUndead'; turning: Turn };
+  | { kind: 'prepare'; comes: SpellCount[]; sameAsToday: boolean; button: 'memorise' | 'pray' };
 
-export interface MagicTabView<Turn = never> {
+export interface MagicTabView {
   kind: CastingKind | null;
-  tiles: MagicTabTile<Turn>[];
+  tiles: MagicTabTile[];
   /** Every prepared spell, by level, then in the order prepared (mgt-44). */
   rows: MagicTabViewRow[];
 }
 
-export interface MagicTabViewInput<Turn = never> {
+export interface MagicTabViewInput {
   /** The class's data (its `spellcasting`), or null. */
   klass: Record<string, unknown> | null;
   /** The character's filled figures (`slotsOf` reads its spell slots). */
@@ -89,8 +91,8 @@ export interface MagicTabViewInput<Turn = never> {
   spellData: (spell: string) => Record<string, unknown> | null;
   /** The class's and list's ids, for a spell field that differs by class (`forClass`). */
   classKeys: readonly string[];
-  /** The turning tile's data (RC-2's reader), when the character turns at its level. */
-  turning?: Turn | null;
+  /** Whether the character turns at its level (RC-2's reader): Divinity is there then, whatever its casting kind. */
+  turns: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -160,7 +162,7 @@ export function reversedForm(data: Record<string, unknown>, classKeys: readonly 
  * The whole page as data (MGT6): the casting kind, the tiles by character (the table in the rulings, mgt-42 to mgt-50)
  * and the one list of prepared spells. No words: the screens hold them.
  */
-export function magicTabView<Turn = never>(input: MagicTabViewInput<Turn>): MagicTabView<Turn> {
+export function magicTabView(input: MagicTabViewInput): MagicTabView {
   const kind = castingKindOf(input.klass);
   const reverseAt = reverseAtOf(input.klass);
   const slots = slotsOf(input.filled);
@@ -188,13 +190,14 @@ export function magicTabView<Turn = never>(input: MagicTabViewInput<Turn>): Magi
   const states = booksOf(input.spellBook).map((book) => book.state);
   const book = kind !== 'arcane' ? null : states.includes('lost') ? 'lost' : states.includes('destroyed') ? 'destroyed' : null;
 
-  const tiles: MagicTabTile<Turn>[] = [];
+  const tiles: MagicTabTile[] = [];
   if (caster && kind) tiles.push({ kind: 'rest', button, trouble: book ?? (patron && standing?.favoured === false ? 'displeased' : null) });
   if (own && kind === 'arcane') tiles.push({ kind: 'books', trouble: book });
   if (patron) tiles.push({ kind: 'patron', patron, favoured: standing ? standing.favoured : null });
+  if (own && kind === 'arcane') tiles.push({ kind: 'arcana' });
+  if ((own && kind === 'divine') || input.turns) tiles.push({ kind: 'divinity' });
   tiles.push({ kind: 'spellcasting' });
   if (caster && !kind) tiles.push({ kind: 'prepare', comes: countSpells(nextReady(input.play)), sameAsToday: input.play.chosen === null, button });
-  if (input.turning !== undefined && input.turning !== null) tiles.push({ kind: 'turnUndead', turning: input.turning });
 
   return { kind, tiles, rows };
 }

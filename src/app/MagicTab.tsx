@@ -7,10 +7,11 @@ import { castClosesFirstSpells, castSpell, chooseSpells, firstSpellsOpen, uncast
 import { castingKindOf, magicTabView, type MagicTabViewRow } from '../modules/characters/magicTabView.ts';
 import { magicChapter } from '../modules/characters/magicChapter.ts';
 import { castKey } from '../modules/characters/magicState.ts';
-import { entryByRef } from '../modules/library/stack.ts';
+import { entryByRef, idsOfRef } from '../modules/library/stack.ts';
 import { patronOf, type Patron } from '../modules/characters/patrons.ts';
 import { prepareView } from '../modules/characters/magicView.ts';
 import { noPlayRow, slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
+import { divinePowersOf, listedActivities } from '../modules/characters/magicLists.ts';
 import { turnsAt } from '../modules/characters/turning.ts';
 import { BookType } from '../ui/creation.tsx';
 import { ListRow, RowList } from '../ui/parts.tsx';
@@ -20,10 +21,12 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import { patronWordsOf } from '../modules/library/magicTabFields.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
+import { denominationsOf } from '../modules/inventory/coinWords.ts';
 import type { CastLight } from '../modules/expedition/spellLight.ts';
 import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
+import { ArcanaDivinitySheet } from './ArcanaDivinity.tsx';
 import { PatronEntrySheet } from './PatronEntrySheet.tsx';
 import { useServesStanding } from './patronStandingRead.ts';
 import { MagicKeptTiles, MagicTiles } from './MagicTiles.tsx';
@@ -35,7 +38,7 @@ import { SpellBookSheet } from './SpellBookSheet.tsx';
 import { SpellcastingBook } from './SpellcastingBook.tsx';
 import { chooseAtOnce, nothingChosen } from './chooseWords.ts';
 import { SpellSheet } from './SpellSheet.tsx';
-import { turningFor, TurnSheet } from './turnUndead.tsx';
+import { turningFor } from './turnUndead.tsx';
 
 /** The spell's sheet, in its own file since RC-6; read here by the pinned spell's block At hand. */
 export { SpellSheet };
@@ -162,7 +165,7 @@ export function MagicTab({
   const play = usePlayNow(choiceOwner, row, false);
   const [open, setOpen] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
-  const [sheet, setSheet] = useState<null | { kind: 'rules'; at: string | null } | { kind: 'book' } | { kind: 'patron'; patron: Patron } | { kind: 'turn' }>(null);
+  const [sheet, setSheet] = useState<null | { kind: 'rules'; at: string | null } | { kind: 'book' } | { kind: 'patron'; patron: Patron } | { kind: 'arcana' | 'divinity' }>(null);
   const slots = slotsOf(figures.filled);
   const caster = !!figures.klass?.spellcasting && slots.some((n) => n > 0);
   // A spell's facts as the class reads them, shared with Prepare (`spellFacts`: the list's own range or duration, its
@@ -179,7 +182,7 @@ export function MagicTab({
   const casting: unknown = figures.klass?.spellcasting;
   const listId = typeof casting === 'object' && casting !== null && 'listId' in casting && typeof casting.listId === 'string' ? casting.listId : '';
   const classKeys = [character.classRef ?? '', listId].filter(Boolean);
-  // Turn the undead (RC-9): the class's turning at the character's level (RC-2's reader), else no tile.
+  // Turn the undead (RC-9): the class's turning at the character's level (RC-2's reader), a row of Divinity.
   const turning = turningFor(setting, figures, character.level);
   // The patron's standing: read only for a character with one.
   const patrons = setting.all.filter((e) => e.kind === 'patron');
@@ -196,7 +199,7 @@ export function MagicTab({
     standing,
     spellData: (spell) => entryByRef(spells, 'spell', spell)?.data ?? null,
     classKeys,
-    turning,
+    turns: turning !== null,
   });
   const choiceOf = (row: MagicTabViewRow) => facts.choiceOf(row.spell, row.level, row.inPack);
   // A spell memorised its reversed way is a row of its own (MP-2), keyed apart from its normal way's (`castKey`).
@@ -267,9 +270,11 @@ export function MagicTab({
             onRest={() => setPreparing(true)}
             onBooks={() => setSheet({ kind: 'book' })}
             onPatron={(served) => setSheet({ kind: 'patron', patron: served })}
+            onArcana={() => setSheet({ kind: 'arcana' })}
+            onDivinity={() => setSheet({ kind: 'divinity' })}
             onSpellcasting={() => setSheet({ kind: 'rules', at: null })}
           />
-          <MagicKeptTiles tiles={tiles} restLine={restLine} onRest={() => setPreparing(true)} onSameAsToday={() => void sameAsToday()} onTurn={() => setSheet({ kind: 'turn' })} />
+          <MagicKeptTiles tiles={tiles} restLine={restLine} onRest={() => setPreparing(true)} onSameAsToday={() => void sameAsToday()} />
           <section aria-labelledby="magic-spells">
             {/* No title on screen (104-A1); the heading stays for a screen reader. */}
             <h2 id="magic-spells" className="visually-hidden">
@@ -337,7 +342,21 @@ export function MagicTab({
       {sheet?.kind === 'patron' && (
         <PatronEntrySheet {...{ db, user, character, setting, figures, play, chapter, slots, standing, onChanged }} patron={sheet.patron} onRead={setStanding} onClose={() => setSheet(null)} />
       )}
-      {sheet?.kind === 'turn' && turning && <TurnSheet {...{ db, user, setting, character, play, turning, onChanged }} onClose={() => setSheet(null)} />}
+      {(sheet?.kind === 'arcana' || sheet?.kind === 'divinity') && (
+        <ArcanaDivinitySheet
+          {...{ db, user, setting, character, play, onChanged }}
+          kind={sheet.kind}
+          turning={sheet.kind === 'divinity' ? turning : null}
+          powers={sheet.kind === 'divinity' ? divinePowersOf(figures.klass, character.level, turning?.name ?? null) : []}
+          activities={
+            // An arcane caster's are in Arcana, though they turn too and so have Divinity.
+            sheet.kind === 'divinity' && kind === 'arcane'
+              ? []
+              : listedActivities(setting, { classIds: idsOfRef(setting.all, 'class', character.classRef), castingType: kind ?? '' }, denominationsOf(setting.rulesSets))
+          }
+          onClose={() => setSheet(null)}
+        />
+      )}
       {blocked.sheet}
     </>
   );

@@ -275,9 +275,6 @@
   /* A button across its tile (Memorise, Pray, Spellbook; magic-bento-18-dec, page 84, 84-R1): never wider than this, which
      binds only on a PC. */
   --tile-button-max: 320px;
-  /* A row's own big button (Cast, Turn; magic-bento-18-dec, 84-R1): 128 px wide, and at least 96 px on a phone (84-RP1). */
-  --row-button-width: 128px;
-  --row-button-width-phone: 96px;
   --prepared-cast-width: calc(112px * var(--text-scale, 1)); /* Cast on a prepared spell (104-A1, #2141) */
   --tab-bar: 62px;
   /* A Scene fact tile's narrowest (S4): its icon, padding and a 20 px value such as "On every move", whole on one line;

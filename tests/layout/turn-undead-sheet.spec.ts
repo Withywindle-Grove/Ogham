@@ -2,7 +2,7 @@
 // 2026-12-24). The world is layout.html's ?magic=1&embers=divine&magicTab=1&turning=1: Wren, a level 3 Lantern Warden
 // who sends back the restless by a d20 table, two uses a day, pinned At hand. At 1440, 1180, 1024, 820 and 375 px, light
 // and dark. Purposes, each a plain sentence:
-//   1. From the tile: the embers after the name, the die with "the number or higher", a line for each kind with its
+//   1. From Divinity, which opens it at once (#2142: it is all that this Divinity has): the embers after the name, the die with "the number or higher", a line for each kind with its
 //      number at the right (one that cannot be turned too), and Turn, the one accent, at the right of the foot.
 //   2. Turn closes the pop-up with no toast; with none left, Turn says why.
 //   3. From the pinned block on the Player tab the same pop-up writes the count in words (99-P19).
@@ -32,7 +32,7 @@ async function open(page: Page, scheme: Scheme, { turning = '1', tab = 'Magic' a
 }
 
 async function openSheet(page: Page) {
-  await page.locator('.magic-turn').getByRole('button', { name: 'Turn', exact: true }).click();
+  await page.getByRole('group', { name: 'Magic today' }).getByRole('button', { name: 'Divinity' }).click();
   return settled(page);
 }
 
@@ -87,7 +87,7 @@ for (const size of SIZES) {
     test.describe(`${size.width} px, ${scheme}`, () => {
       test.use({ viewport: size });
 
-      test(`1-2. from the tile: the die, each kind, Turn; none left says why (${at})`, async ({ page }) => {
+      test(`1-2. from Divinity: the die, each kind, Turn; none left says why (${at})`, async ({ page }) => {
         await open(page, scheme);
         const sheet = await openSheet(page);
         await expect(sheet).toHaveAccessibleName('Send back the restless, 2 of 2 left today');
