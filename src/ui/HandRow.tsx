@@ -8,7 +8,7 @@ import type { SetIconName } from './iconSet.ts';
 import { StackedButton, WarningLine } from './parts.tsx';
 
 export interface HandRowAct {
-  icon: SetIconName | null;
+  icon: IconName | SetIconName | null;
   /** The word on the button ("Cast"). */
   word: string;
   /** Its spoken name, the word and the thing ("Cast Marsh light"). */

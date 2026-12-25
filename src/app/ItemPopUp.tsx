@@ -47,6 +47,7 @@ export interface ItemPopUpPart {
 
 export function ItemPopUp({
   part,
+  draw = null,
   name,
   star,
   problem,
@@ -60,6 +61,8 @@ export function ItemPopUp({
   onClose,
 }: {
   part: ItemPopUpPart;
+  /** Draw, on a thing with a table of its own to use (100-P30; `useItemDraw`): how many rows it has, and its button. */
+  draw?: { count: string; act: HandRowAct } | null;
   name: string;
   star?: ReactNode;
   /** Worn or held against the rules: the reason. */
@@ -83,11 +86,28 @@ export function ItemPopUp({
   return (
     <ThingPopUp
       name={name}
-      icon={part.icon}
-      look={part.inHand ? 'weapon' : 'item'}
+      icon={draw && !part.inHand ? 'cards' : part.icon}
+      look={part.inHand ? 'weapon' : draw ? 'spell' : 'item'}
       star={star}
-      left={part.left}
-      act={act && <StackedButton icon={act.icon} label={act.word} aria-label={act.name} onClick={act.onAct} />}
+      left={
+        draw ? (
+          <>
+            {part.left}
+            {part.left && ', '}
+            {draw.count}
+          </>
+        ) : (
+          part.left
+        )
+      }
+      act={
+        (act || draw) && (
+          <>
+            {act && <StackedButton icon={act.icon} label={act.word} aria-label={act.name} onClick={act.onAct} />}
+            {draw && <StackedButton icon={draw.act.icon} label={draw.act.word} aria-label={draw.act.name} aria-haspopup="dialog" onClick={draw.act.onAct} />}
+          </>
+        )
+      }
       rolls={
         weapon && (
           <>

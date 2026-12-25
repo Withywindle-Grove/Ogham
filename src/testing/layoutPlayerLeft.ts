@@ -9,10 +9,14 @@
 //               quality explained, a bow with two kinds of arrow, a rod with charges; pinned a draught, a wand, a stack;
 //               wielding the knife gives a warning
 //   &left=popuplong  the same pop-up on long names and words: two long grips, 999 of a draught, a wand with 0 charges
+//   &left=draw  things with a table of their own (#1886; 100-P30 to P32): a deck of 18 cards, a bag with a die, a deck not
+//               known by its true name
+//   &left=drawlong  the same with long names, and 100 rows on d100 in the bag
+//   &left=drawfail  as draw, and one card's words can't be read
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong'] as const;
+export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'draw', 'drawlong', 'drawfail'] as const;
 export type LeftFlag = (typeof LEFT_FLAGS)[number];
 export const isLeftFlag = (flag: string | null): flag is LeftFlag => LEFT_FLAGS.some((f) => f === flag);
 
@@ -21,7 +25,12 @@ export const TURNING = 'Send back the restless';
 export const ITEM_POWER = 'Heron bell: Call the tide';
 export const LONG_THING = 'Stoppered flask of the elder weir-keeper’s bitter black moss draught';
 export const LONG_SPEAR = 'Hooked eel-spear of the Seven Drowned Cairns, twice reforged in barrow-bronze';
+export const LONG_CARD = 'The Lady of the Lanterns who waits below the seventh weir';
 export const LONG_WAND = 'Wand of the seven reeds that never bend in any wind';
+
+const CARDS = ['The Heron', 'The Ferryman', 'The Lantern', 'The Empty Boat', 'The Eel Queen', 'The Toll', 'The Weir', 'The Drowned Bell', 'The Reed Crown', 'The Ninth Oar', 'The Fog', 'The Two Sisters', 'The Broken Lock', 'The Salt Gate', 'The Guest', 'The Low Moon', 'The Net', 'The Last Candle'];
+const RANKS = ['King', 'Queen', 'Jack', 'Ten', 'Nine', 'Eight', 'Seven', 'Six', 'Five'];
+const FERRYMAN = 'A boat waits for you at the nearest water. It carries you and all who hold your hand to any shore that you have seen, one time only. The ferryman then asks you for the thing that you like best.';
 
 const ability = (name: string, count: number) => ({ name, note: 'Hold the lantern high and speak the name.', uses: { count, per: 'day' } });
 const trait = (key: string) => ({ kind: 'trait', key });
@@ -75,6 +84,30 @@ export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): vo
     Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-p1-spear')!, { name: LONG_SPEAR });
     line('draught', LONG_THING, { category: 'draught', qty: 999, stack: 999 });
     line('wand', LONG_WAND, { ...wand, charges_left: 999 });
+  }
+  if (flag === 'drawfail') {
+    const ask = world.db.rpc.bind(world.db) as (...args: unknown[]) => unknown;
+    const failing = (name: string, args?: { row_at?: number }, ...more: unknown[]) =>
+      name === 'item_table' && args?.row_at !== undefined ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) : ask(name, args, ...more);
+    Object.assign(world.db, { rpc: failing });
+  }
+  if (flag === 'draw' || flag === 'drawlong' || flag === 'drawfail') {
+    const long = flag === 'drawlong';
+    const entry = (kind: string, id: string, name: string, data: Record<string, unknown>) =>
+      world.tables.library_entries.push({ id: `entry-left-${id}`, pack_id: 'pack-p1-fen', kind, pack_entry_id: id, name, data: { id, name, ...data } });
+    const drawn = (id: string, name: string, table: Record<string, unknown>, words: string, more: Record<string, unknown> = {}) => {
+      entry('table', `${id}-rows`, `${name}: rows`, { uses: ['treasure.itemUse'], source: 'p. 61', ...table });
+      entry('item', id, name, { category: 'gear', refs: { tableId: `${id}-rows` }, description: words, source: 'p. 61' });
+      line(id, name, { source_pack_id: 'pack-p1-fen', source_entry_id: id, item_data: { description: words, source: 'p. 61' }, ...more });
+    };
+    const cards = CARDS.map((name, i) => ({ key: `${long && i === 1 ? LONG_CARD : name} (${RANKS[i % 9]} of ${i < 9 ? 'cups' : 'oars'})`, result: i === 1 ? FERRYMAN : `${name} does what it says at once.` }));
+    drawn('deck', long ? 'Deck of the drowned court that sits below the Seven Cairns' : 'Deck of the drowned court', { rows: cards }, 'Eighteen cards of oiled eelskin in a tin box. The faces move when nobody looks at them.');
+    const row = (n: number) => ({ min: n, max: n, cells: [n === 1 ? LONG_CARD : `Reed knot ${n}`, `It holds for ${n} turns.`] });
+    const bag = long
+      ? { die: 'd100', columns: ['Pulled', 'What it does'], rows: Array.from({ length: 100 }, (_, i) => row(i + 1)) }
+      : { die: 'd4', columns: ['Pulled', 'Weight'], rows: [{ min: 1, max: 2, cells: ['A wet boot (left)', 'Light'] }, { min: 3, max: 4, cells: ['A live eel', 'Heavy'] }] };
+    drawn('bag', 'Bog bag', bag, 'Something in it moves.');
+    drawn('veiled', 'Deck of drowned moons', { rows: cards }, 'Damp cards.', { name: 'Damp cards', identified: false });
   }
   if (flag === 'popup' || flag === 'popuplong') {
     const long = flag === 'popuplong';

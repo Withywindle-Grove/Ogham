@@ -30,7 +30,7 @@ export function ThingPopUp({
   onClose,
 }: {
   name: string;
-  icon: SetIconName | 'gem';
+  icon: SetIconName | 'gem' | 'cards';
   /** The icon's colour: a spell's blue, a power's gold, a weapon in hand's ink, every other thing's quiet. */
   look: 'spell' | 'power' | 'weapon' | 'item';
   /** Marks right after the name (the Magic tab's embers), with `said`, their words in the spoken name. */
