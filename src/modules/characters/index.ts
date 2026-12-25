@@ -22,6 +22,7 @@ import { clearPortrait, setPortrait } from './portraits.ts';
 import { setSpellBook } from './spellBook.ts';
 import { redoCreation } from './redo.ts';
 import { SHEET_CHANGE_COMMANDS } from './sheetChanges.ts';
+import { CHARACTER_SWITCH_COMMANDS } from './characterSwitch.ts';
 import { FINDS_SEEN_COMMANDS } from './findsSeen.ts';
 import { PARTY_XP_COMMANDS } from './partyXp.ts';
 import { LEVEL_UP_DATA_COMMANDS } from './levelUpData.ts';
@@ -59,6 +60,7 @@ export function registerCharacters(registry: CommandRegistry): void {
     pinToAtHand,
     movePin,
     ...SHEET_CHANGE_COMMANDS,
+    ...CHARACTER_SWITCH_COMMANDS,
     ...FINDS_SEEN_COMMANDS,
     ...PARTY_XP_COMMANDS,
     ...LEVEL_UP_DATA_COMMANDS,

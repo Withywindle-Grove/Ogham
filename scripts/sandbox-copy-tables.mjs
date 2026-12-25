@@ -167,6 +167,8 @@ export const SKIP_TABLES = [
   // into one account, which may have one at a time and would read every player's.
   'scene_suggestions',
   'scene_suggestions_put_away',
+  // PM4 of the Player tab (#1827): a player's request to switch characters, which the GM answers or the expedition ends.
+  'character_switches',
 ];
 
 /**

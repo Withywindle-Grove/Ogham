@@ -151,6 +151,7 @@ import { archiveHook, putNoticeAway } from '../modules/expedition/playerMarks.ts
 import { addPictureCopy, hidePicture, putPictureAway, showPicture, type PicturedEntry } from '../modules/expedition/pictureShows.ts';
 import { writePlayerNotes } from '../modules/expedition/playerNotes.ts';
 import { passOnSceneSuggestion, putAwaySceneSuggestion, sendSceneSuggestion } from '../modules/expedition/sceneSuggestions.ts';
+import { approveCharacterSwitch, refuseCharacterSwitch, takeBackCharacterSwitch, type CharacterSwitch } from '../modules/characters/characterSwitch.ts';
 import { callSceneVote, castSceneBallot, endSceneVote, type SceneVoteRef } from '../modules/expedition/sceneVotes.ts';
 import { goOnTimer, pauseTimer, setVoteLength, startTimer, stopTimer } from '../modules/expedition/timers.ts';
 import { readMessages, sendMessages } from '../modules/messages/messages.ts';
@@ -261,6 +262,8 @@ export interface CaseWorld {
   freshTimer(state: 'none' | 'running' | 'paused'): Promise<string>;
   /** Player B's suggestion to wait until dusk, in a fresh caller's campaign (M8 part 2 of the Scene build, #1661): with the caller, Player A. */
   freshSceneSuggestion(): Promise<{ id: string; campaignId: string; caller: CharacterRef }>;
+  /** Player A's request to play another of their characters, waiting, in a fresh campaign on an expedition (PM4 of the Player tab, #1827). */
+  freshCharacterSwitch(): Promise<CharacterSwitch>;
   /** A note this person just wrote. */
   freshNote(by: 'gm' | 'playerA' | 'playerB'): Promise<{ id: string; campaignId: string; authorUserId: string | null }>;
   /** Wren's or Ash's items, or the campaign's Party stash. */
@@ -557,6 +560,9 @@ const onSuggestion = (as: 'writer' | 'caller' | 'neither') => async (w: CaseWorl
   const { id, campaignId, caller } = await w.freshSceneSuggestion();
   return { suggestion: { id, campaignId, mine: as === 'writer' }, caller: as === 'caller' ? caller : null };
 };
+
+/** Player A's request to switch characters, waiting for the GM (#1827). */
+const askedSwitch = async (w: CaseWorld) => ({ request: await w.freshCharacterSwitch() });
 
 /** One level with no doors to send, as map.sendDoorsOfLevels takes it. */
 const doorsOfOne = ({ campaignId, gridId }: { campaignId: string; gridId: string }) => ({ campaignId, levels: [{ gridId, ties: [], ways: {} }] });
@@ -1771,6 +1777,18 @@ export const permissionCases: PermissionCase[] = [
   rule('the caller can put a suggestion away', 'playerA', putAwaySceneSuggestion, onSuggestion('caller'), true),
   rule('the GM can put a suggestion away', 'gm', putAwaySceneSuggestion, onSuggestion('neither'), true),
   rule("an outsider can't put a suggestion away", 'outsider', putAwaySceneSuggestion, onSuggestion('neither'), false),
+  // A request to switch characters (PM4 of the Player tab, #1827): its player takes it back, the GM answers it.
+  rule('a player can take back their own request to switch', 'playerA', takeBackCharacterSwitch, askedSwitch, true),
+  rule("another player can't take a request to switch back", 'playerB', takeBackCharacterSwitch, askedSwitch, false),
+  rule("the GM can't take a request to switch back", 'gm', takeBackCharacterSwitch, askedSwitch, false),
+  rule("an outsider can't take a request to switch back", 'outsider', takeBackCharacterSwitch, askedSwitch, false),
+  rule('the GM can say yes to a switch', 'gm', approveCharacterSwitch, askedSwitch, true),
+  rule("a player can't say yes to their own switch", 'playerA', approveCharacterSwitch, askedSwitch, false),
+  rule("another player can't say yes to a switch", 'playerB', approveCharacterSwitch, askedSwitch, false),
+  rule("an outsider can't say yes to a switch", 'outsider', approveCharacterSwitch, askedSwitch, false),
+  rule('the GM can say no to a switch', 'gm', refuseCharacterSwitch, askedSwitch, true),
+  rule("a player can't say no to a switch", 'playerA', refuseCharacterSwitch, askedSwitch, false),
+  rule("an outsider can't say no to a switch", 'outsider', refuseCharacterSwitch, askedSwitch, false),
   // Votes and secret ballots (M8 of the Scene build, #1660): the caller alone calls, a player votes, whoever reads it ends it.
   rule('the caller can call a vote', 'playerA', callSceneVote, askTheParty, true),
   rule("a player who isn't the caller can't call a vote", 'playerB', callSceneVote, askTheParty, false),

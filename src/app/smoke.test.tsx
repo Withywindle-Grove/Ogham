@@ -1296,6 +1296,40 @@ describe('invites', () => {
     expect(await screen.findByText('Reed is now your active character.')).toBeTruthy();
   });
 
+  // Purpose: on an expedition both places a player switches from (the toast's "Play as Reed" and a tap on a character in Your characters) say in plain words that the GM was asked, and the character they play stays (#1827).
+  it('on an expedition, "Play as <name>" and a tap in Your characters both say the request went to the GM, and nothing switches', async () => {
+    const { me, campaign } = fillWorld();
+    Object.assign(world.tables.campaigns.find((c) => c.id === campaign)!, { settings: { characterApproval: false } });
+    const ash = world.addCharacter(campaign, 'Ash', { ownerId: me });
+    world.addMember(campaign, me, 'player', ash);
+    const moss = world.addCharacter(campaign, 'Moss', { ownerId: me });
+    const reed = world.addCharacter(campaign, 'Reed', { ownerId: me, approval: 'draft' });
+    Object.assign(world.tables.actors.find((a) => a.id === reed)!, { fields: { STR: 12 }, classes: [{ classRef: 'lantern-warden', level: 1, xp: 0 }], creation: { method: null, rolled: { STR: 12 }, scores: { STR: 12 } } });
+    const at = new Date().toISOString();
+    world.tables.expeditions.push({
+      id: 'expedition-1', campaign_id: campaign, session_id: null, mode: 'dungeon', started_at: 0, ended_at: null, who_went: [], summary: null, started_by: null, undone: false, version: 1, created_at: at, updated_at: at,
+    });
+    world.signInAs(me);
+    const user = openApp();
+    const waiting = () => world.tables.character_switches.filter((s) => s.status === 'waiting').map((s) => s.actor_id);
+    const playing = () => world.tables.members.find((m) => m.user_id === me && m.campaign_id === campaign)!.active_actor_id;
+    const toMyCharacters = async () => {
+      await user.click(await screen.findByRole('button', { name: /^(Menu|Character options)$/ }));
+      await user.click(screen.getByRole('button', { name: 'Your characters' }));
+    };
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
+    await toMyCharacters();
+    await user.click(await screen.findByRole('button', { name: 'Open Moss' }));
+    expect(await screen.findByText('Request to play Moss sent to your GM.')).toBeTruthy();
+    expect([waiting(), playing()]).toEqual([[moss], ash]);
+    // The list stays open, so the next character is one tap away.
+    await user.click(await screen.findByRole('button', { name: 'Open Reed' }));
+    await user.click((await screen.findAllByRole('button', { name: 'Add to the party' }))[0]!);
+    await user.click(await screen.findByRole('button', { name: 'Play as Reed' }));
+    expect(await screen.findByText('Request to play Reed sent to your GM.')).toBeTruthy();
+    expect([waiting(), playing()]).toEqual([[reed], ash]);
+  });
+
   // Purpose: a player's first character becomes active by itself, so its toast offers no "Play as" (walk fix, ruled 2026-11-12).
   it('a first character that joins at once has no "Play as" on its toast', async () => {
     const { me, campaign } = fillWorld();

@@ -51,6 +51,9 @@ Every change goes through one of these commands, which checks `can(user, command
 | `character.setSpells` | simple | GM: the GM can set any character's spells | Player A: a player can't set their own character's spells the GM's way<br>Player B: a player can't set someone else's spells |
 | `character.uncastSpell` | simple | Player A: a player can undo a cast of their own character | Outsider: an outsider can't undo a cast |
 | `character.useAbility` | verbose | Player A: a player can mark a use of their own character’s ability | Player B: a player can't mark a use of someone else's ability<br>Outsider: an outsider can't mark a use |
+| `characterSwitch.approve` | simple | GM: the GM can say yes to a switch | Player A: a player can't say yes to their own switch<br>Player B: another player can't say yes to a switch<br>Outsider: an outsider can't say yes to a switch |
+| `characterSwitch.refuse` | simple | GM: the GM can say no to a switch | Player A: a player can't say no to a switch<br>Outsider: an outsider can't say no to a switch |
+| `characterSwitch.takeBack` | simple | Player A: a player can take back their own request to switch | Player B: another player can't take a request to switch back<br>GM: the GM can't take a request to switch back<br>Outsider: an outsider can't take a request to switch back |
 | `check.again` | verbose | GM: the GM can check again | Player B: a player can't check again |
 | `check.dismiss` | simple | GM: the GM can dismiss a due encounter check | Player A: a player can't dismiss a due encounter check<br>Outsider: an outsider can't dismiss a due encounter check |
 | `check.now` | simple | GM: the GM can check now | Player B: a player can't check now |
