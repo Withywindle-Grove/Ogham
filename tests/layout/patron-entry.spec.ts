@@ -1,12 +1,10 @@
-// The patron's whole entry (loop 9a, RC-8 #986; spec magic-tab-read-and-cast, Solution "The patron's entry"; page 84,
-// frame 84-N4, approved 2026-12-10; mt-36, mt-37). The world is layout.html's
+// The page of a patron whose pack gives its fields and no printed entry (specs/magic-tab.md, MGT12, #2136; in the look of
+// page 104, 104-F1 and Q21, which replace 84-N4). The world is layout.html's
 // ?magic=1&embers=divine&magicTab=1&patronEntry=1: Wren, a divine Lantern Warden serving the Lantern Saint of the
 // Drowned Abbey Bells (a 44-letter name), whose entry holds a long title, garb by tier, strictures, prayer, two swapped
 // spells (one with a 78-letter name) and a mark. At 1180 and 375 px, light and dark. Purposes, each a plain sentence:
-//   1. The whole Serves tile is one 44 px tap; it opens the patron's pop-up, whose Full entry › opens the patron's
-//      entry as a sheet named for the patron (MP-5 #993).
-//   2. The entry reads in the book format, in the pack's words: the title line, the headings, and the source line
-//      naming the pack last.
+//   1. The whole Serves tile is one 44 px tap; it opens the patron's page, named for the patron.
+//   2. The page reads in the pack's words: the title line, the fields, and the source line naming the pack last.
 //   3. Its plain ✕ is a 44 px target and closes it, back to the tab.
 //   4. The long name, title and spell names wrap inside the sheet; nothing spills sideways, and the layout and
 //      accessibility checks find nothing.
@@ -43,7 +41,7 @@ for (const size of SIZES) {
     test.describe(`${size.name} ${scheme}`, () => {
       test.use({ viewport: { width: size.width, height: size.height } });
 
-      test(`1-4. Serves opens the patron's whole entry, in the book format, closed by ✕ (${size.name}, ${scheme})`, async ({ page }) => {
+      test(`1-4. Serves opens the patron's page, its fields in the pack's words, closed by ✕ (${size.name}, ${scheme})`, async ({ page }) => {
         await openMagic(page, scheme);
 
         // 1. The whole tile is the tap.
@@ -51,9 +49,6 @@ for (const size of SIZES) {
         await expect(tile).toContainText(NAME);
         await expectTarget(tile, 'the Serves tile');
         await tile.click();
-        // The tile opens the patron's pop-up (MP-5, 84-N1b); its Full entry › opens the whole entry in its place.
-        await page.getByRole('dialog', { name: NAME }).getByRole('button', { name: 'Full entry ›' }).click();
-        await expect(page.getByRole('button', { name: 'Full entry ›' })).toHaveCount(0);
         const sheet = page.getByRole('dialog', { name: NAME });
         await expect(sheet).toBeVisible();
         await sheet.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));

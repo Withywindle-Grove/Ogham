@@ -30,10 +30,23 @@ export async function readStandingDated(db: Db, character: { id: string; campaig
   return { standing, since: standing && !standing.favoured ? sinceWords(standing.since, setting, settings) : null };
 }
 
+/** The standing read afresh as the patron's page opens; `onRead` takes it (the tab's setter, so the tile follows). */
+export function usePatronStanding(db: Db, actorId: string, onRead: (standing: PatronStanding | null) => void) {
+  useEffect(() => {
+    let live = true;
+    void loadStanding(db, actorId).then((read) => live && onRead(read));
+    return () => {
+      live = false;
+    };
+    // Read once as it opens; a new setter needn't start it again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db, actorId]);
+}
+
 /**
  * The Serves tile's standing (MP-5; the mask beside the name): read once the tab opens, only where the tile shows
  * (`enabled`), so a caster with no patron costs no read. Undefined while it reads, null if unreadable (no mask). Its
- * setter takes the pop-up's fresher read, so the tile's mask follows.
+ * setter takes the patron's page's fresher read, so the tile's mask follows.
  */
 export function useServesStanding(db: Db, actorId: string, enabled: boolean): [PatronStanding | null | undefined, (standing: PatronStanding | null) => void] {
   const [standing, setStanding] = useState<PatronStanding | null | undefined>(undefined);

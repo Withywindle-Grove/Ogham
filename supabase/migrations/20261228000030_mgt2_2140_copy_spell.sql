@@ -26,7 +26,7 @@
 --   Lock order (#2183): the character's row, then its books, then the thing's line.
 -- Undo of a scroll used up is as item.use has it: a stack goes up by one while nothing else changed it, and the last one
 -- comes back as it was.
--- Builds on 20261228000010 (the books, the failures, grimoire.book_in_hand) and 20261228000020 (private.entry_in_play).
+-- Builds on 20261228000010 (the books, the failures, grimoire.book_in_hand) and 20261228000020 (private.entry_of_ref).
 -- Tests: supabase/tests/mgt2-2140-copy-spell.test.ts, src/testing/scenarios/copySpell.scenario.ts.
 -- Adds functions, triggers, two update rules with their column grants, one read rule, and rows in logged_commands,
 -- undoable_makings and undoable_deletions. Replaces no function. Drops, renames and deletes nothing.
@@ -43,7 +43,7 @@ declare
   steps text[];
   is_on boolean;
 begin
-  data := coalesce(base, private.entry_in_play(campaign, of_kind, ref),
+  data := coalesce(base, private.entry_of_ref(campaign, of_kind, ref),
     (select e.data from private.entries_named(campaign, of_kind, ref) e order by e.pack_id::text limit 1));
   sure := data is not null;
   if data is null then
@@ -151,9 +151,9 @@ language sql stable security definer set search_path = '' as $$
       (select case when jsonb_typeof(e.data -> 'lists') = 'object' then (
           select e.data -> 'lists' ->> k.key from unnest(list_keys) with ordinality k(key, n)
           where jsonb_typeof(e.data -> 'lists' -> k.key) = 'number' order by k.n limit 1) end
-        from (select private.entry_in_play(campaign, 'spell', spell) as data) e),
+        from (select private.entry_of_ref(campaign, 'spell', spell) as data) e),
       (select case when jsonb_typeof(e.data -> 'level') = 'number' then e.data ->> 'level' end
-        from (select private.entry_in_play(campaign, 'spell', spell) as data) e)
+        from (select private.entry_of_ref(campaign, 'spell', spell) as data) e)
     ) as said
   ) l where l.said ~ '^\d{1,3}$';
 $$;

@@ -1,7 +1,7 @@
 // The mage's own spell books (specs/magic-tab.md, MGT9, #998; page 104, frames 104-D1 to D4 and Q9, the tablet approved
 // by Francis 2026-12-24): a box for each book, its spells by level. From the Magic tab's Spellbook button, until the
 // tab's page is rebuilt (#2141).
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CurrentUser } from '../core/commands.ts';
 import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
@@ -9,22 +9,22 @@ import { raceAsPlayed } from '../modules/characters/creation.ts';
 import { magicOf, type MagicRow } from '../modules/characters/magic.ts';
 import { magicChapter } from '../modules/characters/magicChapter.ts';
 import { castingKindOf } from '../modules/characters/magicTabView.ts';
-import { slotsOf, type CharacterPlay } from '../modules/characters/playState.ts';
-import { booksOf } from '../modules/characters/spellBook.ts';
-import { bookCapAt, spellBookRuleOf } from '../modules/characters/spellBookRule.ts';
+import type { CharacterPlay } from '../modules/characters/playState.ts';
 import { bookPages, type BookPage } from '../modules/characters/spellBookView.ts';
-import { classAsCast } from '../modules/characters/spellListPick.ts';
 import { tablesOf } from '../modules/expedition/placeRules.ts';
+import type { InventoryLine } from '../modules/inventory/inventory.ts';
+import { scrollCopyOf } from '../modules/library/magicTabFields.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
-import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { entryByRef } from '../modules/library/stack.ts';
 import { BookTypeScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { tappedButton } from '../ui/onScreen.ts';
 import { StackedButton } from '../ui/parts.tsx';
+import { CopyList, CopyRoll, type CopyPick } from './CopySpell.tsx';
 import { useDowntimeNotYet } from './downtimeNotYet.tsx';
-import { scoresOf, type characterFigures } from './fromSetting.ts';
+import type { characterFigures } from './fromSetting.ts';
 import { MagicRulesSheet } from './MagicRulesSheet.tsx';
+import { spellBookSource, type SpellBookSource } from './spellBookSource.ts';
 import { spellFacts } from './spellFacts.ts';
 import { SpellSheet } from './SpellSheet.tsx';
 import { useCreationSplit } from './useWide.ts';
@@ -38,8 +38,9 @@ const ABOUT_BOOKS = /\bspell ?books?\b/i;
 
 /**
  * The spell books (104-D1): no title; the rule's book icon and the ✕ stand in the first row, over the last column's
- * first box. One book is one column; two or more fill two columns, left, right, left, right; a phone has one. The place
- * under the shorter column is Copy's (#999). A row opens the spell, to read (MGT5: from a book there is no Cast).
+ * first box. One book is one column; two or more fill two columns, left, right, left, right; a phone has one. Copy
+ * a spell stands under the shorter column (mgt-65), where the class's rules let it copy (MGT10): its list, then its roll,
+ * take the books' place, and each ✕ goes one step back. A row opens the spell, to read (MGT5: from a book there is no Cast).
  */
 export function SpellBookSheet({
   db,
@@ -48,7 +49,9 @@ export function SpellBookSheet({
   setting,
   figures,
   play,
+  lines,
   onChanged,
+  onCopied,
   onClose,
 }: {
   db: Db;
@@ -57,54 +60,83 @@ export function SpellBookSheet({
   setting: CampaignSetting;
   figures: Figures;
   play: CharacterPlay;
+  /** The campaign's lines from the store (null until its first read); undefined off the store, where Copy reads its own. */
+  lines: readonly InventoryLine[] | null | undefined;
   onChanged: () => void;
+  /** After Copied or Failed: the books, the failures and the pack are read again. */
+  onCopied: () => void;
   onClose: () => void;
 }) {
   const [open, setOpen] = useState<MagicRow['choice'] | null>(null);
   const [rules, setRules] = useState(false);
+  const [copying, setCopying] = useState<'no' | 'list' | CopyPick>('no');
   const wide = useCreationSplit();
   const downtime = useDowntimeNotYet();
   const facts = spellFacts(setting, figures, character);
-  const pages = pagesOf(character, setting, figures, play);
+  const source = spellBookSource(character, setting, figures);
+  const pages = pagesOf(character, setting, play, source);
   const chapter = magicChapter(setting.packs, setting.all);
   const two = wide && pages.length > 1;
   const columns = two ? [pages.filter((_, n) => n % 2 === 0), pages.filter((_, n) => n % 2 === 1)] : [pages];
+  const [columnsRef, shorter] = useShorterColumn(two, pages);
+  // The class's rules say how a spell is copied (07, `scrollCopy`); with none, nobody copies and there is no tile.
+  const copies = source.casting.type === 'book' && !!source.casting.scrollCopy;
+  function copy() {
+    if (scrollCopyOf(source.casting).when === 'downtime') downtime.ask(tappedButton());
+    else setCopying('list');
+  }
+  const copyTile = copies && (
+    <button type="button" className="copy-tile" aria-haspopup="dialog" onClick={copy}>
+      <Icon name="quill-ink" size={40} />
+      Copy a spell
+    </button>
+  );
+  const rulesButton =
+    chapter.length > 0 ? (
+      <button type="button" className="spell-books__rules" aria-label="Spell book rules" aria-haspopup="dialog" onClick={() => setRules(true)}>
+        <Icon name="open-book" size={24} />
+      </button>
+    ) : undefined;
   return (
     <>
-      <SheetScope.Provider value>
-        <BookTypeScope.Provider value>
-          <Dialog
-            label={pages.length > 1 ? 'Spell books' : 'Spell book'}
-            untitled
-            onClose={onClose}
-            headAction={
-              chapter.length > 0 ? (
-                <button type="button" className="spell-books__rules" aria-label="Spell book rules" aria-haspopup="dialog" onClick={() => setRules(true)}>
-                  <Icon name="open-book" size={24} />
-                </button>
-              ) : undefined
-            }
-          >
-            {pages.length === 0 ? (
-              <div className="spell-books">
-                <div className="spell-book spell-book--none">
-                  <p>No spells in your book yet.</p>
-                </div>
-              </div>
-            ) : (
-              <div className={two ? 'spell-books spell-books--two' : 'spell-books'}>
+      {copying === 'list' && (
+        <CopyList {...{ db, character, setting, figures, facts, rulesButton }} stored={lines} onOpen={setOpen} onPick={setCopying} onClose={() => setCopying('no')} />
+      )}
+      {typeof copying === 'object' && (
+        <CopyRoll
+          {...{ db, user, character, setting, figures }}
+          pick={copying}
+          onDone={(copied) => {
+            // Copied shows the spell in its book (104-D8); Failed, the list with what the failure did (104-D9).
+            setCopying(copied ? 'no' : 'list');
+            onCopied();
+          }}
+          onClose={() => setCopying('list')}
+        />
+      )}
+      {copying === 'no' && (
+        <SheetScope.Provider value>
+          <BookTypeScope.Provider value>
+            <Dialog label={pages.length > 1 ? 'Spell books' : 'Spell book'} untitled onClose={onClose} headAction={rulesButton}>
+              <div ref={columnsRef} className={two ? 'spell-books spell-books--two' : 'spell-books'}>
                 {columns.map((column, n) => (
                   <div key={n} className="spell-books__column">
                     {column.map((page) => (
                       <SpellBook key={page.id} page={page} facts={facts} onOpen={setOpen} onReplace={() => downtime.ask(tappedButton())} />
                     ))}
+                    {pages.length === 0 && (
+                      <div className="spell-book spell-book--none">
+                        <p>No spells in your book yet.</p>
+                      </div>
+                    )}
+                    {n === (two ? shorter : 0) && copyTile}
                   </div>
                 ))}
               </div>
-            )}
-          </Dialog>
-        </BookTypeScope.Provider>
-      </SheetScope.Provider>
+            </Dialog>
+          </BookTypeScope.Provider>
+        </SheetScope.Provider>
+      )}
       {open && <SpellSheet db={db} user={user} character={character} play={play} facts={facts} choice={open} spell={open.id} onClose={() => setOpen(null)} onChanged={onChanged} />}
       {rules && (
         <MagicRulesSheet
@@ -120,21 +152,24 @@ export function SpellBookSheet({
   );
 }
 
+/** Which of the two columns of books is shorter, as drawn: 0 or 1, the right one (1) when they are equal (mgt-65). */
+function useShorterColumn(two: boolean, pages: readonly BookPage[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shorter, setShorter] = useState(1);
+  // Read again when the books change, never at a fold: the tile does not jump under the finger.
+  const drawn = JSON.stringify(pages.map((p) => [p.id, p.state, p.levels.map((l) => l.rows.length)]));
+  useLayoutEffect(() => {
+    if (!two || !ref.current) return;
+    const [left = 0, right = 0] = [...ref.current.children].map((column) => [...column.querySelectorAll('.spell-book')].reduce((sum, book) => sum + book.getBoundingClientRect().height, 0));
+    setShorter(left < right ? 0 : 1);
+  }, [two, drawn]);
+  return [ref, shorter] as const;
+}
+
 /** The character's books as the pop-up shows them: the spells of its class's list, as the full sheet's Spell book tab reads them. */
-function pagesOf(character: MyCharacter, setting: CampaignSetting, figures: Figures, play: CharacterPlay): BookPage[] {
-  const klass = entryByRef(setting.all, 'class', character.classRef) ?? null;
-  const slots = slotsOf(figures.filled);
-  const spells = setting.all.filter((e) => e.kind === 'spell');
-  const lists = entriesInPlay(setting.all).filter((e) => e.kind === 'spellList');
-  const asCast = { klass: classAsCast(klass, character.creation), race: raceAsPlayed(entryByRef(setting.all, 'race', character.raceRef) ?? null, klass), level: character.level, prepared: play.prepared, slots, spells, lists };
-  const rule = spellBookRuleOf(setting);
-  const scores = scoresOf(setting, character.fields, character.creation);
-  return bookPages(
-    booksOf(character.spellBooks ?? character.spellBook),
-    (book) => magicOf({ ...asCast, book: book.spells })?.tabs.find((t) => t.id === 'book')?.rows ?? [],
-    (level) => bookCapAt(rule, level, { slots, scores }),
-    slots,
-  );
+function pagesOf(character: MyCharacter, setting: CampaignSetting, play: CharacterPlay, { klass, asCast, slots, spells, lists, books, capAt }: SpellBookSource): BookPage[] {
+  const caster = { klass: asCast, race: raceAsPlayed(entryByRef(setting.all, 'race', character.raceRef) ?? null, klass), level: character.level, prepared: play.prepared, slots, spells, lists };
+  return bookPages(books, (book) => magicOf({ ...caster, book: book.spells })?.tabs.find((t) => t.id === 'book')?.rows ?? [], capAt, slots);
 }
 
 /** One book (104-D1): its name folds it; lost or destroyed, the red box and Replace come first (104-D4). */

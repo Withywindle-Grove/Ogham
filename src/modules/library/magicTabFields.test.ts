@@ -47,8 +47,8 @@ describe("the Magic tab's pack fields (#1738)", () => {
   // pack's own item; a word the kind leaves out, a symbol the setting lacks, and no patron at all read as the app's own.
   it("gives a patron's words and icons, the app's own where the pack has none", () => {
     const from = { rulesSets: [{ patronKinds: [{ id: 'god' }, CIRCLE, { id: 'lost', symbolItemId: 'ex-gone' }] }], all: [{ kind: 'item', packEntryId: 'reed-token', name: 'Reed token', data: {} }] };
-    const own = { tile: 'Patron', said: 'patron', word: 'deity', disfavour: 'Deity disfavour', icons: { favoured: 'calf', disfavoured: 'oni' }, realm: 'Realm', symbol: 'Holy symbol' };
-    expect(patronWordsOf(from, { kind: 'circle' })).toEqual({ tile: 'Circle', said: 'circle', word: 'circle', disfavour: 'Silence', icons: { favoured: 'sun', disfavoured: 'moon' }, realm: 'Water', symbol: 'Reed token' });
+    const own = { tile: 'Patron', said: 'patron', word: 'deity', disfavour: 'Deity disfavour', disfavourRuleId: '', icons: { favoured: 'calf', disfavoured: 'oni' }, realm: 'Realm', symbol: 'Holy symbol' };
+    expect(patronWordsOf(from, { kind: 'circle' })).toEqual({ tile: 'Circle', said: 'circle', word: 'circle', disfavour: 'Silence', disfavourRuleId: 'circle-disfavour', icons: { favoured: 'sun', disfavoured: 'moon' }, realm: 'Water', symbol: 'Reed token' });
     expect(patronWordsOf(from, { kind: 'lost' })).toEqual({ ...own, disfavour: 'Disfavour' });
     expect(patronWordsOf({ rulesSets: [], all: [] }, { kind: 'circle' })).toEqual(own);
     // No patron to read: never the first kind's words.

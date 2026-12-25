@@ -15,13 +15,16 @@ export function PatronIcon({
   favoured,
   words,
   size = 'medium',
+  quiet = false,
 }: {
   favoured: boolean;
   words: { tile: string; icons: { favoured: IconName | SetIconName; disfavoured: IconName | SetIconName } };
   size?: keyof typeof SIZES;
+  /** Beside words that say the standing themselves (the patron's page and its pop-up): the icon is not read. */
+  quiet?: boolean;
 }) {
   return (
-    <span className={`patron-icon${favoured ? '' : ' patron-icon--disfavoured'}`} role="img" aria-label={`${words.tile}, ${favoured ? 'favoured' : 'in disfavour'}`}>
+    <span className={`patron-icon${favoured ? '' : ' patron-icon--disfavoured'}`} {...(quiet ? { 'aria-hidden': true } : { role: 'img', 'aria-label': `${words.tile}, ${favoured ? 'favoured' : 'in disfavour'}` })}>
       <Icon name={favoured ? words.icons.favoured : words.icons.disfavoured} size={SIZES[size]} />
     </span>
   );

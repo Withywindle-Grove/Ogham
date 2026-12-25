@@ -7,7 +7,7 @@
 --      status it is about to write, writes it, and takes the id out again. The rules read the table for that id and this
 --      transaction. No role that signs in has any right on the table or on the function that fills it, so no setting, no
 --      argument and no second call opens the rules to a player.
---   3. Readers of what a pack says of a spell, a class or a condition: private.entry_in_play, private.forms_at,
+--   3. Readers of what a pack says of a spell, a class or a condition: private.entry_of_ref, private.forms_at,
 --      private.entry_forms, private.for_class_keys, private.spell_says. The database does not know which options are on,
 --      so an entry has forms: as written, under each `byOption`, and as each patch players can read sets it. A status is
 --      the spell's when one form gives it. A yes or no that differs between forms is the device's to pick, among them.
@@ -55,7 +55,7 @@ comment on table private.cast_openings is 'The status that a cast is writing at 
 -- The entry of a kind and id that the campaign plays with: what players can read of it, or with `whole` the GM's hidden
 -- part too. A spell and a class are read as players read them, so that a cast never tells what a pack keeps for the GM.
 -- The order is private.condition_whole_in's: the GM's exception, an entry still in its pack, homebrew, the stack.
-create function private.entry_in_play(campaign uuid, of_kind text, ref text, whole boolean default false) returns jsonb
+create function private.entry_of_ref(campaign uuid, of_kind text, ref text, whole boolean default false) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select case when whole then e.data || coalesce(x.data, '{}'::jsonb) else e.data end
   from public.campaign_packs cp
@@ -68,7 +68,7 @@ language sql stable security definer set search_path = '' as $$
     cp.priority desc, cp.pack_id::text
   limit 1;
 $$;
-revoke execute on function private.entry_in_play(uuid, text, text, boolean) from public, anon, authenticated;
+revoke execute on function private.entry_of_ref(uuid, text, text, boolean) from public, anon, authenticated;
 
 -- Each value found at a path in what a pack wrote: as written (`plain`), and under each `byOption` on the way.
 create function private.forms_at(data jsonb, path text[], is_plain boolean) returns table (plain boolean, value jsonb)
@@ -105,7 +105,7 @@ revoke execute on function private.forms_at(jsonb, text[], boolean) from public,
 create function private.entry_forms(campaign uuid, of_kind text, ref text, path text[]) returns table (plain boolean, value jsonb)
 language plpgsql stable security definer set search_path = '' as $$
 declare
-  whole jsonb := private.entry_in_play(campaign, of_kind, ref);
+  whole jsonb := private.entry_of_ref(campaign, of_kind, ref);
   change record;
   steps text[];
   shared integer;
@@ -333,7 +333,7 @@ begin
     ) then
       raise exception 'Someone you chose isn''t in your party now. Choose again.';
     end if;
-    whole := private.entry_in_play(campaign, 'condition', condition, true);
+    whole := private.entry_of_ref(campaign, 'condition', condition, true);
     -- A condition the spell does not give, one the setting lacks, one for things and a secret one: refused in the same
     -- words, so that the answer never tells that a secret one is there.
     if whole is null or coalesce(trim(whole ->> 'name'), '') = '' or whole ->> 'appliesTo' = 'item'
@@ -582,7 +582,7 @@ begin
           union all
           select private.for_class_keys(f.value, keys) #>> '{}' from private.entry_forms(campaign, 'spell', spell, array['reversed', 'name']) f
         ) n where trim(n.name) = trim(cast_spell.spell_name) limit 1),
-        nullif(trim(private.entry_in_play(campaign, 'spell', spell) ->> 'name'), ''),
+        nullif(trim(private.entry_of_ref(campaign, 'spell', spell) ->> 'name'), ''),
         spell), 80) into ring_name;
     end if;
     -- The lock order: the people first, by id. A cast that puts nothing on anyone locks as before.

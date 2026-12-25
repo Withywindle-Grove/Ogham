@@ -220,6 +220,9 @@
   --open-book-width: 1000px;
   --open-book-height: 640px;
   --open-book-fold: 264px;
+  /* The same book with words on both pages (104-F1): its size; its fold is in the middle. */
+  --open-pages-width: 1148px;
+  --open-pages-height: 788px;
   /* The widest centred card (the picture pop-up, mc-43). */
   --card-widest: 1120px;
   /* A place in town's left column in two columns (the picture, then the keeper's box; page 19 TW2), scaled with the
@@ -230,6 +233,11 @@
   /* The spell books' pop-up (page 104, 104-D1, D2): one book in one column, two or more in two. */
   --spell-book-width: 520px;
   --spell-books-width: 880px;
+  /* Copy a spell (104-D6, D7, Q11): the list, the roll, and a book with its cover. */
+  --copy-list-width: 720px;
+  --copy-roll-width: 640px;
+  --copy-book-width: 150px;
+  --copy-book-width-phone: 110px;
 
   /* Tap targets */
   --tap: 44px;

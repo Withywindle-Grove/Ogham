@@ -106,7 +106,7 @@ describe('1. the opening', () => {
     expect(rights.filter((r) => r.may)).toEqual([]);
     const behind = sql(`select p.proname as name, has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') as may
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'private' and p.proname in ('cast_statuses', 'hold_people', 'cast_people', 'rings_of', 'power_of', 'entry_in_play', 'forms_at', 'entry_forms', 'for_class_keys', 'spell_says', 'caster_keys', 'status_rules')`);
+      where n.nspname = 'private' and p.proname in ('cast_statuses', 'hold_people', 'cast_people', 'rings_of', 'power_of', 'entry_of_ref', 'forms_at', 'entry_forms', 'for_class_keys', 'spell_says', 'caster_keys', 'status_rules')`);
     expect(behind).toHaveLength(12);
     expect(behind.filter((f) => f.may)).toEqual([]);
     // The functions that a player may call and that write the table: none but the cast.

@@ -60,8 +60,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // tapped or tabbed to, so never a field the cursor wasn't in already.
   '/src/ui/Dialog.tsx': 4,
   // The open book on a phone (#2135): a section opens in the contents' place, so the button tapped has gone: on to the
-  // way back, and from there to the section that was read; both buttons, only after the tap.
-  '/src/ui/OpenBook.tsx': 1,
+  // way back, and from there to the section that was read; both buttons, only after the tap. And its pages with words on
+  // both sides (#2136): the page's own box, as the chevron tapped may have gone; never a field.
+  '/src/ui/OpenBook.tsx': 2,
   // ⋯ back to its button as its small panel closes on Escape: a button (the Sheet's is the Dialog's own rule now). And
   // (audit fix 3c on #85) the panel's first item when ⋯ is opened from the keyboard: a menu button or link, never a field.
   '/src/ui/MoreMenu.tsx': 2,

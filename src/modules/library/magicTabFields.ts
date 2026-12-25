@@ -68,6 +68,8 @@ export interface PatronWords {
   word: string;
   /** The name of its disfavour, as the link to its rule says it: "Deity disfavour", "Disfavour". */
   disfavour: string;
+  /** The reference panel that holds that rule; '' where the kind names none. */
+  disfavourRuleId: string;
   icons: { favoured: SetIconName | 'calf'; disfavoured: SetIconName };
   /** The label of its realm. */
   realm: string;
@@ -92,6 +94,7 @@ export function patronWordsOf(from: PatronWordsFrom | null, patron: { kind: stri
     said: kind.tile.toLowerCase(),
     word: kind.word,
     disfavour: kind.disfavour.label,
+    disfavourRuleId: kind.disfavour.ruleId,
     icons: { favoured: kind.icons.favoured ?? 'calf', disfavoured: kind.icons.disfavoured ?? 'oni' },
     realm: kind.realmLabel || 'Realm',
     symbol: (kind.symbolItemId && entryByRef(from?.all, 'item', kind.symbolItemId)?.name) || 'Holy symbol',

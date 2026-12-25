@@ -5,7 +5,7 @@ import type { MyCharacter } from '../core/myCharacters.ts';
 import type { Db } from '../core/supabase.ts';
 import { castClosesFirstSpells, castSpell, chooseSpells, firstSpellsOpen, uncastSpell } from '../modules/characters/magicState.ts';
 import { castingKindOf, magicTabView } from '../modules/characters/magicTabView.ts';
-import { magicChapter, chapterSection } from '../modules/characters/magicChapter.ts';
+import { magicChapter } from '../modules/characters/magicChapter.ts';
 import { castKey } from '../modules/characters/magicState.ts';
 import { savesOf } from '../modules/characters/play.ts';
 import { leftWords, lightState, secondsLeft } from '../modules/expedition/lightPlay.ts';
@@ -23,12 +23,12 @@ import { useBlockedSheet } from '../ui/BlockedSheet.tsx';
 import { sayFailed, tappedButton } from '../ui/onScreen.ts';
 import type { TimeUnits } from '../modules/expedition/clock.ts';
 import type { CastLight } from '../modules/expedition/spellLight.ts';
+import type { InventoryLine } from '../modules/inventory/inventory.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import type { characterFigures } from './fromSetting.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import { SaveSheet, saveSheetInput, savedFigure } from './FigureSheets.tsx';
 import { PatronEntrySheet } from './PatronEntrySheet.tsx';
-import { PatronPopUp } from './GmPatronParts.tsx';
 import { useServesStanding } from './patronStandingRead.ts';
 import { MagicHead, MagicTiles, type Running } from './MagicTiles.tsx';
 import { saveChoice, usePlayNow } from './choiceSaves.ts';
@@ -146,6 +146,8 @@ export function MagicTab({
   figures,
   play: row,
   onChanged,
+  lines,
+  onCopied = onChanged,
   lightUnits = null,
   light = null,
 }: {
@@ -156,6 +158,10 @@ export function MagicTab({
   figures: Figures;
   play: CharacterPlay;
   onChanged: () => void;
+  /** The campaign's lines, for Copy a spell (`SpellBookSheet`): undefined off the store. */
+  lines?: readonly InventoryLine[] | null | undefined;
+  /** After a copied spell, or a failed one: what reads the character again. */
+  onCopied?: () => void;
   /** The campaign's time units, for the length of a light a cast starts (MG6); null: a cast lights nothing. */
   lightUnits?: TimeUnits | null;
   /** The character's light (Running now, sitting B, B1: a lit light a cast started); null: nothing runs. */
@@ -166,7 +172,7 @@ export function MagicTab({
   const play = usePlayNow(choiceOwner, row, false);
   const [open, setOpen] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
-  const [sheet, setSheet] = useState<null | { kind: 'rules'; at: string | null } | { kind: 'lists' } | { kind: 'book' } | { kind: 'patron' | 'patronEntry'; patron: Patron } | { kind: 'save' } | { kind: 'turn' }>(null);
+  const [sheet, setSheet] = useState<null | { kind: 'rules'; at: string | null } | { kind: 'lists' } | { kind: 'book' } | { kind: 'patron'; patron: Patron } | { kind: 'save' } | { kind: 'turn' }>(null);
   const slots = slotsOf(figures.filled);
   const caster = !!figures.klass?.spellcasting && slots.some((n) => n > 0);
   // A spell's facts as the class reads them, shared with Prepare (`spellFacts`: the list's own range or duration, its
@@ -374,13 +380,12 @@ export function MagicTab({
         <SpellcastingBook {...{ db, user, character, setting, figures, play, chapter, onChanged }} ready={rows.map((r) => r.spell)} at={sheet.kind === 'lists' ? 'lists' : { section: sheet.at }} onClose={() => setSheet(null)} />
       )}
       {sheet?.kind === 'book' && (
-        <SpellBookSheet db={db} user={user} character={character} setting={setting} figures={figures} play={play} onChanged={onChanged} onClose={() => setSheet(null)} />
+        <SpellBookSheet db={db} user={user} character={character} setting={setting} figures={figures} play={play} lines={lines} onChanged={onChanged} onCopied={onCopied} onClose={() => setSheet(null)} />
       )}
       {sheet?.kind === 'save' && saveTile && saveSheet && <SaveSheet save={saveTile.save} {...saveSheet} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'patron' && (
-        <PatronPopUp db={db} user={user} slots={slots} character={character} setting={setting} patron={sheet.patron} onRead={setStanding} onFullEntry={() => setSheet({ kind: 'patronEntry', patron: sheet.patron })} onRules={chapter.length > 0 ? () => setSheet({ kind: 'rules', at: chapterSection(chapter, 'disfavour') }) : null} onClose={() => setSheet(null)} />
+        <PatronEntrySheet {...{ db, user, character, setting, figures, play, chapter, slots, standing, onChanged }} patron={sheet.patron} onRead={setStanding} onClose={() => setSheet(null)} />
       )}
-      {sheet?.kind === 'patronEntry' && <PatronEntrySheet patron={sheet.patron} setting={setting} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'turn' && turning && <TurnSheet {...{ db, user, setting, character, play, turning, onChanged }} onClose={() => setSheet(null)} />}
       {blocked.sheet}
     </>
