@@ -182,8 +182,8 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     await waitFor(() => expect(stored()['place:chapel']?.shown ?? false).toBe(false));
   });
 
-  // Purpose (review bug 3): between expeditions the eye shows the place alone; it never sends the town's description
-  // to show on the ended visit (which the database refuses: "That group has moved on from there.").
+  // Purpose (review bug 3): between expeditions the eye shows the place alone; it never asks to open the town on the
+  // ended visit (which the database refuses: "That group has moved on from there.").
   it('between expeditions, shows the place without showing the town on the ended visit', async () => {
     seed(OWN);
     const trip = await inTown();
@@ -196,7 +196,7 @@ describe('Places in town on the GM’s card (piece F, TC2)', () => {
     const user = userEvent.setup();
     await user.click(await within(await screen.findByRole('group', { name: 'Places in town' })).findByRole('switch', { name: 'Shown to players: 3. The Reed Market' }));
     await waitFor(() => expect(stored()['place:market']).toMatchObject({ shown: true }));
-    expect(rpc.mock.calls.filter(([name]) => name === 'show_place_piece')).toEqual([]);
+    expect(rpc.mock.calls.filter(([name]) => ['show_town_place', 'show_place_piece'].includes(name))).toEqual([]);
   });
 
   // Purpose (TW1d, hx-2): the leftovers players still see have their eyes open; Hide all hides exactly those shown, in

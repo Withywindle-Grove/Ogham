@@ -4,8 +4,10 @@
 // players' Scene then reads the levels it knows again (levels_for_players, a level_for_players a level, the place
 // names), so the counts say what a known level costs a tick. Not gated: the counted phases' targets stay as measured.
 // Used by scripts/perf-run.mjs; their tallies and report lines are here (`dungeonResult`, `dungeonLines`), on the
-// counter's own tally (scripts/perf-count.mjs).
+// counter's own tally (scripts/perf-count.mjs). After them the GM opens a campaign with ten dungeon levels, which is
+// gated (scripts/perf-doors.mjs): its times and its tally travel with these.
 import { readsWords, tally } from './perf-count.mjs';
+import { doorOpens, doorsLines, doorsResult } from './perf-doors.mjs';
 import { goTo } from './perf-shown.mjs';
 
 /** A request's data, or the step stops with what it could not do. */
@@ -67,13 +69,20 @@ async function settled(devices, quiet, what, change) {
   await quiet(what);
 }
 
+/** The dungeon taps, then the GM's two opens of `campaign` with ten levels (`doors`, scripts/perf-doors.mjs). */
+export async function dungeonTaps(devices, quiet, world, campaign) {
+  const taps = await levelTaps(devices, quiet, world);
+  const made = (make) => settled(devices, quiet, 'the ten levels', make);
+  return { ...taps, doors: await doorOpens(devices.find(({ id }) => id === 'gm').page, quiet, made, world, campaign) };
+}
+
 /**
  * The dungeon taps (nit 2): the dungeon made (not counted), each players' Scene opened again so it reads the level it
  * now knows (not counted: a player comes to know a level by a move only on their next read), then the tick and the
  * change of squares, each counted from its start until every device is quiet. Gives back the taps' times, or why they
  * could not be made (the run's other counts still stand).
  */
-export async function dungeonTaps(devices, quiet, world) {
+async function levelTaps(devices, quiet, world) {
   try {
     let gridId = '';
     await settled(devices, quiet, 'the dungeon made', async () => void (gridId = await makeDungeon(world)));
@@ -97,12 +106,14 @@ export async function dungeonTaps(devices, quiet, world) {
 /**
  * The dungeon taps' tallies for the result (scripts/perf-run.mjs, `resultOf`): the tick from its start to the change of
  * squares, the change from its start to the end of the taps, each per device and in all; `{ error }` when the taps
- * could not be made; null when the run made none. `before(end)` gives the records that started before `end`.
+ * could not be made; null when the run made none. `doors`: the GM's opens (`doorsResult`). `before(end)` gives the
+ * records that started before `end`.
  */
 export function dungeonResult(before, dungeon, devices) {
   if (!dungeon) return null;
-  if (dungeon.error) return { error: dungeon.error };
-  return { tick: tally(before(dungeon.squaresAt), { at: dungeon.tickAt, devices }), squares: tally(before(dungeon.endAt), { at: dungeon.squaresAt, devices }) };
+  const doors = doorsResult(before, dungeon.doors);
+  if (dungeon.error) return { error: dungeon.error, doors };
+  return { doors, tick: tally(before(dungeon.squaresAt), { at: dungeon.tickAt, devices }), squares: tally(before(dungeon.endAt), { at: dungeon.squaresAt, devices }) };
 }
 
 /**
@@ -114,11 +125,11 @@ export function dungeonLines(result) {
   const dungeon = result.dungeon;
   if (!dungeon) return [];
   const head = ['', 'A dungeon tap, the players knowing one level (review of PR 972, nit 2; reported, not gated):'];
-  if (dungeon.error) return [...head, `not measured (${dungeon.error}).`];
+  if (dungeon.error) return [...head, `not measured (${dungeon.error}).`, ...doorsLines(dungeon.doors)];
   const { tick, squares } = dungeon;
   const lines = [...head, '| Device | Screen | A campaign tick | A change of squares |', '|---|---|---|---|'];
   for (const { id, screen } of result.devices) lines.push(`| ${id} | ${screen} | ${tick.devices[id].count} | ${squares.devices[id].count} |`);
   lines.push(`| In all | | ${tick.total} | ${squares.total} |`, '', 'Reads by device, the players’ Scene (a campaign tick; a change of squares):');
   for (const { id, screen } of result.devices) if (screen === 'players-scene') lines.push(`- ${id}: ${readsWords(tick.devices[id].reads)}; ${readsWords(squares.devices[id].reads)}`);
-  return lines;
+  return [...lines, ...doorsLines(dungeon.doors)];
 }

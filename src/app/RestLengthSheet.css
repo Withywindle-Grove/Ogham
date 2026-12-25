@@ -1,0 +1,119 @@
+/* The Rest sheet (scene-build SB26; #1805; 97-P45, 97-G98; the phone 97-Q25). Tokens only. */
+.rest-lengths {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-3);
+}
+
+.rest-length {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: calc(var(--space-8) + var(--space-3));
+  padding: var(--space-2) var(--space-4);
+  border: var(--line-hair) solid var(--control);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* The edge grows inward, so nothing moves with the choice. */
+.rest-length:has(:checked) {
+  border-color: var(--accent);
+  box-shadow:
+    inset 0 0 0 var(--line-control) var(--accent),
+    0 0 var(--glow-peak) color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.rest-length:has(:focus-visible) {
+  outline: 3px solid var(--outline);
+  outline-offset: 2px;
+}
+
+.rest-length__icon {
+  display: flex;
+  flex: none;
+  color: var(--info);
+}
+
+.rest-length__icon--due {
+  color: var(--light-glow);
+}
+
+.rest-length__text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  font-family: var(--font-book-text);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+.rest-length__name,
+.rest-length-sheet .rest-rule__name {
+  font-family: var(--font-book-descriptor);
+  font-weight: var(--weight-book-descriptor);
+  letter-spacing: var(--tracking-label);
+  text-transform: lowercase;
+}
+
+.rest-length .portrait {
+  border: var(--line-control) solid var(--control);
+  color: var(--ink);
+}
+
+.rest-length-sheet {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The rule stands under the choices with no line over it. */
+.rest-length-sheet .rest-rule {
+  padding-block-start: 0;
+  border-block-start: none;
+}
+
+.rest-length-sheet .rest-rule > .notice-words {
+  font-size: var(--text-20);
+}
+
+.rest-length-sheet__countdown {
+  margin: 0;
+  color: var(--muted);
+}
+
+.rest-length-sheet__go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--tap-hp);
+}
+
+@media (max-width: 599px) {
+  .rest-lengths {
+    gap: var(--space-2);
+  }
+
+  .rest-length {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .rest-length__text {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .rest-length-sheet .rest-rule > .notice-words {
+    font-size: var(--text-16);
+  }
+}

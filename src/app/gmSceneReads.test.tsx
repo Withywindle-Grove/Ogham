@@ -18,6 +18,9 @@
 //   7. After the GM's Next turn, a move of the party to another place, and Make camp, each brings one scene_for_gm read
 //      and none of the place's, the travel's, the rest's and the camp's own reads, nor the status book's and the
 //      weather's campaign reads (ST3c, #1203). The campaign's settings and the setting rules stay outside (pa-9).
+//   8. After another device's change, the campaign's settings are read with the log's reload alone: an answer of
+//      scene_for_gm that comes after it reads them no second time (the status book and the weather did, which sent the
+//      GM's device 45 requests in place of 44 on a move; #1692, CI run 51322613120).
 // Set start time's facts from the slice are checked by sceneTime.test.tsx ("the GM's date line offers the start
 // time…"), and the town switches by townSwitches.test.tsx, both on the slice since this ticket.
 // The live channels are given as the real database serves them (docs/health/fakedb-drift.md): the tick table's line
@@ -28,6 +31,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { setPlace } from '../modules/expedition/placePlay.ts';
+import { timeOption } from '../testing/depart.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { ToastHost } from '../ui/ToastHost.tsx';
 import { Root } from './App.tsx';
@@ -202,6 +206,44 @@ describe("the GM's Scene reads its band and clock from one read (ST3a, #1200)", 
     expect(CARD_READS.map((read) => ({ read, reads: reads(read) }))).toEqual(CARD_READS.map((read) => ({ read, reads: 0 })));
   });
 
+  // Purpose 8.
+  it("after another device's change, a slow answer of scene_for_gm brings no read of the campaign's settings of its own", async () => {
+    const { gm, campaign } = await campaignUnderWay();
+    let hold = false;
+    const held: (() => void)[] = [];
+    const rpc = world.db.rpc.bind(world.db) as (name: string, args: unknown) => unknown;
+    // Set, not spied: countReads spies on it below, and a spy laid on a spy calls itself.
+    (world.db as { rpc: unknown }).rpc = (name: string, args: unknown) => (hold && name === 'scene_for_gm' ? new Promise((done) => held.push(() => done(rpc(name, args)))) : rpc(name, args));
+    realChannels(campaign);
+    const me = { id: gm, roles: { [campaign]: 'gm' } } as CurrentUser;
+    render(
+      <ToastHost>
+        <CampaignLog db={world.db} user={me} campaignId={campaign}>
+          <SceneTime db={world.db} user={me} campaign={{ id: campaign, name: 'The Reed Fords', role: 'gm', line: null }} />
+        </CampaignLog>
+      </ToastHost>,
+    );
+    await screen.findByRole('button', { name: 'Next turn' });
+    await settle();
+    const reads = countReads();
+    const settings = () => reads('from:campaigns:settings');
+    hold = true;
+    // Its request id is none of this page's own, so the line reloads the Scene after the log's short wait.
+    const tag = encodeEventTag({ type: 'reminder.add', level: 'simple', requestId: crypto.randomUUID() });
+    await act(async () => void (await world.db.rpc('add_reminder' as never, { campaign, label: 'Marsh bells', kind: 'check', encounter_check: false, every_value: 2, every_unit: 'turn', is_public: false, chance: { die: 'd6', on: [1] } } as never).setHeader('x-grimoire-command', tag)));
+    await settle();
+    // The log's reload read the settings; the slice's answer is still out.
+    expect(held).toHaveLength(1);
+    const withTheLog = settings();
+    expect(withTheLog).toBeGreaterThan(0);
+    await act(async () => {
+      hold = false;
+      for (const answer of held.splice(0)) answer();
+    });
+    await settle();
+    expect(settings()).toBe(withTheLog);
+  });
+
   // Purpose 2.
   it('shows the band from the slice: the session and the heading', async () => {
     await gmScene();
@@ -324,12 +366,12 @@ describe("the GM's encounter card reads from his Scene's slice (ST3b, #1202)", (
     await waitFor(() => expect(waitingTitles()).toContain('Bog lurkers rise from the weed'), { timeout: 3000 });
     await openWaiting(user, 'Bog lurkers rise from the weed');
     await settle();
-    const card = within(document.querySelector<HTMLElement>('.waiting-encounter')!);
+    const card = within(document.querySelector<HTMLElement>('.encounter-panel')!);
     await user.click(await card.findByRole('button', { name: 'Start encounter' }));
-    const sheet = await screen.findByRole('dialog', { name: /1 of \d/ });
+    const sheet = await screen.findByRole('dialog', { name: 'Surprise' });
     const reads = countReads();
-    await user.click(within(sheet).getByRole('button', { name: 'Lurkers' }));
-    await screen.findByRole('dialog', { name: /2 of \d/ });
+    await user.click(within(sheet).getByRole('button', { name: 'Foes' }));
+    await screen.findByRole('dialog', { name: 'Distance' });
     await settle();
     expect(world.tables.events.some((e) => e.type === 'encounter.surprise')).toBe(true);
     expect(reads('rpc:scene_for_gm')).toBe(1);
@@ -440,8 +482,8 @@ describe("the GM's place, travel, rest and camp read from his Scene's slice (ST3
     names.splice(0, own);
     await settle();
     const afterMove = names.splice(0);
-    await user.click(await screen.findByRole('button', { name: 'Make camp' }));
-    // Make camp has no toast (the camp card shows it, #1342): wait for the camp.
+    await timeOption(user, 'Camp');
+    // Camp has no toast (the camp card shows it, #1342): wait for the camp.
     await waitFor(() => expect(world.tables.camps.some((c) => !c.undone)).toBe(true));
     await settle();
     const afterCamp = names.splice(0);

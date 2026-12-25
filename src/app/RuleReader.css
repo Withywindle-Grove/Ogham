@@ -1,0 +1,113 @@
+/* The rule reader (#1742; page 97, frames 97-P12 and 97-G69, approved 2026-12-22): the Table pop-up with the headings at
+   the left, a rule line, and the open page at the right under its own heading, which stands on the ✕'s line. The words
+   at the reading size (20 px). On a phone, one step at a time (RuleReader.tsx). */
+.rule-reader {
+  display: contents;
+}
+
+.rule-reader__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+.rule-reader__none {
+  margin: 0;
+  font-size: var(--text-20);
+}
+
+.rule-reader__contents {
+  display: flex;
+  flex-direction: column;
+}
+
+.rule-reader__heading {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-block-size: var(--tap);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-20);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* 97-G69 draws the open one filled, its words in the accent, with no edge. */
+.rule-reader__heading[aria-current='true'] {
+  background: var(--selected);
+  color: var(--track-chosen-text);
+  font-weight: var(--weight-bold);
+}
+
+.rule-reader__page {
+  --rule-text-size: var(--text-20);
+  min-inline-size: 0;
+  font-size: var(--text-20);
+  overflow-wrap: anywhere;
+}
+
+/* As in the Region sheet: at this size a narrow column never breaks a word in two. */
+.rule-reader__page :is(.rule-text__table th, .rule-text__table td) {
+  overflow-wrap: break-word;
+}
+
+.rule-reader__source {
+  margin: var(--space-2) 0 0;
+}
+
+/* On a phone the headings stand beside the ✕, so it takes no row of its own. */
+.dialog:has(> .rule-reader > .rule-reader__contents) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.dialog:has(> .rule-reader > .rule-reader__contents) > .dialog__head {
+  grid-area: 1 / 2;
+}
+
+.rule-reader__contents {
+  grid-area: 1 / 1 / span 2;
+}
+
+@media (min-width: 700px) {
+  /* One height for every page, so the headings stay still under the finger as pages of different length open. */
+  .dialog:has(> .rule-reader > .rule-reader__contents) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--space-4);
+    block-size: min(var(--popup-width-max), 100%);
+  }
+
+  /* The headings stay in view while the page scrolls, and scroll on their own when they are longer than the sheet. */
+  .rule-reader__contents {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-block-size: calc(min(var(--popup-width-max), 100dvh - 2 * var(--gutter) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) - var(--dialog-pad) - var(--dialog-pad-foot));
+    overflow-y: auto;
+  }
+
+  .rule-reader__page {
+    grid-area: 2 / 2;
+  }
+
+  /* The line between them, as tall as the sheet's words. */
+  .rule-reader__contents,
+  .rule-reader__page {
+    padding-inline-end: var(--space-2);
+  }
+
+  .rule-reader__contents {
+    border-inline-end: var(--line-hair) solid var(--rule);
+  }
+}

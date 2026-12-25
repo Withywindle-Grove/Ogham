@@ -5,6 +5,9 @@ import { describe, expect, it } from 'vitest';
 import type { CurrentUser } from '../../core/commands.ts';
 import { createFakeDb } from '../../testing/fakeDb.ts';
 import type { StoredHook } from './adventureHooks.ts';
+import { partKey } from './campaignAllowed.ts';
+import { giveRumour } from './rumours.ts';
+import { STORED_PARTS } from './storedLists.ts';
 import { alreadySent, hookNameProblem, hookRowLines, loadCalls, loadHearers, sendHook, sentCount, sentLine, sentWords, type Adventure, type HookSend } from './callsToAdventure.ts';
 
 const hook = (id: string, over: Partial<StoredHook> = {}): StoredHook => ({ id, name: id, text: `The words of ${id}.`, pays: '', giverNpcId: null, giver: null, order: 0, ...over });
@@ -21,8 +24,8 @@ const send = (packId: string, hookId: string, actorId: string | null, over: Part
   createdAt: '2026-12-05T19:00:00Z',
   ...over,
 });
-const weirs: Adventure = { packId: 'weirs', name: 'The eel weirs', hooks: [hook('lantern'), hook('bounty'), hook('debt')], rumours: [] };
-const barrow: Adventure = { packId: 'barrow', name: 'The Lantern Barrow', hooks: [hook('bell')], rumours: [] };
+const weirs: Adventure = { packId: 'weirs', kind: 'adventure', name: 'The eel weirs', hooks: [hook('lantern'), hook('bounty'), hook('debt')], rumours: [] };
+const barrow: Adventure = { packId: 'barrow', kind: 'adventure', name: 'The Lantern Barrow', hooks: [hook('bell')], rumours: [] };
 
 describe('what is left to give (mc-61, frame 2)', () => {
   // Purpose: a hook counts once however many hearers it was sent to, across every adventure; "All sent" only where asked.
@@ -107,6 +110,96 @@ describe('sending (hook.send), through the stand-in database', () => {
     const calls = await loadCalls(world.db, campaign);
     expect(calls?.adventures.map((a) => [a.name, a.hooks.map((h) => h.name)])).toEqual([['The eel weirs', ['The lost lantern', 'Bounty on the Bog lurker']]]);
     expect(await loadHearers(world.db, campaign, gmId)).toEqual([{ id: expect.any(String), name: 'Wren', player: 'Tam' }]);
+  });
+
+  /** A rumours table of two rows. */
+  const talk = (id: string, packId: string, over: Record<string, unknown> = {}) => ({
+    id: `${packId}-${id}`,
+    pack_id: packId,
+    kind: 'table',
+    pack_entry_id: id,
+    name: `Talk of ${id}`,
+    data: { uses: ['world.rumours'], die: 'd2', rows: [{ min: 1, max: 1, result: 'Eels in the well.', truth: 'true' }, { min: 2, max: 2, result: 'A bell under the bar.' }], ...over } as never,
+  });
+  const posted = (id: string, packId: string, over: Record<string, unknown> = {}) => ({ id: `${packId}-${id}`, pack_id: packId, kind: 'adventureHook', pack_entry_id: id, name: `Hook ${id}`, data: { text: `Words of ${id}.`, pays: '', giver: null, order: 5, ...over } as never });
+  /** Each pack listed, with the ids of its hooks and, by table, the ranges of its rumours. */
+  const listed = (calls: Awaited<ReturnType<typeof loadCalls>>) => calls!.adventures.map((a) => [a.packId, a.hooks.map((h) => h.id), a.rumours.map((t) => `${t.id} ${t.rows.map((r) => r.range).join(',')}`)]);
+
+  // Purpose (#2087): the hooks and rumours of every kind of pack are read: the adventures first, then the setting rules,
+  // then homebrew, whatever their priority; a table that isn't rumours is no rumour.
+  it('reads the hooks and rumours of every pack, the adventures first', async () => {
+    const { world, campaign, gmId } = setUp();
+    world.tables.packs.push({ id: 'own', owner_user_id: gmId, campaign_id: null, name: 'My notes', kind: 'homebrew', version: '1', format_version: 2, source: '', notes: '', extra_meta: {} });
+    world.tables.campaign_packs.push({ id: 'cp-own', campaign_id: campaign, pack_id: 'own', option_choices: {}, priority: 0 });
+    world.tables.library_entries.push(posted('ferry', 'rules'), talk('fen', 'rules'), talk('names', 'rules', { uses: ['people.names'] }), talk('mine', 'own'));
+    world.signInAs(gmId);
+    const calls = await loadCalls(world.db, campaign);
+    expect(listed(calls)).toEqual([
+      ['weirs', ['lantern', 'bounty'], []],
+      ['rules', ['ferry'], ['fen 1,2']],
+      ['own', [], ['mine 1,2']],
+    ]);
+    expect(calls!.adventures.map((a) => a.kind)).toEqual(['adventure', 'setting', 'homebrew']);
+  });
+
+  /** The setting rules with a part the GM hasn't switched on and an option that is off; the adventure's option switches one of theirs. */
+  const switchedOff = () => {
+    const made = setUp();
+    const { world, campaign, gmId } = made;
+    world.tables.packs.find((p) => p.id === 'rules')!.extra_meta = { [STORED_PARTS]: [{ id: 'mire', name: 'The mire', kind: 'toolkit' }] };
+    world.tables.library_entries.push(
+      { id: 'o1', pack_id: 'weirs', kind: 'option', pack_entry_id: 'floods', name: 'Floods', data: { choices: [{ id: 'on', name: 'On' }, { id: 'off', name: 'Off' }], default: 'off' } as never },
+      posted('plain', 'rules'),
+      posted('in-part', 'rules', { part: 'mire' }),
+      posted('in-flood', 'rules', { option: 'floods=on' }),
+      { ...posted('left', 'rules'), removed: true },
+      talk('part-talk', 'rules', { part: 'mire' }),
+      talk('flood-talk', 'rules', { option: 'floods=on' }),
+    );
+    world.signInAs(gmId);
+    const choose = (link: string, choices: Record<string, string>) => {
+      world.tables.campaign_packs.find((c) => c.id === link)!.option_choices = choices;
+      return loadCalls(world.db, campaign);
+    };
+    return { ...made, choose };
+  };
+
+  // Purpose (#2079): a hook or a rumours table in a part or an option that is off, and one its pack no longer has, is
+  // not listed; switching the part or the option on (here an option of another pack) lists it.
+  it('leaves out what the GM switched off, and lists it once it is on', async () => {
+    const { world, campaign, choose } = switchedOff();
+    const rules = async (calls: ReturnType<typeof loadCalls>) => listed(await calls).find(([id]) => id === 'rules');
+    expect(await rules(loadCalls(world.db, campaign))).toEqual(['rules', ['plain'], []]);
+    expect(await rules(choose('cp-rules', { [partKey('mire')]: 'on' }))).toEqual(['rules', ['in-part', 'plain'], ['part-talk 1,2']]);
+    expect(await rules(choose('cp-weirs', { floods: 'on' }))).toEqual(['rules', ['in-flood', 'in-part', 'plain'], ['part-talk 1,2', 'flood-talk 1,2']]);
+  });
+
+  // Purpose (#2079): what was sent before its part went off stays in the GM's list while the send stands: the hook, and
+  // of the table only the rumour that was given; an undone send keeps nothing. The players keep both.
+  it('keeps what was already sent when its part goes off', async () => {
+    const { world, campaign, tamId, gmId, gm, choose } = switchedOff();
+    await choose('cp-rules', { [partKey('mire')]: 'on' });
+    expect(await sendHook.run(world.db, gm, { campaignId: campaign, packId: 'rules', hookId: 'in-part', actorId: null, body: 'Come to the mire.', pays: '' })).toMatchObject({ ok: true });
+    expect(await giveRumour.run(world.db, gm, { campaignId: campaign, packId: 'rules', tableId: 'part-talk', min: 2, max: 2, actorId: null })).toMatchObject({ ok: true });
+    const off = await choose('cp-rules', { [partKey('mire')]: 'off' });
+    expect(listed(off).find(([id]) => id === 'rules')).toEqual(['rules', ['in-part', 'plain'], ['part-talk 2']]);
+    expect([off!.sends.length, off!.gives.length]).toEqual([1, 1]);
+    world.signInAs(tamId);
+    expect((await world.db.from('hook_sends').select('body')).data?.map((r) => r.body)).toEqual(['Come to the mire.', 'A bell under the bar.']);
+    world.signInAs(gmId);
+    for (const send of world.tables.hook_sends) send.undone = true;
+    expect(listed(await loadCalls(world.db, campaign)).find(([id]) => id === 'rules')).toEqual(['rules', ['plain'], []]);
+  });
+
+  // Purpose: a read that fails is said as such, never as a campaign with nothing to tell.
+  it('answers null when the packs, the entries or the sends cannot be read', async () => {
+    const { world, campaign, gmId } = setUp();
+    world.signInAs(gmId);
+    for (const table of ['campaign_packs', 'library_entries', 'hook_sends'] as const) {
+      world.failTable(table, 'offline');
+      expect(await loadCalls(world.db, campaign)).toBeNull();
+      world.failTable(table, null);
+    }
   });
 
   // Purpose: the characters a hook can go to say whose they are: the player's name, or "you" for a character the GM

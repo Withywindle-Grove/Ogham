@@ -92,14 +92,14 @@ for (const size of [
       for (const ways of ['1', 'messy'] as const) {
         test(`the players' card (${ways === '1' ? 'the jetty' : 'long names'})`, async ({ page }) => {
           await openPlayersSpot(page, ways);
-          const location = page.getByRole('region', { name: 'Where you are: 1. The jetty' });
+          const location = page.getByRole('region', { name: 'Where you are: The jetty' });
           await expect(location.getByText(LINE)).toBeVisible();
           await expect(location.locator('.place-picture--small')).toHaveCount(0);
           await expect(location.locator('img')).toHaveCount(0);
           const [head, failed, text, again] = await Promise.all([
             location.locator('.players-place__head').boundingBox(),
             location.locator('.place-picture-failed').boundingBox(),
-            location.locator('.players-place__pieces').boundingBox(),
+            location.locator('.book-rows').boundingBox(),
             location.getByRole('button', { name: 'Try again' }).boundingBox(),
           ]);
           expect(failed!.y).toBeGreaterThanOrEqual(head!.y + head!.height - 1);

@@ -10,13 +10,14 @@ import { Dialog } from '../ui/Dialog.tsx';
 import { InfoWords } from '../ui/InfoWords.tsx';
 import { ButtonRow, OpenCard } from '../ui/parts.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
+import { useGmTownSwitchesShown } from './gmScenePageNow.tsx';
 import type { GmTownPartsProps } from './GmTownParts.tsx';
 import { registry } from './services.ts';
 import { useTapGlow } from './tapGlow.ts';
 
 /**
  * Safety and encounters (mc-15; December piece 2c), as built: one fact that opens its sheet, with the current mode's
- * checks and the two town switches (sw-2: a second way in to the strip's ⋯ state), each change logged with Undo. Drawn
+ * checks and the two town switches (sw-2; the strip's ⋯ offers them only where this is not drawn, #1670), each change logged with Undo. Drawn
  * on the GM's place card.
  */
 export function SafetyAndEncounters({
@@ -35,6 +36,7 @@ export function SafetyAndEncounters({
   const [sheet, setSheet] = useState(false);
   const uses = (which: 'outDay' | 'activeNight') => checks.some((c) => c.onlyWhen === which);
   const offered = (['outDay', 'activeNight'] as const).filter((w) => offerSwitches && (uses(w) || switches?.[w]));
+  useGmTownSwitchesShown(offered.length > 0);
   if (checks.length === 0 && offered.length === 0) return null;
 
   async function flip(which: keyof TownSwitches, on: boolean) {

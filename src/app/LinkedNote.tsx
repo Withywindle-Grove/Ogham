@@ -12,10 +12,7 @@ import { LinkInText } from '../ui/LinkInText.tsx';
 import { BookDetailPopUp, type BookDetail } from './BookDetail.tsx';
 import { loadCampaignPacksAndEntries } from './campaignSetting.ts';
 import { useLogUserId, useLogVersion } from './campaignLog.tsx';
-import { linkDetailsOf } from './placeLinesAtHand.ts';
-
-/** The book entry a link names, found in the link's pack, else `home` (the text's own pack); null when there is none. */
-export type LinkDetails = (link: LinkMark, home: string | null) => BookDetail | null;
+import { linkDetailsOf, type LinkDetails } from './placeLinesAtHand.ts';
 
 /**
  * The reader of a link's book entry over this person's read of the campaign's setting (the kept copy, so offline too),

@@ -3,7 +3,7 @@
 //   Start session is one tap; End session (⋯) ends it, with Undo.
 //   Start expedition is one tap plus a mode; the strip then says "Dungeon · turn 1", and Next turn moves it on.
 //   Undo puts the clock back; a long press takes several turns in one step.
-//   Advance by is a normal advance; Set time… is a correction; Downtime's +1 day, +1 week and To day move the clock.
+//   Advance time is a normal advance; Downtime's +1 day, +1 week and To day move the clock.
 //   End expedition has no confirm: its summary shows with Undo and Full rest; the full rest gives back the rest and
 //   day uses of those who went and shows the setting's healing rule with Heal for each.
 //   A player sees the strip read only, and it follows the GM's change without reloading.
@@ -20,15 +20,18 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTag } from '../core/eventTags.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { nextStep } from '../testing/nextStep.ts';
 import { closePopUp, notWaiting, openDue, openWaiting, waitingTitles } from '../testing/openWaiting.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { forgetFileLinks } from '../core/files.ts';
+import { SETTINGS_UNREAD_WORDS } from '../core/campaignSettingsChange.ts';
 import { runCommand, type CurrentUser } from '../core/commands.ts';
 import { undoChange } from '../core/undo.ts';
 import { createAppRegistry } from './commandRegistry.ts';
-import { departModes, startExpedition } from '../testing/depart.ts';
+import { startExpedition, timeOption } from '../testing/depart.ts';
 import { undoNewestFromLog } from '../testing/logUndo.ts';
+import { advanceTimeAt, undoClockInLog } from '../testing/stepScene.tsx';
 import fenTrek from '../../scripts/fixtures/m5b-creation.fixture.json?raw';
 
 vi.mock('./services.ts', async () => {
@@ -148,14 +151,14 @@ describe('the time strip (M5 step 5)', () => {
     expect(document.querySelector('.scene-facts')).toBeNull();
   });
 
-  // Purpose (92-7; #1342): the band shows the session started and ended, so neither has a toast; the log's Undo of End
-  // session starts it again.
+  // Purpose (92-7; #1342): the header and the Move on tile show the session started and ended, so neither has a toast; the
+  // log's Undo of End session starts it again.
   it('Start session is one tap; End session in ⋯ ends it, with no toast, and the log’s Undo starts it again', async () => {
     const { gm, campaign } = table();
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    // The session line above the heading and the date line (st-1): no clock time, no ", Session 1" suffix.
-    expect(await screen.findByText('Session 1.')).toBeTruthy();
+    // The session and the day in the header (SB2): no clock time.
+    expect(await screen.findByText('Session 1')).toBeTruthy();
     expect(screen.getByText('Day 1')).toBeTruthy();
     expect(screen.queryByText('Started session 1')).toBeNull();
     expect(world.tables.sessions).toHaveLength(1);
@@ -163,10 +166,9 @@ describe('the time strip (M5 step 5)', () => {
     expect(world.tables.campaign_clocks.find((c) => c.campaign_id === campaign)!.seconds).toBe(0);
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
-    // B7: End session says what it does under its label (the words describe the item).
+    // Its icon and its words alone, as every row (97-G2).
     const end = screen.getByRole('button', { name: 'End session' });
-    expect(end.getAttribute('aria-describedby')).toBeTruthy();
-    expect(end.textContent).toContain('Stop playing for today; the clock keeps its place');
+    expect(end.textContent).toBe('End session');
     await user.click(end);
     expect(await screen.findByRole('button', { name: 'Resume session' })).toBeTruthy();
     expect(screen.queryByText('Ended session 1')).toBeNull();
@@ -174,53 +176,57 @@ describe('the time strip (M5 step 5)', () => {
     expect(world.tables.sessions[0]!.ended_at).toBeNull();
   });
 
-  // Purpose (st-2, superseding the B7 fold): a session ended leaves the band whole, with Resume session the one accent
-  // in Next turn's place and alone there (no Depart while paused, p2p-4); nothing folds (no Show details for the GM),
-  // and Resume starts the next session.
-  it('after End session nothing folds: Resume session is the accent and stands alone, and Resume starts the next session', async () => {
+  // Purpose (st-2, SB2): a session ended leaves the page whole, with Resume the one accent in Move on's place; ⋯ offers
+  // Resume session and no Start expedition while paused (p2p-4); nothing folds (no Show details for the GM), and Resume
+  // starts the next session.
+  it('after End session nothing folds: Resume session is the accent, ⋯ has no Start expedition, and Resume starts the next session', async () => {
     const { gm } = table();
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await screen.findByText('Session 1.');
+    await screen.findByText('Session 1');
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End session' }));
     const resume = await screen.findByRole('button', { name: 'Resume session' });
-    expect(resume.className).toContain('button-primary');
+    expect(resume.className).toContain('raised-tile--accent');
     expect(screen.queryByRole('button', { name: 'Show details' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Hide details' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Depart' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
+    const rows = within(document.querySelector('.more-menu__panel') as HTMLElement);
+    expect(rows.getByRole('button', { name: 'Resume session' })).toBeTruthy();
+    expect(rows.queryByRole('button', { name: 'Start expedition' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start session' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Resume session' }));
-    expect(await screen.findByText('Session 2.')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await user.click(await screen.findByRole('button', { name: 'Resume session' }));
+    expect(await screen.findByText('Session 2')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Resume session' })).toBeNull();
   });
 
-  // Purpose: Start expedition is one tap plus a mode, with who went kept; the band then follows Next turn and its
-  // Undo, which stands in the step's toast alone, and no "nothing due" line stands on the Scene. (The clock and the log:
-  // src/modules/expedition/stepAdvance.test.ts.)
-  it('Start expedition is one tap plus a mode; the band follows Next turn and the Undo in its toast', async () => {
+  // Purpose: Start expedition is a place plus a way of exploring, with who went kept; the header then follows Next turn,
+  // which has no toast (pts-14), and its Undo in the Log; no "nothing due" line stands on the Scene. (The clock and the
+  // log: src/modules/expedition/stepAdvance.test.ts.)
+  it('Start expedition is a place plus a way of exploring; the header follows Next turn, with no toast, and its Undo in the Log', async () => {
     const { gm, wren } = table();
     const user = await openGmScene(gm);
     // Next turn and its count need a running session (st-1, st-2), and so does Depart (p2p-4).
     await user.click(screen.getByRole('button', { name: 'Start session' }));
-    // The fallbacks, Dungeon (first, chosen once Where? is picked) and Wilderness, then the app's Point to point (B7).
-    expect((await departModes(user)).getAllByRole('button').map((b) => b.textContent)).toEqual(['Dungeon', 'Wilderness', 'Point to point']);
     await startExpedition(user);
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
+    const inHeader = () => document.querySelector('.scene-bar__session')?.textContent;
+    expect(inHeader()).toBe('Session 1, turn 1');
     expect(world.tables.expeditions[0]!.mode).toBe('dungeon');
     // Who went: the approved, active characters, a snapshot (E36).
     expect(world.tables.expeditions[0]!.who_went).toEqual([wren]);
     expect(world.tables.campaigns[0]!.mode).toBe('adventure');
 
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
-    // Nothing falls due in a fallback mode: the step's toast says so; no line stands on the Scene (sf-3, ⚑ 4).
-    expect(screen.queryByText('Next turn, nothing due')).toBeNull();
+    expect(inHeader()).toBe('Session 1, turn 2');
+    // Nothing falls due in a fallback mode: no toast says so, and no line stands on the Scene (sf-3, ⚑ 4).
+    expect(screen.queryByText(/nothing due/)).toBeNull();
+    expect(document.querySelector('.toast')).toBeNull();
 
-    // The strip has no Undo of its own (st-1): the toast of the step reached carries it.
-    await user.click(await toastUndo('The Mustering Field, turn 2, nothing due.'));
+    await undoClockInLog(user);
     expect(await screen.findByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   // A6 (M5 gate): tapping Next turn again is how several turns pass; there's no long press and no +N.
@@ -229,7 +235,7 @@ describe('the time strip (M5 step 5)', () => {
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
-    const next = await screen.findByRole('button', { name: 'Next turn' });
+    const next = await nextStep();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.pointerDown(next);
     act(() => vi.advanceTimersByTime(600));
@@ -241,65 +247,21 @@ describe('the time strip (M5 step 5)', () => {
     expect(clock().seconds).toBe(600);
   });
 
-  it('Advance by is a normal advance; its To a time (Set time…, folded in, B12) is logged as a correction', async () => {
+  // Purpose (SB10; #1682): Advance time offers an amount alone; "Set the time" is gone. Roll back: sceneRollBack.test.tsx.
+  it('Advance time is a normal advance, and no control sets the clock to a time', async () => {
     const { gm, clock } = table();
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(screen.getByRole('button', { name: 'Advance by' }));
-    const by = within(screen.getByRole('dialog', { name: 'Advance by…' }));
-    await user.click(by.getByRole('button', { name: 'Advance' }));
-    expect(by.getByRole('alert').textContent).toBe('Type a whole number above 0, like 40.');
-    await user.type(by.getByLabelText('How much'), '40');
-    await user.click(by.getByRole('button', { name: 'Advance 40 minutes' }));
+    const go = await advanceTimeAt(user, 4);
+    const sheet = within(screen.getByRole('dialog', { name: 'Advance time' }));
+    expect(sheet.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Less turns', 'More turns', 'Turns', 'Hours', 'Days', 'Close', 'Advance 4 turns']);
+    expect(sheet.queryByRole('textbox')).toBeNull();
+    await user.click(go);
     // The date line shows no clock time now (st-1): the clock itself says it moved.
     await waitFor(() => expect(clock().seconds).toBe(2400));
-
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    expect(screen.queryByRole('button', { name: 'Set time…' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Advance by' }));
-    const set = within(screen.getByRole('dialog', { name: 'Advance by…' }));
-    await user.click(set.getByRole('button', { name: 'To a time' }));
-    await user.clear(set.getByLabelText('Hour'));
-    await user.type(set.getByLabelText('Hour'), '30');
-    await user.click(set.getByRole('button', { name: 'Set the time' }));
-    expect(set.getByRole('alert').textContent).toBe('The hour is a whole number from 0 to 23.');
-    await user.clear(set.getByLabelText('Hour'));
-    await user.type(set.getByLabelText('Hour'), '6');
-    // Forwards: the sheet says timers and lights move with the clock, and nothing about going back.
-    expect(set.getByText(/Timers and lights move with the clock\./)).toBeTruthy();
-    expect(set.queryByText(/stay gone/)).toBeNull();
-    await user.click(set.getByRole('button', { name: 'Set the time' }));
-    await waitFor(() => expect(clock().seconds).toBe(6 * 3600 + 40 * 60));
-    expect(loggedTypes()).toEqual(['time.advanceBy', 'time.set']);
-  });
-
-  // Purpose (92-7; #1342): the band shows the time set, so no toast; the log's Undo puts the clock back.
-  it('To a time backwards (in Downtime, the only way Advance by offers) says burnt-out lights and ended statuses stay gone; it is logged Simple, with no toast, and the log’s Undo puts the clock back', async () => {
-    const { gm, campaign, clock } = table();
-    const user = await openGmScene(gm);
-    // Downtime's one band button is Next day (st-1), which does what "+1 day" did; it needs a running session.
-    await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await user.click(await screen.findByRole('button', { name: 'Next day' }));
-    expect(await screen.findByText('Day 2')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Time options' }));
-    await user.click(screen.getByRole('button', { name: 'Advance by' }));
-    const set = within(screen.getByRole('dialog', { name: 'Advance by…' }));
-    expect(set.queryByRole('button', { name: 'Forward by' })).toBeNull();
-    await user.clear(set.getByLabelText('Day'));
-    await user.type(set.getByLabelText('Day'), '1');
-    await user.clear(set.getByLabelText('Hour'));
-    await user.type(set.getByLabelText('Hour'), '8');
-    expect(set.getByText('Burnt-out lights and ended statuses stay gone. Use Undo to reverse a move exactly.')).toBeTruthy();
-    await user.click(set.getByRole('button', { name: 'Set the time' }));
-    expect(await screen.findByText('Day 1')).toBeTruthy();
-    expect(world.tables.events.filter((e) => e.type === 'time.set').map((e) => e.level)).toEqual(['simple']);
-    expect(document.querySelector('.toast')).toBeNull();
-    expect((await undoNewestFromLog(world, { id: gm, roles: { [campaign]: 'gm' } }, campaign, 'time.set')).ok).toBe(true);
-    expect(clock().seconds).toBe(86400);
+    expect(loggedTypes()).toEqual(['time.advanceBy']);
   });
 
   // Purpose (st-1): Downtime's Next day (the band's one button, once "+1 day"), and +1 week and To day (now items in
@@ -337,7 +299,7 @@ describe('the time strip (M5 step 5)', () => {
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
-    await user.click(await screen.findByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     await screen.findByRole('heading', { name: 'Dungeon, turn 2' });
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
@@ -459,7 +421,7 @@ describe('the time strip (M5 step 5)', () => {
       const query = from(table as never) as unknown as { select: (c: string) => unknown };
       if (table !== 'character_play') return query;
       const select = query.select.bind(query);
-      query.select = (c: string) => (c.startsWith('actor_id, prepared') ? { in: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) } : select(c));
+      query.select = (c: string) => (c.startsWith('actor_id, prepared, uses_spent') ? { in: () => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }) } : select(c));
       return query;
     }) as typeof world.db.from);
     await user.click(full);
@@ -519,10 +481,10 @@ describe('the time strip (M5 step 5)', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Scene');
-    // The players' top is the GM's band (S15): before the first session its heading says so (T3a).
+    // Before the first session the Scene's heading says so (T3a).
     expect(await screen.findByRole('heading', { name: 'No session yet' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start session' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Depart' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start expedition' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Time options' })).toBeNull();
 
     // The GM, on another device: an expedition, then a turn.
@@ -551,8 +513,8 @@ describe('the time strip (M5 step 5)', () => {
     return release;
   }
 
-  // Purpose (dc-3, DC4 #887; 80-C1, C2): the GM's Next turn shows the new turn in the heading and its toast with Undo
-  // at the tap, before the database answers; the move is saved when it answers, and the heading stays.
+  // Purpose (dc-3, DC4 #887; 80-C1, C2): the GM's Next turn shows the new turn in the heading at the tap,
+  // before the database answers, with no toast (pts-14); the move is saved when it answers, and the heading stays.
   it("shows Next turn's new time at the tap, before the database answers", async () => {
     const { gm, clock } = table();
     const user = await openGmScene(gm);
@@ -560,44 +522,20 @@ describe('the time strip (M5 step 5)', () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
     const release = holdRpc('advance_clock');
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
+    await user.click(await nextStep());
     expect(screen.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
-    // Review ⚑ 3 (Francis, 9 Dec): the toast at the tap repeats the heading's new time.
-    expect(await toastUndo('The Mustering Field, turn 2.')).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(clock().seconds).toBe(0);
     release();
     await waitFor(() => expect(clock().seconds).toBe(600));
-    expect(await toastUndo('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
+    expect(document.querySelector('.toast')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Dungeon, turn 2' })).toBeTruthy();
-    vi.restoreAllMocks();
-  });
-
-  // Purpose (dc-3, DC4 #887): Undo of Next turn shows the turn before at once, before the database answers the Undo,
-  // and the clock is put back when it does; the band says it, with no "Put the clock back" toast (92-T; #1342).
-  it("shows Next turn's Undo at once, and the clock goes back when the database answers, with no toast", async () => {
-    const { gm, clock } = table();
-    const user = await openGmScene(gm);
-    await user.click(screen.getByRole('button', { name: 'Start session' }));
-    await startExpedition(user);
-    await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-    await user.click(screen.getByRole('button', { name: 'Next turn' }));
-    const undo = await toastUndo('The Mustering Field, turn 2, nothing due.');
-    await waitFor(() => expect(clock().seconds).toBe(600));
-    const release = holdRpc('undo_request_said');
-    await user.click(undo);
-    expect(screen.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
-    expect(clock().seconds).toBe(600);
-    release();
-    await waitFor(() => expect(clock().seconds).toBe(0));
-    expect(screen.queryByText('Put the clock back')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Dungeon, turn 1' })).toBeTruthy();
     vi.restoreAllMocks();
   });
 
   // Purpose (dc-3, DC4 #887; review S4; 80-C1, C2): in a mode that steps by the day, with a camp up and its night
-  // check answered, Next day shows the new day at the tap (the heading, the date line, and the toast in the heading's
-  // words) after one read of the night checks and before the database answers, and the new day stays once it has. (The
-  // camp closed and the travel day started with the clock: src/modules/expedition/stepBrings.test.ts.)
+  // check answered, Next day shows the new day at the tap (the heading and the date line, with no toast)
+  // after one read of the night checks and before the database answers, and the new day stays once it has. (The camp closed and the travel day started with the clock: src/modules/expedition/stepBrings.test.ts.)
   it("shows Next day's new day at the tap, before the database answers, and keeps it", async () => {
     const { gm, campaign, clock } = table();
     const pack = JSON.parse(fenTrek) as Record<string, Record<string, unknown>[]>;
@@ -612,11 +550,11 @@ describe('the time strip (M5 step 5)', () => {
     await startExpedition(user);
     await screen.findByRole('heading', { name: /^Fen trek, day 1/ });
     await waitFor(() => expect(live(world.tables.travel_groups).map((r) => r.day)).toEqual([0]));
-    const quick = async (name: string) => within(await screen.findByRole('group', { name: 'Quick actions' })).getByRole('button', { name });
-    await user.click(await quick('Make camp'));
+    await timeOption(user, 'Camp');
     await waitFor(() => expect(live(world.tables.camps)).toHaveLength(1));
-    await user.click(await quick('Encounter check'));
-    await user.click((await openDue(user, /^Prowlers/)).getByRole('button', { name: 'Miss, Prowlers, now' }));
+    // The first tap brings the night's check, which goes first (nc-3); the GM answers it.
+    await user.click(await nextStep('Next day'));
+    await user.click((await openDue(user, /^Prowlers/)).getByRole('button', { name: /^Miss, Prowlers/ }));
     await waitFor(() => expect(live(world.tables.check_results)).toHaveLength(1));
     const from = world.db.from.bind(world.db) as (table: string) => unknown;
     const reads: string[] = [];
@@ -625,10 +563,10 @@ describe('the time strip (M5 step 5)', () => {
       return from(name);
     }) as never);
     const release = holdRpc('advance_clock');
-    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     expect(await screen.findByRole('heading', { name: /^Fen trek, day 2/ })).toBeTruthy();
     expect(screen.getByText('Day 2')).toBeTruthy();
-    expect(await toastUndo('The Mustering Field, day 2.')).toBeTruthy();
+    expect(screen.queryByText('The Mustering Field, day 2.')).toBeNull();
     expect(screen.queryByText('The night check first, then Next day again')).toBeNull();
     expect(reads.filter((t) => t === 'check_results')).toHaveLength(1);
     expect(clock().seconds).toBe(0);
@@ -714,9 +652,9 @@ it("the town step's toast Undo puts the clock back and leaves the card's earlier
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(1200));
   // The line is an item in Notices (notices-for-the-gm), opened, then closed again for the band's buttons.
   const due = async () => {
@@ -754,9 +692,9 @@ it("after End expedition the GM's reminder stays on the card, and End's toast Un
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(1200));
   // The line is an item in Notices (notices-for-the-gm), opened, then closed again for the band's buttons.
   const due = async () => {
@@ -816,9 +754,10 @@ it('after End expedition, and after a town Next turn, the card shows no "nothing
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-  // The first turn brings nothing: its toast says so, and no line stands on the Scene (sf-3, ⚑ 4).
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
-  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
+  // The first turn brings nothing: it has no toast (pts-14), and no line stands on the Scene (sf-3, ⚑ 4).
+  await user.click(await nextStep());
+  await waitFor(() => expect(clock().seconds).toBe(600));
+  expect(await screen.findByRole('heading', { name: /, turn 2$/ })).toBeTruthy();
   expect(screen.queryByText(/, nothing due$/)).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
@@ -864,10 +803,10 @@ it("after End expedition and its Undo, the card shows no 'nothing due' line", as
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
   // The second turn brings the wandering check onto the card.
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   // The line is an item in Notices (notices-for-the-gm).
   expect((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
   await closePopUp(user);
@@ -888,10 +827,10 @@ it("after End expedition after a turn that brought nothing, a new expedition bef
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-  // Nothing falls due in a fallback mode: the step's toast says so (sf-3, ⚑ 4: no line stands on the Scene).
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  // Nothing falls due in a fallback mode (sf-3, ⚑ 4: no line stands on the Scene; pts-14: no toast).
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: /, turn 2$/ })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
@@ -936,10 +875,10 @@ it("after End expedition, a town Next turn, then a new expedition, the Scene sho
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
   // The second turn brings the wandering check onto the card.
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   // The line is an item in Notices (notices-for-the-gm).
   expect((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
   await closePopUp(user);
@@ -972,9 +911,9 @@ it('after End expedition with a GM line on the card, the card heading still read
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(1200));
   // The line is an item in Notices during the expedition (notices-for-the-gm); after it, where it stands.
   const due = async () => {
@@ -999,10 +938,10 @@ it("after Undo of End expedition after a turn that brought nothing, the Scene sh
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-  // Nothing falls due in a fallback mode: the step's toast says so (sf-3, ⚑ 4: no line stands on the Scene).
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  // Nothing falls due in a fallback mode (sf-3, ⚑ 4: no line stands on the Scene; pts-14: no toast).
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: /, turn 2$/ })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   const summary = await screen.findByText('Expedition ended');
@@ -1020,10 +959,10 @@ it('End expedition undone from the log after a turn that brought nothing: no not
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Dungeon, turn 1' });
-  // A turn that brings nothing: its toast says so (sf-3, ⚑ 4).
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  // A turn that brings nothing.
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
-  expect(await screen.findByText('The Mustering Field, turn 2, nothing due.')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: /, turn 2$/ })).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Time options' }));
   await user.click(screen.getByRole('button', { name: 'End expedition' }));
   await screen.findByText('Expedition ended');
@@ -1069,10 +1008,10 @@ it("after End expedition after a turn that brought lines, a new expedition befor
   await user.click(screen.getByRole('button', { name: 'Start session' }));
   await startExpedition(user);
   await screen.findByRole('heading', { name: 'Creeping, turn 1' });
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   await waitFor(() => expect(clock().seconds).toBe(600));
   // The second turn brings the wandering check onto the card.
-  await user.click(screen.getByRole('button', { name: 'Next turn' }));
+  await user.click(await nextStep());
   // The line is an item in Notices (notices-for-the-gm).
   expect((await openDue(user, 'Wandering things')).getByRole('button', { name: 'Hit, Wandering things' })).toBeTruthy();
   await closePopUp(user);
@@ -1119,6 +1058,40 @@ function withCalendar(campaign: string, gm: string, defaultStart?: { month: numb
 describe('the calendar start (ruled 2026-10-29)', () => {
   const settingsOf = (campaign: string) => world.tables.campaigns.find((c) => c.id === campaign)!.settings as Record<string, unknown>;
 
+  /** Sets the date to 10 Thawmonth in the Menu bar's own sheet. */
+  async function setTheDate(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Day 1. Set the date' }));
+    const form = within(await screen.findByRole('dialog', { name: /Set the date$/ }));
+    await user.clear(form.getByLabelText('Day'));
+    await user.type(form.getByLabelText('Day'), '10');
+    await user.click(form.getByRole('button', { name: 'Set the date' }));
+  }
+
+  // Purpose (#1984): the settings are one record, saved whole. A setting changed on another device since this Scene
+  // loaded is kept when the GM sets the date here.
+  it('setting the date keeps a setting that another device changed since the Scene loaded', async () => {
+    const { gm, campaign } = table();
+    withCalendar(campaign, gm);
+    const user = await openGmScene(gm);
+    await screen.findByRole('button', { name: 'Day 1. Set the date' });
+    world.tables.campaigns.find((c) => c.id === campaign)!.settings = { ...settingsOf(campaign), startLevelFixed: 3 };
+    await setTheDate(user);
+    await waitFor(() => expect(settingsOf(campaign)).toMatchObject({ calendarStart: { month: 1, day: 10 }, startLevelFixed: 3 }));
+  });
+
+  // Purpose (#1984): when the settings can't be read first, nothing is saved, and the GM is told so.
+  it("saves no date while the campaign's settings can't be read, and says so", async () => {
+    const { gm, campaign } = table();
+    withCalendar(campaign, gm);
+    const user = await openGmScene(gm);
+    await screen.findByRole('button', { name: 'Day 1. Set the date' });
+    const before = settingsOf(campaign);
+    world.failTable('campaigns', 'The connection dropped.');
+    await setTheDate(user);
+    expect((await screen.findAllByText(SETTINGS_UNREAD_WORDS)).length).toBeGreaterThan(0);
+    expect(settingsOf(campaign)).toEqual(before);
+  });
+
   // Purpose (st-2, gpp-3): until it is set the Menu bar's date reads "Day N" and is itself the tap ("Day 1. Set the
   // date", no "Set date ›" link, none left in the band); the first step needing the season asks "Which season?", and a
   // chip sets the start, after which the bar reads "Day 2, 1 Highsun".
@@ -1129,10 +1102,10 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     expect(await screen.findByRole('button', { name: 'Day 1. Set the date' })).toBeTruthy();
     expect(strip().queryByRole('button', { name: /Set the date/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Set date ›' })).toBeNull();
-    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Wading, day 1' });
-    await user.click(await strip().findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     const ask = within(await screen.findByRole('dialog', { name: 'Which season?' }));
     // #1133 R4-6: what picking does sits behind the head's ⓘ, not on the face.
     expect(ask.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['About picking the season', 'Close', 'Spring', 'Summer', 'Not now']);
@@ -1155,15 +1128,15 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm);
     const user = await openGmScene(gm);
-    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     // Wait for the band to settle on the new expedition (its Next day button is replaced while it loads).
     await screen.findByRole('heading', { name: 'Wading, day 1' });
-    await user.click(await strip().findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Not now' }));
     expect(await screen.findByText('Day 2')).toBeTruthy();
     // Not asked again on this device.
-    await user.click(strip().getByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     expect(await screen.findByText('Day 3')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Which season?' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Day 3. Set the date' }));
@@ -1190,36 +1163,36 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     // Ten days have passed on the clock before the question comes.
     Object.assign(clock(), { seconds: 10 * 86400 });
     const user = await openGmScene(gm);
-    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     // Wait for the band to settle on the new expedition (its Next day button is replaced while it loads).
     await screen.findByRole('heading', { name: 'Wading, day 1' });
-    await user.click(await strip().findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Summer' }));
     // Next day lands on day 12 of the clock: that is 1 Highsun, so the start is eleven days earlier, 20 Reedmonth.
     await waitFor(() => expect(settingsOf(campaign).calendarStart).toEqual({ month: 2, day: 20 }));
-    // The step's toast says the start first ("Today is 1 Highsun (summer). …"), so its Undo stays reachable (#807 review).
-    const said = await screen.findByText(/^Today is 1 Highsun \(summer\)\./);
     // After the advance the Menu bar's date reads the season's first day, not its second.
     expect(await screen.findByText(barWords('Day 12, 1 Highsun'))).toBeTruthy();
-    // Its one Undo takes back both: the step, then the calendar start.
-    await user.click(within(said.closest('.toast') as HTMLElement).getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(settingsOf(campaign)?.calendarStart).toBeUndefined());
+    // In the Log the step and the calendar start are a line each, with an Undo each (Next day has no toast: pts-14).
+    const asGm = { id: gm, roles: { [campaign]: 'gm' as const } };
+    expect((await undoNewestFromLog(world, asGm, campaign, 'time.advance')).ok).toBe(true);
     expect(clock().seconds).toBe(10 * 86400);
+    expect((await undoNewestFromLog(world, asGm, campaign, 'campaign.update')).ok).toBe(true);
+    expect(settingsOf(campaign)?.calendarStart).toBeUndefined();
   });
 
   it('"Not now" holds on every GM device until the next session, and is logged Verbose; the next session asks again (ruled 2026-10-30)', async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm);
     let user = await openGmScene(gm);
-    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     // Wait for the band to settle on the new expedition (its Next day button is replaced while it loads).
     await screen.findByRole('heading', { name: 'Wading, day 1' });
-    await user.click(await strip().findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Not now' }));
     expect(await screen.findByText('Day 2')).toBeTruthy();
-    expect(screen.getByText('Session 1.')).toBeTruthy();
+    expect(screen.getByText('Session 1')).toBeTruthy();
     const row = world.tables.campaigns.find((c) => c.id === campaign)!;
     await waitFor(() => expect(row.season_not_now_at).toBeTruthy());
     expect(world.tables.events.filter((e) => e.type === 'calendar.seasonNotNow').map((e) => e.level)).toEqual(['verbose']);
@@ -1235,17 +1208,17 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Scene');
     await screen.findByRole('heading', { name: 'Wading, day 2' });
-    await user.click(await strip().findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     expect(await screen.findByText('Day 3')).toBeTruthy();
-    expect(screen.getByText('Session 1.')).toBeTruthy();
+    expect(screen.getByText('Session 1')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Which season?' })).toBeNull();
 
     // The next session asks again.
-    await user.click(strip().getByRole('button', { name: 'Time options' }));
+    await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End session' }));
-    await user.click(await strip().findByRole('button', { name: 'Resume session' }));
-    await screen.findByText('Session 2.');
-    await user.click(strip().getByRole('button', { name: 'Next day' }));
+    await user.click(await screen.findByRole('button', { name: 'Resume session' }));
+    await screen.findByText('Session 2');
+    await user.click(await nextStep('Next day'));
     expect(await screen.findByRole('dialog', { name: 'Which season?' })).toBeTruthy();
   });
 
@@ -1255,10 +1228,10 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm);
     const user = await openGmScene(gm);
-    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Wading, day 1' });
-    await user.click(await strip().findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Not now' }));
     await openWaiting(user, 'Weather: to roll');
     const notices = within(screen.getByRole('dialog', { name: 'Notices' }));
@@ -1272,11 +1245,11 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm);
     const user = await openGmScene(gm);
-    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     // Wait for the band to settle on the new expedition (its Next day button is replaced while it loads).
     await screen.findByRole('heading', { name: 'Wading, day 1' });
-    await user.click(await strip().findByRole('button', { name: 'Next day' }));
+    await user.click(await nextStep('Next day'));
     await user.click(within(await screen.findByRole('dialog', { name: 'Which season?' })).getByRole('button', { name: 'Not now' }));
     const due = await openDue(user, 'Weather: to roll');
     expect(due.getByText('No season yet: pick the weather table.')).toBeTruthy();
@@ -1292,7 +1265,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     expect(pick.getByRole('group', { name: 'Summer sky' })).toBeTruthy();
   });
 
-  it('players see the date and season on their strip once a start is known (05, S17-11; ruled 2026-10-30)', async () => {
+  it('players see the date and season in their header once a start is known (05, S17-11; ruled 2026-10-30)', async () => {
     const { gm, sam, campaign } = table();
     withCalendar(campaign, gm, { month: 2, day: 14 });
     world.signInAs(sam);
@@ -1300,10 +1273,10 @@ describe('the calendar start (ruled 2026-10-29)', () => {
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Scene');
-    // The players' band's date line (S15, frame TB): the date and its season; never the tap that sets it.
-    expect(await strip().findByText('14 Reedmonth, spring')).toBeTruthy();
-    expect(strip().queryByRole('button', { name: 'Set date ›' })).toBeNull();
-    expect(strip().queryByRole('button', { name: /Set the date/ })).toBeNull();
+    // The header's date (97-P3): the day, the date, and its season said to a screen reader; never the tap that sets it.
+    await waitFor(() => expect(document.querySelector('.scene-bar__date')?.textContent).toBe('Day 1, 14 Reedmonth, spring'));
+    expect(screen.queryByRole('button', { name: 'Set date ›' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Set the date/ })).toBeNull();
     // The calendar came through the members' reading, not the setting rules a player can't read.
     expect((await world.db.from('library_entries').select('kind').eq('kind', 'calendar')).data).toEqual([]);
   });
@@ -1381,7 +1354,7 @@ describe('the calendar start (ruled 2026-10-29)', () => {
 
 // The first day's start time (B13; g1's scope check, ruled 2026-11-01, option A): the GM sets it in Rules for this
 // campaign; it moves a clock that hasn't moved yet (Day 1, no expedition, no advances), logged; once the clock has
-// moved, it only shows, and the time changes with Advance by → To a time. No display offset.
+// moved, it only shows, and the time changes with Advance time. No display offset.
 describe('the start time (B13, ruled 2026-11-01)', () => {
   const settingsOf = (campaign: string) => world.tables.campaigns.find((c) => c.id === campaign)!.settings as Record<string, unknown>;
 
@@ -1436,8 +1409,8 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     expect((await undoNewestFromLog(world, { id: gm, roles: { [campaign]: 'gm' } }, campaign, 'time.start')).ok).toBe(true);
     await waitFor(() => expect(clock().seconds).toBe(0));
     // Once the clock moves, the tap goes.
-    await user.click(strip().getByRole('button', { name: 'Start session' }));
-    await user.click(await strip().findByRole('button', { name: 'Next day' }));
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(clock().seconds).toBe(86400));
     await waitFor(() => expect(screen.queryByRole('button', { name: /Set the date/ })).toBeNull());
   });
@@ -1476,7 +1449,7 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     expect(clock().seconds).toBe(0);
   });
 
-  it('once the clock has moved (an expedition started), the start time only shows and points to Advance by → To a time', async () => {
+  it('once the clock has moved (an expedition started), the start time only shows and points to Advance time', async () => {
     const { gm, campaign } = table();
     const user = await openGmScene(gm);
     await user.click(screen.getByRole('button', { name: 'Start session' }));
@@ -1486,9 +1459,9 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
     await openTimeGroup(gm);
     expect(await screen.findByText(/^The first day started at 06:00\./)).toBeTruthy();
     // #1133 R4-7: the way to change the time sits behind the start time's ⓘ, not on the face.
-    expect(screen.queryByText(/To change the time, use Advance by → To a time on Scene\./)).toBeNull();
+    expect(screen.queryByText(/To change the time, use Advance time on Scene\./)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'About Start time' }));
-    expect(within(await screen.findByRole('dialog', { name: 'Start time' })).getByText(/To change the time, use Advance by → To a time on Scene\./)).toBeTruthy();
+    expect(within(await screen.findByRole('dialog', { name: 'Start time' })).getByText(/To change the time, use Advance time on Scene\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Set start time' })).toBeNull();
     expect(screen.queryByLabelText('Hour')).toBeNull();
     expect(settingsOf(campaign)?.startTime).toBeUndefined();
@@ -1498,8 +1471,8 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
   it('an advance of the clock in Downtime counts as a move too, and its undo makes the clock unmoved again', async () => {
     const { gm, clock } = table();
     const user = await openGmScene(gm);
-    await user.click(strip().getByRole('button', { name: 'Start session' }));
-    await user.click(await strip().findByRole('button', { name: 'Next day' }));
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
+    await user.click(await nextStep('Next day'));
     await waitFor(() => expect(clock().seconds).toBe(86400));
     // The strip has no Undo of its own (st-1): the toast of the day passed carries it.
     await user.click(await toastUndo('1 day passed'));
@@ -1512,56 +1485,61 @@ describe('the start time (B13, ruled 2026-11-01)', () => {
 
 // A heal or damage by one rule (FX3-13, #835): the full rest's Damage or heal pad takes bonus hit points first, as the
 // HP box does (pp-32).
-// The GM's band in one row and the Menu bar's session line and date (pp93-1, gpp-3 to gpp-5; 93-18C, 93-22; #1385).
+// The Scene's header (scene-build SB2; #1670; 97-G2, 97-G40, 97-P3), the GM's and a player's.
 // Seam 2: SceneTime inside GmCampaign, as the GM sees and taps it.
-describe("the GM's band in one row; the session and the date in the Menu bar (#1385)", () => {
-  // Purpose (pp93-1, gpp-5): during an expedition the GM's band is the turn title and its buttons only: no facts row,
-  // no sequence-of-play strip, and no fold mark, since nothing is left to fold.
-  it('shows no facts, no strip and no fold mark during an expedition', async () => {
+describe("the Scene's header: the session, the day and the ⋯ (#1670)", () => {
+  /** The words of the header's two places, left and right. */
+  const session = () => document.querySelector('.top-row .scene-bar__session')?.textContent ?? null;
+  const day = () => document.querySelector('.top-row .scene-bar__date')?.textContent ?? null;
+
+  // Purpose (SB2): during an expedition the ⋯ is the header's, and nothing of the band is left on the page: no facts row,
+  // no sequence of play, no quick actions and no fold mark.
+  it('holds the ⋯ in the header during an expedition; no facts, no strip and no quick actions on the page', async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm, { month: 2, day: 14 });
     const user = await openGmScene(gm);
-    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Wading, day 1' });
-    expect(strip().getByRole('button', { name: 'Next day' })).toBeTruthy();
-    expect(strip().getByRole('button', { name: 'Time options' })).toBeTruthy();
+    // The step is behind the page's Move on tile (#1669).
+    expect(await nextStep('Next day')).toBeTruthy();
+    expect(strip().queryByRole('button', { name: 'Next day' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Time options' }).closest('.top-row')).not.toBeNull();
+    expect(screen.queryByRole('group', { name: 'Quick actions' })).toBeNull();
     expect(strip().queryByRole('group', { name: 'Scene facts' })).toBeNull();
     expect(strip().queryByRole('group', { name: 'Sequence of play' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^(Fold the top away|Show the top)$/ })).toBeNull();
   });
 
-  // Purpose (gpp-3; FX2-14): the session line stands in the Menu bar, not the band, and its "Session 1." still opens the
-  // session's number; on the Players section the bar has neither the session line nor the date.
-  it('puts the session line in the Menu bar, its "Session N." opening the number, on the Scene only', async () => {
+  // Purpose (SB2; FX2-14): the session stands in the header, and its "Session 1" still opens the session's number; on the
+  // Players section the header has neither the session nor the day.
+  it('puts the session in the header, "Session N" opening the number, on the Scene only', async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm, { month: 2, day: 14 });
     const user = await openGmScene(gm);
-    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
     const number = await screen.findByRole('button', { name: 'Session 1. Change the number' });
-    expect(strip().queryByRole('button', { name: 'Session 1. Change the number' })).toBeNull();
-    expect(strip().queryByText('Session 1.')).toBeNull();
+    expect(session()).toBe('Session 1');
     await user.click(number);
     expect(await screen.findByRole('dialog', { name: 'Session number' })).toBeTruthy();
     await user.click(within(screen.getByRole('dialog', { name: 'Session number' })).getByRole('button', { name: 'Close' }));
     await openTab(user, 'Players');
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Session 1. Change the number' })).toBeNull());
-    expect(screen.queryByText(barWords('Day 1, 14 Reedmonth'))).toBeNull();
+    expect(day()).toBeNull();
   });
 
-  // Purpose (gpp-3; 93-22): the Menu bar's date is the season's icon and "Day 1, 14 Reedmonth", its season said to a
-  // screen reader; the band keeps no date line, and no "No light" stands beside the date.
-  it('puts the season icon and "Day N, <date>" in the Menu bar, and no date in the band', async () => {
+  // Purpose (SB2; 97-G2): the header's date is "Day 1, 14 Reedmonth", its season said to a screen reader and drawn
+  // nowhere; a method that counts days adds no turn to the session; no light stands beside the date.
+  it('puts "Day N, <date>" in the header, with no season icon, no light and no turn in a method that counts days', async () => {
     const { gm, campaign } = table();
     withCalendar(campaign, gm, { month: 2, day: 14 });
     const user = await openGmScene(gm);
-    await user.click(strip().getByRole('button', { name: 'Start session' }));
+    await user.click(screen.getByRole('button', { name: 'Start session' }));
     await startExpedition(user);
     await screen.findByRole('heading', { name: 'Wading, day 1' });
-    const words = await screen.findByText(barWords('Day 1, 14 Reedmonth'));
-    const date = words.parentElement!;
-    expect(date.textContent).toBe('Day 1, 14 Reedmonth, spring');
-    expect(date.querySelector('svg')).toBeTruthy();
+    await waitFor(() => expect(day()).toBe('Day 1, 14 Reedmonth, spring'));
+    expect(document.querySelector('.scene-bar__date svg')).toBeNull();
+    expect(session()).toBe('Session 1');
     expect(strip().queryByText(/Reedmonth/)).toBeNull();
     expect(screen.queryByText(/No light/)).toBeNull();
   });
@@ -1575,8 +1553,8 @@ describe("the GM's band in one row; the session and the date in the Menu bar (#1
     expect(await screen.findByRole('dialog', { name: /Set the date$/ })).toBeTruthy();
   });
 
-  // Purpose (S15; the spec's story 14): the players' band is unchanged: the session line and the date stay in it.
-  it("leaves the players' band as it was: its session line and date stay in the band", async () => {
+  // Purpose (SB2; 97-P3): a player's header reads as the GM's, the session and the day, as plain words with no tap.
+  it("a player's header holds the session and the day, with no tap on either", async () => {
     const { gm, sam, campaign } = table();
     withCalendar(campaign, gm, { month: 2, day: 14 });
     world.signInAs(gm);
@@ -1586,9 +1564,9 @@ describe("the GM's band in one row; the session and the date in the Menu bar (#1
     render(<Root db={world.db} />);
     await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Scene');
-    expect(await strip().findByText('14 Reedmonth, spring')).toBeTruthy();
-    expect(strip().getByText(/^Session 1\./)).toBeTruthy();
-    expect(screen.queryByText(barWords('Day 1, 14 Reedmonth'))).toBeNull();
+    await waitFor(() => expect(day()).toBe('Day 1, 14 Reedmonth, spring'));
+    expect(session()).toBe('Session 1');
+    expect(document.querySelector('.scene-bar__session button, .scene-bar__date button, button.scene-bar__date')).toBeNull();
   });
 });
 

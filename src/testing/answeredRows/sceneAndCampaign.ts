@@ -2,9 +2,13 @@
 // #849; answeredRows.ts): a reminder its own row, a pin and a row read by hand theirs, a called rest the caller's rest
 // row, the campaign's settings the campaign's row, the day's weather its roll. Every name is invented (hard rule 2).
 import { updateCampaign } from '../../core/campaignCommands.ts';
+import { breakNight, endNight, putNightAway, startNight } from '../../modules/expedition/groupNights.ts';
+import { toClock } from '../../modules/expedition/play.ts';
 import { addReminder, editReminder, toReminder } from '../../modules/expedition/reminderPlay.ts';
-import { callRest } from '../../modules/expedition/restFlow.ts';
+import { answerGroupRest, answerRest, callRest } from '../../modules/expedition/restFlow.ts';
 import { pinTable, readTableByHand, toTablePin, unpinTable } from '../../modules/expedition/tablePins.ts';
+import { hitByRule } from '../../modules/expedition/ruleHits.ts';
+import { disarmTrap, rearmTrap, springTrap } from '../../modules/expedition/trapState.ts';
 import { correctWeather, enterWeather, toWeatherRoll } from '../../modules/expedition/weatherPlay.ts';
 import { rowCase, type RowCase, type RowWorld } from '../answeredRows.ts';
 
@@ -49,10 +53,29 @@ const weatherOf = (w: RowWorld) => {
   return toWeatherRoll(row);
 };
 
+/** The party asleep since the clock's time now, for nine hours (M13 of the Scene build, #1804). */
+const asleep = (w: RowWorld) => {
+  underWay(w);
+  const clock = toClock(w.fake.tables.campaign_clocks.find((c) => c.campaign_id === w.campaignId)!);
+  w.fake.tables.group_nights.push({
+    id: 'night-1', campaign_id: w.campaignId, expedition_id: 'expedition-1', group_number: 1, began_at: clock.seconds, ends_at: clock.seconds + 32400, broken: false, closed: null, undone: false,
+  });
+  return { campaignId: w.campaignId, nightId: 'night-1', clock };
+};
+
 /** Wren as the rest's caller holds her: a character of the campaign, played by Sam. */
 const wrenOf = (w: RowWorld) => ({ id: w.wrenId, campaignId: w.campaignId, ownerUserId: w.player.id });
 
 const fields = { label: 'Lantern oil', kind: 'reminder' as const, encounterCheck: false, every: { value: 3, unit: 'turn' }, isPublic: false, chance: null, tableId: null, note: null };
+
+/** A place of the campaign with a trap in it (M12, #1796). */
+function trapIn(w: RowWorld) {
+  withPack(w);
+  const jetty = { id: 'reed-jetty', name: 'The Reed Jetty', type: 'location', hazards: [{ name: 'The loose plank', row: 'plank' }] };
+  w.fake.tables.library_entries.push({ id: 'e-jetty', pack_id: 'pack-reed', kind: 'location', pack_entry_id: jetty.id, name: jetty.name, data: jetty });
+  w.fake.tables.places.push({ id: 'place-jetty', campaign_id: w.campaignId, name: jetty.name, pack_id: 'pack-reed', pack_entry_id: jetty.id, version: 1, undone: false });
+  return { campaignId: w.campaignId, placeId: 'place-jetty', rowId: 'plank' };
+}
 
 export const SCENE_AND_CAMPAIGN_ROW_CASES: RowCase[] = [
   rowCase('the GM makes a reminder', addReminder, 'gm', (w) => ({ campaignId: w.campaignId, fields }), { table: 'reminders' }),
@@ -74,6 +97,43 @@ export const SCENE_AND_CAMPAIGN_ROW_CASES: RowCase[] = [
     underWay(w);
     return { character: wrenOf(w) };
   }, { table: 'character_rests' }),
+  rowCase('the GM answers a rest for one character', answerRest, 'gm', (w) => {
+    underWay(w);
+    return { target: { campaignId: w.campaignId, characters: [wrenOf(w)] }, answer: 'rest' as const };
+  }, { table: 'character_rests' }),
+  rowCase('the caller answers a rest for the group', answerGroupRest, 'player', (w) => {
+    underWay(w);
+    w.fake.tables.campaigns.find((c) => c.id === w.campaignId)!.settings = { caller: w.wrenId };
+    const caller = { ...wrenOf(w), ownerType: 'user' as const, approval: 'approved' as const, archived: false };
+    return { target: { campaignId: w.campaignId, group: 1, caller }, answer: 'rest' as const };
+  }, { table: 'character_rests' }),
+  rowCase("the GM starts the party's night", startNight, 'gm', (w) => {
+    const { clock } = asleep(w);
+    w.fake.tables.group_nights.length = 0;
+    return { campaignId: w.campaignId, group: 1, endsAt: clock.seconds + 32400 };
+  }, { table: 'group_nights' }),
+  rowCase("the GM marks the party's night broken", breakNight, 'gm', asleep, { table: 'group_nights' }),
+  rowCase("the GM puts the party's night away", putNightAway, 'gm', asleep, { table: 'group_nights' }),
+  rowCase("the GM ends the party's night", endNight, 'gm', (w) => ({ ...asleep(w), results: [] }), { table: 'group_nights' }),
+  rowCase("the GM says who a place's rule caught", hitByRule, 'gm', (w) => {
+    withPack(w);
+    const pier = { id: 'reed-pier', name: 'The Reed Pier', type: 'location', rules: [{ id: 'slick-piles', name: 'Slick piles', text: 'Footing is poor.' }] };
+    w.fake.tables.library_entries.push({ id: 'e-pier', pack_id: 'pack-reed', kind: 'location', pack_entry_id: 'reed-pier', name: pier.name, data: pier });
+    w.fake.tables.places.push({ id: 'place-pier', campaign_id: w.campaignId, name: pier.name, pack_id: 'pack-reed', pack_entry_id: 'reed-pier', version: 1, undone: false });
+    w.fake.tables.actors.find((a) => a.id === w.wrenId)!.hp_current = 6;
+    return { campaignId: w.campaignId, group: 1, placeId: 'place-pier', entryId: 'reed-pier', ruleId: 'slick-piles', people: [{ characterId: w.wrenId, damage: 1 }] };
+  }, { table: 'rule_hits' }),
+  rowCase('the GM springs a trap', springTrap, 'gm', (w) => {
+    const trap = trapIn(w);
+    w.fake.tables.actors.find((a) => a.id === w.wrenId)!.hp_current = 6;
+    return { ...trap, people: [{ characterId: w.wrenId, damage: 1, words: ['Save vs the cold'] }] };
+  }, { table: 'trap_changes' }),
+  rowCase('the GM disarms a trap', disarmTrap, 'gm', (w) => trapIn(w), { table: 'trap_changes' }),
+  rowCase('the GM arms a trap again', rearmTrap, 'gm', (w) => {
+    const trap = trapIn(w);
+    w.fake.tables.trap_changes.push({ id: 'trap-1', campaign_id: w.campaignId, place_id: trap.placeId, row_id: trap.rowId, state: 'disarmed', trap_name: 'The loose plank', caught: null, undone: false });
+    return trap;
+  }, { table: 'trap_changes' }),
   rowCase("the GM changes the campaign's settings", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, settings: { travelInDarkness: true } }), { table: 'campaigns' }),
   rowCase("the GM renames the campaign", updateCampaign, 'gm', (w) => ({ campaignId: w.campaignId, name: 'The Reed Weirs' }), { table: 'campaigns' }),
   rowCase("the GM enters the day's weather", enterWeather, 'gm', (w) => {

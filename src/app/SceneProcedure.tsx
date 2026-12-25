@@ -4,18 +4,11 @@
 //     future pips for what's coming (checks, rest, effects ending, the first light out). Players see only the public
 //     ones.
 //   * ProcedureStrip (the GM's Scene, every state; dec-9 S7): the procedure in force as circles with icons, no state.
-//   * ProcedureList: the whole procedure, one tap away (the GM's checklist, with each check's chance and modifiers
-//     and what was recorded this time; players get the same list as reference, without the GM's numbers).
 import { Fragment } from 'react';
-import { modifierWords, type CardLine } from '../modules/expedition/card.ts';
 import type { Pip } from '../modules/expedition/hourTrack.ts';
-import type { Mode } from '../modules/expedition/modes.ts';
-import { chanceWords } from '../modules/expedition/play.ts';
 import type { StripStep } from '../modules/expedition/stripSteps.ts';
-import { Dialog } from '../ui/Dialog.tsx';
 import { Icon, packIconOf, StepIcon } from '../ui/icons.tsx';
 import { StepSymbol } from '../ui/parts.tsx';
-import { checkWords } from './ReminderCard.tsx';
 import './SceneExplore.css';
 
 /** The symbols a wandering check sits on the track with (the step's, or a GM reminder marked Encounter check). */
@@ -108,58 +101,5 @@ function StripMark({ step, number }: { step: StripStep; number: number }) {
         {step.name}
       </span>
     </>
-  );
-}
-
-/**
- * The whole procedure as a list (the checklist button). Each step says what it does in the pack's own words (its
- * note; M5 gate B14: never "A check", "A reminder" or "Done by the app"). The GM sees each check's chance with its
- * modifiers, from this step's card when it's there, and what was recorded this time; players (`gm` false) see the
- * steps and notes.
- */
-export function ProcedureList({
-  mode,
-  card,
-  recorded,
-  gm,
-  onClose,
-}: {
-  mode: Mode;
-  card: readonly CardLine[];
-  /** What was recorded for each check this time, by its card key ("Hit · Bog lurkers · 1d4"). */
-  recorded: ReadonlyMap<string, string>;
-  gm: boolean;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog label={`${mode.name}: the procedure`} onClose={onClose}>
-      {mode.procedure.length === 0 ? (
-        <p className="scene-card__note">This mode has no steps of its own: the clock moves, and reminders come due.</p>
-      ) : (
-        <ol className="procedure-list">
-          {mode.procedure.map((step) => {
-            const line = gm ? card.find((l) => l.stepId === step.id) : undefined;
-            const check = step.kind === 'check' ? mode.checks.find((c) => c.id === step.checkId) : undefined;
-            const key = check ? `check:mode:${check.id}` : null;
-            return (
-              <li key={step.id} className="procedure-list__step">
-                <StepSymbol symbol={step.icon} label={step.name} />
-                <div className="procedure-list__words">
-                  <span className="procedure-list__name">{step.name}</span>
-                  {step.note && <span className="scene-card__note">{step.note}</span>}
-                  {gm && check && <span className="scene-card__note">{line ? checkWords(line) : chanceWords(check.chance)}</span>}
-                  {gm && line?.check?.modifiers.map((m, i) => (
-                    <span key={`${i}-${m.label}`} className="scene-card__note">
-                      {m.kind === 'trait' ? modifierWords(m) : m.add !== null ? `${m.add > 0 ? '+' : '−'}${Math.abs(m.add)}, ${m.label}` : m.label}
-                    </span>
-                  ))}
-                  {gm && key && recorded.get(key) && <span className="procedure-list__recorded">{recorded.get(key)}</span>}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </Dialog>
   );
 }

@@ -31,6 +31,7 @@ import { readTownState, type TownState } from './town.ts';
 import { readEntries, readEntry, rowsOf } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { renamedLocationId } from './renamedPlaces.ts';
+import { explorationMark } from './wayOfExploring.ts';
 import { addPieceSentence, backAtSentence, editPieceSentence, editPlaceSentence, hideAllSentence, pieceShowSentence, removePieceSentence, setPlaceSentence } from './placeLog.ts';
 
 /** The headings the GM's notes on a place sit under (R1 text; structured in R2, DG13), in order. */
@@ -169,9 +170,6 @@ export interface PicturePiece {
   shownAt: string | null;
 }
 
-/** How many of the pieces this group's players see (the card's "N of M pieces shown"). */
-export const shownCount = (pieces: readonly Piece[]): number => pieces.filter((p) => p.shown).length;
-
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 /** A pack's raw place `type`, its blanks trimmed as the database's readers trim it (`btrim` before `private.place_type`). */
 const rawType = (value: unknown) => (typeof value === 'string' ? value.trim() : value);
@@ -236,7 +234,7 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
   const [versions, gate, read] = await Promise.all([
     loadFormatVersions(db, packIds),
     loadPlayGate(db, campaignId, packIds),
-    readEntries(db, { packIds, kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId', ...IN_PLAY_FIELDS], order: 'id', hidden: true }),
+    readEntries(db, { packIds, kinds: ['location'], fields: ['type', 'parentId', 'key', 'hex', 'terrain', 'settlement', 'replaces', 'mode', 'arrivalId', 'exploration', ...IN_PLAY_FIELDS], order: 'id', hidden: true }),
   ]);
   const rows = rowsOf(read);
   if (!versions || !gate || !rows) return null;
@@ -260,6 +258,7 @@ async function readPackPlaces(db: Db, campaignId: string): Promise<PackPlace[] |
       terrain: text(r.terrain) || null,
       ...(Array.isArray(r.replaces) && r.replaces.length > 0 ? { replaces: r.replaces.filter((id): id is string => typeof id === 'string') } : {}),
       ...(area ? { areaMode: area.mode, arrivalId: area.arrivalId } : {}),
+      exploration: explorationMark(r),
     });
   }
   return markedOff(out, rows, gate);
@@ -301,16 +300,16 @@ export const withPlaceType = <D extends Record<string, unknown>>(data: D, format
  * the pack no longer has reads as the entry whose `replaces` lists it (#534), which keeps its own id.
  */
 export async function loadPackPlaceEntry(db: Db, packId: string, entryId: string): Promise<WholePlaceEntry | null> {
-  const [first, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId, hidden: true }), loadFormatVersions(db, [packId])]);
+  const [first, versions] = await Promise.all([readEntry(db, { packId, kind: 'location', entryId, hidden: true, stamp: true }), loadFormatVersions(db, [packId])]);
   let found = first;
   if (found.kind === 'nothing') {
     // An id the pack no longer has: the entry that replaced it, when one did (#534; #315 part c; the stored id stays).
     const renamed = await renamedLocationId(db, packId, entryId);
-    if (renamed && renamed !== entryId) found = await readEntry(db, { packId, kind: 'location', entryId: renamed, hidden: true });
+    if (renamed && renamed !== entryId) found = await readEntry(db, { packId, kind: 'location', entryId: renamed, hidden: true, stamp: true });
   }
   if (found.kind !== 'found' || !versions) return null;
   const { row } = found;
-  return { packId: row.packId, packEntryId: row.packEntryId, name: text(row.name), data: withPlaceType(row.data, versions.get(packId) ?? 1) };
+  return { packId: row.packId, packEntryId: row.packEntryId, name: text(row.name), data: withPlaceType(row.data, versions.get(packId) ?? 1), ...(row.contentRev === undefined ? {} : { from: { pack: row.packId, rev: row.contentRev } }) };
 }
 
 /**
@@ -611,7 +610,7 @@ export function readLastShownPlaces(rows: readonly { current?: unknown; group_nu
   return new Map([...newest].map(([group, { name }]) => [group, name]));
 }
 
-/** A map or handout revealed to the reader (What we know, S4-4; the assets' reading rule decides who sees one). */
+/** A map or handout revealed to the reader (What we know, S4-4; public.shown_images decides who sees one). */
 export interface RevealedImage {
   id: string;
   name: string;
@@ -619,9 +618,12 @@ export interface RevealedImage {
   url: string | null;
 }
 
-/** The maps and handouts this reader may see (the assets' reading rule), with a link to each picture. */
-export async function loadRevealedImages(db: Db, campaignId: string): Promise<RevealedImage[]> {
-  const { data, error } = await db.from('assets').select('id, name, kind').eq('campaign_id', campaignId).in('kind', ['map', 'handout']).order('created_at', { ascending: true });
+/**
+ * The maps and handouts this reader may see (public.shown_images), each under its title as they may read it (#2037), with
+ * a link to its picture. `asPlayer`: as that player sees them, in the GM's view as the player.
+ */
+export async function loadRevealedImages(db: Db, campaignId: string, asPlayer?: string): Promise<RevealedImage[]> {
+  const { data, error } = await db.rpc('shown_images', readsAs(campaignId, asPlayer));
   if (error || !data) return [];
   const links = await fileLinks(
     db,

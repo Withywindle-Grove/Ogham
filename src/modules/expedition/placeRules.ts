@@ -1,7 +1,7 @@
 // A place's own check and a place's rules (December dec-7 piece 3; docs/plans/dec-7-linked-spots-screens.md; rulings
 // rg-4, rg-5, rg-5a, pf-12b in docs/design/rulings/dec-pack-formats-2026-11-11.md and dec-mockup-rulings-2026-11-12.md;
 // mc-39b, mc-51, pf-12d in dec-mockup-rulings-set2-2026-11-12.md; supabase/migrations/…_dec_7_3_place_check_and_rules.sql).
-//   A location (a region or a place in it) may carry `rules: [{ id, name, text, tableId?, button?, gmOnly? }]` and an
+//   A location (a region or a place in it) may carry `rules: [{ id, name, text, tableId?, button?, gmOnly?, hits? }]` and an
 //   `encounterCheck` that may say `replacesScheduled: true` and `when: "eachMove"`. Both cover the places inside it: the
 //   party at a spot reads its own and those of every place it sits in, nearest first.
 //   The check: the nearest place in the chain with an encounter check decides. When that check says
@@ -15,8 +15,6 @@
 //   decided by the database (public.place_rules_for_players, public.encounter_check_for_players); the functions here
 //   are the GM's view of the same rules and the words both screens show. Pure, apart from the loaders and commands.
 import { defineCommand, fromError, isGm, ok, type ChangeTarget, type CommandResult, type CurrentUser } from '../../core/commands.ts';
-import { capitalised } from '../../core/chargeUnit.ts';
-import { possessive } from '../../core/nameWords.ts';
 import type { Db } from '../../core/supabase.ts';
 import { readEntry } from '../library/entryRead.ts';
 import { plainLinks } from '../library/linkMarks.ts';
@@ -28,7 +26,8 @@ import type { RuleBlock as ReadBlock, RuleText as ReadRuleText } from '../librar
 import { readCheck, type Chance, type Check } from './modes.ts';
 import { facesWords } from './partyModifiers.ts';
 import { readTable, wholeTable, type ReadTable } from './tables.ts';
-import { placeRuleSentence } from './placeLog.ts';
+import { readRuleHits, type RuleHits } from './ruleHitField.ts';
+import { placeRuleSentence, regionSwitchSentence } from './placeLog.ts';
 
 /**
  * One block of a rule's text, as the book sets it out (rt-1, pf-18): a paragraph (with its bold lead-in), a sub-heading,
@@ -45,8 +44,7 @@ export type RuleBlock =
 
 /**
  * A rule's own button as the pack gives it (pf-12e, additive to pf-12 and pf-12c): words, which may name an icon from
- * the app's set, or an icon with its words. Which icon draws, and which words show, is the screen's to say
- * (ruleButtonLook in app/PlaceRules.tsx): this module knows no icons.
+ * the app's set, or an icon with its words. This module knows no icons, and no screen draws the button now (#1693).
  */
 export type RuleButton = string | { icon: string; words: string };
 
@@ -58,6 +56,8 @@ export interface PlaceRule {
   button: RuleButton | null;
   /** The book keeps it from the players (pf-12d). */
   gmOnly: boolean;
+  /** What it does to whoever it catches (#1912), the GM's alone; absent when the pack gives nothing the app can read. */
+  hits?: RuleHits;
 }
 
 /** A location in the chain the party is in: the place itself first, then each place it sits in. */
@@ -68,18 +68,25 @@ export interface ChainEntry {
   data: Record<string, unknown>;
   /**
    * The ids the place had before that now read as it, judged across the whole pack (`loadPlaceChain`; ticket #469): an
-   * old id still one of the pack's places, or claimed by another place too, is left out, as the players' reads do
-   * (20261203180000_switch_match_469.sql). Absent on a chain built without the pack: `oldIdsOf` then reads the chain.
+   * old id still one of the pack's places, or claimed by another place too, is left out. The players' reads do the same
+   * (private.switch_names_place, 20261226021625_fix_2064_switch_after_rename.sql), but keep one that two places claim for
+   * the place they find by it. Absent on a chain built without the pack: `oldIdsOf` then reads the chain.
    */
   oldIds?: readonly string[];
 }
 
-/** A GM's switch on a place's rule: the eye (open to players or not) or the stand-in check's in-force toggle. */
+/** The Region's two switches (SB8, M4), each kept under its own name as the rule's id. */
+export type RegionSwitch = 'encounters' | 'resting';
+
+/**
+ * A GM's switch on a place's rule: the eye (open to players or not), the stand-in check's in-force toggle, or one of the
+ * Region's two (`regionAllows`).
+ */
 export interface RuleSwitch {
   packId: string;
   entryId: string;
   ruleId: string;
-  which: 'eye' | 'inForce';
+  which: 'eye' | 'inForce' | RegionSwitch;
   value: boolean;
 }
 
@@ -174,7 +181,26 @@ export type TableOf = (tableId: string) => ReadTable | null;
  * the text's own pack (`home`) comes first, else any attached pack's, as `pack:check` reads a `tableRef` ("fine if
  * another attached pack has it"). Only what the entries hold: nothing here decides who may see a table (hard rule 5).
  */
-export function tablesOf(entries: readonly { kind: string; packEntryId: string; name: string; data: Record<string, unknown>; packId?: string; optionOff?: string }[], home: string | null = null): TableOf {
+export function tablesOf(entries: readonly TableEntry[], home: string | null = null): TableOf {
+  const entryOf = tableEntriesOf(entries, home);
+  return (tableId) => {
+    const found = entryOf(tableId);
+    return found ? readTable(found.packEntryId, found.name, found.data) : null;
+  };
+}
+
+/** A setting's entry as `tablesOf` reads it. */
+export interface TableEntry {
+  kind: string;
+  packEntryId: string;
+  name: string;
+  data: Record<string, unknown>;
+  packId?: string;
+  optionOff?: string;
+}
+
+/** The entry `tablesOf` reads for an id, for a reader that counts the pack's own rows (bookCard.ts). */
+export function tableEntriesOf(entries: readonly TableEntry[], home: string | null = null): (tableId: string) => TableEntry | null {
   // A table an option switches off is kept in the setting (bq3-17 (6)) but not in play: it draws nothing.
   const tables = entries.filter((e) => e.kind === 'table' && !e.optionOff);
   return (tableId) => {
@@ -182,13 +208,12 @@ export function tablesOf(entries: readonly { kind: string; packEntryId: string; 
     // The entry the id names now, a renamed table by its old id (arch2-7); then every pack's copy of it, the home pack's first.
     const now = ofKindByRef(tables, 'table', id);
     const named = now ? tables.filter((e) => e.packEntryId === now.packEntryId) : [];
-    const found = named.find((e) => home !== null && e.packId === home) ?? named[0];
-    return found ? readTable(found.packEntryId, found.name, found.data) : null;
+    return named.find((e) => home !== null && e.packId === home) ?? named[0] ?? null;
   };
 }
 
 /** A table named by id, drawn as a titled table block (pp-9): its title the table's name, then the whole table. */
-function tableBlock(table: ReadTable): RuleBlock {
+export function tableBlock(table: ReadTable): RuleBlock {
   const { columns, rows } = wholeTable(table);
   return { kind: 'table', title: words(table.name), columns, rows: rows.map(([label = '', ...results]) => [label, ...results.map(words)]), ...(table.die ? { byRoll: true as const } : {}) };
 }
@@ -240,7 +265,8 @@ export function readPlaceRules(data: Record<string, unknown>): PlaceRule[] {
     const id = typeof value.id === 'string' ? value.id.trim() : '';
     const name = words(value.name);
     if (!id || !name) return [];
-    return [{ id, name, blocks: ruleBlocks(value.text), button: ruleButtonOf(value.button), gmOnly: value.gmOnly === true }];
+    const hits = readRuleHits(value.hits);
+    return [{ id, name, blocks: ruleBlocks(value.text), button: ruleButtonOf(value.button), gmOnly: value.gmOnly === true, ...(hits ? { hits } : {}) }];
   });
 }
 
@@ -250,7 +276,7 @@ export function chainOf(entries: readonly ChainEntry[], packId: string, entryId:
   let at = entries.find((e) => e.packId === packId && e.entryId === entryId);
   while (at && chain.length < CHAIN_MAX && !chain.includes(at)) {
     chain.push(at);
-    const parent = typeof at.data.parentId === 'string' ? at.data.parentId : '';
+    const parent = typeof at.data.parentId === 'string' ? at.data.parentId.trim() : '';
     at = parent ? entries.find((e) => e.packId === packId && e.entryId === parent) : undefined;
   }
   return chain;
@@ -258,8 +284,7 @@ export function chainOf(entries: readonly ChainEntry[], packId: string, entryId:
 
 /**
  * The ids a place's entry had before (its `replaces`), under which a switch set before a rename is stored (#315 part c):
- * the ones `loadPlaceChain` judged across the whole pack (`oldIds`), as the players' reads do
- * (20261203180000_switch_match_469.sql; ticket #469). A chain built without the pack is judged by itself, by the one
+ * the ones `loadPlaceChain` judged across the whole pack (`oldIds`; ticket #469). A chain built without the pack is judged by itself, by the one
  * rename reader (renamedChoices.ts' `oldIdsByEntry`): trimmed, an old id two places both claim going to neither.
  */
 export function oldIdsOf(chain: readonly ChainEntry[], owner: ChainEntry): string[] {
@@ -270,10 +295,36 @@ export function oldIdsOf(chain: readonly ChainEntry[], owner: ChainEntry): strin
 
 /**
  * The GM's switch, if there is one: naming the entry's id or one it had before (`oldIds`), the first in the list, which
- * `loadRuleSwitches` gives newest first, as the players' reads take it (20261203180000_switch_match_469.sql).
+ * `loadRuleSwitches` gives newest first, as the players' reads take it.
  */
 export function switchOf(switches: readonly RuleSwitch[], packId: string, entryId: string, ruleId: string, which: RuleSwitch['which'], oldIds: readonly string[] = []): boolean | null {
   return switches.find((s) => s.packId === packId && (s.entryId === entryId || oldIds.includes(s.entryId)) && s.ruleId === ruleId && s.which === which)?.value ?? null;
+}
+
+/**
+ * Whether encounters, or resting, are on where the party is (SB8, M4): the narrowest set switch up the chain counts, the
+ * place's own first, whichever way it is set; with none set, on. `owner` is the place whose switch it is. The one answer
+ * for every reader: `placeCheckOf` (the step's schedule, the step plan, Move on and the encounter tile read it) and the
+ * rest's (`restFlows` and the engine's `restingOff`).
+ */
+export function regionAllows(chain: readonly ChainEntry[], switches: readonly RuleSwitch[], which: RegionSwitch): { on: boolean; owner: ChainEntry | null } {
+  for (const owner of chain) {
+    const on = switchOf(switches, owner.packId, owner.entryId, which, which, oldIdsOf(chain, owner));
+    if (on !== null) return { on, owner };
+  }
+  return { on: true, owner: null };
+}
+
+/**
+ * The place a tap on one of the Region's switches is kept for (SB8: "the region or area the party is in"): the nearest
+ * Area or Region up the chain, else the outermost place, so it covers the places inside it. A place nearer the party
+ * that has the switch already is the one that counts, so the tap turns that one. Null for an empty chain.
+ */
+export function regionSwitchPlace(chain: readonly ChainEntry[], switches: readonly RuleSwitch[], which: RegionSwitch): ChainEntry | null {
+  const holder = chain.findIndex((e) => e.data.type === 'area' || e.data.type === 'region');
+  const at = holder === -1 ? chain.length - 1 : holder;
+  const { owner } = regionAllows(chain, switches, which);
+  return (owner && chain.indexOf(owner) < at ? owner : chain[at]) ?? null;
 }
 
 /** A place's own encounter check, as the chain gives it. */
@@ -292,6 +343,8 @@ export interface PlaceCheck {
    * chance, no table and no `when`; it replaces; its name is NO_ENCOUNTERS_NAME.
    */
   none: boolean;
+  /** The "none" is the GM's Encounters switch, off for `owner` (SB8), not the pack's: `owner` may have no check of its own. */
+  switchedOff?: true;
   /** Its name (`checkNameOf`): the check's own, else its table's, else "Encounter check"; `check.name` is the same. */
   name: string;
   /**
@@ -323,12 +376,26 @@ export function checkNameOf(own: string, tableName?: string | null): string {
 /** A "none" check's name (G-27, dg-17): the switch's toasts and the GM's log say it. */
 export const NO_ENCOUNTERS_NAME = 'No encounters here';
 
+/** A stand-in check that never comes due: no chance, no table and no `when` (`readCheck` reads any object with an id). */
+const noneCheck = (owner: ChainEntry): Check => ({ ...readCheck({ id: `${owner.entryId}-check` })!, name: NO_ENCOUNTERS_NAME });
+
 /**
- * The check of the nearest place in the chain that has one; null when none has. Its id is the pack's, else
+ * The check in play where the party is: while the GM's Encounters switch is off there (`regionAllows`), a "none" in force
+ * whatever the places' own checks say, so nothing falls due; else the places' own (`ownCheckOf`).
+ */
+export function placeCheckOf(chain: readonly ChainEntry[], switches: readonly RuleSwitch[], tableName?: (tableId: string) => string | null): PlaceCheck | null {
+  const { on, owner } = regionAllows(chain, switches, 'encounters');
+  if (on || !owner) return ownCheckOf(chain, switches, tableName);
+  return { owner, check: noneCheck(owner), eachMove: false, replaces: true, inForce: true, none: true, switchedOff: true, name: NO_ENCOUNTERS_NAME, sentence: '' };
+}
+
+/**
+ * The check of the nearest place in the chain that has one, the GM's Encounters switch left aside (a stored
+ * `inForce: false` of its own still holds); null when none has. Its id is the pack's, else
  * "<place>-check" (kept apart from every other check's); its name is never that id (`checkNameOf`): `tableName` reads
  * the name of the table it rolls, where the caller knows the setting's tables.
  */
-export function placeCheckOf(chain: readonly ChainEntry[], switches: readonly RuleSwitch[], tableName?: (tableId: string) => string | null): PlaceCheck | null {
+export function ownCheckOf(chain: readonly ChainEntry[], switches: readonly RuleSwitch[], tableName?: (tableId: string) => string | null): PlaceCheck | null {
   const owner = chain.find((e) => isObject(e.data.encounterCheck));
   if (!owner) return null;
   const raw = owner.data.encounterCheck as Record<string, unknown>;
@@ -336,9 +403,7 @@ export function placeCheckOf(chain: readonly ChainEntry[], switches: readonly Ru
   // A `none` that isn't `true` is no check at all (dg-1; pack:check warns on it).
   if ('none' in raw && raw.none !== true) return null;
   if (raw.none === true) {
-    // A stand-in check with no chance, no table and no `when`: `readCheck` reads any object with an id, so it is never null.
-    const check: Check = { ...readCheck({ id: `${owner.entryId}-check` })!, name: NO_ENCOUNTERS_NAME };
-    return { owner, check, eachMove: false, replaces: true, inForce: !off, none: true, name: NO_ENCOUNTERS_NAME, sentence: checkSentenceOf(raw) };
+    return { owner, check: noneCheck(owner), eachMove: false, replaces: true, inForce: !off, none: true, name: NO_ENCOUNTERS_NAME, sentence: checkSentenceOf(raw) };
   }
   const eachMove = raw.when === 'eachMove';
   const read = readCheck({ ...raw, id: typeof raw.id === 'string' ? raw.id : `${owner.entryId}-check`, when: eachMove ? null : raw.when });
@@ -347,26 +412,6 @@ export function placeCheckOf(chain: readonly ChainEntry[], switches: readonly Ru
   const check = { ...read, name };
   const replaces = raw.replacesScheduled === true;
   return { owner, check, eachMove, replaces, inForce: replaces && !off, none: false, name, sentence: checkSentenceOf(raw) };
-}
-
-/**
- * A "none" check's card (G-27, dg-3; dg-17 findings 2 and 4), in the Rules sheet (the place page's "Checks here" went in pp93-1):
- * in force, "No encounters here." over whose rule it is only, the pack's sentence behind an ⓘ (gpp-15); switched off,
- * "Encounters as usual here." over the setting's check applying again. `setting` is "the setting's <check>", as the built toasts say it.
- */
-export function noEncountersWords(check: Pick<PlaceCheck, 'owner' | 'inForce'>, setting: string): { title: string; line: string } {
-  if (!check.inForce) return { title: 'Encounters as usual here.', line: `${capitalised(setting)} applies here again, until you switch this back.` };
-  return { title: 'No encounters here.', line: `${possessive(check.owner.name)} own rule.` };
-}
-
-/**
- * A check that is a roll on its table (p2p-19, plan scene-point-to-point B9): it names a table and has no chance, so
- * it always rolls the table. There is nothing to hit or miss and no modifier to count: its card offers one Enter
- * roll… and the Move sheet's Then line reads "a roll on <the table>". A chance worked out from the terrain is a
- * chance, so a `byTerrain` check never is one.
- */
-export function rollsItsTable(check: Pick<Check, 'chance' | 'byTerrain' | 'onHit'>): boolean {
-  return check.chance === null && !check.byTerrain && !!check.onHit.tableId;
 }
 
 /**
@@ -457,7 +502,8 @@ export async function loadRuleSwitches(db: Db, campaignId: string): Promise<Rule
 
 /** A switch's row (pack_id, entry_id, rule_id, which, value) as the screen holds it. Pure. */
 export function toRuleSwitch(r: Record<string, unknown>): RuleSwitch {
-  return { packId: String(r.pack_id), entryId: String(r.entry_id), ruleId: String(r.rule_id), which: r.which === 'inForce' ? 'inForce' : 'eye', value: r.value === true };
+  const which = r.which === 'inForce' || r.which === 'encounters' || r.which === 'resting' ? r.which : 'eye';
+  return { packId: String(r.pack_id), entryId: String(r.entry_id), ruleId: String(r.rule_id), which, value: r.value === true };
 }
 
 /**
@@ -490,7 +536,7 @@ export async function loadPlaceChain(db: Db, packId: string, entryId: string, ol
     const { row } = read;
     const entry: ChainEntry = { packId, entryId: row.packEntryId, name: row.name, data: withPlaceType(row.data, version) };
     chain.push(entry);
-    next = typeof entry.data.parentId === 'string' ? entry.data.parentId : '';
+    next = typeof entry.data.parentId === 'string' ? entry.data.parentId.trim() : '';
   }
   // The old ids each place now goes by, judged across the whole pack as the players' reads judge them (ticket #469): a
   // place outside the chain may still have an old id, or claim it too. Read only when a place of the chain lists one.
@@ -604,4 +650,22 @@ export const setCheckInForce = defineCommand({
   },
 });
 
-export const PLACE_RULE_COMMANDS = [setRuleEye, setCheckInForce] as const;
+/**
+ * Encounters or Resting for a region or an area (SB8, M4), on or off: off, no check falls due there and in the places
+ * inside it, or no rest does, unless a place nearer the party says otherwise. At once, logged, with Undo.
+ */
+export const setRegionSwitch = defineCommand({
+  name: 'region.switch',
+  describe: regionSwitchSentence,
+  // The first switch of a place makes its row; Undo marks it undone; the database lists it in public.undoable_makings.
+  undo: ['making'],
+  target: (input: SwitchInput & { which: RegionSwitch; on: boolean }) => ({ campaignId: input.campaignId }),
+  allowed: gmOnlyRule,
+  wrote: (_input, switchId: string | null) => switchRow(switchId),
+  run: async (db, _user, input): Promise<CommandResult<string | null>> => {
+    const { data, error } = await db.rpc('set_place_rule_switch', { campaign: input.campaignId, pack: input.packId, entry_id: input.entryId, rule_id: input.which, which: input.which, value: input.on });
+    return error ? fromError(error) : ok(switchIdOf(data));
+  },
+});
+
+export const PLACE_RULE_COMMANDS = [setRuleEye, setCheckInForce, setRegionSwitch] as const;

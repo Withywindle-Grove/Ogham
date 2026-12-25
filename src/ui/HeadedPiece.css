@@ -1,0 +1,35 @@
+/* One headed piece of the book's words (HeadedPiece.tsx; page 97, 97-G68): the heading in the accent, the words under it at
+   the host's size (`--rule-text-size`), its own width whole. Tokens only. */
+.headed-piece {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.headed-piece__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.headed-piece__heading {
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--font-heading);
+  font-weight: var(--weight-heading);
+  font-size: var(--text-20);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
+
+/* The words fill the host's own width, tables with them. */
+.headed-piece .rule-text {
+  max-inline-size: none;
+}
+
+/* At the reading size a narrow column must not break a word in two: the table scrolls in its own box if it has to. */
+.headed-piece :is(.rule-text__table th, .rule-text__table td) {
+  overflow-wrap: break-word;
+}

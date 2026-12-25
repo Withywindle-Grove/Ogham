@@ -9,8 +9,9 @@
 //   - status (`status.remove`, `status.step`): the status in the time part (`time.statuses`). Remove ends it; a step
 //     moves its level, and a step down from its first level ends it. A step up past its last level is the database's
 //     refusal: nothing shows at once.
-//   - rest (`rest.choose`, `rest.answer`): the characters' rest rows in the time part (`time.rests`), as
-//     public.choose_rest and public.answer_rest write them, at the clock's now.
+//   - rest (`rest.choose`, `rest.answer`, `rest.answerGroup`): the characters' rest rows in the time part
+//     (`time.rests`), as public.choose_rest, public.answer_rest and public.answer_group_rest write them, at the clock's
+//     now. The group's one answer (SB11) is on every row of the group.
 //   - marching order (`marching.set`): the group's order's rows in the shared part (`shared.marchingOrders`).
 //   - read (`message.read`): the messages' read time in the shared part (`shared.messages`), the device's time.
 //
@@ -248,7 +249,7 @@ const statusTap = {
   row: (change: StoreChange) => ({ table: 'character_statuses', id: status(change).statusId }),
 };
 
-/** A rest tap: several characters' rows, so no one row; neither has a toast's Undo today. */
+/** A rest tap: several characters' rows, so no one row to name. */
 const restTap = {
   slices: (change: StoreChange) => sceneOnly(restOnScene(rest(change))),
   undo: (change: StoreChange, was: ReadonlyMap<string, unknown>) => restBack(rest(change), was),
@@ -264,6 +265,7 @@ export const group: PredictionGroup = {
   'status.step': statusTap,
   'rest.choose': restTap,
   'rest.answer': restTap,
+  'rest.answerGroup': restTap,
   'marching.set': {
     slices: (change) => sceneOnly(marchingOnScene(marching(change))),
     version: (change) => (change.versioned === undefined ? null : { screen: SCENE_SLICE, read: orderVersionOnScene(change.versioned) }),

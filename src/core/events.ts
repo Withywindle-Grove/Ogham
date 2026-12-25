@@ -463,12 +463,12 @@ export function watchLog(db: Db, campaignId: string, onNew: (event?: LoggedChang
 /**
  * Calls `onChange` whenever a row this person may read changes in one of these tables of the campaign (Supabase
  * Realtime applies the same rules as reading). For what reaches players without a log line of theirs (M5 step 11: a
- * place the GM shows or hides, a message that burns after reading). Returns a function that stops listening.
+ * place the GM shows or hides, a message that burns after reading). `event`: 'UPDATE' leaves out a row made or deleted. Returns a function that stops listening.
  */
-export function watchRows(db: Db, campaignId: string, tables: readonly string[], onChange: (table: string) => void, onReady?: () => void): () => void {
+export function watchRows(db: Db, campaignId: string, tables: readonly string[], onChange: (table: string) => void, onReady?: () => void, event: '*' | 'UPDATE' = '*'): () => void {
   let channel = db.channel(`rows-${campaignId}-${crypto.randomUUID()}`);
   for (const table of tables) {
-    channel = channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `campaign_id=eq.${campaignId}` }, () => {
+    channel = channel.on('postgres_changes', { event: event as '*', schema: 'public', table, filter: `campaign_id=eq.${campaignId}` }, () => {
       readsChanged();
       onChange(table);
     });
@@ -482,7 +482,9 @@ export function watchRows(db: Db, campaignId: string, tables: readonly string[],
 }
 
 // Which change leads a line when one action changed several things.
-const MAIN_TABLES = ['activity_runs', 'messages', 'gm_messages', 'message_recipients', 'check_results', 'reminders', 'expeditions', 'sessions', 'campaign_clocks', 'character_lights', 'character_statuses', 'character_rests', 'marching_orders', 'party_group_members', 'actors', 'character_alignments', 'campaigns', 'companies', 'field_definitions', 'invites', 'assets', 'members', 'actor_secrets', 'library_entries', 'group_places', 'campaign_packs', 'places'];
+const MAIN_TABLES = ['activity_runs', 'messages', 'gm_messages', 'message_recipients', 'check_results', 'reminders', 'expeditions', 'sessions', 'campaign_clocks', 'group_nights', 'rule_hits', 'trap_spring_lines', 'trap_changes', 'character_lights', 'character_statuses', 'character_rests', 'marching_orders', 'party_group_members', 'actors', 'character_alignments', 'campaigns', 'companies', 'field_definitions', 'invites', 'assets', 'members', 'actor_secrets', 'library_entries', 'group_places', 'campaign_packs', 'places'];
+/** Ended or given back with another change, a suggestion never leads that change's line (#1661). */
+const LAST_TABLE = 'scene_suggestions';
 
 /**
  * Event types that stand as a line of their own inside another command's request: one log line each, though their
@@ -510,12 +512,26 @@ export async function undoTarget(db: Db, campaignId: string, entry: LogEntry): P
  * log lines too). The events stay stored (hard rule 4); only the log's lines are left out.
  */
 const RETIRED_LOG_TYPES: ReadonlySet<string> = new Set(['marching.usePreset', 'marching.savePreset', 'marching.deletePreset']);
+/**
+ * Kinds the log never shows, whose events are the GM's alone, for they change nothing in the game: a group's plan on a
+ * map (SB20, #1790), and the GM's timer, a vote's pause and a vote's length (SB19, #1666).
+ */
+const UNSHOWN_LOG_TYPES: ReadonlySet<string> = new Set([
+  ...RETIRED_LOG_TYPES,
+  'plan.set',
+  'plan.clear',
+  'timer.start',
+  'timer.pause',
+  'timer.goOn',
+  'timer.stop',
+  'timer.setVoteLength',
+]);
 
-/** Whether the log shows a line: not one of a retired kind, nor the Undo of one (its kind read from `eventTypes`). */
+/** Whether the log shows a line: not one of a retired or never shown kind, nor the Undo of one (its kind read from `eventTypes`). */
 export function shownInLog(entry: LogEntry, eventTypes: ReadonlyMap<string, string>): boolean {
-  if (RETIRED_LOG_TYPES.has(entry.main.type)) return false;
+  if (UNSHOWN_LOG_TYPES.has(entry.main.type)) return false;
   const undone = entry.main.revertsEventId ? eventTypes.get(entry.main.revertsEventId) : undefined;
-  return !(undone && RETIRED_LOG_TYPES.has(undone));
+  return !(undone && UNSHOWN_LOG_TYPES.has(undone));
 }
 
 /** Groups events into lines (one per action), newest first. */
@@ -530,7 +546,8 @@ export function groupEntries(events: LogEvent[]): LogEntry[] {
   }
   const rank = (event: LogEvent) => {
     const at = MAIN_TABLES.indexOf(event.targetTable);
-    return at === -1 ? MAIN_TABLES.length : at;
+    if (at !== -1) return at;
+    return event.targetTable === LAST_TABLE ? MAIN_TABLES.length + 1 : MAIN_TABLES.length;
   };
   return [...groups.values()]
     .map((group) => {

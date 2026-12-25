@@ -6,7 +6,7 @@
 // arc. In the sheet the same ring at 84 px with a 7 px stroke. Never colour alone: the symbol and the words go with it.
 // The light's ring (lsc-1 to lsc-3, page 91): the 96 px ring as the light tile's one tap, glowing while lit (`LightRing`).
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import { StatusIcon } from './icons.tsx';
+import { Icon, StatusIcon } from './icons.tsx';
 import { RING_SIZES, ringArc, ringLetter, symbolNameOf, TONE_TOKEN, toneOf } from '../modules/expedition/statusLook.ts';
 import './StatusRing.css';
 
@@ -181,19 +181,12 @@ export function StatusRing({ words, label, onOpen, layout = 'tile', ...look }: R
   const className = layout === 'tile' ? 'status-ring' : `status-ring status-ring--${layout}`;
   const inside = (
     <>
-      <StatusRingMark {...look} />
+      <StatusRingMark {...look} big={layout === 'head'} />
       {layout === 'tile' && (
         <>
           {name}
           {time}
         </>
-      )}
-      {layout === 'named' && name}
-      {layout === 'beside' && (
-        <span className="status-ring__beside">
-          {name}
-          {time}
-        </span>
       )}
     </>
   );
@@ -212,13 +205,19 @@ export function StatusRing({ words, label, onOpen, layout = 'tile', ...look }: R
 }
 
 /**
- * How a ring is laid out: `tile` (the 72 × 88 px tile, the words under the ring); `beside` (the Player screen's head
- * with one or two statuses, dec-13 C2, frame P2: the name and the time left in words at the ring's right); `bare` (the
- * head with three or more, frame P1: the ring alone, its name and time in its label and on the tap); `named` (the
- * Player screen's head on a tablet and a PC, mpd-4, frames 89-D1, 89-D3: the ring over its name, never its time,
- * which stays in its label and on the tap).
+ * How a ring is laid out: `tile` (the 72 × 88 px tile, the words under the ring) or `head` (the Player screen's head,
+ * SB25, gms-1; page 97, 97-G76: the 84 px ring alone, its name and time in its label and on the tap).
  */
-export type RingLayout = 'tile' | 'beside' | 'bare' | 'named';
+export type RingLayout = 'tile' | 'head';
+
+/** The GM's + at the end of the head's rings (gms-2; 97-G76): a dashed ring that opens the list of statuses. */
+export function StatusRingAdd({ label, onOpen }: { label: string; onOpen: () => void }) {
+  return (
+    <button type="button" className="status-ring-add" aria-label={label} aria-haspopup="dialog" onClick={onOpen}>
+      <Icon name="plus" size={40} />
+    </button>
+  );
+}
 
 /** The head's "+N" (dec-13 C2, frame P1): the statuses not in view, one tap away. */
 export function StatusRingMore({ count, onOpen }: { count: number; onOpen: () => void }) {

@@ -36,6 +36,8 @@ export interface TableRow {
   link?: string | null;
   /** That table's id once resolved against the campaign's packs (rowLinks.ts); a same-pack `tableId` before then. */
   tableLink?: string | null;
+  /** A weather row's `tags` (07), the weather's effects by id; absent when it has none. */
+  tags?: string[];
   /** The links the row names that the campaign's packs don't have (rowLinks.ts), shown with the row's own words. */
   missing?: string[];
   /**
@@ -45,6 +47,10 @@ export interface TableRow {
   creatures?: RowCreature[];
   /** The table this row opens next by terrain (07 `next: { byTerrain, default }`, ga-2); null for a plain row. */
   next: RowNext | null;
+  /** What the row's encounter has with it (07 `treasure`, the hoard's shape), the GM's alone; absent when it has none. */
+  treasure?: unknown[];
+  /** The row's place in the table as the pack writes it, from 0 (`tableKey`); given with `treasure`. */
+  at?: number;
 }
 
 /** One creature of a row's `statBlockIds` (pf-2): a plain id, or { statBlockId | statBlockRef, count }. */
@@ -77,6 +83,8 @@ export interface TerrainKey {
 export interface ReadTable {
   id: string;
   name: string;
+  /** The title the pack holds for players (07 `playerView.name`), which a check's record names the table by (#2155); absent when it holds none. */
+  playersName?: string;
   /** The die named ("d8", "d4/d10"); null for a lookup with no die. */
   die: string | null;
   /** A matrix's column labels (empty for a plain table). */
@@ -174,19 +182,27 @@ export function readRow(data: Record<string, unknown>): TableRow | null {
   const cells = said.map((c) => text(c) ?? '');
   const items = readItems(data.items);
   const result = text(data.result) ?? text(data.value);
+  const tags = Array.isArray(data.tags) ? data.tags.filter((t): t is string => typeof t === 'string') : [];
   if (!range && !key && !label) return null;
   if (result === null && results.length === 0 && !cells.some(Boolean) && items.length === 0) return null;
-  return { min: range?.min ?? null, max: range?.max ?? null, key, label, result, results, cells, items, count: text(data.count), note: text(data.note) ?? text(data.notes), statBlockId: text(data.statBlockId), statBlockRef: text(data.statBlockRef), link: text(data.tableRef) ?? text(data.tableId), tableLink: text(data.tableId), creatures: readCreatures(data.statBlockIds, text(data.count)), next: readNext(data.next) };
+  return { min: range?.min ?? null, max: range?.max ?? null, key, label, result, results, cells, items, count: text(data.count), note: text(data.note) ?? text(data.notes), statBlockId: text(data.statBlockId), statBlockRef: text(data.statBlockRef), link: text(data.tableRef) ?? text(data.tableId), tableLink: text(data.tableId), creatures: readCreatures(data.statBlockIds, text(data.count)), next: readNext(data.next), ...(tags.length > 0 ? { tags } : {}) };
 }
 
 /** A table entry's data, read leniently; null when it has no rows that can be read. */
 export function readTable(id: string, name: string, data: Record<string, unknown>, packId: string | null = null): ReadTable | null {
-  const rows = (Array.isArray(data.rows) ? data.rows : []).filter(isRecord).flatMap((r) => readRow(r) ?? []);
+  const rows = (Array.isArray(data.rows) ? (data.rows as unknown[]) : []).flatMap((r, at): TableRow[] => {
+    const row = isRecord(r) ? readRow(r) : null;
+    if (!row) return [];
+    const treasure = isRecord(r) && Array.isArray(r.treasure) ? (r.treasure as unknown[]) : [];
+    return [treasure.length > 0 ? { ...row, treasure, at } : row];
+  });
   if (rows.length === 0) return null;
   const die = text(data.die) ?? text(data.roll);
+  const forPlayers = isRecord(data.playerView) && typeof data.playerView.name === 'string' ? plainLinks(data.playerView.name).trim() : '';
   return {
     id,
     name,
+    ...(forPlayers ? { playersName: forPlayers } : {}),
     die,
     columns: Array.isArray(data.columns) ? data.columns.map((c) => text(c) ?? '').filter(Boolean) : [],
     rows,

@@ -60,13 +60,13 @@ describe('an ability’s roll as the skill row’s figure (plf-8; page 53, frame
 });
 
 describe('a skill on any die reads "1-in-N" (#526; ruled 2026-12-03)', () => {
-  // Purpose: a skill on a d6 still reads "2-in-6", with its odds, as before.
-  it('reads a d6 skill "2-in-6"', () => {
-    expect(skillOdds(2, 'd6')).toEqual({ shown: '2-in-6', odds: 'Succeeds on 5 or 6, 2 in 6' });
+  // Purpose: a skill on a d6 reads "2-in-6", and its odds name the low faces (#1891).
+  it('reads a d6 skill "2-in-6", on 1–2', () => {
+    expect(skillOdds(2, 'd6')).toEqual({ shown: '2-in-6', odds: 'Succeeds on 1–2, 2 in 6' });
   });
-  // Purpose: a skill on a d8 reads "1-in-8", not a bare "1".
-  it('reads a d8 skill "1-in-8"', () => {
-    expect(skillOdds(1, 'd8').shown).toBe('1-in-8');
+  // Purpose: a skill on a d8 reads "1-in-8", not a bare "1", and names its faces as one on a d6 does (#1891).
+  it('reads a d8 skill "1-in-8", on 1', () => {
+    expect(skillOdds(1, 'd8')).toEqual({ shown: '1-in-8', odds: 'Succeeds on 1, 1 in 8' });
     expect(skillOdds(1, ' D8 ').shown).toBe('1-in-8');
   });
   // Purpose: a skill on a d10 reads "2-in-10", N the die's sides.

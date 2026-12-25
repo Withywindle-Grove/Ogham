@@ -2,7 +2,7 @@
 // on the players' Scene that pops out into a panel with the places the GM has shown them: this expedition's open
 // (each with the pieces shown, in the order shown), earlier expeditions' in one fold, closed by default (ruled
 // 2026-11-03, until M8b's location browser), and the maps and handouts revealed to them (the campaign's assets they
-// may see). Nothing the GM hasn't shown is read: public.known_places_campaign and the assets' own reading rule
+// may see). Nothing the GM hasn't shown is read: public.known_places_campaign and public.shown_images
 // decide. Empty: "Nothing shared yet." Handouts proper come with M8b.
 import { useEffect, useState } from 'react';
 import type { Db } from '../core/supabase.ts';
@@ -77,7 +77,7 @@ export function WhatWeKnow({ db, campaignId, asPlayer, storeUser = null }: { db:
   useEffect(() => {
     if (onStore && !stored) return;
     let current = true;
-    void Promise.all([stored ?? loadShownPlaces(db, campaignId, asPlayer), loadRevealedImages(db, campaignId)]).then(([places, images]) => current && setKnown({ places: places ?? { current: [], earlier: [] }, images }));
+    void Promise.all([stored ?? loadShownPlaces(db, campaignId, asPlayer), loadRevealedImages(db, campaignId, asPlayer)]).then(([places, images]) => current && setKnown({ places: places ?? { current: [], earlier: [] }, images }));
     return () => {
       current = false;
     };
@@ -88,13 +88,16 @@ export function WhatWeKnow({ db, campaignId, asPlayer, storeUser = null }: { db:
   const glowing = useRevealGlow(known ? knownIds(known) : null, `${campaignId}:${asPlayer ?? ''}`);
   const summary = known ? knownSummary(known.places.current.length, known.images.length, known.places.earlier.length) : 'Opening…';
   const nothing = known !== null && known.places.current.length === 0 && known.places.earlier.length === 0 && known.images.length === 0;
+  // What the panel begins with: this expedition's places, else the maps and handouts where no earlier places stand over them.
+  const begins = !known ? null : known.places.current.length > 0 ? 'Places' : known.places.earlier.length === 0 && known.images.length > 0 ? 'Maps and handouts' : null;
+  const first = begins ? <h3 className="known__heading">{begins}</h3> : nothing ? <p className="auth__meta">{KNOWN_WORDS.nothing}</p> : known ? null : <p className="auth__meta">{summary}</p>;
   return (
     <>
       <OpenCard title="What we know" summary={summary} label={`What we know: ${summary}`} onOpen={() => setOpen(true)} className={glowing.size > 0 ? REVEAL_GLOW : undefined} />
       {open && (
-        // #1133 R4-60 (Francis, 2026-12-19): what gathers here went behind an ⓘ beside the title, while nothing is shared.
-        <Dialog label="What we know" onClose={() => setOpen(false)} headAction={nothing ? <InfoButton label="What we know" onOpen={() => setAbout(true)} /> : undefined}>
-          {nothing && <p className="auth__meta">{KNOWN_WORDS.nothing}</p>}
+        // No title (#1745; Francis, 2026-12-24): it begins with its first line or its first heading, on the ✕'s row.
+        // #1133 R4-60 (Francis, 2026-12-19): what gathers here is behind an ⓘ on that row, while nothing is shared.
+        <Dialog label="What we know" firstRow={first} onClose={() => setOpen(false)} headAction={nothing ? <InfoButton label="What we know" onOpen={() => setAbout(true)} /> : undefined}>
           {about && (
             <Dialog label="What we know" onClose={() => setAbout(false)}>
               <p className="reading">{KNOWN_WORDS.gathers}</p>
@@ -102,7 +105,6 @@ export function WhatWeKnow({ db, campaignId, asPlayer, storeUser = null }: { db:
           )}
           {known && known.places.current.length > 0 && (
             <section className="known__section" aria-label="Places">
-              <h3 className="known__heading">Places</h3>
               <PlaceList places={known.places.current} glowing={glowing} />
             </section>
           )}
@@ -116,7 +118,7 @@ export function WhatWeKnow({ db, campaignId, asPlayer, storeUser = null }: { db:
           )}
           {known && known.images.length > 0 && (
             <section className="known__section" aria-label="Maps and handouts">
-              <h3 className="known__heading">Maps and handouts</h3>
+              {begins !== 'Maps and handouts' && <h3 className="known__heading">Maps and handouts</h3>}
               {known.images.map((image) => (
                 <figure key={image.id} className={withRevealGlow('known__image', glowing.has(`image:${image.id}`))}>
                   {image.url ? <img src={image.url} alt={image.name} /> : <p className="auth__meta">The picture couldn't be opened.</p>}

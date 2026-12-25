@@ -265,7 +265,7 @@ describe('after approval (ex-2, ex-5; X5)', () => {
 });
 
 describe('the skill’s pop-up (ex-6, X6)', () => {
-  const skill: Skill = { code: 'WL', name: 'Work locks', shown: '3-in-6', odds: 'Succeeds on 4, 5 or 6, 3 in 6', chance: null, gmRolls: false, group: 'class', text: 'Open a lock with picks and patience.' };
+  const skill: Skill = { code: 'WL', name: 'Work locks', shown: '3-in-6', odds: 'Succeeds on 1–3, 3 in 6', chance: null, gmRolls: false, group: 'class', text: 'Open a lock with picks and patience.' };
   const line = { label: 'Expertise', words: '2 points. Every skill starts at 1-in-6; at best 4-in-6.' };
 
   // Purpose: the GM's view adds a plain Move points at the foot, alone (no Got it, onp-5), and it opens the step;

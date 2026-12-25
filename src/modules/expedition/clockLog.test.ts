@@ -148,8 +148,13 @@ describe('the marching order in the log (M5 step 8)', () => {
 
   it('every move says what it did, with the characters named', () => {
     expect(say(event('marching.set', { ...order, before: { rows: [[wren], [ash]] }, after: { rows: [[ash], [wren]] } }))).toBe('Priya moved Ash to the front.');
-    expect(say(event('marching.set', { ...order, before: { rows: [[wren], [ash]] }, after: { rows: [[wren, ash]] } }))).toBe('Priya put Ash beside Wren.');
-    expect(say(event('marching.set', { ...order, before: { rows: [[wren, ash]] }, after: { rows: [[wren], [ash]] } }))).toBe('Priya gave Ash a row of their own.');
+  });
+
+  // Purpose (SB12): an entry from the time of rows of one to three reads as the one file: a move is named, and stepping
+  // beside someone, which moves nobody in a file, is "changed the marching order".
+  it('reads old rows of up to three as one file', () => {
+    expect(say(event('marching.set', { ...order, before: { rows: [[wren, 'actor-moss'], [ash]] }, after: { rows: [[ash], [wren, 'actor-moss']] } }))).toBe('Priya moved Ash to the front.');
+    expect(say(event('marching.set', { ...order, before: { rows: [[wren], [ash]] }, after: { rows: [[wren, ash]] } }))).toBe('Priya changed the marching order.');
   });
 
   it('a saved order used or saved, and the lock', () => {
@@ -248,8 +253,8 @@ describe('statuses and rest in the log (M5 step 9)', () => {
     expect(sayS(event('rest.taken', { targetTable: 'character_rests', targetId: 'rest-wren', before: { rested_at: null }, after: { rested_at: 0 } }))).toBe('Rested: Wren.');
   });
 
-  // M5b g6 (B5): the applied rest is one line, the record: who rested, who pushed on with the condition, who called it.
-  it('a rest applied with Next turn is one line: rested, pushed on with the stacked condition, and who called it', () => {
+  // M5b g6 (B5): the applied rest is one line, the record: who rested, and who pushed on with the condition.
+  it('a rest applied with Next turn is one line: rested, and pushed on with the stacked condition', () => {
     const turn = 'request-rest';
     const rest = (id: string, after: Record<string, unknown>, before: Record<string, unknown> = { chosen_at: 1200 }) =>
       event('rest.applied', { targetTable: 'character_rests', targetId: id, requestId: turn, before, after });
@@ -269,9 +274,8 @@ describe('statuses and rest in the log (M5 step 9)', () => {
         event('rest.applied', { ...on('status-ash'), requestId: turn, before: { stacks: 1 }, after: { stacks: 2 } }),
       ),
     ).toBe('Rest, rested: Wren, pushed on: Ash (Reeling ×2)');
-    expect(sayS(rest('rest-wren', { rested_at: 1200, chosen_at: null }, { chosen_at: 900, called_by: 'actor-wren' }), rest('rest-ash', { rested_at: 1200, chosen_at: null }))).toBe(
-      'Rest called by Wren, rested: everyone',
-    );
+    // SB11 (#1684): the row keeps only the character the GM's call was made on, so the line names no caller.
+    expect(sayS(rest('rest-wren', { rested_at: 1200, chosen_at: null }, { chosen_at: 900, called_by: 'actor-wren' }), rest('rest-ash', { rested_at: 1200, chosen_at: null }))).toBe('Rest, rested: everyone');
   });
 
   // SC-g6-3 (ruled B, 2026-11-03; mockup b5, panel 4): the line names when the next rest falls due, as the strip counts.

@@ -69,7 +69,7 @@ for (const size of SIZES) {
         expect(b.x - (a.x + a.width)).toBeGreaterThanOrEqual(8);
         await expect(move).not.toHaveClass(/button-primary/);
         await expect(notices(page).locator('.button-primary')).toHaveCount(0);
-        await expect(page.locator('.place-page__move.button-primary').first()).toBeAttached();
+        await expect(page.locator('.raised-tile--accent', { hasText: 'Move on' })).toBeAttached();
         await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await shoot(page, `81-3C-card-${size.name}-${scheme}`);
       });
@@ -108,7 +108,7 @@ for (const size of SIZES) {
         await card.getByRole('button', { name: 'Not now' }).click();
         await expect(card.getByRole('button', { name: 'Not now' })).toHaveCount(0);
         await expect(card.getByRole('button', { name: 'Move', exact: true })).not.toHaveClass(/button-primary/);
-        await expect(page.locator('.place-page__move.button-primary').first()).toBeAttached();
+        await expect(page.locator('.raised-tile--accent', { hasText: 'Move on' })).toBeAttached();
         await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
         await shoot(page, `81-3C-notnow-${size.name}-${scheme}`);
       });

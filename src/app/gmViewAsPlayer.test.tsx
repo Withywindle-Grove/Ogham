@@ -5,8 +5,9 @@
 //   Purpose:
 //   1. With an invented cursed spear that reads one figure to its player and a worse one in truth, the GM's view of the
 //      Player tab shows the player's figure and nothing else of it, as the player's own tab does (pg32-3, M3e).
-//   2. For a character with a hidden field and a status with a secret timer, the Player tab's words in the GM's view
-//      equal the player's own: no hidden field, no secret time left, no "+ Status" (pg32-3, M3c).
+//   2. For a character with a hidden field, the Player tab's words in the GM's view equal the player's own (pg32-3,
+//      M3c). The status rings are the exception (gms-2, SB25): the GM reads a secret timer's true time left there and
+//      has the +; the player has neither.
 //   3. The GM's act in the view (hit points) happens at once with no toast, as the player's own, logged as the GM's;
 //      the log's Undo gives it back.
 //   4. The GM pins, moves a pin and unpins in the view, each logged as his, with no toast; the log's Undo gives back an
@@ -136,24 +137,70 @@ describe('the player’s numbers in the GM’s view (C15c; pg32-3)', () => {
     expect(document.body.textContent).not.toMatch(/hidden from the player/);
   });
 
-  it('shows the Player tab’s words as the player’s: no hidden field, no secret time left, no + Status', async () => {
+  // Purpose: the view hides the GM's field as the player's tab does; only the status rings tell the GM more (gms-2): the
+  // true time left of a secret timer, and the + that opens the list. The player reads "active" and has no +.
+  it('shows the Player tab’s words as the player’s, with no hidden field; on the rings the GM reads the true time left and has the +', async () => {
     await setUp('four', () => {
       // A field only the GM sees, with a value, and a secret timer on one status.
       world.tables.field_definitions.push({ id: 'field-p1-curse', campaign_id: campaignId(), applies_to: 'pc', key: 'curse', label: 'Drowned oath', type: 'text', choices: [], field_group: '', sort_order: 99, show_on_card: false, hidden: true, fill: null, required: false, from_list: null, created_at: '2026-11-15T12:00:00Z' });
       const actor = world.tables.actors.find((a) => a.id === brannoch)!;
       actor.fields = { ...(actor.fields as Record<string, unknown>), curse: 'Sworn to the bog' };
-      Object.assign(world.tables.character_statuses.find((s) => s.id === 'status-p1-chilled')!, { secret: true });
+      // As the database keeps one: the status says nothing of its time, the GM's own table has it.
+      const chilled = world.tables.character_statuses.find((s) => s.id === 'status-p1-chilled')!;
+      world.tables.status_secrets.push({ id: chilled.id, campaign_id: campaignId(), ends_at: chilled.ends_at, total_seconds: chilled.total_seconds, unit: chilled.unit });
+      Object.assign(chilled, { secret: true, ends_at: null, total_seconds: null, unit: null });
     });
     await asSam();
     const vitals = await wordsOf('Vitals');
-    const head = document.querySelector('.char-statuses')?.textContent ?? '';
+    expect(await screen.findByRole('button', { name: 'Chilled, active. Details' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Add a status to/ })).toBeNull();
     cleanup();
-    await inGmView();
+    const user = await inGmView();
     expect(await wordsOf('Vitals')).toBe(vitals);
-    await waitFor(() => expect(document.querySelector('.char-statuses')?.textContent ?? '').toBe(head));
     expect(screen.queryByText('Drowned oath')).toBeNull();
     expect(screen.queryByText('Sworn to the bog')).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Add a status to/ })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Chilled, 3 turns left. Details' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Add a status to/ }));
+    expect(await screen.findByRole('searchbox', { name: 'Find a status' })).toBeTruthy();
+  });
+
+  // Purpose (gms-2, SB25): a tap on a circle of the GM's Scene opens that character's Player tab, whose way back leads to
+  // Scene; a hireling has no Player tab, so their tap keeps the details, the one place to add a status to them.
+  it('a tap on a Scene circle opens the Player tab, "‹ Scene" leads back; a hireling’s opens their details with + Status', async () => {
+    await setUp('four', () => {
+      const bree = world.addCharacter(campaignId(), 'Bree', { ownerId: sam });
+      world.tables.actors.find((a) => a.id === bree)!.kind = 'hireling';
+    });
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+    await openTab(user, /^Scene/);
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${P1_CHARACTER}, .*Open their character$`) }));
+    expect(await screen.findByRole('region', { name: 'Vitals' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Add a status to/ })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: '‹ Scene' }));
+    await user.click(await screen.findByRole('button', { name: /^Bree.*Details$/ }));
+    const card = await screen.findByRole('dialog', { name: 'Bree' });
+    expect(within(card).getByRole('button', { name: 'Add a status to Bree' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Vitals' })).toBeNull();
+  });
+
+  // Purpose: a character whose player is not in the campaign is on no one's list, and the view closes at once for one
+  // (pg32-7b), so the tap keeps the details: the GM can still add a status and never bounces back to Scene.
+  it('a tap on a character whose player is not in the campaign opens the details, not a view that closes at once', async () => {
+    await setUp('four', () => {
+      world.addCharacter(campaignId(), 'Ash', { ownerId: world.addPerson('jo@lantern.example', 'Jo') });
+    });
+    world.signInAs(gm);
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: new RegExp(P1_CAMPAIGN) }));
+    await openTab(user, /^Scene/);
+    await user.click(await screen.findByRole('button', { name: /^Ash.*Details$/ }));
+    const card = await screen.findByRole('dialog', { name: 'Ash' });
+    expect(within(card).getByRole('button', { name: 'Add a status to Ash' })).toBeTruthy();
+    expect(screen.queryByText('Ash left the campaign.')).toBeNull();
   });
 
   // Purpose: the GM's act in the view (hit points) happens as the player's own does, with no toast (the figure shows it),

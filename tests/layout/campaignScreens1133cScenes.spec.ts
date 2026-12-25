@@ -15,7 +15,7 @@
 //   * a kit's roll at the table, in its own pop-up: Back and Done with their icons (R3-11);
 //   * "Which season?" from the Weather sheet (the band's ⋯ > Weather, gpp-12): the seasons and Not now, and its ⓘ
 //     opens what picking does (R4-6);
-//   * What we know with nothing shared: the fact, and the ⓘ beside the title (R4-60);
+//   * What we know with nothing shared: the fact, and the ⓘ beside it, with no title (R4-60; #1745);
 //   * the step back: the back icon in a full pop-up's bar (a table from the Table library), and the back icon in a
 //     sheet's head (a town place's part) (R3-52, both forms).
 // Every ⓘ is a 44 px target; nothing scrolls sideways; axe finds no serious problem. Saves
@@ -230,13 +230,11 @@ for (const size of [
     });
 
     // Purpose: "Which season?" from the Weather sheet shows the seasons and Not now; its ⓘ opens what picking does (R4-6).
-    // The GM reaches the Weather sheet from the band's ⋯ during an expedition (gpp-12, #1416): the band's Weather fact,
-    // this test's first door, went with gpp-5 (#1385).
+    // The GM reaches the Weather sheet from the Scene's Weather tile (#1677); the ⋯ has no Weather row since #1670.
     test('Which season? and its ⓘ', async ({ page }) => {
       await page.goto('/layout.html?as=gm&date=1&g1133c=season');
       await page.getByRole('button', { name: /The Wet Road/ }).click();
-      await page.getByRole('button', { name: 'Time options' }).click();
-      await page.locator('.more-menu__panel').getByRole('button', { name: 'Weather', exact: true }).click();
+      await page.getByRole('button', { name: 'Roll for weather', exact: true }).click();
       await page.getByRole('button', { name: 'Which season?', exact: true }).click();
       const ask = page.getByRole('dialog', { name: 'Which season?' });
       await expect(ask.getByRole('button', { name: 'autumn', exact: true })).toBeVisible();
@@ -251,7 +249,7 @@ for (const size of [
       await shot(page, 'which-season-info', size.width);
     });
 
-    // Purpose: What we know with nothing shared says the fact only, its ⓘ beside the title (R4-60).
+    // Purpose: What we know with nothing shared says the fact only, its ⓘ beside it (R4-60).
     test('What we know with nothing shared: the fact, and the ⓘ', async ({ page }) => {
       await page.goto('/layout.html?as=player&g1133c=unshown');
       await page.getByRole('button', { name: /The Long Fen Road/ }).click();
@@ -289,7 +287,7 @@ for (const size of [
       await page.route('https://files.example/**', (route) => route.fulfill({ path: 'src/gallery/invented-harbour-map.svg', contentType: 'image/svg+xml' }));
       await page.goto('/layout.html?as=gm&gmTown=under&townPlaces=8');
       await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-      const places = page.locator('.place-page__card').getByRole('group', { name: 'Places in town' });
+      const places = page.getByRole('region', { name: 'In town' }).getByRole('group', { name: 'Places in town' });
       await expect(places.getByRole('button', { name: 'Open 1. The Lantern Chapel' })).toBeVisible();
       await places.getByRole('button', { name: 'Open 1. The Lantern Chapel' }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Open 1a. The crypt' }).click();

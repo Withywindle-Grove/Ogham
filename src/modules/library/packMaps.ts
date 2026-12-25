@@ -16,7 +16,8 @@
 // apart (A-3 A, no migration of its own); the whole list goes, as one field, so a file exported from the library
 // writes it back as written.
 import { ID } from './entryId.ts';
-import { readNamedArt } from './packArt.ts';
+import { keptPictures } from './packArt.ts';
+import { samePath } from './packBundle.ts';
 import type { PackEntry } from './packFile.ts';
 import { sourceWords } from './sourceTitles.ts';
 
@@ -65,6 +66,52 @@ function placeIds(file: Record<string, unknown>): Set<string> {
   return new Set(locations.map((l) => words(l.id)).filter(Boolean));
 }
 
+/** The two pictures a level's `vtt` may name (#2046; 07 §2, "Two pictures of one level"). */
+const LEVEL_SIDES = ['gmPicture', 'playersPicture'] as const;
+
+/** The maps that the pack's levels name for one side: a level uses them, so they need no `locationIds`. */
+function levelPictureIds(file: Record<string, unknown>, side: (typeof LEVEL_SIDES)[number]): Set<string> {
+  const levels = (Array.isArray(file.locations) ? file.locations : []).filter(isObject).filter((l) => isObject(l.vtt));
+  return new Set(levels.map((l) => (l.vtt as Record<string, unknown>)[side]).flatMap((p) => (isObject(p) ? [words(p.image)] : [])).filter(Boolean));
+}
+
+/**
+ * Why the players may not get the image a level names as its `playersPicture`, by the image's id, in words that follow
+ * its name (hard rule 5): the pack keeps it for the GM, a level of the pack names it as its `gmPicture`, or its file is
+ * the file of one. Read over the whole pack, because one level can't see what another says. The import leaves such a
+ * picture out (`withoutGmPictures`), and the checker refuses it.
+ */
+export function notForPlayers(file: unknown): Map<string, string> {
+  const why = new Map<string, string>();
+  if (!isObject(file)) return why;
+  const images = new Map((Array.isArray(file.images) ? file.images : []).filter(isObject).map((i) => [words(i.id), i]));
+  const fileOf = (id: string) => samePath(words(images.get(id)?.file));
+  const labelled = levelPictureIds(file, 'gmPicture');
+  const labelledFiles = new Set([...labelled].map(fileOf).filter(Boolean));
+  for (const id of levelPictureIds(file, 'playersPicture')) {
+    const image = images.get(id);
+    if (labelled.has(id)) why.set(id, "which is the GM's picture (gmPicture) of a level");
+    else if (image && labelledFiles.has(fileOf(id))) why.set(id, `whose file (${words(image.file)}) is the file of a level's gmPicture`);
+    else if (image && words(image.type) === 'crop') why.set(id, "which is a crop, always the GM's");
+    else if (image && words(image.visibility) !== 'revealable') why.set(id, `which isn't revealable (visibility "${words(image.visibility) || '(none)'}"), so the players may never see it`);
+  }
+  return why;
+}
+
+/** The places without a `playersPicture` that players may not get (`notForPlayers`), and a line for each one left out. */
+export function withoutGmPictures(entries: PackEntry[], why: ReadonlyMap<string, string>): { entries: PackEntry[]; notes: string[] } {
+  const notes: string[] = [];
+  const kept = entries.map((entry) => {
+    const { vtt } = entry.data;
+    if (entry.kind !== 'location' || !isObject(vtt) || !isObject(vtt.playersPicture)) return entry;
+    const id = words(vtt.playersPicture.image);
+    if (!why.has(id)) return entry;
+    notes.push(`locations: "${entry.packEntryId}" vtt: playersPicture names "${id}", ${why.get(id)}; left out.`);
+    return { ...entry, data: { ...entry.data, vtt: Object.fromEntries(Object.entries(vtt).filter(([key]) => key !== 'playersPicture')) } };
+  });
+  return { entries: kept, notes };
+}
+
 /** A map's keys as read, and what was off in them (`where` starts each line: `images: "<id>"`). Never throws. */
 function readKeys(value: unknown, where: string): { keys: MapKey[]; notes: string[] } {
   const keys: MapKey[] = [];
@@ -99,7 +146,8 @@ export function readPackMaps(file: unknown): PackMapsRead {
   if (!isObject(file) || file.images === undefined) return { maps, notes };
   if (!Array.isArray(file.images)) return { maps, notes: ['images: should be a list of pictures, each { id, file, type, title, alt, locationIds }; none was read.'] };
   const places = placeIds(file);
-  const keptArt = new Set(readNamedArt(file).art.map((a) => a.id));
+  const kept = new Set(keptPictures(file).map((a) => a.id));
+  const onLevels = new Set(LEVEL_SIDES.flatMap((side) => [...levelPictureIds(file, side)]));
   const seen = new Set<string>();
   const notMaps: Record<string, number> = {};
   file.images.forEach((raw: unknown, index: number) => {
@@ -117,8 +165,9 @@ export function readPackMaps(file: unknown): PackMapsRead {
     const alt = words(raw.alt);
     if (!alt) notes.push(`${where} has no alt (words for someone who can't see the picture); alt is required, so it was skipped.`);
     if (type !== 'map') {
-      // Art a stat block or a person names is kept with the pack (PF6, packArt.ts); named art it can't keep is left out.
-      if (type === 'art' && keptArt.has(id)) return;
+      // Art a stat block or a person names, and a picture in a place's text, are kept with the pack (PF6, #2046;
+      // packArt.ts); one that can't be kept is left out.
+      if (kept.has(id)) return;
       notMaps[type] = (notMaps[type] ?? 0) + 1;
       return;
     }
@@ -131,7 +180,7 @@ export function readPackMaps(file: unknown): PackMapsRead {
     if (raw.locationIds !== undefined && !Array.isArray(raw.locationIds)) notes.push(`${where}: locationIds should be a list of the pack's place ids; it belongs to no place.`);
     else {
       locationIds = [...new Set((Array.isArray(raw.locationIds) ? raw.locationIds : []).map(words).filter(Boolean))];
-      if (locationIds.length === 0) notes.push(`${where} names no place (locationIds), so no place offers it.`);
+      if (locationIds.length === 0 && !onLevels.has(id)) notes.push(`${where} names no place (locationIds), so no place offers it.`);
       for (const place of locationIds.filter((p) => !places.has(p))) notes.push(`${where} names place "${place}", which isn't one of this pack's places.`);
     }
     notes.push(...readKeys(raw.keys, where).notes);
@@ -141,7 +190,7 @@ export function readPackMaps(file: unknown): PackMapsRead {
   if (left.length > 0) {
     // "2 handouts, 3 art, 1 crop": art has no plural.
     const what = left.map(([type, n]) => `${n} ${type === 'art' ? 'art' : n === 1 ? type : `${type}s`}`).join(', ');
-    notes.push(`images: ${what} left out; the app reads maps, and art a creature or a person names, only so far.`);
+    notes.push(`images: ${what} left out; the app reads maps, and the pictures a creature, a person or a place's text names, only so far.`);
   }
   return { maps, notes };
 }

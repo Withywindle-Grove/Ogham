@@ -23,19 +23,20 @@ const SIZES = [
 const SCHEMES = ['light', 'dark'] as const;
 const EYES = ['Shown to players: Name', 'Shown to players: What it does', 'Shown to players: How long it lasts'];
 
-/** Brannoch's card in the marching order (Scene), as the GM. */
-async function openCard(page: Page, head: 'secret' | 'secretmessy') {
+/** The status rings of Brannoch's Player tab, as the GM: his circle on the Scene opens it (SB25, gms-2). */
+async function openRings(page: Page, head: 'secret' | 'secretmessy') {
   await page.goto(`/layout.html?as=gm&p1=${head}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await page.getByRole('button', { name: /^Brannoch Fenward, .*Details$/ }).first().click();
+  await page.getByRole('button', { name: /^Brannoch Fenward, .*Open their character$/ }).first().click();
+  await expect(page.locator('.player-head .status-ring').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  return page.getByRole('dialog', { name: 'Brannoch Fenward' });
+  return page.locator('.player-head');
 }
 
-/** The GM's sheet of the secret status, from the card. */
+/** The GM's sheet of the secret status, from its ring: the true name and time (gms-2's exception to pg32-3). */
 async function openSheet(page: Page, head: 'secret' | 'secretmessy') {
-  const card = await openCard(page, head);
-  await card.getByRole('button', { name: /^Fen lure.*Details$/ }).click();
+  const rings = await openRings(page, head);
+  await rings.getByRole('button', { name: /^Fen lure.*Details$/ }).click();
   return page.getByRole('dialog', { name: 'Fen lure' });
 }
 
@@ -64,8 +65,8 @@ for (const size of SIZES) {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme });
 
       test(`83-1: + Status says what players will see (${size.name}, ${scheme})`, async ({ page }) => {
-        const card = await openCard(page, 'secret');
-        await card.getByRole('button', { name: 'Add a status to Brannoch Fenward' }).click();
+        const rings = await openRings(page, 'secret');
+        await rings.getByRole('button', { name: 'Add a status to Brannoch Fenward' }).click();
         const add = page.getByRole('dialog', { name: 'Add a status to Brannoch Fenward' });
         const row = add.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Add Fen lure' }) });
         await expect(row.getByText('Players see “Restless”.')).toBeVisible();

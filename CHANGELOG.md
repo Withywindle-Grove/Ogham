@@ -2,12 +2,14 @@
 
 What's new in Tome, newest first, in plain words. Each loop gets an entry when it is merged.
 
-## Coming next
-
-- **A new Scene.** The GM's and the players' Scene are being rebuilt, with an encounter in fewer taps.
-
 ## December 2026
 
+- **A new Scene.** The GM's and the players' Scene are new, with an encounter in fewer taps. In a dungeon, players say aloud what their characters do: Player Actions is gone, and Next turn is under Move on. The app no longer asks about a trap when the party enters: the GM taps the trap's name. A new pack writes nothing in a place's Notes, so they hold only the GM's own words.
+- **What players see after the update.** On the new Scene, a place your party visited before shows players no text until the GM opens an eye there. Nothing is deleted: the GM taps the eyes of the rows to show again.
+- **For the GM.** The place card holds the book's own words, each row with an eye, and its headings fold. Large tiles open what you need. Advance time also rolls time back. One Give sheet serves treasure and packs, and a night's rest takes a few taps. Timers, traps, doors and a status list each have their own small sheet. Your old reminders have stopped, and the new Scene has no way to set new ones. The log keeps a line for each.
+- **For players.** The card shows what the GM has shown, and you can read a place again. The caller can call a secret vote, anyone can suggest a rest, a wait or a way, and Quest keeps your hooks and rumours. A dungeon's map is blank and opens as you explore: no names and no numbers.
+- **Small things with it.** A new character can hold a longer shopping list, and an Update of a large pack takes less time.
+- **More secrets kept, and safer saving.** An item nobody has identified shows players only what it looks like, not what it does or how many charges it has. A pack that can't be saved now says why. After ten wrong invite codes, the app makes you wait ten minutes.
 - **Adding rules asks about load first.** When the GM adds setting rules that count what characters carry in another way, the app asks before it changes anything. The rule's row now always says the way the campaign really counts.
 - **Secrets stay with the GM.** The players' Log no longer names things that are still secret. Some older lines leave the players' Log, including a few harmless ones; the GM still reads them all and nothing is deleted. A note on a Log line is read only by those who can read that line. Whether a trap was sprung stays with the GM until the trap is shown. After a character is approved, only the GM can undo a finished To finish step. A level's last tap is refused if the level's needs stopped being met while the sheet was open. The Log opens faster.
 - **Secret rooms stay dark.** When the GM reveals a whole dungeon level, rooms that only a secret door leads to are left out. Reveal such a room when the party finds it. A level already shown stays as it is until you hide it and reveal it again.
@@ -21,7 +23,7 @@ What's new in Tome, newest first, in plain words. Each loop gets an entry when i
 - **A new look for buttons and screens.** Icons stand left of their words, related buttons sit in groups, and on a tablet the Pack and Player tabs scroll as one page. On Give, Move and Drop, the main button sits at the bottom.
 - **The Scene.** The caller can ask the GM to move the party, a place's activities have their own buttons, and what you know about a place opens from its tile.
 - **The GM's place page.** The place page is laid out in tiles, and "From the book, for the GM" shows the book's text whole.
-- **Dungeons.** A dungeon turn shows how far the party can go, and players choose what they do. The GM can add a level's map: it stays dark until explored or revealed, and players see their own copy.
+- **Dungeons.** A dungeon turn shows how far the party can go. The GM can add a level's map: it stays dark until explored or revealed, and players see their own copy.
 - **The Magic tab.** Your spells sit beside tiles for what you have in memory and what the next rest brings. Cast is one tap, and embers show the castings left. Memorise or Pray chooses the next rest's spells, and a patron can be pleased or displeased with you.
 - **The Pack tab.** A sortable list with your containers as boxes, a load bar, and tiles for your purse and the Party Stash. You can make an item for the GM to approve, and divide the stash. The GM reveals what is hidden on an item one fact at a time.
 - **Light and speed.** A light shows as a ring with its turns left: tap it to light it or put it out. Movement shows your pace in a fight and out of one.

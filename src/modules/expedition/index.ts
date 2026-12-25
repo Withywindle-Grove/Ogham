@@ -26,13 +26,28 @@ import { PLACE_MAP_COMMANDS } from './placeMap.ts';
 import { FIND_COMMANDS } from './findSend.ts';
 import { ITEM_TRUTH_COMMANDS } from './itemTruth.ts';
 import { TOWN_PART_COMMANDS } from './townParts.ts';
+import { BOOK_ROW_COMMANDS } from './bookRowShows.ts';
+import { MAGIC_ROW_COMMANDS } from './magicItemRows.ts';
+import { PICTURE_COMMANDS } from './pictureShows.ts';
+import { PLAYER_MARK_COMMANDS } from './playerMarks.ts';
+import { PLAYER_NOTE_COMMANDS } from './playerNotes.ts';
+import { SCENE_VOTE_COMMANDS } from './sceneVotes.ts';
+import { TIMER_COMMANDS } from './timers.ts';
+import { SCENE_SUGGESTION_COMMANDS } from './sceneSuggestions.ts';
+import { EXPLORATION_COMMANDS } from './exploration.ts';
 import { DUNGEON_MAP_COMMANDS } from './dungeonMaps.ts';
+import { GROUP_PLAN_COMMANDS } from './groupPlans.ts';
+import { GROUP_NIGHT_COMMANDS, morningSentence } from './groupNights.ts';
+import { RULE_HIT_COMMANDS } from './ruleHits.ts';
+import { TRAP_COMMANDS } from './trapState.ts';
+import { HARMED, harmedSentence } from './harmLog.ts';
+import { sendDoors, sendDoorsOfLevels } from './levelDoors.ts';
 import { DUNGEON_TURN_COMMANDS } from './dungeonTurn.ts';
 import { burnOutSentence, restAppliedSentence, restTakenSentence, timerEndSentence } from './clockLog.ts';
-import { hidePlaceSentence, showPlaceSentence } from './placeLog.ts';
+import { groupKnowledgeSentence, hidePlaceSentence, showPlaceSentence } from './placeLog.ts';
 
 export function registerExpedition(registry: CommandRegistry): void {
-  for (const command of [...EXPEDITION_COMMANDS, ...REMINDER_COMMANDS, ...LIGHT_COMMANDS, ...MARCHING_COMMANDS, ...GROUP_COMMANDS, ...PLACE_COMMANDS, ...WEATHER_COMMANDS, ...STATUS_COMMANDS, ...REST_COMMANDS, ...TABLE_COMMANDS, ...ENCOUNTER_COMMANDS, ...TRAVEL_COMMANDS, ...ACTIVITY_COMMANDS, ...CAMP_COMMANDS, ...TOWN_COMMANDS, ...PLACE_SAFETY_COMMANDS, ...TOWN_PLACE_COMMANDS, ...PACK_PLACE_COMMANDS, ...PLACE_RULE_COMMANDS, ...PLACE_KNOWLEDGE_COMMANDS, ...PLACE_MOVE_COMMANDS, ...PLACE_MAP_COMMANDS, ...FIND_COMMANDS, ...TOWN_PART_COMMANDS, ...ITEM_TRUTH_COMMANDS, ...DUNGEON_TURN_COMMANDS, ...DUNGEON_MAP_COMMANDS]) registry.register(command);
+  for (const command of [...EXPEDITION_COMMANDS, ...REMINDER_COMMANDS, ...LIGHT_COMMANDS, ...MARCHING_COMMANDS, ...GROUP_COMMANDS, ...PLACE_COMMANDS, ...WEATHER_COMMANDS, ...STATUS_COMMANDS, ...REST_COMMANDS, ...TABLE_COMMANDS, ...ENCOUNTER_COMMANDS, ...TRAVEL_COMMANDS, ...ACTIVITY_COMMANDS, ...CAMP_COMMANDS, ...TOWN_COMMANDS, ...PLACE_SAFETY_COMMANDS, ...TOWN_PLACE_COMMANDS, ...PACK_PLACE_COMMANDS, ...PLACE_RULE_COMMANDS, ...PLACE_KNOWLEDGE_COMMANDS, ...PLACE_MOVE_COMMANDS, ...PLACE_MAP_COMMANDS, ...FIND_COMMANDS, ...TOWN_PART_COMMANDS, ...BOOK_ROW_COMMANDS, ...PLAYER_MARK_COMMANDS, ...PLAYER_NOTE_COMMANDS, ...SCENE_VOTE_COMMANDS, ...TIMER_COMMANDS, ...SCENE_SUGGESTION_COMMANDS, ...EXPLORATION_COMMANDS, ...ITEM_TRUTH_COMMANDS, ...MAGIC_ROW_COMMANDS, ...PICTURE_COMMANDS, ...DUNGEON_TURN_COMMANDS, ...DUNGEON_MAP_COMMANDS, ...GROUP_PLAN_COMMANDS, ...GROUP_NIGHT_COMMANDS, ...RULE_HIT_COMMANDS, ...TRAP_COMMANDS, sendDoors, sendDoorsOfLevels]) registry.register(command);
   // The kinds a clock move writes under no command's name (LW6): a light burnt out, a status's timer ended, a rest
   // applied or taken. A burnout is a deletion Undo puts back with the move (M5 step 7, ruled M5-9); the database lists it
   // in public.undoable_deletions.
@@ -40,7 +55,15 @@ export function registerExpedition(registry: CommandRegistry): void {
   registry.registerKind('status.timerEnd', { describe: timerEndSentence });
   registry.registerKind('rest.applied', { describe: restAppliedSentence });
   registry.registerKind('rest.taken', { describe: restTakenSentence });
+  // Inside a night's end (M13 of the Scene build): everyone's rest, and what one character got.
+  registry.registerKind('night.rested', { describe: morningSentence });
+  registry.registerKind('night.slept', { describe: morningSentence });
+  // Inside a rule's hit (M14, #1911), and a sprung trap (#1796): what happened to people. Undo takes back the whole request.
+  registry.registerKind(HARMED, { describe: harmedSentence, undo: ['making'] });
   // Retired in M5b g2b (gp-6; LW7): no command writes these any more; their earlier lines still read as before.
   registry.registerKind('place.show', { describe: showPlaceSentence });
   registry.registerKind('place.hide', { describe: hidePlaceSentence });
+  // Retired by #1924 for placeKnowledge.share, which reaches every player: a line of before says the group it was for, and
+  // still offers its Undo.
+  registry.registerKind('placeKnowledge.eye', { describe: groupKnowledgeSentence, undo: ['making'] });
 }

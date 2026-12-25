@@ -1,7 +1,7 @@
 // The typed scene builder (spec docs/specs/shared-scenarios.md, SC-B; ap6-2): one way in for each kind of given row a
-// scenario needs (a campaign, a character, an item, a place, a status, a file). A scenario gives only the values its rule
-// needs; the defaults below fill the rest, once, one function per kind. Only the writing differs by side: the stand-in
-// writer (`standInWriter`, here) fills the columns the database fills itself and pushes the rows; the real writer
+// scenario needs (a campaign, a character, an item, a place, a visit, a status, a file, a vote, a way of exploring the GM
+// chose). A scenario gives only the values its rule needs; the defaults below fill the rest, once, one function per kind.
+// Only the writing differs by side: the stand-in writer (`standInWriter`, here) fills the columns the database fills itself and pushes the rows; the real writer
 // (supabase/tests/scenarios.test.ts) inserts them with the secret key and reads back the made rows, which proves the
 // default rows are a shape the database takes.
 //
@@ -47,6 +47,12 @@ export interface PlaceHandle {
   campaignId: string;
   name: string;
 }
+export interface VisitHandle {
+  id: string;
+  campaignId: string;
+  placeId: string;
+  group: number;
+}
 export interface StatusHandle {
   id: string;
   campaignId: string;
@@ -70,6 +76,17 @@ export interface FileValues {
   name?: string;
 }
 
+export interface VoteHandle {
+  id: string;
+  campaignId: string;
+}
+
+export interface VoteValues {
+  secondsLeft: number;
+  /** Who votes in it, and what each has given; null: nothing yet. */
+  ballots: Partial<Record<Who, 'yay' | 'nay' | 'abstain' | null>>;
+}
+
 export interface SceneBuilder {
   /** The campaign, run by the GM, with Player A and Player B as players; the outsider is not a member. */
   campaign(values?: Values<'campaigns'>): Promise<CampaignHandle>;
@@ -79,10 +96,22 @@ export interface SceneBuilder {
   item(carrier: CharacterHandle, values?: Values<'inventory_lines'>): Promise<ItemHandle>;
   /** A plain place. */
   place(campaign: CampaignHandle, values?: Values<'places'>): Promise<PlaceHandle>;
+  /** A group's visit to a place (group 1 unless said), on the campaign's expedition (made if none is under way). */
+  visit(place: PlaceHandle, values?: Values<'group_places'>): Promise<VisitHandle>;
   /** A plain status (no secret condition). */
   status(character: CharacterHandle, values?: Values<'character_statuses'>): Promise<StatusHandle>;
   /** A file: its asset row and its stored bytes. */
   file(campaign: CampaignHandle, values: FileValues): Promise<FileHandle>;
+  /**
+   * A vote already called, with its ballots: for a rule on its clock, as no test waits (the app's own command gives it 3
+   * minutes). `secondsLeft` under 0: its time is over and nobody has asked for its end yet.
+   */
+  vote(caller: CharacterHandle, values: VoteValues): Promise<VoteHandle>;
+  /**
+   * The GM's way of exploring for a place as it was kept when they chose, over a mark or not: for a rule on a mark that
+   * came or went since (the app's own command reads the marks there are now).
+   */
+  wayChoice(place: PlaceHandle, values: Pick<Values<'exploration_choices'>, 'way' | 'over_mark'>): Promise<void>;
 }
 
 /** The rows each kind writes: its invented defaults, then the scenario's values. One function per kind. */
@@ -113,6 +142,8 @@ export const sceneRows = {
     ...values,
   }),
   place: (campaignId: string, values: Values<'places'> = {}): Row => ({ campaign_id: campaignId, name: 'The Moth Gallery', ...values }),
+  expedition: (campaignId: string, values: Values<'expeditions'> = {}): Row => ({ campaign_id: campaignId, mode: 'dungeon', ...values }),
+  visit: (place: PlaceHandle, expeditionId: string, values: Values<'group_places'> = {}): Row => ({ campaign_id: place.campaignId, place_id: place.id, expedition_id: expeditionId, group_number: 1, ...values }),
   status: (character: CharacterHandle, values: Values<'character_statuses'> = {}): Row => ({ campaign_id: character.campaignId, actor_id: character.id, name: 'Muddy boots', ...values }),
   file: (campaignId: string, shownTo: string[], values: FileValues): Row => ({
     campaign_id: campaignId,
@@ -121,6 +152,8 @@ export const sceneRows = {
     visibility: values.visibility,
     visible_to: values.visibility === 'users' ? shownTo : [],
   }),
+  vote: (caller: CharacterHandle, secondsLeft: number): Row => ({ campaign_id: caller.campaignId, called_by: caller.ownerId, ends_at: new Date(Date.now() + secondsLeft * 1000).toISOString() }),
+  ballot: (vote: VoteHandle, playerId: string, choice: string | null): Row => ({ vote_id: vote.id, campaign_id: vote.campaignId, player_user_id: playerId, choice }),
 };
 
 /** An invented file's bytes (the bucket takes pictures). */
@@ -134,6 +167,8 @@ const one = async (writer: SceneWriter, table: TableName, row: Row): Promise<Row
 
 /** The builder, on a writer; `userId` names the people (the GM, Player A, Player B). */
 export function sceneBuilder(writer: SceneWriter, userId: (who: Who) => string): SceneBuilder {
+  /** Each campaign's expedition under way, made with its first visit. */
+  const underWay = new Map<string, string>();
   return {
     async campaign(values) {
       const made = await one(writer, 'campaigns', sceneRows.campaign(userId('gm'), values));
@@ -154,9 +189,24 @@ export function sceneBuilder(writer: SceneWriter, userId: (who: Who) => string):
       const made = await one(writer, 'places', sceneRows.place(campaign.id, values));
       return { id: String(made.id), campaignId: campaign.id, name: String(made.name) };
     },
+    async visit(place, values) {
+      const expedition = underWay.get(place.campaignId) ?? String((await one(writer, 'expeditions', sceneRows.expedition(place.campaignId))).id);
+      underWay.set(place.campaignId, expedition);
+      const made = await one(writer, 'group_places', sceneRows.visit(place, expedition, values));
+      return { id: String(made.id), campaignId: place.campaignId, placeId: place.id, group: Number(made.group_number) };
+    },
     async status(character, values) {
       const made = await one(writer, 'character_statuses', sceneRows.status(character, values));
       return { id: String(made.id), campaignId: character.campaignId, actorId: character.id, name: String(made.name) };
+    },
+    async wayChoice(place, values) {
+      await one(writer, 'exploration_choices', { campaign_id: place.campaignId, place_id: place.id, ...values });
+    },
+    async vote(caller, { secondsLeft, ballots }) {
+      const made = await one(writer, 'scene_votes', sceneRows.vote(caller, secondsLeft));
+      const vote: VoteHandle = { id: String(made.id), campaignId: caller.campaignId };
+      await writer.insert('scene_ballots', (Object.keys(ballots) as Who[]).map((who) => sceneRows.ballot(vote, userId(who), ballots[who] ?? null)));
+      return vote;
     },
     async file(campaign, values) {
       const made = await one(writer, 'assets', sceneRows.file(campaign.id, (values.shownTo ?? []).map(userId), values));
@@ -220,6 +270,8 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
     }),
   },
   places: { prefix: 'place', fill: (at) => ({ description: '', town: {}, undone: false, version: 1, created_at: at, updated_at: at }) },
+  expeditions: { prefix: 'expedition', fill: (at) => ({ session_id: null, started_at: 0, ended_at: null, who_went: [], summary: null, started_by: null, undone: false, version: 1, created_at: at, updated_at: at }) },
+  group_places: { prefix: 'visit', fill: (at) => ({ shown: false, moved_on: false, undone: false, created_by: null, created_at: at, updated_at: at }) },
   character_statuses: {
     prefix: 'status',
     fill: (at) => ({
@@ -245,6 +297,9 @@ const STAND_IN_FILLS: Partial<Record<TableName, { prefix: string; fill: (at: str
       updated_at: at,
     }),
   },
+  scene_votes: { prefix: 'scene-vote', fill: (at) => ({ group_number: 1, called_by: null, paused_seconds: null, length_seconds: 180, state: 'open', result: null, undone: false, created_at: at, updated_at: at }) },
+  exploration_choices: { prefix: 'exploration-choice', fill: (at) => ({ way: null, over_mark: false, undone: false, created_by: null, created_at: at, updated_at: at }) },
+  scene_ballots: { prefix: 'scene-ballot', fill: (at) => ({ choice: null, created_at: at, updated_at: at }) },
   assets: { prefix: 'asset', fill: (at) => ({ name: '', visibility: 'gm', visible_to: [], revealed_at: null, uploaded_by: null, created_by: null, created_at: at }) },
 };
 

@@ -14,6 +14,7 @@ import type { Db } from '../../core/supabase.ts';
 import { isForThings } from '../inventory/thingConditions.ts';
 import { inUnit, toSeconds, unitName, type Amount, type TimeUnits } from './clock.ts';
 import type { Mode } from './modes.ts';
+import { wayOfMethod, type WayOfExploring } from './wayOfExploring.ts';
 import { durationFigures, readDuration, type DurationFigure } from './effects.ts';
 import { STATUS_TONES } from './statusLook.ts';
 import { showTimer, type StatusTimer, type TimerShown } from './statusTimer.ts';
@@ -395,18 +396,21 @@ export function statusEffect(status: Pick<CharacterStatus, 'conditionId' | 'note
 }
 
 /**
- * The + Status pop-up's durations, on one row (M5 gate B6, C2): 1 turn and 1 hour when the campaign has those units,
- * Until rest, Until removed, Other… (any number of rounds, turns, hours or days). "This fight" waits for fights (M6).
+ * The units of + Status's time row (gms-3): Turns, Hours and Days when the campaign's clock has them (each counted),
+ * then Until rest and Until removed.
  */
-export type DurationChoice = 'turn' | 'hour' | 'rest' | 'removed' | 'other';
-export function durationChoices(units: TimeUnits): { value: DurationChoice; label: string }[] {
+export type DurationChoice = 'turn' | 'hour' | 'day' | 'rest' | 'removed';
+export function durationChoices(units: TimeUnits): { value: DurationChoice; label: string; counted: boolean }[] {
   const have = timerUnits(units);
+  const counted = [
+    { value: 'turn' as const, label: 'Turns' },
+    { value: 'hour' as const, label: 'Hours' },
+    { value: 'day' as const, label: 'Days' },
+  ];
   return [
-    ...(have.includes('turn') ? [{ value: 'turn' as const, label: '1 turn' }] : []),
-    ...(have.includes('hour') ? [{ value: 'hour' as const, label: '1 hour' }] : []),
-    { value: 'rest', label: 'Until rest' },
-    { value: 'removed', label: 'Until removed' },
-    { value: 'other', label: 'Other' },
+    ...counted.flatMap((c) => (have.includes(c.value) ? [{ ...c, counted: true }] : [])),
+    { value: 'rest', label: 'Until rest', counted: false },
+    { value: 'removed', label: 'Until removed', counted: false },
   ];
 }
 
@@ -551,6 +555,29 @@ export function conditionLengthWords(status: Pick<CharacterStatus, 'conditionId'
 }
 
 /**
+ * The time a condition brings of its own, at the right of its row in + Status (gms-3): "3 turns", "until rest", the
+ * pack's words ("until dawn"), "1d6 turns" for one that is rolled, "by level" for one that asks a level; null when it
+ * has none, so the time row decides.
+ */
+export function ownTimeWords(condition: Pick<Condition, 'duration' | 'defaultRounds'>, units: TimeUnits): string | null {
+  const plan = lengthPlan(condition, units);
+  if (plan.kind === 'ask') {
+    if (plan.figures.length > 0) return 'by level';
+    const roll = isRecord(condition.duration) ? textOrNull(condition.duration.roll) : null;
+    const unit = durationUnit(condition.duration, units);
+    return roll && unit ? `${roll} ${unitPlural(unit)}` : 'rolled';
+  }
+  if (plan.kind === 'set') {
+    if (plan.untilRest) return 'until rest';
+    const span = plan.timer ? inUnit(plan.timer.seconds, plan.timer.unit, units) : null;
+    if (span) return plural(span.value, span.unit);
+    const lasting = readDuration(condition.duration, units);
+    return lasting?.kind === 'words' ? lasting.text : null;
+  }
+  return condition.defaultRounds && timerUnits(units).includes('round') ? plural(condition.defaultRounds, 'round') : null;
+}
+
+/**
  * The last figures given for a condition in the campaign (pp-16, Assumption 6: + Status's ask is filled from the
  * last answer), newest first; a secret length's from the GM's own table. Null when none was given (or on error).
  */
@@ -678,17 +705,15 @@ export function timerUnits(units: TimeUnits): string[] {
   return ['round', 'turn', 'hour', 'day'].filter((u) => units[unitName(u, units)] !== undefined);
 }
 
-/** "Blessed on Ash": a status named with its character, for the hour track and Set time…'s line. */
-export function statusOnWords(status: Pick<CharacterStatus, 'name' | 'levels' | 'level'>, who: string): string {
-  return `${shownName(status)} on ${who.trim() || 'someone'}`;
+/** A condition's `defaultRounds` as a timer, where the campaign's clock has rounds; null for none. */
+export function defaultRoundsTimer(condition: Pick<Condition, 'defaultRounds'>, units: TimeUnits): { seconds: number; unit: string } | null {
+  const seconds = condition.defaultRounds && timerUnits(units).includes('round') ? timerSeconds(condition.defaultRounds, 'round', units) : null;
+  return seconds ? { seconds, unit: 'round' } : null;
 }
 
-/** The timed statuses as the engine runs them (Set time…'s "ran out" line), named with their characters. */
-export function engineStatuses(statuses: readonly CharacterStatus[], secrets: ReadonlyMap<string, StatusSecret>, now: number, nameOf: (actorId: string) => string) {
-  return statuses.flatMap((s) => {
-    const timer = timerOf(s, secrets, now);
-    return timer && timer.remaining !== null ? [{ id: s.id, name: statusOnWords(s, nameOf(s.actorId)), timer }] : [];
-  });
+/** "Blessed on Ash": a status named with its character, for the hour track. */
+export function statusOnWords(status: Pick<CharacterStatus, 'name' | 'levels' | 'level'>, who: string): string {
+  return `${shownName(status)} on ${who.trim() || 'someone'}`;
 }
 
 /** The timed statuses as hour-track events (docs/05 "The hour track": effects ending); a secret one is the GM's. */
@@ -749,7 +774,7 @@ export interface RestNow {
   every: number;
   /** Rest fell due at the start of this step (the step right after each `every` since the expedition began). */
   due: boolean;
-  /** "Rest this turn" in turn modes, "Rest today" in day modes. */
+  /** "Rest this turn" in a Dungeon, "Rest today" elsewhere (SB1). */
   button: string;
   /** "Resting this turn" / "Resting today". */
   resting: string;
@@ -757,29 +782,26 @@ export interface RestNow {
   condition: string | null;
 }
 
-/** The mode's rest rule now; null when the mode has none (or its length can't be read). */
-export function restNow(mode: Mode | null, units: TimeUnits, startedAt: number, now: number, stepSeconds: number | null): RestNow | null {
+/** The mode's rest rule now, worded for the way of exploring; null when the mode has none (or its length can't be read). */
+export function restNow(mode: Mode | null, units: TimeUnits, startedAt: number, now: number, stepSeconds: number | null, way: WayOfExploring | null = mode && wayOfMethod(mode)): RestNow | null {
   if (!mode?.rest) return null;
   const every = toSeconds(mode.rest.every, units);
   if (!every || every <= 0) return null;
   const since = now - startedAt;
   const step = stepSeconds && stepSeconds > 0 ? stepSeconds : every;
   const due = since >= every && since % every < Math.min(step, every);
-  const day = mode.pace === 'day';
+  const day = way !== 'dungeon';
   return { every, due, button: day ? 'Rest today' : 'Rest this turn', resting: day ? 'Resting today' : 'Resting this turn', condition: mode.rest.condition };
 }
 
-/** The rule in the pack's words for ⓘ: its note, else "Rest 1 turn every 6 turns. Pushing on marks Weary." */
+/** The rest rule: the pack's note where it has one, then "Rest 1 turn every 6 turns. Pushing on marks Weary on those who didn't rest." */
 export function restRuleWords(mode: Mode, conditionName: string | null): string[] {
   const rest = mode.rest;
   if (!rest) return [];
   const amount = (a: Amount) => plural(a.value, a.unit.replace(/s$/, ''));
   const plain = `Rest${rest.length ? ` ${amount(rest.length)}` : ''} every ${amount(rest.every)}.${conditionName ? ` Pushing on marks ${conditionName} on those who didn't rest.` : ''}`;
-  return [...(rest.note ? [rest.note] : []), plain, REST_ANSWER_WORDS];
+  return [...(rest.note ? [rest.note] : []), plain];
 }
-
-/** The app's own line on how a rest is answered, last of `restRuleWords`; a player's Rest pop-up leaves it out (PL8). */
-export const REST_ANSWER_WORDS = 'When a rest is due, answer Rest or Push on before the GM moves on: resting counts that step as rest (checks still run); pushing on, or not answering, marks the condition.';
 
 // Commands ---------------------------------------------------------------------------------------------------------
 

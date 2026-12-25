@@ -1,0 +1,35 @@
+/* A door on a dungeon map (97-G101, 97-G102, 97-P31): wood with the wall's edge. */
+.door-mark__leaf {
+  fill: var(--map-door);
+  stroke: var(--map-mark);
+  stroke-linejoin: round;
+}
+
+.door-mark--shut .door-mark__leaf {
+  stroke-linejoin: miter;
+}
+
+.door-mark__edge {
+  stroke: var(--map-mark);
+}
+
+.door-mark__wood {
+  stroke: var(--map-door);
+}
+
+.door-mark__arc {
+  fill: none;
+  stroke: var(--map-mark);
+}
+
+/* The doorway: the wall under an open door is opened. */
+.door-mark__gap {
+  stroke: var(--map-mark-edge);
+}
+
+/* A door not found yet: dashed, in the secret colour, its "S" beside it (GmDungeonMap.tsx). */
+.door-mark--secret .door-mark__leaf {
+  fill: var(--map-mark-edge);
+  stroke: var(--map-guide);
+  stroke-dasharray: 6 4;
+}

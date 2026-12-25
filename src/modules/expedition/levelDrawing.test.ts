@@ -10,6 +10,7 @@ import type { Square } from './dungeonMaps.ts';
 import { fogCleared, sightGrid } from './gridFog.ts';
 import { levelDrawing, type DrawnLevel, type LevelDrawing } from './levelDrawing.ts';
 import { readLevelMap, type LevelMap } from './levelMap.ts';
+import { KEPT_SOURCES } from './levelPictures.ts';
 import { openSquares } from './levelReach.ts';
 import type { WayOnLevel } from './levelSquares.ts';
 import { packGrid, type PackGrid } from './packGrid.ts';
@@ -66,7 +67,8 @@ const walked = (pack: Pack, path: Square[], radius: number | null = 3) =>
 /** What "the whole level" shows players. */
 function whole(pack: Pack): Square[] {
   const grid = gridOf(pack);
-  const level: BigMapLevel = { entryId: 'gt-ground', name: 'Ground floor', placeId: 'p', grid: { ...grid, id: 'g', placeId: 'p', assetId: '', pixels: 1, viewAssetId: null }, rooms: [], found: [] };
+  const unfound = new Set(grid.doors.flatMap((door, i) => (door.secret ? [i] : [])));
+  const level: BigMapLevel = { entryId: 'gt-ground', name: 'Ground floor', placeId: 'p', grid: { ...grid, id: 'g', placeId: 'p', assetId: '', pixels: 1, viewAssetId: null }, rooms: [], ties: [], unfound, walled: unfound, pictures: KEPT_SOURCES };
   const links = [
     ...pack.ways.map(({ x, y, hidden }) => ({ from: null, to: { level: 0, square: [x, y] as Square }, oneWay: false, hidden })),
     ...pack.secrets.map(() => ({ from: { level: 0, square: null }, to: { level: 0, square: null }, oneWay: false, hidden: true })),

@@ -1677,13 +1677,13 @@ body:has(.creation-step__bar--app) .top-row {
 }
 
 .dialog .table-sheet__bar {
-  top: calc(0px - var(--pad));
+  top: calc(0px - var(--dialog-pad));
 }
 
 /* In an open pop-up it sticks under the pop-up's head, which stays in view too (FX2-7; `--dialog-head-block`,
    Dialog.tsx). */
 .dialog:not(.dialog--preview) .table-sheet__bar {
-  top: calc(var(--dialog-head-block, 0px) - var(--pad));
+  top: calc(var(--dialog-head-block, 0px) - var(--dialog-pad));
 }
 
 /* Beside the step (a name table drawn as a panel, the gallery's): no scroll of its own, so the strip stays in its
@@ -2274,6 +2274,75 @@ body:has(.creation-step__bar--app) .top-row {
   margin-inline-start: auto;
 }
 
+/* Variant "Effect column" (#1677; 97-G10): the name and its effect side by side, the head's names over them. The two take
+   the same shares in the head as in a row, so they stand in line; the head keeps the row's inset and its tick's room. */
+.book-tap-table--effect .option-row__body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  column-gap: var(--space-2);
+}
+
+.book-tap-table--effect .option-row__summary {
+  overflow-wrap: anywhere;
+}
+
+.book-tap-table--effect .book-tap-head__row {
+  padding-inline: var(--space-3) calc(var(--space-3) + var(--space-2) + var(--space-5));
+  /* Small capitals in the muted ink, as a place's table has them (97-G10, 97-G34; `.place-table-head`). */
+  color: var(--muted);
+  font-family: var(--font-book-descriptor);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-name);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* The rows' own type, so its width in figures is theirs; the word in it keeps the head's. */
+.book-tap-table--effect .book-tap-head__die,
+.book-tap-table--effect .option-row__range {
+  flex: none;
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  font-weight: 700;
+  letter-spacing: normal;
+}
+
+.book-tap-table--effect .option-row__range {
+  color: var(--ink);
+}
+
+.book-tap-table--effect .book-tap-head__die-name {
+  font-family: var(--font-book-descriptor);
+  font-size: var(--text-16);
+  letter-spacing: 0.06em;
+}
+
+.book-tap-table--effect .book-tap-head__die + span {
+  flex: 2;
+  min-inline-size: 0;
+}
+
+.book-tap-table--effect .book-tap-head__die + span + span {
+  flex: 3;
+  min-inline-size: 0;
+}
+
+/* On a phone the name's column is as wide as a long name of one word, picked and bold ("Thunderstorm"; #2108), and the
+   effect takes the rest; where there is too little room for both the name gives way, not the effect. The same in the head. */
+@media (max-width: 599px) {
+  .book-tap-table--effect .option-row__body {
+    grid-template-columns: minmax(0, var(--weather-name)) minmax(var(--weather-effect-floor), 1fr);
+  }
+
+  .book-tap-table--effect .book-tap-head__die + span {
+    flex: 0 1 var(--weather-name);
+  }
+
+  .book-tap-table--effect .book-tap-head__die + span + span {
+    flex: 1 0 var(--weather-effect-floor);
+  }
+}
+
 /* A tapped table's row with an entry (dec-10 E): the row, then its 44 px ⓘ, as a counted row keeps its − square. */
 .book-tap-table__cell {
   display: flex;
@@ -2322,10 +2391,10 @@ body:has(.creation-step__bar--app) .top-row {
 /* Drawn in place (the gallery's preview) it stays where it is: the page, not the sheet, scrolls there. */
 .dialog:not(.dialog--preview) .table-sheet__pick-foot {
   position: sticky;
-  bottom: calc(0px - var(--pad));
+  bottom: calc(0px - var(--dialog-pad-foot));
   z-index: 1;
-  margin-block-end: calc(0px - var(--pad));
-  padding-block-end: var(--pad);
+  margin-block-end: calc(0px - var(--dialog-pad-foot));
+  padding-block-end: var(--dialog-pad-foot);
 }
 
 /* What is marked: two lines at most, then "…" (the words whole for a screen reader). */

@@ -13,6 +13,8 @@ export interface PlayerView {
   player: string | null;
   /** The character's name ("Wren"). */
   character: string;
+  /** The section its way back leads to: "‹ Players", or "‹ Scene" from a circle of the marching order (gms-2). Left out: Players. */
+  back?: 'Players' | 'Scene';
   /** The go-there button (pg32-6): leaves the view for Players, Waiting for you open at the request or Waiting for approval at the change. */
   goToWaiting?: (at: WaitingTarget) => void;
   /**
@@ -32,11 +34,12 @@ export function usePlayerView(): PlayerView | null {
 /**
  * Whether this screen shows what the GM sees (hidden figures, secret timers, GM-only lines): the GM, but not inside
  * the view, which shows the player's numbers exactly (pg32-3, X). Only what is shown: the GM's acts in the view still
- * run as his, through `can()`.
+ * run as his, through `can()`. `inView`: true for a part that shows the GM the truth inside the view too (the Player
+ * tab's status rings alone, gms-2).
  */
-export function useSeesAsGm(user: CurrentUser, campaignId: string): boolean {
+export function useSeesAsGm(user: CurrentUser, campaignId: string, inView = false): boolean {
   const view = usePlayerView();
-  return isGm(user, campaignId) && view === null;
+  return isGm(user, campaignId) && (inView || view === null);
 }
 
 /**

@@ -1,0 +1,23 @@
+/* A door's pop-up (97-G63, 97-G101; on a phone 97-H24, 97-H51). */
+.door-pop__state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-24);
+  font-weight: var(--weight-bold);
+}
+
+.door-pop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* The Button group's row (la-4), its buttons a step taller; one alone takes the whole width too (97-G101, Reveal). */
+.door-pop__acts > .button-group > button {
+  flex: 1 1 auto;
+  min-block-size: var(--tap-step);
+  padding-inline: var(--space-2);
+}

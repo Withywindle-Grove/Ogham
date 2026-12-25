@@ -1,0 +1,1 @@
+- 2026-12-25 — [expedition] The migration that ends the old GM reminders goes to MAIN in the same evening as the new Scene's app, and not before, though the Scene's other migrations may go first (#2176) — technical (Claude, #1694): today's Scene still uses reminders, so an earlier push would take them from a table that plays

@@ -9,7 +9,7 @@ import type { EncumbranceMode } from '../core/campaignSettings.ts';
 import type { CurrentUser } from '../core/commands.ts';
 import type { Db } from '../core/supabase.ts';
 import type { InventoryLine, NamedCarrier } from '../modules/inventory/inventory.ts';
-import { baseArmourChoices } from '../modules/characters/play.ts';
+import { baseArmourChoices, startsUnidentified } from '../modules/characters/play.ts';
 import { BaseArmourChoice } from './BaseArmour.tsx';
 import { entryByRef, type ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
@@ -21,7 +21,7 @@ import { isWornSlot, roomLeft } from '../modules/inventory/packView.ts';
 import { entriesInPlay } from '../modules/library/optionGate.ts';
 import { DestinationList, StockRow, type Destination } from '../ui/parts.tsx';
 import { Icon } from '../ui/icons.tsx';
-import { rememberPlace, startingPlace } from './lastPlace.ts';
+import { rememberPlace, startingPlace, UNTOLD } from './lastPlace.ts';
 import { ItemEntry } from './ItemEntry.tsx';
 import { useLinkDetails } from './LinkedNote.tsx';
 import { bundleOf, copyOf, forSale } from './itemCopy.ts';
@@ -108,6 +108,8 @@ export function AddItem({
       return { id: c.id, name: c.name, group: 'Containers' as const, room: room ? `${room.left} of ${room.of} left` : undefined, blocked: room && room.left === 0 ? 'Full' : undefined };
     }),
   ];
+  /** The kind this device keeps its place by (lastPlace.ts). */
+  const kindOf = (entry: ResolvedEntry) => (startsUnidentified(entry.data, setting.rulesSets) ? UNTOLD : copyOf(entry).category);
   const startPlace = (category: string, itemSlot: string) => {
     // "Equipped" is a choice, never where the list starts: the first with room is a container.
     const places = placesFor(itemSlot);
@@ -127,14 +129,14 @@ export function AddItem({
     show(entry);
     setQty(1);
     setBaseArmour(null);
-    setPlace(startPlace(copyOf(entry).category, typeof entry.data.slot === 'string' ? entry.data.slot : ''));
+    setPlace(startPlace(kindOf(entry), typeof entry.data.slot === 'string' ? entry.data.slot : ''));
   }
 
   const doubled = (entry: ResolvedEntry) => last.current !== null && sinceOpen() - last.current.at < DOUBLE_TAP && (last.current.closed || last.current.entry === entry);
   function buy(what: ShopBuy, takeOff: InventoryLine[] = []) {
     if (doubled(what.entry)) return;
     last.current = { entry: what.entry, at: sinceOpen(), closed: picked !== null };
-    if (what.place !== 'equipped' && picked) rememberPlace('put', copyOf(what.entry).category, what.place);
+    if (what.place !== 'equipped' && picked) rememberPlace('put', kindOf(what.entry), what.place);
     show(null);
     shop.buy(what, takeOff);
   }

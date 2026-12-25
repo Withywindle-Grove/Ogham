@@ -23,7 +23,7 @@ import { answerRequest, loadRequests, sendRequest, toRequest } from '../../src/m
 import { replyRequest } from '../../src/modules/requests/townRequests.ts';
 import { loadSheetChanges } from '../../src/modules/characters/sheetChanges.ts';
 import { permissionCases, UNLOGGED_COMMANDS as UNLOGGED, type CaseWorld, type Who } from '../../src/testing/permissionCases.ts';
-import { buildWorld, must, tearDownWorld, type World } from './world.ts';
+import { BUCKET, buildWorld, must, PACK_BUCKET, tearDownWorld, type World } from './world.ts';
 
 let world: World;
 let cases: CaseWorld;
@@ -283,8 +283,10 @@ beforeAll(async () => {
       return must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'map', name: 'The harbour chart', visibility: 'gm' }).select('id').single()).id as string;
     },
     async freshReturnVisit() {
-      // The earlier visit, shown and moved on from; then a new visit to the same place with nothing shown.
-      const was = await this.freshPlace(true);
+      // The earlier visit, shown with its picture (an old piece with an eye: only those come back, #2019) and moved on
+      // from; then a new visit to the same place with nothing shown.
+      const was = await this.freshPlace(true, true);
+      must(await world.admin.from('piece_shows').insert({ campaign_id: world.campaignId, group_place_id: was.id, piece_id: was.picture!.id, group_number: 1 }).select('id'));
       must(await world.admin.from('group_places').update({ moved_on: true }).eq('id', was.id).select());
       const row = must(await world.admin.from('group_places').insert({ campaign_id: world.campaignId, expedition_id: was.expeditionId, group_number: 1, place_id: was.placeId }).select().single());
       return { ...was, id: row.id as string, shown: false, pieces: was.pieces.map((p) => ({ ...p, shown: false, shownAt: null })) };
@@ -298,7 +300,7 @@ beforeAll(async () => {
         type: 'building',
         playerView: { text: 'Smoke and eel stew.' },
         gm: { notes: 'The keeper fences stolen lanterns.', sections: [{ heading: 'The keeper', text: 'Fences stolen lanterns.' }] },
-        // A section of Knowledge, for placeKnowledge.eye (P4, p4s-2). A rule and a check of its own, for placeRule.eye and placeRule.inForce (dec-7 piece 3).
+        // A section of Knowledge, for placeKnowledge.share (P4, p4s-2). A rule and a check of its own, for placeRule.eye and placeRule.inForce (dec-7 piece 3).
         rules: [{ id: 'slick-piles', name: 'Slick piles', text: 'Footing is poor.' }],
         encounterCheck: { when: 'eachMove', replacesScheduled: true, chance: { die: 'd6', on: [1] } },
       };
@@ -329,6 +331,47 @@ beforeAll(async () => {
       const file = await world.gm.db.storage.from(FILES_BUCKET).upload(assetPath(world.campaignId, view), new Blob(['a copy'], { type: 'image/png' }));
       if (file.error) throw file.error;
       return { campaignId: world.campaignId, gridId: (made.data as { id: string }).id, viewAssetId: view };
+    },
+    async freshMarker(drawn = false) {
+      // M10 (#1790): the party on an expedition, set down at 1,1 of a fresh grid, its plan (when asked for) drawn by the GM.
+      await this.party('together');
+      await this.freshPlace();
+      const { campaignId, gridId } = await this.freshLevelGrid();
+      const put = await world.gm.db.rpc('place_party', { campaign: campaignId, party_group: 1, grid: gridId, x: 1, y: 1 });
+      if (put.error) throw put.error;
+      const plan = drawn ? await world.gm.db.rpc('set_group_plan', { campaign: campaignId, party_group: 1, grid: gridId, path: [[2, 1], [3, 1]] }) : null;
+      if (plan?.error) throw plan.error;
+      return { campaignId, gridId };
+    },
+    async freshNight(where, open = true) {
+      // M13 (#1804): group 1 on an expedition, asleep from now for an hour. The GM's own campaign has one of their characters.
+      const campaignId = where === 'gm' ? await this.freshCampaign(false) : world.campaignId;
+      if (where === 'gm') must(await world.admin.from('actors').insert({ campaign_id: campaignId, kind: 'pc', name: 'The Fen Guide', owner_type: 'gm', approval: 'approved', status: 'active' }).select('id'));
+      else await this.party('together');
+      const expedition = await this.freshExpedition(campaignId);
+      if (!open) return { campaignId, nightId: '', group: 1 };
+      const { seconds } = await this.clockOf(campaignId);
+      const night = must(await world.admin.from('group_nights').insert({ campaign_id: campaignId, expedition_id: expedition.id, group_number: 1, began_at: seconds, ends_at: seconds + 3600 }).select('id').single());
+      return { campaignId, nightId: night.id as string, group: 1 };
+    },
+    async freshPlaceRule() {
+      // M14 (#1911): the campaign's place from a pack location with a rule of its own (freshPackPlace's Slick piles).
+      const { packId, packEntryId, name } = await this.freshPackPlace();
+      const place = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name, pack_id: packId, pack_entry_id: packEntryId }).select('id').single()).id as string;
+      return { campaignId: world.campaignId, group: 1, placeId: place, entryId: packEntryId, ruleId: 'slick-piles' };
+    },
+    async freshTrap(state) {
+      // M12 (#1796): the campaign's place from a pack location with a trap that names its row; `sprung`: on nobody.
+      const { packId } = await this.freshAttachedPack();
+      const entry = `the-reed-cellar-${crypto.randomUUID().slice(0, 8)}`;
+      const data = { id: entry, name: 'The Reed Cellar', type: 'building', hazards: [{ name: 'The low beam', row: 'low-beam' }] };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: entry, name: data.name, data }).select());
+      const place = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: data.name, pack_id: packId, pack_entry_id: entry }).select('id').single()).id as string;
+      if (state === 'sprung') {
+        const sprung = await world.gm.db.rpc('spring_trap', { campaign: world.campaignId, place, book_row: 'low-beam', people: [] });
+        if (sprung.error) throw sprung.error;
+      }
+      return { campaignId: world.campaignId, placeId: place, rowId: 'low-beam' };
     },
     async freshGridReveal() {
       // DM6: a room of a fresh grid revealed to the players by the GM.
@@ -523,6 +566,53 @@ beforeAll(async () => {
       if (shown) must(await world.admin.from('town_piece_shows').insert({ campaign_id: world.campaignId, group_place_id: visit.id, piece_id: piece.id, group_number: 1 }).select('id'));
       return { visitId: visit.id as string, pieceId: piece.id as string };
     },
+    async freshBookRow(shown = false) {
+      // A place made from a pack, its book text one row, the party there on a fresh expedition; the row hidden or
+      // (`shown`) shown to the party (a store row, as the GM's show writes it).
+      const { packId } = await this.freshAttachedPack();
+      const entryId = `eel-mill-${crypto.randomUUID().slice(0, 8)}`;
+      const words = { blocks: [{ p: 'Rain drums on a slate roof.' }] };
+      const data = { id: entryId, name: 'The Eel Mill', type: 'location', gm: { text: { blocks: [{ id: 'arrive', ...words.blocks[0] }] } } };
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: entryId, name: 'The Eel Mill', data }).select('id'));
+      const expedition = await this.freshExpedition(world.campaignId);
+      const mill = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: `The Eel Mill ${entryId}`, pack_id: packId, pack_entry_id: entryId }).select('id').single());
+      must(await world.admin.from('group_places').insert({ campaign_id: world.campaignId, expedition_id: expedition.id, group_number: 1, place_id: mill.id }).select('id'));
+      if (shown) must(await world.admin.from('place_row_shows').insert({ campaign_id: world.campaignId, place_id: mill.id, group_number: 1, row_id: 'arrive', words, book_order: 1 }).select('id'));
+      return { placeId: mill.id as string, group: 1, rowId: 'arrive' };
+    },
+    async freshMagicRow(shown = false) {
+      // A place made from a pack whose treasure has one magic item; its property hidden or (`shown`) shown (store rows,
+      // as the GM's show writes them).
+      const { packId } = await this.freshAttachedPack();
+      const entryId = `slate-loft-${crypto.randomUUID().slice(0, 8)}`;
+      const treasure = [{ text: 'A green glass dagger', magicItem: { name: 'Sliver of the Slate Mere', properties: [{ id: 'sl-keen', lead: 'Keen', text: 'Its edge never dulls.' }] } }];
+      must(await world.admin.from('library_entries').insert({ pack_id: packId, kind: 'location', pack_entry_id: entryId, name: 'The Slate Loft', data: { id: entryId, name: 'The Slate Loft', type: 'location', treasure } }).select('id'));
+      const loft = must(await world.admin.from('places').insert({ campaign_id: world.campaignId, name: `The Slate Loft ${entryId}`, pack_id: packId, pack_entry_id: entryId }).select('id').single());
+      if (shown) {
+        const face = 'A green glass dagger';
+        const item = must(
+          await world.admin.from('magic_items').insert({ campaign_id: world.campaignId, source: 'place', place_id: loft.id, pack_id: packId, spot: 0, face, name: 'Sliver of the Slate Mere', property_ids: ['sl-keen'] }).select('id').single(),
+        );
+        must(await world.admin.from('magic_row_shows').insert({ campaign_id: world.campaignId, magic_item_id: item.id, row_id: 'sl-keen', lead: 'Keen', words: 'Its edge never dulls.', face, book_order: 1 }).select('id'));
+      }
+      return { placeId: loft.id as string, itemKey: '0:thing', rowId: 'sl-keen' };
+    },
+    async freshPicture(shown = false) {
+      // A creature of a pack with its picture kept, and the players' copy uploaded; hidden or (`shown`) shown to the party
+      // (a store row, as the GM's show writes it).
+      const { packId } = await this.freshAttachedPack();
+      const png = () => new Blob(['invented picture'], { type: 'image/png' });
+      const data = { id: 'bog-lurker', name: 'Bog lurker', imageId: 'fen-art', imageAlt: 'A pale eye.' };
+      must(await world.admin.from('library_entries').upsert({ pack_id: packId, kind: 'statBlock', pack_entry_id: 'bog-lurker', name: 'Bog lurker', data }, { onConflict: 'pack_id,kind,pack_entry_id' }).select('id'));
+      must(await world.admin.storage.from(PACK_BUCKET).upload(`${packId}/fen-art`, png()));
+      const copy = must(await world.admin.from('assets').insert({ campaign_id: world.campaignId, kind: 'mapView', visibility: 'gm' }).select('id').single()).id as string;
+      must(await world.admin.storage.from(BUCKET).upload(`${world.campaignId}/${copy}`, png()));
+      if (shown) {
+        const show = { campaign_id: world.campaignId, group_number: 1, pack_id: packId, entry_kind: 'statBlock', entry_id: 'bog-lurker', entry_name: 'Bog lurker', asset_id: copy, alt: 'A pale eye.' };
+        must(await world.admin.from('picture_shows').insert(show).select('id'));
+      }
+      return { group: 1, entry: { packId, kind: 'statBlock' as const, entryId: 'bog-lurker' }, copyId: copy };
+    },
     async freshSecretRequest() {
       // A day started for group 1, then Wren's own request to Scout ahead (2 points), as send_request would store it.
       const travel = await this.freshTravel();
@@ -653,15 +743,13 @@ beforeAll(async () => {
         must(await world.gm.db.rpc('set_marching_order', { campaign: world.campaignId, new_rows: [[world.ashId], [world.wrenId]] }));
         must(await world.gm.db.rpc('save_marching_preset', { campaign: world.campaignId, preset_name: 'Tunnel' }));
       }
-      // Never in the preset's order, so using it always changes something.
-      if (JSON.stringify((await read()).rows) === JSON.stringify([[world.ashId], [world.wrenId]])) {
-        must(await world.gm.db.rpc('set_marching_order', { campaign: world.campaignId, new_rows: [[world.wrenId, world.ashId]] }));
+      // Never in the preset's order, so using it always changes something; and the move is to Ash first, so it does too.
+      const ashFirst = [[world.ashId], [world.wrenId]];
+      if (JSON.stringify((await read()).rows) === JSON.stringify(ashFirst)) {
+        must(await world.gm.db.rpc('set_marching_order', { campaign: world.campaignId, new_rows: [[world.wrenId], [world.ashId]] }));
       }
       if ((await read()).locked !== locked) must(await world.gm.db.rpc('lock_marching_order', { campaign: world.campaignId, lock_it: locked }));
-      const order = await read();
-      const wrenFirst = [[world.wrenId], [world.ashId]];
-      const rows = JSON.stringify(order.rows) === JSON.stringify(wrenFirst) ? [[world.wrenId, world.ashId]] : wrenFirst;
-      return { target: { campaignId: world.campaignId, group: 1, playersReorder }, order, rows };
+      return { target: { campaignId: world.campaignId, group: 1, playersReorder }, order: await read(), rows: ashFirst };
     },
     async party(state) {
       // The GM's own functions: Wren split off into a group of their own, or every group joined back into the party.
@@ -787,6 +875,29 @@ beforeAll(async () => {
       must(await world.admin.from('campaigns').update({ settings: { caller: caller!.id } }).eq('id', campaignId).select());
       return { caller: toCharacterRef(caller!), other: toCharacterRef(other!) };
     },
+    async freshSceneVote(over) {
+      // #1660: written as a call would leave it, with its time already over when asked, so no case waits.
+      const { caller } = await this.freshCaller();
+      const endsAt = new Date(Date.now() + (over ? -60_000 : 180_000)).toISOString();
+      const id = must(await world.admin.from('scene_votes').insert({ campaign_id: caller.campaignId, called_by: world.playerA.id, ends_at: endsAt }).select('id').single()).id as string;
+      const ballot = (player: string, choice: string | null) => ({ vote_id: id, campaign_id: caller.campaignId, player_user_id: player, choice });
+      must(await world.admin.from('scene_ballots').insert([ballot(world.playerA.id, 'yay'), ballot(world.playerB.id, null)]).select('id'));
+      return { id, campaignId: caller.campaignId };
+    },
+    async freshTimer(state) {
+      // #1666: written as the GM's commands leave it.
+      const { caller } = await this.freshCaller();
+      const clock = { none: {}, running: { ends_at: new Date(Date.now() + 300_000).toISOString() }, paused: { paused_seconds: 90 } }[state];
+      must(await world.admin.from('campaign_timers').insert({ campaign_id: caller.campaignId, ...clock }).select('id'));
+      return caller.campaignId;
+    },
+    async freshSceneSuggestion() {
+      // #1661: Player B's own, sent as the app sends it, so it is with the caller.
+      const { caller, other } = await this.freshCaller();
+      const sent = await world.playerB.db.rpc('send_scene_suggestion', { actor: other.id, what: { kind: 'wait', wait: 'dusk' } });
+      if (sent.error) throw sent.error;
+      return { id: (sent.data as { id: string }).id, campaignId: caller.campaignId, caller };
+    },
     async freshWeather(rolledBy) {
       const campaignId = await this.freshPlayersCampaign();
       must(await world.admin.from('campaigns').update({ settings: { weatherRolledBy: rolledBy } }).eq('id', campaignId).select());
@@ -879,12 +990,13 @@ describe('the app and the database agree', () => {
     // A refusal must come from the access rules, not from some other error that would hide a broken command.
     if (!result.ok) expect(result.reason, result.message).toBe('not-allowed');
 
-    // Everything allowed is logged under the command's name; nothing refused is logged at all.
+    // Everything allowed is logged under the command's name, but for the rests in a night's end, which the database names
+    // itself (#1804); nothing refused is logged at all.
     const logged = must(await world.admin.from('events').select('type').eq('request_id', requestId)) as { type: string }[];
     if (!c.allowed) expect(logged).toEqual([]);
     else if (!UNLOGGED.has(c.commandName) && !c.changesNothing) {
       expect(logged.length, 'no event was written').toBeGreaterThan(0);
-      expect([...new Set(logged.map((e) => e.type))]).toEqual([c.commandName]);
+      expect([...new Set(logged.map((e) => e.type))].sort()).toEqual(c.commandName === 'night.end' ? ['night.end', 'night.rested'] : [c.commandName]);
     }
   });
 });

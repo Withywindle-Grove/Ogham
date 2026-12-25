@@ -6,7 +6,7 @@ import type { Db } from '../core/supabase.ts';
 import type { Marcher } from '../modules/expedition/marchingPlay.ts';
 import type { CampaignSetting } from '../modules/library/settingInPlay.ts';
 import { createFakeDb } from '../testing/fakeDb.ts';
-import { loadTurnTravellers, speedFromTier, terrainOf } from './travelView.ts';
+import { loadPlayersTurnDistance, loadTurnTravellers, speedFromTier, terrainOf } from './travelView.ts';
 
 // Invented tiers: a carrier's load tier carries its movement as the pack words it ("115 ft", "Move 95 ft (25 ft)").
 const coinTiers = [
@@ -124,5 +124,28 @@ describe("the turn tile's travellers (DT1; #946)", () => {
     const world = createFakeDb();
     const found = await loadTurnTravellers(world.db as unknown as Db, 'c', setting([{ movement: { default: 90 } }]), {}, new Map(), party);
     expect(found.get(1)!.map((t) => t.speed)).toEqual([90, 90, 90]);
+  });
+
+  // Purpose (SB23, #1794): on a player's device the slowest of the group's own members sets how far a turn goes, and
+  // where one of them has no speed that this device may read there is no figure, not the others' figure.
+  it("gives a player the group's distance only where every member's speed is known", async () => {
+    const world = createFakeDb();
+    const gm = world.addPerson('priya@lantern.example', 'Priya');
+    const campaign = world.addCampaign('The Gull Tower', gm);
+    const player = world.addPerson('wenna@lantern.example', 'Wenna');
+    world.addMember(campaign, player, 'player');
+    world.signInAs(gm);
+    const wenna = world.addCharacter(campaign, 'Wenna', { approval: 'approved' });
+    const orrin = world.addCharacter(campaign, 'Orrin', { approval: 'approved' });
+    const pell = world.addCharacter(campaign, 'Pell', { approval: 'approved' });
+    world.tables.carrier_loads.push({ actor_id: wenna, campaign_id: campaign, tier: 'Light', load: 0, version: 1 }, { actor_id: orrin, campaign_id: campaign, tier: 'Heavy', load: 0, version: 1 });
+    world.signInAs(player);
+    const marchers = [marcher(wenna, 'Wenna'), marcher(orrin, 'Orrin'), marcher(pell, 'Pell')];
+    const turn = (groups: [string, number][], group: number) =>
+      loadPlayersTurnDistance(world.db as unknown as Db, campaign, setting([]), { encumbrance: { mode: 'coin' } }, new Map(groups), marchers, { perStep: { formula: 'speed', familiarFormula: 'speed * 2', unit: 'ft' }, group, userId: player });
+    expect(await turn([[pell, 2]], 1)).toBe(95);
+    expect(await turn([[orrin, 2], [pell, 2]], 1)).toBe(115);
+    expect(await turn([], 1)).toBeNull();
+    expect(await turn([[pell, 2]], 2)).toBeNull();
   });
 });

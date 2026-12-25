@@ -30,13 +30,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from '../core/commands.ts';
 import { forgetFileLinks } from '../core/files.ts';
 import { undoChange } from '../core/undo.ts';
-import type { HiddenFact } from '../modules/inventory/hiddenFacts.ts';
 import { tellItem } from '../modules/inventory/inventory.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
 import { registry } from './services.ts';
-import { toldWords, whereOf, whoseAndWhere } from './RevealPopup.tsx';
+import { whereOf, whoseAndWhere } from './RevealPopup.tsx';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -527,54 +526,14 @@ describe("K22e: the player's side, and the GM's line as facts are told", () => {
 describe('A name that ends in s takes the mark alone (Home Two’s audit of #50, finding 7)', () => {
   const holder = { campaignId: 'c', actorId: 'a', locationId: null, ownerUserId: 'u', archived: false, name: 'Wren of the Lantern Wardens' };
 
-  // Purpose: wherever K22 builds a possessive, under the pop-up's title and in its toasts, a name ending in s reads
-  // "Wardens’", never "Wardens’s".
-  it('"in Wren of the Lantern Wardens’ pack", and the toasts likewise', () => {
+  // Purpose: where K22 says whose pack an item is in, a name ending in s reads "Wardens’", never "Wardens’s".
+  it('"in Wren of the Lantern Wardens’ pack"', () => {
     expect(whereOf(holder)).toBe('in Wren of the Lantern Wardens’ pack');
     expect(whereOf({ ...holder, name: 'Wren' })).toBe('in Wren’s pack');
-    const name = { id: 'name' as const, label: 'Its true name', detail: 'Ring of the Drowned Bell' };
-    expect(toldWords(name, { name: 'Bronze ring' }, holder, '')).toBe('Shown to the players: Ring of the Drowned Bell. Wren of the Lantern Wardens’ Bronze ring now carries its name.');
-    const mark = { id: 'fields.Maker’s mark', label: 'Maker’s mark', detail: 'Three waves' } as HiddenFact;
-    expect(toldWords(mark, { name: 'Reed boots' }, { ...holder, name: 'Wren' }, '')).toBe('Told Wren: the Reed boots’ Maker’s mark: Three waves.');
-    const charges = { id: 'charges' as const, label: 'Its charges', detail: '' };
-    expect(toldWords(charges, { name: 'Bronze ring' }, { ...holder, name: 'Wren' }, '')).toBe('Told Wren: the Bronze ring’s charges.');
-  });
-
-  // Purpose: an item's ability with uses (RC-10, #988; fact `ability:N`) is told as a power is: "has a power: …".
-  it('an ability reads "has a power", as a power does', () => {
-    const ability = { id: 'ability:0' as const, label: 'A power', detail: 'Call the geese: Three geese come' };
-    expect(toldWords(ability, { name: 'Bone horn' }, { ...holder, name: 'Wren' }, '')).toBe('Told Wren: the Bone horn has a power: Call the geese: Three geese come.');
-  });
-});
-
-describe('the Reveal pop-up’s words in the count’s unit (G-233, page 49 frame 49-3)', () => {
-  const wren = { campaignId: 'c', actorId: 'a', locationId: null, ownerUserId: 'u', archived: false, name: 'Wren' };
-  const rum = { name: 'Rum bottle', details: { charges: { initial: 3, unit: 'portion' } } };
-
-  // Purpose: the toast after telling the count names the unit ("the Rum bottle has 2 portions left"), and the line's
-  // copy with no unit keeps "charges".
-  it('"Told Wren: the Rum bottle has 2 portions left."', () => {
-    const count = { id: 'charges' as const, label: 'Its portions', detail: '2 of 3 left' };
-    expect(toldWords(count, rum, wren, '')).toBe('Told Wren: the Rum bottle has 2 of 3 portions left.');
-    expect(toldWords({ ...count, detail: '' }, rum, wren, '')).toBe('Told Wren: the Rum bottle’s portions.');
-    expect(toldWords('all but charges', rum, wren, '')).toBe('Told Wren everything about the Rum bottle but its portions.');
-    expect(toldWords({ ...count, label: 'Its charges' }, { name: 'Rum bottle', details: {} }, wren, '')).toBe('Told Wren: the Rum bottle has 2 of 3 charges left.');
   });
 });
 
 describe('A name that starts with "The" gets no second "the"', () => {
-  const holder = { campaignId: 'c', actorId: 'a', locationId: null, ownerUserId: 'u', archived: false, name: 'Wren' };
-
-  it('the toasts after a tell read "The Old Lantern", never "the The Old Lantern"', () => {
-    const cursed = { id: 'cursed' as const, label: 'That it’s cursed', detail: '' };
-    expect(toldWords(cursed, { name: 'The Old Lantern' }, holder, '')).toBe('Told Wren: The Old Lantern is cursed.');
-    expect(toldWords(cursed, { name: 'the old lantern' }, holder, '')).toBe('Told Wren: The old lantern is cursed.');
-    expect(toldWords('everything', { name: 'Bronze lantern' }, holder, 'The Lamp of Quiet Reeds')).toBe('Told Wren everything about The Lamp of Quiet Reeds.');
-    expect(toldWords('all but charges', { name: 'Bronze lantern' }, holder, 'the Lamp of Quiet Reeds')).toBe('Told Wren everything about the Lamp of Quiet Reeds but its charges.');
-    // A name that only begins with the letters keeps its "the".
-    expect(toldWords(cursed, { name: 'Thew-bound staff' }, holder, '')).toBe('Told Wren: the Thew-bound staff is cursed.');
-  });
-
   // Purpose (page 92 part 2, 92-7): changing what players see of an item whose name starts with "The" saves with no
   // toast at all (the form closes and the stored words change); there is no doubled article to read.
   it('a change to what players see of "The Tarnished Ring" saves with no toast', async () => {

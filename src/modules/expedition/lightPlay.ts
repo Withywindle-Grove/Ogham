@@ -91,7 +91,7 @@ export function lightOfWords(who: string, light: string, spell = false): string 
 
 /**
  * The lit lights of everyone this person can see in the campaign, each named with its character ("Ash's torch"), as
- * the engine burns them (the hour track, the reminder card, Set time…), with its light type's id (the Light pop-up's
+ * the engine burns them (the hour track, the reminder card, Advance time), with its light type's id (the Light pop-up's
  * rule, pp-15). Null if they couldn't be loaded.
  */
 export async function loadPartyLights(db: Db, campaignId: string): Promise<PartyLight[] | null> {

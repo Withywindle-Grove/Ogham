@@ -1,18 +1,17 @@
-// The GM's Player Actions (DT2, #948; frames 82-1 and 82-11 of december/82, approved 2026-12-10), in a real browser on
-// the layout page (`?gmTurn=tile`, `sheet`, `ready`, `setfor`, `messy`; src/gallery/GmTurnSpecimens.tsx).
-// What it checks, in plain words:
-//   1. 82-1: the tile reads "Player Actions" with its button "5 of 6 ready ›" (at least 44 px tall, inside the tile,
-//      filling its width; no "is choosing." line since #1133 B, G7); the button opens the sheet.
-//   2. 82-11: six characters, each row inside the card; chances with their die glyphs, "no roll", "Choosing…" with
-//      "Set for Orrin"; Next turn the one accent, at the sheet's right; "Everyone is ready" once all are.
-//   3. Set for Orrin opens over the sheet as a card, even on a phone (a pop-up opened from inside a sheet keeps its form).
-//   4. Messy data: long names, a long place and long words wrap inside the card at turn 999.
-//   5. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
+// The GM's turn in a dungeon (scene-build SB14, SB18, #1693; page 97, 97-G25), in a real browser on the layout page's
+// invented harbour (`?as=gm&placePage=spot&session=running&check=none&dungeon=1`, and `dungeon=long` for a room named in
+// 45 letters). What a character does is said aloud (pts-1), so the old Player Actions and its sheet (DT2, #948) are
+// gone; its Next turn is the small tile under Move on. What it checks, in plain words:
+//   1. No Player Actions anywhere on the page; Next turn is one tap under Move on, a target of 44 px, inside its row.
+//   2. Next turn moves the turn on from the place page, and stays open for the next one.
+//   3. A long place name changes nothing of it.
+//   4. Everywhere: nothing runs past the screen, no target under 44 px, nothing too small (layoutProblems), and no
 //      serious accessibility problem; at 1180 × 820, the PC and 375 px, light and dark.
 // Named pictures go to test-results/layout-screens for sitting C.
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { stepTile } from './gmTiles.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -27,97 +26,52 @@ const box = async (l: Locator) => {
   return b;
 };
 
+async function openPage(page: Page, flag: '1' | 'long') {
+  await page.goto(`/layout.html?as=gm&placePage=spot&session=running&check=none&dungeon=${flag}`);
+  await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
+  await expect(page.locator('.gm-turn')).toContainText('Dungeon, turn 1');
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** Next turn under Move on: 44 px or more, inside its row, and the row inside the screen. */
+async function nextTurnFits(page: Page, width: number) {
+  const next = await stepTile(page);
+  const row = await box(page.getByRole('group', { name: 'Move on', exact: true }));
+  const b = await box(next);
+  expect(b.height).toBeGreaterThanOrEqual(44);
+  expect(b.width).toBeGreaterThanOrEqual(44);
+  expect(b.x).toBeGreaterThanOrEqual(row.x - 1);
+  expect(b.x + b.width).toBeLessThanOrEqual(row.x + row.width + 1);
+  expect(row.x + row.width).toBeLessThanOrEqual(width);
+  return next;
+}
+
 for (const size of SIZES) {
   for (const scheme of SCHEMES) {
-    test.describe(`the GM's Player Actions (${size.name}, ${scheme})`, () => {
+    test.describe(`the GM's turn in a dungeon (${size.name}, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, colorScheme: scheme, reducedMotion: 'reduce' });
 
-      // Purpose 1 (82-1; #1133 B, G7): the tile and its count on a button that fills it, no "is choosing." line; its
-      // button opens the sheet.
-      test('82-1: "Player Actions" and "5 of 6 ready ›" filling the tile', async ({ page }) => {
-        await page.goto('/layout.html?gmTurn=tile');
-        const tile = page.locator('.gm-turn-actions');
-        await tile.waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        await expect(tile.getByText('Player Actions')).toBeVisible();
-        await expect(tile.getByText('Orrin is choosing.')).toHaveCount(0);
-        const button = tile.getByRole('button', { name: '5 of 6 ready' });
-        const b = await box(button);
-        const frame = await box(tile);
-        expect(b.height).toBeGreaterThanOrEqual(44);
-        expect(b.x + b.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
-        // The button takes the tile's width, less its padding.
-        expect(b.width).toBeGreaterThan(frame.width * 0.8);
-        await page.screenshot({ path: `test-results/layout-screens/82-1-player-actions-tile-${size.name}-${scheme}.png`, fullPage: true });
+      // Purposes 1, 2 (SB14, SB18): no Player Actions; Next turn under Move on moves the turn on and stays open.
+      test('no Player Actions; Next turn stands under Move on and moves the turn on', async ({ page }) => {
+        await openPage(page, '1');
+        await expect(page.getByText('Player Actions')).toHaveCount(0);
+        await expect(page.getByRole('group', { name: 'This turn' })).toHaveCount(0);
+        await expect(page.getByText(/of \d+ ready/)).toHaveCount(0);
+        const next = await nextTurnFits(page, size.width);
+        await page.screenshot({ path: `test-results/layout-screens/97-g25-next-turn-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        await button.click();
-        await expect(page.getByRole('dialog', { name: /5 of 6 ready/ })).toBeVisible();
+        await next.click();
+        await expect(page.locator('.gm-turn')).toContainText('Dungeon, turn 2');
+        await expect(next).toBeVisible();
       });
 
-      // Purpose 2 (82-11): six rows inside the card, chances and their dice, Set for, Next turn the accent at the right.
-      test('82-11: six characters, chances with dice, Set for and Next turn', async ({ page }) => {
-        await page.goto('/layout.html?gmTurn=sheet');
-        const sheet = page.getByRole('dialog', { name: /5 of 6 ready/ });
-        await sheet.waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        await expect(sheet.getByText('Player Actions, turn 14')).toBeVisible();
-        const rows = sheet.locator('.gm-turn-actions__row');
-        await expect(rows).toHaveCount(6);
-        await expect(rows.nth(0)).toContainText('1–2 on d8');
-        await expect(rows.nth(0).locator('.die-glyph--d8')).toHaveCount(1);
-        await expect(rows.nth(4)).toContainText('no roll');
-        await expect(rows.nth(2).getByRole('button', { name: 'Set for Orrin' })).toBeVisible();
-        const card = await box(sheet);
-        for (let i = 0; i < 6; i++) {
-          const r = await box(rows.nth(i));
-          expect(r.x + r.width).toBeLessThanOrEqual(card.x + card.width + 1);
-        }
-        const next = sheet.getByRole('button', { name: 'Next turn' });
-        await expect(sheet.locator('.button-primary')).toHaveCount(1);
-        await expect(next).toHaveClass(/button-primary/);
-        const n = await box(next);
-        expect(n.x + n.width).toBeGreaterThan(card.x + card.width / 2);
-        await page.screenshot({ path: `test-results/layout-screens/82-11-player-actions-sheet-${size.name}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-
-        await page.goto('/layout.html?gmTurn=ready');
-        await expect(page.getByRole('dialog', { name: /Everyone is ready/ })).toBeVisible();
-        await page.screenshot({ path: `test-results/layout-screens/82-11-player-actions-ready-${size.name}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-      });
-
-      // Purpose 3: Set for over the sheet, as a card.
-      test('Set for Orrin opens over the sheet as a card', async ({ page }) => {
-        await page.goto('/layout.html?gmTurn=setfor');
-        const pick = page.getByRole('dialog', { name: /Set for Orrin/ });
-        await pick.waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        await expect(pick.getByRole('button', { name: 'Set' })).toBeVisible();
-        await expect(pick).not.toHaveClass(/dialog--sheet/);
-        // It stands over the GM's sheet: its own buttons take the tap (nothing of the sheet covers them).
-        await pick.getByRole('button', { name: 'Set' }).click({ trial: true, timeout: 2000 });
-        await pick.getByRole('button', { name: 'Search' }).click({ trial: true, timeout: 2000 });
-        await page.screenshot({ path: `test-results/layout-screens/82-11-player-actions-setfor-${size.name}-${scheme}.png` });
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-      });
-
-      // Purpose 4: messy words wrap inside the card.
-      test('messy: long names, places and words wrap inside the sheet', async ({ page }) => {
-        await page.goto('/layout.html?gmTurn=messy');
-        const sheet = page.getByRole('dialog', { name: /3 of 6 ready/ });
-        await sheet.waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        await expect(sheet.getByText('Player Actions, turn 999')).toBeVisible();
-        const card = await box(sheet);
-        const rows = sheet.locator('.gm-turn-actions__row');
-        for (let i = 0; i < (await rows.count()); i++) {
-          const r = await box(rows.nth(i));
-          expect(r.x + r.width).toBeLessThanOrEqual(card.x + card.width + 1);
-        }
-        await page.screenshot({ path: `test-results/layout-screens/82-11-player-actions-messy-${size.name}-${scheme}.png` });
+      // Purpose 3 (messy data): a room named in 45 letters.
+      test('messy: a long place name leaves Next turn whole', async ({ page }) => {
+        await openPage(page, 'long');
+        await expect(page.getByText('Player Actions')).toHaveCount(0);
+        await nextTurnFits(page, size.width);
+        await page.screenshot({ path: `test-results/layout-screens/97-g25-next-turn-messy-${size.name}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
       });

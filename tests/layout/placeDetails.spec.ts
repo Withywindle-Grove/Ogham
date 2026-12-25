@@ -1,16 +1,11 @@
-// The place card's detail rows (spec scene-pack, piece B, #205; sf-6b, sf-24, l4-2; page 44, DT1, DT2, approved
-// 2026-11-26 as redrawn), on the layout page's wreck (`layout.html?as=gm&placePage=wreck&details=…`;
-// src/testing/layoutHarness.tsx), in a real browser at 1024 px and 375 px, light and dark, and with Larger text at 375 px.
-// Test pictures under test-results/layout-screens/details-*.png, to be set beside frames 44-5 and 44-6. Purposes:
-//   DT1 B, DT2 B. Each piece that names a creature or a thing carries its full row under it, under no label, shown or
-//        hidden (fxl-2; page 67, 67-4); a tap on a row opens its one pop-up.
-//   DT1 A, DT2 A, as 77-H1 changes them (fx3-10). Book mode (the book button, pp93-1): "Stat lines" with the Eel and
-//        Old Harl's short row ("Same stat line as the Ferryman."), no book words and no quiet line; no eye on it.
-//   77-H1 (fx3-10; page 77, approved 2026-12-09; the fold's row gone in pp93-1), at 1180 x 820 and 375, light and dark:
-//        in book mode, only the rows. Pictures fx3-77-H1-*.png.
-//   DT1 C, DT2 C. Old Harl with a block of his own keeps his own line.
-//   44-5 B, 44-7. With &sf8, the hoards: the Crate carries "Lamp oil ×8", the Bronze ring its row; no "Items" in the fold.
-//   Messy: a long name, ×999 and a creature no pack has ("Not in your packs: a creature ×2"), with nothing cut.
+// What the place card's boxes hold (spec scene-pack, piece B, #205, as #1671 changes it; scene-build SB3), on the layout
+// page's wreck (`layout.html?as=gm&placePage=wreck&details=…`; src/testing/layoutHarness.tsx), in a real browser at
+// 1024 px and 375 px, light and dark, and with Larger text at 375 px. Test pictures under
+// test-results/layout-screens/details-*.png. Purposes, in plain words:
+//   The words. The book's own text stands whole on the card, a list under the words it belongs to, then a box for each
+//        creature, hoard and thing; the old detail rows ("Ferryman: read it") and book mode are gone.
+//   The taps. The Ferryman's box opens his encounter's panel; the lamp oil's box opens its entry, its words whole.
+//   Messy. A long name and a creature no pack has keep every word, with nothing cut or scrolling sideways.
 // Each: nothing scrolls sideways, no tap target under 44 px, no text under 14 px, and axe finds no serious problem.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -26,137 +21,66 @@ async function open(page: Page, scheme: 'light' | 'dark', details: string, large
   if (larger) await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
   await page.goto(`/layout.html?as=gm&placePage=wreck&session=running&details=${details}`);
   await page.getByRole('button', { name: /The Drowned Marches of the Lantern Coast/ }).click();
-  await expect(page.getByRole('button', { name: 'Mud crab: read it' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open the encounter: Mud crab' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
 const shot = (page: Page, frame: string, width: number, scheme: string) => page.screenshot({ path: `test-results/layout-screens/details-${frame}-${width}-${scheme}.png`, fullPage: true });
-// The book button (pp93-1; 93-16): book mode shows what the fold held, in place of the place rows.
-const foldRow = (page: Page) => page.getByRole('button', { name: 'From the book', exact: true });
-const bookText = (page: Page) => page.getByRole('region', { name: 'From the book', exact: true });
 
 for (const size of SIZES) {
   for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`the place card's detail rows (${size.name}, ${size.width} px, ${scheme})`, () => {
+    test.describe(`what the place card's boxes hold (${size.name}, ${size.width} px, ${scheme})`, () => {
       test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
 
-      // Purpose: DT1 B and DT2 B, each line on the piece that names it, with no label over it, shown or hidden (fxl-2).
-      test('each piece carries its row under no label', async ({ page }) => {
+      // Purpose: the words, whole and in the book's order, with no old detail row and no book mode beside them.
+      test('the book’s words, then a box for each creature, hoard and thing', async ({ page }) => {
         await open(page, scheme, '1');
-        for (const name of ['Ferryman', 'Mud crab', 'Lamp oil']) await expect(page.getByRole('button', { name: `${name}: read it` })).toBeVisible();
-        await expect(page.getByText('Only you see these details.')).toHaveCount(0);
-        await expect(page.getByText(/Only you see/)).toHaveCount(0);
-        await expect(page.getByText(/stat line never shows/)).toHaveCount(0);
-        // The row stands under its piece, at the card's width, not beside the piece's eye.
-        const piece = page.locator('.place-page__piece').filter({ hasText: 'Three men sleep under the sailcloth' });
-        const row = page.getByRole('button', { name: 'Ferryman: read it' });
-        expect((await row.boundingBox())!.y).toBeGreaterThan((await piece.boundingBox())!.y);
+        const card = page.locator('.place-page__card');
+        await expect(card.getByText(/A cog on her side/)).toBeVisible();
+        await expect(card.getByText('Wants: the wreck stripped before the tide turns.')).toBeVisible();
+        for (const name of ['Open the encounter: Ferryman', 'Open the treasure: Strongbox', 'Open Lamp oil']) await expect(card.getByRole('button', { name })).toBeVisible();
+        await expect(page.getByRole('button', { name: /: read it$/ })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'From the book', exact: true })).toHaveCount(0);
         expect(await layoutProblems(page)).toEqual([]);
         expect(await accessibilityProblems(page)).toEqual([]);
-        await shot(page, 'pieces', size.width, scheme);
-        await row.click();
-        // The count stands in the pop-up's title (ff-1, 94-1R), with no "How many" line under it.
-        await expect(page.getByRole('dialog', { name: 'Ferryman (3)' }).getByRole('heading', { name: 'Ferryman (3)' })).toBeVisible();
-        await expect(page.getByRole('dialog', { name: 'Ferryman (3)' }).getByText(/How many/)).toHaveCount(0);
+        await shot(page, 'boxes', size.width, scheme);
       });
 
-      // Purpose: DT1 A and DT2 A as 77-H1 changes them (fx3-10), in book mode (pp93-1): the book's text holds the book's
-      // words whole, even those a piece says (bk-1, Francis 2026-12-20), then the rows no piece names, with no quiet line.
-      test('book mode keeps the book words whole and the rows no piece names', async ({ page }) => {
+      // Purpose: the lamp oil's box opens the thing's own entry, its words whole; the Ferryman's box opens his encounter's panel.
+      test('a thing’s box opens its entry, a creature’s opens the encounter panel', async ({ page }) => {
         await open(page, scheme, '1');
-        await foldRow(page).click();
-        const fold = bookText(page);
-        await expect(fold.getByRole('heading', { name: 'Stat lines' })).toBeVisible();
-        await expect(fold.getByRole('button', { name: 'Eel: read it' })).toBeVisible();
-        await expect(fold.getByText('Same stat line as the Ferryman.')).toBeVisible();
-        await expect(fold.getByText(/on their own rows/)).toHaveCount(0);
-        await expect(fold.getByText(/A cog on her side/)).toBeVisible();
-        await expect(fold.getByText('Wants: the wreck stripped before the tide turns.')).toBeVisible();
-        await expect(fold.getByRole('button', { name: /Show players|Hide from players/ })).toHaveCount(0);
-        await fold.getByRole('button', { name: 'Old Harl: read it' }).scrollIntoViewIfNeeded();
+        await page.getByRole('button', { name: 'Open Lamp oil' }).click();
+        await expect(page.getByRole('dialog', { name: 'Lamp oil' }).getByText(/One flask fills a lantern once\./)).toBeVisible();
         expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await shot(page, 'fold', size.width, scheme);
-        await fold.getByRole('button', { name: 'Old Harl: read it' }).click();
-        await expect(page.getByRole('dialog', { name: 'Old Harl' }).getByRole('heading', { name: 'Ferryman' })).toBeVisible();
-      });
-
-      // Purpose: DT1 C and DT2 C, Old Harl with a block of his own keeps his own full line in book mode.
-      test('a character with a block of his own keeps his line', async ({ page }) => {
-        await open(page, scheme, 'own');
-        await foldRow(page).click();
-        const harl = bookText(page).getByRole('button', { name: 'Old Harl: read it' });
-        await expect(harl).toContainText('Level');
-        await expect(page.getByText('Same stat line as the Ferryman.')).toHaveCount(0);
-        await harl.scrollIntoViewIfNeeded();
-        await shot(page, 'own', size.width, scheme);
-      });
-
-      // Purpose: 44-5 B and 44-7, a hoard's things on the hoard's piece: the Crate carries "Lamp oil ×8", the Bronze
-      // ring its own row, and book mode has no "Items" group left.
-      test("a hoard's things stand on the hoard's piece", async ({ page }) => {
-        await open(page, scheme, '1&sf8=1');
-        await expect(page.getByRole('button', { name: 'Lamp oil: read it' })).toContainText('Lamp oil ×8');
-        await expect(page.getByRole('button', { name: 'Bronze ring: read it' })).toBeVisible();
-        await page.getByRole('button', { name: 'Lamp oil: read it' }).scrollIntoViewIfNeeded();
-        await shot(page, 'hoards', size.width, scheme);
-        await foldRow(page).click();
-        await expect(bookText(page).getByRole('heading', { name: 'Items' })).toHaveCount(0);
-        expect(await layoutProblems(page)).toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Open the encounter: Ferryman' }).click();
+        // The panel over the place's card, with no sheet of the run yet (97-G13; #1679).
+        const panel = page.locator('.encounter-stage__panel');
+        await expect(panel.getByRole('heading', { name: /Ferryman/ })).toBeVisible();
+        await expect(panel.getByRole('button', { name: 'Start encounter' })).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        // The box tapped is out of reach now, so the focus is on the panel, for the keyboard and a screen reader.
+        await expect(panel).toBeFocused();
       });
     });
   }
 }
 
-// Purpose: messy data at 375 px, with Larger text too: a long name and ×999 wrap whole, a creature no pack has says so
-// by its words, and nothing is cut or scrolls sideways.
+// Purpose: messy data at 375 px, with Larger text too: a long name wraps whole in its box, a creature no pack has keeps
+// the book's words, and nothing is cut or scrolls sideways.
 for (const scheme of ['light', 'dark'] as const) {
   for (const larger of [false, true]) {
-    test(`messy rows stay whole (375 px, ${scheme}${larger ? ', Larger text' : ''})`, async ({ page }) => {
+    test(`messy boxes stay whole (375 px, ${scheme}${larger ? ', Larger text' : ''})`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
       await open(page, scheme, 'messy', larger);
-      await expect(page.getByText('Not in your packs: a creature ×2')).toBeVisible();
-      const long = page.getByRole('button', { name: /^Ferryman of the Nine Drowned Tides and the Long Sedge Causeway: read it$/ });
-      await expect(long).toBeVisible();
+      await expect(page.getByText('Something big turns over in the silt.').first()).toBeVisible();
+      const long = page.locator('.book-rows__box').filter({ hasText: 'Ferryman of the Nine Drowned Tides and the Long Sedge Causeway' });
+      await expect(long).toHaveCount(1);
+      expect(await long.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       expect(await layoutProblems(page)).toEqual([]);
       await long.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `test-results/layout-screens/details-messy${larger ? '-larger' : ''}-375-${scheme}.png`, fullPage: true });
-    });
-  }
-}
-
-// 77-H1 (fx3-10; page 77, approved 2026-12-09: tablet by Francis, phone by Claude) in book mode (pp93-1; 93-16), on
-// the wreck, whose pieces say the book's words: book mode holds the book's words whole (bk-1) and the rows left.
-for (const size of [
-  { name: 'tablet', width: 1180, height: 820 },
-  { name: 'phone', width: 375, height: 812 },
-] as const) {
-  for (const scheme of ['light', 'dark'] as const) {
-    test.describe(`77-H1 in book mode (${size.name}, ${size.width} px, ${scheme})`, () => {
-      test.use({ viewport: { width: size.width, height: size.height }, reducedMotion: 'reduce' });
-
-      // Purpose: the book button keeps its 44 px target; pressed, every block of the book stands in its order, word for
-      // word, the ones a piece says too (bk-1, Francis 2026-12-20), with no sub-heading the book does not print, then the
-      // rows; nothing scrolls sideways and axe finds no problem.
-      test('book mode holds the whole book text and the rows', async ({ page }) => {
-        await open(page, scheme, '1');
-        const row = foldRow(page);
-        expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        await row.click();
-        const fold = bookText(page);
-        await expect(fold.getByRole('button', { name: 'Eel: read it' })).toBeVisible();
-        await expect(fold.getByText('Fears: Old Harl at dusk.')).toBeVisible();
-        await expect(fold.getByRole('heading', { name: 'Three men sleep under the sailcloth, a boat hook beside them.' })).toHaveCount(0);
-        await expect(fold.getByText(/A cog on her side/)).toBeVisible();
-        await expect(fold.getByText(/Black water/)).toBeVisible();
-        await expect(fold.getByText(/on their own rows/)).toHaveCount(0);
-        // The text near the top of the screen, as 77-H1 draws its rows.
-        await fold.evaluate((el) => el.scrollIntoView({ block: 'start' }));
-        await page.mouse.wheel(0, -120);
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page)).toEqual([]);
-        await page.screenshot({ path: `test-results/layout-screens/fx3-77-H1-open-${size.width}-${scheme}.png` });
-      });
     });
   }
 }

@@ -11,15 +11,12 @@ export const SUBHEADS = [
   '.book-subhead',
   '.book-type .pick-group__title',
   '.book-type .campaign-fields__legend',
-  '.where-to__heading',
   '.players-page__heading',
   '.find-card__head',
   '.waiting-card__title',
   '.place-page__heading',
   '.keeper-box__heading',
-  '.marching__title',
   '.stash__head',
-  '.call-card__heading',
 ].join(', ');
 
 /** What breaks the book's look inside `scope`: each fault in words, so a failure names the element. */

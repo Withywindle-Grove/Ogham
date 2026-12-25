@@ -182,7 +182,7 @@ describe('Light another in the pop-up (7)', () => {
 describe('a light burnt out (8; no toast, 92-T over lsc-b1, sitting C 19 Dec)', () => {
   /** The rushlight lit at 0 for 6 turns, burnt out at 6 turns; the clock at 7 turns. */
   const out = (extra: Partial<CharacterLight> = {}) => rushlight({ litAt: null, outAt: 6 * TURN, ...extra });
-  const ringOf = () => ({ open: false, show: vi.fn(), close: vi.fn() });
+  const ringOf = () => ({ open: false, from: 'tile' as const, show: vi.fn(), close: vi.fn() });
 
   it('is "Your rushlight burnt out" with what is left under it, while something can light it again, step or none', () => {
     // Purpose: the "!" says the burnout once, in place of the toast; with no expedition step it still says it, as the
@@ -216,7 +216,7 @@ describe('a light burnt out (8; no toast, 92-T over lsc-b1, sitting C 19 Dec)', 
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Urgent, 1 waiting' }));
     await user.click(within(screen.getByRole('dialog', { name: 'Urgent' })).getByRole('button', { name: 'Light another' }));
-    expect(view.ring!.show).toHaveBeenCalledWith(true);
+    expect(view.ring!.show).toHaveBeenCalledWith('urgent');
     expect(screen.queryByRole('dialog', { name: 'Urgent' })).toBeNull();
     expect(lightIt).not.toHaveBeenCalled();
   });

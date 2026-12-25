@@ -2,12 +2,13 @@
 // FX2-14 (#755, item 12; fx2-2, fx2-25; page 72, 72-G2 and G3, approved 2026-12-07): the session number set by hand,
 // clicked through like a person would against the stand-in database. Seam 2. Invented names only.
 // What it checks, in plain words:
-//   * in the GM's head "Session 2." is a button read aloud "Session 2. Change the number"; it opens "Session number"
+//   * in the GM's header "Session 2" is a button read aloud "Session 2. Change the number"; it opens "Session number"
 //     with the number in its field, Set, and the line "The next session will be 3.";
 //   * a number another session holds adds "Session 1 is in the log already: both stay, each with its date.";
 //   * Set with the field empty, 0 or not a whole number stays a button and says why in a pop-up, changing nothing;
-//   * Set changes the head ("Session 1.") with no toast (the head shows it, 92-T; #1342), and the log's Undo puts 2 back;
-//   * a player's top has the same words with no button.
+//   * Set changes the header ("Session 1") with no toast (the header shows it, 92-T; #1342), and the log's Undo puts 2
+//     back;
+//   * a player's header has the same words with no button.
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
 import userEvent from '@testing-library/user-event';
@@ -122,12 +123,12 @@ describe('the session number (FX2-14; 72-G2, G3)', () => {
     expect(world.tables.events.some((e) => e.reverts_event_id)).toBe(true);
   });
 
-  // Purpose: a player reads the same line as plain words, with no button.
-  it("is plain words on a player's top", async () => {
+  // Purpose: a player reads the same words in the header, plain, with no button.
+  it("is plain words in a player's header", async () => {
     const { sam } = table();
     const user = await openScene(sam);
     await openTab(user, 'Scene');
-    await waitFor(() => expect(document.querySelector('.scene-band__over')?.textContent).toBe('Session 2.'));
+    await waitFor(() => expect(document.querySelector('.top-row .scene-bar__session')?.textContent).toBe('Session 2'));
     expect(screen.queryByRole('button', { name: /Change the number/ })).toBeNull();
   });
 });

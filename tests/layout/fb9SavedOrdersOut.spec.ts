@@ -1,7 +1,7 @@
 // FB-9 (#1379; Francis, 18 Dec 2026, after F-052: "saved marching orders leave the whole app"), in a real browser on
 // the layout page. No mockup: a removal in Francis's words, approved from these pictures at sitting C. Purposes, each a
 // plain sentence:
-//   1. The GM's Scene shows the marching order card with no Saved orders, and the card's head lays out clean.
+//   1. The GM's Scene shows the marching order card with no Saved orders, and the card lays out clean.
 //   2. A player's Scene shows the marching order card with no Saved orders either.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -22,7 +22,8 @@ async function marchingCard(page: Page, as: 'gm' | 'player') {
   if (as === 'gm') await expectTab(page, 'Scene');
   else await openTab(page, 'Scene');
   const card = page.locator('section.marching').first();
-  await expect(card.getByRole('heading', { level: 2 })).toBeVisible();
+  // The card's title is for a screen reader only since #1656.
+  await expect(card.getByRole('heading', { level: 2 })).toHaveCount(1);
   await page.evaluate(() => document.fonts.ready);
   return card;
 }

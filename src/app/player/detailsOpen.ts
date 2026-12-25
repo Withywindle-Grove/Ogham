@@ -1,8 +1,7 @@
 // Whether Details was left open on the Player tab, for each character, on this device (euf-1, ruled 2026-11-19: "B:
-// heading, remembered"), as the Scene top's fold is (`src/app/sceneTopOpen.ts`). Device state only: not a
-// command, not an event, never sent anywhere. Folded is the default: the device keeps the ids of the characters whose
-// Details was left open, and a character not kept (or no id, or storage missing, blocked or holding something else)
-// starts folded.
+// heading, remembered"). Device state only: not a command, not an event, never sent anywhere. Folded is the default:
+// the device keeps the ids of the characters whose Details was left open, and a character not kept (or no id, or
+// storage missing, blocked or holding something else) starts folded.
 import { useState } from 'react';
 
 const STORAGE_KEY = 'grimoire.detailsOpen';

@@ -1,7 +1,7 @@
 // Leaving the dungeon and check chances (docs/07 "Exploration"; ruled 2026-10-29, D24). Invented fixtures only.
 import { describe, expect, it } from 'vitest';
 import { addFaces } from './checks.ts';
-import { depthModifier, depthWords, exitPrompt, hasRoll, readDungeonExit } from './dungeonExit.ts';
+import { depthModifier, depthWords, hasRoll, readDungeonExit } from './dungeonExit.ts';
 import { resolveRules } from '../library/options.ts';
 import { fenRules, plainRules } from './fixtures.ts';
 
@@ -31,10 +31,6 @@ describe('the dungeon-exit rule', () => {
     expect([1, 2, 3, 4, 5].map((level) => depthModifier(rule, level))).toEqual([0, -1, -1, -2, -2]);
     expect(depthModifier({ ...rule, depth: { per: 1, value: -1 } }, 3)).toBe(-3);
     expect(depthModifier({ ...rule, depth: null }, 9)).toBe(0);
-  });
-
-  it('the escape prompt counts the switched-on modifiers and the depth together', () => {
-    expect(exitPrompt(rule, 4, ['map', 'unknown'])).toMatchObject({ lines: [{ id: 'map', value: 2 }], depth: -2, total: 0, onFailTable: 'lost-below' });
   });
 
   it('no rule, an unreadable roll, or its option off: no escape rolls', () => {

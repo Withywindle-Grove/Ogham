@@ -1,0 +1,2 @@
+- 2026-12-22 — [ui] The time diagram says "Night" while the moon is up, 18:00 to 06:00 on a 24-hour day, though the clock's own parts of the day (ST1) keep the afternoon until 22:00: the spoken name must say what the picture shows — technical (Claude, #1654); spec `scene-build.md`, SB2
+- 2026-12-22 — [ui] The raised tile (`RaisedTile`) is its own part beside the Tile grid's `Tile`: one is a whole button with an icon and a word, the other holds a figure or a list — technical (Claude, #1654); spec `scene-build.md`, Rules for the whole Scene

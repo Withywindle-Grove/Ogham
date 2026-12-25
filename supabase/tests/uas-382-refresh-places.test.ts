@@ -20,7 +20,7 @@ import { runCommand, type CurrentUser } from '../../src/core/commands.ts';
 import { loadCurrentUser } from '../../src/core/currentUser.ts';
 import type { Db } from '../../src/core/supabase.ts';
 import { placeFromPack } from '../../src/modules/expedition/placeFromPack.ts';
-import { editPlace, loadGroupPlaces, loadReadablePlaceEntry, showPiece } from '../../src/modules/expedition/placePlay.ts';
+import { editPlace, loadGroupPlaces, loadReadablePlaceEntry, setPlace, showPiece } from '../../src/modules/expedition/placePlay.ts';
 import { startExpedition } from '../../src/modules/expedition/play.ts';
 import { refreshesOf } from '../../src/modules/expedition/refreshPlaces.ts';
 import { attachPack } from '../../src/modules/library/campaignPacks.ts';
@@ -89,7 +89,8 @@ async function wordsOf(id: string) {
 }
 const allWords = async () => Object.fromEntries(await Promise.all(Object.entries({ ...placeId, ...otherPlace }).map(async ([key, id]) => [key, await wordsOf(id)] as const)));
 const bodies = async (id: string) => (await wordsOf(id)).pieces.map((p) => p.body);
-const scene = async () => must(await world.playerA.db.rpc('scene_pieces', { campaign: world.campaignId })) as { place_name: string; body: string }[];
+/** The shown pieces a player reads: the ferry house's, of a visit the party has moved on from (at the place itself its description has no eye, #2019). */
+const known = async () => must(await world.playerA.db.rpc('known_places_campaign', { campaign: world.campaignId })) as { place_name: string; body: string }[];
 const version = async () => must(await world.admin.from('packs').select('version').eq('id', packId).single()).version;
 async function update(pack: ReadPack) {
   const before = await loadBeforeUpdate(asDb(world.gm), packId);
@@ -113,11 +114,14 @@ beforeAll(async () => {
   for (const campaignId of [world.campaignId, world.otherCampaignId]) await ok(as(world.gm, attachPack, { campaignId, packId }));
   for (const id of ['sunken-mill', 'fen-lock', 'ferry-house', 'fenwick', 'reed-chapel']) placeId[id] = await make(world.campaignId, id);
 
+  // The mill's notes hold the pack's line, as an import wrote it before the notes stopped (#1693).
+  must(await world.admin.from('place_notes').update({ traps: SECRET }).eq('id', placeId['sunken-mill']!).select('id').single());
+
   // The GM edits the lock's notes.
   const lock = await ok(as(world.gm, placeFromPack, { campaignId: world.campaignId, entry: (await loadReadablePlaceEntry(asDb(world.gm), packId, 'fen-lock'))! }));
   await ok(as(world.gm, editPlace, { campaignId: world.campaignId, place: lock, notes: { doors: 'It opens at low water.' } }));
 
-  // The party is at the ferry house and has been shown its description; the chapel's was shown from its town, hidden again.
+  // The party was at the ferry house and was shown its description; the chapel's was shown from its town, hidden again.
   const trip = await ok(as(world.gm, startExpedition, { campaignId: world.campaignId, mode: 'dungeon', placeId: placeId['ferry-house'] }));
   const visit = (await loadGroupPlaces(asDb(world.gm), world.campaignId, trip.id))!.get(1)!;
   await ok(as(world.gm, showPiece, { campaignId: world.campaignId, row: visit, piece: visit.pieces[0]! }));
@@ -126,6 +130,8 @@ beforeAll(async () => {
   const [chapelText] = (await wordsOf(placeId['reed-chapel']!)).pieces;
   must(await world.admin.from('town_piece_shows').insert({ campaign_id: world.campaignId, group_place_id: town.id, piece_id: chapelText!.id, group_number: 1, shown: false }).select('id'));
   must(await world.admin.from('group_places').update({ moved_on: true }).eq('id', town.id).select('id'));
+  // Then the party goes on.
+  await ok(as(world.gm, setPlace, { campaignId: world.campaignId, group: 1, name: 'The Low Bank' }));
 
   // The same mill in a campaign of the GM's that is then retired, and in one run by Player B.
   otherPlace.retired = await make(world.otherCampaignId, 'sunken-mill');
@@ -170,9 +176,9 @@ describe('a refused Update', () => {
 
 describe('an Update and its Undo', () => {
   let updated: Awaited<ReturnType<typeof update>>;
-  let sceneBefore: Awaited<ReturnType<typeof scene>>;
+  let knownBefore: Awaited<ReturnType<typeof known>>;
   beforeAll(async () => {
-    sceneBefore = await scene();
+    knownBefore = await known();
     updated = await update(fen('2'));
   }, 60_000);
 
@@ -193,8 +199,8 @@ describe('an Update and its Undo', () => {
     expect(await bodies(placeId['ferry-house']!)).toEqual(['A lamp in the window.', 'A jetty. Reeds choke it now.']);
     expect(await bodies(placeId['reed-chapel']!)).toEqual(['Candles in green glass.', 'A vestry door. Reeds choke it now.']);
     // Ruled 1b: the place's name follows the book even when players have seen part of it.
-    expect(sceneBefore.map((r) => [r.place_name, r.body])).toEqual([['A low house', 'A lamp in the window.']]);
-    expect((await scene()).map((r) => [r.place_name, r.body])).toEqual([['A tarred house', 'A lamp in the window.']]);
+    expect(knownBefore.map((r) => [r.place_name, r.body])).toEqual([['A low house', 'A lamp in the window.']]);
+    expect((await known()).map((r) => [r.place_name, r.body])).toEqual([['A tarred house', 'A lamp in the window.']]);
     const lines = must(await world.playerA.db.from('events').select('target_table, before, after').eq('campaign_id', world.campaignId).eq('request_id', updated.done.updateId));
     expect(lines.every((l) => l.target_table === 'campaign_packs')).toBe(true);
     expect(JSON.stringify(lines)).not.toContain('millwheel');
@@ -219,7 +225,7 @@ describe('an Update and its Undo', () => {
     await updated.undo();
     expect(await version()).toBe('1');
     expect(await allWords()).toEqual(asMade);
-    expect((await scene()).map((r) => [r.place_name, r.body])).toEqual([['A low house', 'A lamp in the window.']]);
+    expect((await known()).map((r) => [r.place_name, r.body])).toEqual([['A low house','A lamp in the window.']]);
   });
 
   it('the next Updates refresh the same place again, and an Undo keeps what the GM changed since', async () => {
@@ -262,6 +268,6 @@ describe('the database checks for itself', () => {
     expect(sent.error).toBeNull();
     expect(await wordsOf(otherPlace.elsewhere)).toEqual(before);
     expect((await wordsOf(placeId['ferry-house']!)).place.name).toBe('Forged');
-    expect((await scene()).map((r) => r.body)).toEqual(['A lamp in the window.']);
+    expect((await known()).map((r) => r.body)).toEqual(['A lamp in the window.']);
   });
 });

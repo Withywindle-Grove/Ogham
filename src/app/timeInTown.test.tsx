@@ -15,7 +15,7 @@ import { forgetFileLinks } from '../core/files.ts';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
 import { Root } from './App.tsx';
 import { forgetCampaignSetting } from './campaignSetting.ts';
-import { departModes, startExpedition } from '../testing/depart.ts';
+import { openTimeOptions, startExpedition } from '../testing/depart.ts';
 
 vi.mock('./services.ts', async () => {
   const { createAppRegistry } = await import('./commandRegistry.ts');
@@ -80,7 +80,7 @@ async function openGm(gm: string) {
   await screen.findByRole('heading', { name: /^(No session yet|Downtime)$/ });
   // "Next part of day", "Next day" and the heading's step need a running session (st-1, st-2): the GM starts one.
   await user.click(screen.getByRole('button', { name: 'Start session' }));
-  await screen.findByText('Session 1.');
+  await screen.findByText('Session 1');
   return user;
 }
 
@@ -96,8 +96,8 @@ describe('time in town (M5b step 6a)', () => {
   it('Next part of day moves morning → afternoon → night → the next morning, each a Simple log line', async () => {
     const { gm, clock } = table();
     const user = await openGm(gm);
-    await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
-    await startExpedition(user);
+    // The setting has no mode by the day, so the Wilderness starts on its first: the market town's.
+    await startExpedition(user, undefined, 'Wilderness');
     expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
     expect(world.tables.expeditions.at(-1)!.mode).toBe('quay');
     for (const part of ['afternoon', 'night', 'morning']) {
@@ -115,13 +115,14 @@ describe('time in town (M5b step 6a)', () => {
   it('End expedition leaves the party in town, in Adventure, with Next part of day and Start expedition; Undo brings the expedition back', async () => {
     const { gm, row } = table();
     const user = await openGm(gm);
-    await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
-    await startExpedition(user);
+    // The setting has no mode by the day, so the Wilderness starts on its first: the market town's.
+    await startExpedition(user, undefined, 'Wilderness');
     await screen.findByRole('heading', { name: 'Market town, morning' });
 
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     const end = screen.getByRole('button', { name: 'End expedition' });
-    expect(end.textContent).toContain("You'll be asked whether the party is somewhere safe");
+    // The row alone: the lines that explain left the ⋯ menu (#1670, SB2).
+    expect(end.textContent).toBe('End expedition');
     await user.click(end);
     expect(await screen.findByText('Expedition ended')).toBeTruthy();
     expect(row().mode).toBe('adventure');
@@ -137,8 +138,10 @@ describe('time in town (M5b step 6a)', () => {
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     await user.click(screen.getByRole('button', { name: 'End expedition' }));
     await user.click(within(await screen.findByRole('region', { name: 'Expedition ended' })).getByRole('button', { name: 'Done' }));
-    expect(screen.getByRole('button', { name: 'Depart' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: '+1 day' })).toBeNull();
+    await openTimeOptions(user);
+    expect(screen.getByRole('button', { name: 'Start expedition' })).toBeTruthy();
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Advance time' }));
     expect(await screen.findByRole('heading', { name: 'Market town, afternoon' })).toBeTruthy();
     expect(tripsUnderWay()).toHaveLength(0);
@@ -148,8 +151,8 @@ describe('time in town (M5b step 6a)', () => {
   it('Start downtime gives every character a full rest once and switches to Downtime; Undo reverses both', async () => {
     const { gm, wren, ash, row } = table();
     const user = await openGm(gm);
-    await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
-    await startExpedition(user);
+    // The setting has no mode by the day, so the Wilderness starts on its first: the market town's.
+    await startExpedition(user, undefined, 'Wilderness');
     await screen.findByRole('heading', { name: 'Market town, morning' });
     // Start downtime isn't offered while an expedition is under way.
     await user.click(screen.getByRole('button', { name: 'Time options' }));
@@ -192,7 +195,7 @@ describe('time in town (M5b step 6a)', () => {
     await user.click(screen.getByRole('button', { name: 'Time options' }));
     expect(screen.queryByRole('button', { name: /Start downtime/ })).toBeNull();
     const end = screen.getByRole('button', { name: /End downtime/ });
-    expect(end.textContent).toContain('Back to adventure time; the party stays where it is');
+    expect(end.textContent).toBe('End downtime');
     await user.click(end);
     expect(await screen.findByRole('heading', { name: 'Market town, morning' })).toBeTruthy();
     expect(row().mode).toBe('adventure');
@@ -205,8 +208,8 @@ describe('time in town (M5b step 6a)', () => {
   it('a town switch left on turns off at the next morning part, not at midnight', async () => {
     const { gm, row, clock } = table();
     const user = await openGm(gm);
-    await user.click((await departModes(user)).getByRole('button', { name: 'Market town' }));
-    await startExpedition(user);
+    // The setting has no mode by the day, so the Wilderness starts on its first: the market town's.
+    await startExpedition(user, undefined, 'Wilderness');
     await screen.findByRole('heading', { name: 'Market town, morning' });
     await user.click(screen.getByRole('button', { name: 'Next part of day' }));
     await screen.findByRole('heading', { name: 'Market town, afternoon' });

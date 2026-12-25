@@ -87,12 +87,13 @@
 }
 
 /* With their icons (#1133 C-3), "It didn't work" filled its half at 375 px to the pixel in Chromium and overflowed in
-   WebKit, which turned the pair into the list: on a phone, a closer icon and a narrower edge leave the words about
-   10 px to spare. A wider screen keeps the buttons' own 8 px gap and edges. */
+   WebKit, which turned the pair into the list: on a phone, a closer icon and a narrower edge leave the words, in the
+   book's wider face (the Scene's pages, #1683, #1669), about 8 px to spare. A wider screen keeps the buttons' own 8 px
+   gap and edges. */
 @media (max-width: 719.98px) {
   .camp__talk .button-group > .button-secondary {
     column-gap: var(--space-1);
-    padding-inline: var(--space-2);
+    padding-inline: var(--space-1);
   }
 }
 

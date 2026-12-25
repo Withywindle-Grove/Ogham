@@ -1,17 +1,17 @@
-// The GM's header folds and comes back (FB-6, #1372; ff-4 to ff-6; F-082; page 94, frames 94-3 to 94-6 and 94-P2,
-// approved 2026-12-18). On the GM's Scene only, where the session band is:
-//   - at the top of the page, as built: the Menu bar, then the band in the page (94-3);
-//   - scrolling down past the band, the Menu bar turns into a slim strip: ≡, the turn ("Dungeon, turn 1"; "Turn 1" on a
-//     phone) in the title's place, Next turn before the "!", then ✉ (94-4, 94-P2). The campaign's name stays in the
-//     title's accessible name (ff-5);
-//   - scrolling up about 150 px brings the band back over the page, folded, with a soft shadow, and the Menu bar as at
-//     the top (94-5); scrolling down folds it again. A phone shows the strip only (ff-5);
-//   - a new alert or notice brings the band back with the lit "!", and never opens a pop-up (94-6; page 92 ⚑5).
+// The GM's header folds and comes back (FB-6, #1372; ff-4 to ff-6; F-082; page 94, frames 94-3, 94-4 and 94-P2, approved
+// 2026-12-18; on the new Scene's header, #1670). On the GM's Scene only:
+//   - at the top of the page: the Scene's header (TopRow's `scene`);
+//   - scrolling down past the page's first tiles, it turns into a slim strip: ≡, the turn ("Dungeon, turn 1"; "Turn 1" on
+//     a phone) in the diagram's place, Next turn before the "!" (94-4, 94-P2), as the Move on tile that holds it scrolls
+//     away. The campaign's name stays in the title's accessible name (ff-5);
+//   - scrolling up about 150 px brings the header back, Next turn still before the "!" (ff-4); scrolling down folds it again. A phone shows the strip only,
+//     until the top (ff-5);
+//   - a new alert or notice brings the header back with the lit "!", and never opens a pop-up (94-6; page 92 ⚑5).
+// The band that came back over the page (94-5) went with the band: the header itself comes back.
 // The rules are `foldOnScroll` and `foldOnAlert` (headerFoldRules.ts); the host (`useHeaderFold`) reads the scroll, and
-// SceneTime draws the turn, its Next turn and the band into the slots the Menu bar leaves for them (portals), so one
-// Scene owns them all.
+// SceneTime draws the turn and its Next turn into the slots the top row leaves for them (portals), so one Scene owns them.
 //   - folding when idle (ff-6; FB-14, #1412): with the GM's switch on (This device, idleFold.ts), a minute with no tap,
-//     scroll or key folds the band back over the page to the strip (`foldOnIdle`); any of them starts the minute again.
+//     scroll or key folds the header that came back to the strip (`foldOnIdle`); any of them starts the minute again.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useWaitingPopUps } from './sceneWaiting.tsx';
 import { FOLD_START, foldOnAlert, foldOnIdle, foldOnScroll, IDLE_AFTER_MS, newArrived, type FoldMode, type FoldState } from './headerFoldRules.ts';
@@ -19,17 +19,18 @@ import { FOLD_START, foldOnAlert, foldOnIdle, foldOnScroll, IDLE_AFTER_MS, newAr
 export interface HeaderFold {
   mode: FoldMode;
   phone: boolean;
-  /** The page's band, whose bottom says when the page has scrolled past it (SceneTime registers it). */
-  setBand: (el: HTMLElement | null) => void;
-  /** The slots the Menu bar leaves while folded: the turn's words, Next turn, the band over the page. */
+  /** The page's first tiles, whose bottom says when the page has scrolled past them (GmScenePage, or SceneTime's own row). */
+  setFirst: (el: HTMLElement | null) => void;
+  /** The slots the top row leaves while folded: the turn's words, Next turn. */
   turnSlot: HTMLElement | null;
   nextSlot: HTMLElement | null;
-  bandSlot: HTMLElement | null;
   setTurnSlot: (el: HTMLElement | null) => void;
   setNextSlot: (el: HTMLElement | null) => void;
-  setBandSlot: (el: HTMLElement | null) => void;
   alert: () => void;
 }
+
+/** The header's parts that go as it folds. */
+const HEADER_PARTS = '.top-row__words, .top-row__diagram, .top-row__scene-menu';
 
 const HeaderFoldContext = createContext<HeaderFold | null>(null);
 
@@ -49,23 +50,30 @@ export function useHeaderFoldSlots(): HeaderFold | null {
 export function useHeaderFold(on: boolean, phone: boolean, idle = false): HeaderFold {
   const [mode, setMode] = useState<FoldMode>('top');
   const state = useRef<FoldState>(FOLD_START);
-  const [band, setBand] = useState<HTMLElement | null>(null);
+  const [first, setFirst] = useState<HTMLElement | null>(null);
   const [turnSlot, setTurnSlot] = useState<HTMLElement | null>(null);
   const [nextSlot, setNextSlot] = useState<HTMLElement | null>(null);
-  const [bandSlot, setBandSlot] = useState<HTMLElement | null>(null);
+  // The whole header's height, kept while the strip shows: a phone's strip is a line shorter (97-H1), and measured
+  // against itself it would turn back at once.
+  const whole = useRef(0);
+  // The focus stood in the header's own parts as it folded.
+  const lost = useRef(false);
   const apply = useCallback((next: FoldState) => {
+    if (next.mode === 'strip' && state.current.mode !== 'strip') lost.current = document.activeElement?.closest(HEADER_PARTS) != null;
     state.current = next;
     setMode(next.mode);
   }, []);
   useEffect(() => {
-    if (!on || !band) return;
+    if (!on || !first) return;
     let frame = 0;
     const read = () => {
       frame = 0;
-      const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-row-h')) || 0;
-      // Never past it at the very top, nor where nothing is laid out (a band with no height: a test's page).
-      const box = band.getBoundingClientRect();
-      apply(foldOnScroll(state.current, window.scrollY, window.scrollY > 0 && box.height > 0 && box.bottom <= top, phone));
+      // An open ⋯ holds the header: it would go from under the finger.
+      if (document.querySelector('.top-row__scene-menu [aria-expanded="true"]')) return;
+      if (state.current.mode !== 'strip') whole.current = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-row-h')) || 0;
+      // Never past them at the very top, nor where nothing is laid out (tiles with no height: a test's page).
+      const box = first.getBoundingClientRect();
+      apply(foldOnScroll(state.current, window.scrollY, window.scrollY > 0 && box.height > 0 && box.bottom <= whole.current, phone));
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(read);
@@ -75,12 +83,12 @@ export function useHeaderFold(on: boolean, phone: boolean, idle = false): Header
     return () => {
       window.removeEventListener('scroll', onScroll);
       if (frame) cancelAnimationFrame(frame);
-      // Leaving Scene, or its band going, starts again at the top.
+      // Leaving Scene, or its tiles going, starts again at the top.
       state.current = FOLD_START;
       setMode('top');
     };
-  }, [on, band, phone, apply]);
-  // Folding when idle (FB-14, ff-6): while the band is back over the page, a minute with no tap, scroll or key folds it
+  }, [on, first, phone, apply]);
+  // Folding when idle (FB-14, ff-6): while the header is back, a minute with no tap, scroll or key folds it
   // to the strip; each of them starts the minute again. Its own listeners: the scroll's reading above is unchanged.
   useEffect(() => {
     if (!on || !idle || phone || mode !== 'band') return;
@@ -103,21 +111,24 @@ export function useHeaderFold(on: boolean, phone: boolean, idle = false): Header
       events.forEach((name) => window.removeEventListener(name, again, { capture: true }));
     };
   }, [on, idle, phone, mode, apply]);
-  // Keep the focus sane: a band folding away with the focus in it hands the focus to the strip's Next turn, else ≡.
+  // Keep the focus sane: a header folding away with the focus in it hands the focus to the strip's Next turn, else ≡.
   useEffect(() => {
-    if (mode === 'band' || !bandSlot?.contains(document.activeElement)) return;
-    const to = nextSlot?.querySelector('button') ?? document.querySelector<HTMLElement>('.top-row .top-row__menu');
+    if (mode !== 'strip') lost.current = false;
+    // The strip's slot is known a moment after the strip: wait for it, so Next turn takes the focus and not ≡.
+    if (!lost.current || !nextSlot) return;
+    lost.current = false;
+    const to = nextSlot.querySelector('button') ?? document.querySelector<HTMLElement>('.top-row .top-row__menu');
     to?.focus({ preventScroll: true });
-  }, [mode, bandSlot, nextSlot]);
+  }, [mode, nextSlot]);
   const alert = useCallback(() => apply(foldOnAlert(state.current, phone)), [apply, phone]);
   const shown: FoldMode = on ? mode : 'top';
   return useMemo(
-    () => ({ mode: shown, phone, setBand, turnSlot, nextSlot, bandSlot, setTurnSlot, setNextSlot, setBandSlot, alert }),
-    [shown, phone, turnSlot, nextSlot, bandSlot, alert],
+    () => ({ mode: shown, phone, setFirst, turnSlot, nextSlot, setTurnSlot, setNextSlot, alert }),
+    [shown, phone, turnSlot, nextSlot, alert],
   );
 }
 
-/** Watches what waits (under its provider): a new item, urgent or slow, brings the folded band back (94-6); it opens nothing. */
+/** Watches what waits (under its provider): a new item, urgent or slow, brings the folded header back (94-6); it opens nothing. */
 export function HeaderFoldAlerts({ fold }: { fold: Pick<HeaderFold, 'alert'> }) {
   const waiting = useWaitingPopUps();
   const seen = useRef<ReadonlySet<string> | null>(null);
@@ -131,32 +142,25 @@ export function HeaderFoldAlerts({ fold }: { fold: Pick<HeaderFold, 'alert'> }) 
   return null;
 }
 
-/** What the folded header puts in the top row (TopRow's `fold`): the strip's title and Next turn, the band's holder. */
+/** What the header puts in the top row past the first tiles (TopRow's `fold`): Next turn, and the strip's title while it is folded. */
 export interface FoldParts {
   title?: ReactNode;
-  next?: ReactNode;
-  band?: ReactNode;
+  next: ReactNode;
 }
 
-/** The parts for the top row now, or none at the top of the page. `name`: the campaign's, the strip's spoken name. */
+/** The fold's parts for the top row, or none at the top, where the Move on tile holds the step. `name`: the campaign's, the strip's spoken name. */
 export function foldParts(fold: HeaderFold, name: string): FoldParts | undefined {
   if (fold.mode === 'top') return undefined;
-  const strip = fold.mode === 'strip';
+  const next = <span ref={fold.setNextSlot} className="top-row__fold-next" />;
+  // The header is back over a page whose tiles have scrolled away: the step stays in reach (ff-4).
+  if (fold.mode === 'band') return { next };
   return {
-    ...(strip
-      ? {
-          title: (
-            <>
-              <span className="visually-hidden">{`${name}, `}</span>
-              <span ref={fold.setTurnSlot} className="top-row__fold-turn" />
-            </>
-          ),
-          next: <span ref={fold.setNextSlot} className="top-row__fold-next" />,
-        }
-      : {}),
-    // The band's holder, over the page under the bar; hidden from screen readers and the Tab key while it is away.
-    ...(fold.phone
-      ? {}
-      : { band: <div ref={fold.setBandSlot} className={`top-row__fold-band${strip ? '' : ' top-row__fold-band--shown'}`} inert={strip} aria-hidden={strip || undefined} /> }),
+    title: (
+      <>
+        <span className="visually-hidden">{`${name}, `}</span>
+        <span ref={fold.setTurnSlot} className="top-row__fold-turn" />
+      </>
+    ),
+    next,
   };
 }

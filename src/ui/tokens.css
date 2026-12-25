@@ -20,11 +20,15 @@
   --on-accent: #ffffff;
   --warning: #7a4a00; /* always with ▲ */
   --danger: #9b1c1c; /* always with ✕ */
+  --safe: #2f6b3a; /* made safe: a disarmed trap (#1697; page 97, 97-G73) */
+  --spent: #4f6a86; /* done and over: a sprung trap, the pictures' weather blue */
   --info: #2f5d7c; /* always with ⓘ */
   --tint: #edeae3; /* press flash and hint */
   --bar-track: #e6e4de;
   --dark-sight: #d3e0e6;
   --light-glow: #b97f1c; /* lit-light glow (its own token); 3:1 on page, surface and sheet as a graphic (S12, st-10, 2026-11-14; was #c98a1e) */
+  --rune-glow: #e8321c; /* the glow round a timer's runes (scn-6; 97-P24): for show, never words or an edge that must be seen */
+  --on-glow: #191714; /* words on the lit-light glow, the same in both modes (the party's number in the map's key, #1676) */
   --archivist: #1f4e79;
   --popup: #ffffff; /* pop-ups: the lightest surface in dark mode */
   --selected: #f3e7e3; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
@@ -44,6 +48,18 @@
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
   --scrim: rgb(0 0 0 / 35%);
   --fog: #3b332b; /* the players' map's fog (82-2 P, 82-6; #959): the same in light and dark, it is painted on the map's picture */
+  /* What the GM's dungeon map draws over a map's picture (97-G60 to G64; #1792): the picture is the same in light and
+     dark, so these are too. */
+  --map-around: #9d9487; /* round the picture */
+  --map-mark: #28231d; /* a number, its circle, a door */
+  --map-door: #7d4f26; /* a door's wood (97-G101; #1793) */
+  --map-mark-edge: #fffdf8; /* the light edge of a line, a marker and a circle: 3:1 on any ground */
+  --map-dim: rgb(0 0 0 / 28%); /* what players don't see */
+  --map-plan: #6e2a1f; /* the plan's part of this turn, and the markers */
+  --map-plan-rest: #6b655c; /* the part that waits for the turn after */
+  --map-guide: #8f5600; /* a player's line, a secret door */
+  --on-picture: #ffffff; /* the eye on a creature's picture (97-G32; #1673), with its dark halo: the same in light and dark, it stands on the picture */
+  --halo-picture: drop-shadow(0 0 1px rgb(0 0 0 / 90%)) drop-shadow(0 1px 3px rgb(0 0 0 / 70%));
   /* a level the app draws (crosshatch-maps CM2, #1861; page 98): the GM's ground is light, the players' dark in both themes */
   --map-ground: #f3ecdf;
   --map-hatch: #8b8172;
@@ -107,6 +123,7 @@
   --ember-plain: #2f7a5a;
   --ember-plain-heart: #e2f4ea;
   --ember-plain-glow: #8fcfae;
+  --moon: #5b6b85; /* the time diagram's moon; its sun is the lit-light glow (#1654; page 97) */
 
   /* Spacing scale: space-1…space-8 = 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64. No other values. */
   --space-1: 4px;
@@ -162,6 +179,11 @@
      class tile ("11 vs venom", "16 in the dark"), used by one rule only (`.stat-tile__at-times`, parts.css; a guard
      test holds it there). A role token, not a step of the scale: there is no --text-12. */
   --text-save-line: calc(12px * var(--text-scale, 1));
+  /* The Scene's drawn sizes between the steps (#1952; page 97): a phone's tile words (97-H1) and place's name (97-H1), and
+     the Weather sheet's lines (97-G8). Role tokens, each for the one thing it names. */
+  --text-tile-phone: calc(19px * var(--text-scale, 1));
+  --text-place-phone: calc(26px * var(--text-scale, 1));
+  --text-weather-line: calc(18px * var(--text-scale, 1));
   --line-body: 1.5;
   --line-heading: 1.2;
   --tracking-label: 0.04em; /* a small-capitals label's letter spacing: the Pack's group heads (PK1, ⚑ 20) */
@@ -187,6 +209,7 @@
      On the Player tab a pop-up fits its content between the two. */
   --popup-width-min: 440px;
   --popup-width-max: 720px;
+  --popup-width-list: 800px; /* the GM's list of statuses (97-G77): its time row on one line */
   /* The widest centred card (the picture pop-up, mc-43). */
   --card-widest: 1120px;
   /* A place in town's left column in two columns (the picture, then the keeper's box; page 19 TW2), scaled with the
@@ -214,6 +237,10 @@
   /* The place page's name column at its narrowest beside the rule's button and Move on (13 rem at 16 px; the lead,
      2026-11-14), scaled with the device's text size. */
   --place-name-floor: calc(208px * var(--text-scale, 1));
+  /* The weather table's columns on a phone (#2108): the name's, a long name of one word in bold ("Thunderstorm"), and the
+     effect's at its narrowest, a word such as "Missiles"; both scaled with the device's text size. */
+  --weather-name: calc(120px * var(--text-scale, 1));
+  --weather-effect-floor: calc(64px * var(--text-scale, 1));
   --press-flash: 150ms;
   --toast-time: 3s;
   /* The pop-up from the button's width on a tablet (page 92 part 2, 92-8), scaled with the device's text size; on a
@@ -238,6 +265,8 @@
   --glow-peak: 8px;
   --glow-still: 6px;
   --glow-breathe: 2.4s;
+  /* A timer's rune whose time is over fades out (scn-6; page 97, 97-P24); under reduced motion it goes at once. */
+  --rune-out: 3s;
 
   /* The load bar (M1, pt-43; page 85, 85-M): four shades from pale to red, the accent mixed into the press tint, one a
      band; the one-band fill bar (pt-49) runs from the first to the last. Built on the accent and tint, so dark follows. */
@@ -246,11 +275,23 @@
   --load-3: color-mix(in srgb, var(--accent) 50%, var(--tint));
   --load-4: color-mix(in srgb, var(--accent) 75%, var(--tint));
 
-  /* The marching order's ranks across (gpp-6; 93-23, approved 2026-12-18): a fainter column, the rank's fill (the
-     surface) at 40% and its edge (the rule) at half strength, on the GM's card and the players'. Built on the surface
-     and the rule, so dark follows. */
-  --rank-fill-faint: color-mix(in srgb, var(--surface) 40%, transparent);
-  --rank-edge-faint: color-mix(in srgb, var(--rule) 50%, transparent);
+  /* The raised tile and the time diagram (scene-build, "Rules for the whole Scene" and SB2, #1654; page 97, 97-G1, 97-G5,
+     97-H1, approved 2026-12-21). The fill and its shadow lift a tile off the page: in light the page's own colour, lighter
+     than the surface; in dark the ink at 11% over the page and a stronger shadow. The glow and the open ring are drawn
+     outside the tile, so neither moves its words. */
+  --tile-fill: var(--page);
+  --shadow-tile: 0 2px 6px rgb(0 0 0 / 28%);
+  --tile-glow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
+  --tile-ring: 0 0 0 3px var(--page), 0 0 0 5px var(--ink);
+  --tile-height: calc(120px * var(--text-scale, 1));
+  --tile-height-phone: calc(92px * var(--text-scale, 1));
+  --map-tile-height: calc(256px * var(--text-scale, 1)); /* the players' map in two columns (97-P1; #1952) */
+  --map-tile-height-phone: calc(180px * var(--text-scale, 1)); /* a map tile on a phone (97-H2, 97-Q2) */
+  --tile-icon: calc(56px * var(--text-scale, 1));
+  --tile-icon-phone: calc(40px * var(--text-scale, 1));
+  --time-diagram-height: 54px;
+  --time-diagram-width: 440px; /* at its widest */
+  --scene-menu-width: 300px; /* the card of the Scene's ⋯ (97-G2) */
 }
 
 /* Colours, dark: when the device is dark and no manual light choice is set ... */
@@ -269,11 +310,14 @@
     --on-accent: #12100d;
     --warning: #f2d46b; /* always with ▲ */
     --danger: #f08a7e; /* always with ✕ */
+    --safe: #86c795;
+    --spent: #b9c8d8;
     --info: #8db4d0; /* always with ⓘ */
     --tint: #4a3a22; /* press flash and hint */
     --bar-track: #2a251e;
     --dark-sight: #2c4452;
     --light-glow: #e6ba66; /* lit-light glow (its own token) */
+    --rune-glow: #ff4a2e; /* the glow round a timer's runes, for show */
     --archivist: #9ec3e6;
     --popup: #28231d; /* pop-ups: the lightest surface in dark mode */
     --selected: #3a2a20; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
@@ -349,6 +393,10 @@
     --ember-plain: #62c296;
     --ember-plain-heart: #e2f4ea;
     --ember-plain-glow: #8fcfae;
+    /* the raised tile and the time diagram's moon (#1654; 97-G1 dark) */
+    --tile-fill: color-mix(in srgb, var(--ink) 11%, var(--page));
+    --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
+    --moon: #dfe5ef;
   }
 }
 
@@ -367,11 +415,14 @@
   --on-accent: #12100d;
   --warning: #f2d46b; /* always with ▲ */
   --danger: #f08a7e; /* always with ✕ */
+  --safe: #86c795;
+  --spent: #b9c8d8;
   --info: #8db4d0; /* always with ⓘ */
   --tint: #4a3a22; /* press flash and hint */
   --bar-track: #2a251e;
   --dark-sight: #2c4452;
   --light-glow: #e6ba66; /* lit-light glow (its own token) */
+  --rune-glow: #ff4a2e; /* the glow round a timer's runes, for show */
   --archivist: #9ec3e6;
   --popup: #28231d; /* pop-ups: the lightest surface in dark mode */
   --selected: #3a2a20; /* Selected wash: every selected state (tf-4), with its 2 px edge and ink text */
@@ -447,4 +498,8 @@
   --ember-plain: #62c296;
   --ember-plain-heart: #e2f4ea;
   --ember-plain-glow: #8fcfae;
+  /* the raised tile and the time diagram's moon (#1654; 97-G1 dark) */
+  --tile-fill: color-mix(in srgb, var(--ink) 11%, var(--page));
+  --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
+  --moon: #dfe5ef;
 }
