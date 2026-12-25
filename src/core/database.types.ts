@@ -8444,6 +8444,7 @@ export type Database = {
         Returns: undefined
       }
       stop_timer: { Args: { campaign: string }; Returns: undefined }
+      character_dies: { Args: { actor: string }; Returns: undefined }
       choose_exploration: {
         Args: { place: string; way: string }
         Returns: {

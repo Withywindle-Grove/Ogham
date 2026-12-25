@@ -170,7 +170,8 @@ No command exists for these yet.
 | Combat: end a turn (side initiative: End our turn; individual: End turn for a character) | ✅ any turn, and Next round as an override | ✅ any player for the party side; End turn for their own characters | — | ✅ (side initiative: any player for the party) |
 | Combat: Delay a character's turn (where the rules or the GM allow) | ✅ | ✅ own | — | — |
 | Combat: call We run for the party / resolve it (Got away / Caught) | ✅ / ✅ | ✅ / — | ✅ / — | ✅ / — (Undo from the toast or the log by whoever called it, or the GM) |
-| Death panel: Dies, Not yet (fiat) | ✅ | — | — | — (only the GM marks a character dead) |
+| Mark a character dead (`character.die`, #1828, ptb-16; `public.character_dies`): an approved character that is not archived, with Undo; everyone reads the line | ✅ | — (not even their own) | — | — |
+| Death panel: Dies, Not yet (fiat) | ✅ | — | — | — (only the GM marks a character dead: the row above) |
 | Death panel: Helped, and Healed or Stabilised where the setting defines them | ✅ | ✅ | — | ✅ any player (each tap logged; Undo) |
 | Add bonus HP… by hand (character's ⋯) | ✅ | ✅ own (a hireling: the employer) | — | — (logged; Undo; a trait's bonus HP is built: `character.grantBonusHp`) |
 | Take an item from a Down or dead character's pack (never built, and it will not be: pkb-28, Down or dead, above; the purse is built: `purse.take`) | ✅ | — | — | ✅ while the character is Down or dead (per item, every take logged; closes when Down clears) |

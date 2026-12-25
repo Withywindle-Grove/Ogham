@@ -39,6 +39,7 @@ import {
   type Approval,
   type CharacterRef,
 } from '../modules/characters/commands.ts';
+import { characterDies } from '../modules/characters/dies.ts';
 import { createField, deleteField, reorderFields, updateField, applySheetLayout } from '../modules/characters/fields.ts';
 import { grantBonusHp, setHp } from '../modules/characters/hp.ts';
 import { clearPortrait, setPortrait } from '../modules/characters/portraits.ts';
@@ -699,6 +700,13 @@ export const permissionCases: PermissionCase[] = [
   rule("a player can't take another player's character", 'playerB', reassignCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), to: { userId: w.userId('playerB'), role: 'player' as const } }), false),
   // The device may think the target a player (a stale list); the database refuses whoever isn't one.
   rule("not even the GM can give a character to someone outside the campaign", 'gm', reassignCharacter, async (w) => ({ character: await w.freshCharacter('playerA', 'approved'), to: { userId: w.userId('outsider'), role: null } }), false),
+  // Dies (#1828): the GM alone, and only an approved character that isn't archived.
+  rule('the GM can mark an approved character dead', 'gm', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved') }), true),
+  rule("a player can't mark their own character dead", 'playerA', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved') }), false),
+  rule("a player can't mark another player's character dead", 'playerB', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved') }), false),
+  rule("an outsider can't mark a character dead", 'outsider', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved') }), false),
+  rule("not even the GM can mark a draft dead", 'gm', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'draft') }), false),
+  rule("not even the GM can mark an archived character dead", 'gm', characterDies, async (w) => ({ character: await w.freshCharacter('playerA', 'approved', true) }), false),
   rule('the GM can add a character field', 'gm', createField, (w) => ({ campaignId: w.campaignId, label: 'Calling', type: 'text' as const }), true),
   rule("a player can't add a character field", 'playerA', createField, (w) => ({ campaignId: w.campaignId, label: 'Sneaky', type: 'text' as const }), false),
   rule('the GM can use a sheet layout from setting rules', 'gm', applySheetLayout, (w) => ({ campaignId: w.campaignId, fields: [{ label: 'Nerve', type: 'number' }] }), true),
