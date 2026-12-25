@@ -28,6 +28,7 @@ import { createAppRegistry } from './commandRegistry.ts';
 import { EYE_UNREAD } from './EntrySheet.tsx';
 import { entryWordsOf } from './entryWords.ts';
 import { GmPlacePage, NOT_HERE, NOT_SHOWN_YET, NOT_UNDER_WAY } from './GmPlacePage.tsx';
+import { EYES_UNREAD } from './PlaceBook.tsx';
 import type { AtHandRead } from './placeLinesAtHand.ts';
 import { SceneWaitingProvider } from './sceneWaiting.tsx';
 import { usePersonSetting } from './usePersonSetting.tsx';
@@ -381,6 +382,29 @@ describe('6. where nothing here may be shown or given', () => {
     expect(world.tables.events).toHaveLength(before);
     expect(world.tables.waiting_encounters).toEqual([]);
     expect(world.tables.picture_shows).toEqual([]);
+  });
+
+  // Purpose (#2191; 97-G31): at a place read ahead a magic item she carries opens to be read, its real name and each row,
+  // with no eye and no word that the eyes can't be read; its Give says that the party isn't here.
+  it('at a place read ahead, a magic item opens to be read, with no eyes', async () => {
+    const { trip } = await atShed();
+    const sedge = world.tables.library_entries.find((e) => e.id === 'entry-mother-sedge')!;
+    const magicItem = { name: 'Comb of the Tides', properties: [{ id: 'calm', lead: 'Calm', text: 'It calms one wave.' }] };
+    sedge.data = { ...(sedge.data as object), holds: [{ itemId: 'iron-key', text: 'A shell comb', magicItem }] };
+    const user = page({ trip, row: await moveTo(trip, SLUICE) });
+    await user.click(await within(await screen.findByRole('navigation', { name: 'Where it sits' })).findByRole('button', { name: 'The Weirs' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'The Weirs: Locations' })).getByRole('button', { name: /^4 The Eel Shed/ }));
+    await screen.findByRole('region', { name: /^Reading ahead/ });
+    await user.click(screen.getByRole('button', { name: 'Open Mother Sedge' }));
+    await user.click(await within(await screen.findByRole('dialog', { name: 'Mother Sedge' })).findByText('A shell comb'));
+    const item = await screen.findByRole('dialog', { name: 'Comb of the Tides' });
+    expect(within(item).getByText('It calms one wave.', { exact: false })).toBeTruthy();
+    await act(async () => new Promise((done) => setTimeout(done, 50)));
+    expect(within(item).queryAllByRole('switch')).toEqual([]);
+    expect(within(item).queryByText(EYES_UNREAD)).toBeNull();
+    await user.click(within(item).getByRole('button', { name: 'Give' }));
+    expect(await screen.findByText(NOT_HERE.title)).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Give a shell comb' })).toBeNull();
   });
 });
 
