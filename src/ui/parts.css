@@ -316,6 +316,17 @@
   white-space: nowrap;
 }
 
+/* The changed stepper (#1844; 99-P28): the figure before, small and struck through, then the new one in the accent. */
+.stepper__was {
+  color: var(--muted);
+  font-size: var(--text-16);
+  font-weight: var(--weight-book-text);
+}
+
+.stepper__now {
+  color: var(--accent);
+}
+
 /* The typed stepper (cw-11): − [number] +, the number a field that takes typing; 44 px controls, 8 px apart. */
 .typed-stepper {
   display: inline-flex;

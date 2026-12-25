@@ -93,6 +93,7 @@ import { SceneTime } from './SceneTime.tsx';
 import { SceneHeaderProvider, useSceneHeaderHost } from './sceneHeader.tsx';
 import { GmNoticesProvider } from './gmNotices.tsx';
 import { GmTimers } from './gmTimers.tsx';
+import { GmAddedNotes } from './GmAddedNotes.tsx';
 import { foldParts, HeaderFoldAlerts, HeaderFoldProvider, useHeaderFold } from './headerFold.tsx';
 import { useIdleFold } from './idleFold.ts';
 import { useGmSceneStates } from './gmSceneStates.tsx';
@@ -639,6 +640,8 @@ export function GmCampaign({
       <SceneHeaderProvider header={sceneHeader}>
       <GmNoticesProvider>
       <GmTimers db={db} user={user} campaignId={campaign.id} active={onScene && !viewing}>
+      {/* What a player added, whatever group the Scene shows (#1843). */}
+      <GmAddedNotes db={db} user={user} campaignId={campaign.id} active={onScene && !viewing} players={Array.isArray(players) ? players : null} setting={setting} />
       <BelowTopRowProvider below={compactStrip}>
     <section className={bar ? 'gm gm--bar' : 'gm'}>
       {top}

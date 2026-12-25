@@ -8,7 +8,7 @@ import { downAtOf } from '../modules/characters/hp.ts';
 import { useShownHp } from './HpInPlace.tsx';
 import { combatFields, skillsOf } from '../modules/characters/play.ts';
 import { BookFacesScope, SheetScope } from '../ui/Dialog.tsx';
-import { limitedAbilities, loadCharacterPlay, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
+import { limitedAbilities, loadCharacterPlay, noPlayRow, powersWithUses, readPlay, type CharacterPlay, type LimitedAbility } from '../modules/characters/playState.ts';
 import { itemPowersOf } from '../modules/characters/itemPowers.ts';
 import { SectionNav } from '../ui/SectionNav.tsx';
 import { useToast } from '../ui/ToastHost.tsx';
@@ -38,7 +38,7 @@ import { SceneTime } from './SceneTime.tsx';
 import { RetiredBanner } from './Retired.tsx';
 import { TopRow } from './TopRow.tsx';
 import { NoticesButton } from './NoticesButton.tsx';
-import { DrawerSections } from './shellMenu.tsx';
+import { DrawerMessages, DrawerSections } from './shellMenu.tsx';
 import { noLightNotice, type NoticesInBar } from './player/PlayerNotices.tsx';
 import './PlayerScreen.css';
 import { useCastingStatus, useWornGear } from './EquipWarning.tsx';
@@ -72,7 +72,7 @@ import { kindredAndTitle, nameKindredTitle, PlayerHead } from './player/PlayerHe
 import { PlayerVitals } from './player/PlayerVitals.tsx';
 import { PlayerAtHand } from './player/PlayerAtHand.tsx';
 import { PlayerSheetTiles, PlayerTiles } from './player/PlayerTiles.tsx';
-import { PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
+import { EntryPinStar, PlayerTraits, traitsWithUses } from './player/PlayerTraits.tsx';
 import { sheetPinsOf } from './player/sheetPins.tsx';
 import { turningFor } from './turnUndead.tsx';
 import { PlayerSheetParts } from './player/PlayerSheetParts.tsx';
@@ -81,11 +81,13 @@ import { playerFigures } from './player/playerFigures.ts';
 import { CampaignGone, CatchingUpSay, PlayerStateLine, useCatchingUpSay } from './player/PlayerStates.tsx';
 import { ExperienceSheet } from './playerPage/ExperienceSheet.tsx';
 import { PlayerPage, type PlayerPageData } from './playerPage/PlayerPage.tsx';
+import { MessagesItem } from './playerPage/PlayerPageHeader.tsx';
 import { usePlayerView } from './playerView.ts';
 import { usePackFinds } from './packFinds.ts';
 import { useTabFindCard } from './FindCardHost.tsx';
 import { useCatchingUp, useNoAnswerAt, usePack, usePackSlicePurse, usePlayersScene, usePlayerTab } from './useCampaignStore.ts';
 import { useStashToast } from './stashToast.ts';
+import { useTakenBackToast } from './takenBackToast.tsx';
 import { findsCount } from '../modules/characters/findsSeen.ts';
 import { usePartyXp } from './usePartyXp.ts';
 import { useLastShare } from './useLastShare.ts';
@@ -141,6 +143,7 @@ export function PlayerScreen({
   onSheetSaved,
   startTab,
   onYourCampaigns,
+  own,
 }: {
   db: Db;
   user: CurrentUser;
@@ -168,6 +171,8 @@ export function PlayerScreen({
    * view's way back. A player's own screen goes back with `onBack`.
    */
   onYourCampaigns?: () => void;
+  /** A player's own screen: what the new Player tab's ⋯ opens (#1844), Your characters and today's Edit form. */
+  own?: PlayerPageData['own'];
 }) {
   // The GM's view as the player (page 32): whose view this is, or null on the player's own screen.
   const view = usePlayerView();
@@ -263,6 +268,8 @@ export function PlayerScreen({
   const packNew = finds ? findsCount(finds.entries) : 0;
   // The GM's sends to the party stash, told by a toast on any tab (K18e): a player's own screen only, never the GM's.
   useStashToast(db, user, campaign.id, !view && user.roles[campaign.id] !== 'gm', tab === 'pack');
+  // The GM's Undo on what this player added (#1843), the same way.
+  useTakenBackToast(db, user, campaign.id, !view && user.roles[campaign.id] !== 'gm', tab === 'pack');
   // A purchase toast's Spend (Buy it on the Scene, Add item on the Pack): the sheet is hosted here, above the tabs, so
   // it opens wherever the player is when they tap Spend (TC13 piece C, sb5-5; spendSheet.tsx).
   const spendSheet = useSpendSheetState(db, user);
@@ -1008,7 +1015,7 @@ export function PlayerScreen({
   return (
     <SpendSheetHost value={spendSheet.open}>
     <section className={wide ? (tab === 'scene' || current === 'magic' || (newPage && current === 'player') ? 'player player--wide player--solo' : current === 'player' ? 'player player--wide player--play' : current === 'pack' ? 'player player--wide player--pack' : 'player player--wide') : 'player'}>
-      {top}
+      <DrawerMessages.Provider value={onPage && own && messaging ? <MessagesItem /> : null}>{top}</DrawerMessages.Provider>
       {/* The phone's tab bar (and a phone on its side's tab row); a tablet and a PC change tab from the drawer (mpd-1, mpd-2). */}
       {!bar && <SectionNav label="Main" tabs={phone ? phoneTabs(waiting, magic, packNew) : playerTabs(magic, packNew)} current={current} onSelect={select} />}
       {logOpen && (
@@ -1106,7 +1113,7 @@ export function PlayerScreen({
                     pins: play?.pins ?? [],
                     acts: [...traitsWithUses(figures, character.level, [...traitPowers, ...itemPowers]), ...(turning ? [{ name: turning.name, ownAct: true as const }] : [])],
                     setting,
-                    traits: sheetProps.traits,
+                    star: (kind, key, name) => play && <EntryPinStar db={db} user={user} character={character} kind={kind} pinKey={key} name={name} pins={play.pins} noRow={noPlayRow(play)} onChanged={() => playChanged()} named />,
                     magic,
                     onOpenMagic: () => select('magic'),
                     gm: isGm(user, campaign.id),
@@ -1118,6 +1125,7 @@ export function PlayerScreen({
                   onOpenScene: goToScene,
                   onOpenPack: () => select('pack'),
                   popUps: noticing ? null : level.popUp,
+                  own,
                 }}
               />
             </TabPopUps>

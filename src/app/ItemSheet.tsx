@@ -54,11 +54,12 @@ import { countWords, shownName, sparkShown, typeHidden } from '../modules/invent
 import { cameBackText, undoLatest, type CameBack } from '../core/undo.ts';
 import { answeredRow, keepingRow, undoAnswered, undoRunResult } from './undoWords.ts';
 import { GiveSheet, OverLimitScope } from './GiveSheet.tsx';
+import { ItemPopUp, type ItemPopUpPart } from './ItemPopUp.tsx';
 import { MoveSheet, type Placement } from './ItemMoves.tsx';
 import { keptKind } from './lastPlace.ts';
 import { equipPlan } from '../modules/inventory/wieldHands.ts';
 import { PackDressScope } from './PackParts.tsx';
-import { BookTypeScope, Dialog } from '../ui/Dialog.tsx';
+import { BookTypeScope, Dialog, SheetScope } from '../ui/Dialog.tsx';
 import { Breakdown, FillBar, ListRow, PinStar, RowList, Spark, WarningSign } from '../ui/parts.tsx';
 import { RollPrompt } from '../ui/RollPrompt.tsx';
 import { RollCard } from '../ui/dice.tsx';
@@ -165,6 +166,8 @@ interface ItemSheetProps {
    * burning light's Refill and Use a charge; lsc-3, 91-R5).
    */
   atHand?: { top: ReactNode; describe: boolean; first?: ReactNode } | null;
+  /** The new Player tab's pop-up (#1836): with `atHand`, the one pop-up of a thing in place of the At hand pop-up. */
+  page?: ItemPopUpPart | null;
   /** The gallery's picture: the sheet drawn in the page, not over it. */
   preview?: boolean;
   /**
@@ -250,6 +253,7 @@ export function ItemSheet(props: ItemSheetProps) {
     onNote,
     preview = false,
     atHand = null,
+    page = null,
     gmFacts = [],
     categorySingular = '',
     rulesSets = [],
@@ -608,6 +612,66 @@ export function ItemSheet(props: ItemSheetProps) {
           }
           onClose={onClose}
         />
+      </>
+    );
+  }
+  const warnedCard = warned && (
+    <EquipWarningCard
+      itemName={line.name}
+      check={warned}
+      busy={busy}
+      onKeep={() => setWarned(null)}
+      onAnyway={() => void putOn(true, warned).then(() => setWarned(null))}
+      onOffer={(first) => void putOn(false, warned, first).then(() => setWarned(null))}
+    />
+  );
+  /** Put away: with no pin it leaves the page, so a toast has the Undo; pinned, its row shows it (page 92 part 2). */
+  const putAway = () => {
+    if (line.pinned) return void run(() => runCommand(registry, db, user, equipItem, { line: ref, equipped: false }), true);
+    return void leaving(equipItem.name, () => runCommand(registry, db, user, equipItem, { line: ref, equipped: false }), `Put away ${withThe(shownName(line.name))}`);
+  };
+  if (page && !waiting) {
+    // The one pop-up of a thing (#1836; 99-P18, P21, 100-P26). Give and Drop's how many rise from a phone's foot, as
+    // everywhere; the warning keeps its card.
+    const { weapon } = page;
+    return (
+      <>
+        <ItemPopUp
+          part={page}
+          name={shownName(line.name)}
+          star={star}
+          problem={problem}
+          words={
+            <>
+              {traits && <p className="pack__traits item-popup__line">{traits}</p>}
+              {[...lookLines, ...fields.paragraphs, ...lineNotes].map((note) => (
+                <p key={note} className="item-popup__line">
+                  <LinkedNote text={note} home={linksHome} links={links} />
+                </p>
+              ))}
+              {shownRows}
+              {notice && (
+                <p className="item-popup__line">
+                  <span className="pack__notice">What you notice.</span> {notice}
+                </p>
+              )}
+            </>
+          }
+          fields={{
+            // The kind's own lines go: a weapon's name and die are in its rolls, a thing's type in its icon.
+            lines: shownFields.lines.filter((l) => !(weapon ? ['Weapon', 'Damage'] : ['Gear', 'Treasure']).includes(l.label)),
+            qualities: shownFields.qualities,
+          }}
+          changed={patchLines}
+          source={source}
+          onPutAway={may && page.inHand ? () => (busy ? undefined : putAway()) : null}
+          onGive={may ? () => (busy ? undefined : setMoving('give')) : null}
+          onDrop={may ? () => (busy ? undefined : stackable(line) && line.qty > 1 ? setMoving('drop') : onMove(line.qty, null, 'drop')) : null}
+          onClose={onClose}
+        />
+        {moveSheet}
+        {blocked.sheet}
+        <SheetScope.Provider value={false}>{warnedCard}</SheetScope.Provider>
       </>
     );
   }
@@ -1007,16 +1071,7 @@ export function ItemSheet(props: ItemSheetProps) {
             </div>
             {moveSheet}
             {blocked.sheet}
-            {warned && (
-              <EquipWarningCard
-                itemName={line.name}
-                check={warned}
-                busy={busy}
-                onKeep={() => setWarned(null)}
-                onAnyway={() => void putOn(true, warned).then(() => setWarned(null))}
-                onOffer={(first) => void putOn(false, warned, first).then(() => setWarned(null))}
-              />
-            )}
+            {warnedCard}
           </>
         )}
         {source && <p className="auth__meta">{source}</p>}

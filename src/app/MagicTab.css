@@ -1,28 +1,9 @@
-/* The pop-up of a spell and of a power (MGT5; page 104, 104-B1, B2, G4, Q8; 104-A8 for a power). */
-
-/* The icon before the name: a spell's blue, a power's gold, as the drawings have them for every caster. */
-.cast-sheet__icon {
-  display: inline-flex;
-  flex: none;
-}
-
-.cast-sheet__icon--spell {
-  color: var(--info);
-}
-
-.cast-sheet__icon--power {
-  color: var(--light-glow);
-}
+/* The pop-up of a spell and of a power (MGT5; page 104, 104-B1, B2, G4, Q8; 104-A8 for a power): what they put in the one
+   pop-up of a thing (ThingPopUp.css). */
 
 /* A long word never pushes the pop-up wider. */
 .cast-sheet__fact {
   overflow-wrap: anywhere;
-}
-
-/* The Player tab's count in words, beside its embers (99-P19). */
-.cast-sheet__count {
-  margin: 0;
-  color: var(--muted);
 }
 
 /* What the player rolls (104-E9): the die and "the number or higher", then a line for each kind, its number at the right. */
@@ -71,16 +52,6 @@
   margin: 0;
   font-weight: var(--weight-bold);
   text-align: end;
-}
-
-/* A way with a long name wraps inside its button, never past the pop-up's edge. */
-.cast-sheet__foot > .stacked-button {
-  max-inline-size: 100%;
-  white-space: normal;
-}
-
-.cast-sheet__foot > .stacked-button > svg {
-  flex: none;
 }
 
 /* The Magic tab (loop 9a, RC-6; frames 84-A1, 84-B1, 84-P1): the bento at the left and the spells at the right, their

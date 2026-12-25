@@ -4,6 +4,8 @@
 //   &away=long  the same, session 999, and the map's title very long;
 //   &away=nomap the same as 1, with no map shared;
 //   &away=level the same as 1, the place a dungeon level the group walks on: the players' copy of it was sent.
+// &points=1|messy (#1844; 99-P28): the class's skills take points, six of them, all spent; messy: long names, nothing on
+// most, points left, and scores of 0 and 999.
 // Beside &notices=…, which starts the same expedition. Every name is invented (hard rule 2).
 //   &pinned=1    what stands at the right, pinned (#1837; 99-P4): two skills, an ability, a detail and a section of the
 //                rules on characters; and an ability with uses and a section kept for the GM, which never show there;
@@ -89,4 +91,17 @@ export async function addAway(world: FakeWorld, { gm, campaign, flag }: { gm: st
   if (!sent.ok) throw new Error(sent.message);
   const set = await runCommand(registry, world.db, asGm, setLevelView, { campaignId: campaign, gridId, group: 1, assetId: sent.value, asOf: 0 });
   if (!set.ok) throw new Error(set.message);
+}
+
+const POINT_SKILLS = { HK: 'Hark', MU: 'Move unheard', CM: 'Climb a mast', FH: 'Force a hatch', RW: 'Read the water', SM: 'Swim in mail' };
+const LONG_SKILLS = { ...POINT_SKILLS, MU: 'Moving unheard through the flooded crypts under the breakwater', RW: 'Watercraftmanshipreading' };
+
+/** Points for the P1-like character's class, at level 3 (invented): 6 in all, base 1-in-6, best 5-in-6. */
+export function addPoints(world: FakeWorld, { character, flag }: { character: string; flag: '1' | 'messy' }): void {
+  const messy = flag === 'messy';
+  const klass = world.tables.library_entries.find((e) => e.id === 'entry-pack-p1-fen-class-lantern-warden')!;
+  klass.data = { ...(klass.data as Record<string, unknown>), skills: { names: messy ? LONG_SKILLS : POINT_SKILLS, die: 'd6', points: { atStart: 4, perLevel: 1, base: 1, best: 5, name: 'Expertise' } } };
+  const actor = world.tables.actors.find((a) => a.id === character)!;
+  actor.expertise = messy ? { MU: 4 } : { HK: 1, MU: 1, CM: 3, RW: 1 };
+  if (messy) actor.fields = { ...(actor.fields as Record<string, unknown>), MUS: 0, NIM: 999 };
 }

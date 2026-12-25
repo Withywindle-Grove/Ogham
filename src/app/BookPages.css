@@ -1,0 +1,10 @@
+/* A page of the Skills and Abilities books (BookPages.tsx; page 99, 99-P8). Tokens only. */
+.book-page__chance {
+  margin: 0 0 var(--space-2);
+  line-height: var(--line-heading);
+}
+
+.book-page__chance > b {
+  font-size: var(--text-24);
+  font-weight: var(--weight-bold);
+}
