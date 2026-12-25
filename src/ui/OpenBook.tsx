@@ -16,6 +16,12 @@ export interface OpenBookSection {
   sub?: boolean;
   /** The section whose words a tap shows, for a heading with none of its own; left out, itself. */
   opens?: string;
+  /** What stands before its name, inside the chosen one's frame: the Pin star, a button of its own (99-P8, 99-Q5). */
+  lead?: ReactNode;
+  /** Its name is muted: an ability not gained yet (99-P11). */
+  quiet?: boolean;
+  /** The page's own name, where it is not the one at the left: "Bog folk" under Race (99-P12). */
+  heading?: string;
 }
 
 export interface OpenBookGroup {
@@ -94,11 +100,12 @@ export function OpenBook({
           )}
           <ul className="open-book__list" {...(group.name !== null ? { 'aria-labelledby': `${nameId}-${group.id}` } : {})}>
             {group.sections.map((section) => (
-              <li key={section.id}>
+              <li key={section.id} className={section.lead ? 'open-book__led' : undefined}>
+                {section.lead}
                 <button
                   type="button"
                   ref={section.id === (shownId ?? lastRead) ? current : undefined}
-                  className={section.sub ? 'open-book__entry open-book__entry--sub' : 'open-book__entry'}
+                  className={`open-book__entry${section.sub ? ' open-book__entry--sub' : ''}${section.quiet ? ' open-book__entry--quiet' : ''}`}
                   aria-current={section.id === shownId ? 'true' : undefined}
                   onClick={() => read(section.id)}
                 >
@@ -124,7 +131,7 @@ export function OpenBook({
         </div>
       )}
       <h3 id={nameId} className="book-heading open-book__name">
-        {shown.title}
+        {shown.heading ?? shown.title}
       </h3>
       <div className="open-book__words">{children(shown.id)}</div>
     </article>

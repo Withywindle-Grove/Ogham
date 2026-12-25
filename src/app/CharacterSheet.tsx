@@ -116,6 +116,8 @@ import {
 import { campaignChoices, weaponSetup } from "./weaponSetup.ts";
 import { ownedByWeaponSkills } from "../modules/characters/weaponSkills.ts";
 import { languageList } from "../modules/characters/creationGuide.ts";
+import { detailPages, type DetailPages } from "../modules/characters/detailPages.ts";
+import { moreLanguages } from "./moreLanguages.ts";
 import { useOnline } from "../ui/creation.tsx";
 import { LinkedEntry } from "./LinkedEntry.tsx";
 import { SpreadEntry } from "./SpreadEntry.tsx";
@@ -328,13 +330,10 @@ export type SheetParts = {
    * to the Player tab's list, each with the tap that opens its own pop-up (its entry, or how it's worked out).
    */
   pinnable: PinnableRow[];
-  /** What the new Player tab's pinned tiles need (#1837): the skills as listed, a tap on one, and two more details. */
-  pinned: {
-    skills: readonly Skill[];
-    onOpenSkill: (skill: Skill) => void;
-    languages: { label: string; value: string } | null;
-    patron: { label: string; value: string; onOpen: () => void } | null;
-  };
+  /** What the new Player tab's pinned tiles need (#1837): the skills as listed, and a tap on one. */
+  pinned: { skills: readonly Skill[]; onOpenSkill: (skill: Skill) => void };
+  /** The new Player tab's Details (#1839), worked out when asked for: today's tab has its own lines (`details`). */
+  detailPages: () => DetailPages<ReactNode>;
 };
 
 /**
@@ -2849,6 +2848,42 @@ function SheetView({
       : []),
   ];
 
+  const pagesOfDetails = (): DetailPages<ReactNode> => {
+    const row = ({ key, label, value }: { key: string; label: string; value: string }) => {
+      const words = commas(value);
+      return { key, label, words, own: cellValue(key, label, words), figure: !!explained[`figure:${key}`] };
+    };
+    const written = (key: string, label: string, words: string) => ({ key, label, words, own: words });
+    return detailPages<ReactNode>({
+      ctx: entryCtx ?? { all: [], rulesSets, packName: () => "", scores, label: (k) => k, raceRef: null, classRef: null },
+      fieldDefs,
+      values,
+      race: { label: stepTitle(rulesSets, "race", STEP_TITLES.race), name: raceShown ?? "" },
+      klass: { label: stepTitle(rulesSets, "class", STEP_TITLES.class), name: className ?? "" },
+      alignment: alignmentField ? { field: alignmentField, name: alignmentValue } : null,
+      patron: { label: patronWords.tile, names: patronNames, found: patron, gone: patronGone },
+      languages: languagesField
+        ? {
+            label: languagesField.label,
+            value: shown(languagesField.key) === "—" ? "" : values[languagesField.key],
+            literacy,
+            more: moreLanguages(setting, character, fieldDefs, values, scores),
+          }
+        : null,
+      fields: [
+        ...(secondaryField ? [row({ key: secondaryField.key, label: secondaryField.label, value: shown(secondaryField.key) })] : []),
+        ...detailFieldRows.filter((r) => !fillsHitDice(r.key)).map(row),
+      ],
+      own: [
+        written("who:name", "Name", character.name),
+        ...detailRows.map((r) => written(r.key, r.label, String(r.value))),
+        written("who:party", "Party", companyName ?? ""),
+        written("backstory", "Backstory", character.backstory ?? ""),
+      ],
+      hidden: (hiddenSection?.rows ?? []).map(row),
+    });
+  };
+
   // Hosted (dec-13 C1): the same blocks, placed by the Player screen; the sheets they open stay here.
   const body = hosted ? (
     hosted({
@@ -2877,12 +2912,8 @@ function SheetView({
       pinned: {
         skills,
         onOpenSkill: setOpenSkill,
-        languages:
-          languagesField && languagesRead.length > 0
-            ? { label: languagesField.label, value: languagesRead.map((l) => l.entry?.name ?? l.key).join(", ") }
-            : null,
-        patron: patron ? { label: patronWords.tile, value: patron.name, onOpen: openPatron } : null,
       },
+      detailPages: pagesOfDetails,
     })
   ) : (
     <>

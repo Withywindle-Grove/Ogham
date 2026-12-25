@@ -3,13 +3,13 @@
 //   - The star line and the pinned half tiles, two across; with nothing pinned, neither (`pinnedAtRight`).
 //   - Character, Domain, Rules. One open at a time, its three tiles under the row; a second tap closes it.
 //   - A tile not built yet, or with nothing behind it, looks unavailable and says why on its tap.
-// Until #1838, #1839 and #1840 the Skills, Abilities, Details and Reference tiles open the parts today's page draws.
+// Until #1838 and #1840 the Skills, Abilities and Reference tiles open the parts today's page draws.
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import type { CurrentUser } from '../../core/commands.ts';
 import type { Db } from '../../core/supabase.ts';
 import type { PinnableAbility } from '../../modules/characters/pinPlaces.ts';
-import type { Pin } from '../../modules/characters/playState.ts';
+import type { Pin, PinKind } from '../../modules/characters/playState.ts';
 import { loadCarriers, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { denominationsOf } from '../../modules/inventory/coinWords.ts';
 import { loadPurse, type Coins } from '../../modules/inventory/purse.ts';
@@ -23,11 +23,11 @@ import { scrollIntoViewOwn } from '../../ui/ownScroll.ts';
 import { RaisedTile, RaisedTiles } from '../../ui/RaisedTile.tsx';
 import { StarLine } from '../../ui/StarLine.tsx';
 import type { PinnableRow, SheetParts } from '../CharacterSheet.tsx';
-import { detailsItems, DetailsLines, HiddenDetails } from '../player/PlayerDetails.tsx';
 import { PlayerNotesSheet } from '../player/PlayerNotesSheet.tsx';
 import { PurseSheet } from '../PurseSheet.tsx';
 import { chapterFor } from '../RuleChapter.tsx';
 import { RuleReader } from '../RuleReader.tsx';
+import { DetailsBook } from './DetailsBook.tsx';
 import { pinnedAtRight } from './pinnedAtRight.ts';
 import './PlayerPageRight.css';
 
@@ -36,8 +36,10 @@ export type RightData = {
   db: Db;
   user: CurrentUser;
   campaignId: string;
-  character: { id: string; name: string; ownerUserId: string | null };
+  character: { id: string; name: string; ownerUserId: string | null; level: number };
   pins: readonly Pin[];
+  /** The Pin star of one thing, named; null before the play state is read. */
+  star: (kind: PinKind, key: string, name: string) => ReactNode;
   /** The abilities with uses and the acts with their own button: pinned, they stand at the left (#1835). */
   acts: readonly PinnableAbility[];
   setting: CampaignSetting | null;
@@ -61,7 +63,7 @@ export function RightPlace({ place }: { place: Ref<HTMLDivElement> }) {
 
 type TileIcon = ComponentProps<typeof Icon>['name'];
 type Group = 'character' | 'domain' | 'rules';
-type Sheet = 'skills' | 'abilities' | 'details' | 'purse' | 'notes' | { rule: string | null };
+type Sheet = 'skills' | 'abilities' | 'purse' | 'notes' | { rule: string | null } | { detail: string | null };
 
 /** `place` is where the page has it (`RightPlace`). What is open is held here, over it: turning a tablet moves the place. */
 export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTMLElement | null; data: RightData; parts: SheetParts; fullSheet: ReactNode }) {
@@ -71,7 +73,8 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
   const blocked = useBlockedSheet();
   // The GM's view shows the player's own page (pg32-3): a section the pack keeps for the GM is never here.
   const chapters = useMemo(() => (setting ? chapterFor(characterRules, setting, false) : []), [setting]);
-  const pinned = pinnedAtRight(data.pins, parts, data.acts, chapters);
+  const details = parts.detailPages();
+  const pinned = pinnedAtRight(data.pins, parts, details, data.acts, chapters);
   const close = () => setSheet(null);
 
   const tiles = useRef<HTMLDivElement>(null);
@@ -106,7 +109,7 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
                 aria-label={[p.name, p.percent ?? p.words].filter(Boolean).join(', ')}
                 onClick={() => {
                   if (typeof p.open === 'function') p.open();
-                  else setSheet(p.open ?? (p.key.startsWith('detail:') ? 'details' : 'abilities'));
+                  else setSheet(p.open ?? 'abilities');
                 }}
               >
                 <span>
@@ -131,7 +134,7 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
               <RaisedTiles key={group} label="Character">
                 {tile('Skills', 'bullseye', () => setSheet('skills'))}
                 {tile('Abilities', 'heraldic-sun', () => setSheet('abilities'))}
-                {tile('Details', 'scroll-unfurled', () => setSheet('details'))}
+                {tile('Details', 'scroll-unfurled', () => setSheet({ detail: null }))}
               </RaisedTiles>
             )}
             {group === 'domain' && (
@@ -170,18 +173,12 @@ export function PlayerPageRight({ place, data, parts, fullSheet }: { place: HTML
       ) : (
         <div hidden>{fullSheet}</div>
       )}
-      {sheet === 'details' && (
-        <Dialog label="Details" firstRow={null} onClose={close}>
-          <div className="player-details">
-            <DetailsLines items={detailsItems(parts.details)} />
-          </div>
-          {parts.languages}
-          <HiddenDetails part={parts.details} />
-        </Dialog>
+      {sheet !== null && typeof sheet === 'object' && 'detail' in sheet && (
+        <DetailsBook db={db} campaignId={campaignId} setting={setting} pages={details} level={character.level} at={sheet.detail} star={(key, name) => data.star('detail', key, name)} onClose={close} />
       )}
       {sheet === 'purse' && <PagePurse data={data} onClose={close} />}
       {sheet === 'notes' && <PlayerNotesSheet db={db} user={user} campaignId={campaignId} reads={data.asPlayer ? character.ownerUserId : null} onClose={close} />}
-      {sheet !== null && typeof sheet === 'object' && <RuleReader setting={setting} gm={false} read={characterRules} label="Reference" {...(sheet.rule === null ? {} : { openAt: sheet.rule })} onClose={close} />}
+      {sheet !== null && typeof sheet === 'object' && 'rule' in sheet && <RuleReader setting={setting} gm={false} read={characterRules} label="Reference" {...(sheet.rule === null ? {} : { openAt: sheet.rule })} onClose={close} />}
       {blocked.sheet}
     </>
   );

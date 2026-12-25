@@ -83,13 +83,14 @@ describe('what is pinned at the right (99-P4)', () => {
     expect(document.querySelector('.pinned-tiles')).toBeNull();
   });
 
-  // Purpose: a tap opens the thing itself: a skill's and an ability's own pop-up, a rule's page, and the Details sheet
-  // for a detail with no entry of its own.
+  // Purpose: a tap opens the thing itself: a skill's and an ability's own pop-up, a rule's page, and a detail's page of
+  // the Details book.
   it('opens each pinned thing', async () => {
     const user = await open({ head: 'skills', pinned: '1' });
     for (const [name, dialog] of [['Climb, 35%', 'Climb'], ['Oath of light', 'Oath of light'], ['Languages, Reedish, Common', 'Details'], [PAGE_RULE, 'Reference']] as const) {
       await user.click(await screen.findByRole('button', { name }));
       const sheet = await screen.findByRole('dialog', { name: dialog });
+      if (dialog === 'Details') expect(within(sheet).getByRole('article', { name: 'Languages' })).toBeTruthy();
       if (dialog === 'Reference') expect(within(sheet).getByRole('heading', { name: PAGE_RULE })).toBeTruthy();
       await user.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -115,9 +116,9 @@ describe('Character, Domain and Rules (99-P4 to P7)', () => {
     expect(small()).toEqual([]);
   });
 
-  // Purpose: no part of today's page is lost: the skills, the abilities with their Use and the sheet's other rows, the
-  // details with their entries, each behind its tile until its own ticket.
-  it('opens today’s skills, abilities and details', async () => {
+  // Purpose: no part of today's page is lost: the skills, and the abilities with their Use and the sheet's other rows,
+  // each behind its tile until its own ticket. (Details: playerPageDetails.test.tsx.)
+  it('opens today’s skills and abilities', async () => {
     const user = await open();
     await user.click(tile('Character'));
     await user.click(tile('Skills'));
@@ -128,13 +129,6 @@ describe('Character, Domain and Rules (99-P4 to P7)', () => {
     expect(within(abilities).getByRole('button', { name: 'Use Steady flame' })).toBeTruthy();
     await user.click(within(abilities).getByRole('button', { name: /^Notes/ }));
     expect(await screen.findByRole('dialog', { name: 'Notes' })).toBeTruthy();
-    await user.keyboard('{Escape}');
-    await user.keyboard('{Escape}');
-    await user.click(tile('Details'));
-    const details = await screen.findByRole('dialog', { name: 'Details' });
-    expect(within(details).getByRole('region', { name: 'Languages' })).toBeTruthy();
-    await user.click(within(details).getByRole('button', { name: 'Class: Lantern Warden. Open' }));
-    expect(await screen.findByRole('dialog', { name: 'Lantern Warden' })).toBeTruthy();
   });
 
   // Purpose (hard rule 10; 99-P32, 99-P33): a tile with nothing behind it looks unavailable, is never `disabled`, and its
