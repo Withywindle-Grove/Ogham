@@ -185,9 +185,12 @@ export function saveSheetInput(
 export function SaveTiles({
   saves,
   lineInHeading = false,
+  across,
   ...sheetInput
 }: SaveSheetInput & {
   saves: Save[];
+  /** How many stand in a row at most (`SaveRow`); left out, five. */
+  across?: number;
   /** The Saves heading's row carries the line (sv-3, `RuleHeading`), so it isn't drawn again under the tiles. */
   lineInHeading?: boolean;
 }) {
@@ -202,7 +205,7 @@ export function SaveTiles({
   const line = drawn(savesLine(sheetInput.rulesSets));
   return (
     <>
-      <SaveRow saves={shown} onOpen={setOpen} />
+      <SaveRow saves={shown} onOpen={setOpen} {...(across ? { across } : {})} />
       {line && !lineInHeading && <RollRow die={line.die}>{line.words}</RollRow>}
       {open && <SaveSheet save={open} {...sheetInput} onClose={() => setOpen(null)} />}
     </>

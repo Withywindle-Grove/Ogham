@@ -7,9 +7,10 @@
 //      tablet; Down first. On a phone the map stands beside the portrait and the rings under both.
 //   3. Long names, 0 and 999, larger text, and the GM's view keep inside the screen: no sideways scroll, targets of 44
 //      px, nothing cut, axe clean. Each is saved as a picture.
+//   4. The vitals, scores, saves and load (#1834): their shares of the width, one Movement, the load at the foot.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
 import { openTab } from './playerTabs.ts';
 
 const SIZES = [
@@ -54,8 +55,8 @@ async function tops(page: Page, parts: Record<string, string>) {
 const HP = { 'hit points': '.vitals__hp' };
 const LEFT = { weapon: '.player-tiles__in-hand', rows: '.pack--at-hand, .player-page .pack__group-title' };
 const LIGHT = { light: '.player-tiles__light' };
-const SCORES = { scores: ".sheet__section[aria-label='Scores']" };
-const SAVES = { saves: '.sheet__section:has(.save-tiles)' };
+const SCORES = { scores: ".page-figures[aria-label='Scores']" };
+const SAVES = { saves: ".page-figures[aria-label='Saves']" };
 const RIGHT = { traits: ".sheet__section[aria-label='Abilities and traits']", details: "[aria-label='Details']" };
 const LEVEL = { level: '.player-tiles__level' };
 
@@ -131,6 +132,62 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
         await openPage(page, 'p1=spells&away=1');
         await save(page, `player-page-larger-${at}`);
+        // Five saves, three and two (page 99, finding 6).
+        const tiles = await page.locator('.player-page .save-tiles > .stat-tile').evaluateAll((all) => all.map((t) => Math.round(t.getBoundingClientRect().y)));
+        expect(tiles.map((y) => y === tiles[0])).toEqual([true, true, true, false, false]);
+        await clean(page);
+      });
+
+      // Purpose 4 (#1834): the vitals as 99-P1, U1, W1 and Q2 share the width; one Movement beside the light; Load at the
+      // foot by the level; the labels in small capitals; the two at-times lines; the book at Saves and none at Scores.
+      test('the vitals, scores, saves and load stand as page 99 draws them', async ({ page }) => {
+        await openPage(page, 'p1=savenotes&away=1');
+        await save(page, `player-page-figures-${at}`);
+        const [hp, ac, attack] = await page.locator('.player-page .vitals__tiles > .tile').evaluateAll((tiles) => tiles.map((t) => ({ y: t.getBoundingClientRect().y, width: t.getBoundingClientRect().width })));
+        expect(Math.abs(ac!.y - attack!.y)).toBeLessThanOrEqual(1);
+        if (phone) expect(ac!.y).toBeGreaterThan(hp!.y);
+        else {
+          expect(Math.abs(hp!.y - ac!.y)).toBeLessThanOrEqual(1);
+          expect(hp!.width / ac!.width).toBeCloseTo(1.9, 1);
+        }
+        const [light, movement, level, load] = await tops(page, { ...LIGHT, movement: '.page-movement', ...LEVEL, load: '.load-tile' });
+        expect(Math.abs(light!.y - movement!.y)).toBeLessThanOrEqual(1);
+        expect(movement!.x).toBeGreaterThan(light!.right);
+        if (phone) expect(load!.y).toBeGreaterThan(level!.y + level!.height);
+        else expect(Math.abs(load!.y - level!.y)).toBeLessThanOrEqual(1);
+        const rows = (selector: string) => page.locator(`.player-page ${selector} > .stat-tile`).evaluateAll((tiles) => Object.values(Object.groupBy(tiles, (t) => Math.round(t.getBoundingClientRect().y))).map((row) => row!.length));
+        expect(await rows('.score-row')).toEqual(size.width === 820 ? [6] : [3, 3]);
+        expect(await rows('.save-tiles')).toEqual(phone ? [3, 2] : [5]);
+        for (const label of await allOf(page.locator('.player-page :is(.stat-tile__label, .page-tile__label)'), { atLeast: 16 })) await expect(label).toHaveCSS('font-family', /Alegreya Sans SC/);
+        await expect(page.getByRole('button', { name: 'Saves rule' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Scores rule' })).toHaveCount(0);
+        await clean(page);
+        await page.getByRole('button', { name: /^Movement 120 paces/ }).click();
+        await expect(page.getByRole('dialog', { name: 'Movement' })).toContainText('In a fight: 40 paces.');
+        await page.screenshot({ path: `test-results/layout-screens/player-page-movement-${at}.png` });
+        await clean(page);
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Saves rule' }).click();
+        await expect(page.getByRole('dialog', { name: 'Saves' })).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/player-page-saves-rule-${at}.png` });
+        await clean(page);
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Put out Storm lantern' }).click();
+        await expect(page.getByRole('button', { name: 'Light Storm lantern' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+        await page.screenshot({ path: `test-results/layout-screens/player-page-put-out-${at}.png` });
+        await clean(page);
+      });
+
+      // Purpose 4 (#1834): figures that hold only at times grow their tiles; over the most, the words stand for the speed.
+      test('at-times lines, and a load over the most', async ({ page }) => {
+        await openPage(page, 'p1=saves&away=1');
+        await expect(page.locator('.player-page .save-tiles .stat-tile__at-times').first()).toBeVisible();
+        await save(page, `player-page-at-times-${at}`);
+        await clean(page);
+        await openPage(page, 'p1=heavy');
+        await expect(page.locator('.load-tile__level--over')).toBeVisible();
+        await save(page, `player-page-over-${at}`);
         await clean(page);
       });
 

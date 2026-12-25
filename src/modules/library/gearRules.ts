@@ -247,6 +247,9 @@ export const equipmentChapter = (sources: readonly RuleSource[], entriesOf?: Ent
 /** The adventuring chapter (97-P12, 97-G69), read as the equipment chapter is; the pack's rules on a pursuit stand last (`pursuitSection`). */
 export const adventuringChapter = (sources: readonly RuleSource[], entriesOf?: EntriesOf): ChapterPack[] => chapterOfMark(sources, 'adventuring', entriesOf);
 
+/** The rules on characters (PLT6), read as the equipment chapter is. */
+export const characterRules = (sources: readonly RuleSource[], entriesOf?: EntriesOf): ChapterPack[] => chapterOfMark(sources, 'character', entriesOf);
+
 /** One item of a list: its pack, and its value in each of its type's columns ('' where it has none). */
 export interface ListRow {
   key: string;

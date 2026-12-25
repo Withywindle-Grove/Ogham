@@ -24,8 +24,7 @@ import { PlayersSuggestionsContext } from './playersSuggestions.ts';
 import { PLAYERS_VOTE_WORDS, PlayersVoteContext } from './playersVote.ts';
 import { usePartRefusal } from './refusal.tsx';
 import { factName } from './SceneBand.tsx';
-import type { CharacterLightView } from './LightSection.tsx';
-import { lightState, type CharacterLight } from '../modules/expedition/lightPlay.ts';
+import { burning, tapOwnLight, type CharacterLightView } from './LightSection.tsx';
 import { PlayerNotesSheet } from './player/PlayerNotesSheet.tsx';
 import { QuestSheet } from './QuestSheet.tsx';
 import { CampaignRuleReader } from './RuleReader.tsx';
@@ -43,12 +42,6 @@ function LightRing({ dark }: { dark: boolean }) {
       <StatusIcon name="flame" size={30} />
     </span>
   );
-}
-
-/** The player's own light while it burns, else null: what a tap on Light puts out. The tile's glow is the whole group's. */
-function burning(own: CharacterLightView | null): CharacterLight | null {
-  const light = own?.light && own.light !== 'error' ? own.light : null;
-  return own && ['lit', 'low'].includes(lightState(light, own.now)) ? light : null;
 }
 
 /**
@@ -112,8 +105,7 @@ export function PlayersTopTiles({
 
   function onLight() {
     if (!ownLight?.ring) return view?.onOpen('light');
-    if (lit) void ownLight.douse(true);
-    else ownLight.ring.show('scene');
+    tapOwnLight(ownLight);
   }
 
   // The tap on Vote (SB15): the caller's player calls one of their group; anyone else hears why not.
