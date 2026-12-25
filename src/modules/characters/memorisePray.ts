@@ -6,7 +6,7 @@
 //   standingCut       the spell levels the penalty cuts, for the sheet and the rest (`afterRest`'s limits)
 //   lostBooksOf       which spells are out of reach with a lost or destroyed book, and whether every book is
 //   spellSheetView    Memorise's or Pray's levels after the penalty, each row's way and why its plus is refused
-import type { LevelCut } from './magicState.ts';
+import type { LevelCut } from './afterRest.ts';
 import { reverseAtOf, spellReverse } from './magicTabView.ts';
 import { prepareView, type PrepareLevel, type PrepareStep } from './magicView.ts';
 import type { PatronStanding } from './patronStanding.ts';

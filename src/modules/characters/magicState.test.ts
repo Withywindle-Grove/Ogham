@@ -22,7 +22,8 @@ import { createAppRegistry } from '../../app/commandRegistry.ts';
 import { runCommand, type CurrentUser } from '../../core/commands.ts';
 import { createFakeDb, type FakeWorld } from '../../testing/fakeDb.ts';
 import { undoChange } from '../../core/undo.ts';
-import { afterRest, castClosesFirstSpells, castSpell, chooseSpells, firstSpellsOpen, nextReady, readySpells, sameAsYesterday, setSpells, trimCasts, uncastSpell } from './magicState.ts';
+import { afterRest } from './afterRest.ts';
+import { castClosesFirstSpells, castSpell, chooseSpells, firstSpellsOpen, nextReady, readySpells, sameAsYesterday, setSpells, trimCasts, uncastSpell } from './magicState.ts';
 import { loadCharacterPlay } from './playState.ts';
 
 const registry = createAppRegistry();

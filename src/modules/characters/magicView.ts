@@ -2,13 +2,14 @@
 // dec-8-magic-first-cut.md; mp-1 to mp-5, mp-20, mm-1, mm-4, mm-5; mockups magic/04-magic-tab and 06-prepare-and-rest).
 // Pure: each function takes a character's state (character_play, read by readPlay) and the pack's facts as arguments
 // and returns plain data, so the screens compose them and work nothing out themselves. No words: names, sentences and
-// the pop-up's text are the screens'. Built on piece A's state (magicState.ts: readySpells, nextReady, afterRest),
+// the pop-up's text are the screens'. Built on piece A's state (magicState.ts: readySpells, nextReady) and afterRest.ts,
 // never a second copy of it.
 //   magicTabLevels    the Magic tab's ready spells, by level (piece B)
 //   prepareView       Prepare: each level's slots and steppers, Same as yesterday, chosen and ready kept apart (piece C)
 //   restRows          the GM's rest prompt: who is listed and what a tick does (piece D)
 //   refillUses        the uses a rest or the new day gives back, by `uses.per` (piece D)
-import { afterRest, castKey, entryKey, nextReady, readySpells, type RestLimits } from './magicState.ts';
+import { afterRest, type RestLimits } from './afterRest.ts';
+import { castKey, entryKey, nextReady, readySpells } from './magicState.ts';
 import type { CantripGroup } from './firstSpells.ts';
 import { preparedProblem, type CharacterPlay, type GroupRoom, type PreparedSpell } from './playState.ts';
 
@@ -349,7 +350,7 @@ export interface RestCharacter {
   play: Pick<CharacterPlay, 'prepared' | 'chosen' | 'spellsCast' | 'usesSpent'> & Partial<Pick<CharacterPlay, 'restedOnce'>>;
   /** Its spell slots a level (`slotsOf`). */
   slots: readonly number[];
-  /** What limits its rest (MP-2): the patron's penalty's cut levels, and whether an arcane caster's book is at hand. */
+  /** What limits its rest: the patron's penalty's cut levels (MP-2), and the spells of a lost book (#2204). */
   limits?: RestLimits;
   /** Its limited-use powers (the class's and kindred's `limitedAbilities`, and any trait's). */
   powers: readonly UsesPower[];
@@ -365,7 +366,7 @@ export function restRows(characters: readonly RestCharacter[]): RestRow[] {
     const caster = c.slots.some((n) => n > 0) || c.play.prepared.length > 0 || (c.play.chosen?.length ?? 0) > 0 || Object.keys(c.play.spellsCast).some((k) => k.startsWith('0:'));
     const restPowers = c.powers.filter((p) => perOf(p.refill) === 'rest' && p.uses > 0);
     if (!caster && restPowers.length === 0) return [];
-    const after = afterRest(c.play, c.limits);
+    const after = afterRest(c.play, c.limits, c.slots);
     return [
       {
         characterId: c.id,
