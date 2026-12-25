@@ -101,6 +101,8 @@ for (const size of SIZES) {
         await foot.getByRole('button', { name: 'Clear' }).click();
         await expect(foot).toHaveCount(0);
         await expect(map.locator('.gm-map__line--now')).toHaveCount(0);
+        // The map takes the foot's place a moment after it goes, and the marker moves with it (30 px at 1440).
+        await expect.poll(() => box(playersMarker(page))).toEqual(marker);
 
         await dragMarker(page, INTO_THE_DARK, false, playersMarker(page));
         await foot.getByRole('button', { name: 'Suggest to Caller' }).click();

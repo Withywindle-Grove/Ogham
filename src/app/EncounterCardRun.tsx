@@ -105,6 +105,7 @@ export function EncounterLoop({
   onAddXp,
   onEnd,
   onReopened,
+  whileUndoing,
   refresh,
   children,
 }: {
@@ -132,6 +133,8 @@ export function EncounterLoop({
   onEnd: (card: WaitingCard, last: { xp?: XpToAdd; said?: true }) => Promise<boolean>;
   /** The Undo of its last give brought the encounter back: what its end took from the players is shown again. */
   onReopened?: (card: WaitingCard) => void;
+  /** Runs the Undo of a give, from its tap until the encounter it ended is back. */
+  whileUndoing?: (undo: () => Promise<unknown>) => Promise<void>;
   /** Changes when the log changes, so the answers are read again (an Undo from the log or a toast). */
   refresh: unknown;
   children: (parts: EncounterLoopParts) => ReactNode;
@@ -245,7 +248,7 @@ export function EncounterLoop({
       onChanged={changed}
     />
   ) : null;
-  const { treasureFor, sheets } = useEncounterTreasure({ db, user, campaignId, cards, tables, setting, refresh, placeOf, onReopened });
+  const { treasureFor, sheets } = useEncounterTreasure({ db, user, campaignId, cards, tables, setting, refresh, placeOf, onReopened, whileUndoing });
   const rules = useMemo(() => encounterRulesOf(setting), [setting]);
   const toResolve = resolving === null ? undefined : ((cards ?? []).find((c) => c.encounter.id === resolving) ?? (ending?.encounter.id === resolving ? ending : undefined));
   // Its card gone another way (another device, Notices): an Undo that brings the card back doesn't open Resolve again.
