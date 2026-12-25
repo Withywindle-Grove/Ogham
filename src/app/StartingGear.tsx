@@ -161,7 +161,7 @@ export function StartingGear({
    * patronGarb.ts; null or left out without a patron. Given once, as the Given group is; a changed patron's garb is
    * taken back out and the new one's put in when the step next opens.
    */
-  patronGarb?: { id: string; name: string; itemIds: string[]; words: Map<string, string> } | null;
+  patronGarb?: { id: string; name: string; said: string; itemIds: string[]; words: Map<string, string> } | null;
   /** The character's creation record; what's spent and bought is saved into it. */
   creation: Record<string, unknown>;
   title: string;
@@ -1148,7 +1148,7 @@ export function StartingGear({
               source={sourceOf(entry)}
               picked
               given
-              onPick={() => refuse(`${entry.name} is your patron's holy garb, given free: it stays in the pack.`)}
+              onPick={() => refuse(`${entry.name} is your ${patronGarb.said}'s holy garb, given free: it stays in the pack.`)}
             />
           ))}
         </FoldedGroup>

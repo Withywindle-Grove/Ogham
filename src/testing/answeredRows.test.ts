@@ -18,6 +18,7 @@ import { DUNGEON_TURN_ROW_CASES } from './answeredRows/dungeonTurn.ts';
 import { PLAYER_MARK_ROW_CASES } from './answeredRows/playerMarks.ts';
 import { SCENE_SUGGESTION_ROW_CASES } from './answeredRows/sceneSuggestions.ts';
 import { SCENE_VOTE_ROW_CASES } from './answeredRows/sceneVotes.ts';
+import { CHARACTER_SWITCH_ROW_CASES } from './answeredRows/characterSwitches.ts';
 import { SENT_HOOK_ROW_CASES } from './answeredRows/sentHooks.ts';
 import { PICTURE_ROW_CASES } from './answeredRows/pictures.ts';
 import { rowWorld, type RowCase } from './answeredRows.ts';
@@ -25,6 +26,7 @@ import { rowWorld, type RowCase } from './answeredRows.ts';
 const CASES: RowCase[] = [
   ...SCENE_SUGGESTION_ROW_CASES,
   ...SCENE_VOTE_ROW_CASES,
+  ...CHARACTER_SWITCH_ROW_CASES,
   ...SENT_HOOK_ROW_CASES,
   ...PICTURE_ROW_CASES,
   ...PLAYER_MARK_ROW_CASES,

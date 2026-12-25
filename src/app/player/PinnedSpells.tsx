@@ -152,7 +152,9 @@ export function PinnedSpells({
           facts={facts}
           choice={choiceOf(shown)}
           spell={shown.spell}
-          onCast={shown.ready && shown.castLevel !== null ? (reversed) => cast(shown, { reversed }) : null}
+          // The Player tab keeps the count in words (99-P19) until question 6 of specs/magic-tab.md is answered.
+          cast={shown.ready ? { kind, castings: shown.atWill ? null : { left: shown.left, times: shown.times }, onCast: (reversed) => cast(shown, { reversed }) } : null}
+          countInWords
           memorisedReversed={shown.ready && !!shown.castReversed}
           staysReady={shown.ready && !!(shown.atWill || shown.usesPerDay)}
           onClose={() => setOpen(null)}
@@ -183,7 +185,6 @@ export function LightSpellSheet({ db, user, input, spell, onClose }: { db: Db; u
       facts={facts}
       choice={facts.choiceOf(spell, level, facts.packSpells.has(spell))}
       spell={spell}
-      onCast={null}
       onClose={onClose}
       onChanged={onChanged}
     />

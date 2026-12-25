@@ -252,6 +252,8 @@ export const LOG_RECORD: LogRecordRow[] = [
     event('character.archive', 'actors', 'actor-moss', { status: 'active' }, { status: 'archived' })),
   row('character.restore', playerReads, 'Priya restored Moss.',
     event('character.restore', 'actors', 'actor-moss', { status: 'archived' }, { status: 'active' })),
+  row('character.die', playerReads, 'Moss has died.',
+    event('character.die', 'actors', 'actor-moss', { status: 'active' }, { status: 'dead' })),
   row('character.delete', gmReads, 'You deleted Sedge for good.',
     event('character.delete', 'actors', 'actor-sedge', { status: 'archived' }, { status: 'deleted' })),
   row('character.assignCompany', playerReads, 'You put Wren in Lantern Wardens.',

@@ -46,6 +46,10 @@
   --book-label: #b5482c; /* a stat block's labels and an entry's name (cr-c2, cef-2): brick in light, a rose brick in dark (cef-11) */
   --book-subhead: var(--ink); /* the book format's sub-headings (finding 1 of page 70): ink in light, muted in dark */
   --book-band: #efefef; /* a book table's alternate rows (ds-8, dec-10 S3): ink 7% over the pop-up */
+  --open-book-band: #d9e8d3; /* the green band over a part of a book's page (104-G3) */
+  --open-book-shade: rgb(60 40 20 / 20%); /* the fold between two pages, and its edge */
+  --open-book-shade-faint: rgb(60 40 20 / 5%);
+  --open-book-fold-line: transparent;
   --scrim: rgb(0 0 0 / 35%);
   --fog: #3b332b; /* the players' map's fog (82-2 P, 82-6; #959): the same in light and dark, it is painted on the map's picture */
   /* What the GM's dungeon map draws over a map's picture (97-G60 to G64; #1792): the picture is the same in light and
@@ -111,6 +115,31 @@
   --neutral-5: #8a8886;
   --neutral-6: #5c5b58;
   --neutral-7: #191714;
+  /* the Magic tab (MGT4, #2131; page 104, approved 2026-12-24): the red of disfavour and of a lost book, an icon or an
+     edge and never words; the pale band behind an open book's headings */
+  --disfavour: #a81c1c;
+  --open-book-band: #d9e8d3;
+  /* the six spell books' covers, each with its shaded edge, their gold symbol, their brass and their leaves (104-D7,
+     104-D10): the same in light and dark. scripts/draw-book-covers.mjs draws the pictures from these */
+  --cover-moss: #5d6f5b;
+  --cover-moss-edge: #45543f;
+  --cover-slate: #566a78;
+  --cover-slate-edge: #3f505c;
+  --cover-russet: #7d5450;
+  --cover-russet-edge: #5f3e3a;
+  --cover-umber: #7a6450;
+  --cover-umber-edge: #5c4a39;
+  --cover-plum: #6b5d70;
+  --cover-plum-edge: #504554;
+  --cover-iron: #62676b;
+  --cover-iron-edge: #494e52;
+  --cover-gold: #cbb27c;
+  --cover-brass: #b59d6b;
+  --cover-brass-side: #91794a;
+  --cover-brass-end: #7d683e;
+  --cover-leaves: #e4dac3;
+  --cover-leaves-end: #c9bda0;
+  --cover-leaves-line: #a99c7c;
   /* embers (loop 9a, RC-5; mt-23, mt-25; 84-M): a casting left glows in the caster chip's colour, its core on the
      glow's pale heart and middle. Divine's core is the lit-light glow's 3:1 gold (st-10), a shade under 84-M's drawn one */
   --ember-arcane: #3a78c2;
@@ -123,6 +152,10 @@
   --ember-plain: #2f7a5a;
   --ember-plain-heart: #e2f4ea;
   --ember-plain-glow: #8fcfae;
+  /* the level tile's edge, bar and glow (#1842; ptb-26; 99-P25, 99-P26): blue while something is still needed, gold when
+     the level can be taken; 3:1 on the tile as a graphic */
+  --level-waits: #2f5d7c;
+  --level-ready: #b97f1c;
   --moon: #5b6b85; /* the time diagram's moon; its sun is the lit-light glow (#1654; page 97) */
 
   /* Spacing scale: space-1…space-8 = 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64. No other values. */
@@ -210,6 +243,10 @@
   --popup-width-min: 440px;
   --popup-width-max: 720px;
   --popup-width-list: 800px; /* the GM's list of statuses (97-G77): its time row on one line */
+  /* The Open book (page 104, 104-G1 to G3; MGT13): its size, and where the fold between its two pages lies. */
+  --open-book-width: 1000px;
+  --open-book-height: 640px;
+  --open-book-fold: 264px;
   /* The widest centred card (the picture pop-up, mc-43). */
   --card-widest: 1120px;
   /* A place in town's left column in two columns (the picture, then the keeper's box; page 19 TW2), scaled with the
@@ -217,6 +254,9 @@
   --sheet-side-column: calc(320px * var(--text-scale, 1));
   /* An encounter table's page (sf-14; page 44, ET1): its tapped table, capped so a row's range and words stay close. */
   --tapped-table-max: 640px;
+  /* The spell books' pop-up (page 104, 104-D1, D2): one book in one column, two or more in two. */
+  --spell-book-width: 520px;
+  --spell-books-width: 880px;
 
   /* Tap targets */
   --tap: 44px;
@@ -336,6 +376,8 @@
     --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
     --book-subhead: var(--muted);
     --book-band: #36312a;
+    --open-book-band: #2c3a2a;
+    --open-book-fold-line: var(--rule);
     --scrim: rgb(0 0 0 / 55%);
     /* a level the app draws (crosshatch-maps CM2, #1861; page 98): one dark ground for the GM and the players */
     --map-ground: #1f1b16;
@@ -383,6 +425,9 @@
     --neutral-5: #827d74;
     --neutral-6: #aea99e;
     --neutral-7: #f1eadc;
+    /* the Magic tab (MGT4; page 104): the red of disfavour, and the open book's band */
+    --disfavour: #ea5a4c;
+    --open-book-band: #2c3a2a;
     /* embers (RC-5; 84-M1d): the cores lighter in dark, the glows the same */
     --ember-arcane: #6fa6e4;
     --ember-arcane-heart: #e6f1ff;
@@ -396,6 +441,8 @@
     /* the raised tile and the time diagram's moon (#1654; 97-G1 dark) */
     --tile-fill: color-mix(in srgb, var(--ink) 11%, var(--page));
     --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
+    --level-waits: #8db4d0;
+    --level-ready: #e6ba66;
     --moon: #dfe5ef;
   }
 }
@@ -441,6 +488,8 @@
   --book-label: #e9877c; /* a rose brick, apart from the copper accent (cef-11) */
   --book-subhead: var(--muted);
   --book-band: #36312a;
+  --open-book-band: #2c3a2a;
+  --open-book-fold-line: var(--rule);
   --scrim: rgb(0 0 0 / 55%);
   /* a level the app draws (crosshatch-maps CM2, #1861; page 98): one dark ground for the GM and the players */
   --map-ground: #1f1b16;
@@ -488,6 +537,9 @@
   --neutral-5: #827d74;
   --neutral-6: #aea99e;
   --neutral-7: #f1eadc;
+  /* the Magic tab (MGT4; page 104): the red of disfavour, and the open book's band */
+  --disfavour: #ea5a4c;
+  --open-book-band: #2c3a2a;
   /* embers (RC-5; 84-M1d): the cores lighter in dark, the glows the same */
   --ember-arcane: #6fa6e4;
   --ember-arcane-heart: #e6f1ff;
@@ -501,5 +553,7 @@
   /* the raised tile and the time diagram's moon (#1654; 97-G1 dark) */
   --tile-fill: color-mix(in srgb, var(--ink) 11%, var(--page));
   --shadow-tile: 0 2px 8px rgb(0 0 0 / 45%);
+  --level-waits: #8db4d0;
+  --level-ready: #e6ba66;
   --moon: #dfe5ef;
 }

@@ -25,7 +25,7 @@ const ASH_ALIGNMENT = 'Reed-sworn';
 const PARTS = ['sheets', 'alignments', 'field_definitions', 'companies', 'sheet_changes', 'treasure_switches'] as const;
 
 const SHEET_COLUMNS =
-  'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at';
+  'id, campaign_id, owner_type, owner_user_id, approval, status, name, level, hp_current, hp_max, backstory, notes, fields, portrait_asset_id, company_id, classes, race_ref, creation, weapon_skills, expertise, spell_book, edited_fields, bonus_hp, bonus_hp_source, bonus_hp_until_rest, bonus_hp_ends_at, spell_books(id, name, state, spells, place), spell_failures(spell, again_at_level)';
 const FIELD_COLUMNS = 'id, campaign_id, key, label, type, choices, field_group, sort_order, show_on_card, hidden, created_at, fill, required, from_list';
 const CHANGE_COLUMNS = 'id, campaign_id, actor_id, requester_id, field, label, from_value, to_value, status, reason, answered_at, created_at, version';
 
@@ -84,6 +84,9 @@ beforeAll(async () => {
   await change(world.wrenId, world.playerA.id, 'Grit', '2026-12-02T10:00:00Z');
   await change(world.ashId, world.playerB.id, 'Muscle', '2026-12-01T11:00:00Z');
   must(await world.admin.from('actors').update({ carrying_treasure: true }).eq('id', world.wrenId).select('id'));
+  // A book and a failed spell (#996): each sheet carries both.
+  must(await world.admin.from('actors').update({ spell_book: ['glimmer'] }).in('id', [world.wrenId, world.ashId]).select('id'));
+  for (const actor of [world.wrenId, world.ashId]) await insert('spell_failures', { actor_id: actor, spell: 'mud-wink', again_at_level: 5 });
 }, 300_000);
 
 afterAll(async () => {

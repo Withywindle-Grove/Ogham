@@ -233,7 +233,7 @@ export type NotificationsAt = 'menu' | Extract<PlayersNotice, { kind: 'hook' | '
  * The Notifications menu (97-P23): a row for each notice put away, its tap the same details as the tile. `others`: the
  * Player tab's own notices, still in that tab's sheet (#1670), one row that goes there.
  */
-export function NotificationsPopUps({ view, at, setAt, others, onOthers }: { view: PlayersNoticesView; at: NotificationsAt; setAt: (at: NotificationsAt) => void; others: number; onOthers: () => void }): ReactNode {
+export function NotificationsPopUps({ view, at, setAt, others, onOthers, othersTitle = 'On the Player tab' }: { view: PlayersNoticesView; at: NotificationsAt; setAt: (at: NotificationsAt) => void; others: number; onOthers: () => void; /** That row's words, where the Player tab itself opens the menu (#1833). */ othersTitle?: string }): ReactNode {
   if (at === null) return null;
   const close = () => setAt(null);
   if (at !== 'menu') {
@@ -281,7 +281,7 @@ export function NotificationsPopUps({ view, at, setAt, others, onOthers }: { vie
           ))}
           {others > 0 && (
             <ListRow
-              title="On the Player tab"
+              title={othersTitle}
               sub={noticesWords(others)}
               onOpen={() => {
                 close();

@@ -129,6 +129,9 @@ beforeAll(async () => {
   // A suggestion Player A sent and passed on, and their own mark of putting it away (#1661).
   const suggestion = (must(await world.admin.from('scene_suggestions').insert({ campaign_id: c, player_user_id: world.playerA.id, actor_id: world.wrenId, kind: 'wait', wait_for: 'dusk', to_gm: true, passed_by: world.playerA.id, passed_at: new Date().toISOString() }).select('id').single()) as { id: string }).id;
   must(await world.admin.from('scene_suggestions_put_away').insert({ campaign_id: c, suggestion_id: suggestion, by_user_id: world.playerA.id, by_gm: false }).select('id'));
+  // Player A's request to switch characters, which the GM refused (#1827).
+  const switchAsked = { campaign_id: c, player_user_id: world.playerA.id, actor_id: world.wrenId, expedition_id: expedition, status: 'refused', answered_by: world.gm.id, answered_at: new Date().toISOString() };
+  gmRows.character_switches = { id: (must(await world.admin.from('character_switches').insert(switchAsked).select('id').single()) as { id: string }).id, link: 'answered_by' };
   // A creature's picture shown to the party (#1664), put in as the GM's; Player A put it away.
   const copy = (must(await world.admin.from('assets').insert({ campaign_id: c, kind: 'mapView', visibility: 'gm' }).select('id').single()) as { id: string }).id;
   const pack = (must(await world.admin.from('packs').insert({ owner_user_id: world.gm.id, campaign_id: c, name: 'Reedmouth homebrew', kind: 'homebrew' }).select('id').single()) as { id: string }).id;
@@ -136,6 +139,8 @@ beforeAll(async () => {
   gmRows.picture_shows = { id: (must(await world.admin.from('picture_shows').insert(shown).select('id').single()) as { id: string }).id, link: 'created_by' };
   const closed = await a.rpc('put_picture_away', { campaign: c, players_copy: copy });
   if (closed.error) throw closed.error;
+  // The GM put away the note on what Player A added (#1825).
+  must(await world.admin.from('added_note_marks').insert({ campaign_id: c, player_user_id: world.playerA.id, through_seq: 7 }).select('id'));
 }, 300_000);
 
 afterAll(async () => {
@@ -180,6 +185,8 @@ describe('deleting an account keeps every row it is linked to', () => {
     expect(await own('scene_suggestions', 'wait_for, player_user_id, passed_by')).toEqual([{ wait_for: 'dusk', player_user_id: null, passed_by: null }]);
     expect(await own('scene_suggestions_put_away', 'by_gm, by_user_id')).toEqual([{ by_gm: false, by_user_id: null }]);
     expect(await own('picture_put_aways', 'undone, player_user_id')).toEqual([{ undone: false, player_user_id: null }]);
+    expect(await own('character_switches', 'status, player_user_id, answered_by')).toEqual([{ status: 'refused', player_user_id: null, answered_by: world.gm.id }]);
+    expect(await own('added_note_marks', 'through_seq, player_user_id')).toEqual([{ through_seq: 7, player_user_id: null }]);
   });
 
   it("after that player's deletion, the GM's Undo of an earlier change to their character still works", async () => {

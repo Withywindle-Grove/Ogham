@@ -59,6 +59,9 @@ const FOCUS_CALLS: Record<string, number> = {
   // close) back to the control that opened it on every close where focus fell to the page: a control the person had
   // tapped or tabbed to, so never a field the cursor wasn't in already.
   '/src/ui/Dialog.tsx': 4,
+  // The open book on a phone (#2135): a section opens in the contents' place, so the button tapped has gone: on to the
+  // way back, and from there to the section that was read; both buttons, only after the tap.
+  '/src/ui/OpenBook.tsx': 1,
   // ⋯ back to its button as its small panel closes on Escape: a button (the Sheet's is the Dialog's own rule now). And
   // (audit fix 3c on #85) the panel's first item when ⋯ is opened from the keyboard: a menu button or link, never a field.
   '/src/ui/MoreMenu.tsx': 2,
