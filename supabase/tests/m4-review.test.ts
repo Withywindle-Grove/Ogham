@@ -211,6 +211,8 @@ describe('the triggers on inventory lines', () => {
       // which reads the block it leaves empty.
       { name: 'empty_undone_charges', timing: 'before' },
       { name: 'guard_charges', timing: 'before' },
+      // KM1 (#1869): only the two commands, a split and an Undo write a thing's conditions. It reads no other column.
+      { name: 'guard_conditions', timing: 'before' },
       { name: 'guard_lines_from_players', timing: 'before' },
       // #1995: an unidentified item's count is the GM's; after copy_item_details (which makes the face) and guard_charges
       // (which sets a player's own add shown where the setting shows charges).
