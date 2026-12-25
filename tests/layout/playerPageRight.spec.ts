@@ -129,7 +129,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await clean(page);
       });
 
-      // Purpose 4: what each tile opens, and a sheet opened from inside one keeps its form and stands over it.
+      // Purpose 4: what each tile opens. (A pop-up opened from inside a book: playerPageDetails.spec.ts, its link.)
       test('the sheets the tiles open', async ({ page }) => {
         await openPage(page, 'p1=skills&pinned=1');
         for (const [parent, name, dialog] of [['Character', 'Skills', 'Skills'], ['Character', 'Abilities', 'Abilities'], ['Character', 'Details', 'Details'], ['Domain', 'Purse', /coin$/], ['Rules', 'Notes', 'Notes'], ['Rules', 'Reference', 'Reference']] as const) {
@@ -138,16 +138,6 @@ for (const scheme of ['light', 'dark'] as const) {
           await expect(page.getByRole('dialog', { name: dialog })).toBeVisible();
           await save(page, `player-right-sheet-${name.toLowerCase()}-${at}`);
           await clean(page);
-          if (name === 'Details') {
-            await page.getByRole('dialog').getByRole('button', { name: /^Class: / }).click();
-            const inner = page.getByRole('dialog', { name: 'Lantern Warden' });
-            await expect(inner).toBeInViewport({ ratio: 1 });
-            await save(page, `player-right-sheet-class-${at}`);
-            await clean(page);
-            await page.keyboard.press('Escape');
-            await expect(inner).toHaveCount(0);
-            await expect(page.getByRole('dialog', { name: 'Details' })).toBeVisible();
-          }
           await page.keyboard.press('Escape');
           await expect(page.getByRole('dialog')).toHaveCount(0);
         }

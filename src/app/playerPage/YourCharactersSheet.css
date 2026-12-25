@@ -1,0 +1,90 @@
+/* Your characters, the pop-up (#1847; page 99, 99-P30, P31, Q18). Tokens only (hard rule 7). */
+.your-characters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.your-characters__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: var(--line-selected) solid transparent;
+  border-radius: var(--radius-card);
+  background: var(--tile-fill);
+  box-shadow: var(--shadow-tile);
+}
+
+.your-characters__row--now {
+  border-color: var(--ink);
+}
+
+.your-characters .portrait {
+  color: var(--ink);
+}
+
+.your-characters__who {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.your-characters__name {
+  font-size: var(--text-20);
+  font-weight: var(--weight-book-name);
+}
+
+.your-characters__line {
+  color: var(--muted);
+  font-size: var(--text-14);
+}
+
+.your-characters__now {
+  color: var(--muted);
+}
+
+.your-characters__waits {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--info);
+}
+
+.your-characters__act {
+  flex: none;
+  align-self: center;
+  min-inline-size: calc(3 * var(--tap));
+  /* At the right where it wraps under the name (larger text on a phone). */
+  margin-inline-start: auto;
+}
+
+/* A phone: who waits stands under the name, the words at the left and Take back at the right (99-Q18). */
+@media (max-width: 599px) {
+  .your-characters__row {
+    column-gap: var(--space-2);
+  }
+
+  .your-characters .portrait {
+    inline-size: var(--tap-step);
+    block-size: var(--tap-step);
+  }
+
+  .your-characters__act {
+    min-inline-size: 0;
+  }
+
+  .your-characters__row--waits > .your-characters__who {
+    flex-basis: calc(100% - var(--tap-step) - var(--space-2));
+  }
+
+  .your-characters__row--waits > .your-characters__waits {
+    margin-inline-end: auto;
+  }
+}

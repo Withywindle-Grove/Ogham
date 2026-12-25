@@ -2579,6 +2579,13 @@ if (p1Page && p1Head) {
   // &points=1|messy (#1844; layoutPlayerPage.ts): skill points on the class, for Edit.
   const pointsFlag = new URLSearchParams(window.location.search).get('points');
   if (pointsFlag === '1' || pointsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addPoints(world, { character: p1Id, flag: pointsFlag });
+  // &parts=1|messy (#1845; layoutPlayerPage.ts): something in every part of Edit.
+  const partsFlag = new URLSearchParams(window.location.search).get('parts');
+  if (partsFlag === '1' || partsFlag === 'messy') (await import('./layoutPlayerPage.ts')).addParts(world, { character: p1Id, fenPack, flag: partsFlag });
+  // &switch=1|waiting|dead|messy (#1847; layoutSwitches.ts): the player's other characters, for Your characters; with &away=1.
+  const ownSwitchFlag = new URLSearchParams(window.location.search).get('switch');
+  const ownSwitchPage = ownSwitchFlag ? await import('./layoutSwitches.ts') : null;
+  if (ownSwitchPage?.isOwnFlag(ownSwitchFlag)) await ownSwitchPage.addOwnCharacters(world, { gm, player: sam, character: p1Id, flag: ownSwitchFlag });
   // &left=ten|uses|long|popup|popuplong with ?p1=spells (#1835; layoutPlayerLeft.ts): what stands at the left of the ?new=player page.
   const leftFlag = new URLSearchParams(window.location.search).get('left');
   const leftPage = leftFlag ? await import('./layoutPlayerLeft.ts') : null;
@@ -2590,6 +2597,10 @@ if (p1Page && p1Head) {
   const detailsFlag = new URLSearchParams(window.location.search).get('details');
   const detailsPage = detailsFlag ? await import('./layoutDetails.ts') : null;
   if (detailsPage?.isDetailsFlag(detailsFlag)) detailsPage.addDetails(world, { actor: p1Id, flag: detailsFlag });
+  // &reference=1|long with ?p1=details (#1840; layoutReference.ts): the ?new=player page's Reference book.
+  const referenceFlag = new URLSearchParams(window.location.search).get('reference');
+  const referencePage = referenceFlag ? await import('./layoutReference.ts') : null;
+  if (referencePage?.isReferenceFlag(referenceFlag)) referencePage.addReference(world, { gm, campaign: String(world.tables.actors.find((a) => a.id === p1Id)!.campaign_id), flag: referenceFlag });
   // &trapped=1|two|bare (#1697; 97-P36; layoutTrapAlert.ts): a trap caught him; `two`, and his player's other character;
   // `bare`, with no damage and no effect.
   const trapped = new URLSearchParams(window.location.search).get('trapped');
@@ -4229,6 +4240,10 @@ if (timerFlag) (await import('./layoutTimer.ts')).addTimer(world, campaign, time
 // &added=1|spent|points|long|many (#1843; layoutAddedNotes.ts).
 const addedFlag = new URLSearchParams(window.location.search).get('added');
 if (addedFlag) await (await import('./layoutAddedNotes.ts')).addAddedNotes(world, { campaign, gm, sam, wren, flag: addedFlag });
+
+// &asks=1|long (#1847; layoutSwitches.ts): a player asks to play another character, for the GM's Scene.
+const asksFlag = new URLSearchParams(window.location.search).get('asks');
+if (asksFlag) await (await import('./layoutSwitches.ts')).addAsks(world, { campaign, player: sam, flag: asksFlag });
 
 const people: Record<string, string> = { gm, player: sam, new: jo };
 const as = new URLSearchParams(window.location.search).get('as');
