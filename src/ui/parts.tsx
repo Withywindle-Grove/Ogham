@@ -1703,6 +1703,14 @@ export function SkillGrid({ skills, onOpen }: { skills: { key: string; name: str
   );
 }
 
+/** One part of a figure's breakdown. */
+export interface BreakdownRow {
+  label: string;
+  value: string;
+  /** Typed in Edit, or the setting's own figure under it, which reads quietly (99-P35). Either may be words, so it wraps. */
+  typed?: 'over' | 'given';
+}
+
 /**
  * A figure's breakdown in its pop-up (sr-8): one row per part, its name and its number ("Melee · STR +0 · 19"); with
  * descending AC the to-hit row (the d20 roll needed by the target's AC, the printed sheet's matrix); then where it
@@ -1717,7 +1725,7 @@ export function Breakdown({
   ending,
   empty,
 }: {
-  rows?: { label: string; value: string }[];
+  rows?: BreakdownRow[];
   lines?: readonly string[];
   toHit?: { ac: number; roll: number }[] | null;
   ending?: string;
@@ -1729,7 +1737,7 @@ export function Breakdown({
       {rows.length > 0 ? (
         <dl className="breakdown">
           {rows.map((row) => (
-            <div key={row.label} className="breakdown__row">
+            <div key={row.label} className={row.typed ? `breakdown__row breakdown__row--${row.typed}` : 'breakdown__row'}>
               <dt>{row.label}</dt>
               <dd>{row.value}</dd>
             </div>
@@ -1893,9 +1901,10 @@ export function ScoreRow({ scores, onOpen, across = 3 }: { across?: number; scor
  * breakdown sheet. Under a figure, a line a bonus that holds at times (`atTimes`, pp-24), heard in the tile's label
  * ("Fever 13, 11 against venom"); only the labels set the columns, so a long at-times line never drops the row from
  * five across (ruling 7: it breaks inside a word instead). `across`: fewer to a row, from the start (three on the Player
- * page's phone and with larger text, 99-Q2).
+ * page's phone and with larger text, 99-Q2). `setting`: the setting's own figure under one typed in Edit, "setting 11"
+ * (99-P35).
  */
-export function SaveRow({ saves, onOpen, across = 5 }: { across?: number; saves: { key: string; short: string; name: string; value: string; atTimes?: readonly AtTimesLine[] }[]; onOpen: (key: string) => void }) {
+export function SaveRow({ saves, onOpen, across = 5 }: { across?: number; saves: { key: string; short: string; name: string; value: string; setting?: string; atTimes?: readonly AtTimesLine[] }[]; onOpen: (key: string) => void }) {
   const { ref, style } = useTileColumns(
     saves.map((s) => s.short),
     across,
@@ -1908,9 +1917,10 @@ export function SaveRow({ saves, onOpen, across = 5 }: { across?: number; saves:
           small
           label={save.short}
           value={save.value}
+          {...(save.setting === undefined ? {} : { caption: `setting ${save.setting}` })}
           atTimes={save.atTimes}
           onTap={() => onOpen(save.key)}
-          tapLabel={`${save.name} ${save.value}${atTimesHeard(save.atTimes)}: where it comes from`}
+          tapLabel={`${save.name} ${save.value}${save.setting === undefined ? '' : `, setting ${save.setting}`}${atTimesHeard(save.atTimes)}: where it comes from`}
         />
       ))}
     </div>

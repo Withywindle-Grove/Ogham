@@ -1,13 +1,13 @@
 ---
 status: written 2026-12-22 by `/to-spec`, typed by Francis (20:56 UTC). Sitting B, 2026-12-22 21:03 to 21:15 UTC: Francis answered questions 1 to 4; the test seams (question 5) are Claude's reading. Tickets filed 2026-12-22
 loop: the Player tab
-rulings: `docs/design/rulings/player-tab-2026-12-22.md` (ptb-1 to ptb-27; ptb-28: `docs/09-new/claude-project-thread-683r3t.md`). Read with it: gms-1 to gms-5 (`scene-gm-status-2026-12-22.md`), ps-2a and ps-5, lu-1, lu-13 to lu-15 and lu-20, #1737 ("Yes, the GM approves", 2026-12-22)
+rulings: `docs/design/rulings/player-tab-2026-12-22.md` (ptb-1 to ptb-27; ptb-28: `docs/09-new/claude-project-thread-683r3t.md`; ptb-29: `docs/09-new/claude-project-thread-l1d18a.md`). Read with it: gms-1 to gms-5 (`scene-gm-status-2026-12-22.md`), ps-2a and ps-5, lu-1, lu-13 to lu-15 and lu-20, #1737 ("Yes, the GM approves", 2026-12-22)
 intent: none of its own; the sitting opened on Francis's words of 2026-12-22 and the feedback of the game of 2026-12-20 (private notes repository, `scratch/player-tab-design/`)
-mockups: `docs/design/mockups/december/99-player-tab-sitting-a.html` (page 99). Francis approved the tablet frames on 2026-12-22 from 18:02 to 20:47 UTC, and the other sizes at 20:39 UTC. He approved 99-P35 at 21:15 UTC. 99-Q20 and Q21 are by Claude. 99-P2, P10 and P11 were shown and have no yes of their own
+mockups: `docs/design/mockups/december/99-player-tab-sitting-a.html` (page 99). Francis approved the tablet frames on 2026-12-22 from 18:02 to 20:47 UTC, and the other sizes at 20:39 UTC. He approved 99-P35 at 21:15 UTC. He approved 99-P36 on 2026-12-25. 99-Q20, Q21 and Q22 are by Claude. 99-P2, P10 and P11 were shown and have no yes of their own
 migrations: five, PM1 to PM5 below. Each is built and tested on the PC (Home One)
 order: starts after the new Scene (`docs/specs/scene-build.md`, PR 1718) is on `main`
 go-live: after the pack work in "Order and go-live"
-tickets: #1824 to #1851 (filed 2026-12-22, after Francis approved the breakdown at 22:29 UTC; native blocked-by links; each a sub-issue of #1819), with #750 from an earlier loop. By row: PLT1 #1824; PLT2 #1833, #1834; PLT3 #1835, #1836; PLT4 #1837; PLT5 #1838, #750; PLT6 #1829, #1830; PLT7 #1839, #1840; PLT8 #1828, #1841; PLT9 #1842; PLT10 #1825, #1843; PLT11 #1826, #1844, #1845, #1846; PLT12 #1827, #1847; PLT13 #1848 to #1851; pack work #1831, #1832. Home One: #1824 to #1828
+tickets: #1824 to #1851 (filed 2026-12-22, after Francis approved the breakdown at 22:29 UTC; native blocked-by links; each a sub-issue of #1819), with #750 from an earlier loop. By row: PLT1 #1824; PLT2 #1833, #1834; PLT3 #1835, #1836; PLT4 #1837; PLT5 #1838, #750, #2210 (filed 2026-12-25; before #1850); PLT6 #1829, #1830; PLT7 #1839, #1840; PLT8 #1828, #1841; PLT9 #1842; PLT10 #1825, #1843; PLT11 #1826, #1844, #1845, #1846; PLT12 #1827, #1847; PLT13 #1848 to #1851; pack work #1831, #1832. Home One: #1824 to #1828
 ---
 
 # Spec: the Player tab
@@ -210,6 +210,7 @@ A player who casts spells must scroll to find them, because the six scores take 
 - **A chance reads as a percent** here, on the pinned tile and in Edit, also where the book rolls another die: the chance rounded to the nearest whole percent. A skill whose chance is not fixed (it depends on a target the GM sets) keeps the pack's own form.
 - **Readers of a skill's chance that change:** the pinned tile, this sheet, Edit's Skills. **Those that keep the pack's form** (CS-5a): the full sheet, creation, the level-up preview, the log, the Scene's rule reader, the GM's screens. The ticket searches again, and lists each one it finds.
 - **An ability not gained yet** is muted, with "At level N" at the right side.
+- **An ability with uses** has its marks on its page (`UseDots`; 99-P36, 99-Q22; ptb-29). A tap on a ring gives one use back; a tap on a green mark spends one. Past five uses, the two counts are tapped the same way. The book stays open and the marks follow at once. The left's pop-up is unchanged (PLT3).
 - The text is in the book's format where the pack writes blocks. #750 (an ability in book format) lands first or in this ticket.
 
 ### PLT6: the pack format

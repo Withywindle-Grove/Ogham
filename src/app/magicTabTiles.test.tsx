@@ -68,7 +68,8 @@ async function caster(
     chosen = null,
     books = [],
     bookRule = null,
-  }: { roll?: boolean; chosen?: { spell: string; level: number }[] | null; /** The spell books' rows (#998). */ books?: { name: string; state: string | null; spells: string[] }[]; /** The campaign's spell-book rule. */ bookRule?: 'standard' | null } = {},
+    typedSave,
+  }: { /** The save as typed in Edit (#1846). */ typedSave?: number; roll?: boolean; chosen?: { spell: string; level: number }[] | null; /** The spell books' rows (#998). */ books?: { name: string; state: string | null; spells: string[] }[]; /** The campaign's spell-book rule. */ bookRule?: 'standard' | null } = {},
 ) {
   const gm = world.addPerson('priya@lantern.example', 'Priya');
   const me = world.addPerson('sam@lantern.example', 'Sam');
@@ -115,6 +116,10 @@ async function caster(
     spell_book: arcane ? ['glimmer', 'reed-whisper'] : [],
     creation: arcane ? {} : { patron: { id: 'lantern-saint', name: 'The Lantern Saint' } },
   });
+  if (typedSave !== undefined) {
+    world.tables.field_definitions.push({ id: 'field-spells', campaign_id: campaign, applies_to: 'pc', key: 'saveSpells', label: 'Save vs spells', type: 'number', choices: [], field_group: '', sort_order: 1, show_on_card: false, hidden: false, fill: 'saves.S', required: false, from_list: null, created_at: '2026-10-18T12:00:00Z' });
+    Object.assign(world.tables.actors.find((a) => a.id === actor)!, { fields: { STR: 10, saveSpells: typedSave }, edited_fields: ['saveSpells'] });
+  }
   if (bookRule) entry('option', 'fen-books', 'Book learning', { ruleKey: 'spell-books', default: bookRule, choices: [{ id: 'standard', name: 'Standard books' }] });
   books.forEach((book, i) => world.tables.spell_books.push({ id: `book-${i + 1}`, campaign_id: campaign, actor_id: actor, ...book, place: i + 1, undone: false, created_at: '2026-10-18T12:00:00Z', updated_at: '2026-10-18T12:00:00Z' }));
   world.tables.character_play.push({
@@ -306,6 +311,16 @@ describe('the Magic tab rebuilt (RC-6; 84-A1, 84-B1, 84-Q1, 84-Q2)', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Save vs spells' });
     expect(sheet.textContent).toContain('Roll d20: 13 or higher succeeds.');
     expect(screen.queryByRole('dialog', { name: 'Magic rules' })).toBeNull();
+  });
+
+  // Purpose (#1846): the spell save typed in Edit is the figure on this tab too, and its sheet has the setting's under it.
+  it('Spell save: the figure typed in Edit, with the setting’s on its sheet', async () => {
+    const user = await caster('arcane', { roll: true, typedSave: 9 });
+    const tile = screen.getByRole('group', { name: 'Magic today' }).querySelector('.magic-save') as HTMLElement;
+    expect(tile.textContent).toBe('Spell saveⓘRoll d20: 9+ saves.');
+    await user.click(within(tile).getByRole('button', { name: 'About Spell save' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Save vs spells' });
+    expect([...sheet.querySelectorAll('.breakdown__row')].map((r) => [...r.children].map((c) => c.textContent))).toEqual([['Typed in Edit', '9'], ['Reed-reader, level 1', '13']]);
   });
 
   it('Magic rules opens at the chapter’s start; Spell lists opens the lists', async () => {

@@ -11,9 +11,10 @@
 //   say how many, so the glow is never the only sign).
 //   With its open state held above it, the box drawn afresh (a turned tablet moves its place) keeps its sheet open.
 //   When the last notice is dealt with, the sheet closes by itself and the box goes quiet.
-//   On the Player tab: a change waiting for the GM is in the box, not in the columns; Take back takes it out.
-//   Hidden data stays hidden: another player's waiting change never reaches this player's box.
-//   "Opening…" and the offline line stay on the tab and are never in the box.
+//   On the new Player tab (#1833; 99-Q2) the banner stands for the box, on a phone too: a change waiting for the GM is
+//   behind it, not in the columns; Take back takes it out.
+//   Hidden data stays hidden: another player's waiting change is never counted or shown behind this player's banner.
+//   "Opening…" and the offline line stay on the tab and are never in the banner or its sheet.
 //   The To finish card's steps, read once for the card and the box (`finishSteps`): none, a put-off step, never a patron.
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -57,7 +58,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   offline.asOf = null;
 });
@@ -345,32 +346,37 @@ describe('the Menu bar’s Notices on a tablet (mpd-3)', () => {
   });
 });
 
-// The box is the phone's from mpa2 (#1168, mpd-3).
-describe('the box on the Player tab', () => {
+// The new Player tab has the banner on a phone too (99-Q2), in place of the phone's box.
+describe('the banner on the Player tab, on a phone', () => {
   beforeEach(() => windowOf(375));
   afterEach(() => {
     delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
-  it('holds a change waiting for the GM, not the columns; Take back takes it out and the box goes quiet', async () => {
+  /** The banner with one notice behind it; its name says how many. */
+  const oneNew = () => screen.findByRole('button', { name: 'Notices, 1 new' });
+
+  // Purpose: a waiting change is behind the banner, which counts it, and nowhere else on the page; Take back takes it out
+  // and the banner counts nothing.
+  it('holds a change waiting for the GM, not the columns; Take back takes it out and the banner goes quiet', async () => {
     const { user } = await brannoch();
-    const box = await screen.findByRole('button', { name: /, open it$/ });
-    // Not in the columns (tfn-1): only the box says it, as its one notice (fx2-9, B4).
-    expect(screen.queryAllByText(/Waiting for your GM/).filter((el) => !el.closest('.notices-box'))).toEqual([]);
-    expect(box.textContent).toBe('Waiting for your GM: Muscle 15 → 16');
-    await user.click(box);
+    const banner = await oneNew();
+    // Not in the columns (tfn-1), and there is no box.
+    expect(screen.queryAllByText(/Waiting for your GM/)).toEqual([]);
+    expect(document.querySelector('.notices-box')).toBeNull();
+    await user.click(banner);
     const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }));
     expect(sheet.getByText('Waiting for your GM: Muscle 15 → 16')).toBeTruthy();
     expect(sheet.getByText(/The sheet shows the old figure until it is approved\.$/)).toBeTruthy();
     await user.click(sheet.getByRole('button', { name: 'Take back Muscle 15 → 16' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notices' })).toBeNull());
-    expect(await screen.findByRole('button', { name: 'No notices, nothing new' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Notices' })).toBeTruthy();
   });
 
   it("never shows another player's changes", async () => {
     const { user } = await brannoch({ another: true });
-    // Reed's waiting and refused changes would make three: the box counts Brannoch's one alone.
-    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
+    // Reed's waiting and refused changes would make three: the banner counts Brannoch's one alone.
+    await user.click(await oneNew());
     const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }));
     expect(sheet.getByText('Waiting for your GM: Muscle 15 → 16')).toBeTruthy();
     // One notice, so no "1 of" line and no Next to step to another's.
@@ -380,24 +386,26 @@ describe('the box on the Player tab', () => {
     expect(sheet.queryByText(/Not yet\./)).toBeNull();
   });
 
-  it('leaves "Opening…" and the offline line on the tab, never in the box', async () => {
+  it('leaves "Opening…" and the offline line on the tab, never in the banner or its sheet', async () => {
     offline.asOf = '2026-11-16T10:00:00Z';
-    // During the first open: every "Opening…" drawn, and any drawn inside the box.
+    // During the first open: every "Opening…" drawn, and any drawn inside the bar, which holds the banner.
     let opening = 0;
-    let openingInBox = 0;
+    let openingInBar = 0;
     const { user } = await brannoch({
       whileOpening: () => {
         const lines = screen.queryAllByText('Opening…');
         opening += lines.length;
-        openingInBox += lines.filter((el) => el.closest('.notices-box')).length;
+        openingInBar += lines.filter((el) => el.closest('.top-row')).length;
       },
     });
     expect(opening).toBeGreaterThan(0);
-    expect(openingInBox).toBe(0);
+    expect(openingInBar).toBe(0);
+    const banner = await oneNew();
+    expect(banner.closest('.top-row')).not.toBeNull();
     const words = `Setting rules as of ${new Date(offline.asOf).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, offline`;
     const line = screen.getByText(words);
-    expect(line.closest('.notices-box, [role="dialog"]')).toBeNull();
-    await user.click(await screen.findByRole('button', { name: /, open it$/ }));
+    expect(line.closest('.top-row, [role="dialog"]')).toBeNull();
+    await user.click(banner);
     const sheet = within(await screen.findByRole('dialog', { name: 'Notices' }));
     expect(sheet.queryByText(words)).toBeNull();
   });

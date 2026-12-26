@@ -11,6 +11,8 @@
 //   4. The languages' words are regular, not bold; the full sheet's own page keeps them bold.
 //   5. On a 375 px phone the speed card takes the whole row and the load card sits under it (lsc-5, frame 91-P, which
 //      replaces M1f's side by side), with no sideways scroll, and with 999 bundles of reeds ("Can't move") too.
+// 1 and the full sheet's test open the new page (`new=player`; page 99, approved 2026-12-22). 2 to 5 are of today's
+// headings, foot, languages and cards, which go with #1850.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { layoutProblems } from './checks.ts';
@@ -21,13 +23,24 @@ const SIZES = [
   { name: 'tablet', width: 1024, height: 768 },
 ] as const;
 const SCHEMES = ['light', 'dark'] as const;
-const NOTICES = '.notices-box, .top-row--menu-bar .notices-button';
+const NOTICES = '.top-row .notices-button';
 
+/** The new page (page 99): its header has Notices at every width. */
+async function openNewPage(page: Page, flag = '1') {
+  await page.goto(`/layout.html?as=player&new=player&p1=${flag}`);
+  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+  await expect(page.locator(NOTICES)).toBeVisible();
+  await expect(page.locator('.player-page')).toBeVisible();
+  await expect(page.getByText('Opening…')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** Today's page: it goes with #1850, and tests 2 to 5 with it. */
 async function openPlayer(page: Page, flag = '1') {
   await page.goto(`/layout.html?as=player&p1=${flag}`);
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
   // The phone's notices box, or (mpa2, mpd-3) the tablet's Notices button in the bar.
-  await expect(page.locator(NOTICES)).toBeVisible();
+  await expect(page.locator('.notices-box, .top-row--menu-bar .notices-button')).toBeVisible();
   await expect(page.getByText('Opening…')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -49,7 +62,7 @@ for (const scheme of SCHEMES) {
     for (const size of SIZES) {
       test(`1. "To finish" in the notices sheet: a plain line and rows with chevrons, no card (${size.name}, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
-        await openPlayer(page, 'finish');
+        await openNewPage(page, 'finish');
         await page.locator(NOTICES).first().click();
         const sheet = page.getByRole('dialog', { name: 'Notices' });
         await sheet.getByRole('button', { name: 'Next' }).click();
@@ -158,7 +171,7 @@ for (const scheme of SCHEMES) {
 
 test('the full sheet’s own page keeps its headings and its bold language boxes', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await openPlayer(page);
+  await openNewPage(page);
   await openFullSheetFromMenu(page);
   const heading = await typeOf(page, 'section[aria-label="Scores"] h2.sheet__label');
   expect(heading.transform).toBe('none');

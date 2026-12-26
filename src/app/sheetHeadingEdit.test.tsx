@@ -43,7 +43,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   windowOf(375);
 });
 
@@ -110,8 +110,11 @@ async function openYourCharacters(user: User) {
 const cardOf = (name: string) => screen.getByText(name, { selector: '.character-card__name' }).closest('.character-card') as HTMLElement;
 
 describe('the Player tab without "Full character sheet" and its Edit (tfr-4, tfr-5)', () => {
+  // The two tests of the rows are of today's page, whose rows go with #1850: the new page has the three tiles (ptb-26;
+  // playerPageRight.test.tsx) and Edit under ⋯ (editBook.test.tsx).
   it('on a tablet the tab has no "Full character sheet" heading and no Edit, and its rows still open', async () => {
     // Purpose: tfr-4 takes the heading and Edit off the tab; tfr-5 keeps the rows under it, each still opening.
+    window.history.replaceState(null, '', '/');
     windowOf(1024);
     fenWorld();
     const user = userEvent.setup();
@@ -129,6 +132,7 @@ describe('the Player tab without "Full character sheet" and its Edit (tfr-4, tfr
 
   it('on a phone the rows stand where the one "Full character sheet" row was, after Skills, and open', async () => {
     // Purpose: tfr-5 on a phone: no row "Full character sheet", no Edit; the rows themselves, last, each opening.
+    window.history.replaceState(null, '', '/');
     fenWorld();
     const user = userEvent.setup();
     render(<Root db={world.db} />);
@@ -148,13 +152,13 @@ describe('the Player tab without "Full character sheet" and its Edit (tfr-4, tfr
 });
 
 describe('"To finish" is off the Player tab’s columns: it is a notice in the notices box (row C1, tfn-2)', () => {
-  it('on a phone the card is not among the rows; the Full sheet page from the menu shows it', async () => {
-    // Purpose: M1f draws no "To finish" among the phone's rows; it is in the notices box, and the Full sheet page keeps it.
+  it('on a phone the card is not on the tab; the Full sheet page from the menu shows it', async () => {
+    // Purpose: the Player tab draws no "To finish" on a phone; it is behind the notices banner, and the Full sheet page keeps it.
     fenWorld({ toFinish: true });
     const user = userEvent.setup();
     render(<Root db={world.db} />);
     await openPlayer(user);
-    await screen.findByRole('button', { name: 'Notes' });
+    await screen.findByRole('button', { name: 'Character' });
     expect(screen.queryByRole('region', { name: 'To finish' })).toBeNull();
     await openFullSheetFromMenu(user);
     expect(await screen.findByRole('region', { name: 'To finish' })).toBeTruthy();

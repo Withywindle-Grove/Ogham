@@ -34,7 +34,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -98,6 +98,10 @@ const iconPath = (button: HTMLElement) => button.querySelector('svg path')?.getA
 const drawsIcon = (button: HTMLElement, name: SetIconName) => expect(iconPath(button)).toBe(ICON_SET[name].d);
 
 describe('At hand’s stacked buttons on the Player screen (dec-13 C6, first half)', () => {
+  // Today's page: its At hand and its Attack go with #1850 (ptb-22, the spec's PLT13). The new page's rows and their
+  // buttons: playerPageLeft.test.tsx; a weapon's grip or arrows: itemPopUpPage.test.tsx.
+  beforeEach(() => window.history.replaceState(null, '', '/'));
+
   it('draws Wield, Quiver, Use and Drink as stacked buttons with their icons, each named in full', async () => {
     marshWorld(MARSH);
     await openPlayer();
@@ -180,10 +184,14 @@ describe('At hand’s stacked buttons on the Player screen (dec-13 C6, first hal
     drawsIcon(quiver, 'quiver');
     expect(quiver.getAttribute('aria-haspopup')).toBe('dialog');
   });
+});
 
+describe('At hand on the Pack tab', () => {
   it('the Pack tab’s At hand group keeps its small word buttons', async () => {
     marshWorld(MARSH);
-    const user = await openPlayer();
+    const user = userEvent.setup();
+    render(<Root db={world.db} />);
+    await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
     await openTab(user, 'Pack');
     await screen.findByRole('heading', { name: 'Wren’s pack' });
     const use = await atHand().findByRole('button', { name: 'Use a charge of Heron wand' });

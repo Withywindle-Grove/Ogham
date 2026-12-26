@@ -1,9 +1,10 @@
-// pss-12 (docs/specs/player-sitting.md, piece 6; ticket #167): armour mode's load card on the Player screen, beside
-// the speed tile (`layout.html?as=player&p1=armour`: the P1 character in a light coat, carrying a pouch of pearls, by
-// invented armour rules in src/testing/layoutP1Character.ts). Purposes:
-//   The speed is said once: its figure on the speed card ("Out of a fight", 60, "paces"; lsc-5), and the load card's top line has no "Move N";
-//   it says "Carrying treasure", once, with "Treasure 120 of 1,600 coins’ weight" under it.
-//   The top line stays a 44 px tap that opens the burden's levels in a pop-up.
+// pss-12 (docs/specs/player-sitting.md, piece 6; ticket #167): armour mode's load on the Player tab, as page 99 draws it
+// (99-P1, Q2, approved 2026-12-22; ptb-1, ptb-25), on `layout.html?as=player&new=player&p1=armour`: the P1 character in a
+// light coat, carrying a pouch of pearls, by invented armour rules in src/testing/layoutP1Character.ts. Purposes:
+//   The speed is said once: "60 paces" on the Movement tile; the Load tile says "Carrying treasure", once, with
+//   "Treasure 120 of 1,600" under it, and no speed.
+//   The Load tile is a 44 px tap that opens the Pack tab (ptb-25, which ended the burden's levels here; the Pack tab
+//   keeps them, player-c7.spec.ts).
 //   No text under 14 px, no sideways scroll, no serious accessibility problem, at 375 px and on a tablet, light and dark.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
@@ -15,49 +16,45 @@ const SIZES = [
 ] as const;
 const SCHEMES = ['light', 'dark'] as const;
 
+const loadTile = (page: Page) => page.getByRole('button', { name: /^Load: / });
+
 async function openPlayer(page: Page) {
-  await page.goto('/layout.html?as=player&p1=armour');
+  await page.goto('/layout.html?as=player&new=player&p1=armour');
   await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.getByRole('region', { name: 'Movement' })).toBeVisible();
+  await expect(loadTile(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 }
 
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 for (const scheme of SCHEMES) {
-  test.describe(`armour mode's load card (${scheme})`, () => {
+  test.describe(`armour mode's load tile (${scheme})`, () => {
     test.use({ colorScheme: scheme });
 
     for (const size of SIZES) {
-      test(`no "Move N" beside the speed tile; the treasure words once (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
+      test(`the speed on Movement alone; the treasure words once, on Load (${size.name}, ${size.width} px, ${scheme})`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
         await openPlayer(page);
-        const movement = page.getByRole('region', { name: 'Movement' });
+        await expect(page.getByRole('button', { name: "Movement 60 paces: how it's worked out" })).toBeVisible();
 
-        // From lsc-5 the speed is the "Out of a fight" box's figure, its unit under it.
-        await expect(movement.locator('.sheet__card--tap .sheet__speed').last()).toHaveText(/^Out of a fight60paces$/);
-        const tier = movement.locator('.pack__tier');
-        await expect(tier).toHaveText('Carrying treasure');
-        await expect(movement.locator('.pack__load')).not.toContainText('Move');
-        await expect(movement.getByText('Carrying treasure')).toHaveCount(1);
-        await expect(movement.getByText('Treasure 120 of 1,600 coins’ weight')).toBeVisible();
-
-        const box = await tier.boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-        expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+        const load = loadTile(page);
+        await expect(load).toHaveAccessibleName('Load: Carrying treasure, Treasure 120 of 1,600. Open the Pack');
+        await expect(page.locator('.player-page').getByText('Carrying treasure', { exact: true })).toHaveCount(1);
+        await expect(load).not.toContainText(/Move|paces/);
+        const box = (await load.boundingBox())!;
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+        await page.screenshot({ path: `test-results/layout-screens/player-armour-load-${size.width}-${scheme}.png`, fullPage: true });
         expect(await layoutProblems(page)).toEqual([]);
         expect(await noSidewaysScroll(page)).toBe(true);
-        expect(await accessibilityProblems(page, 'section[aria-label="Movement"]')).toEqual([]);
+        expect(await accessibilityProblems(page, '.player-page')).toEqual([]);
       });
     }
 
-    test(`the top line opens the burden's levels (${scheme})`, async ({ page }) => {
+    test(`a tap on Load opens the Pack (${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
       await openPlayer(page);
-      await page.getByRole('region', { name: 'Movement' }).getByRole('button', { name: /^Encumbrance: Carrying treasure,/ }).click();
-      const dialog = page.getByRole('dialog', { name: 'Encumbrance' });
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByText('Movement by armour')).toBeVisible();
+      await loadTile(page).click();
+      await expect(page.getByRole('group', { name: 'Pack at a glance' })).toBeVisible();
     });
   });
 }

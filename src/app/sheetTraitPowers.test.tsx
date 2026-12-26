@@ -32,7 +32,7 @@ beforeEach(() => {
   forgetCampaignSetting();
   sessionStorage.clear();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -151,6 +151,9 @@ describe('a trait-list entry’s powers (T9, G-213)', () => {
   });
 
   it('a power with uses gets the Player screen’s Use row; one without uses gets none', async () => {
+    // Today's list, which goes with #1850: on the new page a power with uses has its row and Use once it is pinned (ptb-22,
+    // ptb-23; abilityOption.test.tsx and playerPageLeft.test.tsx).
+    window.history.replaceState(null, '', '/');
     const { me } = heronWorld();
     await openPlayer(me);
     const traits = screen.getByRole('heading', { name: 'Abilities and traits' }).closest('section') as HTMLElement;

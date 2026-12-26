@@ -575,6 +575,8 @@ export function SceneTime({
   const takenAtEnd = useRef(new Map<string, readonly CheckReveal[]>());
   /** How many Undos that show words again are on their way (`whileShowing`). */
   const showingAgain = useRef(0);
+  /** End expedition is under way, from its tap to its last take-back (`endNow`): no Undo shows words again meanwhile. */
+  const ending = useRef(false);
   // Today's weather (M5b; ruled 2026-10-30, D1, S2-1, A8–A12): the players' card, folding away (the Weather fact keeps it, S15);
   // the GM's is the Weather fact and its sheet (S10, T6), opened by the fact or by "Weather: to roll" in Waiting for you.
   // The GM's own Scene (ST3c, #1203): the scene, the weather and its people from his Scene's slice, once per answer.
@@ -1704,9 +1706,10 @@ export function SceneTime({
 
   /**
    * An Undo that shows words again, from its tap until they are back: Done, the eye and End expedition wait meanwhile, or
-   * words shown after one of them would stay with the players.
+   * words shown after one of them would stay with the players. While End expedition runs, the Undo does nothing and says so.
    */
   async function whileShowing(undo: () => Promise<unknown>) {
+    if (ending.current) return refusal.refuse(STILL_SAVING);
     showingAgain.current += 1;
     try {
       await undo();
@@ -1715,9 +1718,9 @@ export function SceneTime({
     }
   }
 
-  /** One reveal taken back (check.takeBackWords), with no toast of its own; true when it was. */
-  async function takeBackNow(reveal: CheckReveal): Promise<boolean> {
-    const done = await act(takeBackCheckWords, { campaignId: campaign.id, revealId: reveal.id });
+  /** One reveal taken back (check.takeBackWords), with no toast of its own; true when it was. `run`: `actOn`, or `send` where the caller holds the taps itself. */
+  async function takeBackNow(reveal: CheckReveal, run: typeof actOn = actOn): Promise<boolean> {
+    const done = await run(takeBackCheckWords, { campaignId: campaign.id, revealId: reveal.id });
     if (done) setReveals((was) => was.filter((r) => r.id !== reveal.id));
     return !!done;
   }
@@ -2214,17 +2217,26 @@ export function SceneTime({
   /**
    * The expedition ends; then every reveal still standing is taken back, each by the take-back command ("End expedition
    * ends it", Scene sitting, 27 Nov), so nothing carries into the next expedition. Read afresh, so a reveal from another
-   * GM device counts too. Gives back the ended expedition and the reveals taken back (for End's Undo).
+   * GM device counts too. Gives back the ended expedition and the reveals taken back (for End's Undo). The taps are held
+   * from the end to the last take-back: a save between them would leave words with the players.
    */
   async function endNow(): Promise<{ done: Expedition; taken: CheckReveal[]; on: ChangeTarget | null } | null> {
-    if (!expedition) return null;
-    const ended = await actOn(endExpedition, { campaignId: campaign.id, expedition });
-    if (!ended) return null;
-    const done = ended.value;
-    endRow.current = ended.on;
-    const standing = (await loadCheckReveals(db, campaign.id)) ?? reveals;
+    if (!expedition || busy.current) return null;
     const taken: CheckReveal[] = [];
-    for (const reveal of standing) if (await takeBackNow(reveal)) taken.push(reveal);
+    let ended: { value: Expedition; on: ChangeTarget | null } | null;
+    busy.current = true;
+    ending.current = true;
+    try {
+      ended = await send(endExpedition, { campaignId: campaign.id, expedition });
+      if (!ended) return null;
+      endRow.current = ended.on;
+      const standing = (await loadCheckReveals(db, campaign.id)) ?? reveals;
+      for (const reveal of standing) if (await takeBackNow(reveal, send)) taken.push(reveal);
+    } finally {
+      busy.current = false;
+      ending.current = false;
+    }
+    const done = ended.value;
     setEnded(done);
     // In a safe place? is the summary's first line, unanswered: no downtime offer until a Yes.
     setNotYet(false);
@@ -2286,7 +2298,9 @@ export function SceneTime({
     const sleepers = groupsInPlay.filter((g) => asleep.has(g.number));
     let made = false;
     for (const g of groupsInPlay.filter((each) => !asleep.has(each.number))) {
-      if (await actOn(openCamp, { target: { campaignId: campaign.id, group: g.number, mine: false }, day, quick, fire })) made = true;
+      // Another device may have begun this group's night a moment ago: on another group's page the refusal names it.
+      const named = (message: string) => (message === NIGHT_WORDS.open && g.number !== nightGroup ? NIGHT_WORDS.others([groupName(g.number)]) : message);
+      if (await actOn(openCamp, { target: { campaignId: campaign.id, group: g.number, mine: false }, day, quick, fire }, named)) made = true;
     }
     // Said once the camps are sent: Make camp's own sheet has closed by then, so the reason does not go with it.
     if (made && sleepers.length > 0) refusal.refuse(NIGHT_WORDS.noCamp(sleepers.map((g) => groupName(g.number))));

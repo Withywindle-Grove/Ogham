@@ -90,7 +90,10 @@ for (const scheme of SCHEMES) {
 
     test(`the full sheet's own page shows the same rows (phone, 375 px, ${scheme})`, async ({ page }) => {
       await page.setViewportSize({ width: SIZES[1].width, height: SIZES[1].height });
-      await openPlayer(page);
+      // From the new page (page 99): the test above is of today's Skills list, which goes with #1850.
+      await page.goto('/layout.html?as=player&new=player&p1=1');
+      await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
+      await expect(page.locator('.player-page .score-row').first()).toBeVisible();
       // The full sheet's own page from the menu: the Player tab's row is gone (tfr-5).
       await openFullSheetFromMenu(page);
       const skills = page.getByRole('region', { name: 'Skills' });

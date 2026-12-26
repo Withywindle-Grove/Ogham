@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // Use a charge: no toast with visible charges (the count shows it; page 92 part 2, 92-T), a toast with Undo with hidden
 // ones (Player sitting piece 9, finding 9 of frame 47-3). Invented names only (hard rule 2). Purposes:
-//   A charged thing's Use on the Player tab's At hand gives no toast; the count goes down, and the log's Undo gives
-//   the charge back.
+//   A pinned charged thing's Use on the Player tab gives no toast; the count goes down, and the log's Undo gives the
+//   charge back.
 //   The item's sheet's "Use a charge" (the Pack tab) does the same.
 //   With charges hidden from the holder, the toast never names a count, and neither Undo nor anything after it shows one.
 //   With none left, Use stays a button and says why, with no Undo (nothing happened).
@@ -27,7 +27,7 @@ beforeEach(() => {
   world = createFakeDb();
   forgetCampaignSetting();
   localStorage.clear();
-  window.history.replaceState(null, '', '/');
+  window.history.replaceState(null, '', '/?new=player');
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
 
@@ -58,18 +58,19 @@ async function openPlayer() {
   const user = userEvent.setup();
   render(<Root db={world.db} />);
   await user.click(await screen.findByRole('button', { name: /The Ash Barrows/ }));
-  await screen.findByRole('region', { name: 'At hand' });
+  await screen.findByRole('region', { name: 'Pinned' });
   return user;
 }
 
-const atHand = () => within(screen.getByRole('region', { name: 'At hand' }));
+/** What the player pinned, at the left of the Player tab. */
+const pinned = () => within(screen.getByRole('region', { name: 'Pinned' }));
 
 describe('Use a charge: no toast when the charges show; a toast with Undo when hidden (finding 9; 92-T)', () => {
-  // Purpose: At hand's Use a charge lowers the shown count and gives no toast; the log's Undo gives the charge back.
-  it('on At hand: the count goes down with no toast, and the log’s Undo gives the charge back', async () => {
+  // Purpose: a pinned row's Use a charge lowers the shown count and gives no toast; the log's Undo gives the charge back.
+  it('on the pinned row: the count goes down with no toast, and the log’s Undo gives the charge back', async () => {
     const { line, campaign, me } = wandWorld();
     const user = await openPlayer();
-    await user.click(await atHand().findByRole('button', { name: 'Use a charge of Heron wand' }));
+    await user.click(await pinned().findByRole('button', { name: 'Use a charge of Heron wand' }));
     await waitFor(() => expect(line().charges_left).toBe(4));
     expect(screen.queryByText('Used a charge of Heron wand.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -100,7 +101,7 @@ describe('Use a charge: no toast when the charges show; a toast with Undo when h
     world.tables.inventory_line_secrets.push({ id: 'line-heron-wand', campaign_id: line().campaign_id, charges_total: 3, spent: false } as never);
     const user = await openPlayer();
     const before = screen.getByRole('main').textContent ?? '';
-    await user.click(await atHand().findByRole('button', { name: 'Use a charge of Heron wand' }));
+    await user.click(await pinned().findByRole('button', { name: 'Use a charge of Heron wand' }));
     await waitFor(() => expect(line().charges_used).toBe(1));
     const toast = await screen.findByText('Used a charge of Heron wand.');
     expect(toast.textContent).not.toMatch(/\d/);
@@ -115,7 +116,7 @@ describe('Use a charge: no toast when the charges show; a toast with Undo when h
   it('with none left: Use stays a button and says why, with no Undo', async () => {
     wandWorld({ charges_left: 0 });
     const user = await openPlayer();
-    await user.click(await atHand().findByRole('button', { name: 'Use a charge of Heron wand' }));
+    await user.click(await pinned().findByRole('button', { name: 'Use a charge of Heron wand' }));
     expect(await screen.findByText('Heron wand has no charges left.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
