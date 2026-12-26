@@ -10,6 +10,7 @@ import { handEditMarks, movementOf } from '../modules/characters/movement.ts';
 import { acShown, combatFieldKeys, combatFields, everySkill, savesOf, skillsOf, type WornGear } from '../modules/characters/play.ts';
 import { attackFigures } from '../modules/characters/sheetCombat.ts';
 import { targetFigure } from '../modules/characters/skillOdds.ts';
+import { skillPercent } from '../modules/characters/skillPercent.ts';
 import { isTypedOverFill, type TypedFigures } from '../modules/characters/typedFigures.ts';
 import { traitListsOf, traitLookup } from '../modules/characters/traitLists.ts';
 import { showFilled } from '../modules/library/fills.ts';
@@ -36,6 +37,8 @@ export type DetailRow = {
   given?: number | null;
   /** That figure, or one typed over it, in the sheet's words ("2-in-6"). */
   words?: (figure: number) => string;
+  /** A skill as the Player tab says it, a percent (99-P4): the one the sheet shows now, and one for a figure. */
+  percent?: { now: string; of: (figure: number) => string };
 };
 
 /** What the sheet has read beside the character, for the figures it works out (#1046, #1050). */
@@ -126,10 +129,13 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
     const row = builtFrom?.key === key ? movement?.rows.find((r) => r.key === rowKey(fill)) : undefined;
     return row && row.value !== '—' ? row.value : shownField(saved[key]);
   };
-  const skillShown = (code: string, filled = figures.filled, typed: TypedFigures = {}) => {
+  const skillFor = (code: string, filled = figures.filled, typed: TypedFigures = {}) => {
     const skills = setting ? skillsOf(filled, figures.klass, figures.notes, setting.rulesSets, { race: figures.race, raceRef: figures.chanceRaceRef, bests: figures.bests, typed }) : [];
     // A class skill folded into another's row (Skill.hides) shows its own figure, not that row's.
-    const skill = everySkill(skills).find((s) => s.code === code);
+    return everySkill(skills).find((s) => s.code === code);
+  };
+  const skillShown = (...of: Parameters<typeof skillFor>) => {
+    const skill = skillFor(...of);
     return skill ? (targetFigure(skill.shown, skill.chance?.sides)?.words ?? skill.shown) : '';
   };
   const saves = setting ? savesOf(figures.filled, setting.rulesSets, figures.notes, figures.typed) : [];
@@ -167,7 +173,7 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
     return shownField(figures.values[f.key]);
   };
   /** A number field's figure with nothing typed in it, and its words. */
-  const givenOf = (f: FieldDefinition): Pick<DetailRow, 'given' | 'words'> => {
+  const givenOf = (f: FieldDefinition): Pick<DetailRow, 'given' | 'words' | 'percent'> => {
     const fill = f.fill?.trim() ?? '';
     if (f.type !== 'number' || /^movement(\.|$)/.test(fill)) return {};
     const raw = fill ? figures.filled[fill] : undefined;
@@ -176,9 +182,16 @@ export function sheetDetailRows({ character, fieldDefs, setting, worn, acOverrid
     const filled = save ? settingSaveFigure(save, readers?.working) : raw === undefined || raw === null ? null : showFilled(raw);
     const shown = isAc(f) ? acShown(filled, figures.ac(worn, seesHidden)) : f.key === attackField?.key ? attackWith(null) : filled;
     const signed = shown?.trim().startsWith('+') ?? false;
+    const code = fill.startsWith('skills.') ? fill.slice('skills.'.length) : null;
+    const percentOf = (...of: Parameters<typeof skillFor>) => {
+      const skill = skillFor(...of);
+      return skill ? skillPercent(skill) : null;
+    };
+    const now = code === null || f.hidden ? null : percentOf(code, figures.filled, figures.typed);
     return {
       given: wholeFigure(shown),
-      words: (figure) => (fill.startsWith('skills.') ? skillShown(fill.slice('skills.'.length), { ...figures.filled, [fill]: figure }) : '') || `${signed && figure >= 0 ? '+' : ''}${showFilled(figure)}`,
+      words: (figure) => (code !== null ? skillShown(code, { ...figures.filled, [fill]: figure }) : '') || `${signed && figure >= 0 ? '+' : ''}${showFilled(figure)}`,
+      ...(code !== null && now !== null ? { percent: { now, of: (figure: number) => percentOf(code, { ...figures.filled, [fill]: figure }) ?? showFilled(figure) } } : {}),
     };
   };
 

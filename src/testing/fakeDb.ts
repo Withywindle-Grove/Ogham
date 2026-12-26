@@ -7435,8 +7435,8 @@ export function createFakeDb(): FakeWorld {
     },
     purse_add: (args, header) => {
       const p = purseOf(args.campaign, args.actor, args.location);
-      // mirrors: public.purse_add from 20261229000060_plt10_1825_players_add_coin_and_items.sql
-      const mayAdd = !!p && (isGmOf(p.campaign_id) ? !othersDraft(p) : ownsPurse(p) && (actorOfPurse(p)?.kind ?? 'pc') === 'pc');
+      // mirrors: public.purse_add from 20261230000120_ptb_2201_review_fixes.sql
+      const mayAdd = !!p && (isGmOf(p.campaign_id) ? !othersDraft(p) : ownsPurse(p) && (actorOfPurse(p)?.kind ?? 'pc') === 'pc' && actorOfPurse(p)?.status !== 'dead');
       if (!p || !mayAdd) return refused("You don't have permission to do that.");
       const action = coinAction(header, 'purse.add');
       if ('refusal' in action) return action.refusal;
@@ -9804,6 +9804,7 @@ class Query implements PromiseLike<Result> {
       // Like the database (private.guard_expertise): after approval the owner only adds points; a move is a command of its own.
       if (this.table === 'actors' && 'expertise' in this.patch) {
         const points = this.patch.expertise;
+        if (readTag(this.headers)?.type === 'character.movePoints') return { data: null, error: { message: "You don't have permission to do that.", code: '42501' } };
         if (rows.some((row) => !this.isGm(row.campaign_id) && takesPointsBack(row, points))) return { data: null, error: { message: 'Only the GM can move expertise points once the character is approved.', code: '42501' } };
       }
       // Like the database: an archived character keeps its company.

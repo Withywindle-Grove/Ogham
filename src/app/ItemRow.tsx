@@ -32,7 +32,7 @@ import type { ResolvedEntry } from '../modules/library/stack.ts';
 import type { OpenCampaign } from './Campaigns.tsx';
 import { Icon } from '../ui/icons.tsx';
 import { PinnedMark, PinnedName, RowList, Spark, StackedGroup, WarningLine } from '../ui/parts.tsx';
-import { Embers } from '../ui/Embers.tsx';
+import { Embers, embersAsCounts } from '../ui/Embers.tsx';
 import { ChargeCount, ItemSheet, useItemSheetState } from './ItemSheet.tsx';
 import { ItemAction } from './ItemAction.tsx';
 import type { ItemPopUpPart } from './ItemPopUp.tsx';
@@ -484,7 +484,9 @@ export function ItemRow({
       inHand,
       left: said && (
         <>
-          {chargeMarks && <Embers left={chargeMarks.left} spent={chargeMarks.spent} kind="plain" />} {said}
+          {chargeMarks && <Embers left={chargeMarks.left} spent={chargeMarks.spent} kind="plain" />}
+          {/* Past five the marks end in a figure ("×999"), which must not run into the words' own (PR 2201's review). */}
+          {chargeMarks && embersAsCounts(chargeMarks.left + chargeMarks.spent) && <span aria-hidden="true">,</span>} {said}
         </>
       ),
       act: own,

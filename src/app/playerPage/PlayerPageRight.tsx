@@ -189,7 +189,8 @@ function PagePurse({ data: { db, user, campaignId, character, setting, gm, onCoi
   useEffect(() => {
     let current = true;
     Promise.all([loadCarriers(db, campaignId), loadPurse(db, campaignId, character.id)]).then(
-      ([carriers, coins]) => current && setRead(carriers ? { carriers, coins: coins ?? {} } : 'failed'),
+      // Every character has a purse, so no answer is one that couldn't be read, never an empty one (cs-22).
+      ([carriers, coins]) => current && setRead(carriers && coins ? { carriers, coins } : 'failed'),
       () => current && setRead('failed'),
     );
     return () => {

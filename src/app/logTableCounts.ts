@@ -43,9 +43,10 @@ export const TABLE_VERSIONS = {
 
 // What the GM's note on what a player added is worked out from (private.player_adds). By the command and not the table:
 // a character's row changes with every hit point.
-const ADDS = new Set(['inventory.add', 'purse.add', 'character.movePoints']);
+// A move too: what was made on a character not approved yet is in the note once it is moved off it.
+const ADDS = new Set(['inventory.add', 'inventory.move', 'purse.add', 'character.movePoints']);
 const ADDED_TO = new Set(['inventory_lines', 'purses', 'actors']);
-/** Whether a line can change that note: an add, or an Undo in a table that holds one. */
+/** Whether a line can change that note: an add, a move, or an Undo in a table that holds one. */
 export const addsHeard = (event: LoggedChange | undefined): boolean => (event?.reverts ? ADDED_TO.has(event.targetTable ?? '') : ADDS.has(event?.type ?? ''));
 
 export type TableVersions = Record<keyof typeof TABLE_VERSIONS, number>;

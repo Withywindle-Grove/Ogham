@@ -10,7 +10,7 @@
 //   No text under 14 px, no sideways scroll, no serious accessibility problem in the book.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, layoutProblems, waitForSettled } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems, waitForSettled } from './checks.ts';
 
 const SIZES = [
   { name: 'tablet', width: 1180, height: 820 },
@@ -53,6 +53,11 @@ async function checkLines(dialog: Locator) {
   }
   expect(e!.y).toBeGreaterThanOrEqual(f!.y + f!.height - 0.5);
   expect(s!.y).toBeGreaterThanOrEqual(e!.y + e!.height - 0.5);
+  // "3-in-6" never breaks at its hyphens, however narrow the page (PR 2201's review).
+  for (const words of [from, expertise]) {
+    const odds = await allOf(words.locator('.book-line__odds'), { atLeast: 1 });
+    for (const one of odds) expect(await one.evaluate((el) => [el.getClientRects().length, getComputedStyle(el).whiteSpace])).toEqual([1, 'nowrap']);
+  }
   // Nothing clipped: each line shows all of its words.
   for (const words of [from, expertise]) expect(await words.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 }

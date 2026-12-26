@@ -1,6 +1,6 @@
 // The stand-in's copy of the GM's note on what a player added, its ✕ and its Undo (PLT10; #1825, migration PM2). Held to
 // the database by src/testing/scenarios/addedNotes.scenario.ts. The copies, checked by the function-lineage check:
-// mirrors: private.player_adds from 20261230000050_ptb_1826_move_points.sql
+// mirrors: private.player_adds from 20261230000120_ptb_2201_review_fixes.sql
 // mirrors: public.added_notes from 20261229000060_plt10_1825_players_add_coin_and_items.sql
 // mirrors: public.put_added_away from 20261229000060_plt10_1825_players_add_coin_and_items.sql
 // mirrors: public.take_back_added from 20261230000050_ptb_1826_move_points.sql
@@ -40,6 +40,33 @@ const undone = (tables: AddedNoteTables, event: Row) =>
 /** private.player_adds: what a player added after `since`, up to `through` (null: up to now). */
 export function playerAdds(tables: AddedNoteTables, campaign: unknown, player: unknown, since: number, through: number | null): Add[] {
   const later = (event: Row, of: (e: Row) => boolean) => tables.events.filter((e) => e.campaign_id === campaign && Number(e.seq) > Number(event.seq) && of(e)).sort((a, b) => Number(a.seq) - Number(b.seq));
+  const ofLine = (line: unknown) => (x: Row) => x.target_table === 'inventory_lines' && x.target_id === line;
+  /** The line as it is, or as its last removal kept it. */
+  const wholeOf = (e: Row) => tables.inventory_lines.find((l) => l.id === e.target_id) ?? (later(e, (x) => ofLine(e.target_id)(x) && !x.after).at(-1)?.before as Row | undefined);
+  const earlier = (event: Row, of: (e: Row) => boolean) => tables.events.filter((e) => e.campaign_id === campaign && Number(e.seq) < Number(event.seq) && of(e)).sort((a, b) => Number(b.seq) - Number(a.seq));
+  /** Was this character not approved yet at that line of the log? Read from the log: it may be approved, or deleted, since. */
+  const unapprovedAt = (actor: unknown, event: Row): boolean => {
+    const says = (side: 'before' | 'after') => (x: Row) => x.target_table === 'actors' && x.target_id === actor && 'approval' in ((x[side] as Row | null) ?? {});
+    const then = (earlier(event, says('after'))[0]?.after ?? later(event, says('before'))[0]?.before ?? tables.actors.find((a) => a.id === actor)) as Row | undefined;
+    return (then?.approval ?? 'approved') !== 'approved';
+  };
+  /** A one-off this player made before that line of the log, whole or a part split off it. */
+  const theirOneOff = (line: unknown, event: Row) =>
+    earlier(event, (e) => e.type === 'inventory.add' && e.target_table === 'inventory_lines' && e.actor_user_id === player && !e.before).some((e) => {
+      const made = e.after as Row;
+      return made.how_got === 'found' && !made.library_entry_id && !made.source_pack_id && (e.target_id === line || lineAndItsParts(tables, e.target_id).has(line));
+    });
+  /** A one-off made on a character not approved yet, at the move that brings it into play. */
+  const broughtIn = (m: Row): Add[] => {
+    const [was, now] = [m.before as Row | null, m.after as Row | null];
+    if (m.target_table !== 'inventory_lines' || !was?.actor_id || !now || !('actor_id' in now) || now.approval === 'pending') return [];
+    if (!unapprovedAt(was.actor_id, m) || !theirOneOff(m.target_id, m)) return [];
+    const whole = wholeOf(m);
+    const counted = earlier(m, (x) => ofLine(m.target_id)(x) && 'qty' in ((x.after as Row | null) ?? {}))[0]?.after as Row | undefined;
+    if (!whole || !counted) return [];
+    const actorId = orNull(now.actor_id);
+    return [{ seq: Number(m.seq), kind: 'item', what: String(whole.name), qty: Number(counted.qty), rowId: m.target_id, actorId, locationId: actorId === null ? orNull(now.location_id ?? whole.location_id) : null }];
+  };
   return tables.events
     .filter((e) => e.campaign_id === campaign && e.actor_user_id === player && Number(e.seq) > since && (through === null || Number(e.seq) <= through) && !e.reverts_event_id && !undone(tables, e))
     .flatMap((e): Add[] => {
@@ -52,16 +79,17 @@ export function playerAdds(tables: AddedNoteTables, campaign: unknown, player: u
           .map(([key, n]) => ({ seq, kind: 'coin', what: key, qty: n - (had[key] ?? 0), rowId: purse!.id, actorId: orNull(purse!.actor_id), locationId: orNull(purse!.location_id) }));
       }
       if (e.type === 'character.movePoints' && e.target_table === 'actors') return pointsMoved(e).map(([what, qty]) => ({ seq, kind: 'points', what, qty, rowId: e.target_id, actorId: e.target_id, locationId: null }));
+      const cameIn = broughtIn(e);
+      if (cameIn.length > 0) return cameIn;
       if (e.type !== 'inventory.add' || e.target_table !== 'inventory_lines' || !e.after) return [];
       const [was, now] = [e.before as Row | null, e.after as Row];
       const qty = Number(now.qty) - Number(was?.qty ?? 0);
       const counts = was ? 'qty' in was && qty > 0 && !String(e.reason ?? '').includes('"howGot":"bought"') : now.how_got === 'found' && now.approval === 'approved';
       if (!counts) return [];
-      const ofLine = (x: Row) => x.target_table === 'inventory_lines' && x.target_id === e.target_id;
-      const whole = tables.inventory_lines.find((l) => l.id === e.target_id) ?? (later(e, (x) => ofLine(x) && !x.after).at(-1)?.before as Row | undefined);
+      const whole = wholeOf(e);
       if (!whole) return [];
       // Whose it was before it first changed hands after the add.
-      const held = (later(e, (x) => ofLine(x) && !!x.before && 'actor_id' in (x.before as Row))[0]?.before as Row | undefined) ?? whole;
+      const held = (later(e, (x) => ofLine(e.target_id)(x) && !!x.before && 'actor_id' in (x.before as Row))[0]?.before as Row | undefined) ?? whole;
       const actorId = orNull(held.actor_id);
       const approvedSince = later(e, (x) => x.target_table === 'actors' && x.target_id === actorId && (x.after as Row | null)?.approval === 'approved').length > 0;
       if (actorId !== null && (approvedSince || !tables.actors.some((a) => a.id === actorId && (a.approval ?? 'approved') === 'approved'))) return [];
