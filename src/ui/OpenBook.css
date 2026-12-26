@@ -253,6 +253,13 @@
   background: var(--page);
 }
 
+/* A page with no drawn name (99-P37): its words start level with the ✕, and end before it all the way down, since no
+   line stays over them as they scroll. */
+.open-book--two .open-book__page > .visually-hidden + .open-book__words {
+  padding-block-start: calc(var(--space-3) + (var(--tap) - 1lh) / 2);
+  padding-inline-end: var(--space-7);
+}
+
 .open-book:not(.open-book--two) .open-book__contents > :first-child > .open-book__chapter,
 .open-book:not(.open-book--two) .open-book__group-name,
 .open-book:not(.open-book--two) .open-book__entry {

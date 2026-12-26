@@ -117,6 +117,7 @@ import {
   advancementOf,
 } from "../modules/characters/advancement.ts";
 import { campaignChoices, weaponSetup } from "./weaponSetup.ts";
+import { weaponSkillsDetail } from "./weaponSkillsDetail.ts";
 import { ownedByWeaponSkills } from "../modules/characters/weaponSkills.ts";
 import { languageList } from "../modules/characters/creationGuide.ts";
 import { detailPages, wholeEntry, type DetailPages, type WholeEntry } from "../modules/characters/detailPages.ts";
@@ -214,7 +215,7 @@ import { kindredOfCharacter } from "./KindredTables.tsx";
 import { detailLines, detailsOf } from "../modules/characters/kindredTables.ts";
 import { stepTitle } from "../modules/characters/creationGuide.ts";
 import { STEP_TITLES } from "../modules/characters/creationSteps.ts";
-import { useWornGear } from "./EquipWarning.tsx";
+import { useWornGear, weaponRulesIn } from "./EquipWarning.tsx";
 import { FormSwitch } from "./FormSwitch.tsx";
 import {
   entriesInPlay,
@@ -978,6 +979,7 @@ export function CharacterSheet({
         load={load}
         acOverride={acOverride}
         usesSpent={usesSpent}
+        formId={formId}
         prepared={prepared}
         formSwitch={formSwitch}
         onClearAc={
@@ -1228,6 +1230,7 @@ function SheetView({
   load = null,
   acOverride = null,
   usesSpent = {},
+  formId = null,
   prepared = [],
   formSwitch = null,
   onClearAc,
@@ -1285,6 +1288,8 @@ function SheetView({
   onClearAc?: () => void;
   /** The uses spent by ability name (the play state), in words on its row. */
   usesSpent?: Readonly<Record<string, number>>;
+  /** The class form the character is in (eq-8), for the class's verdict on a weapon. */
+  formId?: string | null;
   /** The spells prepared (the play state), for the Magic section's Prepared tab (sr-4). */
   prepared?: readonly PreparedSpell[];
   /** The waiting lines, at the top of the sheet above both columns. */
@@ -2756,6 +2761,7 @@ function SheetView({
             more: moreLanguages(setting, character, fieldDefs, values, scores),
           }
         : null,
+      weaponSkills: weaponSkillsDetail(setting, character, { formId, weaponRules: setting && weaponRulesIn(setting) }),
       fields: [
         ...(secondaryField ? [row({ key: secondaryField.key, label: secondaryField.label, value: shown(secondaryField.key) })] : []),
         ...detailFieldRows.filter((r) => !fillsHitDice(r.key)).map(row),
