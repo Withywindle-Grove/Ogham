@@ -61,7 +61,7 @@ export function within(container: InventoryLine, lines: readonly InventoryLine[]
 
 /** A thing as `cannotTake` weighs it; `perUnits`, how many its weight is for (a bundle's, 07), is 1 when left out. */
 export type TakenThing = Pick<InventoryLine, 'id' | 'name' | 'category' | 'qty' | 'weightCoin' | 'slots' | 'stack' | 'containerLineId' | 'equipped' | 'details'> &
-  Partial<Pick<InventoryLine, 'perUnits'>>;
+  Partial<Pick<InventoryLine, 'perUnits' | 'conditions'>>;
 
 /**
  * What some lines weigh together in the mode's unit, as the load counts them (`carriedLoad`), without the small-gear lump:

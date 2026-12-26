@@ -13,7 +13,7 @@ import { coinsOf } from '../../modules/characters/startingGear.ts';
 import { chargesOf } from '../../modules/inventory/charges.ts';
 import { coinParts, denominationsOf, NO_COIN } from '../../modules/inventory/coinWords.ts';
 import type { CarriedLoad, EncumbranceRules } from '../../modules/inventory/encumbrance.ts';
-import { living, mayChangeCarrier, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
+import { living, mayChangeCarrier, removeItem, type InventoryLine, type NamedCarrier } from '../../modules/inventory/inventory.ts';
 import { countWords } from '../../modules/inventory/packView.ts';
 import { coinKey } from '../../modules/inventory/purse.ts';
 import { nextTreasureSwitch, setCarryingTreasure } from '../../modules/inventory/treasureSwitch.ts';
@@ -180,6 +180,14 @@ export function PackTopRow({
     if (notUndone) show({ text: notUndone, error: true });
   };
 
+  /** A new thing's way back (#2229): an add that made a line has no Undo in the log, so the line is taken away again. */
+  const takeBack = async (added: InventoryLine) => {
+    const gone = await runCommand(registry, db, user, removeItem, { line: { id: added.id, carrier: mine, version: added.version }, qty: added.qty, of: added.qty });
+    left.readAgain();
+    onChanged?.();
+    if (!gone.ok) show({ text: gone.message, error: true });
+  };
+
   const addTile = mayChangeCarrier(user, mine) && <RaisedTile look="accent" beside={phone} icon={<Icon name="plus" />} word="Add item" onClick={() => setSheet('add')} />;
   const count = [purse, stash, true, addTile && !phone].filter(Boolean).length as 2 | 3 | 4;
 
@@ -299,22 +307,20 @@ export function PackTopRow({
             onChanged?.();
             stopMaking();
             onAdded();
-            // What was added, and Undo (K7; B25).
-            if (added && made) {
-              show(
-                purchaseToast({
-                  who: mine.name,
-                  what: countWords(added, made.qty),
-                  cost: '',
-                  denominations,
-                  coins: null,
-                  onSpend: () => undefined,
-                  onUndo: made.stopped?.undo ?? (made.joined ? () => void undoAdd(made.on) : undefined),
-                  stopped: made.stopped?.short,
-                }),
-              );
-            }
-            if (added) askIfCharged(added);
+            // What was added, and Undo (K7; B25), the GM's too (#2229).
+            show(
+              purchaseToast({
+                who: mine.name,
+                what: countWords(added, made.qty),
+                cost: '',
+                denominations,
+                coins: null,
+                onSpend: () => undefined,
+                onUndo: made.stopped?.undo ?? (() => void (made.joined ? undoAdd(made.on) : takeBack(added))),
+                stopped: made.stopped?.short,
+              }),
+            );
+            askIfCharged(added);
           }}
         />
       )}

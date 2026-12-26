@@ -5,10 +5,16 @@
 // the custom item's form (CustomItem.tsx, #1884) and the GM's Edit (MakeItemSheet.tsx).
 //   A made thing's value rides its item data as `madeValue`, never `value` (B2): `value` is the price the shop, the
 // stock table and treasure's XP read, and a made thing's counts in no total until the money loop.
+//   Its modifiers (#2229) ride as `modifiers`: the database moves them to the new line's conditions in the same write
+// (private.guard_conditions), and the homebrew keeps them for the next one. Its qualities: one the setting names, or a
+// bare name, in the block the rolls read (`weapon.qualities`, `armour.qualities`, else `qualities`); a person's own that
+// has words in `ownQualities`.
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import { plainLinks } from '../library/linkMarks.ts';
 import { priceWords, readCost, type Denomination } from './coinWords.ts';
+import { ownQualitiesOf, qualitiesOf, TWO_HANDED } from '../library/itemFields.ts';
 import type { ApproveEdits, ItemCopy } from './inventory.ts';
+import { CONDITION_NAME_MAX, CONDITION_WORDS_MAX, CONDITIONS_MAX, OWN_EFFECT_KEYS, OWN_EFFECT_LIMITS, NO_OWN_EFFECTS, readOwnEffects, storedEffects, type OwnEffects } from './thingConditions.ts';
 
 /** The make form's types (85-D1, as a J2 group): the screen gives each its icon. */
 export type MakeType = 'gear' | 'weapon' | 'armour' | 'container' | 'treasure' | 'other';
@@ -23,6 +29,15 @@ export const MAKE_TYPES: readonly { id: MakeType; name: string }[] = [
 
 /** A type's own field: a weapon's damage, armour's armour class, a container's room. */
 export type MakeAsk = 'damage' | 'armourClass' | 'holds';
+
+/** A modifier on the form (#2229): one of the setting's (`offeredThingConditions`), or a person's own. */
+export type MadeModifier = { kind: 'pack'; id: string; name: string } | { kind: 'custom'; name: string; words: string; effects: OwnEffects };
+
+/** A quality on the form: its name, and a person's own words for it ('' for one the setting names, or a bare name). */
+export interface MadeQuality {
+  name: string;
+  words: string;
+}
 
 /** The form as typed: every number is the text in its box, so a half-typed one can be checked and said. */
 export interface MakeValues {
@@ -41,6 +56,8 @@ export interface MakeValues {
   damage: string;
   armourClass: string;
   holds: string;
+  modifiers: readonly MadeModifier[];
+  qualities: readonly MadeQuality[];
 }
 
 export interface MakeRules {
@@ -82,10 +99,13 @@ function valueIn({ coin, worth }: ValueCoin, value: unknown): string {
   return base > 0 && base % one === 0 ? String(base / one) : '';
 }
 
+/** The most qualities one made thing has. */
+export const QUALITIES_MAX = 20;
+
 /** The most of one thing made at once (as Add item's stepper). */
 export const MAKE_MOST = 999;
 
-export const blankMake = (name = ''): MakeValues => ({ name, type: 'gear', weight: '1', small: false, qty: '1', value: '', words: '', damage: '', armourClass: '', holds: '' });
+export const blankMake = (name = ''): MakeValues => ({ name, type: 'gear', weight: '1', small: false, qty: '1', value: '', words: '', damage: '', armourClass: '', holds: '', modifiers: [], qualities: [] });
 
 const ASKS: Record<MakeType, MakeAsk[]> = { gear: [], weapon: ['damage'], armour: ['armourClass'], container: ['holds'], treasure: [], other: [] };
 
@@ -104,6 +124,40 @@ export function categoryFor(type: MakeType, categories: ReadonlyMap<string, unkn
 }
 
 const wholeText = (text: string): number | null => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : null);
+
+const EFFECT_NAMES: Record<keyof OwnEffects, string> = { attack: 'Attack', damage: 'Damage', ac: 'Armour class', weight: 'Weight', value: 'Value' };
+const longerThan = (words: string, most: number) => [...words].length > most;
+
+/** What is wrong with a modifier or a quality a person wrote, in words; null for nothing. The pop-up for one's own asks it too. */
+export function ownProblem(own: { name: string; words: string; effects?: OwnEffects }, what: 'modifier' | 'quality'): string | null {
+  const name = own.name.trim();
+  if (!name) return `Give the ${what} a name.`;
+  if (longerThan(name, CONDITION_NAME_MAX)) return `A ${what}’s name is ${CONDITION_NAME_MAX} characters at most.`;
+  if (longerThan(own.words.trim(), CONDITION_WORDS_MAX)) return `A ${what}’s words are ${CONDITION_WORDS_MAX} characters at most.`;
+  for (const key of own.effects ? OWN_EFFECT_KEYS : []) {
+    const { min, max } = OWN_EFFECT_LIMITS[key];
+    const n = own.effects![key];
+    if (!Number.isInteger(n) || n < min || n > max) return `${EFFECT_NAMES[key]} must be a whole number, ${min < 0 ? `−${-min}` : min} to ${max}.`;
+  }
+  return null;
+}
+
+/** The modifiers as the item's data carries them to the new line. */
+const storedModifiers = (modifiers: readonly MadeModifier[]) =>
+  modifiers.map((m) => {
+    if (m.kind === 'pack') return { id: m.id, name: m.name };
+    const effects = storedEffects(m.effects);
+    return { custom: true, name: m.name.trim(), words: m.words.trim(), ...(effects ? { effects } : {}) };
+  });
+
+/** An item's `modifiers` back on the form (a homebrew item copied from the lists); a copied person's own is theirs again. */
+const modifiersOf = (value: unknown): MadeModifier[] =>
+  (Array.isArray(value) ? value : []).filter(isRecord).flatMap((m): MadeModifier[] => {
+    const name = text(m.name);
+    if (!name) return [];
+    if (m.custom === true) return [{ kind: 'custom', name, words: text(m.words), effects: readOwnEffects(m.effects) ?? NO_OWN_EFFECTS }];
+    return typeof m.id === 'string' ? [{ kind: 'pack', id: m.id, name }] : [];
+  });
 
 export type Made = { ok: true; item: ItemCopy; qty: number } | { ok: false; problem: string };
 
@@ -132,6 +186,8 @@ export function checkMake(values: MakeValues, rules: MakeRules): Made {
     const ac = values.armourClass.trim() ? wholeText(values.armourClass) : null;
     if (values.armourClass.trim() && ac === null) return failed('Armour class must be a whole number.');
     details.armour = ac === null ? {} : { [rules.ascending ? 'aac' : 'ac']: ac };
+    // Worn as armour, or its armour class would count for nobody (#2229).
+    if (ac !== null) details.slot = 'armour';
   }
   if (asks.includes('holds')) {
     const holds = values.holds.trim() ? wholeText(values.holds) : null;
@@ -139,6 +195,24 @@ export function checkMake(values: MakeValues, rules: MakeRules): Made {
     details.container = holds === null ? {} : { [rules.mode === 'slot' ? 'capacitySlots' : 'capacityCoin']: holds };
   }
   if (values.type === 'treasure') details.treasure = true;
+  for (const m of values.modifiers) {
+    const problem = m.kind === 'custom' ? ownProblem(m, 'modifier') : null;
+    if (problem) return failed(problem);
+  }
+  if (values.modifiers.length > CONDITIONS_MAX) return failed(`A thing has ${CONDITIONS_MAX} modifiers at most.`);
+  if (values.modifiers.length > 0) details.modifiers = storedModifiers(values.modifiers);
+  for (const q of values.qualities) {
+    const problem = ownProblem(q, 'quality');
+    if (problem) return failed(problem);
+  }
+  if (values.qualities.length > QUALITIES_MAX) return failed(`A thing has ${QUALITIES_MAX} qualities at most.`);
+  const named = values.qualities.filter((q) => !q.words.trim()).map((q) => q.name.trim());
+  const own = values.qualities.filter((q) => q.words.trim()).map((q) => ({ name: q.name.trim(), words: q.words.trim() }));
+  // Where the rolls read them: a weapon's own are what makes it melee or missile.
+  const block = values.type === 'weapon' ? details.weapon : values.type === 'armour' ? details.armour : details;
+  if (named.length > 0) (block as Record<string, unknown>).qualities = named;
+  if (own.length > 0) details.ownQualities = own;
+  if (named.some((q) => q.toLowerCase() === TWO_HANDED.toLowerCase())) details.hands = 2;
   if (values.value.trim() && rules.valueCoin) {
     const worth = wholeText(values.value);
     if (worth === null) return failed(`Value must be a whole number of ${valueCoinName(rules.valueCoin)}.`);
@@ -199,6 +273,8 @@ function valuesOf(name: string, data: Record<string, unknown>, category: string,
     damage: type === 'weapon' ? text(weapon.damage) : '',
     armourClass: type === 'armour' ? figure(rules.ascending ? (armour.aac ?? armour.base) : (armour.ac ?? armour.base)) : '',
     holds: type === 'container' ? figure(rules.mode === 'slot' ? container.capacitySlots : container.capacityCoin) : '',
+    modifiers: modifiersOf(data.modifiers),
+    qualities: [...qualitiesOf(data).map((name) => ({ name, words: '' })), ...ownQualitiesOf(data)],
   };
 }
 
@@ -242,18 +318,18 @@ export function madeByWords(who: string, madeAt: string | null, now: Date = new 
 }
 
 /** The keys of an item's data the make form writes: its words, its type's block and its value. */
-const FORM_KEYS = new Set(['description', 'weapon', 'armour', 'container', 'treasure', 'madeValue']);
+const FORM_KEYS = new Set(['description', 'weapon', 'armour', 'container', 'treasure', 'madeValue', 'modifiers', 'qualities', 'ownQualities', 'weaponTags', 'hands']);
 
 /**
  * The GM's Edit as Approve's edits (MG-3): the form's name, type, weight, how many, value and words; the line's other
- * data kept; the weight of the mode not in play (or both, without encumbrance) left as it was.
+ * data kept, and the modifiers on the line, which are its conditions; the weight of the mode not in play (or both, without encumbrance) left as it was.
  */
 export function madeEdits(
   line: { weightCoin: number | null; slots: number | null; details: Record<string, unknown> },
   made: Extract<Made, { ok: true }>,
   rules: Pick<MakeRules, 'mode'>,
 ): ApproveEdits {
-  const kept = Object.fromEntries(Object.entries(line.details).filter(([key]) => !FORM_KEYS.has(key)));
+  const kept = Object.fromEntries(Object.entries(line.details).filter(([key, value]) => !FORM_KEYS.has(key) && !(key === 'slot' && value === 'armour')));
   return {
     name: made.item.name,
     weightCoin: rules.mode === 'coin' || rules.mode === 'armour' ? made.item.weightCoin : line.weightCoin,

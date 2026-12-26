@@ -129,6 +129,12 @@ describe('treasure: whether it gives XP, and what a return to a settlement count
     ]);
   });
 
+  // Purpose (#2229): a treasure a modifier makes worth more gives that much more.
+  it('counts a treasure at its worth times its modifiers’', () => {
+    const gilt = { kind: 'custom' as const, id: 'x1', name: 'Gilt', words: '', effects: { attack: 0, damage: 0, ac: 0, weight: 0, value: 3 } };
+    expect(count([carried({ id: 'cup', qty: 2, details: { value: { gp: 50 } }, conditions: [gilt] })]).count).toEqual([{ lineId: 'cup', name: 'Silver chalice', xp: 300 }]);
+  });
+
   // Purpose (lu-3, story 9): a treasure already counted counts nothing on a second return.
   it('counts a treasure once', () => {
     expect(count([carried({ id: 'cup' })], { counted: ['cup'] }).count).toEqual([]);

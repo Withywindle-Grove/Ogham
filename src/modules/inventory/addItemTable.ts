@@ -12,6 +12,7 @@ import type { EncumbranceRules } from './encumbrance.ts';
 import { byName, cannotTake, carrierLimit, type TakenThing } from './packTabView.ts';
 import { isSeparate, isWeapon, isWornSlot, wornText } from './packView.ts';
 import { handsOf, HANDS } from './wieldHands.ts';
+import { arrivingMarks } from './thingConditions.ts';
 
 /** An attached pack as the table reads it: its id, its short name for the Pack column, and its place in the stack. */
 export interface AddItemPack {
@@ -180,6 +181,8 @@ export function addPlaces(
     containerLineId: null,
     equipped: false,
     details: item.details ?? {},
+    // The modifiers it comes with weigh too (#2229).
+    conditions: arrivingMarks(item.details ?? {}),
   };
   const plain = { containerLineId: null, equipped: false, pinned: false, full: false };
   const carried: AddPlace = { kind: 'carried', ...plain };

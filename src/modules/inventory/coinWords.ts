@@ -126,12 +126,13 @@ export function priceWords(denominations: readonly Denomination[], value: unknow
 /**
  * An entry's price as a pack writes it: { "gp": 12500 } → "12,500 gp". The database's private.price_words writes the
  * same (#571). An amount that isn't whole is printed as written, never rounded.
+ * `times` over, as `priceWords`.
  */
-export function priceText(value: unknown): string {
+export function priceText(value: unknown, times = 1): string {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return '';
   return Object.entries(value as Record<string, unknown>)
     .filter((part): part is [string, number] => typeof part[1] === 'number')
-    .map(([coin, amount]) => `${whole(amount) ? count(amount) : amount} ${coin}`)
+    .map(([coin, amount]) => `${whole(amount) ? count(amount * times) : amount} ${coin}`)
     .join(' ');
 }
 

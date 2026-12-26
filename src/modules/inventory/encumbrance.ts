@@ -8,6 +8,7 @@
 // either (eq-5); an item's `carryBonus` raises its wearer's limit while worn or held (eq-6).
 import type { EncumbranceMode } from '../../core/campaignSettings.ts';
 import { plainTrimmed } from '../library/linkMarks.ts';
+import { weighed, type ThingMark } from './thingConditions.ts';
 
 export interface Tier {
   /** The level's name; empty when the pack gives none (kept, not dropped: B16), unless another pack's names fill it (burdenWords.ts). */
@@ -558,6 +559,8 @@ export function toLoadLine(line: {
   equipped: boolean;
   details: Record<string, unknown>;
   perUnits?: number;
+  /** A person's own modifiers may change its weight (#2229). */
+  conditions?: readonly ThingMark[] | undefined;
 }): LoadLine {
   // The container block, plus a fixed weight written next to it instead of inside it (07 allows either).
   // A weight by fill (eq-5) is read the same way, inside the block or next to it.
@@ -575,8 +578,7 @@ export function toLoadLine(line: {
     name: line.name,
     category: line.category,
     qty: line.qty,
-    weightCoin: line.weightCoin,
-    slots: line.slots,
+    ...weighed(line),
     stack: line.stack,
     containerLineId: line.containerLineId,
     equipped: line.equipped,

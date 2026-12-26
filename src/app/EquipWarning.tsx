@@ -237,7 +237,8 @@ export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<Campai
   const conditions = thingConditionsOf(setting?.all ?? []);
   return lines.flatMap((l) => {
     const now = lineInPlay(setting, l);
-    if (!wornForAc(now.details)) return [];
+    const marked = effectsOnThing(l.conditions, conditions);
+    if (!wornForAc(now.details) && !marked.some((c) => c.ac !== 0)) return [];
     return [
       {
         name: l.name,
@@ -249,7 +250,7 @@ export function wornGearOf(lines: readonly InventoryLine[], setting: Pick<Campai
         told: l.revealedFields ?? [],
         baseArmourId: l.baseArmourId,
         line: { id: l.id, version: l.version },
-        conditions: effectsOnThing(l.conditions, conditions),
+        conditions: marked,
         ...(now.lines.length > 0 ? { patched: { before: now.armourBefore, lines: now.lines } } : {}),
       },
     ];
