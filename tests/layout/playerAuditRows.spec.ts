@@ -2,12 +2,11 @@
 // Row 6 (frame 38-6 of december page 38, approved 2026-11-24; ruled "3 every size pack included") on the test
 // character with two-button rows (`layout.html?as=player&p1=modes`: Quiver and Wield on the bow, Grip and Wield on the
 // long-named axe; Wield alone on the knife, Use alone on the wand). Purposes:
-//   6a. On a phone a two-button row's words take the row's full width and its two buttons sit under them, at the row's
-//       right, 8 px apart, 8 px or more under the words; at standard text and at Larger text.
-//   6b. On a phone a one-button row is unchanged: its button beside the name, on the name's line.
-//   6c. The Pack tab's own At hand rows (the same row part) do the same on a phone.
-//   6d. On a tablet nothing changes: a two-button row keeps its buttons beside the words.
-//   6e. No sideways scroll at 375 px, no serious accessibility problem; light and dark.
+//   6c. In the Pack tab's At hand rows on a phone, a two-button row's words take the row's full width and its two
+//       buttons sit under them, at the row's right, 8 px apart, 8 px or more under the words; a one-button row keeps
+//       its button beside the name, on the name's line.
+//   6e. No sideways scroll at 375 px; light and dark.
+//   (6a, 6b and 6d were of the Player tab's own At hand list, gone with #1850.)
 // Row 7a (page 39, frames 39-4 to 39-6, approved 2026-11-24, A2) on the plain test character (`?p1=1`). Purposes:
 //   7a-1. The armour class tile's line names the score in full, the setting's own long name, then its figure
 //         ("Nimbleness +1"), never "AC", "from" or the short name; on a tablet, a phone, and a phone at Larger text.
@@ -21,14 +20,6 @@ import { accessibilityProblems, layoutProblems } from './checks.ts';
 const PHONE = { width: 375, height: 812 };
 const TABLET = { width: 1180, height: 820 };
 const SCHEMES = ['light', 'dark'] as const;
-
-async function openModes(page: Page) {
-  await page.goto('/layout.html?as=player&p1=modes');
-  await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
-  await expect(page.getByRole('region', { name: 'At hand' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Wield Heron bow' }).first()).toBeVisible();
-  await page.evaluate(() => document.fonts.ready);
-}
 
 /** A row's words, its buttons and the row itself, measured. */
 async function rowFacts(row: Locator) {
@@ -47,7 +38,7 @@ const rowOf = (scope: Locator, name: string) => scope.locator('.pack__row').filt
 
 const noSpill = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
-/** 6a: the words the full width, the two buttons under them at the right, 8 px apart. */
+/** 6c, two buttons: the words the full width, the two buttons under them at the right, 8 px apart. */
 async function expectButtonsUnder(row: Locator) {
   const f = await rowFacts(row);
   expect(f.buttons.length).toBe(2);
@@ -62,7 +53,7 @@ async function expectButtonsUnder(row: Locator) {
   expect(Math.abs(second.right - f.row.right)).toBeLessThanOrEqual(1);
 }
 
-/** 6b and 6d: the buttons beside the words, on the name's line. */
+/** 6c, one button: beside the words, on the name's line. */
 async function expectButtonsBeside(row: Locator, count: number) {
   const f = await rowFacts(row);
   expect(f.buttons.length).toBe(count);
@@ -76,26 +67,9 @@ for (const scheme of SCHEMES) {
   test.describe(`row 6: two buttons on a row (${scheme})`, () => {
     test.use({ colorScheme: scheme });
 
-    for (const text of ['standard', 'larger'] as const) {
-      test(`6a, 6b. on a phone, a two-button row's buttons go under its words; one button stays beside (${text} text, ${scheme})`, async ({ page }) => {
-        if (text === 'larger') await page.addInitScript(() => localStorage.setItem('grimoire.textSize', 'larger'));
-        await page.setViewportSize(PHONE);
-        await openModes(page);
-        const atHand = page.getByRole('region', { name: 'At hand' });
-        await expectButtonsUnder(rowOf(atHand, 'Heron bow'));
-        await expectButtonsUnder(rowOf(atHand, 'Hand axe of the Seven Cairns'));
-        await expectButtonsBeside(rowOf(atHand, 'Eel knife'), 1);
-        await expectButtonsBeside(rowOf(atHand, 'Heron wand'), 1);
-        expect(await noSpill(page)).toBe(true);
-        expect(await layoutProblems(page)).toEqual([]);
-        expect(await accessibilityProblems(page, '[aria-label="At hand"]')).toEqual([]);
-      });
-    }
-
-    test(`6c. the Pack tab's own At hand rows do the same on a phone (${scheme})`, async ({ page }) => {
+    test(`6c. on a phone, the Pack tab's At hand rows put two buttons under the words; one button stays beside (${scheme})`, async ({ page }) => {
       await page.setViewportSize(PHONE);
-      // By the new Player page (page 99), which has no At hand list; the other tests of row 6 go with #1850.
-      await page.goto('/layout.html?as=player&new=player&p1=modes');
+      await page.goto('/layout.html?as=player&p1=modes');
       await page.getByRole('button', { name: /The Storm Lantern Road/ }).click();
       await expect(page.locator('.player-page .hand-row').first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
@@ -109,16 +83,6 @@ for (const scheme of SCHEMES) {
       await expectButtonsBeside(rowOf(pack, 'Heron wand'), 1);
       expect(await noSpill(page)).toBe(true);
       expect(await layoutProblems(page)).toEqual([]);
-    });
-
-    test(`6d. on a tablet a two-button row keeps its buttons beside its words (${scheme})`, async ({ page }) => {
-      await page.setViewportSize(TABLET);
-      await openModes(page);
-      const atHand = page.getByRole('region', { name: 'At hand' });
-      await expectButtonsBeside(rowOf(atHand, 'Heron bow'), 2);
-      await expectButtonsBeside(rowOf(atHand, 'Hand axe of the Seven Cairns'), 2);
-      await expectButtonsBeside(rowOf(atHand, 'Eel knife'), 1);
-      expect(await noSpill(page)).toBe(true);
     });
   });
 }
