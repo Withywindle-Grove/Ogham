@@ -31,6 +31,7 @@ import { lightState } from '../modules/expedition/lightPlay.ts';
 import type { CharacterLightView } from './LightSection.tsx';
 import { attackRange, attackRules, hasModeButton, inflictedBy, modeState, weaponModesOf, withMode, type ModeState } from '../modules/inventory/weaponModes.ts';
 import { conditionsOf } from '../modules/expedition/statusPlay.ts';
+import { effectsOnThing, thingConditionsOf, type NamedEffects } from '../modules/inventory/thingConditions.ts';
 import { HIDDEN_FROM_PLAYER, magicNoteLines, ruleDamage, weaponMagic, type AttackPart, type AttackRoll, type WeaponMagic } from '../modules/characters/play.ts';
 import './PackScreen.css';
 
@@ -47,14 +48,17 @@ export interface ModeFigureParts {
   entryId?: string | null;
   /** Whether the class may use it, as the equip check decides (classAllowsWeapon: the form in play, the weapon rules). */
   classOk?: boolean;
+  /** What the conditions on the weapon do to its figures (PKT6; `effectsOnThing`). */
+  conditions?: readonly NamedEffects[];
 }
 
 /**
  * Every weapon line's parts for its figures (as-4, #606 review): the mode's, the magic where it's worked out, and the
- * line's entry id and the class verdict always, so the weapon skill counts wherever the figure shows.
+ * line's entry id and the class verdict always, so the weapon skill counts wherever the figure shows; and what the
+ * conditions on it do, where there are any (PKT6).
  */
-export function lineFigureParts(state: ModeState | null, magic: WeaponMagic | undefined, entryId: string | null, classOk: boolean | undefined): ModeFigureParts {
-  return { ...(modeFigureParts(state) ?? { attack: null, damageSource: null }), ...(magic ? { magic } : {}), entryId, ...(classOk === undefined ? {} : { classOk }) };
+export function lineFigureParts(state: ModeState | null, magic: WeaponMagic | undefined, entryId: string | null, classOk: boolean | undefined, conditions: readonly NamedEffects[] = []): ModeFigureParts {
+  return { ...(modeFigureParts(state) ?? { attack: null, damageSource: null }), ...(magic ? { magic } : {}), entryId, ...(classOk === undefined ? {} : { classOk }), ...(conditions.length > 0 ? { conditions } : {}) };
 }
 /**
  * The drawn ammunition as weaponMagic reads it: the stack's item as the campaign makes it now (lineInPlay: patches,
@@ -336,6 +340,7 @@ export function CarrierItems({
   const may = mayChangeCarrier(user, carrier);
   // The setting's conditions, for what a weapon inflicts on its Attack sheet (ah-1, `applies.conditionId`).
   const conditions = atHand ? conditionsOf(setting?.all ?? []) : [];
+  const thingConditions = thingConditionsOf(setting?.all ?? []);
   /** A light's row button (Design on #552): Put out when it's the light burning now, else Light when the pack can light it. */
   const lightFor = (l: InventoryLine) => {
     const row = light && light.light !== 'error' ? (light.light ?? null) : null;
@@ -437,7 +442,8 @@ export function CarrierItems({
                     : undefined;
                   // The class verdict the equip check reaches (the form in play, the weapon rules), for the weapon skill.
                   const classOk = equipContext ? classAllowsWeapon(equipContext.character, asItem(line, equipContext), equipContext.weaponRules ?? null) : undefined;
-                  const parts = lineFigureParts(state, magic, line.sourceEntryId ?? null, classOk);
+                  const marked = effectsOnThing(line.conditions, thingConditions);
+                  const parts = lineFigureParts(state, magic, line.sourceEntryId ?? null, classOk, marked);
                   const weapon = weaponLine?.(inMode, now.damageDelta ?? 0, parts) ?? null;
                   const weaponRows = weapon ? (weaponBreakdown?.(inMode, now.damageDelta ?? 0, parts) ?? []) : [];
                   const rolls = weapon && atHand ? (weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, parts) ?? []) : [];
@@ -455,7 +461,7 @@ export function CarrierItems({
                   // What the player's own copies already show is no secret (audit fix 6): the weapon's line, the drawn stack's.
                   const seen = [{ name: line.name, details: line.details }, ...(stack ? [{ name: stack.name, details: lineInPlay(setting, stack).details }] : [])];
                   const gmFacts = gmMagic
-                    ? hiddenFigures(gmMagic, () => weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, lineFigureParts(state, gmMagic, line.sourceEntryId ?? null, classOk)) ?? [], seen)
+                    ? hiddenFigures(gmMagic, () => weaponRolls?.({ ...inMode, name: line.name }, now.damageDelta ?? 0, lineFigureParts(state, gmMagic, line.sourceEntryId ?? null, classOk, marked)) ?? [], seen)
                     : [];
                   return (
                   <ItemRow

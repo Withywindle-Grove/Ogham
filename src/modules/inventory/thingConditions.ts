@@ -33,6 +33,11 @@ export interface ThingCondition {
   off: boolean;
 }
 
+/** One condition's effects on a thing that has it, with the name a figure's lines give it. */
+export interface NamedEffects extends ThingEffects {
+  name: string;
+}
+
 /** Whether a condition's data says it is for things. Without `appliesTo` it is a character's, as before. */
 export const isForThings = (data: Record<string, unknown>): boolean => data.appliesTo === 'item';
 
@@ -94,3 +99,13 @@ export function readThingMarks(value: unknown): ThingMark[] {
     return [mark.custom === true ? { kind: 'custom', id, name, words: typeof mark.words === 'string' ? mark.words : '' } : { kind: 'pack', id, name }];
   });
 }
+
+/**
+ * What a thing's conditions do to its figures (PKT6, #1878), in the order they were put on. One switched off still counts
+ * while it is on the thing. A person's own, one that changes no figure, and one whose pack was taken off do nothing.
+ */
+export const effectsOnThing = (marks: readonly ThingMark[] | undefined, conditions: readonly ThingCondition[]): NamedEffects[] =>
+  (marks ?? []).flatMap((mark) => {
+    const found = mark.kind === 'pack' ? conditions.find((c) => c.id === mark.id) : undefined;
+    return found?.effects ? [{ name: found.name, ...found.effects }] : [];
+  });

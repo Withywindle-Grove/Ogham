@@ -9,10 +9,12 @@
 //               quality explained, a bow with two kinds of arrow, a rod with charges; pinned a draught, a wand, a stack;
 //               wielding the knife gives a warning
 //   &left=popuplong  the same pop-up on long names and words: two long grips, 999 of a draught, a wand with 0 charges
+//   &left=bent  conditions on things (#1878): the spear in hand hits and hurts less, its damage halved with a least of 1;
+//               the pinned knife hurts less; the worn coat protects less
 // Every name is invented (hard rule 2).
 import type { FakeWorld } from './fakeDb.ts';
 
-export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong'] as const;
+export const LEFT_FLAGS = ['ten', 'uses', 'long', 'popup', 'popuplong', 'bent'] as const;
 export type LeftFlag = (typeof LEFT_FLAGS)[number];
 export const isLeftFlag = (flag: string | null): flag is LeftFlag => LEFT_FLAGS.some((f) => f === flag);
 
@@ -28,6 +30,21 @@ const trait = (key: string) => ({ kind: 'trait', key });
 const spell = (key: string) => ({ kind: 'spell', key });
 const torch = { category: 'light', item_data: { lightTypeId: 'reed-torch', slot: 'hand', weapon: { damage: '1d4' } } };
 const wand = { category: 'wand', item_data: { charges: { initial: '2d4' } } };
+
+const THING_CONDITIONS = {
+  bent: { name: 'Bent', effects: { attack: -1, damage: -1 } },
+  waterlogged: { name: 'Waterlogged', effects: { halfDamage: true, minDamage: 1 } },
+  torn: { name: 'Torn', effects: { ac: -1 } },
+  scuffed: { name: 'Scuffed' },
+} as const;
+export type ThingConditionId = keyof typeof THING_CONDITIONS;
+
+/** Puts conditions for things in the character's setting rules, as a pack writes them; "Scuffed" changes no figure (#1878). */
+export function addThingConditions(world: FakeWorld): void {
+  for (const [id, data] of Object.entries(THING_CONDITIONS)) {
+    world.tables.library_entries.push({ id: `entry-left-${id}`, pack_id: 'pack-p1-fen', kind: 'condition', pack_entry_id: id, name: data.name, data: { id, ...data, appliesTo: 'item' } });
+  }
+}
 
 export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): void {
   const actor = world.tables.actors.find((a) => a.id === character)!;
@@ -75,6 +92,14 @@ export function addLeft(world: FakeWorld, character: string, flag: LeftFlag): vo
     Object.assign(world.tables.inventory_lines.find((l) => l.id === 'line-p1-spear')!, { name: LONG_SPEAR });
     line('draught', LONG_THING, { category: 'draught', qty: 999, stack: 999 });
     line('wand', LONG_WAND, { ...wand, charges_left: 999 });
+  }
+  if (flag === 'bent') {
+    addThingConditions(world);
+    const marked = (id: string, ...ids: ThingConditionId[]) =>
+      Object.assign(world.tables.inventory_lines.find((l) => l.id === id)!, { conditions: ids.map((c) => ({ id: c, name: THING_CONDITIONS[c].name })) });
+    marked('line-p1-spear', 'bent', 'waterlogged');
+    marked('line-p1-knife', 'bent');
+    marked('line-p1-coat', 'torn');
   }
   if (flag === 'popup' || flag === 'popuplong') {
     const long = flag === 'popuplong';

@@ -1,6 +1,6 @@
 // Conditions for things (PKT3 of docs/specs/pack-tab.md, #1868). Invented conditions only.
 import { describe, expect, it } from 'vitest';
-import { offeredThingConditions, readThingMarks, thingConditionsOf } from './thingConditions.ts';
+import { effectsOnThing, offeredThingConditions, readThingMarks, thingConditionsOf } from './thingConditions.ts';
 
 const condition = (packEntryId: string, data: Record<string, unknown>, optionOff?: string) => ({ kind: 'condition', packEntryId, data, ...(optionOff ? { optionOff } : {}) });
 const effectsOf = (effects: unknown) => thingConditionsOf([condition('bent', { name: 'Bent', appliesTo: 'item', effects })])[0]?.effects;
@@ -65,6 +65,23 @@ describe('the setting’s conditions for things', () => {
       { kind: 'custom', id: 'x2', name: 'Torn', words: '' },
     ]);
     expect([undefined, null, {}, 'Bent'].map(readThingMarks)).toEqual([[], [], [], []]);
+  });
+
+  // Purpose: a thing's conditions change its figures in the order they were put on, one switched off too, by the pack's
+  // name of today; a person's own (one with a pack condition's id too), one with no effects and one whose pack was taken
+  // off change nothing.
+  it('gives what the conditions on a thing do', () => {
+    const all = thingConditionsOf([
+      condition('bent', { name: 'Bent', appliesTo: 'item', effects: { attack: -1 } }),
+      condition('wet', { name: 'Waterlogged', appliesTo: 'item', effects: { halfDamage: true } }, 'wear=none'),
+      condition('scuffed', { name: 'Scuffed', appliesTo: 'item' }),
+    ]);
+    const marks = readThingMarks([{ id: 'wet', name: 'Wet' }, { id: 'scuffed', name: 'Scuffed' }, { id: 'gone', name: 'Gone' }, { id: 'bent', custom: true, name: 'Bent', words: '' }, { id: 'bent', name: 'Bent' }]);
+    expect(effectsOnThing(marks, all)).toEqual([
+      { name: 'Waterlogged', attack: 0, damage: 0, ac: 0, halfDamage: true, minDamage: null },
+      { name: 'Bent', attack: -1, damage: 0, ac: 0, halfDamage: false, minDamage: null },
+    ]);
+    expect(effectsOnThing(undefined, all)).toEqual([]);
   });
 
   // Purpose: one whose option is switched off is marked, so a thing that has it keeps it and no list offers it.

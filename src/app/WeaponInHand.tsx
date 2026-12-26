@@ -12,11 +12,13 @@ export interface RollFace {
   die: DieSize | null;
   /** The die without a leading 1, then the sum, signed with the true minus: "d20 +2", "d8", "2d4 −1". */
   figure: string;
-  /** "to hit" or "damage", with the kind when the weapon has both ("to hit, in melee"); empty for a to-hit read from a target. */
+  /** "to hit" or "damage", with the kind when the weapon has both ("to hit, in melee") and what a condition does to the whole damage ("damage, halved"); empty for a to-hit read from a target. */
   label: string;
 }
 
 const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
+/** What a condition on the weapon does to the whole damage (PKT6): ", halved". */
+const limited = (roll: AttackRoll) => (roll.limits ? `, ${roll.limits}` : '');
 const WHICH = { melee: ', in melee', missile: ', as a missile' } as const;
 
 /**
@@ -28,13 +30,14 @@ export function rollFace(roll: AttackRoll): RollFace {
   const dice = roll.dice.replace(/^1(?=d\d)/i, '');
   const adds = roll.roll === 'hit' || roll.adds !== 0 ? ` ${signed(roll.adds)}` : '';
   const which = roll.which ? WHICH[roll.which] : '';
-  const label = roll.roll === 'damage' ? `damage${which}` : roll.againstTarget ? '' : `to hit${which}`;
+  const label = roll.roll === 'damage' ? `damage${which}${limited(roll)}` : roll.againstTarget ? '' : `to hit${which}`;
   return { die: dieOf(roll.dice), figure: `${dice}${adds}`, label };
 }
 
 /**
  * The roll lines' short variant (frame P1's At hand: a weapon pinned but not in hand reads "d20 +0  d6" under its
- * name): each roll its die's glyph and its figure, side by side on one line, without the words. Spans only, as it sits
+ * name): each roll its die's glyph and its figure, side by side on one line, without the words, but with what a condition
+ * does to the whole damage ("d6, halved"), or the figure would be wrong. Spans only, as it sits
  * inside the row's button; the Attack sheet keeps the words and any note.
  */
 export function RollFigures({ rolls }: { rolls: readonly AttackRoll[] }) {
@@ -48,6 +51,7 @@ export function RollFigures({ rolls }: { rolls: readonly AttackRoll[] }) {
           <span key={`${at}:${r.line}`} className="roll-figures__roll">
             {face.die && <DieGlyph die={face.die} size={16} />}
             {face.figure}
+            {limited(r)}
           </span>
         );
       })}
