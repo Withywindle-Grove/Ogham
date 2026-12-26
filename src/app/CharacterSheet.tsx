@@ -147,7 +147,7 @@ import {
   columnWords,
   modifierEffects,
 } from "../modules/characters/creationSteps.ts";
-import { movementOf } from "../modules/characters/movement.ts";
+import { movementOf, withCommas } from "../modules/characters/movement.ts";
 import {
   loadSpeed,
   speedOf,
@@ -1497,10 +1497,10 @@ function SheetView({
           ? speeds
               .slice(1)
               .filter((r) => r.key !== "movement.combat")
-              .map((r) => `${r.label}: ${r.value}.`)
+              .map((r) => withCommas(`${r.label}: ${r.value}.`))
           : []),
         ...(row === movement.rows[0]
-          ? movement.more.flatMap((m) => [`${m.label}: ${m.value}`])
+          ? movement.more.flatMap((m) => [withCommas(`${m.label}: ${m.value}`)])
           : []),
       ],
     };
@@ -2169,7 +2169,7 @@ function SheetView({
   if (speedNow)
     explained[MOVEMENT_NOW] = {
       title: "Movement",
-      lines: [...speedNow.lines, ...speeds.filter((r) => r !== speedNow).map((r) => `${r.label}: ${r.value}.`)],
+      lines: [...speedNow.lines, ...speeds.filter((r) => r !== speedNow).map((r) => withCommas(`${r.label}: ${r.value}.`))],
     };
   const generalSaveRule = saveGeneralRule(rulesSets);
   const pageFigures: PageFigures = {

@@ -38,10 +38,16 @@ const TABLE = {
   gmOnly: false as unknown,
 };
 
-export type BookRule = 'standard' | 'advanced-books' | 'off';
+export type BookRule = 'standard' | 'advanced-books' | 'off' | 'on';
 
-/** What a pack may say otherwise: its tables, and more patches. */
+const ADVANCED = { name: 'Advanced books', tableId: 'book-learning', ability: 'INT', chanceColumn: 'copy chance', capColumn: 'Spells a level' };
+
+/** The choices of a plain switch for the advanced rule; `bare`: its `on` names no table. */
+export const switchChoices = (bare = false) => [{ id: 'off', name: 'Off' }, bare ? { id: 'on', name: 'On' } : { ...ADVANCED, id: 'on' }];
+
+/** What a pack may say otherwise: the choices of its rule, its tables, and more patches. */
 export interface CopyPackParts {
+  choices?: object[];
   tables?: object[];
   patches?: object[];
 }
@@ -71,11 +77,7 @@ const pack = (rule: BookRule, more: CopyPackParts) => ({
       ruleKey: 'spell-books',
       replaces: ['old-learning'],
       default: rule,
-      choices: [
-        { id: 'standard', name: 'Standard books' },
-        { id: 'advanced-books', name: 'Advanced books', tableId: 'book-learning', ability: 'INT', chanceColumn: 'copy chance', capColumn: 'Spells a level' },
-        { id: 'off', name: 'No rule' },
-      ],
+      choices: more.choices ?? [{ id: 'standard', name: 'Standard books' }, { ...ADVANCED, id: 'advanced-books' }, { id: 'off', name: 'No rule' }],
     },
     { id: 'kind-ink', name: 'Kind ink', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] },
   ],

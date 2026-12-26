@@ -173,6 +173,16 @@ describe('Character, Domain and Rules (99-P4 to P7)', () => {
     await user.click(tile('Purse'));
     expect((await screen.findByRole('alert')).textContent).toBe('Couldn’t load the purse. Check your connection and try again.');
   });
+
+  // Purpose: a purse read alone that failed says so too, and never shows a purse with no coin in it.
+  it('does not show a purse that couldn’t be read as an empty one', async () => {
+    const user = await open();
+    await user.click(tile('Domain'));
+    world.failTable('purses', 'Failed to fetch');
+    await user.click(tile('Purse'));
+    expect((await screen.findByRole('alert')).textContent).toBe('Couldn’t load the purse. Check your connection and try again.');
+    expect(screen.queryByRole('dialog', { name: /coin/i })).toBeNull();
+  });
 });
 
 describe('Skills and Abilities (#1838; 99-P8 to P11, Q5, Q6)', () => {

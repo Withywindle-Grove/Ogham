@@ -2084,6 +2084,11 @@ body:has(.creation-step__bar--app) .top-row {
   margin: 0 0 var(--space-2);
 }
 
+/* "3-in-6" is one word in a labelled line. */
+.book-line__odds {
+  white-space: nowrap;
+}
+
 /* A table in the book's style (ds-8): the filled title bar, the head row over its rule, the rows banded. */
 /* It never shrinks in a pop-up's column: a box that scrolls sideways would otherwise give up its height when the entry
    is taller than the sheet (a long name on a phone), leaving a sliver; the card scrolls instead. */

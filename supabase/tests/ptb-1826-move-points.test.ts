@@ -2,8 +2,9 @@
 // src/testing/scenarios/movePoints.scenario.ts. Invented classes and skills.
 //   Purpose:
 //   1. Two devices at once: one move lands, the other is told the points changed.
-//   2. Past the app: the name of the command on a plain write opens no door past the limits, a plain write without it
-//      still only adds, and the function refuses everyone but the owner, and a request that carries no name.
+//   2. Past the app: a plain write that carries the name of the command is refused, whatever the character's status, a
+//      plain write without it still only adds, and the function holds the limits and refuses everyone but the owner, and
+//      a request that carries no name.
 //   3. The log's Undo asked by the owner and the GM at once puts the points back once.
 //   4. The GM's take-back sent twice at once puts the points back once, and both answer the same.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -56,10 +57,20 @@ describe('skill points a player moves, on the database', () => {
     expect(await pointsOf(id)).toEqual(both[0]!.error ? { SB: 2 } : { WL: 1, SB: 1 });
   });
 
-  it('holds the limits on a plain write that carries the name of the command, and a plain write without it only adds', async () => {
+  it('holds the limits on the command, refuses a plain write that carries its name, and a plain write without it only adds', async () => {
     const id = await wren({ WL: 2 });
     for (const bad of [{ WL: 3 }, { WL: 2, SB: 2 }, { WL: 1, ZZ: 1 }, { WL: '2' }, { WL: [1] }, [1], { WL: 0 }, { WL: -1 }, { WL: 0.5 }]) {
-      expect((await write(tagged(world.playerA, 'character.movePoints'), id, bad)).error, JSON.stringify(bad)).not.toBeNull();
+      expect((await move(world.playerA, id, { WL: 2 }, bad)).error, JSON.stringify(bad)).not.toBeNull();
+    }
+    // A move the command would take, straight to the table: on a living character, a dead one and an archived one.
+    const others = await Promise.all(['dead', 'archived'].map(async (status) => {
+      const other = await wren({ WL: 2 });
+      must(await world.admin.from('actors').update({ status: status as never }).eq('id', other).select('id'));
+      return other;
+    }));
+    for (const hero of [id, ...others]) {
+      await write(tagged(world.playerA, 'character.movePoints'), hero, { WL: 1, SB: 1 });
+      expect(await pointsOf(hero)).toEqual({ WL: 2 });
     }
     expect((await write(tagged(world.playerA, 'character.edit'), id, { SB: 2 })).error?.code).toBe('42501');
     expect((await write(world.playerA.db, id, { SB: 2 })).error?.code).toBe('42501');
