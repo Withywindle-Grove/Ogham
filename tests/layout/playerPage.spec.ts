@@ -8,6 +8,9 @@
 //   3. Long names, 0 and 999, larger text, and the GM's view keep inside the screen: no sideways scroll, targets of 44
 //      px, nothing cut, axe clean. Each is saved as a picture.
 //   4. The vitals, scores, saves and load (#1834): their shares of the width, one Movement, the load at the foot.
+//   5. On a PC the Player tab, its header with it, is as wide as 99-W1 draws it: 1,376 px at 1440, and no wider on a
+//      wider screen. The Scene, Pack and Magic tabs keep their 1,176 px, before and after the Player tab is shown.
+//   6. The page starts 12 px under its header, as close as its own things stand to each other.
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
 import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
@@ -60,6 +63,29 @@ const SAVES = { saves: ".page-figures[aria-label='Saves']" };
 const RIGHT = { groups: '.page-groups' };
 const LEVEL = { level: '.player-page__level' };
 
+// Purpose 5: the Player tab's width on a PC, and every other tab's.
+for (const width of [1440, 1920]) {
+  test(`the Player tab is 1,376 px wide, the other tabs 1,176 (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openPage(page, 'p1=spells&away=1');
+    const main = async () => Math.round((await page.locator('.shell__main').boundingBox())!.width);
+    for (const tab of ['Scene', 'Pack', 'Magic']) {
+      await openTab(page, tab);
+      await expect(page.locator('.player-page')).toBeHidden();
+      expect(await main(), tab).toBe(1176);
+      await openTab(page, 'Player');
+      await expect(page.locator('.player-page')).toBeVisible();
+      expect(await main(), `Player after ${tab}`).toBe(1376);
+    }
+    const [shown, header] = [(await page.locator('.player-page').boundingBox())!, (await page.locator('.top-row').first().boundingBox())!];
+    for (const box of [shown, header]) {
+      expect(Math.round(box.width)).toBe(1376);
+      expect(Math.round(box.x)).toBe((width - 1376) / 2);
+    }
+    await clean(page);
+  });
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   for (const size of SIZES) {
     const at = `${size.width}-${scheme}`;
@@ -88,6 +114,9 @@ for (const scheme of ['light', 'dark'] as const) {
         expect(Math.abs(portrait!.y - map!.y)).toBeLessThanOrEqual(1);
         if (phone) expect(ring!.y).toBeGreaterThan(portrait!.y + 84);
         else expect(Math.abs(ring!.y - portrait!.y)).toBeLessThanOrEqual(1);
+        // Purpose 6: the page's own gap under the header (99-P1).
+        const [header, head] = [(await page.locator('.top-row--menu-bar, .top-row').first().boundingBox())!, (await page.locator('.player-page').boundingBox())!];
+        expect(Math.round(head.y - header.y - header.height)).toBe(12);
         // The document's order of the taps is the shown order, column by column.
         const down = await page.locator(wide ? '.player-page__columns > .player-page__column' : '.player-page > .player-page__column').evaluateAll((columns) =>
           columns.map((column) => {

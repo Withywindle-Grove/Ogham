@@ -641,8 +641,8 @@ export function PinnedBox({ block = false, children }: { block?: boolean; childr
 /**
  * **Pin star** (plan C; dec-13 C8): the pin in the head of a thing's sheet beside ✕, a toggle: empty "Pin to top",
  * filled and washed "Unpin" (`aria-pressed`). An item's, a trait's and a spell's (the Magic tab, pss-6) sheet.
- * Variant **plain** (page 104): a spell's and a power's, in its row and its pop-up: filled in the accent with no wash,
- * else a muted outline.
+ * Variant **plain** (page 104; 99-P20, 99-P21, 99-Q11): a spell's and a power's, in its row and its pop-up, and an item's
+ * and an ability's in its pop-up: filled in the accent with no wash, else a muted outline.
  */
 export function PinStar({ pinned, onToggle, name, of, plain = false, className }: {
   pinned: boolean;

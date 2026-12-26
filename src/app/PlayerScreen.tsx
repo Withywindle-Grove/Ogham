@@ -1018,7 +1018,7 @@ export function PlayerScreen({
         {/* Each tab stays drawn after its first draw, hidden while another shows (SB-5). */}
         {drawn.has('player') && (
           // A turn while hidden lets its kept draw go (#1187): its parts move between one column and two.
-          <KeptTab shown={current === 'player'} drawAgainOn={wide}>
+          <KeptTab shown={current === 'player'} className={current === 'player' && opened ? 'player__tab player__tab--page' : 'player__tab'} drawAgainOn={wide}>
           {/* The GM's flag tops the page in his view only (#329; 56-4's third pair). */}
           {view?.flag}
           {/* The screen's one loading state, or its one error with Try again (dec-13 C11; on a landscape tablet the

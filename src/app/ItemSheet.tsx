@@ -530,7 +530,7 @@ export function ItemSheet(props: ItemSheetProps) {
   // The star in the head (plan C): where today's sheet offered Pin or Unpin; none on an item that shows At hand by
   // itself. In the At hand pop-up the star shows on everything, a weapon in hand too (tfh-4; page M2's pick, "the star on everything At hand"): pinned, it stays At hand when put away.
   const pinnable = !!carrier.actorId && may && !waiting && (atHand !== null || line.pinned || !showsAtHandByItself(line, chargeRules));
-  const star = pinnable ? <PinStar pinned={line.pinned} onToggle={togglePin} /> : undefined;
+  const star = pinnable ? <PinStar pinned={line.pinned} onToggle={togglePin} plain /> : undefined;
   const source = packShortName ? sourceLine(line.details.source, packShortName, () => undefined, undefined, sourceTitles) : null;
   const counted = charged && may && (line.chargesHidden || line.chargesLeft !== null);
   // Move to (pt-8, finding 4; 85-B1, 85-B2): this character's places, the one it is in first; no Party Stash (F-070):

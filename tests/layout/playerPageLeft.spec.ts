@@ -6,9 +6,10 @@
 //      no sideways scroll, targets of 44 px, nothing cut, axe clean. Each is saved as a picture.
 //   3. With nothing in hand and nothing pinned, no gap is left for them.
 //   4. A row held lifts, and a dashed box shows where it lands; a thing's pop-up has Move up and Move down.
+//   5. In an ability's pop-up the star of a pinned one is the accent red with no ground, as a spell's (99-P20).
 import { expect, type Page } from '@playwright/test';
 import { test } from '../fails.ts';
-import { accessibilityProblems, allOf, layoutProblems } from './checks.ts';
+import { accessibilityProblems, allOf, layoutProblems, PINNED_STAR, pinStarLook } from './checks.ts';
 
 const SIZES = [
   { width: 1440, height: 900 },
@@ -112,6 +113,14 @@ for (const scheme of ['light', 'dark'] as const) {
         const under = (await rects(page, size.width >= 1024 ? '.player-page__level' : '.page-movement'))[0]!;
         expect(gaps([above, under])).toEqual([12]);
         await clean(page);
+      });
+
+      // Purpose 5: the star in an ability's head.
+      test('an ability’s pin star is the accent with no ground', async ({ page }) => {
+        await openPage(page, 'p1=spells&left=ten');
+        await page.locator('.player-page .hand-row__open').filter({ hasText: 'Steady flame' }).click();
+        const sheet = page.getByRole('dialog', { name: /Steady flame/ });
+        await expect.poll(() => pinStarLook(sheet.getByRole('button', { name: 'Unpin' }))).toEqual(PINNED_STAR);
       });
 
       // Purpose 4: hold to move, and the pop-up's Move up and Move down.
