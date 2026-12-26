@@ -24,6 +24,8 @@
 // The local review of #819 (nit 1):
 //  10. A save on the Player tab shown in Magic's place (Magic left open for a character with no spells) reads the
 //      Scene's slice: the hosted sheet there is off the store, so the save itself asks for the read.
+//  11. A use given back on an ability's page (#2210) reads the Scene's slice and the Player tab's once each, and the
+//      pinned row at the left shows the new count.
 import { useMemo } from 'react';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { openTab } from '../testing/playerTabs.ts';
@@ -36,6 +38,7 @@ import { loadCharacterPlay } from '../modules/characters/playState.ts';
 import { loadInventory } from '../modules/inventory/inventory.ts';
 import { useCastingStatus, type CastingNow, type EquipSheet } from './EquipWarning.tsx';
 import { createFakeDb, type FakeWorld } from '../testing/fakeDb.ts';
+import { QUELL } from '../testing/layoutP1Ability.ts';
 import { addP1Character, P1_CAMPAIGN, type P1Head } from '../testing/layoutP1Character.ts';
 import { numberedTicks } from '../testing/numberedTicks.ts';
 import { Root } from './App.tsx';
@@ -227,6 +230,29 @@ describe('a change on the Player tab reads each slice once (#810)', () => {
     expect(reads.rpc('player_tab_for_players')).toBe(1);
     // What the player sees is kept: the band in Vitals.
     expect(await within(screen.getByRole('region', { name: 'Vitals' })).findByRole('img', { name: '5 bonus hit points from Bark hide, until you rest' })).toBeTruthy();
+  });
+
+  // Purpose 11.
+  it('reads each slice once after a use given back on an ability’s page', async () => {
+    await withBrannoch('abilitybook');
+    numberedTicks(world, campaignOf());
+    const user = await open(sam);
+    await opened();
+    const row = () => within(screen.getByRole('region', { name: 'Pinned', hidden: true })).getByRole('button', { name: new RegExp(`^${QUELL}`), hidden: true });
+    expect(row().textContent).toContain('1 of 3 left');
+    await user.click(await screen.findByRole('button', { name: 'Character' }));
+    await user.click(screen.getByRole('button', { name: 'Abilities' }));
+    const book = within(await screen.findByRole('dialog', { name: 'Abilities' }));
+    await user.click(book.getByRole('button', { name: QUELL }));
+    const reads = countReads();
+    await user.click(book.getByRole('button', { name: `Give back a use of ${QUELL}` }));
+    await waitFor(() => expect(world.tables.character_play.find((p) => p.actor_id === brannoch)!.uses_spent).toMatchObject({ [QUELL]: 1 }));
+    await settle();
+    await settle();
+    expect(reads.rpc('scene_for_players')).toBe(1);
+    expect(reads.rpc('player_tab_for_players')).toBe(1);
+    expect(reads.own).toEqual([]);
+    expect(row().textContent).toContain('2 of 3 left');
   });
 
   // Purpose 10.

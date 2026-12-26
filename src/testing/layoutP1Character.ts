@@ -85,7 +85,7 @@ export const P1_LONG_COUNTED = 'Black-water physic of the drowned abbey’s infi
 export const P1_LONG_KINDRED = 'Bog folk of the Seven Drowned Lanterns below the Old Water Gates';
 /** The heads the page can ask for (`?p1=`), one each above. */
 export const P1_HEADS = [
-  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'unrolled', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'pickedfoe', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'abilitybook', 'abilitybookmessy', 'skillbook', 'skillbookmessy', 'secret', 'secretmessy', 'paces999', 'embersfoot', 'burnsout', // paces999, embersfoot, burnsout: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); abilitybook, abilitybookmessy: layoutP1Ability.ts (FX2-9); skillbook, skillbookmessy: layoutP1Books.ts (#1838); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts); unrolled: layoutP1Unrolled.ts, set by the layout page (FB-2)
+  'four', 'messy', 'two', 'noline', 'classless', 'heavy', 'modes', 'weapon', 'heldthrown', 'arms', 'icons', 'bare', 'packless', 'skills', 'finish', 'pins', 'unlit', 'several', 'burnt', 'burntrefill', 'burntnone', 'longlight', 'armour', 'details', 'detailslong', 'unrolled', 'spells', 'lituse', 'lituselong', 'lituseonly', 'units', 'unitsmessy', 'fromclass', 'rolls', 'savenotes', 'timed', 'saves', 'savesmessy', 'saves20', 'savesshort', 'savesstop', 'acbylevel', 'traits', 'traitcounts', 'wards', 'bonushp', 'bonushpheld', 'bonushp999', 'bonushptimed', 'bonushphours', 'pickedlong', 'pickedfoe', 'burdennames', 'burdenown', 'burden999', 'starmoves', 'starfull', 'spread', 'spreadmessy', 'abilitybook', 'abilitybookmessy', 'abilitybookfresh', 'skillbook', 'skillbookmessy', 'secret', 'secretmessy', 'paces999', 'embersfoot', 'burnsout', // paces999, embersfoot, burnsout: layoutP1Lsc.ts; spread, spreadmessy: layoutP1Spread.ts (FX2-11a); abilitybook, abilitybookmessy: layoutP1Ability.ts (FX2-9); skillbook, skillbookmessy: layoutP1Books.ts (#1838); secret, secretmessy: a secret condition's status (KG-4, layoutSecretStatus.ts); unrolled: layoutP1Unrolled.ts, set by the layout page (FB-2)
 ] as const;
 export type P1Head = (typeof P1_HEADS)[number];
 
@@ -270,6 +270,8 @@ export async function addP1Character(
         }
       : {}),
   });
+  // `abilitybookfresh`: nothing of his play written yet (layoutP1Ability.ts).
+  if (head === 'abilitybookfresh') world.tables.character_play = world.tables.character_play.filter((p) => p.actor_id !== brannoch);
 
   // The pack: the coat worn, the spear in hand, the knife pinned, the lantern and its oil.
   const item = (id: string) => (fenPack.items ?? []).find((i) => i.id === id) ?? {};
