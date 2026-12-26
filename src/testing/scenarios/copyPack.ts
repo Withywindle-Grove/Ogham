@@ -38,10 +38,16 @@ const TABLE = {
   gmOnly: false as unknown,
 };
 
-export type BookRule = 'standard' | 'advanced-books' | 'off';
+export type BookRule = 'standard' | 'advanced-books' | 'off' | 'on';
 
-/** What a pack may say otherwise: its tables, and more patches. */
+const ADVANCED = { name: 'Advanced books', tableId: 'book-learning', ability: 'INT', chanceColumn: 'copy chance', capColumn: 'Spells a level' };
+
+/** The choices of a plain switch for the advanced rule; `bare`: its `on` names no table. */
+export const switchChoices = (bare = false) => [{ id: 'off', name: 'Off' }, bare ? { id: 'on', name: 'On' } : { ...ADVANCED, id: 'on' }];
+
+/** What a pack may say otherwise: the choices of its rule, its tables, and more patches. */
 export interface CopyPackParts {
+  choices?: object[];
   tables?: object[];
   patches?: object[];
 }
@@ -71,11 +77,7 @@ const pack = (rule: BookRule, more: CopyPackParts) => ({
       ruleKey: 'spell-books',
       replaces: ['old-learning'],
       default: rule,
-      choices: [
-        { id: 'standard', name: 'Standard books' },
-        { id: 'advanced-books', name: 'Advanced books', tableId: 'book-learning', ability: 'INT', chanceColumn: 'copy chance', capColumn: 'Spells a level' },
-        { id: 'off', name: 'No rule' },
-      ],
+      choices: more.choices ?? [{ id: 'standard', name: 'Standard books' }, { ...ADVANCED, id: 'advanced-books' }, { id: 'off', name: 'No rule' }],
     },
     { id: 'kind-ink', name: 'Kind ink', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] },
   ],
@@ -114,6 +116,18 @@ const ADD_ON = {
   ],
 };
 
+/** A supplement of the setting: a class that follows the setting's rule for spell books, and an optional rule of its own in a part. */
+const SUPPLEMENT = {
+  format: 'tabletop-pack',
+  formatVersion: 2,
+  meta: { id: 'marsh-almanac', name: 'Marsh almanac', version: '1.0.0', requires: ['heronmere-scribes'] },
+  parts: [{ id: 'small-charms', name: 'Small charms', kind: 'rules' }],
+  options: [{ id: 'charms', name: 'Small charms', part: 'small-charms', default: 'off', choices: [{ id: 'off', name: 'Off' }, { id: 'on', name: 'On' }] }],
+  classes: [scribe('almanac', {}, { byOption: { 'heronmere-scribes:fen-books=on': { spellcasting: { scrollCopy: { onFailure: 'never' } } } } })],
+  // One more spell a day of level 1, and a change of a list, which the database does not read.
+  patches: [{ id: 'charmed', name: 'Charmed', byOption: 'charms=on', match: { kind: 'class', ids: ['keeps'] }, change: { progression: [{ level: 1, spellSlots: [3, 1] }], 'spellcasting.charms': { append: ['spark'] } } }],
+};
+
 const readOf = (json: object): ReadPack => {
   const read = readPackJson(JSON.stringify(json));
   if (!read.ok) throw new Error(read.message);
@@ -124,3 +138,5 @@ export const copyPack = (rule: BookRule, more: CopyPackParts = {}): ReadPack => 
 
 /** An add-on that gives "Book learning" two more choices, written before that option was renamed. */
 export const copyAddOn = (): ReadPack => readOf(ADD_ON);
+
+export const copySupplement = (): ReadPack => readOf(SUPPLEMENT);

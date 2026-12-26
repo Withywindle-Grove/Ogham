@@ -75,7 +75,7 @@ export function PlayersDungeonCard({ db, campaignId, dungeon, group, label, turn
   const card = useCopyLink(db, campaignId, level.viewAssetId, playersReadKey(level));
   return (
     <>
-      <MapTile source={{ src: card.src, alt: `${name}, the map`, failed: card.failed }} label={label} onOpen={onOpenScene ?? (() => setOpen(true))} {...(onOpenScene ? { opens: 'open the Scene' } : {})} onRetry={card.retry} />
+      <MapTile source={{ src: card.src, alt: `${name}, the map`, failed: card.failed }} label={label} onOpen={onOpenScene ?? (() => setOpen(true))} {...(onOpenScene ? { opens: 'open the Scene', failedNote: null } : {})} onRetry={card.retry} />
       {/* The caller's tap on a tile opens it too, with that line (97-P33). */}
       {(open || suggested?.looked) && (
         <PlayersBigMap

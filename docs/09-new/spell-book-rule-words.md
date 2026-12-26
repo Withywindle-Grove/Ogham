@@ -1,0 +1,1 @@
+- 2026-12-26 — [packs] An option with `ruleKey: "spell-books"` whose choices are only `on` and `off` is a switch for the advanced rule: `on` is advanced, `off` is standard. Beside a choice that says `standard` or `advanced`, `off` stays no rule — Why: packs already loaded use these words, and campaigns keep them as their choice; Francis chose "App accepts both, plus a pack fix"

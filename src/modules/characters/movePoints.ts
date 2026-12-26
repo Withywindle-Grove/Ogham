@@ -15,7 +15,7 @@ export const movePoints = defineCommand({
   /** `seen`: the points as the screen read them; changed since on another device, nothing is written and it answers stale. */
   target: (input: { character: CharacterRef; seen: Expertise; points: Expertise }) => input.character,
   wrote: (input) => ({ table: 'actors', id: input.character.id }),
-  allowed: (user, character) => isOwner(user, character) && character.approval === 'approved' && !character.archived,
+  allowed: (user, character) => isOwner(user, character) && character.approval === 'approved' && !character.archived && !character.dead,
   run: async (db, _user, { character, seen, points }): Promise<CommandResult<CharacterRef>> => {
     const problem = expertiseProblem(points);
     if (problem) return failed(problem);

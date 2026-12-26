@@ -136,6 +136,43 @@ describe('an ability’s uses, tapped on its page (99-P36)', () => {
     await waitFor(() => expect(uses(QUELL)).toBe(`${QUELL}: 3 of 3 left`));
   });
 
+  // Purpose: when a second use lands while the first one's toast is up (from another device, or the GM's; a tap here
+  // closes the toast), its Undo gives back one use, not both.
+  it('gives back one use, not two, by the first toast’s Undo after a second use', async () => {
+    const { user, book, read } = await openBook({
+      change: () => {
+        world.tables.character_play = world.tables.character_play.filter((p) => p.actor_id !== character);
+      },
+    });
+    await read(QUELL);
+    await user.click(book.getByRole('button', { name: `Use ${QUELL}` }));
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    await waitFor(() => expect(uses(QUELL)).toBe(`${QUELL}: 2 of 3 left`));
+    play()!.uses_spent = { [QUELL]: 2 };
+    await user.click(undo);
+    await waitFor(() => expect(useEvents()).toHaveLength(2));
+    expect(spent()).toEqual({ [QUELL]: 1 });
+    await waitFor(() => expect(uses(QUELL)).toBe(`${QUELL}: 2 of 3 left`));
+  });
+
+  // Purpose: when the first toast's Undo can't read what is spent now, it says so and gives nothing back.
+  it('says it couldn’t undo when the uses can’t be read', async () => {
+    const { user, book, read } = await openBook({
+      change: () => {
+        world.tables.character_play = world.tables.character_play.filter((p) => p.actor_id !== character);
+      },
+    });
+    await read(QUELL);
+    await user.click(book.getByRole('button', { name: `Use ${QUELL}` }));
+    const undo = await screen.findByRole('button', { name: 'Undo' });
+    await waitFor(() => expect(uses(QUELL)).toBe(`${QUELL}: 2 of 3 left`));
+    world.failTable('character_play', 'Failed to fetch');
+    await user.click(undo);
+    expect(await screen.findByText('Couldn’t undo that. Check your connection and try again.')).toBeTruthy();
+    expect(spent()).toEqual({ [QUELL]: 1 });
+    expect(useEvents()).toHaveLength(1);
+  });
+
   // Purpose: a tap that did not save says so from the mark, over the open book, and the marks go back.
   it('says a refusal from the marks and puts them back', async () => {
     const { user, book, read } = await openBook();

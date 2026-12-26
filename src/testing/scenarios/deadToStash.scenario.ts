@@ -212,7 +212,8 @@ export const scenarios: Scenario[] = [
   },
   {
     // Purpose: nobody, the GM neither, gets a thing or coin onto a dead character, and each hears why; the lists that offer
-    // people leave the dead out, while the dead one's page still finds it.
+    // people leave the dead out, while the dead one's page still finds it. One refusal has other words: a dead character's
+    // own player may not use Gain at all (public.purse_add, PT-2), so that rule answers first.
     says: 'nothing goes to a dead character: an added thing, a gift and coin are refused with the reason, for the GM too',
     mirrors: mirrors('private.no_things_for_the_dead; private.no_coin_for_the_dead'),
     async run(ctx) {
@@ -223,7 +224,7 @@ export const scenarios: Scenario[] = [
       const item = { libraryEntryId: null, name: 'Dry biscuit', category: 'gear', weightCoin: null, slots: null, stack: 1 };
       for (const who of ['gm', 'playerA'] as Who[]) {
         expect(await said(ctx, who, addItem, { carrier: c.brannochs, item, qty: 1, howGot: 'found' }), `${who} adds (${ctx.side})`).toBe(DEAD);
-        expect(await said(ctx, who, addCoin, { to: c.brannochs, coins: { heron: 1 } }), `${who} adds coin (${ctx.side})`).toBe(DEAD);
+        expect(await said(ctx, who, addCoin, { to: c.brannochs, coins: { heron: 1 } }), `${who} adds coin (${ctx.side})`).toBe(who === 'gm' ? DEAD : 'You don\'t have permission to do that.');
       }
       expect(await said(ctx, 'playerB', moveItem, { line: { id: comb.id, carrier: c.wrens }, to: c.brannochs, qty: 1, of: 1 }), `a gift (${ctx.side})`).toBe(DEAD);
       expect(await said(ctx, 'playerB', giveCoin, { from: c.wrens, to: c.brannochs, coins: { heron: 1 } }), `coin given (${ctx.side})`).toBe(DEAD);

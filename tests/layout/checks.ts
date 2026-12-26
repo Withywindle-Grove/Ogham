@@ -2,6 +2,23 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page } from '@playwright/test';
 
+/** A pin star's look, by the colours the browser computes: is it the accent, the muted ink, and what is its ground? */
+export const pinStarLook = (star: Locator) =>
+  star.evaluate((el) => {
+    const colourOf = (token: string) => {
+      const probe = document.createElement('span');
+      probe.style.color = `var(${token})`;
+      el.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    };
+    const { color, backgroundColor } = getComputedStyle(el);
+    return { accent: color === colourOf('--accent'), muted: color === colourOf('--muted'), ground: backgroundColor };
+  });
+/** Pinned, a pop-up's star is the accent with no ground (99-P20, P21, Q11). */
+export const PINNED_STAR = { accent: true, muted: false, ground: 'rgba(0, 0, 0, 0)' };
+
 /** Waits until the page has settled: no CSS transition still running anywhere on it (#246). Every shared measuring
  *  helper here calls it before it reads a box or a colour, so no check measures a sheet still rising or a button
  *  still fading (a box read mid-move has the wrong size or place; a colour read mid-fade can be dark on dark). Only

@@ -9,12 +9,12 @@ import { addSpellBook, copySpell, markSpellBook, setSpellBook } from '../../modu
 import { addItem, tellItem, type CarrierRef } from '../../modules/inventory/inventory.ts';
 import { attachPack, setPackOptions } from '../../modules/library/campaignPacks.ts';
 import { importPack } from '../../modules/library/library.ts';
-import { COPY_SECRETS, copyAddOn, copyPack, inkPatch, LEARNING_TABLES, type BookRule, type CopyPackParts } from './copyPack.ts';
+import { COPY_SECRETS, copyAddOn, copyPack, copySupplement, inkPatch, LEARNING_TABLES, switchChoices, type BookRule, type CopyPackParts } from './copyPack.ts';
 import { leaksIn, logRead, type Scenario, type ScenarioContext, type Who } from './scenario.ts';
 import type { Row } from './sceneBuilder.ts';
 
 const mirrors = {
-  rule: 'public.copy_spell, private.copy_rules and private.entry_now (supabase/migrations/20261228000030_mgt2_2140_copy_spell.sql; the last two now in 20261230000110_mgt_2182_closed_patches_and_tables.sql)',
+  rule: 'public.copy_spell, private.copy_rules and private.entry_now (supabase/migrations/20261228000030_mgt2_2140_copy_spell.sql; entry_now is now in 20261230000110_mgt_2182_closed_patches_and_tables.sql, copy_rules in 20261230000140_mgt_copy_with_supplement.sql)',
   test: 'supabase/tests/mgt2-2140-copy-spell.test.ts',
 };
 
@@ -82,6 +82,18 @@ async function inkDesk(ctx: ScenarioContext, classRef: string, rule: BookRule, i
   const d = await desk(ctx, classRef, rule, int, more);
   const [link] = await ctx.stored('campaign_packs', { campaign_id: d.campaignId, pack_id: d.packId });
   await ctx.as('gm', setPackOptions, { campaignId: d.campaignId, campaignPackId: String(link!.id), optionChoices: { 'kind-ink': 'on' } });
+  return d;
+}
+
+/** A desk whose rule is a switch, with the setting's supplement attached and its own rule, Small charms, at `charms`. */
+async function supplementDesk(ctx: ScenarioContext, classRef: string, rule: BookRule, charms?: string): Promise<Desk> {
+  const d = await desk(ctx, classRef, rule, 13, { choices: switchChoices() });
+  const packId = await ctx.as('gm', importPack, { pack: copySupplement() });
+  await ctx.as('gm', attachPack, { campaignId: d.campaignId, packId });
+  if (charms) {
+    const [link] = await ctx.stored('campaign_packs', { campaign_id: d.campaignId, pack_id: packId });
+    await ctx.as('gm', setPackOptions, { campaignId: d.campaignId, campaignPackId: String(link!.id), optionChoices: { charms } });
+  }
   return d;
 }
 
@@ -190,6 +202,53 @@ export const scenarios: Scenario[] = [
           got.push(said.includes(FULL) ? 'full' : said);
         }
         expect(got, `${rule}, INT ${int} (${ctx.side})`).toEqual([1, 2, 3].map((n) => (n < room ? 'copied' : 'full')));
+      }
+    },
+  },
+  {
+    says: "a rule whose choices are only on and off is a switch for the advanced rule: off has the standard limit and no roll, on has the table's limit and a roll, and an on that names no table refuses nothing; beside a choice that says advanced, off is no rule",
+    mirrors,
+    async run(ctx) {
+      const NO_ROLL = "A copy has no roll in this campaign, so it can't fail.";
+      // Two spells a day of level 1, and INT 8 holds one: Glimmer and one more fill the standard book, Glimmer alone the other.
+      for (const [rule, choices, room, rolls] of [
+        ['off', switchChoices(), 1, false],
+        ['on', switchChoices(), 0, true],
+        ['on', switchChoices(true), 2, true],
+        ['off', [...switchChoices(), { id: 'advanced-books', name: 'Advanced books' }], 2, false],
+      ] as const) {
+        const d = await desk(ctx, 'keeps', rule, 8, { choices: [...choices] });
+        const [long, reed] = [await d.give('long-scroll'), await d.give('reed-scroll')];
+        const at = `${rule} of ${choices.map((c) => c.id).join(', ')} (${ctx.side})`;
+        // Heron eye is of level 2, where every book here has room.
+        if (rolls) expect(await d.copy(long, 'heron-eye', { copied: false }), at).toEqual({ usedUp: false });
+        else expect(await d.why(long, 'heron-eye', { copied: false }), at).toBe(NO_ROLL);
+        const got = await answersOf([() => d.copy(long, 'mud-wink'), () => d.copy(reed, 'reed-hum')]);
+        expect(got, at).toEqual([0, 1].map((n) => (n < room ? { usedUp: false } : FULL)));
+      }
+    },
+  },
+  {
+    says: "a supplement's class that follows the setting's rule by the setting's name keeps a failed copy for good while that rule is on",
+    mirrors,
+    async run(ctx) {
+      const d = await supplementDesk(ctx, 'almanac', 'on');
+      const reed = await d.give('reed-scroll', 2);
+      await d.copy(reed, 'reed-hum', { copied: false });
+      expect((await d.now()).failed, ctx.side).toEqual([['reed-hum', null]]);
+      expect(await d.why(reed, 'reed-hum'), ctx.side).toBe("That spell failed before, and can't be learned.");
+    },
+  },
+  {
+    says: "with a supplement attached a full book still takes no more: its optional rule in a part counts when on, and not when off",
+    mirrors,
+    async run(ctx) {
+      // Two spells a day of level 1, and three with Small charms: Glimmer is in the book.
+      for (const [classRef, charms, room] of [['almanac', undefined, 1], ['keeps', undefined, 1], ['keeps', 'on', 2]] as const) {
+        const d = await supplementDesk(ctx, classRef, 'off', charms);
+        const [long, reed, book] = [await d.give('long-scroll', 3), await d.give('reed-scroll'), await d.give('marsh-book')];
+        const got = await answersOf([() => d.copy(long, 'moth-word'), () => d.copy(reed, 'reed-hum'), () => d.copy(book, 'mud-wink')]);
+        expect(got.map((said) => said === FULL), `${classRef}, Small charms ${charms ?? 'not chosen'} (${ctx.side})`).toEqual([0, 1, 2].map((n) => n >= room));
       }
     },
   },

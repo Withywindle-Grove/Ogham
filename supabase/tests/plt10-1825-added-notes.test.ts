@@ -3,7 +3,7 @@
 // what the database refuses past the app, and what the log's line keeps. Invented names and coins.
 //   Purpose:
 //   1. A player adds coin only to the purse of their own approved character in play: not the stash, a hireling's, a
-//      waiting character's, an archived one's or another player's.
+//      waiting character's, an archived one's, a dead one's or another player's.
 //   2. The same take-back sent again, or two sent at once, takes the coin once and answers the same.
 //   3. Two devices that put the same note away make one mark.
 //   4. Nobody writes the marks table past its functions, the GM included; a mark is never changed.
@@ -54,6 +54,7 @@ describe('what a player adds, on the database', () => {
       await character({ kind: 'hireling', name: 'Pip the link-boy' }),
       await character({ approval: 'pending' }),
       await character({ status: 'archived' }),
+      await character({ status: 'dead' }),
       await character({ owner_user_id: world.playerB.id, name: 'Ash' }),
     ];
     for (const actor of others) expect((await add(world.playerA, actor, { heron: 1 })).error?.code, String(actor)).toBe('42501');

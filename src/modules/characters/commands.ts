@@ -38,6 +38,8 @@ export interface CharacterRef {
   approval: Approval;
   /** Removed from the campaign but kept (status "archived"); only the GM can restore or delete it. */
   archived: boolean;
+  /** The GM marked it dead (`character.die`); left out, it is not. */
+  dead?: boolean;
 }
 
 export function toCharacterRef(row: {
@@ -55,6 +57,7 @@ export function toCharacterRef(row: {
     ownerUserId: row.owner_user_id,
     approval: row.approval as Approval,
     archived: row.status === 'archived',
+    ...(row.status === 'dead' ? { dead: true } : {}),
   };
 }
 
